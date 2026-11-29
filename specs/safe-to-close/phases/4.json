@@ -27,7 +27,11 @@
     {
       "id": "4.3",
       "text": "`doctor/phases.ts:9–10` comment matches handoff (no marker)",
-      "done": false
+      "done": true,
+      "evidence": "2b22325faea453b873afd1196c996f88d769906c on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:57:46.689Z",
+      "doneBy": "45c90f4e-ce5e-4666-9cba-c07daa9ec974",
+      "doneIn": "safe-to-close-pr-a"
     }
   ]
 }
