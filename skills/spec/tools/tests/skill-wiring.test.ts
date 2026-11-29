@@ -187,6 +187,11 @@ describe("next sessions wiring", () => {
     }
   });
 
+  test("prep writes the spec in the same session, never a new one", () => {
+    expect(read("prep.md")).toContain("**Prep and create are one session.**");
+    expect(read("SKILL.md")).toContain("A prep session never lists its own spec's `create` row");
+  });
+
   test("create ends with its own review at row 1 and asks nothing", () => {
     const create = read("create.md");
     expect(create).toContain("with this spec's review at 1");

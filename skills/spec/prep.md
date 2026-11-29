@@ -294,7 +294,9 @@ Decisions for the spec to lock: <craft decisions surfaced, or "none">
 Open risks: <anything unresolved, or "none">
 ```
 
-Then offer the handoff — a soft offer, not a gate: *"Ready to write the spec? `/spec create <name>` builds it from the brief + research."* If the user confirms, read [create.md](create.md) and follow it (its Discover stage loads the brief + research instead of cold-exploring). If they'd rather read the research first, stop.
+Then offer create — a soft offer, not a gate: *"Ready to write the spec? `/spec create <name>` builds it from the brief + research."* If the user confirms, read [create.md](create.md) and follow it **in this session** (its Discover stage loads the brief + research instead of cold-exploring). If they'd rather read the research first, stop.
+
+**Prep and create are one session.** Never launch create, or suggest it, in a new session or tab: the session that ran the recon holds the context create needs. Split them only when the user asks for it in so many words. A seeded spec (*Spin-off*) is the same: its prep session also writes the spec.
 
 ## Spin-off — a new spec from another spec's session
 
