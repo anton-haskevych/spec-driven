@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "a42664b0-a58f-403c-bcb1-5adb1d590e4d"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "safe-to-close-pr-a",
+  "mode": "execute",
+  "lastWriteAt": "2026-11-28T21:06:35-08:00",
+  "spec": "safe-to-close",
+  "branch": "feat/safe-to-close-pr-a",
+  "planVersion": 8,
+  "ahead": 0,
+  "edited": 0
+}
