@@ -15,6 +15,7 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/close/gather.ts` | Reads every fact as a `Result` through `Git` + `GhClient`; fault-injection tested (project `principle-fault-inject-a-gatherer-that-can-say-safe`) | 2 |
 | `skills/spec/tools/commands/close-check.ts` | Parse, scope (spec dir, lane entry from the record), `Also here:` line, print | 2 |
 | `skills/spec/tools/core/preview-paths.ts` | `previewPaths` (moved from `publish/push.ts`) | 2 |
+| `skills/spec/tools/doctor/ledger.ts` | `checkSupersededRows` (row vs `superseded-by:`, both ways) and `liveSuccessor`; the row flag is `IndexRow.superseded` in `core/ledger-index.ts` | 4 |
 | `skills/spec/tools/hooks/spec-writes.ts` | PostToolUse recorder of spec-doc writes, every session | 5 |
 | `skills/spec/tools/hooks/unsaved-work.ts` | Stop hook on this session's unsaved spec docs | 5 |
 | `skills/spec/tools/hooks/context-budget.ts` | 500K / 700K nudge inside `/spec` | 6 |
