@@ -9,6 +9,7 @@ export function prView({ checks = [], ...overrides }: Partial<PrView> = {}): PrV
     mergeStateStatus: "CLEAN",
     headRefOid: "08bb7dbd47fa14537ef4",
     headRefName: "feat/billing-pr-a",
+    baseRefName: "main",
     url: "https://github.com/acme/app/pull/875",
     checks,
     ...overrides,

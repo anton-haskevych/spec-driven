@@ -20,6 +20,7 @@ export interface PrView {
   mergeStateStatus: string;
   headRefOid: string;
   headRefName: string;
+  baseRefName: string;
   url: string;
   mergeCommit?: string;
   checks: Check[];

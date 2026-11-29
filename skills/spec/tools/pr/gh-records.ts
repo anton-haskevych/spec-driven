@@ -23,6 +23,7 @@ export function toPrView(value: unknown): PrView | undefined {
     mergeStateStatus: stringField(value, "mergeStateStatus") ?? "UNKNOWN",
     headRefOid: stringField(value, "headRefOid") ?? "",
     headRefName: stringField(value, "headRefName") ?? "",
+    baseRefName: stringField(value, "baseRefName") ?? "",
     url: stringField(value, "url") ?? "",
     checks: rollupToChecks(value.statusCheckRollup),
     ...mergeCommit(value.mergeCommit),
