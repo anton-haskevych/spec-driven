@@ -83,6 +83,12 @@ describe("pushBranch (real git)", () => {
     expect(push()).toEqual({ ok: false, reason: "detached HEAD — check out a branch before pushing" });
   });
 
+  test("on the default branch, a spec doc whose name git would quote still reads as a spec doc", () => {
+    repo.write("docs/specs/café/progress.md", "- [x] Phase 1\n");
+    repo.commitAll("tick café");
+    expect(push()).toEqual({ ok: true, value: { branch: "main", commits: 1, behind: 0 } });
+  });
+
   test("on the default branch, pushes spec-doc commits but refuses code", () => {
     repo.write("docs/specs/a/progress.md", "- [x] Phase 1\n");
     repo.commitAll("tick");

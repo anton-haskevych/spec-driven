@@ -88,8 +88,9 @@ function answeredNo(result: RunResult, ref: string): boolean {
 }
 
 export function codeOnDefaultBranch(git: Git, defaultBranch: string, unpushed: string): string | undefined {
-  const log = git.out(["log", "--name-only", "--no-renames", "--format=", unpushed]);
-  const outside = pathsOutsideSpecDocs(log.ok ? log.value.split("\n") : []);
+  const log = git.run(["log", "--name-only", "--no-renames", "-z", "--format=", unpushed]);
+  if (log.code !== 0) return `can't read ${defaultBranch}'s unpushed commits (${gitFailureReason(log.stderr) || `exit ${log.code}`}) — not pushing to ${defaultBranch}`;
+  const outside = pathsOutsideSpecDocs(log.stdout.split("\0").map((path) => path.trim()));
   if (outside.length === 0) return undefined;
   return `${defaultBranch} has unpushed changes outside docs/specs (${previewPaths(outside)}) — not pushing code to ${defaultBranch}; ask the user`;
 }
