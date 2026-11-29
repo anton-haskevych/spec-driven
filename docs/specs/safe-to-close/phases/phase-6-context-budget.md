@@ -1,6 +1,4 @@
 ---
-needs: []
-pr: B
 ---
 
 # Phase 6 — Context budget hook (500K / 700K)
@@ -26,8 +24,4 @@ execute.md §8: delete "You cannot measure your own token usage, so don't try"; 
 
 ## Deliverables
 
-- [ ] `sessions/usage.ts` `lastContextTokens(read)`: growing tail chunks 256 KB → 1 MB → 4 MB, cut first line and zero-usage lines skipped, repeated `message.id` not summed, no usage → undefined; tests incl. a last line over 256 KB
-- [ ] `core/session-state.ts` (`sessionStateFile` + `writeAtomically` from plan-version.ts; lesson-recall moves onto it) and pure `budgetResponse(tokens, memory)`: silent < 500K, warns once ≥ 500K, insists ≥ 700K every 10th call, silent for subagents; tests
-- [ ] SKILL.md frontmatter registers it; wiring list updated
-- [ ] execute.md §8 and SKILL.md *Session lifecycle* name the hook as a stop signal; old "cannot measure" line gone; wiring pin
-- [ ] spec-loop-automation: `decision-no-context-nudge` marked superseded (entry + INDEX row) and its design.md:42 / technical.md:111 lines fixed
+The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
