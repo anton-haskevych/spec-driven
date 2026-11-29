@@ -18,7 +18,11 @@
     {
       "id": "4.2",
       "text": "doctor `checkSupersededRows` warns when an entry's `superseded-by:` (not none/null/-) and its INDEX row disagree; the row's superseded flag lives on `IndexRow` so the pack filter and the doctor read one predicate (filter behaviour unchanged); tests incl. a `none` entry",
-      "done": false
+      "done": true,
+      "evidence": "f09be5ba130198074e6e5d706123587deadb4c73 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:57:28.825Z",
+      "doneBy": "45c90f4e-ce5e-4666-9cba-c07daa9ec974",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "4.3",
