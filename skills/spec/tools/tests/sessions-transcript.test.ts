@@ -3,12 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { lastTurnText, parseLastTurn } from "../sessions/transcript";
+import { line, prompt, said, toolResult, toolUse } from "./transcript-lines";
 
-const line = (entry: object) => JSON.stringify(entry);
-const prompt = (text: string) => line({ type: "user", message: { role: "user", content: text } });
-const toolResult = () => line({ type: "user", message: { role: "user", content: [{ type: "tool_result", content: "ok" }] } });
-const said = (text: string) => line({ type: "assistant", message: { role: "assistant", content: [{ type: "text", text }] } });
-const toolUse = () => line({ type: "assistant", message: { role: "assistant", content: [{ type: "tool_use", name: "Bash" }] } });
 
 describe("parseLastTurn", () => {
   test("joins the assistant text after the last prompt, across tool rounds", () => {
