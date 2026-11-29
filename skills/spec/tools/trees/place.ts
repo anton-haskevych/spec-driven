@@ -11,7 +11,7 @@ import type { Env } from "../core/env";
 import type { LiveSession } from "../sessions/live";
 import type { Workspace } from "../workspaces/list";
 import type { AddedTree } from "./acquire";
-import { describeHolder, findTree, treeHolder, type GroupPhases } from "./find";
+import { describeHolder, findTree, treeHolder, treeOnBranch, type GroupPhases } from "./find";
 import type { TreeName } from "./naming";
 import type { SetupReport } from "./setup";
 
@@ -71,8 +71,9 @@ export async function placeTree(request: PlaceRequest, deps: PlacementDeps): Pro
   const group = groupPhases(views, spec, phase, layout);
   if (!group.ok) return group;
   const name = prTreeName(spec, group.value.prGroup ?? DEFAULT_PR_GROUP);
-  const existingOnly = request.existingOnly && !isFinalPrGroup(layout, group.value.prGroup);
-  const found = findTree(name, group.value, world.value);
+  const finalPr = isFinalPrGroup(layout, group.value.prGroup);
+  const existingOnly = request.existingOnly && !finalPr;
+  const found = finalPr ? treeOnBranch(name, worktrees) : findTree(name, group.value, world.value);
   const refused = request.onlyFor === undefined ? undefined : ownerRefusal(spec, world.value.owner, request.onlyFor, found && { branch: found.branch ?? name.branch, path: found.path });
   if (refused) return { ok: false, reason: refused };
   if (!found) return existingOnly ? { ok: false, reason: `no tree for ${name.branch}` } : deps.addTree(name, baseBranchOf(layout, group.value.prGroup, world.value.defaultBranch), world.value);

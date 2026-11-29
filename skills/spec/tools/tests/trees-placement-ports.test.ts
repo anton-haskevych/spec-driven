@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { rowKey } from "../board/phase-keys";
 import { specLayout } from "../pr/groups";
 import { placeTree, type PlacementDeps, type PlaceWorld } from "../trees/place";
 import { phaseEdges, phaseState, liveSession } from "./factories";
@@ -101,4 +102,22 @@ test("pr-default finds the tree already on feat/<spec>", async () => {
     hasUncommittedChanges: () => false,
   };
   expect(await placeTree({ spec: "one", phase: "pr-default", existingOnly: true }, deps)).toEqual({ ok: true, value: { kind: "found", branch: "feat/one", path: "/trees/one" } });
+});
+
+test("pr-default never takes a lane's tree, even when every lane phase was ticked there", async () => {
+  const state = { spec: { name: "one", dir: "/missing" }, hasProgress: true, phases: [phaseState({ id: "1", edges: phaseEdges({ pr: "A" }) })] };
+  const layout = specLayout(state, { cutFrom: "abc", shipAlone: [] });
+  const lane = { ...world.worktrees[0]!, path: "/trees/one-pr-a", branch: "feat/one-pr-a" };
+  const activity = new Map([[rowKey({ spec: "one", phase: "1" }), { tickedIn: ["/trees/one-pr-a"], wipIn: [] }]]);
+  const cut: string[] = [];
+  const deps: PlacementDeps = {
+    loadWorld: async () => ({ ok: true, value: { ...world, sessions: { ok: true, value: [] }, worktrees: [lane], activity, views: [state], layout } }),
+    addTree: async (name, base) => {
+      cut.push(`${name.branch} in ${name.folder} from ${base}`);
+      return { ok: false, reason: "fixture" };
+    },
+    hasUncommittedChanges: () => false,
+  };
+  await placeTree({ spec: "one", phase: "pr-default", existingOnly: true }, deps);
+  expect(cut).toEqual(["feat/one in one from feat/one"]);
 });
