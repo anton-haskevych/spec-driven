@@ -7,6 +7,7 @@ Warm cache for forward-propagating learnings. One row per entry with its
 - `docs/specs/_ledger/gotcha-merge-commit-hides-files-from-log-name-only.md` — [general] — git log --name-only hides a merge's files: diff against the tip
 - `docs/specs/_ledger/gotcha-transcript-usage-repeats-per-content-block.md` — [general] — transcript usage repeats per content-block line: take the last, never sum
 - `docs/specs/_ledger/gotcha-git-name-only-quotes-non-ascii-paths.md` — [general] — Read git path lists with `-z`: without it git quotes non-ASCII paths
+- `docs/specs/_ledger/gotcha-find-project-dir-is-not-the-git-root.md` — [general] — findProjectDir isn't git's root: give git paths relative to gitRoot
 
 ## Principles
 - `docs/specs/_ledger/principle-fault-inject-a-gatherer-that-can-say-safe.md` — [general] — fault-inject a gatherer whose facts can end in safe

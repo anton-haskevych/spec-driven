@@ -1,6 +1,6 @@
 ---
 kind: gotcha
-paths: [skills/spec/tools/publish/**]
+paths: [skills/spec/tools/publish/**, skills/spec/tools/workspaces/changes.ts]
 seen-in: [safe-to-close]
 created: 2026-11-28T19:55:54-08:00
 ---
@@ -14,3 +14,8 @@ what a merge would put on main, use `git diff --name-only <pinned origin tip> HE
 
 Probed 2026-11-28 (safe-to-close review): in a fresh repo, a merge of a branch that added `f` printed only the subject
 with `--name-only`, and listed `f` with `-m --first-parent`.
+
+To ask "which of these files did unpushed commits change", `-m` overcounts: against the first parent it lists every
+file the other side brought in, including a clean merge of work already on origin. `--cc` lists a merge's file only
+when it differs from every parent, which is a conflict resolution (`unsavedPaths`, `workspaces/changes.ts`; pinned by
+`tree-work.git.test.ts`, which fails under `-m`).
