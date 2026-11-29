@@ -1,5 +1,7 @@
 # Safe to Close — Progress
 
+> On the board since 2026-11-28. This list is frozen; the board is the source.
+
 > This file is a thin index. Phase details live in `phases/phase-<N>-<slug>.md`. Forward-propagating learnings live
 > in `ledger/`. Ephemeral state lives in `in-flight/phase-<N>.md`. Pre-PR checks and PR-readiness live in
 > `pr-opening.md`. Never write session logs, handoff blocks, or verification steps here.
