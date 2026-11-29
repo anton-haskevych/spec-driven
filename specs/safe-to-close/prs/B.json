@@ -1,5 +1,7 @@
 {
   "group": "B",
   "branch": "feat/safe-to-close-pr-b",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 60,
+  "mergedSha": "7e78e4fbdebbc38df069da8551786cc1a187d86e"
 }

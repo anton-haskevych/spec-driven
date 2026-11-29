@@ -1,7 +1,8 @@
 {
   "group": "default",
   "branch": "feat/safe-to-close",
-  "state": "open",
   "number": 60,
-  "headRefOid": "678d476e6c6f07463e74da6beae37e52c6b48e13"
+  "state": "merged",
+  "headRefOid": "678d476e6c6f07463e74da6beae37e52c6b48e13",
+  "mergedSha": "7e78e4fbdebbc38df069da8551786cc1a187d86e"
 }
