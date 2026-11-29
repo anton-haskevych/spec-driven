@@ -28,7 +28,11 @@
     {
       "id": "1.3",
       "text": "`resolve-docs --push`: refuses anything outside spec docs, conflict markers or MERGE_HEAD; `leasePush` to the default branch, lost lease → next round; removes the tree and temp branch; the branch catches up (snapshot merged back, pushed); real-git cases incl. a code edit refused",
-      "done": false
+      "done": true,
+      "evidence": "3265b2871a2298f59053cc7a0371df207cdb500a on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:14:50.623Z",
+      "doneBy": "d237188d-a4cb-4bc8-82ec-142c0d501bea",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "1.4",
