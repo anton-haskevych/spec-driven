@@ -35,7 +35,7 @@ export function recallResponse(payload: unknown, fallbackDir: string, memory: Re
 }
 
 export function sessionMemory(sessionId: string): RecallMemory {
-  const file = sessionStateFile("recall", sessionId, undefined, "txt");
+  const file = sessionStateFile("recall", sessionId, { ext: "txt" });
   const shown = new Set(readLines(file));
   return {
     seen: (name) => shown.has(name),

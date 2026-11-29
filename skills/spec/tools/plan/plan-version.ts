@@ -31,7 +31,7 @@ export function planMemoryFor(env: Env, dir = tmpdir()): PlanMemory | undefined 
 
 // Each change re-reads the file, so the hook's process and a command's don't drop each other's lines.
 export function sessionPlanMemory(sessionId: string, dir = tmpdir()): PlanMemory {
-  const file = sessionStateFile("plan", sessionId, dir);
+  const file = sessionStateFile("plan", sessionId, { dir });
   const change = (edit: (stored: Stored) => Stored) => writeAtomically(file, JSON.stringify(edit(readStored(file))));
   return {
     specs: () => Object.keys(readStored(file).specs),

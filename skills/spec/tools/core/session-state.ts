@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // In tmpdir: it goes at reboot, and nothing lands in the git common dir.
-export function sessionStateFile(kind: string, sessionId: string, dir = tmpdir(), ext = "json"): string {
+export interface StateFileOptions {
+  dir?: string;
+  ext?: string;
+}
+
+export function sessionStateFile(kind: string, sessionId: string, { dir = tmpdir(), ext = "json" }: StateFileOptions = {}): string {
   return join(dir, `spec-driven-${kind}-${sessionId.replace(/[^\w-]/g, "")}.${ext}`);
 }
 
