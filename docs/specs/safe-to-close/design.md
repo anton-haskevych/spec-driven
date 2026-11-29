@@ -142,6 +142,7 @@ own token usage" goes.
 | Refusal rule | One SKILL.md section *Send to origin*; refusal lines name `resolve-docs` | Edit six copies; prose matches wording | Commit a0818ec precedent; a named command can't silently stop matching |
 | Verdict | New `spec.ts close-check <spec>`, scoped to the spec, rendering the sentence | Generalise crew close-out; whole-tree facts | Close-out is crew-shaped; the main checkout is shared (review 2026-11-28, ledger `decision-close-scoped-to-session`) |
 | Facts reuse | `pendingSpecDocs` (snapshot base), `laneTreeFacts`, `prView` with a lookup state | A two-dot docs diff, crew `laneFacts`, `mainAhead` | The fact must agree with the tool that clears it |
+| A fact close-check can't read | Blocks (`Not yet: I can't read …`); a fault-injection test fails each read in turn | Read as "nothing there", as `commitsOnNoRemote` did | A tool whose job is "Yes, you can close" must never say it because a read failed (council 2026-11-28) |
 | No PR mid-group | Safe (`Unopened:`) | Blocker "opening it" (first draft) | PRs open when the group is ready; blocking would open them early or teach Anton to ignore the sentence |
 | Close words | One sentence, four forms, printed by close-check | A checklist (today, when asked); each mode phrasing it | Anton, 2026-11-28: "I don't really care about the checklist … 'Yes, you can close'" |
 | Reconcile | A written step in handoff *Reflect* for facts this session changed | A cross-file content check | No such check exists or is cheap (wave 2); review owns wider drift |
@@ -163,8 +164,10 @@ own token usage" goes.
 - **Lane in spec-branch mode:** "headed to main" means merged back into `feat/<spec>`. close-check uses
   `laneTreeFacts` (`trees/lane-facts.ts`): merged into the spec branch, and only spec docs beyond it. `merge-back --push`
   saves the lane again after publishing, so its snapshot merge isn't left local.
-- **A squash-merged branch** whose remote branch was deleted: a merged PR with `headRefOid == HEAD` is safe, and wins
-  over the "commits no remote has" count. Commits after the merge block; so does a closed PR.
+- **A squash-merged branch** whose remote branch was deleted: the merged PR's head counts as on the remote, so its
+  commits are pushed and its docs (same content as main) aren't pending; it is safe with no special rule (ledger
+  `decision-merged-pr-head-counts-as-on-remote`). Code commits after the merge block; so does a closed PR, and a PR
+  whose base isn't the default branch.
 - **`gh` fails** (not logged in, network): its own blocker, never read as "no PR".
 - **Code commits on main:** never pushed by the tools; `Blocked:` names them and asks.
 - **Detached HEAD:** close-check and resolve-docs refuse up front.

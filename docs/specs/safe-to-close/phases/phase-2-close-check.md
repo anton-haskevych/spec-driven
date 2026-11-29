@@ -8,14 +8,14 @@
 **Outcome:** Every session ends with "…all my work is on the remote. Yes, you can close." or the one thing still blocking, so Anton never has to ask · medium: one read-only command plus a line in each mode · risk: a false "safe" — the verdict reads git and GitHub after a fetch, never the agent's memory.
 
 **Files to touch:**
-- `skills/spec/tools/publish/close-check.ts` (new, pure), `commands/close-check.ts` (new, gathers), `spec.ts`
-- `workspaces/changes.ts` (+ `localTreeFacts`, export `commitsOnNoRemote`), `publish/snapshot.ts` (+ `pendingSpecDocs`), `trees/lane-facts.ts` (reused as is)
+- `skills/spec/tools/close/verdict.ts` (new, pure), `close/sentence.ts` (new), `close/gather.ts` (new), `commands/close-check.ts` (new, parse + print), `spec.ts`
+- `workspaces/changes.ts` (+ `uncommittedPaths`, `commitsNotOn`, `ownCommitPaths`; `commitsOnNoRemote` typed and exported), `publish/snapshot.ts` (+ `pendingSpecDocs`), `trees/lane-facts.ts` (onto `ownCommitPaths`), `pr/gh.ts` (+ `prLookup`, `baseRefName`)
 - `skills/spec/SKILL.md` (*Reports*, *Send to origin*), `handoff.md` §3–§4, `review.md`, `update.md` §9, `babysit.md` final report
-- tests: `publish-close-check.test.ts` (new, pure), `tree-work.git.test.ts` (argv), `commands-table.test.ts`, `skill-wiring.test.ts`
+- tests: `close-verdict.test.ts` (new, pure), `close-gather.test.ts` (new, argv + fault injection), `tree-work.git.test.ts`, `snapshot.git.test.ts`, `commands-table.test.ts`, `skill-wiring.test.ts`
 
 ## Implementation guidance
 
-technical.md → *`spec.ts close-check`*; design.md → *The close sentence*; ledger `decision-close-scoped-to-session`. Every fact must agree with the tool that clears it: docs not on main come from `pendingSpecDocs` (publish-docs' own base), not a two-dot diff; lanes from `laneTreeFacts`, not crew's `laneFacts`. No `mainAhead`: in a feature tree it blames another session's main.
+technical.md → *`spec.ts close-check`*; design.md → *The close sentence*; ledger `decision-close-scoped-to-session`. The plan as preflight and the council amended it is in `research/phase-2/2026-11-28-2.1-{preflight,council-plan}.md`. Every fact must agree with the tool that clears it: docs not on main come from `pendingSpecDocs` (publish-docs' own base), not a two-dot diff; lanes from `laneTreeFacts`, not crew's `laneFacts`. No `mainAhead`: in a feature tree it blames another session's main.
 
 Scope: only this spec's folder (and an `--also` backlog file) blocks on uncommitted docs. Other specs' docs and the main checkout's uncommitted code go on the `Also here:` line. Compute every fact, then rank: a merged PR at `headRefOid == HEAD` is safe even when the remote branch is gone; `prLookup: failed` blocks on its own.
 
