@@ -1,15 +1,34 @@
 ---
 created: 2026-11-28T19:21:26-08:00
-updated: 2026-11-28T19:21:26-08:00
-status: prep
+updated: 2026-11-28T19:41:36-08:00
+status: draft
 area: [sub-commands, hooks, tools]
 domain: [spec-workflow]
 scope: [improvement]
 priority: p1
+related:
+  - spec-loop-automation: built publish-docs, push and settings, which this spec extends; its ledger decision-no-context-nudge is reversed here
 ---
 
-# Safe to Close Spec — prep stage
+# Safe to Close Spec
 
-Reconnaissance in progress. See `product-brief.md` for the business intent and
-`research/` for verified codebase findings. `/spec create safe-to-close` writes the spec
-body once recon is locked, and finalizes this metadata.
+## Files
+
+| File | Purpose |
+|------|---------|
+| `product-brief.md` | Business intent from prep |
+| `design.md` | The close sentence, the flows, decisions |
+| `technical.md` | Commands, hooks, contracts, file tree |
+| `progress.md` | Thin index of phases (checkboxes + pointers) |
+| `pr-opening.md` | PR-readiness gate — spec state + pre-PR checks (not a phase) |
+| `code-map.md` | Load-bearing files inventory |
+| `phases/` | Per-phase detail — one entry per phase |
+| `ledger/INDEX.md` | Forward-propagating learnings — scan here first |
+| `in-flight/` | Ephemeral pending state, one file per phase (on-demand) |
+| `reviews/` | Collegium review snapshots (on-demand) |
+| `research/` | Prep recon waves (2 implementation, 1 craft) |
+
+## Relationship to code
+
+This spec is a *design document*, not a live mirror. For ground truth see `skills/spec/SKILL.md` (*Tools*, *Session
+lifecycle*), `skills/spec/handoff.md`, `skills/spec/tools/publish/` and `skills/spec/tools/hooks/`.
