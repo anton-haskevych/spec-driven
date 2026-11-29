@@ -17,7 +17,11 @@
     {
       "id": "2.2",
       "text": "`uncommittedPaths` (one status call, no pathspec; `treeWork` built from it), `commitsOnNoRemote` exported as a typed Result, `commitsNotOn` and `ownCommitPaths` (laneTreeFacts uses it) in `workspaces/changes.ts`; `pendingSpecDocs` in `snapshot.ts` drops files whose content equals main (`buildSnapshot` calls it); tests",
-      "done": false
+      "done": true,
+      "evidence": "657e51d2e6ca256f00abcfe7f4f87a19da16d946 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:31:51.766Z",
+      "doneBy": "17e648d7-414b-4348-8d47-b3d89b1ba192",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "2.3",
