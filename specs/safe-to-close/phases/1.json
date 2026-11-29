@@ -46,7 +46,11 @@
     {
       "id": "1.5",
       "text": "SKILL.md *Send to origin* (commit this spec's folder only, send, follow the command a refusal names, up to 3 rounds, then close-check); handoff, review, prep, create, execute reference it; old refusal copies gone; wiring pins",
-      "done": false
+      "done": true,
+      "evidence": "63edd4c0b8772b94f7ab329fbaffe74aa10f5745 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:18:20.888Z",
+      "doneBy": "d237188d-a4cb-4bc8-82ec-142c0d501bea",
+      "doneIn": "safe-to-close-pr-a"
     }
   ]
 }
