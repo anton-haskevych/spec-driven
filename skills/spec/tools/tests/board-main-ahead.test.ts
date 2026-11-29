@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { buildBoard } from "../board/lanes";
 import { MAIN_AHEAD_MINUTES, mainAhead, mainAheadRows } from "../board/main-ahead";
 import { renderBoard } from "../board/render";
-import type { Git } from "../core/git";
+import { gitAt, type Git } from "../core/git";
 import type { RunResult } from "../core/run";
 import { needRows, type NeedOwners } from "../page/needs";
 import { boardInputs, NOW } from "./board-factories";
+import { strictRunner } from "./stub-runner";
 
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
 const ahead = (minutes: number) => ({ branch: "main", commits: 4, since: minutesAgo(minutes) });
@@ -31,7 +32,16 @@ describe("mainAhead", () => {
   test("counts the local default branch's commits past origin's tip, oldest commit's date as since", () => {
     const git = gitAnswering("2026-10-01T19:00:00Z\n2026-10-01T18:00:00Z\n");
     expect(mainAhead(git, BASE)).toEqual({ branch: "main", commits: 2, since: "2026-10-01T18:00:00Z" });
-    expect(git.asked).toEqual([["log", "--format=%cI", "abc123..refs/heads/main"]]);
+    expect(git.asked).toEqual([["log", "--format=%cI", "abc123..refs/heads/main"], ["merge-base", "--is-ancestor", "abc123", "refs/heads/main"]]);
+  });
+
+  test("origin moved and changed the same lines: a conflict, which a push can't clear", () => {
+    const runner = strictRunner([
+      [["git", "log", "--format=%cI", "abc123..refs/heads/main"], { stdout: "2026-10-01T18:00:00Z\n" }],
+      [["git", "merge-base", "--is-ancestor", "abc123", "refs/heads/main"], { code: 1 }],
+      [["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", "abc123", "refs/heads/main"], { code: 1, stdout: "t\0docs/specs/a/design.md\0\0" }],
+    ]);
+    expect(mainAhead(gitAt("/repo", runner), BASE)).toEqual({ branch: "main", commits: 1, since: "2026-10-01T18:00:00Z", conflict: true });
   });
 
   test("nothing ahead, or no local default branch, is no value", () => {
@@ -55,7 +65,9 @@ test("the board puts it first under needs you, in words", () => {
   const board = buildBoard(boardInputs([], { mainAhead: ahead(180) }), NOW);
   expect(board.lanes.needsYou[0]).toMatchObject({ kind: "main-ahead", commits: 4 });
   expect(renderBoard(board)).toContain("main has 4 commits not on origin");
-  expect(renderBoard(board)).toContain("since 3h ago → push them (spec.ts push, in the main checkout)");
+  expect(renderBoard(board)).toContain("since 3h ago → push them: spec.ts push, in the main checkout");
+  const conflicted = buildBoard(boardInputs([], { mainAhead: { ...ahead(180), conflict: true } }), NOW);
+  expect(renderBoard(conflicted)).toContain("→ origin changed the same lines: spec.ts resolve-docs, in the main checkout");
 });
 
 test("the page ranks it above questions and PRs, as everyone's row", () => {

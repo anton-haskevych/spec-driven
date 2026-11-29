@@ -1,4 +1,5 @@
 import type { Git } from "../core/git";
+import { mergeTree } from "../core/merge-tree";
 import type { AttentionRow } from "./model";
 import type { BaseRef, BoardInputs } from "./inputs";
 
@@ -11,6 +12,7 @@ export interface MainAhead {
   branch: string;
   commits: number;
   since: string;
+  conflict?: boolean;
 }
 
 export type MainAheadRow = Extract<AttentionRow, { kind: "main-ahead" }>;
@@ -20,7 +22,15 @@ export function mainAhead(git: Git, base: Pick<BaseRef, "branch" | "sha">): Main
   const log = git.out(["log", "--format=%cI", `${base.sha}..refs/heads/${base.branch}`]);
   if (!log.ok || !log.value) return undefined;
   const dates = log.value.split("\n").toSorted();
-  return { branch: base.branch, commits: dates.length, since: dates[0] ?? "" };
+  const conflict = conflictsWithOrigin(git, base);
+  return { branch: base.branch, commits: dates.length, since: dates[0] ?? "", ...(conflict ? { conflict } : {}) };
+}
+
+// Only when origin moved too: a branch merely ahead of origin pushes as is.
+function conflictsWithOrigin(git: Git, base: Pick<BaseRef, "branch" | "sha">): boolean {
+  const local = `refs/heads/${base.branch}`;
+  if (git.run(["merge-base", "--is-ancestor", base.sha, local]).code === 0) return false;
+  return mergeTree(git, base.sha, local).kind === "conflict";
 }
 
 export function mainAheadRows(inputs: Pick<BoardInputs, "mainAhead">, now: Date): MainAheadRow[] {

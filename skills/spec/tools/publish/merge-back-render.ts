@@ -28,7 +28,8 @@ export function lanePushLines(lane: LaneRef, pushed: LanePush): string[] {
   const { docs } = pushed;
   if (!docs) return [landed];
   if (!docs.ok) return [landed, docsRefusal(spec, docs.reason)];
-  return [`${landed} · ${docs.value.kind === "published" ? `docs published to ${defaultBranch}` : "no new spec docs"}`];
+  const line = `${landed} · ${docs.value.kind === "published" ? `docs published to ${defaultBranch}` : "no new spec docs"}`;
+  return pushed.unsaved ? [line, `merge-back: ${branch} not saved after the publish (${pushed.unsaved}); the next merge-back ${spec} --push carries it`] : [line];
 }
 
 // A lane can't use resolve-docs: main reaches it through merge-back, which brings the conflict here to resolve.

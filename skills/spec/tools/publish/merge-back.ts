@@ -20,7 +20,7 @@ export type LaneMerge =
 export type LanePush =
   | { kind: "refused"; reason: string }
   | { kind: "moved" }
-  | { kind: "pushed"; commits: number; docs?: Result<Published> };
+  | { kind: "pushed"; commits: number; docs?: Result<Published>; unsaved?: string };
 
 // The spec branch first, then main: main reaches the spec branch only through a lane, gated in its tree
 // (ledger: decision-main-reaches-the-spec-branch-through-lanes).
@@ -57,7 +57,16 @@ export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Publish
     if (landed.kind === "refused") return { kind: "moved" };
     if (landed.kind === "offline") return { kind: "refused", reason: `pushing to ${lane.specBranch} failed (${landed.reason})` };
   }
-  return { kind: "pushed", commits, ...(publish ? { docs: publish() } : {}) };
+  if (!publish) return { kind: "pushed", commits };
+  const docs = publish();
+  if (!docs.ok || docs.value.kind !== "published") return { kind: "pushed", commits, docs };
+  return { kind: "pushed", commits, docs, ...savedAgain(git, lane) };
+}
+
+// Publishing merged the snapshot back here: without a second save that merge exists on this machine only.
+function savedAgain(git: Git, lane: LaneRef): { unsaved?: string } {
+  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, SAVE);
+  return saved.kind === "pushed" ? {} : { unsaved: saved.reason };
 }
 
 // How many commits came in, or why none did.

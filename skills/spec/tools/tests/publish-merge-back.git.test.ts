@@ -98,6 +98,20 @@ describe("merge-back (real git)", () => {
     });
     expect(onOrigin("feat/docs")).toBe(head);
   });
+
+  test("a publish that merged its snapshot back here is saved to the lane's own name again", () => {
+    const lane = laneFor("resave");
+    repo.write("docs/b.txt", "b\n");
+    repo.commitAll("phase work");
+    const published = { kind: "published" as const, sha: "m", main: "m", snapshot: "s", files: [], deleted: [], snapshotMerged: { ok: true as const, value: undefined } };
+    const publish = () => {
+      repo.commitAll("merge the snapshot back");
+      return { ok: true as const, value: published };
+    };
+
+    expect(pushLane(git(), lane, publish)).toMatchObject({ kind: "pushed", commits: 1 });
+    expect(onOrigin("feat/resave-pr-a")).toBe(repo.git("rev-parse", "HEAD"));
+  });
 });
 
 function beforeLease(git: Git, race: () => void): Git {
