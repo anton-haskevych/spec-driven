@@ -17,7 +17,7 @@
     },
     {
       "id": "4.2",
-      "text": "doctor `checkLedgerIndex` warns when an entry's `superseded-by:` (not none/null/-) and its INDEX row disagree; `ledger-scope.ts` unchanged; tests incl. a `none` entry",
+      "text": "doctor `checkSupersededRows` warns when an entry's `superseded-by:` (not none/null/-) and its INDEX row disagree; the row's superseded flag lives on `IndexRow` so the pack filter and the doctor read one predicate (filter behaviour unchanged); tests incl. a `none` entry",
       "done": false
     },
     {
