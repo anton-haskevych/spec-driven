@@ -1,0 +1,90 @@
+import { realpathSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import { gitAt, type Git } from "../core/git";
+import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { resolveSpec } from "../core/spec-folders";
+import { gatherCloseFacts, type CloseScope } from "../close/gather";
+import { docOwner, splitUncommitted } from "../close/paths";
+import { closeLine, closeSentence } from "../close/sentence";
+import { closeVerdict, type CloseFacts } from "../close/verdict";
+import { readPlans } from "../plan/read-plans";
+import { loadSettings } from "../playbook/settings";
+import { ghClient } from "../pr/gh";
+import { specLayout } from "../pr/groups";
+import { laneBranches } from "../trees/prune-rules";
+import { NO_DEFAULT_BRANCH } from "./push";
+
+export const CLOSE_CHECK_USAGE = "close-check <spec-name> [--json] [--also <path>]…";
+
+interface CloseRequest {
+  spec: string;
+  json: boolean;
+  also: string[];
+}
+
+export function closeCheckReport(projectDir: string, args: readonly string[], runner: Runner = systemRunner, now = new Date()): string {
+  const request = parseRequest(args);
+  if (typeof request === "string") return request;
+  const git = gitAt(projectDir, runner);
+  const scope = closeScope(projectDir, git, runner, request, now);
+  if (typeof scope === "string") return `close-check: ${scope}`;
+  const facts = gatherCloseFacts({ git, gh: ghClient(projectDir, runner) }, scope);
+  const verdict = closeVerdict(facts);
+  const also = alsoHere(facts);
+  if (request.json) return JSON.stringify({ verdict, sentence: closeSentence(verdict), ...(also ? { alsoHere: also } : {}) });
+  return [...(also ? [also] : []), closeLine(verdict), closeSentence(verdict)].join("\n");
+}
+
+function closeScope(projectDir: string, git: Git, runner: Runner, request: CloseRequest, now: Date): CloseScope | string {
+  const folder = resolveSpec(projectDir, request.spec);
+  if (typeof folder === "string") return folder;
+  const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
+  if (!branch.ok || !branch.value) return "detached HEAD — check out a branch first";
+  const main = defaultBranch(projectDir, runner);
+  if (!main) return NO_DEFAULT_BRANCH;
+  const top = git.out(["rev-parse", "--show-toplevel"]);
+  if (!top.ok) return top.reason;
+
+  const plans = readPlans(git, { fetch: false, now });
+  const layout = specLayout(plans.state(folder), plans.joined(folder.name)?.spec.specBranch);
+  const lane = laneBranches(new Map([[folder.name, layout]]), plans.prs).get(branch.value);
+  const root = realpathSync(top.value);
+  return {
+    spec: folder.name,
+    specDir: `${relative(root, realpathSync(folder.dir))}/`,
+    // Not realpath: an --also path may be a deleted backlog file.
+    also: request.also.map((path) => relative(root, resolve(realpathSync(projectDir), path))),
+    branch: branch.value,
+    defaultBranch: main,
+    docs: loadSettings(projectDir).docs,
+    layout,
+    ...(lane ? { lane } : {}),
+  };
+}
+
+function alsoHere(facts: CloseFacts): string | undefined {
+  if (!facts.uncommitted.ok) return undefined;
+  const { otherDocs, code } = splitUncommitted(facts.uncommitted.value, facts.specDir, facts.also);
+  const owners = [...new Set(otherDocs.map(docOwner))];
+  const parts = [
+    ...(owners.length > 0 ? [`uncommitted docs of ${owners.join(", ")}`] : []),
+    ...(facts.place === "main" && code.length > 0 ? [`${code.length} uncommitted code ${code.length === 1 ? "file" : "files"} in the main checkout`] : []),
+  ];
+  return parts.length > 0 ? `Also here: ${parts.join(" · ")} (not this session's to send)` : undefined;
+}
+
+function parseRequest(args: readonly string[]): CloseRequest | string {
+  try {
+    const { values, positionals } = parseArgs({
+      args: [...args],
+      options: { json: { type: "boolean" }, also: { type: "string", multiple: true } },
+      allowPositionals: true,
+      strict: true,
+    });
+    const [spec, ...extra] = positionals;
+    return spec === undefined || extra.length > 0 ? `usage: ${CLOSE_CHECK_USAGE}` : { spec, json: values.json === true, also: values.also ?? [] };
+  } catch {
+    return `usage: ${CLOSE_CHECK_USAGE}`;
+  }
+}

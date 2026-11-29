@@ -50,6 +50,7 @@ describe("planLessonAdd", () => {
       file: "docs/specs/_ledger/gotcha-retries-double-charge.md",
       tail: "— [general] — Retries double-charge cards",
       line: "- `docs/specs/_ledger/gotcha-retries-double-charge.md` — [general] — Retries double-charge cards",
+      superseded: false,
     });
     expect(projectLedgerIssues(tree.root)).toEqual([]);
   });

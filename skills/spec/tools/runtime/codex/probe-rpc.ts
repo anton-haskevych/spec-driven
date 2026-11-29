@@ -1,6 +1,6 @@
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
-import { parseJson } from "../../pr/gh-records";
+import { parseJson } from "../../core/json";
 
 export interface ProbeRpc {
   request(method: string, params: Record<string, unknown>): Promise<Result<unknown>>;

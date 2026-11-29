@@ -5,7 +5,7 @@ import { isRecord, numberField, stringField } from "../../../../core/frontmatter
 import type { Result } from "../../../../core/result";
 import { defaultBranch, runAll, type AsyncRunner } from "../../../../core/run";
 import { GH_TIMEOUT_MS } from "../../../../pr/gh-lists";
-import { parseJson } from "../../../../pr/gh-records";
+import { parseJson } from "../../../../core/json";
 import { originTip, pinDefault } from "../../../../publish/snapshot";
 import { loadLiveSessions, type LiveSession } from "../../../../sessions/live";
 import { ownSessionId } from "../../../../sessions/own";

@@ -1,4 +1,5 @@
 import type { Git } from "../core/git";
+import { conflictedPaths } from "../core/git-status";
 import { leasePush, NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { Published } from "./publish";
@@ -19,7 +20,7 @@ export type LaneMerge =
 export type LanePush =
   | { kind: "refused"; reason: string }
   | { kind: "moved" }
-  | { kind: "pushed"; commits: number; docs?: Result<Published> };
+  | { kind: "pushed"; commits: number; docs?: Result<Published>; unsaved?: string };
 
 // The spec branch first, then main: main reaches the spec branch only through a lane, gated in its tree
 // (ledger: decision-main-reaches-the-spec-branch-through-lanes).
@@ -56,7 +57,25 @@ export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Publish
     if (landed.kind === "refused") return { kind: "moved" };
     if (landed.kind === "offline") return { kind: "refused", reason: `pushing to ${lane.specBranch} failed (${landed.reason})` };
   }
-  return { kind: "pushed", commits, ...(publish ? { docs: publish() } : {}) };
+  if (!publish) return { kind: "pushed", commits };
+  const landedHead = git.out(["rev-parse", "HEAD"]);
+  const docs = publish();
+  if (!docs.ok || docs.value.kind !== "published") return { kind: "pushed", commits, docs };
+  if (!landedHead.ok) return { kind: "pushed", commits, docs, unsaved: landedHead.reason };
+  return { kind: "pushed", commits, docs, ...savedAgain(git, lane, landedHead.value) };
+}
+
+// Publishing merged the snapshot back here: without a second save that merge exists on this machine only. It goes
+// onto the spec branch too, because close-check and prune count a lane merged back only while origin/<lane> is
+// inside origin/feat/<spec>. The lease is the head this call just landed there.
+function savedAgain(git: Git, lane: LaneRef, landedHead: string): { unsaved?: string } {
+  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, SAVE);
+  if (saved.kind !== "pushed") return { unsaved: saved.reason };
+  if (count(git, `${landedHead}..HEAD`) === 0) return {};
+  const ref = `refs/heads/${lane.specBranch}`;
+  const landed = leasePush(git, ref, landedHead, `HEAD:${ref}`);
+  if (landed.kind === "refused") return { unsaved: `${lane.specBranch} moved` };
+  return landed.kind === "offline" ? { unsaved: `pushing to ${lane.specBranch} failed (${landed.reason})` } : {};
 }
 
 // How many commits came in, or why none did.
@@ -76,11 +95,6 @@ function notReady(git: Git): string | undefined {
   const status = git.out(["status", "--porcelain", "-z", "--untracked-files=no"]);
   if (status.ok && status.value !== "") return "uncommitted changes here; commit them first";
   return undefined;
-}
-
-function conflictedPaths(git: Git): string[] {
-  const listed = git.out(["diff", "--name-only", "-z", "--diff-filter=U"]);
-  return listed.ok ? listed.value.split("\0").filter(Boolean) : [];
 }
 
 function count(git: Git, range: string): number {

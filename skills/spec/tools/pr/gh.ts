@@ -1,7 +1,8 @@
 import { firstLine } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import { parseJson, toCommitRuns, toJobs, toPrView, toRunDetail, toWorkflowId, toWorkflowRuns } from "./gh-records";
+import { parseJson } from "../core/json";
+import { toCommitRuns, toJobs, toPrView, toRunDetail, toWorkflowId, toWorkflowRuns } from "./gh-records";
 import type { CommitRun, Job, PrView, RunDetail, WorkflowRun } from "./checks/types";
 
 
@@ -16,7 +17,7 @@ export interface GhClient {
 }
 
 export const GH_CALL_BUDGET = 30;
-export const PR_FIELDS = "number,state,isDraft,mergeable,mergeStateStatus,headRefOid,headRefName,url,mergeCommit,statusCheckRollup";
+export const PR_FIELDS = "number,state,isDraft,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,url,mergeCommit,statusCheckRollup";
 const RUN_FIELDS = "databaseId,conclusion,createdAt";
 const RUN_DETAIL_FIELDS = "status,conclusion,attempt,jobs";
 const COMMIT_RUN_FIELDS = "databaseId,status,conclusion";
@@ -52,3 +53,14 @@ export function ghClient(cwd: string, runner: Runner, budget = GH_CALL_BUDGET): 
   };
 }
 
+
+// gh says "no pull requests found" only when it asked GitHub and the branch has none; anything else is a failure.
+const NO_PULL_REQUESTS = /^no pull requests found/;
+
+export type PrLookup = { kind: "found"; view: PrView } | { kind: "none" } | { kind: "failed"; reason: string };
+
+export function prLookup(gh: GhClient, branch: string): PrLookup {
+  const view = gh.prView(branch);
+  if (view.ok) return { kind: "found", view: view.value };
+  return NO_PULL_REQUESTS.test(view.reason) ? { kind: "none" } : { kind: "failed", reason: view.reason };
+}

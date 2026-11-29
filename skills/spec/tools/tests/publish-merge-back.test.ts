@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { LaneRef } from "../publish/merge-back";
 import { laneMergeLines, lanePushLines } from "../publish/merge-back-render";
+import { divergedOnMain } from "../publish/publish";
 
 const LANE: LaneRef = { spec: "x", branch: "feat/x-pr-b", specBranch: "feat/x", defaultBranch: "main" };
 const GATES = { perCommit: "per-commit", afterMergeMain: "after-merge-main" };
@@ -41,9 +42,16 @@ describe("lanePushLines", () => {
   });
 
   test("a docs refusal comes after the push line, which stands", () => {
-    expect(lanePushLines(LANE, { kind: "pushed", commits: 1, docs: { ok: false, reason: "diverged on main in a.md" } })).toEqual([
+    expect(lanePushLines(LANE, { kind: "pushed", commits: 1, docs: { ok: false, reason: "main moved twice while publishing" } })).toEqual([
       "Merged back: feat/x-pr-b → feat/x (+1)",
-      "merge-back: docs not published (diverged on main in a.md); the next merge-back x --push retries it",
+      "merge-back: docs not published (main moved twice while publishing); the next merge-back x --push retries it",
+    ]);
+  });
+
+  test("a docs conflict sends the lane back through merge-back, never resolve-docs", () => {
+    expect(lanePushLines(LANE, { kind: "pushed", commits: 1, docs: { ok: false, reason: divergedOnMain(["a.md"]) } })).toEqual([
+      "Merged back: feat/x-pr-b → feat/x (+1)",
+      "merge-back: docs not published (diverged on main in a.md) — run spec.ts merge-back x, resolve the conflict it shows, then merge-back x --push",
     ]);
   });
 

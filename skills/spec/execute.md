@@ -66,7 +66,7 @@ Apply the entry's [workflow capabilities](capabilities.md) before any automatic 
 - No PR, a draft, or a failed lookup (`gh` exits non-zero) → push now with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push`, and after every commit (§6 step 5). Pushes to a branch with no PR or a draft cost no CI.
 - An open, ready PR → push once, at the end of the chunk: every push restarts its CI.
 - Merged or closed → stop: that PR group is finished. Tell the user and don't commit here.
-- A failed push never stops the session: print its `push:` line and go on; the next push or the handoff carries the commits. Never `--no-verify`. Without Bun, `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"`.
+- A failed push never stops the session: print its `push:` line and go on; the handoff sends everything as SKILL.md → *Send to origin* says. Never `--no-verify`. Without Bun, `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"`.
 
 **Task phase?** If the picked phase has `code: false` (the execute pack says so under `Picked:`), skip to *Task phases* below; §1–§7 are for code.
 
@@ -150,9 +150,10 @@ Skip if the finding is just "this was tedious" or "I found the file." Ledger is 
 
 ## 8. Know when to stop — the stopping rule
 
-You cannot measure your own token usage, so don't try. Stop on signals you can actually see. At the **next clean boundary** (between units, after a green commit), end the session when any of these holds:
+Stop on signals you can actually see. At the **next clean boundary** (between units, after a green commit), end the session when any of these holds:
 
 - **Three chunks** have completed in this session.
+- **The context budget hook said so**: a line starting `spec-driven context:` (SKILL.md → *Session lifecycle*). At 500K finish the unit you're on; past 700K start no new unit, and if the current one is more than a few steps from green, put what's left in the hand-off note.
 - **The conversation has been compacted** — a summary of earlier turns is present, or details you worked with earlier are no longer in view. This should not happen in the normal flow (SKILL.md → *Session lifecycle*: one fresh session per chunk). If it does, the window is full and working on from a summary is how drift starts.
 - **The next chunk belongs to a different phase** than the Stage B context you loaded. A new phase deserves a fresh session with its own filtered ledger, not a stale one.
 - **A crew worker parked the phase** (*Crew worker*). Commit what's green and hand off now; the next session of this phase starts from the answer.

@@ -23,6 +23,8 @@ import { PUBLISH_DOCS_USAGE, publishDocsReport } from "./commands/publish-docs";
 import { PUSH_USAGE, pushReport } from "./commands/push";
 import { MERGE_BACK_USAGE, mergeBackReport } from "./commands/merge-back";
 import { SYNC_MAIN_USAGE, syncMainReport } from "./commands/sync-main";
+import { RESOLVE_DOCS_USAGE, resolveDocsReport } from "./commands/resolve-docs";
+import { CLOSE_CHECK_USAGE, closeCheckReport } from "./commands/close-check";
 import { READY_USAGE, readyCommand } from "./commands/ready";
 import { PLAN_USAGE, planCommand } from "./commands/plan";
 import { RECORD_USAGE, recordCommand } from "./commands/record";
@@ -66,7 +68,9 @@ export const COMMANDS: Record<string, Command> = {
   push: { usage: PUSH_USAGE, run: (dir, args) => pushReport(dir, args) },
   "publish-docs": { usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
   "sync-main": { usage: SYNC_MAIN_USAGE, run: (dir, args) => syncMainReport(dir, args) },
+  "resolve-docs": { usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
+  "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckReport(dir, args) },
   claim: { usage: CLAIM_USAGE, run: (dir, args) => claimCommand(dir, args) },
   crew: { usage: CREW_USAGE, run: (dir, args) => crewCommand(dir, args) },
   focus: { usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },

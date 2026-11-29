@@ -14,10 +14,14 @@ export interface Workspace {
 
 const BRANCH_REF_PREFIX = "refs/heads/";
 
+// resolve-docs' throwaway trees: nobody works in them, so no scan, placement, prune or board sees them.
+export const RESOLVE_DOCS_BRANCH_PREFIX = "spec-driven/resolve-docs-";
+
 export function loadWorkspaces(git: Git): Result<Workspace[]> {
   const listed = git.run(["--no-optional-locks", "worktree", "list", "--porcelain"]);
   if (listed.code !== 0) return { ok: false, reason: `git worktree list failed: ${listed.stderr.trim() || `exit ${listed.code}`}` };
-  return { ok: true, value: parseWorktreeList(listed.stdout).map((workspace) => ({ ...workspace, path: canonicalPath(workspace.path) })) };
+  const workspaces = parseWorktreeList(listed.stdout).filter((workspace) => !workspace.branch?.startsWith(RESOLVE_DOCS_BRANCH_PREFIX));
+  return { ok: true, value: workspaces.map((workspace) => ({ ...workspace, path: canonicalPath(workspace.path) })) };
 }
 
 // Session cwds and claims hold resolved paths (macOS: /private/var, not /var); compare like with like.

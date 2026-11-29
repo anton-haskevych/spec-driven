@@ -42,16 +42,37 @@ export function specDocChanges(nameStatusZ: string): SpecDocChanges {
   return changes;
 }
 
-export function buildSnapshot(git: Git, request: SnapshotRequest): Result<Snapshot> {
-  const base = snapshotBase(git, request.main);
+export interface PendingSpecDocs extends SpecDocChanges {
+  base: string;
+}
+
+// The one definition of "this branch's spec docs not on main": committed since the snapshot base, and not
+// already holding main's content (after a squash merge main has them all).
+export function pendingSpecDocs(git: Git, main: string): Result<PendingSpecDocs> {
+  const base = snapshotBase(git, main);
   if (!base.ok) return base;
   const diff = git.run(["diff", "--name-status", "--no-renames", "-z", base.value, "HEAD"]);
   if (diff.code !== 0) return { ok: false, reason: `git diff failed: ${gitFailureReason(diff.stderr)}` };
-
   const { publish, deleted } = specDocChanges(diff.stdout);
+  const differing = differFromMain(git, main, publish);
+  return differing.ok ? { ok: true, value: { base: base.value, publish: differing.value, deleted } } : differing;
+}
+
+export function buildSnapshot(git: Git, request: SnapshotRequest): Result<Snapshot> {
+  const pending = pendingSpecDocs(git, request.main);
+  if (!pending.ok) return pending;
+  const { base, publish, deleted } = pending.value;
   if (publish.length === 0) return { ok: true, value: { kind: "nothing", deleted } };
-  const commit = snapshotCommit(git, base.value, publish, request.spec);
-  return commit.ok ? { ok: true, value: { kind: "built", commit: commit.value, base: base.value, files: publish, deleted } } : commit;
+  const commit = snapshotCommit(git, base, publish, request.spec);
+  return commit.ok ? { ok: true, value: { kind: "built", commit: commit.value, base, files: publish, deleted } } : commit;
+}
+
+function differFromMain(git: Git, main: string, paths: readonly string[]): Result<string[]> {
+  if (paths.length === 0) return { ok: true, value: [] };
+  const diff = git.run(["--literal-pathspecs", "diff", "--name-only", "-z", main, "HEAD", "--", ...paths]);
+  if (diff.code !== 0) return { ok: false, reason: `git diff failed: ${gitFailureReason(diff.stderr)}` };
+  const differing = new Set(diff.stdout.split("\0").filter(Boolean));
+  return { ok: true, value: paths.filter((path) => differing.has(path)) };
 }
 
 function snapshotBase(git: Git, main: string): Result<string> {

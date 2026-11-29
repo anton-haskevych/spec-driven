@@ -4,7 +4,7 @@ import type { Result } from "../../core/result";
 import type { RunResult, Runner } from "../../core/run";
 import type { MergeMethod } from "../../playbook/settings";
 import { GH_TIMEOUT_MS } from "../gh-lists";
-import { parseJson } from "../gh-records";
+import { parseJson } from "../../core/json";
 
 export interface NewPr {
   base: string;

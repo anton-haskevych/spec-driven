@@ -58,7 +58,7 @@
         },
         {
           "original": "../pr/gh-records",
-          "relocated": "../../../../pr/gh-records"
+          "relocated": "../../../../core/json"
         }
       ]
     },
@@ -171,7 +171,7 @@
         },
         {
           "original": "../pr/gh-records",
-          "relocated": "../../../../pr/gh-records"
+          "relocated": "../../../../core/json"
         },
         {
           "original": "../publish/snapshot",

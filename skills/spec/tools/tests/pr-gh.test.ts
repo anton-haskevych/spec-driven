@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { ghClient } from "../pr/gh";
+import { ghClient, prLookup } from "../pr/gh";
 import { prView } from "./pr-factories";
 import { sequencedRunner, stubRunner } from "./stub-runner";
 
@@ -60,6 +60,22 @@ describe("ghClient", () => {
   test("a gh failure comes back as the first stderr line", () => {
     const gh = ghClient("/repo", stubRunner([[["gh", "pr", "view"], { code: 1, stderr: 'no pull requests found for branch "x"\nmore' }]]));
     expect(gh.prView()).toEqual({ ok: false, reason: 'no pull requests found for branch "x"' });
+  });
+
+  test("prLookup tells a branch with no PR from a gh that failed", () => {
+    const answering = (reply: object) => ghClient("/repo", stubRunner([[["gh", "pr", "view", "feat/x"], reply]]));
+    expect(prLookup(answering({ stdout: PR_VIEW }), "feat/x")).toEqual({ kind: "found", view: UNKNOWN });
+    expect(prLookup(answering({ code: 1, stderr: 'no pull requests found for branch "feat/x"' }), "feat/x")).toEqual({ kind: "none" });
+    expect(prLookup(answering({ code: 4, stderr: "To get started with GitHub CLI, please run:  gh auth login" }), "feat/x")).toEqual({
+      kind: "failed",
+      reason: "To get started with GitHub CLI, please run:  gh auth login",
+    });
+  });
+
+  test("pr view asks for the base branch", () => {
+    const runner = stubRunner([[["gh", "pr", "view"], { stdout: JSON.stringify({ ...UNKNOWN, baseRefName: "main" }) }]]);
+    expect(ghClient("/repo", runner).prView("feat/x")).toMatchObject({ ok: true, value: { baseRefName: "main" } });
+    expect(runner.calls[0]?.at(-1)).toContain("baseRefName");
   });
 
   test("run lookups are fetched once", () => {

@@ -9,7 +9,7 @@ import { defaultBranch, runAll, type AsyncRunner } from "../core/run";
 import { loadMainline } from "../mainline/load";
 import { GH_TIMEOUT_MS } from "../pr/gh-lists";
 import { specLayout } from "../pr/groups";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 import { originTip, pinDefault } from "../publish/snapshot";
 import { loadLiveSessions, type LiveSession } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
@@ -104,7 +104,7 @@ async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: str
   });
 }
 
-function placementRoot(git: Git, home: string): string | undefined {
+export function placementRoot(git: Git, home: string): string | undefined {
   const commonDir = gitCommonDir(git);
   if (!commonDir.ok) return undefined;
   return canonicalPath(recordedTreeRoot(commonDir.value, home) ?? join(home, "claude-worktrees", repoName(commonDir.value)));

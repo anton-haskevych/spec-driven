@@ -1,6 +1,6 @@
 import type { Result } from "../core/result";
 import type { AsyncRunner, RunResult } from "../core/run";
-import { parseJson } from "./gh-records";
+import { parseJson } from "../core/json";
 
 export const GH_TIMEOUT_MS = 10_000;
 const PR_LIST_LIMIT = "100";

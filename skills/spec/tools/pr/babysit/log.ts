@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { readTextIfExists } from "../../core/files";
 import { stateDir, type Git } from "../../core/git";
 import { isRecord, stringField } from "../../core/frontmatter";
-import { parseJson } from "../gh-records";
+import { parseJson } from "../../core/json";
 
 const EVENT_KINDS = ["babysit-start", "opened", "ready", "waiting", "green", "red", "cancelled", "rerun", "none", "conflicting", "timeout", "note", "pushed", "merged", "closed", "stopped"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { findProjectDir, isSpecDocPath, resolveSpec, specRoots } from "../core/spec-folders";
+import { findProjectDir, gitRoot, isSpecDocPath, resolveSpec, specRoots } from "../core/spec-folders";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
@@ -97,6 +97,22 @@ describe("findProjectDir", () => {
     tree.write(".git/HEAD", "");
     tree.write("src/app.ts", "");
     expect(findProjectDir(`${tree.root}/src`)).toBe(`${tree.root}/src`);
+  });
+});
+
+describe("gitRoot", () => {
+  test("the nearest folder holding .git, a directory or a worktree's file", () => {
+    tree = createTree();
+    tree.write(".git/HEAD", "");
+    tree.write("tree/.git", "gitdir: /elsewhere\n");
+    tree.write("tree/docs/specs/alpha/CLAUDE.md", "");
+    tree.write("src/app.ts", "");
+    expect(gitRoot(`${tree.root}/tree/docs/specs/alpha`)).toBe(`${tree.root}/tree`);
+    expect(gitRoot(`${tree.root}/src`)).toBe(tree.root);
+  });
+
+  test("outside any repository there is no root, not a fallback to the start folder", () => {
+    expect(gitRoot("/work/app/docs/specs", () => false)).toBeUndefined();
   });
 });
 

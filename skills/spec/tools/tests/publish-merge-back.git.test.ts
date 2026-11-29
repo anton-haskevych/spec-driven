@@ -98,6 +98,42 @@ describe("merge-back (real git)", () => {
     });
     expect(onOrigin("feat/docs")).toBe(head);
   });
+
+  const published = { kind: "published" as const, sha: "m", main: "m", snapshot: "s", files: [], deleted: [], snapshotMerged: { ok: true as const, value: undefined } };
+
+  test("a publish that merged its snapshot back here is saved to the lane's own name and to the spec branch", () => {
+    const lane = laneFor("resave");
+    repo.write("docs/b.txt", "b\n");
+    repo.commitAll("phase work");
+    const publish = () => {
+      repo.write("docs/specs/resave/design.md", "snapshot\n");
+      repo.commitAll("merge the snapshot back");
+      return { ok: true as const, value: published };
+    };
+
+    const result = pushLane(git(), lane, publish);
+    expect(result).toMatchObject({ kind: "pushed", commits: 1 });
+    expect(result).not.toHaveProperty("unsaved");
+    const head = repo.git("rev-parse", "HEAD");
+    expect(onOrigin("feat/resave-pr-a")).toBe(head);
+    expect(onOrigin("feat/resave")).toBe(head);
+  });
+
+  test("a spec branch that moves before the snapshot merge lands keeps the lane saved and says the next --push carries it", () => {
+    const lane = laneFor("resave-race");
+    repo.write("docs/c.txt", "c\n");
+    repo.commitAll("phase work");
+    const publish = () => {
+      repo.write("docs/specs/resave-race/design.md", "snapshot\n");
+      repo.commitAll("merge the snapshot back");
+      landOn("feat/resave-race", "docs/other-lane.txt", "other\n");
+      return { ok: true as const, value: published };
+    };
+
+    const result = pushLane(git(), lane, publish);
+    expect(result).toMatchObject({ kind: "pushed", commits: 1, unsaved: "feat/resave-race moved" });
+    expect(onOrigin("feat/resave-race-pr-a")).toBe(repo.git("rev-parse", "HEAD"));
+  });
 });
 
 function beforeLease(git: Git, race: () => void): Git {

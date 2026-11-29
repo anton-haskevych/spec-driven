@@ -1,6 +1,6 @@
 import { isRecord } from "../core/frontmatter";
 import type { Result } from "../core/result";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 import type { ClaudeSource, SessionRef } from "../runtime/sessions";
 import type { SessionPhaseClaim } from "./snapshot-held";
 

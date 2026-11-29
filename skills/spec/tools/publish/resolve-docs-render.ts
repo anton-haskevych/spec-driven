@@ -1,0 +1,28 @@
+import { MAX_ROUNDS, type Resolution } from "./resolve-docs";
+
+const SHORT_SHA = 7;
+
+export function resolutionLines(resolution: Resolution): string[] {
+  switch (resolution.kind) {
+    case "conflict":
+      return [conflictLine(resolution)];
+    case "unfinished":
+    case "refused":
+      return [`resolve-docs: ${resolution.reason}`];
+    case "stuck":
+      return [`resolve-docs: still conflicting after ${MAX_ROUNDS} rounds in ${resolution.paths.join(", ")} — the tree is removed; stop and report Blocked:`];
+    case "pushed": {
+      const landed = `Resolved: docs on main (${resolution.sha.slice(0, SHORT_SHA)})`;
+      const { caughtUp } = resolution;
+      if (!caughtUp.ok) return [landed, `resolve-docs: this checkout didn't catch up: ${caughtUp.reason}`];
+      return [`${landed} · ${caughtUp.value.checkout} caught up`, ...caughtUp.value.lines];
+    }
+  }
+}
+
+function conflictLine({ tree, paths, round }: Extract<Resolution, { kind: "conflict" }>): string {
+  const of = `round ${round}/${MAX_ROUNDS}`;
+  const commit = `git -C ${tree} commit -a --no-edit`;
+  if (paths.length === 0) return `resolve-docs: merged onto origin's tip in ${tree} (${of}) — if it isn't committed yet, ${commit}; then spec.ts resolve-docs --push`;
+  return `resolve-docs: conflicts in ${paths.join(", ")} (${of}) — edit them there, not in this checkout (keep both sides' changes; for a single value take the newer), then ${commit}, then spec.ts resolve-docs --push`;
+}

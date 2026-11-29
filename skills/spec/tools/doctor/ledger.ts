@@ -1,4 +1,4 @@
-import { parseFrontmatter, stringField } from "../core/frontmatter";
+import { parseFrontmatter, stringField, type FrontmatterData } from "../core/frontmatter";
 import { parseIndexRows } from "../core/ledger-index";
 import { PROJECT_LEDGER_DIR } from "../lessons/project-ledger";
 import { error, warning, type Issue } from "./issue";
@@ -20,11 +20,37 @@ export function checkLedgerEntry(file: string, text: string, entryExists: EntryE
   );
   if (!stringField(parsed.data, "created")) issues.push(warning(file, "frontmatter has no created"));
 
-  const successor = stringField(parsed.data, "superseded-by");
-  if (successor && !NO_SUCCESSOR.has(successor) && !entryExists(successor) && !entryExists(`${successor}.md`)) {
+  const successor = successorIn(parsed.data);
+  if (successor && !entryExists(successor) && !entryExists(`${successor}.md`)) {
     issues.push(error(file, `superseded-by points at ${successor}, which does not exist`));
   }
   return issues;
+}
+
+export function liveSuccessor(entryText: string): string | undefined {
+  const parsed = parseFrontmatter(entryText);
+  return parsed.kind === "ok" ? successorIn(parsed.data) : undefined;
+}
+
+function successorIn(frontmatter: FrontmatterData): string | undefined {
+  const successor = stringField(frontmatter, "superseded-by");
+  return successor && !NO_SUCCESSOR.has(successor) ? successor : undefined;
+}
+
+export type Successors = ReadonlyMap<string, string | undefined>;
+
+export function checkSupersededRows(indexFile: string, indexText: string, successors: Successors): Issue[] {
+  return parseIndexRows(indexText).flatMap((row) => {
+    if (!successors.has(row.file)) return [];
+    const successor = successors.get(row.file);
+    if (successor && !row.superseded) {
+      return [warning(indexFile, `${row.file} has superseded-by: ${successor} but its row reads live; end the row with [superseded → ${successor}]`)];
+    }
+    if (!successor && row.superseded) {
+      return [warning(indexFile, `row for ${row.file} reads superseded but the entry is live; set its superseded-by: or take the word out of the row (packs hide any row that says superseded)`)];
+    }
+    return [];
+  });
 }
 
 const PROJECT_LESSON_POINTER_PREFIX = `${PROJECT_LEDGER_DIR}/`;

@@ -6,7 +6,7 @@ export type ReadPhaseEntry = (pointer: string) => string | undefined;
 
 const TITLE_END = /\s*(→|->|phases\/).*$/;
 const HEADING_OR_BLANK = /^\s*(#.*)?$/;
-// The marker handoff writes when it clears the file at a clean boundary.
+// Handoff once wrote this marker at a clean boundary; it now clears the note. Older notes still carry it.
 const CLEAN_BOUNDARY = /^\s*\*No pending work\b.*\*\s*$/;
 
 export function checkPhases(progressFile: string, phases: readonly PhaseLine[], readEntry: ReadPhaseEntry): Issue[] {

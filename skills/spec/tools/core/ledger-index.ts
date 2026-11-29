@@ -3,12 +3,14 @@ export interface IndexRow {
   file: string;
   tail: string;
   line: string;
+  superseded: boolean;
 }
 
 const ROW = /^\s*[-*]\s+`([^`]+\.md)`\s*(.*)$/;
 const SECTION = /^##\s+(.+?)\s*$/;
 const HEADING = /^#{1,2}\s/;
 const SEPARATOR = " — ";
+const SUPERSEDED = /superseded/i;
 
 export function parseIndexRows(text: string): IndexRow[] {
   const rows: IndexRow[] = [];
@@ -16,7 +18,7 @@ export function parseIndexRows(text: string): IndexRow[] {
   for (const line of text.split("\n")) {
     section = SECTION.exec(line)?.[1] ?? section;
     const match = ROW.exec(line);
-    if (match?.[1] !== undefined) rows.push({ section, file: match[1], tail: (match[2] ?? "").trim(), line: line.trim() });
+    if (match?.[1] !== undefined) rows.push({ section, file: match[1], tail: (match[2] ?? "").trim(), line: line.trim(), superseded: SUPERSEDED.test(line) });
   }
   return rows;
 }

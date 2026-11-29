@@ -1,0 +1,58 @@
+import { homedir } from "node:os";
+import { parseArgs } from "node:util";
+import { gitAt } from "../core/git";
+import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { loadSettings } from "../playbook/settings";
+import { laneRefusal } from "../pr/load-layout";
+import { pushResolution, resolveDocs, type ResolveSetup } from "../publish/resolve-docs";
+import { resolutionLines } from "../publish/resolve-docs-render";
+import { branchSide, mainSide } from "../publish/resolve-docs-sides";
+import { ownSessionId } from "../sessions/own";
+import { placementRoot } from "../trees/prune";
+import { NO_DEFAULT_BRANCH } from "./push";
+
+export const RESOLVE_DOCS_USAGE = "resolve-docs [<spec-name>] [--push]";
+
+export interface ResolveDocsDeps {
+  runner: Runner;
+  env: Readonly<Record<string, string | undefined>>;
+  home: string;
+  now: Date;
+}
+
+const SYSTEM_DEPS = (): ResolveDocsDeps => ({ runner: systemRunner, env: process.env, home: homedir(), now: new Date() });
+
+export function resolveDocsReport(projectDir: string, args: readonly string[], deps: ResolveDocsDeps = SYSTEM_DEPS()): string {
+  const request = parseRequest(args);
+  if (typeof request === "string") return request;
+  const setup = setupHere(projectDir, request.spec, deps);
+  if (typeof setup === "string") return setup;
+  return resolutionLines(request.push ? pushResolution(setup) : resolveDocs(setup)).join("\n");
+}
+
+function setupHere(projectDir: string, spec: string | undefined, deps: ResolveDocsDeps): ResolveSetup | string {
+  if (loadSettings(projectDir).docs !== "main") return "resolve-docs: docs: branch — spec docs ride the feature PR; nothing to land on main";
+  const main = defaultBranch(projectDir, deps.runner);
+  if (!main) return `resolve-docs: ${NO_DEFAULT_BRANCH}`;
+  const lane = laneRefusal(projectDir, deps.runner, "resolve-docs");
+  if (lane) return lane;
+  const git = gitAt(projectDir, deps.runner);
+  const head = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
+  if (!head.ok || !head.value) return "resolve-docs: detached HEAD — check out a branch first";
+  const treesRoot = placementRoot(git, deps.home);
+  if (!treesRoot) return "resolve-docs: can't find git's common dir — nothing done";
+  const side = head.value === main ? mainSide(git, main) : branchSide(git, head.value, main, spec);
+  const session = (ownSessionId(deps.env) ?? "local").replace(/[^A-Za-z0-9-]/g, "-");
+  return { git, gitIn: (dir) => gitAt(dir, deps.runner), defaultBranch: main, treesRoot, session, side, now: deps.now };
+}
+
+function parseRequest(args: readonly string[]): { spec?: string; push: boolean } | string {
+  try {
+    const { values, positionals } = parseArgs({ args: [...args], options: { push: { type: "boolean" } }, allowPositionals: true, strict: true });
+    const [spec, ...extra] = positionals;
+    if (extra.length > 0) return `usage: ${RESOLVE_DOCS_USAGE}`;
+    return { ...(spec ? { spec } : {}), push: values.push === true };
+  } catch {
+    return `usage: ${RESOLVE_DOCS_USAGE}`;
+  }
+}

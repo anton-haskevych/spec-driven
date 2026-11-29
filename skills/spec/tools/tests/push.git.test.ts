@@ -83,6 +83,12 @@ describe("pushBranch (real git)", () => {
     expect(push()).toEqual({ ok: false, reason: "detached HEAD — check out a branch before pushing" });
   });
 
+  test("on the default branch, a spec doc whose name git would quote still reads as a spec doc", () => {
+    repo.write("docs/specs/café/progress.md", "- [x] Phase 1\n");
+    repo.commitAll("tick café");
+    expect(push()).toEqual({ ok: true, value: { branch: "main", commits: 1, behind: 0 } });
+  });
+
   test("on the default branch, pushes spec-doc commits but refuses code", () => {
     repo.write("docs/specs/a/progress.md", "- [x] Phase 1\n");
     repo.commitAll("tick");
@@ -232,7 +238,7 @@ describe("syncMain (real git)", () => {
     originMoves("docs/specs/a/design.md", "theirs\n");
     const before = head();
 
-    expect(sync()).toMatchObject({ kind: "refused", reason: "origin changed the same lines in docs/specs/a/design.md" });
+    expect(sync()).toMatchObject({ kind: "refused", reason: "origin changed the same lines in docs/specs/a/design.md", next: "run spec.ts resolve-docs" });
     expect(head()).toBe(before);
     expect(repo.git("status", "--porcelain")).toBe("");
   });

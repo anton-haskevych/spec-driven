@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { isRecord, stringField } from "../core/frontmatter";
 import { stateDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 import { createExclusive, readIfPresent, removeIfUnchanged, sweepLeftovers } from "./atomic-file";
 
 export interface Claim {

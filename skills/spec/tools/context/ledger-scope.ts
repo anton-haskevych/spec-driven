@@ -5,6 +5,7 @@ export interface LedgerRow {
   file: string;
   tags: string[];
   line: string;
+  superseded: boolean;
 }
 
 export interface ParsedIndex {
@@ -15,7 +16,6 @@ export interface ParsedIndex {
 const TAGS = /^[—–-]+\s*\[([^\]]*)\]/;
 const PHASE_TOKEN = /^(?:phase\s+)?(\S+?)(\+)?$/;
 const ALWAYS = new Set(["general", "load-bearing"]);
-const SUPERSEDED = /superseded/i;
 
 export function parseLedgerIndex(index: string): ParsedIndex {
   const rows: LedgerRow[] = [];
@@ -23,13 +23,13 @@ export function parseLedgerIndex(index: string): ParsedIndex {
   for (const row of parseIndexRows(index)) {
     const tags = TAGS.exec(row.tail)?.[1];
     if (tags === undefined) unparsed += 1;
-    else rows.push({ file: row.file, tags: tags.split(",").map((tag) => tag.trim().toLowerCase()), line: row.line });
+    else rows.push({ file: row.file, tags: tags.split(",").map((tag) => tag.trim().toLowerCase()), line: row.line, superseded: row.superseded });
   }
   return { rows, unparsed };
 }
 
 export function rowsForPhase(rows: readonly LedgerRow[], phaseId: string): LedgerRow[] {
-  const matching = rows.filter((row) => !SUPERSEDED.test(row.line) && appliesTo(row.tags, phaseId));
+  const matching = rows.filter((row) => !row.superseded && appliesTo(row.tags, phaseId));
   return matching.toSorted((a, b) => priority(a) - priority(b));
 }
 

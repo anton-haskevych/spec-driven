@@ -3,6 +3,9 @@ import type { Pushed } from "./push";
 
 const SHORT_SHA = 7;
 
+// The one next step a docs conflict with main names, in every refusal line that can hit one.
+export const RESOLVE_DOCS_STEP = "run spec.ts resolve-docs";
+
 export function remoteLine(pushed: Pushed, defaultBranch: string, docsSha?: string): string {
   const parts = [
     pushed.commits > 0 ? `pushed ${pushed.branch} (+${pushed.commits})` : `${pushed.branch} already on origin`,

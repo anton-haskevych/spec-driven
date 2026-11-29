@@ -2,7 +2,7 @@ import { isAbsolute } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { AsyncRunner } from "../../core/run";
 import { systemAsyncRunner } from "../../core/run";
-import { parseJson } from "../../pr/gh-records";
+import { parseJson } from "../../core/json";
 import { type CapabilityOutcome, unverifiedManagedCapabilities } from "../capabilities";
 import type { SessionSnapshot, SourceRef } from "../sessions";
 import { scanLoaded } from "./scan";

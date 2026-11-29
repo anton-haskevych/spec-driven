@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../core/frontmatter";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 
 // `<claudeHome>/projects/<encoded cwd>/<sessionId>.jsonl`. The folder name encodes the cwd the session
 // started in, so it is searched for rather than rebuilt. `claude rm` keeps the file. A background

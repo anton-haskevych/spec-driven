@@ -45,6 +45,22 @@ describe("parseIndexRows", () => {
     expect(rows[1]?.tail).toBe("— `a/**`, `b/**` — y bites");
   });
 
+  // Summary prose counts on purpose: it is what the pack has always hidden by.
+  test("flags a row that reads superseded, by its marker or by its summary", () => {
+    const rows = parseIndexRows(
+      [
+        "- `a.md` — [phase 3] — old call [superseded → b.md]",
+        "- `c.md` — [general] — Superseded release requirement",
+        "- `d.md` — [general] — live",
+      ].join("\n"),
+    );
+    expect(rows.map((row) => [row.file, row.superseded])).toEqual([
+      ["a.md", true],
+      ["c.md", true],
+      ["d.md", false],
+    ]);
+  });
+
   test("ignores backticked mentions that are not list rows", () => {
     expect(parseIndexRows("Warm cache. See `SKILL.md`.\n")).toEqual([]);
   });

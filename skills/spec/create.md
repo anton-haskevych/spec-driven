@@ -4,7 +4,7 @@ You are guiding a full product spec session for `$ARGUMENTS`. The output is a st
 
 ## Process
 
-**Sync first:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts sync-main` brings the default branch, when this checkout has it, up to origin's (a fast-forward, or a merge over spec-doc commits of its own), so you read today's spec, not one left behind on an old main; in a worktree it does nothing. Report its line. A line starting `sync-main:` is a refusal (a local edit in the way, a conflict with origin, origin unreachable): main stays as it was, so put that line first in your report and say the spec files here may be stale. Without Bun, skip it.
+**Sync first:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts sync-main` brings the default branch, when this checkout has it, up to origin's (a fast-forward, or a merge over spec-doc commits of its own), so you read today's spec, not one left behind on an old main; in a worktree it does nothing. Report its line. A `sync-main:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `sync-main:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. Without Bun, skip it.
 
 **Register the session**, so the sessions executing this spec see a plan is being written: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register create $ARGUMENTS --title "create $ARGUMENTS"` (SKILL.md → *Tools* → Sessions). `The board is off here` or an unreachable origin means nothing to do: carry on.
 
@@ -395,7 +395,9 @@ Do not pre-create empty instances of these.
 
 ## After writing
 
-Once the spec files are created, end with SKILL.md → *Next sessions*, with this spec's review at 1: `<spec> review — <title> · current checkout`, launched as `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>`. The review is always the next step after create; put an execute row first only when the user says to go ahead without it. Don't ask whether the user is happy with the spec or whether to update project docs: list project docs the feature touches under `Say if wrong:` above the block. The review never runs in this session, even when the user asks for it directly: launch it ([review.md](review.md)).
+Once the spec files are created, send them: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[create] <name>" -- docs/specs/<name>/`, plus any backlog file this session moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then SKILL.md → *Send to origin*, and print `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`'s sentence (SKILL.md → *Reports*).
+
+Then end with SKILL.md → *Next sessions*, with this spec's review at 1: `<spec> review — <title> · current checkout`, launched as `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>`. The review is always the next step after create; put an execute row first only when the user says to go ahead without it. Don't ask whether the user is happy with the spec or whether to update project docs: list project docs the feature touches under `Say if wrong:` above the block. The review never runs in this session, even when the user asks for it directly: launch it ([review.md](review.md)).
 
 ## Style guide
 

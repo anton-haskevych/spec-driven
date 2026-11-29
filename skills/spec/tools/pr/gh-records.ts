@@ -2,14 +2,6 @@ import { booleanField, isRecord, numberField, stringField, type FrontmatterData 
 import { rollupToChecks } from "./checks/rollup";
 import type { CommitRun, Job, PrView, RunDetail, WorkflowRun } from "./checks/types";
 
-export function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-}
-
 export function toPrView(value: unknown): PrView | undefined {
   if (!isRecord(value)) return undefined;
   const number = numberField(value, "number");
@@ -23,6 +15,7 @@ export function toPrView(value: unknown): PrView | undefined {
     mergeStateStatus: stringField(value, "mergeStateStatus") ?? "UNKNOWN",
     headRefOid: stringField(value, "headRefOid") ?? "",
     headRefName: stringField(value, "headRefName") ?? "",
+    baseRefName: stringField(value, "baseRefName") ?? "",
     url: stringField(value, "url") ?? "",
     checks: rollupToChecks(value.statusCheckRollup),
     ...mergeCommit(value.mergeCommit),
