@@ -37,7 +37,11 @@
     {
       "id": "6.4",
       "text": "execute.md §8 and SKILL.md *Session lifecycle* name the hook as a stop signal; old \"cannot measure\" line gone; wiring pin",
-      "done": false
+      "done": true,
+      "evidence": "f8eb8a66c4259e543c89375ef724075234c22acf on origin/feat/safe-to-close-pr-b",
+      "doneAt": "2026-11-29T04:07:47.555Z",
+      "doneBy": "8bb66756-5af3-49e6-9c00-06d7aecb2aff",
+      "doneIn": "safe-to-close-pr-b"
     },
     {
       "id": "6.5",
