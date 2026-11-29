@@ -158,6 +158,8 @@ Pushing is confined: the branch goes to its own name, and only committed spec do
 
 Then take the frozen lines out of a spec on the board: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec-name> --tidy` (SKILL.md → *Tools* → Join). It commits on the default branch only the files no tree or `feat/<spec>*` branch still changes, and names the tree or branch holding the rest (`left …`); a spec not on the board, or one already tidy, says so. Keep its line as is for *Signal completion*: a later handoff, once that work has merged, finishes the tidy. Without Bun, skip it.
 
+Then the close verdict, after everything above has been sent: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (`--also <path>` for a backlog file or project lesson this session wrote). Keep its last line, the close sentence, and an `Also here:` line for *Signal completion* (SKILL.md → *Reports*). A `Not yet:` sentence whose one thing is yours (an uncommitted file, a send that didn't happen) → do it as *Commit* and *Send to origin* say, then run close-check again. Anything else stays as printed. A crew worker runs it too, to fix what it names before handing off, but prints no sentence.
+
 Then release this session's claims on the spec, so another session can pick the phase up: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts claim release <spec-name>`. Keep its `claim:` lines for *Signal completion*. `phase <id> was taken over by <holder> <age> ago; your work is on <branch>` means another session took the phase with `--take-over`. Print it as is: the user needs to know their commits on that branch are now someone else's starting point. Releasing a half-done phase is safe: `claim take` refuses it in any other worktree while the work sits in this one. Then end the session's document, so the board stops counting its last stamp as work not on the remote: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session end` (its line is not part of the report; `no document to remove` is normal off the board). Without Bun, skip both.
 
 Then start removing the merged trees: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees prune --auto`. It returns at once: a detached process removes every worktree under the trees root whose branch is merged, fully pushed and has no session open in it, with its branch, never this session's own tree, a worktree another tool made elsewhere (an Orca chat, a Codex task) or a fresh branch that never held work, and keeps going after the tab closes. `git worktree remove` keeps any tree with edits, and folders git doesn't list as worktrees are named, never removed. This is a standing yes (given 2026-10-30, recorded in CRM's `agent-session-papercuts` brief): run it without asking, never ask before it, and never wait on it. Keep its one line (`Pruning merged trees in the background · last run: Pruned …`, or a `trees:` refusal) for *Signal completion*. Without Bun, skip it.
@@ -179,6 +181,8 @@ In-flight state: <"has pending work" | "clean boundary">
 
 Unblocked: <specs whose needs point at phases finished this session, from `spec.ts graph <spec-name>`; omit the line if none>
 ---
+<the Also here: line from Commit, if any>
+<the close sentence from Commit>
 ```
 
 Then, in this order:
@@ -189,7 +193,7 @@ Then, in this order:
   Crew: needs you <n> (a question on the board, or its in-flight note) · say if wrong <n> · PR group ready <group | no> · next <same phase | phase <id> | nothing> · servers stopped <list | none>
   Handed off.
   ```
-  Leave out *Say if wrong* when there are none. `PR group ready` means every code phase of the group is ticked and its pre-PR checks pass. A lane's `Crew:` line is also in its `[handoff]` commit body (§3). End there: no §10 question, no *Next sessions*, no question of any kind. Questions for the user are already asked with `phase park`.
+  A crew worker prints no close sentence and no `Also here:` line: its `Crew:` line stays exactly as above, since the overseer parses it and checks the tree itself. Leave out *Say if wrong* when there are none. `PR group ready` means every code phase of the group is ticked and its pre-PR checks pass. A lane's `Crew:` line is also in its `[handoff]` commit body (§3). End there: no §10 question, no *Next sessions*, no question of any kind. Questions for the user are already asked with `phase park`.
 - **This handoff answers "Babysit it"** or **"Hold for review"** (execute.md §10): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec-name> <group>` (with `hold` for "Hold for review") as the very last act, after the push and the claim release above, and reply with §10's line for that answer. No *Next sessions* block.
 - **A PR group is ready and nobody asked**: every code phase of the group is ticked, its pre-PR checks are ticked, no answer was given in this conversation, and `pr status <spec-name> <group>` shows no ready PR (none yet, or a draft). The spec's `ship:`, else the project's `pr.ship`, answers for the user (execute.md §10 step 4): `ship: auto` acts as "Babysit it", `ship: hold-for-review` as "Hold for review", with no question. With neither, ask execute.md §10's question in place of *Next sessions* and act on the answer as §10 says; [babysit.md](babysit.md) is what the babysit session follows.
 - **Otherwise** print SKILL.md → *Next sessions*, with this spec's next ready phase at 1 when it has one.

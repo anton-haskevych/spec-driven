@@ -140,6 +140,7 @@ Every mode that ends with work in the tree sends it this way; mode files point h
 2. **Send:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <name>` with `docs: main`, `spec.ts push` with `docs: branch`, and in a lane `spec.ts merge-back <name> --push` (handoff.md §3). In the main checkout both sync with origin first (`Synced: …`). Keep the lines for the report.
 3. **A refusal that names a command** (`… — run spec.ts resolve-docs`, or a lane's `run spec.ts merge-back <name>`): run it, in this session. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts resolve-docs <name>` prints the conflicted files by their path in its own tree, with the round: edit them there, never in this checkout (keep both sides' changes; for a single value, take the newer), commit with the `git -C <tree> commit` it prints, then `spec.ts resolve-docs <name> --push`. `Resolved: docs on main (…)` ends it. A lost lease comes back as the next round; at most 3 rounds, then it says to stop: report `Blocked:` with its files.
 4. **A refusal that names no command** (origin unreachable, a push origin turned down, code on the default branch): print it as is and report it as `Blocked:`. Never retry blind, force, `--no-verify` or work around it.
+5. **Then the verdict:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <name>` reads what this spec and this branch still hold that isn't on its way to main, and prints the close sentence the report ends with (*Reports*).
 
 Without Bun, run `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"` and say the docs were not published; the next publish covers everything since the last snapshot.
 
@@ -244,6 +245,8 @@ Left: phases 12–14, then PR E (the last of five PRs for faster backend tests).
 - Gloss every internal label the first time a report uses it: `PR C2 (the second of three PRs for the lock work)`, `phase 12 (the speed-up)`.
 
 A handoff prints the header once; the update flow it runs skips its own. Resume and status don't print it (no work was done; status is tool-rendered), and babysit's final report keeps its shape.
+
+**The close sentence** ends every report of work done, right after the mode's own block and before *Next sessions* or execute.md §10's question. After the send (*Send to origin*), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <name>` (`--also <path>` for each backlog file or project lesson the mode wrote) and print its last line as is, with the `Also here:` line above it when there is one; never phrase a close yourself. A `Not yet:` sentence names the one thing still open: when it's yours to do (commit, send), do it, run close-check again and print the new sentence; otherwise print it as is. Crew workers keep their `Crew:` line and print no sentence. Babysit's final message keeps its shape and ends with the sentence.
 
 ## Say if wrong
 

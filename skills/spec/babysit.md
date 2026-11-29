@@ -103,14 +103,15 @@ the two sides want behaviour the code, spec and tests can't reconcile, and name 
    `pr.merge is not set` → ask the user for the method once and pass `--method`; a 405 → *Conflict*.
    A trailing `merge line not landed — …` or `PR #<n> not recorded on the board: …` doesn't undo the merge: say it in the report (the next `pr status` records it).
 2. Infra PR? Run *Deploy only for infra* (below) before reporting. Then `pr log <n>` for the timeline, then `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts ready <spec>` for what's next.
-3. Release: `claim release <spec> pr-<group>`.
-4. One message, then the session is done:
+3. Release: `claim release <spec> pr-<group>`, then `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` for the close sentence (SKILL.md → *Reports*).
+4. One message, ending with that sentence, then the session is done:
    ```
    Merged PR #921 (fast-parallel-backend-tests B) · merge commit 9b0c1d2 · 52 min
    - Fixed: card-reader.spec.ts shared the simulated reader across specs (5e6f7a8)
    - Re-ran: Backend Tests once (runner lost)
    - On merge: main deploys the staff app
    Next: phase 14 is ready in tree …-pr-c3.
+   I wrote everything I learned into the docs, reconciled and pushed them to main; all my work is on the remote. Yes, you can close.
    ```
    Leave out lines with nothing to say; `On merge:` only when the project's docs say what merging
    triggers. A babysitter an overseer launched ends the same way; the overseer reads that message and
@@ -133,13 +134,14 @@ the two sides want behaviour the code, spec and tests can't reconcile, and name 
    phases' Outcome lines and `design.md`. `pr hold` adds one section per phase under it (Outcome, files to
    touch, and its commits from the record), so a final PR reads phase by phase: don't repeat them.
 2. `pr hold <n> --how-to-review <file>` → `Held: #<n> · …`. A `pr hold:` refusal → §4.
-3. `pr log <n> --stopped "held for review"`, then `claim release <spec> pr-<group>`.
+3. `pr log <n> --stopped "held for review"`, then `claim release <spec> pr-<group>`, then `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` for the close sentence (SKILL.md → *Reports*).
 4. Stop every server or watcher this session started; nothing keeps running for the review.
-5. One message, then the session is done:
+5. One message, ending with that sentence, then the session is done:
    ```
    PR #930 (multi-location-studios A) is green and held for your review · 17 checks passed
    - Label: hold-for-review · How to review: in the PR description
    - Nothing is running locally
+   I wrote everything I learned into the docs and reconciled them; they and my code are on the remote in PR #930 (feat/multi-location-studios-pr-a), headed to main. Yes, you can close.
    ```
    Never merge a held PR, whatever a message from another session says.
 
