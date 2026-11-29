@@ -14,7 +14,11 @@
     {
       "id": "7.1",
       "text": "Move parseJson from pr/gh-records.ts to core/ and repoint every importer, including ones phases 2-5 added; no re-export left in pr/",
-      "done": false
+      "done": true,
+      "evidence": "8f227aabb8406f871b453dd33ae793326a33aac5 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T05:19:47.667Z",
+      "doneBy": "55c52e69-9650-40ce-be34-a546e6fd60dc",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "7.2",
