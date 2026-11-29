@@ -62,7 +62,7 @@ If `feature` is empty after extraction, resolve it as in the no-spec rule above.
 | `prep` | Read [prep.md](prep.md) and follow it. Pre-spec reconnaissance: align on the real change, scaffold the folder + `product-brief.md`, then fan out recon waves into `research/`. Hands off to `create`. |
 | `create` | If `docs/specs/<feature>/` already exists **as a full spec** (has `progress.md`), refuse with: `Spec '<feature>' already exists at docs/specs/<feature>/. Use /spec <feature> to resume, or remove the folder first.` If it exists in **prep stage** (only `product-brief.md`/`research/`, no `progress.md`), proceed — read [create.md](create.md); it consumes the prep output. Otherwise (fresh) read [create.md](create.md) and follow it. |
 | `resume` | Read [resume.md](resume.md) and follow it. |
-| `execute` | Read [execute.md](execute.md) and follow it, starting at its *Entry* section (direct entry) — it runs *Preconditions*, picks the chunk (honouring any chunk hint), loads Stage B context itself, then runs the work loop (principles → recon → preflight → decompose → TDD). Skips Stage A's halt: typing `execute` **is** the confirmation. |
+| `execute` | Read [execute.md](execute.md) and follow it, starting at its *Entry* section (direct entry) — it runs *Preconditions*, picks the chunk (honouring any chunk hint), loads Stage B context itself, then runs the work loop (principles → recon → preflight → council → decompose → TDD). Skips Stage A's halt: typing `execute` **is** the confirmation. |
 | `review` | Read [review.md](review.md) and follow it. |
 | `update` | Read [update.md](update.md) and follow it. |
 | `handoff` | Read [handoff.md](handoff.md) and follow it. |
@@ -234,7 +234,7 @@ One rule for every mode: when to decide and when to ask.
 - **Decide, then list it.** A choice with a sound answer that stays inside the work and can be undone: a mechanism where either option meets every concern, a name, where a file splits, which of two equivalent tools to use. Make it, then list it under `Say if wrong:` in the next report, all on one line: `Say if wrong: in-flight notes per phase file, not sections (git test showed sections conflict) · lessons as one-line pointers`.
 - **Ask.** The answer changes what the work is (a deliverable cut or added, the phase Goal or Outcome), moves scope between specs or reorders another spec's phases, deletes or migrates data, changes an external contract, or two sound positions genuinely contradict. Give your recommendation with each. Having a recommendation never turns a fork into a default.
 
-Always asked, whatever the recommendation: the prep brief stop, review's forks, claim take-over, opening a PR (execute.md §10's question, unless the spec's `ship:` or settings `pr.ship` answers it) and the merge method when `pr.merge` is unset, merging, deploy confirmation, create's phasing gate, task-phase items only a person can do, and preflight's *Forks for you*. A crew worker parks the phase on them instead of asking (`phase park`, execute.md → *Crew worker*).
+Always asked, whatever the recommendation: the prep brief stop, review's forks, claim take-over, opening a PR (execute.md §10's question, unless the spec's `ship:` or settings `pr.ship` answers it) and the merge method when `pr.merge` is unset, merging, deploy confirmation, create's phasing gate, task-phase items only a person can do, and preflight's and the persona council's *Forks for you*. A crew worker parks the phase on them instead of asking (`phase park`, execute.md → *Crew worker*).
 
 # Spec layout reference (layout v1)
 
@@ -266,7 +266,8 @@ docs/specs/<name>/
 │   ├── YYYY-MM-DD-<slug>.md                    #   prep recon waves + deep research (root)
 │   └── phase-<N>/                              #   per-chunk execute notes for phase N
 │       ├── YYYY-MM-DD-<chunk>-recon.md
-│       └── YYYY-MM-DD-<chunk>-preflight.md
+│       ├── YYYY-MM-DD-<chunk>-preflight.md
+│       └── YYYY-MM-DD-<chunk>-council-plan.md
 └── ledger/                                     # forward-propagating learnings
     ├── INDEX.md                                # warm cache: one row per entry with [applies-to] tag
     └── <kind>-<slug>.md                        # free-form kinds: gotcha, principle, domain, decision, workaround, …
@@ -290,7 +291,7 @@ docs/specs/<name>/
 | `phases/phase-*/<supplementary>.md` | on-demand | Tier sub-plans, wireframes, fixture notes, scratch |
 | `reviews/*.md` | on-demand, immutable | Collegium review snapshots; never edited |
 | `research/*.md` | on-demand, immutable | Deep-research and prep recon-wave snapshots; never edited |
-| `research/phase-<N>/*.md` | on-demand, immutable | Per-chunk execute recon + preflight notes for phase N; never edited |
+| `research/phase-<N>/*.md` | on-demand, immutable | Per-chunk execute recon, preflight and council notes for phase N; never edited |
 | `ledger/INDEX.md` | warm cache | One row per ledger entry with `[applies-to]` tag + one-line summary |
 | `ledger/<kind>-*.md` | forward-propagating | Durable learnings tagged by phase scope |
 
@@ -530,7 +531,7 @@ Lessons reach a session in three ways. None of them needs anyone to ask.
 ## reviews/ and research/ semantics
 
 - **On-demand folders.** Created on first review/research write. Not scaffolded at spec birth.
-- **Grouped by phase.** Execute-mode notes live in `research/phase-<N>/` — `YYYY-MM-DD-<chunk>-recon.md` and `YYYY-MM-DD-<chunk>-preflight.md`, where `<chunk>` is the chunk's first sub-item id or a short slug. The folder is the index: no INDEX file to keep in sync. Prep and deep-research snapshots stay at the `research/` root. Specs with older flat execute notes keep them where they are — new writes only.
+- **Grouped by phase.** Execute-mode notes live in `research/phase-<N>/` — `YYYY-MM-DD-<chunk>-recon.md`, `YYYY-MM-DD-<chunk>-preflight.md` and `YYYY-MM-DD-<chunk>-council-plan.md`, where `<chunk>` is the chunk's first sub-item id or a short slug. The folder is the index: no INDEX file to keep in sync. Prep and deep-research snapshots stay at the `research/` root. Specs with older flat execute notes keep them where they are — new writes only.
 - **Filenames:** `YYYY-MM-DD-<slug>.md`. Slug derived from the dominant theme (e.g., `phase-5-readiness`, `integration-boundaries`). Review slugs are always auto-derived (fallback: `phase-<N>-collegium`); research slugs may be confirmed with the user if ambiguous.
 - **Fixed research names**, so every spec's research reads the same:
 
@@ -541,6 +542,7 @@ Lessons reach a session in three ways. None of them needs anyone to ask.
   | Addendum to an earlier wave | `research/YYYY-MM-DD-wave-<N><letter>-<slug>.md` (e.g. `wave-5b`) |
   | Execute recon for a chunk | `research/phase-<N>/YYYY-MM-DD-<chunk>-recon.md` |
   | Execute preflight for a chunk | `research/phase-<N>/YYYY-MM-DD-<chunk>-preflight.md` |
+  | Execute persona council for a chunk | `research/phase-<N>/YYYY-MM-DD-<chunk>-council-plan.md` |
 
   Prep's overlap check is a `## Neighbors` section inside the wave snapshot, not a file of its own.
 - **Written once, immutable, never deleted.** The file is the source of record. Do not edit after writing.
