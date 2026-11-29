@@ -1,6 +1,4 @@
 ---
-needs: [3, 4, 5]
-pr: A
 ---
 
 # Phase 7 — Move parseJson from pr/ to core/
