@@ -2,7 +2,8 @@ import { gitFailureReason, type Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
-import { codeOnDefaultBranch, previewPaths } from "./push";
+import { previewPaths } from "../core/preview-paths";
+import { codeOnDefaultBranch } from "./push";
 import { RESOLVE_DOCS_STEP } from "./render";
 import { pinDefault } from "./snapshot";
 

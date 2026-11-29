@@ -1,6 +1,7 @@
 import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
+import { previewPaths } from "../core/preview-paths";
 import { NETWORK, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions, RunResult } from "../core/run";
@@ -27,7 +28,6 @@ export interface PushOptions {
 // A save while working: never waits on a credential prompt or a slow origin, never runs pre-push hooks.
 export const SAVE: PushOptions = { network: NETWORK, verify: false };
 
-const PREVIEW_PATHS = 3;
 const STOPPED_LOCALLY = /failed to push some refs/;
 const FATAL = /^fatal:/m;
 
@@ -92,10 +92,6 @@ export function codeOnDefaultBranch(git: Git, defaultBranch: string, unpushed: s
   const outside = pathsOutsideSpecDocs(log.ok ? log.value.split("\n") : []);
   if (outside.length === 0) return undefined;
   return `${defaultBranch} has unpushed changes outside docs/specs (${previewPaths(outside)}) — not pushing code to ${defaultBranch}; ask the user`;
-}
-
-export function previewPaths(paths: readonly string[]): string {
-  return paths.slice(0, PREVIEW_PATHS).join(", ") + (paths.length > PREVIEW_PATHS ? ", …" : "");
 }
 
 function countCommits(git: Git, range: readonly string[]): number {

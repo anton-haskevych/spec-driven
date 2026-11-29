@@ -1,5 +1,5 @@
 import type { LaneMerge, LanePush, LaneRef } from "./merge-back";
-import { previewPaths } from "./push";
+import { previewPaths } from "../core/preview-paths";
 import { DIVERGED_TAIL } from "./publish";
 
 export interface LaneGates {
