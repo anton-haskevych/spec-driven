@@ -30,7 +30,8 @@ Triggered by `/spec idea <text>`, or by the user saying "idea: …", "add to the
    ```
 
    Leave out `priority` and `due` unless the user gave them; never invent urgency (the same goes for the card's flags). Ideas carry no `owner:`: owners are set on specs, on someone's word, with `spec.ts owner`.
-3. **Confirm in one line**: `Added idea <slug>` (or `<c-number>`) plus its priority or due if set. Don't commit unless the session is committing anyway.
+3. **Confirm in one line**: `Added idea <slug>` (or `<c-number>`) plus its priority or due if set.
+4. **Board off, send the file** like any spec doc: `git add <file>` and `git commit -m "[idea] <slug>" -- <file>`, never a bare `git commit` (the checkout may hold other work), then send it as SKILL.md → *Send to origin* step 2 says (on the default branch, `spec.ts push`). In a session working a spec, end with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name> --also <file>`'s sentence; a session on no spec ends with the send's `Remote:` line, since close-check judges one spec. Board on, the card is already on the record: nothing to send.
 
 ## Close or drop a card
 

@@ -147,7 +147,9 @@ Template:
 
 ### 2.3 Stop
 
-Print the brief path and one line: `Folder created (v0.0) and product-brief.md written — review it before I start recon.` **Then stop and wait.**
+Send the folder first, so a session closed while the user reads the brief loses nothing: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[prep] <name>: product brief" -- docs/specs/<name>/`, plus the backlog file 2.1 moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then send it as SKILL.md → *Send to origin* says and run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`.
+
+Print the brief path, one line, `Folder created (v0.0) and product-brief.md written — review it before I start recon.`, and close-check's sentence (SKILL.md → *Reports*). **Then stop and wait.**
 
 This is the correctness gate — the only one. The user must confirm the brief is right (naming *and* business content) before any recon spends a token. **Read intent, not magic words:** any natural confirmation ("looks good", "yes", "go", "ship it") proceeds; any correction means edit the brief and re-confirm. Do not fan out agents until the human agrees.
 
@@ -281,6 +283,8 @@ Write `docs/specs/<name>/research/<YYYY-MM-DD>-craft-<slug>.md` (same immutable 
 Craft is **locked** when: every new file is named + placed against an exemplar, the fixture reuse-vs-create map is complete, and extraction opportunities are identified (or explicitly none). One craft wave usually suffices; a second is warranted only if the first surfaced a large untouched-convention area.
 
 ## Stage 6 — Lock and hand off
+
+Send the recon first, as at the brief stop: `git add docs/specs/<name>/`, `git commit -m "[prep] <name>: recon locked" -- docs/specs/<name>/`, then SKILL.md → *Send to origin* and `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`. Print its sentence after the offer below only when the session stops here; when create follows in this session, create's *After writing* prints it instead.
 
 Present the locked picture — both lenses:
 

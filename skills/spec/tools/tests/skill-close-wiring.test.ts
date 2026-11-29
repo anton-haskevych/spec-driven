@@ -40,3 +40,49 @@ describe("close sentence wiring", () => {
     expect(read(mode)).toContain(CLOSE_CHECK);
   });
 });
+
+// Never a bare `git commit`: the main checkout often holds another spec's docs or what the user staged.
+const expectCommitsSpecOnly = (text: string) => {
+  expect(text).toContain("-- docs/specs/<name>/`");
+  expect(text).toContain("never a bare `git commit`");
+};
+
+describe("prep, create and idea send their docs", () => {
+  const prep = read("prep.md");
+
+  test("prep commits only its folder and sends it at the brief stop, then prints the sentence there", () => {
+    const stop = section(prep, "### 2.3 Stop").split("\n## ")[0] ?? "";
+    expectCommitsSpecOnly(stop);
+    expect(stop).toContain("[prep] <name>: product brief");
+    expect(stop).toContain("*Send to origin*");
+    expect(stop).toContain(CLOSE_CHECK);
+    expect(stop.indexOf("*Send to origin*")).toBeLessThan(stop.indexOf("**Then stop and wait.**"));
+  });
+
+  test("prep sends again at the lock, and prints the sentence only when the session stops there", () => {
+    const lock = section(prep, "## Stage 6 — Lock and hand off");
+    expect(lock).toContain("-- docs/specs/<name>/`");
+    expect(lock).toContain("[prep] <name>: recon locked");
+    expect(lock).toContain("*Send to origin*");
+    expect(lock).toContain(CLOSE_CHECK);
+    expect(lock).toContain("create's *After writing* prints it instead");
+  });
+
+  test("create commits and sends the spec, then prints the sentence before *Next sessions*", () => {
+    const after = section(read("create.md"), "## After writing");
+    expectCommitsSpecOnly(after);
+    expect(after).toContain("[create] <name>");
+    expect(after).toContain("*Send to origin*");
+    const check = after.indexOf(CLOSE_CHECK);
+    expect(check).toBeGreaterThan(after.indexOf("*Send to origin*"));
+    expect(check).toBeLessThan(after.indexOf("end with SKILL.md → *Next sessions*"));
+  });
+
+  test("a board-off idea file is committed alone and sent, and close-check covers it with --also", () => {
+    const capture = read("idea.md");
+    expect(capture).not.toContain("Don't commit unless the session is committing anyway");
+    expect(capture).toContain("-- <file>`, never a bare `git commit`");
+    expect(capture).toContain("*Send to origin*");
+    expect(capture).toContain("--also <file>");
+  });
+});
