@@ -1,31 +1,45 @@
 # Mode: code
 
-Five engineers judge an implementation plan before any code is written, each through one lens. `/spec execute` runs
-it on every code chunk right after preflight (`../../spec/execute.md` → *Then the persona council*); anyone can run it
-on a plan in conversation.
+3-5 experts judge an implementation plan before any code is written. `/spec execute` runs it on every code chunk
+right after preflight (`../../spec/execute.md` → *Then the persona council*). Anyone can run it on a plan in
+conversation.
 
-Preflight walks the canon one rule at a time. The council asks the questions a rule table misses: will this still be
-easy to change in two years, does each rule live where it belongs, what would a refactoring expert flag on sight.
+Preflight walks the canon one rule at a time. The council asks the questions a rule table misses, from the experts
+this particular chunk needs.
 
-## 1. The council
+## 1. Pick the council from the chunk's scope
 
-One lens each:
+There is no fixed roster. A council chosen for the work beats a standing one.
 
-| Lens | Persona | Looks for |
-|---|---|---|
-| Long-term maintainability | A principal engineer who will own this code for five years | What the next engineer or agent gets wrong; one home for each fact and rule; what bites in year two |
-| Proper layers | Vaughn Vernon | Each rule in the module and layer that owns it; dependency direction; one layer's words leaking into another's types |
-| Code smells | Martin Fowler, with his *Refactoring* catalogue | Flag arguments, shotgun surgery, feature envy, primitive obsession, one rule written several ways; names each smell from the catalogue |
-| Clean architecture | Robert C. Martin | The dependency rule; policy vs detail; use cases, not controllers, doing the orchestration; one reason to change, judged by who asks for the change |
-| Clean code | Linus Torvalds | Names that say what the code does; data structures first; special cases removed; needless abstraction |
+1. **Name the scope** in one line from the plan and the recon seam: what kind of work this is and where the risk
+   sits. Usually it's a mix, such as "a new domain rule plus its persistence and tests".
+2. **Pick 3-5 personas who'd each catch something different in that scope.** Use real, well-known practitioners or
+   sharply drawn roles, one distinct lens each. Choose for the risk, not for fame, and never two with the same lens.
+   A few starting points (illustrations, not a menu):
 
-**Scale it.** For a small chunk (one or two files, no new type, module or boundary), run three: the principal
-engineer, Fowler and Linus, and give Vernon's and Martin's questions to the principal engineer. When the project's
-persona library has engineering reviewers, use those for the same lenses.
+   | Scope | Lenses that tend to matter |
+   |---|---|
+   | Tests, fixtures, a test harness | Tests that pin the contract and not the implementation; speed and flakiness; fixtures and factories; what the suite fails to catch |
+   | Domain and business logic | Aggregate and module boundaries; where each rule lives; one home for each fact; the domain expert's own words |
+   | Architecture, a new module or boundary | Dependency direction; policy vs detail; the failure mode to design first; whether the boundary is needed at all |
+   | Data, migrations, backfills | Safety of the change against real data; reversibility; one source of truth after the move |
+   | API, wire format, integration | Contract stability; versioning; what callers get wrong |
+   | UI | The real user's words and flow; state and the component split; accessibility |
+   | CI, infra, tooling | Failure modes and recovery; cost; what the next agent or engineer has to know |
+
+3. **Use the project's persona library first** when it has one (`SKILL.md` → *All modes*).
+4. **Size it to the chunk.** Three for one or two files with no new type, module or boundary. Up to five when the
+   chunk adds a boundary or spans several scopes.
+
+**Always covered, whoever sits on the council.** These are the user's standing questions for any implementation:
+long-term maintainability, proper layers, no code smells, clean architecture, clean code. Each must have an owner on
+the council. Give one to a reviewer whose lens is close to it rather than adding a persona just to tick it.
+
+Write down the scope line and one line per persona saying why they're on this council. The note opens with both.
 
 ## 2. The brief
 
-Write one brief that all five share, 300 words at most:
+Write one brief that the whole council shares, 300 words at most:
 
 - **The chunk goal** in one sentence, and the plan *as preflight amended it*: files, new types and their names,
   where each rule lives, dependency direction, the nearest precedent (`file:line`).
@@ -66,7 +80,8 @@ show it in the conversation.
 ```
 # Phase <N>: persona council on the plan (YYYY-MM-DD)
 
-Council: <personas>. Inputs: the recon and preflight notes beside this file, <other files>. Opinions only.
+Scope: <one line>. Council: <persona> (<why, one line>), … Standing questions: <which persona owned each>.
+Inputs: the recon and preflight notes beside this file, <other files>. Opinions only.
 
 ## Verdicts
 | Question | <persona> | <persona> | … |

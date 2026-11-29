@@ -109,7 +109,7 @@ Recon told you *where* the chunk lands. Preflight tells you whether the plan for
 
 Then its *Defaults applied* and *Forks for you*. Apply each default as part of the plan and list it under `Say if wrong:` in the next report. A fork stops the chunk before §4: ask it, or as a crew worker park it (*Crew worker*).
 
-**Then the persona council.** With preflight's amendments applied, run the `persona-council` skill via the Skill tool as `spec-driven:persona-council` with args `code <spec> phase <N> <chunk>`. It runs every code chunk, like preflight, and checks the amended plan for long-term maintainability, proper layers, code smells, clean architecture and clean code (its `references/code.md`). Hand it the phase entry as amended and the recon and preflight notes; it scales itself to the chunk.
+**Then the persona council.** With preflight's amendments applied, run the `persona-council` skill via the Skill tool as `spec-driven:persona-council` with args `code <spec> phase <N> <chunk>`. It runs every code chunk, like preflight. It picks its experts from the chunk's scope, and between them they always cover long-term maintainability, proper layers, code smells, clean architecture and clean code (its `references/code.md`). Hand it the phase entry as amended and the recon and preflight notes.
 
 **Take back:** its *Adopted* rows are amendments: apply them to the plan before §4, as with preflight's. Taste calls it made (a name, where a rule lives) go under `Say if wrong:`. Its *Forks for you* join preflight's: ask them, or as a crew worker park them in the phase's one question. Writing the `-council-plan.md` note is the skill's job; confirm it did so.
 

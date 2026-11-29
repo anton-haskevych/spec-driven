@@ -1,6 +1,6 @@
 ---
 name: persona-council
-description: "Run a council of 3-5 parallel reviewer agents, each with a distinct persona (e.g. Linus Torvalds, a SpaceX engineer, the product's real end user, a DX professional), on one design question: naming, a module's responsibility, a UX flow, copy. Each gives a blunt opinion; you synthesize what to adopt and which calls are the user's. Use when the user asks for a council, personas, \"ask Linus\", \"what would X think\", or opinions from different perspectives on a name, design or boundary. Mode `rank` ranks a researched pool of options (pricing models, offers); mode `design` has experts each propose a full design, then blends; mode `code` checks an implementation plan for long-term maintainability, proper layers, code smells, clean architecture and clean code, and `/spec execute` runs it after preflight on every chunk."
+description: "Run a council of 3-5 parallel reviewer agents, each with a distinct persona (e.g. Linus Torvalds, a SpaceX engineer, the product's real end user, a DX professional), on one design question: naming, a module's responsibility, a UX flow, copy. Each gives a blunt opinion; you synthesize what to adopt and which calls are the user's. Use when the user asks for a council, personas, \"ask Linus\", \"what would X think\", or opinions from different perspectives on a name, design or boundary. Mode `rank` ranks a researched pool of options (pricing models, offers); mode `design` has experts each propose a full design, then blends; mode `code` picks experts for an implementation plan's scope (tests, domain logic, migrations, UI…) who between them always cover maintainability, layers, smells, clean architecture and clean code, and `/spec execute` runs it after preflight on every chunk."
 argument-hint: "[rank|design|code] <the question or thing to judge> [personas: a, b, c] [on <model>]"
 allowed-tools: "Agent, Read, Glob, Grep, Bash, Write"
 ---
@@ -27,7 +27,7 @@ Use the personas the user names. Otherwise default to these four and swap any th
 - **Default (no mode):** one question, 3-5 opinions; the steps below.
 - **`rank`:** build a researched pool of 10-15 options, 6 personas rank every one. Read `references/rank.md` and follow it instead of the steps below.
 - **`design`:** 5-6 professionals each propose a complete design from one brief, then a blend. Read `references/design.md` and follow it instead of the steps below.
-- **`code`:** 3-5 engineers, one lens each (maintainability, layers, smells, clean architecture, clean code), judge an implementation plan before code. Read `references/code.md` and follow it instead of the steps below.
+- **`code`:** 3-5 experts, chosen for the chunk's scope (tests, domain logic, migrations, UI, …), judge an implementation plan before code, and between them they always cover maintainability, layers, smells, clean architecture and clean code. Read `references/code.md` and follow it instead of the steps below.
 
 All modes: personas come from the project's library when it has one (CRM: `docs/business/personas/README.md`). Read
 only the index and hand each reviewer the path to its own file; never read the persona files yourself. Pass the
