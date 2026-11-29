@@ -232,7 +232,7 @@ describe("syncMain (real git)", () => {
     originMoves("docs/specs/a/design.md", "theirs\n");
     const before = head();
 
-    expect(sync()).toMatchObject({ kind: "refused", reason: "origin changed the same lines in docs/specs/a/design.md" });
+    expect(sync()).toMatchObject({ kind: "refused", reason: "origin changed the same lines in docs/specs/a/design.md", next: "run spec.ts resolve-docs" });
     expect(head()).toBe(before);
     expect(repo.git("status", "--porcelain")).toBe("");
   });

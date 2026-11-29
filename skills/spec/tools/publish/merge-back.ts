@@ -1,4 +1,5 @@
 import type { Git } from "../core/git";
+import { conflictedPaths } from "../core/git-status";
 import { leasePush, NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { Published } from "./publish";
@@ -76,11 +77,6 @@ function notReady(git: Git): string | undefined {
   const status = git.out(["status", "--porcelain", "-z", "--untracked-files=no"]);
   if (status.ok && status.value !== "") return "uncommitted changes here; commit them first";
   return undefined;
-}
-
-function conflictedPaths(git: Git): string[] {
-  const listed = git.out(["diff", "--name-only", "-z", "--diff-filter=U"]);
-  return listed.ok ? listed.value.split("\0").filter(Boolean) : [];
 }
 
 function count(git: Git, range: string): number {

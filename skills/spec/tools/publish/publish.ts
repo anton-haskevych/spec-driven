@@ -1,6 +1,7 @@
-import { gitFailureReason, type Git } from "../core/git";
+import type { Git } from "../core/git";
+import { mergeTree } from "../core/merge-tree";
 import type { Result } from "../core/result";
-import type { RunResult } from "../core/run";
+import { RESOLVE_DOCS_STEP } from "./render";
 import { buildSnapshot, pinDefault } from "./snapshot";
 
 export interface PublishRequest {
@@ -14,16 +15,12 @@ export type Published =
 
 type Attempt = Result<Published> | { retry: true };
 
-export const MERGE_TREE_CONFLICT = 1;
 export const NON_FAST_FORWARD = /\[rejected\].*\((non-fast-forward|fetch first)\)/;
 
-export function mergeTreeOutcome(result: RunResult): Result<string> {
-  const [tree = "", ...conflicted] = result.stdout.split("\n").filter(Boolean);
-  if (result.code === 0) return { ok: true, value: tree };
-  if (result.code === MERGE_TREE_CONFLICT) {
-    return { ok: false, reason: `diverged on main in ${conflicted.join(", ")} — merge main first; nothing pushed` };
-  }
-  return { ok: false, reason: `git merge-tree failed (needs git ≥ 2.38): ${gitFailureReason(result.stderr)}` };
+export const DIVERGED_TAIL = `; docs not on main — ${RESOLVE_DOCS_STEP}`;
+
+export function divergedOnMain(paths: readonly string[]): string {
+  return `diverged on main in ${paths.join(", ")}${DIVERGED_TAIL}`;
 }
 
 export function publishDocs(git: Git, request: PublishRequest): Result<Published> {
@@ -42,10 +39,11 @@ function publishAttempt(git: Git, request: PublishRequest): Attempt {
   if (snapshot.value.kind === "nothing") return { ok: true, value: { kind: "nothing", main: main.value, deleted: snapshot.value.deleted } };
 
   const { commit, files, deleted } = snapshot.value;
-  const tree = mergeTreeOutcome(git.run(["merge-tree", "--write-tree", "--name-only", "--no-messages", main.value, commit]));
-  if (!tree.ok) return tree;
+  const tree = mergeTree(git, main.value, commit);
+  if (tree.kind === "conflict") return { ok: false, reason: divergedOnMain(tree.paths) };
+  if (tree.kind === "failed") return { ok: false, reason: tree.reason };
   const label = request.spec ? ` ${request.spec}` : "";
-  const merged = git.out(["commit-tree", tree.value, "-p", main.value, "-p", commit, "-m", `docs(spec): publish${label}`]);
+  const merged = git.out(["commit-tree", tree.tree, "-p", main.value, "-p", commit, "-m", `docs(spec): publish${label}`]);
   if (!merged.ok) return merged;
 
   const pushed = git.run(["push", "-q", "origin", `${merged.value}:refs/heads/${request.defaultBranch}`]);
@@ -56,7 +54,7 @@ function publishAttempt(git: Git, request: PublishRequest): Attempt {
   return { ok: true, value: { kind: "published", sha: merged.value, main: main.value, snapshot: commit, files, deleted, snapshotMerged } };
 }
 
-function mergeSnapshotBack(git: Git, snapshot: string): Result<void> {
+export function mergeSnapshotBack(git: Git, snapshot: string): Result<void> {
   const merged = git.out(["merge", "-q", "--no-edit", snapshot]);
   return merged.ok ? { ok: true, value: undefined } : { ok: false, reason: `${merged.reason}; run git merge --no-edit ${snapshot}` };
 }

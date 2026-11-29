@@ -3,24 +3,8 @@ import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
-import { mergeTreeOutcome, publishDocs } from "../publish/publish";
+import { publishDocs } from "../publish/publish";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
-
-describe("mergeTreeOutcome", () => {
-  test("exit 0 is the merged tree", () => {
-    expect(mergeTreeOutcome({ code: 0, stdout: "abc\n", stderr: "" })).toEqual({ ok: true, value: "abc" });
-  });
-
-  test("exit 1 names the conflicting files and says to merge main", () => {
-    const outcome = mergeTreeOutcome({ code: 1, stdout: "abc\ndocs/specs/a/design.md\n\n", stderr: "" });
-    expect(outcome).toEqual({ ok: false, reason: "diverged on main in docs/specs/a/design.md — merge main first; nothing pushed" });
-  });
-
-  test("any other exit is an error, not a conflict", () => {
-    const outcome = mergeTreeOutcome({ code: 129, stdout: "", stderr: "error: unknown option `write-tree'\n" });
-    expect(outcome).toEqual({ ok: false, reason: "git merge-tree failed (needs git ≥ 2.38): error: unknown option `write-tree'" });
-  });
-});
 
 const INDEX = "docs/specs/a/ledger/INDEX.md";
 
@@ -86,7 +70,7 @@ describe("publishDocs (real git)", () => {
     const before = originMain();
 
     const outcome = publish();
-    expect(outcome).toEqual({ ok: false, reason: "diverged on main in docs/specs/a/design.md — merge main first; nothing pushed" });
+    expect(outcome).toEqual({ ok: false, reason: "diverged on main in docs/specs/a/design.md; docs not on main — run spec.ts resolve-docs" });
     expect(originMain()).toBe(before);
   });
 

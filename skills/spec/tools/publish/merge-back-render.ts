@@ -1,5 +1,6 @@
 import type { LaneMerge, LanePush, LaneRef } from "./merge-back";
 import { previewPaths } from "./push";
+import { DIVERGED_TAIL } from "./publish";
 
 export interface LaneGates {
   perCommit?: string;
@@ -26,6 +27,12 @@ export function lanePushLines(lane: LaneRef, pushed: LanePush): string[] {
   const landed = pushed.commits > 0 ? `Merged back: ${branch} → ${specBranch} (+${pushed.commits})` : `Merged back: ${specBranch} already holds ${branch}`;
   const { docs } = pushed;
   if (!docs) return [landed];
-  if (!docs.ok) return [landed, `merge-back: docs not published (${docs.reason}); the next merge-back ${spec} --push retries it`];
+  if (!docs.ok) return [landed, docsRefusal(spec, docs.reason)];
   return [`${landed} · ${docs.value.kind === "published" ? `docs published to ${defaultBranch}` : "no new spec docs"}`];
+}
+
+// A lane can't use resolve-docs: main reaches it through merge-back, which brings the conflict here to resolve.
+function docsRefusal(spec: string, reason: string): string {
+  if (!reason.endsWith(DIVERGED_TAIL)) return `merge-back: docs not published (${reason}); the next merge-back ${spec} --push retries it`;
+  return `merge-back: docs not published (${reason.slice(0, -DIVERGED_TAIL.length)}) — run spec.ts merge-back ${spec}, resolve the conflict it shows, then merge-back ${spec} --push`;
 }

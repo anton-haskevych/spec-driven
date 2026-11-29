@@ -1,27 +1,28 @@
 import { gitFailureReason, type Git } from "../core/git";
+import { mergeTree } from "../core/merge-tree";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
-import { MERGE_TREE_CONFLICT } from "./publish";
 import { codeOnDefaultBranch, previewPaths } from "./push";
+import { RESOLVE_DOCS_STEP } from "./render";
 import { pinDefault } from "./snapshot";
 
 export type MainSync =
   | { kind: "not-default"; branch: string }
   | { kind: "up-to-date"; branch: string }
   | { kind: "updated"; branch: string; commits: number; merged: boolean }
-  | { kind: "refused"; branch: string; behind: number; reason: string };
+  | { kind: "refused"; branch: string; behind: number; reason: string; next?: string };
 
 // Brings the default branch, checked out here, up to origin's. Spec-doc commits of its own are merged the way
 // publish-docs merges: origin's tip is the first parent, so origin's first-parent history stays its own once
 // this is pushed. The merge is built off the checkout and reached by a fast-forward, so a conflict or a local
-// edit in the way leaves the checkout exactly as it was. --no-autostash: with merge.autoStash set, git would
+// edit in the way leaves the checkout exactly as it was; a conflict names resolve-docs. --no-autostash: with merge.autoStash set, git would
 // "succeed" and leave conflict markers in the user's files.
 export function syncMain(git: Git, defaultBranch: string): MainSync {
   const head = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   const branch = head.ok ? head.value : "";
   if (branch !== defaultBranch) return { kind: "not-default", branch: branch || "a detached HEAD" };
 
-  const refuse = (reason: string, behind = 0): MainSync => ({ kind: "refused", branch, behind, reason });
+  const refuse = (reason: string, behind = 0, next?: string): MainSync => ({ kind: "refused", branch, behind, reason, ...(next ? { next } : {}) });
   const tip = pinDefault(git, defaultBranch, NETWORK);
   if (!tip.ok) return refuse(`can't reach origin (${tip.reason})`);
   const behind = count(git, `HEAD..${tip.value}`);
@@ -32,8 +33,8 @@ export function syncMain(git: Git, defaultBranch: string): MainSync {
 
   const code = ahead.value > 0 ? codeOnDefaultBranch(git, defaultBranch, `${tip.value}..HEAD`) : undefined;
   if (code) return refuse(code, behind.value);
-  const target = ahead.value === 0 ? { ok: true as const, value: tip.value } : mergeCommit(git, tip.value, defaultBranch);
-  if (!target.ok) return refuse(target.reason, behind.value);
+  const target: Result<string> & { next?: string } = ahead.value === 0 ? { ok: true, value: tip.value } : mergeCommit(git, tip.value, defaultBranch);
+  if (!target.ok) return refuse(target.reason, behind.value, target.next);
 
   const moved = git.run(["merge", "-q", "--ff-only", "--no-autostash", target.value]);
   if (moved.code !== 0) return refuse(inTheWay(`${moved.stdout}\n${moved.stderr}`), behind.value);
@@ -49,16 +50,15 @@ export function syncLine(sync: MainSync): string | undefined {
     case "updated":
       return `Synced: ${sync.branch} ${sync.merged ? "merged with" : "fast-forwarded to"} origin/${sync.branch} (+${commits(sync.commits)})`;
     case "refused":
-      return `sync-main: ${sync.reason} — ${sync.branch} left as it was${sync.behind > 0 ? `, ${commits(sync.behind)} behind origin; spec files here may be stale` : ""}`;
+      return `sync-main: ${sync.reason} — ${sync.branch} left as it was${sync.behind > 0 ? `, ${commits(sync.behind)} behind origin; spec files here may be stale` : ""}${sync.next ? ` — ${sync.next}` : ""}`;
   }
 }
 
-function mergeCommit(git: Git, tip: string, branch: string): Result<string> {
-  const merged = git.run(["merge-tree", "--write-tree", "--name-only", "--no-messages", tip, "HEAD"]);
-  const [tree = "", ...conflicted] = merged.stdout.split("\n").filter(Boolean);
-  if (merged.code === MERGE_TREE_CONFLICT) return { ok: false, reason: `origin changed the same lines in ${previewPaths(conflicted)}` };
-  if (merged.code !== 0) return { ok: false, reason: `git merge-tree failed (needs git ≥ 2.38): ${gitFailureReason(merged.stderr)}` };
-  return git.out(["commit-tree", tree, "-p", tip, "-p", "HEAD", "-m", `docs(spec): sync ${branch} with origin`]);
+function mergeCommit(git: Git, tip: string, branch: string): Result<string> & { next?: string } {
+  const merged = mergeTree(git, tip, "HEAD");
+  if (merged.kind === "conflict") return { ok: false, reason: `origin changed the same lines in ${previewPaths(merged.paths)}`, next: RESOLVE_DOCS_STEP };
+  if (merged.kind === "failed") return { ok: false, reason: merged.reason };
+  return git.out(["commit-tree", merged.tree, "-p", tip, "-p", "HEAD", "-m", `docs(spec): sync ${branch} with origin`]);
 }
 
 function inTheWay(output: string): string {
