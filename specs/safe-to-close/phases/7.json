@@ -1,7 +1,7 @@
 {
   "id": "7",
   "title": "Move parseJson from pr/ to core/",
-  "outcome": "",
+  "outcome": "Code outside the PR tools stops reaching into pr/ for plain JSON parsing: parseJson lives in core/, where every module looks for shared helpers.",
   "file": "phases/phase-7-move-parsejson-from-pr-to-core.md",
   "needs": [
     "3",
