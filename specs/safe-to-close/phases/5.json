@@ -21,7 +21,11 @@
     {
       "id": "5.2",
       "text": "`hooks/spec-writes.ts` recorder (Write|Edit|MultiEdit|NotebookEdit under a spec root → session state file, no git) and `hooks/unsaved-work.ts` thin main (no recorded writes → no git; local refs only, no-remote guard); `hooks/hooks.json`; wiring pin that both scripts exist and use `${CLAUDE_PLUGIN_ROOT}`",
-      "done": false
+      "done": true,
+      "evidence": "0cca7bff2e9ce11536dad6579ae59b833a56b374 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T05:10:58.374Z",
+      "doneBy": "a42664b0-a58f-403c-bcb1-5adb1d590e4d",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "5.3",
