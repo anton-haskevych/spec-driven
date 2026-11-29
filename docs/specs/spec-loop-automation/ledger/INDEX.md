@@ -30,6 +30,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-pr-status-tails-first-three.md` — [phase 6, 10] — tails for 3 failures only; each log is ~1 MB
 - `decision-publish-docs-pushes-first.md` — [phase 7, 10] — publish-docs pushes, publishes, merges back; handoff makes one call
 - `decision-no-bash-guard.md` — [general] — no Bash write guard; hand/script edits allowed, doctor checks at handoff
-- `decision-no-context-nudge.md` — [phase 10] — context nudge dropped (Anton); `nudge-at` setting removed
+- `decision-no-context-nudge.md` — [phase 10] — superseded: nudge returns in safe-to-close phase 6; `nudge-at` stays removed
 
 ## Workarounds
