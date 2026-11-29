@@ -135,14 +135,15 @@ PostToolUse:
 - Tokens are `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` of the last such line. Lines repeat
   per content block under one `message.id`: take the last one, never sum. No usage found → silent.
 - Skips subagents (`payload.agent_id` present).
-- Memory `{ warned: boolean; calls: number; insistedAt: number }` lives in a shared `sessionStateFile(kind, session,
-  dir)` with `writeAtomically`, extracted from `T/plan/plan-version.ts:34–80`. `lesson-recall.ts:38–53` moves onto it
-  too.
-- `WARN_AT = 500_000` fires once; `INSIST_AT = 700_000` fires, then every 10th tool call after it. Output goes in
-  `hookSpecificOutput.additionalContext` (PostToolUse).
-- `budgetResponse(tokens: number | undefined, memory) → { output?; next }` is pure. The parser
-  `lastContextTokens(read)` lives in `T/sessions/usage.ts`, beside `transcript.ts`. Fail open with `process.exit(0)`
-  (as `lesson-recall.ts:55–66`).
+- Memory `BudgetState { warned: boolean; callsOver: number }` lives in `sessionStateFile("context-budget", session)`
+  with `writeAtomically` (`T/core/session-state.ts`, extracted from `T/plan/plan-version.ts`; `lesson-recall.ts` moved
+  onto it too). Back under 500K it resets, so a refill after `/compact` warns again.
+- `WARN_AT = 500_000` fires once; `HANDOFF_AT = 700_000` fires on the first tool call past it, then every 10th
+  (`(reminder N)`). Each line starts `CONTEXT_TAG` (`spec-driven context:`), tells the overseer to rotate and a session
+  already handing off to carry on. Output goes in `hookSpecificOutput.additionalContext` (PostToolUse).
+- `budgetResponse(tokens, state) → { output?; next? }` is pure; `contextBudgetResponse(payload, memoryFor, tokensOf)`
+  is the glue. The parser `lastContextTokens(read)` lives in `T/sessions/usage.ts`, beside `transcript.ts`. Fail open
+  with `process.exit(0)` (as `lesson-recall.ts`).
 
 ### `T/hooks/spec-writes.ts` — plugin `hooks/hooks.json`, PostToolUse `Write|Edit|MultiEdit|NotebookEdit`
 

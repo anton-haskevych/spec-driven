@@ -16,6 +16,7 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/hooks/unsaved-work.ts` | Stop hook on this session's unsaved spec docs | 5 |
 | `skills/spec/tools/hooks/context-budget.ts` | 500K / 700K nudge inside `/spec` | 6 |
 | `skills/spec/tools/core/session-state.ts` | Per-session tmp state file, atomic write | 6 |
+| `skills/spec/tools/sessions/usage.ts` | Context tokens from a transcript tail (project `gotcha-transcript-usage-repeats-per-content-block`) | 6 |
 
 ## Existing files touched
 

@@ -1,6 +1,6 @@
 ---
 name: spec-execute
-description: "Work the next chunk of a spec: recon, preflight, test-first units, one commit each."
+description: "Work the next chunk of a spec: recon, preflight, persona council, test-first units, one commit each."
 argument-hint: "<spec-name> [phase]"
 disable-model-invocation: true
 ---

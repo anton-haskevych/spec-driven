@@ -108,7 +108,7 @@ Modules: `pr/gh.ts` (the only gh caller: typed records + 30-call budget), `pr/ch
 
 ## Hooks
 - `spec-file-check.ts`: unchanged matcher (`Write|Edit|MultiEdit`); `_playbook/settings.md` routed to the settings check.
-- No new hooks: no Bash write guard (`decision-no-bash-guard.md`), no context nudge (`decision-no-context-nudge.md`).
+- No new hooks: no Bash write guard (`decision-no-bash-guard.md`). The context nudge dropped here (`decision-no-context-nudge.md`) came back later as safe-to-close phase 6's `hooks/context-budget.ts`.
 
 ## Mode-file changes
 - SKILL.md: parse rules (`:36-49`) rewritten to match *Context parse* 1–3 (kept, not dropped); `:74` reworded (names or changed paths, never branches); `:86` hook coverage; draft wording `:401` → settings; grouped Tools bullets.

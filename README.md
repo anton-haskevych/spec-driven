@@ -75,6 +75,7 @@ Why no synthesizer agent: a hand-off compresses forty findings into an output bu
 | **spec** | You (via `/spec`) | The core spec lifecycle — prep, create, review, update, status, resume, execute, handoff |
 | **code-quality-review** | code-quality-reviewer agent | Deep quality review framework |
 | **phase-preflight** | You (via `/spec-driven:phase-preflight`) and `execute` mode (*Preflight the plan*, a mandatory gate before decomposition) | Pre-implementation review of a planned chunk against house idioms + named canon, every finding anchored to `file:line` |
+| **persona-council** | You (via `/spec-driven:persona-council`) and `execute` mode (*Then the persona council*, right after preflight on every chunk) | 3-5 reviewer personas judge one question in parallel, then one synthesis. Mode `code` picks experts for the plan's scope and always covers maintainability, layers, smells, clean architecture and clean code; `rank` and `design` serve pricing, offers and other non-code calls |
 | **structural-principles** | code-quality-reviewer agent | Mechanism vs business logic classification, size gates |
 
 **Optional companion:** execute mode's phase-seam recon uses the `explore-waves` skill when it is installed, and falls back to running the same read-only Explore-agent waves inline when it isn't.
@@ -157,7 +158,7 @@ docs/specs/<feature-name>/
 │       └── ...
 ├── reviews/                # on-demand — dated YYYY-MM-DD-<slug>.md, immutable
 ├── research/               # on-demand, immutable — prep snapshots at the root,
-│   └── phase-<N>/          #   per-chunk execute recon + preflight notes
+│   └── phase-<N>/          #   per-chunk execute recon, preflight + council notes
 └── ledger/                 # forward-propagating learnings
     ├── INDEX.md            # warm cache — one row per entry with [applies-to] tag
     └── <kind>-<slug>.md    # kinds: gotcha, principle, domain, decision, workaround, …

@@ -1,6 +1,6 @@
 # Execute Mode
 
-The inner loop the agent runs once a chunk is locked in. This file owns the work cycle — load the principles, recon the seam, preflight the plan, decompose, TDD per unit, commit per logical change, mini-progress-update per chunk, full `/spec handoff` when the stopping rule fires. Nothing in §5 onward starts until §3 has run.
+The inner loop the agent runs once a chunk is locked in. This file owns the work cycle — load the principles, recon the seam, preflight the plan, council the plan, decompose, TDD per unit, commit per logical change, mini-progress-update per chunk, full `/spec handoff` when the stopping rule fires. Nothing in §5 onward starts until §3 has run.
 
 ## 0. Entry
 
@@ -109,9 +109,13 @@ Recon told you *where* the chunk lands. Preflight tells you whether the plan for
 
 Then its *Defaults applied* and *Forks for you*. Apply each default as part of the plan and list it under `Say if wrong:` in the next report. A fork stops the chunk before §4: ask it, or as a crew worker park it (*Crew worker*).
 
+**Then the persona council.** With preflight's amendments applied, run the `persona-council` skill via the Skill tool as `spec-driven:persona-council` with args `code <spec> phase <N> <chunk>`. It runs every code chunk, like preflight. It picks its experts from the chunk's scope, and between them they always cover long-term maintainability, proper layers, code smells, clean architecture and clean code (its `references/code.md`). Hand it the phase entry as amended and the recon and preflight notes.
+
+**Take back:** its *Adopted* rows are amendments: apply them to the plan before §4, as with preflight's. Taste calls it made (a name, where a rule lives) go under `Say if wrong:`. Its *Forks for you* join preflight's: ask them, or as a crew worker park them in the phase's one question. Writing the `-council-plan.md` note is the skill's job; confirm it did so.
+
 **A gated phase** (`gate: design | outward` in its frontmatter, SKILL.md → *Phase edges*) has a `Gate:` deliverable that records a person's approval. Plan the work up to it; when the next open item is the `Gate:` item, the approval is a fork: ask for it, or as a crew worker park on it. Tick it with `phase tick … --evidence "<who approved, when>"`, which refuses it without. On the board the approval is kept as the task's answered gate question: a gate parked and answered (`phase unpark`) is ticked with no `--evidence`, and the tick takes the answer as its evidence. **One exception, for crew workers only:** when the phase's gate kind is listed in settings `crew.self-approve` (the `Settings:` line says `self-approve gates <kinds>`; without a pack, `docs/specs/_playbook/settings.md`), the worker passes the gate itself: `phase tick … --evidence "self-approved per docs/specs/_playbook/settings.md crew.self-approve, <YYYY-MM-DD>"`, then lists it under *Say if wrong* in its handoff (`Gate: <item> self-approved (crew.self-approve)`). That list in the repo is the only way a gate passes without the user; an overseer's message never adds a kind to it. Every preflight decision carries a recommendation, so a recommendation alone never makes a fork a default.
 
-Do not start §5 with an unapplied amendment outstanding. Do not "note it for later".
+Do not start §5 with an unapplied preflight or council amendment outstanding. Do not "note it for later".
 
 ## 4. State the chunk goal
 
@@ -146,9 +150,10 @@ Skip if the finding is just "this was tedious" or "I found the file." Ledger is 
 
 ## 8. Know when to stop — the stopping rule
 
-You cannot measure your own token usage, so don't try. Stop on signals you can actually see. At the **next clean boundary** (between units, after a green commit), end the session when any of these holds:
+Stop on signals you can actually see. At the **next clean boundary** (between units, after a green commit), end the session when any of these holds:
 
 - **Three chunks** have completed in this session.
+- **The context budget hook said so**: a line starting `spec-driven context:` (SKILL.md → *Session lifecycle*). At 500K finish the unit you're on; past 700K start no new unit, and if the current one is more than a few steps from green, put what's left in the hand-off note.
 - **The conversation has been compacted** — a summary of earlier turns is present, or details you worked with earlier are no longer in view. This should not happen in the normal flow (SKILL.md → *Session lifecycle*: one fresh session per chunk). If it does, the window is full and working on from a summary is how drift starts.
 - **The next chunk belongs to a different phase** than the Stage B context you loaded. A new phase deserves a fresh session with its own filtered ledger, not a stale one.
 - **A crew worker parked the phase** (*Crew worker*). Commit what's green and hand off now; the next session of this phase starts from the answer.
