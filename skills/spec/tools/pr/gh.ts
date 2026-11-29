@@ -17,7 +17,7 @@ export interface GhClient {
 }
 
 export const GH_CALL_BUDGET = 30;
-export const PR_FIELDS = "number,state,isDraft,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,url,mergeCommit,statusCheckRollup";
+export const PR_FIELDS = "number,state,isDraft,mergeable,mergeStateStatus,headRefOid,headRefName,baseRefName,url,mergeCommit,closedAt,statusCheckRollup";
 const RUN_FIELDS = "databaseId,conclusion,createdAt";
 const RUN_DETAIL_FIELDS = "status,conclusion,attempt,jobs";
 const COMMIT_RUN_FIELDS = "databaseId,status,conclusion";

@@ -21,7 +21,7 @@ function record(spec: Partial<SpecDoc> = {}, phases: PhaseDoc[] = [phaseDoc({ id
 }
 
 describe("specBranchRefusal", () => {
-  const world = { spec: SPEC, defaultDoc: undefined, specBranch: { cutFrom: CUT, shipAlone: ["D"] }, existing: [] };
+  const world = { spec: SPEC, specBranch: { cutFrom: CUT, shipAlone: ["D"] }, existing: [] };
 
   test("a spec off the record can't start the mode", () => {
     expect(specBranchRefusal({ ...world, plan: undefined })).toBe(`${SPEC} is not on the board; spec-branch mode needs the record (spec.ts join ${SPEC})`);

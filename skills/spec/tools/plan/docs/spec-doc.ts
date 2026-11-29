@@ -7,6 +7,8 @@ import { readObject, type DocRead } from "./read";
 // groups that ship alone from the default branch. Record only; never in CLAUDE.md.
 export interface SpecBranch {
   cutFrom: string;
+  // Absent on a spec branch cut before 2.70.0.
+  cutAt?: string;
   shipAlone: string[];
 }
 
@@ -63,6 +65,7 @@ function readSpecBranch(value: unknown, problems: string[]): SpecBranch | undefi
     return undefined;
   }
   const cutFrom = requiredText(value.cutFrom, "specBranch.cutFrom", problems);
+  const cutAt = optionalText(value.cutAt, "specBranch.cutAt", problems);
   const shipAlone = stringArray(value.shipAlone, "specBranch.shipAlone", problems);
-  return cutFrom === undefined ? undefined : { cutFrom, shipAlone };
+  return cutFrom === undefined ? undefined : withoutUndefined({ cutFrom, cutAt, shipAlone });
 }

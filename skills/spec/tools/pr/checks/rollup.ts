@@ -14,6 +14,7 @@ export interface PrRow {
   headRefOid?: string;
   // Only the all-states list asks for these.
   mergedAt?: string;
+  closedAt?: string;
   mergeCommit?: string;
   // The author's gh login; only the open list asks for it.
   author?: string;
@@ -100,6 +101,7 @@ function toPrRow(record: FrontmatterData): PrRow | undefined {
   const labels = labelNames(record.labels);
   const headRefOid = stringField(record, "headRefOid");
   const mergedAt = state === "MERGED" ? stringField(record, "mergedAt") : undefined;
+  const closedAt = state === "OPEN" ? undefined : stringField(record, "closedAt");
   const mergeCommit = isRecord(record.mergeCommit) ? stringField(record.mergeCommit, "oid") : undefined;
   return {
     number,
@@ -109,6 +111,7 @@ function toPrRow(record: FrontmatterData): PrRow | undefined {
     url: stringField(record, "url") ?? "",
     ...(headRefOid ? { headRefOid } : {}),
     ...(mergedAt ? { mergedAt } : {}),
+    ...(closedAt ? { closedAt } : {}),
     ...(mergeCommit ? { mergeCommit } : {}),
     ...(author ? { author } : {}),
     ...(review ? { review } : {}),

@@ -1,8 +1,9 @@
 import type { Env } from "../core/env";
+import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { validateRecordDoc } from "./kinds";
-import { prSyncPlan, type PrObserved } from "./pr-sync";
+import { prSyncPlan, type IsAncestor, type PrObserved } from "./pr-sync";
 import type { JoinedPlan } from "./state-source";
 import { recordWorld } from "./record-send";
 import { upgradeIfBehind } from "./upgrade-send";
@@ -20,9 +21,13 @@ export async function recordPr(projectDir: string, joined: JoinedPlan, seen: PrO
   const world = recordWorld(projectDir, deps);
   const notes = await upgradeIfBehind(world, projectDir, joined, deps.runner);
   if (!world.port) return [...notes, `${command}: PR #${seen.number} not recorded: this repo has no origin`];
-  const written = await writeRecord(world.port, prSyncPlan([{ spec, seen }]), { validate: validateRecordDoc });
+  const written = await writeRecord(world.port, prSyncPlan([{ spec, seen }], gitAncestry(gitAt(projectDir, deps.runner))), { validate: validateRecordDoc });
   const failure = failureOf(written);
   return failure ? [...notes, `${command}: PR #${seen.number} not recorded on the board: ${failure}; the next pr status records it`] : notes;
+}
+
+export function gitAncestry(git: Git): IsAncestor {
+  return (sha, of) => git.run(["merge-base", "--is-ancestor", sha, of]).code === 0;
 }
 
 export function failureOf(written: StoreWrite): string | undefined {

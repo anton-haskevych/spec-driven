@@ -95,13 +95,14 @@ describe("toPrRows", () => {
 
   test("rows carry their head; a merged row its merge commit and day, an open one neither", () => {
     const recent = [
-      { number: 5, headRefName: "feat/a", headRefOid: "aaa111", state: "MERGED", mergedAt: "2026-11-12T08:00:00Z", mergeCommit: { oid: "fff999" } },
-      { number: 6, headRefName: "feat/b", headRefOid: "bbb222", state: "OPEN", mergedAt: "2026-11-12T08:00:00Z" },
+      { number: 5, headRefName: "feat/a", headRefOid: "aaa111", state: "MERGED", mergedAt: "2026-11-12T08:00:00Z", closedAt: "2026-11-12T08:00:00Z", mergeCommit: { oid: "fff999" } },
+      { number: 6, headRefName: "feat/b", headRefOid: "bbb222", state: "OPEN", mergedAt: "2026-11-12T08:00:00Z", closedAt: "2026-11-12T08:00:00Z" },
     ];
     const rows = toPrRows([], recent, []);
-    expect(rows[0]).toMatchObject({ headRefOid: "aaa111", mergedAt: "2026-11-12T08:00:00Z", mergeCommit: "fff999" });
+    expect(rows[0]).toMatchObject({ headRefOid: "aaa111", mergedAt: "2026-11-12T08:00:00Z", closedAt: "2026-11-12T08:00:00Z", mergeCommit: "fff999" });
     expect(rows[1]).toMatchObject({ headRefOid: "bbb222" });
     expect(rows[1]?.mergedAt).toBeUndefined();
+    expect(rows[1]?.closedAt).toBeUndefined();
   });
 
   test("external check globs are left out of the counts", async () => {

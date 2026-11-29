@@ -57,8 +57,30 @@ describe("specBranchPlan", () => {
         "ship-alone Z is not a PR group of checkout",
         "phase 2 has no pr: group; spec-branch mode needs one (phase set checkout 2 --pr <g>)",
         "ship-alone PR group D can't need phase 1 of PR group A: its code reaches main only with the final PR",
-        "checkout already shipped PR #1201 as one PR; put that work under its own group first",
       ].join("; "),
     });
+  });
+
+  test("a default group that already shipped a PR is filed under its own group in the same write", () => {
+    const shippedDoc = prDoc({ group: "default", branch: "feat/checkout", state: "merged", number: 1201, headRefOid: "ff65085", mergedAt: "2026-11-27", mergedSha: "a3ff7fb", method: "merge" });
+    const phases = [phaseDoc({ id: "1", deployed: "2026-11-27" }), phaseDoc({ id: "2", pr: "A" })];
+    const record = view({ phases, spec: { planVersion: 4 }, defaultDoc: shippedDoc });
+    const result = specBranchPlan({ spec: SPEC, cutFrom: CUT, cutAt: "2026-11-29T06:38:11Z", shipAlone: [] })(record);
+    expect(result).toEqual({
+      ops: [
+        { op: "update", path: specDocPath(SPEC), patch: { specBranch: { cutFrom: CUT, cutAt: "2026-11-29T06:38:11Z", shipAlone: [] }, planVersion: 5 } },
+        { op: "update", path: phaseDocPath(SPEC, "1"), patch: { pr: "pr1201" } },
+        { op: "create", path: prDocPath(SPEC, "pr1201"), doc: { ...shippedDoc, group: "pr1201", branch: "feat/checkout-pr-pr1201" } },
+        { op: "replace", path: prDocPath(SPEC, "default"), doc: { group: "default", branch: "feat/checkout", state: "not-opened" } },
+      ],
+      message: "record: spec-branch checkout from c0ffee1 · #1201 filed under PR group pr1201 (phase 1)",
+    });
+    expect("ops" in result && planWrites(record, result.ops, validateRecordDoc).kind).toBe("planned");
+  });
+
+  test("a shipped default document no phase reads any more is only reset", () => {
+    const shippedDoc = prDoc({ group: "default", branch: "feat/checkout", state: "merged", number: 1201, mergedSha: "a3ff7fb" });
+    const result = plan()(view({ defaultDoc: shippedDoc }));
+    expect("ops" in result && result.ops.slice(1)).toEqual([{ op: "replace", path: prDocPath(SPEC, "default"), doc: { group: "default", branch: "feat/checkout", state: "not-opened" } }]);
   });
 });

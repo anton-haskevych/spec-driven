@@ -36,6 +36,10 @@ describe("prObservedOfRow", () => {
     });
   });
 
+  test("a closed or merged row keeps the second it ended, read against the spec branch's cut", () => {
+    expect(prObservedOfRow(row({ state: "CLOSED", closedAt: "2026-11-20T10:00:00Z" })).endedAt).toBe("2026-11-20T10:00:00Z");
+  });
+
   test("a draft row is draft", () => {
     expect(prObservedOfRow(row({ draft: true })).state).toBe("draft");
   });

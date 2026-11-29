@@ -10,7 +10,7 @@ export function prSeenOf(view: PrView): PrSeen {
 
 // `green` undefined: CI wasn't read, so a green document stays green.
 export function prObservedOf(view: PrView, green?: boolean): PrObserved {
-  return { ...prSeenOf(view), number: view.number, state: githubPrState(view.state, view.isDraft, green) };
+  return { ...prSeenOf(view), number: view.number, state: githubPrState(view.state, view.isDraft, green), ...(view.closedAt ? { endedAt: view.closedAt } : {}) };
 }
 
 export function prObservedOfRow(row: PrRow): PrObserved {
@@ -21,5 +21,6 @@ export function prObservedOfRow(row: PrRow): PrObserved {
     ...(row.headRefOid ? { headRefOid: row.headRefOid } : {}),
     ...(row.mergeCommit ? { mergedSha: row.mergeCommit } : {}),
     ...(row.mergedAt ? { mergedAt: row.mergedAt.slice(0, 10) } : {}),
+    ...(row.closedAt ? { endedAt: row.closedAt } : {}),
   };
 }

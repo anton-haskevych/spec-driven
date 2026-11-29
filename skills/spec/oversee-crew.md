@@ -271,8 +271,8 @@ Every rule above holds, with these differences:
    ```
 7. **Start**: `crew start --spec <spec> [--ship-alone <group,…>]` (caps as §1 step 7). It prints `Spec branch:
    feat/<spec> cut from <sha>` (takeover: `(spec-branch mode already on)`), then `Crew: started …`. A `crew start:`
-   refusal (phases with no `pr:`, an old `feat/<spec>*` branch, a PR the spec already shipped as one) goes to
-   *Needs you* as is; launch nothing. Then §3, with `crew tick --spec <spec>`.
+   refusal (phases with no `pr:`, an old `feat/<spec>*` branch) goes to *Needs you* as is; launch nothing. A PR
+   the spec already shipped from `feat/<spec>` is filed by the start itself (`#n filed under PR group pr<n>`). Then §3, with `crew tick --spec <spec>`.
 
 ### Ship mode never waits
 
