@@ -10,7 +10,11 @@
     {
       "id": "6.1",
       "text": "`sessions/usage.ts` `lastContextTokens(read)`: growing tail chunks 256 KB → 1 MB → 4 MB, cut first line and zero-usage lines skipped, repeated `message.id` not summed, no usage → undefined; tests incl. a last line over 256 KB",
-      "done": false
+      "done": true,
+      "evidence": "fe6723240be3ccce0b872957f4a33d360a98a6dc on origin/feat/safe-to-close-pr-b",
+      "doneAt": "2026-11-29T04:02:56.656Z",
+      "doneBy": "8bb66756-5af3-49e6-9c00-06d7aecb2aff",
+      "doneIn": "safe-to-close-pr-b"
     },
     {
       "id": "6.2",
