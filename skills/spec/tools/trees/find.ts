@@ -28,12 +28,16 @@ export interface FindInputs<T extends TreeRef = TreeRef> {
 const HOLDS_A_TREE: ReadonlySet<HeldClaim["status"]> = new Set(["live", "unknown", "closed"]);
 const BLOCKS_A_TREE: ReadonlySet<HeldClaim["status"]> = new Set(["live", "unknown"]);
 
+// The final PR's phases are lane phases, ticked in the lanes' trees: its tree is the one on feat/<spec>, never theirs.
+export function treeOnBranch<T extends TreeRef>(name: TreeName, worktrees: readonly T[]): T | undefined {
+  return worktrees.find((worktree) => !worktree.prunable && worktree.branch === name.branch);
+}
+
 // By branch first. Trees cut before this rule (hook branches, renamed ones) are found by what they hold.
 export function findTree<T extends TreeRef>(name: TreeName, group: GroupPhases, inputs: FindInputs<T>): T | undefined {
-  const present = inputs.worktrees.filter((worktree) => !worktree.prunable);
-  const byBranch = present.find((worktree) => worktree.branch === name.branch);
+  const byBranch = treeOnBranch(name, inputs.worktrees);
   if (byBranch) return byBranch;
-  const candidates = present.filter((worktree) => worktree.branch !== inputs.defaultBranch);
+  const candidates = inputs.worktrees.filter((worktree) => !worktree.prunable && worktree.branch !== inputs.defaultBranch);
   const holding = [...claimedPaths(group, inputs.claims), ...activePaths(group, inputs.activity)];
   return holding.map((path) => candidates.find((worktree) => worktree.path === path)).find((worktree) => worktree !== undefined);
 }
