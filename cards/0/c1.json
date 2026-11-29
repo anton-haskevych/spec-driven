@@ -1,0 +1,12 @@
+{
+  "id": "c1",
+  "title": "Safe to Close Spec",
+  "status": "open",
+  "commitment": "asked",
+  "priority": "p1",
+  "tags": [],
+  "coveredBy": [
+    "safe-to-close"
+  ],
+  "createdAt": "2026-11-28T19:58:58-08:00"
+}

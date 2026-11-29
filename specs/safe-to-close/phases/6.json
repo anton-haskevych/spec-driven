@@ -1,0 +1,36 @@
+{
+  "id": "6",
+  "title": "Context budget hook (500K / 700K)",
+  "outcome": "Anton stops watching the counter: a long session hands off on its own before quality drifts · small: one hook and a parser · risk: a wrong count — read from the transcript's last assistant line, silent when no usage is found.",
+  "file": "phases/phase-6-context-budget.md",
+  "needs": [],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "`sessions/usage.ts` `lastContextTokens(read)`: growing tail chunks 256 KB → 1 MB → 4 MB, cut first line and zero-usage lines skipped, repeated `message.id` not summed, no usage → undefined; tests incl. a last line over 256 KB",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "`core/session-state.ts` (`sessionStateFile` + `writeAtomically` from plan-version.ts; lesson-recall moves onto it) and pure `budgetResponse(tokens, memory)`: silent < 500K, warns once ≥ 500K, insists ≥ 700K every 10th call, silent for subagents; tests",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "SKILL.md frontmatter registers it; wiring list updated",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "execute.md §8 and SKILL.md *Session lifecycle* name the hook as a stop signal; old \"cannot measure\" line gone; wiring pin",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "spec-loop-automation: `decision-no-context-nudge` marked superseded (entry + INDEX row) and its design.md:42 / technical.md:111 lines fixed",
+      "done": false
+    }
+  ]
+}

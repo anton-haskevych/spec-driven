@@ -1,0 +1,29 @@
+{
+  "id": "4",
+  "title": "Reconcile before the commit",
+  "outcome": "The next session reads docs that agree with what the last one learned, so \"the docs are reconciled\" is true when the close sentence says it · small: one written step plus a filter fix · risk: a session over-edits design docs — scoped to facts it changed; wider drift stays review's job.",
+  "file": "phases/phase-4-reconcile.md",
+  "needs": [],
+  "sameFilesAs": [
+    "2"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "handoff.md *Reflect*: the reconcile step (decision → design.md, contract → technical.md, plan → phase prose with deliverables and edges through `spec.ts phase`, contradicted entry → `superseded-by:` + INDEX row `[superseded → x]`); wiring pin",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "doctor `checkLedgerIndex` warns when an entry's `superseded-by:` (not none/null/-) and its INDEX row disagree; `ledger-scope.ts` unchanged; tests incl. a `none` entry",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "`doctor/phases.ts:9–10` comment matches handoff (no marker)",
+      "done": false
+    }
+  ]
+}

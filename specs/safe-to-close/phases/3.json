@@ -1,0 +1,32 @@
+{
+  "id": "3",
+  "title": "Prep, create and ideas send their docs",
+  "outcome": "A prepped brief, its research and a freshly written spec are on the remote the moment the session pauses or ends, never only in one checkout · small: prose in three mode files · risk: more commits on main from prep — spec docs only, which push already allows.",
+  "file": "phases/phase-3-every-mode-sends.md",
+  "needs": [
+    "1",
+    "2"
+  ],
+  "sameFilesAs": [
+    "2"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "prep.md: commit `docs/specs/<name>/` only and send at the brief stop and at the lock; the close sentence only where the session stops (not when create follows in the same session); wiring pin",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "create.md *After writing*: commit + send, then the close sentence before *Next sessions*; wiring pin",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "idea.md: a board-off idea file is committed (`git commit -- <file>`) and sent, close-check with `--also <file>`; wiring pin",
+      "done": false
+    }
+  ]
+}

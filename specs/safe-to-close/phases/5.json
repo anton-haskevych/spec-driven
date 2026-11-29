@@ -1,0 +1,28 @@
+{
+  "id": "5",
+  "title": "Stop hook for unsaved work, every session",
+  "outcome": "Even a plain session that edited a spec doc can't quietly end with it only on this machine · small: a recorder and a Stop hook, the plugin's first hooks.json · risk: it runs after every reply in every repo — exits before git when the session recorded no spec-doc writes, local refs only, speaks once per path set.",
+  "file": "phases/phase-5-unsaved-work-hook.md",
+  "needs": [
+    "2"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Pure `unsavedResponse(facts, memory)`: silent with no recorded writes, silent when saved, speaks once per sorted path set (no age gate), silent on `stop_hook_active`; tests with `gitStub`",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "`hooks/spec-writes.ts` recorder (Write|Edit|MultiEdit|NotebookEdit under a spec root → session state file, no git) and `hooks/unsaved-work.ts` thin main (no recorded writes → no git; local refs only, no-remote guard); `hooks/hooks.json`; wiring pin that both scripts exist and use `${CLAUDE_PLUGIN_ROOT}`",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "README.md:107 and SKILL.md *Tools* describe both hooks",
+      "done": false
+    }
+  ]
+}
