@@ -1,0 +1,28 @@
+{
+  "description": "spec-driven: say when spec docs this session wrote are only on this machine",
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v bun >/dev/null 2>&1 && [ -n \"${CLAUDE_PLUGIN_ROOT}\" ] && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/spec-writes.ts\" || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v bun >/dev/null 2>&1 && [ -n \"${CLAUDE_PLUGIN_ROOT}\" ] && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/unsaved-work.ts\" || true",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
