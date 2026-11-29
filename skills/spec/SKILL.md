@@ -443,7 +443,7 @@ Keep each one-line summary under 80 characters.
 - **Update in place when a near-duplicate exists.** Before creating a new entry, scan INDEX for overlapping scope + kind and edit the existing entry if one fits.
 - **Lessons about the codebase go to the project ledger.** Before writing a `[general]` entry, decide whether it is about this feature or about the code any spec might touch: a tool, a framework trap, a CI or deploy behaviour, a test helper. The second kind follows *Project ledger → Write path* instead.
 - **Timestamp** `created:` with `spec-bump.sh --now` — never by hand.
-- **Never delete entries.** Stale entries get a `superseded-by:` field pointing to the replacement; resume's filter excludes superseded ones.
+- **Never delete entries.** A replaced entry gets `superseded-by: <new>`, and its INDEX row ends with `[superseded → <new>]` (``- `decision-a.md` — [phase 3] — old call [superseded → decision-b.md]``). Packs hide a row by that text, never by the field, and the doctor warns when the two disagree. `superseded-by: none` (or `null`, `-`) means live.
 - **Append to INDEX whenever a new ledger file is created.** Keep the row format consistent.
 
 ## Priority, due dates and owners

@@ -125,7 +125,7 @@ In parallel:
 
 - Always include entries tagged `general` or containing `load-bearing`
 - Include entries whose `[applies-to]` matches the active phase: exact `phase <N>`, enumeration containing `N`, or open-ended `phase <M>+` where `M ≤ N`
-- Skip entries with a `superseded-by:` field
+- Skip entries whose INDEX row reads superseded (`[superseded → <new>]`); `superseded-by: none` means live
 
 Open **only the matching ledger entries**. Never read the entire `ledger/` folder blindly. The filter is the whole point.
 

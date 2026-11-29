@@ -86,3 +86,32 @@ describe("prep, create and idea send their docs", () => {
     expect(capture).toContain("--also <file>");
   });
 });
+
+// "reconciled" in the close sentence is only true if handoff fixes what the session changed before it commits.
+describe("handoff reconciles the docs before the commit", () => {
+  const handoff = read("handoff.md");
+  const reflect = section(handoff, "## 2. Reflect and redirect");
+  const reconcile = reflect.split("#### Reconcile the docs")[1]?.split("\n### ")[0] ?? "";
+
+  test("the step sits inside Reflect, after the note and before the prohibitions and Commit", () => {
+    const at = handoff.indexOf("#### Reconcile the docs");
+    expect(at).toBeGreaterThan(handoff.indexOf("#### Clean boundary?"));
+    expect(at).toBeLessThan(handoff.indexOf("### Explicit prohibitions"));
+    expect(at).toBeLessThan(handoff.indexOf("## 3. Commit"));
+  });
+
+  test("it routes each changed fact to its file, plan changes through the commands", () => {
+    for (const target of ["`design.md`", "`technical.md`", "spec.ts phase task", "spec.ts phase set", "`superseded-by:`", "*Write discipline*"]) {
+      expect(reconcile).toContain(target);
+    }
+  });
+
+  test("an entry in another spec goes to close-check with --also", () => {
+    expect(reconcile).toContain("--also");
+  });
+
+  test("SKILL.md owns the row marker, and resume treats superseded-by: none as live", () => {
+    expect(read("SKILL.md")).toContain("[superseded → <new>]");
+    expect(read("resume.md")).not.toContain("Skip entries with a `superseded-by:` field\n");
+  });
+});

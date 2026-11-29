@@ -100,6 +100,17 @@ If the session ended at a **clean boundary**, don't write new pending state — 
 
 When at a clean boundary, run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase note <spec> <phase> --clear` (for `in-flight/pr-<group>.md`, `git rm` it). No note means nothing is pending; there is no marker to write. A note that must outlive the phase, such as a deploy still to do on a ticked phase, stays.
 
+#### Reconcile the docs
+
+Before the commit, fix the facts this session changed, so the next session reads docs that agree with what this one learned. Walk what this session did (the ledger entries you wrote above, each `spec.ts phase` command you ran, each decision with the user), not the whole spec:
+
+- **A decision made or changed** → its row in `design.md`'s decisions table: add it, or change the row it replaces.
+- **A contract that changed** (a command's output, a file format, a function the spec names) → `technical.md`.
+- **A phase whose plan no longer matches the code** → its prose (goal, guidance, files to touch), edited by hand; its deliverables and edges through `spec.ts phase task` and `spec.ts phase set` (SKILL.md → *Plan changes*).
+- **A ledger entry the work contradicted** → set its `superseded-by:` to the new entry and end its INDEX row with `[superseded → <new>]`, as SKILL.md → *Write discipline* says. An entry in another spec: edit it the same way, run `spec.ts doctor <that-spec>`, commit its ledger with yours, and pass its paths to close-check with `--also`.
+
+Edit only the line or row that says the opposite; nothing contradicts → move on. Drift this session didn't touch is review's job. review.md §5 is the model for editing spec files directly.
+
 ### Explicit prohibitions
 
 Handoff **must not**:
