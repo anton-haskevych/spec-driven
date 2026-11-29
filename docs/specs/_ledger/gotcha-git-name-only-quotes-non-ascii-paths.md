@@ -2,7 +2,7 @@
 kind: gotcha
 paths: [skills/spec/tools/**]
 created: 2026-10-01T14:55:17-07:00
-seen-in: [spec-board]
+seen-in: [spec-board, safe-to-close]
 ---
 
 # Read git path lists with `-z`: without it git quotes non-ASCII paths
