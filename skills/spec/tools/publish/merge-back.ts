@@ -58,15 +58,24 @@ export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Publish
     if (landed.kind === "offline") return { kind: "refused", reason: `pushing to ${lane.specBranch} failed (${landed.reason})` };
   }
   if (!publish) return { kind: "pushed", commits };
+  const landedHead = git.out(["rev-parse", "HEAD"]);
   const docs = publish();
   if (!docs.ok || docs.value.kind !== "published") return { kind: "pushed", commits, docs };
-  return { kind: "pushed", commits, docs, ...savedAgain(git, lane) };
+  if (!landedHead.ok) return { kind: "pushed", commits, docs, unsaved: landedHead.reason };
+  return { kind: "pushed", commits, docs, ...savedAgain(git, lane, landedHead.value) };
 }
 
-// Publishing merged the snapshot back here: without a second save that merge exists on this machine only.
-function savedAgain(git: Git, lane: LaneRef): { unsaved?: string } {
+// Publishing merged the snapshot back here: without a second save that merge exists on this machine only. It goes
+// onto the spec branch too, because close-check and prune count a lane merged back only while origin/<lane> is
+// inside origin/feat/<spec>. The lease is the head this call just landed there.
+function savedAgain(git: Git, lane: LaneRef, landedHead: string): { unsaved?: string } {
   const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, SAVE);
-  return saved.kind === "pushed" ? {} : { unsaved: saved.reason };
+  if (saved.kind !== "pushed") return { unsaved: saved.reason };
+  if (count(git, `${landedHead}..HEAD`) === 0) return {};
+  const ref = `refs/heads/${lane.specBranch}`;
+  const landed = leasePush(git, ref, landedHead, `HEAD:${ref}`);
+  if (landed.kind === "refused") return { unsaved: `${lane.specBranch} moved` };
+  return landed.kind === "offline" ? { unsaved: `pushing to ${lane.specBranch} failed (${landed.reason})` } : {};
 }
 
 // How many commits came in, or why none did.
