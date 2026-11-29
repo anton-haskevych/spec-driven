@@ -40,7 +40,11 @@
     {
       "id": "2.5",
       "text": "`spec.ts close-check <spec> [--json] [--also <path>]…` in `commands/close-check.ts` over `close/gather.ts`: fetches default + this branch only (5 s; slow vs offline), unpushed against origin/<default> + this run's origin/<branch> + a merged headRefOid, `prLookup` (found|none|failed, `baseRefName`), `laneTreeFacts` for lanes, `Also here:` line, sentence last; command-table, argv and fault-injection tests",
-      "done": false
+      "done": true,
+      "evidence": "7701e361d355bb3bd9cd5440727feb2f89c09175 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:39:54.730Z",
+      "doneBy": "17e648d7-414b-4348-8d47-b3d89b1ba192",
+      "doneIn": "safe-to-close-pr-a"
     }
   ]
 }
