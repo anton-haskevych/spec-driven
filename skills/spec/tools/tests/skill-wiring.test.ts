@@ -126,6 +126,22 @@ describe("next sessions wiring", () => {
     expect(preflight).toContain("## Forks for you");
     expect(preflight).not.toContain("## Decisions for you");
   });
+
+  test("execute runs the persona council's code mode after preflight, before the chunk goal", () => {
+    const execute = read("execute.md");
+    const preflight = execute.indexOf("## 3. Preflight the plan");
+    const council = execute.indexOf("**Then the persona council.**");
+    const goal = execute.indexOf("## 4. State the chunk goal");
+    expect(preflight).toBeGreaterThan(-1);
+    expect(council).toBeGreaterThan(preflight);
+    expect(goal).toBeGreaterThan(council);
+    expect(execute).toContain("as `spec-driven:persona-council` with args `code ");
+    const councilDir = join(SKILL_DIR, "..", "persona-council");
+    expect(readFileSync(join(councilDir, "SKILL.md"), "utf8")).toContain("references/code.md");
+    const code = readFileSync(join(councilDir, "references", "code.md"), "utf8");
+    expect(code).toContain("-council-plan.md");
+    expect(code).toContain("## Forks for you");
+  });
 });
 
 describe("reports wiring", () => {
