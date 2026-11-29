@@ -10,7 +10,11 @@
     {
       "id": "1.1",
       "text": "`conflictedPaths` moves to `core/git-status.ts` (merge-back uses it); the `diverged on main` and sync-main `origin changed the same lines` lines end `— run spec.ts resolve-docs`; pinned tests updated",
-      "done": false
+      "done": true,
+      "evidence": "c99c91633b0c8ab7d76ffe56fd99f3c0d7948662 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:09:15.432Z",
+      "doneBy": "d237188d-a4cb-4bc8-82ec-142c0d501bea",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "1.2",
