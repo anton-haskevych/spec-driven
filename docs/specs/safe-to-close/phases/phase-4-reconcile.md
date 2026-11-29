@@ -9,7 +9,8 @@
 
 **Files to touch:**
 - `skills/spec/handoff.md` §2 *Reflect* (:28–110, line 42 sends design decisions to the ledger only)
-- `skills/spec/tools/doctor/ledger.ts` (`checkLedgerIndex`, `NO_SUCCESSOR` at :7), its tests; `context/ledger-scope.ts` stays as is
+- `skills/spec/tools/doctor/ledger.ts` (`checkSupersededRows`, `liveSuccessor`; `NO_SUCCESSOR` at :7), wired in `doctor/run.ts`; `core/ledger-index.ts` carries `IndexRow.superseded`, which `context/ledger-scope.ts` reads (filter behaviour unchanged)
+- `skills/spec/SKILL.md` *Write discipline* (owns the `[superseded → <new>]` rule), `skills/spec/resume.md` B.2
 - `skills/spec/tools/doctor/phases.ts:9–10` (comment contradicts `handoff.md:101`)
 
 ## Implementation guidance

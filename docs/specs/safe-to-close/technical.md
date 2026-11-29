@@ -198,7 +198,8 @@ skills/spec/tools/sessions/usage.ts                new — last context tokens f
 skills/spec/tools/hooks/context-budget.ts          new
 skills/spec/tools/hooks/spec-writes.ts             new
 skills/spec/tools/hooks/unsaved-work.ts            new
-skills/spec/tools/doctor/ledger.ts                 warn when an entry's superseded-by and its INDEX row disagree
+skills/spec/tools/doctor/ledger.ts                 + checkSupersededRows, liveSuccessor: warn when an entry's superseded-by and its INDEX row disagree
+skills/spec/tools/core/ledger-index.ts             IndexRow.superseded: the one row predicate (pack filter + doctor)
 ```
 
 ## Tests
