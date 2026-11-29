@@ -21,5 +21,6 @@ no `gates.after-merge-main`, could conflict in code files, put local main first-
 and went against "main reaches the spec branch through lanes". Review 2026-11-28: principal-engineer F1,
 adversarial-tester F3–F5/F11, integration-architect F4/F5, code-quality F2/F3, prior-art F5.
 
-Accepted cost: a branch's own copy of a resolved file may conflict again when its PR merges. Babysit's *Conflict*
-already handles that, with gates.
+Catch-up (council 2026-11-28, Linus): on a feature branch, after the snapshot is merged back, the branch also takes
+main's resolved copy of the snapshot's files as a docs-only commit (`commitOnto`, then `--ff-only`). Without it the
+branch kept its pre-resolution copy and re-conflicted on its next publish and at PR merge. Still no code from main.
