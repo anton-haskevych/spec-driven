@@ -31,7 +31,7 @@
     },
     {
       "id": "2.5",
-      "text": "`spec.ts close-check <spec> [--json] [--also <path>]` in `commands/close-check.ts`: fetches default + this branch only, `laneTreeFacts` for lanes, `Also here:` line for other specs' docs and main-checkout code, sentence as the last line; command-table and argv tests",
+      "text": "`spec.ts close-check <spec> [--json] [--also <path>]…` in `commands/close-check.ts` over `close/gather.ts`: fetches default + this branch only (5 s; slow vs offline), unpushed against origin/<default> + this run's origin/<branch> + a merged headRefOid, `prLookup` (found|none|failed, `baseRefName`), `laneTreeFacts` for lanes, `Also here:` line, sentence last; command-table, argv and fault-injection tests",
       "done": false
     }
   ]
