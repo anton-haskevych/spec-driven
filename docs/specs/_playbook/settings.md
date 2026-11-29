@@ -1,4 +1,7 @@
 ---
+docs: main
+board:
+  record: on
 pr:
   draft: false
   merge: squash
