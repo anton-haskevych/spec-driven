@@ -1,6 +1,4 @@
 ---
-needs: [1]
-pr: A
 ---
 
 # Phase 2 — Close check and the close sentence
@@ -25,11 +23,7 @@ No PR is safe until every code phase of the branch's PR group is ticked (`Unopen
 
 ## Deliverables
 
-- [ ] Pure `closeCheck(facts)` in `publish/close-check.ts` (imports only core/): all facts first, then ranked; safe main, safe branch with PR, safe branch-unopened mid-group; merged headRefOid wins; closed PR, commits after a merge, gh failed, group ready with no PR block; renders the close sentence; tests
-- [ ] `localTreeFacts` in `workspaces/changes.ts` (one status call, spec-doc/code split; `commitsOnNoRemote` exported; `treeWork` built from it) and `pendingSpecDocs` in `snapshot.ts` (`buildSnapshot` calls it); tests
-- [ ] SKILL.md *Reports*: close-check's sentence right after the mode's block, before *Next sessions* / §10's question; crew workers keep `Crew:` with no sentence; wiring pin
-- [ ] handoff §3–§4 (close-check after the send, `session end` after it), review, update §9 and babysit's final report end with the sentence; wiring pins
-- [ ] `spec.ts close-check <spec> [--json] [--also <path>]` in `commands/close-check.ts`: fetches default + this branch only, `laneTreeFacts` for lanes, `Also here:` line for other specs' docs and main-checkout code, sentence as the last line; command-table and argv tests
+The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
 
 ## Phase-local notes
 

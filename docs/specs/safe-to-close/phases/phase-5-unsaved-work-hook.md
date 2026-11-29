@@ -1,6 +1,4 @@
 ---
-needs: [2]
-pr: A
 ---
 
 # Phase 5 — Stop hook for unsaved work, every session
@@ -23,9 +21,7 @@ The hook judges only what this session wrote: the recorder appends spec-doc path
 
 ## Deliverables
 
-- [ ] Pure `unsavedResponse(facts, memory)`: silent with no recorded writes, silent when saved, speaks once per sorted path set (no age gate), silent on `stop_hook_active`; tests with `gitStub`
-- [ ] `hooks/spec-writes.ts` recorder (Write|Edit|MultiEdit|NotebookEdit under a spec root → session state file, no git) and `hooks/unsaved-work.ts` thin main (no recorded writes → no git; local refs only, no-remote guard); `hooks/hooks.json`; wiring pin that both scripts exist and use `${CLAUDE_PLUGIN_ROOT}`
-- [ ] README.md:107 and SKILL.md *Tools* describe both hooks
+The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
 
 ## Phase-local notes
 

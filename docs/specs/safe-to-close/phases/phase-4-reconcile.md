@@ -1,7 +1,4 @@
 ---
-needs: []
-same-files-as: [2]
-pr: A
 ---
 
 # Phase 4 — Reconcile before the commit
@@ -23,6 +20,4 @@ The pack filter (`ledger-scope.ts:31`) drops a row whose INDEX text says "supers
 
 ## Deliverables
 
-- [ ] handoff.md *Reflect*: the reconcile step (decision → design.md, contract → technical.md, plan → phase prose with deliverables and edges through `spec.ts phase`, contradicted entry → `superseded-by:` + INDEX row `[superseded → x]`); wiring pin
-- [ ] doctor `checkLedgerIndex` warns when an entry's `superseded-by:` (not none/null/-) and its INDEX row disagree; `ledger-scope.ts` unchanged; tests incl. a `none` entry
-- [ ] `doctor/phases.ts:9–10` comment matches handoff (no marker)
+The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.

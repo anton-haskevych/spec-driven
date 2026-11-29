@@ -1,6 +1,4 @@
 ---
-needs: []
-pr: A
 ---
 
 # Phase 1 — Send to origin, and resolve a docs conflict
@@ -27,11 +25,7 @@ Then write *Send to origin* once and point every mode at it by name; delete the 
 
 ## Deliverables
 
-- [ ] `conflictedPaths` moves to `core/git-status.ts` (merge-back uses it); the `diverged on main` and sync-main `origin changed the same lines` lines end `— run spec.ts resolve-docs`; pinned tests updated
-- [ ] `spec.ts resolve-docs` on a feature branch: probe one Edit inside the tree first; per-session throwaway tree at the fetched origin tip, publish snapshot merged in (origin first parent), conflicts listed with `round n/3`; lane → `laneRefusal`, detached HEAD refused; real-git cases
-- [ ] `resolve-docs --push`: refuses anything outside spec docs, conflict markers or MERGE_HEAD; `leasePush` to the default branch, lost lease → next round; removes the tree and temp branch; the branch catches up (snapshot merged back, pushed); real-git cases incl. a code edit refused
-- [ ] `resolve-docs` in the main checkout: local main's spec-doc commits as the docs side, code on main refused, `--push` then `syncMain` fast-forwards the checkout; `merge-back --push` saves the lane again after publishing; workspace scan skips resolve-docs trees; board main-ahead row points at the command that works
-- [ ] SKILL.md *Send to origin* (commit this spec's folder only, send, follow the command a refusal names, up to 3 rounds, then close-check); handoff, review, prep, create, execute reference it; old refusal copies gone; wiring pins
+The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
 
 ## Phase-local notes
 

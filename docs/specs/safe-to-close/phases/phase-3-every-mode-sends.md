@@ -1,7 +1,4 @@
 ---
-needs: [1, 2]
-same-files-as: [2]
-pr: A
 ---
 
 # Phase 3 — Prep, create and ideas send their docs
@@ -24,9 +21,7 @@ Coordinate with `fix/prep-create-one-session` (prep and create in one session, n
 
 ## Deliverables
 
-- [ ] prep.md: commit `docs/specs/<name>/` only and send at the brief stop and at the lock; the close sentence only where the session stops (not when create follows in the same session); wiring pin
-- [ ] create.md *After writing*: commit + send, then the close sentence before *Next sessions*; wiring pin
-- [ ] idea.md: a board-off idea file is committed (`git commit -- <file>`) and sent, close-check with `--also <file>`; wiring pin
+The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
 
 ## Phase-local notes
 
