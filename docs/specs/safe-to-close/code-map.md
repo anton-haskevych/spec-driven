@@ -7,11 +7,22 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/publish/resolve-docs.ts` | Docs conflict → throwaway tree at origin tip → guarded lease push (`codeOnDefaultBranch` is blind to merges: project `gotcha-merge-commit-hides-files-from-log-name-only`) | 1 |
+| `skills/spec/tools/publish/close-check.ts` | Pure facts → verdict → close sentence | 2 |
+| `skills/spec/tools/hooks/spec-writes.ts` | PostToolUse recorder of spec-doc writes, every session | 5 |
+| `skills/spec/tools/hooks/unsaved-work.ts` | Stop hook on this session's unsaved spec docs | 5 |
+| `skills/spec/tools/hooks/context-budget.ts` | 500K / 700K nudge inside `/spec` | 6 |
+| `skills/spec/tools/core/session-state.ts` | Per-session tmp state file, atomic write | 6 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
+| `skills/spec/tools/publish/snapshot.ts` | `snapshotBase`/`specDocChanges`: the one definition of "docs not on main" | `decision-close-scoped-to-session` |
+| `skills/spec/tools/publish/publish.ts`, `sync-main.ts` | The two refusal lines that name resolve-docs; origin-first-parent rule | `decision-docs-conflict-resolved-on-main` |
+| `skills/spec/tools/workspaces/changes.ts` | `treeWork`, `commitsOnNoRemote` (no-remote guard) | |
+| `skills/spec/tools/trees/lane-facts.ts` | Tree-scoped lane merged-back fact | |
+| `skills/spec/tools/publish/merge-back.ts` | `pushLane` saves again after publish | |
 
 ## External references
 

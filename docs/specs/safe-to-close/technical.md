@@ -1,77 +1,116 @@
 # Safe to Close — Technical
 
 Ground truth: `research/2026-11-28-wave-1-publish-local-work-budget.md`, `research/2026-11-28-wave-2-hooks-reconcile-conflicts.md`,
-`research/2026-11-28-craft-safe-to-close.md`. `T/` = `skills/spec/tools/`.
+`research/2026-11-28-craft-safe-to-close.md`, review `reviews/2026-11-28-session-scope-and-docs-only-merge.md`.
+`T/` = `skills/spec/tools/`.
 
 ## Commands
 
-### `spec.ts close-check [--json]`
+### `spec.ts close-check <spec> [--json]`
 
-Read-only. Answers "what does this tree hold that is not on its way to main". Fetches origin once (5 s limit; offline →
-reads local refs and says so).
+Read-only. It answers "what has this session's spec, and this branch, got that is not on its way to main". It fetches
+only `<default>` and the current branch (pinDefault-style, 5 s). A timeout reads "origin slow" and an unreachable origin
+reads "offline", each with the local refs' age.
 
-Facts, each from an existing piece:
+It computes every fact first, then ranks the blockers. A merged PR at `headRefOid == HEAD` is safe and wins over the
+ahead count.
 
-| Fact | Source |
-|---|---|
-| uncommitted paths, split spec docs / code | `git status --porcelain -z` (as `treeWork`, `T/workspaces/changes.ts:58–79`), `unsavedCodePaths` (`T/publish/push.ts:39–42`) |
-| commits on HEAD no remote has | `rev-list --count HEAD --not --remotes` (`treeWork`) |
-| branch pushed but no PR (not default branch, not a lane) | `ghClient().prView(<branch>)` (`T/pr/gh.ts:44`); ledger `gotcha-pr-status-verdict-none-is-not-no-pr` |
-| PR state when there is one | same `prView`: open / merged (match `headRefOid`, ledger `gotcha-squash-merged-branch-is-not-an-ancestor`) |
-| local default branch ahead of origin | `mainAhead` (`T/board/main-ahead.ts:19–24`) with the fetched base |
-| spec docs committed here but not on origin/main (`docs: main`) | diff of `docs/specs/**` between HEAD and `origin/<default>`, deletions included |
-| lane not merged back | lane facts (`T/crew/lane-close-out.ts:38`) |
+| Fact | Source | Blocks when |
+|---|---|---|
+| uncommitted paths in `docs/specs/<spec>/` (+ backlog file named by `--also <path>`) | one `git status --porcelain -z` over `specRoots`, split with `isSpecDocPath` (new `localTreeFacts` in `T/workspaces/changes.ts`; `treeWork` computed from it) | any |
+| other specs' uncommitted docs; uncommitted code in the main checkout | same call | never: `Also here:` line |
+| uncommitted code on a feature branch | same call | any |
+| commits on HEAD no remote has | `commitsOnNoRemote` (exported from `changes.ts`, no-remote guard) | on a feature branch: any; in the main checkout: only commits touching spec docs (code there → `codeOnDefaultBranch`'s refusal) |
+| this branch's spec docs not yet on main (`docs: main`) | new `pendingSpecDocs(git, main)` exported from `T/publish/snapshot.ts` (`snapshotBase` + `specDocChanges`; `buildSnapshot` calls it) | `publish` non-empty; `deleted` only in the main checkout with no push yet |
+| PR for this branch (not default, not a lane) | `ghClient().prView(<branch>)` (`T/pr/gh.ts:44`) mapped to `prLookup: none \| found \| failed` | `failed`; `closed`; merged but HEAD ahead of `headRefOid`; `none` when every code phase of the branch's PR group is ticked (`spec.ts ready` facts) |
+| lane merged back | `laneTreeFacts` (`T/trees/lane-facts.ts:11`) with prune's `laneMap`: `inSpecBranch && onlySpecDocsBeyond` | not merged back |
+| detached HEAD | `symbolic-ref` | refuse up front |
 
-Result (tagged union in `T/publish/close-check.ts`):
+Code placement:
+- `T/publish/close-check.ts` is pure: a `CloseFacts` type, `closeCheck(facts)` and the sentence renderer, importing
+  only `core/`.
+- `T/commands/close-check.ts` gathers the facts across `workspaces/`, `pr/`, `trees/` and `publish/`.
 
 ```ts
 type CloseCheck =
   | { kind: "safe"; where: "main" }
   | { kind: "safe"; where: "branch"; branch: string; pr: number }
-  | { kind: "blocked"; reason: CloseBlocker };   // the first blocker, in the order above
+  | { kind: "safe"; where: "branch-unopened"; branch: string; group: string; opensAfter: string }
+  | { kind: "blocked"; reason: CloseBlocker };
 ```
 
-Output, one line: `Close: safe · docs on main · nothing local` | `Close: safe · on the remote in PR #1412
-(feat/x-pr-a)` | `close-check: <blocker> — <next step>`. `--json` prints the union. Modes turn it into the sentence
-(design.md → *The close sentence*). Refusal lines exit 0 like every command (ledger `gotcha-spec-ts-exits-0-on-refusal`).
-Added to `LOCAL_REPORTS` (`T/runtime/workflow-capabilities.ts:10,35`) as read-only.
+Output:
+- an optional `Also here: …` line;
+- `Close: safe · …` | `close-check: <blocker> — <next step>`;
+- **the close sentence as the last line** (design.md → *The close sentence*).
 
-### `spec.ts merge-main [--push]`
+`--json` prints the union plus the sentence. Refusal lines exit 0 like every command (ledger
+`gotcha-spec-ts-exits-0-on-refusal`). No Codex pilot wiring.
 
-Brings `origin/<default>` into this checkout so a refused send can go again.
+### `spec.ts resolve-docs [--push]`
 
-- **Feature branch / lane-less tree:** `notReady` (uncommitted changes or a merge in progress → refuse), fetch, `git merge
-  --no-edit origin/<default>`. Conflict → left in progress, `merge-main: conflicts in <paths> — resolve them (spec docs:
-  keep both sides' lines), commit, then send again`. Clean → `Merged main: <n> commits`.
-- **Main checkout:** never merges in the checkout. Adds a throwaway worktree at `<git-common-dir>/spec-driven/merge-main/`
-  on a temp branch from local `<default>`, merges `origin/<default>` there, prints the worktree path and the conflicted
-  paths. The session resolves and commits there; `merge-main --push` pushes that merge to `origin/<default>`, removes the
-  worktree, and runs sync-main, which fast-forwards the checkout. Code commits on local main → refuse (as `push.ts:90–95`).
-- **Lane:** refuse with the existing `laneRefusal`; lanes use `merge-back`.
+Lands a docs-only conflict on main. It is named by the `diverged on main` and sync-main `origin changed the same lines`
+refusal lines (both end `— run spec.ts resolve-docs`).
 
-Code: lift `mergeIn`, `conflictedPaths`, `notReady` from `T/publish/merge-back.ts:63–84` into `T/publish/merge-in.ts`
-(neutral result type `MergeIn = { kind: "merged"; commits } | { kind: "conflict"; paths } | { kind: "refused"; reason }`);
-merge-back's `mergeLane`/`pushLane` call it. One merge-tree parse in `T/publish/merge-tree.ts` returning
-`{ tree } | { conflict: paths } | { failed }`, used by `publish.ts:20` and `sync-main.ts:56`; each keeps its wording.
+- **Docs side:**
+  - feature branch → the snapshot `buildSnapshot` makes;
+  - main checkout → local `<default>`, refused when it holds code (`codeOnDefaultBranch`);
+  - lane → `laneRefusal` (lanes use `merge-back`).
+
+  Refuse a detached HEAD.
+- **Tree:** `<git-common-dir>/spec-board/resolve-docs/<session>` (`stateDirIn`), on a temp branch
+  `spec-driven/resolve-docs-<session>` cut at the fetched `origin/<default>` tip. An existing tree or branch for this
+  session is removed first. The workspace scan (`T/workspaces/list.ts`) skips this folder.
+- `git merge --no-edit <docs side>` there, so origin's tip is the first parent, as sync-main and publish keep it.
+  - **Conflict** → `resolve-docs: conflicts in <paths> (round n/3) — resolve them in <tree> (keep both sides' lines),
+    commit, then resolve-docs --push`. The round count is kept in the session state file.
+  - **Clean** → straight to the push.
+- `--push`:
+  - refuses unless `git diff --name-only <tip> HEAD` lists only spec docs, `git diff --check <tip> HEAD` finds no
+    markers, and no `MERGE_HEAD` remains;
+  - then `leasePush(git, refs/heads/<default>, tip, HEAD:refs/heads/<default>)` (`T/core/remote-push.ts:12`). A lost
+    lease means the next round: re-fetch, re-merge in the same tree;
+  - on success, removes the tree and the temp branch, then catches the checkout up: feature branch →
+    `mergeSnapshotBack` and `pushBranch`; main checkout → `syncMain`, a fast-forward;
+  - prints `Resolved: docs on main (<sha>)`.
+- After round 3 it prints the conflicted files and stops: the mode's `Blocked:`.
+- Code: `T/publish/resolve-docs.ts`, a tagged result
+  `{ kind: "conflict"; tree; paths; round } | { kind: "pushed"; sha } | { kind: "refused"; reason }`.
+  `T/commands/resolve-docs.ts` parses and dispatches. `conflictedPaths` moves from `merge-back.ts` to
+  `T/core/git-status.ts`, and both use it.
+- Probe first: one Edit inside the tree (it sits inside `.git`). If the harness refuses it, place the tree under the
+  trees root with a reserved name instead.
+
+### `merge-back --push` (change)
+
+`pushLane` runs `pushBranch(SAVE)` again after `publish()`, so the lane's local snapshot merge reaches its own name, as
+publish-docs does.
 
 ## Prose
 
-- **SKILL.md → *Send to origin*** (new section after *Tools* → Remote): the order (commit → `publish-docs` | `push` |
-  `merge-back --push`), the retry (`diverged on main` / sync-main's "origin changed the same lines" → `merge-main`, resolve,
-  commit, send again, up to 3 rounds), then `close-check` and the sentence. Replaces `handoff.md:157`, `review.md:347`
-  (review keeps `⚠ Not on origin` at :351 for a final failure), `prep.md:308`, `execute.md:69`, and the "Sync first"
-  paragraph in `prep.md:35`, `review.md:15`, `create.md:7`. `SKILL.md:108` (tool description) and `capabilities.md:19`
-  (Codex pilot) stay.
-- **SKILL.md → *Reports*:** the last line of every work report is the close sentence (handoff, review, prep, create,
-  update's phase close, babysit's final report, idea with the board off).
-- **handoff.md §2 *Reflect*:** a reconcile step before *Commit* (design.md → *Reconcile*). **§4:** the sentence replaces
-  nothing; it is added as the last line after the mode's block. `session end` moves after close-check.
-- **prep.md:** commit + send at 2.3 (brief stop) and Stage 6 (lock). **create.md *After writing*:** commit + send before
-  *Next sessions*. **idea.md:33:** board off → commit + send the backlog file.
+- **SKILL.md → *Send to origin*** is a new section after *Tools* → Remote. It holds:
+  - the commit (`git commit -- docs/specs/<name>/`);
+  - the send (`publish-docs` | `push` | `merge-back --push`);
+  - the retry rule: a refusal that names `resolve-docs` → run it, resolve, `--push`, up to 3 rounds;
+  - then `close-check <spec>` and its sentence.
+
+  It replaces `handoff.md:157`, `review.md:347` (review keeps `⚠ Not on origin` at :351 for a final failure),
+  `prep.md:308`, `execute.md:69`, and the "Sync first" paragraph in `prep.md:35`, `review.md:15` and `create.md:7`.
+  `SKILL.md:108` (tool description) stays.
+- **SKILL.md → *Reports*:** every work report ends with close-check's sentence, right after the mode's block and before
+  *Next sessions* or §10's question. This covers handoff, review, prep, create, update's phase close, babysit's final
+  report, and idea with the board off. Crew workers keep `Crew:` and print no sentence.
+- **handoff.md §2 *Reflect*:** a reconcile step before *Commit* (design.md → *Reconcile*). **§4:** close-check runs after
+  the send; `session end` moves after it.
+- **prep.md:** commit + send at 2.3 (brief stop) and at Stage 6 (lock), with the sentence only where the session stops.
+  **create.md *After writing*:** commit + send, then the sentence before *Next sessions*. **idea.md:33:** board off →
+  commit + send the backlog file.
 - **execute.md §8:** remove "You cannot measure your own token usage, so don't try" (:149); add "the context hook says
   context passed 500K tokens" as a stop signal. **SKILL.md:93** (compaction as the stop) keeps its line and adds the
   hook.
-- **README.md:107:** plain sessions now get one hook, silent unless spec docs or commits are only local.
+- **README.md:107:** plain sessions now get two tiny hooks, silent unless they wrote spec docs that are only local.
+- **board/render.ts:120** (`main-ahead` row) points at `spec.ts push` when the commits are spec docs and origin hasn't
+  moved, and at `spec.ts resolve-docs` when sync-main refuses a conflict.
 
 ## Hooks
 
@@ -82,64 +121,92 @@ PostToolUse:
   - matcher: "*"
     hooks:
       - type: command
-        command: 'command -v bun >/dev/null && [ -n "$CLAUDE_PLUGIN_ROOT" ] && bun "$CLAUDE_PLUGIN_ROOT/skills/spec/tools/hooks/context-budget.ts" || true'
+        command: <same shape as the sibling frontmatter hooks, SKILL.md:11–20, including 2>&1>
         timeout: 5
 ```
 
-- Reads the last 256 KB of `payload.transcript_path`, drops the first (cut) line, takes the last assistant line's
-  `message.usage`: `input_tokens + cache_creation_input_tokens + cache_read_input_tokens`. Lines repeat per content block
-  with one `message.id`: take the last, never sum. No usage found → silent.
+- Reads `payload.transcript_path` from the end in growing chunks (256 KB → 1 MB → 4 MB) until a whole assistant line
+  with `message.usage` appears. It drops the first (cut) line of each chunk and skips zero-usage synthetic lines.
+- Tokens are `input_tokens + cache_creation_input_tokens + cache_read_input_tokens` of the last such line. Lines repeat
+  per content block under one `message.id`: take the last one, never sum. No usage found → silent.
 - Skips subagents (`payload.agent_id` present).
-- Memory: `tmpdir()/spec-driven-budget-<session>.json` `{ warned: boolean; insistedAt: number }` (calls counter), as
-  `sessionPlanMemory` (`T/plan/plan-version.ts:34–47`), dir injectable.
-- `WARN_AT = 500_000` once; `INSIST_AT = 700_000`, then every 10th tool call. Output
+- Memory `{ warned: boolean; calls: number; insistedAt: number }` lives in a shared `sessionStateFile(kind, session,
+  dir)` with `writeAtomically`, extracted from `T/plan/plan-version.ts:34–80`. `lesson-recall.ts:38–53` moves onto it
+  too.
+- `WARN_AT = 500_000` fires once; `INSIST_AT = 700_000` fires, then every 10th tool call after it. Output goes in
   `hookSpecificOutput.additionalContext` (PostToolUse).
-- Pure `budgetResponse(usageTail, memory, calls)`; parser `lastContextTokens(tail)` in `T/sessions/usage.ts` beside
-  `transcript.ts`. Fail open, `process.exit(0)` (as `lesson-recall.ts:55–66`).
+- `budgetResponse(tokens: number | undefined, memory) → { output?; next }` is pure. The parser
+  `lastContextTokens(read)` lives in `T/sessions/usage.ts`, beside `transcript.ts`. Fail open with `process.exit(0)`
+  (as `lesson-recall.ts:55–66`).
+
+### `T/hooks/spec-writes.ts` — plugin `hooks/hooks.json`, PostToolUse `Write|Edit|MultiEdit|NotebookEdit`
+
+- Takes `tool_input.file_path`. If it is under a spec root of `findProjectDir(payload.cwd)` (it must hold `docs/specs`
+  or a nested root; `findProjectDir` falls back to `start`, so test for the root explicitly), it appends the
+  repo-relative path to `sessionStateFile("written", session)`. No git, no output.
 
 ### `T/hooks/unsaved-work.ts` — plugin `hooks/hooks.json`, Stop
 
 ```json
-{ "description": "spec-driven: say when spec docs or commits are only on this machine",
-  "hooks": { "Stop": [ { "hooks": [ { "type": "command", "timeout": 5,
-    "command": "command -v bun >/dev/null && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/unsaved-work.ts\" || true" } ] } ] } }
+{ "description": "spec-driven: say when spec docs this session wrote are only on this machine",
+  "hooks": {
+    "PostToolUse": [ { "matcher": "Write|Edit|MultiEdit|NotebookEdit", "hooks": [ { "type": "command", "timeout": 5,
+      "command": "command -v bun >/dev/null && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/spec-writes.ts\" || true" } ] } ],
+    "Stop": [ { "hooks": [ { "type": "command", "timeout": 5,
+      "command": "command -v bun >/dev/null && bun \"${CLAUDE_PLUGIN_ROOT}/skills/spec/tools/hooks/unsaved-work.ts\" || true" } ] } ] } }
 ```
 
-- First check, before spawning git: `findProjectDir(payload.cwd)` (ledger `gotcha-hook-payload-cwd-follows-cd`) has a
-  `docs/specs/` folder; otherwise exit 0. `stop_hook_active` true → exit 0.
-- Then local refs only, no fetch, one tree (ledger `gotcha-clean-check-across-worktrees-stats-every-file`):
-  `git status --porcelain -z -- docs/specs` (no glob pathspec) and `rev-list --count HEAD --not --remotes`.
-- Speaks when either is non-zero, the newest changed file is older than 2 minutes, and the state (sorted paths + ahead
-  count) differs from the last one it spoke for (`tmpdir()/spec-driven-unsaved-<session>.txt`). Output: Stop
-  `decision: "block"` with `reason` = the design.md message, so the agent finishes the close step before it stops.
-- Pure `unsavedResponse(facts, memory, now)`; facts gathered through an injected runner (tests use `gitStub`).
+- `stop_hook_active` true → exit 0. If the written-paths file is missing or empty → exit 0 before any git call.
+- Otherwise, one tree and local refs only:
+  - `git status --porcelain -z -- <those paths>`;
+  - `git log --format= --name-only -z HEAD --not --remotes -- <those paths>`, guarded by `commitsOnNoRemote`'s
+    no-remote rule.
+- Speaks when any of those paths is unsaved and the sorted set differs from the last set it spoke for. There is no age
+  gate and no ahead count in the key. Output is Stop `decision: "block"` with `reason` = the design.md message,
+  carrying absolute `${CLAUDE_PLUGIN_ROOT}` commands.
+- `unsavedResponse(facts, memory)` is pure; the facts are gathered through an injected runner (tests use `gitStub`).
 
 ## File tree
 
 ```
-hooks/hooks.json                                   new — plugin-level Stop hook
+hooks/hooks.json                                   new — plugin-level PostToolUse recorder + Stop hook
 skills/spec/SKILL.md                               frontmatter: + context-budget; *Send to origin*; *Reports*
 skills/spec/{handoff,review,prep,create,idea,execute,update,babysit}.md
-skills/spec/tools/spec.ts                          + close-check, merge-main
-skills/spec/tools/commands/close-check.ts          new
-skills/spec/tools/commands/merge-main.ts           new
-skills/spec/tools/publish/close-check.ts           new — facts → verdict → line
-skills/spec/tools/publish/merge-in.ts              new — lifted from merge-back.ts
-skills/spec/tools/publish/merge-tree.ts            new — one merge-tree parse
-skills/spec/tools/publish/{merge-back,publish,sync-main}.ts   use the two above
+skills/spec/tools/spec.ts                          + close-check, resolve-docs
+skills/spec/tools/commands/close-check.ts          new — gathers facts
+skills/spec/tools/commands/resolve-docs.ts         new — parse + dispatch
+skills/spec/tools/publish/close-check.ts           new — pure facts → verdict → sentence
+skills/spec/tools/publish/resolve-docs.ts          new — throwaway tree, merge, guarded lease push
+skills/spec/tools/publish/{publish,sync-main}.ts   refusal lines name resolve-docs
+skills/spec/tools/publish/snapshot.ts              + pendingSpecDocs
+skills/spec/tools/publish/merge-back.ts            pushLane saves again after publish; conflictedPaths moves to core
+skills/spec/tools/core/git-status.ts               + conflictedPaths
+skills/spec/tools/workspaces/changes.ts            + localTreeFacts; export commitsOnNoRemote
+skills/spec/tools/workspaces/list.ts               skip resolve-docs trees
+skills/spec/tools/board/render.ts                  main-ahead row points at the command that works
+skills/spec/tools/core/session-state.ts            new — sessionStateFile + writeAtomically (from plan-version.ts)
 skills/spec/tools/sessions/usage.ts                new — last context tokens from a transcript tail
 skills/spec/tools/hooks/context-budget.ts          new
+skills/spec/tools/hooks/spec-writes.ts             new
 skills/spec/tools/hooks/unsaved-work.ts            new
-skills/spec/tools/context/ledger-scope.ts          superseded filter reads `superseded-by:`
+skills/spec/tools/doctor/ledger.ts                 warn when an entry's superseded-by and its INDEX row disagree
 ```
 
 ## Tests
 
-- Real-git budget is full (75/75, `T/tests/real-git/allowlist.ts:81`): add cases to `publish-merge-back.git.test.ts`
-  (merge-in, conflicts, main-checkout worktree) and `tree-work.git.test.ts` (close-check argv), or raise the cap with a
-  reason. Pure verdict, renderers and both hooks are plain `*.test.ts` with `gitStub`/`strictRunner`, transcript string
-  fixtures (extend `sessions-transcript.test.ts:7–11` builders with `message.id` + `message.usage`), injected memory dirs.
-- `skill-wiring.test.ts` is at 278 lines: split it by topic before adding pins (frontmatter hook list :37–43 gains
-  `context-budget.ts`; a new pin for `hooks/hooks.json`; *Send to origin* referenced by name from each mode).
+- The real-git budget is full (75/75, `T/tests/real-git/allowlist.ts:81`). fast-tests (draft) is moving several of
+  those files to fakes. Put resolve-docs cases in a listed file fast-tests isn't moving, or on its fake seams where it
+  already has them. Raising the cap needs a reason in the allowlist.
+- Pure verdict, renderer, both hooks and the recorder are plain `*.test.ts` with `gitStub`/`strictRunner`, transcript
+  string fixtures and injected memory dirs. Extend the `sessions-transcript.test.ts:7–11` builders with `message.id` +
+  `message.usage`, and add one fixture whose last line is over 256 KB.
+- Must-have cases:
+  - close-check: two specs' dirty docs in one tree (only this spec's block); mid-group branch with no PR (safe);
+    squash-merged PR with the remote branch deleted (safe); `gh` failing (blocked).
+  - resolve-docs: origin is the first parent; a code edit during resolution is refused at `--push`; a lost lease → next
+    round.
+- `skill-wiring.test.ts` is at 278 lines: split it by topic before adding pins. The frontmatter hook list at :37–43 gains
+  `context-budget.ts`. New pins: `hooks/hooks.json` (both scripts exist, `${CLAUDE_PLUGIN_ROOT}`); *Send to origin*
+  referenced by name from each mode.
 - `commands-table.test.ts`: both commands listed, usage starts with the name.
 - Execute pack stays under 30K chars (`context-command.test.ts:161`).

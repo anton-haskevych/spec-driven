@@ -1,6 +1,6 @@
 ---
 created: 2026-11-28T19:21:26-08:00
-updated: 2026-11-28T19:41:36-08:00
+updated: 2026-11-28T19:55:54-08:00
 status: draft
 area: [sub-commands, hooks, tools]
 domain: [spec-workflow]
@@ -8,6 +8,7 @@ scope: [improvement]
 priority: p1
 related:
   - spec-loop-automation: built publish-docs, push and settings, which this spec extends; its ledger decision-no-context-nudge is reversed here
+  - fast-tests: moves the real-git test files this spec adds cases to onto fakes and cuts REAL_GIT_CAP
 ---
 
 # Safe to Close Spec

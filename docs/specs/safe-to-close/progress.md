@@ -12,7 +12,7 @@
 
 ## Phases
 
-- [ ] Phase 1 — Send to origin, and retry on a conflict → `phases/phase-1-send-and-retry.md`
+- [ ] Phase 1 — Send to origin, and resolve a docs conflict → `phases/phase-1-send-and-retry.md`
 - [ ] Phase 2 — Close check and the close sentence → `phases/phase-2-close-check.md`
 - [ ] Phase 3 — Prep, create and ideas send their docs → `phases/phase-3-every-mode-sends.md`
 - [ ] Phase 4 — Reconcile before the commit → `phases/phase-4-reconcile.md`
