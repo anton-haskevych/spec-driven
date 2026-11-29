@@ -16,7 +16,7 @@
     },
     {
       "id": "2.2",
-      "text": "`localTreeFacts` in `workspaces/changes.ts` (one status call, spec-doc/code split; `commitsOnNoRemote` exported; `treeWork` built from it) and `pendingSpecDocs` in `snapshot.ts` (`buildSnapshot` calls it); tests",
+      "text": "`uncommittedPaths` (one status call, no pathspec; `treeWork` built from it), `commitsOnNoRemote` exported as a typed Result, `commitsNotOn` and `ownCommitPaths` (laneTreeFacts uses it) in `workspaces/changes.ts`; `pendingSpecDocs` in `snapshot.ts` drops files whose content equals main (`buildSnapshot` calls it); tests",
       "done": false
     },
     {
