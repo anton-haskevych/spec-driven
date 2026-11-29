@@ -28,7 +28,11 @@
     {
       "id": "6.3",
       "text": "SKILL.md frontmatter registers it; wiring list updated",
-      "done": false
+      "done": true,
+      "evidence": "f8eb8a66c4259e543c89375ef724075234c22acf on origin/feat/safe-to-close-pr-b",
+      "doneAt": "2026-11-29T04:07:42.474Z",
+      "doneBy": "8bb66756-5af3-49e6-9c00-06d7aecb2aff",
+      "doneIn": "safe-to-close-pr-b"
     },
     {
       "id": "6.4",
