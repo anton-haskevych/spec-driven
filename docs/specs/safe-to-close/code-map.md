@@ -15,6 +15,7 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/close/gather.ts` | Reads every fact as a `Result` through `Git` + `GhClient`; fault-injection tested (project `principle-fault-inject-a-gatherer-that-can-say-safe`) | 2 |
 | `skills/spec/tools/commands/close-check.ts` | Parse, scope (spec dir, lane entry from the record), `Also here:` line, print | 2 |
 | `skills/spec/tools/core/preview-paths.ts` | `previewPaths` (moved from `publish/push.ts`) | 2 |
+| `skills/spec/tools/core/json.ts` | `parseJson` (moved from `pr/gh-records.ts`; no re-export there). The frozen 2.51.0 fixtures name it through `manifest.json` `relocated` (project `gotcha-frozen-fixture-imports-change-only-relocated`) | 7 |
 | `skills/spec/tools/doctor/ledger.ts` | `checkSupersededRows` (row vs `superseded-by:`, both ways) and `liveSuccessor`; the row flag is `IndexRow.superseded` in `core/ledger-index.ts` | 4 |
 | `hooks/hooks.json` | The plugin's every-session hooks (recorder + Stop); pinned by `tests/plugin-hooks-wiring.test.ts`, which runs each command | 5 |
 | `skills/spec/tools/hooks/spec-writes.ts` | PostToolUse recorder of spec-doc writes, every session; keyed on `gitRoot` (project `gotcha-find-project-dir-is-not-the-git-root`); owns the record file | 5 |
