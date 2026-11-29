@@ -37,7 +37,11 @@
     {
       "id": "1.4",
       "text": "`resolve-docs` in the main checkout: local main's spec-doc commits as the docs side, code on main refused, `--push` then `syncMain` fast-forwards the checkout; `merge-back --push` saves the lane again after publishing; workspace scan skips resolve-docs trees; board main-ahead row points at the command that works",
-      "done": false
+      "done": true,
+      "evidence": "69bc4620bad0543b7a8ef4c1ff5a0551242b6e71 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:16:27.849Z",
+      "doneBy": "d237188d-a4cb-4bc8-82ec-142c0d501bea",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "1.5",
