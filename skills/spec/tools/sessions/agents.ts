@@ -1,7 +1,7 @@
 import { isRecord, numberField, stringField, type FrontmatterData } from "../core/frontmatter";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 import { ownerOf } from "../workspaces/owner";
 
 const KNOWN_STATES = ["working", "done", "blocked", "stopped"] as const;

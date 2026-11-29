@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { isRecord, numberField, stringField } from "../core/frontmatter";
 import type { Result } from "../core/result";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 import { canonicalPath } from "../workspaces/list";
 import type { NameSource, SessionStatus } from "../runtime/sessions";
 

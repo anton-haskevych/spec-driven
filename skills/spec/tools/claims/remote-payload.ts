@@ -1,5 +1,5 @@
 import { isRecord, stringField } from "../core/frontmatter";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 import { claimFromRecord, type Claim } from "./store";
 
 export { pushOutcome, type PushOutcome } from "../core/remote-push";

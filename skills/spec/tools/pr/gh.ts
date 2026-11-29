@@ -1,7 +1,8 @@
 import { firstLine } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import { parseJson, toCommitRuns, toJobs, toPrView, toRunDetail, toWorkflowId, toWorkflowRuns } from "./gh-records";
+import { parseJson } from "../core/json";
+import { toCommitRuns, toJobs, toPrView, toRunDetail, toWorkflowId, toWorkflowRuns } from "./gh-records";
 import type { CommitRun, Job, PrView, RunDetail, WorkflowRun } from "./checks/types";
 
 

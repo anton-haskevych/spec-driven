@@ -1,6 +1,6 @@
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { isRecord } from "../core/frontmatter";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 
 export interface TailChunk {
   text: string;

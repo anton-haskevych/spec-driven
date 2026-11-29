@@ -9,7 +9,7 @@ import { defaultBranch, runAll, type AsyncRunner } from "../core/run";
 import { loadMainline } from "../mainline/load";
 import { GH_TIMEOUT_MS } from "../pr/gh-lists";
 import { specLayout } from "../pr/groups";
-import { parseJson } from "../pr/gh-records";
+import { parseJson } from "../core/json";
 import { originTip, pinDefault } from "../publish/snapshot";
 import { loadLiveSessions, type LiveSession } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
