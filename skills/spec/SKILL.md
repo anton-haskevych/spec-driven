@@ -19,6 +19,11 @@ hooks:
         - type: command
           command: 'command -v bun >/dev/null 2>&1 && [ -n "$CLAUDE_PLUGIN_ROOT" ] && bun "$CLAUDE_PLUGIN_ROOT/skills/spec/tools/hooks/spec-file-check.ts" || true'
           timeout: 10
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: 'command -v bun >/dev/null 2>&1 && [ -n "$CLAUDE_PLUGIN_ROOT" ] && bun "$CLAUDE_PLUGIN_ROOT/skills/spec/tools/hooks/context-budget.ts" || true'
+          timeout: 5
 ---
 
 # /spec — Feature Spec (Resume, Update, Review, Handoff, or Create)
@@ -91,6 +96,8 @@ One session works one spec, and usually one chunk:
 **A new spec found mid-session is spun off, not prepped here.** prep.md → *Spin-off* writes its `seed.md`, links the dependency and launches a fresh session for it; this session stays on its spec.
 
 Compaction is not part of the flow. If the conversation does get compacted, treat it as a stop signal and hand off at the next clean boundary.
+
+**Context budget (hook).** Registered by this skill's frontmatter, it reads the session's context size from its transcript after every tool call. At 500K tokens it says once, in a line starting `spec-driven context:`, to finish the unit and hand off; from 700K it says so again on the first tool call and every 10th after. That line is a stop signal (execute.md §8). The overseer rotates instead, and a session already handing off carries on. Subagents never see it. A resumed session (`--resume`) has no frontmatter hooks until `/spec` runs again in it.
 
 Worktrees change nothing here. Execute §1 puts the session in its spec PR group's tree (*Tools* → Trees), so a spec with several PR groups has several trees. Every path in this skill is relative to the session's working directory.
 

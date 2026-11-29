@@ -7,6 +7,7 @@ import { fileTail, lastContextTokens } from "../sessions/usage";
 // Fixed in code, no setting: Anton's lines (docs/specs/safe-to-close/ledger/decision-context-nudge-returns.md).
 export const WARN_AT = 500_000;
 export const HANDOFF_AT = 700_000;
+export const CONTEXT_TAG = "spec-driven context:";
 const REMIND_EVERY = 10;
 
 export interface BudgetState {
@@ -60,12 +61,12 @@ function isFresh(state: BudgetState): boolean {
 const ROLES = "Overseer: rotate instead (SKILL.md → Session lifecycle). Already handing off: carry on.";
 
 function warnLine(tokens: number): string {
-  return `spec-driven context: ~${thousands(tokens)} tokens (warns at 500K; hand-off line 700K). Stopping-rule signal (execute.md §8): finish and commit the unit you're on, start no new chunk, then run /spec handoff. ${ROLES}`;
+  return `${CONTEXT_TAG} ~${thousands(tokens)} tokens (warns at 500K; hand-off line 700K). Stopping-rule signal (execute.md §8): finish and commit the unit you're on, start no new chunk, then run /spec handoff. ${ROLES}`;
 }
 
 function handoffLine(tokens: number, reminder: number): string {
   const again = reminder > 1 ? ` (reminder ${reminder})` : "";
-  return `spec-driven context: ~${thousands(tokens)} tokens, past the 700K hand-off line (execute.md §8)${again}. Start no new unit. If the one you're on is more than a few steps from green, write what's left into the phase's hand-off note instead of finishing it. Then run /spec handoff. ${ROLES}`;
+  return `${CONTEXT_TAG} ~${thousands(tokens)} tokens, past the 700K hand-off line (execute.md §8)${again}. Start no new unit. If the one you're on is more than a few steps from green, write what's left into the phase's hand-off note instead of finishing it. Then run /spec handoff. ${ROLES}`;
 }
 
 function thousands(tokens: number): string {

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isRecord, parseFrontmatter } from "../core/frontmatter";
+import { CONTEXT_TAG } from "../hooks/context-budget";
 
 const SKILL_DIR = join(import.meta.dir, "..", "..");
 const PLUGIN_ROOT = join(SKILL_DIR, "..", "..");
@@ -28,12 +29,29 @@ function collectCommands(value: unknown): string[] {
 }
 
 describe("SKILL.md hook wiring", () => {
-  test("declares the PreToolUse hooks (lesson recall, plan changed) and the PostToolUse spec-file check", () => {
+  test("declares the PreToolUse hooks (lesson recall, plan changed) and the PostToolUse spec-file check and context budget", () => {
     expect(hookCommands().map((command) => SCRIPT_PATH.exec(command)?.[2])).toEqual([
       "skills/spec/tools/hooks/lesson-recall.ts",
       "skills/spec/tools/hooks/plan-changed.ts",
       "skills/spec/tools/hooks/spec-file-check.ts",
+      "skills/spec/tools/hooks/context-budget.ts",
     ]);
+  });
+
+  test("the context budget runs after every tool, and its message is the stopping rule's signal", () => {
+    const skill = readFileSync(join(SKILL_DIR, "SKILL.md"), "utf8");
+    const execute = readFileSync(join(SKILL_DIR, "execute.md"), "utf8");
+    const parsed = parseFrontmatter(skill);
+    const postToolUse = parsed.kind === "ok" && isRecord(parsed.data.hooks) ? parsed.data.hooks.PostToolUse : undefined;
+    const entry = Array.isArray(postToolUse) ? postToolUse.find((item) => collectCommands(item).some((command) => command.includes("context-budget.ts"))) : undefined;
+    expect(isRecord(entry) ? entry.matcher : undefined).toBe("*");
+
+    const tag = `\`${CONTEXT_TAG}\``;
+    expect(skill.slice(skill.indexOf("## Session lifecycle"), skill.indexOf("## Tools"))).toContain(tag);
+    expect(skill).toContain("`--resume`");
+    const stoppingRule = execute.slice(execute.indexOf("## 8."), execute.indexOf("## 9."));
+    expect(stoppingRule).toContain(tag);
+    expect(stoppingRule).not.toContain("cannot measure your own token usage");
   });
 
   test("hook commands use CLAUDE_PLUGIN_ROOT, because CLAUDE_SKILL_DIR is empty inside hooks", () => {
