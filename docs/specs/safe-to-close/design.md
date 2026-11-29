@@ -86,6 +86,9 @@ reflect + reconcile docs ─▶ commit this spec's folder ─▶ send to origin 
   there.
 - **Create:** when it runs in the same session (`fix/prep-create-one-session`), the sentence comes at the end of
   create, which commits and sends the whole spec when it finishes writing.
+- **Idea (board off):** the file is committed alone (`git commit -- <file>`) and sent. A session working a spec ends
+  with `close-check <spec> --also <file>`; a session on no spec ends with the send's `Remote:` line, since close-check
+  judges one spec (phase 3, 2026-11-28).
 
 ### Reconcile (handoff *Reflect*)
 
