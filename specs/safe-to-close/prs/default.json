@@ -1,5 +1,7 @@
 {
   "group": "default",
   "branch": "feat/safe-to-close",
-  "state": "not-opened"
+  "state": "open",
+  "number": 60,
+  "headRefOid": "678d476e6c6f07463e74da6beae37e52c6b48e13"
 }
