@@ -51,6 +51,15 @@ export function findProjectDir(start: string, exists: (path: string) => boolean 
   return outermost ?? start;
 }
 
+// Git's own root for paths under `start`: porcelain paths are relative to it, which findProjectDir's answer
+// (the outermost docs/specs holder) need not be. Undefined outside a repository, never a guess.
+export function gitRoot(start: string, exists: (path: string) => boolean = existsSync): string | undefined {
+  for (let dir = start; ; dir = dirname(dir)) {
+    if (exists(join(dir, ".git"))) return dir;
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
 export function findSpecs(projectDir: string, name: string): SpecFolder[] {
   return listSpecs(projectDir).filter((spec) => spec.name === name);
 }

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
-import { commitsNotOn, commitsOnNoRemote, ownCommitPaths, treeWork, uncommittedPaths } from "../workspaces/changes";
+import { commitsNotOn, commitsOnNoRemote, ownCommitPaths, treeWork, uncommittedPaths, unsavedPaths } from "../workspaces/changes";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
 let repo: TestRepo | undefined;
@@ -116,5 +116,62 @@ describe("commitsNotOn and ownCommitPaths", () => {
     expect(ownCommitPaths(git, "HEAD", ["origin/main"])).toEqual({ ok: true, value: ["docs/specs/a/notes.md", "src/x.ts"] });
     expect(ownCommitPaths(git, "HEAD", [head, "origin/main"])).toEqual({ ok: true, value: ["docs/specs/a/notes.md"] });
     expect(ownCommitPaths(git, "HEAD", ["no-such-ref"]).ok).toBe(false);
+  });
+});
+
+describe("unsavedPaths", () => {
+  const DESIGN = "docs/specs/x/design.md";
+  const unsavedOf = (dir: string, paths: string[]) => unsavedPaths(gitAt(dir, isolatedRunner), paths);
+
+  test("an untracked doc in a new folder, then committed but on no remote, then pushed", () => {
+    const work = fresh();
+    work.write(DESIGN, "a");
+    expect(unsavedOf(work.dir, [DESIGN])).toEqual({ ok: true, value: [DESIGN] });
+    work.commitAll("design");
+    expect(unsavedOf(work.dir, [DESIGN])).toEqual({ ok: true, value: [DESIGN] });
+    work.git("push", "-q", "origin", "main");
+    expect(unsavedOf(work.dir, [DESIGN])).toEqual({ ok: true, value: [] });
+  });
+
+  test("only the paths asked about: other unsaved files are not this session's", () => {
+    const work = fresh();
+    work.write(DESIGN, "a");
+    work.write("docs/specs/y/design.md", "other session");
+    work.write("src/app.ts", "code");
+    expect(unsavedOf(work.dir, [DESIGN])).toEqual({ ok: true, value: [DESIGN] });
+  });
+
+  test("a repo with no remote has nothing to push: only uncommitted paths count", () => {
+    const work = fresh();
+    work.git("remote", "remove", "origin");
+    work.write(DESIGN, "a");
+    work.commitAll("design");
+    expect(unsavedOf(work.dir, [DESIGN])).toEqual({ ok: true, value: [] });
+  });
+
+  test("a clean merge of pushed work isn't the session's; a doc resolved in an unpushed merge is", () => {
+    const work = fresh();
+    work.write(DESIGN, "one\n");
+    work.write("docs/specs/x/technical.md", "one\n");
+    work.commitAll("docs");
+    work.git("push", "-q", "origin", "main");
+    work.git("checkout", "-q", "-b", "side");
+    work.write(DESIGN, "side\n");
+    work.write("docs/specs/x/technical.md", "side\n");
+    work.commitAll("side edit");
+    work.git("push", "-q", "origin", "side");
+    work.git("checkout", "-q", "main");
+    work.write(DESIGN, "main\n");
+    work.commitAll("main edit");
+    work.git("push", "-q", "origin", "main");
+    isolatedRunner.run(["git", "merge", "-q", "side", "--no-edit"], { cwd: work.dir });
+    work.write(DESIGN, "both\n");
+    work.commitAll("resolve");
+    expect(unsavedOf(work.dir, ["docs/specs/x/technical.md"])).toEqual({ ok: true, value: [] });
+    expect(unsavedOf(work.dir, [DESIGN])).toEqual({ ok: true, value: [DESIGN] });
+  });
+
+  test("outside a repository is a failure, not saved", () => {
+    expect(unsavedOf("/", [DESIGN]).ok).toBe(false);
   });
 });

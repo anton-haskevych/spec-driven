@@ -82,11 +82,40 @@ export function uncommittedPaths(git: Git): Result<string[]> {
 export type RemoteCount = { kind: "no-remote" } | { kind: "count"; commits: number };
 
 export function commitsOnNoRemote(git: Git): Result<RemoteCount> {
-  const remotes = git.out(["remote"]);
-  if (!remotes.ok) return remotes;
-  if (remotes.value === "") return { ok: true, value: { kind: "no-remote" } };
+  const remote = hasRemote(git);
+  if (!remote.ok) return remote;
+  if (!remote.value) return { ok: true, value: { kind: "no-remote" } };
   const counted = commitsNotOn(git, ["--remotes"]);
   return counted.ok ? { ok: true, value: { kind: "count", commits: counted.value } } : counted;
+}
+
+// With no remote at all every commit would count as unpushed, so callers count none instead.
+export function hasRemote(git: Git): Result<boolean> {
+  const remotes = git.out(["remote"]);
+  return remotes.ok ? { ok: true, value: remotes.value !== "" } : remotes;
+}
+
+// Which of `paths` (root-relative literals, never globs) hold work no remote has: uncommitted, or changed in a
+// commit on no remote ref. `--cc` lists a merge's file only when it differs from every parent (a resolution);
+// a clean merge's files are its parents' work.
+export function unsavedPaths(git: Git, paths: readonly string[]): Result<string[]> {
+  const status = git.run(["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all", "--", ...paths]);
+  if (status.code !== 0) return { ok: false, reason: `git status failed: ${gitFailureReason(status.stderr) || `exit ${status.code}`}` };
+  const remote = hasRemote(git);
+  if (!remote.ok) return remote;
+  const committed = remote.value ? commitsOnNoRemotePaths(git, paths) : { ok: true as const, value: [] };
+  if (!committed.ok) return committed;
+  return { ok: true, value: [...new Set([...parsePorcelainZ(status.stdout), ...committed.value])].sort() };
+}
+
+function commitsOnNoRemotePaths(git: Git, paths: readonly string[]): Result<string[]> {
+  const log = git.run(["--no-optional-locks", "log", "--cc", "--format=", "--name-only", "-z", "HEAD", "--not", "--remotes", "--", ...paths]);
+  if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
+  return { ok: true, value: splitTrimmedZ(log.stdout) };
+}
+
+function splitTrimmedZ(output: string): string[] {
+  return output.split("\0").map((path) => path.trim()).filter((path) => path !== "");
 }
 
 // Commits on HEAD that none of `excluded` (refs, shas, or rev-list's `--remotes`) holds.
@@ -99,6 +128,5 @@ export function commitsNotOn(git: Git, excluded: readonly string[]): Result<numb
 export function ownCommitPaths(git: Git, head: string, excluded: readonly string[]): Result<string[]> {
   const log = git.run(["log", "--no-merges", "--format=", "--name-only", "-z", head, ...excluded.map((ref) => `^${ref}`)]);
   if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
-  const paths = log.stdout.split("\0").map((path) => path.trim()).filter((path) => path !== "");
-  return { ok: true, value: [...new Set(paths)].sort() };
+  return { ok: true, value: [...new Set(splitTrimmedZ(log.stdout))].sort() };
 }
