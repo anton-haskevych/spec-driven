@@ -56,24 +56,49 @@ function splitZ(output: string): string[] {
 }
 
 // What a tree holds that no remote has: commits on no remote ref, and uncommitted paths. `ahead` is left out
-// when the repo has no remote at all, since every commit would then count. Status takes no pathspec: a glob
-// makes it walk every untracked directory.
+// when the repo has no remote at all (every commit would then count) or the count can't be read: the board
+// shows what it knows.
 export interface TreeWork {
   ahead?: number;
   edited: number;
 }
 
 export function treeWork(git: Git): Result<TreeWork> {
-  const status = git.run(["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"]);
-  if (status.code !== 0) return { ok: false, reason: `git status failed: ${gitFailureReason(status.stderr) || `exit ${status.code}`}` };
-  const edited = parsePorcelainZ(status.stdout).length;
+  const paths = uncommittedPaths(git);
+  if (!paths.ok) return paths;
   const ahead = commitsOnNoRemote(git);
-  return { ok: true, value: ahead === undefined ? { edited } : { ahead, edited } };
+  const edited = paths.value.length;
+  return { ok: true, value: ahead.ok && ahead.value.kind === "count" ? { ahead: ahead.value.commits, edited } : { edited } };
 }
 
-function commitsOnNoRemote(git: Git): number | undefined {
+// Repo-relative, as porcelain prints them; a new folder is one `dir/` entry. No pathspec: a glob makes status
+// walk every untracked directory, and literal spec roots would hide code.
+export function uncommittedPaths(git: Git): Result<string[]> {
+  const status = git.run(["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"]);
+  if (status.code !== 0) return { ok: false, reason: `git status failed: ${gitFailureReason(status.stderr) || `exit ${status.code}`}` };
+  return { ok: true, value: parsePorcelainZ(status.stdout) };
+}
+
+export type RemoteCount = { kind: "no-remote" } | { kind: "count"; commits: number };
+
+export function commitsOnNoRemote(git: Git): Result<RemoteCount> {
   const remotes = git.out(["remote"]);
-  if (!remotes.ok || remotes.value === "") return undefined;
-  const counted = git.out(["rev-list", "--count", "HEAD", "--not", "--remotes"]);
-  return counted.ok ? Number(counted.value) : undefined;
+  if (!remotes.ok) return remotes;
+  if (remotes.value === "") return { ok: true, value: { kind: "no-remote" } };
+  const counted = commitsNotOn(git, ["--remotes"]);
+  return counted.ok ? { ok: true, value: { kind: "count", commits: counted.value } } : counted;
+}
+
+// Commits on HEAD that none of `excluded` (refs, shas, or rev-list's `--remotes`) holds.
+export function commitsNotOn(git: Git, excluded: readonly string[]): Result<number> {
+  const counted = git.out(["rev-list", "--count", "HEAD", "--not", ...excluded]);
+  return counted.ok ? { ok: true, value: Number(counted.value) } : counted;
+}
+
+// The paths `head`'s own non-merge commits touch beyond `excluded`; a merge commit's files are its parents' work.
+export function ownCommitPaths(git: Git, head: string, excluded: readonly string[]): Result<string[]> {
+  const log = git.run(["log", "--no-merges", "--format=", "--name-only", "-z", head, ...excluded.map((ref) => `^${ref}`)]);
+  if (log.code !== 0) return { ok: false, reason: `git log failed: ${gitFailureReason(log.stderr) || `exit ${log.code}`}` };
+  const paths = log.stdout.split("\0").map((path) => path.trim()).filter((path) => path !== "");
+  return { ok: true, value: [...new Set(paths)].sort() };
 }

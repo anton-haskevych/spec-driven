@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
-import { treeWork } from "../workspaces/changes";
+import { commitsNotOn, commitsOnNoRemote, ownCommitPaths, treeWork, uncommittedPaths } from "../workspaces/changes";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
 let repo: TestRepo | undefined;
@@ -59,5 +59,62 @@ describe("treeWork", () => {
   test("outside a repository is a failure, not a count", () => {
     const result = workOf("/");
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("uncommittedPaths", () => {
+  test("lists code and spec docs alike, and a new folder as one entry", () => {
+    const work = fresh();
+    work.write("src/x.ts", "1");
+    work.commitAll("code");
+    work.write("src/x.ts", "2");
+    work.write("docs/specs/a/research/phase-2/note.md", "n");
+    expect(uncommittedPaths(gitAt(work.dir, isolatedRunner))).toEqual({ ok: true, value: ["src/x.ts", "docs/"] });
+  });
+
+  test("outside a repository is a failure, not an empty list", () => {
+    expect(uncommittedPaths(gitAt("/", isolatedRunner)).ok).toBe(false);
+  });
+});
+
+describe("commitsOnNoRemote", () => {
+  test("a repo with no remote says so instead of counting", () => {
+    const work = fresh();
+    work.git("remote", "remove", "origin");
+    expect(commitsOnNoRemote(gitAt(work.dir, isolatedRunner))).toEqual({ ok: true, value: { kind: "no-remote" } });
+  });
+
+  test("counts commits on no remote ref", () => {
+    const work = fresh();
+    work.write("a.txt", "a");
+    work.commitAll("one");
+    expect(commitsOnNoRemote(gitAt(work.dir, isolatedRunner))).toEqual({ ok: true, value: { kind: "count", commits: 1 } });
+  });
+});
+
+describe("commitsNotOn and ownCommitPaths", () => {
+  test("a branch whose remote copy was deleted counts again once that ref is left out", () => {
+    const work = fresh();
+    work.git("checkout", "-q", "-b", "feat/x");
+    work.write("src/x.ts", "x");
+    work.commitAll("on the branch");
+    work.git("push", "-q", "origin", "feat/x");
+    const git = gitAt(work.dir, isolatedRunner);
+    expect(commitsNotOn(git, ["origin/main", "origin/feat/x"])).toEqual({ ok: true, value: 0 });
+    expect(commitsNotOn(git, ["origin/main"])).toEqual({ ok: true, value: 1 });
+  });
+
+  test("lists the paths of the tree's own non-merge commits beyond the excluded refs", () => {
+    const work = fresh();
+    work.git("checkout", "-q", "-b", "feat/x");
+    work.write("src/x.ts", "x");
+    work.commitAll("code");
+    const head = work.git("rev-parse", "HEAD");
+    work.write("docs/specs/a/notes.md", "n");
+    work.commitAll("docs");
+    const git = gitAt(work.dir, isolatedRunner);
+    expect(ownCommitPaths(git, "HEAD", ["origin/main"])).toEqual({ ok: true, value: ["docs/specs/a/notes.md", "src/x.ts"] });
+    expect(ownCommitPaths(git, "HEAD", [head, "origin/main"])).toEqual({ ok: true, value: ["docs/specs/a/notes.md"] });
+    expect(ownCommitPaths(git, "HEAD", ["no-such-ref"]).ok).toBe(false);
   });
 });

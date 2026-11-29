@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
-import { buildSnapshot, pinDefault, specDocChanges } from "../publish/snapshot";
+import { buildSnapshot, pendingSpecDocs, pinDefault, specDocChanges } from "../publish/snapshot";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
 describe("specDocChanges", () => {
@@ -134,5 +134,38 @@ describe("buildSnapshot after merging a main that carries another spec's snapsho
     if (!mine.ok || mine.value.kind !== "built") throw new Error(JSON.stringify(mine));
     expect(mine.value.base).toBe(newMain);
     expect(mine.value.files).toEqual(["docs/specs/a/design.md"]);
+  });
+});
+
+describe("pendingSpecDocs (real git)", () => {
+  let repo: TestRepo;
+
+  beforeAll(() => {
+    repo = repoWithOrigin("spec-pending-");
+    repo.write("docs/specs/a/progress.md", "- [ ] Phase 1\n");
+    repo.commitAll("base");
+    repo.git("push", "-q", "origin", "main");
+  });
+
+  afterAll(() => repo.cleanup());
+
+  const git = () => gitAt(repo.dir, isolatedRunner);
+
+  test("lists this branch's committed spec docs, then none once main holds the same content (a squash merge)", () => {
+    const base = repo.git("rev-parse", "main");
+    repo.git("checkout", "-q", "-b", "feat-squash");
+    repo.write("docs/specs/a/progress.md", "- [x] Phase 1\n");
+    repo.write("src/app.ts", "v2\n");
+    repo.commitAll("work");
+    expect(pendingSpecDocs(git(), base)).toEqual({ ok: true, value: { base, publish: ["docs/specs/a/progress.md"], deleted: [] } });
+
+    repo.git("checkout", "-q", "main");
+    repo.git("merge", "-q", "--squash", "feat-squash");
+    repo.git("commit", "-q", "-m", "squash");
+    const squashed = repo.git("rev-parse", "main");
+    repo.git("checkout", "-q", "feat-squash");
+
+    expect(pendingSpecDocs(git(), squashed)).toEqual({ ok: true, value: { base, publish: [], deleted: [] } });
+    expect(buildSnapshot(git(), { main: squashed })).toEqual({ ok: true, value: { kind: "nothing", deleted: [] } });
   });
 });

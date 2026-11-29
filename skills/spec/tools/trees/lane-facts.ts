@@ -1,5 +1,6 @@
 import type { Git } from "../core/git";
 import { isSpecDocPath } from "../core/spec-folders";
+import { ownCommitPaths } from "../workspaces/changes";
 import type { LaneInfo, LaneTreeFacts } from "./prune-rules";
 
 export interface BranchHead {
@@ -15,8 +16,6 @@ export function laneTreeFacts(git: Git, tree: BranchHead, lane: LaneInfo, defaul
 
 // The tree's own commits: not on its lane's pushed name and not on the default branch (the docs snapshot is).
 function onlySpecDocsBeyond(git: Git, tree: BranchHead, defaultBranch: string): boolean {
-  const beyond = git.run(["log", "--no-merges", "--format=", "--name-only", "-z", tree.head, `^origin/${tree.branch}`, `^origin/${defaultBranch}`]);
-  if (beyond.code !== 0) return false;
-  const paths = beyond.stdout.split("\0").map((path) => path.trim()).filter((path) => path !== "");
-  return paths.every(isSpecDocPath);
+  const beyond = ownCommitPaths(git, tree.head, [`origin/${tree.branch}`, `origin/${defaultBranch}`]);
+  return beyond.ok && beyond.value.every(isSpecDocPath);
 }
