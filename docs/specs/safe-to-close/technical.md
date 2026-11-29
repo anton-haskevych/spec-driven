@@ -58,28 +58,33 @@ refusal lines (both end `— run spec.ts resolve-docs`).
   - lane → `laneRefusal` (lanes use `merge-back`).
 
   Refuse a detached HEAD.
-- **Tree:** `<git-common-dir>/spec-board/resolve-docs/<session>` (`stateDirIn`), on a temp branch
-  `spec-driven/resolve-docs-<session>` cut at the fetched `origin/<default>` tip. An existing tree or branch for this
-  session is removed first. The workspace scan (`T/workspaces/list.ts`) skips this folder.
+- **Tree:** `<trees root>/.resolve-docs-<session>` on branch `spec-driven/resolve-docs-<session>`, cut at the fetched
+  `origin/<default>` tip. Not under `.git`: the probe found the harness refuses edits there (ledger
+  `decision-resolve-docs-tree-under-trees-root`). `loadWorkspaces` drops trees on that branch prefix. The round state
+  (`tip`, docs sha, `round`) is a file in the tree's own git dir, so it goes with the tree. A start with this session's
+  tree already there reprints where it stands, never wipes it; other sessions' trees whose state is over 24 h old are
+  removed.
 - `git merge --no-edit <docs side>` there, so origin's tip is the first parent, as sync-main and publish keep it.
-  - **Conflict** → `resolve-docs: conflicts in <paths> (round n/3) — resolve them in <tree> (keep both sides' lines),
-    commit, then resolve-docs --push`. The round count is kept in the session state file.
+  - **Conflict** → `resolve-docs: conflicts in <absolute paths> (round n/3) — edit them there, not in this checkout
+    (keep both sides' changes; for a single value take the newer), then git -C <tree> commit -a --no-edit, then
+    spec.ts resolve-docs --push`.
   - **Clean** → straight to the push.
 - `--push`:
-  - refuses unless `git diff --name-only <tip> HEAD` lists only spec docs, `git diff --check <tip> HEAD` finds no
-    markers, and no `MERGE_HEAD` remains;
-  - then `leasePush(git, refs/heads/<default>, tip, HEAD:refs/heads/<default>)` (`T/core/remote-push.ts:12`). A lost
-    lease means the next round: re-fetch, re-merge in the same tree;
-  - on success, removes the tree and the temp branch, then catches the checkout up: feature branch →
-    `mergeSnapshotBack` and `pushBranch`; main checkout → `syncMain`, a fast-forward;
-  - prints `Resolved: docs on main (<sha>)`.
-- After round 3 it prints the conflicted files and stops: the mode's `Blocked:`.
-- Code: `T/publish/resolve-docs.ts`, a tagged result
-  `{ kind: "conflict"; tree; paths; round } | { kind: "pushed"; sha } | { kind: "refused"; reason }`.
-  `T/commands/resolve-docs.ts` parses and dispatches. `conflictedPaths` moves from `merge-back.ts` to
-  `T/core/git-status.ts`, and both use it.
-- Probe first: one Edit inside the tree (it sits inside `.git`). If the harness refuses it, place the tree under the
-  trees root with a reserved name instead.
+  - an unfinished merge, uncommitted edits or leftover markers (`git diff --check <tip> HEAD`, marker lines only)
+    keep the tree and say what to do; anything outside spec docs in `git diff --name-only <tip> HEAD` is refused and
+    removes the tree;
+  - then `leasePush` to `refs/heads/<default>` on the round's tip. A lost lease is the next round: reset the tree to the
+    new tip and merge the previous resolution onto it (origin stays first parent), then report; no retry loop inside
+    `--push`. Offline keeps the tree;
+  - on success, removes the tree and the temp branch, then the checkout catches up: feature branch →
+    `mergeSnapshotBack`, a docs-only commit taking main's resolved copies of the snapshot's files (`commitOnto`, then
+    `--ff-only`), and `pushBranch(SAVE)`; main checkout → `syncMain`, a fast-forward;
+  - prints `Resolved: docs on main (<sha>) · <checkout> caught up`.
+- After round 3: `still conflicting after 3 rounds in <paths> — … stop and report Blocked:`.
+- Code: `T/publish/resolve-docs.ts` (flow and the `Resolution` union), `resolve-docs-tree.ts` (round state, removal,
+  stale trees), `resolve-docs-sides.ts` (branch and main-checkout docs sides, picked by the command),
+  `resolve-docs-render.ts`; `T/commands/resolve-docs.ts` parses and dispatches. `T/core/merge-tree.ts` is the one
+  merge-tree parser (publish, sync-main, the board's main-ahead row); `conflictedPaths` lives in `T/core/git-status.ts`.
 
 ### `merge-back --push` (change)
 
