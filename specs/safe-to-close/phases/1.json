@@ -19,7 +19,11 @@
     {
       "id": "1.2",
       "text": "`spec.ts resolve-docs` on a feature branch: probe one Edit inside the tree first; per-session throwaway tree at the fetched origin tip, publish snapshot merged in (origin first parent), conflicts listed with `round n/3`; lane → `laneRefusal`, detached HEAD refused; real-git cases",
-      "done": false
+      "done": true,
+      "evidence": "3265b2871a2298f59053cc7a0371df207cdb500a on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:14:45.402Z",
+      "doneBy": "d237188d-a4cb-4bc8-82ec-142c0d501bea",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "1.3",
