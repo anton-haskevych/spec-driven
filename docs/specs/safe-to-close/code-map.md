@@ -8,6 +8,9 @@ needs to know exist to navigate the code — not every file that's touched.
 | File | Role | Phase |
 |------|------|-------|
 | `skills/spec/tools/publish/resolve-docs.ts` | Docs conflict → throwaway tree at origin tip → guarded lease push (`codeOnDefaultBranch` is blind to merges: project `gotcha-merge-commit-hides-files-from-log-name-only`) | 1 |
+| `skills/spec/tools/publish/resolve-docs-sides.ts` | Branch vs main-checkout docs side and catch-up (takes main's resolved copies) | 1 |
+| `skills/spec/tools/publish/resolve-docs-tree.ts` | Round state in the tree's git dir; tree removal; stale-tree reap | 1 |
+| `skills/spec/tools/core/merge-tree.ts` | The one `git merge-tree` parser (publish, sync-main, board) | 1 |
 | `skills/spec/tools/publish/close-check.ts` | Pure facts → verdict → close sentence | 2 |
 | `skills/spec/tools/hooks/spec-writes.ts` | PostToolUse recorder of spec-doc writes, every session | 5 |
 | `skills/spec/tools/hooks/unsaved-work.ts` | Stop hook on this session's unsaved spec docs | 5 |

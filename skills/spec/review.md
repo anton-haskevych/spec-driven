@@ -12,7 +12,7 @@ See `SKILL.md` for layout rules and the extraction-step discipline.
 
 ## 0. Preconditions
 
-**Sync first:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts sync-main` brings the default branch, when this checkout has it, up to origin's (a fast-forward, or a merge over spec-doc commits of its own), so you read today's spec, not one left behind on an old main; in a worktree it does nothing. Report its line. A line starting `sync-main:` is a refusal (a local edit in the way, a conflict with origin, origin unreachable): main stays as it was, so put that line first in your report and say the spec files here may be stale. Without Bun, skip it.
+**Sync first:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts sync-main` brings the default branch, when this checkout has it, up to origin's (a fast-forward, or a merge over spec-doc commits of its own), so you read today's spec, not one left behind on an old main; in a worktree it does nothing. Report its line. A `sync-main:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `sync-main:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. Without Bun, skip it.
 
 Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
@@ -344,7 +344,7 @@ bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <spec-name>   # docs: main �
 bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
 ```
 
-On the default branch either one first syncs with origin (`Synced: main merged with origin/main …`), so the push is never one origin turns down for being behind. Keep its lines for §7. A line starting `push:`, `publish-docs:` or `sync-main:` is a refusal: the review is committed here and **not on origin**. Don't retry, force or work around it; §7 leads with it. Without Bun, run `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"` and say the docs were not published.
+Follow SKILL.md → *Send to origin*, including its retry for a refusal that names a command. Keep its lines for §7. A refusal still standing after it means the review is committed here and **not on origin**; §7 leads with it.
 
 ## 7. Report and stop
 

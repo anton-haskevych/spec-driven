@@ -66,7 +66,7 @@ Apply the entry's [workflow capabilities](capabilities.md) before any automatic 
 - No PR, a draft, or a failed lookup (`gh` exits non-zero) → push now with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push`, and after every commit (§6 step 5). Pushes to a branch with no PR or a draft cost no CI.
 - An open, ready PR → push once, at the end of the chunk: every push restarts its CI.
 - Merged or closed → stop: that PR group is finished. Tell the user and don't commit here.
-- A failed push never stops the session: print its `push:` line and go on; the next push or the handoff carries the commits. Never `--no-verify`. Without Bun, `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"`.
+- A failed push never stops the session: print its `push:` line and go on; the handoff sends everything as SKILL.md → *Send to origin* says. Never `--no-verify`. Without Bun, `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"`.
 
 **Task phase?** If the picked phase has `code: false` (the execute pack says so under `Picked:`), skip to *Task phases* below; §1–§7 are for code.
 
