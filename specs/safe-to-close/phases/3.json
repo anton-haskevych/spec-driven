@@ -25,7 +25,11 @@
     {
       "id": "3.2",
       "text": "create.md *After writing*: commit + send, then the close sentence before *Next sessions*; wiring pin",
-      "done": false
+      "done": true,
+      "evidence": "a550a088493b312d0eb098eef8f0f95b8078238f on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T04:49:57.458Z",
+      "doneBy": "bb99b616-1790-451c-ac37-8e8dddef04fe",
+      "doneIn": "safe-to-close-pr-a"
     },
     {
       "id": "3.3",
