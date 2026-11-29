@@ -98,7 +98,7 @@ worker's (tools never run gates):
 - `crew start: x is not on the board; spec-branch mode needs the record (spec.ts join x)`
 - `crew start: phases 11, 12 have no pr: group; give them one (phase set x 11 --pr <g>)`
 - `crew start: feat/x-pr-a already exists (origin, local branch, tree); remove or merge it first`
-- `crew start: x already shipped PR #1201 as one PR; put that work under its own group first`
+- `Spec branch: feat/x cut from main c0ffee1` (record: `· #1201 filed under PR group pr1201 (phases 20a, 20aa)`)
 - `Overseen: x (no live overseer, 3 workers)` · `Machine full: 6 of 6` · `PR moment: x final PR`
 - `launch: 6 of 6 machine workers busy; nothing launched`
 - `Notice: x is overseen by 2c555dd2; tell it about this change (SendMessage "x oversee-crew")`

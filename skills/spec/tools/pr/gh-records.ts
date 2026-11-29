@@ -7,6 +7,7 @@ export function toPrView(value: unknown): PrView | undefined {
   const number = numberField(value, "number");
   const state = stringField(value, "state");
   if (number === undefined || state === undefined) return undefined;
+  const closedAt = state === "OPEN" ? undefined : stringField(value, "closedAt");
   return {
     number,
     state,
@@ -19,6 +20,7 @@ export function toPrView(value: unknown): PrView | undefined {
     url: stringField(value, "url") ?? "",
     checks: rollupToChecks(value.statusCheckRollup),
     ...mergeCommit(value.mergeCommit),
+    ...(closedAt ? { closedAt } : {}),
   };
 }
 

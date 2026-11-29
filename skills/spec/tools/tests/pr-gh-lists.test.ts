@@ -15,7 +15,7 @@ describe("fetchPrLists", () => {
     expect(await fetchPrLists("/repo", runner)).toEqual({ ok: true, value: { open: [{ number: 1 }], recent: [{ number: 2 }] } });
     expect(runner.calls.map((call) => call.cwd)).toEqual(["/repo", "/repo"]);
     expect(runner.calls[0]?.argv).toContain("number,headRefName,headRefOid,isDraft,url,statusCheckRollup,author,reviewDecision,labels");
-    expect(runner.calls[1]?.argv).toContain("number,headRefName,headRefOid,state,mergedAt,mergeCommit,url");
+    expect(runner.calls[1]?.argv).toContain("number,headRefName,headRefOid,state,mergedAt,closedAt,mergeCommit,url");
   });
 
   test("both calls carry the timeout", async () => {

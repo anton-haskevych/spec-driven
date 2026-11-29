@@ -27,9 +27,17 @@ describe("boardPrDocs", () => {
 
   test("a document GitHub disagrees with is synced and shown synced; one that agrees is left alone", () => {
     const rows = [row({ state: "MERGED", mergedAt: "2026-11-12T08:00:00Z", mergeCommit: "fff999" }), row({ number: 8, branch: "feat/checkout-pr-b", headRefOid: "bbb222" })];
-    const { docs: shown, sightings } = boardPrDocs(["checkout", "billing"], prs, rows);
+    const { docs: shown, sightings } = boardPrDocs(["checkout", "billing"], prs, rows, () => false);
     expect(sightings).toEqual([{ spec: "checkout", seen: { number: 7, branch: "feat/checkout-pr-a", state: "merged", headRefOid: "aaa111", mergedSha: "fff999", mergedAt: "2026-11-12" } }]);
     expect(shown.get("checkout")?.map((doc) => doc.state)).toEqual(["merged", "green"]);
     expect(shown.has("billing")).toBe(false);
+  });
+
+  test("a PR the stale test rejects for a document is neither synced nor shown", () => {
+    const final = [prDoc({ group: "default", branch: "feat/checkout" })];
+    const rows = [row({ number: 1391, branch: "feat/checkout", state: "MERGED", mergeCommit: "a3ff7fb" })];
+    const { docs: shown, sightings } = boardPrDocs(["checkout"], () => final, rows, (spec, doc, seen) => spec === "checkout" && doc.group === "default" && seen.mergedSha === "a3ff7fb");
+    expect(sightings).toEqual([]);
+    expect(shown.get("checkout")).toEqual(final);
   });
 });

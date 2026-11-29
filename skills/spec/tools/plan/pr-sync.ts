@@ -5,7 +5,7 @@ import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { DEFAULT_PR_GROUP, readPrDoc, type PrDoc, type PrState } from "./docs/pr-doc";
 import { isLaneGroup } from "./docs/spec-branch-rules";
-import { readSpecDoc, type SpecDoc } from "./docs/spec-doc";
+import { readSpecDoc, type SpecBranch, type SpecDoc } from "./docs/spec-doc";
 import { prDocPath, prDocsFolder, specDocPath } from "./kinds";
 
 // `ready`: open, with CI not read; a green document stays green while its PR and head are the same.
@@ -20,6 +20,7 @@ export interface PrObserved {
   mergedAt?: string;
   mergedSha?: string;
   method?: MergeMethod;
+  endedAt?: string;
 }
 
 export interface PrSighting {
@@ -52,6 +53,20 @@ function stateAfter(doc: PrDoc, seen: PrObserved): PrState {
   return doc.state === "green" && sameHead ? "green" : "open";
 }
 
+export type IsAncestor = (sha: string, of: string) => boolean;
+
+// feat/<spec> can be shipped, deleted and cut again from main; GitHub still lists the old PR on that branch.
+// The cut time covers a closed PR and a merge commit git hasn't fetched.
+export function endedBeforeCut(cut: SpecBranch | undefined, pr: Pick<PrObserved, "state" | "mergedSha" | "endedAt">, isAncestor: IsAncestor): boolean {
+  if (!cut || (pr.state !== "merged" && pr.state !== "closed")) return false;
+  if (pr.mergedSha !== undefined && isAncestor(pr.mergedSha, cut.cutFrom)) return true;
+  return cut.cutAt !== undefined && pr.endedAt !== undefined && Date.parse(pr.endedAt) < Date.parse(cut.cutAt);
+}
+
+export function staleForDoc(spec: Pick<SpecDoc, "specBranch">, doc: Pick<PrDoc, "group">, seen: PrObserved, isAncestor: IsAncestor): boolean {
+  return doc.group === DEFAULT_PR_GROUP && endedBeforeCut(spec.specBranch, seen, isAncestor);
+}
+
 export function matchPrDoc(docs: readonly PrDoc[], seen: Pick<PrObserved, "branch" | "headRefOid">): PrDoc | undefined {
   return docs.find((doc) => doc.branch === seen.branch) ?? docs.find((doc) => doc.headRefOid !== undefined && doc.headRefOid === seen.headRefOid);
 }
@@ -66,7 +81,7 @@ export function readSpecPrDocs(view: RecordView, spec: string): PrDoc[] {
 }
 
 // Planned at the tip, so an open or merge someone else recorded meanwhile is compared, not overwritten blind.
-export function prSyncPlan(sightings: readonly PrSighting[]): RecordPlan {
+export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor): RecordPlan {
   return (view) => {
     const ops: RecordOp[] = [];
     let ended = false;
@@ -74,7 +89,9 @@ export function prSyncPlan(sightings: readonly PrSighting[]): RecordPlan {
       const specDoc = readSpecDoc(view.doc(specDocPath(spec))).doc;
       if (!specDoc) return { refused: `${spec} is not on the board` };
       const docs = readSpecPrDocs(view, spec);
-      const doc = matchPrDoc(docs, seen);
+      const fresh = docs.filter((doc) => !staleForDoc(specDoc, doc, seen, isAncestor));
+      const doc = matchPrDoc(fresh, seen);
+      if (!doc && fresh.length < docs.length) continue;
       if (!doc) return { refused: `PR #${seen.number} (${seen.branch}) matches no PR group of ${spec}` };
       const after = prDocAfter(doc, seen);
       if (after) ops.push({ op: "replace", path: prDocPath(spec, doc.group), doc: after });

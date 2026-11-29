@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { prDocPath, specDocPath } from "../plan/kinds";
-import { githubPrState, matchPrDoc, prDocAfter, prSyncPlan, readSpecPrDocs, type PrObserved } from "../plan/pr-sync";
+import { endedBeforeCut, githubPrState, matchPrDoc, prDocAfter, prSyncPlan as syncPlan, readSpecPrDocs, type IsAncestor, type PrObserved, type PrSighting } from "../plan/pr-sync";
 import { viewOf } from "./fake-record";
 import { prDoc, specDoc } from "./record-factories";
 
+const noAncestry: IsAncestor = () => false;
+const prSyncPlan = (sightings: readonly PrSighting[], isAncestor: IsAncestor = noAncestry) => syncPlan(sightings, isAncestor);
 const seen = (overrides: Partial<PrObserved> = {}): PrObserved => ({ number: 7, branch: "feat/checkout-pr-a", state: "open", headRefOid: "aaa111", ...overrides });
 
 describe("githubPrState", () => {
@@ -136,6 +138,51 @@ describe("prSyncPlan ends spec-branch mode when the final PR merges", () => {
     const plain = viewOf({ [specDocPath("checkout")]: specDoc({ layout: 2 }), [prDocPath("checkout", "default")]: prDoc({ group: "default", branch: "feat/checkout" }) });
     const planned = prSyncPlan([{ spec: "checkout", seen: merged }])(plain);
     expect("ops" in planned && planned.ops.map((op) => op.path)).toEqual([prDocPath("checkout", "default")]);
+  });
+});
+
+// CRM 2026-11-28: feat/staff-ios-app-next-builds shipped #1391 and was deleted, crew start --spec cut it again from
+// main, and 19 seconds later a board sync saw #1391 on that branch and ended the new run as "merged".
+describe("a PR that ended before the spec branch was cut", () => {
+  const specBranch = { cutFrom: "a1ff789", cutAt: "2026-11-29T06:38:11Z", shipAlone: [] };
+  const shipped = { number: 1391, headRefOid: "ff65085", mergedAt: "2026-11-27", mergedSha: "a3ff7fb", method: "merge" as const };
+  const afterCut = () =>
+    viewOf({
+      [specDocPath("checkout")]: specDoc({ layout: 2, specBranch }),
+      [prDocPath("checkout", "default")]: prDoc({ group: "default", branch: "feat/checkout" }),
+      [prDocPath("checkout", "I")]: prDoc({ group: "I", state: "merged", ...shipped }),
+      [prDocPath("checkout", "J")]: prDoc({ group: "J" }),
+      [prDocPath("checkout", "L")]: prDoc({ group: "L" }),
+    });
+  const old = seen({ number: 1391, branch: "feat/checkout", state: "merged", headRefOid: "ff65085", mergedAt: "2026-11-27", mergedSha: "a3ff7fb", endedAt: "2026-11-27T17:03:53Z" });
+  const onMain: IsAncestor = (sha, of) => sha === "a3ff7fb" && of === "a1ff789";
+
+  test("its merge commit under cutFrom: never the final PR, and the mode stays on", () => {
+    expect(prSyncPlan([{ spec: "checkout", seen: { ...old, endedAt: undefined } }], onMain)(afterCut())).toEqual({ unchanged: true });
+  });
+
+  test("merged or closed before cutAt, ancestry unknown: the same", () => {
+    expect(prSyncPlan([{ spec: "checkout", seen: old }])(afterCut())).toEqual({ unchanged: true });
+    const closed = seen({ number: 1300, branch: "feat/checkout", state: "closed", headRefOid: "0de0de0", endedAt: "2026-11-20T10:00:00Z" });
+    expect(prSyncPlan([{ spec: "checkout", seen: closed }])(afterCut())).toEqual({ unchanged: true });
+  });
+
+  test("a stale sighting doesn't refuse the PRs synced with it", () => {
+    const lane = seen({ number: 1420, branch: "feat/checkout-pr-j", headRefOid: "j000001" });
+    const planned = prSyncPlan([{ spec: "checkout", seen: old }, { spec: "checkout", seen: lane }], onMain)(afterCut());
+    expect("ops" in planned && planned.ops.map((op) => op.path)).toEqual([prDocPath("checkout", "J")]);
+  });
+
+  test("the final PR merged after the cut still ends the mode", () => {
+    const final = seen({ number: 1450, branch: "feat/checkout", state: "merged", headRefOid: "f1a1f1a", mergedSha: "e901794", endedAt: "2026-11-30T09:00:00Z" });
+    const planned = prSyncPlan([{ spec: "checkout", seen: final }], onMain)(afterCut());
+    expect("message" in planned && planned.message).toBe("record: PR #1450 of checkout is merged · spec-branch mode ended");
+  });
+
+  test("endedBeforeCut: open PRs, specs outside the mode, and a merge not under cutFrom never are", () => {
+    expect(endedBeforeCut(specBranch, { ...old, state: "open" }, onMain)).toBe(false);
+    expect(endedBeforeCut(undefined, old, onMain)).toBe(false);
+    expect(endedBeforeCut({ cutFrom: "a1ff789", shipAlone: [] }, { ...old, mergedSha: "other" }, onMain)).toBe(false);
   });
 });
 

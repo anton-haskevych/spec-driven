@@ -2,9 +2,9 @@ import type { Git } from "../core/git";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RecordPlan } from "../record/write";
-import { DEFAULT_PR_GROUP, prBranch, type PrDoc } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP, prBranch } from "../plan/docs/pr-doc";
 import type { SpecBranch } from "../plan/docs/spec-doc";
-import { defaultPrDoc, specBranchPlan, specBranchStartProblems, type SpecBranchIntent } from "../plan/ops/spec-branch";
+import { specBranchPlan, specBranchStartProblems, type SpecBranchIntent } from "../plan/ops/spec-branch";
 import { readJoinedPlan, type JoinedPlan } from "../plan/state-source";
 import { loadWorkspaces } from "../workspaces/list";
 
@@ -18,7 +18,6 @@ export interface ExistingBranch {
 export interface StartWorld {
   spec: string;
   plan: JoinedPlan | undefined;
-  defaultDoc: PrDoc | undefined;
   specBranch: SpecBranch;
   existing: readonly ExistingBranch[];
 }
@@ -28,7 +27,7 @@ export interface StartWorld {
 export function specBranchRefusal(world: StartWorld): string | undefined {
   const { spec, plan } = world;
   if (!plan) return `${spec} is not on the board; spec-branch mode needs the record (spec.ts join ${spec})`;
-  const problems = [...specBranchStartProblems(plan, world.specBranch, world.defaultDoc), ...world.existing.map(existingProblem)];
+  const problems = [...specBranchStartProblems(plan, world.specBranch), ...world.existing.map(existingProblem)];
   return problems.length > 0 ? problems.join("; ") : undefined;
 }
 
@@ -44,7 +43,7 @@ export function startPlan(intent: SpecBranchIntent, existing: readonly ExistingB
       return { unchanged: true };
     }
     const specBranch = { cutFrom: intent.cutFrom, shipAlone: intent.shipAlone };
-    const refused = specBranchRefusal({ spec: intent.spec, plan, defaultDoc: defaultPrDoc(view, intent.spec), specBranch, existing });
+    const refused = specBranchRefusal({ spec: intent.spec, plan, specBranch, existing });
     if (refused) return { refused };
     see({ kind: "started", cutFrom: intent.cutFrom });
     return specBranchPlan(intent)(view);

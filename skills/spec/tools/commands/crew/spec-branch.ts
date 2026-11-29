@@ -27,7 +27,7 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
   const existing = existingSpecBranches(git, spec);
   if (!existing.ok) return refused(existing.reason);
   let seen: StartSeen | undefined;
-  const plan = startPlan({ spec, cutFrom: base.value.tip, shipAlone }, existing.value, (each) => (seen = each));
+  const plan = startPlan({ spec, cutFrom: base.value.tip, cutAt: deps.now().toISOString(), shipAlone }, existing.value, (each) => (seen = each));
   const written = await writeRecord(port, stampedBy(git, deps.env, projectDir, deps.now())(plan), { validate: validateRecordDoc });
   if ((written.kind !== "landed" && written.kind !== "unchanged") || !seen) return refused(notWritten(written));
   return { ok: true, lines: [cutLine(git, spec, branch, seen)] };

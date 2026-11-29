@@ -23,6 +23,7 @@ export interface PrView {
   baseRefName: string;
   url: string;
   mergeCommit?: string;
+  closedAt?: string;
   checks: Check[];
 }
 

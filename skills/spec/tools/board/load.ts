@@ -26,7 +26,8 @@ import type { BoardInputs, WorkspaceView } from "./inputs";
 import { joinedActivity } from "./joined-activity";
 import { boardPrDocs } from "./pr-sync";
 import { validateRecordDoc } from "../plan/kinds";
-import { prSyncPlan } from "../plan/pr-sync";
+import { prSyncPlan, staleForDoc, type PrObserved } from "../plan/pr-sync";
+import { gitAncestry } from "../plan/pr-sync-send";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { buildBoard } from "./lanes";
@@ -79,7 +80,7 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   // An unreadable worktree list falls back to the live ones, as claimContext falls back to claimed ones.
   const trees = loadWorkspaces(git);
   const prs = prLists ? prRows(await prLists, settings.checks.external) : "local";
-  const prDocs = await syncedPrDocs(git, [...states.keys()], plans.prs, prs);
+  const prDocs = await syncedPrDocs(git, [...states.keys()], plans, prs);
   return {
     ok: true,
     value: {
@@ -132,10 +133,15 @@ function prLinks(states: ReadonlyMap<string, SpecState>, workspaces: readonly Wo
 
 // PRs opened or merged on github.com reach their documents here as well as at pr status. A write that
 // doesn't land is retried by the next load.
-async function syncedPrDocs(git: Git, specs: readonly string[], docsOf: (spec: string) => PrDoc[] | undefined, prs: Result<PrRow[]> | "local"): Promise<Map<string, PrDoc[]>> {
-  const synced = boardPrDocs(specs, docsOf, prs !== "local" && prs.ok ? prs.value : []);
+async function syncedPrDocs(git: Git, specs: readonly string[], plans: PlanSource, prs: Result<PrRow[]> | "local"): Promise<Map<string, PrDoc[]>> {
+  const isAncestor = gitAncestry(git);
+  const stale = (spec: string, doc: PrDoc, seen: PrObserved) => {
+    const joined = plans.joined(spec);
+    return joined !== undefined && staleForDoc(joined.spec, doc, seen, isAncestor);
+  };
+  const synced = boardPrDocs(specs, plans.prs, prs !== "local" && prs.ok ? prs.value : [], stale);
   const port = synced.sightings.length > 0 ? gitRecordPort(git) : undefined;
-  if (port) await writeRecord(port, prSyncPlan(synced.sightings), { validate: validateRecordDoc });
+  if (port) await writeRecord(port, prSyncPlan(synced.sightings, isAncestor), { validate: validateRecordDoc });
   return synced.docs;
 }
 
