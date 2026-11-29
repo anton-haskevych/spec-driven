@@ -16,8 +16,9 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/commands/close-check.ts` | Parse, scope (spec dir, lane entry from the record), `Also here:` line, print | 2 |
 | `skills/spec/tools/core/preview-paths.ts` | `previewPaths` (moved from `publish/push.ts`) | 2 |
 | `skills/spec/tools/doctor/ledger.ts` | `checkSupersededRows` (row vs `superseded-by:`, both ways) and `liveSuccessor`; the row flag is `IndexRow.superseded` in `core/ledger-index.ts` | 4 |
-| `skills/spec/tools/hooks/spec-writes.ts` | PostToolUse recorder of spec-doc writes, every session | 5 |
-| `skills/spec/tools/hooks/unsaved-work.ts` | Stop hook on this session's unsaved spec docs | 5 |
+| `hooks/hooks.json` | The plugin's every-session hooks (recorder + Stop); pinned by `tests/plugin-hooks-wiring.test.ts`, which runs each command | 5 |
+| `skills/spec/tools/hooks/spec-writes.ts` | PostToolUse recorder of spec-doc writes, every session; keyed on `gitRoot` (project `gotcha-find-project-dir-is-not-the-git-root`); owns the record file | 5 |
+| `skills/spec/tools/hooks/unsaved-work.ts` | Stop hook on this session's unsaved spec docs: pure `unsavedResponse`, glue `unsavedWorkResponse` (fault-injection tested) | 5 |
 | `skills/spec/tools/hooks/context-budget.ts` | 500K / 700K nudge inside `/spec` | 6 |
 | `skills/spec/tools/core/session-state.ts` | Per-session tmp state file, atomic write | 6 |
 | `skills/spec/tools/sessions/usage.ts` | Context tokens from a transcript tail (project `gotcha-transcript-usage-repeats-per-content-block`) | 6 |
@@ -26,6 +27,7 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
+| `skills/spec/tools/workspaces/changes.ts` | `unsavedPaths` (literal paths, `--cc`) and the shared `hasRemote` guard, beside `treeWork` | project `gotcha-merge-commit-hides-files-from-log-name-only` |
 | `skills/spec/tools/publish/snapshot.ts` | `pendingSpecDocs`: the one definition of "docs not on main" (minus files equal to main); `buildSnapshot` calls it | `decision-merged-pr-head-counts-as-on-remote` |
 | `skills/spec/tools/publish/publish.ts`, `sync-main.ts` | The two refusal lines that name resolve-docs; origin-first-parent rule | `decision-docs-conflict-resolved-on-main` |
 | `skills/spec/tools/workspaces/changes.ts` | `uncommittedPaths`, `commitsOnNoRemote` (typed, no-remote guard), `commitsNotOn`, `ownCommitPaths`; `treeWork` projects them | |
