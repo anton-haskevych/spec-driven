@@ -46,7 +46,11 @@
     {
       "id": "6.5",
       "text": "spec-loop-automation: `decision-no-context-nudge` marked superseded (entry + INDEX row) and its design.md:42 / technical.md:111 lines fixed",
-      "done": false
+      "done": true,
+      "evidence": "0a45d6e3313289b43c085b20fc78afa7650491b0 on origin/feat/safe-to-close-pr-b",
+      "doneAt": "2026-11-29T04:08:28.273Z",
+      "doneBy": "8bb66756-5af3-49e6-9c00-06d7aecb2aff",
+      "doneIn": "safe-to-close-pr-b"
     }
   ]
 }
