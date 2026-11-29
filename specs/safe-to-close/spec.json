@@ -1,6 +1,6 @@
 {
   "name": "safe-to-close",
-  "planVersion": 7,
+  "planVersion": 8,
   "phases": [
     "1",
     "2",

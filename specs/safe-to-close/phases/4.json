@@ -12,7 +12,7 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "handoff.md *Reflect*: the reconcile step (decision → design.md, contract → technical.md, plan → phase prose with deliverables and edges through `spec.ts phase`, contradicted entry → `superseded-by:` + INDEX row `[superseded → x]`); wiring pin",
+      "text": "handoff.md *Reflect*: the reconcile step (decision → design.md, contract → technical.md, plan → phase prose with deliverables and edges through `spec.ts phase`, contradicted entry → `superseded-by:` + INDEX row `[superseded → x]`, the rule owned by SKILL.md *Write discipline*); wiring pin",
       "done": false
     },
     {
