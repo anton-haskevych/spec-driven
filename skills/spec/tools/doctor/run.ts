@@ -10,7 +10,7 @@ import type { PlanSource } from "../plan/read-plans";
 import { recordViewOf } from "../record/read";
 import type { Issue } from "./issue";
 import { joinedSpecIssues } from "./joined";
-import { checkLedgerEntry, checkLedgerIndex } from "./ledger";
+import { checkLedgerEntry, checkLedgerIndex, checkSupersededRows, liveSuccessor } from "./ledger";
 import { gateIssues } from "./gates";
 import { phaseEdgeIssues } from "./phase-edges";
 import { phaseGateIssues } from "./phase-gates";
@@ -61,16 +61,19 @@ function metaIssues(spec: SpecFolder, context: DoctorContext): Issue[] {
 function ledgerIssues(spec: SpecFolder, projectDir: string): Issue[] {
   const ledgerDir = join(spec.dir, "ledger");
   const entries = markdownFilesIn(ledgerDir).filter((name) => name !== LEDGER_INDEX);
+  const texts = new Map(entries.map((name) => [name, readTextIfExists(join(ledgerDir, name)) ?? ""]));
   const entryExists = (name: string) => existsSync(join(ledgerDir, name));
-  const entryIssues = entries.flatMap((name) => {
-    const file = join(ledgerDir, name);
-    return checkLedgerEntry(file, readTextIfExists(file) ?? "", entryExists);
-  });
+  const entryIssues = [...texts].flatMap(([name, text]) => checkLedgerEntry(join(ledgerDir, name), text, entryExists));
 
   const indexFile = join(ledgerDir, LEDGER_INDEX);
   const indexText = readTextIfExists(indexFile);
-  const indexIssues = indexText === undefined ? [] : checkLedgerIndex(indexFile, indexText, entries, (path) => existsSync(join(projectDir, path)));
-  return [...entryIssues, ...indexIssues];
+  if (indexText === undefined) return entryIssues;
+  const successors = new Map([...texts].map(([name, text]) => [name, liveSuccessor(text)]));
+  return [
+    ...entryIssues,
+    ...checkLedgerIndex(indexFile, indexText, entries, (path) => existsSync(join(projectDir, path))),
+    ...checkSupersededRows(indexFile, indexText, successors),
+  ];
 }
 
 function progressIssues(spec: SpecFolder): Issue[] {

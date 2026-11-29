@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkLedgerEntry, checkLedgerIndex } from "../doctor/ledger";
+import { checkLedgerEntry, checkLedgerIndex, checkSupersededRows, liveSuccessor } from "../doctor/ledger";
 import { checkIndentedPhaseLines, checkInFlight, checkPhases } from "../doctor/phases";
 import { runDoctor } from "../doctor/run";
 import { checkSpecMeta } from "../doctor/spec-meta";
@@ -97,6 +97,68 @@ describe("checkLedgerIndex", () => {
       ["error", "points at docs/specs/_ledger/gotcha-gone.md, which does not exist"],
     ]);
     expect(checkLedgerIndex("INDEX.md", index, [])).toEqual([]);
+  });
+});
+
+describe("liveSuccessor", () => {
+  const entry = (successor: string) => `---\nkind: decision\napplies-to: [general]\nsuperseded-by: ${successor}\n---\n`;
+
+  test("names the successor, a cross-spec path included", () => {
+    expect(liveSuccessor(entry("decision-b.md"))).toBe("decision-b.md");
+    expect(liveSuccessor(entry("../../other/ledger/decision-c.md"))).toBe("../../other/ledger/decision-c.md");
+  });
+
+  test.each(["none", "null", "-"])("reads superseded-by: %s as live", (value) => {
+    expect(liveSuccessor(entry(value))).toBeUndefined();
+  });
+
+  test("an entry with no superseded-by, or no frontmatter, is live", () => {
+    expect(liveSuccessor("---\nkind: gotcha\n---\n")).toBeUndefined();
+    expect(liveSuccessor("# no frontmatter\n")).toBeUndefined();
+  });
+});
+
+describe("checkSupersededRows", () => {
+  const check = (index: string, successors: Record<string, string | undefined>) =>
+    checkSupersededRows("INDEX.md", index, new Map(Object.entries(successors))).map((issue) => [issue.severity, issue.problem]);
+
+  test("is silent when rows and entries agree", () => {
+    const index = "- `decision-a.md` — [phase 2] — old [superseded → decision-b.md]\n- `decision-b.md` — [phase 3] — new\n";
+    expect(check(index, { "decision-a.md": "decision-b.md", "decision-b.md": undefined })).toEqual([]);
+  });
+
+  test("warns when an entry is superseded but its row still reads live, naming the marker to add", () => {
+    expect(check("- `decision-a.md` — [phase 2] — old\n", { "decision-a.md": "decision-b.md" })).toEqual([
+      ["warning", "decision-a.md has superseded-by: decision-b.md but its row reads live; end the row with [superseded → decision-b.md]"],
+    ]);
+  });
+
+  test("warns when a row reads superseded but its entry is live, superseded-by: none included", () => {
+    const index = "- `decision-a.md` — [phase 2] — old [superseded → decision-b.md]\n";
+    const warning = "row for decision-a.md reads superseded but the entry is live; set its superseded-by: or take the word out of the row (packs hide any row that says superseded)";
+    expect(check(index, { "decision-a.md": undefined })).toEqual([["warning", warning]]);
+  });
+
+  test("a live entry whose summary merely mentions the word is hidden from packs, so it warns too", () => {
+    expect(check("- `gotcha-a.md` — [general] — replaces the superseded retry rule\n", { "gotcha-a.md": undefined })).toHaveLength(1);
+  });
+
+  test("runDoctor reads each entry's superseded-by: against its row", () => {
+    const dir = mkdtempSync(join(tmpdir(), "doctor-superseded-"));
+    mkdirSync(join(dir, "ledger"));
+    const entry = (successor: string) => `---\nkind: decision\napplies-to: [general]\ncreated: a\nsuperseded-by: ${successor}\n---\n`;
+    writeFileSync(join(dir, "ledger/decision-a.md"), entry("decision-b.md"));
+    writeFileSync(join(dir, "ledger/decision-b.md"), entry("none"));
+    writeFileSync(join(dir, "ledger/INDEX.md"), "- `decision-a.md` — [general] — old\n- `decision-b.md` — [general] — new\n");
+    const context = { projectDir: dir, statuses: STATUSES, nodes: new Map(), today: "2026-11-28", playbooks: new Set<string>(), plans: FILES_ONLY };
+    const flagged = runDoctor({ name: "one", dir }, context).filter((issue) => issue.problem.includes("superseded"));
+    expect(flagged.map((issue) => issue.problem)).toEqual([expect.stringContaining("decision-a.md has superseded-by: decision-b.md")]);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("ignores rows with no local entry: pointer rows and missing files are checkLedgerIndex's", () => {
+    const index = "- `docs/specs/_ledger/gotcha-x.md` — [general] — superseded upstream\n- `gotcha-gone.md` — [general] — x\n";
+    expect(check(index, {})).toEqual([]);
   });
 });
 
