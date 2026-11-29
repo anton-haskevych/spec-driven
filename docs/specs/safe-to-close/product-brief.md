@@ -13,7 +13,7 @@ A read of ~1,300 sessions (Oct 29 – Nov 28):
 - Every session that wrote anything (prep, review, execute, handoff, babysit, ideas, the main checkout) finishes by making it true: what it learned is written into the spec docs, the docs are reconciled (nothing stale or contradicting), committed and on the remote main; its code commits are on the remote and headed to main (a pushed branch with a PR, or merged).
 - A publish that hits a conflict with main is resolved and retried by the same session, never left for the next one.
 - The last words are one plain sentence, not a checklist: "I wrote everything I learned into the docs, reconciled and pushed them to main; all my work is on the remote. Yes, you can close." Or the one thing still blocking, and what it's doing about it.
-- A session warns itself at ~400K tokens (finish the current step, then hand off) and insists at ~700K, so Anton never watches the counter.
+- A session warns itself at ~500K tokens (finish the current step, then hand off) and insists at ~700K, so Anton never watches the counter.
 
 ## The real change
 "Closed safely" stops being something Anton has to ask about and becomes something the session proves before it stops talking.
