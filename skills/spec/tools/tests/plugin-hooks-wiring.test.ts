@@ -43,6 +43,15 @@ describe("hooks/hooks.json (every session, with or without /spec)", () => {
     }
   });
 
+  test("SKILL.md's Tools and the README describe both hooks", () => {
+    const skill = readFileSync(join(PLUGIN_ROOT, "skills", "spec", "SKILL.md"), "utf8");
+    const tools = skill.slice(skill.indexOf("## Tools"), skill.indexOf("## Plan changes"));
+    const readme = readFileSync(join(PLUGIN_ROOT, "README.md"), "utf8");
+    for (const script of ["hooks/spec-writes.ts", "hooks/unsaved-work.ts"]) expect(tools).toContain(script);
+    expect(readme).toContain("`hooks/hooks.json`");
+    expect(readme).not.toContain("other sessions get no hooks");
+  });
+
   describe("run as Claude Code runs them", () => {
     let dir: string;
     beforeEach(() => (dir = mkdtempSync(join(tmpdir(), "plugin-hooks-"))));
