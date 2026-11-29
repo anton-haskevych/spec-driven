@@ -1,12 +1,11 @@
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { Env } from "../core/env";
 import { isRecord } from "../core/frontmatter";
+import { sessionStateFile, writeAtomically } from "../core/session-state";
 import { ownSessionId } from "../sessions/own";
 import { planChangedLine, type PlanShape } from "./plan-diff";
 
-// In tmpdir: it goes at reboot, and nothing lands in the git common dir.
 export interface PlanMemory {
   specs(): string[];
   shown(spec: string): PlanShape | undefined;
@@ -32,7 +31,7 @@ export function planMemoryFor(env: Env, dir = tmpdir()): PlanMemory | undefined 
 
 // Each change re-reads the file, so the hook's process and a command's don't drop each other's lines.
 export function sessionPlanMemory(sessionId: string, dir = tmpdir()): PlanMemory {
-  const file = join(dir, `spec-driven-plan-${sessionId.replace(/[^\w-]/g, "")}.json`);
+  const file = sessionStateFile("plan", sessionId, dir);
   const change = (edit: (stored: Stored) => Stored) => writeAtomically(file, JSON.stringify(edit(readStored(file))));
   return {
     specs: () => Object.keys(readStored(file).specs),
@@ -71,10 +70,4 @@ function readShapes(specs: Record<string, unknown>): Record<string, PlanShape> {
 function isShape(value: unknown): value is PlanShape {
   if (!isRecord(value) || typeof value.version !== "number" || !Array.isArray(value.phases)) return false;
   return value.phases.every((phase) => isRecord(phase) && typeof phase.id === "string" && Array.isArray(phase.needs) && Array.isArray(phase.tasks));
-}
-
-function writeAtomically(file: string, text: string): void {
-  const scratch = `${file}.${process.pid}`;
-  writeFileSync(scratch, text);
-  renameSync(scratch, file);
 }

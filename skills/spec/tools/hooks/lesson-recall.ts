@@ -1,7 +1,6 @@
 import { appendFileSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { isRecord } from "../core/frontmatter";
+import { sessionStateFile } from "../core/session-state";
 import { findProjectDir } from "../core/spec-folders";
 import { loadProjectLessons } from "../lessons/project-ledger";
 import { describeLesson, lessonsForFiles, toProjectPath } from "../lessons/recall";
@@ -36,7 +35,7 @@ export function recallResponse(payload: unknown, fallbackDir: string, memory: Re
 }
 
 export function sessionMemory(sessionId: string): RecallMemory {
-  const file = join(tmpdir(), `spec-driven-recall-${sessionId.replace(/[^\w-]/g, "")}.txt`);
+  const file = sessionStateFile("recall", sessionId, undefined, "txt");
   const shown = new Set(readLines(file));
   return {
     seen: (name) => shown.has(name),
