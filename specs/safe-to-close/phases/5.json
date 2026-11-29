@@ -30,7 +30,11 @@
     {
       "id": "5.3",
       "text": "README.md:107 and SKILL.md *Tools* describe both hooks",
-      "done": false
+      "done": true,
+      "evidence": "a69ba4baf4e1c6ac907c0b2350494f52b64c0a90 on origin/feat/safe-to-close-pr-a",
+      "doneAt": "2026-11-29T05:11:30.670Z",
+      "doneBy": "a42664b0-a58f-403c-bcb1-5adb1d590e4d",
+      "doneIn": "safe-to-close-pr-a"
     }
   ]
 }
