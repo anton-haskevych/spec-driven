@@ -19,7 +19,11 @@
     {
       "id": "6.2",
       "text": "`core/session-state.ts` (`sessionStateFile` + `writeAtomically` from plan-version.ts; lesson-recall moves onto it) and pure `budgetResponse(tokens, memory)`: silent < 500K, warns once ≥ 500K, insists ≥ 700K every 10th call, silent for subagents; tests",
-      "done": false
+      "done": true,
+      "evidence": "cbdb460d40aa92a9a8159ab842c32dcdb7691b39 on origin/feat/safe-to-close-pr-b",
+      "doneAt": "2026-11-29T04:07:01.842Z",
+      "doneBy": "8bb66756-5af3-49e6-9c00-06d7aecb2aff",
+      "doneIn": "safe-to-close-pr-b"
     },
     {
       "id": "6.3",
