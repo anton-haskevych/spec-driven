@@ -1,13 +1,14 @@
 {
   "name": "safe-to-close",
-  "planVersion": 1,
+  "planVersion": 2,
   "phases": [
     "1",
     "2",
     "3",
     "4",
     "5",
-    "6"
+    "6",
+    "7"
   ],
   "joinedAt": "2026-11-28T19:58:58-08:00",
   "joinedFrom": "3fdc80ef5704af105171fabab8a79c50fa016f5f",

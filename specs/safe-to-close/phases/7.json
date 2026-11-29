@@ -1,0 +1,25 @@
+{
+  "id": "7",
+  "title": "Move parseJson from pr/ to core/",
+  "outcome": "",
+  "file": "phases/phase-7-move-parsejson-from-pr-to-core.md",
+  "needs": [
+    "3",
+    "4",
+    "5"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "Move parseJson from pr/gh-records.ts to core/ and repoint every importer, including ones phases 2-5 added; no re-export left in pr/",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "Update frozen test fixtures that name the old path; bun run test passes",
+      "done": false
+    }
+  ]
+}
