@@ -5,6 +5,7 @@ Warm cache for forward-propagating learnings. One row per entry with its
 
 ## Gotchas
 - `docs/specs/_ledger/gotcha-merge-commit-hides-files-from-log-name-only.md` — [general] — git log --name-only hides a merge's files: diff against the tip
+- `docs/specs/_ledger/gotcha-transcript-usage-repeats-per-content-block.md` — [general] — transcript usage repeats per content-block line: take the last, never sum
 
 ## Principles
 
@@ -12,6 +13,7 @@ Warm cache for forward-propagating learnings. One row per entry with its
 
 ## Decisions
 - `decision-context-nudge-returns.md` — [phase 6] — Anton reversed decision-no-context-nudge: warn 500K, insist 700K
+- `decision-context-budget-advises-never-blocks.md` — [phase 6] — the hook only adds context; a hard block past ~850K is Anton's call
 - `decision-close-is-one-sentence.md` — [general, load-bearing] — the close is one sentence from close-check, never a checklist
 - `decision-close-scoped-to-session.md` — [general, load-bearing] — close checks judge this spec and this session's writes, not the tree
 - `decision-docs-conflict-resolved-on-main.md` — [phase 1+] — resolve-docs lands a docs conflict on main; never merge main into the branch
