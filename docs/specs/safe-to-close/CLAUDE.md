@@ -9,6 +9,8 @@ priority: p1
 related:
   - spec-loop-automation: built publish-docs, push and settings, which this spec extends; its ledger decision-no-context-nudge is reversed here
   - fast-tests: moves the real-git test files this spec adds cases to onto fakes and cuts REAL_GIT_CAP
+  - pr-babysit: owns pr/gh.ts; close-check adds prLookup (no PR vs gh failed) and baseRefName there
+  - live-board: shares publish/push.ts, where close-check's phase fixed the code-on-main guard (-z, refuse on a failed log)
 ---
 
 # Safe to Close Spec

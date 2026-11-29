@@ -6,45 +6,48 @@ Ground truth: `research/2026-11-28-wave-1-publish-local-work-budget.md`, `resear
 
 ## Commands
 
-### `spec.ts close-check <spec> [--json]`
+### `spec.ts close-check <spec> [--json] [--also <path>]…`
 
 Read-only. It answers "what has this session's spec, and this branch, got that is not on its way to main". It fetches
-only `<default>` and the current branch (pinDefault-style, 5 s). A timeout reads "origin slow" and an unreachable origin
-reads "offline", each with the local refs' age.
+only `<default>` (5 s) and the current branch (best effort). A timeout on the default branch reads "origin slow", any
+other failure "offline". A branch fetch that says "couldn't find remote ref" means the branch isn't on origin: its stale
+local `origin/<branch>` is never trusted.
 
-It computes every fact first, then ranks the blockers. A merged PR at `headRefOid == HEAD` is safe and wins over the
-ahead count.
+Every fact is a `Result`; a fact that can't be read blocks as "can't read …", never as safe. The verdict is a rule
+table, first match wins, with no exceptions (council 2026-11-28, `research/phase-2/`).
 
 | Fact | Source | Blocks when |
 |---|---|---|
-| uncommitted paths in `docs/specs/<spec>/` (+ backlog file named by `--also <path>`) | one `git status --porcelain -z` over `specRoots`, split with `isSpecDocPath` (new `localTreeFacts` in `T/workspaces/changes.ts`; `treeWork` computed from it) | any |
+| uncommitted paths | one `git status --porcelain -z --untracked-files=normal`, no pathspec (`uncommittedPaths` in `T/workspaces/changes.ts`; `treeWork` uses it); split purely in `close/verdict.ts`: this spec's folder (a directory entry counts when it holds or lies under it) and each `--also` path / other specs' docs / code | this spec's: any; code on a feature branch: any |
 | other specs' uncommitted docs; uncommitted code in the main checkout | same call | never: `Also here:` line |
-| uncommitted code on a feature branch | same call | any |
-| commits on HEAD no remote has | `commitsOnNoRemote` (exported from `changes.ts`, no-remote guard) | on a feature branch: any; in the main checkout: only commits touching spec docs (code there → `codeOnDefaultBranch`'s refusal) |
-| this branch's spec docs not yet on main (`docs: main`) | new `pendingSpecDocs(git, main)` exported from `T/publish/snapshot.ts` (`snapshotBase` + `specDocChanges`; `buildSnapshot` calls it) | `publish` non-empty; `deleted` only in the main checkout with no push yet |
-| PR for this branch (not default, not a lane) | `ghClient().prView(<branch>)` (`T/pr/gh.ts:44`) mapped to `prLookup: none \| found \| failed` | `failed`; `closed`; merged but HEAD ahead of `headRefOid`; `none` when every code phase of the branch's PR group is ticked (`spec.ts ready` facts) |
-| lane merged back | `laneTreeFacts` (`T/trees/lane-facts.ts:11`) with prune's `laneMap`: `inSpecBranch && onlySpecDocsBeyond` | not merged back |
+| commits on no remote | `commitsNotOn(git, [origin/<default>, origin/<branch> if this run fetched it, headRefOid if merged])` | any; in the main checkout a code commit gives `codeOnDefaultBranch`'s wording |
+| this branch's spec docs not yet on main (`docs: main`) | `pendingSpecDocs(git, main)` in `T/publish/snapshot.ts` (`snapshotBase` + `specDocChanges`, minus files whose content equals main; `buildSnapshot` calls it) | `publish` non-empty, off the default branch |
+| PR for this branch (not default, not a lane) | `prLookup(gh, <branch>)` in `T/pr/gh.ts`: `found \| none \| failed`; `PrView.baseRefName` | `failed`; `closed`; merged with code after `headRefOid` (`ownCommitPaths`, beyond `headRefOid` and `origin/<default>`); base not the default branch; `none` when every code phase on the branch (`phasesOnBranch`) is ticked |
+| lane merged back | `laneTreeFacts` (`T/trees/lane-facts.ts:11`) with prune's `laneBranches`: `inSpecBranch && onlySpecDocsBeyond`; then the spec branch's PR as above | not merged back |
 | detached HEAD | `symbolic-ref` | refuse up front |
 
 Code placement:
-- `T/publish/close-check.ts` is pure: a `CloseFacts` type, `closeCheck(facts)` and the sentence renderer, importing
-  only `core/`.
-- `T/commands/close-check.ts` gathers the facts across `workspaces/`, `pr/`, `trees/` and `publish/`.
+- `T/close/verdict.ts` is pure, importing only `core/`: `CloseFacts` (its own small `pr`, `lane`, `origin` types),
+  `closeVerdict(facts)` and the rule table. `T/close/sentence.ts` holds the four forms and nothing else.
+- `T/close/gather.ts` reads the facts through `Git` and `GhClient`; `T/commands/close-check.ts` parses and prints.
 
 ```ts
-type CloseCheck =
-  | { kind: "safe"; where: "main" }
-  | { kind: "safe"; where: "branch"; branch: string; pr: number }
-  | { kind: "safe"; where: "branch-unopened"; branch: string; group: string; opensAfter: string }
-  | { kind: "blocked"; reason: CloseBlocker };
+type CloseVerdict =
+  | { kind: "main" }
+  | { kind: "pr"; branch: string; pr: number }
+  | { kind: "unopened"; branch: string; opensAfter: string[] }
+  | { kind: "blocked"; blocker: CloseBlocker };
 ```
+
+A lane that merged back reads its spec branch's PR: `pr` when `feat/<spec>` has one, else `unopened` with the final
+PR's open phases. A merged PR with nothing after it is `main`.
 
 Output:
 - an optional `Also here: …` line;
 - `Close: safe · …` | `close-check: <blocker> — <next step>`;
 - **the close sentence as the last line** (design.md → *The close sentence*).
 
-`--json` prints the union plus the sentence. Refusal lines exit 0 like every command (ledger
+`--json` prints `{ verdict, sentence, alsoHere? }`. Refusal lines exit 0 like every command (ledger
 `gotcha-spec-ts-exits-0-on-refusal`). No Codex pilot wiring.
 
 ### `spec.ts resolve-docs [--push]`
@@ -179,15 +182,15 @@ hooks/hooks.json                                   new — plugin-level PostTool
 skills/spec/SKILL.md                               frontmatter: + context-budget; *Send to origin*; *Reports*
 skills/spec/{handoff,review,prep,create,idea,execute,update,babysit}.md
 skills/spec/tools/spec.ts                          + close-check, resolve-docs
-skills/spec/tools/commands/close-check.ts          new — gathers facts
+skills/spec/tools/commands/close-check.ts          new — parse + print
 skills/spec/tools/commands/resolve-docs.ts         new — parse + dispatch
-skills/spec/tools/publish/close-check.ts           new — pure facts → verdict → sentence
+skills/spec/tools/close/{verdict,sentence,gather}.ts  new — facts → verdict (pure), the four forms, gathering
 skills/spec/tools/publish/resolve-docs.ts          new — throwaway tree, merge, guarded lease push
 skills/spec/tools/publish/{publish,sync-main}.ts   refusal lines name resolve-docs
 skills/spec/tools/publish/snapshot.ts              + pendingSpecDocs
 skills/spec/tools/publish/merge-back.ts            pushLane saves again after publish; conflictedPaths moves to core
 skills/spec/tools/core/git-status.ts               + conflictedPaths
-skills/spec/tools/workspaces/changes.ts            + localTreeFacts; export commitsOnNoRemote
+skills/spec/tools/workspaces/changes.ts            + uncommittedPaths, commitsNotOn, ownCommitPaths; commitsOnNoRemote typed + exported
 skills/spec/tools/workspaces/list.ts               skip resolve-docs trees
 skills/spec/tools/board/render.ts                  main-ahead row points at the command that works
 skills/spec/tools/core/session-state.ts            new — sessionStateFile + writeAtomically (from plan-version.ts)
