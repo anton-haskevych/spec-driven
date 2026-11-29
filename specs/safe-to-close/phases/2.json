@@ -11,7 +11,7 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "Pure `closeCheck(facts)` in `publish/close-check.ts` (imports only core/): all facts first, then ranked; safe main, safe branch with PR, safe branch-unopened mid-group; merged headRefOid wins; closed PR, commits after a merge, gh failed, group ready with no PR block; renders the close sentence; tests",
+      "text": "Pure `closeVerdict(facts)` in `close/verdict.ts` (imports only core/) and the four forms in `close/sentence.ts`: a rule table, first match wins, no exceptions; safe main, safe branch with PR, safe branch-unopened mid-group; closed PR, code after a merge, a base other than main, any unreadable fact, group ready with no PR block; tests (each blocker alone, precedences, one golden line per form)",
       "done": false
     },
     {
