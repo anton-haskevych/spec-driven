@@ -7,10 +7,24 @@ Where it lives depends on the board (`spec.ts settings` prints `board.record`; a
 - **Board on:** an idea is a card with `commitment: idea` on the shared record (*Capture* step 2). Files already in `docs/specs/_backlog/` stay and are still listed; each becomes a card the next time it is touched (*Touching an idea file*).
 - **Board off:** one small file per idea in `docs/specs/_backlog/` (*Capture* step 2), exactly as before.
 
+## What is a card
+
+A card (or a backlog file) is work the team in `board.people` will build, fix or run: a feature, a bug fix, a data correction we make, a spec. Its done evidence is a commit, a data check or a teammate's word that they did it.
+
+Never a card, even when someone promised it or asked for it:
+
+- **Talking:** a call, meeting, demo, check-in or Q&A to hold; a message, email, text or list to send; "follow up with", "ask", "remind", "confirm with", "review X with the customer".
+- **Someone else's work:** what a customer, their owner or their staff does: pay an invoice, collect a student's card, approve a list, resume an autopay, cancel their old software.
+- **Checking:** a one-off check you can run now ("make sure the Dec 1 autopays charged", "verify X"). Run it and report.
+- **Waiting:** a row that only waits on the customer while our side is done. That never keeps a card open either: close it.
+
+Instead, offer once, in the reply, to do it now or draft it ("I can draft the text to Chasity"), and track nothing. The test: if closing it would mean "we talked" or "they did it", it is not a card.
+
 ## Capture
 
 Triggered by `/spec idea <text>`, or by the user saying "idea: …", "add to the backlog", "jot this down for later" in any session.
 
+0. **Check it is a card** (*What is a card*). If it isn't, say so in one line and offer to do or draft it; write nothing.
 1. **Check it isn't already there.** Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <two or three key words>`. If an open spec or idea already covers it, say which and add to that one instead (a line in the idea's body, or a note for the spec's next session). Without Bun, list `docs/specs/_backlog/` and skim the titles.
 2. **Write it down.**
 
