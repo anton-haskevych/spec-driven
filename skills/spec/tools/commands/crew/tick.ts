@@ -12,6 +12,7 @@ import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine
 import { pickRows, workKey, type Pick } from "../../crew/pick";
 import { parseRunFile, withLaunched, withLog, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
 import { boardScope, inScope, isRunOpen, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
+import { staleToolsLine } from "../../crew/stale-tools";
 import { actionLines, afterCloseOut, finalPrMoment, nextAction } from "../../crew/tick-step";
 import { parseLaunchTitle } from "../../launch/title";
 import type { Task } from "../../plan/docs/phase-doc";
@@ -49,6 +50,8 @@ export interface TickPorts {
   // `claude rm` keeps the transcript and the worktree: tick never removes a tree.
   stop(id: string): void;
   launch(request: CrewLaunchRequest): Promise<CrewLaunchResult>;
+  // A newer plugin installed beside the one this crew calls.
+  staleTools?(): string | undefined;
 }
 
 interface Report {
@@ -79,7 +82,8 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   if (!agents.ok) return `crew tick: ${agents.reason}`;
   const world = scopeWorld(loaded.value, scope.value.scope);
 
-  const report: Report = { done: [...(verdict.kind === "take-over" ? [overseerLine(verdict)] : []), ...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
+  const stale = (ports.staleTools ?? (() => staleToolsLine(import.meta.dir)))();
+  const report: Report = { done: [...(stale ? [stale] : []), ...(verdict.kind === "take-over" ? [overseerLine(verdict)] : []), ...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
   if (own && run.overseer !== own) text = withOverseer(text, own);
   const passed = closeOutLaunched(run.launched, agents.value, world, ports, isoTimestamp(deps.now()), report);
   const remaining = run.launched.filter((entry) => !passed.removed.has(entry.id));
@@ -96,8 +100,13 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   if (held) report.forYou.push(...relaunches.map((relaunch) => `Relaunch held (${held}): ${relaunch.spec} ${relaunch.phase}`));
   const launched = held || runner === undefined ? 0 : await fillSlots({ remaining, agents: agents.value, machineBusy: machineWorkers(agents.value), relaunches, world, run: { ...run, runner }, ports, report });
   const questions = world.questions ?? [];
-  const asked = questions.map((row) => `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`);
-  const open = questions.length === 0 ? "" : ` · ${questions.length} ${questions.length === 1 ? "question" : "questions"} open`;
+  // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
+  const asked = questions.map((row) => row.kind === "gate"
+    ? `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`
+    : `Decide: ${questionLine(row)} · yours (oversee-crew §5): question answer ${row.spec} ${row.id} "<decision> (overseer: <why>)"`);
+  const gates = questions.filter((row) => row.kind === "gate").length;
+  const toDecide = questions.length - gates;
+  const open = `${toDecide === 0 ? "" : ` · ${toDecide} to decide`}${gates === 0 ? "" : ` · ${gates} ${gates === 1 ? "approval" : "approvals"} open`}`;
   return [...report.done, ...report.forYou, ...asked, `Tick: ${passed.removed.size} closed out · ${launched} launched · ${report.forYou.length} for you${open}`].join("\n");
 }
 

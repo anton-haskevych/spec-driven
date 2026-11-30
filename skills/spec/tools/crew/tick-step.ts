@@ -34,13 +34,13 @@ export function afterCloseOut(entry: LaunchedEntry, title: LaunchTitle, verdict:
   if (verdict.kind === "waiting") return { remove: false, lines: [] };
   if (verdict.kind === "missing") {
     const missing = verdict.missing.join(", ");
-    return { remove: false, lines: [gone ? `Needs you: ${who} is gone; close-out missing ${missing}` : `Close-out ${who}: missing ${missing} → SendMessage "${entry.title}" once`] };
+    return { remove: false, lines: [gone ? `Needs you: ${who} is gone; close-out missing ${missing}` : `Close-out ${who}: missing ${missing} → SendMessage "${entry.title}" naming it, every tick until it's done`] };
   }
   if (title.sub === "babysit") return { remove: true, lines: [`Babysitter ${who}: ${verdict.report}`], log: `${at} ${entry.title} finished · ${verdict.report} · stopped ${entry.id}` };
   const crew = verdict.crewLine;
   const lines = [`Closed out ${who} · ${verdict.report}`];
   if (crew?.prGroupReady && !verdict.lane) lines.push(`PR group ready: ${title.spec} ${crew.prGroupReady} → the PR moment`);
-  if (crew && crew.needsYou > 0) lines.push(`Needs you: ${title.spec} ${title.phase} asks ${crew.needsYou} (question list, or its in-flight note on its branch for a spec in files)`);
+  if (crew && crew.needsYou > 0) lines.push(`Parked: ${title.spec} ${title.phase} asks ${crew.needsYou} → yours to decide unless it's a Gate approval (oversee-crew §5; question list, or its in-flight note on its branch for a spec in files)`);
   if (crew && crew.sayIfWrong > 0) lines.push(`Say if wrong: ${title.spec} ${title.phase} lists ${crew.sayIfWrong} in its handoff`);
   const relaunch = crew?.next === "same phase" && title.phase ? { spec: title.spec, phase: title.phase } : undefined;
   return { remove: true, lines, log: `${at} ${title.spec} ${title.phase} done · close-out ok · stopped ${entry.id}`, ...(relaunch ? { relaunch } : {}) };

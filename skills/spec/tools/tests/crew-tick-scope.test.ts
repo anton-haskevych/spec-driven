@@ -39,7 +39,7 @@ describe("crew tick --spec", () => {
     const lines = (await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake)).split("\n");
     expect(calls.launched).toEqual(["alpha 2"]);
     expect(lines[0]).toBe("Plan changed since this session loaded it (v2 → v3): phase 4 added");
-    expect(lines.filter((line) => line.startsWith("Question:"))).toEqual([expect.stringContaining("· alpha ·")]);
+    expect(lines.filter((line) => line.startsWith("Decide:"))).toEqual([expect.stringContaining("· alpha ·")]);
     expect(existsSync(join(tree.root, ".git", "spec-board", "crew", "run.md"))).toBe(false);
   });
 
@@ -97,7 +97,7 @@ describe("the whole-board tick beside a spec crew", () => {
     const { fake, calls } = tickPorts({ sessions: sessions(OWN, OTHER), ready: [readyRow({ spec: "alpha", phase: "4" }), readyRow({ spec: "beta", phase: "1" })], questions: [question("alpha")] }, [agent("a1", "done")], { a1: crewOk(AGAIN) });
     const lines = (await crewTick(tree.root, [], fastCrewDeps(tree.root, { env }), fake)).split("\n");
     expect(calls.launched).toEqual(["beta 1"]);
-    expect(lines.some((line) => line.startsWith("Overseen:") || line.startsWith("Question:"))).toBe(false);
+    expect(lines.some((line) => line.startsWith("Overseen:") || line.startsWith("Question:") || line.startsWith("Decide:"))).toBe(false);
   });
 
   test("says once when an overseen spec's overseer is gone, and still leaves it alone", async () => {

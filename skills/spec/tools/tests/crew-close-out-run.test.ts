@@ -98,11 +98,17 @@ describe("closeOut, a lane worker in spec-branch mode", () => {
   const tasks = (evidence: string | undefined): CloseOutWorld["phaseTasks"] => () => [{ id: "4.1", text: "a", done: true, ...(evidence ? { evidence } : {}) }];
   const laneWorld = (runner: CloseOutWorld["runner"], evidence: string | undefined = `${RECORDED} on origin/${BRANCH}`, extra: Partial<CloseOutWorld> = {}) => world(runner, { layouts, phaseTasks: tasks(evidence), ...extra });
 
-  function laneGit(answers: Partial<Record<"fetch" | "ancestor" | "handoff", Partial<RunResult>>> = {}) {
+  const LANE_LEFT = ["git", "rev-list", "--first-parent", "--no-merges", `origin/${BRANCH}`, "^origin/feat/x"];
+
+  const ONLY_HERE = ["git", "rev-list", "--no-merges", "HEAD", "--not", "--remotes=origin"];
+
+  function laneGit(answers: Partial<Record<"fetch" | "local" | "ancestor" | "left" | "handoff", Partial<RunResult>>> = {}) {
     return strictRunner([
       [["git", "status", "--porcelain"], { stdout: "" }],
       [["git", "fetch", "-q", "origin", BRANCH, "feat/x"], answers.fetch ?? {}],
+      [ONLY_HERE, answers.local ?? { stdout: "" }],
       [["git", "merge-base", "--is-ancestor", RECORDED, "origin/feat/x"], answers.ancestor ?? {}],
+      [LANE_LEFT, answers.left ?? { stdout: "" }],
       [HANDOFF_LOG, answers.handoff ?? { stdout: `[handoff] x: phase 4\n\n${CREW}\n` }],
     ]);
   }
@@ -111,7 +117,7 @@ describe("closeOut, a lane worker in spec-branch mode", () => {
     const git = laneGit();
     const verdict = closeOut(worker, laneWorld(git));
     expect(verdict).toMatchObject({ kind: "ok", report: CREW, lane: true });
-    expect(git.calls).toEqual([["git", "status", "--porcelain"], ["git", "fetch", "-q", "origin", BRANCH, "feat/x"], ["git", "merge-base", "--is-ancestor", RECORDED, "origin/feat/x"], HANDOFF_LOG]);
+    expect(git.calls).toEqual([["git", "status", "--porcelain"], ["git", "fetch", "-q", "origin", BRANCH, "feat/x"], ONLY_HERE, ["git", "merge-base", "--is-ancestor", RECORDED, "origin/feat/x"], HANDOFF_LOG]);
   });
 
   test("not in feat/<spec>: missing, with the command that fixes it", () => {
@@ -119,12 +125,27 @@ describe("closeOut, a lane worker in spec-branch mode", () => {
     expect(closeOutLine(verdict ?? { kind: "missing", missing: [] })).toBe("Close-out: missing commits not merged back → merge-back x --push");
   });
 
-  test("no commit on the record, or no fetch: not merged back, and nothing is asked of merge-base", () => {
-    const unrecorded = laneGit();
-    expect(closeOutLine(closeOut(worker, laneWorld(unrecorded, "approved by Anton")) ?? { kind: "missing", missing: [] })).toBe("Close-out: missing commits not merged back → merge-back x --push");
+  test("no commit on the record (parked before its first tick): merged back once every commit the lane made is in feat/<spec>", () => {
+    const merged = laneGit();
+    expect(closeOut(worker, laneWorld(merged, "approved by Anton"))).toMatchObject({ kind: "ok", lane: true });
+    expect(merged.calls).toContainEqual(LANE_LEFT);
+    expect(merged.calls.some((argv) => argv[1] === "merge-base")).toBe(false);
+    const left = laneGit({ left: { stdout: "1d3482c\n" } });
+    expect(closeOutLine(closeOut(worker, laneWorld(left, undefined, { phaseTasks: () => [] })) ?? { kind: "missing", missing: [] })).toBe("Close-out: missing commits not merged back → merge-back x --push");
+  });
+
+  test("a commit no origin branch has: not merged back, ticked or not (a worker that never pushed is never done)", () => {
+    const unpushed = { local: { stdout: "abc1234\n" } };
+    for (const evidence of [undefined, "approved by Anton"]) {
+      const verdict = closeOut(worker, laneWorld(laneGit(unpushed), evidence));
+      expect(closeOutLine(verdict ?? { kind: "missing", missing: [] })).toBe("Close-out: missing commits not merged back → merge-back x --push");
+    }
+  });
+
+  test("no fetch: not merged back, and nothing is asked of merge-base or rev-list", () => {
     const offline = laneGit({ fetch: { code: 1, stderr: "offline" } });
     expect(closeOutLine(closeOut(worker, laneWorld(offline)) ?? { kind: "missing", missing: [] })).toBe("Close-out: missing commits not merged back → merge-back x --push");
-    expect([...unrecorded.calls, ...offline.calls].some((argv) => argv[1] === "merge-base")).toBe(false);
+    expect(offline.calls.some((argv) => argv[1] === "merge-base" || argv[1] === "rev-list")).toBe(false);
   });
 
   test("no Crew line in the last turn: read from the newest [handoff] commit body on the lane", () => {

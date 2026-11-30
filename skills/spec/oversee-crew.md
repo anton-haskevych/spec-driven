@@ -120,11 +120,13 @@ prints only what needs you:
 | `crew tick: can't tell who runs this crew; …` | run `crew start` (it records the runner); the held relaunches go at the next tick |
 | `Needs you: <title> · <id> waits on <waitingFor> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `Hand off now → SendMessage "<title>" …` | SendMessage that title `Hand off now`; the next tick closes it out |
-| `Close-out <title> · <id>: missing … → SendMessage "<title>" once` | SendMessage the title once, naming what's missing; still missing at a later tick → *Needs you* |
+| `Close-out <title> · <id>: missing … → SendMessage "<title>" naming it, every tick …` | SendMessage the title the exact missing step (`merge-back <spec> --push`, `git push`) at every tick until it's done. A missing push or handoff is yours to chase, never the runner's |
 | `Needs you: <title> · <id> is gone; close-out missing …` | *Needs you*, never a silent relaunch |
 | `PR group ready: <spec> <group> → the PR moment` | §4 |
-| `Needs you: <spec> <phase> asks <n> …` | §5: its `Question:` line (a spec on the board) or its `question` row; the phase stays parked until they answer |
-| `Question: <q-id> · <spec> · phase <id> — "<question>" …` | §5 *Needs you*, once per question |
+| `Parked: <spec> <phase> asks <n> …` | its `Decide:` or `Question:` line below says whose it is |
+| `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions*: yours. Decide, answer, relaunch; the runner hears it as `Say if wrong` |
+| `Question: <q-id> · … (approval) …` | a `Gate:` approval: §5 *Needs you*, once |
+| `Stale tools: this crew calls spec-driven <old>, <new> is installed → call bun <path> …` | use that path for every `spec.ts` call from now on |
 | `Say if wrong: <spec> <phase> lists <n> …` | its items join the next *Needs you* batch as FYI |
 | `Babysitter <title> · <id>: <final line>` | report it as one line (§4 step 6) |
 | `<spec> <phase> not launched: …` | as `crew launch`'s refusals above |
@@ -188,13 +190,33 @@ note; a worker whose tree isn't on this machine shows only once its branch's doc
 is not in the ready lane, so no slot picks it. Also: a session `blocked` on a prompt; a refused launch; a
 failed close-out; a babysitter's stop-and-ask; a ship mode to choose.
 
+**Worker questions are yours to decide, not the runner's.** A `Decide:` line (and a spec in files' park)
+never waits on the person running the crew, and nothing else stops while you decide: other slots keep
+filling.
+
+1. An easy call (one answer follows from the spec, its rules or the worker's numbers): decide it now.
+   A hard one: run `persona-council` (3-5 personas that fit it) with the full context: the question, the
+   worker's recommendation and numbers, the phase's goal, the spec's product brief and the project rules
+   that bear on it.
+2. Tiebreaker: what is better for the customer and for the long term; never the option that takes on tech
+   debt to get a phase moving.
+3. Answer and relaunch as *An answer* below: `question answer <spec> <q-id> "<decision> (overseer: <why>)"`.
+4. One line under `Say if wrong:` in the next report, plain words, no option letters: what the worker
+   asked, what you chose, why, and whether it is easy to undo. If they say wrong, change it.
+
+Only these go to the runner, and even then everything else keeps moving: a `Gate:` approval (a
+`Question:` line); a step that is outward or can't be undone (merge, deploy, `--take-over`, sending
+anything outside, deleting data, writing to a live database, spending money); a product promise only they
+can make (a price, what a customer is told). Everything else is an engineering call: a test's runtime, a
+name, a file's home, which of two designs.
+
 - A question on the board is already recorded: don't copy it into `## Questions`. Give every other item
   (a spec in files' park, a blocked session, a ship mode) an id in `## Questions` with the time asked.
   Ask each **once**: never repeat an asked item unless they ask what's open.
 - One batch message, numbered, recommendation first:
   ```
   Needs you (3)
-  1. multi-location-studios 5a asks: show parking notes in booking emails at every studio? I'd say no for now.
+  1. multi-location-studios 5a's open Gate: approve the booking email design? Page: <link>.
   2. #930 is green and labelled hold-for-review. How to review is in the PR.
   3. cross-studio 9 is stuck on a permission prompt. Open it: claude attach 2c555dd2
   ```

@@ -49,7 +49,7 @@ describe("afterCloseOut", () => {
     expect(outcome.log).toBe("T checkout 3 done · close-out ok · stopped a1");
     expect(outcome.lines.slice(1)).toEqual([
       "PR group ready: checkout A → the PR moment",
-      "Needs you: checkout 3 asks 2 (question list, or its in-flight note on its branch for a spec in files)",
+      "Parked: checkout 3 asks 2 → yours to decide unless it's a Gate approval (oversee-crew §5; question list, or its in-flight note on its branch for a spec in files)",
       "Say if wrong: checkout 3 lists 1 in its handoff",
     ]);
   });
@@ -62,7 +62,7 @@ describe("afterCloseOut", () => {
 
   test("missing on a live session: message it; on a gone one: needs you; neither is removed", () => {
     const missing: CloseOut = { kind: "missing", missing: ["claim still live"] };
-    expect(afterCloseOut(entry, worker, missing, false, "T")).toEqual({ remove: false, lines: ['Close-out checkout execute 3 · a1: missing claim still live → SendMessage "checkout execute 3" once'] });
+    expect(afterCloseOut(entry, worker, missing, false, "T")).toEqual({ remove: false, lines: ['Close-out checkout execute 3 · a1: missing claim still live → SendMessage "checkout execute 3" naming it, every tick until it\'s done'] });
     expect(afterCloseOut(entry, worker, missing, true, "T").lines).toEqual(["Needs you: checkout execute 3 · a1 is gone; close-out missing claim still live"]);
   });
 

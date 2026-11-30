@@ -64,14 +64,23 @@ describe("crew tick", () => {
     expect(calls).toEqual({ stopped: [], launched: [] });
   });
 
-  test("open questions on the board are listed after what needs the overseer, with how to answer each", async () => {
+  test("a worker's open question is the overseer's to decide; only a Gate approval is asked of the runner", async () => {
     setUp([]);
-    const question = { ...questionDoc({ id: "q3", about: "alpha#5", question: "Ship today?", recommend: "yes" }), spec: "alpha", version: "v1" };
-    const { fake } = ports({ questions: [question] }, []);
+    const question = { ...questionDoc({ id: "q3", about: "alpha#5", question: "Full walk or a fast one?", recommend: "full" }), spec: "alpha", version: "v1" };
+    const gate = { ...questionDoc({ id: "q4", about: "alpha#6:6.2", kind: "gate", question: "Approve the email design?" }), spec: "alpha", version: "v1" };
+    const { fake } = ports({ questions: [question, gate] }, []);
     expect((await crewTick(repo.dir, [], crewDeps({ env }), fake)).split("\n")).toEqual([
-      'Question: q3 · alpha · phase 5 — "Ship today?" · recommend: yes · asked 2026-11-13T09:00:00-08:00 by session-1 · answer: question answer alpha q3 "<their words>"',
-      "Tick: 0 closed out · 0 launched · 0 for you · 1 question open",
+      'Decide: q3 · alpha · phase 5 — "Full walk or a fast one?" · recommend: full · asked 2026-11-13T09:00:00-08:00 by session-1 · yours (oversee-crew §5): question answer alpha q3 "<decision> (overseer: <why>)"',
+      'Question: q4 · alpha · phase 6 · task 6.2 (approval) — "Approve the email design?" · asked 2026-11-13T09:00:00-08:00 by session-1 · answer: question answer alpha q4 "<their words>"',
+      "Tick: 0 closed out · 0 launched · 0 for you · 1 to decide · 1 approval open",
     ]);
+  });
+
+  test("a newer plugin installed beside the one the crew calls is the first line", async () => {
+    setUp([]);
+    const { fake } = ports({}, []);
+    const text = await crewTick(repo.dir, [], crewDeps({ env }), { ...fake, staleTools: () => "Stale tools: x" });
+    expect(text.split("\n")[0]).toBe("Stale tools: x");
   });
 
   test("sessions not in ## Launched are never touched", async () => {
@@ -89,7 +98,7 @@ describe("crew tick", () => {
     expect(lines).toEqual([
       "Needs you: a execute 1 · p1 waits on permission prompt → claude attach p1",
       'Hand off now → SendMessage "b execute 1" (t1 ended its turn on text)',
-      'Close-out c execute 1 · d1: missing commits not on origin → SendMessage "c execute 1" once',
+      'Close-out c execute 1 · d1: missing commits not on origin → SendMessage "c execute 1" naming it, every tick until it\'s done',
       "Tick: 0 closed out · 0 launched · 3 for you",
     ]);
     expect(calls.stopped).toEqual([]);
