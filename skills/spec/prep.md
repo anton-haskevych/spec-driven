@@ -26,7 +26,7 @@ See `SKILL.md` for layout rules, `product-brief.md` / `research/` semantics, and
 | 3 · Impl recon | Restate the mission, fan out Wave 1 (Lens A) | `research/<date>-wave-1-<slug>.md` | no — fan out immediately |
 | 4 · Impl lock | Aim each new wave at the gaps until implementation is locked | one `research/` file per wave | no |
 | 5 · Craft lock | One craft-lens wave — naming/placement, fixtures, extraction | `research/<date>-craft-<slug>.md` | no |
-| 6 · Lock → hand off | Confirm both lenses locked; hand to `create` | — | ends here |
+| 6 · Lock → create | Confirm both lenses locked; write the spec in this session (`create`) | — | ends here |
 
 ## 0. Precondition check
 
@@ -298,11 +298,13 @@ Decisions for the spec to lock: <craft decisions surfaced, or "none">
 Open risks: <anything unresolved, or "none">
 ```
 
-Then offer the handoff — a soft offer, not a gate: *"Ready to write the spec? `/spec create <name>` builds it from the brief + research."* If the user confirms, read [create.md](create.md) and follow it (its Discover stage loads the brief + research instead of cold-exploring). If they'd rather read the research first, stop.
+Then offer create — a soft offer, not a gate: *"Ready to write the spec? I'll write it here from the brief + research."* If the user confirms, read [create.md](create.md) and follow it **in this session** (its Discover stage loads the brief + research instead of cold-exploring). If they'd rather read the research first, stop.
+
+**Prep and create are one session.** Never launch create, or offer or suggest it, in a new session or tab: the session that ran the recon holds the context create needs, and a large context is not a reason to split (the `spec-driven context:` line doesn't apply here). Split only when the user asks for it in so many words, and then ask once first: *"Do you want me to really do the create separately from this session's context?"* A seeded spec (*Spin-off*) is the same: its prep session also writes the spec.
 
 ## Spin-off — a new spec from another spec's session
 
-A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new spec B (prep asked for B here, `create` needs a spec that doesn't exist, or execute/update finds work that is its own spec), it hands B to a fresh session instead of prepping it on a full context. Work that can wait goes to `/spec idea`; spin off what should be prepped now.
+A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new spec B (prep asked for B here, `create` needs a spec that doesn't exist, or execute/update finds work that is its own spec), it hands B to a fresh session instead of prepping it on a full context. Work that can wait goes to `/spec idea`; spin off what should be prepped now. When the user asks for B ("make a spec for X"), that is not a spin-off: prep and write B here (SKILL.md → *Session lifecycle*).
 
 1. **Name and check.** Kebab-case name for the intent (Stage 2.1). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`; if an open spec or idea already covers it, point there instead. Without Bun, list `docs/specs/` and `docs/specs/_backlog/`.
 2. **Stub.** `mkdir -p docs/specs/<B>` and write the Stage 2.1 stub `CLAUDE.md`, with the body line `Seeded from <A>: see seed.md. /spec prep <B> continues.` and a `related:` entry `- <A>: <what A needs from it>`. Carry `priority`; add `due:` only when A's date really binds B.

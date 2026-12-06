@@ -58,7 +58,7 @@ function isFresh(state: BudgetState): boolean {
   return !state.warned && state.callsOver === 0;
 }
 
-const ROLES = "Overseer: rotate instead (SKILL.md → Session lifecycle). Already handing off: carry on.";
+const ROLES = "Overseer: rotate instead (SKILL.md → Session lifecycle). Already handing off: carry on. Prep or create: write the spec here; never move create to a new session.";
 
 function warnLine(tokens: number): string {
   return `${CONTEXT_TAG} ~${thousands(tokens)} tokens (warns at 500K; hand-off line 700K). Stopping-rule signal (execute.md §8): finish and commit the unit you're on, start no new chunk, then run /spec handoff. ${ROLES}`;
