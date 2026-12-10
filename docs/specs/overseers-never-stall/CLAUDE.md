@@ -14,3 +14,9 @@ related:
 Reconnaissance in progress. See `product-brief.md` for the business intent and
 `research/` for verified codebase findings. `/spec create overseers-never-stall` writes the spec
 body once recon is locked, and finalizes this metadata.
+
+**Next agent: read `investigation.md` (this folder; the session journal) first.** It holds Anton's
+words, the verified code facts, both persona councils (design + impact ranking), the proposed
+ship order and the open items. The brief still waits for Anton's confirmation (prep's hard stop).
+`research/2026-12-10-council-rank-brief.md` is the ranking council's brief;
+`research/2026-12-10-draft-per-repo-yield.patch` is a rejected first draft, kept for reference only.

@@ -1,0 +1,235 @@
+diff --git a/skills/spec/tools/commands/crew/tick-ports.ts b/skills/spec/tools/commands/crew/tick-ports.ts
+index 25fb84e..a39af2b 100644
+--- a/skills/spec/tools/commands/crew/tick-ports.ts
++++ b/skills/spec/tools/commands/crew/tick-ports.ts
+@@ -3,7 +3,7 @@ import { buildBoard } from "../../board/lanes";
+ import type { Result } from "../../core/result";
+ import { closeOut } from "../../crew/close-out-run";
+ import type { CrewDeps, RunFileStore } from "../../crew/deps";
+-import { openSpecRuns } from "../../crew/scope";
++import { openRuns, openSpecRuns } from "../../crew/scope";
+ import { planShapeOf } from "../../plan/plan-diff";
+ import { noticePlanChange, planMemoryFor } from "../../plan/plan-version";
+ import { specLayout } from "../../pr/groups";
+@@ -34,6 +34,7 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
+       return { ok: true, value: { sessions, claims: inputs.value.claims, ready: buildBoard(inputs.value, deps.now()).lanes.ready, states, layouts, phaseTasks, questions, ...(planChange ? { planChange } : {}) } };
+     },
+     overseen: () => openSpecRuns(projectDir, deps.runner),
++    openRuns: () => openRuns(projectDir, deps.runner),
+     agents: () => deps.agents(),
+     closeOut: (entry, agents, { claims, layouts, phaseTasks }) => closeOut(entry, { agents, claims, layouts, ...(phaseTasks ? { phaseTasks } : {}), claudeHome: deps.claudeHome, runner: deps.runner }),
+     stop(id) {
+diff --git a/skills/spec/tools/commands/crew/tick.ts b/skills/spec/tools/commands/crew/tick.ts
+index 0a45db0..666607f 100644
+--- a/skills/spec/tools/commands/crew/tick.ts
++++ b/skills/spec/tools/commands/crew/tick.ts
+@@ -8,9 +8,9 @@ import type { CloseOut } from "../../crew/close-out";
+ import { claimFor, isClaimLive } from "../../crew/close-out-run";
+ import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
+ import { overseerLine, whoseRun } from "../../crew/overseer";
+-import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
++import { hungryCrews, MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
+ import { pickRows, workKey, type Pick } from "../../crew/pick";
+-import { parseRunFile, withLaunched, withLog, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
++import { parseRunFile, withLaunched, withLog, withMachineWait, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
+ import { boardScope, inScope, isRunOpen, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
+ import { staleToolsLine } from "../../crew/stale-tools";
+ import { actionLines, afterCloseOut, finalPrMoment, nextAction } from "../../crew/tick-step";
+@@ -45,6 +45,8 @@ export interface TickPorts {
+   world(spec?: string): Promise<Result<TickWorld>>;
+   // Open spec runs: the whole-board crew leaves their specs alone.
+   overseen(): Result<RunFile[]>;
++  // Every open run in this clone, the board's included (no `spec`): a crew waiting on the machine gets the next slot.
++  openRuns(): Result<RunFile[]>;
+   agents(): Result<Agent[]>;
+   closeOut(entry: LaunchedEntry, agents: readonly Agent[], world: TickWorld): CloseOut | undefined;
+   // `claude rm` keeps the transcript and the worktree: tick never removes a tree.
+@@ -98,7 +100,14 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
+   const held = flags.noLaunch || finished || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
+   if (held === "no runner") report.forYou.push(NO_RUNNER);
+   if (held) report.forYou.push(...relaunches.map((relaunch) => `Relaunch held (${held}): ${relaunch.spec} ${relaunch.phase}`));
+-  const launched = held || runner === undefined ? 0 : await fillSlots({ remaining, agents: agents.value, machineBusy: machineWorkers(agents.value), relaunches, world, run: { ...run, runner }, ports, report });
++  const others = ports.openRuns();
++  const hungry = others.ok ? hungryCrews(others.value.filter((other) => other.spec !== spec), agents.value, sessions) : [];
++  const filled = held || runner === undefined ? undefined : await fillSlots({ remaining, agents: agents.value, machineBusy: machineWorkers(agents.value), hungry, relaunches, world, run: { ...run, runner }, ports, report });
++  const launched = filled?.launched ?? 0;
++  // Read again: each launch recorded itself in the run file.
++  const after = store.value.read();
++  const waiting = filled?.machineBlocked ? (run.machineWait ?? isoTimestamp(deps.now())) : undefined;
++  if (after !== undefined && waiting !== run.machineWait) store.value.write(withMachineWait(after, waiting));
+   const questions = world.questions ?? [];
+   // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
+   const asked = questions.map((row) => row.kind === "gate"
+@@ -168,6 +177,8 @@ interface FillContext {
+   agents: readonly Agent[];
+   // Execute workers on the whole machine, any repo: new picks stop at MACHINE_WORKERS, relaunches don't.
+   machineBusy: number;
++  // Other crews in this clone that have no worker and wait on the machine: a crew already running one yields to them.
++  hungry: readonly string[];
+   relaunches: ReadonlyArray<{ spec: string; phase: string }>;
+   world: TickWorld;
+   run: RunFile & { runner: string };
+@@ -175,7 +186,13 @@ interface FillContext {
+   report: Report;
+ }
+ 
+-async function fillSlots({ remaining, agents, machineBusy, relaunches, world, run, ports, report }: FillContext): Promise<number> {
++interface Filled {
++  launched: number;
++  // Work was ready, the crew's caps had room, and only the machine's limit stopped it.
++  machineBlocked: boolean;
++}
++
++async function fillSlots({ remaining, agents, machineBusy, hungry, relaunches, world, run, ports, report }: FillContext): Promise<Filled> {
+   const workers = remaining.flatMap((entry) => {
+     const title = parseLaunchTitle(entry.title);
+     return title?.sub === "execute" ? [{ entry, work: { spec: title.spec, phase: title.phase ?? "" } }] : [];
+@@ -185,8 +202,11 @@ async function fillSlots({ remaining, agents, machineBusy, relaunches, world, ru
+   const out: Pick[] = workers.map(({ work }) => work);
+   const busy = new Set([...out, ...relaunches].map((work) => workKey(work, world.states, world.layouts)));
+   const wanted = pickRows({ ready: world.ready, states: world.states, layouts: world.layouts, busy, launched: out, unanswered: run.unanswered, slots: Math.max(0, slots - relaunches.length), me: run.runner });
+-  const fresh = wanted.slice(0, machineFree(machineBusy + relaunches.length));
+-  if (fresh.length < wanted.length) report.done.push(`Machine full: ${machineBusy} of ${MACHINE_WORKERS}`);
++  const yielded = occupied > 0 ? hungry : [];
++  const free = machineFree(machineBusy + relaunches.length);
++  const fresh = wanted.slice(0, Math.max(0, free - yielded.length));
++  const machineBlocked = fresh.length < wanted.length;
++  if (machineBlocked) report.done.push(machineFullLine(machineBusy, free > fresh.length ? yielded : []));
+   const picks = [...relaunches.map((relaunch) => ({ ...relaunch, relaunch: true as const })), ...fresh];
+   let launched = 0;
+   let machine = machineBusy;
+@@ -205,5 +225,10 @@ async function fillSlots({ remaining, agents, machineBusy, relaunches, world, ru
+       report.done.push(last);
+     } else report.forYou.push(`${pick.spec} ${pick.phase} not launched: ${last}`);
+   }
+-  return launched;
++  return { launched, machineBlocked };
++}
++
++function machineFullLine(busy: number, yieldedTo: readonly string[]): string {
++  const held = yieldedTo.length === 0 ? "" : ` · next slot held for ${yieldedTo.join(", ")} (no worker yet)`;
++  return `Machine full: ${busy} of ${MACHINE_WORKERS}${held}`;
+ }
+diff --git a/skills/spec/tools/crew/machine.ts b/skills/spec/tools/crew/machine.ts
+index ff4fff2..bb15436 100644
+--- a/skills/spec/tools/crew/machine.ts
++++ b/skills/spec/tools/crew/machine.ts
+@@ -1,5 +1,8 @@
+ import { parseLaunchTitle } from "../launch/title";
+ import type { Agent } from "../sessions/agents";
++import type { LiveSession } from "../sessions/live";
++import { whoseRun } from "./overseer";
++import type { RunFile } from "./run-state";
+ 
+ export const MACHINE_WORKERS = 6;
+ 
+@@ -12,3 +15,14 @@ export function machineWorkers(agents: readonly Agent[]): number {
+ export function machineFree(busy: number): number {
+   return Math.max(0, MACHINE_WORKERS - busy);
+ }
++
++// Crews the machine's limit keeps from starting at all: open, overseen by a live session, no execute worker
++// running, and their last tick asked for a slot (`machine-wait`). A crew that already runs a worker leaves the
++// next free slot to them, so one busy crew can't keep refilling the machine while another waits for hours.
++export function hungryCrews(runs: readonly RunFile[], agents: readonly Agent[], sessions: readonly LiveSession[]): string[] {
++  return runs.filter((run) => run.machineWait !== undefined && whoseRun(run.overseer, sessions, undefined).kind === "other" && runningWorkers(run, agents) === 0).map((run) => run.spec ?? "the board");
++}
++
++export function runningWorkers(run: RunFile, agents: readonly Agent[]): number {
++  return run.launched.filter((entry) => parseLaunchTitle(entry.title)?.sub === "execute" && agents.some((agent) => agent.id === entry.id && (agent.state === "working" || agent.state === "blocked"))).length;
++}
+diff --git a/skills/spec/tools/crew/run-state.ts b/skills/spec/tools/crew/run-state.ts
+index d4a6d91..1743f9b 100644
+--- a/skills/spec/tools/crew/run-state.ts
++++ b/skills/spec/tools/crew/run-state.ts
+@@ -1,5 +1,5 @@
+ import { numberField, parseFrontmatter, stringField } from "../core/frontmatter";
+-import { setFrontmatterLine } from "../core/frontmatter-patch";
++import { removeFrontmatterLine, setFrontmatterLine } from "../core/frontmatter-patch";
+ import { DEFAULT_SETTINGS } from "../playbook/settings";
+ import { childLines, sectionLines, withSection } from "../core/markdown-sections";
+ 
+@@ -33,6 +33,8 @@ export interface RunFile {
+   // Who the crew works for (`runnerName` at crew start): it picks and launches only their work and shared work.
+   runner?: string;
+   state?: string;
++  // Set by the tick while the machine's limit keeps it from launching work it has ready; cleared once it isn't.
++  machineWait?: string;
+   caps: Caps;
+   launched: LaunchedEntry[];
+   unanswered: OpenQuestion[];
+@@ -58,11 +60,13 @@ export function parseRunFile(text: string): RunFile {
+   const overseer = stringField(data, "overseer");
+   const runner = stringField(data, "runner");
+   const state = stringField(data, "state");
++  const machineWait = stringField(data, "machine-wait");
+   return {
+     ...(spec ? { spec } : {}),
+     ...(overseer ? { overseer } : {}),
+     ...(runner ? { runner } : {}),
+     ...(state ? { state } : {}),
++    ...(machineWait ? { machineWait } : {}),
+     caps: { workers: numberField(data, "workers") ?? DEFAULT_CAPS.workers, babysitters: numberField(data, "babysitters") ?? DEFAULT_CAPS.babysitters },
+     launched: sectionLines(text, "Launched").flatMap(launchedEntry),
+     unanswered: unansweredQuestions(sectionLines(text, "Questions")),
+@@ -89,6 +93,11 @@ export function withState(text: string, state: string): string {
+   return patched.kind === "ok" ? patched.text : text;
+ }
+ 
++export function withMachineWait(text: string, since: string | undefined): string {
++  const patched = since === undefined ? removeFrontmatterLine(text, "machine-wait") : setFrontmatterLine(text, "machine-wait", since);
++  return patched.kind === "ok" ? patched.text : text;
++}
++
+ export function withLaunched(text: string, entries: readonly LaunchedEntry[]): string {
+   return withSection(text, "Launched", entries.map((entry) => `- ${entry.id} · ${entry.title} · ${entry.at}`));
+ }
+diff --git a/skills/spec/tools/crew/scope.ts b/skills/spec/tools/crew/scope.ts
+index d30180d..3761160 100644
+--- a/skills/spec/tools/crew/scope.ts
++++ b/skills/spec/tools/crew/scope.ts
+@@ -54,6 +54,18 @@ export function openSpecRuns(projectDir: string, runner: Runner): Result<RunFile
+   return { ok: true, value: runs };
+ }
+ 
++// The board's run (no `spec`) and every spec's, open ones only.
++export function openRuns(projectDir: string, runner: Runner): Result<RunFile[]> {
++  const listed = listRunFiles(projectDir, runner);
++  if (!listed.ok) return listed;
++  const runs = listed.value.flatMap(({ spec, store }) => {
++    const text = store.read();
++    const run = text === undefined ? undefined : parseRunFile(text);
++    return run && isRunOpen(run) ? [spec === undefined ? run : { ...run, spec }] : [];
++  });
++  return { ok: true, value: runs };
++}
++
+ export function overseenLines(runs: readonly RunFile[], sessions: readonly LiveSession[], own: string | undefined): string[] {
+   return runs.flatMap((run) => {
+     if (whoseRun(run.overseer, sessions, own).kind !== "take-over") return [];
+diff --git a/skills/spec/tools/tests/crew-tick-fast.ts b/skills/spec/tools/tests/crew-tick-fast.ts
+index 9867be5..c52ade7 100644
+--- a/skills/spec/tools/tests/crew-tick-fast.ts
++++ b/skills/spec/tools/tests/crew-tick-fast.ts
+@@ -27,7 +27,7 @@ export function crewTree(): Tree & { run(setup?: RunSetup): string } {
+ 
+ export function tickPorts(world: Partial<TickWorld>, agents: Agent[], verdicts: Record<string, CloseOut> = {}) {
+   const calls = { stopped: [] as string[], launched: [] as string[], requests: [] as Array<{ machineBusy?: number; relaunch?: true }> };
+-  const fake: Omit<TickPorts, "overseen"> = {
++  const fake: Omit<TickPorts, "overseen" | "openRuns"> = {
+     world: async () => ({ ok: true, value: { sessions: { ok: true, value: [liveSession({ sessionId: OWN })] }, claims: [], ready: [], states: new Map(), layouts: new Map(), ...world } }),
+     agents: () => ({ ok: true, value: agents }),
+     closeOut: (entry) => verdicts[entry.id],
+diff --git a/skills/spec/tools/tests/crew-tick.git.test.ts b/skills/spec/tools/tests/crew-tick.git.test.ts
+index 82467df..00f609d 100644
+--- a/skills/spec/tools/tests/crew-tick.git.test.ts
++++ b/skills/spec/tools/tests/crew-tick.git.test.ts
+@@ -31,7 +31,7 @@ describe("crew tick", () => {
+ 
+   function ports(world: Partial<TickWorld>, agents: Agent[], verdicts: Record<string, CloseOut> = {}) {
+     const calls = { stopped: [] as string[], launched: [] as string[] };
+-    const fake: Omit<TickPorts, "overseen"> = {
++    const fake: Omit<TickPorts, "overseen" | "openRuns"> = {
+       world: async () => ({ ok: true, value: { sessions: { ok: true, value: [liveSession({ sessionId: OWN })] }, claims: [], ready: [], states: new Map(), layouts: new Map(), ...world } }),
+       agents: () => ({ ok: true, value: agents }),
+       closeOut: (entry) => verdicts[entry.id],
