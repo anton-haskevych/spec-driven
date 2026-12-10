@@ -35,7 +35,17 @@ Also run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts playbooks <name>`. If it prints 
 
 Note the spec path — you'll pass it to each reviewer along with the list of files they should read.
 
-## 2. Launch 5 review agents in parallel
+## 2. The persona council first
+
+Before any reviewer, settle the big picture: the five reviewers lock in low-level detail, so the shape of the design is decided first. Run `spec-driven:persona-council` (Skill tool) on the whole spec. Its brief is the spec folder's path and this question, word for word:
+
+> I want to make sure that this whole spec has clean architecture, clean layers, and no code smells. I want to make sure that it's just built in a proficient, logical way that doesn't have any hidden or untested logic.
+
+Add nothing of ours: no summary, no options to pick from. The seats read the spec themselves.
+
+When the council is back: verify each point against the code, then apply the verified changes to the spec as §6 says (left uncommitted; the review commit carries them). A call that changes the approach or the scope goes to the user now, before the reviewers spend anything, and their answer is applied too. Keep the council's points: they go into the review file's findings, credited to the council.
+
+## 3. Launch 5 review agents in parallel, on the updated spec
 
 Send a **single message with 5 Agent tool calls** — all must launch simultaneously, not sequentially. Each agent gets the spec path and reads the files itself.
 
@@ -181,7 +191,7 @@ choices with no rejected alternative recorded in the decisions table or ledger.
 Return findings in the reviewer output contract appended below (each citing prior-art file:line).
 ```
 
-## 3. Synthesize — in this thread, yourself
+## 4. Synthesize — in this thread, yourself
 
 Do **not** spawn a synthesizer agent. You do the synthesis.
 
@@ -213,6 +223,8 @@ Assign severity on *your* judgment of consequence, not on the reviewer's label. 
 
 Where a reviewer's recommendation conflicts with the project's own rules (CLAUDE.md, ledger principles), the project's rules win — note the reviewer's position in the review file and apply the rule-compliant fix.
 
+A reviewer finding that undoes a council change already applied (§2) stands only if it shows, verified in code, that the change breaks something; otherwise the council's change stays.
+
 ### Sort forks: yours vs. the user's
 
 SKILL.md → *Say if wrong* decides which is which. Resolve the defaults yourself (SSM parameter vs. context value; ship the shared-file change ahead of the phase vs. inside it): pick, state the reason in one sentence, move on; the final report lists them as "resolved by me". Its forks go to the user, and for a review two more:
@@ -222,9 +234,9 @@ SKILL.md → *Say if wrong* decides which is which. Resolve the defaults yoursel
 
 For each fork: the question in one line, both positions in plain language, your recommendation, and what it changes downstream. Two to four forks is normal; ten means you're not deciding enough yourself. Ask them all in one message, then wait. Fold the answers into the synthesis before writing the review file. If the user says "your call", decide and record it as a decision ledger entry with your reasoning.
 
-Only after the forks are answered do you proceed to §4.
+Only after the forks are answered do you proceed to §5.
 
-## 4. Write the review to `reviews/`
+## 5. Write the review to `reviews/`
 
 Persist the full synthesis as an immutable review file **before applying anything** — if application is interrupted, the review file preserves every finding.
 
@@ -286,9 +298,9 @@ raised it, and recommendation per finding>
 
 **Never edit this file after writing.** If a later review contradicts it, the new review lives in its own dated file; both stay on disk.
 
-## 5. Apply the findings — autonomously
+## 6. Apply the findings — autonomously
 
-The forks were answered in §3; nothing else waits for confirmation. No per-finding prompts. Process every finding that entered the verdict by its shape:
+The forks were answered in §4; nothing else waits for confirmation. No per-finding prompts. Process every finding that entered the verdict by its shape:
 
 ### Spec corrections → edit the spec files directly
 
@@ -313,19 +325,19 @@ Write each per SKILL.md → *Ledger entry format* and *Write discipline* (narrow
 
 ### Answered forks → apply the user's answer, ledger the decision
 
-Every fork from §3 has an answer by now. Apply it to the spec and write a `decision` ledger entry recording both positions, the answer, and the reasoning — so the next session doesn't re-open it.
+Every fork from §4 has an answer by now. Apply it to the spec and write a `decision` ledger entry recording both positions, the answer, and the reasoning — so the next session doesn't re-open it.
 
 If the user explicitly deferred a fork ("leave it open for now"), create `ledger/decision-<slug>.md` with `**Status: open — needs a human call.**` as the first body line, add its INDEX row, and leave the spec's current shape untouched on that point.
 
 ### Fundamental-rethink verdicts → the user already answered
 
-A "the approach is wrong" verdict is a fork and was put to the user in §3. If they accepted the rethink, apply it — including rewriting the spec — and record the decision. If they rejected it, apply only the findings that stand regardless, and record the rejection with their reasoning so future reviewers don't re-raise it.
+A "the approach is wrong" verdict is a fork and was put to the user in §4. If they accepted the rethink, apply it — including rewriting the spec — and record the decision. If they rejected it, apply only the findings that stand regardless, and record the rejection with their reasoning so future reviewers don't re-raise it.
 
 ### Clear the stale flag, bump the timestamp
 
 If `CLAUDE.md` carries `stale: "<text>"` and this review re-planned what it names, delete the `stale:` line; a review that left that part untouched keeps it. After all edits: `bash ${CLAUDE_SKILL_DIR}/scripts/spec-bump.sh <spec-name>`.
 
-## 6. Commit
+## 7. Commit
 
 One commit containing everything the review produced — review file, ledger entries, INDEX rows, spec edits:
 
@@ -344,16 +356,16 @@ bun ${CLAUDE_SKILL_DIR}/tools/spec.ts publish-docs <spec-name>   # docs: main �
 bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
 ```
 
-Follow SKILL.md → *Send to origin*, including its retry for a refusal that names a command. Keep its lines for §7. A refusal still standing after it means the review is committed here and **not on origin**; §7 leads with it.
+Follow SKILL.md → *Send to origin*, including its retry for a refusal that names a command. Keep its lines for §8. A refusal still standing after it means the review is committed here and **not on origin**; §8 leads with it.
 
-## 7. Report and stop
+## 8. Report and stop
 
-A refusal from §6 or §0's sync comes first, alone on its line: `⚠ Not on origin: <the refusal line as printed>`; when there are two, the `sync-main:` line, which holds the cause. Then open with SKILL.md → *Reports* (Impact: what the applied findings change in the plan, in plain words), then print a compact summary — this replaces every interactive step:
+A refusal from §7 or §0's sync comes first, alone on its line: `⚠ Not on origin: <the refusal line as printed>`; when there are two, the `sync-main:` line, which holds the cause. Then open with SKILL.md → *Reports* (Impact: what the applied findings change in the plan, in plain words), then print a compact summary — this replaces every interactive step:
 
 ```
 Review: reviews/YYYY-MM-DD-<slug>.md (immutable)
 Committed: <hash> — [review] <spec-name>: <slug> — …
-Remote: <the Remote: / published … line from §6>
+Remote: <the Remote: / published … line from §7>
 Findings: <N> total — <X> applied to spec, <Y> ledgered, <Z> review-file only, <W> unverified
 Forks: <K> answered by you (ledger slugs), <J> resolved by me, <L> left open
 ```

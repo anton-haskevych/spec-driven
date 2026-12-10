@@ -109,7 +109,7 @@ Before the commit, fix the facts this session changed, so the next session reads
 - **A phase whose plan no longer matches the code** → its prose (goal, guidance, files to touch), edited by hand; its deliverables and edges through `spec.ts phase task` and `spec.ts phase set` (SKILL.md → *Plan changes*).
 - **A ledger entry the work contradicted** → set its `superseded-by:` to the new entry and end its INDEX row with `[superseded → <new>]`, as SKILL.md → *Write discipline* says. An entry in another spec: edit it the same way, run `spec.ts doctor <that-spec>`, commit its ledger with yours, and pass its paths to close-check with `--also`.
 
-Edit only the line or row that says the opposite; nothing contradicts → move on. Drift this session didn't touch is review's job. review.md §5 is the model for editing spec files directly.
+Edit only the line or row that says the opposite; nothing contradicts → move on. Drift this session didn't touch is review's job. review.md §6 is the model for editing spec files directly.
 
 ### Explicit prohibitions
 
