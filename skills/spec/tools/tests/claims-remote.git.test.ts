@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readHolder } from "../claims/remote";
-import { CLAIM_REFS } from "../claims/remote-payload";
+import { readOriginClaims, readRemoteClaimDocuments } from "../claims/remote-read";
+import { claimDocument } from "./runtime-claim-factories";
+import { claimRef, CLAIM_REFS } from "../claims/remote-payload";
 import { gitRemotePort, type RemotePort } from "../claims/remote-take";
 import { gitAt } from "../core/git";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
@@ -37,6 +40,58 @@ describe("remote claims on a bare origin", () => {
       branch: "main",
       goOffline: () => repo.git("remote", "set-url", "origin", join(repo.root, "missing.git")),
     };
+  });
+
+  const holder = { user: "Антон", host: "desktop" };
+  const read = () => readRemoteClaimDocuments(repo.dir, { read: readOriginClaims(isolatedRunner), legacySource: () => undefined });
+
+  function publish(phase: string, ref = claimRef("alpha", phase)) {
+    const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+    const record = { ...claimDocument({ phase }).record, holder };
+    const sha = origin("commit-tree", origin("rev-parse", "HEAD^{tree}"), "-m", JSON.stringify(record));
+    origin("update-ref", ref, sha);
+    return { sha, record };
+  }
+
+  test("current origin SHA and payload win over stale refs and replacements without changing any refs or FETCH_HEAD", async () => {
+    resetClaims();
+    repo.git("config", "--add", "remote.origin.fetch", "+refs/spec-claims/*:refs/spec-claims-remote/*");
+    repo.git("config", "fetch.prune", "true");
+    repo.git("fetch", "origin", "main");
+    repo.git("update-ref", "refs/spec-claims-remote/alpha/1", repo.git("rev-parse", "HEAD"));
+    const one = publish("1");
+    const two = publish("2");
+    const before = repo.git("show-ref");
+    const remoteBefore = repo.git("--git-dir", repo.origin, "show-ref");
+    const fetchHead = () => readFileSync(join(repo.dir, ".git", "FETCH_HEAD"), "utf8");
+    const previous = fetchHead();
+    const result = await read();
+    if (!result.ok) throw new Error(result.reason);
+    expect(result.value.map(({ sha, document }) => ({ sha, record: document.record }))).toEqual([one, two]);
+    expect(repo.git("--git-dir", repo.origin, "show-ref")).toBe(remoteBefore);
+    expect(repo.git("show-ref")).toBe(before);
+    expect(fetchHead()).toBe(previous);
+    repo.git("replace", one.sha, repo.git("rev-parse", "HEAD"));
+    const replaced = await read();
+    expect(replaced.ok && replaced.value[0]?.document.record).toEqual(one.record);
+    repo.git("--git-dir", repo.origin, "update-ref", "-d", claimRef("alpha", "1"));
+    const remaining = await read();
+    expect(remaining.ok && remaining.value.map(({ sha }) => sha)).toEqual([two.sha]);
+  });
+
+  test("a valid document published under a different target refuses the observation", async () => {
+    resetClaims();
+    publish("1", claimRef("beta", "1"));
+    const result = await read();
+    expect(!result.ok && result.reason).toContain("does not match stored target");
+  });
+
+  test("no claims and an offline origin are distinct even with a local cached claim", async () => {
+    resetClaims();
+    repo.git("update-ref", "refs/spec-claims-remote/alpha/1", repo.git("rev-parse", "HEAD"));
+    expect(await read()).toEqual({ ok: true, value: [] });
+    repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
+    expect((await read()).ok).toBe(false);
   });
 
   test("the holder is git's author name plus the given host", () => {

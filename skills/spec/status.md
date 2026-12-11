@@ -1,5 +1,7 @@
 # Status Mode
 
+On Codex in a normal checkout, use [project observation](native-entry.md#project-observation-in-a-normal-checkout) with the explicit name. Preserve freshness and availability warnings alongside the status table. A refusal stops this request before any fallback or execution.
+
 Print a single-table snapshot of every phase in the spec. No briefing, no ledger filtering, no questions. Just the table.
 
 ## 1. Resolve feature name

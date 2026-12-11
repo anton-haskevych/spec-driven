@@ -3,6 +3,7 @@ import { chmodSync, cpSync, existsSync, mkdirSync, realpathSync, rmSync, symlink
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { inspectCandidate } from "../runtime/codex/candidate";
+import { hookDir } from "../hooks/codex-scope";
 import { createContextFixture } from "./context-fixture";
 import { repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { createTree, type Tree } from "./tree";
@@ -20,7 +21,7 @@ beforeEach(() => {
   root = join(tree.root, "candidate");
   mkdirSync(root);
   root = realpathSync(root);
-  for (const path of ["skills", "agents", "scripts", ".codex-plugin", ".claude-plugin"]) cpSync(join(import.meta.dir, "../../../..", path), join(root, path), { recursive: true });
+  for (const path of ["skills", "agents", "scripts", ".codex-plugin", ".claude-plugin", "codex-hooks"]) cpSync(join(import.meta.dir, "../../../..", path), join(root, path), { recursive: true });
   const assets = inspectCandidate(root);
   if (!assets.ok) throw new Error(assets.reason);
   revision = assets.value.revision;
@@ -36,7 +37,7 @@ afterEach(() => { stops.splice(0).forEach((stop) => stop()); legacy?.cleanup(); 
 async function cli(args: string[], extraEnv: Record<string, string> = {}) {
   const child = Bun.spawn([process.execPath, join(root, "skills/spec/tools/codex.ts"), ...args], {
     cwd: realpathSync(pilot.dir), stdout: "pipe", stderr: "pipe", timeout: 25_000,
-    env: { ...process.env, CODEX_THREAD_ID: "package-own", CLAUDE_CODE_SESSION_ID: "", CODEX_HOME: "",
+    env: { ...process.env, TMPDIR: tree.root, CODEX_THREAD_ID: "package-own", CLAUDE_CODE_SESSION_ID: "", CODEX_HOME: "",
       GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", ...extraEnv },
   });
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
@@ -80,10 +81,39 @@ test("actual copied candidate CLI reaches stored context through a disposable re
   expect(result.stdout).toContain(revision);
   expect(result.stdout).toContain("CLI 0.177.1");
   expect(result.stdout).toContain("Request: execute checkout 2");
+  expect(result.stdout).toContain("Local edit feedback scoped to this thread");
+  expect(result.stdout).toContain("does not prove hook trust or delivery");
   expect(result.stdout).toContain("Picked: Phase 2");
   expect(native.methods).toEqual(["initialize", "initialized", "thread/loaded/list", "thread/read"]);
   expect(existsSync(join(root, ".git"))).toBe(false);
   expect(existsSync(join(root, "node_modules"))).toBe(false);
+  expect(existsSync(join(pilot.dir, ".git/spec-board/claims"))).toBe(false);
+});
+
+test("the installed-style observation entry binds an alias, preserves JSON and rejects command tails", async () => {
+  const { methods, env } = fixtureDaemon();
+  const header = ["--observe", "--revision", revision];
+  const attempt = await cli([...header, "--", "status", "checkout", "2", "--", "phase", "tick"], env);
+  expect(attempt.code).toBe(1);
+  expect(methods).toEqual([]);
+  const status = await cli([...header, "--skill", join(root, "skills/spec-status/SKILL.md"), "--", "checkout"], env);
+  expect(status.code, status.stdout).toBe(0);
+  expect(status.stdout).toContain("Workflow: project-observation");
+  expect(status.stdout).toContain("1 of 2 done");
+  const list = await cli([...header, "--", "list", "--json", "--local"], env);
+  expect(list.code, list.stdout).toBe(0);
+  expect(JSON.parse(list.stdout).specs[0].name).toBe("checkout");
+  expect(methods.filter((method) => method === "thread/loaded/list")).toHaveLength(2);
+});
+
+test("installed board alias renders v3 JSON without registering feedback or taking a claim", async () => {
+  const { methods, env } = fixtureDaemon();
+  const header = ["--observe", "--revision", revision, "--skill", join(root, "skills/spec-list/SKILL.md"), "--"];
+  const result = await cli([...header, "ready", "--for", "me", "--json", "--local"], env);
+  expect(result.code, result.stdout).toBe(0);
+  expect(JSON.parse(result.stdout).board).toMatchObject({ version: 3, lanes: { ready: expect.any(Array) } });
+  expect(methods.filter((method) => method === "thread/loaded/list")).toHaveLength(1);
+  expect(existsSync(hookDir("package-own", tree.root))).toBe(false);
   expect(existsSync(join(pilot.dir, ".git/spec-board/claims"))).toBe(false);
 });
 

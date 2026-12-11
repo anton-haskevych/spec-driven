@@ -33,7 +33,7 @@ beforeEach(() => {
     request: { mode: "execute", name: "checkout", hint: "2" } };
   calls = [];
   threads = { "native-own": nativeThread("native-own", request.cwd) };
-  deps = { assets: assets.value, env: { CODEX_THREAD_ID: "native-own" }, runner: isolatedRunner, now: () => "2026-11-09T12:00:00Z",
+  deps = { assets: assets.value, hookStateDir: pilot.root, env: { CODEX_THREAD_ID: "native-own" }, runner: isolatedRunner, now: () => "2026-11-09T12:00:00Z",
     observe: fixtureObserver(threads, calls),
   };
 });

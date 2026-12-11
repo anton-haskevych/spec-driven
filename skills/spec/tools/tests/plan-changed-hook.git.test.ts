@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { planChangedResponse, readPlansForHook, type HookRead } from "../hooks/plan-changed";
@@ -9,6 +9,11 @@ import { sessionPlanMemory, type PlanMemory } from "../plan/plan-version";
 import { isolatedRunner, type TestRepo } from "./git-repo";
 import { ALPHA_PHASES, joinedRepo } from "./joined-repo";
 import { phaseDoc, specDoc } from "./record-factories";
+import { codexHookResponse } from "../hooks/codex";
+import { bindCodexHooks, hookDir, LOCAL_CODEX } from "../hooks/codex-scope";
+import { inspectCandidate } from "../runtime/codex/candidate";
+import { runtimeSession } from "./runtime-claim-factories";
+import type { Runner } from "../core/run";
 
 const T0 = new Date("2026-11-12T10:00:00Z");
 const at = (seconds: number) => new Date(T0.getTime() + seconds * 1_000);
@@ -95,6 +100,27 @@ describe("the before-edit check with origin unreachable (real git)", () => {
   afterAll(() => {
     repo.cleanup();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("Codex compares only cached plans and reports the new version once", () => {
+    const assets = inspectCandidate(join(import.meta.dir, "../../../.."));
+    if (!assets.ok) throw new Error(assets.reason);
+    const calls: string[][] = [];
+    const runner: Runner = { run(argv, options) { calls.push([...argv]); return isolatedRunner.run(argv, options); } };
+    const cwd = realpathSync(repo.dir);
+    const ref = { source: LOCAL_CODEX, id: "local-codex" };
+    const result = bindCodexHooks(runtimeSession(ref, { cwd }), { kind: "local-pilot", mode: "execute", spec: "alpha", phase: "1" },
+      { assets: assets.value, runner, now: () => T0.toISOString(), hookStateDir: dir });
+    expect(result).toContain("scoped");
+    const memory = sessionPlanMemory("local", hookDir(ref.id, dir));
+    expect(memory.shown("alpha")?.version).toBe(1);
+    memory.show("alpha", planShapeOf(plan(0, ["1"])));
+    const pre = { cwd, session_id: ref.id, hook_event_name: "PreToolUse", tool_name: "apply_patch",
+      tool_input: { command: "*** Begin Patch\n*** Add File: src/a.ts\n+one\n*** End Patch" } };
+    const deps = { root: assets.value.root, runner, stateDir: dir };
+    expect(contextOf(codexHookResponse(pre, deps))).toContain("v0 → v1");
+    expect(codexHookResponse(pre, deps)).toBeUndefined();
+    expect(calls.flat()).not.toContain("fetch");
   });
 
   test("20 edits in a row add under 4 s in total, and say nothing", () => {

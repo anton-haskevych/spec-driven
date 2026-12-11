@@ -22,20 +22,25 @@ export function recallResponse(payload: unknown, fallbackDir: string, memory: Re
 
   const projectDir = findProjectDir(typeof payload.cwd === "string" ? payload.cwd : fallbackDir);
   const path = toProjectPath(rawPath, projectDir);
-  if (SPEC_FILES.test(path) || path.startsWith("..")) return undefined;
+  const additionalContext = recallForPaths(projectDir, [path], memory);
+  return additionalContext ? JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext } }) : undefined;
+}
 
-  const fresh = lessonsForFiles(loadProjectLessons(projectDir), [path])
+export function recallForPaths(projectDir: string, paths: readonly string[], memory: RecallMemory): string | undefined {
+  const code = paths.filter((path) => !SPEC_FILES.test(path) && !path.startsWith(".."));
+  if (code.length === 0) return undefined;
+  const fresh = lessonsForFiles(loadProjectLessons(projectDir), code)
     .filter((lesson) => !memory.seen(lesson.name))
     .slice(0, MAX_PER_EDIT);
   if (fresh.length === 0) return undefined;
   memory.remember(fresh.map((lesson) => lesson.name));
 
-  const additionalContext = `Project lessons for ${path} (docs/specs/_ledger; each shown once per session):\n${fresh.map(describeLesson).join("\n")}`;
-  return JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext } });
+  const target = code.length === 1 ? code[0] : `${code.length} edited paths`;
+  return `Project lessons for ${target} (docs/specs/_ledger; each shown once per session):\n${fresh.map(describeLesson).join("\n")}`;
 }
 
-export function sessionMemory(sessionId: string): RecallMemory {
-  const file = sessionStateFile("recall", sessionId, { ext: "txt" });
+export function sessionMemory(sessionId: string, dir?: string): RecallMemory {
+  const file = sessionStateFile("recall", sessionId, { ext: "txt", dir });
   const shown = new Set(readLines(file));
   return {
     seen: (name) => shown.has(name),

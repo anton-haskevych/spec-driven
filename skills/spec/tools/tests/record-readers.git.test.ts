@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { run } from "../spec";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
@@ -17,7 +17,11 @@ import { serializeDoc } from "../record/document";
 import { RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
 import { contextDeps } from "./context-fixture";
-import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { fixtureObserver, nativeThread } from "./codex-fixture";
+import { runCodexObservation } from "../runtime/codex/observe";
+import { listOutbox, outboxDir, queueIntent } from "../record/outbox";
+import type { TickIntent } from "../plan/ops/tick";
 import { phaseDoc, specDoc, task } from "./record-factories";
 
 const NOW = new Date("2026-11-11T20:00:00Z");
@@ -163,6 +167,50 @@ describe("one-spec readers of a joined spec (real git)", () => {
     } finally {
       writeFileSync(path, before);
       writeFileSync(spec("progress.md"), STUB);
+    }
+  });
+
+  test("Codex views a live joined plan and offline queued overlays without replay or publication", async () => {
+    const cwd = realpathSync(repo.dir);
+    const calls: string[] = [];
+    const runner = counting();
+    const observe = async (...command: string[]) => {
+      const result = await runCodexObservation({ cwd, revision: "test", command }, {
+        env: { CODEX_THREAD_ID: "current", CLAUDE_CONFIG_DIR: join(repo.root, "absent") }, runner,
+        asyncRunner: isolatedAsyncRunner, now: () => NOW.toISOString(), assets: { root: cwd, version: "test", revision: "test" },
+        observe: fixtureObserver({ current: nativeThread("current", cwd) }, calls),
+      });
+      if (!result.ok) throw new Error(result.reason);
+      return result.value;
+    };
+    const tip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
+    const baseline = tip();
+    const dir = outboxDir(join(repo.dir, ".git"));
+    const tick: TickIntent = { spec: "alpha", phase: "2", task: "2.1", evidence: "queued", at: NOW.toISOString(), tree: "here" };
+    queueIntent(dir, { session: "q", command: "tick", args: tick }, NOW);
+    const queued = listOutbox(dir);
+    try {
+      const status = await observe("status", "alpha");
+      expect(status).toContain("Board: live · plan v1 · 1 change not shared yet");
+      expect(status).toContain("2 of 2 done");
+      expect(status).not.toMatch(/mode="execute"|Picked:|frozen two/);
+      const context = await observe("context", "alpha", "2");
+      expect(context).toContain("- [x] 2.1 second");
+      expect(context).not.toContain("frozen two");
+      repo.git("remote", "set-url", "origin", join(repo.root, "absent.git"));
+      const table = JSON.parse(await observe("list", "table", "all", "alpha", "--json"));
+      expect(table.specs[0]).toMatchObject({ name: "alpha", progress: { done: 2, total: 2 } });
+      expect(table.warnings).toEqual([expect.stringContaining("cached"), expect.stringContaining("pending")]);
+      expect(runner.recordFetches).toBe(3);
+      expect(await observe("status", "alpha", "--local")).toContain("Board: local copy");
+      expect(runner.recordFetches).toBe(3);
+      expect(calls.filter((call) => call === "thread/loaded/list")).toHaveLength(4);
+      expect(listOutbox(dir)).toEqual(queued);
+      expect(tip()).toBe(baseline);
+      expect(repo.git("status", "--porcelain")).toBe("");
+    } finally {
+      repo.git("remote", "set-url", "origin", repo.origin);
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });

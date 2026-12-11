@@ -5,6 +5,7 @@ import type { SpecState } from "../core/spec-state";
 import { isFinalPrGroup, type SpecLayout } from "../pr/groups";
 import { sessionLabel } from "../sessions/label";
 import type { LiveSession } from "../sessions/live";
+import { inactiveClaimStatus } from "./inactive-status";
 import { prClaimGroup } from "./pr-claim";
 import { remoteHolderName, type Holder } from "./remote-payload";
 import type { Claim } from "./store";
@@ -38,9 +39,7 @@ export interface TakeView {
 export function claimStatus(claim: Claim, context: ClaimContext): ClaimStatus {
   if (!context.sessions.ok) return "unknown";
   if (context.sessions.value.some((session) => session.sessionId === claim.sessionId)) return "live";
-  if (context.baseStates.get(claim.spec)?.phases.some((phase) => phase.id === claim.phase && phase.done)) return "done";
-  if (!context.worktrees.has(claim.workspace)) return "gone";
-  return "closed";
+  return inactiveClaimStatus(claim, context);
 }
 
 export function isStale(status: ClaimStatus): boolean {

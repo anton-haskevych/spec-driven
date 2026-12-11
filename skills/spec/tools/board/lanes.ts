@@ -10,7 +10,8 @@ import { focusLane, focusOrder, withFocusPositions } from "./focus";
 import { joinFlightRows } from "./joins";
 import { parkedPhases } from "./parked";
 import { ownerField } from "./people";
-import type { BaseRef, BoardInputs, WorkspaceView } from "./inputs";
+import type { BaseRef, WorkspaceView } from "./inputs";
+import { observedFlights, type BoardView } from "./observed";
 import { BOARD_VERSION, type Board, type BlockedRow, type NextStep, type ReadyRow } from "./model";
 import { rowKey } from "./phase-keys";
 import { markSafe, rankReady, unblockCounts } from "./rank";
@@ -19,7 +20,7 @@ import { treeTarget, workspaceTarget, type TreeTarget } from "./tree-target";
 const FETCH_LOCK_FAILURE = /cannot lock ref/;
 
 interface Placement {
-  inputs: BoardInputs;
+  inputs: BoardView;
   today: string;
   unblocks: ReadonlyMap<string, number>;
   activity: ReadonlyMap<string, PhaseActivity>;
@@ -39,12 +40,12 @@ interface SpecLanes {
   blocked: BlockedRow[];
 }
 
-export function buildBoard(inputs: BoardInputs, now: Date, me?: string): Board {
+export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
   const today = isoDay(now);
   const open = [...inputs.nodes.values()].filter((node) => !isFinished(node));
   const active = open.filter((node) => node.status !== "paused");
   const activity = phaseActivity(inputs.states, inputs.workspaces, inputs.joinedActivity);
-  const inFlight = joinFlightRows(flightRows(activity, inputs), inputs);
+  const inFlight = "snapshot" in inputs ? observedFlights(inputs, activity) : joinFlightRows(flightRows(activity, inputs), inputs);
   const parked = parkedPhases(inputs);
   const placement: Placement = { inputs, today, unblocks: unblockCounts(inputs.states, inputs.nodes), activity, inFlight: new Set(inFlight.map(rowKey)), parked: new Set(parked.keys()) };
   const lanes = [...active.map((node) => specLanes(node, placement)), ...branchOnlyLanes(inputs.workspaces, placement)];
@@ -73,8 +74,15 @@ export function buildBoard(inputs: BoardInputs, now: Date, me?: string): Board {
   };
 }
 
-function unavailable({ prs, sessions }: BoardInputs): Pick<Board["footer"], "prs" | "sessions"> {
-  return { ...(prs !== "local" && !prs.ok ? { prs: prs.reason } : {}), ...(sessions !== "local" && !sessions.ok ? { sessions: sessions.reason } : {}) };
+function unavailable(inputs: BoardView): Pick<Board["footer"], "prs" | "sessions" | "observation"> {
+  const { prs } = inputs;
+  const health = "snapshot" in inputs ? inputs.health :
+    inputs.sessions !== "local" && !inputs.sessions.ok ? { sessions: inputs.sessions.reason } : {};
+  return { ...(prs !== "local" && !prs.ok ? { prs: prs.reason } : {}), ...health };
+}
+
+function complete(inputs: BoardView): boolean {
+  return !("snapshot" in inputs) || (!inputs.health.sessions && !inputs.health.observation && inputs.base.fetch !== "local" && inputs.base.fetch.ok);
 }
 
 function specLanes(node: SpecNode, placement: Placement): SpecLanes {
@@ -117,7 +125,7 @@ function phaseLanes(node: SpecNode, state: SpecState, placement: Placement, orig
 }
 
 // Ready only where its needs are ticked: that worktree is the target, busy or not.
-function readyInRow(row: ReadyRow, readyIn: NonNullable<ReadyRow["readyIn"]>, inputs: BoardInputs): ReadyRow {
+function readyInRow(row: ReadyRow, readyIn: NonNullable<ReadyRow["readyIn"]>, inputs: BoardView): ReadyRow {
   const { treeBusy: _groupTree, ...rest } = row;
   const { target, busy } = workspaceTarget(readyIn.workspace, inputs);
   return { ...rest, target, readyIn, safe: false, ...(busy ? { treeBusy: busy } : {}) };
@@ -155,7 +163,7 @@ function stageLanes(node: SpecNode, step: Exclude<NextStep, "execute">, { inputs
     overdue: isOverdue(due, today),
     updated,
     unblocks: unblocks.get(rowKey({ spec: name })) ?? 0,
-    safe: origin === undefined,
+    safe: origin === undefined && complete(inputs),
     ...(stale ? { stale } : {}),
   };
   return { ready: [row], blocked: [] };
@@ -180,12 +188,12 @@ function phaseRow(node: SpecNode, state: SpecState, phase: PhaseState, { inputs,
     overdue: isOverdue(due, today),
     updated: node.meta.updated,
     unblocks: unblocks.get(rowKey({ spec: name, phase: phase.id })) ?? 0,
-    safe: origin === undefined && tree.busy === undefined,
+    safe: origin === undefined && tree.busy === undefined && complete(inputs),
   };
 }
 
 // Overlap only: a branch-only spec in flight still edits the files its code map names.
-function withBranchOnlyNodes(inputs: BoardInputs): Map<string, SpecNode> {
+function withBranchOnlyNodes(inputs: BoardView): Map<string, SpecNode> {
   const nodes = new Map(inputs.nodes);
   for (const workspace of inputs.workspaces) for (const [name, node] of workspace.branchOnly) if (!nodes.has(name)) nodes.set(name, node);
   return nodes;

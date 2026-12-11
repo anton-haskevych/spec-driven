@@ -7,10 +7,14 @@ export function bannerLine(day: string): string {
   return `${BANNER_START}${day}. This list is frozen; the board is the source.`;
 }
 
+export function hasBoardBanner(progress: string): boolean {
+  return progress.split("\n").some((line) => line.startsWith(BANNER_START));
+}
+
 // Under the title of progress.md, once.
 export function planBanner(progress: string, day: string): BannerPlan {
+  if (hasBoardBanner(progress)) return { kind: "unchanged" };
   const lines = progress.split("\n");
-  if (lines.some((line) => line.startsWith(BANNER_START))) return { kind: "unchanged" };
   const title = lines.findIndex((line) => TITLE.test(line));
   const at = title === -1 ? 0 : title + 1;
   const before = lines.slice(0, at);

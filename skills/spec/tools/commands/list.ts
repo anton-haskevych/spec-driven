@@ -42,7 +42,7 @@ export async function listCommand(projectDir: string, args: readonly string[], d
 }
 
 // With the board off, ideas stay files exactly as before, whatever record exists.
-function boardCards(projectDir: string, plans: PlanSource): RecordView | undefined {
+export function boardCards(projectDir: string, plans: PlanSource): RecordView | undefined {
   return loadSettings(projectDir).board.record ? recordViewOf(plans.record) : undefined;
 }
 
@@ -54,7 +54,7 @@ export function listRoute(args: readonly string[]): ListRoute | string {
   return tableArgs.length === 0 ? { kind: "board", local: args.includes(LOCAL_FLAG) } : { kind: "table", args: tableArgs };
 }
 
-export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: JoinedReads, cards?: RecordView): string {
+export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: JoinedReads, cards?: RecordView, warnings: readonly string[] = []): string {
   const filter = args.filter((arg) => arg !== ALL && arg !== JSON_FLAG && arg !== TABLE).join(" ").trim();
   // A finished status is a lifecycle filter: `list abandoned` shows abandoned specs without `all`.
   const showFinished = args.includes(ALL) || FINISHED_STATUSES.has(filter.toLowerCase());
@@ -67,11 +67,12 @@ export function portfolioTable(projectDir: string, args: readonly string[], toda
 
   if (args.includes(JSON_FLAG)) {
     const ideas = backlog.map((item) => ideaForAgents(item, projectDir, today));
-    return JSON.stringify({ today, filter: filter || undefined, specs, backlog: ideas }, null, 2);
+    return JSON.stringify({ today, filter: filter || undefined, specs, backlog: ideas, ...(warnings.length ? { warnings } : {}) }, null, 2);
   }
   const hiddenFinished = matching.length - specs.length;
   const shown = filter || showFinished ? specs : specs.slice(0, DEFAULT_SPEC_LIMIT);
-  return renderPortfolio({ today, showFinished, hiddenFinished, notShown: specs.length - shown.length, specs: shown, backlog });
+  const table = renderPortfolio({ today, showFinished, hiddenFinished, notShown: specs.length - shown.length, specs: shown, backlog });
+  return [table, ...warnings].join("\n");
 }
 
 // Backlog ideas have no lifecycle: a lifecycle filter lists specs only.

@@ -19,7 +19,10 @@ export interface ClaimDocument {
 const IDENTITY_ALIASES = ["runtime", "source", "version", "session", "sessionRef"];
 
 export function decodeClaimDocument(text: string, legacySource?: ClaudeSource): Result<ClaimDocument> {
-  const record = parseJson(text);
+  return decodeClaimRecord(parseJson(text), legacySource);
+}
+
+export function decodeClaimRecord(record: unknown, legacySource?: ClaudeSource): Result<ClaimDocument> {
   if (!isRecord(record)) return { ok: false, reason: "claim is not a JSON object" };
   if (IDENTITY_ALIASES.some((key) => Object.hasOwn(record, key)))
     return { ok: false, reason: "unsupported claim identity or version fields" };

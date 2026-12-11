@@ -12,7 +12,7 @@ function aliasMode(root: string, skill?: string): string | undefined {
   throw new Error("loaded skill must be the canonical spec skill or an alias from this candidate");
 }
 
-export function parseInvocation(args: string[], root: string, isSpecName: IsSpecName) {
+function parseOptions(args: string[]) {
   const { values, positionals, tokens } = parseArgs({ args, tokens: true, allowPositionals: true, options: {
     confirmed: { type: "boolean" }, skill: { type: "string" }, request: { type: "string" }, revision: { type: "string" }, "legacy-project": { type: "string" },
   } });
@@ -23,6 +23,21 @@ export function parseInvocation(args: string[], root: string, isSpecName: IsSpec
     if (seen.has(token.name)) throw new Error(`duplicate --${token.name}`);
     seen.add(token.name);
   }
+  return { values, positionals, seen };
+}
+
+export function parseObservationInvocation(args: string[], root: string) {
+  const { values, positionals, seen } = parseOptions(args);
+  if (!values.revision || [...seen].some((key) => key !== "skill" && key !== "revision") || !args.includes("--")) {
+    throw new Error("project observation requires --revision, optional --skill and a read request after --");
+  }
+  const alias = aliasMode(root, values.skill);
+  if (alias && alias !== "list" && alias !== "status") throw new Error(`${alias} unavailable in project observation`);
+  return { revision: values.revision, command: alias ? [alias, ...positionals] : positionals };
+}
+
+export function parseInvocation(args: string[], root: string, isSpecName: IsSpecName) {
+  const { values, positionals } = parseOptions(args);
   if (!values.request?.trim() || !values.revision || !values["legacy-project"]) {
     throw new Error("native entry requires --request, --revision and --legacy-project; --assets identifies candidate content only");
   }

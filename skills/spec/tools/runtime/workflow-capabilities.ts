@@ -36,8 +36,7 @@ export function pilotSteps(pilot: LocalPilot): string {
   if (pilot.mode === "resume" && !pilot.confirmed) return "Stage A only. Stop for user confirmation before Stage B.";
   if (pilot.mode === "update") return "Update the named phase locally. Stop after reporting progress.";
   if (pilot.mode === "handoff") return "Complete local reflection, validation and commit. Stop at the restricted handoff.";
-  return "Follow execute.md locally. Honor approval stops. " +
-    (pilotAllows(pilot, "hooks") ? "Check hook feedback." : "Automatic hooks are pending: use explicit recall and doctor.");
+  return "Follow execute.md locally. Honor approval stops. Check native feedback and use explicit recall and doctor.";
 }
 
 export function pilotCommandRefusal(argv: readonly string[], pilot: LocalPilot): string | undefined {

@@ -2,6 +2,8 @@
 
 ## Gotchas
 
+- `gotcha-codex-plugin-hook-review.md` — [phase 4c, phase 4d, phase 6] — bundle changes can trigger review even with unchanged commands
+
 - `gotcha-native-phase-orientation.md` — [phase 4, phase 4d, phase 2f] — a pack cannot grant another operation or select another phase
 
 - `gotcha-pilot-worktree-filter.md` — [phase 2a, phase 2d, phase 4d] — filtered worktree lists can hide linked checkouts

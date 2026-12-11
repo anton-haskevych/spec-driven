@@ -20,7 +20,7 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
-**Improve the next session on an existing spec first.** Follow [progress.md](progress.md) in order among ready phases. Phase 4 passed installed acceptance locally. Implement 4c next, then 4d. Run 2b in parallel when possible. Continue through 2c–2e and meet at 2f for shared handoff. Planning and full review follow in 4a and 4b. See the [dependency graph](design.md) and [decision](ledger/decision-deliver-value-incrementally.md).
+**Improve the next session on an existing spec first.** Follow [progress.md](progress.md) in order among ready phases. Phases 2b and 4c passed [local installed checks](research/phase-2b/2026-12-11-installed-observation-and-feedback.md). Start 4d and 2c in parallel from the latest verified integration branch. Continue through 2d–2e and meet at 2f for shared handoff. Planning and full review follow in 4a and 4b. See the [dependency graph](design.md) and [decision](ledger/decision-deliver-value-incrementally.md).
 
 For each new session, match the loaded plugin root and revision to the handoff. The [2.71.0 release checks](research/phase-4/2026-12-11-release-2.71.0.md) cover groups F and H on both installed hosts. The earlier [phase 2a](research/phase-2a/2026-12-11-installed-local-cycle.md) and [phase 4](research/phase-4/2026-12-11-installed-acceptance.md) checks used separate builds. Check the actual installation before relying on any of them.
 
@@ -37,6 +37,6 @@ Read the authored parent guide at `~/IdeaProjects/claude-plugins/CLAUDE.md`. In 
 
 Phases 1 and 2 shipped in PR #33. The [installed two-session pilot](research/phase-2/2026-11-09-final-combined-acceptance.md) passed on Codex 0.167.0 in an exclusive separate clone. It used parallel recon, explicit validation, a local commit and confirmed fresh pickup. On 2026-12-11 plugin 2.70.4 refused CLI and app-server 0.177.1. The changed group F candidate passed both installed sessions on 0.177.1. The default installation is unchanged.
 
-Start new implementation from current main after the revised plan reaches the authoritative source. The old PR A assignment ended. PR B has reusable, unmerged work at `ed3cf55`. See [the recovery map](code-map.md#work-to-reuse-from-the-old-pr-b). Do not launch against stale phase groups or overwrite that worktree.
+PR #63 shipped groups F and H. The local branch `feat/codex-runtime-support` includes that release and the subsequent observation and hook work. Verify ancestry before starting another worker. The old PR A assignment ended. PR B has reusable, unmerged work at `ed3cf55`. See [the recovery map](code-map.md#work-to-reuse-from-the-old-pr-b). Do not launch against stale phase groups or overwrite that worktree.
 
 Phase 5 stays withdrawn. Native hosts own updates. No changes to personal installations, approvals or publication authority follow from this plan. Keep earlier reviews, research and PR A evidence as historical records.

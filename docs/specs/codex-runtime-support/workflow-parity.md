@@ -4,6 +4,8 @@ Baseline for this revision is plugin 2.70.4 at `6e62167`. Match the actual relea
 
 The [November installed pilot](research/phase-2/2026-11-09-final-combined-acceptance.md) proved isolated execution, parallel recon, explicit recall and correction, local handoff and confirmed fresh resume on 0.167.0. It closed 2. Phase 2a repeated the isolated cycle on 0.177.1 with a temporary candidate. See the [installed acceptance](research/phase-2a/2026-12-11-installed-local-cycle.md) for the exact revision and remaining limits.
 
+PR #63 shipped the [2.71.0 release](research/phase-4/2026-12-11-release-2.71.0.md). See [installed observation and feedback](research/phase-2b/2026-12-11-installed-observation-and-feedback.md) for local 2b and 4c evidence, including the optional version 3 board footer warnings.
+
 ## Public modes
 
 Compare with the dispatcher and aliases in `skills/spec/SKILL.md` and `skills/spec-*/SKILL.md`. Local delivery includes only the effects permitted by the [entry contract](technical.md#entry-and-permissions).

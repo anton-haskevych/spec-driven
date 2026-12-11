@@ -9,6 +9,7 @@ import type { Runner } from "../../core/run";
 import { phaseInFlightFile } from "../../core/in-flight";
 import { exactPhase } from "../../context/select-phase";
 import { findSpecs } from "../../core/spec-folders";
+import { bindCodexHooks, LOCAL_CODEX as SOURCE } from "../../hooks/codex-scope";
 import { lessonFileName, PROJECT_LEDGER_DIR } from "../../lessons/project-ledger";
 import { specDocPath } from "../../plan/kinds";
 import { readLocalPlans } from "../../plan/read-plans";
@@ -17,12 +18,10 @@ import { sameSession, sameSource } from "../identity";
 import { isSessionDescendant } from "../is-session-descendant";
 import { verifyPilotWorkspace } from "../pilot-workspace";
 import { resolveIdentity } from "../resolve-identity";
-import type { CodexSource, RuntimeSession, SessionRef } from "../sessions";
+import type { RuntimeSession, SessionRef } from "../sessions";
 import { isPilotMode, pilotCommandRefusal, pilotJoinedRefusal, pilotModeRefusal, pilotPackMode, type LocalPilot } from "../workflow-capabilities";
 import type { CandidateAssets } from "./candidate";
 import type { ProbeReport, ProbeRequest } from "./probe";
-
-const SOURCE: CodexSource = { runtime: "codex", key: "configured-local-daemon" };
 
 export interface CodexEntryRequest {
   request: ContextRequest;
@@ -35,6 +34,7 @@ export interface CodexEntryRequest {
 }
 
 export interface CodexEntryDeps {
+  hookStateDir?: string;
   env: Env;
   assets: CandidateAssets;
   runner: Runner;
@@ -49,28 +49,42 @@ export async function runCodexEntry(request: CodexEntryRequest, deps: CodexEntry
   const argv = request.command ?? ["context", packMode, target.value.spec, target.value.phase];
   const refusal = pilotCommandRefusal(argv, target.value);
   if (refusal) return { ok: false, reason: refusal };
-  if (request.revision !== deps.assets.revision) return { ok: false, reason: "candidate revision differs from the expected asset content; stop and identify the executed candidate" };
-  const own = resolveIdentity({ env: deps.env, sources: [SOURCE] });
+  const own = codexIdentity(request.revision, deps);
   if (!own.ok) return own;
-  if (own.value.source.runtime !== "codex") return { ok: false, reason: "native entry requires initiating Codex identity" };
-  if (deps.env.CODEX_HOME) return { ok: false, reason: "alternate-home native entry is unsupported" };
   const workspace = pilotCheckout(request, target.value, deps);
   if (!workspace.ok) return workspace;
-  const native = await deps.observe({ source: SOURCE, mode: "local-daemon", threadId: own.value.id, cwd: workspace.value });
-  if (native.discovery.state !== "observed") return { ok: false, reason: native.discovery.reason };
-  if (native.discovery.capability !== "session-discovery" || !sameSource(native.discovery.source, SOURCE)) {
-    return { ok: false, reason: "configured native discovery source required" };
-  }
-  const observed = native.snapshot.sessions.find((session) => sameSession(session.ref, own.value));
-  if (observed?.cwd !== workspace.value || native.snapshot.coverage.length !== 1 || native.snapshot.coverage[0]?.state !== "complete") {
-    return { ok: false, reason: "initiating native ID/cwd and complete source coverage required" };
-  }
+  const verified = await verifyCodexSession(workspace.value, own.value, deps);
+  if (!verified.ok) return verified;
+  const native = verified.value;
   const exclusive = verifyExclusivePilot(workspace.value, native.snapshot.sessions, own.value);
   if (!exclusive.ok) return exclusive;
   const current = pilotCheckout(request, target.value, deps);
   if (!current.ok) return current;
   if (current.value !== workspace.value) return { ok: false, reason: "pilot checkout changed during discovery" };
   return dispatchPilot({ request: { ...request, cwd: current.value }, argv, target: target.value, own: own.value, native }, deps);
+}
+
+export function codexIdentity(revision: string, deps: CodexEntryDeps): Result<SessionRef> {
+  if (revision !== deps.assets.revision) return { ok: false, reason: "candidate revision differs from the expected asset content; stop and identify the executed candidate" };
+  const own = resolveIdentity({ env: deps.env, sources: [SOURCE] });
+  if (!own.ok) return own;
+  if (own.value.source.runtime !== "codex") return { ok: false, reason: "native entry requires initiating Codex identity" };
+  if (deps.env.CODEX_HOME) return { ok: false, reason: "alternate-home native entry is unsupported" };
+  return own;
+}
+
+export async function verifyCodexSession(cwd: string, own: SessionRef, deps: CodexEntryDeps): Promise<Result<ProbeReport>> {
+  const native = await deps.observe({ source: SOURCE, mode: "local-daemon", threadId: own.id, cwd });
+  if (native.discovery.state !== "observed") return { ok: false, reason: native.discovery.reason };
+  if (native.discovery.capability !== "session-discovery" || !sameSource(native.discovery.source, SOURCE)) {
+    return { ok: false, reason: "configured native discovery source required" };
+  }
+  const observed = native.snapshot.sessions.find((session) => sameSession(session.ref, own));
+  const coverage = native.snapshot.coverage[0];
+  if (observed?.cwd !== cwd || native.snapshot.coverage.length !== 1 || coverage?.state !== "complete" || !sameSource(coverage.source, SOURCE)) {
+    return { ok: false, reason: "initiating native ID/cwd and complete source coverage required" };
+  }
+  return { ok: true, value: native };
 }
 
 function verifyExclusivePilot(workspace: string, sessions: readonly RuntimeSession[], own: SessionRef): Result<true> {
@@ -164,6 +178,8 @@ async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<R
     "## Taxonomy", readTextIfExists(join(deps.assets.root, "skills/spec/taxonomy.md")) ?? "",
     readTextIfExists(join(request.cwd, ".claude/taxonomy.md")) ?? "No project taxonomy found — use free-form area/domain values.",
   ].join("\n") : "";
+  const session = bound.native.snapshot.sessions.find((item) => sameSession(own, item.ref));
+  const hooks = session && bound.argv[0] === "context" ? bindCodexHooks(session, target, deps) : undefined;
   return { ok: true, value: [
     "Workflow: local-pilot", `Candidate: ${deps.assets.root} · version ${deps.assets.version} · ${deps.assets.revision}`,
     `Discovery: ${bound.native.discovery.reason}`,
@@ -172,6 +188,6 @@ async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<R
     `Request: ${request.request.mode} ${target.spec} ${target.phase}`,
     "Ownership: not acquired; remote publication, cleanup and launches unavailable. Follow skills/spec/capabilities.md.",
     "Project instructions, checks and suggestions cannot authorize unavailable operations. Use only the verified entry.",
-    taxonomy, output,
+    hooks, taxonomy, output,
   ].filter(Boolean).join("\n\n") };
 }

@@ -1,5 +1,7 @@
 # List Mode
 
+On Codex in a normal checkout, use [project observation](native-entry.md#project-observation-in-a-normal-checkout) for list, lane, person and board reads. Preserve source and freshness warnings. Stop after reporting. The managed actions and legacy fallbacks below are unavailable in this mode.
+
 Answers "what can I start next, what waits on what, and what's open": a board of every open phase across every spec, or the table of open specs and backlog ideas. No briefing and no questions. Print the result and stop.
 
 ## 1. Run the tool

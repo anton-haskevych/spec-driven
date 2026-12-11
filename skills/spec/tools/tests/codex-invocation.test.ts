@@ -2,12 +2,39 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { realpathSync } from "node:fs";
 import { SUB_COMMANDS } from "../context/request";
-import { parseInvocation } from "../runtime/codex/invocation";
+import { parseInvocation, parseObservationInvocation } from "../runtime/codex/invocation";
+import { observationRequest } from "../commands/observe";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
 const base = ["--revision", "sha256:test", "--legacy-project", "/original"];
 const skill = (name: string) => join(root, "skills", name, "SKILL.md");
 const parse = (...args: string[]) => parseInvocation([...base, ...args], root, (name) => name === "2fa");
+
+const observation = (...args: string[]) => parseObservationInvocation(["--revision", "expected", ...args], root);
+
+test("observation binds a structured read request or a read-only alias without a pilot grant", () => {
+  expect(observation("--skill", skill("spec-list"), "--").command).toEqual(["list"]);
+  expect(observation("--skill", skill("spec-status"), "--", "items", "phase", "3a").command).toEqual(["status", "items", "phase", "3a"]);
+  expect(observation("--", "board", "--who", "A Person").command).toEqual(["board", "--who", "A Person"]);
+  for (const invalid of [
+    ["--legacy-project", "/original"], ["--request", "execute x 1"], ["--confirmed"], ["--revision", "expected"],
+    ["--skill", skill("spec-execute")], ["--skill", "/other/skills/spec-list/SKILL.md"], ["status", "items"],
+  ]) expect(() => observation(...invalid, "--", "list")).toThrow();
+});
+
+test("observation limits named reads and lane filters before probing", () => {
+  for (const args of [[], ["status"], ["claim", "take", "items", "2"], ["execute", "items", "2"],
+    ["status", "items", "handoff"], ["context", "execute", "items", "2"], ["list", "--push"],
+    ["board", "ready", "claim"], ["board", "--for", "me", "--for", "other"], ["board", "--who", ""]]) {
+    expect(observationRequest(args).ok, args.join(" ")).toBe(false);
+  }
+  expect(observationRequest(["list", "ready", "--for", "me", "--local"])).toMatchObject({
+    ok: true, value: { kind: "board", args: { lane: "ready", for: "me", local: true } },
+  });
+  expect(observationRequest(["status", "items", "Phase-3a!"])).toMatchObject({
+    ok: true, value: { kind: "status", name: "items", phase: "3a" },
+  });
+});
 
 test("all packaged aliases supply only their mode and use the canonical chunk grammar", () => {
   for (const mode of SUB_COMMANDS) {

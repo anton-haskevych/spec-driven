@@ -20,7 +20,7 @@ export type TreeRef = Pick<Workspace, "path" | "branch"> & { prunable?: boolean 
 
 export interface FindInputs<T extends TreeRef = TreeRef> {
   worktrees: readonly T[];
-  claims: readonly HeldClaim[];
+  claims: readonly { status: HeldClaim["status"]; claim: Pick<HeldClaim["claim"], "spec" | "phase" | "workspace"> }[];
   activity: ReadonlyMap<string, PhaseActivity>;
   defaultBranch: string;
 }
@@ -104,7 +104,7 @@ function sessionsIn(tree: string, view: TreeView): LiveSession[] {
   return inTree.filter((session) => session.sessionId !== view.ownSessionId);
 }
 
-function claimedPaths(group: GroupPhases, claims: readonly HeldClaim[]): string[] {
+function claimedPaths(group: GroupPhases, claims: FindInputs["claims"]): string[] {
   return claims.filter(({ claim, status }) => HOLDS_A_TREE.has(status) && claim.spec === group.spec && group.phases.includes(claim.phase)).map(({ claim }) => claim.workspace);
 }
 

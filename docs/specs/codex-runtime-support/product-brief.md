@@ -12,7 +12,7 @@ Keep the existing agent-operated experience. Follow the initiating host unless t
 
 | Level | User outcome | Phases |
 |---|---|---|
-| 1 | Use current Codex on an isolated chunk and inspect the real project without changing it | 1 and 2 shipped, 2a verified locally, 2b pending |
+| 1 | Use current Codex on an isolated chunk and inspect the real project without changing it | 1, 2 and 2a shipped, 2b verified locally |
 | 2 | Execute existing specs in isolation with automatic feedback and fresh pickup | 4, 4c, 4d |
 | 3 | Continue existing specs across hosts, then add planning and independent review in both isolated and managed projects | 2c–2f, then 4a and 4b |
 | 4 | Launch follow-up sessions, babysit PRs and supervise workers | 3, 3a–3c |
