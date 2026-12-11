@@ -8,6 +8,11 @@ import { normalizePhaseHint } from "./request";
 
 type SelectionInput = Pick<PackInput, "state" | "ready" | "held">;
 
+export function exactPhase(phases: readonly PhaseState[], id: string): PhaseState | undefined {
+  const matches = phases.filter((phase) => samePhase(phase.id, id));
+  return matches.length === 1 && matches[0]?.id === id ? matches[0] : undefined;
+}
+
 export function selectExecutePhase(input: SelectionInput, hint?: string): Result<{ phase: PhaseState; note: string }> {
   const id = hint ? normalizePhaseHint(hint) : undefined;
   const hinted = id && id.toLowerCase() !== "next" ? input.state.phases.find((phase) => samePhase(phase.id, id)) : undefined;

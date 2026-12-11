@@ -28,6 +28,7 @@ export interface DoctorContext {
   today: string;
   playbooks: ReadonlySet<string>;
   plans: PlanSource;
+  readOnlyBoard?: boolean;
 }
 
 const LEDGER_INDEX = "INDEX.md";
@@ -43,13 +44,13 @@ export function runDoctor(spec: SpecFolder, context: DoctorContext): Issue[] {
   const tasks = [...taskPhaseIssues(state), ...phaseGateIssues(state), ...phasePlaybookIssues(state, context.playbooks)];
   const prOpeningFile = join(spec.dir, "pr-opening.md");
   const gates = gateIssues(prOpeningFile, readTextIfExists(prOpeningFile) ?? "", context.gates);
-  return [...metaIssues(spec, context), ...graph, ...ledgerIssues(spec, context.projectDir), ...planIssues(spec, context.plans), ...edges, ...schedule, ...tasks, ...gates];
+  return [...metaIssues(spec, context), ...graph, ...ledgerIssues(spec, context.projectDir), ...planIssues(spec, context), ...edges, ...schedule, ...tasks, ...gates];
 }
 
-function planIssues(spec: SpecFolder, plans: PlanSource): Issue[] {
+function planIssues(spec: SpecFolder, { plans, readOnlyBoard }: DoctorContext): Issue[] {
   const view = recordViewOf(plans.record);
   if (!view || !plans.isJoined(spec.name)) return progressIssues(spec);
-  return joinedSpecIssues(spec, view);
+  return joinedSpecIssues(spec, view, readOnlyBoard);
 }
 
 function metaIssues(spec: SpecFolder, context: DoctorContext): Issue[] {

@@ -78,7 +78,7 @@ describe("spec.ts record (real git)", () => {
   test("usage, and refused under a Codex local pilot", async () => {
     expect(await record("drop", "x")).toBe("usage: record status | sync | drop <n> | export <spec> [--unjoin]");
     expect(await record()).toBe("usage: record status | sync | drop <n> | export <spec> [--unjoin]");
-    const pilot: LocalPilot = { kind: "local-pilot", spec: "alpha", phase: "1" };
+    const pilot: LocalPilot = { kind: "local-pilot", mode: "execute", spec: "alpha", phase: "1" };
     expect(await run(["record", "status"], repo.dir, { workflow: pilot })).toContain("record unavailable in local-pilot");
   });
 });

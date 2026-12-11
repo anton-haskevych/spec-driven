@@ -1,0 +1,8 @@
+# Phase 2a current host recon
+
+Baseline 7d5792ba. One parallel wave covered discovery and isolation, with separate runtime research. Paths below start in skills/spec/tools.
+
+- codex.ts:12–32 and runtime/codex/candidate.ts:12–42 already derive the root from the executing module and fingerprint bytes. Verify completeness of the native assets. The loaded 2.70.4 cache and starting source both reported sha256:a360223b13fb7b110dd62aa18a16a55e3d844d5c0357606e6f3963db0f03e593. Installed execute refused before connecting at runtime/codex/probe.ts:40.
+- Reuse the injected runner, transport allowlist and finally-close. probe-rpc.ts:24–35 discards the initialized home. scan.ts:11–40 skips duplicates and decode.ts:11–18 treats absent continuation as completion. Keep partial rows on failure. Real 0.177.1 returned nextCursor null and three native children with parent and copied-history IDs. Reuse runtime/is-session-descendant.ts:4–20 after validating edges.
+- runtime/codex/entry.ts:51–63 checks the target before asynchronous discovery. runtime/read-sessions.ts:21–38 already validates source consistency. commands/stored-runtime-context.ts:29–44 checks all stored claims. workspaces/list.ts:17–24 filters temporary trees. plan/read-plans.ts:91–101 provides a local reader alongside the fetching one. Audit context, ready and phase dispatch under the pilot only.
+- Test cost is low for pure decoder, fake RPC and bounded Unix socket tests. tests/codex-entry.git.test.ts is 238 lines. Split fixture setup before growing it. Use isolatedRunner and disposable origins for Git cases. tests/codex-packaged-entry.git.test.ts:115–179 exercises a copied package. Its timeout is tight and its second process cannot verify a fresh model.

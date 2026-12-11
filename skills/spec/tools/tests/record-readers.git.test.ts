@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
+import { run } from "../spec";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { doctorReport } from "../commands/doctor";
@@ -119,6 +120,30 @@ describe("one-spec readers of a joined spec (real git)", () => {
     expect(await phaseCommand(repo.dir, ["tick", "alpha", "2", "#1"], undefined, deps)).toBe('phase tick: no task "#1" in phase 2; alpha is on the board, where a task is named by its id. Open tasks:\n2.1 second');
     expect(await phaseCommand(repo.dir, ["move", "alpha", "9.9", "--to", "2"], undefined, deps)).toBe("phase move: no task 9.9 in alpha");
     expect(readFileSync(spec("phases/phase-2.md"), "utf8")).toBe(before);
+  });
+
+  test("local context and both doctor paths preserve joined warnings without managed repair advice", async () => {
+    const path = spec("phases/phase-2.md");
+    const before = readFileSync(path, "utf8");
+    const workflow = { kind: "local-pilot", mode: "execute", spec: "alpha", phase: "2" } as const;
+    const deps = { workflow, runner: isolatedRunner };
+    try {
+      writeFileSync(path, before.replace("- [ ] frozen two", "- [x] second"));
+      const request = { mode: "execute", name: "alpha", hint: "2" };
+      const managed = await contextPack(repo.dir, request, contextDeps({ runner: isolatedRunner }));
+      expect(managed).toContain("Run join alpha --from-tree");
+      expect(managed).toContain("run join alpha --tidy");
+      const local = await contextPack(repo.dir, request, contextDeps(deps));
+      expect(local).toContain("Tree is ahead");
+      expect(local).toContain("read-only");
+      const full = await run(["doctor", "alpha"], repo.dir, deps);
+      const file = await run(["doctor", "alpha", "--file", "phases/phase-2.md"], repo.dir, deps);
+      expect(full).toContain("still has checkboxes");
+      expect(file).toContain("1 errors");
+      for (const report of [local, full, file]) expect(report).not.toMatch(/join alpha|spec\.ts|merge the default branch/);
+    } finally {
+      writeFileSync(path, before);
+    }
   });
 
   test("the spec-file hook blocks a hand tick in a joined spec, not a prose edit", () => {

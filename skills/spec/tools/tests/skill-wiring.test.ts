@@ -38,6 +38,10 @@ describe("sub-command wiring", () => {
       expect(parsed.data.hooks).toBeUndefined();
       expect(parsed.body).toContain(`\`spec-driven:spec\` with args \`${command} $ARGUMENTS\``);
       expect(parsed.body).toContain("../spec/SKILL.md");
+      const native = parsed.body.split("In Codex")[1];
+      expect(native).toContain("--skill");
+      expect(native).toContain("--request");
+      expect(native).not.toContain("$ARGUMENTS");
     }
   });
 });

@@ -1,63 +1,39 @@
 # Code map
 
-Existing seam inventory began at 22e7ec7 on 2026-11-08; introduced/touched rows below include subsequent Phase 1/2 work through 13a61f9. Historical source line references can drift. `T` = `skills/spec/tools/`.
+Baseline at the replan is main `6e62167`, plugin 2.70.4. `T/` means `skills/spec/tools/`. The lower tables preserve the original implementation inventory. Recheck source before changing it.
 
-## Remaining work by delivery
+## Work to reuse from the old PR B
 
-| Phase | Integration owner |
+The branch `feat/codex-runtime-support-pr-b` at `ed3cf55` diverged from `dd063e0`. It has 14 unique commits and was 97 commits behind main at review. Inspect its `docs/specs/codex-runtime-support/in-flight/phase-2b.md`, ledger and tests before 2b. Its eight pieces have fixture evidence only. Keep the original branch and handoff intact. Integrate into current main's logic through a fresh implementation branch.
+
+| Branch work | Reuse target |
 |---|---|
-| 2 | Entry/assets/guards, historical prune-isolation proof, explicit validation and source local-cycle driver are implemented; real installed model handoff/fresh pickup remains pending |
-| 2b | Claim codecs/mutations/remote joins, board/list, tree placement/prune and their shared system composition |
-| 4 | All interactive mode/persona/project-override binding, complete managed handoff and native hook/manifest assets |
-| 3 | Normal launch planning/terminal binding, next sessions, spin-offs and interactive babysitter launches |
-| 3b | Background/control/evidence adapters, overseer and worker/run identity, crew lifecycle/reconciliation |
-| 6 | Existing feature-owned suites consolidated into full parity/CI/release evidence |
+| Local claim-list planning, remote document decoding and joins, optional remote composition | 2b reads and 2d mutation tests. Recheck current origin evidence, legacy binding and raw document retention |
+| Retained board inputs, session attribution and target attachment | 2b observation and 2c identity. Preserve full-plan ambiguity before filtering |
+| In-flight rows and PR attachment | 2b display. Reconcile with joined activity, built phases, current PR groups and missing coverage. Keep one board renderer |
 
-The six Phase 2 foundations and connected-entry chunk stay implemented; do not rebuild their abstractions. Pilot commands are guarded before the context override/default registry, and raw Codex executable use refuses. workflow-parity.md owns the full feature inventory. Tests/native evidence accompany their feature; final consolidation is not deferred basic verification.
+## Current integration points
 
-## Existing seams
-
-| Existing file / seam | Current role | Planned change |
+| Phase | Existing source | Work |
 |---|---|---|
-| `T/core/run.ts` | Runner, AsyncRunner and bounded command execution | Reuse for existing CLI edges; avoid new subprocess framework |
-| `T/core/git.ts` | Git and shared state roots | Reuse state ownership |
-| `T/claims/atomic-file.ts` | Exclusive writes and compare/remove | Reuse locks/owned state coordination |
-| `T/sessions/own.ts:3` | Claude-only own identity | One runtime-qualified resolver |
-| `T/sessions/live.ts:15,65` | Claude file and PID liveness | Preserve as Claude adapter; separate normalized contract |
-| `T/board/load.ts:57` | Board live snapshot | Inject coverage-aware composition |
-| `T/commands/claim.ts:71` | Claim-world read | Inject snapshot and qualified identity |
-| `T/claims/live.ts:26` | Other-session held phase read | Inject snapshot |
-| `T/claims/store.ts:9,41,62` | Claim codec, take and release | Versioned runtime identity and compatibility guards |
-| `T/trees/find.ts:84–95`, `T/claims/held.ts:31–41` | Self-exclusion and remote mirror/takeover joins | Source-qualified identity equality |
-| `T/board/joins.ts`, `T/board/attribution.ts`, `T/claims/remote-take.ts`, `T/crew/overseer.ts` | Attribution, takeover and overseer ownership | Same source-qualified comparison helper |
-| `T/claims/rules.ts:35` | Liveness and stale decisions | Coverage-aware shared policy |
-| `T/claims/remote-payload.ts` | Cross-machine claim payload | Backward-compatible runtime codec |
-| `T/trees/place.ts:121` | Occupation before placement | Complete-source requirement |
-| `T/trees/prune.ts:47` | Safe cleanup | Preserve unknown-source work |
-| `T/commands/board.ts` | Board system factory | Compose readers here |
-| `T/commands/trees.ts:23` | Placement system factory | Compose readers here |
-| `T/commands/context.ts:35` | Independent held-reader wiring | Same composition; no hidden host-state test reads |
-| `T/crew/deps.ts:21` | Crew system composition | Inject narrow lifecycle/evidence ports |
-| `T/launch/command-line.ts:18` | Claude normal command and prompt | Runtime-specific launch plan, shared argument validation |
-| `T/launch/terminal.ts` | tmux/iTerm/Terminal behavior | Keep runtime-neutral |
-| `T/launch/background.ts:13` | Claude --bg launch/parser | Claude adapter plus Codex lifecycle implementation |
-| `T/commands/launch.ts:23` | Placement then launch orchestration | Capability check before any placement/brief writes |
-| `T/sessions/agents.ts:28` | Claude roster | Runtime-normalized roster source |
-| `T/sessions/transcript.ts:9` | Claude completion text | Preserve Claude evidence edge; add native Codex evidence edge |
-| `T/crew/close-out-run.ts:37` | Shared completion policy | Inject evidence, preserve policy |
-| `T/commands/crew/tick.ts` | Current direct stop/rm and roster calls | Route owned handles to adapters |
-| `T/crew/run-state.ts:18` | Unqualified launched IDs | Versioned owned runtime handles |
-| `T/hooks/lesson-recall.ts:14` | Claude payload recall | Shared recall plus Codex patch envelope adapter |
-| `T/hooks/spec-file-check.ts` | After-edit file validation | Native model-visible feedback; unchanged Claude path |
-| `skills/spec/SKILL.md` and mode files | Canonical workflow | Explicit host bootstrap/binding, no policy forks |
-| `agents/*.md` | Seven canonical personas | Native binding/project override preservation |
-| `.codex-plugin/plugin.json` | Current metadata-only native manifest | Versioned native entry/hook assets |
-| `scripts/version.py` | Three version declarations | Extend only for real published artifacts |
-| `.github/workflows/plugin-metadata.yml` | Versions, Bun tests, type-check | Add compatibility/packaging drift gates |
-
-Existing tests to extend: `sessions-own`, `sessions-live`, `sessions-agents`, `sessions-transcript`, `claim-command`, `claims-live`, `claims-rules`, `board-claims`, `sessions-by-workspace`, `trees-place-owner`, `trees-prune`, `launch`, `launch-background`, `crew-launch`, `crew-wait`, `crew-tick`, `crew-check`, `hook` and `skill-wiring`.
-
-Prior art outside this repo: `../plugin-publish/SKILL.md` has the scoped native refresh/install/verification procedure. Its broad sync helper refreshes all marketplaces, so do not invoke that blanket operation for this spec. Any necessary companion change must stay scoped and be declared during phase recon.
+| 2a | `T/runtime/codex/{candidate,probe,probe-rpc,transport,scan,decode}.ts` | Verify packaged assets, normal home, bounded loaded threads and [native spawn evidence](ledger/gotcha-recon-fork-metadata.md) |
+| 2a | `T/runtime/codex/entry.ts`, `T/runtime/pilot-workspace.ts`, `T/commands/runtime-context.ts` | Recheck [raw worktree membership](ledger/gotcha-pilot-worktree-filter.md), phase paths, identity, coverage and claims for each command |
+| 2a | `T/plan/read-plans.ts`, `T/commands/{phase/context,ready}.ts`, `T/spec.ts`, `T/runtime/workflow-capabilities.ts` | Pilot reads stay local with board settings enabled. Cached joined context is readable. Shared changes are refused |
+| 2a | `T/tests/codex-fixture.ts`, `T/tests/{codex-entry,codex-packaged-entry,pilot-workspace}.git.test.ts` | [Source verification](research/phase-2a/2026-12-11-source-verification.md) and disposable Git tests. See separate [installed acceptance](research/phase-2a/2026-12-11-installed-local-cycle.md) for the model sessions and 200-thread regression tests |
+| 2b | `T/board/{load,joined-activity,flight,pr-sync,lanes}.ts`, `T/commands/{board,list,context}.ts` | Separate display from PR writes and show provenance for partial reads |
+| 4 | `skills/spec/SKILL.md`, `skills/spec-*/SKILL.md`, `T/codex.ts`, `T/runtime/codex/{invocation,candidate,entry}.ts` | Bind the canonical or alias path and actual arguments to the same package and request parser |
+| 4 | `T/runtime/workflow-capabilities.ts`, `T/spec.ts`, `T/commands/{context,doctor,doctor-file,gates,lessons,playbooks}.ts` | [Mode permissions and local advice](ledger/gotcha-native-phase-orientation.md) including the joined warnings in `T/doctor/` and the explicit file checker |
+| 4 | `T/context/{project-guidance,select-phase,packs,board-lines}.ts` | Project guide paths, named orientation, scoped playbooks and approval stops. See [source verification](research/phase-4/2026-12-11-source-verification.md) and [installed acceptance](research/phase-4/2026-12-11-installed-acceptance.md) |
+| 4c | `.codex-plugin/plugin.json`, `hooks/hooks.json`, `T/hooks/`, candidate assets | Native patch paths, hook trust, scope and deduplication |
+| 4d | `skills/spec/installed-local-cycle.md`, `T/launch/`, `T/runtime/codex/` | Execution, handoff and fresh confirmed resume in the exclusive checkout |
+| 2c | `T/sessions/{session-doc,facts,stamp}.ts`, `T/board/{session-docs,joins,attribution}.ts` | Replace Claude-only identity production and joins by bare ID |
+| 2d | `T/claims/{document,store,rules,held,remote-take}.ts`, `T/trees/{place,prune,find}.ts` | Coordinate both hosts and fence older writers |
+| 2e | `T/plan/{read-plans,phase-writer}.ts`, `T/record/{read,write,outbox}.ts`, `T/commands/{session,join,plan,question,card,page}.ts` | Use existing shared data and offline semantics |
+| 2f | `T/commands/{sync-main,resolve-docs,merge-back,publish-docs,close-check}.ts`, `T/close/`, `T/publish/` | Resume, publish, release and protect unresolved work across hosts |
+| 4a–4b | Planning and review mode files, `agents/`, `skills/persona-council/`, `skills/phase-preflight/`, `skills/spec/installed-local-cycle.md` | Same-session prep and creation, independent council and review, all seven personas, full isolated cycle and authorized shared publication |
+| 3–3a | `T/commands/launch.ts`, `T/launch/{terminal,command-line}.ts`, `T/pr/` | Placement, terminal selection, routing, spin-offs and interactive babysit |
+| 3b–3c | `T/launch/background.ts`, `T/sessions/{agents,transcript}.ts`, `T/crew/{deps,run-state,roster,close-out-run}.ts`, `T/commands/crew/` | Own one worker before connecting crew and PR automation |
+| 6 | `T/tests/`, `.github/workflows/plugin-metadata.yml`, `scripts/version.py` | Enforce inventory, packaging, imports and installed evidence |
 
 ## Introduced by this spec
 

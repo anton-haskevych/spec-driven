@@ -35,7 +35,7 @@ import { SPEC_STATUS_USAGE, specStatusCommand } from "./commands/spec-status";
 import { TREES_USAGE, treesCommand } from "./commands/trees";
 import { findProjectDir, findSpecs } from "./core/spec-folders";
 import { pilotCommandRefusal, type LocalPilot } from "./runtime/workflow-capabilities";
-import type { Runner } from "./core/run";
+import { systemRunner, type Runner } from "./core/run";
 
 export interface Command {
   usage: string;
@@ -50,7 +50,7 @@ export interface CommandDeps {
 }
 
 export const COMMANDS: Record<string, Command> = {
-  doctor: { usage: DOCTOR_USAGE, run: (dir, args, _workflow, runner) => doctorCommand(dir, args, runner) },
+  doctor: { usage: DOCTOR_USAGE, run: (dir, args, workflow, runner) => doctorCommand(dir, args, runner, !!workflow) },
   context: {
     usage: "context <sub-command> <spec-name> [hint]",
     run: (dir, args) => contextPack(dir, parseContextRequest(args, (name) => findSpecs(dir, name).length > 0)),
@@ -61,8 +61,9 @@ export const COMMANDS: Record<string, Command> = {
   gates: { usage: GATES_USAGE, run: gatesReport },
   list: { usage: LIST_USAGE, run: (dir, args) => listCommand(dir, args, systemBoardDeps()) },
   board: { usage: BOARD_USAGE, run: (dir, args) => boardCommand(dir, args) },
-  playbooks: { usage: "playbooks <spec-name>", run: (dir, args) => playbooksReport(dir, args[0]) },
-  phase: { usage: PHASE_USAGE, run: (dir, args, workflow) => phaseCommand(dir, args, workflow) },
+  playbooks: { usage: "playbooks <spec-name>", run: (dir, args, workflow, runner = systemRunner) => playbooksReport(dir, args[0], { workflow, runner }) },
+  phase: { usage: PHASE_USAGE, run: (dir, args, workflow, runner) => phaseCommand(dir, args, workflow,
+    workflow && runner ? { runner, env: {}, now: () => new Date() } : undefined) },
   settings: { usage: "settings", run: (dir) => settingsReport(dir) },
   pr: { usage: PR_USAGE, run: (dir, args) => prCommand(dir, args) },
   push: { usage: PUSH_USAGE, run: (dir, args) => pushReport(dir, args) },

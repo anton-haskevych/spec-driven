@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
+import { ALIASES } from "./invocation";
 
 export interface CandidateAssets {
   root: string;
@@ -10,11 +11,14 @@ export interface CandidateAssets {
 }
 
 const REQUIRED = [
+  ...ALIASES.keys(),
+  "skills/spec/principles.md", "skills/phase-preflight/SKILL.md", "skills/persona-council/SKILL.md", "skills/persona-council/references/code.md",
   ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "scripts/version.py",
   "skills/spec/SKILL.md", "skills/spec/native-entry.md", "skills/spec/installed-local-cycle.md", "skills/spec/capabilities.md", "skills/spec/taxonomy.md",
   "skills/spec/execute.md", "skills/spec/resume.md", "skills/spec/update.md", "skills/spec/handoff.md", "skills/spec/status.md",
   "skills/spec/scripts/spec-bump.sh",
-  "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/runtime/codex/entry.ts",
+  "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/runtime/pilot-workspace.ts",
+  ...["invocation", "entry", "candidate", "probe", "probe-rpc", "transport", "scan", "decode"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
 ];
 
 export function inspectCandidate(path: string): Result<CandidateAssets> {
@@ -24,6 +28,14 @@ export function inspectCandidate(path: string): Result<CandidateAssets> {
     if (!isRecord(manifest) || manifest.name !== "spec-driven" || manifest.skills !== "./skills/" || typeof manifest.version !== "string" || !manifest.version) {
       return { ok: false, reason: "invalid native candidate manifest" };
     }
+    const plugin: unknown = JSON.parse(readFileSync(join(root, ".claude-plugin/plugin.json"), "utf8"));
+    const marketplace: unknown = JSON.parse(readFileSync(join(root, ".claude-plugin/marketplace.json"), "utf8"));
+    const published = isRecord(marketplace) && Array.isArray(marketplace.plugins)
+      ? marketplace.plugins.filter((item) => isRecord(item) && item.name === manifest.name) : [];
+    if (!isRecord(plugin) || plugin.name !== manifest.name || plugin.version !== manifest.version
+      || published.length !== 1 || published[0].version !== manifest.version) {
+      return { ok: false, reason: "candidate plugin and marketplace versions disagree" };
+    }
     const paths = new Set(REQUIRED);
     for (const pattern of ["skills/**/*", "agents/*.md"]) {
       for (const file of new Bun.Glob(pattern).scanSync({ cwd: root })) {
@@ -32,7 +44,9 @@ export function inspectCandidate(path: string): Result<CandidateAssets> {
     }
     const hash = new Bun.CryptoHasher("sha256");
     for (const file of [...paths].sort()) {
-      const bytes = readFileSync(join(root, file));
+      const path = join(root, file);
+      if (realpathSync(path) !== path) return { ok: false, reason: `candidate asset is linked outside its packaged path: ${file}` };
+      const bytes = readFileSync(path);
       hash.update(`${file}\0${bytes.length}\0`);
       hash.update(bytes);
     }

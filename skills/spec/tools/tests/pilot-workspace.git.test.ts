@@ -28,3 +28,14 @@ test("missing/relative paths, non-root cwd and failed Git evidence refuse", () =
   }
   expect(verifyPilotWorkspace(pilot.dir, repo.dir, { run: () => ({ code: 1, stdout: "", stderr: "fixture Git failure" }) }).ok).toBe(false);
 });
+
+test("temporary resolve-docs siblings still share the pilot common directory", () => {
+  pilot.git("worktree", "add", "-q", "-b", "spec-driven/resolve-docs-hidden", join(repo.root, "temporary"));
+  expect(verifyPilotWorkspace(pilot.dir, repo.dir, isolatedRunner).ok).toBe(false);
+});
+
+test("a sole linked tree of a bare repository is not an independent checkout", () => {
+  const linked = join(repo.root, "linked");
+  repo.git("--git-dir", repo.origin, "worktree", "add", "--detach", linked, "main");
+  expect(verifyPilotWorkspace(linked, repo.dir, isolatedRunner).ok).toBe(false);
+});

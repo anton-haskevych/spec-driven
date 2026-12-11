@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { connectReadOnly } from "../runtime/codex/transport";
 import { createTree, type Tree } from "./tree";
@@ -30,7 +31,7 @@ function endpoint(reply: (request: Record<string, unknown>) => unknown, token?: 
   return { url: `ws+unix://${socket}`, calls };
 }
 
-const successful = (r: Record<string, unknown>) => r.id === undefined ? undefined : { id: r.id, result: r.method === "initialize" ? { userAgent: "codex/0.167.0" } : { data: ["own"], nextCursor: null } };
+const successful = (r: Record<string, unknown>) => r.id === undefined ? undefined : { id: r.id, result: r.method === "initialize" ? { userAgent: "codex/0.177.1", codexHome: join(homedir(), ".codex") } : { data: ["own"], nextCursor: null } };
 
 describe("bounded read-only native transport", () => {
   test("uses Unix HTTP Upgrade, initialize/initialized, bearer auth and correlated results", async () => {
@@ -42,6 +43,14 @@ describe("bounded read-only native transport", () => {
     expect(await connected.value.request("thread/loaded/list", { limit: 1 })).toEqual({ ok: true, value: { data: ["own"], nextCursor: null } });
     expect(server.calls.map((r) => r.method)).toEqual(["initialize", "initialized", "thread/loaded/list"]);
     expect(server.calls[0]?.params).toMatchObject({ clientInfo: { name: "spec-driven-capability-probe", version: "1" } });
+  });
+
+  test.each([{}, { codexHome: "/different" }, { codexHome: "relative" }])("refuses missing or foreign initialized home %p", async (result) => {
+    const server = endpoint((r) => r.id === undefined ? undefined : { id: r.id, result });
+    const connected = await connectReadOnly({ url: server.url, timeoutMs: 500 });
+    if (connected.ok) cleanup.push(connected.value.close);
+    expect(connected.ok).toBe(false);
+    expect(server.calls.some((r) => r.method === "thread/loaded/list")).toBe(false);
   });
 
   test("refuses every write before sending it", async () => {

@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { isAbsolute, normalize } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { AsyncRunner } from "../../core/run";
 import { systemAsyncRunner } from "../../core/run";
@@ -33,11 +33,11 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
   if (refusal) return unavailable(request, refusal.state, refusal.reason);
   const version = await deps.runner.run(["codex", "app-server", "daemon", "version"], { timeoutMs: 3000 });
   const daemon = version.code === 0 ? parseJson(version.stdout) : undefined;
-  if (!isRecord(daemon) || daemon.status !== "running" || typeof daemon.socketPath !== "string" || !isAbsolute(daemon.socketPath)) {
+  if (!isRecord(daemon) || daemon.status !== "running" || !localSocket(daemon.socketPath)) {
     return unavailable(request, "unavailable", "configured Codex daemon endpoint unavailable");
   }
-  if (daemon.cliVersion !== "0.167.0" || daemon.appServerVersion !== "0.167.0") {
-    return unavailable(request, "unsupported", "read-only probe validated only with CLI and app-server 0.167.0");
+  if (!reportedVersion(daemon.cliVersion) || !reportedVersion(daemon.appServerVersion)) {
+    return unavailable(request, "unavailable", "invalid Codex CLI or app-server version evidence");
   }
   const connected = await deps.connect({ url: `ws+unix://${daemon.socketPath}`, timeoutMs: 3000 });
   if (!connected.ok) return unavailable(request, "unavailable", connected.reason);
@@ -49,10 +49,19 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
       return { ...unavailable(request, "unverified", "current native thread ID/cwd not correlated"), snapshot: scan.snapshot, pages: scan.pages };
     }
     return {
-      discovery: { source: request.source, capability: "session-discovery", state: "observed", reason: "0.167.0 configured-source enumeration and current thread ID/cwd observed; other environments unproved" },
+      discovery: { source: request.source, capability: "session-discovery", state: "observed", reason: `CLI ${daemon.cliVersion} · app-server ${daemon.appServerVersion} · ${daemon.socketPath} · ${scan.pages} page(s), ${scan.snapshot.sessions.length} loaded, initiating thread verified` },
       managed: unverifiedManagedCapabilities(request.source), snapshot: scan.snapshot, pages: scan.pages,
     };
   } finally { connected.value.close(); }
+}
+
+function localSocket(path: unknown): path is string {
+  return typeof path === "string" && isAbsolute(path) && normalize(path) === path && !path.endsWith("/")
+    && !/[\x00-\x1f:?#%\\]/.test(path);
+}
+
+function reportedVersion(value: unknown): value is string {
+  return typeof value === "string" && Bun.semver.satisfies(value, ">=0.0.0");
 }
 
 function requestRefusal(request: ProbeRequest): Pick<CapabilityOutcome, "state" | "reason"> | undefined {

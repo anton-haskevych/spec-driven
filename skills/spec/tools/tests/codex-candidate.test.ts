@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { cpSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { createTree, type Tree } from "./tree";
@@ -55,5 +55,33 @@ test("candidate rejects invalid manifests and skill roots instead of guessing an
   for (const patch of [{ skills: "../outside" }, { name: "different" }, { version: "" }]) {
     writeFileSync(path, JSON.stringify({ ...original, ...patch }));
     expect(inspectCandidate(tree.root).ok).toBe(false);
+  }
+});
+
+test("native discovery assets must be present in the executing package", () => {
+  const path = "skills/spec/tools/runtime/codex/probe.ts";
+  const file = join(tree.root, path);
+  rmSync(file);
+  expect(inspectCandidate(tree.root).ok).toBe(false);
+  symlinkSync(join(source, path), file);
+  expect(inspectCandidate(tree.root).ok).toBe(false);
+});
+
+test("a root alias reports the actual package and cannot conceal version disagreement", () => {
+  const alias = join(tree.root, "alias");
+  symlinkSync(tree.root, alias, "dir");
+  expect(inspectCandidate(alias)).toEqual(inspectCandidate(tree.root));
+  const file = join(tree.root, ".codex-plugin/plugin.json");
+  const manifest = JSON.parse(readFileSync(file, "utf8"));
+  writeFileSync(file, JSON.stringify({ ...manifest, version: "0.0.0" }));
+  expect(inspectCandidate(alias).ok).toBe(false);
+});
+
+test("a partial skill inventory cannot bootstrap even when fingerprinted after removal", () => {
+  for (const path of ["skills/spec-execute/SKILL.md", "skills/spec-review/SKILL.md", "skills/spec/principles.md", "skills/persona-council/references/code.md"]) {
+    const file = join(tree.root, path);
+    rmSync(file);
+    expect(inspectCandidate(tree.root).ok, path).toBe(false);
+    cpSync(join(source, path), file);
   }
 });

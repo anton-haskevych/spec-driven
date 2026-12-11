@@ -33,13 +33,13 @@ const SETTINGS = /\/docs\/specs\/_playbook\/settings\.md$/;
 const PLAYBOOK = /\/docs\/specs\/_playbook\/[^/]+\.md$/;
 const PROJECT_FILES = [PROJECT_LESSON, BACKLOG_ITEM, PLAYBOOK];
 
-export function issuesForWrittenFile(filePath: string, projectDir: string, runner: Runner = systemRunner): Issue[] {
+export function issuesForWrittenFile(filePath: string, projectDir: string, runner: Runner = systemRunner, readOnlyBoard = false): Issue[] {
   const location = locateSpecFile(filePath);
   const projectFile = PROJECT_FILES.some((pattern) => pattern.test(filePath));
   const text = location || projectFile ? readTextIfExists(filePath) : undefined;
   if (text === undefined) return [];
   if (projectFile) return projectFileIssues(filePath, text, projectDir);
-  return location ? specFileIssues(location, filePath, text, projectDir, runner) : [];
+  return location ? specFileIssues(location, filePath, text, { projectDir, runner, readOnlyBoard }) : [];
 }
 
 function projectFileIssues(filePath: string, text: string, projectDir: string): Issue[] {
@@ -50,15 +50,22 @@ function projectFileIssues(filePath: string, text: string, projectDir: string): 
   return backlog ? checkBacklogItem(filePath, text, backlog[1] !== undefined) : [];
 }
 
-function specFileIssues(location: SpecFileLocation, filePath: string, text: string, projectDir: string, runner: Runner): Issue[] {
+interface FileCheck {
+  projectDir: string;
+  runner: Runner;
+  readOnlyBoard: boolean;
+}
+
+function specFileIssues(location: SpecFileLocation, filePath: string, text: string, check: FileCheck): Issue[] {
+  const { projectDir, runner } = check;
   if (location.pathInSpec === "CLAUDE.md") {
     const links = linkIssues(loadNodes(projectDir), location.spec.name, filePath);
     const upgraded = readLocalPlans(projectDir, { runner }, new Date()).fields(location.spec.name) !== undefined;
-    return [...checkSpecMeta(filePath, text, allowedStatuses(projectDir)), ...links, ...(upgraded ? movedFieldIssues(location, filePath, text, runner) : [])];
+    return [...checkSpecMeta(filePath, text, allowedStatuses(projectDir)), ...links, ...(upgraded ? movedFieldIssues(location, filePath, text, check) : [])];
   }
   if (location.pathInSpec.startsWith("phases/") || location.pathInSpec === "progress.md") {
     const plans = readLocalPlans(projectDir, { runner }, new Date());
-    const frozen = plans.isJoined(location.spec.name) ? frozenPlanIssues(location, filePath, text, runner) : [];
+    const frozen = plans.isJoined(location.spec.name) ? frozenPlanIssues(location, filePath, text, check) : [];
     return location.pathInSpec === "progress.md" ? frozen : [...frozen, ...phaseFileIssues(location, projectDir, plans)];
   }
   if (isLedgerEntry(location.pathInSpec)) {
@@ -70,18 +77,18 @@ function specFileIssues(location: SpecFileLocation, filePath: string, text: stri
 
 // A PostHook can't stop the edit; blocking feedback makes Claude undo it. Compared with the committed copy,
 // so the frozen file drifting behind the record is never flagged, only this edit.
-function frozenPlanIssues(location: SpecFileLocation, filePath: string, text: string, runner: Runner): Issue[] {
+function frozenPlanIssues(location: SpecFileLocation, filePath: string, text: string, { runner, readOnlyBoard }: FileCheck): Issue[] {
   const committed = runner.run(["git", "show", `HEAD:./${basename(filePath)}`], { cwd: dirname(filePath) });
   if (committed.code !== 0) return [];
   const parts = changedPlanParts(location.pathInSpec, committed.stdout, text);
-  return parts.length === 0 ? [] : [error(filePath, joinedEditProblem(location.spec.name, parts))];
+  return parts.length === 0 ? [] : [error(filePath, joinedEditProblem(location.spec.name, parts, readOnlyBoard))];
 }
 
-function movedFieldIssues(location: SpecFileLocation, filePath: string, text: string, runner: Runner): Issue[] {
+function movedFieldIssues(location: SpecFileLocation, filePath: string, text: string, { runner, readOnlyBoard }: FileCheck): Issue[] {
   const committed = runner.run(["git", "show", `HEAD:./${basename(filePath)}`], { cwd: dirname(filePath) });
   if (committed.code !== 0) return [];
   const fields = changedSpecFields(committed.stdout, text);
-  return fields.length === 0 ? [] : [error(filePath, movedFieldsProblem(location.spec.name, fields))];
+  return fields.length === 0 ? [] : [error(filePath, movedFieldsProblem(location.spec.name, fields, readOnlyBoard))];
 }
 
 function phaseFileIssues(location: SpecFileLocation, projectDir: string, plans: PlanSource): Issue[] {

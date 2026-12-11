@@ -1,34 +1,26 @@
 ---
-needs: [2]
-pr: B
+needs: [2a]
+pr: G
 ---
 
-# Phase 2b — Shared ownership, board and worktree coordination
+# Phase 2b — Read shared project state without publishing
 
-## Outcome
+**Goal:** Show the same project and work in progress that Claude sees, without acquiring work.
 
-Claude and Codex can safely share the normal repository/worktrees, claims and board. This replaces the pilot's isolation requirement for the supported configuration; it does not change Claude's existing workflow or drop remote ownership.
+**Outcome:** Ask who is working on a spec and what looks ready. Missing or stale information is visible and the shared board stays unchanged.
 
-## Files to touch
+**Files to touch:**
 
-Shared runtime composition and system factories; claims store/rules/held/live and remote/takeover codecs; board load/joins/attribution; trees find/place/prune and related tests.
-
-## Deliverables
-
-- [ ] Wire qualified session composition into context, claim, board/list and placement/prune I/O; reuse one planning snapshot per command and propagate async only at those orchestration boundaries.
-- [ ] Implement qualified take/release/takeover and remote payload/mirror joins using the shared identity helper, retaining raw unknown fields, explicit legacy-Claude binding and unsupported-schema refusal.
-- [ ] Update trees/find, claims/held, board/joins/attribution, remote-take and all ownership self/mirror/release comparisons; preserve parked sessions, remote visibility, existing text output and versioned JSON contracts.
-- [ ] Establish and test the supported old-writer transition before shared Codex writes: compatible entry/resume/maintenance paths, actual historical-reader hazard fixtures, explicit restart/refusal and rollback limits. A marker alone cannot fence old code.
-- [ ] Coordinate managed entry, claims, placement and prune using existing atomic primitives with fresh mutation-time source/claim checks; add resume-after-preview-before-prune and competing-take interleavings.
-- [ ] Add mixed Claude/Codex equal-ID, same-runtime different-source, unavailable-source, legacy/unknown-record and remote-ownership fixtures, preserving healthy observations and unknown-state protection.
-- [ ] Expose the shared capabilities through the same native entry and add controlled normal-repository acceptance coverage; retain the isolated pilot only as a clearly named limited option until migration succeeds.
+- `tools/commands/{list,board,runtime-context}.ts`, `tools/board/{load,lanes,flight,joins,session-docs}.ts`, `tools/claims/`, `tools/plan/read-plans.ts`, `list.md`, `status.md`
+- Focused tests under `skills/spec/tools/tests/` and installed checks in [the release plan](../pr-opening.md).
 
 ## Implementation guidance
 
-Support the one observed local configuration first, while retaining SourceRef values for correct identity. Broader environment discovery is not a prerequisite. Remote claim behavior already present in Claude remains required; do not infer remote liveness from a local daemon.
+Start from current main. Inspect the eight completed pieces at ed3cf55 on feat/codex-runtime-support-pr-b, including its in-flight/phase-2b.md. Reuse compatible local and remote claim readers, attribution, joins and tests. Keep one production board and retain current joined activity, cards and PR semantics. Preserve the branch until explicitly reconciled.
 
-The actual old-reader hazard stays an activation requirement, not a reason to rebuild every distribution mechanism. Reuse existing state roots and exclusive/compare-remove primitives. If supported old-native reentry cannot be fenced, report the concrete remaining choice; do not advertise safe mixed use.
+## Deliverables
 
-Move overseer/run/worker identity persistence with its consumers in Phase 3b. This phase owns workspace mutation coordination; Phase 3b owns run/target/slot coordination. Basic shared behavior tests ship here, not in Phase 6.
-
-Acceptance and migration checks live in ../pr-opening.md; all final parity obligations remain in ../workflow-parity.md.
+- [ ] Provide an observation-only path for named status, context, list and board in the normal checkout without granting the local pilot any shared write capability.
+- [ ] Compose qualified claim evidence and one snapshot per participating source. Verify remote holder, target and current origin ref name, SHA and message. Preserve displaced documents separately. Label unavailable, cached and pending data.
+- [ ] Separate PR display from synchronization. Test a changed PR that would trigger syncedPrDocs, plus offline and queued changes. Assert no shared writes, session registration, replay, claims, placement, publication or launch.
+- [ ] Compare file and joined plans, lanes, filters, owner and person views, focus, attention, tree hints and versioned JSON across both hosts. Display evidence cannot authorize a takeover.

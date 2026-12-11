@@ -13,6 +13,8 @@ Anton can use a source-packaged Codex entry to complete a real code chunk, commi
 
 Existing runtime identity/readers and configured context commands; minimal native entry/manifest assets; shared spec entry/execute/handoff capability handling; focused bootstrap, dispatch and installed-candidate fixtures.
 
+The checked tasks below preserve the original acceptance wording. The former Phase 2b ownership gate now spans 2c–2f. Phase 2b alone permits observation only.
+
 ## Completed foundations
 
 - [x] Add explicit initiating-runtime resolution and qualified identity, preserving legacy Claude decoding and refusing conflicting or unavailable identity evidence.
@@ -42,21 +44,19 @@ Compose the tested functions already present; do not re-extract context/placemen
 
 The pilot is one exclusive checkout with a distinct Git common directory, outside the legacy clone's linked-worktree/prune domain. An assigned sibling worktree, marker or Codex-only prune refusal is insufficient. Use ordinary Git operations; build no clone/profile manager. No global/default Claude restrictions change. Shared mode capability handling defines the temporary pilot once; host bindings contain mechanics only.
 
-Remaining shared claims, board, placement, pruning and remote identity work is in Phase 2b. Full interactive modes/personas/native hooks are in Phase 4; normal launching in Phase 3; worker records/control in Phase 3b. The full scope is tracked in ../workflow-parity.md.
+See [the inventory](../workflow-parity.md) for current owners. Phase 2a revalidates these results on the installed host.
 
 ## Phase-local notes
 
-The six completed foundations and three connected-entry items are fixture-tested implementation, not installed acceptance. `tools/codex.ts` binds actual candidate content, qualified identity and the existing native probe/snapshot to `createStoredRuntimeContextCommand`. Its read-only checks refuse missing target/revision/identity, unsupported source/home, shared common directories, linked pilot checkouts and other observed Codex occupation. Every command also refuses existing stored claims using the same context disk rows: a phase hint cannot bypass missing managed ownership. `runtime/workflow-capabilities.ts` guards before dispatch; canonical modes follow `skills/spec/capabilities.md`. Raw `spec.ts` from Codex refuses; Claude dispatch stays unchanged. The entry reports no acquired ownership. Read ../in-flight/phase-2.md for exact state and the assigned tree.
+The six completed foundations and three connected-entry items are fixture-tested implementation, not installed acceptance. `tools/codex.ts` binds actual candidate content, qualified identity and the existing native probe/snapshot to `createStoredRuntimeContextCommand`. Its read-only checks refuse missing target/revision/identity, unsupported source/home, shared common directories, linked pilot checkouts and other observed Codex occupation. Every command also refuses existing stored claims using the same context disk rows: a phase hint cannot bypass missing managed ownership. `runtime/workflow-capabilities.ts` guards before dispatch; canonical modes follow `skills/spec/capabilities.md`. Raw `spec.ts` from Codex refuses; Claude dispatch stays unchanged. The entry reports no acquired ownership.
 
 The copied candidate fixture runs the actual packaged CLI with a disposable Unix socket/CLI response fixture and no `.git` or `node_modules`. It now exercises explicit recall, existing per-file invalid-edit feedback/correction, phase/progress/ledger/in-flight updates, local code check/commit and fresh-process pickup with a different synthetic ID. It is not a native install, model-driven execute/handoff cycle or fresh native pickup. The frozen historical enumerator proves separate-clone exclusion beside an actually nominated linked worktree with the same origin/HEAD; no removal runs. No source claim is written or remote action enabled.
 
-`doctor <spec> --file <spec-relative-path>` reuses `issuesForWrittenFile`; absent/outside files refuse. Shared context/park advice follows the declared workflow, retaining unchanged Claude hook/push guidance. `skills/spec/installed-local-cycle.md` is the packaged agent-operated real acceptance driver. The local-handoff/fresh-pickup item remains open until both real model sessions pass; the implemented source cycle cannot tick that acceptance. Phase 2 and its native PR gates remain open.
+`doctor <spec> --file <spec-relative-path>` reuses `issuesForWrittenFile`; absent/outside files refuse. Shared context/park advice follows the declared workflow, retaining unchanged Claude hook/push guidance. `skills/spec/installed-local-cycle.md` is the packaged agent-operated real acceptance driver. The combined installed acceptance below closed this requirement.
 
 Installed evidence must identify the candidate files actually executed. Do not infer candidate use from a catalog version or the already installed cached skill. Preserve all existing proof fixtures and do not repeat platform/login/retention research.
 
-Running the real self-use scenario is a Phase 2 PR gate in ../pr-opening.md; building its entry/driver belongs here. Approval for a live personal installation/publication is separate from this planning change.
-
-## Real installed run — 2026-11-09
+## Earlier attempts — superseded by final acceptance on 2026-11-09
 
 The scoped native candidate was installed under Anton's authorization, exercised by two actual model sessions in the separate pilot, then removed through native operations. Useful code work, local handoff, exact committed-HEAD fresh resume, Stage A halt and separately confirmed Stage B were observed. See `../research/phase-2/2026-11-09-native-acceptance-results.md` for exact IDs/revision/commits and restored install state.
 

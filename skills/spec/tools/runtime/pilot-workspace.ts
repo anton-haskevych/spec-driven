@@ -3,7 +3,6 @@ import { isAbsolute } from "node:path";
 import { gitAt, gitCommonDir } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import { loadWorkspaces } from "../workspaces/list";
 
 export function verifyPilotWorkspace(cwd: string, legacyProjectDir: string, runner: Runner): Result<string> {
   if (!isAbsolute(cwd) || !isAbsolute(legacyProjectDir)) return { ok: false, reason: "pilot requires absolute initiating cwd and legacy checkout paths" };
@@ -18,9 +17,10 @@ export function verifyPilotWorkspace(cwd: string, legacyProjectDir: string, runn
     const legacy = gitCommonDir(gitAt(legacyProjectDir, runner));
     if (!legacy.ok) return legacy;
     if (realpathSync(common.value) === realpathSync(legacy.value)) return { ok: false, reason: "pilot must use a separate Git common directory from the legacy checkout" };
-    const workspaces = loadWorkspaces(git);
-    if (!workspaces.ok) return workspaces;
-    if (workspaces.value.length !== 1 || realpathSync(workspaces.value[0]!.path) !== here) {
+    // The board list deliberately hides temporary and bare worktrees.
+    const listed = git.run(["--no-optional-locks", "worktree", "list", "--porcelain", "-z"]);
+    const records = listed.stdout.split("\0\0");
+    if (listed.code !== 0 || records.length !== 2 || records[1] !== "" || !records[0]?.startsWith(`worktree ${here}\0HEAD `)) {
       return { ok: false, reason: "pilot requires one exclusive checkout with no linked worktrees" };
     }
     return { ok: true, value: here };
