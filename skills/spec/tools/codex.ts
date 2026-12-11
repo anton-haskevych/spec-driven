@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
-import { parseInvocation } from "./runtime/codex/invocation";
+import { buildRuntimeBoard } from "./board/runtime-board";
+import { parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
 import { systemAsyncRunner, systemRunner } from "./core/run";
 import { findSpecs } from "./core/spec-folders";
 import { inspectCandidate } from "./runtime/codex/candidate";
-import { runCodexEntry } from "./runtime/codex/entry";
+import { runCodexEntry, type CodexEntryDeps } from "./runtime/codex/entry";
+import { runCodexObservation } from "./runtime/codex/observe";
 import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
 
@@ -17,19 +19,23 @@ async function main(): Promise<void> {
     return;
   }
   const cwd = process.cwd();
-  const invocation = parseInvocation(args, assets.value.root, (name) => findSpecs(cwd, name).length > 0);
-  const result = await runCodexEntry({ ...invocation, cwd }, {
+  const deps: CodexEntryDeps = {
     env: process.env, assets: assets.value, runner: systemRunner, now: () => new Date().toISOString(),
     observe: (request) => probeCodex(request, { runner: systemAsyncRunner, connect: connectReadOnly, observedAt: new Date().toISOString() }),
-  });
-  console.log(result.ok ? result.value : `native entry: ${result.reason}`);
-  if (!result.ok) process.exitCode = 1;
+  };
+  const result = args[0] === "--observe"
+    ? await runCodexObservation({ cwd, ...parseObservationInvocation(args.slice(1), assets.value.root) }, { ...deps, asyncRunner: systemAsyncRunner, buildRuntimeBoard })
+    : await runCodexEntry({ cwd, ...parseInvocation(args, assets.value.root, (name) => findSpecs(cwd, name).length > 0) }, deps);
+  if (!result.ok) throw new Error(result.reason);
+  console.log(result.value);
 }
 
 if (import.meta.main) {
   try { await main(); }
   catch (cause) {
-    console.log(`native entry: ${cause instanceof Error ? cause.message : String(cause)}`);
+    const reason = `native entry: ${cause instanceof Error ? cause.message : String(cause)}`;
+    const json = Bun.argv[2] === "--observe" && Bun.argv.slice(3).includes("--json");
+    console.log(json ? JSON.stringify({ board: null, error: reason }) : reason);
     process.exitCode = 1;
   }
 }

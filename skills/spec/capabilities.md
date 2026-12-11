@@ -2,6 +2,10 @@
 
 The entry declares the workflow profile before a mode runs. Existing Claude entry has the full managed profile and keeps its current behavior. A missing or failed native bootstrap is a refusal, never permission to use Claude defaults.
 
+## Project observation
+
+In a normal Git checkout Codex can inspect named status, named context, list and board through the verified [observation entry](native-entry.md#project-observation-in-a-normal-checkout). This mode can refresh local read caches and display queued edits. It cannot reserve work, register a session, change shared records, publish, flush pending edits, launch workers, open the board page or act on suggestions. A refusal ends the operation. Keep the existing pilot restrictions for isolated work.
+
 ## Local pilot
 
 `Workflow: local-pilot` permits only explicitly named spec/phase `resume`, `execute`, `update`, `handoff` and `status`. Native entry must verify its candidate and source before declaring this profile. The shared dispatcher enforces concrete command/sub-action limits in `tools/runtime/workflow-capabilities.ts`.
@@ -10,13 +14,13 @@ The entry declares the workflow profile before a mode runs. Existing Claude entr
 |---|---|
 | Context, implementation/spec edits, focused checks | Allowed in the verified exclusive separate clone |
 | Recall, doctor, graph, named readiness, gates/playbooks/settings | Existing local tools; execute gate text only within this profile |
-| Exact-phase tick/park/unpark/note, ledger/in-flight edits, local commits | Allowed; validate spec edits explicitly while native hooks are pending |
+| Exact-phase tick/park/unpark/note, ledger/in-flight edits, local commits | Allowed; validate spec edits explicitly |
 | Claims, takeover/release, remote mirrors, board/list allocation | Unavailable; no ownership acquired or released |
 | Placement, worktree cleanup/prune | Unavailable; remain in the verified checkout |
 | Push, PR/deployment/publication, next-session/worker launches, crew | Unavailable; report local work and leave these pending |
 | Planning (idea, prep, create) | Pending local planning acceptance |
 | Review | Pending independent native reviewer acceptance |
-| Automatic hooks | Pending trusted event delivery. Continue explicit checks |
+| Automatic hooks | Trusted edit feedback supplements explicit checks. Installation alone cannot confirm delivery |
 
 Apply the same operation check to direct commands, automatic steps, retries and suggested follow-ups. Status prints the table and summary, then stops. Resume stops at Stage A, even with a phase hint. Neither mode permits changes before separate resume confirmation. Only direct execute or confirmed resume can enter the implementation loop. Update and handoff permit local progress, lessons and commits for their named target. Their orientation pack grants no other mode.
 
@@ -24,7 +28,7 @@ Preserve user approval gates, including stale plans, unanswered questions, desig
 
 Canonical recon can spawn native subagents within the initiating session's work. Verified descendants do not count as independent occupants: the adapter checks `parentThreadId` against `source.subAgent.thread_spawn.parent_thread_id` and follows the observed chain on the same source. A native child can also carry `forkedFromId`. That field alone grants no exemption. This grants no new claim, mode, publication or independent-session authority. Unrelated roots, another root's children, forks without native parentage and unverified ancestry still receive the existing occupation refusal. Full reviewer/persona binding remains separately required.
 
-In execute, skip placement, claims, PR lookup/push and later per-commit pushes. Keep recon/preflight, TDD, validation, local commits and progress. A blocked phase parks locally; do not publish its note. Before edits, run existing `lessons recall`; after spec edits use existing `issuesForWrittenFile` and doctor, correct errors before continuing. No automatic native hook is claimed.
+In execute, skip placement, claims, PR lookup/push and later per-commit pushes. Keep recon/preflight, TDD, validation, local commits and progress. A blocked phase parks locally; do not publish its note. Before edits, run existing `lessons recall`; after spec edits use existing `issuesForWrittenFile` and doctor, correct errors before continuing. Keep explicit checks available even when hooks are installed.
 
 In update, take the entry's explicit phase instead of querying claims. In handoff, retain reflection, ledger/in-flight, doctor and local commit. Skip publication, claim release, prune, PR/babysitter decisions and the board/launch-based Next sessions block. Report **Local restricted handoff complete** with the commit and pending state, plus **Ownership, remote publication, cleanup and next-session launch unavailable**. This is not full managed handoff acceptance.
 

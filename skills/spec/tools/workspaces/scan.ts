@@ -21,14 +21,17 @@ const NO_MERGE_BASE_EXIT = 1;
 // unknown-base when it shares no history with base (shallow clones), unreadable otherwise.
 export async function scanWorkspaces(git: Git, runner: AsyncRunner, baseSha: string, forceLive: ReadonlySet<string>): Promise<Result<WorkspaceScanResult>> {
   const workspaces = loadWorkspaces(git);
-  if (!workspaces.ok) return workspaces;
+  return workspaces.ok ? scanListedWorkspaces(git, runner, baseSha, forceLive, workspaces.value) : workspaces;
+}
+
+export async function scanListedWorkspaces(git: Git, runner: AsyncRunner, baseSha: string, forceLive: ReadonlySet<string>, workspaces: readonly Workspace[]): Promise<Result<WorkspaceScanResult>> {
   const refs = git.run(["--no-optional-locks", "for-each-ref", `--format=%(refname:short) %(ahead-behind:${baseSha})`, "refs/heads"]);
   if (refs.code !== 0) return { ok: false, reason: `git for-each-ref failed: ${refs.stderr.trim() || `exit ${refs.code}`}` };
 
   const aheadBehind = parseAheadBehind(refs.stdout);
-  const noMergeBase = await withoutMergeBase(runner, baseSha, suspectNoMergeBase(workspaces.value, aheadBehind));
-  const unmergedDetached = unmergedDetachedHeads(git, baseSha, workspaces.value);
-  const classified = classifyWorkspaces(workspaces.value, { aheadBehind, unmergedDetached, noMergeBase, forceLive });
+  const noMergeBase = await withoutMergeBase(runner, baseSha, suspectNoMergeBase(workspaces, aheadBehind));
+  const unmergedDetached = unmergedDetachedHeads(git, baseSha, workspaces);
+  const classified = classifyWorkspaces(workspaces, { aheadBehind, unmergedDetached, noMergeBase, forceLive });
 
   const changes = await workspaceSpecChanges(runner, classified.filter(({ kind }) => kind === "live"), baseSha);
   const failed = changes.filter(({ specs }) => !specs.ok).map(({ workspace }) => workspace);

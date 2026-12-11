@@ -18,7 +18,7 @@ export interface BoardDeps extends BoardRunners {
   env: Env;
 }
 
-interface BoardArgs {
+export interface BoardArgs {
   lane?: Lane;
   // That person's work: FOCUS rows they own or work on.
   who?: string;
@@ -36,10 +36,14 @@ export function systemBoardDeps(): BoardDeps {
 export async function boardCommand(projectDir: string, args: readonly string[], deps: BoardDeps = systemBoardDeps()): Promise<string> {
   const parsed = parseBoardArgs(args);
   if (typeof parsed === "string") return parsed;
-  const loaded = await load(projectDir, parsed, deps);
-  const board = loaded.ok ? { ok: true as const, value: filtered(loaded.value, parsed) } : loaded;
-  if (parsed.json) return JSON.stringify(board.ok ? { board: board.value } : { board: null, error: board.reason }, null, 2);
-  return board.ok ? fenced(renderBoard(board.value, { lane: parsed.lane, who: parsed.who })) : `board unavailable: ${board.reason}`;
+  return boardOutput(await load(projectDir, parsed, deps), parsed);
+}
+
+export function boardOutput(loaded: Result<Board>, args: BoardArgs, readOnly = false): string {
+  const board = loaded.ok ? { ok: true as const, value: filtered(loaded.value, args) } : loaded;
+  if (args.json) return JSON.stringify(board.ok ? { board: board.value } : { board: null, error: board.reason }, null, 2);
+  const options = { lane: args.lane, who: args.who, readOnly };
+  return board.ok ? fenced(renderBoard(board.value, options)) : `board unavailable: ${board.reason}`;
 }
 
 // personWork reads BoardInputs, which loadBoard doesn't return.
@@ -61,10 +65,11 @@ function filtered(board: Board, args: BoardArgs): Board {
   return args.for ? offerFor(theirs, args.for, args.keep) : theirs;
 }
 
-function parseBoardArgs(args: readonly string[]): BoardArgs | string {
+export function parseBoardArgs(args: readonly string[], strict = false): BoardArgs | string {
   try {
-    const { values, positionals } = parseArgs({
+    const { values, positionals, tokens } = parseArgs({
       args: [...args],
+      tokens: true,
       options: {
         json: { type: "boolean", default: false },
         local: { type: "boolean", default: false },
@@ -76,6 +81,11 @@ function parseBoardArgs(args: readonly string[]): BoardArgs | string {
       strict: true,
     });
     const [word] = positionals;
+    if (strict) {
+      const options = tokens.flatMap((token) => token.kind === "option" ? [token.name] : []);
+      if (positionals.length > 1 || new Set(options).size !== options.length
+        || [values.who, values.for, values.keep].some((value) => value !== undefined && !value.trim())) return `usage: ${BOARD_USAGE}`;
+    }
     const lane = LANES.find((name) => name === word);
     if (word !== undefined && !lane) return `board: unknown lane ${word} (${LANES.join(", ")})`;
     if (values.who !== undefined && lane !== undefined && lane !== "focus") return `usage: ${BOARD_USAGE}`;

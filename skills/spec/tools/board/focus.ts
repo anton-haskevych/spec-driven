@@ -1,13 +1,15 @@
 import { compareDue, priorityRank } from "../core/schedule";
 import { FOCUS_BANDS, type FocusBand } from "../core/spec-meta";
 import { isFinished, type SpecNode } from "../graph/nodes";
-import { parseLaunchTitle } from "../launch/title";
 import { specSummary, type SpecSummary } from "../portfolio/rows";
 import { sessionLabel } from "../sessions/label";
 import type { LiveSession } from "../sessions/live";
 import { attributeSessions } from "./attribution";
 import { deployWaits } from "./deploy-waits";
 import type { BoardInputs } from "./inputs";
+import type { BoardView } from "./observed";
+import { observedRemoteWork, observedSessions, sessionSummary } from "./observed-sessions";
+import type { SessionAttribution } from "./session-attribution";
 import { linkedPrs, toPrCell } from "./joins";
 import type { PrRow } from "../pr/checks/rollup";
 import type { BlockedRow, FlightRow, FocusNow, FocusRow, FocusSession, ReadyRow } from "./model";
@@ -35,7 +37,7 @@ interface BuiltLanes {
 }
 
 // Base specs with `focus:`, by band and then by their own data; finished ones stay only while a linked PR is open (merging).
-export function focusOrder(inputs: BoardInputs, today: string): FocusedSpec[] {
+export function focusOrder(inputs: BoardView, today: string): FocusedSpec[] {
   return [...inputs.nodes.values()]
     .flatMap((node) => {
       const band = node.meta.focus;
@@ -62,15 +64,14 @@ export function withFocusPositions(rows: readonly ReadyRow[], order: readonly Fo
   });
 }
 
-export function focusLane(lanes: BuiltLanes, order: readonly FocusedSpec[], inputs: BoardInputs, me?: string): FocusLane {
+export function focusLane(lanes: BuiltLanes, order: readonly FocusedSpec[], inputs: BoardView, me?: string): FocusLane {
   if (order.length === 0) return { rows: [], otherSessions: [] };
-  const live = inputs.sessions !== "local" && inputs.sessions.ok ? inputs.sessions.value : [];
-  const { bySpec, unattributed } = attributeSessions(live, inputs, new Set(order.map(({ node }) => node.spec.name)));
+  const { bySpec, unattributed } = boardSessions(inputs, new Set(order.map(({ node }) => node.spec.name)));
   const rows = order.map(({ node, band, summary }, index): FocusRow => {
     const name = node.spec.name;
     const { progress, due, overdue } = summary;
     const stage = inputs.stages.get(name);
-    const elsewhere = otherMachineSessions(inputs, name);
+    const elsewhere = "snapshot" in inputs ? observedRemoteWork(inputs, name) : remoteWork(inputs, name);
     return {
       spec: name,
       band,
@@ -81,20 +82,35 @@ export function focusLane(lanes: BuiltLanes, order: readonly FocusedSpec[], inpu
       overdue,
       ...(node.meta.stale ? { stale: node.meta.stale } : {}),
       now: focusNow(node, lanes, inputs),
-      sessions: (bySpec.get(name) ?? []).map((session) => focusSession(session, name, inputs)),
-      ...focusWork(remoteClaims(name, inputs, elsewhere), openLinkedPrs(name, inputs).map((pr) => ({ author: pr.author, cell: toPrCell(pr) })), me, elsewhere.map(({ sessionId: _held, ...shown }) => shown)),
+      sessions: bySpec.get(name) ?? [],
+      ...focusWork(elsewhere.claims, openLinkedPrs(name, inputs).map((pr) => ({ author: pr.author, cell: toPrCell(pr) })), me, elsewhere.sessions),
     };
   });
-  return { rows, otherSessions: unattributed.map((session) => focusSession(session, undefined, inputs)) };
+  return { rows, otherSessions: unattributed };
 }
 
-function isShown(node: SpecNode, inputs: BoardInputs): boolean {
+export function boardSessions(inputs: BoardView, visible?: ReadonlySet<string>): SessionAttribution<FocusSession> {
+  if ("snapshot" in inputs) return observedSessions(inputs, visible);
+  const live = inputs.sessions !== "local" && inputs.sessions.ok ? inputs.sessions.value : [];
+  const { bySpec, unattributed } = attributeSessions(live, inputs, visible ?? new Set(inputs.nodes.keys()));
+  return {
+    bySpec: new Map([...bySpec].map(([name, sessions]) => [name, sessions.map((session) => focusSession(session, name, inputs))])),
+    unattributed: unattributed.map((session) => focusSession(session, undefined, inputs)),
+  };
+}
+
+function remoteWork(inputs: BoardInputs, name: string) {
+  const elsewhere = otherMachineSessions(inputs, name);
+  return { claims: remoteClaims(name, inputs, elsewhere), sessions: elsewhere.map(({ sessionId: _held, ...shown }) => shown) };
+}
+
+function isShown(node: SpecNode, inputs: BoardView): boolean {
   if (!isFinished(node)) return true;
   if (DROPPED.has(node.status ?? "")) return false;
   return openLinkedPr(node.spec.name, inputs) !== undefined;
 }
 
-export function focusNow(node: SpecNode, lanes: BuiltLanes, inputs: BoardInputs): FocusNow {
+export function focusNow(node: SpecNode, lanes: BuiltLanes, inputs: BoardView): FocusNow {
   const name = node.spec.name;
   const ofSpec = <Row extends { spec: string }>(rows: readonly Row[]) => rows.filter((row) => row.spec === name);
   return flightNow(ofSpec(lanes.inFlight)) ?? readyNow(ofSpec(lanes.ready)) ?? deployNow(name, inputs) ?? blockedNow(ofSpec(lanes.blocked)) ?? pausedNow(node) ?? mergingNow(node, inputs) ?? { kind: "none" };
@@ -111,7 +127,7 @@ function readyNow(rows: readonly ReadyRow[]): FocusNow | undefined {
   return { kind: "ready", phases: rows.flatMap((row) => (row.phase === undefined ? [] : [row.phase])), step: first.next };
 }
 
-function deployNow(spec: string, inputs: BoardInputs): FocusNow | undefined {
+function deployNow(spec: string, inputs: BoardView): FocusNow | undefined {
   const state = inputs.states.get(spec);
   const targets = state ? deployWaits([state], inputs.nodes).map(({ target }) => splitKey(target)) : [];
   const phases = [...new Set(targets.map((target) => (target.spec === spec && target.phase ? target.phase : `${target.spec}#${target.phase ?? ""}`)))];
@@ -127,16 +143,16 @@ function pausedNow(node: SpecNode): FocusNow | undefined {
   return node.status === "paused" ? { kind: "paused" } : undefined;
 }
 
-function mergingNow(node: SpecNode, inputs: BoardInputs): FocusNow | undefined {
+function mergingNow(node: SpecNode, inputs: BoardView): FocusNow | undefined {
   const pr = isFinished(node) ? openLinkedPr(node.spec.name, inputs) : undefined;
   return pr === undefined ? undefined : { kind: "merging", pr };
 }
 
-function openLinkedPr(spec: string, inputs: BoardInputs): number | undefined {
+function openLinkedPr(spec: string, inputs: BoardView): number | undefined {
   return openLinkedPrs(spec, inputs)[0]?.number;
 }
 
-function openLinkedPrs(spec: string, { prs, prLinks }: BoardInputs): PrRow[] {
+function openLinkedPrs(spec: string, { prs, prLinks }: BoardView): PrRow[] {
   if (prs === "local" || !prs.ok) return [];
   return linkedPrs(prs.value, prLinks.get(spec) ?? []).filter((pr) => pr.state === "OPEN");
 }
@@ -149,11 +165,8 @@ function remoteClaims(spec: string, { claims }: BoardInputs, explained: readonly
 
 // What the session's launch title says, else what its own document and claim say.
 export function focusSession(session: LiveSession, spec: string | undefined, inputs: Pick<BoardInputs, "sessionDocs" | "claims">): FocusSession {
-  const parsed = session.name === undefined ? undefined : parseLaunchTitle(session.name);
-  const title = parsed && parsed.spec === spec ? parsed : undefined;
   const doc = docOf(inputs, session.sessionId);
-  const sub = title?.sub ?? (doc?.spec === spec ? doc?.mode : undefined);
-  const phase = title?.phase ?? (spec === undefined ? undefined : claimedPhase(inputs, session.sessionId, spec));
-  const named = spec !== undefined && sub !== undefined ? { sub, ...(phase ? { phase } : {}) } : {};
-  return { label: sessionLabel(session.name, session.sessionId), ...named, status: session.status, since: session.updatedAt.toISOString() };
+  const phase = spec === undefined ? undefined : claimedPhase(inputs, session.sessionId, spec);
+  const cell = { label: sessionLabel(session.name, session.sessionId), status: session.status, since: session.updatedAt.toISOString() };
+  return sessionSummary(cell, session.name, spec, doc?.spec === spec ? doc?.mode : undefined, phase);
 }

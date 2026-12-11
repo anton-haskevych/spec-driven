@@ -20,6 +20,8 @@ Account for default discovery of the existing Claude hooks. Use one explicit Cod
 
 ## Deliverables
 
-- [ ] Map native thread, parent and tool events to session state. Bound and deduplicate recall. Keep plan-change notices, context-budget guidance and unsaved-work detection, including ordinary edits to spec documents.
-- [ ] Handle add, edit, delete, rename, multi-file and malformed patches. Exercise recall before edits and model-visible validation and correction afterwards. Keep Stop distinct from handoff and session end.
-- [ ] Prove trust, re-review and actual invocation after install in a new session. Test untrusted and missing hooks, explicit fallback checks, duplicate prevention, scoped cleanup and unchanged Claude behavior.
+- [x] Map native thread, parent and tool events to session state. Bound and deduplicate recall. Keep plan-change notices, context-budget guidance and unsaved-work detection, including ordinary edits to spec documents.
+- [x] Handle add, edit, delete, rename, multi-file and malformed patches. Exercise recall before edits and model-visible validation and correction afterwards. Keep Stop distinct from handoff and session end.
+- [x] Prove trust, re-review and actual invocation after install in a new session. Test untrusted and missing hooks, explicit fallback checks, duplicate prevention, scoped cleanup and unchanged Claude behavior.
+
+Verified locally in the [combined installed checks](../research/phase-2b/2026-12-11-installed-observation-and-feedback.md).

@@ -37,6 +37,7 @@ export interface StopDeps {
   exists(path: string): boolean;
   memoryFor(sessionId: string): SpokenMemory;
   specTool: string;
+  describe?: (trees: readonly TreeCheck[]) => string;
 }
 
 export interface UnsavedResponse {
@@ -46,25 +47,30 @@ export interface UnsavedResponse {
 
 // No age gate: a session's last reply is exactly when this must speak. It speaks once per set of unsaved paths;
 // a failed check is its own key, so a broken git blocks once, never every reply.
-export function unsavedResponse(facts: StopFacts, state: SpokenState, specTool: string): UnsavedResponse {
+export function unsavedResponse(facts: StopFacts, state: SpokenState, specTool: string, describe?: StopDeps["describe"]): UnsavedResponse {
   if (facts.stopHookActive) return {};
   const key = spokenKey(facts.trees);
   if (key === "") return state.key === undefined ? {} : { next: {} };
   if (key === state.key) return {};
-  return { output: message(facts.trees, specTool), next: { key } };
+  return { output: describe ? describe(facts.trees) : message(facts.trees, specTool), next: { key } };
 }
 
 // Runs after every reply in every session: nothing recorded (or a Stop already being answered) asks no git.
 export function unsavedWorkResponse(payload: unknown, deps: StopDeps): string | undefined {
+  const reason = unsavedWorkNotice(payload, deps);
+  return reason ? JSON.stringify({ decision: "block", reason }) : undefined;
+}
+
+export function unsavedWorkNotice(payload: unknown, deps: StopDeps): string | undefined {
   if (!isRecord(payload) || typeof payload.session_id !== "string" || payload.stop_hook_active === true) return undefined;
   const written = deps.written(payload.session_id);
   if (written.length === 0) return undefined;
 
   const memory = deps.memoryFor(payload.session_id);
   const facts: StopFacts = { stopHookActive: false, trees: checkTrees(written, deps) };
-  const { output, next } = unsavedResponse(facts, memory.read(), deps.specTool);
+  const { output, next } = unsavedResponse(facts, memory.read(), deps.specTool, deps.describe);
   if (next) memory.write(next);
-  return output ? JSON.stringify({ decision: "block", reason: output }) : undefined;
+  return output;
 }
 
 // A root whose .git is gone (a removed lane tree) took its files with it: nothing left to save there.

@@ -242,6 +242,7 @@ export interface Board {
     duplicates: string[];
     prs?: string;
     sessions?: string;
+    observation?: string[];
     // This repo's sessions on no focus row; only when the FOCUS lane has rows.
     otherSessions?: FocusSession[];
   };

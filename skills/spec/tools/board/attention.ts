@@ -2,10 +2,13 @@ import { olderThanDays } from "../core/age";
 import { isOverdue, isoDay } from "../core/schedule";
 import type { SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { heldName, holderName, type HeldClaim } from "../claims/rules";
+import { heldName, type HeldClaim } from "../claims/rules";
+import { sessionKey } from "../runtime/identity";
+import { ownerOf } from "../workspaces/owner";
 import { sessionLabel } from "../sessions/label";
-import type { LiveSession } from "../sessions/live";
-import type { BoardInputs } from "./inputs";
+import type { BoardView } from "./observed";
+import { runtimeHolderName } from "./runtime-flight";
+import type { RuntimeBoardClaim } from "./runtime-claim-inputs";
 import type { AttentionRow, FlightNext, FlightRow } from "./model";
 import { deployWaits } from "./deploy-waits";
 import { cardRows } from "./card-rows";
@@ -18,7 +21,7 @@ import { rowKey, splitKey } from "./phase-keys";
 export const REMOTE_CLAIM_STALE_DAYS = 3;
 export const IDLE_CLAIM_DAYS = 2;
 
-export function needsYou(active: readonly SpecNode[], inputs: BoardInputs, now: Date, inFlight: readonly FlightRow[], parked: Iterable<ParkedPhase> = []): AttentionRow[] {
+export function needsYou(active: readonly SpecNode[], inputs: BoardView, now: Date, inFlight: readonly FlightRow[], parked: Iterable<ParkedPhase> = []): AttentionRow[] {
   const today = isoDay(now);
   const states = active.flatMap((node) => inputs.states.get(node.spec.name) ?? []);
   return [...mainAheadRows(inputs, now), ...questions(parked), ...cardRows(inputs), ...unopenedPrs(inFlight), ...closedFinalPrs([...inputs.nodes.values()], inputs.prDocs), ...prAttention(inFlight), ...closedClaims(inputs, inFlight), ...oldRemoteClaims(inputs, inFlight, now), ...idleClaims(inputs, inFlight, now), ...active.flatMap((node) => overdue(node, inputs.states.get(node.spec.name), today)), ...awaitingDeploy(states, inputs.nodes), ...unsavedWork(inputs, now), ...mergedTrees(inputs)];
@@ -59,48 +62,56 @@ function prVerdictRow(row: FlightRow): AttentionRow | undefined {
   return kind ? { kind, ...where, pr: row.pr.number } : undefined;
 }
 
-function closedClaims(inputs: BoardInputs, inFlight: readonly FlightRow[]): AttentionRow[] {
+function holder(held: HeldClaim | RuntimeBoardClaim): string {
+  return "document" in held ? runtimeHolderName(held) : heldName(held);
+}
+
+function closedClaims(inputs: BoardView, inFlight: readonly FlightRow[]): AttentionRow[] {
   const shown = new Set(inFlight.map(rowKey));
   return inputs.claims
     .filter((held) => held.status === "closed" && shown.has(rowKey(held.claim)))
-    .map(({ claim }) => ({ kind: "claim", spec: claim.spec, phase: claim.phase, holder: holderName(claim) }));
+    .map((held) => ({ kind: "claim", spec: held.claim.spec, phase: held.claim.phase, holder: holder(held) }));
 }
 
 // No liveness across machines, so age is the only signal that a remote holder went silent.
-function oldRemoteClaims(inputs: BoardInputs, inFlight: readonly FlightRow[], now: Date): AttentionRow[] {
+function oldRemoteClaims(inputs: BoardView, inFlight: readonly FlightRow[], now: Date): AttentionRow[] {
   const shown = new Set(inFlight.map(rowKey));
   return inputs.claims
     .filter((held) => held.status === "remote" && shown.has(rowKey(held.claim)) && olderThanDays(new Date(held.claim.claimedAt), now, REMOTE_CLAIM_STALE_DAYS))
-    .map((held) => ({ kind: "remote-claim", spec: held.claim.spec, phase: held.claim.phase, holder: heldName(held), since: held.claim.claimedAt }));
+    .map((held) => ({ kind: "remote-claim", spec: held.claim.spec, phase: held.claim.phase, holder: holder(held), since: held.claim.claimedAt }));
 }
 
 // Idle, never stale: `isStale` means safe to take over, and a live session's claim is not that. A
 // `shell` session's turn is over; a `startedAt` time says nothing about when it went quiet.
-function idleClaims(inputs: BoardInputs, inFlight: readonly FlightRow[], now: Date): AttentionRow[] {
-  if (inputs.sessions === "local" || !inputs.sessions.ok) return [];
-  const idle = new Map(inputs.sessions.value.filter((session) => isIdleSince(session, now)).map((session) => [session.sessionId, session]));
+function idleClaims(inputs: BoardView, inFlight: readonly FlightRow[], now: Date): AttentionRow[] {
+  const observed = "snapshot" in inputs ? inputs.snapshot.sessions
+    : inputs.sessions !== "local" && inputs.sessions.ok ? inputs.sessions.value : [];
+  const idle = new Map<string, { session: string; since: string }>();
+  for (const session of observed) {
+    const qualified = "ref" in session;
+    if (session.status === "busy" || (qualified ? session.changedFrom : session.updatedFrom) !== "updatedAt") continue;
+    if (qualified && ownerOf(session.cwd, inputs.worktreePaths) === undefined) continue;
+    const since = qualified ? new Date(session.changedAt) : session.updatedAt;
+    if (!olderThanDays(since, now, IDLE_CLAIM_DAYS)) continue;
+    const key = qualified ? sessionKey(session.ref) : session.sessionId;
+    const label = sessionLabel(session.name, qualified ? session.ref.id : session.sessionId);
+    idle.set(key, { session: label, since: since.toISOString() });
+  }
   const shown = new Set(inFlight.map(rowKey));
-  const held = inputs.claims.filter((claim) => claim.status === "live" && shown.has(rowKey(claim.claim)) && idle.has(claim.claim.sessionId));
-  return groupBySessionAndSpec(held, idle);
-}
-
-function isIdleSince(session: LiveSession, now: Date): boolean {
-  return session.status !== "busy" && session.updatedFrom === "updatedAt" && olderThanDays(session.updatedAt, now, IDLE_CLAIM_DAYS);
-}
-
-function groupBySessionAndSpec(held: readonly HeldClaim[], sessions: ReadonlyMap<string, LiveSession>): AttentionRow[] {
   const rows = new Map<string, Extract<AttentionRow, { kind: "idle-claim" }>>();
-  for (const { claim } of held) {
-    const session = sessions.get(claim.sessionId);
+  for (const { claim, status } of inputs.claims) {
+    if (status !== "live" || !shown.has(rowKey(claim))) continue;
+    const id = "ref" in claim ? sessionKey(claim.ref) : claim.sessionId;
+    const session = idle.get(id);
     if (!session) continue;
-    const key = `${claim.sessionId}\0${claim.spec}`;
-    const row = rows.get(key) ?? { kind: "idle-claim", spec: claim.spec, phases: [], session: sessionLabel(session.name, session.sessionId), since: session.updatedAt.toISOString() };
+    const key = `${id}\0${claim.spec}`;
+    const row = rows.get(key) ?? { kind: "idle-claim", spec: claim.spec, phases: [], ...session };
     rows.set(key, { ...row, phases: [...row.phases, claim.phase] });
   }
   return [...rows.values()];
 }
 
-function mergedTrees(inputs: BoardInputs): AttentionRow[] {
+function mergedTrees(inputs: BoardView): AttentionRow[] {
   return inputs.counts.merged > 0 ? [{ kind: "prune", trees: inputs.counts.merged }] : [];
 }
 

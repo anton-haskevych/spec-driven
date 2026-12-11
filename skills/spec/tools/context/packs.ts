@@ -170,7 +170,7 @@ function projectLessonsBlock(lessons: readonly Lesson[], phaseEntry: string, wor
   if (matching.length === 0) return "### Project lessons for this phase's files (docs/specs/_ledger)\n(none match the files this phase names)";
   const shown = withinBudget(matching.map(pointToLesson), PROJECT_LESSONS_LIMIT);
   const recall = workflow
-    ? "run `lessons recall <file…>` through the verified entry before edits; native recall hooks are pending"
+    ? "run `lessons recall <file…>` through the verified entry before edits, including when native feedback is unavailable"
     : "the edit hook shows its rule before you change a matching file";
   const hiddenNote = shown.length < matching.length
     ? `\n${matching.length - shown.length} more lessons match; ${workflow ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`

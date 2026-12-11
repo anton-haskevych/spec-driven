@@ -31,6 +31,7 @@ import { coverLines, coveringCards } from "../cards/cover";
 import type { Env } from "../core/env";
 import { sessionLine, sessionsOnSpec } from "../sessions/list";
 import { claudeSessionRef } from "../sessions/session-doc";
+import type { SessionRef } from "../runtime/sessions";
 import { recordViewOf } from "../record/read";
 import { pilotSteps, type LocalPilot } from "../runtime/workflow-capabilities";
 
@@ -122,13 +123,15 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   return block([steps, guidance, body].join("\n\n"));
 }
 
-function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps: ContextDeps): string {
+type BoardLineDeps = Pick<ContextDeps, "workflow" | "env" | "memory" | "now"> & { observer?: SessionRef };
+
+export function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps: BoardLineDeps): string {
   const { memory } = deps;
   const joined = plans.joined(spec.name);
   const lines = [
     boardLine(plans.record, joined, plans.pending),
     joined && memory ? noticePlanChange(memory, spec.name, planShapeOf(joined)) : undefined,
-    joined ? treeAheadLine(joined, diskReader(spec.dir), !!deps.workflow) : undefined,
+    joined ? treeAheadLine(joined, diskReader(spec.dir), !!deps.workflow || !!deps.observer) : undefined,
     ...cardLinesFor(plans, spec.name),
     ...sessionLinesFor(plans, spec.name, deps),
   ].filter((line) => line !== undefined);
@@ -142,11 +145,11 @@ function cardLinesFor(plans: PlanSource, spec: string): string[] {
 }
 
 // Who else is on this spec, from the sessions' own documents: a review or prep takes no claim.
-function sessionLinesFor(plans: PlanSource, spec: string, deps: ContextDeps): string[] {
+function sessionLinesFor(plans: PlanSource, spec: string, deps: BoardLineDeps): string[] {
   const view = recordViewOf(plans.record);
   if (!view) return [];
   const now = deps.now?.() ?? new Date();
-  const own = deps.env ? claudeSessionRef(deps.env) : undefined;
+  const own = deps.observer ?? (deps.env ? claudeSessionRef(deps.env) : undefined);
   const planVersion = plans.joined(spec)?.spec.planVersion;
   return sessionsOnSpec(view, spec, own, now).map((doc) => sessionLine(doc, now, planVersion));
 }

@@ -8,7 +8,13 @@ import type { CodexSource } from "../runtime/sessions";
 import { run } from "../spec";
 import { createContextFixture } from "./context-fixture";
 import { claim, liveSession } from "./factories";
-import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { isolatedRunner, isolatedAsyncRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { runCodexObservation, type CodexObservationDeps } from "../runtime/codex/observe";
+import { fixtureObserver, nativeThread } from "./codex-fixture";
+import { board } from "./board-factories";
+import { cannedGh } from "./stub-runner";
+import { gitAt } from "../core/git";
+import { pushClaim } from "../claims/remote";
 
 const claude = { runtime: "claude", key: "fixture-home" } as const;
 const codex = { runtime: "codex", key: "fixture-daemon" } as const;
@@ -49,6 +55,91 @@ function writeClaim(phase: string, source: CodexSource = codex, id = "other", wo
   writeFileSync(join(claimsDir, `checkout#${phase}.json`), text);
   return text;
 }
+
+function observer() {
+  const cwd = realpathSync(repo.dir);
+  const methods: string[] = [];
+  const commands: string[][] = [];
+  const deps: CodexObservationDeps = {
+    assets: { root: repo.root, version: "test", revision: "verified" },
+    env: { CODEX_THREAD_ID: "same", CLAUDE_CONFIG_DIR: join(repo.root, "missing-claude") },
+    now: () => "2026-12-11T12:00:00Z",
+    runner: { run(argv, options) { commands.push([...argv]); return isolatedRunner.run(argv, options); } },
+    asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]),
+    observe: fixtureObserver({ same: nativeThread("same", cwd), another: nativeThread("another", cwd) }, methods),
+  };
+  const observe = (...command: string[]) => runCodexObservation({ cwd, revision: "verified", command }, deps);
+  return { cwd, methods, commands, deps, observe };
+}
+
+test("native observation refuses unsupported actions, invalid sources and stale releases before dispatch", async () => {
+  const { cwd, methods, commands, deps, observe } = observer();
+  for (const args of [["claim", "take"], ["context", "execute", "checkout"], ["board", "--push"], ["update", "checkout", "2"]]) {
+    expect((await observe(...args)).ok).toBe(false);
+  }
+  expect((await runCodexObservation({ cwd, command: ["list"], revision: "old" }, deps)).ok).toBe(false);
+  deps.env = { CODEX_THREAD_ID: "same", CLAUDE_CODE_SESSION_ID: "same" };
+  expect((await observe("status", "checkout")).ok).toBe(false);
+  expect(commands).toEqual([]);
+  expect(methods).toEqual([]);
+  deps.env = { CODEX_THREAD_ID: "absent" };
+  expect((await observe("list", "--json")).ok).toBe(false);
+  expect(commands.every((args) => args.includes("rev-parse"))).toBe(true);
+});
+
+test("read-only named context keeps local and remote work visible without registration or mutation", async () => {
+  const { cwd, methods, commands, observe } = observer();
+  repo.commitAll("normal checkout");
+  repo.addWorktree("other", "feat/other");
+  const local = writeClaim("2", { runtime: "codex", key: "configured-local-daemon" }, "another", cwd);
+  const remote = pushClaim(gitAt(repo.dir, isolatedRunner), {
+    holder: { host: "desktop", user: "Taras" }, claim: claim({ spec: "checkout", phase: "3" }),
+  }, { kind: "absent" });
+  expect(remote.kind).toBe("pushed");
+  const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
+  const before = refs();
+  const result = await observe("context", "checkout", "phase", "2");
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.value).toContain('mode="context"');
+  expect(result.value).toContain("checkout#2 · live · Worker 2");
+  expect(result.value).toContain("checkout#3 · remote · Taras@desktop");
+  expect(result.value).toContain("claude sessions unavailable");
+  expect(result.value).not.toMatch(/Picked:|take-over|spec\.ts|run join/);
+  expect(methods.filter((m) => m === "thread/loaded/list")).toHaveLength(1);
+  expect(commands.filter((row) => row.includes("ls-remote"))).toHaveLength(1);
+  expect(commands.flat()).not.toContain("push");
+  expect(readFileSync(join(claimsDir, "checkout#2.json"), "utf8")).toBe(local);
+  expect(refs()).toBe(before);
+  expect(repo.git("status", "--porcelain")).toBe("");
+});
+
+test("a missing record cannot masquerade as a current file-backed plan", async () => {
+  const { observe } = observer();
+  repo.write("docs/specs/checkout/progress.md", "> On the board since 2026-12-11. This list is frozen; the board is the source.\n");
+  expect(await observe("status", "checkout", "--local")).toMatchObject({ ok: false, reason: expect.stringContaining("frozen") });
+  expect(await observe("list", "table", "--local")).toMatchObject({ ok: false, reason: expect.stringContaining("frozen") });
+});
+
+test("board requests pass one qualified snapshot to the shared renderer and return plain JSON", async () => {
+  const { methods, deps, observe } = observer();
+  repo.commitAll("normal checkout");
+  repo.git("push", "-q", "origin", "main");
+  let builds = 0;
+  deps.buildRuntimeBoard = (inputs, _now, _me, own, who) => {
+    builds++;
+    expect(inputs.states.has("checkout")).toBe(true);
+    expect(inputs.snapshot.coverage.map((c) => c.state)).toEqual(["complete", "unavailable"]);
+    expect(inputs.remoteDocuments).toEqual([]);
+    expect(own?.id).toBe("same");
+    expect(who).toBe("me");
+    return board();
+  };
+  const response = await observe("board", "--who", "me", "--json");
+  if (!response.ok) throw new Error(response.reason);
+  expect(JSON.parse(response.value).board.version).toBe(board().version);
+  expect(builds).toBe(1);
+  expect(methods.filter((m) => m === "thread/loaded/list")).toHaveLength(1);
+});
 
 test("the configured dispatcher uses disk claims and one source snapshot to skip held phases", async () => {
   writeFileSync(join(claimsDir, "checkout#2.json"), JSON.stringify(claim({ spec: "checkout", phase: "2", sessionId: "same" })));

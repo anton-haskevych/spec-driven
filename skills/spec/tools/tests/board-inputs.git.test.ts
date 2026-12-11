@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadBoard, loadBoardInputs, repoName, type BoardRunners } from "../board/load";
+import { loadBoard, loadBoardInputs, loadObservedBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
 import { pushClaim } from "../claims/remote";
 import { gitAt } from "../core/git";
 import { renderBoard } from "../board/render";
 import { NOW } from "./board-factories";
-import type { RunOptions } from "../core/run";
+import type { Runner, RunOptions } from "../core/run";
 import { anonymousRunner, isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { cannedGh } from "./stub-runner";
 import { createTree } from "./tree";
@@ -16,6 +16,8 @@ import type { PrDoc } from "../plan/docs/pr-doc";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { RECORD_REF } from "../record/layout";
+import { listOutbox, outboxDir, queueIntent } from "../record/outbox";
+import { FIELD_COMMAND, type FieldIntent } from "../plan/ops/field";
 import { prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 
 const runners: BoardRunners = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, claudeHome: "/no/claude/home" };
@@ -205,7 +207,27 @@ describe("loadBoard with worktrees (real git)", () => {
 });
 
 describe("board load on a joined spec (real git)", () => {
-  test("a PR merged on github.com moves its document and shows merged", async () => {
+  const observe = async (dir: string, asyncRunner: BoardRunners["asyncRunner"]) => {
+    let recordFetches = 0;
+    const runner: Runner = {
+      run(argv, options) {
+        if (argv.includes("fetch") && argv.some((arg) => arg.includes(RECORD_REF))) recordFetches++;
+        if (argv.includes("commit-tree") || argv.includes("push")) throw new Error(`unexpected board mutation: ${argv.join(" ")}`);
+        return isolatedRunner.run(argv, options);
+      },
+    };
+    const result = await loadObservedBoardInputs(dir, { local: false }, { ...runners, runner, asyncRunner }, NOW);
+    if (!result.ok) throw new Error(result.reason);
+    expect(recordFetches).toBe(1);
+    const runtime = await loadRuntimeBoardInputs(dir, { local: false }, { runner, asyncRunner, readers: [] }, NOW);
+    if (!runtime.ok) throw new Error(runtime.reason);
+    expect(recordFetches).toBe(2);
+    expect(runtime.value.prDocs).toEqual(result.value.prDocs);
+    expect(runtime.value.prLinks).toEqual(result.value.prLinks);
+    return runtime.value;
+  };
+
+  test("a merged PR appears immediately, but only a managed load records it", async () => {
     const repo = joinedRepo("spec-board-pr-sync-");
     const port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
     if (!port) throw new Error("no origin");
@@ -217,11 +239,38 @@ describe("board load on a joined spec (real git)", () => {
       [["gh", "pr", "list", "--state", "all"], { stdout: JSON.stringify([merged]) }],
     ]);
     try {
+      const expected: PrDoc = { group: "default", branch: "feat/alpha", state: "merged", number: 50, headRefOid: "abc123", mergedSha: "fff999", mergedAt: "2026-11-12" };
+      const recordTip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
+      const tip = recordTip();
+      const outbox = outboxDir(join(repo.dir, ".git"));
+      const intent: FieldIntent = { spec: "alpha", key: "owner", value: "Anton" };
+      queueIntent(outbox, { session: "pending", command: FIELD_COMMAND, args: intent }, NOW);
+      const queued = listOutbox(outbox);
+      const observed = await observe(repo.dir, asyncRunner);
+      expect(observed.prDocs.get("alpha")).toEqual([expected]);
+      expect(observed.prLinks.get("alpha")).toEqual([50]);
+      expect(observed.plans.prs("alpha")?.[0]?.state).toBe("not-opened");
+      expect(observed.plans.pending).toBe(1);
+      expect(observed.plans.fields("alpha")?.owner).toBe("Anton");
+      expect(listOutbox(outbox)).toEqual(queued);
+      expect(recordTip()).toBe(tip);
+
       const inputs = await loadBoardInputs(repo.dir, { local: false }, { ...runners, asyncRunner });
       if (!inputs.ok) throw new Error(inputs.reason);
-      const expected: PrDoc = { group: "default", branch: "feat/alpha", state: "merged", number: 50, headRefOid: "abc123", mergedSha: "fff999", mergedAt: "2026-11-12" };
       expect(inputs.value.prDocs.get("alpha")).toEqual([expected]);
       expect(JSON.parse(repo.git("--git-dir", repo.origin, "show", `${RECORD_REF}:${prDocPath("alpha", "default")}`))).toEqual(expected);
+      const managedTip = recordTip();
+      expect(managedTip).not.toBe(tip);
+
+      repo.git("remote", "set-url", "origin", join(repo.root, "unreachable.git"));
+      const unavailable = cannedGh(isolatedAsyncRunner, [[["gh"], { code: 1, stderr: "offline" }]]);
+      const cached = await observe(repo.dir, unavailable);
+      expect(cached.prs).toEqual({ ok: false, reason: "offline" });
+      expect(cached.plans.record).toMatchObject({ kind: "read", live: false });
+      expect(cached.prDocs.get("alpha")).toEqual([expected]);
+      expect(cached.plans.fields("alpha")?.owner).toBe("Anton");
+      expect(listOutbox(outbox)).toEqual(queued);
+      expect(recordTip()).toBe(managedTip);
     } finally {
       repo.cleanup();
     }

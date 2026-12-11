@@ -12,6 +12,7 @@ export interface CandidateAssets {
 
 const REQUIRED = [
   ...ALIASES.keys(),
+  "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec/tools/hooks/codex-scope.ts", "skills/spec/tools/hooks/codex-patch.ts",
   "skills/spec/principles.md", "skills/phase-preflight/SKILL.md", "skills/persona-council/SKILL.md", "skills/persona-council/references/code.md",
   ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "scripts/version.py",
   "skills/spec/SKILL.md", "skills/spec/native-entry.md", "skills/spec/installed-local-cycle.md", "skills/spec/capabilities.md", "skills/spec/taxonomy.md",
@@ -25,7 +26,8 @@ export function inspectCandidate(path: string): Result<CandidateAssets> {
   try {
     const root = realpathSync(path);
     const manifest: unknown = JSON.parse(readFileSync(join(root, ".codex-plugin/plugin.json"), "utf8"));
-    if (!isRecord(manifest) || manifest.name !== "spec-driven" || manifest.skills !== "./skills/" || typeof manifest.version !== "string" || !manifest.version) {
+    if (!isRecord(manifest) || manifest.name !== "spec-driven" || manifest.skills !== "./skills/"
+      || manifest.hooks !== "./codex-hooks/hooks.json" || typeof manifest.version !== "string" || !manifest.version) {
       return { ok: false, reason: "invalid native candidate manifest" };
     }
     const plugin: unknown = JSON.parse(readFileSync(join(root, ".claude-plugin/plugin.json"), "utf8"));

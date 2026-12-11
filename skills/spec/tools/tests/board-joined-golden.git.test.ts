@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { boardCommand, type BoardDeps } from "../commands/board";
@@ -11,6 +11,15 @@ import { gitRecordPort } from "../record/ref";
 import { NOW } from "./board-factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDoc, specDoc, task } from "./record-factories";
+import { loadRuntimeBoardInputs, type RuntimeBoardRunners } from "../board/load";
+import { buildRuntimeBoard } from "../board/runtime-board";
+import { attributeRuntimeSessions } from "../board/runtime-attribution";
+import { phaseActivity } from "../board/activity";
+import { runtimeFlightRows } from "../board/runtime-flight";
+import { attachRuntimePrs } from "../board/runtime-prs";
+import { claimDocument, claudeSource, codexSource, runtimeSession } from "./runtime-claim-factories";
+import { cannedGh } from "./stub-runner";
+import { claimRef } from "../claims/remote-payload";
 
 const STUB = "> On the board since 2026-11-11. This list is frozen; the board is the source.\n";
 
@@ -62,6 +71,103 @@ describe("the board with a joined spec beside a file spec (real git)", () => {
   afterAll(() => {
     repo.cleanup();
     rmSync(claudeHome, { recursive: true, force: true });
+  });
+
+  function observation() {
+    const reads = { worktrees: 0, source: 0, partial: 0, remote: 0 };
+    const session = runtimeSession(undefined, { cwd: filesTree });
+    const runners: RuntimeBoardRunners = {
+      runner: { run(argv, options) {
+        if (argv.includes("worktree")) reads.worktrees++;
+        if (argv.includes("push") || argv.includes("commit-tree") || argv.includes("ps") || argv.some(arg => arg.includes("spec-claims-remote")))
+          throw new Error(`unexpected mutation or legacy read: ${argv.join(" ")}`);
+        return isolatedRunner.run(argv, options);
+      } },
+      asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]),
+      readers: [
+        { source: codexSource, read: async () => {
+          reads.source++;
+          return { sessions: [session], coverage: [{ source: codexSource, state: "complete" }] };
+        } },
+        { source: claudeSource, read: async () => { reads.partial++; throw new Error("unavailable"); } },
+      ],
+      remote: { holder: { user: "Anton", host: "laptop" }, legacySource: () => undefined, read: async () => {
+        reads.remote++;
+        const doc = claimDocument({ spec: "joined", phase: "2", workspace: "/desktop" });
+        const record = { ...doc.record, holder: { user: "Anton", host: "desktop" } };
+        return { ok: true, value: { remote: "origin", listing: [claimRef("joined", "2"), "a".repeat(40), JSON.stringify(record), ""].join("\0") } };
+      } },
+    };
+    return { runners, reads, session };
+  }
+
+  test("one observation keeps qualified sessions and displaced claims alongside file and joined activity", async () => {
+    const { runners, reads, session } = observation();
+    const dir = join(repo.dir, ".git", "spec-board", "claims");
+    mkdirSync(dir, { recursive: true });
+    const store = (spec: string, phase: string, workspace: string) => {
+      const bytes = JSON.stringify(claimDocument({ spec, phase, workspace }).record);
+      const path = join(dir, `${spec}#${phase}.json`);
+      writeFileSync(path, bytes);
+      return { path, bytes };
+    };
+    const files = [store("files", "1", filesTree), store("joined", "2", joinedTree)];
+    try {
+      const loaded = await loadRuntimeBoardInputs(repo.dir, { local: false }, runners, NOW);
+      if (!loaded.ok) throw new Error(loaded.reason);
+      const inputs = loaded.value;
+      expect(inputs.baseStates).toBe(inputs.states);
+      expect(inputs.plans.isJoined("joined")).toBe(true);
+      expect(inputs.plans.isJoined("files")).toBe(false);
+      expect(inputs.joinedActivity.get("joined#2")?.wipIn).toEqual([joinedTree]);
+      expect(inputs.workspaces.find(({ path }) => path === filesTree)?.states.has("files")).toBe(true);
+      expect(inputs.documents).toHaveLength(2);
+      expect(inputs.remoteDocuments?.[0]?.document.record.extension).toEqual({ preserve: true });
+      expect(inputs.claimsByPhase.get("joined#2")?.status).toBe("remote");
+      expect(inputs.claimsByPhase.get("files#1")?.status).toBe("live");
+      expect(inputs.claimedWorktreePaths).toEqual(new Set([filesTree]));
+      expect(inputs.snapshot.coverage.map(({ state }) => state)).toEqual(["complete", "unavailable"]);
+      const attributed = attributeRuntimeSessions(inputs, new Set(["files", "joined"]));
+      expect(attributed.bySpec.get("files")?.[0]).toBe(session);
+      const activity = phaseActivity(inputs.states, inputs.workspaces, inputs.joinedActivity);
+      const flights = attachRuntimePrs(runtimeFlightRows(activity, { ...inputs, attribution: attributed }), inputs);
+      const local = flights.find(({ row }) => row.spec === "files" && row.phase === "1");
+      const remote = flights.find(({ row }) => row.spec === "joined" && row.phase === "2");
+      expect(local?.session).toEqual({ kind: "observed", observation: session });
+      expect(remote?.row.workspace).toBe(joinedTree);
+      expect(remote?.session).toEqual({ kind: "remote" });
+      expect(remote?.claim?.document).toBe(inputs.remoteDocuments?.[0]?.document);
+      const board = buildRuntimeBoard(inputs, NOW, "Anton", session.ref, "me");
+      expect(board.lanes.inFlight.map((row) => [row.spec, row.phase, row.session?.status])).toEqual([
+        ["files", "1", session.status], ["joined", "2", "remote"],
+      ]);
+      expect(board.lanes.blocked.map((row) => [row.spec, row.phase])).toEqual([["files", "2"], ["joined", "3"]]);
+      expect(board.people?.[0]?.sessions?.[0]?.spec).toBe("files");
+      expect(board.footer.sessions).toContain(claudeSource.key);
+      expect(JSON.stringify(board)).not.toContain("extension");
+      expect(reads).toEqual({ worktrees: 1, source: 1, partial: 1, remote: 1 });
+      for (const { path, bytes } of files) expect(readFileSync(path, "utf8")).toBe(bytes);
+    } finally {
+      for (const { path } of files) rmSync(path);
+    }
+  });
+
+  test("local observations skip remote, PR and native session reads", async () => {
+    const { runners, reads } = observation();
+    const loaded = await loadRuntimeBoardInputs(repo.dir, { local: true }, runners, NOW);
+    if (!loaded.ok) throw new Error(loaded.reason);
+    expect(loaded.value.prs).toBe("local");
+    expect(loaded.value.snapshot).toEqual({ sessions: [], coverage: [] });
+    expect(loaded.value.remoteDocuments).toBeUndefined();
+    expect(reads).toEqual({ worktrees: 1, source: 0, partial: 0, remote: 0 });
+  });
+
+  test("a failed origin claim read cannot fall back to an empty or legacy claim list", async () => {
+    const { runners } = observation();
+    const remote = { holder: { user: "Anton", host: "laptop" }, legacySource: () => undefined,
+      read: async () => ({ ok: false as const, reason: "offline" }) };
+    const loaded = await loadRuntimeBoardInputs(repo.dir, { local: false }, { ...runners, remote }, NOW);
+    expect(loaded).toEqual({ ok: false, reason: "offline" });
   });
 
   test("lanes read the joined spec from the record and ignore its trees' frozen boxes", async () => {

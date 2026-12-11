@@ -20,7 +20,7 @@ export function claimRef(spec: string, phase: string): string {
   return `${CLAIM_REFS}/${spec}/${phase}`;
 }
 
-export function remoteHolderName(remote: RemotePayload): string {
+export function remoteHolderName(remote: { holder: Holder; claim: { sessionName?: string } }): string {
   const who = `${remote.holder.user}@${remote.holder.host}`;
   return remote.claim.sessionName ? `${who} (${remote.claim.sessionName})` : who;
 }
@@ -32,11 +32,11 @@ export function encodeRemotePayload(claim: Claim, holder: Holder): string {
 export function decodeRemotePayload(text: string): RemotePayload | undefined {
   const data = parseJson(text.trim());
   const claim = claimFromRecord(data);
-  const holder = isRecord(data) && isRecord(data.holder) ? toHolder(data.holder) : undefined;
+  const holder = isRecord(data) && isRecord(data.holder) ? holderFromRecord(data.holder) : undefined;
   return claim && holder ? { claim, holder } : undefined;
 }
 
-function toHolder(data: Record<string, unknown>): Holder | undefined {
+export function holderFromRecord(data: Record<string, unknown>): Holder | undefined {
   const user = stringField(data, "user");
   const host = stringField(data, "host");
   return user && host ? { user, host } : undefined;

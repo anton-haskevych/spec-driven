@@ -20,20 +20,21 @@ const STALE_BASE: Record<Exclude<Board["base"]["mode"], "fetched">, string> = {
 };
 
 // `who`: the board's FOCUS rows were filtered to this person; the lane shows even when none are left.
-export function renderBoard(board: Board, options: { lane?: Lane; who?: string } = {}): string {
+export function renderBoard(board: Board, options: { lane?: Lane; who?: string; readOnly?: boolean } = {}): string {
   const now = new Date(board.generatedAt);
   const sections: Record<Lane, string> = {
     focus: focusSection(board, now, options.who),
     flight: lane("IN FLIGHT", alignColumns(flightCells(board, now))),
-    ready: lane("READY   ★ = shares no files with anything in flight", capped(readyCells(board), READY_CAP, "ready", options.lane)),
+    ready: lane("READY   ★ = shares no files with anything in flight", capped(readyCells(board, options.readOnly), READY_CAP, "ready", options.lane)),
     blocked: lane("BLOCKED", capped(blockedCells(board), BLOCKED_CAP, "blocked", options.lane)),
-    you: lane("NEEDS YOU", alignColumns(board.lanes.needsYou.map((row) => attentionCells(row, now)))),
+    you: lane("NEEDS YOU", alignColumns(board.lanes.needsYou.map((row) => attentionCells(row, now, options.readOnly)))),
   };
   const shown = LANES.filter((name) => name !== "focus" || board.lanes.focus.length > 0 || options.who !== undefined);
   const body = options.lane ? [sections[options.lane]] : [...shown.map((name) => sections[name]), footer(board)];
   const unknown = board.who?.unknown ? ["Can't tell who you are (no git user.name): showing everyone's work, owners marked."] : [];
   const people = options.lane ? [] : (board.people ?? []).map((work) => personSection(work, now));
-  return [header(board, now), ...unknown, ...people, ...body].join("\n\n");
+  const warnings = [...(board.footer.observation ?? []), ...(options.readOnly && options.lane ? sourceWarnings(board) : [])];
+  return [header(board, now), ...warnings, ...unknown, ...people, ...body].join("\n\n");
 }
 
 function header(board: Board, now: Date): string {
@@ -61,11 +62,11 @@ function flightNext(row: FlightRow, board: Board): string {
   return `ticked in ${names.length} worktrees: ${names.join(", ")}`;
 }
 
-function readyCells(board: Board): string[][] {
+function readyCells(board: Board, readOnly = false): string[][] {
   return board.lanes.ready.map((row, index) => [
     `${index + 1} ${row.safe ? "★" : " "}`,
     rowName(row),
-    NEXT_COMMAND[row.next],
+    readOnly ? row.next : NEXT_COMMAND[row.next],
     row.priority ?? "",
     row.overdue ? "⚠ overdue" : row.due ? monthDay(row.due) : "",
     readyNote(row, board),
@@ -94,40 +95,43 @@ function blockedCells(board: Board): string[][] {
   return board.lanes.blocked.map((row) => [rowName(row), row.reasons.join("; ")]);
 }
 
-export function attentionCells(row: AttentionRow, now: Date): string[] {
+export function attentionCells(row: AttentionRow, now: Date, readOnly = false): string[] {
+  const advice = (step: string) => readOnly ? "" : ` → ${step}`;
   switch (row.kind) {
     case "question":
       return [`${rowName(row)} asks: ${row.question}`, row.recommend ? `I'd say ${row.recommend}` : "answer it"];
     case "merge":
-      return [`#${row.pr} checks pass → merge`, rowName(row)];
+      return [`#${row.pr} checks pass${advice("merge")}`, rowName(row)];
     case "open-pr":
-      return ["built, PR not opened → open it", `${row.spec}${row.prGroup ? ` PR ${row.prGroup}` : ""} · phases ${row.phases.join(", ")}`];
+      return [`built, PR not opened${advice("open it")}`, `${row.spec}${row.prGroup ? ` PR ${row.prGroup}` : ""} · phases ${row.phases.join(", ")}`];
     case "final-pr-closed":
-      return [`#${row.pr} final PR closed → reopen it or open a new one from feat/${row.spec}`, row.spec];
+      return [`#${row.pr} final PR closed${advice(`reopen it or open a new one from feat/${row.spec}`)}`, row.spec];
     case "fix":
-      return [`#${row.pr} ${row.failing} ${row.failing === 1 ? "check" : "checks"} failing → fix`, rowName(row)];
+      return [`#${row.pr} ${row.failing} ${row.failing === 1 ? "check" : "checks"} failing${advice("fix")}`, rowName(row)];
     case "pr-review":
       return [`#${row.pr} awaiting review → open the PR`, rowName(row)];
     case "pr-approved":
-      return [`#${row.pr} approved → merge`, rowName(row)];
+      return [`#${row.pr} approved${advice("merge")}`, rowName(row)];
     case "pr-changes":
-      return [`#${row.pr} changes requested → relaunch`, rowName(row)];
+      return [`#${row.pr} changes requested${advice("relaunch")}`, rowName(row)];
     case "overdue":
       return [`⚠ overdue (due ${monthDay(row.due)})`, rowName(row)];
     case "claim":
-      return ["claim by a closed session", `${rowName(row)} → resume or release`];
+      return ["claim by a closed session", `${rowName(row)}${readOnly ? ` · ${row.holder}` : advice("resume or release")}`];
     case "main-ahead":
+      if (readOnly) return [`${row.branch} has ${plural(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago${row.conflict ? " · conflicts with origin" : ""}`];
       return [`${row.branch} has ${plural(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago → ${row.conflict ? "origin changed the same lines: spec.ts resolve-docs" : "push them: spec.ts push"}, in the ${row.branch} checkout`];
     case "prune":
+      if (readOnly) return [`${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`];
       return [`prune ${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`, "the next handoff removes them (trees prune --auto)"];
     case "unsaved-work":
-      return [`${plural(row.ahead, "commit")} and ${plural(row.edited, "edited file")} not on origin`, `${row.tree} · ${row.who} on ${row.host}, last wrote ${ago(new Date(row.since), now)} ago → ${row.here ? "push it" : "ask them to push it"}`];
+      return [`${plural(row.ahead, "commit")} and ${plural(row.edited, "edited file")} not on origin`, `${row.tree} · ${row.who} on ${row.host}, last wrote ${ago(new Date(row.since), now)} ago${advice(row.here ? "push it" : "ask them to push it")}`];
     case "idle-claim":
-      return [`claim idle ${ago(new Date(row.since), now)}`, `${row.spec} · ${row.phases.join(", ")} → switch to ${row.session} or take it over`];
+      return [`claim idle ${ago(new Date(row.since), now)}`, `${row.spec} · ${row.phases.join(", ")}${readOnly ? ` · ${row.session}` : advice(`switch to ${row.session} or take it over`)}`];
     case "remote-claim":
-      return [`remote claim ${ago(new Date(row.since), now)} old`, `${rowName(row)} → ask ${row.holder} or take it over`];
+      return [`remote claim ${ago(new Date(row.since), now)} old`, `${rowName(row)}${readOnly ? ` · ${row.holder}` : advice(`ask ${row.holder} or take it over`)}`];
     case "deploy":
-      return ["not deployed → deploy", rowName(row), `needed by ${row.waiting.join(", ")}`];
+      return [`not deployed${advice("deploy")}`, rowName(row), `needed by ${row.waiting.join(", ")}`];
     case "card-close":
       return [`Card ${row.card} can close: ${row.covers.join(", ")} merged`, `${row.title} → say what the customer was told`];
     case "card-open":
@@ -146,7 +150,7 @@ function unrendered(row: never): never {
 }
 
 function footer(board: Board): string {
-  const { unknownBase, unreadable, paused, backlog, duplicates, prs, sessions } = board.footer;
+  const { unknownBase, unreadable, paused, backlog, duplicates } = board.footer;
   const counts = [
     [unknownBase, "unknown base"],
     [unreadable, "unreadable"],
@@ -156,7 +160,13 @@ function footer(board: Board): string {
   return [
     summary.join(" · "),
     ...(duplicates.length > 0 ? [`duplicate spec names: ${duplicates.join(", ")}`] : []),
+    ...sourceWarnings(board),
+  ].join("\n");
+}
+
+function sourceWarnings({ footer: { prs, sessions } }: Board): string[] {
+  return [
     ...(prs ? [`PRs unavailable: ${prs}`] : []),
     ...(sessions ? [`sessions unavailable: ${sessions}`] : []),
-  ].join("\n");
+  ];
 }

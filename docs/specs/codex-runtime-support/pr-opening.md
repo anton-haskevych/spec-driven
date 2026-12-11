@@ -28,6 +28,13 @@ Apply common checks and only the scenarios for the group being shipped. Record r
 - [x] Run focused tests and Claude regressions for every changed boundary, including ordinary chats, existing approvals and unsupported actions refusing before side effects.
 - [x] Run the group's installed scenario under the supported configuration. Retain revision, versions, outcome, limitations and cleanup. Use disposable projects and controlled remotes for mutation tests. Leave unavailable checks pending.
 
+### Groups G and K · [2.72.0 release checks](research/phase-2b/2026-12-11-release-2.72.0.md)
+
+- [x] gate: pre-pr
+- [x] Verify version agreement, frozen install, package inventory, specification and graph.
+- [x] Run focused and full checks, including existing Claude behavior and refusal paths.
+- [x] Compare installed board views, offline reads and changed PRs. Verify scoped hooks, review and fallback on disposable projects.
+
 ### Later groups
 
 Repeat all four checks above for each new candidate.
