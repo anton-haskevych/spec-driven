@@ -17,7 +17,8 @@ export function changedPlanParts(pathInSpec: string, before: string, after: stri
   return parts;
 }
 
-export function joinedEditProblem(spec: string, parts: readonly PlanPart[]): string {
+export function joinedEditProblem(spec: string, parts: readonly PlanPart[], readOnlyBoard = false): string {
+  if (readOnlyBoard) return `${spec} is read-only on the board. Undo the local change to ${parts.join(" and ")}.`;
   const verb = parts.length === 1 && parts[0] === "phase list" ? "lives" : "live";
   return `${spec} is on the board: its ${parts.join(" and ")} ${verb} in the record, so this edit changes nothing there. Undo it. Ticks go through \`spec.ts phase tick <spec> <phase> <task-id>\`; phase changes go through \`phase add\` / \`split\` / \`move\` / \`set\` / \`task\`.`;
 }
@@ -37,7 +38,8 @@ export function changedSpecFields(before: string, after: string): string[] {
   return MOVED_FIELDS.filter((key) => JSON.stringify(was[key]) !== JSON.stringify(now[key]));
 }
 
-export function movedFieldsProblem(spec: string, fields: readonly string[]): string {
+export function movedFieldsProblem(spec: string, fields: readonly string[], readOnlyBoard = false): string {
+  if (readOnlyBoard) return `${spec} is read-only on the board. Undo the local change to ${fields.join(" and ")}.`;
   const commands = MOVED_FIELDS.filter((key) => fields.includes(key)).map((key) => `\`${FIELD_COMMANDS[key](spec)}\``);
   return `${spec} is on the board: its ${fields.join(" and ")} ${fields.length === 1 ? "lives" : "live"} in the record, so this edit changes nothing there. Undo it, then run ${commands.join(" and ")}.`;
 }

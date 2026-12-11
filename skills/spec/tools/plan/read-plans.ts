@@ -1,5 +1,6 @@
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
+import type { LocalPilot } from "../runtime/workflow-capabilities";
 import type { Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
 import type { FieldsSource, MarksSource, ScheduleSource } from "../graph/nodes";
@@ -34,6 +35,7 @@ export const FILES_ONLY: PlanSource = planSourceOf({ kind: "none" });
 
 // What a plan read needs from its command: the runner, and the seams a test swaps for fakes.
 export interface PlanReadDeps extends Seamed {
+  workflow?: LocalPilot;
   runner: Runner;
 }
 
@@ -89,6 +91,7 @@ export function readPlansWith(git: Git, deps: Seamed, options: RecordReadOptions
 
 // A one-spec command in a checkout: it fetches when this checkout's settings turn the board on.
 export function readPlansAt(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
+  if (deps.workflow) return readLocalPlans(projectDir, deps, now);
   return readPlansWith(gitAt(projectDir, deps.runner), deps, { fetch: loadSettings(projectDir).board.record, now });
 }
 

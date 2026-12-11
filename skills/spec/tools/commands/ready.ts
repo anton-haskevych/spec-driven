@@ -2,7 +2,8 @@ import { parseArgs } from "node:util";
 import { findSpecs } from "../core/spec-folders";
 import { systemRunner, type Runner } from "../core/run";
 import { loadNodes } from "../graph/nodes";
-import { readPlansAt } from "../plan/read-plans";
+import type { LocalPilot } from "../runtime/workflow-capabilities";
+import { readPlansAt, type PlanReadDeps } from "../plan/read-plans";
 import { specLayout } from "../pr/groups";
 import { buildOrder, shipAloneSuggestions } from "../ready/build-order";
 import { readySet } from "../ready/ready-set";
@@ -25,17 +26,21 @@ export function parseReadyArgs(args: readonly string[]): ReadyRequest | string {
   }
 }
 
-export function readyCommand(projectDir: string, args: readonly string[]): string {
+export function readyCommand(projectDir: string, args: readonly string[], workflow?: LocalPilot, runner: Runner = systemRunner): string {
   const request = parseReadyArgs(args);
   if (typeof request === "string") return request;
-  return request.order ? orderReport(projectDir, request.spec) : readyReport(projectDir, request.spec);
+  return request.order ? orderReport(projectDir, request.spec, runner) : readyFor(projectDir, request.spec, { runner, workflow }, new Date());
 }
 
 export function readyReport(projectDir: string, specName: string | undefined, runner: Runner = systemRunner, now: Date = new Date()): string {
+  return readyFor(projectDir, specName, { runner }, now);
+}
+
+function readyFor(projectDir: string, specName: string | undefined, deps: PlanReadDeps, now: Date): string {
   if (!specName) return `usage: ${READY_USAGE}`;
   const [spec] = findSpecs(projectDir, specName);
   if (!spec) return `ready: no spec named ${specName}`;
-  const plans = readPlansAt(projectDir, { runner }, now);
+  const plans = readPlansAt(projectDir, deps, now);
   const state = plans.state(spec);
   return `${renderReadySet(readySet(state, loadNodes(projectDir, plans)))}\n\n${renderPrGroups(state)}`;
 }

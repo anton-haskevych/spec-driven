@@ -28,7 +28,7 @@ hooks:
 
 # /spec — Feature Spec (Resume, Update, Review, Handoff, or Create)
 
-**Native entry first:** In Codex, read [native-entry.md](native-entry.md) and complete its explicit bootstrap before routing or running any tool below. Do not execute the Claude interpolation blocks manually. All hosts observe [capabilities.md](capabilities.md); an entry refusal stops the mode. Claude's existing interpolation and full managed workflow remain unchanged.
+**Native entry first:** Only start a workflow for a spec request. In Codex, read [native-entry.md](native-entry.md) and complete its explicit bootstrap before routing or running any tool below. Use its selected request and pack. Skip the Claude interpolation, manual routing and no-Bun fallbacks below. All hosts observe [capabilities.md](capabilities.md); an entry refusal stops the mode. Claude's existing interpolation and full managed workflow remain unchanged.
 
 !`cat ${CLAUDE_SKILL_DIR}/taxonomy.md`
 

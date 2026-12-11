@@ -24,7 +24,7 @@ export function systemPhaseDeps(): PhaseDeps {
 
 export function phaseContext(projectDir: string, deps: PhaseDeps, workflow?: LocalPilot, overseerOf: OverseerOf = overseerNoticeFor(projectDir, deps)): PhaseContext {
   let plans: PlanSource | undefined;
-  const read = () => (plans ??= readPlansAt(projectDir, deps, deps.now()));
+  const read = () => (plans ??= readPlansAt(projectDir, { ...deps, workflow }, deps.now()));
   return {
     projectDir,
     deps,

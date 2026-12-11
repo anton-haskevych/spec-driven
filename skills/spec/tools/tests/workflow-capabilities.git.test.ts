@@ -6,7 +6,7 @@ import { phaseCommand } from "../commands/phase";
 import { isolatedRunner } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
 
-const pilot: LocalPilot = { kind: "local-pilot", spec: "checkout", phase: "2" };
+const pilot: LocalPilot = { kind: "local-pilot", mode: "execute", spec: "checkout", phase: "2" };
 
 test("pilot refuses unready command families and unknown commands before dispatch", async () => {
   for (const name of ["claim", "trees", "board", "list", "launch", "crew", "push", "publish-docs", "pr", "owner", "focus", "ship", "page", "__proto__", "new-command"]) {
@@ -32,7 +32,7 @@ test("pilot enables local validation and exact progress actions without outward 
     ["lessons", "add", "gotcha.md", "checkout"], ["phase", "tick", "checkout", "2", "#1"],
     ["phase", "park", "checkout", "2", "question"], ["phase", "unpark", "checkout", "2", "answer"],
   ]) expect(pilotCommandRefusal(argv, pilot)).toBeUndefined();
-  for (const argv of [["phase", "deployed", "checkout", "2", "--land"], ["phase", "add", "checkout"], ["phase", "tick", "checkout", "3", "#1"], ["lessons", "new-action"]]) {
+  for (const argv of [["phase", "deployed", "checkout", "2", "--land"], ["phase", "add", "checkout"], ["phase", "tick", "checkout", "3", "#1"], ["lessons", "new-action"], ["lessons", "add", "--summary", "checkout", "x.md", "other"]]) {
     expect(pilotCommandRefusal(argv, pilot)).toContain("local-pilot");
   }
 });
@@ -71,7 +71,7 @@ test("park advice follows declared workflow while Claude keeps its push instruct
 test("pilot: tick, park and unpark refuse on a joined spec and write nothing", async () => {
   const repo = joinedRepo("spec-pilot-joined-");
   try {
-    const alpha: LocalPilot = { kind: "local-pilot", spec: "alpha", phase: "2" };
+    const alpha: LocalPilot = { kind: "local-pilot", mode: "execute", spec: "alpha", phase: "2" };
     const deps = { runner: isolatedRunner, env: {}, now: () => new Date("2026-11-12T10:00:00Z") };
     for (const argv of [["tick", "alpha", "2", "2.3"], ["park", "alpha", "2", "question"], ["unpark", "alpha", "2", "answer"]]) {
       expect(pilotCommandRefusal(["phase", ...argv], alpha)).toBeUndefined();

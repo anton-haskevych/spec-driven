@@ -54,7 +54,7 @@ test("pilot lesson advice requires explicit entry recall and preserves Claude ho
   const withLesson = { ...input, lessons: [lesson] };
   expect(executePack(withLesson, phase, "chosen", references)).toContain("the edit hook shows its rule");
   for (const lessons of [[lesson], Array.from({ length: 50 }, (_, i) => ({ ...lesson, name: `lesson-${i}.md`, title: "Remember this ".repeat(20) }))]) {
-    const local = executePack({ ...withLesson, lessons, workflow: { kind: "local-pilot", spec: "one", phase: "2" } }, phase, "chosen", references);
+    const local = executePack({ ...withLesson, lessons, workflow: { kind: "local-pilot", mode: "execute", spec: "one", phase: "2" } }, phase, "chosen", references);
     expect(local).toContain("run `lessons recall <file…>` through the verified entry before edits");
     expect(local).not.toContain("the edit hook");
     expect(local).not.toContain("spec.ts lessons recall");

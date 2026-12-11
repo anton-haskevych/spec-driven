@@ -1,33 +1,25 @@
 ---
-needs: [3]
-pr: D
+needs: [3a]
+pr: S
 ---
 
-# Phase 3b — Managed workers, PR babysitting and overseer parity
+# Phase 3b — Own and recover background workers
 
-## Outcome
+**Goal:** Track exactly which worker, turn and child processes a controller owns.
 
-Codex runs the full unattended workflow: owned background workers and babysitters, overseer scheduling, attention, restart/reconciliation and safe close-out. Claude retains its successful crew behavior; deliberate safety improvements have focused regression evidence.
+**Outcome:** Recover a worker after a disconnect without starting a duplicate or stopping a later user session.
 
-## Files to touch
+**Files to touch:**
 
-runtime worker/control/evidence adapters; launch/background; sessions/agents/transcript; crew deps/run-state/overseer/launch/check/wait/tick and associated command bindings.
-
-## Deliverables
-
-- [ ] Implement native Codex worker creation and durable source-qualified owned handles with exact launched turn/generation, run/target/slot and candidate release; preserve Claude launch contracts and configured native permissions/models.
-- [ ] Migrate overseer, run-file and launched-entry identity/control routing to qualified references, preserving legacy Claude records and unknown sections; never infer a worker backend from the controller environment.
-- [ ] Route roster/wait/attention and bounded paginated owned-turn completion evidence through adapters; retain git/push/handoff/released-claim checks and never infer success from absent threads or disconnect.
-- [ ] Reserve stable run/target and numbered capacity atomically before placement/external launch using existing state primitives, invocation-unique locks and generation/CAS merges. Repeated or concurrent ticks cannot duplicate targets or exceed caps.
-- [ ] Reconcile starting/outcome-unknown/running workers across lost responses, disconnect and controller restart; unknown starts retain their reservation instead of being blindly retried.
-- [ ] Implement exact-owned-turn interrupt, yielded descendant cleanup and archive with acknowledged stopping/archive-pending/unknown states. Failed control retains ownership/slots; later unowned user continuation prevents automatic control.
-- [ ] Bind babysit and oversee-crew fully, including execute/babysit worker roles, auto/hold modes, parking, capacity/owner filters, stop/wait/check, continuation and authorized launch of next work.
-- [ ] Add shared Claude/Codex lifecycle, attention, race, restart, failed control and user-continuation fixtures plus controlled native acceptance drivers with guaranteed cleanup.
+- `tools/launch/background.ts`, `tools/runtime/{claude,codex}/`, `tools/crew/{deps,run-state,roster}.ts`, `tools/sessions/{agents,transcript}.ts`
+- Focused tests under `skills/spec/tools/tests/` and installed checks in [the release plan](../pr-opening.md).
 
 ## Implementation guidance
 
-All original worker protections remain required before enabling managed workers. They gate this capability, not interactive work or normal terminal launches. Capability checks precede placement/brief/launch side effects. No improvised detached runner, fabricated native IDs/PIDs, Claude fallback or global session control.
+Persist source, worker, exact turn or generation, target, slot, checkout and release. Preserve older Claude entries and unknown run sections. Control follows the saved handle. A missing thread, disconnected client or interrupt acknowledgement alone cannot release capacity.
 
-Reuse the existing crew scheduler and close-out policy. Type stop/archive outcomes explicitly; stronger failure handling is an intentional shared safety correction and requires Claude tests. Preserve all existing successful operations and approval/ship behavior.
+## Deliverables
 
-Native acceptance remains bounded to proved hosts/versions; no missing credential/runtime is counted as a pass. Running lifecycle/crew/babysit acceptance belongs in ../pr-opening.md.
+- [ ] Reserve one target and numbered slot atomically before placement or launch. Test simultaneous ticks, retries, lost responses, capacity limits and restart reconciliation without blind relaunch.
+- [ ] Implement creation, reconnect, roster, attention, approval and input handling, paginated evidence and verified completion for the owned turn. Preserve Git, publication, handoff and claim checks.
+- [ ] Test foreground and yielded child cleanup, exact-turn interruption, archive acknowledgement, failed control and later user continuation on a controlled native worker. Retain uncertain reservations and never control unrelated sessions.

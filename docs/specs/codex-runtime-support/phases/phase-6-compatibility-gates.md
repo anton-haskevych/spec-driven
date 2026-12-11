@@ -1,30 +1,25 @@
 ---
-needs: [2b, 4, 3, 3b]
-pr: E
+needs: [3c]
+pr: U
 ---
 
-# Phase 6 — Full parity closure and release enforcement
+# Phase 6 — Enforce continuing workflow parity
 
-## Outcome
+**Goal:** Make newly added features and packaging drift visible in CI.
 
-Every existing spec workflow feature works on Codex in the supported configuration, and Claude has no regressions. A repeatable harness and CI gates enforce the complete port as the plugin evolves.
+**Outcome:** Future plugin changes keep both tools usable. Release notes identify which environments actually passed.
 
-## Files to touch
+**Files to touch:**
 
-Existing feature-owned contract/native fixtures; tools/tests integration runners; .github/workflows/plugin-metadata.yml; existing packaging/version checks and supported-runtime documentation.
-
-## Deliverables
-
-- [ ] Consolidate the behavior/native acceptance drivers shipped with Phases 2, 2b, 4, 3 and 3b into a repeatable suite; do not rebuild them or postpone basic feature checks until this phase.
-- [ ] Close every remaining row in ../workflow-parity.md across public modes, all 21 command families and cross-mode behavior, with explicit Claude/Codex evidence.
-- [ ] Wire deterministic contracts, version/package drift and import-boundary checks into CI; keep absent native runtime/credentials explicitly pending rather than counting a skipped probe as parity.
-- [ ] Add the release evidence manifest: exact executed plugin revision/assets, CLI/API versions, supported environments, scenario results and native fixture cleanup.
-- [ ] Complete supported-configuration, native-install and fresh-session recovery documentation through existing commands. Include compatible migration/rollback limits; build no updater, clone/profile manager or retention subsystem.
+- `tools/tests/`, `.github/workflows/plugin-metadata.yml`, `scripts/version.py`, `README.md`, `workflow-parity.md`
+- Focused tests under `skills/spec/tools/tests/` and installed checks in [the release plan](../pr-opening.md).
 
 ## Implementation guidance
 
-All existing Claude features remain required on both runtimes. A restricted pilot, unsupported required operation or fixture-only native claim cannot close this spec. If native limitations prevent a required feature, report the exact gap and get an explicit product decision; do not silently trim parity or declare good-enough.
+Consolidate the real installed checks and deterministic tests shipped with each increment. Do not postpone basic acceptance here. Keep native cases explicitly pending when prerequisites are missing. A required feature cannot disappear by changing its label.
 
-Preserve existing historical fixtures and observed limitations. Actual legacy readers, mixed-source IDs, shared-workspace revalidation, worker target/slot races, lost control responses and later user continuation stay in their feature-owned suites and run here too. Headless evidence cannot stand in for unexercised terminal/UI behavior.
+## Deliverables
 
-Final real-host acceptance, rollout and publication remain in ../pr-opening.md. This phase implements repeatability/enforcement, not a standalone manual-QA phase.
+- [ ] Compare live mode, alias, command, agent and hook inventories with the parity matrix. Fail on unassigned additions. Enforce version agreement, package contents and adapter import boundaries.
+- [ ] Combine the feature suites and release evidence for both hosts. Include actual plugin hashes, runtime versions, supported configurations, native outcomes, recovery and cleanup. Exercise reinstalls, hook trust changes and fresh-session recovery.
+- [ ] Document supported setup, upgrade and rollback limits. Close every current parity row including cross-runtime handoff and unattended work. Preserve all existing Claude behavior and report any unproved scenario.

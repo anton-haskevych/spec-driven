@@ -3,12 +3,10 @@ import { cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "nod
 import { join } from "node:path";
 import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../runtime/codex/entry";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { probeCodex } from "../runtime/codex/probe";
-import type { ReadOnlyRpc } from "../runtime/codex/transport";
 import type { SessionRef } from "../runtime/sessions";
+import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { createContextFixture } from "./context-fixture";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { asyncStubRunner } from "./stub-runner";
 import { gitAt } from "../core/git";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { serializeDoc } from "../record/document";
@@ -23,10 +21,6 @@ let deps: CodexEntryDeps;
 let calls: string[];
 let threads: Record<string, ReturnType<typeof nativeThread>>;
 
-function nativeThread(id: string, parentThreadId?: string) {
-  return { thread: { id, cwd: request.cwd, updatedAt: 1794225600, status: { type: "idle" }, parentThreadId: parentThreadId ?? null } };
-}
-
 beforeEach(() => {
   legacy = repoWithOrigin("codex-entry-legacy-");
   pilot = repoWithOrigin("codex-entry-pilot-");
@@ -38,20 +32,9 @@ beforeEach(() => {
   request = { cwd: realpathSync(pilot.dir), legacyProjectDir: legacy.dir, revision: assets.value.revision,
     request: { mode: "execute", name: "checkout", hint: "2" } };
   calls = [];
-  threads = { "native-own": nativeThread("native-own") };
+  threads = { "native-own": nativeThread("native-own", request.cwd) };
   deps = { assets: assets.value, env: { CODEX_THREAD_ID: "native-own" }, runner: isolatedRunner, now: () => "2026-11-09T12:00:00Z",
-    observe: async (input) => {
-      const rpc: ReadOnlyRpc = { close() { calls.push("close"); }, async request(method, params) {
-        calls.push(method);
-        return { ok: true, value: method === "thread/loaded/list" ? { data: Object.keys(threads), nextCursor: null }
-          : threads[String(params.threadId)] };
-      } };
-      return probeCodex(input, { observedAt: "now", connect: async () => ({ ok: true, value: rpc }),
-        runner: asyncStubRunner([[ ["codex", "app-server", "daemon", "version"], { stdout: JSON.stringify({
-          status: "running", socketPath: "/fixture/daemon.sock", cliVersion: "0.167.0", appServerVersion: "0.167.0",
-        }) } ]]),
-      });
-    },
+    observe: fixtureObserver(threads, calls),
   };
 });
 afterEach(() => { legacy?.cleanup(); pilot?.cleanup(); });
@@ -62,11 +45,12 @@ function output(result: Awaited<ReturnType<typeof runCodexEntry>>): string {
 }
 
 test("native recon descendants remain loaded through bootstrap and recall", async () => {
-  threads.child = nativeThread("child", "native-own");
-  threads.grandchild = nativeThread("grandchild", "child");
+  threads.child = nativeThread("child", request.cwd, "native-own");
+  threads.grandchild = nativeThread("grandchild", request.cwd, "child");
   expect(output(await runCodexEntry(request, deps))).toContain("Workflow: local-pilot");
   expect(output(await runCodexEntry({ ...request, command: ["lessons", "recall", "code.ts"] }, deps))).toContain("Workflow: local-pilot");
-  threads.independent = nativeThread("independent");
+  threads.independent = nativeThread("independent", request.cwd);
+  threads.independent.thread.forkedFromId = "native-own";
   expect(await runCodexEntry(request, deps)).toMatchObject({ ok: false, reason: "another native session occupies the exclusive pilot checkout" });
 });
 
@@ -127,8 +111,10 @@ test("equal native IDs on another source or runtime are not excluded as self", a
 });
 
 test("native entry binds candidate bytes, actual ID/cwd and one scan to stored context", async () => {
+  pilot.write(".claude/taxonomy.md", "## area\n- `cart`");
   const text = output(await runCodexEntry(request, deps));
   expect(text).toContain("Workflow: local-pilot");
+  expect(text).toContain("## area\n- `cart`");
   expect(text).toContain(`Candidate: ${root}`);
   expect(text).toContain(request.revision);
   expect(text).toContain("native-own");
@@ -175,7 +161,7 @@ test("unknown phase/prep layouts refuse rather than falling back to a free phase
   expect(calls).toEqual([]);
 });
 
-test("a joined spec with a stub progress.md passes the layout check from the record", async () => {
+test("joined plans keep local context but refuse changes before dispatch", async () => {
   writeFileSync(join(pilot.dir, "docs/specs/checkout/progress.md"), "> On the board since 2026-11-11.\n");
   const port = gitRecordPort(gitAt(pilot.dir, isolatedRunner));
   if (!port) throw new Error("no origin");
@@ -186,7 +172,12 @@ test("a joined spec with a stub progress.md passes the layout check from the rec
   const commit = port.commit({ kind: "absent" }, Object.entries(docs).map(([path, doc]) => ({ path, text: serializeDoc(doc) })), "record: join checkout");
   if (!commit.ok) throw new Error(commit.reason);
   port.push(commit.value, { kind: "absent" });
-  expect(await runCodexEntry(request, deps)).not.toMatchObject({ ok: false, reason: expect.stringContaining("current spec layout") });
+  const before = pilot.git("--git-dir", pilot.origin, "rev-parse", "refs/spec-board/record");
+  expect(output(await runCodexEntry(request, deps))).toContain("Picked: Phase 2");
+  for (const command of [["phase", "tick", "checkout", "2", "#1"], ["phase", "note", "checkout", "2", "--clear"]]) {
+    expect(await runCodexEntry({ ...request, command }, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("board") });
+  }
+  expect(pilot.git("--git-dir", pilot.origin, "rev-parse", "refs/spec-board/record")).toBe(before);
 }, 30_000);
 
 test("native mismatch/unavailable coverage refuses and alternate-home is not enabled", async () => {
@@ -203,10 +194,14 @@ test("native mismatch/unavailable coverage refuses and alternate-home is not ena
 
 test("an observed discovery label cannot replace own cwd, complete coverage or exclusive use", async () => {
   const observe = deps.observe;
-  for (const kind of ["cwd", "coverage", "occupied"] as const) {
+  for (const kind of ["cwd", "coverage", "occupied", "duplicate", "wrong-source", "foreign-coverage"] as const) {
     deps.observe = async (input) => {
       const report = await observe(input);
       const own = report.snapshot.sessions[0]!;
+      const foreign = { ...input.source, key: "another-daemon" };
+      if (kind === "wrong-source") return { ...report, discovery: { ...report.discovery, source: foreign } };
+      if (kind === "foreign-coverage") return { ...report, snapshot: { ...report.snapshot, coverage: [{ source: foreign, state: "complete" }] } };
+      if (kind === "duplicate") return { ...report, snapshot: { ...report.snapshot, sessions: [own, own] } };
       return { ...report, snapshot: {
         sessions: kind === "occupied" ? [own, { ...own, ref: { ...own.ref, id: "other" } }] : [{ ...own, cwd: kind === "cwd" ? "/wrong" : own.cwd }],
         coverage: kind === "coverage" ? [{ source: input.source, state: "unavailable", reason: "fixture incomplete" }] : report.snapshot.coverage,
@@ -235,4 +230,18 @@ test("stored claims cannot bypass ownership refusal through explicit phase hints
     expect(await runCodexEntry({ ...request, command }, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("pilot requires no stored claims") });
   }
   expect(await Bun.file(join(pilot.dir, "docs/specs/checkout/phases/phase-2.md")).text()).toBe(phase);
+});
+
+test("a sibling arriving during a later scan stops the tick", async () => {
+  expect((await runCodexEntry(request, deps)).ok).toBe(true);
+  const observe = deps.observe;
+  deps.observe = async (input) => {
+    const report = await observe(input);
+    pilot.addWorktree("appeared", "feat/appeared");
+    return report;
+  };
+  const file = Bun.file(join(pilot.dir, "docs/specs/checkout/phases/phase-2.md"));
+  const before = await file.text();
+  expect((await runCodexEntry({ ...request, command: ["phase", "tick", "checkout", "2", "#1"] }, deps)).ok).toBe(false);
+  expect(await file.text()).toBe(before);
 });

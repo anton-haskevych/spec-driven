@@ -10,6 +10,7 @@ export interface ProbeRpc {
 export interface ConnectionOptions {
   url: string;
   bearerToken?: string;
+  expectedHome?: string;
   timeoutMs: number;
 }
 
@@ -29,6 +30,10 @@ export async function connectProbeRpc(options: ConnectionOptions & { experimenta
   if (!initialized.ok || !isRecord(initialized.value)) {
     client.close();
     return initialized.ok ? { ok: false, reason: "invalid Codex initialize response" } : initialized;
+  }
+  if (options.expectedHome && initialized.value.codexHome !== options.expectedHome) {
+    client.close();
+    return { ok: false, reason: "Codex initialization did not confirm the configured home" };
   }
   try { opened.value.send(JSON.stringify({ method: "initialized" })); }
   catch { client.close(); return { ok: false, reason: "Codex initialization connection lost" }; }

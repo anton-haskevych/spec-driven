@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
+import { projectGuidance } from "../context/project-guidance";
+import { renderStatusTable } from "../context/status-table";
 import { findSpecs, type SpecFolder } from "../core/spec-folders";
 import { diskReader } from "../core/spec-state";
 import { planShapeOf } from "../plan/plan-diff";
@@ -24,13 +26,13 @@ import { specsInFlight } from "../context/held-phases";
 import { defaultClaudeHome } from "../sessions/live";
 import { systemClaimsHere, type ClaimsHereReader } from "../context/claims-here";
 import { loadPackReferences } from "../context/references";
-import { selectExecutePhase } from "../context/select-phase";
+import { exactPhase, selectExecutePhase } from "../context/select-phase";
 import { coverLines, coveringCards } from "../cards/cover";
 import type { Env } from "../core/env";
 import { sessionLine, sessionsOnSpec } from "../sessions/list";
 import { claudeSessionRef } from "../sessions/session-doc";
 import { recordViewOf } from "../record/read";
-import type { LocalPilot } from "../runtime/workflow-capabilities";
+import { pilotSteps, type LocalPilot } from "../runtime/workflow-capabilities";
 
 const DOCTOR_LINES = 6;
 const PACK_MODES = new Set(["resume", "status", "execute", "route", "babysit"]);
@@ -69,6 +71,7 @@ export async function contextPack(
   deps: ContextDeps = systemContextDeps(),
 ): Promise<string> {
   if (!PACK_MODES.has(request.mode)) return "";
+  if (deps.workflow && request.name !== deps.workflow.spec) return "";
   if (request.name) return specPack(projectDir, request, { name: request.name }, deps);
   if (!INFERRING_MODES.has(request.mode)) return "";
 
@@ -96,7 +99,10 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const hasLedger = existsSync(join(state.spec.dir, "ledger", "INDEX.md"));
   if (!state.hasProgress || !hasLedger) return "";
 
-  const doctor = doctorReport(projectDir, name, deps.runner, plans).split("\n").slice(0, DOCTOR_LINES).join("\n");
+  const selected = deps.workflow && exactPhase(state.phases, deps.workflow.phase);
+  if (deps.workflow && !selected?.entry) return "";
+  if (deps.workflow && request.mode === "status") return packBlock(name, "status", undefined, renderStatusTable(state));
+  const doctor = doctorReport(projectDir, name, deps.runner, { plans, readOnlyBoard: !!deps.workflow }).split("\n").slice(0, DOCTOR_LINES).join("\n");
   const mode = request.mode === "route" ? "resume" : request.mode;
   const block = (body: string) => packBlock(state.spec.name, mode, inferredFrom, withBoardLines(plans, state.spec, body, deps));
   if (mode === "babysit") return block(babysitPack({ state, doctor, settings: settingsLine(projectDir), layout: specLayout(state, plans.joined(state.spec.name)?.spec.specBranch) }, request.hint));
@@ -104,13 +110,16 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const held = await deps.readHeld(projectDir);
   const relations = neighborhoodReport(nodes, state.spec.name, projectDir, specsInFlight(held, state.spec.name));
   const ready = readySet(state, nodes);
-  const playbooks = playbooksForSpec(projectDir, state.spec);
+  const playbooks = playbooksForSpec(projectDir, state.spec, selected?.playbook);
   const settings = settingsLine(projectDir);
   const stale = nodes.get(state.spec.name)?.meta.stale;
   const body = mode === "execute"
-    ? executeBody(projectDir, { state, doctor, relations, ready, held, playbooks, settings, stale, workflow: deps.workflow, lessons: loadProjectLessons(projectDir) }, request.hint)
-    : resumePack({ state, doctor, relations, ready, held, playbooks, settings, stale, lessons: [] });
-  return block(body);
+    ? executeBody(projectDir, { state, doctor, relations, ready, held, playbooks, settings, stale, workflow: deps.workflow, lessons: loadProjectLessons(projectDir) }, selected?.id ?? request.hint)
+    : resumePack({ state, doctor, relations, ready, held, playbooks, settings, stale, workflow: deps.workflow, lessons: [] });
+  if (!deps.workflow) return block(body);
+  const guidance = projectGuidance(relative(projectDir, state.spec.dir), (file) => existsSync(join(projectDir, file)));
+  const steps = plans.isJoined(name) ? "Joined plan is read-only. Stop before edits." : pilotSteps(deps.workflow);
+  return block([steps, guidance, body].join("\n\n"));
 }
 
 function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps: ContextDeps): string {
@@ -119,7 +128,7 @@ function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps:
   const lines = [
     boardLine(plans.record, joined, plans.pending),
     joined && memory ? noticePlanChange(memory, spec.name, planShapeOf(joined)) : undefined,
-    joined ? treeAheadLine(joined, diskReader(spec.dir)) : undefined,
+    joined ? treeAheadLine(joined, diskReader(spec.dir), !!deps.workflow) : undefined,
     ...cardLinesFor(plans, spec.name),
     ...sessionLinesFor(plans, spec.name, deps),
   ].filter((line) => line !== undefined);
@@ -152,7 +161,7 @@ function executeBody(projectDir: string, input: PackInput, hint: string | undefi
   const selected = selectExecutePhase(input, hint);
   if (!selected.ok) return selected.reason;
   const { phase, note } = selected.value;
-  const playbooks = phase.playbook ? playbooksForSpec(projectDir, input.state.spec, phase.playbook) : input.playbooks;
+  const playbooks = phase.playbook && !input.workflow ? playbooksForSpec(projectDir, input.state.spec, phase.playbook) : input.playbooks;
   const references = loadPackReferences(diskReader(input.state.spec.dir));
   return executePack({ ...input, playbooks }, phase, note, references);
 }

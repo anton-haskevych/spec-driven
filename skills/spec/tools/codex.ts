@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
 import { join } from "node:path";
-import { parseArgs } from "node:util";
-import { parseContextRequest } from "./context/request";
+import { parseInvocation } from "./runtime/codex/invocation";
 import { systemAsyncRunner, systemRunner } from "./core/run";
 import { findSpecs } from "./core/spec-folders";
 import { inspectCandidate } from "./runtime/codex/candidate";
@@ -10,24 +9,16 @@ import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
 
 async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({ args: Bun.argv.slice(2), allowPositionals: true, options: {
-    assets: { type: "boolean" }, request: { type: "string" }, revision: { type: "string" }, "legacy-project": { type: "string" },
-  } });
+  const args = Bun.argv.slice(2);
   const assets = inspectCandidate(join(import.meta.dir, "../../.."));
   if (!assets.ok) throw new Error(assets.reason);
-  if (values.assets && !values.request && positionals.length === 0) {
+  if (args.length === 1 && args[0] === "--assets") {
     console.log(JSON.stringify(assets.value));
     return;
   }
-  if (!values.request || !values.revision || !values["legacy-project"] || values.assets) {
-    throw new Error("native entry requires --request, --revision and --legacy-project; --assets identifies candidate content only");
-  }
   const cwd = process.cwd();
-  const result = await runCodexEntry({
-    request: parseContextRequest([values.request], (name) => findSpecs(cwd, name).length > 0),
-    cwd, legacyProjectDir: values["legacy-project"], revision: values.revision,
-    ...(positionals.length ? { command: positionals } : {}),
-  }, {
+  const invocation = parseInvocation(args, assets.value.root, (name) => findSpecs(cwd, name).length > 0);
+  const result = await runCodexEntry({ ...invocation, cwd }, {
     env: process.env, assets: assets.value, runner: systemRunner, now: () => new Date().toISOString(),
     observe: (request) => probeCodex(request, { runner: systemAsyncRunner, connect: connectReadOnly, observedAt: new Date().toISOString() }),
   });

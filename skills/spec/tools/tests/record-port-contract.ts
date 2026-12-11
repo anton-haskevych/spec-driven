@@ -52,6 +52,15 @@ export function recordPortContract(name: string, make: () => RecordPortHarness):
       expect(rival.ok && world.port.push(rival.value, { kind: "absent" })).toEqual({ kind: "refused" });
     });
 
+    test("identical commits cannot win a create or update lease twice", () => {
+      const first = landed(world.port, { kind: "absent" }, [{ path: PHASE, text: "{}\n" }]);
+      expect(world.port.push(first, { kind: "absent" })).toEqual({ kind: "refused" });
+      const lease = { kind: "at" as const, sha: first };
+      const second = landed(world.port, lease, [{ path: PHASE, text: '{"same":true}\n' }]);
+      expect(world.port.push(second, lease)).toEqual({ kind: "refused" });
+      expect(world.port.fetchTip()).toEqual({ kind: "at", sha: second });
+    });
+
     test("a lease on the tip lands, and deletes remove paths", () => {
       const first = landed(world.port, { kind: "absent" }, [{ path: PHASE, text: "{}\n" }]);
       const second = landed(world.port, { kind: "at", sha: first }, [{ path: PHASE, text: undefined }, { path: "y.json", text: "{}\n" }]);

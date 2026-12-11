@@ -20,13 +20,14 @@ import { recordViewOf } from "../record/read";
 
 export const DOCTOR_USAGE = "doctor [<spec-name>] | doctor <spec-name> --file <path-relative-to-spec>";
 
-export function doctorCommand(projectDir: string, args: readonly string[], runner: Runner = systemRunner): string {
-  if (args.length <= 1) return doctorReport(projectDir, args[0], runner);
-  if (args.length === 3 && args[0] && args[1] === "--file" && args[2]) return doctorFileReport(projectDir, args[0], args[2], runner);
+export function doctorCommand(projectDir: string, args: readonly string[], runner: Runner = systemRunner, readOnlyBoard = false): string {
+  if (args.length <= 1) return doctorReport(projectDir, args[0], runner, { readOnlyBoard });
+  if (args.length === 3 && args[0] && args[1] === "--file" && args[2]) return doctorFileReport(projectDir, args[0], args[2], { runner, readOnlyBoard });
   return `usage: ${DOCTOR_USAGE}`;
 }
 
-export function doctorReport(projectDir: string, specName?: string, runner: Runner = systemRunner, plans: PlanSource = readLocalPlans(projectDir, { runner }, new Date())): string {
+export function doctorReport(projectDir: string, specName?: string, runner: Runner = systemRunner, options: { plans?: PlanSource; readOnlyBoard?: boolean } = {}): string {
+  const plans = options.plans ?? readLocalPlans(projectDir, { runner }, new Date());
   const specs = specName ? findSpecs(projectDir, specName) : listSpecs(projectDir);
   if (specName && specs.length === 0) {
     return `doctor: no spec named ${specName} under docs/specs/ or */docs/specs/`;
@@ -36,7 +37,7 @@ export function doctorReport(projectDir: string, specName?: string, runner: Runn
   const nodes = loadNodes(projectDir, plans);
   const gates = loadGates(projectDir);
   const playbooks = new Set(loadPlaybooks(projectDir).map((playbook) => playbook.name));
-  const context = { projectDir, statuses, nodes, gates, today: isoDay(new Date()), playbooks, plans };
+  const context = { projectDir, statuses, nodes, gates, today: isoDay(new Date()), playbooks, plans, readOnlyBoard: options.readOnlyBoard };
   const specIssues = specs.flatMap((spec) => runDoctor(spec, context));
   const repo = repoIssues(projectDir, gates, runner);
   const projectIssues = [...projectLedgerIssues(projectDir), ...backlogIssues(projectDir), ...playbookIssues(projectDir), ...cardIssues(projectDir, recordViewOf(plans.record), nodes)];

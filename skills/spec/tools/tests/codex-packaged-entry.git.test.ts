@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, cpSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { createContextFixture } from "./context-fixture";
@@ -34,7 +35,7 @@ afterEach(() => { stops.splice(0).forEach((stop) => stop()); legacy?.cleanup(); 
 
 async function cli(args: string[], extraEnv: Record<string, string> = {}) {
   const child = Bun.spawn([process.execPath, join(root, "skills/spec/tools/codex.ts"), ...args], {
-    cwd: realpathSync(pilot.dir), stdout: "pipe", stderr: "pipe", timeout: 5000,
+    cwd: realpathSync(pilot.dir), stdout: "pipe", stderr: "pipe", timeout: 25_000,
     env: { ...process.env, CODEX_THREAD_ID: "package-own", CLAUDE_CODE_SESSION_ID: "", CODEX_HOME: "",
       GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", ...extraEnv },
   });
@@ -55,7 +56,7 @@ function fixtureDaemon(threadId = "package-own") {
       const request = JSON.parse(String(message));
       methods.push(request.method);
       if (request.id === undefined) return;
-      const result = request.method === "initialize" ? { userAgent: "codex/0.167.0" }
+      const result = request.method === "initialize" ? { userAgent: "codex/0.177.1", codexHome: join(homedir(), ".codex") }
         : request.method === "thread/loaded/list" ? { data: [threadId], nextCursor: null }
           : { thread: { id: threadId, cwd: realpathSync(pilot.dir), updatedAt: 1794225600, status: { type: "idle" } } };
       ws.send(JSON.stringify({ id: request.id, result }));
@@ -64,7 +65,7 @@ function fixtureDaemon(threadId = "package-own") {
   stops.push(() => server.stop(true));
   const bin = join(tree.root, `bin-${threadId}`);
   mkdirSync(bin);
-  const daemon = { status: "running", socketPath: socket, cliVersion: "0.167.0", appServerVersion: "0.167.0" };
+  const daemon = { status: "running", socketPath: socket, cliVersion: "0.177.1", appServerVersion: "0.177.1" };
   writeFileSync(join(bin, "codex"), `#!${process.execPath}\nif (Bun.argv.slice(2).join(' ') !== 'app-server daemon version') process.exit(99);\nconsole.log(${JSON.stringify(JSON.stringify(daemon))});\n`);
   chmodSync(join(bin, "codex"), 0o755);
   return { methods, env: { PATH: `${bin}:${process.env.PATH}`, CODEX_THREAD_ID: threadId } };
@@ -77,6 +78,7 @@ test("actual copied candidate CLI reaches stored context through a disposable re
   expect(result.stderr).toBe("");
   expect(result.stdout).toContain(`Candidate: ${root}`);
   expect(result.stdout).toContain(revision);
+  expect(result.stdout).toContain("CLI 0.177.1");
   expect(result.stdout).toContain("Request: execute checkout 2");
   expect(result.stdout).toContain("Picked: Phase 2");
   expect(native.methods).toEqual(["initialize", "initialized", "thread/loaded/list", "thread/read"]);
@@ -103,7 +105,7 @@ test("packaged entry rejects stale content, missing identity and outward actions
 test("asset inspection has no native reads and shared modes route through the capability contract", async () => {
   const native = fixtureDaemon();
   const result = await cli(["--assets"], native.env);
-  expect(result.code).toBe(0);
+  expect(result.code, result.stdout + result.stderr).toBe(0);
   expect(JSON.parse(result.stdout)).toEqual({ root, version, revision });
   expect(native.methods).toEqual([]);
   for (const file of ["SKILL.md", "execute.md", "handoff.md", "update.md"]) {
@@ -124,7 +126,7 @@ test("source fixture completes explicit recall/correction/local handoff and fres
   const remote = legacy.git("--git-dir", legacy.origin, "rev-parse", "main");
   async function command(args: string[], mode = "execute") {
     const result = await cli([...options(mode), "--", ...args], native.env);
-    expect(result.code).toBe(0);
+    expect(result.code, result.stdout + result.stderr).toBe(0);
     expect(result.stderr).toBe("");
     return result.stdout;
   }
@@ -148,6 +150,10 @@ test("source fixture completes explicit recall/correction/local handoff and fres
   const fresh = fixtureDaemon("fresh-fixture");
   const pickup = await cli(options("resume"), fresh.env);
   expect(pickup.code).toBe(0);
+  expect(pickup.stdout).toContain("Stage A only");
+  const stageB = ["--", "context", "execute", "checkout", "2"];
+  expect((await cli([...options("resume"), ...stageB], fresh.env)).code).toBe(1);
+  expect((await cli([...options("resume"), "--confirmed", ...stageB], fresh.env)).stdout).toContain("Picked: Phase 2");
   expect(pickup.stdout).toContain(`Candidate: ${root}`);
   expect(pickup.stdout).toContain(revision);
   expect(pickup.stdout).toContain("Initiating: codex/configured-local-daemon/fresh-fixture");
@@ -158,7 +164,7 @@ test("source fixture completes explicit recall/correction/local handoff and fres
   expect(legacy.git("--git-dir", legacy.origin, "rev-parse", "main")).toBe(remote);
   expect(existsSync(join(pilot.dir, ".git/spec-board/claims"))).toBe(false);
   expect([...native.methods, ...fresh.methods].every((method) => ["initialize", "initialized", "thread/loaded/list", "thread/read"].includes(method))).toBe(true);
-});
+}, 30_000);
 
 async function implementFixtureTotal(command: (args: string[], mode?: string) => Promise<string>, spec: string) {
   pilot.write("src/total.ts", "export const total = (values: number[]) => values.reduce((sum, value) => sum + value, 0);\n");
@@ -177,3 +183,66 @@ async function implementFixtureTotal(command: (args: string[], mode?: string) =>
   }
   expect(await command(["doctor", "checkout"], "handoff")).toContain("doctor: clean (1 spec)");
 }
+
+test("board settings and a configured origin cannot activate remote work, even after bootstrap", async () => {
+  const native = fixtureDaemon();
+  const trace = join(tree.root, "git.trace");
+  const env = { ...native.env, GIT_TRACE: trace };
+  pilot.write("docs/specs/_playbook/settings.md", "---\nboard:\n  record: on\n---\n");
+  const tracking = "refs/spec-board-remote/record";
+  const baseline = pilot.git("rev-parse", "HEAD");
+  pilot.git("update-ref", tracking, baseline);
+  const remote = () => legacy.git("--git-dir", legacy.origin, "show-ref");
+  const before = remote();
+  for (const args of [[], ["ready", "checkout"], ["phase", "tick", "checkout", "2", "model"]]) {
+    const result = await cli([...options(), "--", ...args], env);
+    expect(result.code, result.stdout + result.stderr).toBe(0);
+    if (args[0] === "phase") expect(result.stdout).toContain("Phase 2 complete");
+  }
+  const gitTrace = await Bun.file(trace).text();
+  expect(gitTrace).toContain("git rev-parse");
+  expect(gitTrace.match(/git (fetch|ls-remote|push|update-ref)\b/g)).toBeNull();
+  expect(pilot.git("rev-parse", tracking)).toBe(baseline);
+  expect(remote()).toBe(before);
+  expect(existsSync(join(pilot.dir, ".git/spec-board/outbox"))).toBe(false);
+}, 30_000);
+
+test("a later tick cannot follow a phase symlink into another checkout", async () => {
+  const native = fixtureDaemon();
+  expect((await cli(options(), native.env)).code).toBe(0);
+  const phase = "docs/specs/checkout/phases/phase-2.md";
+  const original = await Bun.file(join(pilot.dir, phase)).text();
+  legacy.write(phase, original);
+  rmSync(join(pilot.dir, phase));
+  symlinkSync(join(legacy.dir, phase), join(pilot.dir, phase));
+  const result = await cli([...options(), "--", "phase", "tick", "checkout", "2", "model"], native.env);
+  expect(result.code).toBe(1);
+  expect(await Bun.file(join(legacy.dir, phase)).text()).toBe(original);
+});
+
+test("lesson updates cannot escape the pilot through a linked project ledger", async () => {
+  const native = fixtureDaemon();
+  const lesson = "docs/specs/_ledger/gotcha-total.md";
+  const original = "---\nkind: gotcha\npaths: [src/**]\ncreated: a\nseen-in: [other]\n---\n# Keep totals numeric\n";
+  legacy.write(lesson, original);
+  symlinkSync(join(legacy.dir, "docs/specs/_ledger"), join(pilot.dir, "docs/specs/_ledger"), "dir");
+  const result = await cli([...options(), "--", "lessons", "add", "gotcha-total.md", "checkout"], native.env);
+  expect(result.code).toBe(1);
+  expect(await Bun.file(join(legacy.dir, lesson)).text()).toBe(original);
+});
+
+test("an alias binds only its own package and passes the actual hint through shared parsing", async () => {
+  const native = fixtureDaemon();
+  const alias = "skills/spec-execute/SKILL.md";
+  const args = ["--request", "checkout Phase-2!", ...options().slice(2)];
+  for (const invalid of [
+    ["--skill", join(import.meta.dir, "../../../..", alias), ...args],
+    ["--skill", join(root, alias), ...args, "--request", "checkout 2"],
+    ["--skill", join(root, alias), "--request", "checkout 2 status", ...options().slice(2)],
+  ]) expect((await cli(invalid, native.env)).code).toBe(1);
+  expect(native.methods).toEqual([]);
+  const result = await cli(["--skill", join(root, alias), ...args], native.env);
+  expect(result.code, result.stdout).toBe(0);
+  expect(result.stdout).toContain("Request: execute checkout 2");
+  expect(result.stdout).toContain("Picked: Phase 2");
+});

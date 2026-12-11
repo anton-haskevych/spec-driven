@@ -27,8 +27,8 @@ Completed foundations in tools/runtime, Claude characterization and historical/n
 Phase 1 is complete under the approved incremental plan. Closing it is not proof that managed Codex capabilities are active.
 
 - Phase 2: native candidate bootstrap/current identity/cwd and real restricted local-cycle acceptance.
-- Phase 2b: supported old-writer managed-entry transition before shared Codex mutations, retaining actual historical-reader fixtures.
-- Phase 4: installed native binding, positive hook trust/invocation and full interactive workflow.
+- Phase 2d: supported old-writer managed-entry transition before shared Codex mutations, retaining actual historical-reader fixtures.
+- Phases 4 through 4d: installed native binding, positive hook trust/invocation and full interactive workflow.
 - Phase 3b: operational worker adapters reproduce bounded lifecycle observations before activation.
 
 ## Implementation guidance

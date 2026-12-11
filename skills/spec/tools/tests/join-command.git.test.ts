@@ -153,12 +153,16 @@ describe("spec.ts join (real git)", () => {
   test("two clones joining at once leave one record", async () => {
     const a = repo.clone("a");
     const b = repo.clone("b");
-    const specTs = join(import.meta.dir, "..", "spec.ts");
+    // Exercise the same join command in both clones, independent of the host CLI guard.
+    const module = import.meta.resolve("../commands/join.ts");
+    const joinOther = `import { joinCommand } from ${JSON.stringify(module)}; console.log(await joinCommand(process.cwd(), Bun.argv.slice(1)))`;
     let raced = "";
     const racing: Runner = {
       run(argv, options) {
         if (!raced && argv[1] === "push" && argv.some((arg) => arg.endsWith(`:${RECORD_REF}`))) {
-          raced = isolatedRunner.run(["bun", specTs, "join", SPEC], { cwd: a.dir }).stdout.trim();
+          const competitor = isolatedRunner.run([process.execPath, "-e", joinOther, SPEC], { cwd: a.dir });
+          expect(competitor.code, competitor.stderr || competitor.stdout).toBe(0);
+          raced = competitor.stdout.trim();
         }
         return isolatedRunner.run(argv, options);
       },

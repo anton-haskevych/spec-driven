@@ -18,7 +18,7 @@ export function boardLine(read: RecordRead, joined: JoinedPlan | undefined, pend
 }
 
 // A box ticked by hand in this tree's frozen phase file never reaches the record.
-export function treeAheadLine(joined: JoinedPlan, read: ReadSpecFile): string | undefined {
+export function treeAheadLine(joined: JoinedPlan, read: ReadSpecFile, readOnlyBoard = false): string | undefined {
   const ahead = joined.phases.flatMap((phase) => {
     const text = read(phase.file);
     if (text === undefined) return [];
@@ -27,5 +27,6 @@ export function treeAheadLine(joined: JoinedPlan, read: ReadSpecFile): string | 
   });
   if (ahead.length === 0) return undefined;
   const ticks = ahead.length === 1 ? "1 tick" : `${ahead.length} ticks`;
-  return `Tree is ahead of the board: ${ticks} (${ahead.join(", ")}) ${ahead.length === 1 ? "is" : "are"} open on the record. Run join ${joined.spec.name} --from-tree.`;
+  const followup = readOnlyBoard ? "" : ` Run join ${joined.spec.name} --from-tree.`;
+  return `Tree is ahead of the board: ${ticks} (${ahead.join(", ")}) ${ahead.length === 1 ? "is" : "are"} open on the record.${followup}`;
 }

@@ -1,6 +1,9 @@
 import type { CodexSource, RuntimeSession, SessionSnapshot } from "../sessions";
-import { codexSession, loadedPage } from "./decode";
+import { codexSession, loadedPage, PAGE_SIZE } from "./decode";
 import type { ReadOnlyRpc } from "./transport";
+
+const MAX_PAGES = 20;
+const MAX_THREADS = 200;
 
 export interface ScanResult {
   snapshot: SessionSnapshot;
@@ -8,26 +11,27 @@ export interface ScanResult {
   reason?: string;
 }
 
-export async function scanLoaded(rpc: ReadOnlyRpc, source: CodexSource, observedAt: string): Promise<ScanResult> {
+export async function scanLoaded(rpc: ReadOnlyRpc, source: CodexSource, observedAt: string, deadline = AbortSignal.timeout(10_000)): Promise<ScanResult> {
   const sessions: RuntimeSession[] = [];
   const cursors = new Set<string>();
   const ids = new Set<string>();
-  const deadline = AbortSignal.timeout(10_000);
   let cursor: string | undefined;
   let pages = 0;
   const failed = (reason: string): ScanResult => ({ snapshot: { sessions, coverage: [{ source, state: "unavailable", reason }] }, pages, reason });
   do {
-    if (deadline.aborted || pages >= 20) return failed("Codex discovery budget exhausted");
-    const response = await rpc.request("thread/loaded/list", { limit: 100, ...(cursor ? { cursor } : {}) });
+    if (deadline.aborted || pages >= MAX_PAGES) return failed("Codex discovery budget exhausted");
+    const response = await rpc.request("thread/loaded/list", { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) });
     pages++;
+    if (deadline.aborted) return failed("Codex discovery budget exhausted");
     if (!response.ok) return failed(response.reason);
     const page = loadedPage(response.value);
     if (!page.ok) return failed(page.reason);
     for (const id of page.value.ids) {
-      if (ids.has(id)) continue;
-      if (deadline.aborted || ids.size >= 200) return failed("Codex discovery budget exhausted");
+      if (ids.has(id)) return failed("Codex loaded thread ID repeated");
+      if (deadline.aborted || ids.size >= MAX_THREADS) return failed("Codex discovery budget exhausted");
       ids.add(id);
       const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
+      if (deadline.aborted) return failed("Codex discovery budget exhausted");
       if (!read.ok) return failed(read.reason);
       const session = codexSession(read.value, id, source, observedAt);
       if (!session.ok) return failed(session.reason);

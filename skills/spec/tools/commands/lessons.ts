@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import type { LocalPilot } from "../runtime/workflow-capabilities";
 import { applyEdits } from "../core/apply-edits";
 import { readTextIfExists } from "../core/files";
 import { resolveSpec } from "../core/spec-folders";
@@ -15,13 +16,13 @@ const USAGE =
   'usage: lessons recall <file…> | lessons similar <slug or title words…> | lessons seen <entry.md> <spec-name> | lessons add <entry.md> <spec-name> [--summary "<text>"] | lessons candidates [<spec-name> | <file…>]';
 const CLOSE_MATCH = 0.5;
 
-export function lessonsCommand(projectDir: string, args: readonly string[]): string {
+export function lessonsCommand(projectDir: string, args: readonly string[], workflow?: LocalPilot): string {
   const [action, ...rest] = args;
   switch (action) {
     case "recall":
       return recall(projectDir, rest);
     case "similar":
-      return similar(projectDir, rest.join(" "));
+      return similar(projectDir, rest.join(" "), workflow);
     case "seen":
       return seen(projectDir, rest[0], rest[1]);
     case "add":
@@ -39,11 +40,12 @@ function recall(projectDir: string, files: readonly string[]): string {
   return matches.length > 0 ? matches.map(describeLesson).join("\n") : "No project lessons match these files.";
 }
 
-function similar(projectDir: string, query: string): string {
+function similar(projectDir: string, query: string, workflow?: LocalPilot): string {
   if (!query.trim()) return USAGE;
   const scored = similarLessons(loadProjectLessons(projectDir), query);
-  if (scored.length === 0) return "No similar project lessons. If this lesson is about the codebase, promote it.";
+  if (scored.length === 0) return workflow ? "No similar project lessons." : "No similar project lessons. If this lesson is about the codebase, promote it.";
   const lines = scored.map(({ lesson, score }) => `${describeLesson(lesson)} [similarity ${score.toFixed(2)}]`);
+  if (workflow) return `Closest project lessons:\n${lines.join("\n")}`;
   return `Closest project lessons. If one says the same thing, record this spec in its seen-in instead of writing a new entry:\n${lines.join("\n")}`;
 }
 

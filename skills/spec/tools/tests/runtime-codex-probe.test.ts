@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { probeCodex, type ProbeRequest } from "../runtime/codex/probe";
 import type { ReadOnlyRpc } from "../runtime/codex/transport";
 import type { Result } from "../core/result";
+import { nativeThread } from "./codex-fixture";
 import { asyncStubRunner } from "./stub-runner";
 
 interface Fixture {
@@ -64,16 +65,68 @@ describe("read-only Codex capability probe", () => {
     expect(harness.deps.runner.calls).toEqual([]);
   });
 
-  test("version mismatch and undiscovered endpoints never connect", async () => {
-    for (const daemon of [{ ...fixture.daemon, appServerVersion: "0.168.0" }, { ...fixture.daemon, socketPath: undefined }, { ...fixture.daemon, status: "stopped" }]) {
+  test("compatible CLI and server upgrades are evidence only after fresh enumeration", async () => {
+    const daemon = { ...fixture.daemon, cliVersion: "0.177.1", appServerVersion: "0.178.2" };
+    const harness = setup({ ...fixture, daemon });
+    const report = await probeCodex(request, harness.deps);
+    expect(report.discovery.state).toBe("observed");
+    expect(report.discovery.reason).toContain("0.177.1");
+    expect(report.discovery.reason).toContain("0.178.2");
+    expect(report.pages).toBe(2);
+    expect(harness.closed()).toBe(1);
+    expect(report.managed.every((item) => item.state === "unverified")).toBe(true);
+  });
+
+  test("invalid versions and ambiguous or undiscovered endpoints never connect", async () => {
+    for (const daemon of [
+      { ...fixture.daemon, appServerVersion: "unknown" }, { ...fixture.daemon, cliVersion: undefined },
+      { ...fixture.daemon, socketPath: undefined }, { ...fixture.daemon, status: "stopped" },
+      ...["relative", "/path/../socket", "/socket:other", "/socket?query", "/socket#fragment", "/"].map((socketPath) => ({ ...fixture.daemon, socketPath })),
+    ]) {
       const harness = setup({ ...fixture, daemon });
       expect((await probeCodex(request, harness.deps)).discovery.state).not.toBe("observed");
       expect(harness.connections()).toBe(0);
     }
   });
 
+  async function probeAfter200Threads(finalIds: string[]) {
+    const ids = ["own", ...Array.from({ length: 199 }, (_, i) => `thread-${i + 2}`)];
+    const threads = Object.fromEntries([...ids, ...finalIds].map((id) => [id, nativeThread(id, request.cwd)]));
+    const harness = setup({ daemon: fixture.daemon, threads, pages: [
+      { data: ids.slice(0, 100), nextCursor: "page-2" },
+      { data: ids.slice(100), nextCursor: "page-3" },
+      { data: finalIds, nextCursor: null },
+    ] });
+    const report = await probeCodex(request, harness.deps);
+    const lists = harness.calls.filter((call) => call.method === "thread/loaded/list");
+    const reads = harness.calls.filter((call) => call.method === "thread/read");
+    expect(lists.map(({ params }) => params.cursor)).toEqual([undefined, "page-2", "page-3"]);
+    expect(report.pages).toBe(3);
+    expect(reads.map(({ params }) => params.threadId)).toEqual(ids);
+    expect(report.snapshot.sessions.map((session) => session.ref.id)).toEqual(ids);
+    return report;
+  }
+
+  test("completes discovery at exactly 200 loaded threads", async () => {
+    const report = await probeAfter200Threads([]);
+    expect(report.discovery.state).toBe("observed");
+    expect(report.snapshot.coverage).toEqual([{ source: request.source, state: "complete" }]);
+  });
+
+  test("refuses before reading thread 201 and retains all 200 rows even with own ID known", async () => {
+    const report = await probeAfter200Threads(["thread-201"]);
+    const reason = "Codex discovery budget exhausted";
+    expect(report.discovery).toMatchObject({ state: "unavailable", reason });
+    expect(report.snapshot.coverage).toEqual([{ source: request.source, state: "unavailable", reason }]);
+  });
+
   test("partial pages preserve healthy rows but never certify complete coverage", async () => {
-    for (const pages of [[fixture.pages[0]!, { data: [], nextCursor: "page-2" }], [fixture.pages[0]!, { data: "invalid" }]]) {
+    for (const pages of [
+      [fixture.pages[0]!, { data: [], nextCursor: "page-2" }], [fixture.pages[0]!, { data: "invalid" }],
+      [fixture.pages[0]!, { data: ["other", "own"], nextCursor: null }],
+      [{ data: ["own"], nextCursor: "more" }, { data: [] }],
+      [fixture.pages[0]!, ...Array.from({ length: 20 }, (_, i) => ({ data: [], nextCursor: String(i) }))],
+    ]) {
       const harness = setup({ ...fixture, pages });
       const report = await probeCodex(request, harness.deps);
       expect(report.snapshot.sessions).toHaveLength(1);

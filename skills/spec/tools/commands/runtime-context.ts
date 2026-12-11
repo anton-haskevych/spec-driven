@@ -28,6 +28,9 @@ export async function runtimeContextPack(projectDir: string, request: ContextReq
   if (!claims.ok) return claims;
   const snapshot = await readSessionSnapshot(deps.readers, deps.now());
   if (!snapshot.ok) return snapshot;
+  if (deps.workflow && snapshot.value.coverage.some((row) => row.state !== "complete")) {
+    return { ok: false, reason: "local-pilot requires consistent and complete source coverage" };
+  }
   const held = heldPhasesFromSnapshot(claims.value.claims, { own: own.value, snapshot: snapshot.value });
   const pack = await contextPack(projectDir, request, {
     runner: deps.runner, workflow: deps.workflow, readClaimsHere: () => claims.value.here, readHeld: () => held,

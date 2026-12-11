@@ -38,7 +38,7 @@ test("missing, directory, outside and symlinked-outside files never report clean
 });
 
 test("pilot permits only its named file-check command; default Claude doctor stays unchanged", async () => {
-  const workflow = { kind: "local-pilot", spec: "checkout", phase: "2" } as const;
+  const workflow = { kind: "local-pilot", mode: "execute", spec: "checkout", phase: "2" } as const;
   expect(await run(["doctor", "checkout", "--file", "CLAUDE.md"], fixture.project, { workflow, runner: notARepoRunner })).toBe("doctor: clean (1 file)");
   expect(await run(["doctor", "other", "--file", "CLAUDE.md"], fixture.project, { workflow, runner: notARepoRunner })).toContain("unavailable in local-pilot");
   expect(await run(["doctor", "checkout", "--file"], fixture.project, { workflow, runner: notARepoRunner })).toContain("unavailable in local-pilot");

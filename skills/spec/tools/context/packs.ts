@@ -13,9 +13,10 @@ import { parseLedgerIndex, rowsForPhase } from "./ledger-scope";
 import { renderStatusTable } from "./status-table";
 import { clip, kilobytes } from "./text";
 import type { HeldPhases } from "../claims/live";
+import { exactPhase } from "./select-phase";
 import { firstUnheld } from "./held-phases";
 import type { PackReferences } from "./references";
-import type { LocalPilot } from "../runtime/workflow-capabilities";
+import { pilotAllows, type LocalPilot } from "../runtime/workflow-capabilities";
 import { inFlightBlock } from "./in-flight";
 
 export interface PackInput {
@@ -39,20 +40,36 @@ const PLAYBOOKS_LIMIT = 3000;
 const PATH_LIKE = /^[\w@.{}-]+(\/[\w@.{}*-]+)+$/;
 const TASK_PHASE_NOTE = "Task phase (code: false): follow execute.md → Task phases. No recon, preflight or TDD; tick each item with its evidence.";
 
-export function resumePack({ state, doctor, relations, ready, held, playbooks, settings, stale }: PackInput): string {
+function nextChunk({ state, ready, held, workflow }: PackInput): string {
+  if (workflow) {
+    const phase = exactPhase(state.phases, workflow.phase);
+    if (!phase) return "Requested phase unavailable. Stop and check the target.";
+    const waiting = ready.waiting.some((row) => row.phase.id === phase.id);
+    const status = phase.done ? "complete" : waiting ? "waiting" : "ready";
+    const heading = workflow.mode === "resume" && status === "ready" ? "Next chunk" : "Requested phase";
+    const items = status === "ready" ? phase.summary?.nextRun ?? [] : [];
+    return [
+      `### ${heading}: Phase ${phase.id} — ${phase.name} (${status})`,
+      ...parkLine(state, phase.id, workflow), ...items.map((item) => `- ${item}`),
+    ].join("\n");
+  }
   const { phase: next, skipped } = firstUnheld(state.spec.name, ready.ready, held);
   const skippedLine = skipped.length > 0 ? `\nSkipped: ${skipped.join(", ")}` : "";
-  const nextBlock = next
+  return next
     ? `### Next chunk: Phase ${next.id} — ${next.name}\n${[...parkLine(state, next.id), ...(next.summary?.nextRun ?? []).map((item) => `- ${item}`)].join("\n")}${skippedLine}`
     : `### Next chunk\n${nextChunkAbsent(ready, skipped)}`;
+}
+
+export function resumePack(input: PackInput): string {
+  const { state, doctor, relations, ready, playbooks, settings, stale, workflow } = input;
   return [
     "Covers the Stage A reads (progress.md, phase entries, in-flight notes). Do not re-read those files, except an in-flight note listed by path instead of shown.",
-    ...staleLine(stale),
+    ...staleLine(stale, workflow),
     ...optionalLine(settings),
     `### Status table\n${renderStatusTable(state)}`,
     `### Ready set\n${renderReadySet(ready)}`,
     inFlightBlock(state.spec.dir, state.inFlight ?? []),
-    nextBlock,
+    nextChunk(input),
     ...playbooksBlock(playbooks),
     `### Related specs\n${relations}`,
     `### Doctor\n${doctor}`,
@@ -66,8 +83,8 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
   return [
     "Covers execute §0.2–§0.3: the picked phase, its ledger rows, its code-map rows, CLAUDE.md and its in-flight notes. Do not re-read those files, except an in-flight note listed by path instead of shown.",
     `Picked: Phase ${phase.id} — ${phase.name} (${pickNote})`,
-    ...parkLine(state, phase.id),
-    ...staleLine(input.stale),
+    ...parkLine(state, phase.id, input.workflow),
+    ...staleLine(input.stale, input.workflow),
     ...optionalLine(input.settings),
     ...(phase.code ? [] : [TASK_PHASE_NOTE]),
     `### Ready set\n${renderReadySet(input.ready)}`,
@@ -89,15 +106,16 @@ function nextChunkAbsent(ready: ReadySet, skipped: readonly string[]): string {
   return ready.waiting.length > 0 ? "No phase is ready; see the ready set." : "All phases complete — see pr-opening.md for the PR gate.";
 }
 
-function parkLine(state: SpecState, phaseId: string): string[] {
+function parkLine(state: SpecState, phaseId: string, workflow?: LocalPilot): string[] {
   const park = lastPark(state.inFlight ?? [], phaseId);
   if (!park) return [];
   if (park.answer) return [`Answered ${park.answer.at}: "${park.answer.text}" (Phase ${phaseId} asked "${park.question}"). Build on it.`];
   const advice = park.recommend ? ` · recommend ${park.recommend}` : "";
-  return [`Parked: Phase ${phaseId} asks "${park.question}"${advice}. Unanswered: ask the user; a crew worker hands off.`];
+  return [`Parked: Phase ${phaseId} asks "${park.question}"${advice}. Unanswered: ${workflow ? "stop and ask the user." : "ask the user; a crew worker hands off."}`];
 }
 
-function staleLine(stale: string | undefined): string[] {
+function staleLine(stale: string | undefined, workflow?: LocalPilot): string[] {
+  if (stale && workflow && !pilotAllows(workflow, "review")) return [`Stale: ${stale} (stop before building unless the user explicitly approves proceeding. Local review unavailable.)`];
   return stale ? [`Stale: ${stale} (propose \`/spec review\` to re-plan before building on it)`] : [];
 }
 
