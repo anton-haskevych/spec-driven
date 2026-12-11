@@ -21,10 +21,16 @@ Use [progress](progress.md) for priority and phase dependencies for eligibility.
 
 Apply common checks and only the scenarios for the group being shipped. Record results against the candidate for that PR. Earlier checks cannot certify a different build.
 
-- [ ] gate: pre-pr
-- [ ] Validate the spec, graph, phase references, inventory, version agreement and frozen install. Verify the installed package contains every required asset and has no dependency on personal cache edits.
-- [ ] Run focused tests and Claude regressions for every changed boundary, including ordinary chats, existing approvals and unsupported actions refusing before side effects.
-- [ ] Run the group's installed scenario under the supported configuration. Retain revision, versions, outcome, limitations and cleanup. Use disposable projects and controlled remotes for mutation tests. Leave unavailable checks pending.
+### Groups F and H · [2.71.0 release checks](research/phase-4/2026-12-11-release-2.71.0.md)
+
+- [x] gate: pre-pr
+- [x] Validate the spec, graph, phase references, inventory, version agreement and frozen install. Verify the installed package contains every required asset and has no dependency on personal cache edits.
+- [x] Run focused tests and Claude regressions for every changed boundary, including ordinary chats, existing approvals and unsupported actions refusing before side effects.
+- [x] Run the group's installed scenario under the supported configuration. Retain revision, versions, outcome, limitations and cleanup. Use disposable projects and controlled remotes for mutation tests. Leave unavailable checks pending.
+
+### Later groups
+
+Repeat all four checks above for each new candidate.
 
 Select the matching row for the installed check above.
 
