@@ -19,9 +19,10 @@ export function leasePushRun(git: Git, ref: string, expected: string, refspec: s
 
 // `git push --porcelain` prints one `<flag>\t<from>:<to>\t<summary>` line per ref it got an answer for;
 // `!` is a refusal, whether from the client's lease check or the server's old-value check.
-export function pushOutcome(result: RunResult, ref: string): PushOutcome {
+export function pushOutcome(result: RunResult, ref: string, upToDate: "pushed" | "refused" = "pushed"): PushOutcome {
   const line = refLine(result, ref);
   if (!line) return { kind: "offline", reason: gitFailureReason(result.stderr) || `exit ${result.code}` };
+  if (line.startsWith("=")) return { kind: upToDate };
   return line.startsWith("!") ? { kind: "refused" } : { kind: "pushed" };
 }
 

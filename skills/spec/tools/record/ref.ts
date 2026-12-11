@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Git } from "../core/git";
 import type { FileChange, RefPort, Tip, TipRead } from "../core/land-on-ref";
-import { leasePush, NETWORK, REMOTE_TIMEOUT_MS } from "../core/remote-push";
+import { leasePushRun, NETWORK, pushOutcome, REMOTE_TIMEOUT_MS } from "../core/remote-push";
 import { ranOutOfTime } from "../core/run";
 import type { Result } from "../core/result";
 import { commitOnto } from "../publish/commit-onto";
@@ -25,7 +25,9 @@ export function gitRecordPort(git: Git): RecordPort | undefined {
     fetchTip: () => fetchRecordTip(git),
     commit: (base, changes, message) => commitChanges(git, base, changes, message),
     push: (commit, lease) => {
-      const pushed = leasePush(git, RECORD_REF, lease.kind === "at" ? lease.sha : "", `${commit}:${RECORD_REF}`);
+      const result = leasePushRun(git, RECORD_REF, lease.kind === "at" ? lease.sha : "", `${commit}:${RECORD_REF}`);
+      // Git can report "=" before checking the lease when two writers produce the same commit.
+      const pushed = pushOutcome(result, RECORD_REF, "refused");
       if (pushed.kind === "pushed") git.run(["update-ref", RECORD_TRACKING_REF, commit]);
       return pushed;
     },
