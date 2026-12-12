@@ -60,6 +60,15 @@ This gate covers protection only. Native resume selected an older package. Keep 
 
 This covers the protective changes and deterministic tests. The installed feature scenarios for groups I, J, N, O, Q and U remain open.
 
+### 2.76.0 · [Cleanup and record protections](research/phase-6/2026-12-11-release-2.76.0.md)
+
+- [x] gate: pre-pr
+- [x] Verify versions, frozen dependencies, package contents, doctor and graph.
+- [x] Run the regression suites for stale cleanup, record conflicts, planning and review boundaries.
+- [x] Verify installed replay, maintenance refusal and disabled Codex entry paths.
+
+This covers only the protective changes. The full scenarios for groups N, O, I and J remain open.
+
 ### Later groups
 
 Repeat all four checks above for each new candidate.
