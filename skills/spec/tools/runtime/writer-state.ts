@@ -30,7 +30,7 @@ function entries(dir: string, lock?: string): string[] {
   });
 }
 
-function finishedCrew(dir: string, file: string): boolean {
+export function finishedCrew(dir: string, file: string): boolean {
   if (!/^run(?:-.+)?\.md$/.test(file)) return false;
   const text = readFileSync(join(dir, file), "utf8");
   return parseRunFile(text).state === "finished" && text.split("\n").filter((line) => line.trim() === "## Launched").length === 1
@@ -56,6 +56,7 @@ interface Transition {
   own: SessionRef;
   snapshot: SessionSnapshot;
   rollback: boolean;
+  drained?: true;
 }
 
 export function writerSessionRefusal(git: Git, transition: Transition): string | undefined {
@@ -87,7 +88,7 @@ function legacySource({ sources }: Transition) {
 
 const BOARD_UNKNOWN = { ok: false, reason: "cannot verify board registrations on origin; preserve the writer contract" } as const;
 
-function readAdvertisedBoard(git: Git, tip: string): Result<RecordView> {
+export function readAdvertisedBoard(git: Git, tip: string): Result<RecordView> {
   const fetched = git.run(["--no-replace-objects", "fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune",
     "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin", tip], NETWORK);
   if (fetched.code !== 0) return BOARD_UNKNOWN;
@@ -108,11 +109,12 @@ function readAdvertisedBoard(git: Git, tip: string): Result<RecordView> {
   return readRecordSnapshot({ blobIdsByPath: () => ({ ok: true, value: versions }), readBlobs: port.readBlobs }, tip);
 }
 
-function checkRegistrations(view: RecordView): Result<true> {
+function checkRegistrations(view: RecordView, drained?: true): Result<true> {
   const layout = recordLayout(view);
   if (layout === undefined ? view.version(META_PATH) !== undefined : layout > RECORD_LAYOUT) return BOARD_UNKNOWN;
   for (const path of view.paths()) {
     if (path === META_PATH) continue;
+    if (drained) return { ok: false, reason: "board registrations remain on origin" };
     const raw = view.doc(path);
     if (!isPlainObject(raw) || "schemaVersion" in raw || "version" in raw) return BOARD_UNKNOWN;
     const doc = readSessionDoc(raw).doc;
@@ -127,6 +129,7 @@ export function writerOriginEvidence(git: Git, transition: Transition): Result<s
   if (!listing.ok) return listing;
   const claims = decodeOriginClaimListing(listing.value, () => legacySource(transition));
   if (!claims.ok) return claims;
+  if (transition.drained && claims.value.length) return { ok: false, reason: "claims remain on origin" };
   if (!transition.rollback) return { ok: true, value: [] };
   if (claims.value.some(({ document }) => Object.hasOwn(document.record, "schemaVersion"))) {
     return { ok: false, reason: "qualified origin claims remain" };
@@ -139,7 +142,7 @@ export function writerOriginEvidence(git: Git, transition: Transition): Result<s
     if (!tip || !validClaimSha(tip) || board.stdout !== tip + "\t" + RECORD_REF + "\n") return BOARD_UNKNOWN;
     const read = readAdvertisedBoard(git, tip);
     if (!read.ok) return read;
-    const checked = checkRegistrations(read.value);
+    const checked = checkRegistrations(read.value, transition.drained);
     if (!checked.ok) return checked;
     expected.push(tip + "\t" + RECORD_REF);
   }
@@ -158,6 +161,7 @@ export function writerClaimRefusal(dir: string, transition: Transition, originKe
   const { sources, rollback } = transition;
   const folder = join(dir, "claims");
   const files = entries(folder);
+  if (transition.drained && files.length) return "local claims remain";
   if (files.some((name) => !name.endsWith(".json"))) return "unresolved claim operation";
   const read = readClaimDocuments(folder, legacySource(transition));
   if (!read.ok) return read.reason;

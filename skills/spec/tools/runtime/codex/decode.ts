@@ -5,6 +5,15 @@ import type { CodexSource, RuntimeSession } from "../sessions";
 
 export const PAGE_SIZE = 100;
 
+// threadSource is an optional analytics label. The configured app-server returns
+// null for new VS Code roots. Verify the actual source and ancestry separately.
+export function nativeRoot(thread: Record<string, unknown>): boolean {
+  const { parentThreadId, forkedFromId, attachedToThreadId, threadSource, source, ephemeral } = thread;
+  if (parentThreadId !== null || forkedFromId !== null || attachedToThreadId != null || ephemeral === true) return false;
+  if (source !== "cli" && source !== "vscode" && source !== "exec") return false;
+  return threadSource === "user" || (threadSource === null && source === "vscode" && ephemeral === false);
+}
+
 function validId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.trim() === value;
 }

@@ -38,6 +38,8 @@ import { TREES_USAGE, treesCommand } from "./commands/trees";
 import { findProjectDir, findSpecs } from "./core/spec-folders";
 import { pilotCommandRefusal, type LocalPilot } from "./runtime/workflow-capabilities";
 import { dispatchLegacy } from "./runtime/legacy-writer";
+import { routeClaudeObservation } from "./runtime/claude/paired-observation";
+import { routeClaudePickup } from "./runtime/claude/paired-context";
 import { dispatchClaude } from "./runtime/claude/published-status";
 import { systemRunner, type Runner } from "./core/run";
 
@@ -122,7 +124,8 @@ if (import.meta.main) {
       const project = findProjectDir(process.cwd());
       const args = await withStdinArgs(Bun.argv.slice(2));
       const ordinary = () => dispatchLegacy(project, args, systemRunner, () => run(args, project));
-      console.log(await dispatchClaude(project, args, ordinary));
+      const pickup = () => routeClaudePickup(project, args, ordinary);
+      console.log(await dispatchClaude(project, args, () => routeClaudeObservation(project, args, pickup)));
     }
   } catch (cause) {
     process.exitCode = 1;

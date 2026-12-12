@@ -39,7 +39,11 @@ $ARGUMENTS
 SPEC_ARGS
 true`
 
+**Installation check on Claude.** For `--check-hosts` alone, show the report from the context command above and stop. If it is missing, run `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context --check-hosts` once to display the result or refusal. Do not enter a spec, synchronize, register a session or change settings.
+
 **Published status on Claude.** For `status <spec> [phase] --published`, return the published table above with its origin branch, commit and warnings, then stop. If the table is absent, run `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context status <spec> [phase] --published` with the requested name and optional phase so the user can see any refusal. Stop after that result. Skip ordinary context, local prerequisites, registration and synchronization for this read.
+
+**Read-only status and lists on Claude.** When the context output starts with `Workflow: paired-observation`, show the requested results and their freshness warnings, then stop. Skip registration, sync, claims and follow-up actions.
 
 **Writer protection.** If the initial context or any later command reports `writer protection:`, stop before edits, launches, claim changes or cleanup. Report the refusal. Preserve the checkout and claims. Do not fall back to manual steps or another dispatcher.
 

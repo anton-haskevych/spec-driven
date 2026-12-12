@@ -33,6 +33,7 @@ export interface PackInput {
   lifecycle?: { status: string; stopped: boolean };
   stale?: string;
   workflow?: LocalPilot;
+  managedPhase?: string;
 }
 
 const SMALL_FILE_LIMIT = 3000;
@@ -51,13 +52,14 @@ function lifecycleLine({ lifecycle }: PackInput): string[] {
   return [lifecycle.stopped ? `Stop execution: spec is ${lifecycle.status}. Inspection only.` : `Effective spec status: ${lifecycle.status}`];
 }
 
-function nextChunk({ state, ready, held, workflow, lifecycle }: PackInput): string {
-  if (workflow) {
-    const phase = workflow.phase && exactPhase(state.phases, workflow.phase);
+function nextChunk({ state, ready, held, workflow, lifecycle, managedPhase }: PackInput): string {
+  if (workflow || managedPhase !== undefined) {
+    const id = workflow ? workflow.phase : managedPhase;
+    const phase = id && exactPhase(state.phases, id);
     if (!phase) return "Requested phase unavailable. Stop and check the target.";
     const status = phaseStatus(phase, ready);
     const available = status === "ready" && !lifecycle?.stopped;
-    const heading = workflow.mode === "resume" && available ? "Next chunk" : "Requested phase";
+    const heading = (!workflow || workflow.mode === "resume") && available ? "Next chunk" : "Requested phase";
     const items = available ? phase.summary?.nextRun ?? [] : [];
     return [
       `### ${heading}: Phase ${phase.id} — ${phase.name} (${status})`,
@@ -90,7 +92,7 @@ export function resumePack(input: PackInput): string {
 }
 
 export function executePack(input: PackInput, phase: PhaseState, pickNote: string, references: PackReferences): string {
-  const { state, doctor, lessons, relations } = input;
+  const { state, doctor, relations } = input;
   const notes = state.inFlight ?? [];
   const own = notesForPhase(notes, phase.id, phase.edges.pr);
   const status = phaseStatus(phase, input.ready);
@@ -107,7 +109,7 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     phaseBlock(phase),
     ledgerBlock(references.ledgerIndex, phase.id),
     codeMapBlock(references.codeMap, phase.entry),
-    projectLessonsBlock(lessons, phase.entry, input.workflow),
+    projectLessonsBlock(input, phase.entry),
     `### CLAUDE.md\n${fileBlock(references.instructions.text, SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
     renderExecutePlaybooks(input.playbooks, phase.playbook, input.unresolvedMatches),
     stableReferencesBlock(references.stable),
@@ -149,15 +151,17 @@ function stableReferencesBlock(references: PackReferences["stable"]): string {
   return ["### Read now (not inlined)", ...lines].join("\n");
 }
 
-function projectLessonsBlock(lessons: readonly Lesson[], phaseEntry: string | undefined, workflow?: LocalPilot): string {
+function projectLessonsBlock({ lessons, workflow, managedPhase }: PackInput, phaseEntry: string | undefined): string {
   const paths = outlineMarkdown(phaseEntry ?? "").codeSpans.map((span) => span.code).filter((code) => PATH_LIKE.test(code));
   const matching = lessonsForFiles(lessons, paths);
   const { shown } = splitAtBudget(matching.map(pointToLesson), PROJECT_LESSONS_LIMIT, String);
-  const recall = workflow
+  const recall = managedPhase !== undefined
+    ? "read the applicable project lessons before editing matching files"
+    : workflow
     ? "run `lessons recall <file…>` through the verified entry before edits, including when native feedback is unavailable"
     : "the edit hook shows its rule before you change a matching file";
   const hiddenNote = shown.length < matching.length
-    ? `\n${matching.length - shown.length} more lessons match; ${workflow ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`
+    ? `\n${matching.length - shown.length} more lessons match; ${workflow || managedPhase !== undefined ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`
     : "";
   const coverage = phaseEntry === undefined || shown.length < matching.length ? "Partial" : "Complete";
   const heading = `### Project lessons for this phase's files (${matching.length} match, most-seen first)`;

@@ -43,7 +43,7 @@ export function installedPair(request: Omit<OwnershipEntryRequest, "operation">)
   return { ok: true, value: installations };
 }
 
-export async function runOwnershipEntry(input: OwnershipEntryRequest): Promise<Result<string | true | Reservation>> {
+export async function runOwnershipEntry(input: OwnershipEntryRequest, readers = managedReaders): Promise<Result<string | true | Reservation>> {
   try {
     const request = structuredClone(input);
     const { cwd, runtime, operation } = request;
@@ -52,7 +52,7 @@ export async function runOwnershipEntry(input: OwnershipEntryRequest): Promise<R
     }
     const pair = installedPair(request);
     if (!pair.ok) return pair;
-    const native = await managedReaders(cwd, runtime);
+    const native = await readers(cwd, runtime);
     if (!native.ok) return native;
     const { own, holder, read, refreshSessions } = native.value;
     const writer = { projectDir: cwd, runner: systemRunner, own, installations: pair.value, inspectCandidate };

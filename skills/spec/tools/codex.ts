@@ -8,6 +8,7 @@ import { inspectCandidate } from "./runtime/codex/candidate";
 import { runCodexEntry, type CodexEntryDeps } from "./runtime/codex/entry";
 import { runCodexObservation } from "./runtime/codex/observe";
 import { connectPickup } from "./runtime/codex/pickup-native";
+import { writerReadiness } from "./runtime/codex/writer-readiness";
 import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
 
@@ -20,6 +21,13 @@ async function main(): Promise<void> {
     return;
   }
   const cwd = process.cwd();
+  if (args[0] === "--check-hosts") {
+    if (args.length !== 1) throw Error("use --check-hosts alone");
+    const report = await writerReadiness(cwd, "codex");
+    if (!report.ok) throw Error(report.reason);
+    console.log(report.value);
+    return;
+  }
   const deps: CodexEntryDeps = {
     connectPickup, env: process.env, assets: assets.value, runner: systemRunner, now: () => new Date().toISOString(),
     observe: (request) => probeCodex(request, { runner: systemAsyncRunner, connect: connectReadOnly, observedAt: new Date().toISOString() }),

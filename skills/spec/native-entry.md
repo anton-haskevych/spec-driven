@@ -4,6 +4,10 @@ This binding uses the canonical workflow and [capability contract](capabilities.
 
 Resolve the plugin root from the actual loaded `skills/spec/SKILL.md` path (three directories above that file). On explicit skill invocation, keep the actual loaded absolute SKILL.md path. For an alias, the canonical skill is its sibling at `../spec/SKILL.md` in the same candidate. Use the exact canonical paths under the reported root. Ordinary chats run no bootstrap, discovery or project reads.
 
+## Check the two installations
+
+When the user asks whether Claude Code and Codex have matching spec-driven installations, run `bun <plugin-root>/skills/spec/tools/codex.ts --check-hosts` from the checkout. Report both versions, any difference from the running package and the restart guidance, then stop. A matching installation check does not authorize shared edits or verify active sessions. Leave installs, permissions and trust unchanged.
+
 ## Project observation in a normal checkout
 
 Use this path for named status, read-only context, list or board requests in a normal checkout. For an explicitly assigned isolated pilot, keep using the pilot instructions below. A pilot refusal never changes the workflow.

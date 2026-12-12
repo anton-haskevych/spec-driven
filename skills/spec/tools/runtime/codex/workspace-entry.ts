@@ -41,7 +41,7 @@ export function pinThreadDirectories(initial: SessionSnapshot) {
   };
 }
 
-export async function runWorkspaceEntry(input: WorkspaceEntryRequest): Promise<Result<string | PruneOutcome>> {
+export async function runWorkspaceEntry(input: WorkspaceEntryRequest, readers = managedReaders): Promise<Result<string | PruneOutcome>> {
   try {
     const request = structuredClone(input);
     const { cwd, runtime, operation } = request;
@@ -49,7 +49,7 @@ export async function runWorkspaceEntry(input: WorkspaceEntryRequest): Promise<R
       return { ok: false, reason: "provide a workspace operation and active writer generation" };
     const pair = installedPair(request);
     if (!pair.ok) return pair;
-    const native = await managedReaders(cwd, runtime);
+    const native = await readers(cwd, runtime);
     if (!native.ok) return native;
     const { own, initial, initialClaudeProcesses, common, read, refreshWorkspace } = native.value;
     const scope = { ...operation, common };

@@ -36,7 +36,7 @@ export interface WriterPairPort {
   sessions?(cwd: string, runtime: RuntimeId): Promise<Result<NativeSessions>>;
 }
 
-type WriterPair = Omit<OwnershipEntryRequest, "operation"> & { own: SessionRef };
+export type WriterPair = Omit<OwnershipEntryRequest, "operation"> & { own: SessionRef };
 const sources = [CLAUDE_CODE_SOURCE, LOCAL_CODEX];
 const UNKNOWN = { ok: false, reason: "verify both native installations and live session selections before mixed use" } as const;
 const CHANGED = { ok: false, reason: "writer evidence changed or incompatible; preserve work and restart older spec sessions" } as const;
