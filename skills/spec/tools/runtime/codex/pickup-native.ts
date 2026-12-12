@@ -1,7 +1,9 @@
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
+import { stateDirIn } from "../../core/git";
 import type { Result } from "../../core/result";
+import { writerFloorRefusal } from "../writer-protection";
 import { connectProbeRpc, type ProbeRpc } from "./probe-rpc";
 import { recordPickup, type Pickup } from "./pickup-state";
 
@@ -41,11 +43,16 @@ export function uncertain(reason: string): Result<never> {
 
 // No shell, inherited history, model or permission overrides. Never sends a second turn.
 export async function launchPickup(rpc: ProbeRpc, file: string, p: Pickup): Promise<Result<string>> {
+  const state = stateDirIn(dirname(file));
+  const refusal = writerFloorRefusal(state);
+  if (refusal) return uncertain(refusal);
   const created = await rpc.request("thread/start", { cwd: p.cwd });
   if (!created.ok) return uncertain(created.reason);
   const successor = rootAt(created.value, p);
   if (!successor || !isRecord(created.value) || created.value.cwd !== p.cwd) return uncertain("fresh root or checkout unverified");
   recordPickup(file, { ...p, successor });
+  const changed = writerFloorRefusal(state);
+  if (changed) return uncertain(changed);
   const started = await rpc.request("turn/start", { threadId: successor, input: [{ type: "text", text: brief(p) }] });
   if (!started.ok) return uncertain(started.reason);
   const turn = isRecord(started.value) ? started.value.turn : undefined;

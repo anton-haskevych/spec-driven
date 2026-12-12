@@ -4,28 +4,14 @@ import { join } from "node:path";
 import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../runtime/codex/entry";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
-import { fixtureObserver, nativeThread } from "./codex-fixture";
+import { fixtureObserver, nativeThread, pilotRunner } from "./codex-fixture";
 import { createContextFixture } from "./context-fixture";
-import { gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
-import type { Runner } from "../core/run";
 
 let original: Tree;
 let pilot: ReturnType<typeof createContextFixture>;
 const head = "a".repeat(40);
-function checkout(cwd: string, commit = head, status = ""): Runner {
-  const worktree = ["git", "--no-optional-locks", "worktree", "list", "--porcelain"];
-  const lines = ["worktree " + cwd, "HEAD " + commit, "branch refs/heads/main", "", ""];
-  const stub = gitStub({ commonDir: join(cwd, ".git"), answers: [
-    [["git", "remote", "get-url", "origin"], { code: 1 }],
-    [[...worktree, "-z"], { stdout: lines.join("\0") }],
-    [worktree, { stdout: lines.join("\n") }],
-    [["git", "rev-parse", "--verify", "HEAD"], { stdout: commit }],
-    [["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], { stdout: status }],
-  ] });
-  const legacy = gitStub({ commonDir: original.root });
-  return { run(argv, opts) { return (opts?.cwd === original.root ? legacy : stub).run(argv); } };
-}
+const checkout = (cwd: string, commit = head, status = "") => pilotRunner(cwd, original.root, commit, status);
 let deps: CodexEntryDeps;
 let launch: CodexEntryRequest;
 let threads: Record<string, ReturnType<typeof nativeThread>>;

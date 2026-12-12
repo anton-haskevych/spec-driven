@@ -4,7 +4,8 @@ import { isRecord, stringField } from "../core/frontmatter";
 import { stateDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { parseJson } from "../core/json";
-import { createExclusive, readIfPresent, removeIfUnchanged, sweepLeftovers } from "./atomic-file";
+import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged, sweepLeftovers } from "./atomic-file";
+import { isLegacyClaimRecord } from "./document";
 
 export interface Claim {
   spec: string;
@@ -39,24 +40,30 @@ export function claimFile(dir: string, spec: string, phase: string): string {
 }
 
 export function takeClaim(dir: string, claim: Claim, isStale: IsStale): TakeOutcome {
+  return attemptClaim(dir, claim, isStale).outcome;
+}
+
+export function attemptClaim(dir: string, claim: Claim, isStale: IsStale): { outcome: TakeOutcome; undo?: () => boolean } {
   mkdirSync(dir, { recursive: true });
   const file = claimFile(dir, claim.spec, claim.phase);
   const text = JSON.stringify(claim);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    if (createExclusive(file, text, claim.sessionId)) return { kind: "taken" };
+    if (createExclusive(file, text, crypto.randomUUID())) {
+      return { outcome: { kind: "taken" }, undo: () => removeIfUnchanged(file, text) };
+    }
     const existingText = readIfPresent(file);
     if (existingText === undefined) continue;
     const existing = parseClaim(existingText);
-    if (!existing) return { kind: "held", by: "unreadable" };
-    if (existing.sessionId === claim.sessionId) return { kind: "already-yours" };
-    if (!isStale(existing)) return { kind: "held", by: existing };
+    if (!existing) return { outcome: { kind: "held", by: "unreadable" } };
+    if (existing.sessionId === claim.sessionId) return { outcome: { kind: "already-yours" } };
+    if (!isStale(existing)) return { outcome: { kind: "held", by: existing } };
     const takeover = JSON.stringify({ ...claim, takenFrom: existing.sessionId });
-    if (removeIfUnchanged(file, existingText) && createExclusive(file, takeover, claim.sessionId)) {
-      return { kind: "took-over", from: existing };
+    if (changeIfUnchanged(file, existingText, takeover)) {
+      return { outcome: { kind: "took-over", from: existing }, undo: () => changeIfUnchanged(file, takeover, existingText) };
     }
   }
   const holder = parseClaim(readIfPresent(file) ?? "");
-  return { kind: "held", by: holder ?? "unreadable" };
+  return { outcome: { kind: "held", by: holder ?? "unreadable" } };
 }
 
 export function releaseClaims(dir: string, sessionId: string, spec: string, phase?: string): Claim[] {
@@ -103,7 +110,7 @@ function parseClaim(text: string): Claim | undefined {
 }
 
 export function claimFromRecord(data: unknown): Claim | undefined {
-  if (!isRecord(data)) return undefined;
+  if (!isRecord(data) || !isLegacyClaimRecord(data)) return undefined;
   const [spec, phase, sessionId, workspace, claimedAt] = ["spec", "phase", "sessionId", "workspace", "claimedAt"].map((key) => stringField(data, key));
   if (!spec || !phase || !sessionId || !workspace || !claimedAt) return undefined;
   const sessionName = stringField(data, "sessionName");

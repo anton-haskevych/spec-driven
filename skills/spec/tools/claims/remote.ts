@@ -2,7 +2,11 @@ import { authorName, type Git } from "../core/git";
 import { UNKNOWN } from "../core/people";
 import type { Result } from "../core/result";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
-import { CLAIM_REFS, claimRef, decodeRemotePayload, encodeRemotePayload, type Holder, type RemotePayload } from "./remote-payload";
+import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import { originClaimListing } from "./origin-claims";
+import { decodeOriginClaimListing } from "./remote-read";
+import { claimFromRecord } from "./store";
+import { CLAIM_REFS, claimRef, encodeRemotePayload, type Holder, type RemotePayload } from "./remote-payload";
 
 export interface RemoteClaim extends RemotePayload {
   sha: string;
@@ -12,7 +16,6 @@ export type Lease = { kind: "absent" } | { kind: "at"; sha: string };
 
 export type PushedClaim = { kind: "pushed"; sha: string } | Exclude<PushOutcome, { kind: "pushed" }>;
 
-const FETCHED_REFS = "refs/spec-claims-remote";
 const LS_REMOTE_NO_MATCH = 2;
 
 export function readHolder(git: Git, host: string): Holder {
@@ -32,12 +35,20 @@ export function deleteClaim(git: Git, spec: string, phase: string, ownSha: strin
   return leasePush(git, ref, ownSha, `:${ref}`);
 }
 
-export function fetchClaims(git: Git): Result<RemoteClaim[]> {
-  const fetched = git.out(["fetch", "-q", "--prune", "origin", `+${CLAIM_REFS}/*:${FETCHED_REFS}/*`], NETWORK);
-  if (!fetched.ok) return fetched;
-  const listed = git.out(["for-each-ref", "--format=%(objectname)%00%(contents)%00", FETCHED_REFS]);
-  if (!listed.ok) return listed;
-  return { ok: true, value: toRemoteClaims(listed.value) };
+export type ClaimRead = Result<RemoteClaim[]> & { invalid?: true };
+
+export function fetchClaims(git: Git): ClaimRead {
+  const listing = originClaimListing(git, { remote: "origin", refs: CLAIM_REFS });
+  if (!listing.ok) return listing.offline ? { ok: false, reason: listing.reason } : { ...listing, invalid: true };
+  const decoded = decodeOriginClaimListing(listing.value, () => CLAUDE_CODE_SOURCE);
+  if (!decoded.ok) return { ...decoded, invalid: true };
+  const claims: RemoteClaim[] = [];
+  for (const { document, holder, sha } of decoded.value) {
+    const claim = claimFromRecord(document.record);
+    if (!claim) return { ok: false, reason: "origin claim requires a compatible writer", invalid: true };
+    claims.push({ claim, holder, sha });
+  }
+  return { ok: true, value: claims };
 }
 
 export function branchOnOrigin(git: Git, branch: string): boolean | undefined {
@@ -53,15 +64,4 @@ export function remoteClaimOf(claims: readonly RemoteClaim[], spec: string, phas
 function payloadCommit(git: Git, message: string): Result<string> {
   const emptyTree = git.out(["mktree"], { stdin: "" });
   return emptyTree.ok ? git.out(["commit-tree", emptyTree.value, "-m", message]) : emptyTree;
-}
-
-function toRemoteClaims(listing: string): RemoteClaim[] {
-  const fields = listing.split("\0");
-  const claims: RemoteClaim[] = [];
-  for (let index = 0; index + 1 < fields.length; index += 2) {
-    const sha = fields[index]?.trim() ?? "";
-    const payload = decodeRemotePayload(fields[index + 1] ?? "");
-    if (sha && payload) claims.push({ ...payload, sha });
-  }
-  return claims;
 }

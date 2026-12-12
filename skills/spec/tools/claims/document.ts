@@ -18,6 +18,11 @@ export interface ClaimDocument {
 
 const IDENTITY_ALIASES = ["runtime", "source", "version", "session", "sessionRef"];
 
+export function isLegacyClaimRecord(record: Record<string, unknown>): boolean {
+  return ![...IDENTITY_ALIASES, "schemaVersion", "ref"].some((field) => Object.hasOwn(record, field))
+    && (!Object.hasOwn(record, "takenFrom") || typeof record.takenFrom === "string");
+}
+
 export function decodeClaimDocument(text: string, legacySource?: ClaudeSource): Result<ClaimDocument> {
   return decodeClaimRecord(parseJson(text), legacySource);
 }

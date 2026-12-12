@@ -39,6 +39,8 @@ $ARGUMENTS
 SPEC_ARGS
 true`
 
+**Writer protection.** If the initial context or any later command reports `writer protection:`, stop before edits, launches, claim changes or cleanup. Report the refusal. Preserve the checkout and claims. Do not fall back to manual steps or another dispatcher.
+
 **If `$ARGUMENTS` names no spec:** the conversation comes first. A spec this conversation already resumed or executed is the spec, even when a pack above names another; re-run `spec.ts context <mode> <name>` for it. Otherwise use the `<spec-pack>` above when there is one; its `spec=` is the resolved spec. `inferred="true"` means the tool picked it from this tree: a claim taken here (with its phase), else the one spec the branch's changed files belong to. Say which spec you are working on in one line and carry on. If instead a line says the changed files belong to several specs, ask which one. If it says nothing in this tree points at a spec, `execute` takes the board's top ready row, runs it and says so (execute.md §0.2); other modes infer the feature name from the conversation, propose a kebab-case slug and ask the user to confirm before proceeding.
 
 ## Sub-command parse

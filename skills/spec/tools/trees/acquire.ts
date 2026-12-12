@@ -14,23 +14,28 @@ export interface AddedTree {
 
 // No tree has the branch yet: cut it from origin/<base>, freshly fetched. Never from local HEAD, never through the
 // WorktreeCreate hook. `base` is the group's layout base: the default branch, or feat/<spec> for a lane.
-export function addTree(git: Git, name: TreeName, root: string, base: string, fetchTimeoutMs: number): Result<AddedTree> {
+export function addTree(git: Git, name: TreeName, root: string, options: {
+  base: string; fetchTimeoutMs: number; beforeAdd: () => string | undefined;
+}): Result<AddedTree> {
+  const { base, fetchTimeoutMs, beforeAdd } = options;
+  function add(args: string[], tree: AddedTree): Result<AddedTree> {
+    const reason = beforeAdd();
+    if (reason) return { ok: false, reason };
+    const result = git.out(["worktree", "add", "-q", ...args]);
+    return result.ok ? { ok: true, value: tree } : result;
+  }
   const path = freeFolder(root, name.folder);
   if (git.run(["show-ref", "--verify", "--quiet", `refs/heads/${name.branch}`]).code === 0) {
-    return added(git.out(["worktree", "add", "-q", path, name.branch]), { kind: "reused-branch", path });
+    return add([path, name.branch], { kind: "reused-branch", path });
   }
   if (git.out(["fetch", "-q", "origin", name.branch], { timeoutMs: fetchTimeoutMs }).ok) {
-    return added(git.out(["worktree", "add", "-q", "--track", "-b", name.branch, path, `origin/${name.branch}`]), { kind: "took-over", path });
+    return add(["--track", "-b", name.branch, path, `origin/${name.branch}`], { kind: "took-over", path });
   }
   const pinned = pinDefault(git, base, { timeoutMs: fetchTimeoutMs });
   const tip = pinned.ok ? pinned : originTip(git, base);
   if (!tip.ok || !tip.value) return { ok: false, reason: `no origin/${base} to branch from` };
   const created: AddedTree = { kind: "created", path, ...(pinned.ok ? {} : { offline: pinned.reason }) };
-  return added(git.out(["worktree", "add", "-q", "-b", name.branch, path, tip.value]), created);
-}
-
-function added(result: Result<string>, tree: AddedTree): Result<AddedTree> {
-  return result.ok ? { ok: true, value: tree } : result;
+  return add(["-b", name.branch, path, tip.value], created);
 }
 
 function freeFolder(root: string, folder: string): string {

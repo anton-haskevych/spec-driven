@@ -4,6 +4,7 @@ import { resolveSpec } from "../../core/spec-folders";
 import { defaultBranch, type Runner } from "../../core/run";
 import type { Result } from "../../core/result";
 import { pushBranch, pushResult } from "../../publish/push";
+import { legacyWriterRefusal } from "../../runtime/legacy-writer";
 import { babysitLogger, type BabysitLogger } from "../babysit/log";
 import type { PollClock } from "../babysit/poll";
 import type { PrView } from "../checks/types";
@@ -65,11 +66,21 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
 
 type Recorded = (line: string, seen: PrObserved) => Promise<string>;
 
+function publicationRefusal(projectDir: string, runner: Runner): string | undefined {
+  const reason = legacyWriterRefusal(projectDir, runner);
+  return reason && `writer protection: ${reason}`;
+}
+
 async function reportOrMarkReady(view: PrView, keepDraft: boolean, projectDir: string, deps: OpenDeps, log: BabysitLogger, recorded: Recorded): Promise<string> {
   if (!view.isDraft) return recorded(`PR: #${view.number} already open · ${view.url}`, prObservedOf(view));
   if (keepDraft) return recorded(`PR: #${view.number} already open as a draft · ${view.url}`, prObservedOf(view));
   const reads = ghClient(projectDir, deps.runner);
-  const outcome = await markReadySafely(view.number, view.headRefOid, { reads, writes: ghWrites(projectDir, deps.runner), clock: deps.clock });
+  const writes = ghWrites(projectDir, deps.runner);
+  const ready = (pr: number): Result<void> => {
+    const reason = publicationRefusal(projectDir, deps.runner);
+    return reason ? { ok: false, reason } : writes.ready(pr);
+  };
+  const outcome = await markReadySafely(view.number, view.headRefOid, { reads, writes: { ready }, clock: deps.clock });
   if (!outcome.ok) return `pr open: ${outcome.reason}`;
   const sha = view.headRefOid.slice(0, SHORT_SHA);
   const detail = readyDetail(outcome.value, sha);
@@ -103,9 +114,12 @@ function createPr(projectDir: string, git: Git, branch: string, spec: SpecForPr,
   if (current.ok && current.value !== branch) return { ok: false, reason: `this tree is on ${current.value}, not ${branch} — run it in that branch's tree` };
   const base = defaultBranch(projectDir, runner);
   if (!base) return { ok: false, reason: "no default branch (origin/HEAD unset and gh repo view failed)" };
-  const pushed = pushResult(pushBranch(git, { defaultBranch: base }));
+  const beforePush = () => publicationRefusal(projectDir, runner);
+  const pushed = pushResult(pushBranch(git, { defaultBranch: base }, { beforePush }));
   if (!pushed.ok) return { ok: false, reason: `push failed — ${pushed.reason}` };
   const head = git.out(["rev-parse", "HEAD"]);
+  const refusal = publicationRefusal(projectDir, runner);
+  if (refusal) return { ok: false, reason: `branch pushed, PR creation stopped — ${refusal}` };
   const created = ghWrites(projectDir, runner).create({ base, head: branch, title: prTitle(spec.name, spec.group), body: prBody(spec.path, spec.group), draft });
   return created.ok ? { ok: true, value: { ...created.value, head: head.ok ? head.value : "" } } : created;
 }

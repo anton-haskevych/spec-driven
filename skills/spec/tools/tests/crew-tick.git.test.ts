@@ -8,9 +8,10 @@ import { findCrewLine } from "../crew/crew-line";
 import { newRunFile, parseRunFile, withLaunched, type LaunchedEntry } from "../crew/run-state";
 import type { Agent } from "../sessions/agents";
 import { readyRow } from "./board-factories";
-import { heldClaim, liveSession } from "./factories";
+import { claim, heldClaim, liveSession } from "./factories";
 import { claudeAnd, crewDeps } from "./crew-deps";
-import { repoWithOrigin, type TestRepo } from "./git-repo";
+import { isolatedAsyncRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { cannedGh } from "./stub-runner";
 
 const OWN = "48777164-0d07-4950-a27e-f5187ba29739";
 const env = { CLAUDE_CODE_SESSION_ID: OWN };
@@ -166,6 +167,44 @@ describe("crew tick", () => {
     await crewTick(repo.dir, [], crewDeps({ env, runner: claudeAnd([], claude) }), rest);
     expect(claude).toEqual([["claude", "stop", "a1"], ["claude", "rm", "a1"]]);
   });
+
+  test("a bad origin claim alongside a valid reservation stops close-out and scheduling until repaired", async () => {
+    setUp([{ id: "a1", title: "checkout execute 1", at: "t0" }], 2);
+    for (const spec of ["reserved", "available"]) {
+      const root = `docs/specs/${spec}`;
+      repo.write(root + "/reviews/plan.md", "Reviewed");
+      repo.write(root + "/CLAUDE.md", "---\nstatus: active\n---\n");
+      repo.write(root + "/progress.md", "- [ ] Phase 1 — Draft → `phases/phase-1.md`\n");
+      repo.write(root + "/phases/phase-1.md", "---\nneeds: []\n---\n- [ ] draft\n");
+    }
+    repo.commitAll("Two ready phases before claims");
+    repo.git("push", "-q", "origin", "main");
+    const claudeHome = join(repo.root, "empty-home");
+    mkdirSync(join(claudeHome, "sessions"), { recursive: true });
+    const asyncRunner = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
+    const deps = crewDeps({ env, asyncRunner, claudeHome });
+    const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+    const publish = (spec: string, fields: Record<string, unknown>) => {
+      const data = { ...claim({ spec, phase: "1" }), holder: { user: "Robin", host: "desktop" }, ...fields };
+      const sha = origin("commit-tree", origin("rev-parse", "main^{tree}"), "-m", JSON.stringify(data));
+      origin("update-ref", "refs/spec-claims/" + spec + "/1", sha);
+    };
+    publish("reserved", {});
+    const before = readFileSync(runPath(), "utf8");
+    const { fake, calls } = ports({}, [agent("a1", "done")], { a1: crewOk(DONE) });
+    const { world: _world, ...overrides } = fake;
+    const qualified = { schemaVersion: 1, ref: { source: { runtime: "codex", key: "other" }, id: "same" }, sessionId: "same" };
+    for (const fields of [{ phase: "2" }, qualified]) {
+      publish("unrelated", fields);
+      const result = await crewTick(repo.dir, [], deps, overrides);
+      expect(calls).toEqual({ stopped: [], launched: [] });
+      expect(result).toStartWith("crew tick: cannot verify origin claims");
+      expect(readFileSync(runPath(), "utf8")).toBe(before);
+    }
+    origin("update-ref", "-d", "refs/spec-claims/unrelated/1");
+    await crewTick(repo.dir, [], deps, overrides);
+    expect(calls).toEqual({ stopped: ["a1"], launched: ["available 1"] });
+  }, 20_000);
 
   test("an unreadable roster acts on nothing and writes nothing", async () => {
     setUp([{ id: "a1", title: "checkout execute 1", at: "t0" }]);

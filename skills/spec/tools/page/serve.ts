@@ -4,6 +4,7 @@ import { loadSettings } from "../playbook/settings";
 import { recordWorld, sendRecordIntent } from "../plan/record-send";
 import { answererOf } from "../questions/who";
 import { fetchRecordTip } from "../record/ref";
+import { legacyEffect } from "../runtime/legacy-writer";
 import { defaultClaudeHome } from "../sessions/live";
 import { answerFromPage } from "./answer";
 import { loadPageModel } from "./load";
@@ -44,7 +45,14 @@ export async function servePage(projectDir: string, port: number, version: strin
     server = await listen(port + offset, {
       version,
       refresher: refresh,
-      answer: (body) => answerFromPage(body, { send: (intent, plan) => sendRecordIntent(recordWorld(projectDir, phaseDeps), "answer", intent, plan), by, now: () => new Date() }),
+      answer: (body) => answerFromPage(body, {
+        by, now: () => new Date(),
+        async send(intent, plan) {
+          const result = await legacyEffect(projectDir, systemRunner, () =>
+            sendRecordIntent(recordWorld(projectDir, phaseDeps), "answer", intent, plan));
+          return result.ok ? result.value : { kind: "refused", reason: result.reason };
+        },
+      }),
       tickMs: TICK_MS,
       onIdle: stop,
     });

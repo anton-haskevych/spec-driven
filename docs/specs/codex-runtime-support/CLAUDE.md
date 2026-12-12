@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-11T16:12:55-08:00
+updated: 2026-12-11T16:41:58-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -19,6 +19,8 @@ related:
 Use either host for the same daily workflow. Carry the spec, project rules, review decisions, ownership and handoff across tools. Preserve Claude behavior and every current feature.
 
 ## Start here
+
+Start with the [2.74.0 protective update](research/phase-2d/2026-12-11-release-2.74.0.md) and [phase 2d note](in-flight/phase-2d.md). Ordinary Claude Code resume loaded 2.72.0. Keep mixed ownership and shared Codex writes disabled until native reentry and maintenance are verified.
 
 The [2.73.0 release checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover independent local pickup and session identity. Recheck [progress](progress.md) before assigning work.
 
@@ -39,6 +41,6 @@ Read the authored parent guide at `~/IdeaProjects/claude-plugins/CLAUDE.md`. In 
 
 Phases 1 and 2 shipped in PR #33. The [installed two-session pilot](research/phase-2/2026-11-09-final-combined-acceptance.md) passed on Codex 0.167.0 in an exclusive separate clone. It used parallel recon, explicit validation, a local commit and confirmed fresh pickup. On 2026-12-11 plugin 2.70.4 refused CLI and app-server 0.177.1. The changed group F candidate passed both installed sessions on 0.177.1. Verify the actual installed version in each new session.
 
-PR #63 shipped groups F and H. Version 2.72.0 added groups G and K. Version 2.73.0 adds groups L and M. Start new workers from an integration branch that includes the current release. Verify ancestry before starting another worker. The old PR A assignment ended. PR B has reusable, unmerged work at `ed3cf55`. See [the recovery map](code-map.md#work-to-reuse-from-the-old-pr-b). Do not launch against stale phase groups or overwrite that worktree.
+PR #63 shipped groups F and H. Version 2.72.0 added groups G and K. PR #65 shipped groups L and M in 2.73.0. Version 2.74.0 covers only the protective part of group N. Start new workers from an integration branch that includes the current release. Verify ancestry before starting another worker. The old PR A assignment ended. PR B has reusable, unmerged work at `ed3cf55`. See [the recovery map](code-map.md#work-to-reuse-from-the-old-pr-b). Do not launch against stale phase groups or overwrite that worktree.
 
 Phase 5 stays withdrawn. Native hosts own updates. No changes to personal installations, approvals or publication authority follow from this plan. Keep earlier reviews, research and PR A evidence as historical records.

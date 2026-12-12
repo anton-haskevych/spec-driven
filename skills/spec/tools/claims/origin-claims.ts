@@ -3,25 +3,27 @@ import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { validClaimSha } from "./remote-documents";
-import type { RemoteClaimReadDeps } from "./remote-read";
+import type { RemoteClaimReadDeps, RemoteClaimListing, RemoteClaimReadRequest } from "./remote-read";
 
-// Resolve names once against origin. Fetch immutable objects only, never update local
-// mirrors or consult a previous fetch. A failure to recover any advertised SHA refuses.
 export function readOriginClaims(runner: Runner): RemoteClaimReadDeps["read"] {
-  return async ({ projectDir, remote, refs }) => {
-    const git = gitAt(projectDir, runner);
-    const listed = git.out(["ls-remote", "--refs", remote, `${refs}/*`], NETWORK);
-    if (!listed.ok) return listed;
-    const tips: ClaimTip[] = [];
-    for (const row of listed.value ? listed.value.split("\n") : []) {
-      const [sha, ref, extra] = row.split("\t");
-      if (!sha || !validClaimSha(sha) || !ref?.startsWith(`${refs}/`) || extra !== undefined)
-        return { ok: false, reason: "invalid origin claim advertisement" };
-      tips.push({ ref, sha });
-    }
-    const listing = tips.length ? readMessages(git, tips) : { ok: true as const, value: "" };
-    return listing.ok ? { ok: true, value: { remote, listing: listing.value } } : listing;
-  };
+  return async (request) => originClaimListing(gitAt(request.projectDir, runner), request);
+}
+
+// Once origin advertises a claim, a missing or unreadable commit must not permit an offline take.
+export function originClaimListing(
+  git: Git, { remote, refs }: Pick<RemoteClaimReadRequest, "remote" | "refs">,
+): Result<RemoteClaimListing> & { offline?: true } {
+  const listed = git.out(["ls-remote", "--refs", remote, `${refs}/*`], NETWORK);
+  if (!listed.ok) return { ...listed, offline: true };
+  const tips: ClaimTip[] = [];
+  for (const row of listed.value ? listed.value.split("\n") : []) {
+    const [sha, ref, extra] = row.split("\t");
+    if (!sha || !validClaimSha(sha) || !ref?.startsWith(`${refs}/`) || extra !== undefined)
+      return { ok: false, reason: "invalid origin claim advertisement" };
+    tips.push({ ref, sha });
+  }
+  const listing = tips.length ? readMessages(git, tips) : { ok: true as const, value: "" };
+  return listing.ok ? { ok: true, value: { remote, listing: listing.value } } : listing;
 }
 
 interface ClaimTip { ref: string; sha: string }

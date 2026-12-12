@@ -35,6 +35,7 @@ import { SPEC_STATUS_USAGE, specStatusCommand } from "./commands/spec-status";
 import { TREES_USAGE, treesCommand } from "./commands/trees";
 import { findProjectDir, findSpecs } from "./core/spec-folders";
 import { pilotCommandRefusal, type LocalPilot } from "./runtime/workflow-capabilities";
+import { dispatchLegacy } from "./runtime/legacy-writer";
 import { systemRunner, type Runner } from "./core/run";
 
 export interface Command {
@@ -114,9 +115,12 @@ if (import.meta.main) {
       console.log("spec: Codex requires the packaged native entry; legacy dispatch is unavailable");
       process.exitCode = 1;
     } else {
-      console.log(await run(await withStdinArgs(Bun.argv.slice(2)), findProjectDir(process.cwd())));
+      const project = findProjectDir(process.cwd());
+      const args = await withStdinArgs(Bun.argv.slice(2));
+      console.log(await dispatchLegacy(project, args, systemRunner, () => run(args, project)));
     }
   } catch (cause) {
+    process.exitCode = 1;
     console.log(`spec tools failed: ${cause instanceof Error ? cause.message : String(cause)}`);
   }
 }

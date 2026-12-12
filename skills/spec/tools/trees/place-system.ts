@@ -4,7 +4,8 @@ import { loadBoardInputs, repoName } from "../board/load";
 import { heldClaims } from "../claims/held";
 import { gitAt, gitCommonDir } from "../core/git";
 import type { Result } from "../core/result";
-import { defaultBranch } from "../core/run";
+import { defaultBranch, type Runner } from "../core/run";
+import { legacyWriterRefusal } from "../runtime/legacy-writer";
 import { ownerOf } from "../core/people";
 import { resolveSpec } from "../core/spec-folders";
 import { readSpecFields } from "../graph/spec-fields";
@@ -21,6 +22,11 @@ import { copyIncludedFiles } from "./setup";
 import { hasUncommittedChanges } from "./uncommitted";
 import { PLACE_FETCH_TIMEOUT_MS, type PlaceDeps, type Placement, type PlacementDeps, type PlaceWorld } from "./place";
 
+export function treeWriterRefusal(projectDir: string, runner: Runner): string | undefined {
+  const refusal = legacyWriterRefusal(projectDir, runner);
+  return refusal && "writer protection: " + refusal;
+}
+
 export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps {
   return {
     loadWorld: (spec) => loadPlaceWorld(projectDir, spec, deps),
@@ -36,7 +42,9 @@ async function addPlacedTree(projectDir: string, name: TreeName, base: string, w
   const defaultRoot = join(deps.home, "claude-worktrees", repoName(commonDir.value));
   const root = treeRoot(commonDir.value, world.worktrees, { defaultRoot, home: deps.home });
   if (!root.ok) return root;
-  const added = addTree(git, name, root.value.root, base, PLACE_FETCH_TIMEOUT_MS);
+  const added = addTree(git, name, root.value.root, {
+    base, fetchTimeoutMs: PLACE_FETCH_TIMEOUT_MS, beforeAdd: () => treeWriterRefusal(projectDir, deps.runner),
+  });
   if (!added.ok) return added;
   const { kind: how, path, offline } = added.value;
   const main = world.worktrees.find((worktree) => worktree.isMain)?.path ?? projectDir;
@@ -65,6 +73,8 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   if (!worktrees.ok) return worktrees;
   const inputs = await loadBoardInputs(projectDir, { local: true }, deps);
   if (!inputs.ok) return inputs;
+  const refusal = treeWriterRefusal(projectDir, deps.runner);
+  if (refusal) return { ok: false, reason: refusal };
   const { nodes, states, workspaces, plans, joinedActivity } = inputs.value;
   const own = resolveSpec(projectDir, spec);
   const views = [states.get(spec), typeof own === "string" ? undefined : plans.state(own)].filter((view) => view !== undefined);

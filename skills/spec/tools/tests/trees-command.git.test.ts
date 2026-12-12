@@ -82,6 +82,20 @@ describe("trees place (real git)", () => {
     rmSync(join(treePath(), "half-done.md"));
   });
 
+  test("a writer floor arriving during fetch prevents checkout creation", async () => {
+    const marker = ".git/spec-board/writer-floor.json";
+    const late: PlaceDeps["runner"] = { run(argv, options) {
+      const result = runner.run(argv, options);
+      if (argv[1] === "fetch" && argv.at(-1) === "main") repo.write(marker, "{}");
+      return result;
+    } };
+    try {
+      const output = await treesCommand(repo.dir, ["place", "a", "3"], { ...deps(), runner: late });
+      expect(repo.git("branch", "--list", "feat/a-pr-b")).toBe("");
+      expect(output).toContain("writer protection");
+    } finally { rmSync(join(repo.dir, marker), { force: true }); }
+  });
+
   test("--json carries the placement; unknown phases are refused", async () => {
     const parsed = JSON.parse(await treesCommand(repo.dir, ["place", "a", "3", "--json"], deps()));
     expect(parsed.placement).toMatchObject({ kind: "added", branch: "feat/a-pr-b", how: "created", path: join(home, "claude-worktrees", "work", "a-pr-b") });

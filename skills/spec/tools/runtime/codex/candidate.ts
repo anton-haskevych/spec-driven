@@ -18,7 +18,8 @@ const REQUIRED = [
   "skills/spec/SKILL.md", "skills/spec/native-entry.md", "skills/spec/installed-local-cycle.md", "skills/spec/capabilities.md", "skills/spec/taxonomy.md",
   "skills/spec/execute.md", "skills/spec/resume.md", "skills/spec/update.md", "skills/spec/handoff.md", "skills/spec/status.md",
   "skills/spec/scripts/spec-bump.sh",
-  "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/runtime/pilot-workspace.ts",
+  "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/runtime/pilot-workspace.ts", "skills/spec/tools/runtime/writer-protection.ts",
+  "skills/spec/tools/runtime/legacy-writer.ts",
   ...["invocation", "entry", "candidate", "probe", "probe-rpc", "transport", "scan", "decode", "pickup", "pickup-native", "pickup-state"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
 ];
 

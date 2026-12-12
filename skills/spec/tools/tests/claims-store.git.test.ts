@@ -1,8 +1,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { readdirSync, realpathSync } from "node:fs";
+import { readFileSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
-import { claimFile, claimsDir, loadClaims, pruneClaims, releaseClaims, takeClaim, type Claim } from "../claims/store";
+import { attemptClaim, claimFile, claimsDir, loadClaims, pruneClaims, releaseClaims, takeClaim, type Claim } from "../claims/store";
 import { claim as claimOf } from "./factories";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { createTree, type Tree } from "./tree";
@@ -16,6 +16,16 @@ const always = () => true;
 
 let tree: Tree;
 afterEach(() => tree?.cleanup());
+
+test("a failed mirror cannot undo a later local takeover", () => {
+  tree = createTree();
+  const before = claim();
+  const pending = attemptClaim(tree.root, before, never);
+  const next = claim({ sessionId: "s2" });
+  expect(takeClaim(tree.root, next, always).kind).toBe("took-over");
+  expect(pending.undo?.()).toBe(false);
+  expect(loadClaims(tree.root).claims).toEqual([{ ...next, takenFrom: before.sessionId }]);
+});
 
 describe("claimsDir", () => {
   let repo: TestRepo;
@@ -32,6 +42,17 @@ describe("claimsDir", () => {
 });
 
 describe("takeClaim", () => {
+  test("qualified aliases survive legacy release, prune and explicit takeover byte-for-byte", () => {
+    tree = createTree();
+    const ref = { source: { runtime: "codex", key: "other" }, id: "s1" };
+    const bytes = JSON.stringify({ ...claim(), schemaVersion: 1, ref, extension: { keep: true } });
+    tree.write("alpha#4.json", bytes);
+    expect(takeClaim(tree.root, claim(), always)).toEqual({ kind: "held", by: "unreadable" });
+    expect(releaseClaims(tree.root, "s1", "alpha")).toEqual([]);
+    expect(pruneClaims(tree.root, "s1", always, new Date())).toEqual([]);
+    expect(readFileSync(join(tree.root, "alpha#4.json"), "utf8")).toBe(bytes);
+  });
+
   test("takes a free phase and stores the claim", () => {
     tree = createTree("spec-claims-");
     expect(takeClaim(tree.root, claim(), never)).toEqual({ kind: "taken" });

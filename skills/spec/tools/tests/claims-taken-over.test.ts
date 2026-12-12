@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { withoutTakenOver } from "../claims/held";
+import { remoteHeldClaims, withoutTakenOver } from "../claims/held";
+import { gitAt } from "../core/git";
+import { strictRunner } from "./stub-runner";
 import type { HeldClaim } from "../claims/rules";
 import { heldClaim } from "./factories";
 
@@ -20,4 +22,14 @@ describe("withoutTakenOver", () => {
 
 test("an equal native ID on another machine still displaces the same target", () => {
   expect(withoutTakenOver([held("same", "4")], [held("same", "4", "remote")])).toEqual([]);
+});
+
+test("offline origin retains legacy local behavior, but unreadable advertised claims block action", () => {
+  const remote = [["git", "remote", "get-url", "origin"], { stdout: "remote" }] as const;
+  const listing = ["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"];
+  const offline = { code: 1, stderr: "unreachable" };
+  const read = (runner: ReturnType<typeof strictRunner>) => remoteHeldClaims(gitAt("/repo", runner), []);
+  expect(read(strictRunner([[remote[0], offline]]))).toEqual({ ok: true, value: [] });
+  expect(read(strictRunner([remote, [listing, offline]]))).toEqual({ ok: true, value: [] });
+  expect(read(strictRunner([remote, [listing, { stdout: "bad advertisement" }]]))).toMatchObject({ ok: false });
 });

@@ -23,6 +23,7 @@ export type BranchPush =
 export interface PushOptions {
   network?: Omit<RunOptions, "cwd">;
   verify?: boolean;
+  beforePush?: () => string | undefined;
 }
 
 // A save while working: never waits on a credential prompt or a slow origin, never runs pre-push hooks.
@@ -68,6 +69,8 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const setUpstream = !upstream.ok || upstream.value !== `origin/${branch.value}`;
   const flags = [...(setUpstream ? ["-u"] : []), ...(options.verify === false ? ["--no-verify"] : [])];
   const ref = `refs/heads/${branch.value}`;
+  const refusal = options.beforePush?.();
+  if (refusal) return { kind: "refused", reason: refusal };
   const result = git.run(["push", "--porcelain", ...flags, "origin", `HEAD:${ref}`], options.network);
   if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
   const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;

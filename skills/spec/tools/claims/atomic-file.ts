@@ -1,5 +1,6 @@
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeAtomically } from "../core/session-state";
 
 const LOCK_SUFFIX = ".lock";
 const LEFTOVER = /\.json\.(tmp-|lock$)/;
@@ -24,11 +25,16 @@ export function createExclusive(file: string, text: string, sessionId: string): 
 // could delete a claim another session created in between, leaving two sessions sure they won.
 // A create never replaces a file, so under the lock the judged text can't change before the removal.
 export function removeIfUnchanged(file: string, judgedText: string): boolean {
+  return changeIfUnchanged(file, judgedText);
+}
+
+export function changeIfUnchanged(file: string, judgedText: string, replacement?: string): boolean {
   const lock = `${file}${LOCK_SUFFIX}`;
   if (!tryLock(lock)) return false;
   try {
     if (readIfPresent(file) !== judgedText) return false;
-    rmSync(file);
+    if (replacement === undefined) rmSync(file);
+    else writeAtomically(file, replacement);
     return true;
   } finally {
     rmSync(lock, { recursive: true, force: true });

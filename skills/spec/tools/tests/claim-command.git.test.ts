@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { realpathSync, rmSync } from "node:fs";
+import { readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
@@ -133,6 +133,60 @@ describe("claim command (real git)", () => {
     );
     expect(await claimCommand(repo.dir, ["list"], deps("s1"))).toBe("claim: no claims");
   });
+
+  function installClaim(data: Record<string, unknown>, phase = "1") {
+    const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+    const sha = origin("commit-tree", origin("rev-parse", "main^{tree}"), "-m", JSON.stringify({
+      spec: "a", phase, sessionId: "s1", claimedAt: NOW.toISOString(), workspace: main,
+      holder: { user: "spec-tests", host: "laptop" }, ...data,
+    }));
+    origin("update-ref", "refs/spec-claims/a/1", sha);
+    return sha;
+  }
+
+  test("a namesake on another machine owns its ref even after local stale takeover or release", async () => {
+    claude = createTree("spec-claim-claude-");
+    liveSession("s1", "a execute 1");
+    const holder = { user: "spec-tests", host: "desktop" };
+    installClaim({ holder });
+    const before = originClaims();
+    expect(await claimCommand(repo.dir, ["take", "a", "1"], deps("s1"))).toContain("claimed by spec-tests@desktop");
+    await claimCommand(repo.dir, ["release", "a"], deps("s1"));
+    expect(originClaims()).toBe(before);
+    repo.write(".git/spec-board/claims/a#1.json", JSON.stringify({
+      spec: "a", phase: "1", sessionId: "s1", claimedAt: NOW.toISOString(), workspace: main,
+    }));
+    rmSync(join(claude.root, "sessions", `${process.pid}.json`));
+    expect(await claimCommand(repo.dir, ["take", "a", "1"], deps("s2"))).toContain("claimed by spec-tests@desktop");
+    expect(originClaims()).toBe(before);
+  });
+
+  test.each(["s1", "s2"])("a refused take preserves the original local bytes for %s", async (id) => {
+    claude = createTree("spec-claim-claude-");
+    liveSession("s1", "a execute 1");
+    const file = ".git/spec-board/claims/a#1.json";
+    const original = JSON.stringify({ spec: "a", phase: "1", sessionId: "s1", workspace: main, claimedAt: NOW.toISOString(), keep: 7 }, null, 2);
+    repo.write(file, original);
+    installClaim({ schemaVersion: 42 });
+    expect(await claimCommand(repo.dir, ["take", "a", "1", "--take-over"], deps(id))).toContain("claim refused:");
+    expect(readFileSync(join(main, file), "utf8")).toBe(original);
+  });
+
+  test("even explicit takeover cannot adopt qualified, malformed or mismatched remote claims", async () => {
+    claude = createTree("spec-claim-claude-");
+    for (const data of [
+      { schemaVersion: 1, ref: { source: { runtime: "codex", key: "local" }, id: "s1" } },
+      { schemaVersion: 42 }, { holder: {} }, { phase: "2" },
+    ]) {
+      const sha = installClaim(data);
+      const result = await claimCommand(repo.dir, ["take", "a", "1", "--take-over"], deps("s1"));
+      expect(result).toContain("claim refused:");
+      expect(result).not.toContain("take it over");
+      expect(await claimCommand(repo.dir, ["list"], deps("s1"))).toBe("claim: no claims");
+      expect(await claimCommand(repo.dir, ["release", "a"], deps("s1"))).toContain("claim refused:");
+      expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/spec-claims/a/1")).toBe(sha);
+    }
+  }, 20_000);
 
   test("taking over a closed same-machine claim replaces its ref on origin too", async () => {
     claude = createTree("spec-claim-claude-");
