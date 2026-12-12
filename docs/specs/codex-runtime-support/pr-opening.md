@@ -42,6 +42,15 @@ Apply common checks and only the scenarios for the group being shipped. Record r
 - [x] Run focused, fast and full suites including legacy behavior and refusal paths.
 - [x] Exercise installed fresh pickup, separate confirmation, remote namesakes and missing sources in disposable projects.
 
+### Group N · [2.74.0 protective checks](research/phase-2d/2026-12-11-release-2.74.0.md)
+
+- [x] gate: pre-pr
+- [x] Verify version agreement, frozen install, packaged files, doctor and graph.
+- [x] Run focused, fast and full suites for claim preservation, handoff, placement, prune, crew and PR checks.
+- [x] Check installed observation, isolated pilot and legacy refusal against a future writer floor. Compare explicit selection with ordinary native resume.
+
+This gate covers protection only. Native resume selected an older package. Keep phase 2d open and require the full group N scenario below before mixed activation.
+
 ### Later groups
 
 Repeat all four checks above for each new candidate.

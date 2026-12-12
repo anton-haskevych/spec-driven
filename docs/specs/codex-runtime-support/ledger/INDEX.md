@@ -18,7 +18,7 @@
 - `gotcha-native-interrupt-needs-terminal-cleanup.md` — [phase 1, phase 3b, phase 6] — interrupt acknowledgement does not prove descendant cleanup
 - `gotcha-bun-docs-exceed-installed-api.md` — [general] — verify installed Bun APIs and bound socket cleanup
 - `gotcha-codex-session-launch-needs-worktree-and-boot.md` — [general] — verify native cwd and actual candidate boot context
-- `gotcha-old-readers-ignore-runtime-claims.md` — [phase 2+] — old Claude readers cannot safely judge Codex claims
+- `gotcha-old-readers-ignore-runtime-claims.md` — [phase 2+] — ordinary resume can load an older Claude plugin that cannot protect Codex claims
 
 ## Principles
 
