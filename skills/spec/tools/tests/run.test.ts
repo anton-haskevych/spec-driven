@@ -28,6 +28,19 @@ describe("systemRunner", () => {
 });
 
 describe("systemAsyncRunner", () => {
+  test("a configured deadline preserves actual stderr and successful exits", async () => {
+    const options = { timeoutMs: 5_000 };
+    expect(await systemAsyncRunner.run(["printf", "ready"], options)).toEqual({ code: 0, stdout: "ready", stderr: "" });
+    expect(await systemAsyncRunner.run(["sh", "-c", "printf denied >&2; exit 9"], options))
+      .toEqual({ code: 9, stdout: "", stderr: "denied" });
+  });
+
+  test("an independent SIGTERM before the deadline is not a timeout", async () => {
+    const result = await systemAsyncRunner.run(["sh", "-c", "printf stopped >&2; kill -TERM $$"], { timeoutMs: 5_000 });
+    expect(result.code).not.toBe(0);
+    expect(result.stderr).toBe("stopped");
+  });
+
   test("returns exit code and output of an argv command, without a shell", async () => {
     const result = await systemAsyncRunner.run(["sh", "-c", 'printf "%s" "$SPEC_RUN_PROBE"; printf err >&2; exit 3'], { env: { SPEC_RUN_PROBE: "$HOME" } });
     expect(result).toEqual({ code: 3, stdout: "$HOME", stderr: "err" });

@@ -25,7 +25,7 @@ import { localDaemon } from "./probe";
 import { codexSessionReader } from "./sessions";
 import { connectReadOnly } from "./transport";
 
-interface ManagedReaderDeps {
+export interface ManagedReaderDeps {
   env: Env;
   runner: Runner;
   asyncRunner: AsyncRunner;

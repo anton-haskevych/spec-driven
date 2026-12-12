@@ -38,6 +38,7 @@ import { TREES_USAGE, treesCommand } from "./commands/trees";
 import { findProjectDir, findSpecs } from "./core/spec-folders";
 import { pilotCommandRefusal, type LocalPilot } from "./runtime/workflow-capabilities";
 import { dispatchLegacy } from "./runtime/legacy-writer";
+import { dispatchClaude } from "./runtime/claude/published-status";
 import { systemRunner, type Runner } from "./core/run";
 
 export interface Command {
@@ -120,7 +121,8 @@ if (import.meta.main) {
     } else {
       const project = findProjectDir(process.cwd());
       const args = await withStdinArgs(Bun.argv.slice(2));
-      console.log(await dispatchLegacy(project, args, systemRunner, () => run(args, project)));
+      const ordinary = () => dispatchLegacy(project, args, systemRunner, () => run(args, project));
+      console.log(await dispatchClaude(project, args, ordinary));
     }
   } catch (cause) {
     process.exitCode = 1;

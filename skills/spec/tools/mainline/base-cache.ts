@@ -1,19 +1,18 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
+import { fullCommit } from "../core/commit";
 import { stateDirIn, type Git } from "../core/git";
 import type { Result } from "../core/result";
+import { extractDocs } from "./exact-docs";
+export { PUBLISHED_OBJECTS } from "./exact-docs";
 
-// In-flight notes too: a park on the default branch is a question on the board, and join and the layout-3
-// upgrade copy a phase's note from there.
-export const READ_SET = ["docs/specs/*/*.md", "docs/specs/*/phases/**/*.md", "docs/specs/*/in-flight/*.md", "*/docs/specs/*/*.md", "*/docs/specs/*/phases/**/*.md", "*/docs/specs/*/in-flight/*.md"];
-// A spec's reviews/ reaches the cache as an empty folder: the board needs only that it exists.
-const REVIEWS_DIR = /^(?:[^/]+\/)?docs\/specs\/[^/]+\/reviews\//;
 // Bump when the cache's contents change, so a folder made by an older version is never reused.
-export const BASE_LAYOUT = 3;
+export const BASE_LAYOUT = 5;
 export const BASE_CACHE_KEEP = 2;
 const TEMP_PREFIX = ".tmp-";
 
 export async function baseCache(git: Git, sha: string, commonDir: string): Promise<Result<string>> {
+  if (!fullCommit(sha)) return { ok: false, reason: "expected a full base commit ID" };
   const root = stateDirIn(commonDir, "base");
   const dir = join(root, `${sha}.${BASE_LAYOUT}`);
   if (isFilled(dir)) {
@@ -23,45 +22,13 @@ export async function baseCache(git: Git, sha: string, commonDir: string): Promi
   mkdirSync(root, { recursive: true });
   const scratch = mkdtempSync(join(root, TEMP_PREFIX));
   try {
-    const extracted = await extractReadSet(git, sha, scratch);
+    const extracted = extractDocs(git, sha, scratch, "specs");
     if (!extracted.ok) return extracted;
     moveIntoPlace(extracted.value, dir);
     pruneBases(root, BASE_CACHE_KEEP);
     return { ok: true, value: dir };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
-  }
-}
-
-export function matchingPatterns(paths: readonly string[]): string[] {
-  return READ_SET.filter((pattern) => {
-    const glob = new Bun.Glob(pattern);
-    return paths.some((path) => glob.match(path));
-  });
-}
-
-async function extractReadSet(git: Git, sha: string, scratch: string): Promise<Result<string>> {
-  const tree = join(scratch, "tree");
-  mkdirSync(tree);
-  const listed = git.run(["ls-tree", "-r", "--name-only", "-z", sha]);
-  if (listed.code !== 0) return { ok: false, reason: `git ls-tree failed: ${listed.stderr.trim() || `exit ${listed.code}`}` };
-  const paths = listed.stdout.split("\0");
-  markReviews(paths, tree);
-  const patterns = matchingPatterns(paths);
-  if (patterns.length === 0) return { ok: true, value: tree };
-
-  const tar = join(scratch, "base.tar");
-  // -o, never stdout: Runner decodes stdout as text, which corrupts a tar.
-  const archived = git.out(["archive", "--format=tar", "-o", tar, sha, "--", ...patterns.map((pattern) => `:(glob)${pattern}`)]);
-  if (!archived.ok) return archived;
-  await new Bun.Archive(await Bun.file(tar).bytes()).extract(tree);
-  return { ok: true, value: tree };
-}
-
-function markReviews(paths: readonly string[], tree: string): void {
-  for (const path of paths) {
-    const reviews = REVIEWS_DIR.exec(path)?.[0];
-    if (reviews) mkdirSync(join(tree, reviews), { recursive: true });
   }
 }
 

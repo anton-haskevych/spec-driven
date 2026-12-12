@@ -4,15 +4,20 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { heldByOthers } from "../claims/live";
 import { claimsDir, takeClaim, type Claim } from "../claims/store";
+import { runManagedStatus } from "../commands/managed-status";
 import { gitAt } from "../core/git";
 import type { AsyncRunner, Runner, RunOptions } from "../core/run";
+import { dispatchClaude } from "../runtime/claude/published-status";
 import { managedReaders } from "../runtime/codex/managed";
+import { parseObservationInvocation } from "../runtime/codex/invocation";
+import { runCodexObservation } from "../runtime/codex/observe";
+import { probeCodex } from "../runtime/codex/probe";
 import type { ReadOnlyRpc } from "../runtime/codex/transport";
 import { sessionKey } from "../runtime/identity";
 import { legacyClaudeRef } from "../sessions/own";
 import { nativeThread } from "./codex-fixture";
 import { claim as claimOf } from "./factories";
-import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { createTree, type Tree } from "./tree";
 
 function nativeHosts(cwd: string, claudeHome: string) {
@@ -52,7 +57,12 @@ function nativeHosts(cwd: string, claudeHome: string) {
 }
 
 describe("heldByOthers", () => {
+  const progress = "docs/specs/alpha/progress.md";
+  const published = "- [ ] Phase 1 — Published → phases/phase-1.md\n";
+  const feature = "feat/published";
   let repo: TestRepo;
+  let author: WorkingCopy;
+  let checkout: WorkingCopy;
   let claude: Tree;
   let dir = "";
   const runner = { run: (argv: readonly string[], options?: RunOptions) => (argv[0] === "ps" ? { code: 0, stdout: `${process.pid} start\n`, stderr: "" } : isolatedRunner.run(argv, options)) };
@@ -62,24 +72,125 @@ describe("heldByOthers", () => {
 
   beforeAll(() => {
     repo = repoWithOrigin("spec-claims-live-");
+    repo.write("docs/specs/alpha/CLAUDE.md", "# Alpha");
+    repo.write(progress, published);
+    repo.write("docs/specs/alpha/phases/phase-1.md", "## Deliverables\n- [ ] A\n");
+    repo.commitAll("published spec");
+    repo.git("push", "origin", "main");
+    author = repo.clone("publisher");
+    author.git("switch", "-c", feature);
+    author.git("push", "origin", feature);
+    checkout = repo.clone("reader");
+    checkout.git("switch", feature);
     const resolved = claimsDir(gitAt(repo.dir, isolatedRunner));
     if (!resolved.ok) throw new Error(resolved.reason);
     dir = resolved.value;
   });
   afterEach(() => {
+    repo.write(progress, published);
     rmSync(dir, { recursive: true, force: true });
     claude?.cleanup();
   });
   afterAll(() => repo.cleanup());
 
-  function hosts() {
+  function hosts(directory = repo.dir) {
     claude = createTree("spec-managed-claude-");
-    const cwd = realpathSync(repo.dir);
+    const cwd = realpathSync(directory);
     claude.write("sessions/123456.json", JSON.stringify({
       sessionId: "same", pid: 123456, procStart: "Thu Oct  1 22:53:33 2026", cwd, status: "busy", updatedAt: 1,
     }));
     return { ...nativeHosts(cwd, realpathSync(claude.root)), cwd };
   }
+
+  test("published status uses the initiating Codex session and preserves local work and remote refs", async () => {
+    const { cwd, state, deps } = hosts();
+    state.env.CODEX_THREAD_ID = "same";
+    const head = repo.git("rev-parse", "HEAD");
+    repo.write(progress, "- [ ] Phase 1 — Unsent → phases/phase-1.md\n");
+    const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
+    const before = { refs: refs(), diff: repo.git("diff") };
+    const now = () => new Date().toISOString();
+    const request = parseObservationInvocation([
+      "--revision", "verified", "--skill", repo.root + "/skills/spec-status/SKILL.md", "--", "alpha", "phase", "1", "--published",
+    ], repo.root);
+    const observe = (command = request.command, afterProbe = () => {}) => runCodexObservation({ cwd, ...request, command }, {
+      ...deps, now, publishedHosts: deps, assets: { root: repo.root, revision: "verified", version: "test" },
+      async observe(input) {
+        const result = await probeCodex(input, { runner: deps.asyncRunner, connect: deps.connect, observedAt: now() });
+        afterProbe();
+        return result;
+      },
+    });
+    const result = await observe();
+    if (!result.ok) throw Error(result.reason);
+    expect(result.value).toContain("Workflow: project-observation");
+    expect(result.value).toContain("origin/main at " + head.slice(0, 12));
+    expect(result.value).toContain("1 — Published");
+    expect(result.value).not.toContain("Unsent");
+    expect(await observe(["status", "alpha", "--local"])).toMatchObject({ ok: true, value: expect.stringContaining("Unsent") });
+    state.threads.push("other");
+    expect((await observe(request.command, () => { state.env.CODEX_THREAD_ID = "other"; })).ok).toBeFalse();
+    state.env.CODEX_THREAD_ID = "same";
+    expect((await observe(request.command, () => { state.socketPath = "/changed.sock"; })).ok).toBeFalse();
+    expect({ refs: refs(), diff: repo.git("diff") }).toEqual(before);
+  }, 30_000);
+
+  test("Claude published interpolation requires its own live ancestor and preserves unsent work and origin", async () => {
+    const { cwd, state, deps } = hosts();
+    const common = realpathSync(join(cwd, ".git"));
+    const args = ["context", "status alpha phase 1 --published\n"];
+    const observe = () => dispatchClaude(cwd, args, async () => "unexpected legacy fallback",
+      (dir, runtime, target) => runManagedStatus(dir, runtime, target, { own: legacyClaudeRef("same"), common, deps }));
+    repo.write(progress, "- [ ] Phase 1 — Unsent → phases/phase-1.md\n");
+    const snapshot = () => ({ refs: repo.git("--git-dir", repo.origin, "show-ref"), diff: repo.git("diff") });
+    const before = snapshot();
+    const result = await observe();
+    expect(result).toContain("Read only · origin/main at " + repo.git("rev-parse", "HEAD").slice(0, 12));
+    expect(result).toContain("1 — Published");
+    expect(result).not.toContain("Unsent");
+    state.processes = false;
+    await expect(observe()).rejects.toThrow("published status refused");
+    expect(snapshot()).toEqual(before);
+  }, 30_000);
+
+  test("published status follows origin when a stale or advanced feature lacks the spec or phase", async () => {
+    checkout.git("branch", "preserve");
+    checkout.git("config", "--add", "remote.origin.fetch", "+refs/heads/" + feature + ":refs/heads/preserve");
+    const { cwd, deps } = hosts(checkout.dir);
+    const observe = (spec: string) => runManagedStatus(cwd, "claude", { spec, phase: "2" }, {
+      own: legacyClaudeRef("same"), common: realpathSync(join(cwd, ".git")), deps,
+    });
+    const snapshot = () => ({
+      refs: checkout.git("show-ref"), remote: repo.git("--git-dir", repo.origin, "show-ref"),
+      head: checkout.git("rev-parse", "HEAD"), diff: checkout.git("diff"),
+    });
+    for (const name of ["alpha", "beta"]) {
+      const dir = "docs/specs/" + name;
+      author.write(dir + "/CLAUDE.md", "# " + name);
+      author.write(dir + "/progress.md", "- [ ] Phase 2 — New on origin → phases/phase-2.md\n");
+      author.write(dir + "/phases/phase-2.md", "## Deliverables\n- [ ] New task\n");
+    }
+    author.commitAll("publish beta and alpha phase 2");
+    author.git("push", "origin", feature);
+    const head = author.git("rev-parse", "HEAD");
+    const stale = snapshot();
+    const beta = await observe("beta");
+    if (!beta.ok) throw Error(beta.reason);
+    expect(beta.value).toContain("origin/" + feature + " at " + head.slice(0, 12));
+    expect(beta.value).toContain("2 — New on origin");
+    expect(snapshot()).toEqual(stale);
+
+    checkout.git("merge", "--ff-only", head);
+    checkout.write(progress, published);
+    checkout.commitAll("locally remove phase 2");
+    checkout.write(progress, "Unsent edit");
+    const ahead = snapshot();
+    const alpha = await observe("alpha");
+    if (!alpha.ok) throw Error(alpha.reason);
+    expect(alpha.value).toContain("origin/" + feature + " at " + head.slice(0, 12));
+    expect(alpha.value).toContain("2 — New on origin");
+    expect(snapshot()).toEqual(ahead);
+  }, 30_000);
 
   test("managed Claude binds a verified ancestor and refreshes both sources and origin on every read", async () => {
     const { state, deps, cwd } = hosts();

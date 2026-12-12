@@ -19,7 +19,11 @@ const LS_REMOTE_NO_MATCH = 2;
 const REF_LOCKED = /cannot lock ref|unable to create '[^']*\.lock'|unable to update local ref/i;
 const REMOVE_PATH = `0 ${"0".repeat(40)}`;
 
-export function gitRecordPort(git: Git): RecordPort | undefined {
+export function gitRecordPort(raw: Git): RecordPort | undefined {
+  const git: Git = {
+    run: (args, opts) => raw.run(args, { ...opts, env: { ...opts?.env, GIT_NO_REPLACE_OBJECTS: "1" } }),
+    out: (args, opts) => raw.out(args, { ...opts, env: { ...opts?.env, GIT_NO_REPLACE_OBJECTS: "1" } }),
+  };
   if (!git.out(["remote", "get-url", "origin"]).ok) return undefined;
   return {
     fetchTip: () => fetchRecordTip(git),

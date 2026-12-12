@@ -90,6 +90,56 @@ recordReadPortContract("gitRecordReadPort", () => {
 });
 
 describe("gitRecordPort adapter", () => {
+  const path = "specs/alpha/list.json";
+  const published = serializeDoc({ title: "published" });
+  const local = serializeDoc({ title: "local" });
+
+  function replacement() {
+    resetRecord();
+    const port = portAt(repo.dir);
+    const sha = landed(port, { kind: "absent" }, [{ path, text: published }]);
+    const tip = { kind: "at", sha } as const;
+    const other = port.commit(tip, [{ path, text: local }], "local only");
+    if (!other.ok) throw Error(other.reason);
+    const blob = repo.git("rev-parse", sha + ":" + path);
+    return { port, tip, other: other.value, blob };
+  }
+
+  test("listing a published record ignores local replacement commits", () => {
+    const { port, tip, other, blob } = replacement();
+    repo.git("replace", tip.sha, other);
+    try {
+      const versions = port.blobIdsByPath(tip.sha);
+      expect(versions.ok && versions.value.get(path)).toBe(blob);
+    } finally {
+      repo.git("replace", "-d", tip.sha);
+    }
+  });
+
+  test("neither lazy nor batched reads substitute local blobs under the published id", () => {
+    const { port, other, blob } = replacement();
+    repo.git("replace", blob, other + ":" + path);
+    try {
+      const single = port.readBlob(blob);
+      const batch = port.readBlobs([blob]);
+      expect([single.ok && single.value, batch.ok && batch.value.get(blob)]).toEqual([published, published]);
+    } finally {
+      repo.git("replace", "-d", blob);
+    }
+  });
+
+  test("an unrelated board update cannot carry a local replacement into the next snapshot", () => {
+    const { port, tip, other } = replacement();
+    repo.git("replace", tip.sha, other);
+    try {
+      const next = port.commit(tip, [{ path: "second.json", text: "{}\n" }], "update second");
+      if (!next.ok) throw Error(next.reason);
+      expect(repo.git("--no-replace-objects", "show", next.value + ":" + path)).toBe(published.trimEnd());
+    } finally {
+      repo.git("replace", "-d", tip.sha);
+    }
+  });
+
   test("no origin: no port", () => {
     expect(gitRecordPort(gitAt(repo.root, isolatedRunner))).toBeUndefined();
   });
