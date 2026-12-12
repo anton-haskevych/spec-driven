@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import { closeCheckReport } from "../commands/close-check";
 import type { Runner } from "../core/run";
 import { outboxDir, queueIntent } from "../record/outbox";
@@ -31,6 +32,28 @@ describe("push and publish-docs commands (real git)", () => {
     repo.commitAll("code");
     expect(pushReport(repo.dir, [], isolatedRunner)).toBe("Remote: pushed feat (+1)");
   });
+
+  test.each(["main", "branch"])("a failed file handoff needs a successful retry under docs %s", (docs) => {
+    const note = "docs/specs/a/in-flight/phase-1.md";
+    repo.write(SETTINGS, `---\ndocs: ${docs}\n---\n`);
+    repo.write("docs/specs/a/CLAUDE.md", "# A\n");
+    repo.write(note, "Pick up here.\n");
+    repo.commitAll("handoff");
+    const headRefOid = repo.git("rev-parse", "HEAD");
+    const gh = stubRunner([[["gh", "pr", "view", "feat"], { stdout: ghPrViewJson({ headRefName: "feat", headRefOid }) }]]);
+    const close = () => JSON.parse(closeCheckReport(repo.dir, ["a", "--json"], routeGh(gh, isolatedRunner))).verdict;
+    repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
+    expect(pushReport(repo.dir, [], isolatedRunner)).not.toContain("Remote: pushed");
+    repo.git("remote", "set-url", "origin", repo.origin);
+    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unpushed" } });
+    expect(pushReport(repo.dir, [], isolatedRunner)).toContain("Remote: pushed feat");
+    if (docs === "main") {
+      expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "pending-docs" } });
+      expect(publishDocsReport(repo.dir, ["a"], isolatedRunner)).toContain("docs → main");
+    }
+    expect(close().kind).toBe("pr");
+    expect(repo.git("--git-dir", repo.origin, "show", `${docs === "main" ? "main" : "feat"}:${note}`)).toBe("Pick up here.");
+  }, 30_000);
 
   test("a local branch and tag named like remote refs cannot hide an unsent commit", () => {
     repo.write("docs/specs/a/CLAUDE.md", "# A\n");

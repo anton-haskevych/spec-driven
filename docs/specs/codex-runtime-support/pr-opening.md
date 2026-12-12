@@ -112,7 +112,7 @@ Select the matching row for the installed check above.
 | K | Trusted pre/post feedback, invalid edit correction and trust recovery after upgrade |
 | L | Execute an existing spec, update and hand off locally. Verify lessons and the installed revision in a fresh session, Stage A halt and separately confirmed pickup |
 | M | Equal IDs across sources and partial outages |
-| N | Older writer, two competing takes, resume during prune and safe rollback |
+| N | [Compatible installed pair and one-time restart](ledger/decision-compatible-writers.md), two competing takes, displaced release, late resume during prune, incompatible-client refusal by current tools and safe rollback |
 | O | Writes from both hosts, offline recovery and conflict handling |
 | P | Existing file and joined specs handed off both ways, including a failed send |
 | Q | Real terminal, placement, loaded assets and native settings |

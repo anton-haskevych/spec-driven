@@ -7,14 +7,14 @@ import { systemRunner, type Runner } from "../core/run";
 import { readRecordCopy, refreshRecordCopy } from "../record/mirror";
 import { dropEntry, flushOutbox, listOutbox, outboxDir, refusedFor, type IntentRunners } from "../record/outbox";
 import type { Validate } from "../record/plan-writes";
-import { claudeSessionRef, writerIdentityProblem } from "../sessions/session-doc";
+import { boardWriter, type BoardBinding } from "../sessions/board-writer";
 import { intentRunners } from "../plan/intents";
 import { validateRecordDoc } from "../plan/kinds";
 import { EXPORT_USAGE, recordExport } from "./record-export";
 
 export const RECORD_USAGE = `record status | sync | drop <n> | ${EXPORT_USAGE.replace("record ", "")}`;
 
-export interface RecordDeps extends Seamed {
+export interface RecordDeps extends Seamed, BoardBinding {
   runner: Runner;
   env: Env;
   now: () => Date;
@@ -36,7 +36,7 @@ export function systemRecordDeps(): RecordDeps {
 export async function recordCommand(projectDir: string, args: readonly string[], deps: RecordDeps = systemRecordDeps()): Promise<string> {
   const [action, n, ...extra] = args;
   const usage = `usage: ${RECORD_USAGE}`;
-  const problem = writerIdentityProblem(deps.env);
+  const problem = boardWriter(deps).problem;
   if (problem && action !== "status") return `record: ${problem}`;
   if (action === "export" && n !== undefined && (extra.length === 0 || (extra.length === 1 && extra[0] === "--unjoin"))) return recordExport(projectDir, n, extra.length === 1, deps);
   if (extra.length > 0 || (action !== "drop" && n !== undefined)) return usage;
@@ -59,7 +59,9 @@ function statusLine(world: RecordWorld): string {
 async function syncLine(world: RecordWorld): Promise<string> {
   const port = recordPortsOf(world.git, world.deps)?.port;
   if (!port) return "this repo has no origin; the board's record lives there";
-  const flushed = await flushOutbox(port, world.outbox, world.deps.runners(world.git), { validate: world.deps.validate });
+  const flushed = await flushOutbox(port, world.outbox, world.deps.runners(world.git), { validate: world.deps.validate, boardSession: world.deps.boardSession });
+  const { problem } = boardWriter(world.deps);
+  if (problem) return problem;
   if (flushed.kind === "offline") return offlineLine(world);
   const tip = port.fetchTip();
   if (tip.kind === "offline") return offlineLine(world);
@@ -82,9 +84,9 @@ function copyPart(world: RecordWorld): string {
 }
 
 function outboxParts(world: RecordWorld): string[] {
-  const entries = listOutbox(world.outbox);
+  const entries = listOutbox(world.outbox, world.deps.boardSession?.sources);
   const pending = entries.length === 0 ? "nothing queued" : `${entries.length} ${entries.length === 1 ? "change" : "changes"} not shared yet`;
-  const ref = claudeSessionRef(world.deps.env);
+  const { ref } = boardWriter(world.deps);
   const refused = refusedFor(entries, ref && { ref, host: hostname() }).map((entry) => `#${entry.n} refused: ${entry.refused} (record drop ${entry.n})`);
   const blocked = entries.filter((entry) => entry.blocked).map((entry) => `#${entry.n} pending: ${entry.blocked}`);
   return [pending, ...refused, ...blocked];

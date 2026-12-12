@@ -1,3 +1,4 @@
+import type { BoardBinding } from "../sessions/board-writer";
 import type { Env } from "../core/env";
 import type { Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
@@ -7,7 +8,7 @@ import { FIELDS_LAYOUT } from "../record/layout";
 import { recordWorld, sendRecordIntent } from "../plan/record-send";
 import { upgradeIfBehind } from "../plan/upgrade-send";
 
-export interface FieldWriteDeps extends Seamed {
+export interface FieldWriteDeps extends Seamed, BoardBinding {
   runner: Runner;
   env: Env;
   now: () => Date;

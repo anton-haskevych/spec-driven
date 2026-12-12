@@ -7,6 +7,7 @@ import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { gitRoot } from "../core/spec-folders";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import { withLegacyLease } from "../workspaces/coordination";
 import { writerFloorRefusal } from "./writer-protection";
 
 const UNSAFE = "unsafe or unreadable writer state; preserve work and restart with a compatible installation";
@@ -30,20 +31,31 @@ function checkState(dir: string, protectedClaim?: ClaimGuard): string | undefine
   if (protectedClaim && claims.value.some(({ claim }) => protectedClaim(claim))) return "worktree or branch now claimed";
 }
 
-export function legacyWriterRefusal(cwd: string, runner: Runner, protectedClaim?: ClaimGuard): string | undefined {
-  const dir = stateDir(gitAt(cwd, runner));
-  if (!dir.ok) return dir.reason;
-  try { return checkState(dir.value, protectedClaim); }
+function stateRefusal(dir: string, protectedClaim?: ClaimGuard): string | undefined {
+  try { return checkState(dir, protectedClaim); }
   catch { return UNSAFE; }
 }
 
-export async function legacyEffect<T>(cwd: string, runner: Runner, action: () => Promise<T>): Promise<Result<T>> {
-  const reason = legacyWriterRefusal(cwd, runner);
-  return reason ? { ok: false, reason } : { ok: true, value: await action() };
+export function legacyWriterRefusal(cwd: string, runner: Runner, protectedClaim?: ClaimGuard): string | undefined {
+  const dir = stateDir(gitAt(cwd, runner));
+  return dir.ok ? stateRefusal(dir.value, protectedClaim) : dir.reason;
 }
 
-function observation([name, action]: readonly string[]): boolean {
-  if (!name || ["doctor", "graph", "ready", "gates", "settings", "playbooks", "board", "list", "page", "close-check"].includes(name)) return true;
+export async function legacyEffect<T>(cwd: string, runner: Runner, action: () => Promise<T>): Promise<Result<T>> {
+  const dir = stateDir(gitAt(cwd, runner));
+  if (!dir.ok) return dir;
+  const floor = writerFloorRefusal(dir.value);
+  if (floor) return { ok: false, reason: floor };
+  return withLegacyLease<T>(cwd, runner, async (leased) => {
+    const reason = stateRefusal(leased);
+    return reason ? { ok: false, reason } : { ok: true, value: await action() };
+  });
+}
+
+function observation(args: readonly string[]): boolean {
+  const [name, action] = args;
+  if (!name || ["doctor", "graph", "ready", "gates", "settings", "playbooks", "board", "list", "close-check"].includes(name)) return true;
+  if (name === "page") return args.includes("--json") && !args.includes("--serve");
   if (name === "card" && (action === "list" || action === "check")) return true;
   if (name === "question" && action === "list") return true;
   return name === "record" && action === "status";

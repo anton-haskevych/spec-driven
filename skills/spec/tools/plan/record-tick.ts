@@ -1,3 +1,4 @@
+import { boardRefusal } from "../sessions/board-writer";
 import { isGateItem } from "../core/gate";
 import { checkEvidence, type TickRequest } from "../phases/tick";
 import { pushBranch, SAVE, unsavedCodePaths } from "../publish/push";
@@ -48,7 +49,7 @@ function tickGate(world: RecordWorld, joined: JoinedPlan, base: TickBase, task: 
 
 async function saveThenSend(world: RecordWorld, base: TickBase, note: string | undefined): Promise<PhaseOutcome> {
   if (!world.defaultBranch) return { kind: "refused", reason: "Can't tell the default branch (no origin/HEAD, no gh), so the branch wasn't pushed." };
-  const pushed = pushBranch(world.git, { defaultBranch: world.defaultBranch }, SAVE);
+  const pushed = pushBranch(world.git, { defaultBranch: world.defaultBranch }, { ...SAVE, beforePush: () => boardRefusal(world) });
   if (pushed.kind === "refused") return { kind: "refused", reason: `Couldn't push: ${pushed.reason}. Push it, then tick again.` };
   if (pushed.kind === "rejected") return { kind: "refused", reason: `Couldn't push ${pushed.branch}: ${pushed.reason}. Push it, then tick again.` };
   const head = world.git.out(["rev-parse", "HEAD"]);
@@ -67,6 +68,8 @@ async function send(world: RecordWorld, intent: TickIntent, tail: string): Promi
 
 function queue(world: RecordWorld, intent: TickIntent): PhaseOutcome {
   if (!world.outbox) return { kind: "refused", reason: "Can't find this clone's git folder to keep the tick in." };
+  const reason = boardRefusal(world);
+  if (reason) return { kind: "refused", reason };
   queueIntent(world.outbox, { session: world.actor?.ref.id, actor: world.actor, command: "tick", args: intent }, world.now);
   return { kind: "queued", pending: listOutbox(world.outbox).length };
 }

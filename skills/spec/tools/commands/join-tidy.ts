@@ -11,6 +11,7 @@ import { planWriteProblem, readPlansWith } from "../plan/read-plans";
 import { planTidy, type TidiedFile } from "../plan/tidy";
 import { tidyHolders, type TidyHolders } from "../plan/tidy-holders";
 import type { JoinDeps } from "./join";
+import { boardRefusal } from "../sessions/board-writer";
 import { NO_DEFAULT_BRANCH } from "./push";
 
 interface Tidying {
@@ -42,7 +43,7 @@ export async function joinTidy(projectDir: string, spec: string, deps: JoinDeps)
   const holders = await tidyHolders(git, deps.asyncRunner, tip.value, spec, specDir.value);
   if (!holders.ok) return `join: refused, nothing written. ${holders.reason}.`;
   const tidying: Tidying = { spec, branch, day: isoTimestamp(deps.now()).slice(0, 10), pointers: plan.phases.map((phase) => phase.file), holders: inSpec(holders.value, specDir.value) };
-  const landing = await landOnMain(git, branch, (dir) => tidyEdit(dir, tidying));
+  const landing = await landOnMain(git, branch, (dir) => tidyEdit(dir, tidying), () => boardRefusal(deps));
   if (landing.kind === "landed") return `join: tidied ${spec} on ${branch} (${landing.sha.slice(0, 7)}): ${countOf(landing.landed.files.length, "file")}${heldPart(landing.landed.held, tidying)}`;
   if (landing.kind === "unchanged") return `join: ${landing.reason}`;
   return `join: refused, nothing written. ${landing.reason}`;

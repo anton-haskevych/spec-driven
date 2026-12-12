@@ -8,9 +8,9 @@ import { isoTimestamp } from "../core/schedule";
 import { findSpecs } from "../core/spec-folders";
 import { loadSpecStateFromFiles } from "../core/spec-state";
 import { isPlainObject } from "../record/document";
-import { writerIdentityProblem } from "../sessions/session-doc";
+import { boardRefusal, boardWriter, type BoardBinding } from "../sessions/board-writer";
 import { readWritablePlan } from "../plan/state-source";
-import { stampedBy } from "../sessions/facts";
+import { boardStamp } from "../sessions/facts";
 import type { RecordPort } from "../record/ref";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
 import { writeRecord, type RecordPlan, type StoreWrite } from "../record/write";
@@ -34,14 +34,14 @@ export const JOIN_USAGE = "join <spec> [--from-tree | --tidy]";
 const FROM_TREE = "--from-tree";
 const TIDY = "--tidy";
 
-export interface JoinDeps extends Seamed {
+export interface JoinDeps extends Seamed, BoardBinding {
   runner: Runner;
   asyncRunner: AsyncRunner;
   now: () => Date;
   env?: Env;
 }
 
-interface Joining {
+interface Joining extends BoardBinding {
   git: Git;
   branch: string;
   port: RecordPort;
@@ -54,7 +54,7 @@ export function systemJoinDeps(): JoinDeps {
 }
 
 export async function joinCommand(projectDir: string, args: readonly string[], deps: JoinDeps = systemJoinDeps()): Promise<string> {
-  const problem = writerIdentityProblem(deps.env);
+  const { problem } = boardWriter(deps);
   if (problem) return `join: refused, nothing written. ${problem}`;
   const [spec, ...extra] = args;
   if (spec !== undefined && extra.length === 1 && extra[0] === FROM_TREE) return joinFromTree(projectDir, spec, deps);
@@ -65,14 +65,14 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
   const git = gitAt(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return "join: this repo has no origin; the board's record lives there";
-  const joining = { git, branch, port, spec, gh: ghClient(projectDir, deps.runner) };
+  const joining = { git, branch, port, spec, gh: ghClient(projectDir, deps.runner), boardSession: deps.boardSession };
   const copies = await readCopies(joining, deps);
   if (!copies.ok) return `join: refused, nothing written. ${copies.reason}`;
   const planned = planJoin({ spec, ...copies.value, joinedAt: isoTimestamp(deps.now()) });
   if ("refused" in planned) return `join: refused, nothing written. ${planned.refused}`;
   let existing: unknown;
-  const stamp = stampedBy(git, deps.env, projectDir, deps.now());
-  const written = await writeRecord(port, stamp(newSpecPlan(planned, "join", (doc) => (existing = doc))), { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS });
+  const stamp = boardStamp(git, deps, projectDir, deps.now());
+  const written = await writeRecord(port, stamp(newSpecPlan(planned, "join", (doc) => (existing = doc))), { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, boardSession: deps.boardSession });
   const lines = [...planned.recorded, ...planned.left].map((line) => `join: ${line}`);
   return [...lines, await resultLine(joining, planned, written, existing, copies.value.trees.length)].join("\n");
 }
@@ -157,7 +157,7 @@ async function resultLine(joining: Joining, planned: JoinPlan, written: StoreWri
 }
 
 async function bannerPart(joining: Joining, joinedAt: string): Promise<string> {
-  const landed = await landBanner(joining.git, joining.branch, joining.spec, joinedAt.slice(0, 10));
+  const landed = await landBanner(joining.git, joining.branch, joining.spec, { day: joinedAt.slice(0, 10), beforePush: () => boardRefusal(joining) });
   if (landed.kind === "landed") return ` · banner landed on ${joining.branch} (${landed.sha.slice(0, 7)})`;
   if (landed.kind === "unchanged") return "";
   return ` · banner not on ${joining.branch} yet (${landed.reason}); run join again to land it`;

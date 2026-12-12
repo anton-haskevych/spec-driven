@@ -7,14 +7,15 @@ import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { once, sessionFactsOf, treeFolder } from "../sessions/facts";
-import { claudeSessionRef, writerIdentityProblem, type SessionActor } from "../sessions/session-doc";
+import { boardWriter, type BoardBinding } from "../sessions/board-writer";
+import type { SessionActor } from "../sessions/session-doc";
 import { withStamp, type SessionFacts } from "../sessions/stamp";
 import { intentRunners } from "./intents";
 import { validateRecordDoc } from "./kinds";
 import type { PhaseDeps, PhaseOutcome } from "./phase-writer";
 
 // What a command writing the record needs from this checkout.
-export interface RecordWorld {
+export interface RecordWorld extends BoardBinding {
   git: Git;
   defaultBranch?: string;
   port?: RecordPort;
@@ -37,12 +38,12 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
   const common = gitCommonDir(git);
   const branch = defaultBranch(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
-  const ref = claudeSessionRef(deps.env);
-  const identityProblem = writerIdentityProblem(deps.env);
+  const { ref, problem: identityProblem } = boardWriter(deps);
   const host = hostname();
   const tree = treeFolder(git, projectDir);
   return {
     git,
+    boardSession: deps.boardSession,
     ...(branch ? { defaultBranch: branch } : {}),
     ...(port ? { port } : {}),
     ...(common.ok ? { outbox: outboxDir(common.value) } : {}),
@@ -64,7 +65,7 @@ export async function sendRecordIntent(world: RecordWorld, command: string, args
   const watched: RecordPlan = watch ? (view) => (watch(view), plan(view)) : plan;
   const stamped = withStamp(watched, world.sessionFacts, world.now);
   const intent = { session: world.actor?.ref.id, actor: world.actor, command, args };
-  return sendIntent(world.port, world.outbox, intent, world.runners, { validate: validateRecordDoc }, world.now, stamped);
+  return sendIntent(world.port, world.outbox, intent, world.runners, { validate: validateRecordDoc, boardSession: world.boardSession }, world.now, stamped);
 }
 
 // The store's refusals, as one command line: `<action>: refused, nothing written. <reason>`.

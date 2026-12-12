@@ -1,3 +1,5 @@
+import type { BoardBinding } from "../sessions/board-writer";
+import type { SourceRef } from "../runtime/sessions";
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { findSpecs } from "../core/spec-folders";
@@ -55,22 +57,22 @@ export function planWriteProblem(projectDir: string, plans: PlanSource, spec: st
 export const FILES_ONLY: PlanSource = planSourceOf({ kind: "none" });
 
 // What a plan read needs from its command: the runner, and the seams a test swaps for fakes.
-export interface PlanReadDeps extends Seamed {
+export interface PlanReadDeps extends Seamed, BoardBinding {
   workflow?: LocalPilot;
   runner: Runner;
 }
 
-export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutMs?: number; read?: RecordReadPort }): PlanSource {
+export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutMs?: number; read?: RecordReadPort; sources?: readonly SourceRef[] }): PlanSource {
   const port = options.read ?? gitRecordReadPort(git, options.fetchTimeoutMs);
   const read: RecordRead = port ? readRecord(port, options) : { kind: "none" };
   if (read.kind !== "read") return planSourceOf(read);
-  const queued = queuedIntents(git);
-  return planSourceOf({ ...read, view: overlayIntents(read.view, queued, INTENT_PLANNERS, validateRecordDoc) }, queued.length);
+  const queued = queuedIntents(git, options.sources);
+  return planSourceOf({ ...read, view: overlayIntents(read.view, queued, INTENT_PLANNERS, { validate: validateRecordDoc, sources: options.sources }) }, queued.length);
 }
 
-function queuedIntents(git: Git): OutboxEntry[] {
+function queuedIntents(git: Git, sources?: readonly SourceRef[]): OutboxEntry[] {
   const common = gitCommonDir(git);
-  return common.ok ? listOutbox(outboxDir(common.value)).filter((entry) => entry.refused === undefined) : [];
+  return common.ok ? listOutbox(outboxDir(common.value), sources).filter((entry) => entry.refused === undefined) : [];
 }
 
 export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
@@ -105,9 +107,9 @@ export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
 }
 
 // Through the command's seams: a checkout they give no record port reads its files only.
-export function readPlansWith(git: Git, deps: Seamed, options: RecordReadOptions): PlanSource {
+export function readPlansWith(git: Git, deps: Seamed & BoardBinding, options: RecordReadOptions): PlanSource {
   const ports = recordPortsOf(git, deps);
-  return ports ? readPlans(git, { ...options, read: ports.read }) : FILES_ONLY;
+  return ports ? readPlans(git, { ...options, read: ports.read, sources: deps.boardSession?.sources }) : FILES_ONLY;
 }
 
 // A one-spec command in a checkout: it fetches when this checkout's settings turn the board on.

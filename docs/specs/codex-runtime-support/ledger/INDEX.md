@@ -27,6 +27,8 @@
 
 ## Decisions
 
+- `decision-compatible-writers.md` — [phase 2d, phase 2e, phase 2f, phase 3b, phase 3c, phase 6] — require compatible installs and one restart of older spec sessions
+
 - `decision-deliver-value-incrementally.md` — [general, load-bearing] — existing specs first, verified improvements across sessions
 - `decision-native-host-updates-only.md` — [general] — native hosts own updates; Phase 5 stays withdrawn
 - `decision-use-native-updates.md` — [phase 1, phase 2, phase 4, phase 6] — native updates with fresh-session recovery; no custom retention

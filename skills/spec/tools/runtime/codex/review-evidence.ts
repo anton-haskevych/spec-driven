@@ -2,7 +2,7 @@ import { parseFrontmatter, stringField } from "../../core/frontmatter";
 import { isCalendarDay } from "../../core/schedule";
 import { REVIEWERS } from "./personas";
 
-type SelectedPersona = (role: string, path: string) => boolean;
+type SelectedPersona = (role: string, path: string, id: string) => boolean;
 
 export function reviewEvidence(path: string, text: string, selected: SelectedPersona): boolean {
   const parsed = parseFrontmatter(text);
@@ -41,8 +41,13 @@ function reviewSections(body: string) {
       return "";
     },
     image: () => "",
-    listItem: consumeOnce,
-    paragraph: consumeOnce,
+    strikethrough: () => "",
+    listItem(children, meta) {
+      if (meta.checked !== false || section === "Findings") return consumeOnce(children);
+      if (section === "Forks put to the user") forks.push("");
+      return "";
+    },
+    paragraph: (children) => section === "Summary" ? children : consumeOnce(children),
   });
   return { specialists, forks, findings };
 }
@@ -53,7 +58,7 @@ function coverageMatches(rows: string[], agents: unknown[], selected: SelectedPe
   const responded = new Set<string>();
   for (const row of rows) {
     const [, role, id, outcome, path, ...extra] = row.split("|").map((part) => part.trim());
-    if (!role || !remaining.delete(role) || !id || !outcome || !path || extra.length || !selected(role, path)) return false;
+    if (!role || !remaining.delete(role) || !id || !outcome || !path || extra.length || !selected(role, path, id)) return false;
     if (id !== "-") {
       if (ids.has(id)) return false;
       ids.add(id);

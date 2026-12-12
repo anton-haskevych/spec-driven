@@ -1,6 +1,6 @@
 import type { RecordView } from "../record/view";
 import { planShapeOf } from "./plan-diff";
-import { noticePlanChange } from "./plan-version";
+import { noticePlanChange, planMemoryForSession } from "./plan-version";
 import { appendNotice, type PhaseDeps, type PhaseOutcome } from "./phase-writer";
 import { readLocalPlans } from "./read-plans";
 import { recordWorld, type RecordWorld } from "./record-send";
@@ -17,9 +17,9 @@ export async function withPlanNotice(
   deps: PhaseDeps,
   write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>,
 ): Promise<PhaseOutcome> {
-  const { memory } = deps;
   const world = recordWorld(projectDir, deps);
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
+  const memory = deps.boardSession ? planMemoryForSession(deps.boardSession.own, deps.memoryDir) : deps.memory;
   const upgraded = await upgradeIfBehind(world, projectDir, joined, deps.runner);
   if (!memory) return withLines(await write(world), upgraded);
   let tip: RecordView | undefined;

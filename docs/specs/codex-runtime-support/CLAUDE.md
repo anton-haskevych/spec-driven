@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-11T20:27:27-08:00
+updated: 2026-12-11T20:50:25-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -20,13 +20,15 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
+The [compatible writer decision](ledger/decision-compatible-writers.md) supersedes the universal reentry requirement in earlier reports. Verify the installed pair after a one-time restart of older spec sessions. Outdated clients are unsupported. Follow the [2d checklist](phases/phase-2d-ownership.md).
+
 Read [2.79.0](research/phase-6/2026-12-11-release-2.79.0.md) for current cleanup, page, close and review checks. Eight of eighteen phases are complete. Keep mixed activation off.
 
 See [2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md). Detached cleanup now reserves before launch. The new claim and workspace operations remain disconnected from both public entries.
 
-[2.77.0](research/phase-2d/2026-12-11-release-2.77.0.md) protects parked processes during cleanup. Read the [cutover review](research/phase-2d/2026-12-11-cutover-review.md) before any change to writer activation.
+[2.77.0](research/phase-2d/2026-12-11-release-2.77.0.md) protects parked processes during cleanup. The [cutover review](research/phase-2d/2026-12-11-cutover-review.md) documents historical hazards.
 
-See the [2.76.0 checks](research/phase-6/2026-12-11-release-2.76.0.md) and [phase 2d note](in-flight/phase-2d.md). The earlier controller handoff predates the current assignments and releases. Ordinary Claude Code resume loaded 2.72.0 during the [2.74.0 trial](research/phase-2d/2026-12-11-release-2.74.0.md). Keep mixed ownership and shared Codex writes disabled until native reentry and maintenance are verified.
+See the [2.76.0 checks](research/phase-6/2026-12-11-release-2.76.0.md) and [phase 2d note](in-flight/phase-2d.md). The earlier controller handoff predates the current assignments and releases. Ordinary Claude Code resume loaded 2.72.0 during the [2.74.0 trial](research/phase-2d/2026-12-11-release-2.74.0.md). Keep mixed ownership and shared Codex writes disabled until group N passes for the supported pair.
 
 Version 2.76.0 rechecks worktrees during cleanup and preserves unknown or conflicting record edits. A compatible CLI alone does not protect against [older detached processes](research/phase-2d/2026-12-11-native-reentry.md). The partial work in [2e](in-flight/phase-2e.md), [3](in-flight/phase-3.md), [4a](in-flight/phase-4a.md), [4b](in-flight/phase-4b.md) and [6](in-flight/phase-6.md) leaves those phases open. The public Codex entry still refuses planning and review.
 

@@ -8,7 +8,7 @@ import type { PhaseDeps } from "../../plan/phase-writer";
 import { loadSettings } from "../../playbook/settings";
 import { recordPortsOf } from "../../core/git-seams";
 import { writeRecord, type RecordPlan } from "../../record/write";
-import { stampedBy } from "../../sessions/facts";
+import { boardStamp } from "../../sessions/facts";
 import { NO_DEFAULT_BRANCH } from "../push";
 import { NO_ORIGIN, refusedLine, writtenReason } from "./send";
 
@@ -33,7 +33,7 @@ export async function landNow(projectDir: string, deps: PhaseDeps, action: strin
     lines = [];
     return plan(view);
   };
-  const written = await writeRecord(port, stampedBy(git, deps.env, projectDir, deps.now())(atTip), { validate: validateRecordDoc, ...(maxOps ? { maxOps } : {}) });
+  const written = await writeRecord(port, boardStamp(git, deps, projectDir, deps.now())(atTip), { validate: validateRecordDoc, boardSession: deps.boardSession, ...(maxOps ? { maxOps } : {}) });
   if (written.kind === "landed") return lines.join("\n");
   if (written.kind === "offline") return refusedLine(action, `Can't reach origin (${written.reason}); card ${action} is never queued, so run it again when origin answers.`);
   return refusedLine(action, written.kind === "unchanged" ? "nothing to write" : writtenReason(written, action));

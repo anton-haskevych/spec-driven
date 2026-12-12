@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged, tryLock } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
+import { sameSession } from "../runtime/identity";
+import type { SourceRef } from "../runtime/sessions";
+import { boardRefusal } from "../sessions/board-writer";
 import { readActor, sameActor, type SessionActor } from "../sessions/session-doc";
 import { legacyClaudeRef } from "../sessions/own";
 import { isPlainObject, parseDoc } from "./document";
@@ -46,14 +49,21 @@ export function outboxDir(commonDir: string): string {
 
 // `plan` stands in for the intent's runner when the caller wants to watch what its own plan saw.
 export async function sendIntent(port: RecordPort, dir: string, intent: Intent, runners: IntentRunners, options: WriteOptions, now: Date, plan?: RecordPlan): Promise<RecordWrite> {
-  const problem = replayProblem(intent);
+  const problem = boardRefusal(options) ?? replayProblem(intent, options.boardSession?.sources);
   if (problem) return { kind: "refused", reason: problem };
+  if (options.boardSession && (!intent.actor || !sameSession(options.boardSession.own, intent.actor.ref))) {
+    return { kind: "refused", reason: "new change belongs to another session" };
+  }
   if (!plan && !Object.hasOwn(runners, intent.command)) return { kind: "invalid", problems: [`no runner for ${intent.command} intents`] };
   const flushed = await flushOutbox(port, dir, runners, options);
+  const lost = boardRefusal(options);
+  if (lost) return { kind: "refused", reason: lost };
   const run = plan ?? runners[intent.command]?.(intent.args);
   if (!run) return { kind: "invalid", problems: [`no runner for ${intent.command} intents`] };
   const written = flushed.kind === "offline" || typeof run !== "function" ? { kind: "offline" as const } : await writeRecord(port, run, options);
   if (written.kind !== "offline") return written;
+  const reason = boardRefusal(options);
+  if (reason) return { kind: "refused", reason };
   queueIntent(dir, intent, now);
   return { kind: "queued", pending: listOutbox(dir).length };
 }
@@ -67,8 +77,8 @@ export function queueIntent(dir: string, intent: Intent, now: Date): number {
   throw Error("outbox entry number exhausted");
 }
 
-export function listOutbox(dir: string): OutboxEntry[] {
-  return snapshots(dir).map(({ entry }) => entry);
+export function listOutbox(dir: string, sources?: readonly SourceRef[]): OutboxEntry[] {
+  return snapshots(dir, sources).map(({ entry }) => entry);
 }
 
 interface Snapshot {
@@ -76,11 +86,11 @@ interface Snapshot {
   text: string;
 }
 
-function snapshots(dir: string): Snapshot[] {
+function snapshots(dir: string, sources?: readonly SourceRef[]): Snapshot[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((name) => ENTRY.test(name))
-    .map((name) => readEntry(dir, name))
+    .map((name) => readEntry(dir, name, sources))
     .filter((row): row is Snapshot => row !== undefined)
     .toSorted((a, b) => a.entry.n - b.entry.n);
 }
@@ -113,12 +123,13 @@ export async function flushOutbox(port: RecordPort, dir: string, runners: Intent
 async function flushUnderLock(port: RecordPort, dir: string, runners: IntentRunners, options: WriteOptions): Promise<Flush> {
   let sent = 0;
   const refused: OutboxEntry[] = [];
-  for (const { entry, text } of snapshots(dir)) {
+  for (const { entry, text } of snapshots(dir, options.boardSession?.sources)) {
     if (entry.refused !== undefined || entry.blocked || !Object.hasOwn(runners, entry.command)) continue;
     const file = entryFile(dir, entry.n);
     if (readIfPresent(file) !== text) continue;
     const runner = runners[entry.command];
     if (!runner) continue;
+    if (boardRefusal(options)) break;
     const run = runner(entry.args);
     if (run === UNREADABLE) continue;
     const written = typeof run === "function" ? await writeRecord(port, run, options) : ({ kind: "offline" } as const);
@@ -157,7 +168,7 @@ function entryFile(dir: string, n: number): string {
   return join(dir, `${n}.json`);
 }
 
-function readEntry(dir: string, name: string): Snapshot | undefined {
+function readEntry(dir: string, name: string, sources?: readonly SourceRef[]): Snapshot | undefined {
   const text = readIfPresent(join(dir, name));
   if (text === undefined) return;
   const n = Number(name.slice(0, -5));
@@ -169,6 +180,6 @@ function readEntry(dir: string, name: string): Snapshot | undefined {
   }
   const session = typeof data.session === "string" ? data.session : undefined;
   const entry: OutboxEntry = { ...data, n, session, command: data.command, args: data.args, queuedAt: data.queuedAt };
-  const blocked = replayProblem(entry);
+  const blocked = replayProblem(entry, sources);
   return { text, entry: blocked ? { ...entry, blocked } : entry };
 }

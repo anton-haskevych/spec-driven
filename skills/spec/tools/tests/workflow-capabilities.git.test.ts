@@ -188,6 +188,15 @@ test("a new root can review across turns and finish one scoped commit without ch
   reviewCopy.commitAll("review");
   const reviewedAt = reviewCopy.git("rev-parse", "HEAD");
   expect((await review()).ok).toBe(false);
+  for (const flag of ["skip-worktree", "assume-unchanged"]) {
+    reviewCopy.git("update-index", "--" + flag, oldReview);
+    reviewCopy.write(oldReview, "Replaced findings");
+    expect(reviewCopy.git("status", "--porcelain")).toBe("");
+    expect(await review({ reviewedAt })).toMatchObject({ ok: false, reason: expect.stringContaining("history") });
+    expect(existsSync(pickupFile(reviewCopy.dir, isolatedRunner))).toBe(true);
+    reviewCopy.git("update-index", "--no-" + flag, oldReview);
+    reviewCopy.git("restore", "--worktree", "--", oldReview);
+  }
   expect(await review({ reviewedAt })).toMatchObject({ ok: true, value: expect.stringContaining("commit scope at " + reviewedAt) });
   expect(existsSync(pickupFile(reviewCopy.dir, isolatedRunner))).toBe(false);
   expect((await review()).ok).toBe(false);
