@@ -28,3 +28,7 @@ No new installer, updater, personal settings change or fallback dispatcher is pr
 ## Cutover review
 
 The [independent review](../research/phase-2d/2026-12-11-cutover-review.md) found that the proposed inventory can identify incompatible clients but cannot prevent their return. A detached cleanup can start before it records its PID. A page server can submit an answer after its initiating session ends. Include both in recovery checks. Continue to refuse mixed activation. Keep work on coordinated claim and tree operations disconnected from public entry.
+
+## After 2.78.0
+
+The [installed checks](../research/phase-2d/2026-12-11-release-2.78.0.md) covered detached cleanup and exercised qualified operations with supplied session evidence. Keep those functions disconnected. Test real host evidence and recovery from interrupted remote changes before binding them. For a page that can answer after its parent exits, verify the listener still owns its launch before each answer.

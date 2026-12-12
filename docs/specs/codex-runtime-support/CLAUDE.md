@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-11T19:51:21-08:00
+updated: 2026-12-11T20:06:09-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -19,6 +19,8 @@ related:
 Use either host for the same daily workflow. Carry the spec, project rules, review decisions, ownership and handoff across tools. Preserve Claude behavior and every current feature.
 
 ## Start here
+
+Start with [2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md). Detached cleanup now reserves before launch. The new claim and workspace operations remain disconnected from both public entries.
 
 [2.77.0](research/phase-2d/2026-12-11-release-2.77.0.md) protects parked processes during cleanup. Read the [cutover review](research/phase-2d/2026-12-11-cutover-review.md) before any change to writer activation.
 
