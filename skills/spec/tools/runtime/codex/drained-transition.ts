@@ -5,6 +5,7 @@ import { systemRunner, type Runner } from "../../core/run";
 import { sameSession } from "../identity";
 import { transitionDrained, type DrainedApproval, type DrainedRequest } from "../writer-drained";
 import { inspectCandidate } from "./candidate";
+import { completedHandoff } from "./completed-handoff";
 import { observedWriter, type InstalledSelection, type InstalledSelectionDeps } from "./installed-selection";
 import { managedReaders } from "./managed";
 import { installedPair } from "./ownership-entry";
@@ -28,6 +29,7 @@ export async function runDrainedTransition(input: InstalledSelection, request: D
     let pinned: unknown;
     return await transitionDrained(request, {
       runner: deps.runner, inspectCandidate, authorize,
+      handoff: (scope, previous, history) => completedHandoff({ ...scope, runner: deps.runner, previous }, history),
       async observe() {
         const selected = await observedWriter(selection, deps.catalogs?.());
         if (!selected.ok) return unavailable;

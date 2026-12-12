@@ -11,7 +11,7 @@ import { ALIASES } from "./invocation";
 import { managedReaders } from "./managed";
 import { installedPair, type OwnershipEntryRequest } from "./ownership-entry";
 
-type LoadedWriter = { kind: "claude-init" | "codex-skill"; path: string; revisionAtLoad: string };
+type LoadedWriter = { kind: "claude-init" | "claude-entry" | "codex-skill"; path: string; revisionAtLoad: string };
 
 export interface WriterSourceEvidence {
   source: SourceRef;
@@ -43,7 +43,7 @@ const CHANGED = { ok: false, reason: "writer evidence changed or incompatible; p
 const MAX_SESSIONS = 400;
 
 function selectedFrom(source: SourceRef, root: string, loaded: LoadedWriter): boolean {
-  if (source.runtime === "claude") return loaded.kind === "claude-init" && loaded.path === root;
+  if (source.runtime === "claude") return (loaded.kind === "claude-init" || loaded.kind === "claude-entry") && loaded.path === root;
   return loaded.kind === "codex-skill" && ["skills/spec/SKILL.md", ...ALIASES.keys()].some((file) => loaded.path === join(root, file));
 }
 
@@ -78,7 +78,8 @@ function hostSelection(host: WriterSourceEvidence, own: SessionRef, paths: Reado
       continue;
     }
     const [selection] = loaded;
-    if (loaded.length !== 1 || !selection || !selectedFrom(host.source, plugin.root, selection)
+    if (loaded.length !== 1 || !selection || (selection.kind === "claude-entry" && sameSession(ref, own))
+      || !selectedFrom(host.source, plugin.root, selection)
       || !/^sha256:[a-f0-9]{64}$/.test(selection.revisionAtLoad)) return;
     revision ??= selection.revisionAtLoad;
     if (revision !== selection.revisionAtLoad) return;

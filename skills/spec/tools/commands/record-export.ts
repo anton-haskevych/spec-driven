@@ -1,11 +1,11 @@
 import { join, relative } from "node:path";
 import { applyEdits } from "../core/apply-edits";
 import { readTextIfExists } from "../core/files";
-import { gitAt, type Git } from "../core/git";
-import { defaultBranch } from "../core/run";
+import { gitAt } from "../core/git";
+import { defaultBranch, type Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
 import { planBanner } from "../plan/banner";
-import { hasPhaseLines, planExport } from "../plan/export";
+import { hasPhaseLines, planExport, type ExportPlan } from "../plan/export";
 import { frozenProgress } from "../plan/frozen-progress";
 import type { RecordView } from "../record/view";
 import { planWriteProblem, readPlansWith } from "../plan/read-plans";
@@ -32,13 +32,7 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
     if (invalid) return `export: refused, nothing written. Cannot safely unjoin ${invalid}.`;
   }
   const read = (pointer: string) => readTextIfExists(join(folder.dir, pointer));
-  const phases = plan.phases.flatMap((doc) => {
-    const text = read(doc.file);
-    return text === undefined ? [] : [{ pointer: doc.file, text }];
-  });
-  const progress = read("progress.md") ?? "";
-  const frozen = hasPhaseLines(progress) ? undefined : frozenAtDefault(projectDir, git, join(folder.dir, "progress.md"), deps);
-  const exported = planExport(plan, { progress, phases }, unjoin, frozen);
+  const exported = exportFiles(projectDir, folder.dir, plan, unjoin, deps.runner, read);
   if (exported.missing.length > 0) return `export: refused, nothing written. ${exported.missing.join(", ")} not in this tree; export from a tree that has every phase file.`;
   applyEdits({ kind: "ok", edits: exported.files.map(({ pointer, text }) => ({ file: join(folder.dir, pointer), text })) });
   const written = `export: ${spec} written to files (${countsOf(plan)})`;
@@ -54,16 +48,26 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   return `${written}${unjoinPart(result)}`;
 }
 
-function frozenAtDefault(projectDir: string, git: Git, file: string, deps: RecordDeps): string | undefined {
-  const branch = defaultBranch(projectDir, deps.runner);
-  return branch ? frozenProgress(git, `origin/${branch}`, relative(projectDir, file)) : undefined;
+export function exportFiles(projectDir: string, dir: string, plan: JoinedPlan, unjoin: boolean, runner: Runner, read: (pointer: string) => string | undefined): ExportPlan {
+  const phases = plan.phases.flatMap((doc) => {
+    const text = read(doc.file);
+    return text === undefined ? [] : [{ pointer: doc.file, text }];
+  });
+  const progress = read("progress.md") ?? "";
+  const frozen = hasPhaseLines(progress) ? undefined : frozenAtDefault(projectDir, join(dir, "progress.md"), runner);
+  return planExport(plan, { progress, phases }, unjoin, frozen);
 }
 
-function specPaths(view: RecordView, spec: string): string[] {
+function frozenAtDefault(projectDir: string, file: string, runner: Runner): string | undefined {
+  const branch = defaultBranch(projectDir, runner);
+  return branch ? frozenProgress(gitAt(projectDir, runner), `origin/${branch}`, relative(projectDir, file)) : undefined;
+}
+
+export function specPaths(view: RecordView, spec: string): string[] {
   return view.paths().filter((path) => path.startsWith(`specs/${spec}/`));
 }
 
-function unjoinPlan(spec: string, exported: RecordView): RecordPlan {
+export function unjoinPlan(spec: string, exported: RecordView): RecordPlan {
   const expected = specPaths(exported, spec);
   return (view) => {
     const paths = specPaths(view, spec);

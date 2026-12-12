@@ -43,6 +43,8 @@ console.log(${JSON.stringify(JSON.stringify(result))});
   const skill = { pluginId: id, name: "spec-driven:spec", enabled: true, path: join(codexRoot, "skills/spec/SKILL.md") };
   const skills = [skill, { ...skill, name: "spec-driven:spec-execute", path: alias }];
   if (typeof runtime === "function") skills.push({ ...skill, name: "spec-driven:spec-resume", path: join(codexRoot, "skills/spec-resume/SKILL.md") });
+  if (typeof runtime === "function") skills.push({ ...skill, name: "spec-driven:spec-handoff", path: join(codexRoot, "skills/spec-handoff/SKILL.md") });
+  if (typeof runtime === "function") skills.push({ ...skill, name: "spec-driven:spec-update", path: join(codexRoot, "skills/spec-update/SKILL.md") });
   const plugin = { id, name: "spec-driven", installed: true, enabled: true, availability: "AVAILABLE", disabledReason: null };
   const replies: Record<string, unknown> = {
     initialize: { codexHome: join(home, ".codex") },
@@ -62,7 +64,7 @@ console.log(${JSON.stringify(JSON.stringify(result))});
       const plugins = [{ ...plugin, localVersion: stale ? "0.0.1" : version }];
       const result = request.method === "plugin/installed"
         ? { marketplaces: [{ name: marketplace, plugins }], marketplaceLoadErrors: [] } : replies[request.method];
-      ws.send(JSON.stringify({ id: request.id, result }));
+      ws.send(JSON.stringify({ id: request.id, result: typeof result === "function" ? result(request.params) : result }));
     } },
   });
   try {

@@ -10,6 +10,7 @@ import { notesForPhase, phaseInFlightFile } from "../core/in-flight";
 import { isOffered, ownerOf } from "../core/people";
 import { samePhase } from "../core/phase-title";
 import type { Result } from "../core/result";
+import type { SpecFolder } from "../core/spec-folders";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { hasFinishedStatus, type SpecNode } from "../graph/nodes";
 import { isOpen } from "../graph/neighborhood";
@@ -101,12 +102,20 @@ function claimed(inputs: RuntimeBoardInputs, request: PickupTarget, phase: Phase
 
 export function readyPlan(
   inputs: RuntimeBoardInputs, request: PickupTarget, actor: { own: SessionRef; user: string },
+  heldCompletion?: (phase: PhaseState) => boolean,
 ): Result<{ state: SpecState; phase: PhaseState; active: boolean }> {
   const { currentPath, plans, baseStates, workspaces, joinedActivity, nodes } = inputs;
   const { spec, phase: id, branch } = request;
   if (plans.pending) return { ok: false, reason: "queued board changes must be reconciled before pickup" };
   if (!covered(inputs, request, actor.own)) return { ok: false, reason: "fresh native, workspace and origin evidence required" };
-  const loaded = launchLayout(currentPath, plans, spec, id);
+  const checked = !heldCompletion || plans.isJoined(spec) ? plans : {
+    ...plans, state(folder: SpecFolder) {
+      const state = plans.state(folder);
+      return { ...state, phases: state.phases.map(row =>
+        row.id === id && row.done && !row.deployed && heldCompletion(row) ? { ...row, done: false } : row) };
+    },
+  };
+  const loaded = launchLayout(currentPath, checked, spec, id);
   if (!loaded.ok) return loaded;
   const { state, layout } = loaded.value;
   const phase = phasesOnBranch(layout, branch).find((row) => row.id === id);

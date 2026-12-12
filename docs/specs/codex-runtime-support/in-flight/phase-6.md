@@ -20,3 +20,7 @@ The configured Codex installation changed from 2.74.0 to 2.76.0 during the priva
 ## After 2.79.0
 
 The README describes current setup and recovery. Keep ordinary resume, native hook delivery after upgrades, rollback, paired handoff and unattended scenarios open. See the [release checks](../research/phase-6/2026-12-11-release-2.79.0.md).
+
+## December 12 · [Installed results](../research/phase-2f/2026-12-12-joined-pickup.md)
+
+Track the executable revision for each case. Separate development copies carry the same version number as the release.

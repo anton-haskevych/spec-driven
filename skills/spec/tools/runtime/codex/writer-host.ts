@@ -70,7 +70,7 @@ async function observe(cwd: string, source: SourceRef, signal: AbortSignal, deps
   async function verified(selection: ReturnType<typeof singleLoad>) {
     if (!selection || selection.revisionAtLoad !== revision) return false;
     const { path, kind } = selection;
-    if (source.runtime === "claude") return kind === "claude-init" && path === root;
+    if (source.runtime === "claude") return (kind === "claude-init" || (!caller && kind === "claude-entry")) && path === root;
     if (kind !== "codex-skill" || (path !== canonical && !aliases.has(path))) return false;
     if (!enabled.has(path)) {
       const check = await readCodexInstallation({ source, cwd, revision, skillPath: path }, codex, signal);

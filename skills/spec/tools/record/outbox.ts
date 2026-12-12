@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged, tryLock } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
 import { sameSession } from "../runtime/identity";
@@ -11,6 +12,7 @@ import { legacyClaudeRef } from "../sessions/own";
 import { isPlainObject, parseDoc } from "./document";
 import { replayProblem } from "./intent-actor";
 import type { RecordPort } from "./ref";
+import { firstPush, reconcileAttempt, trackPush, type Attempt } from "./replay";
 import { writeRecord, type RecordPlan, type StoreWrite, type WriteOptions } from "./write";
 
 export interface Intent {
@@ -21,6 +23,7 @@ export interface Intent {
 }
 
 export interface OutboxEntry extends Intent {
+  attempt?: Attempt;
   n: number;
   queuedAt: string;
   refused?: string;
@@ -32,7 +35,8 @@ export const UNREADABLE: RecordPlan = () => ({ refused: "this queued change can'
 // A runner may do its own network step before it plans (a queued tick pushes its commit first); when that
 // can't reach origin the entry stays queued.
 export type IntentRun = RecordPlan | { offline: string };
-export type IntentRunners = Readonly<Record<string, (args: unknown) => IntentRun>>;
+export type IntentRunner<T = IntentRun> = (args: unknown, managed?: boolean, originalActor?: SessionActor) => T;
+export type IntentRunners = Readonly<Record<string, IntentRunner>>;
 
 export type RecordWrite = Exclude<StoreWrite, { kind: "offline" }> | { kind: "queued"; pending: number };
 
@@ -51,28 +55,43 @@ export function outboxDir(commonDir: string): string {
 export async function sendIntent(port: RecordPort, dir: string, intent: Intent, runners: IntentRunners, options: WriteOptions, now: Date, plan?: RecordPlan): Promise<RecordWrite> {
   const problem = boardRefusal(options) ?? replayProblem(intent, options.boardSession?.sources);
   if (problem) return { kind: "refused", reason: problem };
+  if ("attempt" in intent) return { kind: "refused", reason: "a new change cannot supply push evidence" };
   if (options.boardSession && (!intent.actor || !sameSession(options.boardSession.own, intent.actor.ref))) {
     return { kind: "refused", reason: "new change belongs to another session" };
   }
   if (!plan && !Object.hasOwn(runners, intent.command)) return { kind: "invalid", problems: [`no runner for ${intent.command} intents`] };
+  const original = options.boardSession ? structuredClone(intent) : intent;
   const flushed = await flushOutbox(port, dir, runners, options);
   const lost = boardRefusal(options);
   if (lost) return { kind: "refused", reason: lost };
-  const run = plan ?? runners[intent.command]?.(intent.args);
+  if (!isDeepStrictEqual(original, intent)) return { kind: "refused", reason: "record change replaced during replay" };
+  const run = plan ?? runners[intent.command]?.(intent.args, undefined, intent.actor);
   if (!run) return { kind: "invalid", problems: [`no runner for ${intent.command} intents`] };
-  const written = flushed.kind === "offline" || typeof run !== "function" ? { kind: "offline" as const } : await writeRecord(port, run, options);
-  if (written.kind !== "offline") return written;
+  if (flushed.kind !== "offline" && typeof run === "function") {
+    const tracked = options.boardSession && firstPush(port, original, {
+      current: () => isDeepStrictEqual(original, intent) && !boardRefusal(options),
+      reserve: (attempt) => reserveEntry(dir, { ...original, attempt }, now),
+    });
+    const written = await writeRecord(tracked?.port ?? port, run, options);
+    if (written.kind !== "offline") return written;
+    if (tracked?.pending()) return { kind: "queued", pending: listOutbox(dir).length };
+  }
   const reason = boardRefusal(options);
   if (reason) return { kind: "refused", reason };
-  queueIntent(dir, intent, now);
+  queueIntent(dir, original, now);
   return { kind: "queued", pending: listOutbox(dir).length };
 }
 
 export function queueIntent(dir: string, intent: Intent, now: Date): number {
+  return reserveEntry(dir, intent, now).n;
+}
+
+function reserveEntry(dir: string, intent: Intent & { attempt?: Attempt }, now: Date) {
   mkdirSync(dir, { recursive: true });
-  const entry = (n: number): string => JSON.stringify({ n, ...intent, queuedAt: now.toISOString() });
   for (let n = nextNumber(dir); Number.isSafeInteger(n); n += 1) {
-    if (createExclusive(entryFile(dir, n), entry(n), randomUUID())) return n;
+    const file = entryFile(dir, n);
+    const text = JSON.stringify({ ...intent, n, queuedAt: now.toISOString() });
+    if (createExclusive(file, text, randomUUID())) return { file, text, n };
   }
   throw Error("outbox entry number exhausted");
 }
@@ -130,20 +149,51 @@ async function flushUnderLock(port: RecordPort, dir: string, runners: IntentRunn
     const runner = runners[entry.command];
     if (!runner) continue;
     if (boardRefusal(options)) break;
-    const run = runner(entry.args);
-    if (run === UNREADABLE) continue;
-    const written = typeof run === "function" ? await writeRecord(port, run, options) : ({ kind: "offline" } as const);
+    const managed = !!options.boardSession && !!entry.actor;
+    if (entry.attempt && !managed) continue;
+    const snapshot = { file, entry, text };
+    const prepare = () => runner(entry.args, managed, entry.actor);
+    const written = managed ? await replayManaged(port, snapshot, prepare, options)
+      : await replayLegacy(port, prepare(), options);
+    if (!written) continue;
     if (written.kind === "offline") return { kind: "offline", pending: listOutbox(dir).length };
-    if (written.kind === "failed") break;
+    if (written.kind === "failed" || boardRefusal(options)) break;
     if (written.kind === "landed" || written.kind === "unchanged") {
-      removeIfUnchanged(file, text);
-      sent += 1;
+      if (removeIfUnchanged(file, snapshot.text)) sent += 1;
       continue;
     }
     const marked = { ...entry, refused: refusalOf(written) };
-    if (changeIfUnchanged(file, text, JSON.stringify(marked))) refused.push(marked);
+    if (changeIfUnchanged(file, snapshot.text, JSON.stringify(marked))) refused.push(marked);
   }
   return { kind: "flushed", sent, refused, pending: listOutbox(dir).length };
+}
+
+async function replayLegacy(port: RecordPort, run: IntentRun, options: WriteOptions): Promise<StoreWrite | undefined> {
+  if (run === UNREADABLE) return;
+  return typeof run === "function" ? writeRecord(port, run, options) : { kind: "offline", reason: run.offline };
+}
+
+async function replayManaged(port: RecordPort, snapshot: Snapshot & { file: string }, prepare: () => IntentRun, options: WriteOptions) {
+  const { file, entry } = snapshot;
+  const tracked = trackPush(port, entry, (attempt, lease) => {
+    const replacement = JSON.stringify({ ...entry, attempt });
+    const failed = { kind: "failed", reason: "queued change or writer changed before push" } as const;
+    if (!changeIfUnchanged(file, snapshot.text, replacement)) return failed;
+    snapshot.text = replacement;
+    return !boardRefusal(options) && readIfPresent(file) === replacement ? port.push(attempt.commit, lease) : failed;
+  });
+  let run: IntentRun | undefined;
+  const written = await writeRecord(tracked, (view) => {
+    const previous = entry.attempt && reconcileAttempt(port, view.tip, entry, entry.attempt);
+    if (previous) return previous;
+    if (boardRefusal(options) || readIfPresent(file) !== snapshot.text) {
+      return { kind: "failed", reason: "queued change or writer changed" };
+    }
+    run ??= prepare();
+    if (run === UNREADABLE) return { kind: "failed", reason: "unknown queued change" };
+    return typeof run === "function" ? run(view) : { kind: "offline", reason: run.offline };
+  }, options);
+  return run === UNREADABLE ? undefined : written;
 }
 
 function refusalOf(written: Exclude<StoreWrite, { kind: "landed" | "unchanged" | "offline" | "failed" }>): string {

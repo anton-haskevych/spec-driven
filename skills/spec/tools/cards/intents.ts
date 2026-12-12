@@ -1,5 +1,12 @@
+import { isDeepStrictEqual } from "node:util";
+import { fullCommit } from "../core/commit";
 import { isPlainObject } from "../record/document";
+import { RECORD_LAYOUT } from "../record/layout";
+import { recordLayout, type RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
+import { readActor, type SessionActor } from "../sessions/session-doc";
+import { validateRecordDoc } from "../plan/kinds";
+import { CARDS_FOLDER, cardDocPath, sourcesFolder } from "./paths";
 import { closeCardPlan, type CloseCardIntent } from "./close";
 import { coverPlan, type CoverIntent } from "./cover";
 import { readSourceDoc, type SourceDoc } from "./source-doc";
@@ -7,6 +14,78 @@ import { setTagPlan, tagCardPlan, type SetTagIntent, type TagCardIntent, type Ta
 import { cardSourcePlan, updateCardPlan, type CardFields, type See, type UpdateCardIntent } from "./plans";
 
 export const CARD_COMMAND = "card";
+
+export const MANAGED_SOURCE = "managed-card-source";
+export interface ManagedSourceIntent {
+  generation: string;
+  cardVersion: string;
+  expectedTip?: string;
+  actor: SessionActor;
+  source: SourceDoc;
+}
+
+export function readManagedSource(args: unknown): ManagedSourceIntent | undefined {
+  if (!isPlainObject(args)) return;
+  const { generation, cardVersion, expectedTip } = args;
+  const actor = readActor(args.actor);
+  const quote = readCardIntent({ action: "source", source: args.source });
+  if (!actor || quote?.action !== "source" || typeof generation !== "string" || !generation
+    || typeof cardVersion !== "string" || !/^[a-f0-9]{40}$/.test(cardVersion)) return;
+  if (expectedTip !== undefined && (typeof expectedTip !== "string" || !fullCommit(expectedTip)
+    || !isDeepStrictEqual(readSourceDoc(quote.source).doc, quote.source))) return;
+  const intent = { generation, cardVersion, actor, source: quote.source, ...(expectedTip && { expectedTip }) };
+  return isDeepStrictEqual(intent, args) ? intent : undefined;
+}
+
+function checkCard(view: RecordView, id: string, cardVersion: string, expectedTip?: string, proposed?: SourceDoc & { actor: SessionActor }) {
+  const target = cardDocPath(id);
+  if (expectedTip && (view.tip.kind !== "at" || view.tip.sha !== expectedTip || recordLayout(view) !== RECORD_LAYOUT)) {
+    return { refused: "board changed, reread before continuing" };
+  }
+  if (view.version(target) !== cardVersion || validateRecordDoc(target, view.doc(target)).length) {
+    return { refused: proposed ? "card changed, reread it before adding a source" : "card changed, reread it before editing" };
+  }
+  let matched = false;
+  let origins = 0;
+  const quotes = new Set<string>();
+  const folder = sourcesFolder(id);
+  for (const path of view.paths()) {
+    if (expectedTip && path.startsWith(CARDS_FOLDER) && path.endsWith("/" + id + ".json") && path !== target) {
+      return { refused: "ambiguous card identity" };
+    }
+    if (!path.startsWith(folder)) continue;
+    const raw = view.doc(path);
+    const source = readSourceDoc(raw).doc;
+    if (!source || !isPlainObject(raw) || validateRecordDoc(path, raw).length) return { refused: "unreadable source at " + path };
+    if (expectedTip) {
+      const key = JSON.stringify([source.role, source.quote]);
+      if (quotes.has(key) || ("actor" in raw && !isDeepStrictEqual(readActor(raw.actor), raw.actor))) {
+        return { refused: "ambiguous source or attribution at " + path };
+      }
+      quotes.add(key);
+    }
+    if (source.role === "origin") origins++;
+    if (source.role !== proposed?.role || source.quote !== proposed.quote.trim()) continue;
+    if (matched || !isDeepStrictEqual(raw, proposed)) return { refused: "conflicting source or attribution at " + path };
+    matched = true;
+  }
+  if (origins > 1 || (!origins && (expectedTip || proposed?.role !== "origin"))) return { refused: "missing or conflicting card origin" };
+  return { matched };
+}
+
+export function pinnedCardProblem(view: RecordView, id: string, cardVersion: string, expectedTip: string): string | undefined {
+  return checkCard(view, id, cardVersion, expectedTip).refused;
+}
+
+export function managedSourcePlan({ source, cardVersion, actor, expectedTip }: ManagedSourceIntent, see?: See): RecordPlan {
+  const attributed = { ...source, actor };
+  const plan = cardSourcePlan(attributed, see);
+  return (view) => {
+    const checked = checkCard(view, source.card, cardVersion, expectedTip, attributed);
+    if (checked.refused) return { refused: checked.refused };
+    return checked.matched ? { unchanged: true } : plan(view);
+  };
+}
 
 // A card change that may wait in the outbox: everything but `card add`, which refuses offline because
 // Claude quotes the new number at once.

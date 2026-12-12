@@ -109,6 +109,8 @@ function phaseOps(spec: string, before: readonly PhaseDoc[], after: readonly Pha
     const old = before.find((candidate) => candidate.id === phase.id);
     if (!old) return [{ op: "create", path: phaseDocPath(spec, phase.id), doc: phase }];
     const patch = docPatch(old, phase);
+    // Merge-patch keeps omitted nested fields. A bare legacy author must never inherit the old actor.
+    if (old.handoff?.actor && phase.handoff && !phase.handoff.actor) patch.handoff = { ...phase.handoff, actor: null };
     return Object.keys(patch).length === 0 ? [] : [{ op: "update", path: phaseDocPath(spec, phase.id), patch }];
   });
 }

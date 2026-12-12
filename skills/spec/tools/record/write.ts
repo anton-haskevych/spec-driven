@@ -8,10 +8,12 @@ import { openRecordView, recordLayout, type RecordView } from "./view";
 
 export type RecordPlan = (view: RecordView) => { ops: RecordOp[]; alongside?: RecordOp[]; message?: string } | { refused: string } | { unchanged: true };
 
-type Stopped = { kind: "unchanged" } | { kind: "refused"; reason: string } | Conflict | { kind: "invalid"; problems: string[] } | { kind: "failed"; reason: string };
+type Interrupted = { kind: "failed"; reason: string } | { kind: "offline"; reason: string };
+type Stopped = { kind: "unchanged" } | { kind: "refused"; reason: string } | Conflict | { kind: "invalid"; problems: string[] } | Interrupted;
+type PreparedPlan = (view: RecordView) => ReturnType<RecordPlan> | Interrupted;
 
 // `offline` never reaches a caller as is: the outbox turns it into `queued`.
-export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped | { kind: "offline"; reason: string };
+export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped;
 
 export interface WriteOptions extends BoardBinding {
   validate: Validate;
@@ -23,7 +25,7 @@ export interface WriteOptions extends BoardBinding {
 export const OLDER_PLUGIN = "record: this plugin is older than the board's layout; update it";
 const DEFAULT_MESSAGE = "record: write";
 
-export async function writeRecord(port: RecordPort, plan: RecordPlan, options: WriteOptions): Promise<StoreWrite> {
+export async function writeRecord(port: RecordPort, plan: PreparedPlan, options: WriteOptions): Promise<StoreWrite> {
   const landing = await landOnRef<Record<string, string>, Stopped>(port, (tip) => planEdit(port, tip, plan, options), {
     name: "the board's record",
     beforePush: () => boardRefusal(options),
@@ -33,7 +35,7 @@ export async function writeRecord(port: RecordPort, plan: RecordPlan, options: W
   return landing.kind === "stopped" ? landing.outcome : landing;
 }
 
-function planEdit(port: RecordPort, tip: Tip, plan: RecordPlan, { validate, maxOps }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
+function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
   const view = openRecordView(port, tip);
   if (!view.ok) return stop({ kind: "failed", reason: view.reason });
   const layout = recordLayout(view.value);
@@ -41,6 +43,7 @@ function planEdit(port: RecordPort, tip: Tip, plan: RecordPlan, { validate, maxO
   if (layout !== undefined && layout > RECORD_LAYOUT) return stop({ kind: "refused", reason: OLDER_PLUGIN });
 
   const intent = plan(view.value);
+  if ("kind" in intent) return stop(intent);
   if ("refused" in intent) return stop({ kind: "refused", reason: intent.refused });
   if ("unchanged" in intent) return stop({ kind: "unchanged" });
   const planned = planWrites(view.value, intent.ops, validate, intent.alongside, maxOps);

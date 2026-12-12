@@ -12,3 +12,11 @@ The [2.76.0 checks](../research/phase-6/2026-12-11-release-2.76.0.md) cover stal
 ## Pick up from here
 
 Finish 2d before connecting shared writers. Check all record operations, plan state and cross-host publication against installed hosts. Older clients can ignore the extra identity fields.
+
+## Private installed trial
+
+See [installed handoffs](../research/phase-2f/2026-12-11-installed-handoffs.md). The joined note round trip verified each original actor. Repeat after replay and attribution changes. Exercise interrupted sends, newer records and other operations on the same candidate before enabling writes.
+
+## December 12 · [Installed results](../research/phase-2f/2026-12-12-joined-pickup.md)
+
+An installed join and task edit reached Claude. Verify session end by the original caller, offline replay and conflict recovery on the combined build.

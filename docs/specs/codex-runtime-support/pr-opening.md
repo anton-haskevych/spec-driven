@@ -142,3 +142,11 @@ Require the pre-pr gate on the frozen commit. Keep public mixed operation disabl
 - [x] Check stale feature tips, Git replacements, export attributes and redirected fetch destinations in disposable repositories.
 
 Apply the common checks to the frozen release. This read leaves the full group P handoff scenario open.
+
+### 2.85.0 · [Host comparison and protected pickup](research/phase-2d/2026-12-12-release-2.85.0.md)
+
+- [x] Check both installer inventories, version declarations, frozen dependencies, doctor, graph, typecheck, fast and full tests.
+- [x] Verify a committed handoff, refusal of ignored or linked guidance, read-only status and ordinary Claude after rollback.
+- [x] Exercise the replacement pair, competing claims, displaced release, late resume and cleanup on the frozen candidate.
+
+The public release leaves shared writes disabled. [Later private trials](research/phase-2f/2026-12-12-joined-pickup.md) have separate revisions.

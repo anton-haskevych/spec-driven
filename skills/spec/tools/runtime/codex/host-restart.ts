@@ -55,11 +55,13 @@ export async function readRestartHost(stage: "question" | "reply", readers?: Res
   return { ok: true, input, version, holder, common, catalogs, originKey: initial.value, capture: captured.value, unchanged } as const;
 }
 
-export async function restart(stage: "question" | "reply", readers?: RestartCatalogs): Promise<Result<string>> {
+export async function restart(stage: "question" | "reply", readers?: RestartCatalogs, expectedRequest?: "restart writers"): Promise<Result<string>> {
   const host = await readRestartHost(stage, readers);
   if (!host.ok) return host;
   const { input, version, holder, common, catalogs, originKey, capture, unchanged } = host;
   const { cwd, executionPath } = input;
+  if (expectedRequest !== undefined && (!capture.matchesRequest(expectedRequest)
+    || executionPath !== join(import.meta.dir, "../../../../..", "skills/spec/SKILL.md"))) return stale;
   const { selectionId, binding, refresh, matchesQuestion, matchesAnswer } = capture;
   const selected = await installedSelection(input, undefined, catalogs);
   if (!selected.ok || selected.value.selectionId !== selectionId || !unchanged()) return stale;

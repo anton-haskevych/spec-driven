@@ -1,15 +1,14 @@
-import type { RecordView } from "../record/view";
+import { readRecordSnapshot, type RecordView } from "../record/view";
 import { planShapeOf } from "./plan-diff";
 import { noticePlanChange, planMemoryForSession } from "./plan-version";
 import { appendNotice, type PhaseDeps, type PhaseOutcome } from "./phase-writer";
-import { readLocalPlans } from "./read-plans";
 import { recordWorld, type RecordWorld } from "./record-send";
-import { readJoinedPlan, type JoinedPlan } from "./state-source";
+import { readJoinedPlan, readWritablePlan, type JoinedPlan } from "./state-source";
 import { upgradeIfBehind } from "./upgrade-send";
 
 // A write is diffed against the record its plan last ran on, before its own change: a session is never told
-// about what it just did. A landed write then remembers the tip it made, which its push left in the
-// tracking ref, so no second fetch.
+// about what it just did. Remember only the landed commit. Another session can already have moved
+// the tracking ref or queued a change that this writer has never seen.
 export async function withPlanNotice(
   projectDir: string,
   spec: string,
@@ -23,11 +22,17 @@ export async function withPlanNotice(
   const upgraded = await upgradeIfBehind(world, projectDir, joined, deps.runner);
   if (!memory) return withLines(await write(world), upgraded);
   let tip: RecordView | undefined;
-  const outcome = withLines(await write({ ...world, watch: (view) => (tip = view) }), upgraded);
+  let landedSha: string | undefined;
+  const outcome = withLines(await write({
+    ...world,
+    watch: (view) => (tip = view),
+    onIntentLanded: (sha) => (landedSha = sha),
+  }), upgraded);
   const before = (tip && readJoinedPlan(tip, spec)) ?? joined;
   const notice = noticePlanChange(memory, spec, planShapeOf(before));
-  if (outcome.kind === "landed") {
-    const after = readLocalPlans(projectDir, deps, deps.now()).joined(spec);
+  if (outcome.kind === "landed" && world.port && landedSha) {
+    const snapshot = readRecordSnapshot(world.port, landedSha);
+    const after = snapshot.ok && readWritablePlan(snapshot.value, spec);
     if (after) memory.show(spec, planShapeOf(after));
   }
   return notice ? appendNotice(outcome, notice) : outcome;

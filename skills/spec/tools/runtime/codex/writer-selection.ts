@@ -8,6 +8,7 @@ import { sameSession, sameSource } from "../identity";
 import type { SessionRef, SourceRef } from "../sessions";
 import type { CandidateAssets } from "./candidate";
 import { ALIASES } from "./invocation";
+import { verifiedClaudePeer } from "./peer-selection";
 import type { WriterSourceEvidence } from "./writer-pair";
 
 type Header = Omit<WriterSourceEvidence, "installations" | "sessions">;
@@ -16,6 +17,7 @@ type Session = { ref: SessionRef; cwd: string; loaded: Loaded[] };
 type Selections = Header & { sessions: Session[] };
 type Receipt = { ref: SessionRef; cwd: string; assetsAtLoad: CandidateAssets } & (
   | { kind: "claude-init"; init: unknown }
+  | { kind: "claude-entry" }
   | { kind: "codex-skill"; params: unknown; result: unknown }
   | { kind: "codex-skill"; observed: {
       threadId: string; cwd: string; turnId: string; messageId: string; skill: unknown;
@@ -114,6 +116,12 @@ function selection(row: WriterSelectionSession, revision: string) {
   if (!receipt?.ref?.source || !sameSession(row.ref, receipt.ref) || row.cwd !== receipt.cwd) return;
   const { assetsAtLoad: assets, kind } = receipt;
   if (!assets || !absolutePath(assets.root) || !token(assets.version) || assets.revision !== revision) return;
+  if (kind === "claude-entry") {
+    const id = verifiedClaudePeer(row);
+    if (token(id) && sameSource(row.ref.source, CLAUDE_CODE_SOURCE))
+      return { kind, selectionId: id, path: assets.root, revisionAtLoad: assets.revision };
+    return;
+  }
   const match = kind === "claude-init" && row.ref.source.runtime === "claude"
     && !("observed" in receipt || "params" in receipt || "result" in receipt)
     ? claudeInit(row, receipt.init, assets)

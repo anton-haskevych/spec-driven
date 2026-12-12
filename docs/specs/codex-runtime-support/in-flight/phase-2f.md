@@ -26,3 +26,7 @@ The [later file trial](../research/phase-2d/2026-12-11-installed-ownership.md) e
 ## Published status
 
 Both installed hosts [reported the same published phase table](../research/phase-2f/2026-12-11-published-status.md) with local edits excluded. Verify the joined plan and recovery after a failed send in the two-way installed handoff. Keep shared Codex edits off.
+
+## December 12 · [Installed results](../research/phase-2f/2026-12-12-joined-pickup.md)
+
+Fresh hosts read joined notes both ways. Verify public entry, file plans, concurrent phases and interrupted sends on one candidate.

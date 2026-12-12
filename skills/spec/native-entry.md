@@ -8,6 +8,21 @@ Resolve the plugin root from the actual loaded `skills/spec/SKILL.md` path (thre
 
 When the user asks whether Claude Code and Codex have matching spec-driven installations, run `bun <plugin-root>/skills/spec/tools/codex.ts --check-hosts` from the checkout. Report both versions, any difference from the running package and the restart guidance, then stop. A matching installation check does not authorize shared edits or verify active sessions. Leave installs, permissions and trust unchanged.
 
+## Recover an existing writer record
+
+Only the canonical skill in the affected checkout can handle the exact requests below. Do not infer either operation from an update, a status check or a request to resume work. Never use this path to start shared writing.
+
+| Explicit request | Local change | Agent argument |
+|---|---|---|
+| `rebind writers` | Associate an existing paired checkout with the current matching packages after an upgrade | `rebind` |
+| `rollback writers` | Restore Claude-only writing after shared work has drained | `rollback` |
+
+1. Run `bun <plugin-root>/skills/spec/tools/codex.ts --recover-writers <argument>`. On refusal, report the reason and stop. Keep the checkout, receipts and outstanding claims intact.
+2. Show the entire returned question verbatim as the final answer and stop. Never supply or infer the user's answer.
+3. Only after the exact confirmation on the immediate next turn in this session, repeat the same invocation with `--reply` appended. Report its outcome and stop. Any other reply leaves the record unchanged.
+
+Recovery checks the active session, package pair, repository, pending jobs and publication evidence again. It may archive verified completed receipts locally. It never changes installation settings, publishes work or approves another action.
+
 ## Project observation in a normal checkout
 
 Use this path for named status, read-only context, list or board requests in a normal checkout. For an explicitly assigned isolated pilot, keep using the pilot instructions below. A pilot refusal never changes the workflow.
