@@ -224,3 +224,14 @@ test("unknown jobs, queued writes and unreadable claims preserve state", () => f
   expect((await rollbackWriter(ctx, snapshot, generation)).ok).toBeFalse();
   expect(readFileSync(file, "utf8")).toBe(bytes);
 }));
+
+test("rollback cannot resolve an unknown start through a missing parent component", () => fixture(async (ctx, snapshot, file) => {
+  const generation = unwrap(await activateWriter(ctx, snapshot, true));
+  const before = readFileSync(file, "utf8");
+  const peer = { ...claimant, source: claudeSource };
+  const cwd = join(ctx.projectDir, "missing") + "/../..";
+  const observed = { ...snapshot, sessions: [...snapshot.sessions, runtimeSession(peer, { cwd })] };
+  expect((await rollbackWriter(ctx, observed, generation)).ok).toBeFalse();
+  expect(readFileSync(file, "utf8")).toBe(before);
+  expect((await rollbackWriter(ctx, snapshot, generation)).ok).toBeTrue();
+}));
