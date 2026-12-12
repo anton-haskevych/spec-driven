@@ -35,6 +35,7 @@ export function defaultClaudeHome(env: Readonly<Record<string, string | undefine
 // Each pid's start time in every form this platform records it in.
 export type ProcStarts = (pids: readonly number[]) => ReadonlyMap<number, string | readonly string[]>;
 export type StartDirs = (pids: readonly number[]) => ReadonlyMap<number, string>;
+export type ProcessCheck = (sessions: readonly LiveSession[]) => Result<LiveSession[]>;
 
 export function parseSessionFile(text: string): LiveSession | undefined {
   const data = parseJson(text);
@@ -66,34 +67,40 @@ export function parseSessionFile(text: string): LiveSession | undefined {
 }
 
 export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, startDirs: StartDirs = () => new Map()): Result<LiveSession[]> {
-  const dir = join(claudeHome, "sessions");
-  const files = sessionFiles(dir);
-  if (!files.ok) return files;
+  return loadSessionProcesses(claudeHome, (sessions) => {
+    const starts = procStarts(sessions.map((session) => session.pid));
+    const live = sessions.filter((session) => sameStart(starts.get(session.pid), session.procStart));
+    return { ok: true, value: newestPerSession(live) };
+  }, startDirs);
+}
+
+export function loadSessionProcesses(claudeHome: string, check: ProcessCheck, startDirs: StartDirs): Result<LiveSession[]> {
+  try {
+    const sessions = readSessions(join(claudeHome, "sessions"));
+    if (!sessions.ok || !sessions.value.length) return sessions;
+    const live = check(sessions.value);
+    if (!live.ok) return live;
+    const dirs = startDirs(live.value.map((session) => session.pid));
+    return { ok: true, value: live.value.map((session) => withPaths(session, dirs.get(session.pid))) };
+  } catch (cause) {
+    return { ok: false, reason: cause instanceof Error ? cause.message : String(cause) };
+  }
+}
+
+function readSessions(dir: string): Result<LiveSession[]> {
+  if (!existsSync(dir)) return { ok: false, reason: `no ${dir}` };
+  const files = readdirSync(dir).filter((name) => name.endsWith(".json")).sort();
   const sessions: LiveSession[] = [];
-  for (const file of files.value) {
+  for (const file of files) {
     const read = readSession(join(dir, file));
     if (read === "unreadable") return { ok: false, reason: `unreadable session file ${file}` };
     if (read) sessions.push(read);
   }
-  if (sessions.length === 0) return { ok: true, value: [] };
-  const starts = procStarts(sessions.map((session) => session.pid));
-  const live = sessions.filter((session) => sameStart(starts.get(session.pid), session.procStart));
-  const newest = newestPerSession(live);
-  const dirs = startDirs(newest.map((session) => session.pid));
-  return { ok: true, value: newest.map((session) => withPaths(session, dirs.get(session.pid))) };
+  return { ok: true, value: sessions };
 }
 
 function withPaths(session: LiveSession, startDir: string | undefined): LiveSession {
   return { ...session, cwd: canonicalPath(session.cwd), ...(startDir ? { startDir: canonicalPath(startDir) } : {}) };
-}
-
-function sessionFiles(dir: string): Result<string[]> {
-  if (!existsSync(dir)) return { ok: false, reason: `no ${dir}` };
-  try {
-    return { ok: true, value: readdirSync(dir).filter((name) => name.endsWith(".json")).sort() };
-  } catch (cause) {
-    return { ok: false, reason: cause instanceof Error ? cause.message : String(cause) };
-  }
 }
 
 // A file may be mid-write when read; it gets one retry. A file gone by then was a session ending.
@@ -106,7 +113,7 @@ function readSession(path: string): LiveSession | "unreadable" | undefined {
   return "unreadable";
 }
 
-function sameStart(running: string | readonly string[] | undefined, recorded: string): boolean {
+export function sameStart(running: string | readonly string[] | undefined, recorded: string): boolean {
   const forms = running === undefined ? [] : typeof running === "string" ? [running] : running;
   return forms.some((form) => collapse(form) === collapse(recorded));
 }

@@ -19,3 +19,9 @@ Phase 2 clone-isolation evidence extends that exact enumerator: with the same lo
 In the [2.74.0 trial](../research/phase-2d/2026-12-11-release-2.74.0.md), the same Claude Code session refused a future writer floor when explicitly resumed on the candidate. Ordinary resume loaded 2.72.0. This repeated the earlier 2.73.0 result. A stable session ID does not establish which code will run next. Verify the actual package on each supported entry and maintenance route before mixed activation. Never infer compatibility from the initial install or the presence of a marker.
 
 In the [2.75.0 retry](../research/phase-2d/2026-12-11-native-reentry.md), ordinary Claude resume ran a compatible copy. An already loaded client could still retain earlier paths. An older detached cleanup removed a merged test worktree despite an incompatible floor. Inspect each process separately. For current cleanup, preserve the scanned head through application, since a new local commit leaves a clean worktree.
+
+## One session can have more than one live process
+
+A parked process can still occupy its original checkout while a newer process with the same session ID works elsewhere. Keep the newest row for display. Check each live process before deleting a worktree, including after a slow preview. Failed process discovery cannot establish vacancy.
+
+The [cutover review](../research/phase-2d/2026-12-11-cutover-review.md) identified both cases. On the 2.76.0 implementation, separate disposable Git trials observed removal of a merged worktree and its branch when a newer process masked the parked process, when process discovery failed throughout, and when discovery failed only after preview. The control retained the parked tree when it was the only process. A separate empty checkout was pruned as expected.

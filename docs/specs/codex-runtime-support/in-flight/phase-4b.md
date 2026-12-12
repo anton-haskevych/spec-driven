@@ -5,10 +5,10 @@
 
 ## Where things stand
 
-Fixture tests cover reviewer reservation, persona selection, preservation of review history and scoped commit evidence. The packaged entry has neither planning nor review enabled. See the [2.75.0 checks](../research/phase-6/2026-12-11-release-2.75.0.md).
+The [private installed cycle](../research/phase-4b/2026-12-11-installed-local-cycle.md) launched a fresh reviewer from the author. Four council seats and five specialists returned separate reports. The project override was observed and the installed check verified one scoped commit. The two-delegate fixture limit required batches. Published review remains disabled.
 
 ## Pick up from here
 
-Complete 4a first. On a single installed build verify a fresh reviewer, council, all five reviewers, project overrides, missing results and decisions. Retain an immutable review and run the full cycle through confirmed resume.
+Exercise missing responses and a genuine user decision without inferring consensus. Concurrent five-seat review remains unverified. Keep prior reviews immutable. Verify managed review publication in both directions after 2f and 4a.
 
-Local review validation now checks the committed snapshot date, slug, specialist names and nonempty body. It checks earlier reviews in the index and worktree, and rejects task, outcome and research changes in the review commit. Native reviewer participation and the actual synthesis still need independent evidence.
+The same private package carried the fixture through execution, handoff, Stage A and separate Stage B confirmation. The completed fixture retained one doctor warning for the pending release note. The original project and remote refs were unchanged. Do not count this as public or managed acceptance.
