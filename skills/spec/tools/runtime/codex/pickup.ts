@@ -6,12 +6,14 @@ import { isSessionDescendant } from "../is-session-descendant";
 import type { RuntimeSession, SessionRef } from "../sessions";
 import type { BoundPilot, CodexEntryDeps } from "./entry";
 import { launchPickup, uncertain, verifyPickup } from "./pickup-native";
+import { reviewCheckout } from "./review-commit";
 import { completePickup, pendingPickup, pickupFile, pinCheckout, recordPickup, reservePickup, retired, retiredPickup, serializePilotWrite, type Pickup } from "./pickup-state";
 
 type Dispatch = () => Promise<Result<string>>;
 interface Transition {
   bound: BoundPilot;
   deps: CodexEntryDeps;
+  connect: CodexEntryDeps["connectPickup"];
   file: string;
   dispatch: Dispatch;
   refresh: () => Promise<Result<true>>;
@@ -25,9 +27,11 @@ export async function withPickup(bound: BoundPilot, deps: CodexEntryDeps, dispat
   if ((pending || request.continueAt) && session?.parent) return { ok: false, reason: "only an independent local root can continue" };
   const exclusive = exclusivePilot(bound, file, pending);
   if (!exclusive.ok) return exclusive;
-  const transition = { bound, deps, file, dispatch, refresh };
+  const connect = bound.target.mode === "review" ? deps.connectReview : deps.connectPickup;
+  const transition = { bound, deps, file, dispatch, refresh, connect };
   if (pending) return existingPickup(transition, pending);
   if (request.continueAt) return newPickup(transition, request.continueAt);
+  if (bound.target.mode === "review") return { ok: false, reason: "review requires a reserved independent reviewer. Only the outgoing root can request a fresh review at a clean commit." };
   if (argv[0] !== "phase" && !(argv[0] === "lessons" && argv[1] === "add")) return dispatch();
   return serializePilotWrite(file, async () => {
     if (retired(file, own) || pendingPickup(file)) return uncertain("handoff started during discovery");
@@ -54,7 +58,7 @@ function exclusivePilot(bound: BoundPilot, file: string, pending?: Pickup): Resu
     if (!pending || !outgoing) return true;
     if (own.id === pending.successor && belongsTo(s, outgoing)) {
       // Stage A can overlap the retiring root's report, never another active delegate.
-      return s.status !== "idle" && (!!request.confirmed || !sameSession(s.ref, outgoing));
+      return s.status !== "idle" && (pending.mode === "review" || !!request.confirmed || !sameSession(s.ref, outgoing));
     }
     return !(own.id === pending.outgoing && s.ref.id === pending.successor && request.continueAt);
   });
@@ -62,7 +66,7 @@ function exclusivePilot(bound: BoundPilot, file: string, pending?: Pickup): Resu
   if (!self || ended.some((ref) => belongsTo(self, ref))) {
     return { ok: false, reason: "local handoff ended this writer; use the successor" };
   }
-  return verifyExclusivePilot(request.cwd, visible, own, !!request.continueAt);
+  return verifyExclusivePilot(request.cwd, visible, own, !!request.continueAt || !!request.reviewedAt);
 }
 
 function verifyExclusivePilot(workspace: string, sessions: readonly RuntimeSession[], own: SessionRef, launching: boolean): Result<true> {
@@ -90,11 +94,13 @@ async function recheck(t: Transition, pending?: Pickup): Promise<Result<true>> {
 
 async function newPickup(t: Transition, head: string): Promise<Result<string>> {
   const { request, own, target, native } = t.bound;
+  if (target.mode !== "handoff" && target.mode !== "review") return { ok: false, reason: "local pickup requires an explicit handoff or review" };
   const { cwd, legacyProjectDir, revision } = request;
-  const p: Pickup = { schema: 1, outgoing: own.id, spec: target.spec, phase: target.phase, cwd,
+  const action = target.mode === "review" ? { schema: 2, mode: "review" } as const : { schema: 1, phase: target.phase } as const;
+  const p: Pickup = { ...action, outgoing: own.id, spec: target.spec, cwd,
     original: realpathSync(legacyProjectDir), revision, root: t.deps.assets.root, head };
-  if (!native.endpoint || !t.deps.connectPickup) return { ok: false, reason: "local pickup transport unavailable" };
-  const connected = await t.deps.connectPickup(native.endpoint);
+  if (!native.endpoint || !t.connect) return { ok: false, reason: "local pickup transport unavailable" };
+  const connected = await t.connect(native.endpoint);
   if (!connected.ok) return connected;
   try {
     const reserved = await serializePilotWrite(t.file, async () => {
@@ -114,19 +120,24 @@ async function newPickup(t: Transition, head: string): Promise<Result<string>> {
   } finally { connected.value.close(); }
 }
 
+function checkout(t: Transition, p: Pickup): Result<true> {
+  return p.mode === "review" ? reviewCheckout(p, t.deps.runner, t.bound.request.reviewedAt) : pinCheckout(p, t.deps.runner);
+}
+
 async function existingPickup(t: Transition, p: Pickup): Promise<Result<string>> {
   const { own, request, target, native, argv } = t.bound;
   const reconcile = !!request.continueAt && own.id === p.outgoing && request.continueAt === p.head;
-  const resume = own.id === p.successor && target.mode === "resume" && argv[0] === "context"
-    && request.skill === join(p.root, "skills/spec/SKILL.md");
-  if (!(reconcile || resume) || p.spec !== target.spec || p.phase !== target.phase || p.cwd !== request.cwd
+  const successor = own.id === p.successor && !request.continueAt && request.skill === join(p.root, "skills/spec/SKILL.md")
+    && (argv[0] === "context" || (p.mode === "review" && p.orientation));
+  const mode = p.mode ?? (reconcile ? "handoff" : "resume");
+  if (!(reconcile || successor) || mode !== target.mode || p.spec !== target.spec || p.phase !== target.phase || p.cwd !== request.cwd
     || p.revision !== request.revision || p.root !== t.deps.assets.root || p.original !== realpathSync(request.legacyProjectDir)) {
     return uncertain("reserved for the exact handoff and its successor only");
   }
-  const clean = pinCheckout(p, t.deps.runner);
+  const clean = checkout(t, p);
   if (!clean.ok) return clean;
-  if (!native.endpoint || !t.deps.connectPickup) return uncertain("local pickup transport unavailable");
-  const connected = await t.deps.connectPickup(native.endpoint);
+  if (!native.endpoint || !t.connect) return uncertain("local pickup transport unavailable");
+  const connected = await t.connect(native.endpoint);
   if (!connected.ok) return uncertain(connected.reason);
   try {
     const stage = reconcile ? "reconcile" : target.confirmed ? "confirm" : "orient";
@@ -134,13 +145,19 @@ async function existingPickup(t: Transition, p: Pickup): Promise<Result<string>>
     if (!verified.ok || reconcile) return verified;
     return await serializePilotWrite(t.file, async () => {
       const current = pendingPickup(t.file);
-      if (!current || current.successor !== p.successor || current.head !== p.head) return uncertain("pickup changed");
+      if (!current || JSON.stringify(current) !== JSON.stringify(p)) return uncertain("pickup changed");
       const available = await recheck(t, current);
       if (!available.ok) return available;
-      const pinned = pinCheckout(p, t.deps.runner);
+      const pinned = checkout(t, p);
       if (!pinned.ok) return pinned;
       const result = await t.dispatch();
       if (!result.ok) return result;
+      if (request.reviewedAt) {
+        const committed = checkout(t, p);
+        if (!committed.ok) return committed;
+        completePickup(t.file, p);
+        return { ok: true, value: `Verified local review commit scope at ${request.reviewedAt}. Report actual coverage and open decisions. No publication or managed close.` };
+      }
       if (stage === "confirm") completePickup(t.file, p);
       else recordPickup(t.file, { ...p, orientation: verified.value });
       return { ok: true, value: `${result.value}\n\nVerified local pickup at ${p.head}. No managed close or publication.` };

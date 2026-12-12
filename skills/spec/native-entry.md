@@ -45,6 +45,14 @@ The asset revision hashes actual shipped code, canonical Markdown/personas, the 
 
 The entry enforces separate-common-directory/exclusive-checkout constraints. Follow [installed-local-cycle.md](installed-local-cycle.md) for the two real model sessions and retained acceptance evidence. Copied-candidate/socket checks remain source fixtures; they do not pass installed execution, hooks or fresh native pickup. Full workflow parity remains required.
 
+## Local planning
+
+The packaged entry refuses idea, prep and create while installed acceptance is pending. Stop before editing any files. Keep the original request for a future planning session.
+
+## Local review
+
+The packaged entry refuses review, including fresh review requests. Leave the review pending. Do not review in place or substitute a generic launch. The [independent review procedure](native-review.md) is reserved for a future acceptance build.
+
 ## Local pickup
 
 When the user requests a fresh session for the same phase, finish the restricted handoff first. Preserve the unfinished task, questions and evidence in the phase note. Finish all delegates, validate, commit and verify a clean checkout. Use this operation only for an existing file-backed spec. A normal handoff without a continuation request stops after the local report.

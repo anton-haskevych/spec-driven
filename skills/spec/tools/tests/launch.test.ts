@@ -2,8 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { sessionLaunch, type SessionLaunch } from "../launch/command-line";
 import { launchArgv, pickTerminal } from "../launch/terminal";
 import { launchInBackground } from "../launch/background";
-import { launchCommand, launchReport } from "../commands/launch";
-import type { Placement } from "../trees/place";
+import { launchReport } from "../commands/launch";
 import { stubRunner } from "./stub-runner";
 
 describe("launchReport", () => {
@@ -192,67 +191,6 @@ describe("sessionLaunch for babysit", () => {
     expect(sessionLaunch("/w", ["babysit", "pr-babysit"])).toEqual({ ok: false, reason: "babysit needs a PR group: launch babysit <spec-name> <group>" });
     expect(sessionLaunch("/w", ["babysit", "pr-babysit", "a-b"])).toEqual({ ok: false, reason: "not a PR group: a-b" });
     expect(sessionLaunch("/w", ["execute", "pr-babysit", "A"])).toEqual({ ok: false, reason: "not a phase id: A" });
-  });
-});
-
-describe("launchCommand", () => {
-  const added: Placement = { kind: "added", path: "/trees/spec-board-pr-b", branch: "feat/spec-board-pr-b", how: "created", setup: { copied: [] } };
-
-  test("execute with a phase places the tree, then launches in it", async () => {
-    const runner = stubRunner([]);
-    const places: string[] = [];
-    const report = await launchCommand("/work/repo", ["execute", "spec-board", "6"], async (spec, phase) => {
-      places.push(`${spec} ${phase}`);
-      return { ok: true, value: added };
-    }, {}, runner);
-    expect(places).toEqual(["spec-board 6"]);
-    expect(report).toBe([
-      "Tree: /trees/spec-board-pr-b · feat/spec-board-pr-b · new branch from origin",
-      "launch: run this in a new terminal: cd '/trees/spec-board-pr-b' && claude -n 'spec-board execute 6' '/spec-driven:spec execute spec-board 6'",
-    ].join("\n"));
-  });
-
-  test("a busy tree is reported and nothing launches", async () => {
-    const runner = stubRunner([]);
-    const report = await launchCommand("/w", ["execute", "spec-board", "6"], async () => ({
-      ok: true,
-      value: { kind: "busy", branch: "feat/spec-board-pr-b", path: "/trees/spec-board-pr-b", holder: "after spec-board 5b (s-1)" },
-    }), { TERM_PROGRAM: "iTerm.app" }, runner);
-    expect(report).toBe("launch: /trees/spec-board-pr-b is busy, after spec-board 5b (s-1); not launched");
-    expect(runner.calls).toEqual([]);
-  });
-
-  test("babysit places the PR group's existing tree, then launches in it", async () => {
-    const places: unknown[] = [];
-    const report = await launchCommand("/w", ["babysit", "spec-board", "B"], async (spec, phase, options) => {
-      places.push([spec, phase, options]);
-      return { ok: true, value: { kind: "found", branch: "feat/spec-board-pr-b", path: "/trees/spec-board-pr-b" } };
-    }, {}, stubRunner([]));
-    expect(places).toEqual([["spec-board", "pr-B", { existingOnly: true }]]);
-    expect(report).toBe([
-      "Tree: /trees/spec-board-pr-b · feat/spec-board-pr-b · existing",
-      "launch: run this in a new terminal: cd '/trees/spec-board-pr-b' && claude -n 'spec-board babysit B' '/spec-driven:spec babysit spec-board B'",
-    ].join("\n"));
-  });
-
-  test("a hand launch of execute is never gated by owner", async () => {
-    const places: unknown[] = [];
-    await launchCommand("/w", ["execute", "spec-board", "6"], async (spec, phase, options) => {
-      places.push([spec, phase, options]);
-      return { ok: true, value: { kind: "found", branch: "feat/spec-board-pr-b", path: "/trees/spec-board-pr-b" } };
-    }, {}, stubRunner([]));
-    expect(places).toEqual([["spec-board", "6", {}]]);
-  });
-
-  test("babysit with no tree for the group launches nothing", async () => {
-    const report = await launchCommand("/w", ["babysit", "spec-board", "B"], async () => ({ ok: false, reason: "no tree for feat/spec-board-pr-b" }), {}, stubRunner([]));
-    expect(report).toBe("launch: no tree for feat/spec-board-pr-b");
-  });
-
-  test("bad arguments never place a tree; without a phase it launches where it is", async () => {
-    const place = async () => { throw new Error("must not place"); };
-    expect(await launchCommand("/w", ["execute", "spec-board", "six"], place, {}, stubRunner([]))).toBe("launch: not a phase id: six");
-    expect(await launchCommand("/w", ["prep", "gift-cards"], place, {}, stubRunner([]))).toStartWith("launch: run this in a new terminal: cd '/w' && ");
   });
 });
 

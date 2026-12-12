@@ -1,7 +1,27 @@
 import type { Env } from "../core/env";
+import type { Result } from "../core/result";
 import { claudeFlags, type SessionLaunch } from "./command-line";
+import { terminalWord } from "./request";
 
 export type Terminal = "orca" | "tmux" | "iTerm" | "Terminal" | "kitty";
+
+export interface TerminalPlan {
+  terminal: Terminal;
+  argv: string[];
+}
+
+export function terminalPlan(launch: SessionLaunch, env: Env): Result<TerminalPlan> {
+  const terminal = pickTerminal(env);
+  if (!terminal) return { ok: false, reason: "no supported terminal" };
+  if (terminal === "orca" && launch.effort && !launch.model) {
+    return { ok: false, reason: "orca: --effort needs --model: set SPEC_LAUNCH_MODEL too" };
+  }
+  if ((terminal === "orca" && !terminalWord(env.ORCA_CLI_COMMAND ?? ""))
+    || (terminal === "kitty" && [env.KITTY_WINDOW_ID, env.KITTY_LISTEN_ON, env.SHELL].some((word) => word && !terminalWord(word)))) {
+    return { ok: false, reason: "invalid terminal arguments" };
+  }
+  return { ok: true, value: { terminal, argv: launchArgv(terminal, launch, env) } };
+}
 
 // Orca first: a session it hosts can inherit TMUX or KITTY_* from the shell that started Orca,
 // but Orca is where the user is looking. Orca exports its CLI shim to every session it starts.

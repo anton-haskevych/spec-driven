@@ -1,0 +1,39 @@
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { isRecord, parseFrontmatter, stringField } from "../../core/frontmatter";
+import type { Result } from "../../core/result";
+
+export const REVIEWERS = ["principal-engineer", "integration-architect", "adversarial-tester", "code-quality-reviewer", "prior-art-reviewer"] as const;
+export const PERSONAS = [...REVIEWERS, "debugger", "deep-research-analyst"] as const;
+
+function personaPath(project: string, root: string, role: string): string {
+  const native = join(project, ".codex/agents", role + ".toml");
+  const markdown = join(project, ".claude/agents", role + ".md");
+  const file = [native, markdown].find((path) => lstatSync(path, { throwIfNoEntry: false })) ?? join(root, "agents", role + ".md");
+  if (realpathSync(file) !== file || !lstatSync(file).isFile()) throw Error(file);
+  const text = readFileSync(file, "utf8");
+  if (file === native) {
+    const data = Bun.TOML.parse(text);
+    if (!isRecord(data) || (data.name !== undefined && data.name !== role) || !stringField(data, "developer_instructions")) throw Error(file);
+  } else {
+    const parsed = parseFrontmatter(text);
+    if (parsed.kind === "invalid" || !parsed.body.trim() || (parsed.kind === "ok" && parsed.data.name !== undefined && parsed.data.name !== role)) throw Error(file);
+  }
+  return file;
+}
+
+export function personaBindings(project: string, root: string, review: boolean): Result<string> {
+  const rows = ["### Native delegates", "Use independent read-only agents. Load only the named persona body or TOML developer_instructions. Inherit model and permissions."];
+  if (review) rows.push("Run the whole-spec persona council first. Verify, resolve forks and apply its changes before launching the following five reviewers together.");
+  for (const role of review ? REVIEWERS : PERSONAS) {
+    try {
+      rows.push(`- ${role} → ${personaPath(project, root, role)}`);
+    } catch {
+      const reason = `Cannot verify ${role} instructions. Check the project override and candidate. No silent substitution.`;
+      if (review) return { ok: false, reason };
+      rows.push(`- ${reason}`);
+    }
+  }
+  if (review) rows.push("Report each missing result or concurrency limit. Never infer a clean verdict from silence.");
+  return { ok: true, value: rows.join("\n") };
+}

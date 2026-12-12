@@ -13,11 +13,9 @@ import type { SessionRef } from "../sessions";
 import { fullCommit } from "./invocation";
 
 // One pending transition per exclusive clone. No board records, claims or lease expiry.
-export interface Pickup {
-  schema: 1;
+export type Pickup = ({ schema: 1; mode?: never; phase: string } | { schema: 2; mode: "review"; phase?: never }) & {
   outgoing: string;
   spec: string;
-  phase: string;
   cwd: string;
   original: string;
   head: string;
@@ -26,7 +24,7 @@ export interface Pickup {
   idleChildren?: string[];
   successor?: string;
   orientation?: string;
-}
+};
 
 export function pickupFile(cwd: string, runner: Runner): string {
   const common = gitCommonDir(gitAt(cwd, runner));
@@ -62,7 +60,9 @@ export function pendingPickup(file: string): Pickup | undefined {
   const text = readIfPresent(file);
   if (text === undefined) return;
   const p = parseJson(text);
-  if (!isRecord(p) || p.schema !== 1 || !nonempty(p.outgoing) || !nonempty(p.spec) || !nonempty(p.phase)
+  const action = isRecord(p) ? pickupAction(p) : undefined;
+  if (!isRecord(p) || !action
+    || !nonempty(p.outgoing) || !nonempty(p.spec)
     || !nonempty(p.cwd) || !nonempty(p.original) || !nonempty(p.head) || !fullCommit(p.head)
     || !nonempty(p.root) || !nonempty(p.revision)
     || (p.idleChildren !== undefined && (!Array.isArray(p.idleChildren) || !p.idleChildren.every(nonempty)))
@@ -71,10 +71,15 @@ export function pendingPickup(file: string): Pickup | undefined {
     throw Error("invalid local pickup receipt; preserve the checkout and reconcile before continuing");
   }
   return {
-    schema: 1, outgoing: p.outgoing, spec: p.spec, phase: p.phase, cwd: p.cwd, original: p.original,
+    ...action, outgoing: p.outgoing, spec: p.spec, cwd: p.cwd, original: p.original,
     head: p.head, root: p.root, revision: p.revision, successor: p.successor, orientation: p.orientation,
     idleChildren: p.idleChildren,
   };
+}
+
+function pickupAction(p: Record<string, unknown>) {
+  if (p.schema === 1 && nonempty(p.phase) && p.mode === undefined) return { schema: 1, phase: p.phase } as const;
+  if (p.schema === 2 && p.mode === "review" && p.phase === undefined) return { schema: 2, mode: "review" } as const;
 }
 
 function nonempty(value: unknown): value is string {

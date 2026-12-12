@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { inspectCandidate } from "../runtime/codex/candidate";
+import { PERSONAS } from "../runtime/codex/personas";
 import { createTree, type Tree } from "./tree";
 
 const source = join(import.meta.dir, "../../../..");
@@ -92,6 +93,25 @@ test("a partial skill inventory cannot bootstrap even when fingerprinted after r
 });
 
 const pickupModules = ["pickup", "pickup-native", "pickup-state"];
+
+test("a partial review binding cannot bootstrap", () => {
+  for (const path of [...PERSONAS.map((role) => `agents/${role}.md`), "skills/spec/review.md", "skills/spec/native-review.md",
+    "skills/code-quality-review/SKILL.md", "skills/spec/tools/runtime/codex/personas.ts", "skills/spec/tools/runtime/codex/review-commit.ts"]) {
+    const file = join(tree.root, path);
+    rmSync(file);
+    expect(inspectCandidate(tree.root).ok, path).toBe(false);
+    cpSync(join(source, path), file);
+  }
+});
+
+test("a partial planning workflow cannot bootstrap", () => {
+  for (const path of ["idea.md", "prep.md", "create.md", "archetypes.md", "tools/runtime/planning.ts", "tools/context/planning.ts"]) {
+    const file = join(tree.root, "skills/spec", path);
+    rmSync(file);
+    expect(inspectCandidate(tree.root).ok, path).toBe(false);
+    cpSync(join(source, "skills/spec", path), file);
+  }
+});
 
 test.each(pickupModules)("a missing %s module blocks the entire candidate", (name) => {
   rmSync(join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts"));

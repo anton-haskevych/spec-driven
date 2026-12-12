@@ -52,9 +52,21 @@ describe("stampSession", () => {
     expect(op?.op === "replace" && "planVersion" in (op.doc as object)).toBe(false);
   });
 
-  test("an unreadable earlier document is written over, not trusted", () => {
-    const [op] = stampSession(viewOf({ [sessionDocPath(facts("s1").ref)]: { mode: 3 } }), facts("s1"), NOW);
-    expect(op?.op === "replace" && op.doc).toMatchObject({ mode: "execute" });
+  test("unreadable, newer, foreign or misplaced session documents stay intact", () => {
+    const path = sessionDocPath(facts("s1").ref);
+    for (const doc of [{ mode: 3 }, sessionDoc({ lastWriteAt: "2026-11-13T19:00:00Z" }), sessionDoc({ host: "other" }), sessionDoc({ who: "Taras" }), sessionDoc({ ref: facts("s2").ref })]) {
+      expect(stampSession(viewOf({ [path]: doc }), facts("s1"), NOW)).toEqual([]);
+    }
+  });
+
+  test("refresh keeps nested extensions and clears unknown work counts", () => {
+    const own = facts("s1");
+    const ref = { ...own.ref, source: { ...own.ref.source, extra: "x" }, more: 2 };
+    const earlier = { ...sessionDoc({ ref, host: "MBP", edited: 4 }), other: ["keep"] };
+    const [op] = stampSession(viewOf({ [sessionDocPath(ref)]: earlier }), own, NOW);
+    const raw = op?.op === "replace" && op.doc;
+    expect(raw).toMatchObject({ ref, other: ["keep"] });
+    expect(raw).not.toHaveProperty("edited");
   });
 
   test("registration sets the mode, spec and title, and a later stamp keeps them", () => {
@@ -91,7 +103,7 @@ describe("withStamp", () => {
     const write = (id: string, path: string) => writeRecord(record, withStamp(setItem(path, id), () => facts(id), NOW), options);
     await write("s1", "tags/a.json");
     await write("s2", "tags/b.json");
-    record.racerBeforeNextPush = () => record.landFromAnotherMachine([{ path: sessionDocPath(facts("s1").ref), text: JSON.stringify({ ...sessionDoc(), who: "Taras" }) }]);
+    record.racerBeforeNextPush = () => record.landFromAnotherMachine([{ path: sessionDocPath(facts("s1").ref), text: JSON.stringify(sessionDoc({ edited: 2 })) }]);
     const results = [await write("s1", "tags/c.json"), await write("s1", "tags/d.json")];
     expect(results.map((result) => result.kind)).toEqual(["landed", "landed"]);
     const stamps = [...record.filesAt(record.tip).keys()].filter((path) => path.startsWith("sessions/"));

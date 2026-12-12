@@ -7,6 +7,8 @@ import { phaseDocPath } from "../kinds";
 import { readJoinedPlan, type JoinedPlan } from "../state-source";
 import { approvalOps } from "../../questions/gate";
 import type { QuestionAnswer } from "../../questions/question-doc";
+import { sameSource } from "../../runtime/identity";
+import { CLAUDE_CODE_SOURCE, readActor, sameActor, type SessionActor } from "../../sessions/session-doc";
 
 // What a tick asks for, as it is queued: `at` is the tick's time, so a refusal's "4m ago" never depends on
 // when the plan ran.
@@ -17,6 +19,7 @@ export interface TickIntent {
   evidence: string;
   at: string;
   session?: string;
+  actor?: SessionActor;
   tree: string;
   unpushed?: boolean;
   // A Gate: task approved at the tick: recorded as its answered gate question in the same write.
@@ -68,19 +71,22 @@ export function shortEvidence(evidence: string | undefined): string | undefined 
 }
 
 // Without a session id, the same tree and the same commit stand in for "this session".
-export function closedBySameSession(task: Task, by: { session?: string; tree: string; evidence?: string }): boolean {
+export function closedBySameSession(task: Task, by: { session?: string; actor?: SessionActor; tree: string; evidence?: string }): boolean {
+  if (task.doneBySession) return !!by.actor && sameActor(task.doneBySession, by.actor);
+  if (by.actor && !sameSource(by.actor.ref.source, CLAUDE_CODE_SOURCE)) return false;
   if (by.session !== undefined) return task.doneBy === by.session;
   return task.doneIn === by.tree && (by.evidence === undefined || task.evidence === by.evidence);
 }
 
 function closed(task: Task, intent: TickIntent): Task {
-  const { unpushed: _wasQueued, ...open } = task;
+  const { unpushed: _wasQueued, doneBy: _by, doneBySession: _actor, ...open } = task;
   return {
     ...open,
     done: true,
     evidence: intent.evidence,
     doneAt: intent.at,
     ...(intent.session ? { doneBy: intent.session } : {}),
+    ...(intent.actor ? { doneBySession: intent.actor } : {}),
     doneIn: intent.tree,
     ...(intent.unpushed ? { unpushed: true } : {}),
   };
@@ -93,10 +99,12 @@ export function readTickIntent(args: unknown): TickIntent | undefined {
   const [spec, phase, task, evidence, at, tree] = ["spec", "phase", "task", "evidence", "at", "tree"].map(text);
   if (!spec || !phase || !task || !evidence || !at || !tree) return undefined;
   const { session, unpushed } = args;
+  const actor = readActor(args.actor);
+  if (args.actor !== undefined && (!actor || actor.ref.id !== session)) return undefined;
   if ((session !== undefined && typeof session !== "string") || (unpushed !== undefined && typeof unpushed !== "boolean")) return undefined;
   const approval = readApproval(args.approval);
   if (approval === null) return undefined;
-  return { spec, phase, task, evidence, at, tree, ...(session === undefined ? {} : { session }), ...(unpushed === undefined ? {} : { unpushed }), ...(approval ? { approval } : {}) };
+  return { spec, phase, task, evidence, at, tree, ...(session === undefined ? {} : { session }), ...(actor ? { actor } : {}), ...(unpushed === undefined ? {} : { unpushed }), ...(approval ? { approval } : {}) };
 }
 
 // null: present but malformed.

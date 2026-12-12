@@ -1,0 +1,78 @@
+import { Lang, parse, type SgNode } from "@ast-grep/napi";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { importScanner } from "./real-git/scan";
+
+const tools = join(import.meta.dir, "..");
+const files = (pattern: string) => [...new Bun.Glob(pattern).scanSync({ cwd: tools, absolute: true })];
+const extensions = "{ts,tsx,js,jsx,mts,mjs,cts,cjs}";
+const policy = files("{claims,board,trees,crew}/**/*." + extensions);
+const shared = [...policy, ...files("runtime/*." + extensions), join(tools, "sessions/live.ts")];
+
+test("policy and shared runtime modules cannot reach native adapters through helpers", () => {
+  const scanner = importScanner(tools);
+  const adapters = files("runtime/{claude,codex}/**/*." + extensions);
+  expect(adapters).not.toBeEmpty();
+  const exposed = shared.filter((file) => scanner.reaches(file, adapters));
+  expect(exposed.map((file) => relative(tools, file))).toEqual([]);
+  expect(scanner.reaches(join(tools, "sessions/live.ts"), [join(tools, "runtime/read-sessions.ts")])).toBe(false);
+  const transcripts = files("sessions/transcript.ts");
+  const readers = shared.filter((file) => scanner.reaches(file, transcripts)).map((file) => relative(tools, file));
+  expect(readers.filter((file) => file !== "crew/close-out-run.ts")).toEqual([]);
+});
+
+function moduleSpecifier(node: SgNode): boolean {
+  const parent = node.parent();
+  if (parent?.field("source")?.id() === node.id()) return true;
+  if (parent?.kind() !== "arguments") return false;
+  const callee = parent.parent()?.field("function")?.text();
+  return callee === "require" || callee === "import";
+}
+
+const nativePath = /(?:^|\/)runtime\/(?:codex|claude|resolve-identity)(?:[/.]|$)|(?:^|\/)sessions\/transcript(?:[/.]|$)/;
+const nativePackage = /^(?:@openai|@anthropic-ai|openai|ws|isomorphic-ws)(?:\/|$)/;
+const identityName = /^(?:CODEX_THREAD_ID|CLAUDE_CODE_SESSION_ID)$/;
+
+function nativeReferences(file: string, source: string): string[] {
+  const root = parse(Lang.TypeScript, source).root();
+  const names = root.findAll({ rule: { any: [{ kind: "identifier" }, { kind: "property_identifier" }, { kind: "type_identifier" }] } });
+  const strings = root.findAll({ rule: { kind: "string" } });
+  return [
+    ...names.map((node) => node.text()).filter((name) => name === "WebSocket" || identityName.test(name)),
+    ...strings.filter(moduleSpecifier).map((node) => node.text().slice(1, -1))
+      .filter((path) => nativePackage.test(path) || nativePath.test(join(dirname(file), path))),
+  ];
+}
+
+function permitted(file: string, name: string): boolean {
+  if (file === "runtime/resolve-identity.ts") return identityName.test(name);
+  // Remove the legacy transcript exception with the 3b completion port.
+  return file === "crew/close-out-run.ts" && name === "../sessions/transcript";
+}
+
+test("new policy code cannot depend on host SDKs, transcript readers or identity discovery", () => {
+  const found = shared.flatMap((path) => {
+    const file = relative(tools, path);
+    return nativeReferences(file, readFileSync(path, "utf8"))
+      .filter((name) => !permitted(file, name)).map((name) => file + " uses " + name);
+  });
+  expect(found).toEqual([]);
+});
+
+test("type-only and dynamic boundary violations are visible even without an installed SDK", () => {
+  expect(nativeReferences("runtime/consumer.ts", `
+    import type { Thread } from "./codex/decode";
+    export type { Session } from "@anthropic-ai/sdk";
+    type Client = import("@openai/codex-sdk").Client;
+    const socket = new WebSocket("ws://example.invalid");
+    const id = env.CODEX_THREAD_ID;
+    const host = require("../runtime/resolve-identity");
+    const reader = import("../runtime/claude/sessions");
+    // import "./runtime/codex/probe"
+    import type { SessionRef } from "../runtime/sessions";
+  `).sort()).toEqual([
+    "./codex/decode", "@anthropic-ai/sdk", "@openai/codex-sdk", "WebSocket",
+    "CODEX_THREAD_ID", "../runtime/resolve-identity", "../runtime/claude/sessions",
+  ].sort());
+});

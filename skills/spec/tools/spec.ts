@@ -13,7 +13,9 @@ import { BOARD_USAGE, boardCommand, systemBoardDeps } from "./commands/board";
 import { CLAIM_USAGE, claimCommand } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
-import { LIST_USAGE, listCommand } from "./commands/list";
+import { LIST_USAGE, listCommand, portfolioTable } from "./commands/list";
+import { ideaDoctor } from "./commands/doctor-file";
+import { isoDay } from "./core/schedule";
 import { OWNER_USAGE, ownerCommand } from "./commands/owner";
 import { PAGE_USAGE, pageCommand } from "./commands/page";
 import { PHASE_USAGE, phaseCommand } from "./commands/phase";
@@ -46,12 +48,12 @@ export interface Command {
 export interface CommandDeps {
   context?: Pick<Command, "run">;
   workflow?: LocalPilot;
-  // For commands that take one (doctor); the others build their own.
   runner?: Runner;
 }
 
 export const COMMANDS: Record<string, Command> = {
-  doctor: { usage: DOCTOR_USAGE, run: (dir, args, workflow, runner) => doctorCommand(dir, args, runner, !!workflow) },
+  doctor: { usage: DOCTOR_USAGE, run: (dir, args, workflow, runner) => workflow?.mode === "idea"
+    ? ideaDoctor(dir, workflow.spec) : doctorCommand(dir, args, runner, !!workflow) },
   context: {
     usage: "context <sub-command> <spec-name> [hint]",
     run: (dir, args) => contextPack(dir, parseContextRequest(args, (name) => findSpecs(dir, name).length > 0)),
@@ -60,7 +62,8 @@ export const COMMANDS: Record<string, Command> = {
   graph: { usage: "graph …", run: graphCommand },
   ready: { usage: READY_USAGE, run: readyCommand },
   gates: { usage: GATES_USAGE, run: gatesReport },
-  list: { usage: LIST_USAGE, run: (dir, args) => listCommand(dir, args, systemBoardDeps()) },
+  list: { usage: LIST_USAGE, run: (dir, args, workflow) => workflow
+    ? portfolioTable(dir, args, isoDay(new Date())) : listCommand(dir, args, systemBoardDeps()) },
   board: { usage: BOARD_USAGE, run: (dir, args) => boardCommand(dir, args) },
   playbooks: { usage: "playbooks <spec-name>", run: (dir, args, workflow, runner = systemRunner) => playbooksReport(dir, args[0], { workflow, runner }) },
   phase: { usage: PHASE_USAGE, run: (dir, args, workflow, runner) => phaseCommand(dir, args, workflow,

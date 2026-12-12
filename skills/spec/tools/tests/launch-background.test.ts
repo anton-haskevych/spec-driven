@@ -45,7 +45,7 @@ describe("launch --bg --brief", () => {
   test("execute places the tree, adds its fresh-tree lines to the brief and starts claude --bg there", async () => {
     const brief = briefFile();
     const runner = recordingRunner({ stdout: FIXTURE });
-    const report = await launchCommand("/w", ["execute", "spec-board", "6", "--bg", "--brief", brief], async () => ({ ok: true, value: fresh }), {}, runner);
+    const report = await launchCommand("/w", ["execute", "spec-board", "6", "--bg", "--brief", brief], { place: async () => ({ ok: true, value: fresh }), env: {}, runner });
 
     expect(report.split("\n").at(-1)).toBe("Launched: background 8b25966f · spec-board execute 6");
     expect(report).toStartWith("Tree: /trees/spec-board-pr-b · feat/spec-board-pr-b · new branch from origin\n");
@@ -64,13 +64,13 @@ describe("launch --bg --brief", () => {
 
   test("an existing tree leaves the brief as it was", async () => {
     const brief = briefFile();
-    await launchCommand("/w", ["execute", "spec-board", "6", "--bg", "--brief", brief], async () => ({ ok: true, value: found }), {}, recordingRunner({ stdout: FIXTURE }));
+    await launchCommand("/w", ["execute", "spec-board", "6", "--bg", "--brief", brief], { place: async () => ({ ok: true, value: found }), env: {}, runner: recordingRunner({ stdout: FIXTURE }) });
     expect(readFileSync(brief, "utf8")).toBe("You are a crew worker.\n");
   });
 
   test("babysit hold carries hold into the background prompt", async () => {
     const runner = recordingRunner({ stdout: FIXTURE });
-    const report = await launchCommand("/w", ["babysit", "spec-board", "B", "hold", "--bg", "--brief", briefFile()], async () => ({ ok: true, value: found }), {}, runner);
+    const report = await launchCommand("/w", ["babysit", "spec-board", "B", "hold", "--bg", "--brief", briefFile()], { place: async () => ({ ok: true, value: found }), env: {}, runner });
     expect(report.split("\n").at(-1)).toBe("Launched: background 8b25966f · spec-board babysit B");
     expect(runner.calls[0]?.argv.at(-1)).toBe("/spec-driven:spec babysit spec-board B hold");
     expect(runner.calls[0]?.argv[3]).toBe("spec-board babysit B");
@@ -78,22 +78,28 @@ describe("launch --bg --brief", () => {
 
   test("a refused claude --bg comes back with its first stderr line", async () => {
     const runner = recordingRunner({ code: 1, stderr: "Workspace not trusted. Run `claude` in /trees/x once.\nmore\n" });
-    const report = await launchCommand("/w", ["execute", "spec-board", "6", "--bg", "--brief", briefFile()], async () => ({ ok: true, value: found }), {}, runner);
+    const report = await launchCommand("/w", ["execute", "spec-board", "6", "--bg", "--brief", briefFile()], { place: async () => ({ ok: true, value: found }), env: {}, runner });
     expect(report.split("\n").at(-1)).toBe("launch: claude --bg failed: Workspace not trusted. Run `claude` in /trees/x once.");
   });
 
   test("output with no session id is reported, not guessed", async () => {
-    const report = await launchCommand("/w", ["execute", "spec-board", "6", "--bg", "--brief", briefFile()], async () => ({ ok: true, value: found }), {}, recordingRunner({ stdout: "something else\n" }));
+    const report = await launchCommand("/w", ["execute", "spec-board", "6", "--bg", "--brief", briefFile()], { place: async () => ({ ok: true, value: found }), env: {}, runner: recordingRunner({ stdout: "something else\n" }) });
     expect(report.split("\n").at(-1)).toBe("launch: claude --bg printed no session id: something else");
   });
 
   test("bad flags never place a tree", async () => {
     const place = async () => { throw new Error("must not place"); };
-    const run = (args: string[]) => launchCommand("/w", args, place, {}, recordingRunner({}));
+    const run = (args: string[]) => launchCommand("/w", args, { place, env: {}, runner: recordingRunner({}) });
     expect(await run(["execute", "spec-board", "6", "--bg"])).toBe("launch: --bg and --brief <file> go together");
     expect(await run(["execute", "spec-board", "6", "--brief", "/b.md"])).toBe("launch: --bg and --brief <file> go together");
     expect(await run(["execute", "spec-board", "--bg", "--brief", "/b.md"])).toBe("launch: --bg needs a phase or PR group");
     expect(await run(["execute", "spec-board", "6", "--bg", "--brief", "/nope/brief.md"])).toBe("launch: no brief file /nope/brief.md");
     expect(await run(["execute", "spec-board", "6", "--sideways"])).toStartWith("launch: usage: ");
+    const brief = briefFile();
+    const bg = ["execute", "spec-board", "6", "--bg", "--brief"];
+    expect(await run([...bg, brief, "--brief", brief])).toContain("duplicate");
+    expect(await run([...bg, brief, "--bg"])).toContain("duplicate");
+    expect(await run([...bg, join(brief, "..")])).toContain("no brief file");
+    expect(readFileSync(brief, "utf8")).toBe("You are a crew worker.\n");
   });
 });

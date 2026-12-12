@@ -10,6 +10,14 @@ Inputs: actual installed SKILL.md path; independently intended candidate content
 
 Before work, record both checkouts' `git rev-parse --path-format=absolute --git-common-dir`, `git worktree list --porcelain`, canonical roots and baseline HEAD/status. Require different common directories, one pilot checkout, and absence of the pilot from the original clone's worktree list. Retain the passing frozen `runtime-legacy-readers` clone-isolation scenario, including its linked-worktree positive control and source hashes. That scenario executes historical discovery only in disposable repositories. Never run historical removal on real work. No marker substitutes for the common-directory boundary.
 
+## Planning and review extension
+
+Pending a candidate with planning checks and a review transport bound. The packaged entry must currently refuse idea, prep, create and review before discovery.
+
+For full-cycle acceptance use the same installed revision throughout. Before execution, capture a disposable idea, prep and create in one root with real brief and phasing decisions. Verify committed planning evidence. Request [independent review](native-review.md) from that root. Exercise busy checkout, direct self-review and lost response refusals separately. Record the outgoing and incoming IDs, original request, matched commit and loaded candidate. Demonstrate a project override with an observable instruction and a missing response in a controlled run. A partial panel cannot pass the full review check.
+
+On a complete run retain council evidence first, then all five concurrent independent reports, verification, actual fork decisions, the immutable review and scoped local commit. Record any width gap and leave simultaneous delegation unverified if the host cannot provide it. Verify earlier reviews, unrelated files, claims and remote refs are unchanged. End the reservation and unload the reviewer and delegates before fresh execution. Verify execution recon, phase preflight and the code council, local handoff and independent confirmed resume below. Keep managed publication and cross-host pickup separate and pending.
+
 ## First real model session
 
 1. Resolve the actually loaded installed candidate root and run its `codex.ts --assets`. Compare root/content revision with the intended candidate. Record exact root, revision, version, both host versions, initialized normal home, configured endpoint, page and loaded counts from discovery, original request and actual initiating native ID/cwd from successful bootstrap. Catalog version alone is insufficient. An independent loaded session in the clone or stored ownership stops acceptance without changing that state. Verified native descendants of the initiating session are delegated recon work, as defined by native-entry.md; keep them loaded when checking the subagent path.
