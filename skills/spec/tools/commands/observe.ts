@@ -11,6 +11,8 @@ import { hasBoardBanner } from "../plan/banner";
 import type { Result } from "../core/result";
 import { readLocalPlans, readPlansAt, type PlanSource } from "../plan/read-plans";
 import { specDocPath } from "../plan/kinds";
+import { completePlan } from "../plan/state-source";
+import { RECORD_LAYOUT } from "../record/layout";
 import { loadSettings } from "../playbook/settings";
 import type { SessionRef } from "../runtime/sessions";
 import { boardOutput, parseBoardArgs, type BoardArgs } from "./board";
@@ -86,7 +88,8 @@ export function planProblem(plans: PlanSource, specs: SpecFolder[]): string | un
   for (const { name, dir } of specs) {
     if (record.kind === "read" && record.view.version(specDocPath(name))) {
       const plan = plans.joined(name);
-      if (!plan || plan.spec.name !== name || plan.spec.phases.some((id, i) => id !== plan.phases[i]?.id)) {
+      if (plan && plan.spec.layout > RECORD_LAYOUT) return `unsupported board layout ${plan.spec.layout} for ${name}`;
+      if (!plan || !completePlan(plan, name)) {
         return `unreadable board plan for ${name}`;
       }
     } else if (hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? "")) {

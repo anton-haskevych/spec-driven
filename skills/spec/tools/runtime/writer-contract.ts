@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { createExclusive, removeIfUnchanged } from "../claims/atomic-file";
@@ -35,10 +35,10 @@ export interface WriterContext {
 
 const RESTART = { ok: false, reason: "verify both current packages and restart older spec sessions before mixed use" } as const;
 const CHANGED = { ok: false, reason: "writer contract missing or changed; preserve work and verify the current installation" } as const;
-const GENERATION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const GENERATION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 // The private candidate requires matching packaged bytes. Neither cache layout nor release number proves compatibility.
-function participants(ctx: WriterContext): Result<WriterInstallation[]> {
+export function participants(ctx: WriterContext): Result<WriterInstallation[]> {
   const { installations, own } = ctx;
   const claude = installations.find((i) => i.source.runtime === "claude");
   const codex = installations.find((i) => i.source.runtime === "codex");
@@ -94,6 +94,9 @@ function inspectFloor(ctx: WriterContext, mode: "activate" | "rollback" | "verif
   if (text !== undefined && text !== expected) return CHANGED;
   const job = writerJobRefusal(state.value, mode);
   if (job) return { ok: false, reason: job };
+  // A lost release reply can leave both claim stores empty before the receipt is reconciled.
+  if (mode !== "verify" && readdirSync(state.value).some(name => name.startsWith("native-claim-")))
+    return { ok: false, reason: "unresolved native claim receipt" };
   const lease = ctx.verifyLease();
   if (!lease.ok) return lease;
   if (entry && (!lstatSync(file).isFile() || readFileSync(file, "utf8") !== expected)) return CHANGED;

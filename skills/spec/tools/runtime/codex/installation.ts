@@ -46,7 +46,9 @@ function installedPlugin(value: unknown) {
   return found;
 }
 
-function skillRoot(value: unknown, id: string, { cwd, skillPath }: InstallationRequest) {
+type CatalogRequest = Omit<InstallationRequest, "revision">;
+
+function skillRoot(value: unknown, id: string, { cwd, skillPath }: CatalogRequest) {
   if (!isRecord(value) || !Array.isArray(value.data) || value.data.length !== 1) return;
   const [row] = value.data;
   if (!isRecord(row) || row.cwd !== cwd || !Array.isArray(row.skills) || !Array.isArray(row.errors) || row.errors.length) return;
@@ -85,10 +87,10 @@ function skillRoot(value: unknown, id: string, { cwd, skillPath }: InstallationR
   }
 }
 
-async function observe(input: InstallationRequest, reader: CodexInstallationReader, signal: AbortSignal): Promise<Result<CodexInstallation>> {
-  const { cwd, revision } = input;
+async function observe(input: CatalogRequest, reader: CodexInstallationReader, signal: AbortSignal): Promise<Result<CodexInstallation>> {
+  const { cwd } = input;
   const bound = () => !signal.aborted && sameSource(reader.source, LOCAL_CODEX);
-  if (!bound() || !sameSource(input.source, LOCAL_CODEX) || !/^sha256:[0-9a-f]{64}$/.test(revision)
+  if (!bound() || !sameSource(input.source, LOCAL_CODEX)
     || !isAbsolute(cwd) || realpathSync(cwd) !== cwd || !statSync(cwd).isDirectory()) return UNKNOWN;
   const catalog = await reader.request("plugin/installed", { cwds: [cwd] }, signal);
   if (!catalog.ok || !bound()) return UNKNOWN;
@@ -99,12 +101,11 @@ async function observe(input: InstallationRequest, reader: CodexInstallationRead
   const root = skillRoot(skills.value, plugin.id, input);
   if (!root) return UNKNOWN;
   const assets = inspectCandidate(root);
-  if (!assets.ok || assets.value.root !== root || assets.value.version !== plugin.version
-    || assets.value.revision !== revision || !bound()) return CHANGED;
+  if (!assets.ok || assets.value.root !== root || assets.value.version !== plugin.version || !bound()) return CHANGED;
   return { ok: true, value: { ...assets.value, id: plugin.id, enabled: true } };
 }
 
-export async function readCodexInstallation(input: InstallationRequest, reader: CodexInstallationReader,
+export async function inspectCodexCatalog(input: CatalogRequest, reader: CodexInstallationReader,
   cancel?: AbortSignal): Promise<Result<CodexInstallation>> {
   const deadline = AbortSignal.timeout(5_000);
   const signal = cancel ? AbortSignal.any([deadline, cancel]) : deadline;
@@ -118,4 +119,12 @@ export async function readCodexInstallation(input: InstallationRequest, reader: 
   } finally {
     signal.removeEventListener("abort", abort);
   }
+}
+
+export async function readCodexInstallation(input: InstallationRequest, reader: CodexInstallationReader,
+  cancel?: AbortSignal): Promise<Result<CodexInstallation>> {
+  const { revision } = input;
+  if (!/^sha256:[0-9a-f]{64}$/.test(revision)) return UNKNOWN;
+  const found = await inspectCodexCatalog(input, reader, cancel);
+  return found.ok && found.value.revision !== revision ? CHANGED : found;
 }

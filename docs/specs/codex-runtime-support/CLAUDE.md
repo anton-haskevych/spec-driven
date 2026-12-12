@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-11T22:51:41-08:00
+updated: 2026-12-12T00:02:00-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -20,7 +20,9 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
-See the [2.83.0 checks](research/phase-2d/2026-12-11-release-2.83.0.md). The private claim and workspace paths passed installed checks. Phase 2d still needs the active host selections bound to the actual entry. Shared writes remain off.
+Both installed hosts can [read the published status](research/phase-2f/2026-12-11-published-status.md) as of 2.84.0. The private [restart and worktree trial](research/phase-2d/2026-12-12-restart-confirmation.md) exercised native confirmation, late resume and rollback. Phase 2d remains open for recovery across compatible updates and normal Claude operation on the combined path.
+
+See the [2.83.0 checks](research/phase-2d/2026-12-11-release-2.83.0.md). The private claim and workspace paths passed installed checks. Shared Codex writes remain off.
 
 The [compatible writer decision](ledger/decision-compatible-writers.md) supersedes the universal reentry requirement in earlier reports. Verify the installed pair after a one-time restart of older spec sessions. Outdated clients are unsupported. Follow the [2d checklist](phases/phase-2d-ownership.md).
 

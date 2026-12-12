@@ -15,6 +15,9 @@ import { board } from "./board-factories";
 import { cannedGh } from "./stub-runner";
 import { gitAt } from "../core/git";
 import { pushClaim } from "../claims/remote";
+import { managedPickupChecks } from "./managed-pickup";
+import { managedPackChecks } from "./managed-pack";
+import { checkClaudePairedContext } from "./claude-paired-context-fixture";
 
 const claude = { runtime: "claude", key: "fixture-home" } as const;
 const codex = { runtime: "codex", key: "fixture-daemon" } as const;
@@ -34,6 +37,11 @@ beforeEach(() => {
   reads = { claude: 0, codex: 0, storage: 0 };
 });
 afterEach(() => repo?.cleanup());
+
+managedPickupChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
+managedPackChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
+test("Claude context before and after mixed activation in a copied pair", () => checkClaudePairedContext(repo), 60_000);
+test("protected Claude status and list stay read-only in a copied pair", () => checkClaudePairedContext(repo, true), 60_000);
 
 function command(legacySource: typeof claude | undefined) {
   return createStoredRuntimeContextCommand({
@@ -214,4 +222,22 @@ test("a caller's read-only claims check consumes the same disk rows before sourc
   expect(await configured.run(repo.dir, ["execute", "checkout", "2"])).toBe("context: caller refuses existing claims");
   expect(checks).toBe(1);
   expect(readFileSync(join(claimsDir, "checkout#2.json"), "utf8")).toBe(bytes);
+});
+
+test("the Claude CLI never falls back to an ordinary board read when the paired caller is unavailable", () => {
+  const home = realpathSync(repo.root);
+  const floor = join(repo.dir, ".git/spec-board/writer-floor.json");
+  writeFileSync(floor, "{}");
+  const before = repo.git("ls-remote", "origin");
+  for (const command of ["board", "list"]) {
+    const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), command, "--local", "--json"], {
+      cwd: realpathSync(repo.dir),
+      env: { HOME: home, TMPDIR: home, PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
+      timeout: 10_000,
+    });
+    expect(child.stdout.toString()).toContain("writer protection:");
+    expect(child.exitCode).toBe(1);
+  }
+  expect(readFileSync(floor, "utf8")).toBe("{}");
+  expect(repo.git("ls-remote", "origin")).toBe(before);
 });

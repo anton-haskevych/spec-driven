@@ -50,7 +50,7 @@ function verifiedOrigin(
 
 const IN_PROGRESS = ["rebase-apply", "rebase-merge", "BISECT_START", "BISECT_LOG", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "sequencer"];
 
-function stableCheckout(tree: Workspace, common: string, runner: Runner): boolean {
+export function stableCheckout(tree: Workspace, common: string, runner: Runner): boolean {
   const git = gitAt(tree.path, runner);
   const dir = git.out(["rev-parse", "--absolute-git-dir"]);
   const root = git.out(["rev-parse", "--show-toplevel"]);

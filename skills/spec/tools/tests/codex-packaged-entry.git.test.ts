@@ -7,6 +7,8 @@ import { repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { createTree, type Tree } from "./tree";
 import { checkOwnershipPair, checkWorkspaceEntry } from "./ownership-entry-fixture";
 import { packagedFixture } from "./packaged-entry-fixture";
+import { checkPairedOperations } from "./paired-operations-fixture";
+import { checkInstalledRestart } from "./installed-restart-fixture";
 
 let tree: Tree;
 let legacy: TestRepo;
@@ -40,9 +42,37 @@ test("private ownership entry verifies both packages and compares native claims 
   await checkOwnershipPair(installedPair());
 }, 60_000);
 
+test("Claude current entry rechecks both installations and project participants under the release lease", async () => {
+  pilot.commitAll("checkout phases");
+  pilot.git("push", "origin", "main");
+  const home = realpathSync(tree.root);
+  const entry = join(root, "skills/spec/tools/tests/claude-paired-entry-child.ts");
+  const child = Bun.spawn([process.execPath, entry], {
+    cwd: pilot.dir, stdout: "pipe", stderr: "pipe", timeout: 80_000, env: {
+      HOME: home, TMPDIR: home, PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
+      GIT_AUTHOR_NAME: "fixture", GIT_AUTHOR_EMAIL: "fixture@example.com",
+      GIT_COMMITTER_NAME: "fixture", GIT_COMMITTER_EMAIL: "fixture@example.com",
+    },
+  });
+  const [out, errors, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
+  expect(code, errors + out).toBe(0);
+}, 90_000);
+
 test("private workspace entry creates, reuses and protects a resumed checkout before pruning", async () => {
   await checkWorkspaceEntry(installedPair());
 }, 60_000);
+
+test("discovered writer pair pins the caller and requires scoped authority through claim and placement", async () => {
+  await checkPairedOperations({ ...installedPair(), version });
+}, 100_000);
+
+test.each(["codex", "claude"] as const)("%s installed restart requires current selections, catalogs and exact approval", async runtime => {
+  await checkInstalledRestart(pilot, realpathSync(tree.root), { root, version, revision }, runtime);
+}, 90_000);
+
+test("host restart verifies a plain reply in a fresh Bun process against the prior native question", async () => {
+  await checkInstalledRestart(pilot, realpathSync(tree.root), { root, version, revision }, "host");
+}, 90_000);
 
 test("actual copied candidate CLI reaches stored context through a disposable read-only daemon fixture", async () => {
   const native = fixtureDaemon();
@@ -248,3 +278,21 @@ test("an alias binds only its own package and passes the actual hint through sha
   expect(result.stdout).toContain("Request: execute checkout 2");
   expect(result.stdout).toContain("Picked: Phase 2");
 });
+
+test("private paired cleanup verifies current entry and explicit prune authority through the last session refresh", async () => {
+  const { checkPairedCleanup } = await import("./paired-cleanup-fixture");
+  await checkPairedCleanup(pilot, realpathSync(tree.root), { root, version, revision });
+}, 155_000);
+
+test("drained writer recovery requires fresh approval and preserves concurrent work", async () => {
+  const { checkDrained } = await import("./writer-drained-fixture");
+  const { isolatedRunner } = await import("./git-repo");
+  await checkDrained(pilot, legacy, realpathSync(tree.root), { root, version, revision }, isolatedRunner);
+}, 90_000);
+
+test("native writer recovery binds two turns to the old contract without manual IDs", async () => {
+  const { checkNativeRebind } = await import("./native-rebind-fixture");
+  const { isolatedRunner } = await import("./git-repo");
+  await checkInstalledRestart(pilot, realpathSync(tree.root), { root, version, revision },
+    host => checkNativeRebind(pilot, isolatedRunner, host));
+}, 150_000);
