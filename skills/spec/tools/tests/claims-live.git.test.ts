@@ -37,6 +37,7 @@ describe("heldByOthers", () => {
     takeClaim(dir, claim("a", "2", "s-me"), () => false);
     takeClaim(dir, claim("a", "3", "s-closed"), () => false);
     const held = heldByOthers(repo.dir, { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } });
+    if ("ok" in held) throw new Error(held.reason);
     expect([...held]).toEqual([["a#1", "a execute 1"]]);
   });
 
@@ -44,11 +45,26 @@ describe("heldByOthers", () => {
     claude = createTree("spec-claims-live-claude-");
     takeClaim(dir, claim("a", "1", "s-other"), () => false);
     const held = heldByOthers(repo.dir, { runner, claudeHome: join(claude.root, "missing"), env: {} });
+    if ("ok" in held) throw new Error(held.reason);
     expect([...held]).toEqual([["a#1", "session s-other"]]);
+  });
+
+  test("a matching alias cannot hide an unobserved claimant or a malformed identity", () => {
+    claude = createTree("spec-claims-live-claude-");
+    live("s-me");
+    const deps = { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } };
+    const path = ".git/spec-board/claims/a#1.json";
+    for (const runtime of ["codex", "claude"]) {
+      const ref = { source: { runtime, key: "unobserved" }, id: "s-me" };
+      repo.write(path, JSON.stringify({ ...claim("a", "1", "s-me"), schemaVersion: 1, ref }));
+      expect(heldByOthers(repo.dir, deps)).toEqual(new Map([["a#1", "session s-me"]]));
+    }
+    repo.write(path, JSON.stringify({ ...claim("a", "1", "s-me"), schemaVersion: 9 }));
+    expect(heldByOthers(repo.dir, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("unsupported") });
   });
 
   test("outside a git repo nothing is held", () => {
     claude = createTree("spec-claims-live-claude-");
-    expect(heldByOthers(claude.root, { runner, claudeHome: claude.root, env: {} }).size).toBe(0);
+    expect(heldByOthers(claude.root, { runner, claudeHome: claude.root, env: {} })).toEqual(new Map());
   });
 });

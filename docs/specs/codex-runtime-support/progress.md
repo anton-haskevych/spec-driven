@@ -13,9 +13,9 @@
 - [x] Phase 2a — Restore the installed Codex workflow → `phases/phase-2a-current-host.md`
 - [x] Phase 4 — Bind the shared skills to Codex → `phases/phase-4-native-workflow.md`
 - [x] Phase 4c — Deliver automatic feedback on edits → `phases/phase-4c-native-hooks.md`
-- [ ] Phase 4d — Continue an existing spec in a fresh local session → `phases/phase-4d-local-cycle.md`
+- [x] Phase 4d — Continue an existing spec in a fresh local session → `phases/phase-4d-local-cycle.md`
 - [x] Phase 2b — Read shared project state without publishing → `phases/phase-2b-shared-coordination.md`
-- [ ] Phase 2c — Recognize sessions across both hosts → `phases/phase-2c-session-identity.md`
+- [x] Phase 2c — Recognize sessions across both hosts → `phases/phase-2c-session-identity.md`
 - [ ] Phase 2d — Protect claims and worktrees across hosts → `phases/phase-2d-ownership.md`
 - [ ] Phase 2e — Write to one shared live board → `phases/phase-2e-board-writes.md`
 - [ ] Phase 2f — Continue a spec in either tool → `phases/phase-2f-cross-runtime-handoff.md`

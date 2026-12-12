@@ -3,7 +3,7 @@ import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import type { SpecState } from "../core/spec-state";
 import { readSessionSnapshot, type SessionReader } from "../runtime/read-sessions";
-import type { ClaudeSource, SessionSnapshot } from "../runtime/sessions";
+import type { ClaudeSource, SessionSnapshot, SourceRef } from "../runtime/sessions";
 import { loadWorkspaces, type Workspace } from "../workspaces/list";
 import type { ClaimDocument } from "./document";
 import { readClaimDocuments } from "./read-documents";
@@ -18,6 +18,7 @@ export interface StoredRuntimeClaimDeps {
   runner: Runner;
   readers: readonly SessionReader[];
   legacySource?: ClaudeSource;
+  localSources?: readonly SourceRef[];
   remote?: RemoteClaimReadDeps & { holder: Holder };
   readBaseStates(projectDir: string): Promise<Result<ReadonlyMap<string, SpecState>>>;
   now(): string;
@@ -42,7 +43,8 @@ export async function readStoredRuntimeClaims(projectDir: string, deps: StoredRu
   if (!worktrees.ok) return worktrees;
   const base = await deps.readBaseStates(projectDir);
   if (!base.ok) return base;
-  const snapshot = await readSessionSnapshot(deps.readers, deps.now());
+  const localSources = documents.value.map(({ claim }) => claim.ref.source);
+  const snapshot = await readSessionSnapshot(deps.readers, deps.now(), [...localSources, ...(deps.localSources ?? [])]);
   if (!snapshot.ok) return snapshot;
   const local = heldClaimsFromSnapshot(documents.value, {
     snapshot: snapshot.value, baseStates: base.value, worktrees: new Set(worktrees.value.map(({ path }) => path)),

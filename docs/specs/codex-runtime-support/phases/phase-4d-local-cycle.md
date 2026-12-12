@@ -20,6 +20,6 @@ Limit launches to the verified isolated checkout. Reuse the native entry and che
 
 ## Deliverables
 
-- [ ] Implement the local next-chunk transition without board allocation or concurrent writers. Refuse a busy checkout and reconcile uncertain launches before retrying.
-- [ ] Run an existing spec through execute with recon, preflight, the execution council, tests and progress, then update and hand off locally. Verify the independent successor loads the intended installed revision, stops at Stage A and recovers the exact phase after separate confirmation.
-- [ ] Verify local commits, durable learning, in-flight pickup, parked work and truthful close reporting after interruption. Check the original clone, remote board and claims remain unchanged.
+- [x] Implement the local next-chunk transition without board allocation or concurrent writers. Refuse a busy checkout and reconcile uncertain launches before retrying.
+- [x] Run an existing spec through execute with recon, preflight, the execution council, tests and progress, then update and hand off locally. Verify the independent successor loads the intended installed revision, stops at Stage A and recovers the exact phase after separate confirmation.
+- [x] Verify local commits, durable learning, in-flight pickup, parked work and truthful close reporting after interruption. Check the original clone, remote board and claims remain unchanged.

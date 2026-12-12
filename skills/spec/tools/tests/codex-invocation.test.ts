@@ -59,3 +59,14 @@ test("ambiguous options, implicit command tails, and aliases from another root s
     ["--skill", skill("spec"), "--skill", skill("spec-status")],
   ]) expect(() => parse("--request", "execute items 3a", ...extra)).toThrow();
 });
+
+test("a handoff can explicitly request one local pickup at a pinned commit, never a generic launch", () => {
+  const head = "a".repeat(40);
+  const args = ["--request", "handoff checkout 2", "--continue-at", head];
+  expect(parse(...args)).toMatchObject({ continueAt: head, request: { mode: "handoff", name: "checkout", hint: "2" } });
+  for (const malformed of [
+    [...args, "--", "doctor", "checkout"], [...args, "--confirmed"], [...args, "--continue-at", head],
+    ["--request", "execute checkout 2", "--continue-at", head], ["--request", "handoff checkout 2", "--continue-at", "HEAD"],
+  ]) expect(() => parse(...malformed)).toThrow();
+  expect(() => observation("--continue-at", head, "--", "status", "checkout")).toThrow();
+});

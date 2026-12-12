@@ -12,6 +12,8 @@ See `SKILL.md` for the full layout and the brain-dump redirection rules.
 
 Apply the entry's [workflow capabilities](capabilities.md) throughout this mode. `local-pilot` follows the local restricted handoff path there: no publication, claim release, prune, PR/babysitter decisions or board/launch-based Next sessions, and no managed-success claim.
 
+For an explicit fresh local continuation, finish the restricted handoff and follow [local pickup](native-entry.md#local-pickup) as the outgoing writer’s last operation. End the turn after reporting the observed result. Do not pass along the conversation, make more edits or authorize the next chunk.
+
 Run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
 ## 1. Run the update flow

@@ -20,6 +20,6 @@ Reuse SessionRef and sameSession. The record already encodes source and ID, but 
 
 ## Deliverables
 
-- [ ] Inject verified session identity into session facts, context, board attribution and self-exclusion. Bind legacy identities only to a known Claude source and preserve parked continuations and native descendant relationships.
-- [ ] Determine participating sources from configuration and persisted evidence. Keep healthy observations on partial failure. Distinguish verified absence, unavailable and unknown. Claude-only users need no Codex service.
-- [ ] Test equal IDs across hosts and same-host sources, canonical paths, missing parents, ambiguous homes, partial pagination and remote sessions. Confirm no new authority to modify shared data.
+- [x] Inject verified session identity into session facts, context, board attribution and self-exclusion. Bind legacy identities only to a known Claude source and preserve parked continuations and native descendant relationships.
+- [x] Determine participating sources from configuration and persisted evidence. Keep healthy observations on partial failure. Distinguish verified absence, unavailable and unknown. Claude-only users need no Codex service.
+- [x] Test equal IDs across hosts and same-host sources, canonical paths, missing parents, ambiguous homes, partial pagination and remote sessions. Confirm no new authority to modify shared data.

@@ -13,6 +13,7 @@ import { playbooksForSpec } from "../playbook/playbooks";
 import { renderPlaybooks } from "../playbook/render";
 import { readySet } from "../ready/ready-set";
 import { renderReadySet } from "../ready/render";
+import { registeredSources } from "../sessions/list";
 import { sessionLabel } from "../sessions/label";
 import { withBoardLines } from "./context";
 import { neighborhoodReport } from "./graph";
@@ -38,6 +39,7 @@ export async function observeSpec(
   if (request.kind === "context") {
     const held = await loadRuntimeBoardClaimInputs(dir, {
       runner: deps.runner, readers: request.local ? [] : deps.readers, legacySource: deps.legacySource,
+      localSources: request.local ? [] : [...registeredSources(plans.record, deps.now), ...(deps.localSources ?? [])],
       remote: request.local ? undefined : deps.remote, now: () => deps.now.toISOString(),
       readBaseStates: async () => ({ ok: true, value: new Map([[spec.name, state]]) }),
     });
@@ -45,7 +47,7 @@ export async function observeSpec(
     const { snapshot, claims } = held.value;
     if (request.local || !deps.remote) lines.push("Origin claims not checked.");
     for (const entry of snapshot.coverage) {
-      if (entry.state === "unavailable") lines.push(`${entry.source.runtime} sessions unavailable: ${entry.reason ?? "unknown"}`);
+      if (entry.state === "unavailable") lines.push(`${entry.source.runtime} sessions unavailable: ${entry.source.key} (${entry.reason})`);
     }
     lines.push(...claims.filter(({ claim }) => claim.spec === spec.name).map(claimLine));
     lines.push(...orientation(dir, state, plans, phase));

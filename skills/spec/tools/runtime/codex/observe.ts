@@ -10,6 +10,7 @@ import type { AsyncRunner, Runner } from "../../core/run";
 import { defaultClaudeHome, loadLiveSessions } from "../../sessions/live";
 import { psProcStarts } from "../../sessions/proc-starts";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/session-doc";
+import { canonicalPath } from "../../workspaces/list";
 import { claudeSessionReader } from "../claude/sessions";
 import type { SessionRef, SessionSnapshot } from "../sessions";
 import { codexIdentity, verifyCodexSession, type CodexEntryDeps } from "./entry";
@@ -66,8 +67,13 @@ function observedCheckout(cwd: string, runner: Runner): Result<string> {
 function projectReaders(cwd: string, deps: CodexObservationDeps, own: SessionRef, snapshot: SessionSnapshot): ObservationDeps {
   const { runner, asyncRunner, buildRuntimeBoard } = deps;
   const git = gitAt(cwd, runner);
-  const claude = claudeSessionReader(CLAUDE_CODE_SOURCE, () =>
-    loadLiveSessions(defaultClaudeHome(deps.env), psProcStarts(runner)));
+  const claude = claudeSessionReader(CLAUDE_CODE_SOURCE, () => {
+    const home = defaultClaudeHome(deps.env);
+    if (deps.env.CLAUDE_CONFIG_DIR !== undefined && canonicalPath(home) !== canonicalPath(defaultClaudeHome({}))) {
+      return { ok: false, reason: "alternate Claude home has no verified source binding" };
+    }
+    return loadLiveSessions(home, psProcStarts(runner));
+  });
   const remote = git.out(["remote", "get-url", "origin"]).ok ? {
     holder: readHolder(git, hostname()), legacySource: () => CLAUDE_CODE_SOURCE, read: readOriginClaims(runner),
   } : undefined;

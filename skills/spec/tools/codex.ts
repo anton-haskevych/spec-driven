@@ -7,6 +7,7 @@ import { findSpecs } from "./core/spec-folders";
 import { inspectCandidate } from "./runtime/codex/candidate";
 import { runCodexEntry, type CodexEntryDeps } from "./runtime/codex/entry";
 import { runCodexObservation } from "./runtime/codex/observe";
+import { connectPickup } from "./runtime/codex/pickup-native";
 import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
 
@@ -20,7 +21,7 @@ async function main(): Promise<void> {
   }
   const cwd = process.cwd();
   const deps: CodexEntryDeps = {
-    env: process.env, assets: assets.value, runner: systemRunner, now: () => new Date().toISOString(),
+    connectPickup, env: process.env, assets: assets.value, runner: systemRunner, now: () => new Date().toISOString(),
     observe: (request) => probeCodex(request, { runner: systemAsyncRunner, connect: connectReadOnly, observedAt: new Date().toISOString() }),
   };
   const result = args[0] === "--observe"

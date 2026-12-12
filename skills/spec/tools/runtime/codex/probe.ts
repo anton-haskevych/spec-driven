@@ -24,6 +24,7 @@ interface ProbeDeps {
 export interface ProbeReport {
   discovery: CapabilityOutcome;
   managed: CapabilityOutcome[];
+  endpoint?: string;
   snapshot: SessionSnapshot;
   pages: number;
 }
@@ -50,7 +51,7 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
     }
     return {
       discovery: { source: request.source, capability: "session-discovery", state: "observed", reason: `CLI ${daemon.cliVersion} · app-server ${daemon.appServerVersion} · ${daemon.socketPath} · ${scan.pages} page(s), ${scan.snapshot.sessions.length} loaded, initiating thread verified` },
-      managed: unverifiedManagedCapabilities(request.source), snapshot: scan.snapshot, pages: scan.pages,
+      endpoint: daemon.socketPath, managed: unverifiedManagedCapabilities(request.source), snapshot: scan.snapshot, pages: scan.pages,
     };
   } finally { connected.value.close(); }
 }

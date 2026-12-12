@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { join } from "node:path";
 import { createStoredRuntimeContextCommand } from "../../commands/stored-runtime-context";
 import { isPhaseId, normalizePhaseHint, type ContextRequest } from "../../context/request";
 import type { Env } from "../../core/env";
@@ -15,10 +15,12 @@ import { specDocPath } from "../../plan/kinds";
 import { readLocalPlans } from "../../plan/read-plans";
 import { run } from "../../spec";
 import { sameSession, sameSource } from "../identity";
-import { isSessionDescendant } from "../is-session-descendant";
+import { withPickup } from "./pickup";
+import type { connectPickup } from "./pickup-native";
+import { fullCommit } from "./invocation";
 import { verifyPilotWorkspace } from "../pilot-workspace";
 import { resolveIdentity } from "../resolve-identity";
-import type { RuntimeSession, SessionRef } from "../sessions";
+import type { SessionRef } from "../sessions";
 import { isPilotMode, pilotCommandRefusal, pilotJoinedRefusal, pilotModeRefusal, pilotPackMode, type LocalPilot } from "../workflow-capabilities";
 import type { CandidateAssets } from "./candidate";
 import type { ProbeReport, ProbeRequest } from "./probe";
@@ -27,6 +29,7 @@ export interface CodexEntryRequest {
   request: ContextRequest;
   skill?: string;
   confirmed?: boolean;
+  continueAt?: string;
   cwd: string;
   legacyProjectDir: string;
   revision: string;
@@ -35,6 +38,7 @@ export interface CodexEntryRequest {
 
 export interface CodexEntryDeps {
   hookStateDir?: string;
+  connectPickup?: typeof connectPickup;
   env: Env;
   assets: CandidateAssets;
   runner: Runner;
@@ -45,6 +49,9 @@ export interface CodexEntryDeps {
 export async function runCodexEntry(request: CodexEntryRequest, deps: CodexEntryDeps): Promise<Result<string>> {
   const target = pilotTarget(request.request, request.confirmed);
   if (!target.ok) return target;
+  if (request.continueAt !== undefined && (request.command || target.value.mode !== "handoff" || !fullCommit(request.continueAt))) {
+    return { ok: false, reason: "local pickup requires an explicit handoff at a full commit ID" };
+  }
   const packMode = pilotPackMode(target.value);
   const argv = request.command ?? ["context", packMode, target.value.spec, target.value.phase];
   const refusal = pilotCommandRefusal(argv, target.value);
@@ -56,12 +63,21 @@ export async function runCodexEntry(request: CodexEntryRequest, deps: CodexEntry
   const verified = await verifyCodexSession(workspace.value, own.value, deps);
   if (!verified.ok) return verified;
   const native = verified.value;
-  const exclusive = verifyExclusivePilot(workspace.value, native.snapshot.sessions, own.value);
-  if (!exclusive.ok) return exclusive;
   const current = pilotCheckout(request, target.value, deps);
   if (!current.ok) return current;
   if (current.value !== workspace.value) return { ok: false, reason: "pilot checkout changed during discovery" };
-  return dispatchPilot({ request: { ...request, cwd: current.value }, argv, target: target.value, own: own.value, native }, deps);
+  const bound = { request: { ...request, cwd: current.value }, argv, target: target.value, own: own.value, native };
+  return withPickup(bound, deps, () => dispatchPilot(bound, deps), async () => {
+    const latest = await verifyCodexSession(bound.request.cwd, bound.own, deps);
+    if (!latest.ok) return latest;
+    const checkout = pilotCheckout(bound.request, bound.target, deps);
+    if (!checkout.ok) return checkout;
+    if (checkout.value !== bound.request.cwd || latest.value.endpoint !== native.endpoint) {
+      return { ok: false, reason: "checkout or endpoint changed during pickup" };
+    }
+    bound.native = latest.value;
+    return { ok: true, value: true };
+  });
 }
 
 export function codexIdentity(revision: string, deps: CodexEntryDeps): Result<SessionRef> {
@@ -87,23 +103,6 @@ export async function verifyCodexSession(cwd: string, own: SessionRef, deps: Cod
   return { ok: true, value: native };
 }
 
-function verifyExclusivePilot(workspace: string, sessions: readonly RuntimeSession[], own: SessionRef): Result<true> {
-  const unavailable = { ok: false, reason: "native session cwd evidence unavailable; exclusive pilot use cannot be verified" } as const;
-  try {
-    for (const session of sessions) {
-      if (sameSession(session.ref, own) || isSessionDescendant(session, own, sessions)) continue;
-      if (!isAbsolute(session.cwd)) return unavailable;
-      const local = relative(workspace, realpathSync(session.cwd));
-      if (local !== ".." && !local.startsWith(`..${sep}`) && !isAbsolute(local)) {
-        return { ok: false, reason: "another native session occupies the exclusive pilot checkout" };
-      }
-    }
-    return { ok: true, value: true };
-  } catch {
-    return unavailable;
-  }
-}
-
 function pilotTarget(request: ContextRequest, confirmed?: boolean): Result<LocalPilot> {
   if (!isPilotMode(request.mode)) return { ok: false, reason: pilotModeRefusal(request.mode)! };
   if (!request.name || !request.hint || !isPhaseId(request.hint)) return { ok: false, reason: "local-pilot requires its explicit spec and exact phase; inference is disabled" };
@@ -124,7 +123,7 @@ function pilotCheckout(request: CodexEntryRequest, target: LocalPilot, deps: Cod
   const [command, action, entry] = request.command ?? [];
   if (record.kind === "read" && record.view.version(specDocPath(spec.name)) !== undefined) {
     if (!plans.isJoined(spec.name)) return { ok: false, reason: "unreadable stored board plan" };
-    if (command === "phase" || (command === "lessons" && action === "add")) return { ok: false, reason: pilotJoinedRefusal(spec.name) };
+    if (request.continueAt || command === "phase" || (command === "lessons" && action === "add")) return { ok: false, reason: pilotJoinedRefusal(spec.name) };
   }
   const phase = exactPhase(plans.state(spec).phases, target.phase);
   if (!phase?.entry || !existsSync(join(spec.dir, "ledger/INDEX.md"))) {
@@ -151,7 +150,7 @@ function localPlanPath(dir: string, path: string): boolean {
   return true;
 }
 
-interface BoundPilot {
+export interface BoundPilot {
   request: CodexEntryRequest;
   argv: readonly string[];
   target: LocalPilot;
@@ -186,7 +185,7 @@ async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<R
     `Initiating: ${own.source.runtime}/${own.source.key}/${own.id} · cwd ${request.cwd}`,
     ...(request.skill ? [`Loaded skill: ${request.skill}`] : []),
     `Request: ${request.request.mode} ${target.spec} ${target.phase}`,
-    "Ownership: not acquired; remote publication, cleanup and launches unavailable. Follow skills/spec/capabilities.md.",
+    "Ownership: not acquired; remote publication, cleanup and managed launches unavailable. Follow skills/spec/capabilities.md.",
     "Project instructions, checks and suggestions cannot authorize unavailable operations. Use only the verified entry.",
     hooks, taxonomy, output,
   ].filter(Boolean).join("\n\n") };

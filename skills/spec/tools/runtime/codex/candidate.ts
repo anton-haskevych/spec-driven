@@ -19,7 +19,7 @@ const REQUIRED = [
   "skills/spec/execute.md", "skills/spec/resume.md", "skills/spec/update.md", "skills/spec/handoff.md", "skills/spec/status.md",
   "skills/spec/scripts/spec-bump.sh",
   "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/runtime/pilot-workspace.ts",
-  ...["invocation", "entry", "candidate", "probe", "probe-rpc", "transport", "scan", "decode"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
+  ...["invocation", "entry", "candidate", "probe", "probe-rpc", "transport", "scan", "decode", "pickup", "pickup-native", "pickup-state"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
 ];
 
 export function inspectCandidate(path: string): Result<CandidateAssets> {

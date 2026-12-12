@@ -56,7 +56,7 @@ describe("other machines' sessions on a focus row", () => {
   test("a document with no spec, another spec, or this machine's own session is left out", () => {
     const inputs = inputsWith({
       sessions: { ok: true, value: [liveSession({ sessionId: "mine", cwd: "/repo" })] },
-      sessionDocs: [doc("a", { spec: undefined }), doc("b", { spec: "beta" }), doc("mine", { spec: "alpha", host: "desktop" }), doc("ended", { spec: "alpha", host: "laptop" })],
+      sessionDocs: [doc("a", { spec: undefined }), doc("b", { spec: "beta" }), doc("mine", { spec: "alpha", host: "laptop" }), doc("ended", { spec: "alpha", host: "laptop" })],
     });
     expect(rowOf(inputs).work).toEqual([]);
   });
@@ -65,5 +65,39 @@ describe("other machines' sessions on a focus row", () => {
     const inputs = inputsWith({ sessionDocs: [doc("t1", { spec: "alpha", mode: "review" })] });
     const text = renderBoard(buildBoard(inputs, NOW), { lane: "focus" });
     expect(text).toContain("taraskorpach: review on desktop 15m");
+  });
+});
+
+describe("qualified session joins on the Claude board", () => {
+  const sessions: BoardInputs["sessions"] = { ok: true, value: [liveSession({ sessionId: "same", cwd: "/repo" })] };
+
+  test("only a local registration at the known source can place a live session", () => {
+    for (const source of [{ runtime: "codex", key: "claude-code" }, { runtime: "claude", key: "other" }] as const) {
+      const inputs = inputsWith({
+        sessions,
+        sessionDocs: [
+          doc("same", { spec: "beta", host: "laptop", ref: { source, id: "same" } }),
+          doc("same", { spec: "alpha", host: "LAPTOP", mode: "review" }),
+        ],
+      });
+      expect(rowOf(inputs).sessions).toMatchObject([{ sub: "review" }]);
+      expect(rowOf(inputs, "beta").sessions).toEqual([]);
+    }
+  });
+
+  test("a remote namesake neither labels the local session nor disappears", () => {
+    const inputs = inputsWith({ sessions, sessionDocs: [doc("same", { spec: "alpha" })], claims: [remoteClaim("same", "2")] });
+    expect(rowOf(inputs).sessions).toEqual([]);
+    expect(rowOf(inputs).work[0]?.sessions).toMatchObject([{ host: "desktop", phase: "2" }]);
+  });
+
+  test("remote claim attribution requires the same host, user and qualified identity", () => {
+    for (const mismatch of [
+      { host: "elsewhere" }, { who: "Daria" }, { ref: { id: "same", source: { runtime: "codex", key: "daemon" } } },
+    ] satisfies Partial<SessionDoc>[]) {
+      const inputs = inputsWith({ sessionDocs: [doc("same", { spec: "alpha", ...mismatch })], claims: [remoteClaim("same", "2")] });
+      expect(rowOf(inputs).work.flatMap((work) => work.claims)).toMatchObject([{ phase: "2" }]);
+      expect(rowOf(inputs).work.flatMap((work) => work.sessions)[0]).not.toHaveProperty("phase");
+    }
   });
 });

@@ -2,6 +2,7 @@ import { hostname } from "node:os";
 import { basename } from "node:path";
 import type { Env } from "../core/env";
 import { authorName, type Git } from "../core/git";
+import type { SessionRef } from "../runtime/sessions";
 import type { RecordPlan } from "../record/write";
 import { treeWork } from "../workspaces/changes";
 import { claudeSessionRef } from "./session-doc";
@@ -10,8 +11,7 @@ import { withStamp, type SessionFacts } from "./stamp";
 const UNKNOWN_PERSON = "unknown";
 
 // Gathered from this checkout once per command; git trouble only drops the parts it can't answer.
-export function sessionFactsOf(git: Git, env: Env, tree: string, host: string): SessionFacts | undefined {
-  const ref = claudeSessionRef(env);
+export function sessionFactsOf(git: Git, ref: SessionRef | undefined, tree: string, host: string): SessionFacts | undefined {
   if (!ref) return undefined;
   const branch = git.out(["branch", "--show-current"]);
   const work = treeWork(git);
@@ -34,7 +34,7 @@ export function treeFolder(git: Git, projectDir: string): string {
 // For a command that writes the record directly: its plan carries this session's stamp.
 export function stampedBy(git: Git, env: Env | undefined, projectDir: string, now: Date): (plan: RecordPlan) => RecordPlan {
   if (!env) return (plan) => plan;
-  const facts = once(() => sessionFactsOf(git, env, treeFolder(git, projectDir), hostname()));
+  const facts = once(() => sessionFactsOf(git, claudeSessionRef(env), treeFolder(git, projectDir), hostname()));
   return (plan) => withStamp(plan, facts, now);
 }
 

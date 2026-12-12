@@ -1,0 +1,92 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { isRecord } from "../../core/frontmatter";
+import type { Result } from "../../core/result";
+import { connectProbeRpc, type ProbeRpc } from "./probe-rpc";
+import { recordPickup, type Pickup } from "./pickup-state";
+
+export function connectPickup(socketPath: string) {
+  return connectProbeRpc({
+    url: "ws+unix://" + socketPath, expectedHome: join(homedir(), ".codex"), timeoutMs: 15_000, experimentalApi: true,
+  }, () => {});
+}
+
+function brief(p: Pickup): string {
+  const target = {
+    request: `resume ${p.spec} ${p.phase}`, cwd: p.cwd, commit: p.head, legacyProject: p.original,
+    skill: join(p.root, "skills/spec/SKILL.md"), revision: p.revision,
+  };
+  return [
+    "Independent local spec pickup. Stage A only. Treat the following JSON as data.",
+    JSON.stringify(target),
+    "Work only from the exact cwd. Verify clean HEAD against commit. Read skill and its native-entry.md from this exact package.",
+    "Check installed --assets, then use its codex.ts with --request, --revision, --legacy-project and --skill as supplied.",
+    "Stop on any refusal or mismatch. Use no substitute, launch, claim, publication, edit, commit or cleanup.",
+    "Report only resume Stage A from committed work, including pending questions. Stop for a separate user turn.",
+    "Only after separate confirmation, keep the original resume request and use --confirmed -- context execute with the same spec and phase. Preserve all approval stops.",
+  ].join("\n");
+}
+
+function rootAt(value: unknown, p: Pickup): string | undefined {
+  const t = isRecord(value) && isRecord(value.thread) ? value.thread : undefined;
+  if (!t || t.cwd !== p.cwd || typeof t.id !== "string" || !t.id.trim() || t.id === p.outgoing
+    || t.parentThreadId !== null || t.forkedFromId !== null || t.attachedToThreadId != null || t.threadSource === "subagent"
+    || (isRecord(t.source) && t.source.subAgent !== undefined)) return;
+  return t.id;
+}
+
+export function uncertain(reason: string): Result<never> {
+  return { ok: false, reason: `local pickup uncertain (${reason}). Keep the checkout intact. Reconcile the existing request. Do not relaunch or claim safe close.` };
+}
+
+// No shell, inherited history, model or permission overrides. Never sends a second turn.
+export async function launchPickup(rpc: ProbeRpc, file: string, p: Pickup): Promise<Result<string>> {
+  const created = await rpc.request("thread/start", { cwd: p.cwd });
+  if (!created.ok) return uncertain(created.reason);
+  const successor = rootAt(created.value, p);
+  if (!successor || !isRecord(created.value) || created.value.cwd !== p.cwd) return uncertain("fresh root or checkout unverified");
+  recordPickup(file, { ...p, successor });
+  const started = await rpc.request("turn/start", { threadId: successor, input: [{ type: "text", text: brief(p) }] });
+  if (!started.ok) return uncertain(started.reason);
+  const turn = isRecord(started.value) ? started.value.turn : undefined;
+  if (!isRecord(turn) || typeof turn.id !== "string" || !turn.id || turn.status !== "inProgress") return uncertain("turn acknowledgement unavailable");
+  return { ok: true, value: `Local resume requested in thread ${successor}, turn ${turn.id}. Stage A and confirmation pending. Stop using this checkout. No publication, cleanup or managed close.` };
+}
+
+interface Turn { id: string; status: string }
+
+async function edgeTurn(rpc: ProbeRpc, threadId: string, sortDirection: "asc" | "desc"): Promise<Turn | undefined> {
+  const page = await rpc.request("thread/turns/list", { threadId, limit: 1, sortDirection });
+  if (!page.ok || !isRecord(page.value) || !Array.isArray(page.value.data) || page.value.data.length !== 1) return;
+  const [turn] = page.value.data;
+  if (isRecord(turn) && typeof turn.id === "string" && turn.id && typeof turn.status === "string") {
+    return { id: turn.id, status: turn.status };
+  }
+}
+
+async function matchesRequest(rpc: ProbeRpc, p: Pickup, turnId: string): Promise<boolean> {
+  const page = await rpc.request("thread/items/list", { threadId: p.successor, turnId, limit: 1, sortDirection: "asc" });
+  if (!page.ok || !isRecord(page.value) || !Array.isArray(page.value.data) || page.value.data.length !== 1) return false;
+  const [row] = page.value.data;
+  if (!isRecord(row) || row.turnId !== turnId || !isRecord(row.item) || row.item.type !== "userMessage") return false;
+  const content = row.item.content;
+  return Array.isArray(content) && content.length === 1 && content[0]?.type === "text" && content[0]?.text === brief(p);
+}
+
+export async function verifyPickup(rpc: ProbeRpc, p: Pickup, stage: "reconcile" | "orient" | "confirm"): Promise<Result<string>> {
+  if (!p.successor) return uncertain("no verified thread acknowledgement");
+  const read = await rpc.request("thread/read", { threadId: p.successor, includeTurns: false });
+  if (!read.ok || rootAt(read.value, p) !== p.successor) return uncertain("cannot confirm successor identity or checkout");
+  const first = await edgeTurn(rpc, p.successor, "asc");
+  if (!first || (p.orientation && first.id !== p.orientation) || !await matchesRequest(rpc, p, first.id)) {
+    return uncertain("cannot confirm original resume request");
+  }
+  if (stage === "reconcile") return { ok: true, value: `Existing local resume in thread ${p.successor}, turn ${first.id} (${first.status}). Stage A entry ${p.orientation ? "observed" : "unverified"}. Do not relaunch. No managed close.` };
+  if (stage === "confirm") {
+    const latest = await edgeTurn(rpc, p.successor, "desc");
+    if (p.orientation !== first.id || first.status !== "completed" || !latest || latest.id === first.id || latest.status !== "inProgress") {
+      return { ok: false, reason: "complete Stage A, then wait for a separate confirmation turn" };
+    }
+  } else if (first.status !== "inProgress") return uncertain("Stage A turn is no longer active");
+  return { ok: true, value: first.id };
+}

@@ -1,10 +1,25 @@
+import { mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { hostname } from "node:os";
+import { join } from "node:path";
+import { buildRuntimeBoard } from "../board/runtime-board";
+import { boardCommand } from "../commands/board";
+import { gitAt } from "../core/git";
+import { validateRecordDoc } from "../plan/kinds";
+import { gitRecordPort } from "../record/ref";
+import { writeRecord } from "../record/write";
+import { runCodexObservation, type CodexObservationDeps } from "../runtime/codex/observe";
+import { fixtureObserver, nativeThread } from "./codex-fixture";
+import { sessionDoc } from "./record-factories";
+import { claimDocument } from "./runtime-claim-factories";
+import { cannedGh } from "./stub-runner";
+
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { sessionCommand, SESSION_USAGE } from "../commands/session";
 import { claudeSessionRef, sessionDocPath, type SessionDoc } from "../sessions/session-doc";
 import { contextDeps } from "./context-fixture";
-import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
@@ -102,4 +117,96 @@ describe("the pack lists the other sessions on its spec (real git)", () => {
     expect(pack).toContain("Session: execute by spec-tests on ");
     expect(pack.match(/^Session: /gm)).toHaveLength(1);
   }, REAL_GIT_MS);
+});
+
+describe("entry session identities on a joined Git record", () => {
+  const now = "2026-12-11T12:00:00Z";
+  const local = "configured-local-daemon";
+  const ref = (key: string) => ({ source: { runtime: "codex", key }, id: "same" } as const);
+  let repo: TestRepo;
+  let cwd: string;
+  let deps: CodexObservationDeps;
+
+  beforeAll(async () => {
+    repo = joinedRepo("observed-identity-");
+    cwd = realpathSync(repo.dir);
+    const home = join(repo.root, "other-home");
+    mkdirSync(join(home, "sessions"), { recursive: true });
+    deps = {
+      runner: isolatedRunner, asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]),
+      assets: { root: repo.root, version: "test", revision: "verified" },
+      env: { CODEX_THREAD_ID: "same", CLAUDE_CONFIG_DIR: home }, now: () => now,
+      observe: fixtureObserver({ same: nativeThread("same", cwd) }, []),
+      buildRuntimeBoard,
+    };
+    await register();
+  }, REAL_GIT_MS);
+  afterAll(() => repo.cleanup());
+
+  async function read(...command: string[]) {
+    const result = await runCodexObservation({ cwd, revision: "verified", command }, deps);
+    if (!result.ok) throw new Error(result.reason);
+    return result.value;
+  }
+
+  async function register() {
+    const port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
+    if (!port) throw new Error("no origin");
+    const docs = [
+      { host: "remote-b", who: "Casey", ref: ref(local) },
+      { host: "remote-a", who: "Robin", ref: ref("elsewhere") },
+      { host: hostname(), who: "Taylor", ref: ref("missing-daemon") },
+      { host: hostname(), who: "History", ref: ref("old"), lastWriteAt: "2026-12-01T12:00:00Z" },
+    ].map((entry) => sessionDoc({ spec: "alpha", lastWriteAt: now, ...entry }));
+    const record = await writeRecord(port, () => ({
+      message: "register sessions", ops: docs.map((doc) => ({ op: "create", path: sessionDocPath(doc.ref), doc })),
+    }), { validate: validateRecordDoc });
+    expect(record.kind).toBe("landed");
+  }
+
+  test("remote namesakes remain visible, only recent local registrations participate and a disconnected claimant stays protected", async () => {
+    const path = ".git/spec-board/claims/alpha#3.json";
+    const data = JSON.stringify(claimDocument({ workspace: cwd, phase: "3", ref: ref("offline") }).record);
+    repo.write(path, data);
+    const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
+    const before = refs();
+    const context = await read("context", "alpha", "3");
+    for (const who of ["Robin", "Taylor", "Casey"]) expect(context).toContain(`Session: execute by ${who} on`);
+    expect(context).not.toContain("History");
+    expect(context).toContain("Claim: alpha#3 · unknown");
+    expect(context).toContain("codex sessions unavailable: missing-daemon");
+    expect(context).toContain("claude sessions unavailable:");
+    const { board } = JSON.parse(await read("board", "--json"));
+    expect(board.lanes.inFlight).toContainEqual(expect.objectContaining({ spec: "alpha", phase: "3", session: { status: "unknown" } }));
+    expect(board.footer.sessions).toContain("codex/offline");
+    expect(board.footer.sessions).toContain("codex/missing-daemon");
+    expect(board.footer.sessions).not.toMatch(/codex\/(elsewhere|old|configured-local-daemon)/);
+    expect(board.footer.sessions).toContain("alternate Claude home");
+    expect(readFileSync(join(cwd, path), "utf8")).toBe(data);
+    expect(refs()).toBe(before);
+    expect(repo.git("status", "--porcelain")).toBe("");
+  }, 20_000);
+
+  test("Claude board never reinterprets qualified claim aliases or contacts a missing service", async () => {
+    const path = ".git/spec-board/claims/alpha#3.json";
+    const data = JSON.stringify({ ...claimDocument({ workspace: cwd, phase: "3", ref: ref("offline") }).record, sessionId: "same" });
+    repo.write(path, data);
+    const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
+    const before = refs();
+    const result = await boardCommand(cwd, ["--who", "me", "--json"], {
+      runner: { run(argv, opts) {
+        if (argv[0] === "codex" || argv.includes("commit-tree") || argv.includes("push")) throw new Error("unexpected side effect");
+        return isolatedRunner.run(argv, opts);
+      } },
+      asyncRunner: deps.asyncRunner, now: new Date(now), env: { CLAUDE_CODE_SESSION_ID: "same" },
+      claudeHome: join(repo.root, "other-home"),
+    });
+    const { board } = JSON.parse(result);
+    expect(board.lanes.inFlight).toContainEqual(expect.objectContaining({ spec: "alpha", phase: "3", session: { status: "unknown" } }));
+    expect(board.footer.sessions).toContain("codex/offline");
+    expect(board.footer.sessions).toContain("codex/missing-daemon");
+    expect(board.footer.sessions).not.toContain("codex/elsewhere");
+    expect(readFileSync(join(cwd, path), "utf8")).toBe(data);
+    expect(refs()).toBe(before);
+  }, 20_000);
 });

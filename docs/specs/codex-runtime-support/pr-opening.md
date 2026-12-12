@@ -35,6 +35,13 @@ Apply common checks and only the scenarios for the group being shipped. Record r
 - [x] Run focused and full checks, including existing Claude behavior and refusal paths.
 - [x] Compare installed board views, offline reads and changed PRs. Verify scoped hooks, review and fallback on disposable projects.
 
+### Groups L and M · [2.73.0 release checks](research/phase-4d/2026-12-11-release-2.73.0.md)
+
+- [x] gate: pre-pr
+- [x] Check versions, frozen install, packaged bytes, spec doctor and graph.
+- [x] Run focused, fast and full suites including legacy behavior and refusal paths.
+- [x] Exercise installed fresh pickup, separate confirmation, remote namesakes and missing sources in disposable projects.
+
 ### Later groups
 
 Repeat all four checks above for each new candidate.

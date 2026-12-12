@@ -1,0 +1,30 @@
+import { hostname } from "node:os";
+import { boardMe, loadClaudeDisplayInputs } from "../board/load";
+import type { Board } from "../board/model";
+import { buildRuntimeBoard } from "../board/runtime-board";
+import { readHolder } from "../claims/remote";
+import { readOriginClaims } from "../claims/remote-read";
+import { gitAt } from "../core/git";
+import type { Result } from "../core/result";
+import { claudeSessionReader } from "../runtime/claude/sessions";
+import { loadLiveSessions } from "../sessions/live";
+import { psProcStarts } from "../sessions/proc-starts";
+import { CLAUDE_CODE_SOURCE, claudeSessionRef } from "../sessions/session-doc";
+import type { BoardArgs, BoardDeps } from "./board";
+
+// The Claude display has one configured reader. Persisted references never start another host.
+// Keep action-oriented legacy consumers on their own path until the writer cutover.
+export async function displayBoard(projectDir: string, request: Pick<BoardArgs, "local" | "who">, deps: BoardDeps): Promise<Result<Board>> {
+  const { runner, asyncRunner, claudeHome, now } = deps;
+  const git = gitAt(projectDir, runner);
+  const remote = !request.local && git.out(["remote", "get-url", "origin"]).ok ? {
+    holder: readHolder(git, hostname()), legacySource: () => CLAUDE_CODE_SOURCE, read: readOriginClaims(runner),
+  } : undefined;
+  const inputs = await loadClaudeDisplayInputs(projectDir, request, {
+    runner, asyncRunner, legacySource: CLAUDE_CODE_SOURCE, remote,
+    readers: [claudeSessionReader(CLAUDE_CODE_SOURCE, () => loadLiveSessions(claudeHome, psProcStarts(runner)))],
+  }, now);
+  if (!inputs.ok) return inputs;
+  const board = buildRuntimeBoard(inputs.value, now, boardMe(projectDir, runner), claudeSessionRef(deps.env), request.who);
+  return { ok: true, value: board };
+}

@@ -8,6 +8,8 @@ The point: don't burn 100K tokens on `design.md`, `technical.md`, and filtered l
 
 ## Stage A — Orientation
 
+For a [fresh local pickup](native-entry.md#local-pickup), verify the pinned handoff and exact request before orientation. Preserve the named phase and report unanswered questions. End this turn at A.4. Only on a separate user confirmation, use the original resume request for Stage B. A request for context alone grants no implementation, unpark or publication approval.
+
 ### A.1. Preconditions
 
 Run SKILL.md → *Preconditions*. A prep-stage spec routes to [prep.md](prep.md) — do not run Stage A or Stage B. A legacy spec applies `legacy-layout.md` → `resume` for the substitutions below; it owns the notice text.

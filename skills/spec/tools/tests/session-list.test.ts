@@ -28,7 +28,7 @@ describe("sessionsOnSpec", () => {
       sessionDoc({ ref: ref("elsewhere"), spec: "other", lastWriteAt: minutesAgo(2) }),
       sessionDoc({ ref: ref("old"), spec: "checkout", lastWriteAt: minutesAgo(SESSION_LISTED_HOURS * 60 + 1) }),
     );
-    expect(sessionsOnSpec(view, "checkout", ref("me"), NOW).map((doc) => doc.ref.id)).toEqual(["rev"]);
+    expect(sessionsOnSpec(view, "checkout", { ref: ref("me"), host: "mbp" }, NOW).map((doc) => doc.ref.id)).toEqual(["rev"]);
   });
 
   test("without an identity every session on the spec is listed", () => {
@@ -53,4 +53,15 @@ describe("sessionLine", () => {
     const doc = sessionDoc({ ref: ref("a"), mode: "execute", planVersion: 7, lastWriteAt: minutesAgo(3) });
     expect(sessionLine(doc, NOW, 9)).toEndWith("· on plan v7, the plan is v9");
   });
+});
+
+test("self-exclusion is local to one host and source, and misfiled evidence is ignored", () => {
+  const own = { ref: ref("same"), host: "mbp" };
+  const alien = { id: "same", source: { runtime: "claude", key: "second-home" } } as const;
+  const mine = sessionDoc({ ...own, spec: "checkout", lastWriteAt: minutesAgo(2) });
+  const away = { ...mine, host: "desktop" };
+  const other = { ...mine, ref: alien };
+  expect(sessionsOnSpec(viewWith(mine, other), "checkout", own, NOW)).toEqual([other]);
+  expect(sessionsOnSpec(viewWith(away), "checkout", own, NOW)).toEqual([away]);
+  expect(readSessions(viewOf({ [sessionDocPath(alien)]: mine }))).toEqual([]);
 });

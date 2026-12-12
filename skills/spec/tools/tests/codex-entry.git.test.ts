@@ -173,6 +173,8 @@ test("joined plans keep local context but refuse changes before dispatch", async
   if (!commit.ok) throw new Error(commit.reason);
   port.push(commit.value, { kind: "absent" });
   const before = pilot.git("--git-dir", pilot.origin, "rev-parse", "refs/spec-board/record");
+  const handoff = { ...request, request: { ...request.request, mode: "handoff" }, continueAt: pilot.git("rev-parse", "HEAD") };
+  expect(await runCodexEntry(handoff, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("board") });
   expect(output(await runCodexEntry(request, deps))).toContain("Picked: Phase 2");
   for (const command of [["phase", "tick", "checkout", "2", "#1"], ["phase", "note", "checkout", "2", "--clear"]]) {
     expect(await runCodexEntry({ ...request, command }, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("board") });

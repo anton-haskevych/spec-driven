@@ -85,3 +85,39 @@ test("a partial skill inventory cannot bootstrap even when fingerprinted after r
     cpSync(join(source, path), file);
   }
 });
+
+const pickupModules = ["pickup", "pickup-native", "pickup-state"];
+
+test.each(pickupModules)("a missing %s module blocks the entire candidate", (name) => {
+  rmSync(join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts"));
+  expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
+});
+
+test.each(pickupModules)("a symlink to identical bytes in %s blocks the candidate", (name) => {
+  const path = `skills/spec/tools/runtime/codex/${name}.ts`;
+  const file = join(tree.root, path);
+  const original = readFileSync(file);
+  expect(inspectCandidate(tree.root).ok).toBe(true);
+
+  rmSync(file);
+  symlinkSync(join(source, path), file);
+  expect(readFileSync(file)).toEqual(original);
+  expect(inspectCandidate(tree.root)).toMatchObject({
+    ok: false,
+    reason: `candidate asset is linked outside its packaged path: ${path}`,
+  });
+});
+
+test.each(pickupModules)("a same-size edit to %s changes the fingerprint at the same version", (name) => {
+  const file = join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts");
+  const original = readFileSync(file, "utf8");
+  writeFileSync(file, `${original}\n// A\n`);
+  const before = inspectCandidate(tree.root);
+  if (!before.ok) throw new Error(before.reason);
+
+  writeFileSync(file, `${original}\n// B\n`);
+  const after = inspectCandidate(tree.root);
+  if (!after.ok) throw new Error(after.reason);
+  expect(after.value.version).toBe(before.value.version);
+  expect(after.value.revision).not.toBe(before.value.revision);
+});
