@@ -37,6 +37,10 @@ The branch `feat/codex-runtime-support-pr-b` at `ed3cf55` diverged from `dd063e0
 | 3b–3c | `T/launch/background.ts`, `T/sessions/{agents,transcript}.ts`, `T/crew/{deps,run-state,roster,close-out-run}.ts`, `T/commands/crew/` | Own one worker before connecting crew and PR automation |
 | 6 | `T/tests/`, `.github/workflows/plugin-metadata.yml`, `scripts/version.py` | Enforce inventory, packaging, imports and installed evidence |
 
+## Process checks in 2.77.0
+
+Phase 2d uses `T/sessions/{live,proc-starts}.ts` and `T/trees/{prune,prune-guard}.ts` to check all live processes during cleanup. Keep the display projection separate. See the [installed checks](research/phase-2d/2026-12-11-release-2.77.0.md).
+
 ## Partial work in 2.75.0
 
 | Phase | Files | Boundary |
