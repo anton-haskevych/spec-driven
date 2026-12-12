@@ -1,0 +1,46 @@
+import { gitAt, type Git } from "../core/git";
+import { legacyWriterRefusal } from "../runtime/legacy-writer";
+import { loadLiveSessions } from "../sessions/live";
+import { psProcStarts } from "../sessions/proc-starts";
+import { procStartDirs } from "../sessions/procfs";
+import { canonicalPath } from "../workspaces/list";
+import { treeOccupant } from "./find";
+import type { PlaceDeps } from "./place";
+import type { PruneCandidate } from "./prune-rules";
+
+function unchangedTree(git: Git, candidate: PruneCandidate): boolean {
+  const listed = git.run(["--no-optional-locks", "worktree", "list", "--porcelain", "-z"]);
+  if (listed.code !== 0 || !listed.stdout.endsWith("\0\0")) return false;
+  const records = listed.stdout.split("\0\0").filter(Boolean);
+  const target = "worktree " + candidate.path;
+  const matching = records.filter((row) => row.startsWith(target + "\0"));
+  if (matching.length !== 1 || matching[0] === records[0]) return false;
+  const [, head, ref, ...rest] = matching[0]!.split("\0");
+  const expected = candidate.branch ? "branch refs/heads/" + candidate.branch : "detached";
+  return head === "HEAD " + candidate.head && ref === expected && !rest.length;
+}
+
+function unchangedBranch(git: Git, candidate: PruneCandidate): boolean {
+  if (!candidate.branch) return false;
+  const head = git.out(["rev-parse", "--verify", "refs/heads/" + candidate.branch]);
+  return head.ok && head.value === candidate.head;
+}
+
+export function pruneGuard(projectDir: string, deps: Pick<PlaceDeps, "runner" | "claudeHome">) {
+  const git = gitAt(projectDir, deps.runner);
+  return (candidate: PruneCandidate, action: "remove" | "delete-branch"): string | undefined => {
+    try {
+      const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), procStartDirs());
+      const busy = treeOccupant(candidate.path, { sessions, claims: [], worktreePaths: [candidate.path] });
+      if (busy) return "prune stopped: " + busy;
+      const refusal = legacyWriterRefusal(projectDir, deps.runner, (claim) =>
+        canonicalPath(claim.workspace) === candidate.path || (!!candidate.branch && claim.branch === candidate.branch));
+      if (refusal) return "writer protection: " + refusal;
+      if (action === "remove") {
+        if (!unchangedTree(git, candidate)) return "prune stopped: worktree changed or could not be verified";
+      } else if (!unchangedBranch(git, candidate)) return "prune stopped: branch changed or could not be verified";
+    } catch {
+      return "prune stopped: could not verify current occupancy";
+    }
+  };
+}

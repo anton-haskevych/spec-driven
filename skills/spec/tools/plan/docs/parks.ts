@@ -16,6 +16,7 @@ function readPark(value: unknown, label: string, problems: string[]): ParkEntry 
   const fields = asFields(value);
   const own: string[] = [];
   const park = withoutUndefined({
+    ...fields,
     parkedAt: requiredText(fields.parkedAt, "parkedAt", own) ?? "",
     question: requiredText(fields.question, "question", own) ?? "",
     recommend: optionalText(fields.recommend, "recommend", own),
@@ -30,7 +31,7 @@ function readAnswer(value: unknown, problems: string[]): ParkEntry["answer"] {
   const fields = asFields(value);
   const at = typeof fields.at === "string" && fields.at.trim() !== "" ? fields.at : undefined;
   const text = typeof fields.text === "string" && fields.text.trim() !== "" ? fields.text : undefined;
-  if (at && text) return { at, text };
+  if (at && text) return { ...fields, at, text };
   problems.push("answer must have at and text");
   return undefined;
 }

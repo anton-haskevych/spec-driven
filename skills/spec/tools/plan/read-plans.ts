@@ -1,3 +1,8 @@
+import { join } from "node:path";
+import { readTextIfExists } from "../core/files";
+import { findSpecs } from "../core/spec-folders";
+import { OLDER_PLUGIN } from "../record/write";
+import { hasBoardBanner } from "./banner";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
 import type { LocalPilot } from "../runtime/workflow-capabilities";
@@ -6,7 +11,7 @@ import { loadSettings } from "../playbook/settings";
 import type { FieldsSource, MarksSource, ScheduleSource } from "../graph/nodes";
 import { cardSchedules, type CardSchedule } from "../cards/spec-card";
 import type { RecordFields } from "../graph/spec-fields";
-import { CARDS_LAYOUT, FIELDS_LAYOUT } from "../record/layout";
+import { CARDS_LAYOUT, FIELDS_LAYOUT, RECORD_LAYOUT } from "../record/layout";
 import type { PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
 import { readSpecPrDocs } from "./pr-sync";
@@ -14,8 +19,8 @@ import { listOutbox, outboxDir, type OutboxEntry } from "../record/outbox";
 import { overlayIntents } from "../record/overlay";
 import { gitRecordReadPort, readRecord, recordViewOf, type RecordRead, type RecordReadOptions, type RecordReadPort } from "../record/read";
 import { INTENT_PLANNERS } from "./intents";
-import { validateRecordDoc } from "./kinds";
-import { joinedPhaseMarks, readJoinedPlan, stateSourceFor, type JoinedPlan, type SpecSource } from "./state-source";
+import { specDocPath, validateRecordDoc } from "./kinds";
+import { completePlan, joinedPhaseMarks, readJoinedPlan, stateSourceFor, type JoinedPlan, type SpecSource } from "./state-source";
 
 export interface PlanSource {
   state: SpecSource;
@@ -29,6 +34,22 @@ export interface PlanSource {
   record: RecordRead;
   // Changes this clone queued while origin was unreachable; reads already show them.
   pending: number;
+}
+
+export function planWriteProblem(projectDir: string, plans: PlanSource, spec: string): string | undefined {
+  const { record } = plans;
+  if (record.kind === "newer") return OLDER_PLUGIN;
+  if (record.kind === "none" && record.problem) return record.problem;
+  const joined = plans.joined(spec);
+  if (joined) {
+    if (joined.spec.layout > RECORD_LAYOUT) return OLDER_PLUGIN;
+    if (!completePlan(joined, spec)) {
+      return `incomplete or mismatched board plan for ${spec}`;
+    }
+    return;
+  }
+  if (record.kind === "read" && record.view.version(specDocPath(spec)) !== undefined) return `unreadable board plan for ${spec}`;
+  if (findSpecs(projectDir, spec).some(({ dir }) => hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? ""))) return `the board plan for ${spec} is unavailable`;
 }
 
 export const FILES_ONLY: PlanSource = planSourceOf({ kind: "none" });

@@ -6,7 +6,7 @@ import { DEFAULT_PR_GROUP, notOpenedPrDoc, prBranch, readPrDoc, type PrDoc } fro
 import { specBranchProblems } from "../docs/spec-branch-rules";
 import type { SpecBranch } from "../docs/spec-doc";
 import { phaseDocPath, prDocPath, specDocPath } from "../kinds";
-import { readJoinedPlan, type JoinedPlan } from "../state-source";
+import { readWritablePlan, type JoinedPlan } from "../state-source";
 
 export interface SpecBranchIntent {
   spec: string;
@@ -19,7 +19,7 @@ export interface SpecBranchIntent {
 // decision-spec-branch-mode-starts-and-ends-in-one-record-write), so callers land it with writeRecord.
 export function specBranchPlan(intent: SpecBranchIntent): RecordPlan {
   return (view) => {
-    const plan = readJoinedPlan(view, intent.spec);
+    const plan = readWritablePlan(view, intent.spec);
     if (!plan) return { refused: `${intent.spec} is not on the board; spec-branch mode needs the record (spec.ts join ${intent.spec})` };
     if (plan.spec.specBranch) return { unchanged: true };
     const specBranch: SpecBranch = withoutUndefined({ cutFrom: intent.cutFrom, cutAt: intent.cutAt, shipAlone: intent.shipAlone });

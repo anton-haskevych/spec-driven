@@ -19,9 +19,9 @@ describe("pruneCandidates", () => {
   test("a clean, idle tree whose head is in base or is a merged PR's head", () => {
     const candidates = pruneCandidates([facts("/t/a", "a1", "feat/a", { inBase: true }), facts("/t/s", "s1", "feat/squashed"), facts("/t/codex", "c1", undefined, { inBase: true })], merged, "main");
     expect(candidates).toEqual([
-      { path: "/t/a", branch: "feat/a", evidence: "in origin/main" },
-      { path: "/t/s", branch: "feat/squashed", evidence: "#8 merged" },
-      { path: "/t/codex", evidence: "in origin/main" },
+      { head: "a1", path: "/t/a", branch: "feat/a", evidence: "in origin/main" },
+      { head: "s1", path: "/t/s", branch: "feat/squashed", evidence: "#8 merged" },
+      { head: "c1", path: "/t/codex", evidence: "in origin/main" },
     ]);
   });
 
@@ -52,7 +52,7 @@ describe("pruneCandidates, lane trees of spec-branch mode", () => {
   const tree = (extra: Partial<LaneTreeFacts> = {}) => facts("/t/x-pr-b", "h1", "feat/x-pr-b", { lane: lane(extra) });
 
   test("its lane is in feat/<spec>, has no open phase, and the tree adds only spec docs beyond it: merged", () => {
-    expect(pruneCandidates([tree()], new Map(), "main")).toEqual([{ path: "/t/x-pr-b", branch: "feat/x-pr-b", evidence: "lane in origin/feat/x" }]);
+    expect(pruneCandidates([tree()], new Map(), "main")).toEqual([{ head: "h1", path: "/t/x-pr-b", branch: "feat/x-pr-b", evidence: "lane in origin/feat/x" }]);
   });
 
   test("kept while its lane has an open phase, isn't in feat/<spec>, or the tree holds code beyond it", () => {
@@ -60,7 +60,7 @@ describe("pruneCandidates, lane trees of spec-branch mode", () => {
   });
 
   test("its lane document reads merged (the final PR, copied by Phase 5): merged, mode on or off", () => {
-    expect(pruneCandidates([tree({ inSpecBranch: false, laneOpen: true, mergedPr: 31 })], new Map(), "main")).toEqual([{ path: "/t/x-pr-b", branch: "feat/x-pr-b", evidence: "#31 merged" }]);
+    expect(pruneCandidates([tree({ inSpecBranch: false, laneOpen: true, mergedPr: 31 })], new Map(), "main")).toEqual([{ head: "h1", path: "/t/x-pr-b", branch: "feat/x-pr-b", evidence: "#31 merged" }]);
     expect(pruneCandidates([tree({ mergedPr: 31, onlySpecDocsBeyond: false })], new Map(), "main")).toEqual([]);
   });
 

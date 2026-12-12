@@ -18,10 +18,12 @@ export async function withPlanNotice(
   write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>,
 ): Promise<PhaseOutcome> {
   const { memory } = deps;
-  const upgraded = await upgradeIfBehind(recordWorld(projectDir, deps), projectDir, joined, deps.runner);
-  if (!memory) return withLines(await write(recordWorld(projectDir, deps)), upgraded);
+  const world = recordWorld(projectDir, deps);
+  if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
+  const upgraded = await upgradeIfBehind(world, projectDir, joined, deps.runner);
+  if (!memory) return withLines(await write(world), upgraded);
   let tip: RecordView | undefined;
-  const outcome = withLines(await write({ ...recordWorld(projectDir, deps), watch: (view) => (tip = view) }), upgraded);
+  const outcome = withLines(await write({ ...world, watch: (view) => (tip = view) }), upgraded);
   const before = (tip && readJoinedPlan(tip, spec)) ?? joined;
   const notice = noticePlanChange(memory, spec, planShapeOf(before));
   if (outcome.kind === "landed") {

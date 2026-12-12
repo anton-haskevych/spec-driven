@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { Env } from "../core/env";
@@ -31,7 +32,10 @@ export function planMemoryFor(env: Env, dir = tmpdir()): PlanMemory | undefined 
 
 // Each change re-reads the file, so the hook's process and a command's don't drop each other's lines.
 export function sessionPlanMemory(sessionId: string, dir = tmpdir()): PlanMemory {
-  const file = sessionStateFile("plan", sessionId, { dir });
+  // Preserve existing native UUID files. Stripping punctuation would join two unrelated sessions.
+  const file = /^[\w-]{1,160}$/.test(sessionId)
+    ? sessionStateFile("plan", sessionId, { dir })
+    : sessionStateFile("plan.id", createHash("sha256").update(sessionId).digest("hex"), { dir });
   const change = (edit: (stored: Stored) => Stored) => writeAtomically(file, JSON.stringify(edit(readStored(file))));
   return {
     specs: () => Object.keys(readStored(file).specs),

@@ -4,7 +4,7 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { questionDocPath } from "../plan/kinds";
 import { findPhaseDoc, type ChangeSeen } from "../plan/ops/change";
 import { oneLine, openRecordPark } from "../plan/ops/phase-state";
-import { readJoinedPlan, type JoinedPlan } from "../plan/state-source";
+import { readWritablePlan, type JoinedPlan } from "../plan/state-source";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordPlan } from "../record/write";
 import { aboutPhase, nextQuestionId, type QuestionDoc } from "./question-doc";
@@ -45,7 +45,7 @@ export function answerPlan(intent: AnswerIntent, see: See = () => {}): RecordPla
 
 function questionPlan(spec: string, action: string, edit: (plan: JoinedPlan) => Planned, see: See): RecordPlan {
   return (view) => {
-    const plan = readJoinedPlan(view, spec);
+    const plan = readWritablePlan(view, spec);
     if (!plan) return { refused: `${spec} is not on the board` };
     const planned = edit(plan);
     if ("refused" in planned) return planned;

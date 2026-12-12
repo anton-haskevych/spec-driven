@@ -1,3 +1,5 @@
+import { isPlainObject } from "../record/document";
+import { RECORD_LAYOUT } from "../record/layout";
 import { withoutUndefined } from "../core/read-fields";
 import type { MergeMethod } from "../playbook/settings";
 import type { RecordOp } from "../record/plan-writes";
@@ -40,6 +42,8 @@ export function githubPrState(state: string, isDraft: boolean, green?: boolean):
 
 // A merged PR comes from its own state and head, never from ancestry: a squash merge isn't an ancestor.
 export function prDocAfter(doc: PrDoc, seen: PrObserved): PrDoc | undefined {
+  if (doc.number !== undefined && doc.number > seen.number) return;
+  if (doc.number === seen.number && doc.state === "merged" && seen.state !== "merged") return;
   const base: PrDoc = seen.number === doc.number ? doc : { group: doc.group, branch: doc.branch, state: doc.state };
   const synced = { ...seen, state: stateAfter(doc, seen) };
   const after: PrDoc = withoutUndefined({ ...base, ...Object.fromEntries(SYNCED.map((key) => [key, synced[key] ?? base[key]])) });
@@ -76,31 +80,50 @@ export function readSpecPrDocs(view: RecordView, spec: string): PrDoc[] {
   return view.paths().flatMap((path) => {
     if (!path.startsWith(folder) || path.slice(folder.length).includes("/")) return [];
     const doc = readPrDoc(view.doc(path)).doc;
-    return doc ? [doc] : [];
+    return doc && path === prDocPath(spec, doc.group) ? [doc] : [];
   });
 }
 
 // Planned at the tip, so an open or merge someone else recorded meanwhile is compared, not overwritten blind.
-export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor): RecordPlan {
+export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor, observed?: RecordView): RecordPlan {
+  let before = observed;
   return (view) => {
+    before ??= view;
     const ops: RecordOp[] = [];
     let ended = false;
     for (const { spec, seen } of sightings) {
       const specDoc = readSpecDoc(view.doc(specDocPath(spec))).doc;
-      if (!specDoc) return { refused: `${spec} is not on the board` };
+      if (!specDoc || specDoc.name !== spec) return { refused: `${spec} is not on the board` };
+      if (specDoc.layout > RECORD_LAYOUT) return { refused: `unsupported layout for ${spec}` };
       const docs = readSpecPrDocs(view, spec);
       const fresh = docs.filter((doc) => !staleForDoc(specDoc, doc, seen, isAncestor));
       const doc = matchPrDoc(fresh, seen);
       if (!doc && fresh.length < docs.length) continue;
       if (!doc) return { refused: `PR #${seen.number} (${seen.branch}) matches no PR group of ${spec}` };
+      const path = prDocPath(spec, doc.group);
+      if (view.version(path) !== before.version(path)) return { refused: `${path} changed since observation` };
       const after = prDocAfter(doc, seen);
       if (after) ops.push({ op: "replace", path: prDocPath(spec, doc.group), doc: after });
       const modeEnd = modeEndOps(specDoc, docs, after ?? doc);
+      if (modeEnd.length && !samePrSet(before, view, spec)) return { refused: `${spec} changed since observation` };
       ended ||= modeEnd.length > 0;
       ops.push(...modeEnd);
     }
-    return ops.length === 0 ? { unchanged: true } : { ops, message: `${messageOf(sightings)}${ended ? " · spec-branch mode ended" : ""}` };
+    return ops.length === 0 ? { unchanged: true } : { ops: ops.map((op) => withPrExtensions(view, op)), message: `${messageOf(sightings)}${ended ? " · spec-branch mode ended" : ""}` };
   };
+}
+
+function samePrSet(before: RecordView, view: RecordView, spec: string): boolean {
+  const paths = (snapshot: RecordView) => snapshot.paths().filter((path) => path.startsWith(prDocsFolder(spec)) || path === specDocPath(spec));
+  return paths(view).length === paths(before).length && paths(before).every((path) => view.version(path) === before.version(path));
+}
+
+function withPrExtensions(view: RecordView, op: RecordOp): RecordOp {
+  if (op.op !== "replace" || !isPlainObject(op.doc)) return op;
+  const raw = view.doc(op.path);
+  if (!isPlainObject(raw)) return op;
+  const extra = Object.entries(raw).filter(([key]) => !SYNCED.some((field) => field === key));
+  return { ...op, doc: { ...Object.fromEntries(extra), ...op.doc } };
 }
 
 // The final PR merged: every lane's work shipped in it, so each lane document becomes that merge (stage, cards and

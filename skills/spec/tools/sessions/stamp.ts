@@ -1,6 +1,6 @@
 import { isoTimestamp } from "../core/schedule";
 import { readSpecDoc } from "../plan/docs/spec-doc";
-import { isPlainObject } from "../record/document";
+import { isPlainObject, mergePatch } from "../record/document";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
@@ -21,6 +21,7 @@ export interface SessionChange {
   mode?: SessionMode;
   spec?: string;
   title?: string;
+  planVersion?: number;
 }
 
 export const STAMP_CONFLICT = "the stored session is newer, unreadable or belongs to another user, machine or session";
@@ -29,7 +30,9 @@ export const STAMP_CONFLICT = "the stored session is newer, unreadable or belong
 export function canStamp(view: RecordView, facts: SessionActor & { who: string }, now: Date): boolean {
   const path = sessionDocPath(facts.ref);
   if (view.version(path) === undefined) return true;
-  const earlier = readSessionDoc(view.doc(path)).doc;
+  const raw = view.doc(path);
+  if (!isPlainObject(raw) || "schemaVersion" in raw || "version" in raw) return false;
+  const earlier = readSessionDoc(raw).doc;
   return !!earlier && sameActor(earlier, facts) && earlier.who === facts.who && Date.parse(earlier.lastWriteAt) <= now.getTime();
 }
 
@@ -46,7 +49,7 @@ export function stampSession(view: RecordView, facts: SessionFacts, now: Date, c
   const earlier = readSessionDoc(raw).doc;
   const spec = change.spec ?? earlier?.spec;
   const title = change.title ?? earlier?.title;
-  const planVersion = spec === undefined ? undefined : readSpecDoc(view.doc(`specs/${spec}/spec.json`)).doc?.planVersion;
+  const planVersion = spec === undefined ? undefined : change.planVersion ?? readSpecDoc(view.doc(`specs/${spec}/spec.json`)).doc?.planVersion;
   const doc: SessionDoc = {
     ref: facts.ref,
     who: facts.who,
@@ -72,10 +75,18 @@ export function withStamp(plan: RecordPlan, facts: () => SessionFacts | undefine
     const session = "ops" in intent ? facts() : undefined;
     if (!("ops" in intent) || !session) return intent;
     const spec = specTouched(intent.ops);
-    const stamp = stampSession(view, session, now, spec === undefined ? {} : { spec });
+    const stamp = stampSession(view, session, now, spec === undefined ? {} : stampChange(view, spec, intent.ops));
     if (!stamp.length) return { refused: STAMP_CONFLICT };
     return { ...intent, alongside: [...(intent.alongside ?? []), ...stamp] };
   };
+}
+
+function stampChange(view: RecordView, spec: string, ops: readonly RecordOp[]): SessionChange {
+  const op = ops.find(({ path }) => path === `specs/${spec}/spec.json`);
+  if (!op || op.op === "delete") return { spec };
+  const next = op.op === "update" ? mergePatch(view.doc(op.path), op.patch) : op.doc;
+  const version = readSpecDoc(next).doc?.planVersion;
+  return version === undefined ? { spec } : { spec, planVersion: version };
 }
 
 // An execute session never registers; the one spec its write is about says where it works.

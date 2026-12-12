@@ -5,7 +5,7 @@ import { authorName, type Git } from "../core/git";
 import type { SessionRef } from "../runtime/sessions";
 import type { RecordPlan } from "../record/write";
 import { treeWork } from "../workspaces/changes";
-import { claudeSessionRef } from "./session-doc";
+import { claudeSessionRef, writerIdentityProblem } from "./session-doc";
 import { withStamp, type SessionFacts } from "./stamp";
 
 const UNKNOWN_PERSON = "unknown";
@@ -34,7 +34,10 @@ export function treeFolder(git: Git, projectDir: string): string {
 // For a command that writes the record directly: its plan carries this session's stamp.
 export function stampedBy(git: Git, env: Env | undefined, projectDir: string, now: Date): (plan: RecordPlan) => RecordPlan {
   if (!env) return (plan) => plan;
-  const facts = once(() => sessionFactsOf(git, claudeSessionRef(env), treeFolder(git, projectDir), hostname()));
+  const problem = writerIdentityProblem(env);
+  if (problem) return () => () => ({ refused: problem });
+  const ref = claudeSessionRef(env);
+  const facts = once(() => sessionFactsOf(git, ref, treeFolder(git, projectDir), hostname()));
   return (plan) => withStamp(plan, facts, now);
 }
 

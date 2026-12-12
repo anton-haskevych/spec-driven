@@ -1,3 +1,5 @@
+import type { SessionActor } from "../sessions/session-doc";
+import { closeTask } from "./ops/tick";
 import type { ReadSpecFile } from "../core/spec-state";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordPlan } from "../record/write";
@@ -5,7 +7,7 @@ import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { entryTasks, taskKey, type EntryTask } from "./entry-tasks";
 import { matchingIndexes } from "./join-tasks";
 import { phaseDocPath } from "./kinds";
-import { readJoinedPlan } from "./state-source";
+import { readWritablePlan } from "./state-source";
 
 // This tree's copy of a joined spec: its phase files as the branch has them.
 export interface TreeCopy {
@@ -15,13 +17,14 @@ export interface TreeCopy {
   head: string;
   at: string;
   session?: string;
+  actor?: SessionActor;
 }
 
 // Ticks made on a branch before the join (typically on the other machine) reach the record: a box ticked
 // here and open there is done, matched by text as join matches, with the box's evidence or this tree's head.
 export function fromTreePlan(copy: TreeCopy, see: (ticked: string[]) => void = () => {}): RecordPlan {
   return (view) => {
-    const plan = readJoinedPlan(view, copy.spec);
+    const plan = readWritablePlan(view, copy.spec);
     if (!plan) return { refused: `${copy.spec} is not on the board; run join ${copy.spec} first` };
     const ticked: string[] = [];
     const ops: RecordOp[] = plan.phases.flatMap((phase) => {
@@ -43,7 +46,7 @@ function withTreeTicks(phase: PhaseDoc, entries: readonly EntryTask[], copy: Tre
     const [only] = matches;
     const task = matches.length === 1 && only !== undefined ? tasks[only] : undefined;
     if (!task || task.done || only === undefined) continue;
-    tasks[only] = { ...task, done: true, evidence: entry.evidence ?? copy.head, doneAt: copy.at, ...(copy.session ? { doneBy: copy.session } : {}), doneIn: copy.tree };
+    tasks[only] = closeTask(task, { ...copy, evidence: entry.evidence ?? copy.head });
   }
   return tasks;
 }

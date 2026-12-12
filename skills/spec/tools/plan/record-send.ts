@@ -7,7 +7,7 @@ import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { once, sessionFactsOf, treeFolder } from "../sessions/facts";
-import { claudeSessionRef, type SessionActor } from "../sessions/session-doc";
+import { claudeSessionRef, writerIdentityProblem, type SessionActor } from "../sessions/session-doc";
 import { withStamp, type SessionFacts } from "../sessions/stamp";
 import { intentRunners } from "./intents";
 import { validateRecordDoc } from "./kinds";
@@ -38,6 +38,7 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
   const branch = defaultBranch(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
   const ref = claudeSessionRef(deps.env);
+  const identityProblem = writerIdentityProblem(deps.env);
   const host = hostname();
   const tree = treeFolder(git, projectDir);
   return {
@@ -46,7 +47,7 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
     ...(port ? { port } : {}),
     ...(common.ok ? { outbox: outboxDir(common.value) } : {}),
     ...(ref ? { actor: { ref, host } } : {}),
-    ...(!ref && (deps.env.CLAUDE_CODE_SESSION_ID || deps.env.CODEX_THREAD_ID) ? { identityProblem: "cannot verify this Claude session" } : {}),
+    ...(identityProblem ? { identityProblem } : {}),
     tree,
     now: deps.now(),
     runners: intentRunners(git),

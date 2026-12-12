@@ -155,7 +155,7 @@ describe("spec.ts join (real git)", () => {
     const b = repo.clone("b");
     // Exercise the same join command in both clones, independent of the host CLI guard.
     const module = import.meta.resolve("../commands/join.ts");
-    const joinOther = `import { joinCommand } from ${JSON.stringify(module)}; console.log(await joinCommand(process.cwd(), Bun.argv.slice(1)))`;
+    const joinOther = `import { joinCommand, systemJoinDeps } from ${JSON.stringify(module)}; console.log(await joinCommand(process.cwd(), Bun.argv.slice(1), { ...systemJoinDeps(), env: {} }))`;
     let raced = "";
     const racing: Runner = {
       run(argv, options) {

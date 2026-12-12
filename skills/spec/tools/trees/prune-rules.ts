@@ -38,6 +38,7 @@ export interface MergedHead {
 }
 
 export interface PruneCandidate {
+  head: string;
   path: string;
   branch?: string;
   evidence: string;
@@ -52,7 +53,7 @@ export function pruneCandidates(trees: readonly TreeFacts[], mergedHeads: Readon
     const branch = worktree.branch;
     const pr = branch ? mergedHeads?.get(branch)?.find((merged) => merged.head === worktree.head) : undefined;
     const evidence = inBase && carriesWork ? `in origin/${defaultBranch}` : pr ? `#${pr.number} merged` : lane && laneEvidence(lane);
-    return evidence ? [{ path: worktree.path, ...(branch ? { branch } : {}), evidence }] : [];
+    return evidence ? [{ head: worktree.head, path: worktree.path, ...(branch ? { branch } : {}), evidence }] : [];
   });
 }
 

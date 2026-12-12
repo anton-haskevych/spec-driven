@@ -177,7 +177,7 @@ async function projectInputs(
   const prs = prLists ? prRows(await prLists, settings.checks.external) : "local";
   const isAncestor = gitAncestry(git);
   const { docs: prDocs, sightings } = observedPrDocs([...states.keys()], plans, prs, isAncestor);
-  if (sync && sightings.length > 0) await legacyEffect(projectDir, runner, () => sync(git, sightings, isAncestor));
+  if (sync && sightings.length > 0) await legacyEffect(projectDir, runner, () => sync(git, sightings, isAncestor, plans));
   const thisHost = hostname();
   return {
     repo: repoName(commonDir),
@@ -226,9 +226,9 @@ function observedPrDocs(specs: readonly string[], plans: PlanSource, prs: BoardI
   return boardPrDocs(specs, plans.prs, prs !== "local" && prs.ok ? prs.value : [], stale);
 }
 
-async function syncPrDocs(git: Git, sightings: readonly PrSighting[], isAncestor: IsAncestor): Promise<void> {
+async function syncPrDocs(git: Git, sightings: readonly PrSighting[], isAncestor: IsAncestor, plans: ProjectInputs["plans"]): Promise<void> {
   const port = gitRecordPort(git);
-  if (port) await writeRecord(port, prSyncPlan(sightings, isAncestor), { validate: validateRecordDoc });
+  if (port) await writeRecord(port, prSyncPlan(sightings, isAncestor, recordViewOf(plans.record)), { validate: validateRecordDoc });
 }
 
 // Resolved like worktree paths, so the board can match it against them.

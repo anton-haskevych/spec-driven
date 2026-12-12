@@ -4,7 +4,7 @@ import { isPlainObject } from "../../record/document";
 import type { RecordPlan } from "../../record/write";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
 import { phaseDocPath } from "../kinds";
-import { readJoinedPlan, type JoinedPlan } from "../state-source";
+import { readWritablePlan, type JoinedPlan } from "../state-source";
 import { approvalOps } from "../../questions/gate";
 import type { QuestionAnswer } from "../../questions/question-doc";
 import { sameSource } from "../../runtime/identity";
@@ -34,7 +34,7 @@ const FULL_SHA = /^[0-9a-f]{40}\b/;
 // unchanged. Ids stay with a task that moved, so the named phase is only where to look first.
 export function tickPlan(intent: TickIntent, see: (seen: TickSeen) => void = () => {}): RecordPlan {
   return (view) => {
-    const plan = readJoinedPlan(view, intent.spec);
+    const plan = readWritablePlan(view, intent.spec);
     if (!plan) return { refused: `${intent.spec} is not on the board` };
     const found = findTask(plan, intent.phase, intent.task);
     if (!found) return { refused: `no task ${intent.task} in ${intent.spec}` };
@@ -44,7 +44,7 @@ export function tickPlan(intent: TickIntent, see: (seen: TickSeen) => void = () 
       return { unchanged: true };
     }
     if (task.done) return { refused: closedLine(task, intent.at) };
-    const tasks = phase.tasks.map((each) => (each.id === task.id ? closed(each, intent) : each));
+    const tasks = phase.tasks.map((each) => (each.id === task.id ? closeTask(each, intent) : each));
     see({ kind: "ticked", phase: phase.id, task: task.id, phaseComplete: allTasksDone(countTasks(tasks)) });
     const approval = intent.approval ? approvalOps(plan, phase.id, task, intent.approval) : [];
     return { ops: [{ op: "update", path: phaseDocPath(intent.spec, phase.id), patch: { tasks } }, ...approval], message: `record: tick ${intent.spec} ${task.id}` };
@@ -78,7 +78,7 @@ export function closedBySameSession(task: Task, by: { session?: string; actor?: 
   return task.doneIn === by.tree && (by.evidence === undefined || task.evidence === by.evidence);
 }
 
-function closed(task: Task, intent: TickIntent): Task {
+export function closeTask(task: Task, intent: Pick<TickIntent, "session" | "actor" | "at" | "tree" | "evidence" | "unpushed">): Task {
   const { unpushed: _wasQueued, doneBy: _by, doneBySession: _actor, ...open } = task;
   return {
     ...open,

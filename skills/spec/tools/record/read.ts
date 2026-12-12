@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node
 import { dirname } from "node:path";
 import { gitCommonDir, stateDirIn, type Git } from "../core/git";
 import type { TipRead } from "../core/land-on-ref";
-import { RECORD_LAYOUT, RECORD_TRACKING_REF } from "./layout";
+import { META_PATH, RECORD_LAYOUT, RECORD_TRACKING_REF } from "./layout";
 import { fetchRecordTip, gitRecordPort, type RecordPort } from "./ref";
 import { readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
@@ -33,7 +33,7 @@ export function readRecord(port: RecordReadPort, options: RecordReadOptions): Re
     return snapshot(port, fetched.sha, { live: true, ageMs: 0 });
   }
   const tip = port.trackingTip();
-  if (tip === undefined) return { kind: "none" };
+  if (tip === undefined) return fetched && "reason" in fetched ? { kind: "none", problem: fetched.reason } : { kind: "none" };
   const last = port.lastFetched();
   const ageMs = last ? Math.max(0, options.now.getTime() - last.getTime()) : undefined;
   const offline = fetched && "reason" in fetched ? fetched.reason : undefined;
@@ -47,8 +47,9 @@ export function recordViewOf(read: RecordRead): RecordView | undefined {
 function snapshot(port: RecordReadPort, tip: string, how: { live: boolean; ageMs?: number; offline?: string }): RecordRead {
   const view = readRecordSnapshot(port, tip);
   if (!view.ok) return { kind: "none", problem: view.reason };
-  const layout = recordLayout(view.value) ?? RECORD_LAYOUT;
-  if (layout > RECORD_LAYOUT) return { kind: "newer", layout };
+  const layout = recordLayout(view.value);
+  if (layout === undefined && view.value.version(META_PATH) !== undefined) return { kind: "none", problem: "unreadable board layout" };
+  if (layout !== undefined && layout > RECORD_LAYOUT) return { kind: "newer", layout };
   return { kind: "read", view: view.value, ...how };
 }
 
