@@ -31,4 +31,8 @@ The [independent review](../research/phase-2d/2026-12-11-cutover-review.md) foun
 
 ## After 2.78.0
 
-The [installed checks](../research/phase-2d/2026-12-11-release-2.78.0.md) covered detached cleanup and exercised qualified operations with supplied session evidence. Keep those functions disconnected. Test real host evidence and recovery from interrupted remote changes before binding them. For a page that can answer after its parent exits, verify the listener still owns its launch before each answer.
+The [installed checks](../research/phase-2d/2026-12-11-release-2.78.0.md) covered detached cleanup and exercised qualified operations with supplied session evidence. Keep those functions disconnected. Test real host evidence and recovery from interrupted remote changes before binding them. The page checks below cover new servers only.
+
+## After 2.79.0
+
+Current cleanup protects hidden tracked edits. The detached page now checks its admission and launch identity for new answers. Neither check fences older processes. Keep the shared writer gate closed. See the [release checks](../research/phase-6/2026-12-11-release-2.79.0.md).

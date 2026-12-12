@@ -8,6 +8,8 @@ PR #63 shipped the [2.71.0 release](research/phase-4/2026-12-11-release-2.71.0.m
 
 The [2.73.0 checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover installed local pickup and source identity. [2.76.0](research/phase-6/2026-12-11-release-2.76.0.md) protects existing cleanup and queued writes. The later [private cycle](research/phase-4b/2026-12-11-installed-local-cycle.md) covers isolated planning and review on a separate build. Keep shared ownership pending until the [entry and rollback checks](research/phase-2d/2026-12-11-cutover-review.md) pass on every supported route.
 
+[2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md) tested cooperative ownership with supplied session evidence. [2.79.0](research/phase-6/2026-12-11-release-2.79.0.md) tested cleanup, board answers and close checks. These results leave installed mixed ownership, shared publication and end-to-end review pending.
+
 ## Public modes
 
 Compare with the dispatcher in `skills/spec/SKILL.md`. Each mode owns one `skills/spec-<mode>/SKILL.md` alias on both hosts and the alias inherits the mode's phases. Local delivery includes only the effects permitted by the [entry contract](technical.md#entry-and-permissions).

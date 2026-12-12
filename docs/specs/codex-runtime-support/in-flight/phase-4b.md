@@ -12,3 +12,7 @@ The [private installed cycle](../research/phase-4b/2026-12-11-installed-local-cy
 Exercise missing responses and a genuine user decision without inferring consensus. Concurrent five-seat review remains unverified. Keep prior reviews immutable. Verify managed review publication in both directions after 2f and 4a.
 
 The same private package carried the fixture through execution, handoff, Stage A and separate Stage B confirmation. The completed fixture retained one doctor warning for the pending release note. The original project and remote refs were unchanged. Do not count this as public or managed acceptance.
+
+## After 2.79.0
+
+The isolated validator checks declared partial results and the selected persona paths. Exercise missing responses and a real decision in installed sessions before claiming review coverage. See the [release checks](../research/phase-6/2026-12-11-release-2.79.0.md).

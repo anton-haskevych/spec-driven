@@ -6,6 +6,7 @@ import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../r
 import { pickupFile } from "../runtime/codex/pickup-state";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
+import { paymentReview } from "./codex-review-fixture";
 import { withSettings } from "./tree";
 import { pilotCommandRefusal, pilotModeRefusal, type LocalPilot } from "../runtime/workflow-capabilities";
 import { run } from "../spec";
@@ -95,8 +96,7 @@ const root = realpathSync(join(import.meta.dir, "../../../.."));
 const dir = "docs/specs/checkout";
 const oldReview = dir + "/reviews/2026-12-01-initial.md";
 const newReview = dir + "/reviews/2026-12-11-payment-boundary.md";
-const evidence = "---\ndate: 2026-12-11\nslug: payment-boundary\nspec-phase-at-review: 1 Total\nagents: [principal-engineer]\n---\n# Partial review\nFour lenses missing.\n";
-const badReviews = ["outside", "overwrite", "missing", "empty", "progress", "task", "research"];
+const badReviews = ["outside", "overwrite", "missing", "empty", "progress", "task", "research", "unanswered", "false-credit", "override", "invisible"];
 let repo: TestRepo;
 let reviewCopy: WorkingCopy;
 let deps: CodexEntryDeps;
@@ -184,7 +184,7 @@ test("a new root can review across turns and finish one scoped commit without ch
   const checked = await review({ command: ["doctor", "checkout", "--file", "design.md"] });
   expect(checked).toMatchObject({ ok: true, value: expect.stringContaining("clean (1 file)") });
   reviewCopy.write(dir + "/phases/phase-1-total.md", "---\nneeds: []\n---\nClarify usage.\n## Deliverables\n- [ ] Compute total\n");
-  reviewCopy.write(newReview, evidence);
+  reviewCopy.write(newReview, paymentReview());
   reviewCopy.commitAll("review");
   const reviewedAt = reviewCopy.git("rev-parse", "HEAD");
   expect((await review()).ok).toBe(false);
@@ -239,7 +239,7 @@ test.each(badReviews)("a review commit with %s evidence cannot end the reservati
   if (problem === "progress") reviewCopy.write(dir + "/progress.md", "- [x] Phase 1 — Total → `phases/phase-1-total.md`\n");
   if (problem === "task") reviewCopy.write(dir + "/phases/phase-1-total.md", "---\nneeds: []\n---\n## Deliverables\n- [ ] Replaced task\n");
   if (problem === "research") reviewCopy.write(dir + "/research/unrelated.md", "New research");
-  if (problem !== "missing") reviewCopy.write(newReview, problem === "empty" ? "  " : evidence);
+  if (problem !== "missing") reviewCopy.write(newReview, paymentReview(problem));
   else reviewCopy.write(dir + "/design.md", "No findings file");
   reviewCopy.commitAll("bad scope");
   const reviewedAt = reviewCopy.git("rev-parse", "HEAD");

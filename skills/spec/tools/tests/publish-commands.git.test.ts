@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { closeCheckReport } from "../commands/close-check";
+import type { Runner } from "../core/run";
+import { outboxDir, queueIntent } from "../record/outbox";
 import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { ghPrViewJson } from "./pr-factories";
+import { routeGh, stubRunner } from "./stub-runner";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 
@@ -25,6 +30,38 @@ describe("push and publish-docs commands (real git)", () => {
     repo.write("src/a.ts", "a\n");
     repo.commitAll("code");
     expect(pushReport(repo.dir, [], isolatedRunner)).toBe("Remote: pushed feat (+1)");
+  });
+
+  test("a local branch and tag named like remote refs cannot hide an unsent commit", () => {
+    repo.write("docs/specs/a/CLAUDE.md", "# A\n");
+    repo.commitAll("a");
+    repo.git("push", "-q", "origin", "feat", "feat:refs/heads/main");
+    const headRefOid = repo.git("rev-parse", "HEAD");
+    const gh = stubRunner([[["gh", "pr", "view", "feat"], { stdout: ghPrViewJson({ headRefName: "feat", headRefOid }) }]]);
+    const close = () => JSON.parse(closeCheckReport(repo.dir, ["a", "--json"], routeGh(gh, isolatedRunner))).verdict;
+    repo.write("src/a.ts", "only local\n");
+    repo.commitAll("code");
+    repo.git("branch", "origin/feat");
+    repo.git("tag", "origin/main");
+    expect(repo.git("rev-parse", "refs/remotes/origin/feat")).toBe(headRefOid);
+    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unpushed" } });
+    repo.git("push", "-q", "origin", "feat");
+    expect(close().kind).toBe("pr");
+  });
+
+  test("a board change queued during a remote check prevents a safe close", () => {
+    repo.git("checkout", "-q", "main");
+    repo.write("docs/specs/a/CLAUDE.md", "# A\n");
+    repo.commitAll("a");
+    repo.git("push", "-q", "origin", "main");
+    const dir = outboxDir(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir"));
+    const runner: Runner = {
+      run(argv, options) {
+        if (argv[1] === "fetch") queueIntent(dir, { session: "earlier", command: "field", args: { spec: "a", key: "status", value: "active" } }, new Date());
+        return isolatedRunner.run(argv, options);
+      },
+    };
+    expect(JSON.parse(closeCheckReport(repo.dir, ["a", "--json"], runner)).verdict).toMatchObject({ kind: "blocked", blocker: { code: "pending-board" } });
   });
 
   test("publish-docs pushes the branch, publishes, pushes the merge-back, and prints one Remote line", () => {

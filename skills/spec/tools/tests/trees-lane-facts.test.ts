@@ -6,8 +6,8 @@ import type { LaneInfo } from "../trees/prune-rules";
 import { strictRunner } from "./stub-runner";
 
 const LANE: LaneInfo = { spec: "x", specBranch: "feat/x", laneOpen: false };
-const ANCESTOR = ["git", "merge-base", "--is-ancestor", "origin/feat/x-pr-b", "origin/feat/x"];
-const BEYOND = ["git", "log", "--no-merges", "--format=", "--name-only", "-z", "h1", "^origin/feat/x-pr-b", "^origin/main"];
+const ANCESTOR = ["git", "merge-base", "--is-ancestor", "refs/remotes/origin/feat/x-pr-b", "refs/remotes/origin/feat/x"];
+const BEYOND = ["git", "log", "--no-merges", "--format=", "--name-only", "-z", "h1", "^refs/remotes/origin/feat/x-pr-b", "^refs/remotes/origin/main"];
 
 function git(answers: { ancestor?: Partial<RunResult>; beyond?: Partial<RunResult> }) {
   return strictRunner([

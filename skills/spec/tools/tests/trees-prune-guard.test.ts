@@ -3,6 +3,7 @@ import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { Claim } from "../claims/store";
 import { gitAt } from "../core/git";
+import type { RunResult } from "../core/run";
 import { applyPrune } from "../trees/prune";
 import { pruneGuard } from "../trees/prune-guard";
 import { gitStub } from "./stub-runner";
@@ -13,12 +14,13 @@ const head = "a".repeat(40);
 const moved = "b".repeat(40);
 const branch = "feat/late";
 
-function fixture(tip = head, attrs = "branch refs/heads/" + branch) {
+function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Partial<RunResult> = { stdout: "H tracked\0" }) {
   const path = realpathSync(join(tree.root, "target"));
   const candidate = { head, path, branch, evidence: "merged" };
   const stdout = ["worktree /main", "HEAD " + head, "branch refs/heads/main", "",
     "worktree " + path, "HEAD " + head, attrs, "", ""].join("\0");
   const runner = gitStub({ commonDir: tree.root, answers: [
+    [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], index],
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"], { stdout }],
     [["git", "rev-parse", "--verify", "refs/heads/" + branch], { stdout: tip }],
     [["ps", "-o", "pid=,lstart=", "-p", String(process.pid)], { stdout: process.pid + " start\n" }],
@@ -73,6 +75,15 @@ describe("prune checks the target again before each change", () => {
     const { apply, runner } = fixture(moved);
     expect(apply()[0]?.branchKept).toContain("branch changed");
     expect(runner.calls.some((argv) => argv.includes("-D"))).toBeFalse();
+  });
+
+  test.each([
+    { code: 1 }, { stderr: "warning" }, { stdout: "H truncated" }, { stdout: "H \0" },
+    { stdout: "H tracked\0X unknown\0" }, { stdout: "s both-flags\0" },
+  ])("an unverifiable index blocks removal and branch deletion (%j)", (index) => {
+    const { apply, runner } = fixture(head, undefined, index);
+    expect(apply()[0]?.kept).toContain("index may hide edits");
+    expect(runner.calls.some((argv) => argv.includes("remove") || argv.includes("-D"))).toBeFalse();
   });
 
   test("a late claim against the branch blocks deletion even in another checkout", () => {
