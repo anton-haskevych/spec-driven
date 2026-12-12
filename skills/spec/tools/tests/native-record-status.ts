@@ -49,7 +49,7 @@ export async function nativeRecordStatus(repo: TestRepo, runner: Runner) {
       const blocked = join(home, "blocked");
       writeFileSync(join(bin, "git"), [
         "#!/bin/sh",
-        'case "$1:$2" in remote:*|rev-parse:*|symbolic-ref:*|for-each-ref:*|cat-file:*|--no-replace-objects:show|--no-replace-objects:merge-base|config:--name-only) ;;',
+        'case "$1:$2" in remote:*|rev-parse:*|symbolic-ref:*|for-each-ref:*|cat-file:*|ls-tree:-r|--no-replace-objects:show|--no-replace-objects:merge-base|config:--name-only) ;;',
         '*) echo "$*" >> "' + blocked + '"; exit 98;; esac',
         'if [ "$GIT_OPTIONAL_LOCKS" != "0" ] || [ "$GIT_NO_LAZY_FETCH" != "1" ] || [ -n "$GIT_ALLOW_PROTOCOL" ]; then',
         '  echo "unexpected Git environment" >> "' + blocked + '"; exit 99; fi',
@@ -65,9 +65,9 @@ export async function nativeRecordStatus(repo: TestRepo, runner: Runner) {
       const common = join(cwd, ".git");
       const state = () => [treeState(stateDirIn(common)), repo.git("show-ref"), repo.git("--git-dir", repo.origin, "show-ref")];
       const dir = outboxDir(common);
-      async function status(denied = false) {
+      async function status(denied = false, command = ["record", "status"]) {
         const before = state();
-        const proc = Bun.spawn([process.execPath, script, "record", "status"], {
+        const proc = Bun.spawn([process.execPath, script, ...command], {
           cwd, stdout: "pipe", stderr: "pipe", timeout: 30_000,
           env: { HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH, CODEX_THREAD_ID: sessionId,
             GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file" },
@@ -86,6 +86,11 @@ export async function nativeRecordStatus(repo: TestRepo, runner: Runner) {
       await status(true);
       text.text = "record status";
       expect(await status()).toMatchObject({ live: false, origin: "configured", tip: null, pending: 0, mirror: null });
+      const page = ["page", "summary"];
+      text.text = "page summary";
+      await status(true);
+      await status(true, page);
+      text.text = "record status";
       const docs = joinedDocs("alpha", [phaseDoc()], { layout: RECORD_LAYOUT, focus: "must" });
       const first = await writeRecord(port, () => ({ ops: Object.entries(docs).map(([path, doc]) => ({ op: "create", path, doc })) }),
         { validate: validateRecordDoc });
@@ -111,7 +116,22 @@ export async function nativeRecordStatus(repo: TestRepo, runner: Runner) {
         { mine: true, owner: expect.stringContaining("codex/") }, { mine: false, owner: expect.stringContaining("claude/") },
       ] });
       expect(JSON.stringify(shared)).not.toContain("private conflict");
+      await status(true, page);
+      text.text = "page summary";
+      await status(true, page);
+      repo.write("docs/specs/_playbook/settings.md", "---\nboard:\n  record: on\n---\n");
+      const summary = await status(false, page);
+      expect(summary).toMatchObject({ kind: "page-summary", live: false, tip: second.tip, pending: 2 });
+      expect(JSON.stringify(summary)).toContain("alpha · 0/1 phases complete · should");
+      expect(JSON.stringify(summary)).not.toContain("private conflict");
+      expect(JSON.stringify(summary)).not.toContain(sessionId);
+      text.text = "page summary --publish";
+      await status(true, page);
+      text.text = "page summary";
+      await status(true, [...page, "--publish"]);
       repo.git("remote", "remove", "origin");
+      await status(true, page);
+      text.text = "record status";
       const missing = await status();
       expect(missing).toMatchObject({ origin: "missing", live: false, pending: 2 });
       expect(JSON.stringify(missing)).toContain("No origin configured");

@@ -111,7 +111,7 @@ test("a partial skill inventory cannot bootstrap even when fingerprinted after r
   }
 });
 
-const requiredNativeModules = ["pickup", "pickup-native", "pickup-state", "record-status"];
+const requiredNativeModules = ["pickup", "pickup-native", "pickup-state", "record-status", "page-summary"];
 
 test("a partial review binding cannot bootstrap", () => {
   for (const path of [...PERSONAS.map((role) => `agents/${role}.md`), "skills/spec/review.md", "skills/spec/native-review.md",

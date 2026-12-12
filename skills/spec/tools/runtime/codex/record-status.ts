@@ -13,6 +13,8 @@ import { LOCAL_CODEX } from "../../hooks/codex-scope";
 import { terminalWord } from "../../launch/request";
 import { INTENT_PLANNERS } from "../../plan/intents";
 import { readFieldIntent } from "../../plan/ops/field";
+import { loadSettings } from "../../playbook/settings";
+import { readRecordSnapshot } from "../../record/view";
 import { readRecordCopy, recordCopyRoot, RECORD_COPY_SUFFIX } from "../../record/mirror";
 import { listOutbox, outboxDir, refusedFor, UNREADABLE, type OutboxEntry } from "../../record/outbox";
 import { directRecordTip, gitRecordPort } from "../../record/ref";
@@ -22,6 +24,7 @@ import { CLAUDE_CODE_SOURCE, legacyClaudeRef } from "../../sessions/own";
 import { sameActor, type SessionActor } from "../../sessions/session-doc";
 import { resolveIdentity } from "../resolve-identity";
 import { captureRestartCodex } from "./active-capture";
+import { pageSummary } from "./page-summary";
 import { inspectCandidate } from "./candidate";
 import type { CodexInstallationReader } from "./installation";
 import { readEntry } from "./managed-entry-intent";
@@ -149,27 +152,57 @@ function snapshot(cwd: string, actor: SessionActor, now: Date) {
     mirror: mirror ?? null, pending: queue?.length ?? null, queue: queue ?? null, lines } };
 }
 
-export async function runRecordStatus(argv: readonly string[], catalog?: CodexInstallationReader) {
+async function nativeRecordReader(command: string, catalog?: CodexInstallationReader) {
   try {
-    if (!isDeepStrictEqual(argv, ["record", "status"])) return unavailable;
     const cwd = realpathSync(process.cwd());
     const own = resolveIdentity({ env: process.env, sources: [LOCAL_CODEX] });
     const root = join(import.meta.dir, "../../../../..");
     const assets = inspectCandidate(root);
-    if (!own.ok || !assets.ok) return unavailable;
+    if (!own.ok || !assets.ok) return;
     const selected = await captureRestartCodex({ cwd, expectedOwn: own.value, revision: assets.value.revision }, "question", catalog);
     if (!selected.ok || selected.value.executionPath !== join(root, "skills/spec/SKILL.md")
-      || !selected.value.matchesRequest("record status")) return unavailable;
+      || !selected.value.matchesRequest(command)) return;
     const now = new Date();
     const actor = { ref: own.value, host: hostname() };
     const first = snapshot(cwd, actor, now);
-    if (!first || !(await selected.value.refresh()).ok || !isDeepStrictEqual(first, snapshot(cwd, actor, now))) return unavailable;
-    return { ok: true, value: first.report } as const;
+    if (!first) return;
+    const current = async () => (await selected.value.refresh()).ok && isDeepStrictEqual(first, snapshot(cwd, actor, now));
+    return { cwd, own: own.value, git: gitAt(cwd, local), report: first.report, now, current };
+  } catch { return; }
+}
+
+export async function runRecordStatus(argv: readonly string[], catalog?: CodexInstallationReader) {
+  try {
+    if (!isDeepStrictEqual(argv, ["record", "status"])) return unavailable;
+    const reader = await nativeRecordReader("record status", catalog);
+    if (!reader || !await reader.current()) return unavailable;
+    return { ok: true, value: reader.report } as const;
   } catch { return unavailable; }
 }
 
+export async function runPageSummary(argv: readonly string[], catalog?: CodexInstallationReader) {
+  const missing = { ok: false, reason: "Cannot verify the local board snapshot. Check record status in this checkout." } as const;
+  try {
+    if (!isDeepStrictEqual(argv, ["page", "summary"])) return missing;
+    const reader = await nativeRecordReader("page summary", catalog);
+    if (!reader || !loadSettings(reader.cwd).board.record) return missing;
+    const { git, report } = reader;
+    const origin = claimOriginKey(git);
+    if (!origin.ok || report.origin !== "configured" || !report.tip) return missing;
+    const port = gitRecordPort(git);
+    if (!port) return missing;
+    const loaded = readRecordSnapshot(port, report.tip);
+    if (!loaded.ok) return missing;
+    const summary = pageSummary(loaded.value, report.pending);
+    if (!summary || !await reader.current() || !isDeepStrictEqual(origin, claimOriginKey(git))
+      || !loadSettings(reader.cwd).board.record) return missing;
+    return { ok: true, value: summary } as const;
+  } catch { return missing; }
+}
+
 if (import.meta.main) {
-  const result = await runRecordStatus(Bun.argv.slice(2));
+  const argv = Bun.argv.slice(2);
+  const result = argv[0] === "page" ? await runPageSummary(argv) : await runRecordStatus(argv);
   console.log(JSON.stringify(result));
   if (!result.ok) process.exitCode = 1;
 }
