@@ -105,7 +105,7 @@ Use Claude Code for planning, review, shared handoff, publishing, PRs, cleanup a
 
 **After an update**, if a helper path disappears, stop and open a fresh session in the same checkout so the agent can verify the installed copy. Leave any uncertain handoff reservation intact. Hooks may need review again. If they are missing, untrusted or silent, the agent still recalls lessons and validates edits explicitly. No trust change is required.
 
-**Rollback remains unverified.** Older versions can miss active claims. Keep the compatible release and preserve reservations if any machine could still have active sessions, background jobs, unresolved local or remote claims, or pending writes. See [rollback safety](docs/specs/codex-runtime-support/research/phase-2d/2026-12-11-cutover-review.md#activation-and-reversal).
+**Recover a previously paired checkout.** After both hosts update, use the Codex `spec` skill with `rebind writers` to update the existing local writer record. To return to Claude-only writing, use `rollback writers`. Finish any older jobs and spec sessions first. Check the proposed checkout and confirm in a separate reply. Recovery can archive verified completed receipts locally. If it stops, preserve the checkout and any unresolved work. Neither operation downgrades the plugin, activates a fresh project or publishes changes. See [recovery](skills/spec/native-entry.md#recover-an-existing-writer-record).
 
 ## Teammates
 

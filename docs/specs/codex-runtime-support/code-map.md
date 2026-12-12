@@ -37,6 +37,17 @@ The branch `feat/codex-runtime-support-pr-b` at `ed3cf55` diverged from `dd063e0
 | 3b–3c | `T/launch/background.ts`, `T/sessions/{agents,transcript}.ts`, `T/crew/{deps,run-state,roster,close-out-run}.ts`, `T/commands/crew/` | Own one worker before connecting crew and PR automation |
 | 6 | `T/tests/`, `.github/workflows/plugin-metadata.yml`, `scripts/version.py` | Enforce inventory, packaging, imports and installed evidence |
 
+## Private shared workflow
+
+See [installed handoffs](research/phase-2f/2026-12-11-installed-handoffs.md) for the tested revision and the remaining gates.
+
+| Phase | Files | Responsibility |
+|---|---|---|
+| 2d | `T/runtime/codex/{writer-pair,workspace-entry}.ts`, `T/sessions/fresh-workspace.ts`, `T/trees/managed-effects.ts` | Check package and workspace evidence under the repository lease |
+| 2e | `T/commands/{managed-board,managed-progress,managed-join}.ts`, `T/record/replay.ts` | Bind board changes to current authority and retain evidence across interrupted sends |
+| 2f | `T/runtime/codex/{cycle-entry,managed-entry}.ts`, `T/commands/{managed-pickup,managed-sync,managed-handoff}.ts` | Separate orientation, confirmation, synchronization, publication and release |
+| 3 | `T/launch/{managed,managed-terminal,terminal-reconcile}.ts` | Verify placement and hold uncertain launch attempts |
+
 ## Writer and handoff checks in 2.81.0
 
 | Phase | Files | Behavior |
@@ -135,3 +146,9 @@ Phase 2d uses `T/sessions/{live,proc-starts}.ts` and `T/trees/{prune,prune-guard
 | 4a | `T/runtime/planning.ts`, `T/context/planning.ts` | Inspect the working files, index, committed plan and advertised origin. Require both committed research lenses after prep. |
 | 4b | `T/runtime/codex/review-commit.ts`, `skills/spec/native-review.md` | Limit the review commit and preserve evidence. The public entry has no review transport. |
 | 2e | `T/record/{intent-actor,overlay,outbox,read,view,write}.ts`, `T/plan/{intents,read-plans,pr-sync,record-writer}.ts`, `T/sessions/{facts,stamp}.ts` | Check actor, versions and record authority. Keep unknown work pending and preserve raw fields. |
+
+## Installed coordination and recovery
+
+- 2d uses `T/runtime/codex/{native-rebind,completed-handoff,completed-files}.ts` and `T/runtime/{writer-drained,handoff-history}.ts` for the writer transition and receipt archive.
+- 2e uses `T/runtime/codex/{board-invocation,paired-plan,paired-session}.ts` for board previews, changes and session state.
+- 2f uses `T/runtime/codex/{managed-request,managed-invocation,native-pickup,native-update}.ts` and `T/runtime/claude/{paired-confirm,paired-handoff,active-handoff-joined}.ts`. See [the installed trials](research/phase-2f/2026-12-12-joined-pickup.md) for the tested boundaries.

@@ -18,6 +18,9 @@ import { pushClaim } from "../claims/remote";
 import { managedPickupChecks } from "./managed-pickup";
 import { managedPackChecks } from "./managed-pack";
 import { checkClaudePairedContext } from "./claude-paired-context-fixture";
+import { checkClaudePairedConfirm } from "./claude-paired-confirm-fixture";
+import { interruptedPickup } from "./interrupted-pickup";
+import { interruptedRace } from "./interrupted-pickup-race";
 
 const claude = { runtime: "claude", key: "fixture-home" } as const;
 const codex = { runtime: "codex", key: "fixture-daemon" } as const;
@@ -38,10 +41,17 @@ beforeEach(() => {
 });
 afterEach(() => repo?.cleanup());
 
+test("a lost atomic handoff reply leaves one publication for the opposite host", () => interruptedPickup(repo, isolatedRunner), 480_000);
+test.each(["feature", "main", "claim", "record", "refusal"] as const)(
+  "uncertain handoff preserves ownership after %s evidence changes",
+  race => interruptedRace(repo, isolatedRunner, isolatedAsyncRunner, race), 90_000,
+);
+
 managedPickupChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
 managedPackChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
 test("Claude context before and after mixed activation in a copied pair", () => checkClaudePairedContext(repo), 60_000);
 test("protected Claude status and list stay read-only in a copied pair", () => checkClaudePairedContext(repo, true), 60_000);
+test("Claude confirmed pickup binds separate turns to the exact paired context and registration", () => checkClaudePairedConfirm(repo), 185_000);
 
 function command(legacySource: typeof claude | undefined) {
   return createStoredRuntimeContextCommand({
@@ -224,6 +234,16 @@ test("a caller's read-only claims check consumes the same disk rows before sourc
   expect(readFileSync(join(claimsDir, "checkout#2.json"), "utf8")).toBe(bytes);
 });
 
+test.each(["main", "branch", "interrupt"] as const)("Claude paired handoff after work (%s)", async scenario => {
+  const { checkClaudePairedHandoff } = await import("./claude-paired-handoff-fixture");
+  await checkClaudePairedHandoff(repo, scenario);
+}, 430_000);
+
+test.each(["work", "lost"] as const)("Claude paired joined handoff (%s)", async scenario => {
+  const { checkClaudePairedJoined } = await import("./claude-paired-joined-fixture");
+  await checkClaudePairedJoined(repo, scenario, isolatedRunner);
+}, 430_000);
+
 test("the Claude CLI never falls back to an ordinary board read when the paired caller is unavailable", () => {
   const home = realpathSync(repo.root);
   const floor = join(repo.dir, ".git/spec-board/writer-floor.json");
@@ -241,3 +261,8 @@ test("the Claude CLI never falls back to an ordinary board read when the paired 
   expect(readFileSync(floor, "utf8")).toBe("{}");
   expect(repo.git("ls-remote", "origin")).toBe(before);
 });
+
+test.each(["files", "joined"] as const)("Claude paired progress through last task and handoff (%s)", async plan => {
+  const { checkClaudePairedProgress } = await import("./claude-paired-progress-fixture");
+  await checkClaudePairedProgress(repo, plan, isolatedRunner);
+}, 430_000);

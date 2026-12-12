@@ -86,3 +86,7 @@ Claude skill hooks live in the main skill's frontmatter. Claude plugin hooks use
 | Cross-host handoff | 2f, 4b | Existing specs in both directions, interrupted send, concurrent claims and clean recovery at 2f. Include planning and review at 4b without changing authority |
 | Launch and worker control | 3–3c | Numeric replies, spin-offs, busy refusal, restart, lost replies, owned turn, child cleanup and later user continuation |
 | Release drift | Each PR, consolidated in 6 | Tested host scope, exact executed assets, real results and explicit gaps. Missing native evidence remains pending |
+
+## December 12 evidence
+
+[2.85.0](research/phase-2d/2026-12-12-release-2.85.0.md) verified host comparison, protected orientation and rollback after drain. [Private installed trials](research/phase-2f/2026-12-12-joined-pickup.md) covered joined notes in both directions and a confirmed task update. Shared activation and the remaining matrix scenarios are pending.

@@ -72,7 +72,9 @@ export function recordWriter(projectDir: string, spec: SpecFolder, { joined, fil
     },
     note(request) {
       const intent = { spec: name, phase: request.phase, ...(request.note === undefined ? {} : { note: request.note }), at: request.at, by: deps.boardSession?.own.id ?? askerOf(deps.env, projectDir) };
-      return send("note", intent, (see) => PLAN_INTENTS.note.plan(intent, see));
+      return noticed((world) => recordPlanCommand(world, spec, joined, {
+        command: "note", args: intent, plan: (see) => PLAN_INTENTS.note.plan(intent, see, world.actor),
+      }));
     },
     unpark(request): PhaseOutcome | Promise<PhaseOutcome> {
       const phase = findPhaseDoc(joined, request.phase);

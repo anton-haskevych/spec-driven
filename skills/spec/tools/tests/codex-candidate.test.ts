@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SUB_COMMANDS } from "../context/request";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { PERSONAS } from "../runtime/codex/personas";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
@@ -96,12 +97,16 @@ test("both Claude hook scopes require their packaged entry points before bootstr
 });
 
 test("a partial skill inventory cannot bootstrap even when fingerprinted after removal", () => {
-  for (const path of ["skills/spec/tools/runtime/legacy-writer.ts", "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts",
-    "skills/spec-execute/SKILL.md", "skills/spec-review/SKILL.md", "skills/spec/principles.md", "skills/persona-council/references/code.md",
-    "skills/explore-waves/SKILL.md", "skills/explore-waves/agents/openai.yaml"]) {
+  const instructions = [...SUB_COMMANDS].map(mode => `skills/spec/${mode}.md`);
+  const skills = new Bun.Glob("skills/*/SKILL.md").scanSync({ cwd: source });
+  for (const path of [...instructions, ...skills, "skills/spec/tools/runtime/legacy-writer.ts",
+    "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec/principles.md",
+    "skills/persona-council/references/code.md", "skills/explore-waves/agents/openai.yaml"]) {
     const file = join(tree.root, path);
     rmSync(file);
-    expect(inspectCandidate(tree.root).ok, path).toBe(false);
+    expect(inspectCandidate(tree.root), path).toMatchObject({
+      ok: false, reason: expect.stringContaining("missing or unreadable"),
+    });
     cpSync(join(source, path), file);
   }
 });

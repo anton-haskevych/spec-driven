@@ -11,6 +11,7 @@ import { commitOnto } from "../publish/commit-onto";
 import { RECORD_REF, RECORD_TRACKING_REF } from "./layout";
 
 export interface RecordPort extends RefPort {
+  includesAttempt?(tip: string, commit: string, trailer: string): Result<boolean>;
   blobIdsByPath(tip: string): Result<Map<string, string>>;
   readBlob(version: string): Result<string>;
   readBlobs(versions: readonly string[]): Result<Map<string, string>>;
@@ -27,6 +28,7 @@ export function gitRecordPort(raw: Git): RecordPort | undefined {
   };
   if (!git.out(["remote", "get-url", "origin"]).ok) return undefined;
   return {
+    includesAttempt: (tip, commit, trailer) => includesAttempt(git, tip, commit, trailer),
     fetchTip: () => fetchRecordTip(git),
     commit: (base, changes, message) => commitChanges(git, base, changes, message),
     push: (commit, lease) => {
@@ -43,6 +45,16 @@ export function gitRecordPort(raw: Git): RecordPort | undefined {
     },
     readBlobs: (versions) => readBlobBatch(git, versions),
   };
+}
+
+function includesAttempt(git: Git, tip: string, commit: string, trailer: string): Result<boolean> {
+  const message = git.out(["--no-replace-objects", "show", "-s", "--format=%B", commit, "--"]);
+  const unknown = { ok: false, reason: "cannot verify previous record push" } as const;
+  if (!message.ok || !message.value.endsWith("\n\n" + trailer)) return unknown;
+  const ancestry = git.run(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip]);
+  if (ancestry.code === 0) return { ok: true, value: true };
+  const shallow = git.out(["rev-parse", "--is-shallow-repository"]);
+  return ancestry.code === 1 && shallow.ok && shallow.value === "false" ? { ok: true, value: false } : unknown;
 }
 
 const unsafe = { kind: "failed", reason: "cannot verify the direct board tracking ref" } as const;

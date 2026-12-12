@@ -21,6 +21,18 @@ async function main(): Promise<void> {
     return;
   }
   const cwd = process.cwd();
+  if (args[0] === "--recover-writers") {
+    const [, action, reply] = args;
+    if ((action !== "rebind" && action !== "rollback") || args.length > 3 || (reply !== undefined && reply !== "--reply"))
+      throw Error("expected rebind or rollback and an optional --reply");
+    const { nativeRebind } = await import("./runtime/codex/native-rebind");
+    const result = await nativeRebind(reply ? "reply" : "question", action);
+    if (!result.ok) throw Error(result.reason);
+    if (!reply) console.log(result.value);
+    else console.log(action === "rebind" ? "Current installations verified. The local writer record was updated."
+      : "Claude-only writing restored in this checkout.");
+    return;
+  }
   if (args[0] === "--check-hosts") {
     if (args.length !== 1) throw Error("use --check-hosts alone");
     const report = await writerReadiness(cwd, "codex");

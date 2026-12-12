@@ -1,6 +1,7 @@
 import { allTasksDone, countTasks } from "../../core/phase-entry";
 import { noteBody } from "../../core/handoff-note";
 import type { ParkEntry } from "../../core/park";
+import type { SessionActor } from "../../sessions/session-doc";
 import type { PhaseDoc } from "../docs/phase-doc";
 import type { Edit, PhaseStateChange } from "./change";
 
@@ -64,8 +65,9 @@ export function unparkEdit(intent: UnparkIntent): (phase: PhaseDoc) => Edit<Phas
   };
 }
 
-export function noteEdit(intent: NoteIntent): (phase: PhaseDoc) => Edit<PhaseStateChange> {
+export function noteEdit(intent: NoteIntent, actor?: SessionActor): (phase: PhaseDoc) => Edit<PhaseStateChange> {
   return (phase) => {
+    if (actor && actor.ref.id !== intent.by) return { refused: "conflicting hand-off attribution" };
     if (phase.handoff && Date.parse(phase.handoff.at) > Date.parse(intent.at)) return { refused: `Phase ${phase.id} already has a newer hand-off note` };
     const note = intent.note === undefined ? "" : noteBody(intent.note);
     if (note === "") {
@@ -75,7 +77,8 @@ export function noteEdit(intent: NoteIntent): (phase: PhaseDoc) => Edit<PhaseSta
     }
     if (phase.handoff?.note === note) return { unchanged: `note: phase ${phase.id} · the board already has this note` };
     const lines = note.trimEnd().split("\n").length;
-    return { phase: { ...phase, handoff: { at: intent.at, by: intent.by, note } }, line: `note: phase ${phase.id} · hand-off note on the board (${lines} ${lines === 1 ? "line" : "lines"})` };
+    const handoff = { at: intent.at, by: intent.by, note, ...(actor && { actor }) };
+    return { phase: { ...phase, handoff }, line: `note: phase ${phase.id} · hand-off note on the board (${lines} ${lines === 1 ? "line" : "lines"})` };
   };
 }
 

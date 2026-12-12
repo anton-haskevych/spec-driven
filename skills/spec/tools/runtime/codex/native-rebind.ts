@@ -30,11 +30,13 @@ function marker(common: string) {
 function prompt(approval: DrainedApproval, binding: string) {
   const { selectionId, ...scope } = approval;
   const rebind = scope.operation.action === "rebind";
-  const action = rebind ? "Use the current Claude and Codex packages for shared spec work" : "Restore Claude-only spec writing";
+  const action = rebind ? "Update the existing writer record to the current Claude and Codex packages" : "Restore Claude-only spec writing";
   const answer = rebind ? "Yes, rebind" : "Yes, roll back";
   const check = Bun.CryptoHasher.hash("sha256", JSON.stringify([scope, binding]), "hex").slice(0, 32);
   const question = [
     action + " in the local checkout at " + JSON.stringify(scope.cwd) + "?",
+    ...(scope.handoff ? ["The verified completed handoff receipts will be archived locally."] : []),
+    ...(scope.release ? ["The verified completed claim release will be retired locally."] : []),
     "Reply “" + answer + "” to confirm. This changes only local writer state. Nothing is published and no permissions change.",
     "Recovery check " + check,
   ].join("\n\n");
@@ -47,7 +49,8 @@ export async function nativeRebind(stage: "question" | "reply", action: Action, 
     const host = await readRestartHost(stage, readers);
     if (!host.ok) return stale;
     const { input, common, originKey, capture, catalogs, unchanged, holder } = host;
-    if (!capture.matchesRequest(action + " writers")) return stale;
+    if (input.executionPath !== join(import.meta.dir, "../../../../..", "skills/spec/SKILL.md")
+      || !capture.matchesRequest(action + " writers")) return stale;
     const before = marker(common);
     if (!before) return stale;
     const operation = { action, originKey, generation: before.generation };

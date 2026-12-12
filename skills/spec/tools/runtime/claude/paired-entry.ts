@@ -12,6 +12,8 @@ import { readCodexInstallation, type CodexInstallationReader } from "../codex/in
 import { configuredCodexInstallation } from "../codex/installation-rpc";
 import { managedReaders, type ManagedReaderDeps, type NativeWorkspace } from "../codex/managed";
 import { runOwnershipEntry } from "../codex/ownership-entry";
+import { codexPeers } from "../codex/peer-selection-codex";
+import type { WriterInstallation } from "../writer-contract";
 import { refreshProject } from "../codex/paired-operations-scope";
 import type { WriterProjectEvidence } from "../codex/writer-pair";
 import { managedWriterPort } from "../codex/writer-project";
@@ -47,8 +49,21 @@ export interface ClaudePairedDeps {
 const CHANGED = { ok: false, reason: "cannot verify this Claude entry and installed writer pair, preserve the reservation" } as const;
 const DENIED = { ok: false, reason: "refresh the reservation and authorize this exact claim operation" } as const;
 
-export function currentClaudeWriter(receipt: ClaudeEntryReceipt, project: WriterProjectEvidence,
-  { snapshot, claudeProcesses }: Pick<NativeWorkspace, "snapshot" | "claudeProcesses">): boolean {
+type Workspace = Pick<NativeWorkspace, "snapshot" | "claudeProcesses">;
+
+export function currentClaudeWriter(receipt: ClaudeEntryReceipt, project: WriterProjectEvidence, workspace: Workspace) {
+  return currentWriter(receipt, project, workspace, []);
+}
+
+export async function currentClaudeWithPeers(receipt: ClaudeEntryReceipt, project: WriterProjectEvidence, workspace: Workspace,
+  installations: readonly WriterInstallation[], catalog?: CodexInstallationReader) {
+  if (currentClaudeWriter(receipt, project, workspace)) return true;
+  const peers = await codexPeers(project, workspace.snapshot, installations, catalog);
+  return !!peers?.length && currentWriter(receipt, project, workspace, peers);
+}
+
+function currentWriter(receipt: ClaudeEntryReceipt, project: WriterProjectEvidence,
+  { snapshot, claudeProcesses }: Workspace, peers: NonNullable<Awaited<ReturnType<typeof codexPeers>>>): boolean {
   const { ref, cwd, pid, procStart, assetsAtEntry, kind, selectionId } = receipt;
   const key = sessionKey(ref);
   if (kind !== "claude-entry" || !selectionId || !sameSource(ref.source, CLAUDE_CODE_SOURCE)
@@ -59,14 +74,15 @@ export function currentClaudeWriter(receipt: ClaudeEntryReceipt, project: Writer
   const entry = { kind, selectionId, revisionAtLoad: assetsAtEntry.revision };
   const participants = writerParticipation({ ...project, own: ref, snapshot, hosts: [
     { source: CLAUDE_CODE_SOURCE, cwd, state: "complete", sessions: [{ ref, cwd, loaded: [entry] }] },
-    { source: LOCAL_CODEX, cwd, state: "complete", sessions: [] },
+    { source: LOCAL_CODEX, cwd, state: "complete", sessions: peers },
   ] });
-  return participants.ok && participants.value.size === 1 && participants.value.get(key) === cwd;
+  return participants.ok && participants.value.size === 1 + peers.length && participants.value.get(key) === cwd
+    && peers.every(peer => participants.value.get(sessionKey(peer.ref)) === peer.cwd);
 }
 
 type Readers = Extract<Awaited<ReturnType<typeof managedReaders>>, { ok: true }>["value"];
 
-async function initialProject(receipt: ClaudeEntryReceipt, readers: Readers): Promise<Result<WriterProjectEvidence>> {
+export async function initialProject(receipt: ClaudeEntryReceipt, readers: Readers): Promise<Result<WriterProjectEvidence>> {
   const { cwd, ref } = receipt;
   const refuseInitEvidence = async () => CHANGED;
   const inventory = managedWriterPort(refuseInitEvidence, {

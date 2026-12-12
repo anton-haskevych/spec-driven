@@ -16,7 +16,7 @@ export async function checkNativeRebind(pilot: WorkingCopy, runner: Runner, host
   const state = join(cwd, ".git/spec-board");
   const floor = join(state, "writer-floor.json");
   const lock = join(state, "workspace.lock");
-  const module = join(codexRoot, "skills/spec/tools/runtime/codex/native-rebind.ts");
+  const commandPath = join(codexRoot, "skills/spec/tools/codex.ts");
   pilot.commitAll("published baseline");
   pilot.git("push", "-q", "origin", "main");
   const remote = () => pilot.git("ls-remote", "--refs", "origin");
@@ -53,10 +53,10 @@ export async function checkNativeRebind(pilot: WorkingCopy, runner: Runner, host
       return { thread: { ...thread, turns } };
     } });
     replies["thread/turns/list"] = { data: turns.map(({ id, status }) => ({ id, status })).reverse(), nextCursor: null };
-    const script = "const api = await import(process.argv[1]); console.log(JSON.stringify(await api.nativeRebind(process.argv[2], process.argv[3])));";
-    const command = action === "rollback"
+    const useCatalogFixture = action === "rollback" && existsSync(join(home, "wrong-version"));
+    const command = useCatalogFixture
       ? [process.execPath, join(codexRoot, "skills/spec/tools/tests/native-rebind-child.ts"), stage, action]
-      : [process.execPath, "-e", script, module, stage, action];
+      : [process.execPath, commandPath, "--recover-writers", action, ...(stage === "reply" ? ["--reply"] : [])];
     const child = Bun.spawn(command, {
       cwd, stdout: "pipe", stderr: "pipe", timeout: 45_000, env: {
         HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH, CODEX_THREAD_ID: sessionId,
@@ -64,8 +64,16 @@ export async function checkNativeRebind(pilot: WorkingCopy, runner: Runner, host
       },
     });
     const [out, error, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-    expect(code, error + out).toBe(0);
     expect(existsSync(lock)).toBeFalse();
+    if (!useCatalogFixture) {
+      if (code === 1 && out.startsWith("native entry: ")) return { ok: false, reason: out.trim() } as const;
+      expect(code, error + out).toBe(0);
+      if (stage === "question") return { ok: true, value: out.trimEnd() } as const;
+      expect(out.trim()).toBe(action === "rebind" ? "Current installations verified. The local writer record was updated."
+        : "Claude-only writing restored in this checkout.");
+      return { ok: true, value: true } as const;
+    }
+    expect(code, error + out).toBe(0);
     const result: Result<string | true> = JSON.parse(out);
     return result;
   }
@@ -86,6 +94,11 @@ export async function checkNativeRebind(pilot: WorkingCopy, runner: Runner, host
     expect(result.value).not.toContain(originKey);
     return result.value;
   }
+  const mainSkill = { ...skill };
+  Object.assign(skill, { name: "spec-driven:spec-execute", path: join(codexRoot, "skills/spec-execute/SKILL.md") });
+  expect((await invoke("question")).ok).toBeFalse();
+  expect(saved()).toBe(original);
+  Object.assign(skill, mainSkill);
   question.text = await prepare("rebind");
   expect(question.text).toContain("Yes, rebind");
   await reject("rollback");
@@ -107,8 +120,9 @@ export async function checkNativeRebind(pilot: WorkingCopy, runner: Runner, host
   answer.text = "Yes, rebind";
   const rebound = await invoke("reply");
   if (!rebound.ok) throw Error(rebound.reason);
-  expect(JSON.parse(saved()).generation).toBe(rebound.value);
-  expect(rebound.value).not.toBe(generation);
+  expect(rebound.value).toBeTrue();
+  expect(JSON.parse(saved()).generation).not.toBe(generation);
+  expect(JSON.parse(saved()).installations).toHaveLength(2);
   expect(legacyWriterRefusal(cwd, runner)).toBeDefined();
 
   request.text = "rollback writers";
@@ -123,6 +137,7 @@ export async function checkNativeRebind(pilot: WorkingCopy, runner: Runner, host
   await reject("rollback");
   expect(readFileSync(join(state, "outbox/1.json"), "utf8")).toBe("pending");
   rmSync(join(state, "outbox/1.json"));
+  rmSync(join(home, "wrong-version"));
   expect(await invoke("reply", "rollback")).toEqual({ ok: true, value: true });
   expect(legacyWriterRefusal(cwd, runner)).toBeUndefined();
   expect((await invoke("reply", "rollback")).ok).toBeFalse();

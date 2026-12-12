@@ -119,6 +119,22 @@ test("installed board alias renders v3 JSON without registering feedback or taki
   expect(existsSync(join(pilot.dir, ".git/spec-board/claims"))).toBe(false);
 });
 
+test("packaged mode files do not grant pilot access and missing list instructions block discovery", async () => {
+  const { methods, env } = fixtureDaemon();
+  for (const mode of ["list", "babysit", "oversee-crew"]) {
+    const result = await cli(options(mode), env);
+    expect(result.code, result.stdout).toBe(1);
+    expect(result.stdout).toContain(mode + " unavailable in local-pilot");
+  }
+  rmSync(join(root, "skills/spec/list.md"));
+  for (const args of [["--assets"], ["--observe", "--revision", revision, "--", "list", "--local"]]) {
+    const result = await cli(args, env);
+    expect(result.code, result.stdout).toBe(1);
+    expect(result.stdout).toContain("candidate assets missing or unreadable");
+  }
+  expect(methods).toEqual([]);
+});
+
 test("packaged entry rejects stale content, missing identity and outward actions without daemon calls", async () => {
   const native = fixtureDaemon();
   const outward = await cli([...options(), "--", "push"], native.env);
@@ -296,3 +312,28 @@ test("native writer recovery binds two turns to the old contract without manual 
   await checkInstalledRestart(pilot, realpathSync(tree.root), { root, version, revision },
     host => checkNativeRebind(pilot, isolatedRunner, host));
 }, 150_000);
+
+test("private native claim binds take and release to the active turn and exact preview", async () => {
+  const { checkNativeClaim } = await import("./native-claim-fixture");
+  await checkNativeClaim(legacy);
+}, 155_000);
+
+test.each(["take", "release"] as const)("private native recovery reconciles a lost %s reply without another push", async action => {
+  const { checkNativeRecovery } = await import("./native-claim-recovery-fixture");
+  await checkNativeRecovery(pilot, realpathSync(tree.root), { root, version, revision }, action);
+}, 180_000);
+
+test("writer recovery cannot activate a project or take approval from command arguments", async () => {
+  const daemon = fixtureDaemon();
+  const before = pilot.git("status", "--porcelain", "--untracked-files=all");
+  const marker = join(pilot.dir, ".git/spec-board/writer-floor.json");
+  expect(await Bun.file(marker).exists()).toBeFalse();
+  for (const args of [[], ["restart"], ["rebind", "--yes"], ["rollback", "--reply", "--reply"], ["rollback", "Yes, roll back"]]) {
+    const result = await cli(["--recover-writers", ...args], daemon.env);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain("expected rebind or rollback");
+  }
+  expect(daemon.methods).toEqual([]);
+  expect(pilot.git("status", "--porcelain", "--untracked-files=all")).toBe(before);
+  expect(await Bun.file(marker).exists()).toBeFalse();
+});

@@ -18,3 +18,7 @@ The [live pair trial](../research/phase-2d/2026-12-11-native-pair.md) used actua
 ## Native confirmation and worktrees
 
 The [restart trial](../research/phase-2d/2026-12-12-restart-confirmation.md) verified two native turns, generation reuse, a real resume during removal and rollback after drain. Preserve the normal Claude path and recheck recovery after both package roots change. Keep mixed activation private until a combined release passes.
+
+## December 12 · [Installed results](../research/phase-2f/2026-12-12-joined-pickup.md)
+
+Retained joined receipts survived a verified package change. Check file-backed handoffs and multiple completed operations without clearing uncertain work.

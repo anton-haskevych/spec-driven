@@ -29,6 +29,7 @@ export interface RecordWorld extends BoardBinding {
   sessionFacts: () => SessionFacts | undefined;
   // Shown each record the write planned against; the last one is the tip it landed on.
   watch?: (view: RecordView) => void;
+  onIntentLanded?: (sha: string) => void;
 }
 
 export const NO_ORIGIN: PhaseOutcome = { kind: "refused", reason: "This repo has no origin; the board's record lives there." };
@@ -65,7 +66,9 @@ export async function sendRecordIntent(world: RecordWorld, command: string, args
   const watched: RecordPlan = watch ? (view) => (watch(view), plan(view)) : plan;
   const stamped = withStamp(watched, world.sessionFacts, world.now);
   const intent = { session: world.actor?.ref.id, actor: world.actor, command, args };
-  return sendIntent(world.port, world.outbox, intent, world.runners, { validate: validateRecordDoc, boardSession: world.boardSession }, world.now, stamped);
+  const written = await sendIntent(world.port, world.outbox, intent, world.runners, { validate: validateRecordDoc, boardSession: world.boardSession }, world.now, stamped);
+  if (written.kind === "landed") world.onIntentLanded?.(written.tip);
+  return written;
 }
 
 // The store's refusals, as one command line: `<action>: refused, nothing written. <reason>`.

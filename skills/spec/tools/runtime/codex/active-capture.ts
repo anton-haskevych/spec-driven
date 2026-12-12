@@ -7,12 +7,13 @@ import type { Result } from "../../core/result";
 import { systemAsyncRunner, type AsyncRunner } from "../../core/run";
 import { LOCAL_CODEX } from "../../hooks/codex-scope";
 import { checkoutPath, terminalWord } from "../../launch/request";
-import { sameSession } from "../identity";
+import { sameSession, sameSource } from "../identity";
 import { resolveIdentity } from "../resolve-identity";
 import { nativeRoot, codexSession } from "./decode";
 import { readCodexInstallation, type CodexInstallationReader } from "./installation";
 import type { InstalledSelection } from "./installed-selection";
 import { connectPickup } from "./pickup-native";
+import { socketInstance } from "./writer-instance";
 import { localDaemon } from "./probe";
 import type { ProbeRpc } from "./probe-rpc";
 import { selectedSkill, type WriterSelectionSession } from "./writer-selection";
@@ -32,6 +33,7 @@ interface ActiveCapture {
 }
 
 interface CapturedInput extends ActiveCapture {
+  peerBinding?: string;
   executionPath: string;
   binding: string;
   originalTurn: string;
@@ -121,8 +123,14 @@ async function observe(input: CaptureRequest, deps: Deps, signal: AbortSignal, e
   if (!own() || !token(expectedOwn.id) || !checkoutPath(cwd)
     || !/^sha256:[a-f0-9]{64}$/.test(revision)) return;
   const root = realpathSync(join(import.meta.dir, "../../../../.."));
+  return inspectTurn(input, deps, signal, root, own, endpoint);
+}
+
+async function inspectTurn(input: CaptureRequest, deps: Deps, signal: AbortSignal, root: string, own: () => boolean, endpoint?: string) {
+  const { cwd, revision } = input;
   const daemon = await localDaemon(deps.runner);
   if (!daemon.ok || !own() || (endpoint && daemon.value.socketPath !== endpoint)) return;
+  const socket = deps.connect === connectPickup ? socketInstance(daemon.value.socketPath) : undefined;
   const connected = await deps.connect(daemon.value.socketPath);
   if (!connected.ok) return;
   const rpc = connected.value;
@@ -141,7 +149,8 @@ async function observe(input: CaptureRequest, deps: Deps, signal: AbortSignal, e
     if (!after || !isDeepStrictEqual(before, after) || !own()) return;
     const latest = await localDaemon(deps.runner);
     if (!latest.ok || !isDeepStrictEqual(daemon.value, latest.value) || !own()) return;
-    return { ...after, daemon: daemon.value, installation: installation.value };
+    if (socket && !isDeepStrictEqual(socket, socketInstance(daemon.value.socketPath))) return;
+    return { ...after, daemon: daemon.value, installation: installation.value, socket };
   } finally {
     signal.removeEventListener("abort", close);
     if (!signal.aborted) close();
@@ -162,6 +171,17 @@ async function read(input: CaptureRequest, deps: Deps, cancel?: AbortSignal, end
 
 const native: Deps = { env: process.env, runner: systemAsyncRunner, connect: connectPickup };
 
+export async function observePeerTurn(request: Omit<Bootstrap, "executionPath">, root: string, reply: boolean,
+  catalog?: CodexInstallationReader) {
+  const signal = AbortSignal.timeout(5000);
+  const valid = () => !signal.aborted && !process.env.CODEX_HOME && sameSource(request.expectedOwn.source, LOCAL_CODEX);
+  if (!valid() || !token(request.expectedOwn.id) || !checkoutPath(request.cwd)) return;
+  const observed = await inspectTurn({ ...request, restart: reply ? "reply" : "question" }, { ...native, catalog }, signal, root, valid);
+  if (observed?.socket && valid()) return {
+    selectionId: observed.reply?.turnId ?? observed.observed.turnId, binding: digest(observed),
+  };
+}
+
 export function captureActiveCodex(request: Bootstrap, signal?: AbortSignal, deps: Deps = native): Promise<Result<ActiveCapture>> {
   const { cwd, executionPath, revision: expected, expectedOwn } = request;
   const input = { cwd, executionPath, revision: expected, expectedOwn: structuredClone(expectedOwn) };
@@ -181,6 +201,7 @@ async function capture(input: CaptureRequest, signal: AbortSignal | undefined, d
   const restartReply = reply && { turnId: reply.turnId, messageId: reply.messageId, questionId: reply.questionId };
   return { ok: true, value: {
     selectionId, executionPath: observed.skill.path,
+    ...(pin.socket && { peerBinding: digest(pin) }),
     binding: digest([pin.daemon, pin.installation, observed, pin.digest]),
     originalTurn: observed.turnId,
     matchesRequest: request => pin.requestHash === digest(request),

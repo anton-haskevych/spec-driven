@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { FrontmatterData } from "../../core/frontmatter";
 import { GATE_KINDS, type GateKind } from "../../core/gate";
 import { flag, oneOf, optionalText, requiredText, stringArray, withoutUndefined } from "../../core/read-fields";
@@ -48,6 +49,7 @@ export interface PhaseDoc {
 export interface Handoff {
   at: string;
   by: string;
+  actor?: SessionActor;
   note: string;
 }
 
@@ -136,7 +138,16 @@ function readHandoff(value: unknown, problems: string[]): Handoff | undefined {
   if (value === undefined) return undefined;
   const fields = typeof value === "object" && value !== null && !Array.isArray(value) ? (value as FrontmatterData) : {};
   const own: string[] = [];
-  const handoff = { at: requiredText(fields.at, "at", own) ?? "", by: requiredText(fields.by, "by", own) ?? "", note: typeof fields.note === "string" && fields.note.trim() !== "" ? fields.note : (own.push("note must be text"), "") };
+  const by = requiredText(fields.by, "by", own) ?? "";
+  const actor = readActor(fields.actor);
+  if (fields.actor !== undefined && (!actor || actor.ref.id !== by || !isDeepStrictEqual(actor, fields.actor))) {
+    own.push("actor must be a session matching by");
+  }
+  const handoff = {
+    at: requiredText(fields.at, "at", own) ?? "",
+    by, ...(actor && { actor }),
+    note: typeof fields.note === "string" && fields.note.trim() !== "" ? fields.note : (own.push("note must be text"), ""),
+  };
   problems.push(...own.map((problem) => `handoff: ${problem}`));
   return own.length === 0 ? handoff : undefined;
 }

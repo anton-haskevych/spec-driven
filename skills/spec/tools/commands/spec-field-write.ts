@@ -4,7 +4,7 @@ import type { Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import { FIELD_COMMAND, fieldPlan, type FieldIntent } from "../plan/ops/field";
 import { readPlansAt, planWriteProblem } from "../plan/read-plans";
-import { FIELDS_LAYOUT } from "../record/layout";
+import { FIELDS_LAYOUT, RECORD_LAYOUT } from "../record/layout";
 import { recordWorld, sendRecordIntent } from "../plan/record-send";
 import { upgradeIfBehind } from "../plan/upgrade-send";
 
@@ -32,9 +32,16 @@ export async function writeJoinedField(projectDir: string, intent: FieldIntent, 
   if (problem) return { kind: "refused", reason: problem, notes: [] };
   const joined = plans.joined(intent.spec);
   if (!joined) return undefined;
+  if (intent.expected !== undefined) {
+    if (plans.record.kind !== "read" || !plans.record.live || plans.pending || joined.spec.layout !== RECORD_LAYOUT)
+      return { kind: "refused", reason: "verify the current board layout and reconcile pending changes first", notes: [] };
+    if ((joined.spec[intent.key] ?? null) !== intent.expected)
+      return { kind: "refused", reason: `${intent.spec} ${intent.key} changed since it was read; read it again`, notes: [] };
+  }
   const world = recordWorld(projectDir, deps);
   const notes = await upgradeIfBehind(world, projectDir, joined, deps.runner);
-  const change = joined.spec.layout < FIELDS_LAYOUT ? intent : { ...intent, expected: joined.spec[intent.key] ?? null };
+  const change = intent.expected !== undefined || joined.spec.layout < FIELDS_LAYOUT
+    ? intent : { ...intent, expected: joined.spec[intent.key] ?? null };
   const written = await sendRecordIntent(world, FIELD_COMMAND, change, fieldPlan(change));
   if (!written) return { kind: "refused", reason: "this repo has no origin; the board's record lives there", notes };
   switch (written.kind) {

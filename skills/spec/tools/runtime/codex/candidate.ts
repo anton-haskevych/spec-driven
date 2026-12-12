@@ -12,9 +12,9 @@ export interface CandidateAssets {
 }
 
 const REQUIRED = [
-  ...ALIASES.keys(),
+  ...[...ALIASES].flatMap(([alias, mode]) => [alias, `skills/spec/${mode}.md`]),
   ...PERSONAS.map((role) => `agents/${role}.md`),
-  "skills/spec/review.md", "skills/spec/native-review.md", "skills/code-quality-review/SKILL.md",
+  "skills/spec/native-review.md", "skills/code-quality-review/SKILL.md", "skills/structural-principles/SKILL.md",
   "skills/spec/tools/runtime/codex/personas.ts", "skills/spec/tools/runtime/codex/review-commit.ts",
   "hooks/hooks.json", "codex-hooks/hooks.json",
   ...["spec-writes", "unsaved-work", "lesson-recall", "plan-changed", "spec-file-check", "context-budget",
@@ -23,9 +23,7 @@ const REQUIRED = [
   "skills/explore-waves/SKILL.md", "skills/explore-waves/agents/openai.yaml",
   ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "scripts/version.py",
   "skills/spec/SKILL.md", "skills/spec/native-entry.md", "skills/spec/installed-local-cycle.md", "skills/spec/capabilities.md", "skills/spec/taxonomy.md",
-  "skills/spec/execute.md", "skills/spec/resume.md", "skills/spec/update.md", "skills/spec/handoff.md", "skills/spec/status.md",
-  "skills/spec/scripts/spec-bump.sh",
-  "skills/spec/idea.md", "skills/spec/prep.md", "skills/spec/create.md", "skills/spec/archetypes.md",
+  "skills/spec/scripts/spec-bump.sh", "skills/spec/archetypes.md",
   "skills/spec/tools/runtime/planning.ts", "skills/spec/tools/context/planning.ts",
   "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/runtime/pilot-workspace.ts", "skills/spec/tools/runtime/writer-protection.ts",
   "skills/spec/tools/runtime/legacy-writer.ts",

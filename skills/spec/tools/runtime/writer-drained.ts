@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { changeIfUnchanged } from "../claims/atomic-file";
+import { changeIfUnchanged, removeIfUnchanged } from "../claims/atomic-file";
 import { claimOriginKey } from "../claims/managed-store";
 import type { Holder } from "../claims/remote-payload";
 import { fullCommit } from "../core/commit";
@@ -16,7 +16,9 @@ import { stableCheckout } from "../trees/managed-effects";
 import { verifiedIndexForRemoval } from "../trees/uncommitted";
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { loadProtectedWorkspaces } from "../workspaces/list";
+import { handoffHistory, type HandoffHistory } from "./handoff-history";
 import { sameSession, sessionKey } from "./identity";
+import { archivedRelease, historyDirectory, readReceipt, type ReleaseScope } from "./native-claim-archive";
 import type { SessionRef, SessionSnapshot } from "./sessions";
 import { GENERATION, participants, type WriterContext, type WriterInstallation } from "./writer-contract";
 import { unchangedWriterOrigin, writerClaimRefusal, writerJobRefusal, writerOriginEvidence, writerSessionRefusal } from "./writer-state";
@@ -37,7 +39,14 @@ interface Actor {
   installations: WriterInstallation[];
 }
 
+interface CompletedRelease {
+  name: string;
+  receipt: string;
+}
+
 export interface DrainedApproval extends Actor {
+  release?: CompletedRelease;
+  handoff?: { digest: string; board: string | null };
   operation: DrainedRequest;
   previous: WriterInstallation[];
 }
@@ -50,6 +59,7 @@ interface Observation {
 
 interface Dependencies {
   runner: Runner;
+  handoff?(scope: ReleaseScope, previous: WriterInstallation[], history: HandoffHistory): string | null | undefined;
   inspectCandidate: WriterContext["inspectCandidate"];
   observe(): Promise<Result<Observation>>;
   authorize(scope: DrainedApproval): Promise<Result<true>>;
@@ -116,14 +126,32 @@ function cleanTrees(git: Git, common: string, runner: Runner) {
   return true;
 }
 
-function quietState(common: string) {
+function completedRelease(scope: ReleaseScope): CompletedRelease | undefined {
+  const dir = stateDirIn(scope.common);
+  const names = readdirSync(dir).filter(name => name.startsWith("native-claim-"));
+  if (!names.length) return;
+  const [name] = names;
+  if (!name || names.length !== 1 || !/^native-claim-[a-f0-9]{64}\.json$/.test(name)) throw Error("pending claims");
+  const receipt = readReceipt(join(dir, name));
+  const history = readReceipt(join(historyDirectory(scope.common), name));
+  if (!receipt || !history || archivedRelease(scope, name, history) !== receipt) throw Error("unresolved claim");
+  return { name, receipt };
+}
+
+function quietState(common: string, release?: CompletedRelease, handoff?: HandoffHistory) {
   if (lstatSync(join(common, "spec-driven-pickup.json"), { throwIfNoEntry: false })) return false;
   const dir = stateDirIn(common);
   if (!lstatSync(dir).isDirectory() || writerJobRefusal(dir, "rollback")) return false;
   const folders = ["base", "record", "prune", "page", "crew", "claims", "interactive", "outbox", "babysit"];
   const files = ["workspace.lock", "writer-floor.json", "record-fetched"];
+  if (release) files.push(release.name);
+  if (handoff) {
+    if (!handoff.intact()) return false;
+    files.push(...handoff.active);
+  }
+  const intents = handoff ? [handoff.intent] : [];
   return readdirSync(dir, { withFileTypes: true }).every(entry => entry.isDirectory()
-    ? folders.includes(entry.name) || (entry.name === "handoff-intents" && !readdirSync(join(dir, entry.name)).length)
+    ? folders.includes(entry.name) || (entry.name === "handoff-intents" && isDeepStrictEqual(readdirSync(join(dir, entry.name)), intents))
     : entry.isFile() && files.includes(entry.name));
 }
 
@@ -148,6 +176,12 @@ export async function transitionDrained(request: DrainedRequest, deps: Dependenc
       const origin = claimOriginKey(git);
       return repo.ok && repo.value === common && origin.ok && origin.value === originKey;
     };
+    if (!bound() || !lstatSync(dir).isDirectory()) return hold;
+    const prior = previousFloor(file, operation, installations);
+    if (!prior || (action === "rebind" && isDeepStrictEqual(prior.previous, installations))) return hold;
+    const scope = { cwd, common, holder: actor.holder, revision: prior.previous[0]!.candidate.revision, operation, originKey };
+    const release = completedRelease(scope);
+    const history = handoffHistory(common);
     const drained = (observation: Observation) => {
       if (!isDeepStrictEqual(actor, observation.actor)) return false;
       const { snapshot, startDirs } = observation;
@@ -156,12 +190,15 @@ export async function transitionDrained(request: DrainedRequest, deps: Dependenc
       const evidence = { projectDir: cwd, own, sources, snapshot, rollback: true, drained: true } as const;
       const started = snapshot.sessions.map(row => ({ ...row, cwd: startDirs.get(sessionKey(row.ref)) ?? row.cwd }));
       return !writerSessionRefusal(git, evidence) && !writerSessionRefusal(git, { ...evidence, snapshot: { ...snapshot, sessions: started } })
-        && !writerClaimRefusal(dir, evidence, originKey) && quietState(common);
+        && !writerClaimRefusal(dir, evidence, originKey) && quietState(common, release, history)
+        && isDeepStrictEqual(release, completedRelease(scope));
     };
-    if (!bound() || !drained(first.value)) return hold;
-    const prior = previousFloor(file, operation, installations);
-    if (!prior || (action === "rebind" && isDeepStrictEqual(prior.previous, installations))) return hold;
-    const intended = { ...actor, operation, previous: prior.previous };
+    if (!drained(first.value) || (history && release)) return hold;
+    const completed = () => history && deps.handoff?.(scope, prior.previous, history);
+    const board = completed();
+    if (history && (board === undefined || (board !== null && !fullCommit(board)))) return hold;
+    const intended = { ...actor, operation, previous: prior.previous, ...(release && { release }),
+      ...(history && board !== undefined && { handoff: { digest: history.key, board } }) };
     const approval = structuredClone(intended);
     const approved = await deps.authorize(approval);
     if (!approved.ok || approved.value !== true || !isDeepStrictEqual(approval, intended)) return hold;
@@ -180,8 +217,17 @@ export async function transitionDrained(request: DrainedRequest, deps: Dependenc
       const next = crypto.randomUUID();
       const replacement = action === "rebind"
         ? JSON.stringify({ schemaVersion: 1, generation: next, installations: current.value, originKey }) : undefined;
-      if (!verifyLease().ok || previousFloor(file, operation, installations)?.text !== prior.text
-        || !changeIfUnchanged(file, prior.text, replacement)) return hold;
+      const unchanged = () => verifyLease().ok && previousFloor(file, operation, installations)?.text === prior.text;
+      if (release) {
+        if (!unchangedWriterOrigin(git, remote.value) || !bound() || !drained(last.value) || !unchanged()) return hold;
+        if (!removeIfUnchanged(join(dir, release.name), release.receipt) || !quietState(common)) return hold;
+      }
+      const change = () => unchanged() && changeIfUnchanged(file, prior.text, replacement);
+      if (history) {
+        if (completed() !== board || !unchangedWriterOrigin(git, remote.value) || !bound() || !drained(last.value)) return hold;
+        if (!history.retire(unchanged, () => unchangedWriterOrigin(git, remote.value) && bound()
+          && !writerClaimRefusal(dir, evidence, originKey) && quietState(common) && change())) return hold;
+      } else if (!change()) return hold;
       return { ok: true, value: action === "rebind" ? next : true };
     });
   } catch { return hold; }
