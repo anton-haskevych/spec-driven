@@ -135,6 +135,37 @@ test("the native manifests, default discovery paths and required support files s
   }
 });
 
+const entryScripts = new Map([
+  ["bun ${CLAUDE_SKILL_DIR}/tools/spec.ts", "skills/spec/tools/spec.ts"],
+  ["bash ${CLAUDE_SKILL_DIR}/scripts/spec-bump.sh", "skills/spec/scripts/spec-bump.sh"],
+  ["bun <plugin-root>/skills/spec/tools/codex.ts", "skills/spec/tools/codex.ts"],
+]);
+
+function instructionScripts(file: string, text: string) {
+  const command = /\b(bun|bash)\s+["']?((?:\$\{CLAUDE_SKILL_DIR\}|<(?:actual-)?plugin-root>)\/[^\s"'`]+)/g;
+  return [...text.matchAll(command)].map(([match, runner, target]) => {
+    const invocation = `${runner} ${target}`.replace("<actual-plugin-root>", "<plugin-root>");
+    const path = entryScripts.get(invocation);
+    if (!path) throw Error(file + " invokes an unassigned script: " + match);
+    return path;
+  });
+}
+
+test("Claude and Codex instructions invoke the packaged entry scripts", () => {
+  const scripts = new Set(files("skills/spec/*.md").flatMap(file => instructionScripts(file, read(file))));
+  expect([...scripts].sort()).toEqual([...entryScripts.values()].sort());
+  for (const path of scripts) expect(read(path).trim(), path).not.toBeEmpty();
+});
+
+test("a valid invocation cannot mask a stale script path in the same instructions", () => {
+  const valid = '!`bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context -`\nbun <actual-plugin-root>/skills/spec/tools/codex.ts --assets';
+  for (const stale of [
+    'Run `bun "${CLAUDE_SKILL_DIR}/tools/missing.ts" context --check-hosts`.',
+    "bash ${CLAUDE_SKILL_DIR}/scripts/missing.sh --now",
+    "bun <plugin-root>/skills/spec/tools/missing.ts --observe",
+  ]) expect(() => instructionScripts("fixture.md", valid + "\n" + stale)).toThrow("missing.");
+});
+
 test("shipped tool imports resolve inside the package without test helpers or node_modules", () => {
   const assets = new Set(files("skills/**/*").filter((file) => !file.includes("/tests/")));
   const scanners = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) };

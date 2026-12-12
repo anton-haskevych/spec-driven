@@ -9,6 +9,7 @@ import { planShapeOf } from "../plan/plan-diff";
 import { noticePlanChange, planMemoryFor, type PlanMemory } from "../plan/plan-version";
 import { readPlansAt, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { boardLine, treeAheadLine } from "../context/board-lines";
+import { planAuthorLine } from "../context/plan-author";
 import { babysitPack } from "../context/babysit-pack";
 import { specLayout } from "../pr/groups";
 import { executePack, resumePack, type PackInput } from "../context/packs";
@@ -124,7 +125,8 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   if (deps.workflow && request.mode === "status") return packBlock(name, "status", undefined, renderStatusTable(state));
   const doctor = doctorReport(projectDir, name, deps.runner, { plans, readOnlyBoard: !!deps.workflow }).split("\n").slice(0, DOCTOR_LINES).join("\n");
   const mode = request.mode === "route" ? "resume" : request.mode;
-  const block = (body: string) => packBlock(state.spec.name, mode, inferredFrom, withBoardLines(plans, state.spec, body, deps));
+  const history = request.name && !deps.workflow ? { dir: projectDir, runner: deps.runner } : undefined;
+  const block = (body: string) => packBlock(state.spec.name, mode, inferredFrom, withBoardLines(plans, state.spec, body, deps, history));
   if (mode === "babysit") return block(babysitPack({ state, doctor, settings: settingsLine(projectDir), layout: specLayout(state, plans.joined(state.spec.name)?.spec.specBranch) }, request.hint));
   const nodes = loadNodes(projectDir, plans);
   const held = await deps.readHeld(projectDir);
@@ -146,12 +148,13 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
 
 type BoardLineDeps = Pick<ContextDeps, "workflow" | "env" | "memory" | "now" | "observer">;
 
-export function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps: BoardLineDeps): string {
+export function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps: BoardLineDeps, history?: Pick<ContextDeps, "runner"> & { dir: string }): string {
   const { memory } = deps;
   const joined = plans.joined(spec.name);
   const lines = [
     boardLine(plans.record, joined, plans.pending),
     joined && memory ? noticePlanChange(memory, spec.name, planShapeOf(joined)) : undefined,
+    joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
     joined ? treeAheadLine(joined, diskReader(spec.dir), !!deps.workflow || !!deps.observer) : undefined,
     ...cardLinesFor(plans, spec.name),
     ...sessionLinesFor(plans, spec.name, deps),

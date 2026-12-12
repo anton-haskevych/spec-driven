@@ -1,6 +1,6 @@
 # Phase 2d cutover review
 
-**Keep mixed writes off.** The [proposal](../../in-flight/phase-2d.md) correctly requires every supported route to enforce the writer contract. Enumeration can reveal a blocker. It cannot prove that an older executable will stay out after the check. Keep Claude-only projects on their existing path. Codex can observe shared work and use the isolated local workflow.
+**Keep mixed writes off.** The [proposal](../phase-2d/2026-12-12-ownership-history.md) correctly requires every supported route to enforce the writer contract. Enumeration can reveal a blocker. It cannot prove that an older executable will stay out after the check. Keep Claude-only projects on their existing path. Codex can observe shared work and use the isolated local workflow.
 
 Reviewed integration `ae5373d` and private `2d-entry` at `8f29ef0` against their shared ancestor `8b1b128`. Paths below are relative to `skills/spec/tools/`. This review used existing installed evidence and disposable runner fixtures only.
 

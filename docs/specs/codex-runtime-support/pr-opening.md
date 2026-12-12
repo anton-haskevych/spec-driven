@@ -150,3 +150,11 @@ Apply the common checks to the frozen release. This read leaves the full group P
 - [x] Exercise the replacement pair, competing claims, displaced release, late resume and cleanup on the frozen candidate.
 
 The public release leaves shared writes disabled. [Later private trials](research/phase-2f/2026-12-12-joined-pickup.md) have separate revisions.
+
+### 2.86.0 · [Recovery after a paired upgrade](research/phase-2d/2026-12-12-release-2.86.0.md)
+
+- [x] Verify a replacement installation on both hosts, explicit rebind, refusal of incompatible pickup and safe rollback after drain.
+- [x] Race installed claims, preserve a displaced release and check placement, guarded reuse and cleanup during late resume.
+- [x] Compare the archive, versions and frozen tree. Run focused, fast, full and CI checks.
+
+Group N passed. Public shared Codex editing remains disabled pending groups O and P.

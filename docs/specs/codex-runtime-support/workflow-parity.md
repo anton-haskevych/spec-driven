@@ -10,6 +10,8 @@ The [2.73.0 checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover instal
 
 [2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md) tested cooperative ownership with supplied session evidence. [2.79.0](research/phase-6/2026-12-11-release-2.79.0.md) tested cleanup, board answers and close checks. These results leave installed mixed ownership, shared publication and end-to-end review pending.
 
+[2.86.0](research/phase-2d/2026-12-12-release-2.86.0.md) passed the installed ownership and restart checks. Later [private installed trials](research/phase-6/2026-12-12-installed-workflows.md) cover the local planning cycle, joined progress and Codex worktree placement. A [shared plan trial](research/phase-2e/2026-12-12-two-host-edits.md) confirmed attribution in both directions after changing a task. The public shared editing gate remains closed.
+
 ## Public modes
 
 Compare with the dispatcher in `skills/spec/SKILL.md`. Each mode owns one `skills/spec-<mode>/SKILL.md` alias on both hosts and the alias inherits the mode's phases. Local delivery includes only the effects permitted by the [entry contract](technical.md#entry-and-permissions).
