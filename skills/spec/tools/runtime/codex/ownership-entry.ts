@@ -25,7 +25,7 @@ export interface OwnershipEntryRequest {
   operation: Operation;
 }
 
-function installedPair(request: OwnershipEntryRequest): Result<WriterInstallation[]> {
+export function installedPair(request: Omit<OwnershipEntryRequest, "operation">): Result<WriterInstallation[]> {
   const { runtime, claudeRoot, codexRoot, revision } = request;
   const executing = realpathSync(join(import.meta.dir, "../../../../.."));
   if (claudeRoot === codexRoot || (runtime === "claude" ? claudeRoot : codexRoot) !== executing) {

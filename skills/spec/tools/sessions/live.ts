@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { isRecord, numberField, stringField } from "../core/frontmatter";
 import type { Result } from "../core/result";
 import { parseJson } from "../core/json";
@@ -100,6 +100,7 @@ function readSessions(dir: string): Result<LiveSession[]> {
 }
 
 function withPaths(session: LiveSession, startDir: string | undefined): LiveSession {
+  if (!isAbsolute(session.cwd) || (startDir !== undefined && !isAbsolute(startDir))) throw Error("relative session directory");
   return { ...session, cwd: canonicalPath(session.cwd), ...(startDir ? { startDir: canonicalPath(startDir) } : {}) };
 }
 

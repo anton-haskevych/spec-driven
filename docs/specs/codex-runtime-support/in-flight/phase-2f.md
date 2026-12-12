@@ -14,3 +14,11 @@ Finish 2d and 2e before enabling shared execution. Verify the current authoritat
 ## After the private file handoff trial
 
 A second edit to a published note can conflict when the feature branch lacks the snapshot ancestry from main. Preserve the claim on a failed send. Synchronize verified published documents before another edit. Test joined notes, both directions and interrupted publication on the release that binds them. See [the trial limits](../research/phase-2d/2026-12-11-writer-checks.md).
+
+## Private installed trial
+
+See [installed handoffs](../research/phase-2f/2026-12-11-installed-handoffs.md). The file and joined round trips passed through private entry points. Verify actual skill selection, fresh-phase pickup, interrupted claim recovery and pending changes before activating shared execution.
+
+## Guarded file cycle
+
+The [later file trial](../research/phase-2d/2026-12-11-installed-ownership.md) exercised explicit selectors, phase context, separate native confirmation, a temporary sync claim and guarded note edits on both hosts. Check the cross-command receipt and interruption cases in a fresh package.

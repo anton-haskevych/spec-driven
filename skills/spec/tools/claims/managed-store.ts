@@ -8,11 +8,12 @@ import { parseJson } from "../core/json";
 import { NETWORK, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { acquireClaimLock, readIfPresent, type ClaimLock } from "./atomic-file";
-import type { ClaimChange, ClaimRequest, Reservation } from "./managed-owner";
+import { matchingMirror, type ClaimChange, type ClaimRequest, type Reservation } from "./managed-owner";
 import { payloadCommit } from "./remote";
 import { validClaimSha } from "./remote-documents";
 import { claimRef } from "./remote-payload";
 import { claimFile, claimsDir } from "./store";
+import { pendingTakeover, retireTakeover, saveTakeover } from "./takeover-recovery";
 
 interface Origin {
   destination: string;
@@ -94,6 +95,7 @@ interface ClaimStore {
   ref: string;
   pair: Reservation;
   bytes?: string;
+  head?: string;
 }
 
 function safeFile(file: string): boolean {
@@ -105,7 +107,7 @@ function safeFile(file: string): boolean {
   return true;
 }
 
-export function openClaimStore(git: Git, request: ClaimRequest, pair: Reservation, verifyLease: () => Result<true>): Result<ClaimStore> {
+export function openClaimStore(git: Git, request: ClaimRequest, pair: Reservation, verifyLease: () => Result<true>, head?: string): Result<ClaimStore> {
   const dir = claimsDir(git);
   if (!dir.ok) return dir;
   const lease = verifyLease();
@@ -120,7 +122,7 @@ export function openClaimStore(git: Git, request: ClaimRequest, pair: Reservatio
   mkdirSync(dir.value, { recursive: true });
   const lock = acquireClaimLock(file, bytes);
   if (!lock) return { ok: false, reason: "local claim is locked; reconcile before continuing" };
-  return { ok: true, value: { git, pair, file, bytes, ref, lock, verifyLease } };
+  return { ok: true, value: { git, pair, file, bytes, ref, lock, verifyLease, head } };
 }
 
 function current(store: ClaimStore, sha?: string): Result<string | undefined> {
@@ -144,13 +146,15 @@ function current(store: ClaimStore, sha?: string): Result<string | undefined> {
   return { ok: true, value: origin.value?.destination };
 }
 
-function sameMessage(git: Git, sha: string, record: Readonly<Record<string, unknown>>): boolean {
+export function sameMessage(git: Git, sha: string, record: Readonly<Record<string, unknown>>): boolean {
   const result = git.run(["--no-replace-objects", "cat-file", "commit", sha]);
   const separator = result.stdout.indexOf("\n\n");
   return result.code === 0 && separator > 0 && isDeepStrictEqual(parseJson(result.stdout.slice(separator + 2)), record);
 }
 
-export function publishClaim(store: ClaimStore, change: ClaimChange): Result<string | undefined> {
+export function publishClaim(
+  store: ClaimStore, change: ClaimChange, beforeRelease?: (mirror: string) => Result<true>,
+): Result<string | undefined> {
   const { git, ref, pair: { remote, originKey } } = store;
   if (!originKey) return { ok: true, value: undefined };
   if (remote && (!validClaimSha(remote.sha) || !sameMessage(git, remote.sha, remote.document.record))) {
@@ -171,6 +175,16 @@ export function publishClaim(store: ClaimStore, change: ClaimChange): Result<str
   const origin = current(store, old);
   if (!origin.ok) return origin;
   if (!origin.value) return { ok: false, reason: "missing claim origin" };
+  if (change.kind === "released" && beforeRelease) {
+    if (store.bytes === undefined) return { ok: false, reason: "missing local mirror" };
+    const saved = beforeRelease(store.bytes);
+    if (!saved.ok) return saved;
+  }
+  if (sha && remote && store.pair.local && matchingMirror(store.pair.local, remote, remote.holder)) {
+    if (!store.bytes || !store.head) return { ok: false, reason: "missing takeover evidence" };
+    const saved = saveTakeover(store.file, sha, store.bytes, store.head);
+    if (!saved.ok) return saved;
+  }
   const run = git.run(["push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no",
     `--force-with-lease=${ref}:${old ?? ""}`, "--", origin.value, `${sha ?? ""}:${ref}`], NETWORK);
   if (run.code !== 0 || pushOutcome(run, ref, "refused").kind !== "pushed") {
@@ -190,6 +204,20 @@ function updateLocal({ lock, bytes, pair }: ClaimStore, change: ClaimChange, sha
 export function finishClaim(store: ClaimStore, change: ClaimChange, sha?: string): Result<ClaimChange["kind"]> {
   const checked = current(store, sha);
   if (!checked.ok) return checked;
+  const { git, pair, file, bytes, head } = store;
+  if (change.kind === "recovered") {
+    if (!head) return { ok: false, reason: "missing recovery context" };
+    const branch = git.run(["symbolic-ref", "-q", "HEAD"]);
+    const matches = change.local.branch ? branch.code === 0 && branch.stdout.trim() === "refs/heads/" + change.local.branch : branch.code === 1;
+    if (!matches) return { ok: false, reason: "reservation branch changed" };
+    const held = store.verifyLease();
+    if (!held.ok) return held;
+    const pending = pendingTakeover(git, pair, head);
+    if (!pending.ok || pending.value !== !!pair.local) return { ok: false, reason: "takeover evidence changed" };
+  }
   if (!updateLocal(store, change, sha)) return { ok: false, reason: "local claim changed; reconcile before continuing" };
+  if ((change.kind === "taken" || change.kind === "recovered") && sha && bytes && head) {
+    retireTakeover(file, sha, bytes, head);
+  }
   return { ok: true, value: change.kind };
 }

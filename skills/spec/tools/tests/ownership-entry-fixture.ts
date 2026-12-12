@@ -3,7 +3,10 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import type { OwnershipEntryRequest, runOwnershipEntry } from "../runtime/codex/ownership-entry";
+import type { WorkspaceEntryRequest, runWorkspaceEntry } from "../runtime/codex/workspace-entry";
 import { liveSession } from "./factories";
+import type { WorkingCopy } from "./git-repo";
+import { checkWorkspacePair } from "./workspace-entry-fixture";
 
 type Pair = Pick<OwnershipEntryRequest, "cwd" | "codexRoot" | "revision"> & { bin: string; home: string };
 type Response = Awaited<ReturnType<typeof runOwnershipEntry>>;
@@ -25,11 +28,11 @@ function installed(pair: Pair) {
   writeFileSync(registry, JSON.stringify(session));
   writeFileSync(join(bin, "ps"), `#!/bin/sh\necho "${process.pid} ${procStart}"\n`, { mode: 0o755 });
   writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  const run = async (runtime: "claude" | "codex", operation: OwnershipEntryRequest["operation"],
-    overrides: Partial<Pick<OwnershipEntryRequest, "claudeRoot" | "codexRoot" | "revision">> = {}): Promise<Response> => {
-    const request: OwnershipEntryRequest = { cwd, claudeRoot, codexRoot, revision, runtime, operation, ...overrides };
-    const entry = join(runtime === "claude" ? claudeRoot : codexRoot, "skills/spec/tools/runtime/codex/ownership-entry.ts");
-    const script = 'const {runOwnershipEntry} = await import(process.argv[1]); console.log(JSON.stringify(await runOwnershipEntry(JSON.parse(process.argv[2]))));';
+  const invoke = async (request: OwnershipEntryRequest | WorkspaceEntryRequest) => {
+    const { runtime } = request;
+    const workspace = "path" in request.operation;
+    const entry = join(runtime === "claude" ? claudeRoot : codexRoot, "skills/spec/tools/runtime/codex", workspace ? "workspace-entry.ts" : "ownership-entry.ts");
+    const script = 'const m = await import(process.argv[1]); console.log(JSON.stringify(await (m.runOwnershipEntry ?? m.runWorkspaceEntry)(JSON.parse(process.argv[2]))));';
     const child = Bun.spawn([process.execPath, "-e", script, entry, JSON.stringify(request)], {
       cwd, stdout: "pipe", stderr: "pipe", timeout: 20_000, env: {
         HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH,
@@ -42,7 +45,12 @@ function installed(pair: Pair) {
     expect(code, errors).toBe(0);
     return JSON.parse(body);
   };
-  return { run, registry, claudeRoot };
+  const run = (runtime: "claude" | "codex", operation: OwnershipEntryRequest["operation"],
+    overrides: Partial<Pick<OwnershipEntryRequest, "claudeRoot" | "codexRoot" | "revision">> = {}): Promise<Response> =>
+    invoke({ cwd, claudeRoot, codexRoot, revision, runtime, operation, ...overrides });
+  const workspace = (runtime: "claude" | "codex", operation: WorkspaceEntryRequest["operation"]): ReturnType<typeof runWorkspaceEntry> =>
+    invoke({ cwd, claudeRoot, codexRoot, revision, runtime, operation });
+  return { run, workspace, registry, claudeRoot };
 }
 
 async function duringLastListing(pair: Pair, file: string, body: string, attempt: () => Promise<Response>) {
@@ -99,6 +107,15 @@ async function checkLateRollback(pair: Pair, installedPair: ReturnType<typeof in
   expect(readFileSync(floor, "utf8")).toBe(original);
   expect((await attempt()).ok).toBeFalse();
   writeFileSync(file, bytes);
+}
+
+export async function checkWorkspaceEntry(pair: Pair & Pick<WorkingCopy, "git">) {
+  const installedPair = installed(pair);
+  const { run } = installedPair;
+  const generation = unwrap(await run("codex", { action: "activate", restarted: true }));
+  if (typeof generation !== "string") throw new Error("missing writer generation");
+  await checkWorkspacePair(pair, installedPair, generation);
+  expect(unwrap(await run("codex", { generation, action: "rollback" }))).toBeTrue();
 }
 
 export async function checkOwnershipPair(pair: Pair) {

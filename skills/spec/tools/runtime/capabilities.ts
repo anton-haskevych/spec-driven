@@ -13,7 +13,7 @@ export function unverifiedManagedCapabilities(source: SourceRef): CapabilityOutc
   return [
     { source, capability: "managed-ownership", state: "unverified", reason: "complete configured-environment coverage and shared writer contract not proved" },
     { source, capability: "background-workers", state: "unverified", reason: "owned lifecycle, disconnect survival, attention and descendant cleanup not proved" },
-    { source, capability: "mixed-writers", state: "unverified", reason: "old-version native entry/resume cutover not proved" },
+    { source, capability: "mixed-writers", state: "unverified", reason: "verify compatible installations and the one-time restart before mixed operation" },
     { source, capability: "native-installation", state: "unverified", reason: "executed installed candidate, native hook trust and fresh-session recovery not proved; hosts own updates" },
   ];
 }

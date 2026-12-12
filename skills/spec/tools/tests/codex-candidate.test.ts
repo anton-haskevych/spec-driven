@@ -3,6 +3,7 @@ import { cpSync, existsSync, readFileSync, realpathSync, rmSync, symlinkSync, wr
 import { join } from "node:path";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { PERSONAS } from "../runtime/codex/personas";
+import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
 
 const source = join(import.meta.dir, "../../../..");
@@ -10,7 +11,7 @@ const sourceVersion = JSON.parse(readFileSync(join(source, ".codex-plugin/plugin
 let tree: Tree;
 beforeEach(() => {
   tree = createTree("candidate-");
-  for (const path of ["skills", "agents", "scripts", ".codex-plugin", ".claude-plugin", "codex-hooks"]) cpSync(join(source, path), join(tree.root, path), { recursive: true });
+  copyCandidateFiles(tree.root);
 });
 afterEach(() => tree?.cleanup());
 
@@ -29,13 +30,14 @@ test("copied source identifies actual bytes without Git or installed runtime dep
 test("same catalog version cannot hide changed candidate code or canonical workflow", () => {
   const before = inspectCandidate(tree.root);
   if (!before.ok) throw new Error(before.reason);
-  for (const path of ["codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/execute.md", "skills/spec/installed-local-cycle.md", "agents/principal-engineer.md", "skills/spec/scripts/spec-bump.sh"]) {
+  for (const path of ["hooks/hooks.json", "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec/tools/spec.ts",
+    "skills/spec/execute.md", "skills/spec/installed-local-cycle.md", "agents/principal-engineer.md", "skills/spec/scripts/spec-bump.sh"]) {
     const original = readFileSync(join(tree.root, path), "utf8");
     writeFileSync(join(tree.root, path), `${original}\nchanged\n`);
     const after = inspectCandidate(tree.root);
     if (!after.ok) throw new Error(after.reason);
     expect(after.value.version).toBe(before.value.version);
-    expect(after.value.revision).not.toBe(before.value.revision);
+    expect(after.value.revision, path).not.toBe(before.value.revision);
     writeFileSync(join(tree.root, path), original);
   }
 });
@@ -81,6 +83,16 @@ test("a root alias reports the actual package and cannot conceal version disagre
 test("the ownership protection helper must ship with the pilot", () => {
   rmSync(join(tree.root, "skills/spec/tools/runtime/writer-protection.ts"));
   expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
+});
+
+test("both Claude hook scopes require their packaged entry points before bootstrap", () => {
+  const handlers = ["spec-writes", "unsaved-work", "lesson-recall", "plan-changed", "spec-file-check", "context-budget"];
+  for (const path of ["hooks/hooks.json", ...handlers.map((name) => `skills/spec/tools/hooks/${name}.ts`)]) {
+    const file = join(tree.root, path);
+    rmSync(file);
+    expect(inspectCandidate(tree.root).ok, path).toBe(false);
+    cpSync(join(source, path), file);
+  }
 });
 
 test("a partial skill inventory cannot bootstrap even when fingerprinted after removal", () => {

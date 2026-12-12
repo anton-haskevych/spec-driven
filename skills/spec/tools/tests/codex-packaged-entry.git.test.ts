@@ -1,84 +1,47 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, cpSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { cpSync, existsSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { inspectCandidate } from "../runtime/codex/candidate";
 import { hookDir } from "../hooks/codex-scope";
 import { createContextFixture } from "./context-fixture";
 import { repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { createTree, type Tree } from "./tree";
-import { checkOwnershipPair } from "./ownership-entry-fixture";
+import { checkOwnershipPair, checkWorkspaceEntry } from "./ownership-entry-fixture";
+import { packagedFixture } from "./packaged-entry-fixture";
 
 let tree: Tree;
 let legacy: TestRepo;
 let pilot: WorkingCopy;
-let root: string;
-let revision: string;
-let version: string;
-const stops: (() => void)[] = [];
+let root: string, revision: string, version: string;
+let cli: ReturnType<typeof packagedFixture>["cli"];
+let options: ReturnType<typeof packagedFixture>["options"];
+let fixtureDaemon: ReturnType<typeof packagedFixture>["fixtureDaemon"];
+let stop: () => void;
 
 beforeEach(() => {
   tree = createTree("pkg-entry-");
-  root = join(tree.root, "candidate");
-  mkdirSync(root);
-  root = realpathSync(root);
-  for (const path of ["skills", "agents", "scripts", ".codex-plugin", ".claude-plugin", "codex-hooks"]) cpSync(join(import.meta.dir, "../../../..", path), join(root, path), { recursive: true });
-  const assets = inspectCandidate(root);
-  if (!assets.ok) throw new Error(assets.reason);
-  revision = assets.value.revision;
-  version = assets.value.version;
   legacy = repoWithOrigin("pkg-legacy-");
   pilot = legacy.clone("pilot");
+  ({ root, revision, version, cli, options, fixtureDaemon, stop } = packagedFixture(tree, pilot, legacy));
   const fixture = createContextFixture();
   cpSync(join(fixture.project, "docs"), join(pilot.dir, "docs"), { recursive: true });
   fixture.cleanup();
 });
-afterEach(() => { stops.splice(0).forEach((stop) => stop()); legacy?.cleanup(); tree?.cleanup(); });
+afterEach(() => { stop?.(); legacy?.cleanup(); tree?.cleanup(); });
 
-async function cli(args: string[], extraEnv: Record<string, string> = {}) {
-  const child = Bun.spawn([process.execPath, join(root, "skills/spec/tools/codex.ts"), ...args], {
-    cwd: realpathSync(pilot.dir), stdout: "pipe", stderr: "pipe", timeout: 25_000,
-    env: { ...process.env, TMPDIR: tree.root, CODEX_THREAD_ID: "package-own", CLAUDE_CODE_SESSION_ID: "", CODEX_HOME: "",
-      GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", ...extraEnv },
-  });
-  const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-  return { stdout, stderr, code };
-}
-
-function options(mode = "execute"): string[] {
-  return ["--request", `${mode} checkout 2`, "--revision", revision, "--legacy-project", legacy.dir];
-}
-
-function fixtureDaemon(threadId = "package-own", home = homedir()) {
-  const methods: string[] = [];
-  const socket = join(tree.root, `${threadId}.sock`);
-  const server = Bun.serve({ unix: socket,
-    fetch(request, server) { return server.upgrade(request) ? undefined : new Response("bad handshake", { status: 400 }); },
-    websocket: { message(ws, message) {
-      const request = JSON.parse(String(message));
-      methods.push(request.method);
-      if (request.id === undefined) return;
-      const result = request.method === "initialize" ? { userAgent: "codex/0.177.1", codexHome: join(home, ".codex") }
-        : request.method === "thread/loaded/list" ? { data: [threadId], nextCursor: null }
-          : { thread: { id: threadId, cwd: realpathSync(pilot.dir), updatedAt: 1794225600, status: { type: "idle" } } };
-      ws.send(JSON.stringify({ id: request.id, result }));
-    } },
-  });
-  stops.push(() => server.stop(true));
-  const bin = join(tree.root, `bin-${threadId}`);
-  mkdirSync(bin);
-  const daemon = { status: "running", socketPath: socket, cliVersion: "0.177.1", appServerVersion: "0.177.1" };
-  writeFileSync(join(bin, "codex"), `#!${process.execPath}\nif (Bun.argv.slice(2).join(' ') !== 'app-server daemon version') process.exit(99);\nconsole.log(${JSON.stringify(JSON.stringify(daemon))});\n`);
-  chmodSync(join(bin, "codex"), 0o755);
-  return { methods, bin, env: { PATH: `${bin}:${process.env.PATH}`, CODEX_THREAD_ID: threadId } };
-}
-
-test("private ownership entry verifies both packages and compares native claims across processes", async () => {
+function installedPair() {
   pilot.commitAll("checkout phases");
   pilot.git("push", "origin", "main");
   const home = realpathSync(tree.root);
   const { bin } = fixtureDaemon("namesake", home);
-  await checkOwnershipPair({ home, bin, cwd: realpathSync(pilot.dir), codexRoot: root, revision });
+  return { home, bin, cwd: realpathSync(pilot.dir), codexRoot: root, revision, git: pilot.git };
+}
+
+test("private ownership entry verifies both packages and compares native claims across processes", async () => {
+  await checkOwnershipPair(installedPair());
+}, 60_000);
+
+test("private workspace entry creates, reuses and protects a resumed checkout before pruning", async () => {
+  await checkWorkspaceEntry(installedPair());
 }, 60_000);
 
 test("actual copied candidate CLI reaches stored context through a disposable read-only daemon fixture", async () => {

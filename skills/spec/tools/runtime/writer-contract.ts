@@ -120,11 +120,20 @@ async function transition(ctx: WriterTransitionContext, snapshot: SessionSnapsho
     if (remote && evidence.rollback) {
       const busy = writerSessionRefusal(git, { ...evidence, snapshot: fresh.value });
       if (busy) return { ok: false, reason: busy };
-      const origin = claimOriginKey(git);
-      if (!origin.ok || origin.value !== originKey || !ctx.verifyLease().ok) return CHANGED;
-      if (!unchangedWriterOrigin(git, remote.value)) return { ok: false, reason: "origin claims or board changed or unavailable" };
+      const checkRollbackOrigin = (): Result<true> => {
+        const origin = claimOriginKey(git);
+        if (!origin.ok || origin.value !== originKey || !ctx.verifyLease().ok) return CHANGED;
+        return unchangedWriterOrigin(git, remote.value)
+          ? { ok: true, value: true }
+          : { ok: false, reason: "origin claims or board changed or unavailable" };
+      };
+      const beforeRefresh = checkRollbackOrigin();
+      if (!beforeRefresh.ok) return beforeRefresh;
       fresh = await ctx.refreshSessions();
       if (!fresh.ok) return fresh;
+      // A local lease cannot prevent another clone pushing between the last advertisement and floor removal.
+      const afterRefresh = checkRollbackOrigin();
+      if (!afterRefresh.ok) return afterRefresh;
     }
     const current = inspectFloor(ctx, mode, generation);
     if (!current.ok) return current;

@@ -20,3 +20,11 @@ The [installed checks](../research/phase-2d/2026-12-11-release-2.78.0.md) covere
 ## After 2.79.0
 
 Current cleanup protects hidden tracked edits. The detached page now checks its admission and launch identity for new answers. Neither check fences older processes. Keep the shared writer gate closed. See the [release checks](../research/phase-6/2026-12-11-release-2.79.0.md).
+
+## Private installed trial
+
+See [installed handoffs](../research/phase-2f/2026-12-11-installed-handoffs.md). Repeat the installed race and late resume on the release that includes packed branch, physical path, receipt replacement and pending dispatch guards. Existing workspaces with unresolved launch directories stay protected.
+
+## Installed race and late resume verified
+
+The [combined private checks](../research/phase-2d/2026-12-11-installed-ownership.md) verified one winner, safe takeover, displaced release, protected late resume and eligible removal after drain. The race task is complete. Verify the native installation reader and the last rollback check on the release build. Keep the public writer gate closed pending that proof and the remaining ownership work.

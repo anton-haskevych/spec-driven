@@ -31,6 +31,7 @@ export interface ClaudeObservation {
   reader: SessionReader;
   binding?: SessionRef;
   startDirs: ReadonlyMap<string, string>;
+  processes: ReadonlyMap<string, Pick<LiveSession, "pid" | "procStart">>;
 }
 
 export function managedClaude(deps: ClaudeDeps, initiating: boolean): Result<ClaudeObservation> {
@@ -38,16 +39,17 @@ export function managedClaude(deps: ClaudeDeps, initiating: boolean): Result<Cla
   const live = loadSessionProcesses(claudeHome, verifySessionProcesses(runner), startDirs);
   if (!live.ok) return live;
   const dirs = new Map<string, string>();
-  const ids = new Set<string>();
+  const processes = new Map<string, Pick<LiveSession, "pid" | "procStart">>();
   for (const session of live.value) {
     const ref = legacyClaudeRef(session.sessionId);
-    if (ids.has(ref.id) || ref.id !== ref.id.trim()) return { ok: false, reason: "ambiguous Claude session identity" };
-    ids.add(ref.id);
-    if (session.startDir) dirs.set(sessionKey(ref), session.startDir);
+    const key = sessionKey(ref);
+    if (processes.has(key) || ref.id !== ref.id.trim()) return { ok: false, reason: "ambiguous Claude session identity" };
+    processes.set(key, { pid: session.pid, procStart: session.procStart });
+    if (session.startDir) dirs.set(key, session.startDir);
   }
   const reader = claudeSessionReader(CLAUDE_CODE_SOURCE, () => live);
-  if (!initiating) return { ok: true, value: { reader, startDirs: dirs } };
+  if (!initiating) return { ok: true, value: { reader, startDirs: dirs, processes } };
   const own = initiatingProcess(live.value, runner);
   if (!own.ok) return own;
-  return { ok: true, value: { reader, startDirs: dirs, binding: legacyClaudeRef(own.value.sessionId) } };
+  return { ok: true, value: { reader, startDirs: dirs, processes, binding: legacyClaudeRef(own.value.sessionId) } };
 }

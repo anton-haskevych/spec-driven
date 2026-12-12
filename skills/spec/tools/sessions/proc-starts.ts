@@ -84,7 +84,7 @@ function matchesProcess(pid: number, recorded: string, start: string | undefined
   return ticks && TICKS.test(ticks) ? ticks === recorded : undefined;
 }
 
-function validStart(value: string): boolean {
+export function validStart(value: string): boolean {
   const [weekday, day, month, year, time] = new Date(value + " UTC").toUTCString().split(" ");
   return sameStart(`${weekday?.slice(0, 3)} ${month} ${Number(day)} ${time} ${year}`, value);
 }

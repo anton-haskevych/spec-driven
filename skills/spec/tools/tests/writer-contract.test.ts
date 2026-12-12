@@ -2,8 +2,10 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
+import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
 import type { Result } from "../core/result";
 import { validateRecordDoc } from "../plan/kinds";
+import { RECORD_REF } from "../record/layout";
 import { flushOutbox, OUTBOX_LOCK, outboxDir, queueIntent } from "../record/outbox";
 import { legacyWriterRefusal } from "../runtime/legacy-writer";
 import type { SessionSnapshot } from "../runtime/sessions";
@@ -11,7 +13,7 @@ import { activateWriter, readWriterGeneration, rollbackWriter, verifyWriter, typ
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { fakeRecord } from "./fake-record";
 import { claimant, claimDocument, claudeSource, codexSource, otherCodexSource, runtimeSession } from "./runtime-claim-factories";
-import { gitStub } from "./stub-runner";
+import { gitStub, type CannedRuns } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
@@ -25,10 +27,11 @@ const codex = { source: codexSource, candidate };
 const installations = [claude, codex];
 const floor = ".git/spec-board/writer-floor.json";
 
-async function fixture(check: (ctx: WriterTransitionContext, snapshot: SessionSnapshot, file: string) => Promise<void>) {
+async function fixture(check: (ctx: WriterTransitionContext, snapshot: SessionSnapshot, file: string) => Promise<void>,
+  origin: CannedRuns = [[["git", "remote"], { stdout: "" }]]) {
   const projectDir = realpathSync(tree.root);
   const runner = gitStub({ commonDir: join(projectDir, ".git"), answers: [
-    [["git", "remote"], { stdout: "" }],
+    ...origin,
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"],
       { stdout: "worktree " + projectDir + "\0HEAD " + "a".repeat(40) + "\0branch refs/heads/main\0\0" }],
   ] });
@@ -92,6 +95,40 @@ test("rollback preserves late claims, pending work and a replacement generation 
   expect((await rollbackWriter({ ...ctx, refreshSessions }, snapshot, generation)).ok).toBeFalse();
   expect(unwrap(readWriterGeneration(ctx))).toBe(replacement);
 }));
+
+test("rollback preserves the floor when origin changes during the final native session refresh", async () => {
+  const url = { stdout: "https://fixture.invalid/repo\n" };
+  const listing = { stdout: "", code: 0 };
+  const refs = ["git", "ls-remote", "--refs", "origin"];
+  await fixture(async (ctx, snapshot, file) => {
+    const generation = unwrap(await activateWriter(ctx, snapshot, true));
+    const original = readFileSync(file);
+    for (const ref of [claimRef("alpha", "1"), RECORD_REF, undefined]) {
+      let reads = 0;
+      const refreshSessions = async () => {
+        if (++reads === 2) {
+          if (ref) listing.stdout = "a".repeat(40) + "\t" + ref + "\n";
+          else listing.code = 1;
+        }
+        return ctx.refreshSessions();
+      };
+      const result = await rollbackWriter({ ...ctx, refreshSessions }, snapshot, generation);
+      expect(reads).toBe(2);
+      expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("origin claims or board") });
+      expect(readFileSync(file)).toEqual(original);
+      listing.stdout = "";
+      listing.code = 0;
+    }
+    expect(unwrap(await rollbackWriter(ctx, snapshot, generation))).toBeTrue();
+  }, [
+    [["git", "remote", "get-url", "--all", "origin"], url],
+    [["git", "remote", "get-url", "--push", "--all", "origin"], url],
+    [["git", "config", "--name-only", "--get-regexp", "^url\\..*\\.(insteadof|pushinsteadof)$"], { code: 1 }],
+    [[...refs, CLAIM_REFS + "/*"], {}],
+    [[...refs, RECORD_REF], {}],
+    [[...refs, CLAIM_REFS + "/*", RECORD_REF], listing],
+  ]);
+});
 
 test("pending interactive dispatch blocks transitions while its holder can still verify the writer", () => fixture(async (ctx, snapshot, file) => {
   const path = ".git/spec-board/interactive";

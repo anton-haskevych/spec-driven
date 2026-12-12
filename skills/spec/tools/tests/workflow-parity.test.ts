@@ -9,6 +9,7 @@ import { parsePhaseTitle } from "../core/phase-title";
 import { parsePhaseLines } from "../core/progress";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { ALIASES } from "../runtime/codex/invocation";
+import { PERSONAS, REVIEWERS } from "../runtime/codex/personas";
 import { COMMANDS } from "../spec";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
@@ -136,10 +137,11 @@ test("the native manifests, default discovery paths and required support files s
 
 test("shipped tool imports resolve inside the package without test helpers or node_modules", () => {
   const assets = new Set(files("skills/**/*").filter((file) => !file.includes("/tests/")));
-  const scanner = new Bun.Transpiler({ loader: "ts" });
+  const scanners = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) };
   const leaks: string[] = [];
   for (const file of assets) {
-    if (!file.endsWith(".ts")) continue;
+    if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(file)) continue;
+    const scanner = file.endsWith("x") ? scanners.tsx : scanners.ts;
     for (const { path } of scanner.scanImports(read(file).replace(/^#!.*/, ""))) {
       if (isBuiltin(path)) continue;
       if (!path.startsWith(".") || !assets.has(relative(root, Bun.resolveSync(path, join(root, dirname(file)))))) {
@@ -150,11 +152,25 @@ test("shipped tool imports resolve inside the package without test helpers or no
   expect(leaks).toEqual([]);
 });
 
+test("shared review prompts and native reviewer bindings name the same five specialists", () => {
+  const prompts: string[] = [];
+  Bun.markdown.render(read("skills/spec/review.md"), {
+    heading: (text, { level }) => {
+      const role = /^Agent \d+: (.+)$/.exec(text)?.[1];
+      if (level === 3 && role) prompts.push(role);
+      return text;
+    },
+  });
+  expect(prompts.sort()).toEqual([...REVIEWERS].sort());
+  expect([...REVIEWERS, "debugger", "deep-research-analyst"].sort()).toEqual([...PERSONAS].sort());
+});
+
 test("canonical agents and support skills retain their names, phases and scope", () => {
   const agents = files("agents/**/*.md");
   const skills = files("skills/**/SKILL.md").filter((file) => !ALIASES.has(file));
-  const reviewers = "adversarial-tester code-quality-reviewer debugger deep-research-analyst integration-architect principal-engineer prior-art-reviewer";
-  expect(agents).toEqual(reviewers.split(" ").map((name) => "agents/" + name + ".md"));
+  const personas = "adversarial-tester code-quality-reviewer debugger deep-research-analyst integration-architect principal-engineer prior-art-reviewer";
+  expect(personas.split(" ")).toEqual([...PERSONAS].sort());
+  expect(agents).toEqual(PERSONAS.map((name) => "agents/" + name + ".md").sort());
   const actual = [...agents, ...skills].map((file) => {
     const { data, body } = frontmatter(file);
     const name = file.startsWith("agents/") ? basename(file, ".md") : basename(dirname(file));
@@ -165,7 +181,7 @@ test("canonical agents and support skills retain their names, phases and scope",
     return name;
   });
   verify("Packaged personas and skills", actual, {
-    [reviewers]: "4b", spec: "4", "explore-waves": "4a 4b 4d", "phase-preflight persona-council": "4d 4b",
+    [personas]: "4b", spec: "4", "explore-waves": "4a 4b 4d", "phase-preflight persona-council": "4d 4b",
     "structural-principles code-quality-review": "4b",
   });
 });

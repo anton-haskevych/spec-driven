@@ -3,7 +3,7 @@ import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { sessionKey } from "../runtime/identity";
-import { verifyTreeState, type ManagedTarget, type ManagedTreeDeps, type ManagedTreeObservation } from "../trees/managed-state";
+import { observeTrees, verifyTreeState, type ManagedTarget, type ManagedTreeDeps, type ManagedTreeObservation } from "../trees/managed-state";
 import { loadProtectedWorkspaces, type Workspace } from "../workspaces/list";
 import { phaseEdges, phaseState } from "./factories";
 import { claimant, claimDocument, otherCodexSource, runtimeSession } from "./runtime-claim-factories";
@@ -32,6 +32,7 @@ function observation(): ManagedTreeObservation {
   const main: Workspace = { path: project, branch: "main", head, detached: false, locked: false, prunable: false, isMain: true };
   const phase = phaseState({ edges: phaseEdges({ pr: "A" }) });
   return {
+    currentPath: project, base: { branch: "main", sha: head, date: "now", fetch: { ok: true, value: undefined } },
     snapshot: { sessions: [runtimeSession(claimant, { cwd: project })], coverage: [complete, absent] },
     startDirs: new Map([[sessionKey(claimant), null]]),
     local: [], remote: [], documents: [], remoteDocuments: [],
@@ -52,9 +53,29 @@ function runner(stdout: string) {
 
 function verify(overrides: Partial<ManagedTreeObservation> = {}) {
   const plan = { ...observation(), ...overrides };
-  const deps: ManagedTreeDeps = { runner: runner(raw()), home: project, own: claimant, sources, read: async () => ({ ok: true, value: plan }) };
-  return verifyTreeState(project, target, plan, deps);
+  const deps: ManagedTreeDeps = {
+    runner: runner(raw()), home: project, own: claimant, sources,
+    verifyWriter: (verifyLease) => verifyLease(), read: async () => ({ ok: true, value: plan }),
+    refreshSessions: async () => ({ ok: true, value: plan }),
+  };
+  return verifyTreeState(project, target, plan, { deps, creating: false });
 }
+
+test("a changed writer cannot start a managed read even while holding the lease", async () => {
+  let reads = 0;
+  const changed = { ok: false, reason: "writer changed" } as const;
+  const result = await observeTrees({
+    runner: runner(raw()), home: project, own: claimant, sources,
+    verifyWriter: () => changed,
+    async refreshSessions() { throw Error("unexpected refresh"); },
+    async read() {
+      reads++;
+      return { ok: true, value: observation() };
+    },
+  }, () => ({ ok: true, value: true }));
+  expect(result).toEqual(changed);
+  expect(reads).toBe(0);
+});
 
 test("strict inventory supports embedded newlines but rejects truncation, repeated paths, bare and unknown records", () => {
   expect(verify().ok).toBeTrue();
@@ -81,6 +102,22 @@ test("unknown, duplicate, absent or unresolved observations cannot free a worksp
   expect(verify({ startDirs: new Map([[sessionKey(claimant), join(project, "missing")]]) }).ok).toBeFalse();
   expect(verify({ remoteDocuments: undefined }).ok).toBeFalse();
   expect(verify({ baseStates: new Map() }).ok).toBeFalse();
+});
+
+test("stale board evidence cannot establish that no work is parked on the selected base", () => {
+  const { base } = observation();
+  for (const change of [
+    { currentPath: target.path }, { base: { ...base, sha: "b".repeat(40) } }, { base: { ...base, branch: "other" } },
+    { base: { ...base, fetch: "local" as const } }, { base: { ...base, fetch: { ok: false as const, reason: "offline" } } },
+  ]) expect(verify(change).ok).toBeFalse();
+});
+
+test("an occupied cwd is decisive even when another session's launch folder is unknown", () => {
+  const { snapshot } = observation();
+  const other = runtimeSession({ source: otherCodexSource, id: claimant.id }, { cwd: join(project, "alias") });
+  const coverage = [complete, { source: otherCodexSource, state: "complete" as const }];
+  expect(verify({ startDirs: new Map(), snapshot: { coverage, sessions: [...snapshot.sessions, other] } }))
+    .toEqual({ ok: false, reason: "session occupies this workspace" });
 });
 
 test("a displaced local document and another machine's namesake still protect the selected PR group", () => {
