@@ -86,7 +86,23 @@ test("a partial skill inventory cannot bootstrap even when fingerprinted after r
   }
 });
 
-test.each(["pickup", "pickup-native", "pickup-state"])("a missing %s module blocks the entire candidate", (name) => {
+const pickupModules = ["pickup", "pickup-native", "pickup-state"];
+
+test.each(pickupModules)("a missing %s module blocks the entire candidate", (name) => {
   rmSync(join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts"));
   expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
+});
+
+test.each(pickupModules)("a same-size edit to %s changes the fingerprint at the same version", (name) => {
+  const file = join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts");
+  const original = readFileSync(file, "utf8");
+  writeFileSync(file, `${original}\n// A\n`);
+  const before = inspectCandidate(tree.root);
+  if (!before.ok) throw new Error(before.reason);
+
+  writeFileSync(file, `${original}\n// B\n`);
+  const after = inspectCandidate(tree.root);
+  if (!after.ok) throw new Error(after.reason);
+  expect(after.value.version).toBe(before.value.version);
+  expect(after.value.revision).not.toBe(before.value.revision);
 });
