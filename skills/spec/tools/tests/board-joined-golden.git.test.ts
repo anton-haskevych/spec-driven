@@ -5,7 +5,10 @@ import { join } from "node:path";
 import { boardCommand, type BoardDeps } from "../commands/board";
 import { listCommand } from "../commands/list";
 import { gitAt } from "../core/git";
-import { phaseDocPath, specDocPath } from "../plan/kinds";
+import { phaseDocPath, prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
+import { RECORD_REF } from "../record/layout";
+import { writeRecord } from "../record/write";
+import { joinedRepo } from "./joined-repo";
 import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
 import { NOW } from "./board-factories";
@@ -24,6 +27,43 @@ import { claimRef } from "../claims/remote-payload";
 const STUB = "> On the board since 2026-11-11. This list is frozen; the board is the source.\n";
 
 interface LaneRow { spec: string; phase?: string; workspace?: string; reasons?: string[] }
+
+describe("legacy views during writer cutover", () => {
+  let fixture: TestRepo;
+  beforeAll(async () => {
+    fixture = joinedRepo("legacy-pr-display-");
+    const port = gitRecordPort(gitAt(fixture.dir, isolatedRunner));
+    if (!port) throw Error("no origin");
+    const written = await writeRecord(port, () => ({ ops: [
+      { op: "update", path: specDocPath("alpha"), patch: { layout: 2 } },
+      { op: "create", path: prDocPath("alpha", "default"), doc: { group: "default", branch: "feat/alpha", state: "not-opened" } },
+    ] }), { validate: validateRecordDoc });
+    expect(written.kind).toBe("landed");
+  });
+  afterAll(() => fixture.cleanup());
+
+  test("a floor keeps observed PR changes out of the shared record before the first managed claim", async () => {
+    const merge = { number: 50, headRefName: "feat/alpha", headRefOid: "abc123", state: "MERGED", mergeCommit: { oid: "fff999" }, mergedAt: "2026-11-12T08:00:00Z", url: "u" };
+    const asyncRunner = cannedGh(isolatedAsyncRunner, [
+      [["gh", "pr", "list", "--state", "open"], { stdout: "[]" }],
+      [["gh", "pr", "list", "--state", "all"], { stdout: JSON.stringify([merge]) }],
+    ]);
+    const deps = { runner: isolatedRunner, asyncRunner, claudeHome: fixture.root, now: NOW, env: {} };
+    const tip = () => fixture.git("--git-dir", fixture.origin, "rev-parse", RECORD_REF);
+    const before = tip();
+    const installations = ["codex", "claude"].map((runtime) => ({
+      source: { runtime, key: "home" }, root: "/" + runtime, revision: "sha256:" + "a".repeat(64),
+    }));
+    const floor = ".git/spec-board/writer-floor.json";
+    fixture.write(floor, JSON.stringify({ schema: 1, contract: 1, installations }));
+    expect(JSON.parse(await boardCommand(fixture.dir, ["--json"], deps)).board.version).toBe(3);
+    expect(await listCommand(fixture.dir, [], deps)).toContain("spec board");
+    expect(tip()).toBe(before);
+    rmSync(join(fixture.dir, floor));
+    await boardCommand(fixture.dir, [], deps);
+    expect(tip()).not.toBe(before);
+  }, 30_000);
+});
 
 describe("the board with a joined spec beside a file spec (real git)", () => {
   let repo: TestRepo;

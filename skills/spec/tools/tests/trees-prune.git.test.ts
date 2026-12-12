@@ -8,6 +8,7 @@ import type { PlaceDeps } from "../trees/place";
 import type { TreesDeps } from "../commands/trees";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { cannedGh } from "./stub-runner";
+import { claimDocument } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";
 
 const recordTreeRoot = (repo: TestRepo, root: string) => repo.write(".git/spec-driven/local.md", `---\nworktrees:\n  root: ${JSON.stringify(root)}\n---\n`);
@@ -92,6 +93,24 @@ describe("trees prune (real git, gh stubbed)", () => {
   test("unreadable sessions keep every tree, and it says why", async () => {
     const output = await treesCommand(repo.dir, ["prune"], { ...deps(merged()), claudeHome: join(repo.root, "no-claude-home") });
     expect(output.split("\n")).toEqual(["trees: nothing to prune", `Open sessions can't be read (no ${join(repo.root, "no-claude-home", "sessions")}), so every tree is kept.`]);
+  });
+
+  test.each(["--apply", "--auto"])("%s keeps the tree and branch when protection appears during preview", async (mode) => {
+    const baseline = deps(merged());
+    const floor = mode === "--apply";
+    const marker = ".git/spec-board/" + (floor ? "writer-floor.json" : "claims/alpha#1.json");
+    const asyncRunner: PlaceDeps["asyncRunner"] = { async run(argv, options) {
+      const result = await baseline.asyncRunner.run(argv, options);
+      if (argv[1] === "merge-base") repo.write(marker, floor ? "{}" : JSON.stringify(claimDocument({ workspace: at("ff") }).record));
+      return result;
+    } };
+    try {
+      const args = floor ? ["prune", mode] : ["prune", mode, "--wait"];
+      const line = await treesCommand(repo.dir, args, { ...baseline, asyncRunner });
+      expect(existsSync(at("ff"))).toBe(true);
+      expect(repo.git("branch", "--list", "feat/ff")).toContain("feat/ff");
+      expect(line).toContain("writer protection");
+    } finally { rmSync(join(repo.dir, marker), { force: true }); }
   });
 
   test("--apply removes the trees and their branches; git itself keeps edited ones", async () => {

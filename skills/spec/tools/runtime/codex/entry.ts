@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { createStoredRuntimeContextCommand } from "../../commands/stored-runtime-context";
 import { isPhaseId, normalizePhaseHint, type ContextRequest } from "../../context/request";
 import type { Env } from "../../core/env";
+import { gitAt, stateDir } from "../../core/git";
 import { readTextIfExists } from "../../core/files";
 import type { Result } from "../../core/result";
 import type { Runner } from "../../core/run";
@@ -19,6 +20,7 @@ import { withPickup } from "./pickup";
 import type { connectPickup } from "./pickup-native";
 import { fullCommit } from "./invocation";
 import { verifyPilotWorkspace } from "../pilot-workspace";
+import { writerFloorRefusal } from "../writer-protection";
 import { resolveIdentity } from "../resolve-identity";
 import type { SessionRef } from "../sessions";
 import { isPilotMode, pilotCommandRefusal, pilotJoinedRefusal, pilotModeRefusal, pilotPackMode, type LocalPilot } from "../workflow-capabilities";
@@ -160,6 +162,8 @@ export interface BoundPilot {
 
 async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<Result<string>> {
   const { request, target, own } = bound;
+  const state = stateDir(gitAt(request.cwd, deps.runner));
+  if (!state.ok) return state;
   const context = createStoredRuntimeContextCommand({
     env: deps.env, binding: own, runner: deps.runner, now: deps.now, workflow: target,
     readers: [{ source: SOURCE, read: async () => bound.native.snapshot }],
@@ -170,9 +174,15 @@ async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<R
   if (bound.argv[0] !== "context") {
     const checked = await context.run(request.cwd, ["resume", target.spec, target.phase]);
     if (!checked.startsWith("<spec-pack ")) return { ok: false, reason: checked || "native context unavailable; entry did not complete" };
+    const refusal = writerFloorRefusal(state.value);
+    if (refusal) return { ok: false, reason: refusal };
   }
   const output = await run(bound.argv, request.cwd, { workflow: target, context, runner: deps.runner });
   if (bound.argv[0] === "context" && !output.startsWith("<spec-pack ")) return { ok: false, reason: output || "native context unavailable; entry did not complete" };
+  if (bound.argv[0] === "context") {
+    const refusal = writerFloorRefusal(state.value);
+    if (refusal) return { ok: false, reason: refusal };
+  }
   const taxonomy = bound.argv[0] === "context" ? [
     "## Taxonomy", readTextIfExists(join(deps.assets.root, "skills/spec/taxonomy.md")) ?? "",
     readTextIfExists(join(request.cwd, ".claude/taxonomy.md")) ?? "No project taxonomy found — use free-form area/domain values.",

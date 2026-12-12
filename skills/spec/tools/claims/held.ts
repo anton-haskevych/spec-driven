@@ -27,16 +27,19 @@ export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates
 }
 
 // A mirrored claim must match the target and holder as well as the legacy Claude identity.
-export function remoteHeldClaims(git: Git, local: readonly HeldClaim[]): HeldClaim[] {
-  if (!git.out(["remote", "get-url", "origin"]).ok) return [];
+export function remoteHeldClaims(git: Git, local: readonly HeldClaim[]): Result<HeldClaim[]> {
+  if (!git.out(["remote", "get-url", "origin"]).ok) return { ok: true, value: [] };
   const fetched = fetchClaims(git);
-  if (!fetched.ok) return [];
+  if (!fetched.ok) return fetched.invalid
+    ? { ok: false, reason: `cannot verify origin claims: ${fetched.reason}` }
+    : { ok: true, value: [] };
   const here = readHolder(git, hostname());
-  return fetched.value.flatMap(({ claim, holder }) => {
+  const value = fetched.value.flatMap<HeldClaim>(({ claim, holder }) => {
     const mirrored = here.host === holder.host && here.user === holder.user && local.some(({ claim: own }) =>
       own.spec === claim.spec && own.phase === claim.phase && sameSession(legacyClaudeRef(own.sessionId), legacyClaudeRef(claim.sessionId)));
     return mirrored ? [] : [{ claim, status: "remote" as const, holder }];
   });
+  return { ok: true, value };
 }
 
 // Origin is the arbiter: a ref naming another session for a phase this machine still has a file for

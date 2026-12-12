@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
 import { placeTree, type PlaceDeps, type Placement } from "../trees/place";
-import { placeDepsFor } from "../trees/place-system";
+import { placeDepsFor, treeWriterRefusal } from "../trees/place-system";
 import { applyPrune, findPrunable } from "../trees/prune";
 import { backgroundPruneArgv, detachedSpawner, recordPruneRun, startBackgroundPrune, type Spawner } from "../trees/prune-background";
 import { renderPruneApplied, renderPruneList, renderPruneSummaryLine } from "../trees/prune-render";
@@ -46,7 +46,7 @@ async function pruneCommand(projectDir: string, args: readonly string[], deps: T
   }
   const report = found.value;
   if (!auto && !args.includes(APPLY_FLAG)) return renderPruneList(report);
-  const outcomes = applyPrune(gitAt(projectDir, deps.runner), report.candidates);
+  const outcomes = applyPrune(gitAt(projectDir, deps.runner), report.candidates, () => treeWriterRefusal(projectDir, deps.runner));
   if (!runDir) return renderPruneApplied(outcomes, report);
   const line = renderPruneSummaryLine(outcomes, report);
   recordPruneRun(runDir.value, line);

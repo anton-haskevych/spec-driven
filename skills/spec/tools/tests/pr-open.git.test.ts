@@ -3,7 +3,8 @@ import { prCommand } from "../commands/pr";
 import { prOpen } from "../commands/pr/open";
 import { gitAt, stateDir } from "../core/git";
 import { specStateFrom } from "../core/spec-state";
-import type { RunResult } from "../core/run";
+import type { RunResult, Runner } from "../core/run";
+import { claimDocument } from "./runtime-claim-factories";
 import { readEvents } from "../pr/babysit/log";
 import { prBody, prTitle } from "../pr/actions/pr-text";
 import { pickGroup } from "../pr/groups";
@@ -81,6 +82,48 @@ describe("pr open", () => {
     expect(create[10]).toEndWith("Spec: docs/specs/billing/");
     const head = tree.git("rev-parse", "--short=7", "HEAD");
     expect(events(tree.dir)).toEqual([{ at: "2026-10-11T04:06:30.000Z", event: "opened", sha: head, detail: `ready · head ${head}` }]);
+  });
+
+  test.each(["fetch", "push"])("a floor appearing during %s blocks the next outward action", async (step) => {
+    const tree = groupTree();
+    const { stub, runner } = gh([noPr(), created()]);
+    const racing: Runner = {
+      run(argv, options) {
+        const result = runner.run(argv, options);
+        if (argv[0] === "git" && argv[1] === step) repo.write(".git/spec-board/writer-floor.json", "{}");
+        return result;
+      },
+    };
+    const line = await open(tree.dir, ["billing", "A"], racing);
+    const remote = repo.git("ls-remote", "origin", "feat/billing-pr-a");
+    if (step === "fetch") expect(remote).toBe("");
+    else {
+      expect(remote).toContain(tree.git("rev-parse", "HEAD"));
+      expect(line).toContain("branch pushed, PR creation stopped");
+    }
+    expect(stub.calls.some((call) => call[2] === "create")).toBe(false);
+    expect(line).toContain("writer protection:");
+    expect(events(tree.dir)).toEqual([]);
+  });
+
+  test("a qualified claim arriving during CI registration keeps the draft unchanged", async () => {
+    const tree = groupTree();
+    const draft = prView({ number: 921, isDraft: true, headRefOid: "1a2b3c4d5e", url: URL });
+    const { stub, runner } = gh([
+      [["gh", "pr", "view"], [{ stdout: JSON.stringify(draft) }]],
+      [["gh", "run", "list"], [{ stdout: "[]" }, { stdout: JSON.stringify([{ databaseId: 3787, status: "queued", conclusion: "" }]) }]],
+      [["gh", "pr", "ready"], [{}]],
+    ]);
+    const clock = fakeClock();
+    const sleep = clock.sleep;
+    clock.sleep = async (ms) => {
+      repo.write(".git/spec-board/claims/billing#1.json", JSON.stringify(claimDocument({ spec: "billing" }).record));
+      await sleep(ms);
+    };
+    const line = await open(tree.dir, ["billing", "A"], runner, clock);
+    expect(stub.calls.some((call) => call[2] === "ready")).toBe(false);
+    expect(line).toContain("writer protection: qualified claims");
+    expect(events(tree.dir)).toEqual([]);
   });
 
   test("--draft opens a draft", async () => {
@@ -172,5 +215,13 @@ describe("pr open on a joined spec (real git)", () => {
     const line = await prOpen(tree.dir, ["alpha", "--draft"], { runner: routeGh(stub, isolatedRunner), clock: fakeClock(), now: () => new Date("2026-11-12T10:00:00Z"), env: {} });
     expect(line).toBe("PR: #33 opened as a draft · https://github.com/acme/app/pull/33");
     expect(onRecord(prDocPath("alpha", "default"))).toEqual({ group: "default", branch: "feat/alpha", state: "draft", number: 33, headRefOid: tree.git("rev-parse", "HEAD") });
+    const before = repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
+    const next = sequencedRunner([[["gh", "pr", "view", "feat/alpha"], [{
+      stdout: JSON.stringify(prView({ number: 33, headRefName: "feat/alpha", state: "OPEN", isDraft: false })),
+    }]]]);
+    repo.write(".git/spec-board/writer-floor.json", "{}");
+    const stopped = await prOpen(tree.dir, ["alpha"], { runner: routeGh(next, isolatedRunner), clock: fakeClock(), now: () => new Date(), env: {} });
+    expect(stopped).toContain("not recorded on the board");
+    expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF)).toBe(before);
   }, 30_000);
 });

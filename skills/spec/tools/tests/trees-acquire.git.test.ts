@@ -10,6 +10,7 @@ describe("addTree (real git)", () => {
   let root: string;
   const name = { branch: "feat/s-pr-b", folder: "s-pr-b" };
   const git = () => gitAt(repo.dir, isolatedRunner);
+  const acquire = (base: string) => addTree(git(), name, root, { base, fetchTimeoutMs: 10_000, beforeAdd: () => undefined });
   const headOf = (dir: string) => isolatedRunner.run(["git", "rev-parse", "HEAD"], { cwd: dir }).stdout.trim();
 
   beforeEach(() => {
@@ -26,7 +27,7 @@ describe("addTree (real git)", () => {
     repo.write("local-only.md", "x");
     repo.commitAll("unpushed local work");
 
-    const added = addTree(git(), name, root, "main", 10_000);
+    const added = acquire("main");
     expect(added).toEqual({ ok: true, value: { kind: "created", path: join(root, "s-pr-b") } });
     expect(headOf(join(root, "s-pr-b"))).toBe(other.git("rev-parse", "HEAD"));
   });
@@ -38,18 +39,18 @@ describe("addTree (real git)", () => {
     other.commitAll("on the spec branch");
     other.git("push", "-q", "origin", "feat/s");
 
-    const added = addTree(git(), name, root, "feat/s", 10_000);
+    const added = acquire("feat/s");
     expect(added).toEqual({ ok: true, value: { kind: "created", path: join(root, "s-pr-b") } });
     expect(headOf(join(root, "s-pr-b"))).toBe(other.git("rev-parse", "HEAD"));
   });
 
   test("a base missing on origin is refused by name", () => {
-    expect(addTree(git(), name, root, "feat/none", 10_000)).toEqual({ ok: false, reason: "no origin/feat/none to branch from" });
+    expect(acquire("feat/none")).toEqual({ ok: false, reason: "no origin/feat/none to branch from" });
   });
 
   test("offline: cuts from the last fetched origin and says so", () => {
     repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
-    const added = addTree(git(), name, root, "main", 10_000);
+    const added = acquire("main");
     expect(added.ok && added.value.kind).toBe("created");
     expect(added.ok && added.value.offline).toStartWith("git fetch failed");
   });
@@ -57,7 +58,7 @@ describe("addTree (real git)", () => {
   test("a local branch without a tree keeps its commits", () => {
     repo.git("branch", "feat/s-pr-b");
     const tip = repo.git("rev-parse", "feat/s-pr-b");
-    expect(addTree(git(), name, root, "main", 10_000)).toEqual({ ok: true, value: { kind: "reused-branch", path: join(root, "s-pr-b") } });
+    expect(acquire("main")).toEqual({ ok: true, value: { kind: "reused-branch", path: join(root, "s-pr-b") } });
     expect(headOf(join(root, "s-pr-b"))).toBe(tip);
   });
 
@@ -68,7 +69,7 @@ describe("addTree (real git)", () => {
     other.commitAll("their work");
     other.git("push", "-q", "origin", "feat/s-pr-b");
 
-    expect(addTree(git(), name, root, "main", 10_000)).toEqual({ ok: true, value: { kind: "took-over", path: join(root, "s-pr-b") } });
+    expect(acquire("main")).toEqual({ ok: true, value: { kind: "took-over", path: join(root, "s-pr-b") } });
     const tree = join(root, "s-pr-b");
     expect(headOf(tree)).toBe(other.git("rev-parse", "HEAD"));
     expect(isolatedRunner.run(["git", "rev-parse", "--abbrev-ref", "@{upstream}"], { cwd: tree }).stdout.trim()).toBe("origin/feat/s-pr-b");
@@ -76,7 +77,7 @@ describe("addTree (real git)", () => {
 
   test("a folder already taken gets a numbered one", () => {
     mkdirSync(join(root, "s-pr-b"), { recursive: true });
-    const added = addTree(git(), name, root, "main", 10_000);
+    const added = acquire("main");
     expect(added.ok && added.value.path).toBe(join(root, "s-pr-b-2"));
   });
 });

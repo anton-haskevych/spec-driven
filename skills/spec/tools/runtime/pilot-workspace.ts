@@ -1,8 +1,9 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
-import { gitAt, gitCommonDir } from "../core/git";
+import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
+import { writerFloorRefusal } from "./writer-protection";
 
 export function verifyPilotWorkspace(cwd: string, legacyProjectDir: string, runner: Runner): Result<string> {
   if (!isAbsolute(cwd) || !isAbsolute(legacyProjectDir)) return { ok: false, reason: "pilot requires absolute initiating cwd and legacy checkout paths" };
@@ -14,6 +15,8 @@ export function verifyPilotWorkspace(cwd: string, legacyProjectDir: string, runn
     if (realpathSync(root.value) !== here) return { ok: false, reason: "pilot initiating cwd must be the exclusive checkout root" };
     const common = gitCommonDir(git);
     if (!common.ok) return common;
+    const refusal = writerFloorRefusal(stateDirIn(common.value));
+    if (refusal) return { ok: false, reason: refusal };
     const legacy = gitCommonDir(gitAt(legacyProjectDir, runner));
     if (!legacy.ok) return legacy;
     if (realpathSync(common.value) === realpathSync(legacy.value)) return { ok: false, reason: "pilot must use a separate Git common directory from the legacy checkout" };

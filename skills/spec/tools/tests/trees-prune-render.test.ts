@@ -1,7 +1,20 @@
 import { describe, expect, test } from "bun:test";
+import { gitAt } from "../core/git";
+import { applyPrune } from "../trees/prune";
 import { renderPruneSummaryLine } from "../trees/prune-render";
+import { strictRunner } from "./stub-runner";
 
 describe("prune summary line", () => {
+  test("a late refusal keeps the removed tree's branch and stops the rest of the batch", () => {
+    const runner = strictRunner([[["git", "worktree", "remove", "/trees/a"], {}]]);
+    const candidates = ["a", "b"].map((name) => ({ path: "/trees/" + name, branch: "feat/" + name, evidence: "in origin/main" }));
+    const outcomes = applyPrune(gitAt("/repo", runner), candidates, () => runner.calls.length ? "writer protection: unavailable" : undefined);
+    expect(runner.calls).toHaveLength(1);
+    expect(renderPruneSummaryLine(outcomes, { candidates, strays: [] })).toBe(
+      "Pruned 1 merged tree (a) · writer protection: unavailable · 1 branch kept (feat/a)",
+    );
+  });
+
   test("names at most ten trees, then counts the rest", () => {
     const outcomes = Array.from({ length: 12 }, (_, index) => ({ path: `/trees/t${index + 1}`, branch: `feat/t${index + 1}` }));
     expect(renderPruneSummaryLine(outcomes, { candidates: [], strays: [] })).toBe("Pruned 12 merged trees (t1, t2, t3, t4, t5, t6, t7, t8, t9, t10 +2 more)");

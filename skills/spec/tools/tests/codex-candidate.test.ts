@@ -77,8 +77,13 @@ test("a root alias reports the actual package and cannot conceal version disagre
   expect(inspectCandidate(alias).ok).toBe(false);
 });
 
+test("the ownership protection helper must ship with the pilot", () => {
+  rmSync(join(tree.root, "skills/spec/tools/runtime/writer-protection.ts"));
+  expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
+});
+
 test("a partial skill inventory cannot bootstrap even when fingerprinted after removal", () => {
-  for (const path of ["codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec-execute/SKILL.md", "skills/spec-review/SKILL.md", "skills/spec/principles.md", "skills/persona-council/references/code.md"]) {
+  for (const path of ["skills/spec/tools/runtime/legacy-writer.ts", "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec-execute/SKILL.md", "skills/spec-review/SKILL.md", "skills/spec/principles.md", "skills/persona-council/references/code.md"]) {
     const file = join(tree.root, path);
     rmSync(file);
     expect(inspectCandidate(tree.root).ok, path).toBe(false);

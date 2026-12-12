@@ -13,6 +13,7 @@ import { heldClaims, remoteHeldClaims, withoutTakenOver } from "../claims/held";
 import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaimInputs } from "./runtime-claim-inputs";
 import { sameSource } from "../runtime/identity";
+import { legacyEffect } from "../runtime/legacy-writer";
 import { hostname } from "node:os";
 import { withLocalWork } from "./local-work";
 import { mainAhead } from "./main-ahead";
@@ -150,8 +151,9 @@ async function readBoardInputs(projectDir: string, request: BoardRequest, runner
   const { git, mainline: { base, states } } = start.value;
   const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner));
   const ownFiles = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states);
-  const remote = request.local ? [] : remoteHeldClaims(git, ownFiles);
-  const local = withoutTakenOver(ownFiles, remote);
+  const remote = request.local ? { ok: true as const, value: [] } : remoteHeldClaims(git, ownFiles);
+  if (!remote.ok) return remote;
+  const local = withoutTakenOver(ownFiles, remote.value);
   const scanned = await scanWorkspaces(git, runners.asyncRunner, base.sha, new Set(local.map((held) => held.claim.workspace)));
   // An unreadable worktree list falls back to the live ones, as claimContext falls back to claimed ones.
   const trees = loadWorkspaces(git);
@@ -159,7 +161,7 @@ async function readBoardInputs(projectDir: string, request: BoardRequest, runner
   return { ok: true, value: {
     ...project,
     sessions,
-    claims: [...remote, ...local],
+    claims: [...remote.value, ...local],
     ...(request.ownSessionId ? { ownSessionId: request.ownSessionId } : {}),
   } };
 }
@@ -175,7 +177,7 @@ async function projectInputs(
   const prs = prLists ? prRows(await prLists, settings.checks.external) : "local";
   const isAncestor = gitAncestry(git);
   const { docs: prDocs, sightings } = observedPrDocs([...states.keys()], plans, prs, isAncestor);
-  if (sync && sightings.length > 0) await sync(git, sightings, isAncestor);
+  if (sync && sightings.length > 0) await legacyEffect(projectDir, runner, () => sync(git, sightings, isAncestor));
   const thisHost = hostname();
   return {
     repo: repoName(commonDir),

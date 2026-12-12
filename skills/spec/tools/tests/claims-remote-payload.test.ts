@@ -13,6 +13,12 @@ describe("claimRef", () => {
 });
 
 describe("remote payload", () => {
+  test("a legacy writer cannot adopt a qualified claim through a matching sessionId", () => {
+    const ref = { source: { runtime: "codex", key: "daemon" }, id: CLAIM.sessionId };
+    for (const marker of [{ schemaVersion: 1, ref }, { schemaVersion: 2 }, { ref }]) {
+      expect(decodeRemotePayload(JSON.stringify({ ...CLAIM, ...marker, holder: HOLDER }))).toBeUndefined();
+    }
+  });
   test("round-trips the claim and its holder", () => {
     expect(decodeRemotePayload(encodeRemotePayload(CLAIM, HOLDER))).toEqual({ claim: CLAIM, holder: HOLDER });
   });
