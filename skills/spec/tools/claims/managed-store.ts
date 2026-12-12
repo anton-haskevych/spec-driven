@@ -214,6 +214,10 @@ export function finishClaim(store: ClaimStore, change: ClaimChange, sha?: string
     if (!held.ok) return held;
     const pending = pendingTakeover(git, pair, head);
     if (!pending.ok || pending.value !== !!pair.local) return { ok: false, reason: "takeover evidence changed" };
+    const latest = git.run(["--no-replace-objects", "rev-parse", "--verify", "HEAD^{commit}"]);
+    if (latest.code !== 0 || latest.stderr || latest.stdout !== head + "\n") {
+      return { ok: false, reason: "reservation HEAD changed or unavailable; preserve the local mirror" };
+    }
   }
   if (!updateLocal(store, change, sha)) return { ok: false, reason: "local claim changed; reconcile before continuing" };
   if ((change.kind === "taken" || change.kind === "recovered") && sha && bytes && head) {

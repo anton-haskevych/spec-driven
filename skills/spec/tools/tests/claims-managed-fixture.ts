@@ -48,6 +48,9 @@ export function claimDeps(dir: string, runner: Runner, mirrored = true, own: Ses
       if (!local.ok) return local;
       const inputs = { ...observations(dir, own), documents: local.value };
       if (!mirrored) return { ok: true, value: inputs };
+      const head = gitAt(dir, runner).out(["rev-parse", "--verify", "HEAD"]);
+      if (!head.ok) return head;
+      inputs.worktrees = inputs.worktrees.map(tree => ({ ...tree, head: head.value }));
       const remote = await readRemoteClaimDocuments(dir, { read: readOriginClaims(runner), legacySource: () => claudeSource });
       return remote.ok ? { ok: true, value: { ...inputs, remoteDocuments: remote.value } } : remote;
     },
