@@ -20,7 +20,7 @@ Use the existing Git common directory and atomic operations. Preserve raw unknow
 
 ## Deliverables
 
-- [ ] Migrate local and remote take, takeover, mirror and compare-release to qualified references with authoritative origin and holder evidence. Test competing machines, changed refs and displaced claims.
+- [x] Migrate local and remote take, takeover, mirror and compare-release to qualified references with authoritative origin and holder evidence. Test competing machines, changed refs and displaced claims. — research/phase-2d/2026-12-11-release-2.83.0.md
 - [ ] Verify compatible installations and the one-time restart. Check current entry, resume, placement and cleanup. Refuse known incompatibility and unsafe rollback. Keep historical reader regressions without requiring obsolete clients to enforce new checks.
-- [ ] Coordinate claim, placement, managed entry and prune. Under the lock, refresh claims, coverage and workspace state before each mutation. Preserve dirty, parked, remote and uncertain work, including automatic prune.
+- [x] Coordinate claim, placement, managed entry and prune. Under the lock, refresh claims, coverage and workspace state before each mutation. Preserve dirty, parked, remote and uncertain work, including automatic prune. — research/phase-2d/2026-12-11-release-2.83.0.md
 - [x] Race both installed hosts for one phase and simulate resume between preview and removal. Require one winner, no wrong release and no lost tree. Leave end-to-end shared execution gated on 2f. — research/phase-2d/2026-12-11-installed-ownership.md
