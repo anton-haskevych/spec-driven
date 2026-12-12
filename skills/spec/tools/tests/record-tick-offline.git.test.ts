@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostname } from "node:os";
 import { legacyClaudeRef } from "../sessions/own";
@@ -6,14 +7,21 @@ import { contextPack } from "../commands/context";
 import { closeCheckReport } from "../commands/close-check";
 import { phaseCommand } from "../commands/phase";
 import { recordCommand, systemRecordDeps } from "../commands/record";
+import { gitAt } from "../core/git";
+import type { Runner } from "../core/run";
+import { phaseDocPath } from "../plan/kinds";
+import { serializeDoc } from "../record/document";
+import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
+import { listOutbox, outboxDir } from "../record/outbox";
+import { gitRecordPort } from "../record/ref";
 import { contextDeps } from "./context-fixture";
 import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
 import { ghPrViewJson } from "./pr-factories";
+import { phaseDoc, task } from "./record-factories";
 import { routeGh, stubRunner } from "./stub-runner";
 
 const NOW = new Date("2026-11-12T10:00:00Z");
-// Each tick is a push and a record write against a local origin: about a second apiece on a loaded Mac.
 const REAL_GIT_MS = 30_000;
 const ENV = { CLAUDE_CODE_SESSION_ID: "s-offline" };
 const BRANCH = "feat/alpha-pr-a";
@@ -93,5 +101,116 @@ describe("ticks made while origin is unreachable (real git)", () => {
     expect(await sync()).toContain(`1 change not shared yet · #1 refused: ${dropped.slice(0, 7)} is no longer on ${BRANCH} (record drop 1)`);
     expect(JSON.parse(close()).verdict).toMatchObject({ kind: "blocked", blocker: { code: "pending-board", thing: expect.stringContaining("#1 is refused") } });
     expect(recordPhase(repo, "2").tasks[2]?.done).toBe(false);
+  }, REAL_GIT_MS);
+});
+
+describe("handoff reads the published plan (real git)", () => {
+  let repo: TestRepo;
+  let reader: WorkingCopy;
+  let open: string;
+  let done: string;
+  const remoteTip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
+  const close = (runner: Runner = isolatedRunner) => {
+    const gh = stubRunner([[["gh", "pr", "view", BRANCH], { code: 1, stderr: `no pull requests found for branch "${BRANCH}"` }]]);
+    return JSON.parse(closeCheckReport(reader.dir, ["alpha", "--json"], routeGh(gh, runner), NOW)).verdict;
+  };
+
+  beforeAll(() => {
+    repo = joinedRepo("spec-handoff-origin-", [phaseDoc({ pr: "A" })]);
+    reader = repo.clone("reader");
+    reader.git("checkout", "-q", "-b", BRANCH);
+    reader.git("push", "-q", "origin", BRANCH);
+    open = remoteTip();
+    const port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
+    if (!port) throw new Error("no origin");
+    const doc = phaseDoc({ pr: "A", tasks: [task({ done: true })] });
+    const commit = port.commit({ kind: "at", sha: open }, [{ path: phaseDocPath("alpha", "1"), text: serializeDoc(doc) }], "complete");
+    if (!commit.ok) throw new Error(commit.reason);
+    expect(port.push(commit.value, { kind: "at", sha: open })).toEqual({ kind: "pushed" });
+    done = commit.value;
+    reader.git("fetch", "-q", "origin", `+${RECORD_REF}:${RECORD_TRACKING_REF}`);
+  });
+  afterAll(() => repo.cleanup());
+
+  test.each([true, false])("only origin decides whether the PR is due, done on origin = %p", (complete) => {
+    const tip = complete ? done : open;
+    repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, tip);
+    reader.git("update-ref", RECORD_TRACKING_REF, complete ? open : done);
+    const before = repo.git("--git-dir", repo.origin, "show-ref");
+    const expected = complete ? { kind: "blocked", blocker: { code: "pr-not-opened" } } : { kind: "unopened", opensAfter: ["1"] };
+    expect(close()).toMatchObject(expected);
+    expect(repo.git("--git-dir", repo.origin, "show-ref")).toBe(before);
+    expect(reader.git("status", "--porcelain")).toBe("");
+  }, REAL_GIT_MS);
+
+  test("a failed record fetch cannot certify a clean checkout, even if branch probes work", () => {
+    reader.git("update-ref", RECORD_TRACKING_REF, open);
+    const failed: Runner = {
+      run: (args, options) => args[1] === "fetch" && args.some((arg) => arg.includes(RECORD_REF))
+        ? { code: 1, stderr: "timed out after 5000 ms", stdout: "" } : isolatedRunner.run(args, options),
+    };
+    expect(close(failed)).toMatchObject({ kind: "blocked", blocker: { code: "unreadable" } });
+  });
+
+  test("a plan changed during branch verification invalidates the earlier PR decision", () => {
+    repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, open);
+    reader.git("update-ref", RECORD_TRACKING_REF, open);
+    const racing: Runner = {
+      run(args, options) {
+        if (args[1] === "fetch" && args.some((arg) => arg.startsWith("+refs/heads/main:"))) {
+          repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, done);
+        }
+        return isolatedRunner.run(args, options);
+      },
+    };
+    expect(close(racing).kind).toBe("blocked");
+    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "pr-not-opened" } });
+  }, REAL_GIT_MS);
+
+  test("a local edit during the final board probe still blocks closing", () => {
+    repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, open);
+    const file = "docs/specs/alpha/CLAUDE.md";
+    const editing: Runner = {
+      run(args, options) {
+        if (args[1] === "ls-remote" && args.includes(RECORD_REF)) reader.write(file, "Uncommitted handoff\n");
+        return isolatedRunner.run(args, options);
+      },
+    };
+    try {
+      expect(close(editing)).toMatchObject({ kind: "blocked", blocker: { code: "dirty-docs" } });
+    } finally {
+      reader.git("restore", "--", file);
+    }
+  }, REAL_GIT_MS);
+
+  test("a failed handoff stays local through close and lands once on explicit retry", async () => {
+    repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, open);
+    const file = join(repo.root, "handoff.md");
+    const note = (text: string) => {
+      writeFileSync(file, text);
+      return phaseCommand(reader.dir, ["note", "alpha", "1", "--file", file], undefined, { runner: isolatedRunner, env: ENV, now: () => NOW });
+    };
+    expect(await note("Earlier note")).toContain("hand-off note on the board");
+    const before = remoteTip();
+    reader.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
+    expect(await note("Resume from here")).toEndWith("1 change not shared yet");
+    reader.git("remote", "set-url", "origin", repo.origin);
+    const dir = outboxDir(join(reader.dir, ".git"));
+    const queued = listOutbox(dir);
+    expect(queued).toHaveLength(1);
+    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "pending-board" } });
+    expect(listOutbox(dir)).toEqual(queued);
+    expect(remoteTip()).toBe(before);
+    expect(recordPhase(repo, "1").handoff?.note).toBe("Earlier note");
+
+    const sync = () => recordCommand(reader.dir, ["sync"], { ...systemRecordDeps(), runner: isolatedRunner, env: ENV, now: () => NOW });
+    expect(await sync()).toContain("sent 1 · nothing queued");
+    const sent = remoteTip();
+    expect(sent).not.toBe(before);
+    expect(recordPhase(repo, "1").handoff).toMatchObject({ by: ENV.CLAUDE_CODE_SESSION_ID, note: "Resume from here" });
+    expect(close()).toMatchObject({ kind: "unopened", opensAfter: ["1"] });
+    expect(await sync()).toContain("nothing queued");
+    expect(remoteTip()).toBe(sent);
+    expect(reader.git("status", "--porcelain")).toBe("");
   }, REAL_GIT_MS);
 });

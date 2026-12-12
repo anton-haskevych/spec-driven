@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { readHolder } from "../claims/remote";
 import { manageClaim } from "../claims/managed";
+import { claimOriginKey } from "../claims/managed-store";
 import { checkPublicationRace, claimDeps, claimPath, holder, preview, releaseOf, take, target } from "./claims-managed-fixture";
 import type { Runner } from "../core/run";
 import { readOriginClaims, readRemoteClaimDocuments } from "../claims/remote-read";
@@ -12,6 +14,7 @@ import { gitRemotePort, type RemotePort } from "../claims/remote-take";
 import { gitAt } from "../core/git";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { remotePortContract } from "./remote-port-contract";
+import { ownershipChecks } from "./managed-ownership-remote";
 
 describe("remote claims on a bare origin", () => {
   let repo: TestRepo;
@@ -105,6 +108,9 @@ describe("remote claims on a bare origin", () => {
 describe("qualified claims on separate clones", () => {
   let repo: TestRepo;
   let desktop: WorkingCopy;
+  let sibling: WorkingCopy;
+  let neighbor: WorkingCopy;
+  let other: string;
   const ref = claimRef("alpha", "1");
   const first = () => claimDeps(repo.dir, isolatedRunner);
   const second = () => ({ ...claimDeps(desktop.dir, isolatedRunner), holder: { ...holder, host: "desktop" } });
@@ -119,9 +125,14 @@ describe("qualified claims on separate clones", () => {
   beforeAll(() => {
     repo = repoWithOrigin("spec-managed-origin-");
     desktop = repo.clone("desktop");
+    sibling = repo.addWorktree("other/worker", "feat/other");
+    neighbor = repo.addWorktree("neighbor", "feat/neighbor");
+    other = join(repo.root, "other", "origin.git");
+    repo.git("init", "-q", "--bare", other);
   });
   afterAll(() => repo.cleanup());
 
+  ownershipChecks(() => ({ dir: repo.dir, desktop: desktop.dir, runner: isolatedRunner, tip, clear }));
   test.each(["resumed owner", "lost coverage", "branch change", "changed holder", "existing lock"])(
     "%s blocks publication under the local claim lock", async (event) => {
       clear();
@@ -168,6 +179,42 @@ describe("qualified claims on separate clones", () => {
     expect((await manageClaim(repo.dir, release, first())).ok).toBe(false);
     expect(readFileSync(file(), "utf8")).toBe(bytes);
     expect(tip()).toBe(previous);
+  });
+
+  test("the same relative URL in linked worktrees only shares a key for the same physical origin", () => {
+    clear();
+    const key = (copy: WorkingCopy) => {
+      const result = claimOriginKey(gitAt(copy.dir, isolatedRunner));
+      if (!result.ok || !result.value) throw Error("missing origin key");
+      return result.value;
+    };
+    repo.git("remote", "set-url", "origin", "../origin.git");
+    expect(sibling.git("ls-remote", "origin", "HEAD")).toBe("");
+    expect(repo.git("ls-remote", "origin", "HEAD")).not.toBe("");
+    expect(key(repo)).toBe(key(neighbor));
+    expect(key(sibling)).not.toBe(key(repo));
+    const expected = key(sibling);
+    symlinkSync(sibling.dir, join(repo.root, "alias"));
+    repo.git("remote", "set-url", "origin", "../alias/../origin.git");
+    expect(key(repo)).toBe(expected);
+  });
+
+  test.each(["path", "file"])("a retargeted %s symlink cannot redirect a pending claim push", async (transport) => {
+    clear();
+    const alias = join(repo.root, "origin alias-" + transport);
+    symlinkSync(repo.origin, alias);
+    repo.git("remote", "set-url", "origin", transport === "file" ? pathToFileURL(alias).href : alias);
+    const runner: Runner = { run(argv, options) {
+      if (argv[1] === "push") {
+        rmSync(alias);
+        symlinkSync(other, alias);
+      }
+      return isolatedRunner.run(argv, options);
+    } };
+    expect((await manageClaim(repo.dir, take, claimDeps(repo.dir, runner))).ok).toBeFalse();
+    expect(repo.git("--git-dir", other, "for-each-ref", "--format=%(objectname)", ref)).toBe("");
+    expect(tip()).not.toBe("");
+    expect(existsSync(file())).toBeFalse();
   });
 
   test("loss of lease after push reports failure, then the exact holder can recover", async () => {

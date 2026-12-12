@@ -112,7 +112,7 @@ Select the matching row for the installed check above.
 | K | Trusted pre/post feedback, invalid edit correction and trust recovery after upgrade |
 | L | Execute an existing spec, update and hand off locally. Verify lessons and the installed revision in a fresh session, Stage A halt and separately confirmed pickup |
 | M | Equal IDs across sources and partial outages |
-| N | Older writer, two competing takes, resume during prune and safe rollback |
+| N | [Compatible installed pair and one-time restart](ledger/decision-compatible-writers.md), two competing takes, displaced release, late resume during prune, incompatible-client refusal by current tools and safe rollback |
 | O | Writes from both hosts, offline recovery and conflict handling |
 | P | Existing file and joined specs handed off both ways, including a failed send |
 | Q | Real terminal, placement, loaded assets and native settings |
@@ -120,3 +120,10 @@ Select the matching row for the installed check above.
 | S | Disconnect, restart, attention, failed control and child cleanup |
 | T | Controlled crew, hold and auto scenarios with cleanup |
 | U | Complete [inventory](workflow-parity.md), drift detection and documented upgrade and recovery paths |
+
+### 2.81.0 · [Current writer protections](research/phase-2d/2026-12-11-writer-checks.md)
+
+- [x] Check matching isolated installations and native ownership competition, takeover, displaced release and rollback.
+- [x] Verify pending close refusal, a clean control and disabled public planning and review.
+
+Require the pre-pr gate on the frozen release commit before publication. This scope leaves activation and the remaining group N worktree checks open.

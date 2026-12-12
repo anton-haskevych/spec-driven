@@ -5,15 +5,13 @@ import { gitAt, type Git } from "../core/git";
 import { defaultBranch, systemRunner, type Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
 import { gatherCloseFacts, type CloseScope } from "../close/gather";
-import { pendingBoardChange } from "../close/board";
+import { readClosePlan } from "../close/plan";
 import { docOwner, splitUncommitted } from "../close/paths";
 import { closeLine, closeSentence } from "../close/sentence";
-import { closeVerdict, type CloseFacts } from "../close/verdict";
-import { readPlans, type PlanSource } from "../plan/read-plans";
+import { closeVerdict, type CloseBlocker, type CloseFacts, type CloseVerdict } from "../close/verdict";
 import { loadSettings } from "../playbook/settings";
 import { ghClient } from "../pr/gh";
 import { specLayout } from "../pr/groups";
-import { recordViewOf } from "../record/read";
 import { laneBranches } from "../trees/prune-rules";
 import { NO_DEFAULT_BRANCH } from "./push";
 
@@ -31,14 +29,17 @@ export function closeCheckReport(projectDir: string, args: readonly string[], ru
   const git = gitAt(projectDir, runner);
   const scope = closeScope(projectDir, request, { git, runner, now });
   if (typeof scope === "string") return `close-check: ${scope}`;
+  if ("code" in scope) return report(request, { kind: "blocked", blocker: scope });
   const facts = gatherCloseFacts({ git, gh: ghClient(projectDir, runner) }, scope);
-  const verdict = closeVerdict(facts);
-  const also = alsoHere(facts);
+  return report(request, closeVerdict(facts), alsoHere(facts));
+}
+
+function report(request: CloseRequest, verdict: CloseVerdict, also?: string): string {
   if (request.json) return JSON.stringify({ verdict, sentence: closeSentence(verdict), ...(also ? { alsoHere: also } : {}) });
   return [...(also ? [also] : []), closeLine(verdict), closeSentence(verdict)].join("\n");
 }
 
-function closeScope(projectDir: string, request: CloseRequest, { git, runner, now }: { git: Git; runner: Runner; now: Date }): CloseScope | string {
+function closeScope(projectDir: string, request: CloseRequest, { git, runner, now }: { git: Git; runner: Runner; now: Date }): CloseScope | CloseBlocker | string {
   const folder = resolveSpec(projectDir, request.spec);
   if (typeof folder === "string") return folder;
   const head = git.out(["symbolic-ref", "-q", "HEAD"]);
@@ -51,12 +52,10 @@ function closeScope(projectDir: string, request: CloseRequest, { git, runner, no
   const top = git.out(["rev-parse", "--show-toplevel"]);
   if (!top.ok) return top.reason;
 
-  let plans: PlanSource;
-  try {
-    plans = readPlans(git, { fetch: false, now });
-  } catch {
-    return "can't read the board plan or pending changes";
-  }
+  const settings = loadSettings(projectDir);
+  const plan = readClosePlan(git, { projectDir, spec: folder.name, fetch: settings.board.record, now });
+  if (!plan.ok) return { code: "unreadable", thing: plan.reason, next: "verify the current plan on origin before closing" };
+  const { plans, readBoard } = plan.value;
   const layout = specLayout(plans.state(folder), plans.joined(folder.name)?.spec.specBranch);
   const lane = laneBranches(new Map([[folder.name, layout]]), plans.prs).get(branch);
   const root = realpathSync(top.value);
@@ -67,8 +66,8 @@ function closeScope(projectDir: string, request: CloseRequest, { git, runner, no
     also: request.also.map((path) => relative(root, resolve(realpathSync(projectDir), path))),
     branch,
     defaultBranch: main,
-    docs: loadSettings(projectDir).docs,
-    readBoard: () => pendingBoardChange(git, folder.name, recordViewOf(plans.record)),
+    docs: settings.docs,
+    readBoard,
     layout,
     ...(lane ? { lane } : {}),
   };

@@ -10,3 +10,7 @@ The [2.79.0 checks](../research/phase-6/2026-12-11-release-2.79.0.md) cover pend
 ## Pick up from here
 
 Finish 2d and 2e before enabling shared execution. Verify the current authoritative board plan and run the installed file and joined handoffs in both directions. Include a failed send and a successful retry. The clean fixture control did not prove publication.
+
+## After the private file handoff trial
+
+A second edit to a published note can conflict when the feature branch lacks the snapshot ancestry from main. Preserve the claim on a failed send. Synchronize verified published documents before another edit. Test joined notes, both directions and interrupted publication on the release that binds them. See [the trial limits](../research/phase-2d/2026-12-11-writer-checks.md).

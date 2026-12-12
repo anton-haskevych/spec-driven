@@ -22,9 +22,9 @@ export type MainLanding<T> =
 type Stop = Exclude<MainLanding<never>, { kind: "landed" }>;
 
 // A scratch index: the session's checkout and index stay untouched.
-export async function landOnMain<T>(git: Git, branch: string, plan: (projectDir: string) => MainEditPlan<T>): Promise<MainLanding<T>> {
+export async function landOnMain<T>(git: Git, branch: string, plan: (projectDir: string) => MainEditPlan<T>, beforePush?: () => string | undefined): Promise<MainLanding<T>> {
   const port = branchPort(git, branch);
-  const landing = await landOnRef<T, Stop>(port, (tip) => planAt(git, tip, plan), { name: branch });
+  const landing = await landOnRef<T, Stop>(port, (tip) => planAt(git, tip, plan), { name: branch, beforePush });
   if (landing.kind === "stopped") return landing.outcome;
   if (landing.kind === "offline") return { kind: "failed", reason: `can't reach origin for ${branch}: ${landing.reason}; nothing written` };
   return landing;

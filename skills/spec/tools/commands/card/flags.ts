@@ -19,7 +19,7 @@ export function cardFlags(args: readonly string[]) {
 export type CardFlags = NonNullable<ReturnType<typeof cardFlags>>;
 
 // The words and where they were heard; without --ref or --at, this session and now.
-export function originOf(flags: CardFlags, deps: Pick<PhaseDeps, "env" | "now">): OriginQuote | string {
+export function originOf(flags: CardFlags, deps: Pick<PhaseDeps, "env" | "now" | "boardSession">): OriginQuote | string {
   const { values } = flags;
   if (!values.quote?.trim() || !values.app?.trim()) return "A card's words come with it: pass --quote \"<their exact words>\" and --app <where they said it>.";
   const defaults = quoteDefaults(deps.env, deps.now());
@@ -28,7 +28,7 @@ export function originOf(flags: CardFlags, deps: Pick<PhaseDeps, "env" | "now">)
     ...(values.person ? { person: values.person } : {}),
     occurredAt: values.at ?? defaults.occurredAt,
     quote: values.quote,
-    ref: values.ref ?? defaults.ref,
+    ref: values.ref ?? (deps.boardSession ? `session ${deps.boardSession.own.id}` : defaults.ref),
     ...(values["ref-url"] ? { refUrl: values["ref-url"] } : {}),
   };
 }

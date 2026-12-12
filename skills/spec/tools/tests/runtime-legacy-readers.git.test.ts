@@ -1,14 +1,26 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, realpathSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { payloadCommit } from "../claims/remote";
+import { claimRef } from "../claims/remote-payload";
 import { gitAt, gitCommonDir } from "../core/git";
+import { META_PATH, RECORD_LAYOUT, RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
+import { gitRecordPort } from "../record/ref";
+import { inspectCandidate } from "../runtime/codex/candidate";
+import { legacyWriterRefusal } from "../runtime/legacy-writer";
 import { verifyPilotWorkspace } from "../runtime/pilot-workspace";
+import type { SessionSnapshot } from "../runtime/sessions";
+import { activateWriter, rollbackWriter, verifyWriter, type WriterTransitionContext } from "../runtime/writer-contract";
+import { sessionDocPath } from "../sessions/session-doc";
+import { withWorkspaceLease } from "../workspaces/coordination";
 import { loadWorkspaces } from "../workspaces/list";
 import { claimStatus, isStale, type ClaimContext } from "./fixtures/runtime-2.51.0/claims/rules";
 import { loadClaims, releaseClaims, takeClaim } from "./fixtures/runtime-2.51.0/claims/store";
 import { findPrunable } from "./fixtures/runtime-2.51.0/trees/prune";
 import { claim } from "./factories";
-import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { phaseDoc, sessionDoc, task } from "./record-factories";
+import { claimant, claimDocument, claudeSource, codexSource, runtimeSession } from "./runtime-claim-factories";
 import { cannedGh } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
@@ -100,5 +112,113 @@ describe("actual 2.51.0 reader compatibility evidence", () => {
     expect(report.value.candidates.map(({ path }) => path)).not.toContain(realpathSync(pilot.dir));
     expect(pilot.git("status", "--porcelain")).toBe("");
     expect(linked.git("rev-parse", "HEAD")).toBe(pilot.git("rev-parse", "HEAD"));
+  });
+});
+
+function publishClaim(repo: TestRepo) {
+  const record = { ...claimDocument().record, holder: { user: "Casey", host: "desktop" } };
+  const commit = payloadCommit(gitAt(repo.dir, isolatedRunner), JSON.stringify(record));
+  if (!commit.ok) throw Error(commit.reason);
+  const ref = claimRef("alpha", "1");
+  repo.git("push", "-q", "origin", commit.value + ":" + ref);
+  return { ref, sha: commit.value };
+}
+
+describe("current writer cutover", () => {
+  let repo: TestRepo;
+  let linked: string;
+  let peer: WorkingCopy;
+  beforeAll(() => {
+    repo = repoWithOrigin("writer-contract-");
+    linked = repo.addWorktree("hidden", "spec-driven/resolve-docs-writer").dir;
+    peer = repo.clone("peer");
+  });
+  afterAll(() => repo.cleanup());
+
+  test("rollback uses the exact origin board while leaving local caches and remote history alone", async () => {
+    const port = gitRecordPort(gitAt(peer.dir, isolatedRunner));
+    if (!port) throw Error("missing board");
+    const legacy = sessionDoc();
+    const actor = { ref: claimant, host: "elsewhere" };
+    const phase = phaseDoc({ tasks: [task({ done: true, doneBySession: actor })] });
+    const base = port.commit({ kind: "absent" }, [
+      { path: META_PATH, text: JSON.stringify({ layout: RECORD_LAYOUT }) },
+      { path: sessionDocPath(legacy.ref), text: JSON.stringify(legacy) },
+      { path: "specs/alpha/phases/1.json", text: JSON.stringify(phase) },
+    ], "legacy registration and passive history");
+    if (!base.ok) throw Error(base.reason);
+    const registration = { path: sessionDocPath(actor.ref), text: JSON.stringify(sessionDoc(actor)) };
+    const next = port.commit({ kind: "at", sha: base.value }, [registration], "qualified session on another machine");
+    if (!next.ok) throw Error(next.reason);
+    peer.git("push", "-q", "origin", base.value + ":" + RECORD_REF);
+    repo.git("fetch", "-q", "origin", RECORD_REF + ":" + RECORD_TRACKING_REF);
+    const result = await writerTransition(async (ctx, snapshot, generation) => {
+      const file = join(repo.dir, ".git/spec-board/writer-floor.json");
+      const bytes = readFileSync(file);
+      const refreshSessions = async () => {
+        peer.git("push", "-q", "origin", next.value + ":" + RECORD_REF);
+        return ctx.refreshSessions();
+      };
+      expect(await rollbackWriter({ ...ctx, refreshSessions }, snapshot, generation)).toMatchObject({ ok: false, reason: expect.stringContaining("changed") });
+      expect(readFileSync(file)).toEqual(bytes);
+      repo.git("fetch", "-q", "--no-write-fetch-head", "origin", next.value);
+      repo.git("replace", next.value, base.value);
+      const before = repo.git("for-each-ref");
+      expect(await rollbackWriter(ctx, snapshot, generation)).toMatchObject({ ok: false, reason: expect.stringContaining("registration") });
+      expect(readFileSync(file)).toEqual(bytes);
+      expect(repo.git("for-each-ref")).toBe(before);
+      expect(peer.git("ls-remote", "--refs", "origin", RECORD_REF)).toBe(next.value + "\t" + RECORD_REF);
+      const end = port.commit({ kind: "at", sha: next.value }, [{ path: registration.path, text: undefined }], "end");
+      if (!end.ok) throw Error(end.reason);
+      peer.git("push", "-q", "origin", end.value + ":" + RECORD_REF);
+      const rolledBack = await rollbackWriter(ctx, snapshot, generation);
+      expect(repo.git("for-each-ref")).toBe(before);
+      expect(peer.git("ls-remote", "--refs", "origin", RECORD_REF)).toBe(end.value + "\t" + RECORD_REF);
+      return rolledBack;
+    });
+    expect(result.ok).toBeTrue();
+  }, 20_000);
+
+  function writerTransition(check: (ctx: WriterTransitionContext, snapshot: SessionSnapshot, generation: string) => ReturnType<typeof rollbackWriter>) {
+    const candidate = inspectCandidate(join(import.meta.dir, "../../../.."));
+    if (!candidate.ok) throw Error(candidate.reason);
+    const projectDir = realpathSync(repo.dir);
+    const sources = [claudeSource, codexSource];
+    const installations = sources.map((source) => ({ source, candidate: candidate.value }));
+    const snapshot: SessionSnapshot = {
+      sessions: [runtimeSession(claimant, { cwd: projectDir })],
+      coverage: sources.map((source) => ({ source, state: "complete" })),
+    };
+    return withWorkspaceLease(projectDir, isolatedRunner, async (verifyLease) => {
+      const refreshSessions = async () => ({ ok: true, value: snapshot } as const);
+      const ctx: WriterTransitionContext = { projectDir, runner: isolatedRunner, own: claimant, verifyLease, installations, inspectCandidate, refreshSessions };
+      const activation = await activateWriter(ctx, snapshot, true);
+      if (!activation.ok) throw Error(activation.reason);
+      return check(ctx, snapshot, activation.value);
+    });
+  }
+
+  test("one floor protects linked checkouts, freezes on origin change and preserves remote-only claims", async () => {
+    const result = await writerTransition(async (ctx, snapshot, generation) => {
+      const { projectDir } = ctx;
+      const file = join(projectDir, ".git/spec-board/writer-floor.json");
+      const bytes = readFileSync(file, "utf8");
+      expect(legacyWriterRefusal(linked, isolatedRunner)).toContain("managed writer");
+      const other = runtimeSession({ ...claimant, source: claudeSource }, { cwd: linked });
+      expect((await rollbackWriter(ctx, { ...snapshot, sessions: [...snapshot.sessions, other] }, generation)).ok).toBeFalse();
+      repo.git("remote", "set-url", "origin", linked);
+      expect(verifyWriter(ctx, generation).ok).toBeFalse();
+      expect((await rollbackWriter(ctx, snapshot, generation)).ok).toBeFalse();
+      repo.git("remote", "set-url", "origin", repo.origin);
+      const { ref, sha } = publishClaim(repo);
+      expect(await rollbackWriter(ctx, snapshot, generation)).toMatchObject({ ok: false, reason: expect.stringContaining("origin claims") });
+      expect(repo.git("ls-remote", "--refs", "origin", ref)).toBe(sha + "\t" + ref);
+      expect(readFileSync(file, "utf8")).toBe(bytes);
+      repo.git("push", "-q", "--force-with-lease=" + ref + ":" + sha, "origin", ":" + ref);
+      other.cwd = repo.root;
+      return rollbackWriter(ctx, { ...snapshot, sessions: [...snapshot.sessions, other] }, generation);
+    });
+    expect(result).toEqual({ ok: true, value: true });
+    expect(legacyWriterRefusal(linked, isolatedRunner)).toBeUndefined();
   });
 });

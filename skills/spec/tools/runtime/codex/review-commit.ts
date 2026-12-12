@@ -7,14 +7,18 @@ import { matchesPersonaPath } from "./personas";
 import { gitAt, type Git } from "../../core/git";
 import type { Result } from "../../core/result";
 import type { Runner } from "../../core/run";
+import { verifiedIndexForRemoval } from "../../trees/uncommitted";
 import { pinCheckout, type Pickup } from "./pickup-state";
 
 export function reviewCheckout(p: Pickup, runner: Runner, reviewedAt?: string): Result<true> {
+  const git = gitAt(p.cwd, runner);
+  if (!verifiedIndexForRemoval(git)) {
+    return { ok: false, reason: "cannot verify review history while Git index flags may hide tracked edits" };
+  }
   if (!p.orientation) {
     if (reviewedAt) return { ok: false, reason: "verify independent review entry before reporting a commit" };
     return pinCheckout(p, runner);
   }
-  const git = gitAt(p.cwd, runner);
   if (!reviewedAt) {
     const current = git.out(["rev-parse", "--verify", "HEAD"]);
     if (!current.ok || current.value !== p.head) return { ok: false, reason: "review HEAD changed. Check the scoped commit with --reviewed-at" };
@@ -38,7 +42,8 @@ function scopedReview(git: Git, stdout: string, pickup: Pickup): boolean {
   const fields = stdout.split("\0");
   if (fields.pop() !== "" || fields.length % 2) return false;
   const prefix = `docs/specs/${pickup.spec}/`;
-  const selected = (role: string, path: string) => matchesPersonaPath(pickup.cwd, pickup.root, role, path);
+  const selected = (role: string, path: string, id: string) =>
+    id !== pickup.outgoing && id !== pickup.successor && matchesPersonaPath(pickup.cwd, pickup.root, role, path);
   let snapshots = 0;
   for (let i = 0; i < fields.length; i += 2) {
     const path = fields[i + 1];

@@ -6,7 +6,7 @@ The [November installed pilot](research/phase-2/2026-11-09-final-combined-accept
 
 PR #63 shipped the [2.71.0 release](research/phase-4/2026-12-11-release-2.71.0.md). See [installed observation and feedback](research/phase-2b/2026-12-11-installed-observation-and-feedback.md) for local 2b and 4c evidence, including the optional version 3 board footer warnings.
 
-The [2.73.0 checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover installed local pickup and source identity. [2.76.0](research/phase-6/2026-12-11-release-2.76.0.md) protects existing cleanup and queued writes. The later [private cycle](research/phase-4b/2026-12-11-installed-local-cycle.md) covers isolated planning and review on a separate build. Keep shared ownership pending until the [entry and rollback checks](research/phase-2d/2026-12-11-cutover-review.md) pass on every supported route.
+The [2.73.0 checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover installed local pickup and source identity. [2.76.0](research/phase-6/2026-12-11-release-2.76.0.md) protects existing cleanup and queued writes. The later [private cycle](research/phase-4b/2026-12-11-installed-local-cycle.md) covers isolated planning and review on a separate build. Use the [compatible writer and restart policy](ledger/decision-compatible-writers.md) for current group N acceptance.
 
 [2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md) tested cooperative ownership with supplied session evidence. [2.79.0](research/phase-6/2026-12-11-release-2.79.0.md) tested cleanup, board answers and close checks. These results leave installed mixed ownership, shared publication and end-to-end review pending.
 
@@ -82,7 +82,7 @@ Claude skill hooks live in the main skill's frontmatter. Claude plugin hooks use
 | Seven agents | 4b | Principal engineer, integration architect, adversarial tester, prior-art reviewer, code-quality reviewer, debugger and deep research analyst with project overrides |
 | Hooks | 4c | Trusted recall, plan changes, patch validation, context budget, spec writes and unsaved-work warning, correct scope and deduplication |
 | Ordinary sessions | Every binding | Claude-only setups work, plain sessions avoid heavy checks and unrelated context |
-| Shared identity and transition | 2c, 2d, 3b | Equal IDs, unavailable sources, older entry and resume paths, rollback, live and unknown work protected |
+| Shared identity and transition | 2c, 2d, 3b | Equal IDs, unavailable sources, one-time restart, compatible entry and resume, rollback, live and unknown work protected |
 | Cross-host handoff | 2f, 4b | Existing specs in both directions, interrupted send, concurrent claims and clean recovery at 2f. Include planning and review at 4b without changing authority |
 | Launch and worker control | 3–3c | Numeric replies, spin-offs, busy refusal, restart, lost replies, owned turn, child cleanup and later user continuation |
 | Release drift | Each PR, consolidated in 6 | Tested host scope, exact executed assets, real results and explicit gaps. Missing native evidence remains pending |

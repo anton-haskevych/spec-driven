@@ -120,6 +120,7 @@ function verify(text: string, date = "2026-12-11") {
   return reviewCheckout(pickup, stubRunner([
     [["git", "rev-parse"], { stdout: commit }],
     [["git", "--no-optional-locks", "status"], {}],
+    [["git", "--no-optional-locks", "ls-files"], { stdout: "H docs/specs/checkout/CLAUDE.md\0" }],
     [["git", "rev-list"], { stdout: commit + " " + head }],
     [["git", "diff"], { stdout: diff }],
     [["git", "cat-file", "blob", id], { stdout: text }],
@@ -134,6 +135,9 @@ test("review receipts preserve missing results without accepting fabricated role
   expect(verify(evidence.replace("2026-12-11", "2026-11-31"), "2026-11-31")).toBe(false);
   expect(verify(evidence.replace("checkout", "other"))).toBe(false);
   expect(verify(evidence.replace("principal-engineer", "debugger"))).toBe(false);
+  for (const rootId of ["author", "reviewer"]) {
+    expect(verify(evidence.replace("| a | sound", `| ${rootId} | sound`))).toBe(false);
+  }
   expect(verify(evidence.replace("principal-engineer", "principal-engineer, principal-engineer"))).toBe(false);
   expect(verify(evidence.replace("No findings from the responding seats.", " "))).toBe(false);
 });
@@ -164,6 +168,21 @@ test.each(["<!-- answer pending -->", "<span> </span>", "<span hidden>pending</s
 
 test("visible answers may contain comparisons and trailing comments", () => {
   expect(valid(reviewFixture({ forks: "- answered | Q | Keep x < 2 <!-- note -->" }))).toBe(true);
+});
+
+test("withdrawn evidence and unchecked verdicts or decisions cannot close a review", () => {
+  const receipt = reviewFixture();
+  expect(valid(receipt.replace(" | sound |", " | ~~sound~~ |"))).toBe(false);
+  expect(valid(receipt.replace("- Specialist", "- [ ] Specialist"))).toBe(false);
+  expect(valid(receipt.replaceAll("\n- Specialist", "\n\n- [ ] Specialist"))).toBe(false);
+  expect(valid(receipt.replace("No findings from the responding seats.", "~~No findings.~~"))).toBe(false);
+  expect(valid(receipt.replace("No findings from the responding seats.", "- [ ] Fix rounding."))).toBe(true);
+  for (const forks of [
+    "- answered | Round or truncate? | ~~Round~~",
+    "- ~~answered | Round or truncate? | Round~~",
+    "- [ ] answered | Round or truncate? | Round",
+    "- answered | Prepay? | Yes\n\n- [ ] answered | Round or truncate? | Round",
+  ]) expect(valid(reviewFixture({ forks }))).toBe(false);
 });
 
 test("partial coverage preserves each failed, missing, timed out and empty outcome without granting credit", () => {

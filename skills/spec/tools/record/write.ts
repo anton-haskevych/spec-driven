@@ -1,5 +1,6 @@
 import { landOnRef, type FileChange, type RefEdit, type Tip } from "../core/land-on-ref";
 import { mergePatch, serializeDoc } from "./document";
+import { boardRefusal, type BoardBinding } from "../sessions/board-writer";
 import { META_PATH, RECORD_LAYOUT } from "./layout";
 import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-writes";
 import type { RecordPort } from "./ref";
@@ -12,7 +13,7 @@ type Stopped = { kind: "unchanged" } | { kind: "refused"; reason: string } | Con
 // `offline` never reaches a caller as is: the outbox turns it into `queued`.
 export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped | { kind: "offline"; reason: string };
 
-export interface WriteOptions {
+export interface WriteOptions extends BoardBinding {
   validate: Validate;
   // Above the usual op limit, for a write that must land whole.
   maxOps?: number;
@@ -25,6 +26,7 @@ const DEFAULT_MESSAGE = "record: write";
 export async function writeRecord(port: RecordPort, plan: RecordPlan, options: WriteOptions): Promise<StoreWrite> {
   const landing = await landOnRef<Record<string, string>, Stopped>(port, (tip) => planEdit(port, tip, plan, options), {
     name: "the board's record",
+    beforePush: () => boardRefusal(options),
     ...(options.pause ? { pause: options.pause } : {}),
   });
   if (landing.kind === "landed") return { kind: "landed", tip: landing.sha, versions: landing.landed };

@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import type { Env } from "../core/env";
 import { isRecord } from "../core/frontmatter";
 import { sessionStateFile, writeAtomically } from "../core/session-state";
-import { claudeSessionRef } from "../sessions/session-doc";
+import { sameSource, sessionKey } from "../runtime/identity";
+import type { SessionRef } from "../runtime/sessions";
+import { CLAUDE_CODE_SOURCE, claudeSessionRef } from "../sessions/session-doc";
 import { planChangedLine, type PlanShape } from "./plan-diff";
 
 export interface PlanMemory {
@@ -26,8 +28,14 @@ interface Stored {
 }
 
 export function planMemoryFor(env: Env, dir = tmpdir()): PlanMemory | undefined {
-  const session = claudeSessionRef(env)?.id;
-  return session ? sessionPlanMemory(session, dir) : undefined;
+  const ref = claudeSessionRef(env);
+  return ref ? planMemoryForSession(ref, dir) : undefined;
+}
+
+export function planMemoryForSession(ref: SessionRef, dir = tmpdir()): PlanMemory {
+  if (sameSource(ref.source, CLAUDE_CODE_SOURCE)) return sessionPlanMemory(ref.id, dir);
+  const key = createHash("sha256").update(sessionKey(ref)).digest("hex");
+  return fileMemory(sessionStateFile("plan.ref", key, { dir }));
 }
 
 // Each change re-reads the file, so the hook's process and a command's don't drop each other's lines.
@@ -36,6 +44,10 @@ export function sessionPlanMemory(sessionId: string, dir = tmpdir()): PlanMemory
   const file = /^[\w-]{1,160}$/.test(sessionId)
     ? sessionStateFile("plan", sessionId, { dir })
     : sessionStateFile("plan.id", createHash("sha256").update(sessionId).digest("hex"), { dir });
+  return fileMemory(file);
+}
+
+function fileMemory(file: string): PlanMemory {
   const change = (edit: (stored: Stored) => Stored) => writeAtomically(file, JSON.stringify(edit(readStored(file))));
   return {
     specs: () => Object.keys(readStored(file).specs),

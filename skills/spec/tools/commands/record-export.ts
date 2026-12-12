@@ -45,7 +45,7 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   if (!unjoin) return `${written}; still on the board`;
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return `${written}; still on the board: this repo has no origin`;
-  const result = await writeRecord(port, unjoinPlan(spec, view), { validate: deps.validate });
+  const result = await writeRecord(port, unjoinPlan(spec, view), { validate: deps.validate, boardSession: deps.boardSession });
   if (result.kind !== "landed" && result.kind !== "unchanged") {
     const current = read("progress.md");
     const banner = current && planBanner(current, plan.spec.joinedAt.slice(0, 10));

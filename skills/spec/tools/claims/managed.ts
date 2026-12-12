@@ -19,6 +19,9 @@ import { takeRefusal } from "./rules";
 
 export type { ClaimRequest, Reservation };
 
+type ClaimTarget = Pick<ClaimRequest, "spec" | "phase" | "action">;
+export type ClaimPreview = Omit<Extract<ClaimRequest, { expected: Reservation }>, "expected">;
+
 export interface ManagedClaimDeps {
   own: SessionRef;
   holder: Holder;
@@ -40,7 +43,7 @@ function validDocument({ claim, record }: ClaimDocument): boolean {
   return decoded.ok && isDeepStrictEqual(decoded.value.claim, claim);
 }
 
-function evidence(inputs: RuntimeBoardInputs, request: ClaimRequest, originKey?: string): Result<Reservation> {
+function evidence(inputs: RuntimeBoardInputs, request: ClaimTarget, originKey?: string): Result<Reservation> {
   const { base, documents, remoteDocuments } = inputs;
   if (!!originKey !== !!remoteDocuments || (originKey && (base.fetch === "local" || !base.fetch.ok))) {
     return { ok: false, reason: "fresh origin and claim evidence required" };
@@ -58,7 +61,7 @@ function evidence(inputs: RuntimeBoardInputs, request: ClaimRequest, originKey?:
   return { ok: true, value: { originKey, local: locals[0], remote: remotes[0] } };
 }
 
-function refusal(inputs: RuntimeBoardInputs, request: ClaimRequest): string | undefined {
+function refusal(inputs: RuntimeBoardInputs, request: ClaimTarget): string | undefined {
   const { spec, phase, action } = request;
   if (action === "release") return;
   const { currentPath, workspaces, baseStates, nodes, joinedActivity } = inputs;
@@ -71,7 +74,7 @@ function refusal(inputs: RuntimeBoardInputs, request: ClaimRequest): string | un
   });
 }
 
-async function observe(dir: string, request: ClaimRequest, deps: ManagedClaimDeps, originKey?: string): Promise<Result<Observation>> {
+async function observe(dir: string, request: ClaimTarget, deps: ManagedClaimDeps, originKey?: string): Promise<Result<Observation>> {
   const locked = deps.verifyLease();
   if (!locked.ok) return locked;
   const read = await deps.read();
@@ -113,25 +116,38 @@ function compatible(first: Observation, last: Observation, change: ClaimChange, 
   return change.kind === "released" && !remote;
 }
 
+async function inspectClaim(dir: string, request: ClaimTarget, deps: ManagedClaimDeps): Promise<Result<Observation>> {
+  const { phase, spec } = request;
+  const validPhase = (isPhaseId(phase) && normalizePhaseHint(phase) === phase) || prClaimGroup(phase) !== undefined;
+  if (!SPEC_NAME.test(spec) || !validPhase || !["take", "takeover", "release"].includes(request.action)) {
+    return { ok: false, reason: "invalid claim operation or target" };
+  }
+  const key = claimOriginKey(gitAt(dir, deps.runner));
+  return key.ok ? observe(dir, request, deps, key.value) : key;
+}
+
+export async function previewClaim(dir: string, request: ClaimPreview, deps: ManagedClaimDeps): Promise<Result<Reservation>> {
+  if (request.action !== "release" && request.action !== "takeover") return { ok: false, reason: "invalid preview action" };
+  const observed = await inspectClaim(dir, request, deps);
+  if (!observed.ok) return observed;
+  const held = deps.verifyLease();
+  if (!held.ok) return held;
+  const { pair, actor } = observed.value;
+  const plan = planClaim(pair, { ...request, expected: pair }, actor);
+  return plan.ok ? { ok: true, value: pair } : plan;
+}
+
 export async function manageClaim(dir: string, request: ClaimRequest, deps: ManagedClaimDeps): Promise<Result<ClaimChange["kind"]>> {
   try {
-    const { phase, spec } = request;
-    const validPhase = (isPhaseId(phase) && normalizePhaseHint(phase) === phase) || prClaimGroup(phase) !== undefined;
-    if (!SPEC_NAME.test(spec) || !validPhase || !["take", "takeover", "release"].includes(request.action)) {
-      return { ok: false, reason: "invalid claim operation or target" };
-    }
-    const git = gitAt(dir, deps.runner);
-    const key = claimOriginKey(git);
-    if (!key.ok) return key;
-    const first = await observe(dir, request, deps, key.value);
+    const first = await inspectClaim(dir, request, deps);
     if (!first.ok) return first;
     const { pair } = first.value;
     const preview = planClaim(pair, request, first.value.actor);
     if (!preview.ok) return preview;
-    const store = openClaimStore(git, request, pair, () => deps.verifyLease());
+    const store = openClaimStore(gitAt(dir, deps.runner), request, pair, () => deps.verifyLease());
     if (!store.ok) return store;
     try {
-      const fresh = await observe(dir, request, deps, key.value);
+      const fresh = await observe(dir, request, deps, pair.originKey);
       if (!fresh.ok) return fresh;
       if (!sameWorkspace(first.value, fresh.value) || !isDeepStrictEqual(pair.remote, fresh.value.pair.remote)) {
         return { ok: false, reason: "claim evidence changed while acquiring the local lock" };
@@ -142,7 +158,7 @@ export async function manageClaim(dir: string, request: ClaimRequest, deps: Mana
       const published = publishClaim(store.value, change);
       if (!published.ok) return published;
       if (published.value !== pair.remote?.sha) {
-        const last = await observe(dir, request, deps, key.value);
+        const last = await observe(dir, request, deps, pair.originKey);
         if (!last.ok || !compatible(fresh.value, last.value, change, published.value)
           || !planClaim(pair, request, last.value.actor).ok) {
           return { ok: false, reason: "claim evidence changed after push; reconcile before continuing" };

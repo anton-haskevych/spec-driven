@@ -1,4 +1,5 @@
 import type { Env } from "../core/env";
+import { boardWriter, type BoardBinding } from "../sessions/board-writer";
 import type { Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import type { SpecFolder } from "../core/spec-folders";
@@ -45,16 +46,17 @@ export interface PhaseWriter {
   note(request: NoteRequest): Written;
 }
 
-export interface PhaseDeps extends Seamed {
+export interface PhaseDeps extends Seamed, BoardBinding {
   runner: Runner;
   env: Env;
   now: () => Date;
   memory?: PlanMemory;
+  memoryDir?: string;
 }
 
 // Chosen once per command: a joined spec writes the record, every other spec its files.
 export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: PlanSource, deps: PhaseDeps, workflow?: LocalPilot): PhaseWriter {
-  const problem = planWriteProblem(projectDir, plans, spec.name);
+  const problem = (deps.boardSession && boardWriter(deps).problem) ?? planWriteProblem(projectDir, plans, spec.name);
   if (problem) return refusingWriter(problem);
   const files = fileWriter(projectDir, spec, deps, workflow);
   const joined = plans.joined(spec.name);

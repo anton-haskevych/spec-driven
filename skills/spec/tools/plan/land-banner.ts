@@ -6,7 +6,8 @@ import { findSpecs } from "../core/spec-folders";
 import { planBanner } from "./banner";
 
 // Lands the banner on progress.md at a freshly fetched default branch; the checkout is never touched.
-export function landBanner(git: Git, branch: string, spec: string, day: string): Promise<MainLanding<true>> {
+export function landBanner(git: Git, branch: string, spec: string, options: string | { day: string; beforePush: () => string | undefined }): Promise<MainLanding<true>> {
+  const { day, beforePush } = typeof options === "string" ? { day: options, beforePush: undefined } : options;
   return landOnMain(git, branch, (projectDir) => {
     const [folder] = findSpecs(projectDir, spec);
     const file = folder ? join(folder.dir, "progress.md") : undefined;
@@ -15,5 +16,5 @@ export function landBanner(git: Git, branch: string, spec: string, day: string):
     const planned = planBanner(progress, day);
     if (planned.kind === "unchanged") return { kind: "unchanged", reason: "the banner is already there" };
     return { kind: "write", file, text: planned.text, message: `[board] ${spec} joined the board`, landed: true };
-  });
+  }, beforePush);
 }

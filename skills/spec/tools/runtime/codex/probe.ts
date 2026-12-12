@@ -3,6 +3,7 @@ import { isRecord } from "../../core/frontmatter";
 import type { AsyncRunner } from "../../core/run";
 import { systemAsyncRunner } from "../../core/run";
 import { parseJson } from "../../core/json";
+import type { Result } from "../../core/result";
 import { type CapabilityOutcome, unverifiedManagedCapabilities } from "../capabilities";
 import type { SessionSnapshot, SourceRef } from "../sessions";
 import { scanLoaded } from "./scan";
@@ -29,17 +30,31 @@ export interface ProbeReport {
   pages: number;
 }
 
+interface LocalDaemon {
+  socketPath: string;
+  cliVersion: string;
+  appServerVersion: string;
+}
+
+export async function localDaemon(runner: AsyncRunner): Promise<Result<LocalDaemon>> {
+  const version = await runner.run(["codex", "app-server", "daemon", "version"], { timeoutMs: 3000 });
+  const daemon = version.code === 0 ? parseJson(version.stdout) : undefined;
+  if (!isRecord(daemon) || daemon.status !== "running" || !localSocket(daemon.socketPath)) {
+    return { ok: false, reason: "configured Codex daemon endpoint unavailable" };
+  }
+  if (!reportedVersion(daemon.cliVersion) || !reportedVersion(daemon.appServerVersion)) {
+    return { ok: false, reason: "invalid Codex CLI or app-server version evidence" };
+  }
+  const { socketPath, cliVersion, appServerVersion } = daemon;
+  return { ok: true, value: { socketPath, cliVersion, appServerVersion } };
+}
+
 export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promise<ProbeReport> {
   const refusal = requestRefusal(request);
   if (refusal) return unavailable(request, refusal.state, refusal.reason);
-  const version = await deps.runner.run(["codex", "app-server", "daemon", "version"], { timeoutMs: 3000 });
-  const daemon = version.code === 0 ? parseJson(version.stdout) : undefined;
-  if (!isRecord(daemon) || daemon.status !== "running" || !localSocket(daemon.socketPath)) {
-    return unavailable(request, "unavailable", "configured Codex daemon endpoint unavailable");
-  }
-  if (!reportedVersion(daemon.cliVersion) || !reportedVersion(daemon.appServerVersion)) {
-    return unavailable(request, "unavailable", "invalid Codex CLI or app-server version evidence");
-  }
+  const configured = await localDaemon(deps.runner);
+  if (!configured.ok) return unavailable(request, "unavailable", configured.reason);
+  const daemon = configured.value;
   const connected = await deps.connect({ url: `ws+unix://${daemon.socketPath}`, timeoutMs: 3000 });
   if (!connected.ok) return unavailable(request, "unavailable", connected.reason);
   try {

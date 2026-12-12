@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { pageCommand, systemPageDeps, type PageDeps } from "../commands/page";
 import { questionCommand } from "../commands/question";
 import { clearPageState, ensurePageServer, mainCheckoutOf, pagePort, PORT_BASE, type Health, type PageState, type ProcessDeps } from "../page/process";
+import { withWorkspaceLease } from "../workspaces/coordination";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
 import { createTree } from "./tree";
@@ -20,6 +21,13 @@ function pageEnvironment(root: string) {
     GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com",
     CLAUDE_CODE_SESSION_ID: "ended",
   };
+}
+
+async function checkBlockedAnswer(dir: string, post: () => Promise<Response>) {
+  expect(await withWorkspaceLease(dir, isolatedRunner, async (verifyLease) => {
+    expect(await (await post()).text()).toContain("workspace lease held");
+    return verifyLease();
+  })).toEqual({ ok: true, value: true });
 }
 
 test("without a live host, only the admitted server can answer", async () => {
@@ -39,19 +47,24 @@ test("without a live host, only the admitted server can answer", async () => {
     const stateDir = join(repo.dir, ".git", "spec-board", "page");
     const path = join(stateDir, "running.json");
     const argv = [process.execPath, join(toolsDir, "spec.ts"), "page", "--serve", "--port", "0"];
-    let before: number | undefined;
+    let started: Promise<string> | undefined;
     const launch = await ensurePageServer({ cwd: repo.dir, version, argv, stateDir }, {
       ...workers,
-      spawner: (cmd) => (child = Bun.spawn([...cmd], { cwd: repo.dir, env })).pid,
+      spawner(cmd) {
+        const server = Bun.spawn([...cmd], { cwd: repo.dir, env, stdout: "pipe" });
+        child = server;
+        started = server.stdout.getReader().read().then(({ value }) => new TextDecoder().decode(value));
+        return server.pid;
+      },
       async health(port) {
-        before = (await post(port)).status;
+        expect((await post(port)).status).toBe(409);
         return workers.health(port);
       },
     });
-    expect(before).toBe(409);
     if (launch.kind !== "started") throw Error(JSON.stringify(launch));
-    const { port, token } = launch.state;
-    for (let i = 0; i < 100 && existsSync(join(stateDir, `starting-${token}.json`)); i++) await Bun.sleep(20);
+    const { port } = launch.state;
+    expect(await started).toContain("page: serving");
+    await checkBlockedAnswer(repo.addWorktree("linked", "feat/lease").dir, () => post(port));
     repo.write(".git/spec-board/writer-floor.json", "{}");
     expect(await (await post(port)).text()).toContain("verified managed writer");
     rmSync(join(stateDir, "..", "writer-floor.json"));

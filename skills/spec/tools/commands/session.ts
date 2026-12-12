@@ -6,7 +6,8 @@ import { validateRecordDoc } from "../plan/kinds";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { writeRecord, type RecordPlan } from "../record/write";
 import { sessionFactsOf, treeFolder } from "../sessions/facts";
-import { claudeSessionRef, sessionDocPath, SESSION_MODES, type SessionMode } from "../sessions/session-doc";
+import { boardWriter } from "../sessions/board-writer";
+import { sessionDocPath, SESSION_MODES, type SessionMode } from "../sessions/session-doc";
 import { canStamp, STAMP_CONFLICT, stampSession, type SessionChange } from "../sessions/stamp";
 import { hostname } from "node:os";
 import { NO_DEFAULT_BRANCH } from "./push";
@@ -36,7 +37,9 @@ function isMode(value: string | undefined): value is SessionMode {
 async function register(projectDir: string, deps: PhaseDeps, change: Required<Pick<SessionChange, "mode" | "spec">> & SessionChange): Promise<string> {
   const git = gitAt(projectDir, deps.runner);
   const tree = treeFolder(git, projectDir);
-  const facts = sessionFactsOf(git, claudeSessionRef(deps.env), tree, hostname());
+  const { ref, problem } = boardWriter(deps);
+  if (problem) return `session: nothing registered. ${problem}`;
+  const facts = sessionFactsOf(git, ref, tree, hostname());
   if (!facts) return "session: nothing registered; this session has no id";
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return `session: nothing registered. ${NO_DEFAULT_BRANCH.replace("nothing pushed", "nothing written")}`;
@@ -49,7 +52,7 @@ async function register(projectDir: string, deps: PhaseDeps, change: Required<Pi
     const ops = stampSession(view, facts, now, change);
     return ops.length ? { ops, message: `record: ${change.mode} session on ${change.spec}` } : { refused: STAMP_CONFLICT };
   };
-  const written = await writeRecord(port, plan, { validate: validateRecordDoc });
+  const written = await writeRecord(port, plan, { validate: validateRecordDoc, boardSession: deps.boardSession });
   if (written.kind === "landed") return `session: ${change.mode} ${change.spec} registered (${facts.ref.id} in ${tree})`;
   if (written.kind === "offline") return `session: nothing registered. Can't reach origin (${written.reason}).`;
   return `session: nothing registered. ${written.kind === "refused" || written.kind === "failed" ? written.reason : written.kind}`;
@@ -57,7 +60,8 @@ async function register(projectDir: string, deps: PhaseDeps, change: Required<Pi
 
 // A finished session leaves nothing behind: its last stamp would keep claiming work the hand-off has saved.
 async function end(projectDir: string, deps: PhaseDeps): Promise<string> {
-  const ref = claudeSessionRef(deps.env);
+  const { ref, problem } = boardWriter(deps);
+  if (problem) return `session: not ended. ${problem}`;
   if (!ref) return "session: nothing to end; this session has no id";
   const git = gitAt(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
@@ -73,7 +77,7 @@ async function end(projectDir: string, deps: PhaseDeps): Promise<string> {
     version = current;
     return { ops: [{ op: "delete", path, ifVersion: current }], message: "record: session ended" };
   };
-  const written = await writeRecord(port, plan, { validate: validateRecordDoc });
+  const written = await writeRecord(port, plan, { validate: validateRecordDoc, boardSession: deps.boardSession });
   if (written.kind === "landed") return `session: ${ref.id} ended; its document is removed`;
   if (written.kind === "unchanged") return `session: ${ref.id} has no document to remove`;
   return `session: ${ref.id} not ended. ${written.kind === "offline" ? `Can't reach origin (${written.reason}).` : written.kind === "refused" || written.kind === "failed" ? written.reason : written.kind}`;

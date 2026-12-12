@@ -7,6 +7,7 @@ import { hookDir } from "../hooks/codex-scope";
 import { createContextFixture } from "./context-fixture";
 import { repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { createTree, type Tree } from "./tree";
+import { checkOwnershipPair } from "./ownership-entry-fixture";
 
 let tree: Tree;
 let legacy: TestRepo;
@@ -48,7 +49,7 @@ function options(mode = "execute"): string[] {
   return ["--request", `${mode} checkout 2`, "--revision", revision, "--legacy-project", legacy.dir];
 }
 
-function fixtureDaemon(threadId = "package-own") {
+function fixtureDaemon(threadId = "package-own", home = homedir()) {
   const methods: string[] = [];
   const socket = join(tree.root, `${threadId}.sock`);
   const server = Bun.serve({ unix: socket,
@@ -57,7 +58,7 @@ function fixtureDaemon(threadId = "package-own") {
       const request = JSON.parse(String(message));
       methods.push(request.method);
       if (request.id === undefined) return;
-      const result = request.method === "initialize" ? { userAgent: "codex/0.177.1", codexHome: join(homedir(), ".codex") }
+      const result = request.method === "initialize" ? { userAgent: "codex/0.177.1", codexHome: join(home, ".codex") }
         : request.method === "thread/loaded/list" ? { data: [threadId], nextCursor: null }
           : { thread: { id: threadId, cwd: realpathSync(pilot.dir), updatedAt: 1794225600, status: { type: "idle" } } };
       ws.send(JSON.stringify({ id: request.id, result }));
@@ -69,8 +70,16 @@ function fixtureDaemon(threadId = "package-own") {
   const daemon = { status: "running", socketPath: socket, cliVersion: "0.177.1", appServerVersion: "0.177.1" };
   writeFileSync(join(bin, "codex"), `#!${process.execPath}\nif (Bun.argv.slice(2).join(' ') !== 'app-server daemon version') process.exit(99);\nconsole.log(${JSON.stringify(JSON.stringify(daemon))});\n`);
   chmodSync(join(bin, "codex"), 0o755);
-  return { methods, env: { PATH: `${bin}:${process.env.PATH}`, CODEX_THREAD_ID: threadId } };
+  return { methods, bin, env: { PATH: `${bin}:${process.env.PATH}`, CODEX_THREAD_ID: threadId } };
 }
+
+test("private ownership entry verifies both packages and compares native claims across processes", async () => {
+  pilot.commitAll("checkout phases");
+  pilot.git("push", "origin", "main");
+  const home = realpathSync(tree.root);
+  const { bin } = fixtureDaemon("namesake", home);
+  await checkOwnershipPair({ home, bin, cwd: realpathSync(pilot.dir), codexRoot: root, revision });
+}, 60_000);
 
 test("actual copied candidate CLI reaches stored context through a disposable read-only daemon fixture", async () => {
   const native = fixtureDaemon();

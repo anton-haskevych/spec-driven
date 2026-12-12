@@ -5,7 +5,7 @@ import { authorName, type Git } from "../core/git";
 import type { SessionRef } from "../runtime/sessions";
 import type { RecordPlan } from "../record/write";
 import { treeWork } from "../workspaces/changes";
-import { claudeSessionRef, writerIdentityProblem } from "./session-doc";
+import { boardRefusal, boardWriter, type BoardBinding } from "./board-writer";
 import { withStamp, type SessionFacts } from "./stamp";
 
 const UNKNOWN_PERSON = "unknown";
@@ -33,12 +33,22 @@ export function treeFolder(git: Git, projectDir: string): string {
 
 // For a command that writes the record directly: its plan carries this session's stamp.
 export function stampedBy(git: Git, env: Env | undefined, projectDir: string, now: Date): (plan: RecordPlan) => RecordPlan {
-  if (!env) return (plan) => plan;
-  const problem = writerIdentityProblem(env);
+  return boardStamp(git, { env }, projectDir, now);
+}
+
+export function boardStamp(git: Git, deps: BoardBinding & { env?: Env }, projectDir: string, now: Date): (plan: RecordPlan) => RecordPlan {
+  const { ref, problem } = boardWriter(deps);
   if (problem) return () => () => ({ refused: problem });
-  const ref = claudeSessionRef(env);
+  if (!ref) return (plan) => plan;
   const facts = once(() => sessionFactsOf(git, ref, treeFolder(git, projectDir), hostname()));
-  return (plan) => withStamp(plan, facts, now);
+  return (plan) => {
+    const stamped = withStamp(plan, facts, now);
+    if (!deps.boardSession) return stamped;
+    return (view) => {
+      const reason = boardRefusal(deps);
+      return reason ? { refused: reason } : stamped(view);
+    };
+  };
 }
 
 export function once<T>(read: () => T): () => T {

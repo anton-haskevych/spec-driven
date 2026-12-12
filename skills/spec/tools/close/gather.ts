@@ -48,12 +48,12 @@ export function gatherCloseFacts({ git, gh }: CloseDeps, scope: CloseScope): Clo
     place,
     docs: scope.docs,
     origin,
+    board: scope.readBoard(),
     uncommitted: uncommittedPaths(git),
     unpushed: unpushed(git, place, excludedRefs(scope, { onOrigin, specBranch: fetchedSpec, pr })),
     ...(pr ? { pr: pr.fact } : {}),
     ...(place !== "main" && scope.docs === "main" ? { pendingDocs: pendingDocs(git, defaultBranch) } : {}),
     ...(place === "lane" ? { lane: laneFact(git, scope, onOrigin, fetchedSpec) } : {}),
-    board: scope.readBoard(),
   };
 }
 
