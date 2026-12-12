@@ -1,6 +1,6 @@
 import type { Git } from "../core/git";
 import { branchOnOrigin, deleteClaim, fetchClaims, pushClaim, remoteClaimOf, type ClaimRead, type Lease, type PushedClaim, type RemoteClaim } from "./remote";
-import type { Holder, PushOutcome, RemotePayload } from "./remote-payload";
+import { sameHolder, type Holder, type PushOutcome, type RemotePayload } from "./remote-payload";
 import type { Claim } from "./store";
 
 export interface RemotePort {
@@ -21,9 +21,7 @@ export type MirrorRelease =
   | { kind: "released"; phases: string[]; takenOver: RemoteClaim[] }
   | { kind: "offline" | "refused"; reason: string };
 
-export function sameHolder(first: Holder, second: Holder): boolean {
-  return first.host === second.host && first.user === second.user;
-}
+export { sameHolder };
 
 const MAX_ATTEMPTS = 3;
 

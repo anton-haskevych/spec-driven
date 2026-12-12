@@ -25,3 +25,7 @@ In the [2.75.0 retry](../research/phase-2d/2026-12-11-native-reentry.md), ordina
 A parked process can still occupy its original checkout while a newer process with the same session ID works elsewhere. Keep the newest row for display. Check each live process before deleting a worktree, including after a slow preview. Failed process discovery cannot establish vacancy.
 
 The [cutover review](../research/phase-2d/2026-12-11-cutover-review.md) identified both cases. On the 2.76.0 implementation, separate disposable Git trials observed removal of a merged worktree and its branch when a newer process masked the parked process, when process discovery failed throughout, and when discovery failed only after preview. The control retained the parked tree when it was the only process. A separate empty checkout was pruned as expected.
+
+## Check local ownership before a remote change
+
+A refused result can still leave the previous holder displaced if the first fresh liveness check follows publication. In disposable tests a resumed owner, lost coverage and a busy local claim lock each required preserving the original remote ref. Hold the local claim lock, refresh both documents and session coverage, then compare the remote ref during the push. Check again before updating the local mirror. On an uncertain outcome preserve evidence for reconciliation. See the [2.78.0 checks](../research/phase-2d/2026-12-11-release-2.78.0.md).

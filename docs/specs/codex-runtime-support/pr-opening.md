@@ -78,6 +78,15 @@ This covers only the protective changes. The full scenarios for groups N, O, I a
 
 This protective release leaves the full group N scenario open.
 
+### 2.78.0 · [Detached cleanup and ownership checks](research/phase-2d/2026-12-11-release-2.78.0.md)
+
+- [x] gate: pre-pr
+- [x] Check versions, frozen dependencies, spec, graph and packaged files.
+- [x] Verify detached job ownership, legacy claims, competing takes, stale owners, changed refs and hidden work.
+- [x] Exercise installed cleanup, writer refusal and the isolated module checks on both packages.
+
+This release covers protective changes and disconnected tests. Group N still requires installed host competition and native enforcement before activation.
+
 ### Later groups
 
 Repeat all four checks above for each new candidate.

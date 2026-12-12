@@ -125,7 +125,7 @@ function branchUpstreams(git: Git): Map<string, string> {
   return new Map(pairs.filter(([branch, upstream]) => branch && upstream).map(([branch, upstream]) => [branch as string, upstream as string]));
 }
 
-function carriesOwnWork(tree: Git, worktree: Workspace, upstreams: ReadonlyMap<string, string>): boolean {
+export function carriesOwnWork(tree: Git, worktree: Workspace, upstreams: ReadonlyMap<string, string> = branchUpstreams(tree)): boolean {
   const { branch } = worktree;
   if (branch && upstreams.get(branch)?.endsWith(`/${branch}`)) return true;
   const reflog = tree.out(["reflog", "show", "--format=%gs", branch ? `refs/heads/${branch}` : "HEAD"]);

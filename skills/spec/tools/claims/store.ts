@@ -4,7 +4,7 @@ import { isRecord, stringField } from "../core/frontmatter";
 import { stateDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { parseJson } from "../core/json";
-import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged, sweepLeftovers } from "./atomic-file";
+import { changeIfUnchanged, readIfPresent, removeIfUnchanged, sweepLeftovers } from "./atomic-file";
 import { isLegacyClaimRecord } from "./document";
 
 export interface Claim {
@@ -48,7 +48,7 @@ export function attemptClaim(dir: string, claim: Claim, isStale: IsStale): { out
   const file = claimFile(dir, claim.spec, claim.phase);
   const text = JSON.stringify(claim);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    if (createExclusive(file, text, crypto.randomUUID())) {
+    if (changeIfUnchanged(file, undefined, text)) {
       return { outcome: { kind: "taken" }, undo: () => removeIfUnchanged(file, text) };
     }
     const existingText = readIfPresent(file);

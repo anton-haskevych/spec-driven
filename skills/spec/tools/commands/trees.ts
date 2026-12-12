@@ -5,7 +5,7 @@ import { placeTree, type PlaceDeps, type Placement } from "../trees/place";
 import { pruneGuard } from "../trees/prune-guard";
 import { placeDepsFor } from "../trees/place-system";
 import { applyPrune, findPrunable } from "../trees/prune";
-import { backgroundPruneArgv, detachedSpawner, recordPruneRun, startBackgroundPrune, type Spawner } from "../trees/prune-background";
+import { backgroundPruneArgv, beginPruneRun, detachedSpawner, pruneRunRefusal, recordPruneRun, startBackgroundPrune, type Spawner } from "../trees/prune-background";
 import { renderPruneApplied, renderPruneList, renderPruneSummaryLine } from "../trees/prune-render";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { defaultClaudeHome } from "../sessions/live";
@@ -40,18 +40,17 @@ async function pruneCommand(projectDir: string, args: readonly string[], deps: T
   const runDir = auto ? stateDir(gitAt(projectDir, deps.runner), "prune") : undefined;
   if (runDir && !runDir.ok) return `trees: ${runDir.reason}`;
   if (runDir && !args.includes(WAIT_FLAG)) return startBackgroundPrune(projectDir, runDir.value, deps.spawner ?? detachedSpawner, backgroundPruneArgv());
+  const run = runDir && beginPruneRun(runDir.value, deps.env.SPEC_PRUNE_TOKEN);
+  if (run && !run.ok) return run.reason;
+  const finish = (line: string) => run ? recordPruneRun(run.value, line) : line;
   const found = await findPrunable(projectDir, deps);
-  if (!found.ok) {
-    if (runDir) recordPruneRun(runDir.value, `trees: ${found.reason}`);
-    return `trees: ${found.reason}`;
-  }
+  if (!found.ok) return finish(`trees: ${found.reason}`);
   const report = found.value;
   if (!auto && !args.includes(APPLY_FLAG)) return renderPruneList(report);
-  const outcomes = applyPrune(gitAt(projectDir, deps.runner), report.candidates, pruneGuard(projectDir, deps));
-  if (!runDir) return renderPruneApplied(outcomes, report);
-  const line = renderPruneSummaryLine(outcomes, report);
-  recordPruneRun(runDir.value, line);
-  return line;
+  const guard = pruneGuard(projectDir, deps);
+  const outcomes = applyPrune(gitAt(projectDir, deps.runner), report.candidates, (candidate, action) =>
+    guard(candidate, action) ?? (run && pruneRunRefusal(run.value)));
+  return run ? finish(renderPruneSummaryLine(outcomes, report)) : renderPruneApplied(outcomes, report);
 }
 
 export function renderPlacement(placed: Result<Placement>): string {
