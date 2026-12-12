@@ -93,6 +93,21 @@ test.each(pickupModules)("a missing %s module blocks the entire candidate", (nam
   expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
 });
 
+test.each(pickupModules)("a symlink to identical bytes in %s blocks the candidate", (name) => {
+  const path = `skills/spec/tools/runtime/codex/${name}.ts`;
+  const file = join(tree.root, path);
+  const original = readFileSync(file);
+  expect(inspectCandidate(tree.root).ok).toBe(true);
+
+  rmSync(file);
+  symlinkSync(join(source, path), file);
+  expect(readFileSync(file)).toEqual(original);
+  expect(inspectCandidate(tree.root)).toMatchObject({
+    ok: false,
+    reason: `candidate asset is linked outside its packaged path: ${path}`,
+  });
+});
+
 test.each(pickupModules)("a same-size edit to %s changes the fingerprint at the same version", (name) => {
   const file = join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts");
   const original = readFileSync(file, "utf8");
