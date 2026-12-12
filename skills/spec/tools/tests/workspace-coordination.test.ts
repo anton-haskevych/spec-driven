@@ -40,7 +40,8 @@ test("a stale generation cannot verify or release a replacement", async () => {
     expect(verifyLease().ok).toBeFalse();
     return { ok: true, value: "stale" };
   });
-  expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("changed") });
+  expect(result.ok).toBeFalse();
+  if (!result.ok) expect(result.reason).toContain("changed");
   expect(readFileSync(lock, "utf8")).toBe("replacement");
 });
 
