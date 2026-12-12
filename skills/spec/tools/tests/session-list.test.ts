@@ -43,6 +43,13 @@ describe("sessionLine", () => {
     expect(sessionLine(doc, NOW, 9)).toBe("Session: execute by Taras on laptop (tree checkout-pr-b), last wrote 12m ago");
   });
 
+  test("a Codex namesake shows its source and short session label alongside the writer", () => {
+    const doc = sessionDoc({ ref: ref("12345678-abc"), lastWriteAt: minutesAgo(5), planVersion: 8 });
+    const codex = sessionDoc({ ...doc, ref: { source: { runtime: "codex", key: "other" }, id: doc.ref.id } });
+    expect(sessionLine(codex, NOW, 9)).toContain("codex/other · session 12345678 · on plan v8, the plan is v9");
+    expect(sessionLine(doc, NOW, 9)).not.toContain("codex");
+  });
+
   test("a review or prep says it can change the plan", () => {
     const doc = sessionDoc({ ref: ref("rev"), mode: "review", lastWriteAt: minutesAgo(12) });
     expect(sessionLine(doc, NOW, 9)).toEndWith("— a review can change this spec's plan");

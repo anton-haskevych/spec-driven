@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-12T01:52:00-08:00
+updated: 2026-12-12T03:45:00-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -20,21 +20,17 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
-[2.85.0](research/phase-2d/2026-12-12-release-2.85.0.md) compares configured installations and protects Claude pickup. Both hosts can [read published status](research/phase-2f/2026-12-11-published-status.md). Shared Codex writes remain disabled.
+[2.86.0](research/phase-2d/2026-12-12-release-2.86.0.md) recovers an existing paired checkout after both plugins change. Older sessions must drain before the one-time restart. Use the [compatible writer decision](ledger/decision-compatible-writers.md). Both hosts can [read published status](research/phase-2f/2026-12-11-published-status.md).
 
-The [joined pickup trials](research/phase-2f/2026-12-12-joined-pickup.md) demonstrated both directions on separate private builds. Test the combined release and the remaining file and recovery cases before activation.
+Nine of eighteen phases are complete. Phase 2d covers ownership and worktrees. Shared Codex writes stay disabled while [2e](in-flight/phase-2e.md) and [2f](in-flight/phase-2f.md) verify board changes and two-way execution. The [installed plan trial](research/phase-2e/2026-12-12-two-host-edits.md), [file handoff](research/phase-2f/2026-12-12-file-pickup.md) and [joined round trip](research/phase-6/2026-12-12-installed-workflows.md) used isolated projects and private builds.
 
-The [compatible writer decision](ledger/decision-compatible-writers.md) supersedes the universal reentry requirement in earlier reports. Verify the installed pair after a one-time restart of older spec sessions. Outdated clients are unsupported. Follow the [2d checklist](phases/phase-2d-ownership.md).
+## Earlier release checks
 
-Read the [2.81.0 verification](research/phase-2d/2026-12-11-writer-checks.md) for the installed ownership race and the remaining worktree checks. Public mixed operation stays disabled.
-
-Read [2.79.0](research/phase-6/2026-12-11-release-2.79.0.md) for current cleanup, page, close and review checks. Eight of eighteen phases are complete. Keep mixed activation off.
-
-See [2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md). Detached cleanup now reserves before launch. The new claim and workspace operations remain disconnected from both public entries.
+[2.85.0](research/phase-2d/2026-12-12-release-2.85.0.md) compared both installations. [2.81.0](research/phase-2d/2026-12-11-writer-checks.md) exercised ownership, [2.79.0](research/phase-6/2026-12-11-release-2.79.0.md) covered cleanup and page changes, and [2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md) reserved detached cleanup before launch.
 
 [2.77.0](research/phase-2d/2026-12-11-release-2.77.0.md) protects parked processes during cleanup. The [cutover review](research/phase-2d/2026-12-11-cutover-review.md) documents historical hazards.
 
-See the [2.76.0 checks](research/phase-6/2026-12-11-release-2.76.0.md) and [phase 2d note](in-flight/phase-2d.md). The earlier controller handoff predates the current assignments and releases. Ordinary Claude Code resume loaded 2.72.0 during the [2.74.0 trial](research/phase-2d/2026-12-11-release-2.74.0.md). Keep mixed ownership and shared Codex writes disabled until group N passes for the supported pair.
+See the [2.76.0 checks](research/phase-6/2026-12-11-release-2.76.0.md) and [ownership history](research/phase-2d/2026-12-12-ownership-history.md). The earlier controller handoff predates the current assignments and releases. Ordinary Claude Code resume loaded 2.72.0 during the [2.74.0 trial](research/phase-2d/2026-12-11-release-2.74.0.md). Group N passed for the tested pair on 2.86.0.
 
 Version 2.76.0 rechecks worktrees during cleanup and preserves unknown or conflicting record edits. A compatible CLI alone does not protect against [older detached processes](research/phase-2d/2026-12-11-native-reentry.md). The partial work in [2e](in-flight/phase-2e.md), [3](in-flight/phase-3.md), [4a](in-flight/phase-4a.md), [4b](in-flight/phase-4b.md) and [6](in-flight/phase-6.md) leaves those phases open. The public Codex entry still refuses planning and review.
 

@@ -30,3 +30,9 @@ Both installed hosts [reported the same published phase table](../research/phase
 ## December 12 · [Installed results](../research/phase-2f/2026-12-12-joined-pickup.md)
 
 Fresh hosts read joined notes both ways. Verify public entry, file plans, concurrent phases and interrupted sends on one candidate.
+
+## File handoff and recovery
+
+[Installed file trials](../research/phase-2f/2026-12-12-file-pickup.md) completed a Claude to Codex to Claude round trip with docs on main. Repeat with docs on the branch, then joined plans. Verify recovery of both transfers after a package replacement. Preserve a separate approval for each publication.
+
+The [installed joined trial](../research/phase-6/2026-12-12-installed-workflows.md) completed the Claude to Codex to Claude round trip on main docs with the resume alias. The canonical observation refusal and the held branch claim remain separate gaps.

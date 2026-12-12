@@ -4,6 +4,7 @@ import type { SessionRef } from "../runtime/sessions";
 import { hostname } from "node:os";
 import { recordViewOf, type RecordRead } from "../record/read";
 import type { RecordView } from "../record/view";
+import { sessionLabel } from "./label";
 import { SESSIONS_FOLDER, readSessionDoc, sameHost, sessionDocPath, type SessionDoc } from "./session-doc";
 
 // A session that wrote less than this long ago is on the spec; older ones are history nobody cleaned up.
@@ -41,7 +42,9 @@ export function isRecent(doc: SessionDoc, now: Date): boolean {
 export function sessionLine(doc: SessionDoc, now: Date, planVersion: number | undefined): string {
   const where = `${doc.who} on ${doc.host} (tree ${doc.tree})`;
   const head = `Session: ${doc.mode} by ${where}, last wrote ${ago(new Date(doc.lastWriteAt), now)} ago`;
+  const { source, id } = doc.ref;
+  const origin = source.runtime === "codex" ? ` · ${source.runtime}/${source.key} · ${sessionLabel(undefined, id)}` : "";
   const behind = doc.planVersion !== undefined && planVersion !== undefined && doc.planVersion < planVersion ? ` · on plan v${doc.planVersion}, the plan is v${planVersion}` : "";
   const changes = PLAN_CHANGERS.has(doc.mode) ? ` — a ${doc.mode} can change this spec's plan` : "";
-  return `${head}${behind}${changes}`;
+  return `${head}${origin}${behind}${changes}`;
 }

@@ -16,7 +16,7 @@
 - [x] Phase 4d — Continue an existing spec in a fresh local session → `phases/phase-4d-local-cycle.md`
 - [x] Phase 2b — Read shared project state without publishing → `phases/phase-2b-shared-coordination.md`
 - [x] Phase 2c — Recognize sessions across both hosts → `phases/phase-2c-session-identity.md`
-- [ ] Phase 2d — Protect claims and worktrees across hosts → `phases/phase-2d-ownership.md`
+- [x] Phase 2d — Protect claims and worktrees across hosts → `phases/phase-2d-ownership.md`
 - [ ] Phase 2e — Write to one shared live board → `phases/phase-2e-board-writes.md`
 - [ ] Phase 2f — Continue a spec in either tool → `phases/phase-2f-cross-runtime-handoff.md`
 - [ ] Phase 4a — Capture ideas and plan in one session → `phases/phase-4a-local-planning.md`
