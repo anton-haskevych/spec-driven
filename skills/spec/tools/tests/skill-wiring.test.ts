@@ -127,6 +127,21 @@ describe("next sessions wiring", () => {
     expect(create).not.toContain("Confirm the user is happy");
   });
 
+  test("prep and execution use bundled Explore Waves with distinct scopes before preflight", () => {
+    const execute = read("execute.md");
+    const recon = execute.slice(execute.indexOf("## 2. Recon"), execute.indexOf("## 3. Preflight"));
+    const prep = read("prep.md").split("## Stage 1")[0] ?? "";
+    const waves = read("../explore-waves/SKILL.md");
+    for (const [step, lens] of [[prep, "spec-prep"], [recon, "phase-exec"]] as const) {
+      expect(step).toContain("spec-driven:explore-waves");
+      expect(step).toContain("(../explore-waves/SKILL.md)");
+      expect(step).toContain(lens);
+      expect(waves).toContain(lens);
+    }
+    expect(prep).toContain("one wave");
+    expect(read("resume.md")).toContain("[execute.md](execute.md)");
+  });
+
   test("execute applies preflight's defaults, stops on its forks and applies the top ready row", () => {
     const execute = read("execute.md");
     expect(execute).toContain("Then its *Defaults applied* and *Forks for you*.");

@@ -141,7 +141,7 @@ Supplementary files inside a folder-shape phase folder (`phases/phase-<N>-<slug>
 
 ### B.5. Hand off to execute mode
 
-Once Stage B context is loaded, read [execute.md](execute.md) and follow it from *Load the principles* (its *Entry* section is for direct `/spec execute` invocations — context is already loaded here). The execution loop owns the chunk from this point: it loads `principles.md`, opens with wave-based phase-seam recon (`explore-waves` `phase-exec` lens if installed, else inline Explore waves) to lock the seam and estimate testing issues, gates on `spec-driven:phase-preflight` (plan reviewed against house idioms and canon, findings applied before decomposition), then `spec-driven:persona-council` mode `code` (the amended plan judged for maintainability, layers, smells, clean architecture and clean code), then TDD per unit, commit per logical change, mini-progress-update per chunk, full `/spec handoff` when the stopping rule fires (chunk count, compaction, or a phase change).
+Once Stage B context is loaded, follow [execute.md](execute.md) from §1. Skip its direct entry steps. For code chunks, execution runs `spec-driven:explore-waves` with the `phase-exec` lens, then `spec-driven:phase-preflight` and `spec-driven:persona-council` in code mode before decomposition. Let execution own these steps, the TDD loop, progress updates and handoff.
 
 ---
 

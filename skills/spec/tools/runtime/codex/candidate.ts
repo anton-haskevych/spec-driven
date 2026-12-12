@@ -18,6 +18,7 @@ const REQUIRED = [
   "skills/spec/tools/runtime/codex/personas.ts", "skills/spec/tools/runtime/codex/review-commit.ts",
   "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec/tools/hooks/codex-scope.ts", "skills/spec/tools/hooks/codex-patch.ts",
   "skills/spec/principles.md", "skills/phase-preflight/SKILL.md", "skills/persona-council/SKILL.md", "skills/persona-council/references/code.md",
+  "skills/explore-waves/SKILL.md", "skills/explore-waves/agents/openai.yaml",
   ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "scripts/version.py",
   "skills/spec/SKILL.md", "skills/spec/native-entry.md", "skills/spec/installed-local-cycle.md", "skills/spec/capabilities.md", "skills/spec/taxonomy.md",
   "skills/spec/execute.md", "skills/spec/resume.md", "skills/spec/update.md", "skills/spec/handoff.md", "skills/spec/status.md",

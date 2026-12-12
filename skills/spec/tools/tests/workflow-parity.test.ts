@@ -165,7 +165,8 @@ test("canonical agents and support skills retain their names, phases and scope",
     return name;
   });
   verify("Packaged personas and skills", actual, {
-    [reviewers]: "4b", spec: "4", "phase-preflight persona-council": "4d 4b", "structural-principles code-quality-review": "4b",
+    [reviewers]: "4b", spec: "4", "explore-waves": "4a 4b 4d", "phase-preflight persona-council": "4d 4b",
+    "structural-principles code-quality-review": "4b",
   });
 });
 
