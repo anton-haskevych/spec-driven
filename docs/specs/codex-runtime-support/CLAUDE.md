@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-11T17:44:05-08:00
+updated: 2026-12-11T19:51:21-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -20,9 +20,13 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
-Start with the [2.76.0 checks](research/phase-6/2026-12-11-release-2.76.0.md) and [phase 2d note](in-flight/phase-2d.md). The earlier controller handoff predates the current assignments and releases. Ordinary Claude Code resume loaded 2.72.0 during the [2.74.0 trial](research/phase-2d/2026-12-11-release-2.74.0.md). Keep mixed ownership and shared Codex writes disabled until native reentry and maintenance are verified.
+[2.77.0](research/phase-2d/2026-12-11-release-2.77.0.md) protects parked processes during cleanup. Read the [cutover review](research/phase-2d/2026-12-11-cutover-review.md) before any change to writer activation.
+
+See the [2.76.0 checks](research/phase-6/2026-12-11-release-2.76.0.md) and [phase 2d note](in-flight/phase-2d.md). The earlier controller handoff predates the current assignments and releases. Ordinary Claude Code resume loaded 2.72.0 during the [2.74.0 trial](research/phase-2d/2026-12-11-release-2.74.0.md). Keep mixed ownership and shared Codex writes disabled until native reentry and maintenance are verified.
 
 Version 2.76.0 rechecks worktrees during cleanup and preserves unknown or conflicting record edits. A compatible CLI alone does not protect against [older detached processes](research/phase-2d/2026-12-11-native-reentry.md). The partial work in [2e](in-flight/phase-2e.md), [3](in-flight/phase-3.md), [4a](in-flight/phase-4a.md), [4b](in-flight/phase-4b.md) and [6](in-flight/phase-6.md) leaves those phases open. The public Codex entry still refuses planning and review.
+
+The later [private installed cycle](research/phase-4b/2026-12-11-installed-local-cycle.md) reached confirmed local pickup from a new idea. Public planning, review and shared Codex writes remain disabled. Check the [loaded hook paths](in-flight/phase-6.md) in a fresh session.
 
 The [2.73.0 release checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover independent local pickup and session identity. Recheck [progress](progress.md) before assigning work.
 

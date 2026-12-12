@@ -11,10 +11,7 @@ import { GH_TIMEOUT_MS } from "../pr/gh-lists";
 import { specLayout } from "../pr/groups";
 import { parseJson } from "../core/json";
 import { originTip, pinDefault } from "../publish/snapshot";
-import { loadLiveSessions, type LiveSession } from "../sessions/live";
-import { ownSessionId } from "../sessions/own";
-import { psProcStarts } from "../sessions/proc-starts";
-import { procStartDirs } from "../sessions/procfs";
+import type { LiveSession } from "../sessions/live";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { ownerOf } from "../workspaces/owner";
 import { treeOccupant } from "./find";
@@ -22,6 +19,7 @@ import type { PlaceDeps } from "./place";
 import { PLACE_FETCH_TIMEOUT_MS } from "./place";
 import { laneTreeFacts } from "./lane-facts";
 import { recordedTreeRoot } from "./local-settings";
+import { pruneSessions } from "./prune-guard";
 import { laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
 import { strayFolders } from "./strays";
 
@@ -53,7 +51,7 @@ export async function findPrunable(projectDir: string, deps: PruneDeps): Promise
   if (!base.ok || !base.value) return { ok: false, reason: `no origin/${branch} ref` };
 
   const merged = mergedHeads(projectDir, deps.asyncRunner);
-  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), procStartDirs());
+  const sessions = pruneSessions(deps);
   const facts = await treeFacts(git, worktrees.value, base.value, projectDir, { sessions, deps });
   const lanes = await laneMap(git, branch);
   const withLanes = facts.map((tree) => withLaneFacts(git, tree, lanes, branch));
@@ -99,7 +97,7 @@ async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: str
   const root = placementRoot(git, deps.home);
   const upstreams = branchUpstreams(git);
   const claims = heldClaims(git, sessions, new Map());
-  const view = { sessions, claims, worktreePaths: paths, ownSessionId: ownSessionId(deps.env) };
+  const view = { sessions, claims, worktreePaths: paths };
   // A closed claim's phase is still pending in that tree; placement would hand it to the next session.
   const pending = new Map(claims.filter(({ status }) => status === "closed").map(({ claim }) => [claim.workspace, `pending ${claim.spec} ${claim.phase}`]));
   return eligible.map((worktree, index) => {

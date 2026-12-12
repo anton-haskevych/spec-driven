@@ -1,12 +1,16 @@
 import { gitAt, type Git } from "../core/git";
 import { legacyWriterRefusal } from "../runtime/legacy-writer";
-import { loadLiveSessions } from "../sessions/live";
-import { psProcStarts } from "../sessions/proc-starts";
+import { loadSessionProcesses } from "../sessions/live";
+import { verifySessionProcesses } from "../sessions/proc-starts";
 import { procStartDirs } from "../sessions/procfs";
 import { canonicalPath } from "../workspaces/list";
 import { treeOccupant } from "./find";
 import type { PlaceDeps } from "./place";
 import type { PruneCandidate } from "./prune-rules";
+
+export function pruneSessions(deps: Pick<PlaceDeps, "runner" | "claudeHome">) {
+  return loadSessionProcesses(deps.claudeHome, verifySessionProcesses(deps.runner), procStartDirs());
+}
 
 function unchangedTree(git: Git, candidate: PruneCandidate): boolean {
   const listed = git.run(["--no-optional-locks", "worktree", "list", "--porcelain", "-z"]);
@@ -30,7 +34,8 @@ export function pruneGuard(projectDir: string, deps: Pick<PlaceDeps, "runner" | 
   const git = gitAt(projectDir, deps.runner);
   return (candidate: PruneCandidate, action: "remove" | "delete-branch"): string | undefined => {
     try {
-      const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), procStartDirs());
+      const sessions = pruneSessions(deps);
+      if (!sessions.ok) return `prune stopped: sessions can't be read (${sessions.reason})`;
       const busy = treeOccupant(candidate.path, { sessions, claims: [], worktreePaths: [candidate.path] });
       if (busy) return "prune stopped: " + busy;
       const refusal = legacyWriterRefusal(projectDir, deps.runner, (claim) =>

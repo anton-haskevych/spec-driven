@@ -69,6 +69,15 @@ This covers the protective changes and deterministic tests. The installed featur
 
 This covers only the protective changes. The full scenarios for groups N, O, I and J remain open.
 
+### 2.77.0 · [Process checks during cleanup](research/phase-2d/2026-12-11-release-2.77.0.md)
+
+- [x] gate: pre-pr
+- [x] Check version agreement, frozen dependencies, specification, graph and packaged files.
+- [x] Verify parked processes, same-ID sessions, failed inspection, the idle control and existing Claude behavior.
+- [x] Exercise both installed copies, Claude maintenance refusal and the disabled Codex modes.
+
+This protective release leaves the full group N scenario open.
+
 ### Later groups
 
 Repeat all four checks above for each new candidate.
