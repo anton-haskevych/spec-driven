@@ -16,6 +16,7 @@ import { claimOriginKey, finishClaim, openClaimStore, publishClaim } from "./man
 import { prClaimGroup } from "./pr-claim";
 import type { Holder } from "./remote-payload";
 import { takeRefusal } from "./rules";
+import { pendingTakeover } from "./takeover-recovery";
 
 export type { ClaimRequest, Reservation };
 
@@ -35,6 +36,7 @@ interface Observation {
   pair: Reservation;
   actor: TakeContext;
   head: string;
+  pending: boolean;
 }
 
 function validDocument({ claim, record }: ClaimDocument): boolean {
@@ -96,7 +98,9 @@ async function observe(dir: string, request: ClaimTarget, deps: ManagedClaimDeps
   const reason = refusal(inputs, request);
   if (reason) return { ok: false, reason };
   const actor = { own, holder, workspace, snapshot, branch: tree.branch, now: deps.now() };
-  return { ok: true, value: structuredClone({ pair: pair.value, actor, head: tree.head }) };
+  const pending = pendingTakeover(gitAt(dir, deps.runner), pair.value, tree.head);
+  if (!pending.ok) return pending;
+  return { ok: true, value: structuredClone({ pair: pair.value, actor, head: tree.head, pending: pending.value }) };
 }
 
 function sameWorkspace(first: Observation, last: Observation): boolean {
@@ -116,7 +120,7 @@ function compatible(first: Observation, last: Observation, change: ClaimChange, 
   return change.kind === "released" && !remote;
 }
 
-async function inspectClaim(dir: string, request: ClaimTarget, deps: ManagedClaimDeps): Promise<Result<Observation>> {
+export async function inspectClaim(dir: string, request: ClaimTarget, deps: ManagedClaimDeps): Promise<Result<Observation>> {
   const { phase, spec } = request;
   const validPhase = (isPhaseId(phase) && normalizePhaseHint(phase) === phase) || prClaimGroup(phase) !== undefined;
   if (!SPEC_NAME.test(spec) || !validPhase || !["take", "takeover", "release"].includes(request.action)) {
@@ -133,29 +137,35 @@ export async function previewClaim(dir: string, request: ClaimPreview, deps: Man
   const held = deps.verifyLease();
   if (!held.ok) return held;
   const { pair, actor } = observed.value;
-  const plan = planClaim(pair, { ...request, expected: pair }, actor);
+  const plan = planClaim(pair, { ...request, expected: pair }, actor, observed.value.pending);
   return plan.ok ? { ok: true, value: pair } : plan;
 }
 
-export async function manageClaim(dir: string, request: ClaimRequest, deps: ManagedClaimDeps): Promise<Result<ClaimChange["kind"]>> {
+export async function manageClaim(
+  dir: string, request: ClaimRequest, deps: ManagedClaimDeps, beforeRelease?: (mirror: string) => Result<true>,
+): Promise<Result<ClaimChange["kind"]>> {
   try {
     const first = await inspectClaim(dir, request, deps);
     if (!first.ok) return first;
     const { pair } = first.value;
-    const preview = planClaim(pair, request, first.value.actor);
+    const preview = planClaim(pair, request, first.value.actor, first.value.pending);
     if (!preview.ok) return preview;
-    const store = openClaimStore(gitAt(dir, deps.runner), request, pair, () => deps.verifyLease());
+    const store = openClaimStore(gitAt(dir, deps.runner), request, pair, () => deps.verifyLease(), first.value.head);
     if (!store.ok) return store;
     try {
       const fresh = await observe(dir, request, deps, pair.originKey);
       if (!fresh.ok) return fresh;
-      if (!sameWorkspace(first.value, fresh.value) || !isDeepStrictEqual(pair.remote, fresh.value.pair.remote)) {
+      if (!sameWorkspace(first.value, fresh.value) || first.value.pending !== fresh.value.pending
+        || !isDeepStrictEqual(pair.remote, fresh.value.pair.remote)) {
         return { ok: false, reason: "claim evidence changed while acquiring the local lock" };
       }
-      const plan = planClaim(pair, request, fresh.value.actor);
+      const plan = planClaim(pair, request, fresh.value.actor, fresh.value.pending);
       if (!plan.ok) return plan;
       const change = plan.value;
-      const published = publishClaim(store.value, change);
+      if (beforeRelease && (change.kind !== "released" || !pair.remote || !pair.local)) {
+        return { ok: false, reason: "handoff requires a mirrored release" };
+      }
+      const published = publishClaim(store.value, change, beforeRelease);
       if (!published.ok) return published;
       if (published.value !== pair.remote?.sha) {
         const last = await observe(dir, request, deps, pair.originKey);

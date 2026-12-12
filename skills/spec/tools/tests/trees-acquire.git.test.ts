@@ -3,14 +3,17 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
+import { RECORD_REF } from "../record/layout";
 import { sessionKey } from "../runtime/identity";
 import { addTree } from "../trees/acquire";
-import { managedPlace, managedPrune } from "../trees/managed-effects";
+import { managedPlace, managedPrune, verifyManagedReuse } from "../trees/managed-effects";
 import type { ManagedTarget } from "../trees/managed-state";
 import { withWorkspaceLease } from "../workspaces/coordination";
+import { freshWorkspaceChecks } from "./fresh-workspace-checks";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
-import { afterClaimListing, branchChange, managedFixture, managedTreeDeps, type ChangeObservation } from "./managed-tree-fixture";
-import { claimDocument, claimant, otherCodexSource, runtimeSession } from "./runtime-claim-factories";
+import { managedPathChecks } from "./managed-path-checks";
+import { afterClaimListing, branchChange, lateChange, managedFixture, managedTreeDeps, type ChangeObservation } from "./managed-tree-fixture";
+import { claimant, otherCodexSource, runtimeSession } from "./runtime-claim-factories";
 
 describe("addTree (real git)", () => {
   let repo: TestRepo;
@@ -107,15 +110,70 @@ describe("managed placement and cleanup", () => {
   afterAll(() => snapshot.cleanup());
 
   const deps = (change?: ChangeObservation, runner = isolatedRunner) => managedTreeDeps(project, repo.root, runner, change);
-
+  freshWorkspaceChecks(() => ({ project, target, deps: deps() }));
+  managedPathChecks(() => ({ repo, project, target, deps: deps() }));
   const prune = (inputs = deps()) => managedPrune(project, { ...target, evidence: "in origin/main" }, inputs);
+  const reuse = (recordHead: string | null, inputs = deps()) => withWorkspaceLease(project, inputs.runner,
+    (verifyLease) => verifyManagedReuse(project, { ...target, recordHead }, inputs, verifyLease));
 
   function preserved() {
     expect(existsSync(target.path)).toBeTrue();
     expect(repo.git("branch", "--list", branch)).toContain(branch);
   }
 
-  test("the same exclusive lease covers placement, removal and branch deletion from both checkouts", async () => {
+  test("reuse under the caller's lease returns the second verified observation and pins the record alongside claims", async () => {
+    const recordHead = repo.git("rev-parse", "HEAD");
+    repo.git("push", "-q", "origin", "HEAD:" + RECORD_REF, branch);
+    const listings: string[][] = [];
+    const runner: Runner = { run(argv, options) {
+      if (argv.includes("ls-remote")) listings.push([...argv]);
+      return isolatedRunner.run(argv, options);
+    } };
+    const result = await reuse(recordHead, deps(({ base }, read) => ({ base: { ...base, date: String(read) } }), runner));
+    expect(result.ok && result.value.base.date).toBe("2");
+    expect(listings.at(-1)).toEqual(expect.arrayContaining([RECORD_REF, "refs/spec-claims/*", "refs/heads/" + branch, "HEAD"]));
+    preserved();
+  });
+
+  test("reuse distinguishes a verified absent record from an omitted or malformed pin", async () => {
+    expect((await reuse(null)).ok).toBeTrue();
+    expect((await reuse(target.head)).ok).toBeFalse();
+    expect(await reuse("")).toEqual({ ok: false, reason: "invalid record head" });
+    const request = { ...target, recordHead: null };
+    Reflect.deleteProperty(request, "recordHead");
+    const missing = await withWorkspaceLease(project, isolatedRunner, (lease) => verifyManagedReuse(project, request, deps(), lease));
+    expect(missing).toEqual({ ok: false, reason: "invalid record head" });
+    preserved();
+  });
+
+  test.each(["appears", "moves", "vanishes"])("reuse refuses a record that %s during refresh", async (event) => {
+    const pin = event === "appears" ? null : repo.git("rev-parse", "HEAD");
+    if (pin) repo.git("push", "-q", "origin", "HEAD:" + RECORD_REF);
+    const changed = deps((_, read) => {
+      if (read === 2) repo.git("push", "-q", "origin", (event === "vanishes" ? "" : branch) + ":" + RECORD_REF);
+      return {};
+    });
+    expect(await reuse(pin, changed)).toMatchObject({ ok: false, reason: expect.stringContaining("record") });
+    preserved();
+  });
+
+  test.each(["refs/spec-claims/alpha/1", "refs/heads/" + branch])("a late %s still blocks reuse with a matching record", async (ref) => {
+    repo.git("push", "-q", "origin", "HEAD:" + RECORD_REF);
+    const changed = deps((_, read) => {
+      if (read === 2) repo.git("push", "-q", "origin", "HEAD:" + ref);
+      return {};
+    });
+    expect((await reuse(repo.git("rev-parse", "HEAD"), changed)).ok).toBeFalse();
+    preserved();
+  });
+
+  test.each(["writer-floor.json", "workspace.lock"])("reuse refuses a replaced %s after the remote check", async (file) => {
+    const runner = afterClaimListing(isolatedRunner, () => repo.write(".git/spec-board/" + file, "replacement"));
+    expect((await reuse(null, deps(undefined, runner))).ok).toBeFalse();
+    preserved();
+  });
+
+  test("a current writer shares one exclusive lease for placement and cleanup across checkouts", async () => {
     const occupied = await withWorkspaceLease(linked.dir, isolatedRunner, async () => {
       expect((await managedPlace(project, { ...target, action: "reuse" }, deps())).ok).toBeFalse();
       return prune();
@@ -123,10 +181,13 @@ describe("managed placement and cleanup", () => {
     expect(occupied.ok).toBeFalse();
     preserved();
     expect(await managedPlace(project, { ...target, action: "reuse" }, deps())).toEqual({ ok: true, value: target.path });
+    const unknown = deps(() => ({ startDirs: new Map() }));
+    expect(await prune(unknown)).toMatchObject({ ok: false, reason: "session start directory unknown" });
+    preserved();
     expect(await prune()).toEqual({ ok: true, value: { path: target.path, branch } });
     expect(repo.git("branch", "--list", branch)).toBe("");
     expect(existsSync(target.path)).toBeFalse();
-    expect(await managedPlace(project, { ...target, action: "create" }, deps())).toEqual({ ok: true, value: target.path });
+    expect(await managedPlace(project, { ...target, action: "create" }, unknown)).toEqual({ ok: true, value: target.path });
     expect(linked.git("rev-parse", "HEAD")).toEqual(target.head);
   });
 
@@ -177,20 +238,18 @@ describe("managed placement and cleanup", () => {
     expect(repo.git("rev-parse", "refs/heads/" + branch)).toBe(target.head);
   });
 
-  test.each(["dirty", "floor", "lease", "origin", "claim"])("late %s invalidates cleanup", async (event) => {
-    const result = await prune(deps(() => {
-      if (event === "dirty") linked.write("untracked", "keep");
-      if (event === "floor") repo.write(".git/spec-board/writer-floor.json", "{}");
-      if (event === "lease") repo.write(".git/spec-board/workspace.lock", "replacement");
-      if (event === "origin") repo.git("push", "--force", "-q", "origin", "main");
-      if (event === "claim") {
-        const local = claimDocument({ workspace: target.path });
-        repo.write(".git/spec-board/claims/alpha#1.json", JSON.stringify(local.record));
-      }
-      return {};
-    }));
-    expect(result.ok).toBeFalse();
+  test.each(["dirty", "lease", "origin", "claim"])("late %s invalidates cleanup", async (event) => {
+    expect((await prune(deps(lateChange(repo, target, linked, event)))).ok).toBeFalse();
     preserved();
+  });
+
+  test.each([1, 2])("a writer changed after origin check %i cannot remove a tree or delete a branch", async (step) => {
+    const runner = afterClaimListing(isolatedRunner, (n) => { if (n === step) repo.write(".git/spec-board/writer-floor.json", "{}"); });
+    const result = await prune(deps(undefined, runner));
+    if (step === 1) expect(result).toEqual({ ok: false, reason: "writer changed" });
+    else expect(result).toMatchObject({ ok: true, value: { protected: true, branchKept: "writer changed" } });
+    expect(existsSync(target.path)).toBe(step === 1);
+    expect(repo.git("rev-parse", "refs/heads/" + branch)).toBe(target.head);
   });
 
   test("stale lease generation during the placement read prevents creation", async () => {

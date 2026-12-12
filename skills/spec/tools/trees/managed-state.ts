@@ -1,25 +1,27 @@
-import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import type { BaseRef } from "../board/inputs";
 import type { StoredSessionClaim } from "../claims/document";
 import { readClaimDocuments } from "../claims/read-documents";
 import type { StoredRuntimeClaimPlan } from "../claims/read-stored-runtime";
 import { prClaimGroup } from "../claims/pr-claim";
 import { claimsDir } from "../claims/store";
-import { gitAt, stateDir } from "../core/git";
+import { gitAt } from "../core/git";
 import { openPark } from "../core/park";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { DEFAULT_PR_GROUP, prBranch } from "../plan/docs/pr-doc";
 import { sameSession, sessionKey, sourceKey } from "../runtime/identity";
 import type { ClaudeSource, SessionRef, SourceRef } from "../runtime/sessions";
-import { writerFloorRefusal } from "../runtime/writer-protection";
 import type { VerifyLease } from "../workspaces/coordination";
 import { loadProtectedWorkspaces, type Workspace } from "../workspaces/list";
 import { specOfBranch } from "./naming";
 
 export interface ManagedTreeObservation extends StoredRuntimeClaimPlan {
-  // Keyed by sessionKey. Null means verified absent. Missing evidence is unsafe.
+  currentPath: string;
+  base: BaseRef;
+  // A null value proves absence. A missing sessionKey means unknown.
   startDirs: ReadonlyMap<string, string | null>;
 }
 
@@ -29,7 +31,9 @@ export interface ManagedTreeDeps {
   own: SessionRef;
   sources: readonly SourceRef[];
   legacySource?: ClaudeSource;
+  verifyWriter(verifyLease: VerifyLease): Result<true>;
   read(): Promise<Result<ManagedTreeObservation>>;
+  refreshSessions(): Promise<Result<Pick<ManagedTreeObservation, "snapshot" | "startDirs">>>;
 }
 
 export interface ManagedTarget {
@@ -51,25 +55,32 @@ function verifiedCoverage(plan: ManagedTreeObservation, deps: ManagedTreeDeps): 
 }
 
 function directory(path: string): string {
-  if (!isAbsolute(path)) throw Error("relative directory");
-  return realpathSync(path);
+  if (!isAbsolute(path) || !statSync(path).isDirectory()) throw Error("invalid directory");
+  return realpathSync.native(path);
 }
 
 function inside(path: string, tree: string): boolean {
   return path === tree || path.startsWith(tree + sep);
 }
 
-function sessionRefusal(projectDir: string, target: ManagedTarget, plan: ManagedTreeObservation, deps: ManagedTreeDeps): string | undefined {
+interface TreeCheck {
+  deps: ManagedTreeDeps;
+  creating: boolean;
+}
+
+function sessionRefusal(projectDir: string, target: ManagedTarget, plan: ManagedTreeObservation, { deps, creating }: TreeCheck): string | undefined {
   if (!verifiedCoverage(plan, deps)) return "incomplete workspace session coverage";
   let observed = false;
+  let missingStart = false;
   for (const { ref, cwd } of plan.snapshot.sessions) {
     const current = directory(cwd);
     if (sameSession(ref, deps.own)) observed = current === directory(projectDir);
     const start = plan.startDirs.get(sessionKey(ref));
-    if (start === undefined) return "session start directory unknown";
-    if (inside(current, target.path) || (start !== null && inside(directory(start), target.path))) return "session occupies this workspace";
+    if (start === undefined) missingStart = true;
+    if (inside(current, target.path) || (start != null && inside(directory(start), target.path))) return "session occupies this workspace";
   }
   if (!observed) return "initiating workspace session changed";
+  if (missingStart && (!creating || lstatSync(target.path, { throwIfNoEntry: false }))) return "session start directory unknown";
 }
 
 function holdsBranch(claim: StoredSessionClaim, branch: string, plan: StoredRuntimeClaimPlan): boolean {
@@ -78,6 +89,17 @@ function holdsBranch(claim: StoredSessionClaim, branch: string, plan: StoredRunt
   const group = prClaimGroup(claim.phase) ?? phase?.edges.pr;
   if (!phase && !group) return specOfBranch(branch) === claim.spec;
   return prBranch(claim.spec, group ?? DEFAULT_PR_GROUP) === branch;
+}
+
+export async function refreshTreeSessions(
+  projectDir: string, target: ManagedTarget, plan: ManagedTreeObservation, check: TreeCheck,
+): Promise<Result<ManagedTreeObservation>> {
+  const refusal = sessionRefusal(projectDir, target, plan, check);
+  if (refusal) return { ok: false, reason: refusal };
+  const current = await check.deps.refreshSessions();
+  if (!current.ok) return current;
+  const { snapshot, startDirs } = current.value;
+  return { ok: true, value: { ...plan, snapshot, startDirs } };
 }
 
 function claimRefusal(target: ManagedTarget, plan: ManagedTreeObservation): string | undefined {
@@ -96,16 +118,17 @@ function claimRefusal(target: ManagedTarget, plan: ManagedTreeObservation): stri
 }
 
 export function verifyTreeState(
-  projectDir: string, target: ManagedTarget, plan: ManagedTreeObservation, deps: ManagedTreeDeps,
+  projectDir: string, target: ManagedTarget, plan: ManagedTreeObservation, check: TreeCheck,
 ): Result<Workspace[]> {
+  const { deps } = check;
   const git = gitAt(projectDir, deps.runner);
   try {
-    const refusal = sessionRefusal(projectDir, target, plan, deps) ?? claimRefusal(target, plan);
+    const { base } = plan;
+    if (plan.currentPath !== directory(projectDir) || base.fetch === "local" || !base.fetch.ok
+      || base.branch !== target.base.branch || base.sha !== target.base.head)
+      return { ok: false, reason: "fresh workspace and base evidence required" };
+    const refusal = sessionRefusal(projectDir, target, plan, check) ?? claimRefusal(target, plan);
     if (refusal) return { ok: false, reason: refusal };
-    const dir = stateDir(git);
-    if (!dir.ok) return dir;
-    const protection = writerFloorRefusal(dir.value);
-    if (protection) return { ok: false, reason: protection };
     const path = claimsDir(git);
     if (!path.ok) return path;
     const folder = lstatSync(path.value, { throwIfNoEntry: false });
@@ -130,6 +153,8 @@ export async function observeTrees(deps: ManagedTreeDeps, verifyLease: VerifyLea
   const held = verifyLease();
   if (!held.ok) return held;
   try {
+    const writer = deps.verifyWriter(verifyLease);
+    if (!writer.ok) return writer;
     const result = await deps.read();
     const current = verifyLease();
     return current.ok ? result : current;

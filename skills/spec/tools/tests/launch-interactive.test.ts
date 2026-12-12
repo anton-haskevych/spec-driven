@@ -185,6 +185,12 @@ test("an ungrouped case variant makes a spec-branch launch ambiguous", () => {
   expect(interactiveTarget(request(), evidence({ published, checkout: published })).ok).toBeFalse();
 });
 
+test("two PR groups cannot share the selected branch through case folding", () => {
+  const phases = [phaseState({ id: "2a", edges: phaseEdges({ pr: "B" }) }), phaseState({ id: "3", edges: phaseEdges({ pr: "b" }) })];
+  const published = specLayout({ spec: { name: "checkout", dir: "/docs/specs/checkout" }, hasProgress: true, phases });
+  expect(interactiveTarget(request(), evidence({ published })).ok).toBeFalse();
+});
+
 test("newly busy or incompletely observed workspaces stop even after a successful placement", () => {
   const other: RuntimeSession = { ref: { source: claude, id: "other" }, cwd: cwd + "/project", status: "busy",
     changedFrom: "startedAt", changedAt: "now", observedAt: "now" };

@@ -67,12 +67,12 @@ export function writerSessionRefusal(git: Git, transition: Transition): string |
     || new Set(sessions.map((s) => sessionKey(s.ref))).size !== sessions.length) return "complete writer coverage required";
   const workspaces = loadProtectedWorkspaces(git);
   if (!workspaces.ok) return workspaces.reason;
-  const current = realpathSync(projectDir);
+  const current = realpathSync.native(projectDir);
   if (!workspaces.value.some((tree) => tree.path === current)) return "initiating checkout unavailable";
   let observed = false;
   for (const { ref, cwd } of sessions) {
     if (!isAbsolute(cwd)) return "unknown session directory";
-    const path = realpathSync(cwd);
+    const path = realpathSync.native(cwd);
     if (sameSession(ref, own)) observed = path === current;
     else if (rollback && workspaces.value.some((tree) => path === tree.path || path.startsWith(tree.path + sep))) {
       return "drain project sessions before rollback";

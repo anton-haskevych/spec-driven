@@ -127,3 +127,10 @@ Select the matching row for the installed check above.
 - [x] Verify pending close refusal, a clean control and disabled public planning and review.
 
 Require the pre-pr gate on the frozen release commit before publication. This scope leaves activation and the remaining group N worktree checks open.
+
+### 2.83.0 · [Ownership and workspace checks](research/phase-2d/2026-12-11-release-2.83.0.md)
+
+- [x] Verify both installed readers, matching package bytes, restart confirmation and mismatched revision refusal.
+- [x] Exercise concurrent take, displaced release, fresh placement and reuse, late resume during removal and rollback.
+
+Require the pre-pr gate on the frozen commit. Keep public mixed operation disabled.

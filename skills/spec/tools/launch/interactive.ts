@@ -51,8 +51,7 @@ export interface InteractiveTarget {
   installation: Installation;
 }
 
-export function interactiveTarget(request: InteractiveRequest, evidence: LaunchEvidence): Result<InteractiveTarget> {
-  const { args, commit, cwd } = request;
+export function interactivePhase(args: readonly string[]): Result<Pick<InteractiveTarget, "mode" | "spec" | "phase">> {
   const [mode] = args;
   if ((mode !== "execute" && mode !== "resume") || args.length !== 3) {
     return { ok: false, reason: "interactive planning requires execute or resume with an explicit spec and phase" };
@@ -61,6 +60,14 @@ export function interactiveTarget(request: InteractiveRequest, evidence: LaunchE
   if (!parsed.ok) return parsed;
   const { spec, target: phase } = parsed.value;
   if (!phase) return { ok: false, reason: "missing launch phase" };
+  return { ok: true, value: { mode, spec, phase } };
+}
+
+export function interactiveTarget(request: InteractiveRequest, evidence: LaunchEvidence): Result<InteractiveTarget> {
+  const { args, commit, cwd } = request;
+  const parsed = interactivePhase(args);
+  if (!parsed.ok) return parsed;
+  const { mode, spec, phase } = parsed.value;
   const { installation, published, checkout, placement } = evidence;
   if (!matchesInstallation(request, installation)) return { ok: false, reason: "launch source, skill or release mismatch" };
   const group = openGroup(published, spec, phase);
@@ -85,7 +92,7 @@ function sameLane(published: GroupLayout, local: GroupLayout): boolean {
   return local.base.kind === "spec-branch" && published.base.branch === local.base.branch;
 }
 
-function matchesInstallation(request: InteractiveRequest, installed: Installation): boolean {
+export function matchesInstallation(request: InteractiveRequest, installed: Installation): boolean {
   return sameSource(request.source, installed.source) && !!request.source.key.trim() && request.source.key.trim() === request.source.key
     && checkoutPath(installed.root) && installed.root === request.root && installed.skill === join(installed.root, "skills/spec/SKILL.md")
     && !!installed.version.trim() && /^sha256:[a-f0-9]{64}$/.test(request.revision) && installed.revision === request.revision;
@@ -98,10 +105,11 @@ function openGroup(layout: SpecLayout, spec: string, id: string): string | undef
   if (!phase || phase.done || !phase.code || layout.ungrouped.some((p) => samePhase(p.id, id))) return;
   const name = phase.edges.pr ?? DEFAULT_PR_GROUP;
   if (!isPrGroup(name) || !layout.groups.get(name)?.phases.includes(phase)) return;
+  if ([...layout.groups.keys()].some((other) => other !== name && prBranch(spec, other) === prBranch(spec, name))) return;
   return name;
 }
 
-function checkoutRefusal(request: InteractiveRequest, evidence: LaunchEvidence): string | undefined {
+export function checkoutRefusal(request: InteractiveRequest, evidence: LaunchEvidence): string | undefined {
   const { placement, worktrees, snapshot } = evidence;
   if (placement.kind === "busy") return "assigned checkout is busy";
   if (placement.kind !== "found") return "verify setup and placement in the existing checkout first";

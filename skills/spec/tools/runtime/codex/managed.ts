@@ -15,7 +15,7 @@ import { LOCAL_CODEX } from "../../hooks/codex-scope";
 import { defaultClaudeHome, type StartDirs } from "../../sessions/live";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { procStartDirs } from "../../sessions/procfs";
-import { managedClaude } from "../claude/managed";
+import { managedClaude, type ClaudeObservation } from "../claude/managed";
 import { claudeSnapshot } from "../claude/sessions";
 import { sameSession } from "../identity";
 import { readSessionSnapshot, type SessionReader } from "../read-sessions";
@@ -41,11 +41,21 @@ interface Project {
   origin: string;
 }
 
+export interface NativeWorkspace {
+  snapshot: SessionSnapshot;
+  startDirs: ReadonlyMap<string, string>;
+  claudeProcesses: ClaudeObservation["processes"];
+}
+
 interface ManagedReaders {
   own: SessionRef;
   holder: Holder;
+  initial: SessionSnapshot;
+  initialClaudeProcesses: ClaudeObservation["processes"];
+  common: string;
+  refreshWorkspace(): Promise<Result<NativeWorkspace>>;
   refreshSessions(): Promise<Result<SessionSnapshot>>;
-  read(): Promise<Result<RuntimeBoardInputs & { startDirs: ReadonlyMap<string, string> }>>;
+  read(): Promise<Result<RuntimeBoardInputs & NativeWorkspace>>;
 }
 
 const sources = [LOCAL_CODEX, CLAUDE_CODE_SOURCE];
@@ -91,6 +101,7 @@ function verifyInitiator(snapshot: SessionSnapshot, project: Project, own: Sessi
 function claudeReader(deps: ManagedReaderDeps, own: SessionRef) {
   const source = CLAUDE_CODE_SOURCE;
   const startDirs = new Map<string, string>();
+  const claudeProcesses = new Map<string, { pid: number; procStart: string }>();
   const reader: SessionReader = { source, async read(at) {
     const verified = managedClaude(deps, own.source.runtime === "claude");
     if (!verified.ok) return claudeSnapshot(source, verified, at);
@@ -99,9 +110,10 @@ function claudeReader(deps: ManagedReaderDeps, own: SessionRef) {
       return claudeSnapshot(source, { ok: false, reason: "initiating session changed" }, at);
     }
     for (const [ref, dir] of verified.value.startDirs) startDirs.set(ref, dir);
+    for (const [ref, proc] of verified.value.processes) claudeProcesses.set(ref, proc);
     return verified.value.reader.read(at);
   } };
-  return { reader, startDirs };
+  return { reader, startDirs, claudeProcesses };
 }
 
 async function readBoard(project: Project, own: SessionRef, daemon: SessionReader, deps: ManagedReaderDeps) {
@@ -110,7 +122,7 @@ async function readBoard(project: Project, own: SessionRef, daemon: SessionReade
     const { runner, asyncRunner } = deps;
     const current = projectAt(cwd, deps);
     if (!current.ok || !isDeepStrictEqual(current.value, project)) return changedProject();
-    const { reader, startDirs } = claudeReader(deps, own);
+    const { reader, startDirs, claudeProcesses } = claudeReader(deps, own);
     const board = await loadRuntimeBoardInputs(cwd, { local: false }, {
       runner, asyncRunner, legacySource: CLAUDE_CODE_SOURCE, readers: [daemon, reader],
       remote: { holder, legacySource: () => CLAUDE_CODE_SOURCE, read: readOriginClaims(runner) },
@@ -120,20 +132,21 @@ async function readBoard(project: Project, own: SessionRef, daemon: SessionReade
     if (!checked.ok) return checked;
     const latest = projectAt(cwd, deps);
     if (!latest.ok || !isDeepStrictEqual(latest.value, project) || board.value.currentPath !== cwd) return changedProject();
-    return { ok: true, value: { ...board.value, startDirs } } as const;
+    return { ok: true, value: { ...board.value, startDirs, claudeProcesses } } as const;
   } catch {
     return { ok: false, reason: "cannot refresh managed claim evidence" } as const;
   }
 }
 
-async function refreshSessions(project: Project, own: SessionRef, daemon: SessionReader, deps: ManagedReaderDeps): Promise<Result<SessionSnapshot>> {
-  const { reader } = claudeReader(deps, own);
+async function refreshWorkspace(project: Project, own: SessionRef, daemon: SessionReader, deps: ManagedReaderDeps): Promise<Result<NativeWorkspace>> {
+  const { reader, startDirs, claudeProcesses } = claudeReader(deps, own);
   const snapshot = await readSessionSnapshot([daemon, reader], new Date().toISOString());
   if (!snapshot.ok) return snapshot;
   const checked = verifyInitiator(snapshot.value, project, own);
   if (!checked.ok) return checked;
   const latest = projectAt(project.cwd, deps);
-  return latest.ok && isDeepStrictEqual(latest.value, project) ? snapshot : changedProject();
+  if (!latest.ok || !isDeepStrictEqual(latest.value, project)) return changedProject();
+  return { ok: true, value: { snapshot: snapshot.value, startDirs, claudeProcesses } };
 }
 
 function changedProject() {
@@ -157,10 +170,16 @@ export async function managedReaders(cwd: string, runtime: RuntimeId, deps: Mana
     if (!initial.ok) return initial;
     const verified = verifyInitiator(initial.value, project.value, own.value);
     if (!verified.ok) return verified;
+    const refresh = () => refreshWorkspace(project.value, own.value, daemon, deps);
     return { ok: true, value: {
-      own: own.value, holder: project.value.holder,
+      own: own.value, holder: project.value.holder, initial: initial.value,
+      common: project.value.common, initialClaudeProcesses: claude.value.processes,
       read: () => readBoard(project.value, own.value, daemon, deps),
-      refreshSessions: () => refreshSessions(project.value, own.value, daemon, deps),
+      refreshWorkspace: refresh,
+      async refreshSessions() {
+        const result = await refresh();
+        return result.ok ? { ok: true, value: result.value.snapshot } : result;
+      },
     } };
   } catch {
     return { ok: false, reason: "cannot verify managed project or native sessions" };

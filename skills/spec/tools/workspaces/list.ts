@@ -26,8 +26,9 @@ export function loadWorkspaces(git: Git): Result<Workspace[]> {
 }
 
 // Session cwds and claims hold resolved paths (macOS: /private/var, not /var); compare like with like.
+// Resolve symlinks before "..". Bun's non-native realpathSync collapses it lexically first.
 export function canonicalPath(path: string): string {
-  return existsSync(path) ? realpathSync(path) : path;
+  return existsSync(path) ? realpathSync.native(path) : path;
 }
 
 // `git worktree list --porcelain`: one block of attribute lines per worktree, blank-line separated,
@@ -70,7 +71,7 @@ export function loadProtectedWorkspaces(git: Git): Result<Workspace[]> {
     if (lines[2] !== (tree.branch ? "branch " + BRANCH_REF_PREFIX + tree.branch : "detached")) return invalid;
     if (lines.slice(3).some((line) => !/^locked(?: |$)/.test(line)) || lines.length > 4) return invalid;
     try {
-      if (realpathSync(tree.path) !== tree.path || seen.has(tree.path)) return invalid;
+      if (realpathSync.native(tree.path) !== tree.path || seen.has(tree.path)) return invalid;
     } catch {
       return invalid;
     }

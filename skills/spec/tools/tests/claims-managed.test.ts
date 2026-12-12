@@ -31,6 +31,15 @@ const local = { ...base, record: { ...document.record, originClaimSha: sha, orig
 const pair = { local, remote, originKey };
 const release = releaseOf(pair);
 
+test("the original session cannot recover or reuse a reservation on a different branch", () => {
+  const switched = { ...actor, branch: "another" };
+  for (const evidence of [pair, { originKey, remote }]) {
+    expect(planClaim(evidence, take, switched)).toEqual({ ok: false, reason: "reservation branch changed" });
+    expect(planClaim(evidence, { ...target, action: "takeover", expected: evidence }, switched).ok).toBeFalse();
+  }
+  expect(planClaim({ originKey, remote }, take, actor)).toMatchObject({ ok: true, value: { kind: "recovered" } });
+});
+
 test("release, mirror and automatic stale takeover require the same holder, pin and generation", () => {
   const next = { ...actor, own: other, snapshot: { ...actor.snapshot, sessions: [runtimeSession(other)] } };
   expect(planClaim(pair, release, actor)).toEqual({ ok: true, value: { kind: "released" } });

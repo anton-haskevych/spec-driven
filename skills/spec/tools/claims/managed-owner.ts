@@ -125,12 +125,15 @@ function canReplace(pair: Reservation, actor: TakeContext, explicit: boolean): s
     || (state !== "absent" && !owned(local, actor)))) return "local reservation requires explicit takeover";
 }
 
-export function planClaim(pair: Reservation, request: ClaimRequest, actor: TakeContext): Result<ClaimChange> {
+export function planClaim(pair: Reservation, request: ClaimRequest, actor: TakeContext, pendingTakeover = false): Result<ClaimChange> {
   const { local, remote, originKey } = pair;
   const { spec, phase } = request;
   const { own, holder, workspace, snapshot, branch, now } = actor;
   const invalid = validatePair(pair);
   if (invalid) return { ok: false, reason: invalid };
+  if (pendingTakeover && (request.action !== "takeover" || !remote || !local || !owned(remote.document, actor))) {
+    return { ok: false, reason: "interrupted takeover requires the new owner and a fresh takeover preview" };
+  }
   if (request.action === "release") {
     const planned = planRelease(pair, actor);
     if (!planned.ok || planned.value.kind === "unheld") return planned;
@@ -145,7 +148,17 @@ export function planClaim(pair: Reservation, request: ClaimRequest, actor: TakeC
     return { ok: false, reason: "takeover preview changed; refresh the reservation" };
   }
   if (remote && owned(remote.document, actor)) {
+    if (remote.document.claim.branch !== branch) return { ok: false, reason: "reservation branch changed" };
     if (!local) return { ok: true, value: { kind: "recovered", local: remote.document.record } };
+    if (pendingTakeover) {
+      const generation = remote.document.record.claimGeneration;
+      if (typeof generation !== "string" || sessionPresence(local.claim.ref, snapshot) === "unknown") {
+        return { ok: false, reason: "cannot verify prior claimant or replacement" };
+      }
+      const record = replacement(local, remote.document.claim, holder, generation);
+      const decoded = decodeClaimRecord(record);
+      return decoded.ok ? { ok: true, value: { kind: "recovered", local: record } } : decoded;
+    }
     if (!matchingMirror(local, remote, holder)) return { ok: false, reason: "origin and local reservation generations differ" };
     return { ok: true, value: { kind: "already-yours" } };
   }
