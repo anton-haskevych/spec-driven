@@ -8,6 +8,7 @@ import { pushReport } from "../commands/push";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { ghPrViewJson } from "./pr-factories";
 import { routeGh, stubRunner } from "./stub-runner";
+import { managedSyncChecks } from "./managed-sync";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 
@@ -24,6 +25,8 @@ describe("push and publish-docs commands (real git)", () => {
   });
 
   afterEach(() => repo.cleanup());
+
+  managedSyncChecks(() => repo, isolatedRunner);
 
   const sha = () => repo.git("--git-dir", repo.origin, "rev-parse", "--short=7", "main");
 

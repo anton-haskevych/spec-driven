@@ -139,6 +139,7 @@ const entryScripts = new Map([
   ["bun ${CLAUDE_SKILL_DIR}/tools/spec.ts", "skills/spec/tools/spec.ts"],
   ["bash ${CLAUDE_SKILL_DIR}/scripts/spec-bump.sh", "skills/spec/scripts/spec-bump.sh"],
   ["bun <plugin-root>/skills/spec/tools/codex.ts", "skills/spec/tools/codex.ts"],
+  ["bun <plugin-root>/skills/spec/tools/runtime/codex/record-status.ts", "skills/spec/tools/runtime/codex/record-status.ts"],
 ]);
 
 function instructionScripts(file: string, text: string) {
