@@ -1,4 +1,6 @@
-import { claimsDir, loadClaims } from "../claims/store";
+import { readClaimDocuments } from "../claims/read-documents";
+import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import { claimsDir } from "../claims/store";
 import { gitAt } from "../core/git";
 import { systemRunner } from "../core/run";
 import { canonicalPath, loadWorkspaces } from "../workspaces/list";
@@ -19,5 +21,6 @@ export const systemClaimsHere: ClaimsHereReader = (projectDir) => {
   if (!dir.ok || !worktrees.ok) return [];
   const here = ownerOf(canonicalPath(projectDir), worktrees.value.map((worktree) => worktree.path));
   if (!here) return [];
-  return loadClaims(dir.value).claims.filter((claim) => claim.workspace === here).map(({ spec, phase }) => ({ spec, phase }));
+  const documents = readClaimDocuments(dir.value, CLAUDE_CODE_SOURCE);
+  return documents.ok ? documents.value.flatMap(({ claim }) => claim.workspace === here ? [{ spec: claim.spec, phase: claim.phase }] : []) : [];
 };

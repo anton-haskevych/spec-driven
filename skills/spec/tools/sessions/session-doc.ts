@@ -3,17 +3,16 @@ import type { FrontmatterData } from "../core/frontmatter";
 import { count, oneOf, optionalText, requiredText, withoutUndefined } from "../core/read-fields";
 import { readObject, type DocRead } from "../plan/docs/read";
 import { sessionKey } from "../runtime/identity";
-import type { ClaudeSource, SessionRef } from "../runtime/sessions";
-import { ownSessionId } from "./own";
+import type { SessionRef } from "../runtime/sessions";
+import { resolveIdentity } from "../runtime/resolve-identity";
+import { CLAUDE_CODE_SOURCE } from "./own";
+
+export { CLAUDE_CODE_SOURCE };
 
 export const SESSION_MODES = ["prep", "create", "review", "execute", "babysit", "overseer"] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
 
-// Every Claude session shares one source; its id makes each document its own file. codex-runtime-support 2b
-// may bind a real key later, and a document under the old one ages out (sessions/stamp.ts).
-export const CLAUDE_CODE_SOURCE: ClaudeSource = { runtime: "claude", key: "claude-code" };
-
-// Who is working where, in which mode. What a session holds stays its claim; the board joins the two by id.
+// Who is working where, in which mode. What a session holds stays its claim; the board joins the two by identity and machine.
 export interface SessionDoc {
   ref: SessionRef;
   who: string;
@@ -33,8 +32,12 @@ export interface SessionDoc {
 const WRITE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
 
 export function claudeSessionRef(env: Env): SessionRef | undefined {
-  const id = ownSessionId(env);
-  return id ? { source: CLAUDE_CODE_SOURCE, id } : undefined;
+  const own = resolveIdentity({ env, sources: [CLAUDE_CODE_SOURCE] });
+  return own.ok ? own.value : undefined;
+}
+
+export function sameHost(first: string, second: string): boolean {
+  return first.toLowerCase() === second.toLowerCase();
 }
 
 // The key is JSON, which a record path can't hold: base64url keeps it legal and one-to-one.

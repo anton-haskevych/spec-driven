@@ -3,6 +3,7 @@ import { isOverdue, isoDay } from "../core/schedule";
 import type { SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
 import { heldName, type HeldClaim } from "../claims/rules";
+import { legacyClaudeRef } from "../sessions/own";
 import { sessionKey } from "../runtime/identity";
 import { ownerOf } from "../workspaces/owner";
 import { sessionLabel } from "../sessions/label";
@@ -93,7 +94,7 @@ function idleClaims(inputs: BoardView, inFlight: readonly FlightRow[], now: Date
     if (qualified && ownerOf(session.cwd, inputs.worktreePaths) === undefined) continue;
     const since = qualified ? new Date(session.changedAt) : session.updatedAt;
     if (!olderThanDays(since, now, IDLE_CLAIM_DAYS)) continue;
-    const key = qualified ? sessionKey(session.ref) : session.sessionId;
+    const key = sessionKey(qualified ? session.ref : legacyClaudeRef(session.sessionId));
     const label = sessionLabel(session.name, qualified ? session.ref.id : session.sessionId);
     idle.set(key, { session: label, since: since.toISOString() });
   }
@@ -101,7 +102,7 @@ function idleClaims(inputs: BoardView, inFlight: readonly FlightRow[], now: Date
   const rows = new Map<string, Extract<AttentionRow, { kind: "idle-claim" }>>();
   for (const { claim, status } of inputs.claims) {
     if (status !== "live" || !shown.has(rowKey(claim))) continue;
-    const id = "ref" in claim ? sessionKey(claim.ref) : claim.sessionId;
+    const id = sessionKey("ref" in claim ? claim.ref : legacyClaudeRef(claim.sessionId));
     const session = idle.get(id);
     if (!session) continue;
     const key = `${id}\0${claim.spec}`;

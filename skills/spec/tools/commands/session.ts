@@ -5,7 +5,7 @@ import { boardBase } from "../plan/board-base";
 import { validateRecordDoc } from "../plan/kinds";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { writeRecord, type RecordPlan } from "../record/write";
-import { once, sessionFactsOf, treeFolder } from "../sessions/facts";
+import { sessionFactsOf, treeFolder } from "../sessions/facts";
 import { claudeSessionRef, sessionDocPath, SESSION_MODES, type SessionMode } from "../sessions/session-doc";
 import { stampSession, type SessionChange } from "../sessions/stamp";
 import { hostname } from "node:os";
@@ -36,7 +36,7 @@ function isMode(value: string | undefined): value is SessionMode {
 async function register(projectDir: string, deps: PhaseDeps, change: Required<Pick<SessionChange, "mode" | "spec">> & SessionChange): Promise<string> {
   const git = gitAt(projectDir, deps.runner);
   const tree = treeFolder(git, projectDir);
-  const facts = once(() => sessionFactsOf(git, deps.env, tree, hostname()))();
+  const facts = sessionFactsOf(git, claudeSessionRef(deps.env), tree, hostname());
   if (!facts) return "session: nothing registered; this session has no id";
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return `session: nothing registered. ${NO_DEFAULT_BRANCH.replace("nothing pushed", "nothing written")}`;

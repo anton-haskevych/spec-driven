@@ -26,13 +26,15 @@ export async function runtimeContextPack(projectDir: string, request: ContextReq
   if (!own.ok) return own;
   const claims = await deps.readClaims(projectDir);
   if (!claims.ok) return claims;
-  const snapshot = await readSessionSnapshot(deps.readers, deps.now());
+  const at = deps.now();
+  const snapshot = await readSessionSnapshot(deps.readers, at, claims.value.claims.map(({ ref }) => ref.source));
   if (!snapshot.ok) return snapshot;
   if (deps.workflow && snapshot.value.coverage.some((row) => row.state !== "complete")) {
     return { ok: false, reason: "local-pilot requires consistent and complete source coverage" };
   }
   const held = heldPhasesFromSnapshot(claims.value.claims, { own: own.value, snapshot: snapshot.value });
   const pack = await contextPack(projectDir, request, {
+    observer: own.value, now: () => new Date(at),
     runner: deps.runner, workflow: deps.workflow, readClaimsHere: () => claims.value.here, readHeld: () => held,
   });
   return { ok: true, value: pack };

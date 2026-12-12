@@ -45,3 +45,8 @@ test("every parent edge retains runtime and source qualification", () => {
     for (const candidate of [foreign, crossParent, forgedEdge]) expect(isSessionDescendant(candidate, own.ref, rows)).toBe(false);
   }
 });
+
+test("a direct parent ID alone cannot certify an unobserved ancestor", () => {
+  const child = session("child", "absent");
+  expect(isSessionDescendant(child, session("absent").ref, [child])).toBe(false);
+});

@@ -14,7 +14,7 @@ function aliasMode(root: string, skill?: string): string | undefined {
 
 function parseOptions(args: string[]) {
   const { values, positionals, tokens } = parseArgs({ args, tokens: true, allowPositionals: true, options: {
-    confirmed: { type: "boolean" }, skill: { type: "string" }, request: { type: "string" }, revision: { type: "string" }, "legacy-project": { type: "string" },
+    "continue-at": { type: "string" }, confirmed: { type: "boolean" }, skill: { type: "string" }, request: { type: "string" }, revision: { type: "string" }, "legacy-project": { type: "string" },
   } });
   const seen = new Set<string>();
   for (const token of tokens) {
@@ -43,9 +43,18 @@ export function parseInvocation(args: string[], root: string, isSpecName: IsSpec
   }
   const mode = aliasMode(root, values.skill);
   const request = parseContextRequest(mode ? [mode, values.request] : [values.request], isSpecName);
+  const head = values["continue-at"];
+  if (head !== undefined && (request.mode !== "handoff" || values.confirmed || positionals.length || !fullCommit(head))) {
+    throw new Error("--continue-at requires a handoff request and full commit ID without another command");
+  }
   return {
+    ...(head ? { continueAt: head } : {}),
     request, confirmed: values.confirmed, revision: values.revision, legacyProjectDir: values["legacy-project"],
     ...(values.skill ? { skill: values.skill } : {}),
     ...(positionals.length ? { command: positionals } : {}),
   };
+}
+
+export function fullCommit(value: string): boolean {
+  return /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 }

@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import { projectGuidance } from "../context/project-guidance";
@@ -21,7 +22,7 @@ import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
 import { specsInPlay } from "../context/infer-spec";
 import { systemRunner, type Runner } from "../core/run";
-import { heldByOthers, type HeldPhases } from "../claims/live";
+import { heldByOthers, type HeldRead } from "../claims/live";
 import { specsInFlight } from "../context/held-phases";
 import { defaultClaudeHome } from "../sessions/live";
 import { systemClaimsHere, type ClaimsHereReader } from "../context/claims-here";
@@ -43,13 +44,14 @@ const NOTHING_HERE = "No spec named, and nothing in this tree points at one (no 
 const APPLY_TOP_READY =
   "If this conversation already resumed or executed a spec, use that one. Otherwise run `spec.ts board ready --for me --json --local` (your work and unowned work), take its top row (focus specs rank first) and run its `next` sub-command for that spec (with the phase for execute) in this session. Say so in one line, `<next> <spec> [<phase>] — <title>`, under `Say if wrong:`.";
 
-export type HeldReader = (projectDir: string) => HeldPhases | Promise<HeldPhases>;
+export type HeldReader = (projectDir: string) => HeldRead | Promise<HeldRead>;
 
 export interface ContextDeps {
   runner: Runner;
   readHeld: HeldReader;
   readClaimsHere: ClaimsHereReader;
   workflow?: LocalPilot;
+  observer?: SessionRef;
   env?: Env;
   now?: () => Date;
   memory?: PlanMemory;
@@ -109,6 +111,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   if (mode === "babysit") return block(babysitPack({ state, doctor, settings: settingsLine(projectDir), layout: specLayout(state, plans.joined(state.spec.name)?.spec.specBranch) }, request.hint));
   const nodes = loadNodes(projectDir, plans);
   const held = await deps.readHeld(projectDir);
+  if ("ok" in held) return `context: ${held.reason}`;
   const relations = neighborhoodReport(nodes, state.spec.name, projectDir, specsInFlight(held, state.spec.name));
   const ready = readySet(state, nodes);
   const playbooks = playbooksForSpec(projectDir, state.spec, selected?.playbook);
@@ -123,7 +126,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   return block([steps, guidance, body].join("\n\n"));
 }
 
-type BoardLineDeps = Pick<ContextDeps, "workflow" | "env" | "memory" | "now"> & { observer?: SessionRef };
+type BoardLineDeps = Pick<ContextDeps, "workflow" | "env" | "memory" | "now" | "observer">;
 
 export function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps: BoardLineDeps): string {
   const { memory } = deps;
@@ -151,7 +154,7 @@ function sessionLinesFor(plans: PlanSource, spec: string, deps: BoardLineDeps): 
   const now = deps.now?.() ?? new Date();
   const own = deps.observer ?? (deps.env ? claudeSessionRef(deps.env) : undefined);
   const planVersion = plans.joined(spec)?.spec.planVersion;
-  return sessionsOnSpec(view, spec, own, now).map((doc) => sessionLine(doc, now, planVersion));
+  return sessionsOnSpec(view, spec, own && { ref: own, host: hostname() }, now).map((doc) => sessionLine(doc, now, planVersion));
 }
 
 function packBlock(spec: string, mode: string, inferredFrom: string | undefined, body: string): string {

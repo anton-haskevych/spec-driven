@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { loadBoard, loadBoardInputs, loadObservedBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
 import { pushClaim } from "../claims/remote";
@@ -63,8 +64,8 @@ describe("loadBoardInputs (real git)", () => {
     const mine = { spec: "a", phase: "1", sessionId: "s1", workspace: realpathSync(repo.dir), claimedAt: "t" };
     writeFileSync(join(claimsDir, "a#1.json"), JSON.stringify(mine));
     const desktop = gitAt(repo.clone("desktop-board").dir, isolatedRunner);
-    const theirs = { spec: "a", phase: "2", sessionId: "t1", workspace: "/Users/taras/crm", claimedAt: "t" };
-    pushClaim(desktop, { claim: mine, holder: { user: "spec-tests", host: "laptop" } }, { kind: "absent" });
+    const theirs = { spec: "a", phase: "2", sessionId: "s1", workspace: "/Users/taras/crm", claimedAt: "t" };
+    pushClaim(desktop, { claim: mine, holder: { user: "spec-tests", host: hostname() } }, { kind: "absent" });
     pushClaim(desktop, { claim: theirs, holder: { user: "Taras", host: "desktop" } }, { kind: "absent" });
     try {
       const inputs = await loadBoardInputs(repo.dir, { local: false }, { ...runners, asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]) });

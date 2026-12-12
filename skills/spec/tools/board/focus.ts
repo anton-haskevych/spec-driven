@@ -8,13 +8,14 @@ import { attributeSessions } from "./attribution";
 import { deployWaits } from "./deploy-waits";
 import type { BoardInputs } from "./inputs";
 import type { BoardView } from "./observed";
-import { observedRemoteWork, observedSessions, sessionSummary } from "./observed-sessions";
+import { observedSessions, sessionSummary } from "./observed-sessions";
 import type { SessionAttribution } from "./session-attribution";
 import { linkedPrs, toPrCell } from "./joins";
 import type { PrRow } from "../pr/checks/rollup";
 import type { BlockedRow, FlightRow, FocusNow, FocusRow, FocusSession, ReadyRow } from "./model";
-import { claimedPhase, docOf, otherMachineSessions, type OtherMachineSession } from "./session-docs";
-import { focusWork, type PersonClaim } from "./people";
+import { docOf, localClaim, remoteWork } from "./session-docs";
+import { legacyClaudeRef } from "../sessions/own";
+import { focusWork } from "./people";
 import { splitKey } from "./phase-keys";
 
 const DROPPED = new Set(["abandoned", "good-enough"]);
@@ -71,7 +72,7 @@ export function focusLane(lanes: BuiltLanes, order: readonly FocusedSpec[], inpu
     const name = node.spec.name;
     const { progress, due, overdue } = summary;
     const stage = inputs.stages.get(name);
-    const elsewhere = "snapshot" in inputs ? observedRemoteWork(inputs, name) : remoteWork(inputs, name);
+    const elsewhere = remoteWork(inputs, name);
     return {
       spec: name,
       band,
@@ -97,11 +98,6 @@ export function boardSessions(inputs: BoardView, visible?: ReadonlySet<string>):
     bySpec: new Map([...bySpec].map(([name, sessions]) => [name, sessions.map((session) => focusSession(session, name, inputs))])),
     unattributed: unattributed.map((session) => focusSession(session, undefined, inputs)),
   };
-}
-
-function remoteWork(inputs: BoardInputs, name: string) {
-  const elsewhere = otherMachineSessions(inputs, name);
-  return { claims: remoteClaims(name, inputs, elsewhere), sessions: elsewhere.map(({ sessionId: _held, ...shown }) => shown) };
 }
 
 function isShown(node: SpecNode, inputs: BoardView): boolean {
@@ -157,16 +153,11 @@ function openLinkedPrs(spec: string, { prs, prLinks }: BoardView): PrRow[] {
   return linkedPrs(prs.value, prLinks.get(spec) ?? []).filter((pr) => pr.state === "OPEN");
 }
 
-// A claim whose session has a document is shown with that session, not twice.
-function remoteClaims(spec: string, { claims }: BoardInputs, explained: readonly OtherMachineSession[]): PersonClaim[] {
-  const shown = new Set(explained.map((session) => session.sessionId));
-  return claims.flatMap(({ claim, status, holder }) => (status === "remote" && holder && claim.spec === spec && !shown.has(claim.sessionId) ? [{ user: holder.user, phase: claim.phase, since: claim.claimedAt }] : []));
-}
-
 // What the session's launch title says, else what its own document and claim say.
-export function focusSession(session: LiveSession, spec: string | undefined, inputs: Pick<BoardInputs, "sessionDocs" | "claims">): FocusSession {
-  const doc = docOf(inputs, session.sessionId);
-  const phase = spec === undefined ? undefined : claimedPhase(inputs, session.sessionId, spec);
+export function focusSession(session: LiveSession, spec: string | undefined, inputs: Pick<BoardInputs, "sessionDocs" | "claims" | "thisHost">): FocusSession {
+  const ref = legacyClaudeRef(session.sessionId);
+  const doc = docOf(inputs, ref);
+  const phase = spec === undefined ? undefined : localClaim(inputs, ref, spec)?.phase;
   const cell = { label: sessionLabel(session.name, session.sessionId), status: session.status, since: session.updatedAt.toISOString() };
   return sessionSummary(cell, session.name, spec, doc?.spec === spec ? doc?.mode : undefined, phase);
 }

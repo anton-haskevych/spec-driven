@@ -1,15 +1,13 @@
 import { parseArgs } from "node:util";
-import { buildBoard } from "../board/lanes";
-import { boardMe, loadBoard, loadBoardInputs, type BoardRunners } from "../board/load";
+import type { BoardRunners } from "../board/load";
 import type { Board } from "../board/model";
 import { boardFor, offerFor } from "../board/people";
-import { personWork } from "../board/person-work";
+import { displayBoard } from "./display-board";
 import { LANES, renderBoard, type Lane } from "../board/render";
 import type { Env } from "../core/env";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { defaultClaudeHome } from "../sessions/live";
-import { ownSessionId } from "../sessions/own";
 
 export const BOARD_USAGE = "board [focus|flight|ready|blocked|you] [--who <name|me>] [--for <name|me> [--keep <spec>]] [--json] [--local]";
 
@@ -36,7 +34,7 @@ export function systemBoardDeps(): BoardDeps {
 export async function boardCommand(projectDir: string, args: readonly string[], deps: BoardDeps = systemBoardDeps()): Promise<string> {
   const parsed = parseBoardArgs(args);
   if (typeof parsed === "string") return parsed;
-  return boardOutput(await load(projectDir, parsed, deps), parsed);
+  return boardOutput(await displayBoard(projectDir, parsed, deps), parsed);
 }
 
 export function boardOutput(loaded: Result<Board>, args: BoardArgs, readOnly = false): string {
@@ -44,16 +42,6 @@ export function boardOutput(loaded: Result<Board>, args: BoardArgs, readOnly = f
   if (args.json) return JSON.stringify(board.ok ? { board: board.value } : { board: null, error: board.reason }, null, 2);
   const options = { lane: args.lane, who: args.who, readOnly };
   return board.ok ? fenced(renderBoard(board.value, options)) : `board unavailable: ${board.reason}`;
-}
-
-// personWork reads BoardInputs, which loadBoard doesn't return.
-async function load(projectDir: string, args: BoardArgs, deps: BoardDeps): Promise<Result<Board>> {
-  const request = { local: args.local, ownSessionId: ownSessionId(deps.env) };
-  if (!args.who) return loadBoard(projectDir, request, deps, deps.now);
-  const inputs = await loadBoardInputs(projectDir, request, deps, deps.now);
-  if (!inputs.ok) return inputs;
-  const board = buildBoard(inputs.value, deps.now, boardMe(projectDir, deps.runner));
-  return { ok: true, value: { ...board, people: [personWork(inputs.value, board, args.who)] } };
 }
 
 export function fenced(text: string): string {

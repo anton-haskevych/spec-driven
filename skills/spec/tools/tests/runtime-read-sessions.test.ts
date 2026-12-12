@@ -1,3 +1,6 @@
+import { realpathSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import { createTree } from "./tree";
 import { describe, expect, test } from "bun:test";
 import { readSessionSnapshot, type SessionReader } from "../runtime/read-sessions";
 import type { RuntimeSession, SessionSnapshot, SourceCoverage, SourceRef } from "../runtime/sessions";
@@ -71,4 +74,35 @@ describe("configured session snapshot composition", () => {
     expect(await readSessionSnapshot([reader(claude)], observedAt)).toEqual({ ok: true, value: snapshot(claude) });
     expect(await readSessionSnapshot([], observedAt)).toEqual({ ok: true, value: { sessions: [], coverage: [] } });
   });
+});
+
+test("only configured readers open, missing persisted sources are represented once", async () => {
+  const result = await readSessionSnapshot([reader(claude)], observedAt, [other, claude, { ...other }]);
+  expect(result).toMatchObject({ ok: true, value: {
+    sessions: [session(claude)], coverage: [{ source: claude, state: "complete" }, { source: other, state: "unavailable" }],
+  } });
+});
+
+test("broken relationships never grant source coverage or affect a healthy participant", async () => {
+  for (const edge of [{ parent: session(other).ref }, { continuation: session(claude).ref }, { cwd: "relative" }]) {
+    const bad = { ...snapshot(codex), sessions: [{ ...session(codex), ...edge }] };
+    const result = await readSessionSnapshot([reader(codex, bad), reader(claude)], observedAt);
+    expect(result).toMatchObject({ ok: true, value: {
+      sessions: [session(claude)], coverage: [{ source: codex, state: "unavailable" }, { source: claude, state: "complete" }],
+    } });
+  }
+});
+
+test("cwd aliases resolve before attribution without rewriting supplied observations", async () => {
+  const tree = createTree();
+  try {
+    const link = join(tree.root, "alias");
+    symlinkSync(tree.root, link, "dir");
+    const original = { ...session(codex), cwd: link, parent: { source: codex, id: "gone" } };
+    const result = await readSessionSnapshot([reader(codex, { ...snapshot(codex), sessions: [original] })], observedAt);
+    expect(result.ok && result.value.sessions).toEqual([{ ...original, cwd: realpathSync(tree.root) }]);
+    expect(original.cwd).toBe(link);
+  } finally {
+    tree.cleanup();
+  }
 });

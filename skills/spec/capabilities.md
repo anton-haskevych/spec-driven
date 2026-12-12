@@ -17,7 +17,8 @@ In a normal Git checkout Codex can inspect named status, named context, list and
 | Exact-phase tick/park/unpark/note, ledger/in-flight edits, local commits | Allowed; validate spec edits explicitly |
 | Claims, takeover/release, remote mirrors, board/list allocation | Unavailable; no ownership acquired or released |
 | Placement, worktree cleanup/prune | Unavailable; remain in the verified checkout |
-| Push, PR/deployment/publication, next-session/worker launches, crew | Unavailable; report local work and leave these pending |
+| Fresh local pickup | Only on an explicit handoff continuation request, at the same clean commit in the same isolated checkout. See [local pickup](native-entry.md#local-pickup) |
+| Push, PR/deployment/publication, managed launches, crew | Unavailable; report local work and leave these pending |
 | Planning (idea, prep, create) | Pending local planning acceptance |
 | Review | Pending independent native reviewer acceptance |
 | Automatic hooks | Trusted edit feedback supplements explicit checks. Installation alone cannot confirm delivery |
@@ -30,6 +31,6 @@ Canonical recon can spawn native subagents within the initiating session's work.
 
 In execute, skip placement, claims, PR lookup/push and later per-commit pushes. Keep recon/preflight, TDD, validation, local commits and progress. A blocked phase parks locally; do not publish its note. Before edits, run existing `lessons recall`; after spec edits use existing `issuesForWrittenFile` and doctor, correct errors before continuing. Keep explicit checks available even when hooks are installed.
 
-In update, take the entry's explicit phase instead of querying claims. In handoff, retain reflection, ledger/in-flight, doctor and local commit. Skip publication, claim release, prune, PR/babysitter decisions and the board/launch-based Next sessions block. Report **Local restricted handoff complete** with the commit and pending state, plus **Ownership, remote publication, cleanup and next-session launch unavailable**. This is not full managed handoff acceptance.
+In update, take the entry's explicit phase instead of querying claims. In handoff, retain reflection, ledger/in-flight, doctor and local commit. Skip publication, claim release, prune, PR/babysitter decisions and the board/launch-based Next sessions block. Report **Local restricted handoff complete** only after the local checks and commit. Name the commit, outstanding work and any parked question. Ownership, remote publication and cleanup remain unavailable. For an explicit request to continue the phase in a fresh session use [local pickup](native-entry.md#local-pickup) once and report the observed outcome separately. Otherwise stop. Never claim safe close from a local commit or launch acknowledgement.
 
 Resume preserves Stage A's halt and Stage B's selected context. A fresh native session must bind this candidate and explicit checkout/spec/phase again. Full workflow parity remains required by `docs/specs/codex-runtime-support/workflow-parity.md`; the pilot changes delivery order only.

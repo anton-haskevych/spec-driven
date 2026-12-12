@@ -66,8 +66,13 @@ function observedCheckout(cwd: string, runner: Runner): Result<string> {
 function projectReaders(cwd: string, deps: CodexObservationDeps, own: SessionRef, snapshot: SessionSnapshot): ObservationDeps {
   const { runner, asyncRunner, buildRuntimeBoard } = deps;
   const git = gitAt(cwd, runner);
-  const claude = claudeSessionReader(CLAUDE_CODE_SOURCE, () =>
-    loadLiveSessions(defaultClaudeHome(deps.env), psProcStarts(runner)));
+  const claude = claudeSessionReader(CLAUDE_CODE_SOURCE, () => {
+    const home = defaultClaudeHome(deps.env);
+    if (deps.env.CLAUDE_CONFIG_DIR !== undefined && realpathSync(home) !== realpathSync(defaultClaudeHome({}))) {
+      return { ok: false, reason: "alternate Claude home has no verified source binding" };
+    }
+    return loadLiveSessions(home, psProcStarts(runner));
+  });
   const remote = git.out(["remote", "get-url", "origin"]).ok ? {
     holder: readHolder(git, hostname()), legacySource: () => CLAUDE_CODE_SOURCE, read: readOriginClaims(runner),
   } : undefined;

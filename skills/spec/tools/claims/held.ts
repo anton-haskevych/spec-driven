@@ -3,7 +3,10 @@ import type { Result } from "../core/result";
 import type { SpecState } from "../core/spec-state";
 import type { LiveSession } from "../sessions/live";
 import { loadWorkspaces } from "../workspaces/list";
-import { fetchClaims } from "./remote";
+import { hostname } from "node:os";
+import { legacyClaudeRef } from "../sessions/own";
+import { sameSession } from "../runtime/identity";
+import { fetchClaims, readHolder } from "./remote";
 import { claimStatus, type ClaimContext, type HeldClaim } from "./rules";
 import { claimsDir, loadClaims, type Claim } from "./store";
 
@@ -23,21 +26,22 @@ export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates
   return claims.map((claim) => ({ claim, status: claimStatus(claim, context) }));
 }
 
-// Other machines' claims. A ref whose session also has a claim file here is this machine's own mirror.
+// A mirrored claim must match the target and holder as well as the legacy Claude identity.
 export function remoteHeldClaims(git: Git, local: readonly HeldClaim[]): HeldClaim[] {
   if (!git.out(["remote", "get-url", "origin"]).ok) return [];
   const fetched = fetchClaims(git);
   if (!fetched.ok) return [];
-  const mirrored = new Set(local.map((held) => held.claim.sessionId));
-  return fetched.value.filter((remote) => !mirrored.has(remote.claim.sessionId)).map(({ claim, holder }) => ({ claim, status: "remote", holder }));
+  const here = readHolder(git, hostname());
+  return fetched.value.flatMap(({ claim, holder }) => {
+    const mirrored = here.host === holder.host && here.user === holder.user && local.some(({ claim: own }) =>
+      own.spec === claim.spec && own.phase === claim.phase && sameSession(legacyClaudeRef(own.sessionId), legacyClaudeRef(claim.sessionId)));
+    return mirrored ? [] : [{ claim, status: "remote" as const, holder }];
+  });
 }
 
 // Origin is the arbiter: a ref naming another session for a phase this machine still has a file for
 // means that phase was taken over here, so the stale file stops counting until release removes it.
 export function withoutTakenOver(local: readonly HeldClaim[], remote: readonly HeldClaim[]): HeldClaim[] {
-  const remoteHolders = new Map(remote.map(({ claim }) => [`${claim.spec}#${claim.phase}`, claim.sessionId]));
-  return local.filter(({ claim }) => {
-    const holder = remoteHolders.get(`${claim.spec}#${claim.phase}`);
-    return holder === undefined || holder === claim.sessionId;
-  });
+  const taken = new Set(remote.map(({ claim }) => `${claim.spec}#${claim.phase}`));
+  return local.filter(({ claim }) => !taken.has(`${claim.spec}#${claim.phase}`));
 }

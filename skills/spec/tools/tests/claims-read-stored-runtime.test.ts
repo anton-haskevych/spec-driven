@@ -84,3 +84,11 @@ test("a hidden mirror keeps its remote document and SHA distinct from the local 
   expect(result.value.remote).toEqual([]);
   expect(result.value.remoteDocuments?.[0]).toMatchObject({ sha, document: { record } });
 });
+
+test("a claim names an offline participant even with no configured reader", async () => {
+  store();
+  const result = await readStoredRuntimeClaims(repo.dir, deps({ readers: [] }));
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.value.local[0]?.status).toBe("unknown");
+  expect(result.value.snapshot.coverage).toMatchObject([{ source: codexSource, state: "unavailable" }]);
+});

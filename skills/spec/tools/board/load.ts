@@ -12,10 +12,11 @@ import { toPrRows, type PrRow } from "../pr/checks/rollup";
 import { heldClaims, remoteHeldClaims, withoutTakenOver } from "../claims/held";
 import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaimInputs } from "./runtime-claim-inputs";
+import { sameSource } from "../runtime/identity";
 import { hostname } from "node:os";
 import { withLocalWork } from "./local-work";
 import { mainAhead } from "./main-ahead";
-import { readSessions, SESSION_KEPT_DAYS } from "../sessions/list";
+import { readSessions, registeredSources, SESSION_KEPT_DAYS } from "../sessions/list";
 import type { SessionDoc } from "../sessions/session-doc";
 import type { PlanSource } from "../plan/read-plans";
 import { recordViewOf } from "../record/read";
@@ -90,16 +91,34 @@ export async function loadRuntimeBoardInputs(
   projectDir: string, request: Pick<BoardRequest, "local">, runners: RuntimeBoardRunners, now: Date = new Date(),
 ): Promise<Result<RuntimeBoardInputs>> {
   const start = await loadBoardBase(projectDir, request.local, runners, now);
+  return start.ok ? runtimeInputs(start.value, request.local, runners) : start;
+}
+
+// Only the original single-host display may synchronize observed PR changes.
+export async function loadClaudeDisplayInputs(
+  projectDir: string, request: Pick<BoardRequest, "local">, runners: RuntimeBoardRunners, now: Date,
+): Promise<Result<RuntimeBoardInputs>> {
+  const start = await loadBoardBase(projectDir, request.local, runners, now);
   if (!start.ok) return start;
-  const { git, mainline } = start.value;
+  const { fetch } = start.value.mainline.base;
+  const available = fetch !== "local" && fetch.ok;
+  return runtimeInputs(start.value, request.local, available ? runners : { ...runners, remote: undefined }, syncPrDocs);
+}
+
+async function runtimeInputs(
+  start: BoardBase, local: boolean, runners: RuntimeBoardRunners, sync?: typeof syncPrDocs,
+): Promise<Result<RuntimeBoardInputs>> {
+  const { git, mainline, projectDir, now } = start;
   const { record } = mainline.plans;
   if (record.kind === "newer") return { ok: false, reason: `unsupported board layout ${record.layout}` };
   if (record.kind === "none" && record.problem) return { ok: false, reason: record.problem };
+  const sources = [...registeredSources(record, now), ...(runners.localSources ?? [])];
   const observed = await loadRuntimeBoardClaimInputs(projectDir, {
     runner: runners.runner,
     legacySource: runners.legacySource,
-    readers: request.local ? [] : runners.readers,
-    remote: request.local ? undefined : runners.remote,
+    localSources: local ? [] : sources,
+    readers: local ? [] : runners.readers,
+    remote: local ? undefined : runners.remote,
     readBaseStates: async () => ({ ok: true, value: mainline.states }),
     now: () => now.toISOString(),
   });
@@ -107,7 +126,12 @@ export async function loadRuntimeBoardInputs(
   const { worktrees, claimedWorktreePaths } = observed.value;
   const scan = await scanListedWorkspaces(git, runners.asyncRunner, mainline.base.sha, claimedWorktreePaths, worktrees);
   if (!scan.ok) return scan;
-  const project = await projectInputs(start.value, scan.value, worktrees);
+  const { documents, remoteDocuments } = observed.value;
+  const legacy = runners.legacySource;
+  const compatible = legacy && sources.every((source) => sameSource(source, legacy))
+    && documents.every(({ record }) => !Object.hasOwn(record, "schemaVersion"))
+    && remoteDocuments?.every(({ document }) => !Object.hasOwn(document.record, "schemaVersion"));
+  const project = await projectInputs(start, scan.value, worktrees, compatible ? sync : undefined);
   return { ok: true, value: { ...project, ...observed.value } };
 }
 

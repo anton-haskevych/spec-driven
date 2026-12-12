@@ -7,6 +7,7 @@ import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { once, sessionFactsOf, treeFolder } from "../sessions/facts";
+import { claudeSessionRef } from "../sessions/session-doc";
 import { ownSessionId } from "../sessions/own";
 import { withStamp, type SessionFacts } from "../sessions/stamp";
 import { intentRunners } from "./intents";
@@ -47,7 +48,7 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
     tree,
     now: deps.now(),
     runners: intentRunners(git),
-    sessionFacts: once(() => sessionFactsOf(git, deps.env, tree, hostname())),
+    sessionFacts: once(() => sessionFactsOf(git, claudeSessionRef(deps.env), tree, hostname())),
   };
 }
 

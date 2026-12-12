@@ -1,6 +1,6 @@
 import { relative } from "node:path";
 import { loadBacklog, type BacklogItem } from "../backlog/items";
-import { loadBoard } from "../board/load";
+import { displayBoard } from "./display-board";
 import { renderBoard } from "../board/render";
 import { isOverdue, isoDay } from "../core/schedule";
 import { loadNodes, type JoinedReads } from "../graph/nodes";
@@ -9,7 +9,6 @@ import { supersededBy } from "../graph/lifecycle";
 import { FINISHED_STATUSES, matchesItem, matchesSpec, orderBacklog, orderSpecs, STALE_FILTER } from "../portfolio/order";
 import { renderPortfolio } from "../portfolio/render";
 import { specRow } from "../portfolio/rows";
-import { ownSessionId } from "../sessions/own";
 import { cardIdeas, remainingFiles } from "../cards/backlog-card";
 import { loadSettings } from "../playbook/settings";
 import { recordViewOf } from "../record/read";
@@ -35,7 +34,7 @@ export async function listCommand(projectDir: string, args: readonly string[], d
     const plans = readPlansAt(projectDir, deps, deps.now);
     return portfolioTable(projectDir, route.args, today, plans, boardCards(projectDir, plans));
   }
-  const board = await loadBoard(projectDir, { local: route.local, ownSessionId: ownSessionId(deps.env) }, deps, deps.now);
+  const board = await displayBoard(projectDir, route, deps);
   if (board.ok) return fenced(renderBoard(board.value));
   const plans = readLocalPlans(projectDir, deps, deps.now);
   return `${portfolioTable(projectDir, [], today, plans, boardCards(projectDir, plans))}\n\nboard unavailable: ${board.reason}`;

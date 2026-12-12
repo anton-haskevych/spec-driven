@@ -76,3 +76,9 @@ describe("the sessions kind on the record", () => {
     expect(validateRecordDoc(other, doc)).toEqual([`${other}: ref ${JSON.stringify(doc.ref)} does not match the path`]);
   });
 });
+
+test("unverified or conflicting evidence cannot bind a Claude stamp", () => {
+  expect(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: "same", CODEX_THREAD_ID: "same" })).toBeUndefined();
+  expect(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: " " })).toBeUndefined();
+  expect(claudeSessionRef({ CODEX_THREAD_ID: "same" })).toBeUndefined();
+});

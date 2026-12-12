@@ -1,3 +1,5 @@
+import { sameSession } from "../runtime/identity";
+import { legacyClaudeRef } from "../sessions/own";
 import { sessionsByWorkspace } from "../sessions/by-workspace";
 import type { LiveSession } from "../sessions/live";
 import { claimsOnBoard } from "./flight";
@@ -22,7 +24,8 @@ export function attachSessions(rows: readonly FlightRow[], inputs: BoardInputs):
     if (held?.status === "remote") return { ...row, session: { status: "remote", since: held.claim.claimedAt } };
     if (!sessions.ok) return { ...row, session: { status: "unknown" } };
     if (held?.status === "closed") return { ...row, session: { status: "closed" } };
-    const claimant = held && sessions.value.find((session) => session.sessionId === held.claim.sessionId);
+    const claimant = held && sessions.value.find((session) => sameSession(legacyClaudeRef(session.sessionId), legacyClaudeRef(held.claim.sessionId)));
+    if (held && !claimant) return { ...row, session: { status: "unknown" } };
     const latest = claimant ?? (byWorkspace.get(row.workspace ?? "") ?? []).toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
     return latest ? { ...row, session: sessionCell(latest) } : { ...row };
   });

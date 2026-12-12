@@ -85,3 +85,8 @@ test("a partial skill inventory cannot bootstrap even when fingerprinted after r
     cpSync(join(source, path), file);
   }
 });
+
+test.each(["pickup", "pickup-native", "pickup-state"])("a missing %s module blocks the entire candidate", (name) => {
+  rmSync(join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts"));
+  expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
+});

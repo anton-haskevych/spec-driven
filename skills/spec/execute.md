@@ -37,7 +37,7 @@ Run `resume.md` Stage B's reads — *Read stable references + active phase* thro
 
 ## 1. Load the principles
 
-Apply the entry's [workflow capabilities](capabilities.md) before any automatic action below. `local-pilot` skips placement, claims, PR lookup/push and every later push/launch/PR gate; it retains the local work loop and reports those unavailable actions honestly. This applies on both direct and resume entry.
+Apply the entry's [workflow capabilities](capabilities.md) before any automatic action below. `local-pilot` skips placement, claims, PR lookup/push and every later push/launch/PR gate; it retains the local work loop and reports those unavailable actions honestly. This applies on both direct and resume entry. Finish recon, preflight and the execution council for code work. Let delegates finish before requesting a [fresh local pickup](native-entry.md#local-pickup) through handoff.
 
 **Place the session in its tree first**, since the claim records the tree it's taken in: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase>` (*Tools* → Trees). Run it as a command of its own, never chained with `claim take`: its answer decides whether to claim at all.
 - `Tree: <path> · … · existing`, where `<path>` is the session's working directory: stay here.

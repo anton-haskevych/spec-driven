@@ -1,8 +1,10 @@
 import { ago } from "../board/cells";
 import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
+import { hostname } from "node:os";
+import { recordViewOf, type RecordRead } from "../record/read";
 import type { RecordView } from "../record/view";
-import { SESSIONS_FOLDER, readSessionDoc, type SessionDoc } from "./session-doc";
+import { SESSIONS_FOLDER, readSessionDoc, sameHost, sessionDocPath, type SessionDoc } from "./session-doc";
 
 // A session that wrote less than this long ago is on the spec; older ones are history nobody cleaned up.
 export const SESSION_LISTED_HOURS = 24;
@@ -16,13 +18,20 @@ export function readSessions(view: RecordView): SessionDoc[] {
   const docs = view.paths().flatMap((path) => {
     if (!path.startsWith(SESSIONS_FOLDER)) return [];
     const doc = readSessionDoc(view.doc(path)).doc;
-    return doc ? [doc] : [];
+    return doc && sessionDocPath(doc.ref) === path ? [doc] : [];
   });
   return docs.toSorted((a, b) => Date.parse(b.lastWriteAt) - Date.parse(a.lastWriteAt));
 }
 
-export function sessionsOnSpec(view: RecordView, spec: string, own: SessionRef | undefined, now: Date): SessionDoc[] {
-  return readSessions(view).filter((doc) => doc.spec === spec && !(own && sameSession(doc.ref, own)) && isRecent(doc, now));
+export function sessionsOnSpec(view: RecordView, spec: string, own: { ref: SessionRef; host: string } | undefined, now: Date): SessionDoc[] {
+  return readSessions(view).filter((doc) => doc.spec === spec && !(own && sameHost(doc.host, own.host) && sameSession(doc.ref, own.ref)) && isRecent(doc, now));
+}
+
+// Remote records are evidence about their own machine, never about a local source of the same name.
+export function registeredSources(record: RecordRead, now: Date) {
+  const view = recordViewOf(record);
+  const host = hostname();
+  return view ? readSessions(view).filter((doc) => sameHost(doc.host, host) && isRecent(doc, now)).map((doc) => doc.ref.source) : [];
 }
 
 export function isRecent(doc: SessionDoc, now: Date): boolean {

@@ -17,3 +17,7 @@ describe("withoutTakenOver", () => {
     expect(withoutTakenOver([held("mine", "4")], [])).toEqual([held("mine", "4")]);
   });
 });
+
+test("an equal native ID on another machine still displaces the same target", () => {
+  expect(withoutTakenOver([held("same", "4")], [held("same", "4", "remote")])).toEqual([]);
+});

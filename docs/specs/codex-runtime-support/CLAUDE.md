@@ -20,6 +20,8 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
+The [controller handoff](research/2026-12-11-controller-handoff.md) records the release boundary after PR #64 and the parallel start for 4d and 2c. Recheck [progress](progress.md) before assigning work.
+
 **Improve the next session on an existing spec first.** Follow [progress.md](progress.md) in order among ready phases. Phases 2b and 4c passed [2.72.0 release checks](research/phase-2b/2026-12-11-release-2.72.0.md). Start 4d and 2c in parallel from the latest verified integration branch. Continue through 2d–2e and meet at 2f for shared handoff. Planning and full review follow in 4a and 4b. See the [dependency graph](design.md) and [decision](ledger/decision-deliver-value-incrementally.md).
 
 For each new session, match the loaded plugin root and revision to the handoff. The [2.71.0 release checks](research/phase-4/2026-12-11-release-2.71.0.md) cover groups F and H on both installed hosts. The earlier [phase 2a](research/phase-2a/2026-12-11-installed-local-cycle.md) and [phase 4](research/phase-4/2026-12-11-installed-acceptance.md) checks used separate builds. Check the actual installation before relying on any of them.
