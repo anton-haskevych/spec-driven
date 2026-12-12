@@ -58,7 +58,7 @@ export function readWritablePlan(view: RecordView, name: string): JoinedPlan | u
 }
 
 export function joinedSpecState(spec: SpecFolder, read: ReadSpecFile, plan: JoinedPlan): SpecState {
-  const phases = plan.phases.map((doc) => joinedPhase(read, doc));
+  const phases = plan.phases.map((doc) => joinedPhase(read, doc, plan.spec.name));
   return { spec, hasProgress: true, phases, inFlight: joinedNotes(read, phases, plan) };
 }
 
@@ -70,10 +70,11 @@ export function phaseDocDone(doc: PhaseDoc): boolean {
   return doc.deployed !== undefined || allTasksDone(countTasks(doc.tasks));
 }
 
-function joinedPhase(read: ReadSpecFile, doc: PhaseDoc): PhaseState {
+function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseState {
   const count = countTasks(doc.tasks);
   const prose = read(doc.file);
-  const entry = prose === undefined ? undefined : withLiveTasks(bodyOf(prose), doc.tasks);
+  const composed = prose === undefined ? undefined : composePhase(bodyOf(prose), doc.tasks);
+  const entry = composed?.entry;
   const fromProse: Partial<PhaseEntrySummary> = entry === undefined ? {} : summarizePhaseEntry(entry);
   return {
     id: doc.id,
@@ -84,6 +85,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc): PhaseState {
     pointer: doc.file,
     edges: { declared: true, needs: doc.needs, needsDeployed: doc.needsDeployed ?? [], sameFilesAs: doc.sameFilesAs ?? [], ...(doc.pr ? { pr: doc.pr } : {}) },
     entry,
+    liveTasks: { record: phaseDocPath(spec, doc.id), end: composed?.end },
     summary: { ...fromProse, deliverables: count, nextRun: firstOpenRun(doc.tasks) },
     schedule: { ...(doc.due ? { due: doc.due } : {}), problems: [] },
     code: doc.code,
@@ -93,16 +95,22 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc): PhaseState {
 }
 
 export function withLiveTasks(body: string, tasks: readonly Task[]): string {
+  return composePhase(body, tasks).entry;
+}
+
+function composePhase(body: string, tasks: readonly Task[]) {
   const lines = body.split("\n");
   const section = deliverablesSection(lines);
   const live = ["## Deliverables", "", ...tasks.map(taskLine)];
   if (section) {
     const rest = lines.slice(section.end);
-    return [...lines.slice(0, section.start), ...live, ...(rest.length > 0 ? ["", ...rest] : [""])].join("\n");
+    const throughTasks = [...lines.slice(0, section.start), ...live].join("\n");
+    return { entry: [throughTasks, "", ...rest].join("\n"), end: throughTasks.length };
   }
   const outside = new Set(linesOutsideFences(lines));
   const kept = lines.filter((line, index) => !outside.has(index) || !isCheckboxLine(line)).join("\n").replace(/\n+$/, "");
-  return `${kept}\n\n${live.join("\n")}\n`;
+  const throughTasks = `${kept}\n\n${live.join("\n")}`;
+  return { entry: throughTasks + "\n", end: throughTasks.length };
 }
 
 export function taskLine(task: Task): string {

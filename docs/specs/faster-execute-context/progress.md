@@ -9,6 +9,6 @@
 
 ## Phases
 
-- [ ] Phase 1 — Show what the context pack actually contains → `phases/phase-1-coverage.md`
-- [ ] Phase 2 — Load outstanding context in one batch → `phases/phase-2-shared-loading.md`
-- [ ] Phase 3 — Identify the first failing test during recon → `phases/phase-3-first-test.md`
+- [x] Phase 1 — Show what the context pack actually contains → `phases/phase-1-coverage.md`
+- [x] Phase 2 — Load outstanding context in one batch → `phases/phase-2-shared-loading.md`
+- [x] Phase 3 — Identify the first failing test during recon → `phases/phase-3-first-test.md`

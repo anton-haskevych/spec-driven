@@ -1,6 +1,6 @@
 import { phaseInFlightFile, readInFlight, type InFlightNote } from "../core/in-flight";
 import type { ReadSpecFile } from "../core/spec-state";
-import { NOTES_LAYOUT, RECORD_TRACKING_REF } from "../record/layout";
+import { NOTES_LAYOUT } from "../record/layout";
 import { withAnswer, withPark, type ParkEntry } from "../core/park";
 import { questionsOn } from "../questions/on-phase";
 import type { QuestionDoc } from "../questions/question-doc";
@@ -19,8 +19,8 @@ export function joinedNotes(read: ReadSpecFile, phases: readonly { id: string; e
 function recordNotes(plan: JoinedPlan): InFlightNote[] {
   return plan.phases.flatMap((phase) => {
     if (!phase.handoff) return [];
-    const where = `the board: git show ${RECORD_TRACKING_REF}:${phaseDocPath(plan.spec.name, phase.id)} (its handoff.note)`;
-    return [{ file: phaseInFlightFile(phase.id), text: phase.handoff.note, where }];
+    const record = { path: phaseDocPath(plan.spec.name, phase.id), base: "record" as const };
+    return [{ file: phaseInFlightFile(phase.id), text: phase.handoff.note, record }];
   });
 }
 
@@ -30,14 +30,22 @@ function recordNotes(plan: JoinedPlan): InFlightNote[] {
 export function withRecordQuestions(notes: readonly InFlightNote[], plan: JoinedPlan): InFlightNote[] {
   const merged = [...notes];
   for (const phase of plan.phases) {
-    const entries = [...(phase.parks ?? []), ...questionsOn(plan, phase.id).map(parkOfQuestion)];
+    const questions = questionsOn(plan, phase.id);
+    const entries = [...(phase.parks ?? []), ...questions.map(parkOfQuestion)];
     if (entries.length === 0) continue;
     const file = phaseInFlightFile(phase.id);
     const at = merged.findIndex((note) => note.file === file);
     const text = entries.reduce((note: string | undefined, entry) => entryText(note, phase.id, entry), merged[at]?.text);
     if (text === undefined) continue;
-    if (at === -1) merged.push({ file, text });
-    else merged[at] = { file, text };
+    const record: InFlightNote["record"] = {
+      path: phaseDocPath(plan.spec.name, phase.id),
+      base: merged[at]?.record?.base ?? (at === -1 ? "none" : "file"),
+      parks: !!phase.parks?.length,
+      questions: questions.length > 0,
+    };
+    const note = { file, text, record };
+    if (at === -1) merged.push(note);
+    else merged[at] = note;
   }
   return merged;
 }

@@ -13,14 +13,20 @@ const SEPARATOR = " — ";
 const SUPERSEDED = /superseded/i;
 
 export function parseIndexRows(text: string): IndexRow[] {
+  return inspectIndex(text).rows;
+}
+
+export function inspectIndex(text: string): { rows: IndexRow[]; unparsed: number } {
   const rows: IndexRow[] = [];
+  let unparsed = 0;
   let section: string | undefined;
   for (const line of text.split("\n")) {
     section = SECTION.exec(line)?.[1] ?? section;
     const match = ROW.exec(line);
     if (match?.[1] !== undefined) rows.push({ section, file: match[1], tail: (match[2] ?? "").trim(), line: line.trim(), superseded: SUPERSEDED.test(line) });
+    else if (/^\s*(?:[-*+]|\d+[.)])\s+.*\.md\b/i.test(line) && !SUPERSEDED.test(line)) unparsed++;
   }
-  return rows;
+  return { rows, unparsed };
 }
 
 export function insertRow(text: string, row: string, section?: string): string {

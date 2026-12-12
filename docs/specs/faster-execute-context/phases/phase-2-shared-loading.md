@@ -26,6 +26,6 @@ Replace duplicate entry prose. Keep wiring tests focused on routing and use a si
 
 ## Deliverables
 
-- [ ] Direct execute uses its supplied pack once. Resume shows orientation and halts until confirmation, then loads exactly the chosen phase. Context-only confirmation starts no implementation.
-- [ ] Both flows batch independent outstanding reads, including required supplements, without reopening complete unchanged inputs by default. A partial failure keeps successful reads and reports the exact missing source.
-- [ ] Changed targets, changed plans and newly relevant rules trigger fresh checks. Tests retain parked and stale stops, project overrides, operation permissions and the existing refusal path.
+- [x] Direct execute uses its supplied pack once. Resume shows orientation and halts until confirmation, then loads exactly the chosen phase. Context-only confirmation starts no implementation.
+- [x] Both flows batch independent outstanding reads, including required supplements, without reopening complete unchanged inputs by default. A partial failure keeps successful reads and reports the exact missing source.
+- [x] Changed targets, changed plans and newly relevant rules trigger fresh checks. Tests retain parked and stale stops, project overrides, operation permissions and the existing refusal path.

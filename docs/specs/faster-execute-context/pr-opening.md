@@ -2,14 +2,16 @@
 
 ## Spec state
 
-One proposed PR, group A. Use the branch derived by project placement. Phase 2 consumes phase 1. Phase 3 shares execution guidance with phase 2 and lands after it. Keep the Codex port on its own branches. No PR has been opened for this draft.
+Group A covers phases 1–3 on `feat/faster-execute-context-282` for 2.82.0. The release builds on 2.81.0 (#73). It keeps the bundled Explore Waves introduced in #72. The earlier separate explorer and inline routes in the [phase 3 walkthrough](research/phase-3/2026-12-11-first-test-walkthrough.md) describe the development branch. The release checks the bundled route in `skill-startup.test.ts`.
 
 ## Pre-PR checks
 
-- [ ] gate: pre-pr
-- [ ] Run `bun run test:fast` with the Git tripwire enabled. Run focused context, handoff and skill-wiring tests. Verify the spec with doctor and inspect its graph and ready set.
-- [ ] Compare direct execute and confirmed resume with the same phase in a disposable checkout. Check the Stage A halt, a changed phase choice, missing and clipped inputs, nested rules and a fresh checkout. Preserve Claude and Codex entry restrictions. Label fixture-only and unavailable host evidence.
-- [ ] Exercise a first-test proposal that changes after review and a task phase with no code. Record what was measured and disclose any regressions.
+- [x] gate: pre-pr
+- [x] Run `bun run test:fast` with the Git tripwire enabled. Run focused context, handoff and skill-wiring tests. Verify the spec with doctor and inspect its graph and ready set.
+- [x] Compare direct execute and confirmed resume with the same phase in a disposable checkout. Check the Stage A halt, a changed phase choice, missing and clipped inputs, nested rules and a fresh checkout. Preserve Claude and Codex entry restrictions. Label fixture-only and unavailable host evidence.
+- [x] Exercise a first-test proposal that changes after review and a task phase with no code. Record what was measured and disclose any regressions.
+
+The local release suite passed 3,221 tests with one fast-only skip. The fast suite passed 2,552 tests including that Git tripwire. Both type checks passed. The [startup walkthrough](research/phase-2/2026-12-11-loading-walkthrough.md) and phase 3 examples used disposable projects. Fresh installed host comparisons, managed operations and matched timing remain pending.
 
 ## Measurement plan
 

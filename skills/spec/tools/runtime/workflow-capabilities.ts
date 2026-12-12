@@ -49,7 +49,9 @@ export function pilotSteps(pilot: LocalPilot): string {
   if (pilot.mode === "review") return "Follow native-entry.md → Local review and review.md. Whole-spec council first, then all five independent lenses. No implementation.";
   if (planningPilot(pilot)) return `Follow ${pilot.mode}.md locally. Preserve approval stops and skip implementation.`;
   if (pilot.mode === "status") return "Print only the status table and summary, then stop.";
-  if (pilot.mode === "resume" && !pilot.confirmed) return "Stage A only. Stop for user confirmation before Stage B.";
+  if (pilot.mode === "resume") return pilot.confirmed
+    ? "Follow resume.md Stage B with this pack. Stop after loading for context-only requests."
+    : "Stage A only. Stop for user confirmation before Stage B.";
   if (pilot.mode === "update") return "Update the named phase locally. Stop after reporting progress.";
   if (pilot.mode === "handoff") return "Complete local reflection, validation and commit. Stop at the restricted handoff.";
   return "Follow execute.md locally. Honor approval stops. Check native feedback and use explicit recall and doctor.";

@@ -139,7 +139,7 @@ describe("next sessions wiring", () => {
       expect(waves).toContain(lens);
     }
     expect(prep).toContain("one wave");
-    expect(read("resume.md")).toContain("[execute.md](execute.md)");
+    expect(read("resume.md")).toContain("(execute.md#1-load-the-principles)");
   });
 
   test("execute applies preflight's defaults, stops on its forks and applies the top ready row", () => {

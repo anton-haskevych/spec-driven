@@ -35,7 +35,7 @@ describe("contextPack", () => {
     const execute = await contextPack(project, { mode: "execute", name: "checkout" }, contextDeps());
     expect(execute).toContain(
       [
-        "### In-flight (raw)\n#### in-flight/phase-2.md\nhalf-wired aggregate",
+        "### In-flight (raw) — Complete\n#### in-flight/phase-2.md\nhalf-wired aggregate",
         "#### in-flight/pr-A.md\nPR gate needs the deployment evidence",
         "#### in-flight.md\nlegacy note",
         `Other phases' pending notes, not this chunk's. Read one only when the work touches that phase:\n- ${join(spec(), "in-flight/phase-1.md")}`,
@@ -49,7 +49,7 @@ describe("contextPack", () => {
     rmSync(join(spec(), "in-flight"), { recursive: true });
     rmSync(join(spec(), "in-flight.md"));
     write("phases/phase-2.md", "**Goal:** Aggregate.\n## Deliverables\n- [ ] model `src/Checkout.java`\n");
-    expect((await contextPack(project, { mode: "execute", name: "checkout" }, contextDeps()))).toContain("### In-flight (raw)\n(none)");
+    expect((await contextPack(project, { mode: "execute", name: "checkout" }, contextDeps()))).toContain("### In-flight (raw) — Complete\n(none)");
   });
 
   test("execute and resume packs show the picked phase's park question, then its answer", async () => {

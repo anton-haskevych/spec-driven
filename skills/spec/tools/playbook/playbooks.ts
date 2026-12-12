@@ -42,6 +42,14 @@ export function selectPlaybooks(playbooks: readonly Playbook[], specData: Frontm
 }
 
 export function playbooksForSpec(projectDir: string, spec: SpecFolder, phasePlaybook?: string): Playbook[] {
-  const parsed = parseFrontmatter(readTextIfExists(join(spec.dir, "CLAUDE.md")) ?? "");
-  return selectPlaybooks(loadPlaybooks(projectDir), parsed.kind === "ok" ? parsed.data : {}, phasePlaybook);
+  const guide = readTextIfExists(join(spec.dir, "CLAUDE.md"));
+  return playbooksForGuide(projectDir, guide, phasePlaybook).playbooks;
+}
+
+export function playbooksForGuide(projectDir: string, guide: string | undefined, phasePlaybook?: string) {
+  const parsed = parseFrontmatter(guide ?? "");
+  return {
+    playbooks: selectPlaybooks(loadPlaybooks(projectDir), parsed.kind === "ok" ? parsed.data : {}, phasePlaybook),
+    unresolvedMatches: parsed.kind !== "ok",
+  };
 }

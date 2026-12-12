@@ -1,4 +1,4 @@
-import { parseIndexRows } from "../core/ledger-index";
+import { inspectIndex } from "../core/ledger-index";
 import { comparePhaseIds, samePhase } from "../core/phase-title";
 
 export interface LedgerRow {
@@ -19,13 +19,24 @@ const ALWAYS = new Set(["general", "load-bearing"]);
 
 export function parseLedgerIndex(index: string): ParsedIndex {
   const rows: LedgerRow[] = [];
-  let unparsed = 0;
-  for (const row of parseIndexRows(index)) {
-    const tags = TAGS.exec(row.tail)?.[1];
-    if (tags === undefined) unparsed += 1;
-    else rows.push({ file: row.file, tags: tags.split(",").map((tag) => tag.trim().toLowerCase()), line: row.line, superseded: row.superseded });
+  const indexRows = inspectIndex(index);
+  let unparsed = indexRows.unparsed;
+  for (const row of indexRows.rows) {
+    if (row.superseded) continue;
+    const tags = TAGS.exec(row.tail)?.[1]?.split(",").map((tag) => tag.trim().toLowerCase());
+    if (!tags || !knownScope(tags)) unparsed++;
+    if (tags) rows.push({ file: row.file, tags, line: row.line, superseded: row.superseded });
   }
   return { rows, unparsed };
+}
+
+function knownScope(tags: string[]): boolean {
+  let inPhaseList = false;
+  return tags.every((tag) => {
+    if (ALWAYS.has(tag)) return true;
+    if (tag.startsWith("phase ")) inPhaseList = true;
+    return inPhaseList && /^(?:phase\s+)?\d+(?:\.\d+)*[a-z]*(?:-[\w-]+)?\+?$/.test(tag);
+  });
 }
 
 export function rowsForPhase(rows: readonly LedgerRow[], phaseId: string): LedgerRow[] {
@@ -33,7 +44,7 @@ export function rowsForPhase(rows: readonly LedgerRow[], phaseId: string): Ledge
   return matching.toSorted((a, b) => priority(a) - priority(b));
 }
 
-function priority(row: LedgerRow): number {
+export function priority(row: LedgerRow): number {
   if (row.tags.includes("load-bearing")) return 0;
   return row.tags.includes("general") ? 2 : 1;
 }

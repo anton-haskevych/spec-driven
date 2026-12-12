@@ -28,6 +28,6 @@ For oversized notes, try a queued replacement, a merged answer and a questions-o
 
 ## Deliverables
 
-- [ ] A phase-only overflow fixture reports omitted priority rows accurately, retains the required source or bounded fallback, and excludes superseded entries. Test mixed tags and unparsed rows.
-- [ ] Full, partial, linked and missing inputs are distinguishable with actionable locations. Cover exact limits, one character over, omitted playbooks, absent optional files and an oversized handoff.
-- [ ] The existing heavy pack stays under its tested limit. Rendering needs no extra disk reads. Status, Stage A and ordinary chat gain no deep loading.
+- [x] A phase-only overflow fixture reports omitted priority rows accurately, retains the required source or bounded fallback, and excludes superseded entries. Test mixed tags and unparsed rows.
+- [x] Full, partial, linked and missing inputs are distinguishable with actionable locations. Cover exact limits, one character over, omitted playbooks, absent optional files and an oversized handoff.
+- [x] The existing heavy pack stays under its tested limit. Rendering needs no extra disk reads. Status, Stage A and ordinary chat gain no deep loading.
