@@ -1,4 +1,4 @@
-import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeAtomically } from "../core/session-state";
 
@@ -28,17 +28,40 @@ export function removeIfUnchanged(file: string, judgedText: string): boolean {
   return changeIfUnchanged(file, judgedText);
 }
 
-export function changeIfUnchanged(file: string, judgedText: string, replacement?: string): boolean {
+export function changeIfUnchanged(file: string, judgedText: string | undefined, replacement?: string): boolean {
   const lock = `${file}${LOCK_SUFFIX}`;
   if (!tryLock(lock)) return false;
   try {
-    if (readIfPresent(file) !== judgedText) return false;
-    if (replacement === undefined) rmSync(file);
-    else writeAtomically(file, replacement);
-    return true;
+    return applyChange(file, judgedText, replacement);
   } finally {
-    rmSync(lock, { recursive: true, force: true });
+    rmdirSync(lock);
   }
+}
+
+function applyChange(file: string, judgedText?: string, replacement?: string): boolean {
+  if (judgedText === undefined) return replacement !== undefined && createExclusive(file, replacement, crypto.randomUUID());
+  if (readIfPresent(file) !== judgedText) return false;
+  if (replacement === undefined) rmSync(file);
+  else writeAtomically(file, replacement);
+  return true;
+}
+
+export interface ClaimLock {
+  current(): boolean;
+  change(replacement?: string): boolean;
+  release(): void;
+}
+
+export function acquireClaimLock(file: string, judgedText?: string): ClaimLock | undefined {
+  const lock = `${file}${LOCK_SUFFIX}`;
+  const token = crypto.randomUUID();
+  if (!createExclusive(lock, token, token)) return;
+  const current = () => !!lstatSync(lock, { throwIfNoEntry: false })?.isFile() && readIfPresent(lock) === token;
+  return {
+    current,
+    change: (replacement) => current() && applyChange(file, judgedText, replacement),
+    release: () => { if (current()) rmSync(lock); },
+  };
 }
 
 export function tryLock(lock: string): boolean {
@@ -61,13 +84,21 @@ export function readIfPresent(file: string): string | undefined {
   }
 }
 
-// A young leftover may belong to a session still mid-take. An old lock is one a crashed session never released.
+// Managed locks are token files. Only legacy empty lock directories are eligible for age-based cleanup.
 export function sweepLeftovers(dir: string, now: Date): void {
   if (!existsSync(dir)) return;
   for (const name of readdirSync(dir)) {
     if (!LEFTOVER.test(name)) continue;
     const path = join(dir, name);
-    if (now.getTime() - statSync(path).mtimeMs > LEFTOVER_AGE_MS) rmSync(path, { recursive: true, force: true });
+    const entry = lstatSync(path, { throwIfNoEntry: false });
+    if (!entry || now.getTime() - entry.mtimeMs <= LEFTOVER_AGE_MS) continue;
+    if (!name.endsWith(LOCK_SUFFIX)) rmSync(path, { recursive: true, force: true });
+    else if (entry.isDirectory()) {
+      try { rmdirSync(path); }
+      catch (error) {
+        if (!["ENOENT", "ENOTEMPTY", "ENOTDIR"].includes(errorCode(error) ?? "")) throw error;
+      }
+    }
   }
 }
 

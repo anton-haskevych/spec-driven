@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { readHolder } from "../claims/remote";
+import { manageClaim } from "../claims/managed";
+import { checkPublicationRace, claimDeps, claimPath, holder, preview, releaseOf, take, target } from "./claims-managed-fixture";
+import type { Runner } from "../core/run";
 import { readOriginClaims, readRemoteClaimDocuments } from "../claims/remote-read";
 import { claimDocument } from "./runtime-claim-factories";
 import { claimRef, CLAIM_REFS } from "../claims/remote-payload";
@@ -96,6 +99,125 @@ describe("remote claims on a bare origin", () => {
 
   test("the holder is git's author name plus the given host", () => {
     expect(readHolder(gitAt(repo.dir, isolatedRunner), "laptop")).toEqual({ user: "spec-tests", host: "laptop" });
+  });
+});
+
+describe("qualified claims on separate clones", () => {
+  let repo: TestRepo;
+  let desktop: WorkingCopy;
+  const ref = claimRef("alpha", "1");
+  const first = () => claimDeps(repo.dir, isolatedRunner);
+  const second = () => ({ ...claimDeps(desktop.dir, isolatedRunner), holder: { ...holder, host: "desktop" } });
+  const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+  const tip = () => origin("for-each-ref", "--format=%(objectname)", ref);
+  const file = () => join(repo.dir, claimPath);
+  const clear = () => {
+    origin("update-ref", "-d", ref);
+    for (const copy of [repo, desktop]) rmSync(join(copy.dir, claimPath), { force: true });
+    repo.git("remote", "set-url", "origin", repo.origin);
+  };
+  beforeAll(() => {
+    repo = repoWithOrigin("spec-managed-origin-");
+    desktop = repo.clone("desktop");
+  });
+  afterAll(() => repo.cleanup());
+
+  test.each(["resumed owner", "lost coverage", "branch change", "changed holder", "existing lock"])(
+    "%s blocks publication under the local claim lock", async (event) => {
+      clear();
+      await checkPublicationRace(repo.dir, isolatedRunner, tip, event);
+    });
+
+  test("a remote namesake cannot claim or release; displaced release deletes only the old local copy", async () => {
+    clear();
+    expect(await manageClaim(repo.dir, take, first())).toEqual({ ok: true, value: "taken" });
+    const initial = await preview(repo.dir, first());
+    expect(initial.local?.record.originClaimSha).toBe(tip());
+    expect(await manageClaim(repo.dir, take, first())).toEqual({ ok: true, value: "already-yours" });
+    expect((await manageClaim(desktop.dir, take, second())).ok).toBe(false);
+    const expected = await preview(desktop.dir, second());
+    expect(await manageClaim(desktop.dir, releaseOf(expected), second())).toEqual({ ok: true, value: "unheld" });
+    const takeover = { ...target, action: "takeover", expected } as const;
+    expect(await manageClaim(desktop.dir, takeover, second())).toEqual({ ok: true, value: "taken" });
+    const winner = tip();
+    expect(winner).not.toBe(initial.remote?.sha);
+    expect((await manageClaim(desktop.dir, takeover, second())).ok).toBe(false);
+    expect(await manageClaim(repo.dir, releaseOf(initial), first())).toEqual({ ok: true, value: "displaced" });
+    expect(existsSync(file())).toBe(false);
+    expect(tip()).toBe(winner);
+    const current = await preview(desktop.dir, second());
+    expect(await manageClaim(desktop.dir, releaseOf(current), second())).toEqual({ ok: true, value: "released" });
+    expect(tip()).toBe("");
+  });
+
+  test("changed or missing ref, origin, push URL and rewrite rules preserve local evidence", async () => {
+    clear();
+    expect((await manageClaim(repo.dir, take, first())).ok).toBe(true);
+    const release = releaseOf(await preview(repo.dir, first()));
+    const bytes = readFileSync(file(), "utf8");
+    const previous = tip();
+    origin("update-ref", "-d", ref);
+    expect((await manageClaim(repo.dir, release, first())).ok).toBe(false);
+    origin("update-ref", ref, previous);
+    for (const key of ["remote.origin.pushurl", "remote.origin.url", "url.other.pushInsteadOf", "url.other.insteadOf"]) {
+      repo.git("config", "--add", key, join(repo.root, "unused"));
+      expect((await manageClaim(repo.dir, release, first())).ok).toBe(false);
+      repo.git("config", "--unset", key, "unused$");
+    }
+    repo.git("remote", "set-url", "origin", "file://" + repo.origin);
+    expect((await manageClaim(repo.dir, release, first())).ok).toBe(false);
+    expect(readFileSync(file(), "utf8")).toBe(bytes);
+    expect(tip()).toBe(previous);
+  });
+
+  test("loss of lease after push reports failure, then the exact holder can recover", async () => {
+    clear();
+    const deps = { ...first(), verifyLease: () => tip()
+      ? { ok: false as const, reason: "lease lost" } : { ok: true as const, value: true as const } };
+    expect((await manageClaim(repo.dir, take, deps)).ok).toBe(false);
+    expect(existsSync(file())).toBe(false);
+    const sha = tip();
+    expect(sha).not.toBe("");
+    expect(await manageClaim(repo.dir, take, first())).toEqual({ ok: true, value: "recovered" });
+    expect((await preview(repo.dir, first())).local?.record.originClaimSha).toBe(sha);
+  });
+
+  test("an explicit legacy takeover retains remote extensions and the bound Claude identity", async () => {
+    clear();
+    const legacy = { ...target, sessionId: "legacy", holder, workspace: "/elsewhere", claimedAt: "then", future: { keep: true } };
+    const old = origin("commit-tree", origin("rev-parse", "HEAD^{tree}"), "-m", JSON.stringify(legacy));
+    origin("update-ref", ref, old);
+    const expected = await preview(repo.dir, first());
+    expect((await manageClaim(repo.dir, take, first())).ok).toBe(false);
+    const takeover = { ...target, action: "takeover", expected } as const;
+    expect(await manageClaim(repo.dir, takeover, first())).toEqual({ ok: true, value: "taken" });
+    const next = await preview(repo.dir, first());
+    expect(next.remote?.document.record).toMatchObject({
+      future: legacy.future, takenFrom: { id: "legacy", source: { runtime: "claude" }, holder },
+    });
+  });
+
+  test("late replacement before release push survives the lease and a late replacement after take blocks the mirror", async () => {
+    clear();
+    const changed = { ...claimDocument().record, holder, schemaVersion: 99 };
+    const newer = origin("commit-tree", origin("rev-parse", "HEAD^{tree}"), "-m", JSON.stringify(changed));
+    const racing = (before: boolean): Runner => ({ run(argv, options) {
+      if (argv[1] === "push" && before) origin("update-ref", ref, newer);
+      const result = isolatedRunner.run(argv, options);
+      if (argv[1] === "push" && !before) origin("update-ref", ref, newer);
+      return result;
+    } });
+    expect((await manageClaim(repo.dir, take, claimDeps(repo.dir, racing(false)))).ok).toBe(false);
+    expect(existsSync(file())).toBe(false);
+    expect(tip()).toBe(newer);
+    expect((await manageClaim(repo.dir, take, first())).ok).toBe(false);
+    clear();
+    expect((await manageClaim(repo.dir, take, first())).ok).toBe(true);
+    const bytes = readFileSync(file(), "utf8");
+    const release = releaseOf(await preview(repo.dir, first()));
+    expect((await manageClaim(repo.dir, release, claimDeps(repo.dir, racing(true)))).ok).toBe(false);
+    expect(tip()).toBe(newer);
+    expect(readFileSync(file(), "utf8")).toBe(bytes);
   });
 });
 

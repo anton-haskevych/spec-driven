@@ -9,6 +9,10 @@ export interface Holder {
   host: string;
 }
 
+export function sameHolder(first: Holder, second: Holder): boolean {
+  return first.host === second.host && first.user === second.user;
+}
+
 export interface RemotePayload {
   claim: Claim;
   holder: Holder;

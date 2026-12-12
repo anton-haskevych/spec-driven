@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 
@@ -53,6 +54,30 @@ function parseBlock(lines: string[], isFirst: boolean): Workspace | undefined {
     prunable: attributes.has("prunable"),
     isMain: isFirst,
   };
+}
+
+export function loadProtectedWorkspaces(git: Git): Result<Workspace[]> {
+  const invalid = { ok: false, reason: "cannot verify the full worktree list" } as const;
+  const raw = git.run(["--no-optional-locks", "worktree", "list", "--porcelain", "-z"]);
+  if (raw.code !== 0 || raw.stderr || !raw.stdout.endsWith("\0\0")) return invalid;
+  const trees: Workspace[] = [];
+  const seen = new Set<string>();
+  for (const block of raw.stdout.slice(0, -2).split("\0\0")) {
+    const lines = block.split("\0");
+    const tree = parseBlock(lines, trees.length === 0);
+    if (!tree || !isAbsolute(tree.path) || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(tree.head)) return invalid;
+    if (lines[0] !== "worktree " + tree.path || lines[1] !== "HEAD " + tree.head) return invalid;
+    if (lines[2] !== (tree.branch ? "branch " + BRANCH_REF_PREFIX + tree.branch : "detached")) return invalid;
+    if (lines.slice(3).some((line) => !/^locked(?: |$)/.test(line)) || lines.length > 4) return invalid;
+    try {
+      if (realpathSync(tree.path) !== tree.path || seen.has(tree.path)) return invalid;
+    } catch {
+      return invalid;
+    }
+    seen.add(tree.path);
+    trees.push(tree);
+  }
+  return { ok: true, value: trees };
 }
 
 function splitAttribute(line: string): [string, string] {

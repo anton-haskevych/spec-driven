@@ -61,7 +61,7 @@ export function remoteClaimOf(claims: readonly RemoteClaim[], spec: string, phas
   return claims.find((remote) => remote.claim.spec === spec && remote.claim.phase === phase);
 }
 
-function payloadCommit(git: Git, message: string): Result<string> {
+export function payloadCommit(git: Git, message: string): Result<string> {
   const emptyTree = git.out(["mktree"], { stdin: "" });
   return emptyTree.ok ? git.out(["commit-tree", emptyTree.value, "-m", message]) : emptyTree;
 }
