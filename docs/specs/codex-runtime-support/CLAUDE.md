@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-11T20:50:25-08:00
+updated: 2026-12-11T21:43:44-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -21,6 +21,8 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 ## Start here
 
 The [compatible writer decision](ledger/decision-compatible-writers.md) supersedes the universal reentry requirement in earlier reports. Verify the installed pair after a one-time restart of older spec sessions. Outdated clients are unsupported. Follow the [2d checklist](phases/phase-2d-ownership.md).
+
+Read the [2.81.0 verification](research/phase-2d/2026-12-11-writer-checks.md) for the installed ownership race and the remaining worktree checks. Public mixed operation stays disabled.
 
 Read [2.79.0](research/phase-6/2026-12-11-release-2.79.0.md) for current cleanup, page, close and review checks. Eight of eighteen phases are complete. Keep mixed activation off.
 

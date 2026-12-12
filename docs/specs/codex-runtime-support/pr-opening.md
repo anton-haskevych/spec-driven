@@ -120,3 +120,10 @@ Select the matching row for the installed check above.
 | S | Disconnect, restart, attention, failed control and child cleanup |
 | T | Controlled crew, hold and auto scenarios with cleanup |
 | U | Complete [inventory](workflow-parity.md), drift detection and documented upgrade and recovery paths |
+
+### 2.81.0 · [Current writer protections](research/phase-2d/2026-12-11-writer-checks.md)
+
+- [x] Check matching isolated installations and native ownership competition, takeover, displaced release and rollback.
+- [x] Verify pending close refusal, a clean control and disabled public planning and review.
+
+Require the pre-pr gate on the frozen release commit before publication. This scope leaves activation and the remaining group N worktree checks open.

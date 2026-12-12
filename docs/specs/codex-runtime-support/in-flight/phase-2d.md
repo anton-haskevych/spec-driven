@@ -11,7 +11,7 @@ The [2.74.0 protective update](../research/phase-2d/2026-12-11-release-2.74.0.md
 
 Apply the [approved compatibility policy](../ledger/decision-compatible-writers.md). Verify both installed versions and restart older spec sessions once. Outdated clients are unsupported. Retain the [earlier review](../research/phase-2d/2026-12-11-cutover-review.md) as historical evidence. No proof of universal exclusion is required.
 
-Connect actual host observations and the repository lease to the existing qualified operations in disposable projects. Verify one winner across both installed hosts, displaced release, a resumed session during prune, incompatible entry refusal, and rollback with and without outstanding work. Keep shared Codex writes off until these checks pass. Then continue with 2e and 2f.
+The [2.81.0 checks](../research/phase-2d/2026-12-11-writer-checks.md) cover installed qualified claims and rollback in a disposable repository. Next, prove supported placement, reuse and a late resume during cleanup. Keep unknown launch directories protected. Repeat the race on the combined package. Keep shared Codex writes off until these checks pass. Then continue with 2e and 2f.
 
 ## After 2.78.0
 

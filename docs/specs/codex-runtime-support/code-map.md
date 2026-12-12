@@ -37,6 +37,15 @@ The branch `feat/codex-runtime-support-pr-b` at `ed3cf55` diverged from `dd063e0
 | 3b–3c | `T/launch/background.ts`, `T/sessions/{agents,transcript}.ts`, `T/crew/{deps,run-state,roster,close-out-run}.ts`, `T/commands/crew/` | Own one worker before connecting crew and PR automation |
 | 6 | `T/tests/`, `.github/workflows/plugin-metadata.yml`, `scripts/version.py` | Enforce inventory, packaging, imports and installed evidence |
 
+## Writer and handoff checks in 2.81.0
+
+| Phase | Files | Behavior |
+|---|---|---|
+| 2d | `T/runtime/{legacy-writer,writer-contract,writer-state}.ts`, `T/workspaces/coordination.ts` | Preserve concurrent Claude operations and refuse a transition during pending work |
+| 2d | `T/runtime/codex/{managed,ownership-entry}.ts`, `T/runtime/claude/managed.ts`, `T/commands/managed-ownership.ts` | Private installed pair checks and qualified claim operations |
+| 2e | `T/sessions/board-writer.ts`, `T/record/{write,outbox}.ts` | Recheck identity and generation at record writes |
+| 2f | `T/close/plan.ts`, `T/commands/close-check.ts` | Require current board evidence at close when the project uses the record |
+
 ## Protections in 2.79.0
 
 | Phase | Files | Scope |
