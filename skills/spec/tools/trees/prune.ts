@@ -22,6 +22,7 @@ import { recordedTreeRoot } from "./local-settings";
 import { pruneSessions } from "./prune-guard";
 import { laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
 import { strayFolders } from "./strays";
+import { verifiedIndexForRemoval } from "./uncommitted";
 
 export type PruneDeps = PlaceDeps;
 
@@ -68,15 +69,17 @@ export interface PruneOutcome {
   // Why its branch is still there after the tree went.
   branchKept?: string;
   protected?: boolean;
+  indexKept?: boolean;
 }
 
-// `worktree remove` without --force refuses a tree with edited or untracked files: that is the clean check.
 export function applyPrune(git: Git, candidates: readonly PruneCandidate[], beforeChange: (candidate: PruneCandidate, action: "remove" | "delete-branch") => string | undefined): PruneOutcome[] {
   let refusal: string | undefined;
   return candidates.map((candidate) => {
     const { path, branch } = candidate;
+    const indexVerified = !refusal && verifiedIndexForRemoval(git, path);
     refusal ??= beforeChange(candidate, "remove");
     if (refusal) return { path, branch, kept: refusal, protected: true };
+    if (!indexVerified) return { path, branch, kept: "index may hide edits or could not be verified", indexKept: true };
     const removed = git.out(["worktree", "remove", path]);
     if (!removed.ok) return { path, ...(branch ? { branch } : {}), kept: removed.reason };
     if (!branch) return { path };

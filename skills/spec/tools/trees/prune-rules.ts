@@ -46,7 +46,7 @@ export interface PruneCandidate {
 
 // Squash merges leave the branch outside base, so a merged PR whose head is this tree's HEAD counts too.
 // Either way every local commit is on origin: nothing unpushed is ever pruned. Edits aren't checked here
-// (a clean check stats every file of every tree, ~9 s on CRM); `worktree remove` refuses an edited tree.
+// (a clean check stats every file of every tree, ~9 s on CRM). Check index flags and visible edits at removal.
 export function pruneCandidates(trees: readonly TreeFacts[], mergedHeads: ReadonlyMap<string, readonly MergedHead[]> | undefined, defaultBranch: string): PruneCandidate[] {
   return trees.flatMap(({ worktree, inBase, placed, carriesWork, busy, lane }) => {
     if (busy || !placed) return [];

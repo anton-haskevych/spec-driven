@@ -2,8 +2,8 @@ import { isDeepStrictEqual } from "node:util";
 import { parseFrontmatter } from "../../core/frontmatter";
 import { outlineMarkdown } from "../../core/markdown";
 import { summarizePhaseEntry } from "../../core/phase-entry";
-import { isCalendarDay } from "../../core/schedule";
-import { REVIEWERS } from "./personas";
+import { reviewEvidence } from "./review-evidence";
+import { matchesPersonaPath } from "./personas";
 import { gitAt, type Git } from "../../core/git";
 import type { Result } from "../../core/result";
 import type { Runner } from "../../core/run";
@@ -28,16 +28,17 @@ export function reviewCheckout(p: Pickup, runner: Runner, reviewedAt?: string): 
   if (!pinned.ok) return pinned;
   const parents = git.out(["rev-list", "--parents", "-1", reviewedAt]);
   const diff = git.run(["diff", "--no-renames", "--raw", "--no-abbrev", "-z", p.head, reviewedAt, "--"]);
-  if (!parents.ok || parents.value !== `${reviewedAt} ${p.head}` || diff.code || diff.stderr || !scopedReview(git, diff.stdout, p.spec)) {
-    return { ok: false, reason: "expected one local commit on the review base with only spec prose, ledger edits and one new dated review with §5 metadata and findings. Preserve earlier findings." };
+  if (!parents.ok || parents.value !== `${reviewedAt} ${p.head}` || diff.code || diff.stderr || !scopedReview(git, diff.stdout, p)) {
+    return { ok: false, reason: "expected one local commit on the review base with only spec prose, ledger edits and one new dated review with §5 metadata and findings. Check specialist credit and fork records in native-review.md. Preserve earlier findings." };
   }
   return { ok: true, value: true };
 }
 
-function scopedReview(git: Git, stdout: string, spec: string): boolean {
+function scopedReview(git: Git, stdout: string, pickup: Pickup): boolean {
   const fields = stdout.split("\0");
   if (fields.pop() !== "" || fields.length % 2) return false;
-  const prefix = `docs/specs/${spec}/`;
+  const prefix = `docs/specs/${pickup.spec}/`;
+  const selected = (role: string, path: string) => matchesPersonaPath(pickup.cwd, pickup.root, role, path);
   let snapshots = 0;
   for (let i = 0; i < fields.length; i += 2) {
     const path = fields[i + 1];
@@ -46,7 +47,7 @@ function scopedReview(git: Git, stdout: string, spec: string): boolean {
     if (status !== "A" && !(status === "M" && before === ":100644")) return false;
     const local = path.slice(prefix.length);
     if (local.startsWith("reviews/")) {
-      if (status !== "A" || !reviewEvidence(local, readBlob(git, id))) return false;
+      if (status !== "A" || !reviewEvidence(local, readBlob(git, id), selected)) return false;
       snapshots++;
     } else if (local.startsWith("phases/")) {
       if (status !== "M" || !local.endsWith(".md") || !phaseProseOnly(readBlob(git, oldId), readBlob(git, id))) return false;
@@ -58,17 +59,6 @@ function scopedReview(git: Git, stdout: string, spec: string): boolean {
 function readBlob(git: Git, id: string): string {
   const result = git.run(["cat-file", "blob", id], { env: { GIT_NO_LAZY_FETCH: "1" } });
   return result.code || result.stderr ? "" : result.stdout;
-}
-
-// This checks the shape of the local record only. Missing seats remain missing.
-function reviewEvidence(path: string, text: string): boolean {
-  const parsed = parseFrontmatter(text);
-  if (parsed.kind !== "ok" || !parsed.body.trim()) return false;
-  const { date, slug, agents } = parsed.data;
-  return typeof date === "string" && isCalendarDay(date)
-    && typeof slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && path === `reviews/${date}-${slug}.md`
-    && Array.isArray(agents) && agents.every((agent) => REVIEWERS.some((role) => role === agent))
-    && new Set(agents).size === agents.length;
 }
 
 function phaseProseOnly(before: string, after: string): boolean {

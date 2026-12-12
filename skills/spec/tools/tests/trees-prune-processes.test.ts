@@ -33,6 +33,7 @@ describe("prune checks every process of a resumed Claude session", () => {
     git = gitStub({ commonDir: root, answers: [
       [list, { stdout: trees.join("\n") }],
       [[...list, "-z"], { stdout: trees.join("\0") }],
+      [["git", "-C", target, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H tracked\0" }],
       [["git", "fetch", "-q", "origin", "main"], {}],
       [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { stdout: head }],
       [["git", "log", "-1", "--format=%cI", head], { code: 1 }],

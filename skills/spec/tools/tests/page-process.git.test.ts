@@ -1,22 +1,88 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pageCommand, type PageDeps } from "../commands/page";
-import { clearPageState, ensurePageServer, mainCheckoutOf, pagePort, PORT_BASE, readPageState, writePageState, type Health, type ProcessDeps } from "../page/process";
+import { pageCommand, systemPageDeps, type PageDeps } from "../commands/page";
+import { questionCommand } from "../commands/question";
+import { clearPageState, ensurePageServer, mainCheckoutOf, pagePort, PORT_BASE, type Health, type PageState, type ProcessDeps } from "../page/process";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin } from "./git-repo";
+import { joinedRepo } from "./joined-repo";
 import { createTree } from "./tree";
 
 const NOT_RUNNING = 99_999_999;
 
+function pageEnvironment(root: string) {
+  const git = Bun.which("git");
+  if (!git) throw Error("missing git");
+  symlinkSync(git, join(root, "git"));
+  return {
+    HOME: root, PATH: root, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
+    GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: "spec-tests@example.com",
+    GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com",
+    CLAUDE_CODE_SESSION_ID: "ended",
+  };
+}
+
+test("without a live host, only the admitted server can answer", async () => {
+  const repo = joinedRepo("spec-page-child-");
+  let child: ReturnType<typeof Bun.spawn> | undefined;
+  try {
+    const env = pageEnvironment(repo.root);
+    const ask = await questionCommand(repo.dir, ["ask", "alpha", "3", "Ship?"], undefined, { runner: isolatedRunner, env, now: () => new Date() });
+    expect(ask).toContain("q1 open");
+    const blob = () => repo.git("rev-parse", "refs/spec-board-remote/record:specs/alpha/questions/q1.json");
+    const ifVersion = blob();
+    const post = (port: number) => fetch(`http://127.0.0.1:${port}/answer`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(5_000),
+      body: JSON.stringify({ spec: "alpha", id: "q1", text: "Go", ifVersion }),
+    });
+    const { version, toolsDir, process: workers } = systemPageDeps();
+    const stateDir = join(repo.dir, ".git", "spec-board", "page");
+    const path = join(stateDir, "running.json");
+    const argv = [process.execPath, join(toolsDir, "spec.ts"), "page", "--serve", "--port", "0"];
+    let before: number | undefined;
+    const launch = await ensurePageServer({ cwd: repo.dir, version, argv, stateDir }, {
+      ...workers,
+      spawner: (cmd) => (child = Bun.spawn([...cmd], { cwd: repo.dir, env })).pid,
+      async health(port) {
+        before = (await post(port)).status;
+        return workers.health(port);
+      },
+    });
+    expect(before).toBe(409);
+    if (launch.kind !== "started") throw Error(JSON.stringify(launch));
+    const { port, token } = launch.state;
+    for (let i = 0; i < 100 && existsSync(join(stateDir, `starting-${token}.json`)); i++) await Bun.sleep(20);
+    repo.write(".git/spec-board/writer-floor.json", "{}");
+    expect(await (await post(port)).text()).toContain("verified managed writer");
+    rmSync(join(stateDir, "..", "writer-floor.json"));
+    writeFileSync(path, JSON.stringify({ ...launch.state, token: crypto.randomUUID() }));
+    expect((await post(port)).status).toBe(409);
+    expect(blob()).toBe(ifVersion);
+    writeFileSync(path, JSON.stringify(launch.state));
+    expect((await post(port)).status).toBe(200);
+    expect(blob()).not.toBe(ifVersion);
+  } finally {
+    if (child) { child.kill(); await child.exited; }
+    repo.cleanup();
+  }
+}, 30_000);
+
+function ready(dir: string, argv: readonly string[], state: PageState) {
+  const token = argv.at(-1);
+  writeFileSync(join(dir, `starting-${token}.json`), JSON.stringify({ ...state, token }));
+}
+
 describe("one page server per clone", () => {
   const tree = createTree("spec-page-process-");
   const stateDir = join(tree.root, "page");
+  const running = join(stateDir, "running.json");
+  const writeState = (state: PageState) => tree.write("page/running.json", JSON.stringify(state));
   let servers: Map<number, Health>;
   let spawned: (readonly string[])[];
   let stopped: number[];
   afterAll(() => tree.cleanup());
   beforeEach(() => {
-    clearPageState(stateDir, readPageState(stateDir)?.pid ?? 0);
+    rmSync(running, { force: true });
     [servers, spawned, stopped] = [new Map(), [], []];
   });
 
@@ -24,8 +90,8 @@ describe("one page server per clone", () => {
     spawner: (argv) => {
       spawned.push(argv);
       if (childPid !== undefined) {
-        servers.set(41_701, { pid: childPid, version });
-        writePageState(stateDir, { pid: childPid, port: 41_701, version });
+        servers.set(41_701, { pid: childPid, version, token: argv.at(-1) });
+        ready(stateDir, argv, { pid: childPid, port: 41_701, version });
       }
       return childPid;
     },
@@ -36,38 +102,88 @@ describe("one page server per clone", () => {
   const request = { stateDir, cwd: tree.root, version: "2.58.0", argv: ["bun", "spec.ts", "page", "--serve"] };
 
   test("starts one detached and waits until it answers", async () => {
-    expect(await ensurePageServer(request, deps())).toEqual({ kind: "started", state: { pid: process.pid, port: 41_701, version: "2.58.0" } });
-    expect(spawned).toEqual([request.argv]);
+    expect(await ensurePageServer(request, deps())).toEqual({ kind: "started", state: { pid: process.pid, port: 41_701, version: "2.58.0", token: expect.any(String) } });
+    expect(spawned).toEqual([[...request.argv, "--launch", expect.any(String)]]);
   });
 
   test("reuses a live one of this version", async () => {
-    writePageState(stateDir, { pid: process.pid, port: 41_702, version: "2.58.0" });
+    writeState({ pid: process.pid, port: 41_702, version: "2.58.0" });
     servers.set(41_702, { pid: process.pid, version: "2.58.0" });
     expect((await ensurePageServer(request, deps())).kind).toBe("reused");
     expect(spawned).toEqual([]);
   });
 
-  test("replaces one an older plugin started", async () => {
-    writePageState(stateDir, { pid: process.pid, port: 41_702, version: "2.57.0" });
+  test("a server still alive after stop prevents replacement", async () => {
+    writeState({ pid: process.pid, port: 41_702, version: "2.57.0" });
     servers.set(41_702, { pid: process.pid, version: "2.57.0" });
-    expect((await ensurePageServer(request, deps())).kind).toBe("replaced");
+    expect((await ensurePageServer(request, deps())).kind).toBe("failed");
     expect(stopped).toEqual([process.pid]);
+    expect(spawned).toEqual([]);
+  });
+
+  test("replaces one an older plugin started only after its process exits", async () => {
+    const old = Bun.spawn([process.execPath, "-e", "await Bun.sleep(10000)"]);
+    try {
+      writeState({ pid: old.pid, port: 41_702, version: "2.57.0" });
+      servers.set(41_702, { pid: old.pid, version: "2.57.0" });
+      const replacement = { ...deps(), stop: () => old.kill(), pause: async () => { await old.exited; } };
+      expect((await ensurePageServer(request, replacement)).kind).toBe("replaced");
+    } finally { old.kill(); await old.exited; }
+  });
+
+  test("failed health or changed state does not stop or replace an existing process", async () => {
+    const state = { pid: process.pid, port: 41_702, version: "2.57.0" };
+    writeState(state);
+    expect((await ensurePageServer(request, deps())).kind).toBe("failed");
+    const health = async () => {
+      writeState({ ...state, token: crypto.randomUUID() });
+      return state;
+    };
+    expect((await ensurePageServer(request, { ...deps(), health })).kind).toBe("failed");
+    expect(stopped).toEqual([]);
+    expect(spawned).toEqual([]);
+  });
+
+  test("unknown or invalid state is preserved before any process operation", async () => {
+    const state = { pid: NOT_RUNNING, port: 41_702, version: request.version };
+    for (const text of ["invalid", JSON.stringify({ ...state, pid: -1 }), JSON.stringify({ ...state, future: 1 })]) {
+      tree.write("page/running.json", text);
+      expect((await ensurePageServer(request, deps())).kind).toBe("failed");
+      expect(readFileSync(running, "utf8")).toBe(text);
+    }
+    expect(stopped).toEqual([]);
+    expect(spawned).toEqual([]);
+  });
+
+  test("a listener that fails health or reports another version is never admitted", async () => {
+    for (const health of [undefined, { pid: process.pid, version: "older" }, { pid: process.pid, version: request.version, token: crypto.randomUUID() }]) {
+      expect((await ensurePageServer(request, { ...deps(), health: async () => health })).kind).toBe("failed");
+      expect(existsSync(running)).toBe(false);
+    }
+  });
+
+  test("concurrent starts cannot overwrite a winner", async () => {
+    const results = await Promise.all([ensurePageServer(request, deps()), ensurePageServer(request, deps())]);
+    expect(results.map((r) => r.kind).sort()).toEqual(["failed", "started"]);
+    const winner = results.find((r) => r.kind === "started");
+    expect(JSON.parse(readFileSync(running, "utf8"))).toEqual(winner?.kind === "started" && winner.state);
   });
 
   test("a state file whose process is gone is started over; a child that never answers is a failure", async () => {
-    writePageState(stateDir, { pid: NOT_RUNNING, port: 41_702, version: "2.58.0" });
+    writeState({ pid: NOT_RUNNING, port: 41_702, version: "2.58.0" });
     expect((await ensurePageServer(request, deps())).kind).toBe("started");
-    clearPageState(stateDir, process.pid);
+    rmSync(running);
     const silent = { ...deps(), spawner: () => 12_345 };
     expect(await ensurePageServer(request, silent)).toEqual({ kind: "failed", reason: `the page server didn't answer within 15 s; see ${join(stateDir, "server.log")}` });
   });
 
   test("only the server that wrote the state file removes it", () => {
-    writePageState(stateDir, { pid: 7, port: 1, version: "x" });
-    clearPageState(stateDir, 8);
-    expect(readPageState(stateDir)?.pid).toBe(7);
-    clearPageState(stateDir, 7);
-    expect(existsSync(join(stateDir, "running.json"))).toBe(false);
+    const state = { pid: 7, port: 1, version: "x", token: crypto.randomUUID() };
+    writeState(state);
+    clearPageState(stateDir, { ...state, token: crypto.randomUUID() });
+    expect(existsSync(running)).toBe(true);
+    clearPageState(stateDir, state);
+    expect(existsSync(running)).toBe(false);
   });
 
   test("the port follows the clone; the server runs from the main checkout", () => {
@@ -83,6 +199,7 @@ describe("spec.ts page", () => {
   const repo = repoWithOrigin("spec-page-command-");
   afterAll(() => repo.cleanup());
   const opened: string[] = [];
+  let token: string | undefined;
   const deps = (env: Record<string, string> = {}): PageDeps => ({
     runner: isolatedRunner,
     asyncRunner: isolatedAsyncRunner,
@@ -91,11 +208,12 @@ describe("spec.ts page", () => {
     now: () => new Date("2026-11-13T20:00:00Z"),
     process: {
       spawner: (argv) => {
-        const port = Number(argv.at(-1));
-        writePageState(join(realpathSync(repo.dir), ".git", "spec-board", "page"), { pid: process.pid, port, version: "2.58.0" });
+        const port = Number(argv[argv.indexOf("--port") + 1]);
+        token = argv.at(-1);
+        ready(join(realpathSync(repo.dir), ".git", "spec-board", "page"), argv, { pid: process.pid, port, version: "2.58.0" });
         return process.pid;
       },
-      health: async () => ({ pid: process.pid, version: "2.58.0" }),
+      health: async () => ({ pid: process.pid, version: "2.58.0", token }),
       stop: () => {},
       pause: async () => {},
     },

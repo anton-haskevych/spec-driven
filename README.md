@@ -2,6 +2,8 @@
 
 A spec-driven development toolkit for [Claude Code](https://claude.ai/code). Write specifications first, review them with an expert panel, then implement with confidence.
 
+In [Codex](#codex), you can inspect shared work or continue an existing phase locally. The full workflow below uses Claude Code.
+
 ## The workflow
 
 ```
@@ -84,10 +86,25 @@ The `spec` skill ships an `engineering-principles` reference (`skills/spec/princ
 
 ## Install
 
+### Claude Code
+
 ```bash
 /plugin marketplace add anton-haskevych/spec-driven
 /plugin install spec-driven
 ```
+
+### Codex
+
+Install or update `spec-driven` from `anton-haskevych/spec-driven` through Codex’s plugin manager. Use [Bun](https://bun.com) and the configured local Codex daemon with its default home. Start at the Git checkout root. The agent verifies the loaded plugin, session and checkout and runs the checks for you.
+
+- **In your usual checkout**, ask “Use the spec skill to show status for my-feature.” Codex can read spec status, phase context, lists and the board. It may refresh local caches. It cannot claim work or change shared records.
+- **For local work**, use an exclusive separate clone with no linked worktrees or stored claims. Name an existing file-backed spec, its exact phase and the original checkout. Try “Use the spec skill to resume my-feature phase 3a. The original checkout is /projects/shop.” Resume waits for confirmation. Codex can implement, test, update progress and commit a local handoff. On request, a fresh Codex session can pick up that same phase at the clean handoff commit and wait for confirmation again.
+
+Use Claude Code for planning, review, shared handoff, publishing, PRs, cleanup and crew work. The [Codex limits](skills/spec/capabilities.md) apply even when the plugin lists those skills.
+
+**After an update**, if a helper path disappears, stop and open a fresh session in the same checkout so the agent can verify the installed copy. Leave any uncertain handoff reservation intact. Hooks may need review again. If they are missing, untrusted or silent, the agent still recalls lessons and validates edits explicitly. No trust change is required.
+
+**Rollback remains unverified.** Older versions can miss active claims. Keep the compatible release and preserve reservations if any machine could still have active sessions, background jobs, unresolved local or remote claims, or pending writes. See [rollback safety](docs/specs/codex-runtime-support/research/phase-2d/2026-12-11-cutover-review.md#activation-and-reversal).
 
 ## Teammates
 

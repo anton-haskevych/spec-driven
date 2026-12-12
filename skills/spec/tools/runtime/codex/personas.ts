@@ -1,12 +1,12 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { isRecord, parseFrontmatter, stringField } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 
 export const REVIEWERS = ["principal-engineer", "integration-architect", "adversarial-tester", "code-quality-reviewer", "prior-art-reviewer"] as const;
 export const PERSONAS = [...REVIEWERS, "debugger", "deep-research-analyst"] as const;
 
-function personaPath(project: string, root: string, role: string): string {
+function selectedPersona(project: string, root: string, role: string) {
   const native = join(project, ".codex/agents", role + ".toml");
   const markdown = join(project, ".claude/agents", role + ".md");
   const file = [native, markdown].find((path) => lstatSync(path, { throwIfNoEntry: false })) ?? join(root, "agents", role + ".md");
@@ -19,7 +19,16 @@ function personaPath(project: string, root: string, role: string): string {
     const parsed = parseFrontmatter(text);
     if (parsed.kind === "invalid" || !parsed.body.trim() || (parsed.kind === "ok" && parsed.data.name !== undefined && parsed.data.name !== role)) throw Error(file);
   }
-  return file;
+  return { file, local: relative(file === native || file === markdown ? project : root, file) };
+}
+
+export function matchesPersonaPath(project: string, root: string, role: string, declared: string): boolean {
+  try {
+    const { file, local } = selectedPersona(project, root, role);
+    return declared === file || declared === local;
+  } catch {
+    return false;
+  }
 }
 
 export function personaBindings(project: string, root: string, review: boolean): Result<string> {
@@ -27,7 +36,7 @@ export function personaBindings(project: string, root: string, review: boolean):
   if (review) rows.push("Run the whole-spec persona council first. Verify, resolve forks and apply its changes before launching the following five reviewers together.");
   for (const role of review ? REVIEWERS : PERSONAS) {
     try {
-      rows.push(`- ${role} → ${personaPath(project, root, role)}`);
+      rows.push(`- ${role} → ${selectedPersona(project, root, role).file}`);
     } catch {
       const reason = `Cannot verify ${role} instructions. Check the project override and candidate. No silent substitution.`;
       if (review) return { ok: false, reason };

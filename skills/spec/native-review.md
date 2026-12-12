@@ -20,5 +20,29 @@ For prep and execution recon, use the requested specialist, including the debugg
 2. Run the default [persona council](../persona-council/SKILL.md) on the **whole spec first**. Use its project persona library when present. Give each independent seat only the spec folder and the verbatim question in review §2 as the substantive brief. Launch together. Verify each point, resolve genuine forks with the user now and apply verified local corrections before the panel. Keep council attribution.
 3. Send all five §3 prompts on the updated spec to separate reviewers together. Include each selected persona, the exact output contract, current phase table, graph, relevant ledger paths and playbooks. Add project lessons for prior art. Never share one report with another reviewer. Record each agent ID, lens, selected path, outcome and any capacity limit. Use returned reports only. Idle, timeout, empty or failed output supplies no verdict. If slots are limited, report the gap and use as much parallelism as available for the remaining distinct seats. Never label batches as simultaneous. Preserve missing lenses and gaps in the report and findings. Do not poll indefinitely or silently fill a seat yourself.
 4. The reviewer root synthesizes under §4. Verify code and prior art, deduplicate, classify and credit. Run `-- lessons candidates <slug>`. Pause for the user's answers at every genuine fork before applying it. Never infer approval from a launch, a report or a commit. In the §5 frontmatter, use the date and slug from the filename. List only responding §3 specialist names once in `agents`. Record the council separately in the body. Report partial coverage explicitly.
-5. Write one new dated immutable file under `reviews/` per §5 before applying panel changes. Keep rejected, superseded and unverified findings. Never overwrite earlier reviews. Apply verified corrections and ledger decisions under §6 within local scope. Use the packaged timestamp helper with the exact spec CLAUDE.md path. Run per-file doctor, named doctor and graph. Correct validation errors before committing.
+5. Write one new dated immutable file under `reviews/` per §5 before applying panel changes. Include the native evidence below. Keep rejected, superseded and unverified findings. Never overwrite earlier reviews. Apply verified corrections and ledger decisions under §6 within local scope. Use the packaged timestamp helper with the exact spec CLAUDE.md path. Run per-file doctor, named doctor and graph. Correct validation errors before committing.
 6. Inspect staged paths and diff. Commit only the named spec's review changes as one §7 local commit on the supplied base. Verify clean status. Repeat the reviewer entry with `--reviewed-at <full-commit-id>` and no command tail. It checks commit scope and the review record, then ends the reservation. A refusal keeps the reservation. Preserve the checkout and report the issue. It cannot verify reviewer reasoning, concurrency or approvals. Report §8 with actual coverage, evidence, commit and pending work. No publication, safe-close claim or automatic execution.
+
+## Native evidence in the §5 review
+
+Keep all four frontmatter fields and the §5 sections. These record conventions apply only to newly written native reviews. Use one plain Markdown bullet per row and reserve the pipe for field boundaries.
+
+Under **Summary**, after the verdict, council coverage and capacity limits, include one row for each of the five specialists.
+
+```markdown
+- Specialist | <role> | <agent ID or -> | <outcome> | <selected persona path>
+```
+
+Copy the path from the native delegate list, including for gaps. The check accepts that exact path or its project-relative override (`.codex/agents/` or `.claude/agents/`) or package-relative default (`agents/`). A different role or lower-priority override fails the check.
+
+Use the actual report's `sound`, `fix-then-proceed` or `rethink` verdict only for a distinct responding agent. Credit exactly those roles in `agents`. For a gap use `missing`, `empty`, `timeout`, `failed` or `idle`, preserving the actual ID when available. Never reuse a report across roles. If none responded use `agents: []`, describe the gaps and limit findings to the evidence available. State explicitly in **Findings** when there are no findings.
+
+Under **Forks put to the user**, write only `- none` if no genuine fork arose. Otherwise include one row per council or panel fork. Write the question and answer as visible text outside HTML and comments.
+
+```markdown
+- answered | <question and both positions> | <user's answer>
+- delegated | <question and both positions> | <explicit delegation and your reasoned decision>
+- deferred | <question and both positions> | <user's explicit deferral>
+```
+
+An unanswered fork stops the review before §5. Wait in the same root. Only the user can delegate or defer. For an explicit deferral keep that point untouched and record the open decision under §6. The commit check compares these declarations for consistency. It cannot establish that the reports or answers were actually received.

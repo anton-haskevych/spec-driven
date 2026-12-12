@@ -1,5 +1,6 @@
 import { previewPaths } from "../core/preview-paths";
 import type { Result } from "../core/result";
+import type { PendingBoardChange } from "./board";
 import { splitUncommitted } from "./paths";
 
 export type Origin = { kind: "fresh" } | { kind: "slow" | "offline"; reason: string };
@@ -18,6 +19,7 @@ export interface CloseFacts {
   place: "main" | "branch" | "lane";
   docs: "main" | "branch";
   origin: Origin;
+  board: Result<PendingBoardChange | undefined>;
   uncommitted: Result<string[]>;
   unpushed: Result<{ commits: number; code: string[] }>;
   pendingDocs?: Result<string[]>;
@@ -34,6 +36,7 @@ export type BlockerCode =
   | "code-on-main"
   | "unpushed"
   | "pending-docs"
+  | "pending-board"
   | "not-merged-back"
   | "pr-closed"
   | "pr-base"
@@ -61,6 +64,8 @@ const RULES: readonly Rule[] = [
   (f) => dirtyDocs(f),
   (f) => dirtyCode(f),
   (f) => originDown(f.origin),
+  (f) => unreadable(f.board, "the board changes waiting here"),
+  (f) => pendingBoard(f),
   (f) => unreadable(f.unpushed, "which commits are on the remote"),
   (f) => unpushed(f),
   (f) => unreadable(f.pendingDocs, "which spec docs are on main"),
@@ -111,6 +116,12 @@ function originDown(origin: Origin): CloseBlocker | undefined {
   if (origin.kind === "offline") return blocker("offline", `origin is unreachable (${origin.reason})`, "the work is committed here; I'll push when it's back");
   if (origin.kind === "slow") return blocker("slow", `origin didn't answer in time (${origin.reason})`, "I'll check again before closing");
   return undefined;
+}
+
+function pendingBoard({ board, spec }: CloseFacts): CloseBlocker | undefined {
+  if (!board.ok || !board.value) return undefined;
+  const { n, state } = board.value;
+  return blocker("pending-board", `${spec}'s board change #${n} is ${state} on this machine`, "check spec.ts record status before closing");
 }
 
 function unpushed(f: CloseFacts): CloseBlocker | undefined {

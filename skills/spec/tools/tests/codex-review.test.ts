@@ -3,6 +3,8 @@ import { realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { contextPack } from "../commands/context";
 import { reviewCheckout } from "../runtime/codex/review-commit";
+import { reviewEvidence } from "../runtime/codex/review-evidence";
+import { reviewFixture } from "./codex-review-fixture";
 import type { Pickup } from "../runtime/codex/pickup-state";
 import { stubRunner } from "./stub-runner";
 import { parseInvocation } from "../runtime/codex/invocation";
@@ -107,29 +109,99 @@ test("a linked project override cannot silently fall through to the package", ()
   expect(personaBindings(project, root, true)).toMatchObject({ ok: false, reason: expect.stringContaining("principal-engineer") });
 });
 
-test("review receipts preserve missing results without accepting fabricated roles, duplicate credit or mismatched files", () => {
+function verify(text: string, date = "2026-12-11") {
   const pickup: Pickup = {
     schema: 2, mode: "review", outgoing: "author", successor: "reviewer", orientation: "first", spec: "checkout",
     cwd: project, original: "/original", head, root, revision: "candidate",
   };
   const commit = "b".repeat(40);
   const id = "c".repeat(40);
-  const evidence = `---\ndate: 2026-12-11\nslug: checkout\nagents: [principal-engineer]\n---\nOnly one lens responded.\n`;
-  const verify = (text: string, date = "2026-12-11") => {
-    const diff = `:000000 100644 ${"0".repeat(40)} ${id} A\0docs/specs/checkout/reviews/${date}-checkout.md\0`;
-    return reviewCheckout(pickup, stubRunner([
-      [["git", "rev-parse"], { stdout: commit }],
-      [["git", "--no-optional-locks", "status"], {}],
-      [["git", "rev-list"], { stdout: commit + " " + head }],
-      [["git", "diff"], { stdout: diff }],
-      [["git", "cat-file", "blob", id], { stdout: text }],
-    ]), commit).ok;
-  };
+  const diff = `:000000 100644 ${"0".repeat(40)} ${id} A\0docs/specs/checkout/reviews/${date}-checkout.md\0`;
+  return reviewCheckout(pickup, stubRunner([
+    [["git", "rev-parse"], { stdout: commit }],
+    [["git", "--no-optional-locks", "status"], {}],
+    [["git", "rev-list"], { stdout: commit + " " + head }],
+    [["git", "diff"], { stdout: diff }],
+    [["git", "cat-file", "blob", id], { stdout: text }],
+  ]), commit).ok;
+}
+
+test("review receipts preserve missing results without accepting fabricated roles, duplicate credit or mismatched files", () => {
+  tree.write(".claude/agents/integration-architect.md", "Trace checkout totals.");
+  const evidence = reviewFixture();
   expect(verify(evidence)).toBe(true);
   expect(verify(evidence, "2026-12-12")).toBe(false);
   expect(verify(evidence.replace("2026-12-11", "2026-11-31"), "2026-11-31")).toBe(false);
   expect(verify(evidence.replace("checkout", "other"))).toBe(false);
   expect(verify(evidence.replace("principal-engineer", "debugger"))).toBe(false);
   expect(verify(evidence.replace("principal-engineer", "principal-engineer, principal-engineer"))).toBe(false);
-  expect(verify(evidence.replace("Only one lens responded.", " "))).toBe(false);
+  expect(verify(evidence.replace("No findings from the responding seats.", " "))).toBe(false);
+});
+
+test.each(["-", "agents/debugger.md", "/other/agents/principal-engineer.md"])("a false selected path %s blocks the receipt", (path) => {
+  tree.write(".claude/agents/integration-architect.md", "Trace checkout totals.");
+  expect(verify(reviewFixture().replace("agents/principal-engineer.md", path))).toBe(false);
+});
+
+test("the receipt honors the selected native override even for a failed seat", () => {
+  const md = ".claude/agents/integration-architect.md";
+  const native = ".codex/agents/integration-architect.toml";
+  tree.write(md, "Trace checkout totals.");
+  tree.write(native, 'developer_instructions = "Trace checkout totals."');
+  expect(verify(reviewFixture())).toBe(false);
+  expect(verify(reviewFixture().replace(md, native))).toBe(true);
+  expect(verify(reviewFixture().replace(md, join(project, native)))).toBe(true);
+  tree.write(native, "bad toml");
+  expect(verify(reviewFixture().replace(md, native))).toBe(false);
+});
+
+const valid = (text: string) => reviewEvidence("reviews/2026-12-11-checkout.md", text, (role, path) =>
+  path === (role === "integration-architect" ? ".claude/" : "") + `agents/${role}.md`);
+
+test.each(["<!-- answer pending -->", "<span> </span>", "<span hidden>pending</span>", "&nbsp;", "\u200b"])("invisible fork answer %s cannot count", (answer) => {
+  expect(valid(reviewFixture({ forks: "- answered | Q | " + answer }))).toBe(false);
+});
+
+test("visible answers may contain comparisons and trailing comments", () => {
+  expect(valid(reviewFixture({ forks: "- answered | Q | Keep x < 2 <!-- note -->" }))).toBe(true);
+});
+
+test("partial coverage preserves each failed, missing, timed out and empty outcome without granting credit", () => {
+  expect(valid(reviewFixture())).toBe(true);
+  for (const role of REVIEWERS.slice(1)) {
+    expect(valid(reviewFixture({ agents: ["principal-engineer", role] }))).toBe(false);
+  }
+  const silent = reviewFixture({ agents: [] });
+  expect(valid(silent)).toBe(false);
+  expect(valid(silent.replace("| sound |", "| empty |"))).toBe(true);
+});
+
+test("coverage requires all five distinct assignments and explicit outcomes", () => {
+  const partial = reviewFixture();
+  const reported = partial.split("\n").find((line) => line.includes(" | principal-engineer |"))!;
+  for (const invalid of [
+    partial.replace(reported, ""), partial.replace(reported, reported + "\n" + reported),
+    partial.replace("| b |", "| a |"), partial.replace("| a |", "| - |"),
+    partial.replace("| failed |", "|  |"), partial.replace("| failed |", "| approved |"),
+    partial.replace("spec-phase-at-review: 1 Total", ""), partial.replace("## Summary", "## Other"),
+    partial.replace(reported, "\n```\n" + reported + "\n```"),
+  ]) expect(valid(invalid)).toBe(false);
+});
+
+test("five separate verdicts are valid even when the specialists disagree", () => {
+  const full = reviewFixture({ agents: [...REVIEWERS] }).replace("| failed |", "| rethink |")
+    .replace("| empty |", "| fix-then-proceed |").replace("| timeout |", "| sound |").replace("| - | missing |", "| e | sound |");
+  expect(valid(full)).toBe(true);
+  expect(valid(full.replace("| e |", "| a |"))).toBe(false);
+});
+
+test("unanswered forks stay pending, including one hidden among answered forks", () => {
+  const answered = "- answered | Round or truncate? | User chose round";
+  for (const forks of ["", "- pending | X or Y? | No answer", "- answered | X or Y? | ", "User probably agrees.",
+    answered + "\n- pending | X or Y? | Awaiting user", "- none\n\nAwaiting permission.", "- none\n" + answered]) {
+    expect(valid(reviewFixture({ forks }))).toBe(false);
+  }
+  const forks = answered + "\n\n- delegated | A or B? | User said your call. Chose A to preserve ordering."
+    + "\n\n- deferred | X or Y? | User explicitly left this open.";
+  expect(valid(reviewFixture({ forks }))).toBe(true);
 });

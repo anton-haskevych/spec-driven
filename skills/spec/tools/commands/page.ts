@@ -5,7 +5,7 @@ import type { Env } from "../core/env";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { loadPageModel } from "../page/load";
-import { ensurePageServer, mainCheckoutOf, pagePort, pluginVersion, type ProcessDeps } from "../page/process";
+import { ensurePageServer, mainCheckoutOf, pagePort, pluginVersion, type Health, type ProcessDeps } from "../page/process";
 import { servePage } from "../page/serve";
 import { defaultClaudeHome } from "../sessions/live";
 import { detachedSpawner } from "../trees/prune-background";
@@ -43,7 +43,7 @@ export function systemPageDeps(): PageDeps {
 export async function pageCommand(projectDir: string, args: readonly string[], deps: PageDeps = systemPageDeps()): Promise<string> {
   const parsed = parsePageArgs(args);
   if (typeof parsed === "string") return parsed;
-  if (parsed.serve) return servePage(projectDir, parsed.port ?? 0, deps.version);
+  if (parsed.serve) return servePage(projectDir, parsed.port ?? 0, deps.version, parsed.launch);
   if (parsed.json) return jsonModel(projectDir, parsed.card, deps);
   if (deps.env[BACKGROUND_SESSION] === "1") return "page: a background session doesn't open pages; `page --json` prints the model";
   const common = gitCommonDir(gitAt(projectDir, deps.runner));
@@ -77,6 +77,7 @@ interface PageArgs {
   card?: string;
   json: boolean;
   serve: boolean;
+  launch?: string;
   port?: number;
 }
 
@@ -84,7 +85,7 @@ function parsePageArgs(args: readonly string[]): PageArgs | string {
   try {
     const { values, positionals } = parseArgs({
       args: [...args],
-      options: { json: { type: "boolean", default: false }, serve: { type: "boolean", default: false }, port: { type: "string" } },
+      options: { json: { type: "boolean", default: false }, serve: { type: "boolean", default: false }, port: { type: "string" }, launch: { type: "string" } },
       allowPositionals: true,
       strict: true,
     });
@@ -92,19 +93,22 @@ function parsePageArgs(args: readonly string[]): PageArgs | string {
     if (rest.length > 0 || (card !== undefined && !CARD.test(card))) return `usage: ${PAGE_USAGE}`;
     const port = values.port === undefined ? undefined : Number(values.port);
     if (port !== undefined && !Number.isInteger(port)) return `usage: ${PAGE_USAGE}`;
-    return { ...(card ? { card } : {}), json: values.json, serve: values.serve, ...(port !== undefined ? { port } : {}) };
+    if (values.launch !== undefined && !values.serve) return `usage: ${PAGE_USAGE}`;
+    return { ...(card ? { card } : {}), json: values.json, serve: values.serve, launch: values.launch, ...(port !== undefined ? { port } : {}) };
   } catch {
     return `usage: ${PAGE_USAGE}`;
   }
 }
 
-async function health(port: number): Promise<{ pid: number; version: string } | undefined> {
+async function health(port: number): Promise<Health | undefined> {
   try {
-    const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1_000) });
+    const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1_000), redirect: "error" });
+    if (!response.ok) return undefined;
     const body: unknown = await response.json();
     if (typeof body !== "object" || body === null) return undefined;
-    const { pid, version } = body as Record<string, unknown>;
-    return typeof pid === "number" && typeof version === "string" ? { pid, version } : undefined;
+    const { ok, pid, version, token } = body as Record<string, unknown>;
+    if (token !== undefined && typeof token !== "string") return undefined;
+    return ok === true && typeof pid === "number" && typeof version === "string" ? { pid, version, token } : undefined;
   } catch {
     return undefined;
   }

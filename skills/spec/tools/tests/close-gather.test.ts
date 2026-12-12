@@ -37,19 +37,22 @@ const state = (phases: PhaseState[]): SpecState => ({ spec: { name: "x", dir: "/
 const MID_GROUP = specLayout(state([grouped("1", "A", { done: true }), grouped("2", "A")]));
 
 function scope(extra: Partial<CloseScope> = {}): CloseScope {
-  return { spec: "x", specDir: "docs/specs/x/", also: [], branch: "feat/x-pr-a", defaultBranch: "main", docs: "main", layout: MID_GROUP, ...extra };
+  return { spec: "x", specDir: "docs/specs/x/", also: [], branch: "feat/x-pr-a", defaultBranch: "main", docs: "main", readBoard: () => ({ ok: true, value: undefined }), layout: MID_GROUP, ...extra };
 }
+
+const fetchArgs = (name: string) => ["-q", "--no-tags", "origin", `+refs/heads/${name}:refs/remotes/origin/${name}`];
+const fetchCommand = (name: string) => `git fetch ${fetchArgs(name).join(" ")}`;
 
 // The branch's two commits are on origin under its own name; a squash merge put them on main as one new commit.
 function branchRepo(pr: Reply, branchFetch: Reply = {}): Script {
   return (command, argv) => {
-    if (command === "git fetch -q origin main") return {};
-    if (command === "git fetch -q origin feat/x-pr-a") return branchFetch;
+    if (command === fetchCommand("main")) return {};
+    if (command === fetchCommand("feat/x-pr-a")) return branchFetch;
     if (command.startsWith("gh pr view feat/x-pr-a")) return pr;
     if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
-    if (command.startsWith("git rev-list --count HEAD --not")) return { stdout: argv.includes("origin/feat/x-pr-a") || argv.includes("h1") ? "0" : "2" };
+    if (command.startsWith("git rev-list --count HEAD --not")) return { stdout: argv.includes("refs/remotes/origin/feat/x-pr-a") || argv.includes("h1") ? "0" : "2" };
     if (command.startsWith("git cat-file -e h1")) return {};
-    if (command.startsWith("git log --no-merges")) return { stdout: "" };
+    if (command.startsWith("git log --no-merges") && argv.includes("^refs/remotes/origin/main")) return { stdout: "" };
     if (command === "git rev-parse --verify --quiet refs/remotes/origin/main^{commit}") return { stdout: "m1\n" };
     if (command === "git merge-base HEAD m1") return { stdout: "b1\n" };
     if (command.startsWith("git log -1 --format=%H")) return { stdout: "" };
@@ -65,6 +68,13 @@ const GONE: Reply = { code: 128, stderr: "fatal: couldn't find remote ref feat/x
 
 function verdictOf(runner: Runner, extra: Partial<CloseScope> = {}) {
   return closeVerdict(gatherCloseFacts({ git: gitAt("/repo", runner), gh: ghClient("/repo", runner) }, scope(extra)));
+}
+
+function checkReadFailures(happy: ReturnType<typeof scripted>, script: Script, extra: Partial<CloseScope> = {}) {
+  for (const [index, call] of happy.calls.entries()) {
+    if (call.code !== 0 || call.argv.join(" ").startsWith("git log -1 --format=%H")) continue;
+    expect(verdictOf(scripted(script, index), extra).kind, call.argv.join(" ")).toBe("blocked");
+  }
 }
 
 describe("gatherCloseFacts", () => {
@@ -88,42 +98,43 @@ describe("gatherCloseFacts", () => {
     const runner = scripted(branchRepo(OPEN_PR));
     verdictOf(runner);
     const fetches = runner.calls.filter((call) => call.argv[1] === "fetch");
-    expect(fetches.map((call) => call.argv.slice(2))).toEqual([["-q", "origin", "main"], ["-q", "origin", "feat/x-pr-a"]]);
+    expect(fetches.map((call) => call.argv.slice(2))).toEqual([fetchArgs("main"), fetchArgs("feat/x-pr-a")]);
     expect(fetches.every((call) => call.options.timeoutMs === CLOSE_FETCH_TIMEOUT_MS)).toBe(true);
   });
 
   test("a default-branch fetch that runs out of time reads slow, not offline", () => {
     const slow = branchRepo(OPEN_PR);
-    const runner = scripted((command, argv) => (command === "git fetch -q origin main" ? { code: 1, stderr: `timed out after ${CLOSE_FETCH_TIMEOUT_MS} ms` } : slow(command, argv)));
+    const runner = scripted((command, argv) => (command === fetchCommand("main") ? { code: 1, stderr: `timed out after ${CLOSE_FETCH_TIMEOUT_MS} ms` } : slow(command, argv)));
     expect(verdictOf(runner)).toMatchObject({ kind: "blocked", blocker: { code: "slow" } });
   });
 
   test("a lane merged back reads the spec branch's PR, unopened while lane phases remain", () => {
     const layout = specLayout(state([grouped("1", "A", { done: true }), grouped("2", "B")]), { cutFrom: "c0", shipAlone: [] });
-    const runner = scripted((command) => {
-      if (command.startsWith("git fetch -q origin")) return {};
+    const script: Script = (command) => {
+      if (["main", "feat/x", "feat/x-pr-a"].some((name) => fetchCommand(name) === command)) return {};
       if (command.startsWith("gh pr view feat/x ")) return { code: 1, stderr: 'no pull requests found for branch "feat/x"' };
       if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
-      if (command.startsWith("git cat-file -e origin/feat/x^{commit}")) return {};
-      if (command.startsWith("git rev-list --count HEAD --not origin/main origin/feat/x-pr-a origin/feat/x")) return { stdout: "0" };
+      if (command.startsWith("git rev-list --count HEAD --not refs/remotes/origin/main")) return { stdout: "0" };
       if (command === "git rev-parse --verify --quiet refs/remotes/origin/main^{commit}") return { stdout: "m1\n" };
       if (command === "git merge-base HEAD m1") return { stdout: "b1\n" };
       if (command.startsWith("git log -1 --format=%H")) return { stdout: "" };
       if (command.startsWith("git diff --name-status")) return { stdout: "" };
       if (command === "git rev-parse HEAD") return { stdout: "l1\n" };
-      if (command === "git merge-base --is-ancestor origin/feat/x-pr-a origin/feat/x") return {};
+      if (command === "git merge-base --is-ancestor refs/remotes/origin/feat/x-pr-a refs/remotes/origin/feat/x") return {};
       if (command.startsWith("git log --no-merges --format= --name-only -z l1")) return { stdout: "" };
       return undefined;
-    });
+    };
+    const runner = scripted(script);
     const lane = { spec: "x", specBranch: "feat/x", laneOpen: false };
     expect(verdictOf(runner, { layout, lane })).toEqual({ kind: "unopened", branch: "feat/x", opensAfter: ["2"] });
+    checkReadFailures(runner, script, { layout, lane });
   });
 
   test("the main checkout names code commits it won't push", () => {
     const runner = scripted((command) => {
-      if (command === "git fetch -q origin main") return {};
+      if (command === fetchCommand("main")) return {};
       if (command.startsWith("git --no-optional-locks status")) return { stdout: "" };
-      if (command.startsWith("git rev-list --count HEAD --not origin/main")) return { stdout: "1" };
+      if (command.startsWith("git rev-list --count HEAD --not refs/remotes/origin/main")) return { stdout: "1" };
       if (command.startsWith("git log --no-merges")) return { stdout: "src/app.ts\0docs/specs/x/design.md\0" };
       return undefined;
     });
@@ -134,7 +145,6 @@ describe("gatherCloseFacts", () => {
 // Every read a safe verdict rests on, failed in turn, must block. Skipped: a call that already failed on the
 // happy path, and the last-snapshot lookup, which falls back to the merge-base, a wider base.
 describe("gatherCloseFacts under failure", () => {
-  const harmless = (call: Call) => call.code !== 0 || call.argv.join(" ").startsWith("git log -1 --format=%H");
   const paths: Array<[string, Script, ReturnType<typeof closeVerdict>["kind"]]> = [
     ["an open PR", branchRepo(OPEN_PR), "pr"],
     ["a squash-merged PR whose branch is gone", branchRepo(MERGED_PR, GONE), "main"],
@@ -144,12 +154,7 @@ describe("gatherCloseFacts under failure", () => {
     test(`${name}: safe on the happy path, blocked when any one read fails`, () => {
       const happy = scripted(script);
       expect(verdictOf(happy).kind).toBe(safe);
-      const unsafe = happy.calls.flatMap((call, index) => {
-        if (harmless(call)) return [];
-        const verdict = verdictOf(scripted(script, index));
-        return verdict.kind === "blocked" ? [] : [`${call.argv.join(" ")} → ${verdict.kind}`];
-      });
-      expect(unsafe).toEqual([]);
+      checkReadFailures(happy, script);
       expect(happy.calls.length).toBeGreaterThan(6);
     });
   }

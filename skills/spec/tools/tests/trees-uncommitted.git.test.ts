@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { treesCommand } from "../commands/trees";
 import { hasUncommittedChanges } from "../trees/uncommitted";
-import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { cannedGh } from "./stub-runner";
 
 describe("hasUncommittedChanges", () => {
   let repo: TestRepo;
@@ -30,3 +33,49 @@ describe("hasUncommittedChanges", () => {
     expect(hasUncommittedChanges(join(repo.root, "missing"), isolatedRunner)).toBe(true);
   });
 });
+
+for (const mode of ["--apply", "--auto"]) {
+  describe("trees prune " + mode, () => {
+    let repo: TestRepo;
+    let generated: WorkingCopy;
+    const hidden = new Map<string, WorkingCopy>();
+
+    beforeAll(() => {
+      repo = repoWithOrigin("spec-index-prune-");
+      mkdirSync(join(repo.root, "sessions"));
+      const root = JSON.stringify(realpathSync(repo.root));
+      repo.write(".git/spec-driven/local.md", "---\nworktrees:\n  root: " + root + "\n---\n");
+      repo.write(".gitignore", "dist/\n");
+      repo.write("tracked", "base");
+      repo.commitAll("base");
+      repo.git("push", "-q", "origin", "main");
+      for (const name of ["assume-unchanged", "skip-worktree"]) {
+        const tree = repo.addWorktree(name, "feat/" + name);
+        tree.git("push", "-qu", "origin", "HEAD");
+        tree.git("update-index", "--" + name, "tracked");
+        tree.write("tracked", "hidden edit");
+        hidden.set(name, tree);
+      }
+      generated = repo.addWorktree("z-generated", "feat/generated");
+      generated.git("push", "-qu", "origin", "HEAD");
+      generated.write("dist/bundle.js", "generated");
+    });
+    afterAll(() => repo.cleanup());
+
+    test("keeps hidden edits and branches while removing a sibling with only ignored output", async () => {
+      for (const tree of hidden.values()) expect(tree.git("status", "--porcelain")).toBe("");
+      const args = mode === "--auto" ? ["prune", mode, "--wait"] : ["prune", mode];
+      const result = await treesCommand(repo.dir, args, {
+        runner: isolatedRunner, home: repo.root, claudeHome: repo.root, env: {},
+        asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]),
+      });
+      expect(result).toContain("index may hide edits");
+      for (const [name, tree] of hidden) {
+        expect(readFileSync(join(tree.dir, "tracked"), "utf8")).toBe("hidden edit");
+        expect(repo.git("rev-parse", "refs/heads/feat/" + name)).toBe(repo.git("rev-parse", "HEAD"));
+      }
+      expect(existsSync(generated.dir)).toBeFalse();
+      expect(repo.git("branch", "--list", "feat/generated")).toBe("");
+    });
+  });
+}

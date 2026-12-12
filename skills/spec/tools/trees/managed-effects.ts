@@ -12,7 +12,7 @@ import { observeTrees, verifyTreeState, type ManagedTarget, type ManagedTreeDeps
 import { PLACE_FETCH_TIMEOUT_MS } from "./place";
 import { carriesOwnWork, placementRoot, type PruneOutcome } from "./prune";
 import type { PruneCandidate } from "./prune-rules";
-import { hasUncommittedChanges } from "./uncommitted";
+import { hasUncommittedChanges, verifiedIndexForRemoval } from "./uncommitted";
 
 type Action = "create" | "reuse" | "remove" | "delete-branch";
 
@@ -64,11 +64,7 @@ function unconfiguredBranch(git: Git, branch: string): boolean {
 }
 
 function verifiedCleanForRemoval(tree: Git): boolean {
-  const index = tree.run(["--no-optional-locks", "ls-files", "--cached", "-v", "-z"]);
-  if (index.code !== 0 || index.stderr) return false;
-  const entries = index.stdout.split("\0");
-  // Lowercase tags can hide assume-unchanged edits. S marks skip-worktree.
-  if (entries.pop() !== "" || entries.some((entry) => !entry.startsWith("H ") || entry.length <= 2)) return false;
+  if (!verifiedIndexForRemoval(tree)) return false;
   const status = tree.run(["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
     "status", "--porcelain", "-z", "--ignored=matching", "--untracked-files=all", "--ignore-submodules=none"]);
   return status.code === 0 && !status.stderr && !status.stdout;

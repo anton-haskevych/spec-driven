@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { gitAt, type Git } from "../core/git";
+import { gatherCloseFacts, type CloseScope } from "../close/gather";
+import { closeVerdict } from "../close/verdict";
+import { ghClient } from "../pr/gh";
+import { specLayout } from "../pr/groups";
 import { mergeLane, pushLane, type LaneRef } from "../publish/merge-back";
+import { phaseEdges, phaseState } from "./factories";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { stubRunner } from "./stub-runner";
 
 // One origin for the file; each case uses its own spec, so its spec branch and lane are its own.
 describe("merge-back (real git)", () => {
@@ -74,6 +80,32 @@ describe("merge-back (real git)", () => {
     repo.commitAll("phase work");
     expect(pushLane(git(), lane)).toEqual({ kind: "moved" });
   });
+
+  test("close rechecks both lane refs after a deletion and a restart from main, then accepts the retry", () => {
+    const lane = laneFor("retry");
+    const spec = { name: lane.spec, dir: `${repo.dir}/docs/specs/${lane.spec}` };
+    const phases = [phaseState({ edges: phaseEdges({ declared: true, pr: "A" }) })];
+    const layout = specLayout({ spec, phases, hasProgress: true }, { cutFrom: "c0", shipAlone: [] });
+    const scope: CloseScope = {
+      ...lane, specDir: "docs/specs/retry/", also: [], docs: "branch", readBoard: () => ({ ok: true, value: undefined }),
+      layout, lane: { spec: lane.spec, specBranch: lane.specBranch, laneOpen: true },
+    };
+    const gh = ghClient(repo.dir, stubRunner([[["gh", "pr", "view", lane.specBranch], { code: 1, stderr: "no pull requests found" }]]));
+    const close = () => closeVerdict(gatherCloseFacts({ git: git(), gh }, scope));
+    repo.write("retry/a.txt", "lane\n");
+    repo.commitAll("lane work");
+    expect(pushLane(git(), lane).kind).toBe("pushed");
+    expect(close().kind).toBe("unopened");
+    other.git("push", "-q", "origin", "--delete", lane.specBranch);
+    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unreadable" } });
+    other.git("push", "-q", "origin", `main:refs/heads/${lane.specBranch}`);
+    repo.git("branch", `origin/${lane.specBranch}`);
+    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "not-merged-back" } });
+    expect(pushLane(git(), lane).kind).toBe("pushed");
+    expect(close().kind).toBe("unopened");
+    other.git("push", "-q", "origin", "--delete", lane.branch);
+    expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unreadable" } });
+  }, 30_000);
 
   test("a spec branch that moves between the check and the push is refused as moved; the lane is already saved", () => {
     const lane = laneFor("race");

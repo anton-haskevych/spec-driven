@@ -11,12 +11,14 @@ const encoder = new TextEncoder();
 export interface PageServerDeps {
   port: number;
   version: string;
+  token?: string;
   refresher: Refresher;
   answer(body: unknown): Promise<AnswerReply>;
   tickMs: number;
   onIdle(): void;
   idleExitMs?: number;
   now?: () => number;
+  current?: () => boolean;
 }
 
 export interface PageServer {
@@ -44,9 +46,10 @@ export async function startPageServer(deps: PageServerDeps): Promise<PageServer>
   const now = deps.now ?? Date.now;
   const clients = new Set<Client>();
   let lastOpen = now();
-  await deps.refresher.tick();
+  if (deps.current?.() !== false) await deps.refresher.tick();
 
   const cycle = async () => {
+    if (deps.current?.() === false) return deps.onIdle();
     const result = await deps.refresher.tick();
     if (result.kind === "rebuilt") broadcast(clients, "render", JSON.stringify(renderApp(result.model)));
     else broadcast(clients, "tick", String(now()));
@@ -61,7 +64,7 @@ export async function startPageServer(deps: PageServerDeps): Promise<PageServer>
     routes: {
       "/": () => html(deps.refresher.current()),
       "/model.json": () => Response.json(deps.refresher.current() ?? null, { headers: { "Cache-Control": "no-store" } }),
-      "/health": () => Response.json({ ok: true, pid: process.pid, version: deps.version }),
+      "/health": () => Response.json({ ok: true, pid: process.pid, version: deps.version, token: deps.token }),
       "/events": (req, srv) => {
         srv.timeout(req, 0);
         lastOpen = now();
@@ -91,9 +94,14 @@ async function answer(req: Request, port: number, deps: PageServerDeps, cycle: (
   const refusal = originRefusal(req.headers, port);
   if (refusal) return Response.json({ ok: false, line: `Refused: ${refusal}.` }, { status: 403 });
   const body = await req.json().catch(() => undefined);
+  if (deps.current?.() === false) {
+    return Response.json({ ok: false, line: "This page server is not current. Reopen the board." }, { status: 409 });
+  }
   const reply = await deps.answer(body);
-  deps.refresher.rebuildNext();
-  void cycle();
+  if (deps.current?.() !== false) {
+    deps.refresher.rebuildNext();
+    void cycle();
+  }
   return Response.json(reply.body, { status: reply.status });
 }
 
