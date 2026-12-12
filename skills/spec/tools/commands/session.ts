@@ -1,4 +1,4 @@
-import { gitAt } from "../core/git";
+import { authorName, gitAt } from "../core/git";
 import { recordPortsOf } from "../core/git-seams";
 import { defaultBranch } from "../core/run";
 import { boardBase } from "../plan/board-base";
@@ -7,7 +7,7 @@ import type { PhaseDeps } from "../plan/phase-writer";
 import { writeRecord, type RecordPlan } from "../record/write";
 import { sessionFactsOf, treeFolder } from "../sessions/facts";
 import { claudeSessionRef, sessionDocPath, SESSION_MODES, type SessionMode } from "../sessions/session-doc";
-import { stampSession, type SessionChange } from "../sessions/stamp";
+import { canStamp, STAMP_CONFLICT, stampSession, type SessionChange } from "../sessions/stamp";
 import { hostname } from "node:os";
 import { NO_DEFAULT_BRANCH } from "./push";
 import { parseFlags } from "./phase/args";
@@ -44,7 +44,11 @@ async function register(projectDir: string, deps: PhaseDeps, change: Required<Pi
   if (!port) return "session: nothing registered. This repo has no origin; the board's record lives there.";
   const base = await boardBase(git, branch, "a registration");
   if (!base.ok) return `session: nothing registered. ${base.reason}`;
-  const plan: RecordPlan = (view) => ({ ops: stampSession(view, facts, deps.now(), change), message: `record: ${change.mode} session on ${change.spec}` });
+  const now = deps.now();
+  const plan: RecordPlan = (view) => {
+    const ops = stampSession(view, facts, now, change);
+    return ops.length ? { ops, message: `record: ${change.mode} session on ${change.spec}` } : { refused: STAMP_CONFLICT };
+  };
   const written = await writeRecord(port, plan, { validate: validateRecordDoc });
   if (written.kind === "landed") return `session: ${change.mode} ${change.spec} registered (${facts.ref.id} in ${tree})`;
   if (written.kind === "offline") return `session: nothing registered. Can't reach origin (${written.reason}).`;
@@ -59,7 +63,16 @@ async function end(projectDir: string, deps: PhaseDeps): Promise<string> {
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return "session: nothing to end; this repo has no origin";
   const path = sessionDocPath(ref);
-  const plan: RecordPlan = (view) => (view.version(path) === undefined ? { unchanged: true } : { ops: [{ op: "delete", path }], message: "record: session ended" });
+  const facts = { ref, host: hostname(), who: authorName(git) ?? "unknown" };
+  const now = deps.now();
+  let version: string | undefined;
+  const plan: RecordPlan = (view) => {
+    const current = view.version(path);
+    if (current === undefined) return { unchanged: true };
+    if (!canStamp(view, facts, now) || (version && version !== current)) return { refused: STAMP_CONFLICT };
+    version = current;
+    return { ops: [{ op: "delete", path, ifVersion: current }], message: "record: session ended" };
+  };
   const written = await writeRecord(port, plan, { validate: validateRecordDoc });
   if (written.kind === "landed") return `session: ${ref.id} ended; its document is removed`;
   if (written.kind === "unchanged") return `session: ${ref.id} has no document to remove`;

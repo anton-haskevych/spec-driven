@@ -17,10 +17,12 @@ const SHA = /^([0-9a-f]{7})[0-9a-f]{33}\b/;
 // A code task is saved before it is recorded: push, then mark it done with the pushed commit. A task phase's
 // item or a Gate: item carries the evidence it was given instead.
 export async function recordTick(world: RecordWorld, spec: string, joined: JoinedPlan, request: TickRequest): Promise<PhaseOutcome> {
+  if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
   const found = findTask(joined, request.phase, request.selector);
   if (!found) return { kind: "invalid", reason: unknownTask(spec, joined, request) };
   const { phase, task } = found;
-  const base: TickBase = { spec, phase: phase.id, task: task.id, at: world.now.toISOString(), tree: world.tree, ...(world.session ? { session: world.session } : {}) };
+  const by = world.actor ? { session: world.actor.ref.id, actor: world.actor } : {};
+  const base: TickBase = { spec, phase: phase.id, task: task.id, at: world.now.toISOString(), tree: world.tree, ...by };
   if (task.done) return doneAlready(task, base);
   if (task.gate || isGateItem(task.text)) return tickGate(world, joined, base, task, request.evidence);
   if (!phase.code) {
@@ -65,7 +67,7 @@ async function send(world: RecordWorld, intent: TickIntent, tail: string): Promi
 
 function queue(world: RecordWorld, intent: TickIntent): PhaseOutcome {
   if (!world.outbox) return { kind: "refused", reason: "Can't find this clone's git folder to keep the tick in." };
-  queueIntent(world.outbox, { session: world.session, command: "tick", args: intent }, world.now);
+  queueIntent(world.outbox, { session: world.actor?.ref.id, actor: world.actor, command: "tick", args: intent }, world.now);
   return { kind: "queued", pending: listOutbox(world.outbox).length };
 }
 

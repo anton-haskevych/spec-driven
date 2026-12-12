@@ -37,6 +37,16 @@ The branch `feat/codex-runtime-support-pr-b` at `ed3cf55` diverged from `dd063e0
 | 3b–3c | `T/launch/background.ts`, `T/sessions/{agents,transcript}.ts`, `T/crew/{deps,run-state,roster,close-out-run}.ts`, `T/commands/crew/` | Own one worker before connecting crew and PR automation |
 | 6 | `T/tests/`, `.github/workflows/plugin-metadata.yml`, `scripts/version.py` | Enforce inventory, packaging, imports and installed evidence |
 
+## Partial work in 2.75.0
+
+| Phase | Files | Boundary |
+|---|---|---|
+| 2e | `T/record/{intent-actor,outbox,overlay}.ts`, `T/sessions/{session-doc,stamp}.ts`, `T/plan/{record-send,record-tick,ops/tick}.ts` | Check queued identity, preserve the author and reject conflicting stamps on existing Claude paths |
+| 3 | `T/launch/{interactive,request}.ts`, `T/runtime/claude/{interactive,launch}.ts`, `T/runtime/codex/launch.ts` | Prepare explicit plans from supplied evidence. No new managed launch dispatch |
+| 4a | `T/runtime/planning.ts`, `T/context/planning.ts`, `T/runtime/codex/entry.ts` | Check file authority in both checkouts. Only tests inject the planning dependency |
+| 4b | `T/runtime/codex/{personas,review-commit,pickup,pickup-state}.ts`, `skills/spec/native-review.md` | Separate review from handoff. Tests supply the review transport |
+| 6 | `T/tests/{workflow-parity,runtime-boundaries}.test.ts` | Compare live inventories with the matrix and check imports in the existing CI suite |
+
 ## Introduced by this spec
 
 | File | Role | Phase |

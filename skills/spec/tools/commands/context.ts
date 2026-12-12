@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { projectGuidance } from "../context/project-guidance";
 import { renderStatusTable } from "../context/status-table";
 import { findSpecs, type SpecFolder } from "../core/spec-folders";
-import { diskReader } from "../core/spec-state";
+import { diskReader, firstOpenPhase, loadSpecStateFromFiles } from "../core/spec-state";
 import { planShapeOf } from "../plan/plan-diff";
 import { noticePlanChange, planMemoryFor, type PlanMemory } from "../plan/plan-version";
 import { readPlansAt, type PlanSource } from "../plan/read-plans";
@@ -34,7 +34,8 @@ import { sessionLine, sessionsOnSpec } from "../sessions/list";
 import { claudeSessionRef } from "../sessions/session-doc";
 import type { SessionRef } from "../runtime/sessions";
 import { recordViewOf } from "../record/read";
-import { pilotSteps, type LocalPilot } from "../runtime/workflow-capabilities";
+import { pilotSteps, planningPilot, type LocalPilot } from "../runtime/workflow-capabilities";
+import { planningBody } from "../context/planning";
 
 const DOCTOR_LINES = 6;
 const PACK_MODES = new Set(["resume", "status", "execute", "route", "babysit"]);
@@ -73,8 +74,26 @@ export async function contextPack(
   request: ContextRequest,
   deps: ContextDeps = systemContextDeps(),
 ): Promise<string> {
-  if (!PACK_MODES.has(request.mode)) return "";
   if (deps.workflow && request.name !== deps.workflow.spec) return "";
+  if (deps.workflow?.mode === "review") {
+    if (request.mode !== "review" || request.hint) return "";
+    const specs = findSpecs(projectDir, deps.workflow.spec);
+    const spec = specs.length === 1 ? specs[0] : undefined;
+    if (!spec) return "";
+    const state = loadSpecStateFromFiles(spec);
+    if (!state.phases.length || state.phases.some((phase) => !phase.entry?.trim())) return "";
+    const phase = firstOpenPhase(state);
+    return packBlock(spec.name, request.mode, undefined, [
+      pilotSteps(deps.workflow), projectGuidance(relative(projectDir, spec.dir), (file) => existsSync(join(projectDir, file))),
+      settingsLine(projectDir), phase ? `First open phase: ${phase.pointer}` : "All phases done.",
+      renderStatusTable(state),
+    ].filter(Boolean).join("\n\n"));
+  }
+  if (deps.workflow && planningPilot(deps.workflow)) {
+    if (request.mode !== deps.workflow.mode || request.hint) return "";
+    return packBlock(deps.workflow.spec, request.mode, undefined, planningBody(projectDir, deps.workflow));
+  }
+  if (!PACK_MODES.has(request.mode)) return "";
   if (request.name) return specPack(projectDir, request, { name: request.name }, deps);
   if (!INFERRING_MODES.has(request.mode)) return "";
 
@@ -102,7 +121,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const hasLedger = existsSync(join(state.spec.dir, "ledger", "INDEX.md"));
   if (!state.hasProgress || !hasLedger) return "";
 
-  const selected = deps.workflow && exactPhase(state.phases, deps.workflow.phase);
+  const selected = deps.workflow?.phase ? exactPhase(state.phases, deps.workflow.phase) : undefined;
   if (deps.workflow && !selected?.entry) return "";
   if (deps.workflow && request.mode === "status") return packBlock(name, "status", undefined, renderStatusTable(state));
   const doctor = doctorReport(projectDir, name, deps.runner, { plans, readOnlyBoard: !!deps.workflow }).split("\n").slice(0, DOCTOR_LINES).join("\n");

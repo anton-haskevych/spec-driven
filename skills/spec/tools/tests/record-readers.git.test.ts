@@ -186,7 +186,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
     const tip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
     const baseline = tip();
     const dir = outboxDir(join(repo.dir, ".git"));
-    const tick: TickIntent = { spec: "alpha", phase: "2", task: "2.1", evidence: "queued", at: NOW.toISOString(), tree: "here" };
+    const tick: TickIntent = { spec: "alpha", phase: "2", task: "2.1", evidence: "queued", at: NOW.toISOString(), tree: "here", session: "q" };
     queueIntent(dir, { session: "q", command: "tick", args: tick }, NOW);
     const queued = listOutbox(dir);
     try {

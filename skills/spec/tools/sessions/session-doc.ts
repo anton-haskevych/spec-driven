@@ -2,7 +2,7 @@ import type { Env } from "../core/env";
 import type { FrontmatterData } from "../core/frontmatter";
 import { count, oneOf, optionalText, requiredText, withoutUndefined } from "../core/read-fields";
 import { readObject, type DocRead } from "../plan/docs/read";
-import { sessionKey } from "../runtime/identity";
+import { sameSession, sessionKey } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { resolveIdentity } from "../runtime/resolve-identity";
 import { CLAUDE_CODE_SOURCE } from "./own";
@@ -12,11 +12,13 @@ export { CLAUDE_CODE_SOURCE };
 export const SESSION_MODES = ["prep", "create", "review", "execute", "babysit", "overseer"] as const;
 export type SessionMode = (typeof SESSION_MODES)[number];
 
-// Who is working where, in which mode. What a session holds stays its claim; the board joins the two by identity and machine.
-export interface SessionDoc {
+export interface SessionActor {
   ref: SessionRef;
-  who: string;
   host: string;
+}
+
+export interface SessionDoc extends SessionActor {
+  who: string;
   tree: string;
   mode: SessionMode;
   lastWriteAt: string;
@@ -38,6 +40,16 @@ export function claudeSessionRef(env: Env): SessionRef | undefined {
 
 export function sameHost(first: string, second: string): boolean {
   return first.toLowerCase() === second.toLowerCase();
+}
+
+export function sameActor(first: SessionActor, second: SessionActor): boolean {
+  return sameHost(first.host, second.host) && sameSession(first.ref, second.ref);
+}
+
+export function readActor(value: unknown): SessionActor | undefined {
+  if (!isObject(value) || !text(value.host)) return undefined;
+  const ref = sessionRefOf(value.ref);
+  return ref ? { ref, host: value.host } : undefined;
 }
 
 // The key is JSON, which a record path can't hold: base64url keeps it legal and one-to-one.

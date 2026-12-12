@@ -1,6 +1,7 @@
 import { readClaimDocuments } from "../claims/read-documents";
 import { claimsDir } from "../claims/store";
 import { parseContextRequest } from "../context/request";
+import { planningPilot } from "../runtime/workflow-capabilities";
 import { gitAt } from "../core/git";
 import type { Result } from "../core/result";
 import { findSpecs } from "../core/spec-folders";
@@ -17,7 +18,8 @@ export interface StoredRuntimeContextDeps extends Omit<RuntimeContextDeps, "read
 export function createStoredRuntimeContextCommand(deps: StoredRuntimeContextDeps) {
   return {
     async run(projectDir: string, args: readonly string[]): Promise<string> {
-      const request = parseContextRequest(args, (name) => findSpecs(projectDir, name).length > 0);
+      const request = parseContextRequest(args, (name) => (deps.workflow && planningPilot(deps.workflow) && name === deps.workflow.spec)
+        || findSpecs(projectDir, name).length > 0);
       const result = await runtimeContextPack(projectDir, request, {
         ...deps, readClaims: (dir) => readContextClaims(dir, deps),
       });

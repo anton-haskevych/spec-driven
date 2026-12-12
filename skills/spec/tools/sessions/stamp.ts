@@ -1,18 +1,16 @@
 import { isoTimestamp } from "../core/schedule";
 import { readSpecDoc } from "../plan/docs/spec-doc";
+import { isPlainObject } from "../record/document";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
-import type { SessionRef } from "../runtime/sessions";
 import type { TreeWork } from "../workspaces/changes";
-import { readSessionDoc, sessionDocPath, type SessionDoc, type SessionMode } from "./session-doc";
+import { readSessionDoc, sameActor, sessionDocPath, type SessionActor, type SessionDoc, type SessionMode } from "./session-doc";
 
 // What the command layer knows about the session writing: gathered once per command, never inside a plan,
 // which runs again on every tip it loses a race to.
-export interface SessionFacts {
-  ref: SessionRef;
+export interface SessionFacts extends SessionActor {
   who: string;
-  host: string;
   tree: string;
   branch?: string;
   work?: TreeWork;
@@ -25,11 +23,27 @@ export interface SessionChange {
   title?: string;
 }
 
-// The session's own document, whole: last write wins, so two sub-agents under one session never fail a tick
-// over a heartbeat. Mode, spec and title are what registration wrote; the plan version is the spec's now.
-export function stampSession(view: RecordView, facts: SessionFacts, now: Date, change: SessionChange = {}): RecordOp[] {
+export const STAMP_CONFLICT = "the stored session is newer, unreadable or belongs to another user, machine or session";
+
+// A slug alone cannot identify the machine. Recheck the actual document on every retry.
+export function canStamp(view: RecordView, facts: SessionActor & { who: string }, now: Date): boolean {
   const path = sessionDocPath(facts.ref);
+  if (view.version(path) === undefined) return true;
   const earlier = readSessionDoc(view.doc(path)).doc;
+  return !!earlier && sameActor(earlier, facts) && earlier.who === facts.who && Date.parse(earlier.lastWriteAt) <= now.getTime();
+}
+
+function preserveExtensions(raw: unknown, earlier: SessionDoc | undefined, doc: SessionDoc): unknown {
+  if (!earlier || !isPlainObject(raw)) return doc;
+  const extra = Object.entries(raw).filter(([key]) => !Object.hasOwn(earlier, key));
+  return { ...Object.fromEntries(extra), ...doc, ref: raw.ref };
+}
+
+export function stampSession(view: RecordView, facts: SessionFacts, now: Date, change: SessionChange = {}): RecordOp[] {
+  if (!canStamp(view, facts, now)) return [];
+  const path = sessionDocPath(facts.ref);
+  const raw = view.doc(path);
+  const earlier = readSessionDoc(raw).doc;
   const spec = change.spec ?? earlier?.spec;
   const title = change.title ?? earlier?.title;
   const planVersion = spec === undefined ? undefined : readSpecDoc(view.doc(`specs/${spec}/spec.json`)).doc?.planVersion;
@@ -47,7 +61,7 @@ export function stampSession(view: RecordView, facts: SessionFacts, now: Date, c
     ...(facts.work?.ahead === undefined ? {} : { ahead: facts.work.ahead }),
     ...(facts.work === undefined ? {} : { edited: facts.work.edited }),
   };
-  return [{ op: "replace", path, doc }];
+  return [{ op: "replace", path, doc: preserveExtensions(raw, earlier, doc) }];
 }
 
 // The session stamps every batch it makes: one more op in the same commit, no extra push, and its time
@@ -58,7 +72,9 @@ export function withStamp(plan: RecordPlan, facts: () => SessionFacts | undefine
     const session = "ops" in intent ? facts() : undefined;
     if (!("ops" in intent) || !session) return intent;
     const spec = specTouched(intent.ops);
-    return { ...intent, alongside: [...(intent.alongside ?? []), ...stampSession(view, session, now, spec === undefined ? {} : { spec })] };
+    const stamp = stampSession(view, session, now, spec === undefined ? {} : { spec });
+    if (!stamp.length) return { refused: STAMP_CONFLICT };
+    return { ...intent, alongside: [...(intent.alongside ?? []), ...stamp] };
   };
 }
 

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { parseDoc } from "../record/document";
 import { dropEntry, flushOutbox, listOutbox, OUTBOX_LOCK, queueIntent, refusedFor, sendIntent, type IntentRunners } from "../record/outbox";
 import type { RecordView } from "../record/view";
+import { legacyClaudeRef } from "../sessions/own";
 import { fakeRecord, type FakeRecord } from "./fake-record";
 
 const LIST = "specs/alpha/list.json";
@@ -67,8 +68,9 @@ describe("the outbox of intents", () => {
     queueIntent(dir, { session: "s1", command: "close", args: "gone" }, NOW);
     const flushed = await flushOutbox(record, dir, runners, options);
     expect(flushed).toMatchObject({ kind: "flushed", sent: 0, pending: 1, refused: [{ n: 1, session: "s1", refused: "gone was already closed" }] });
-    expect(refusedFor(listOutbox(dir), "s1")).toEqual([{ n: 1, session: "s1", command: "close", args: "gone", queuedAt: NOW.toISOString(), refused: "gone was already closed" }]);
-    expect(refusedFor(listOutbox(dir), "s2")).toEqual([]);
+    expect(refusedFor(listOutbox(dir), { ref: legacyClaudeRef("s1"), host: "here" })).toEqual([{ n: 1, session: "s1", command: "close", args: "gone", queuedAt: NOW.toISOString(), refused: "gone was already closed" }]);
+    expect(refusedFor(listOutbox(dir), { ref: legacyClaudeRef("s2"), host: "here" })).toEqual([]);
+    expect(refusedFor(listOutbox(dir), { ref: { id: "s1", source: { runtime: "codex", key: "other" } }, host: "here" })).toEqual([]);
     expect(await flushOutbox(record, dir, runners, options)).toEqual({ kind: "flushed", sent: 0, refused: [], pending: 1 });
     expect(dropEntry(dir, 1)).toBe(true);
     expect(listOutbox(dir)).toEqual([]);

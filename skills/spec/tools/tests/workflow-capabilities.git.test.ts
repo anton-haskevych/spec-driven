@@ -1,9 +1,17 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { planningRefusal } from "../runtime/planning";
+import { existsSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../runtime/codex/entry";
+import { pickupFile } from "../runtime/codex/pickup-state";
+import type { ProbeRpc } from "../runtime/codex/probe-rpc";
+import { fixtureObserver, nativeThread } from "./codex-fixture";
+import { withSettings } from "./tree";
 import { pilotCommandRefusal, pilotModeRefusal, type LocalPilot } from "../runtime/workflow-capabilities";
 import { run } from "../spec";
 import { createContextFixture } from "./context-fixture";
 import { phaseCommand } from "../commands/phase";
-import { isolatedRunner } from "./git-repo";
+import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
 
 const pilot: LocalPilot = { kind: "local-pilot", mode: "execute", spec: "checkout", phase: "2" };
@@ -38,8 +46,8 @@ test("pilot enables local validation and exact progress actions without outward 
 });
 
 test("pilot mode contract is explicit and Claude dispatch keeps its default behavior", async () => {
-  for (const mode of ["execute", "resume", "handoff", "update", "status"]) expect(pilotModeRefusal(mode)).toBeUndefined();
-  for (const mode of ["review", "prep", "create", "idea", "babysit", "oversee-crew"]) expect(pilotModeRefusal(mode)).toContain("local-pilot");
+  for (const mode of ["execute", "resume", "handoff", "update", "status", "prep", "create", "idea", "review"]) expect(pilotModeRefusal(mode)).toBeUndefined();
+  for (const mode of ["babysit", "oversee-crew"]) expect(pilotModeRefusal(mode)).toContain("local-pilot");
   expect(await run(["context", "anything"], "/missing", { context: { run: () => "legacy override" } })).toBe("legacy override");
   expect(await run(["settings"], "/missing")).toContain("plugin defaults");
   expect(await run(["unknown"], "/missing")).toStartWith("usage:");
@@ -82,3 +90,153 @@ test("pilot: tick, park and unpark refuse on a joined spec and write nothing", a
     repo.cleanup();
   }
 });
+
+const root = realpathSync(join(import.meta.dir, "../../../.."));
+const dir = "docs/specs/checkout";
+const oldReview = dir + "/reviews/2026-12-01-initial.md";
+const newReview = dir + "/reviews/2026-12-11-payment-boundary.md";
+let repo: TestRepo;
+let reviewCopy: WorkingCopy;
+let deps: CodexEntryDeps;
+let outgoing: CodexEntryRequest;
+let incoming: CodexEntryRequest;
+let threads: Record<string, ReturnType<typeof nativeThread>>;
+let calls: string[];
+let brief: unknown;
+let loseTurn: boolean;
+let firstStatus: string;
+
+const request: ProbeRpc["request"] = async (method, params) => {
+  calls.push(method);
+  const cwd = outgoing.cwd;
+  switch (method) {
+    case "thread/start":
+      expect(params).toEqual({ cwd });
+      threads.next = nativeThread("next", cwd);
+      return { ok: true, value: { cwd, ...threads.next } };
+    case "turn/start":
+      expect(params.threadId).toBe("next");
+      brief = params.input;
+      if (loseTurn) return { ok: false, reason: "lost" };
+      return { ok: true, value: { turn: { id: "first", status: "inProgress" } } };
+    case "thread/read": return { ok: true, value: threads[String(params.threadId)] };
+    case "thread/turns/list": return { ok: true, value: { data: [{ id: "first", status: firstStatus }], nextCursor: null } };
+    case "thread/items/list": return { ok: true, value: { data: [{ turnId: "first", item: { type: "userMessage", content: brief } }] } };
+    default: throw Error("unexpected RPC: " + method);
+  }
+};
+
+const checkouts = new Map<string, WorkingCopy>();
+beforeAll(() => {
+  repo = repoWithOrigin("pilot-review-");
+  for (const name of ["scoped", "busy", "lost", "outside", "overwrite", "missing"]) checkouts.set(name, repo.clone(name));
+});
+afterAll(() => repo.cleanup());
+
+function setupReview(name: string) {
+  reviewCopy = checkouts.get(name)!;
+  reviewCopy.write(dir + "/CLAUDE.md", "---\nstatus: active\ncreated: a\nupdated: b\n---\n# Checkout\n");
+  reviewCopy.write(dir + "/ledger/INDEX.md", "# Ledger Index (layout v1)\n");
+  reviewCopy.write(dir + "/progress.md", "- [ ] Phase 1 — Total → `phases/phase-1-total.md`\n");
+  reviewCopy.write(dir + "/phases/phase-1-total.md", "---\nneeds: []\n---\n## Deliverables\n- [ ] Compute total\n");
+  reviewCopy.write(oldReview, "# Earlier findings\n");
+  reviewCopy.write(".claude/agents/integration-architect.md", "Trace checkout totals.\n");
+  reviewCopy.commitAll("local spec");
+  const cwd = realpathSync(reviewCopy.dir);
+  incoming = { cwd, legacyProjectDir: repo.dir, request: { mode: "review", name: "checkout" },
+    revision: "candidate", skill: join(root, "skills/spec/SKILL.md") };
+  outgoing = { ...incoming, continueAt: reviewCopy.git("rev-parse", "HEAD"), skill: join(root, "skills/spec-review/SKILL.md") };
+  threads = { author: nativeThread("author", cwd) };
+  calls = [];
+  loseTurn = false;
+  firstStatus = "inProgress";
+  deps = { env: { CODEX_THREAD_ID: "author" }, runner: isolatedRunner, assets: { root, version: "fixture", revision: "candidate" },
+    now: () => "2026-12-11T12:00:00Z", observe: fixtureObserver(threads, []),
+    checkPlanning: planningRefusal, connectReview: async () => ({ ok: true, value: { close() {}, request } }) };
+}
+
+function review(change: Partial<CodexEntryRequest> = {}) {
+  return runCodexEntry({ ...incoming, ...change }, { ...deps, env: { CODEX_THREAD_ID: "next" } });
+}
+
+async function enter() {
+  const started = await runCodexEntry(outgoing, deps);
+  if (!started.ok) throw Error(started.reason);
+  const pack = await review();
+  if (!pack.ok) throw Error(pack.reason);
+  return pack.value;
+}
+
+test("a new root can review across turns and finish one scoped commit without changing origin", async () => {
+  setupReview("scoped");
+  const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
+  const initial = refs();
+  const pack = await enter();
+  expect(JSON.stringify(brief)).toContain("review checkout");
+  expect(JSON.stringify(brief)).not.toContain("resume checkout");
+  expect(pack).toContain("Whole-spec council first");
+  expect(pack).toContain(".claude/agents/integration-architect.md");
+  expect(pack).toContain("First open phase: phases/phase-1-total.md");
+  firstStatus = "completed";
+  reviewCopy.write(dir + "/design.md", "# Agreed boundary\n");
+  const checked = await review({ command: ["doctor", "checkout", "--file", "design.md"] });
+  expect(checked).toMatchObject({ ok: true, value: expect.stringContaining("clean (1 file)") });
+  reviewCopy.write(newReview, "# Review\nFixture evidence only.\n");
+  reviewCopy.commitAll("review");
+  const reviewedAt = reviewCopy.git("rev-parse", "HEAD");
+  expect((await review()).ok).toBe(false);
+  expect(await review({ reviewedAt })).toMatchObject({ ok: true, value: expect.stringContaining("commit scope at " + reviewedAt) });
+  expect(existsSync(pickupFile(reviewCopy.dir, isolatedRunner))).toBe(false);
+  expect((await review()).ok).toBe(false);
+  expect(reviewCopy.git("show", "HEAD:" + oldReview)).toBe("# Earlier findings");
+  expect(reviewCopy.git("status", "--porcelain")).toBe("");
+  expect(refs()).toBe(initial);
+}, 20000);
+
+test("author, busy checkout, dirty base and board settings never start a panel here", async () => {
+  setupReview("busy");
+  expect(await runCodexEntry(incoming, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("independent reviewer") });
+  threads.other = nativeThread("other", outgoing.cwd);
+  expect((await runCodexEntry(outgoing, deps)).ok).toBe(false);
+  delete threads.other;
+  reviewCopy.write("unrelated.txt", "pending");
+  expect(await runCodexEntry(outgoing, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("clean") });
+  withSettings(reviewCopy);
+  expect(await runCodexEntry(outgoing, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("board") });
+  expect(calls).toEqual([]);
+}, 15000);
+
+test("lost acknowledgement reconciles once and a reserved reviewer cannot change the request or use a busy predecessor", async () => {
+  setupReview("lost");
+  loseTurn = true;
+  expect((await runCodexEntry(outgoing, deps)).ok).toBe(false);
+  expect(await runCodexEntry(outgoing, deps)).toMatchObject({ ok: true, value: expect.stringContaining("Existing local review") });
+  expect((await runCodexEntry(incoming, deps)).ok).toBe(false);
+  expect((await review({ command: ["doctor", "checkout"] })).ok).toBe(false);
+  expect((await review({ request: { mode: "resume", name: "checkout", hint: "1" } })).ok).toBe(false);
+  expect((await review({ request: { mode: "review", name: "other" } })).ok).toBe(false);
+  expect((await review({ reviewedAt: outgoing.continueAt })).ok).toBe(false);
+  const busy = { type: "active", activeFlags: [] };
+  threads.author!.thread.status = busy;
+  expect(await review()).toMatchObject({ ok: false, reason: expect.stringContaining("occupies") });
+  delete threads.author;
+  brief = [{ type: "text", text: "review another" }];
+  expect(await review()).toMatchObject({ ok: false, reason: expect.stringContaining("original review request") });
+  expect(calls.filter((method) => method.endsWith("/start"))).toEqual(["thread/start", "turn/start"]);
+}, 15000);
+
+test.each(["outside", "overwrite", "missing"])("a review commit with %s evidence cannot end the reservation", async (problem) => {
+  setupReview(problem);
+  await enter();
+  if (problem === "outside") reviewCopy.write("src/changes.ts", "implementation");
+  if (problem === "overwrite") {
+    reviewCopy.write(oldReview, "replacement");
+    expect(await review()).toMatchObject({ ok: false, reason: expect.stringContaining("history") });
+  }
+  if (problem !== "missing") reviewCopy.write(newReview, "New findings");
+  else reviewCopy.write(dir + "/design.md", "No findings file");
+  reviewCopy.commitAll("bad scope");
+  const reviewedAt = reviewCopy.git("rev-parse", "HEAD");
+  expect(await review({ reviewedAt })).toMatchObject({ ok: false, reason: expect.stringContaining("Preserve earlier findings") });
+  expect(existsSync(pickupFile(reviewCopy.dir, isolatedRunner))).toBe(true);
+}, 15000);

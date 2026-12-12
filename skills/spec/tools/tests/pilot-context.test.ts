@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 afterEach(() => fixture.cleanup());
 
-const pilot = (mode: LocalPilot["mode"]): LocalPilot => ({ kind: "local-pilot", spec: "checkout", phase: "2", mode });
+const pilot = (mode: Extract<LocalPilot, { phase: string }>["mode"]): LocalPilot => ({ kind: "local-pilot", spec: "checkout", phase: "2", mode });
 function pack(workflow: LocalPilot) {
   return contextPack(fixture.project, { mode: pilotPackMode(workflow), name: workflow.spec, hint: workflow.phase }, contextDeps({ workflow }));
 }

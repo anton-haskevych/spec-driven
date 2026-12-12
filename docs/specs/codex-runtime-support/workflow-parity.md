@@ -8,7 +8,7 @@ PR #63 shipped the [2.71.0 release](research/phase-4/2026-12-11-release-2.71.0.m
 
 ## Public modes
 
-Compare with the dispatcher and aliases in `skills/spec/SKILL.md` and `skills/spec-*/SKILL.md`. Local delivery includes only the effects permitted by the [entry contract](technical.md#entry-and-permissions).
+Compare with the dispatcher in `skills/spec/SKILL.md`. Each mode owns one `skills/spec-<mode>/SKILL.md` alias on both hosts and the alias inherits the mode's phases. Local delivery includes only the effects permitted by the [entry contract](technical.md#entry-and-permissions).
 
 | Mode | Phases | Required behavior |
 |---|---|---|
@@ -45,6 +45,28 @@ Compare each entry in `skills/spec/tools/spec.ts` COMMANDS with this table. Ever
 | `launch` | 4d, 4b, 3, 3a, 3b | Exclusive fresh sessions, normal terminals, runtime inheritance and override, owned background starts |
 | `pr` | 2e, 2f, 3a, 3c | PR records, exact head, checks, review holds, approvals and permitted merges |
 | `crew` | 3b, 3c | Reservations, roster, wait, check, tick, control and verified close-out |
+
+## Packaged personas and skills
+
+| Name | Phases | Required behavior |
+|---|---|---|
+| `spec` | 4 | Route the actual request and load project guidance |
+| `phase-preflight`, `persona-council` | 4d, 4b | Preserve execution checks and independent review |
+| `structural-principles`, `code-quality-review` | 4b | Apply project rules and the code quality lens |
+| `principal-engineer`, `integration-architect`, `adversarial-tester`, `prior-art-reviewer`, `code-quality-reviewer` | 4b | Run all five review lenses separately |
+| `debugger`, `deep-research-analyst` | 4b | Preserve specialist delegation and overrides |
+
+## Hook registrations
+
+Claude skill hooks live in the main skill's frontmatter. Claude plugin hooks use `hooks/hooks.json`. Codex routes events through its own `codex-hooks/hooks.json`. These assignments describe coverage requirements. Installed delivery and trust need separate proof.
+
+| Scope and event | Phases | Required behavior |
+|---|---|---|
+| `skill/PreToolUse` | 4c | Recall lessons and detect changed plans |
+| `skill/PostToolUse` | 4c | Validate written files and check the context budget |
+| `claude/PostToolUse`, `claude/Stop` | 4c | Track spec writes and warn about unsaved work |
+| `codex/PreToolUse`, `codex/PostToolUse` | 4c | Route patch feedback and context checks in scope |
+| `codex/Stop`, `codex/SessionEnd` | 4c | Keep warnings and session cleanup separate |
 
 ## Cross-mode contracts
 

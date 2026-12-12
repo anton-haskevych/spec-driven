@@ -51,6 +51,15 @@ Apply common checks and only the scenarios for the group being shipped. Record r
 
 This gate covers protection only. Native resume selected an older package. Keep phase 2d open and require the full group N scenario below before mixed activation.
 
+### 2.75.0 · [Replay protection and workflow checks](research/phase-6/2026-12-11-release-2.75.0.md)
+
+- [x] gate: pre-pr
+- [x] Check the spec, graph, published versions, frozen install and package inventory.
+- [x] Run focused, fast and full suites with legacy replay, changed session ownership and pickup refusal cases.
+- [x] Compare the two isolated installations and confirm that the packaged Codex entry refuses planning and review.
+
+This covers the protective changes and deterministic tests. The installed feature scenarios for groups I, J, N, O, Q and U remain open.
+
 ### Later groups
 
 Repeat all four checks above for each new candidate.

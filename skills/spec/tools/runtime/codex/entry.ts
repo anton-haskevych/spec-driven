@@ -19,11 +19,13 @@ import { sameSession, sameSource } from "../identity";
 import { withPickup } from "./pickup";
 import type { connectPickup } from "./pickup-native";
 import { fullCommit } from "./invocation";
+import { personaBindings } from "./personas";
 import { verifyPilotWorkspace } from "../pilot-workspace";
 import { writerFloorRefusal } from "../writer-protection";
 import { resolveIdentity } from "../resolve-identity";
 import type { SessionRef } from "../sessions";
-import { isPilotMode, pilotCommandRefusal, pilotJoinedRefusal, pilotModeRefusal, pilotPackMode, type LocalPilot } from "../workflow-capabilities";
+import { isPilotMode, isPlanningMode, pilotCommandRefusal, pilotContextArgs, pilotJoinedRefusal, pilotModeRefusal, filePilot, type LocalPilot } from "../workflow-capabilities";
+import type { planningRefusal } from "../planning";
 import type { CandidateAssets } from "./candidate";
 import type { ProbeReport, ProbeRequest } from "./probe";
 
@@ -31,7 +33,9 @@ export interface CodexEntryRequest {
   request: ContextRequest;
   skill?: string;
   confirmed?: boolean;
+  fromPrep?: string;
   continueAt?: string;
+  reviewedAt?: string;
   cwd: string;
   legacyProjectDir: string;
   revision: string;
@@ -39,8 +43,10 @@ export interface CodexEntryRequest {
 }
 
 export interface CodexEntryDeps {
+  checkPlanning?: typeof planningRefusal;
   hookStateDir?: string;
   connectPickup?: typeof connectPickup;
+  connectReview?: typeof connectPickup;
   env: Env;
   assets: CandidateAssets;
   runner: Runner;
@@ -51,15 +57,26 @@ export interface CodexEntryDeps {
 export async function runCodexEntry(request: CodexEntryRequest, deps: CodexEntryDeps): Promise<Result<string>> {
   const target = pilotTarget(request.request, request.confirmed);
   if (!target.ok) return target;
-  if (request.continueAt !== undefined && (request.command || target.value.mode !== "handoff" || !fullCommit(request.continueAt))) {
-    return { ok: false, reason: "local pickup requires an explicit handoff at a full commit ID" };
+  if (target.value.mode === "review" && !deps.connectReview) {
+    return { ok: false, reason: "independent review disabled pending installed delegation checks. Leave the plan local." };
   }
-  const packMode = pilotPackMode(target.value);
-  const argv = request.command ?? ["context", packMode, target.value.spec, target.value.phase];
+  if (filePilot(target.value) && !deps.checkPlanning) {
+    return { ok: false, reason: "local planning disabled pending installed acceptance" };
+  }
+  if (request.continueAt !== undefined && (request.command || !["handoff", "review"].includes(target.value.mode) || !fullCommit(request.continueAt))) {
+    return { ok: false, reason: "local pickup requires an explicit handoff or review at a full commit ID" };
+  }
+  if (request.reviewedAt !== undefined && (request.command || request.continueAt || target.value.mode !== "review" || !fullCommit(request.reviewedAt))) {
+    return { ok: false, reason: "review completion requires its own full commit ID" };
+  }
+  const argv = request.command ?? ["context", ...pilotContextArgs(target.value)];
   const refusal = pilotCommandRefusal(argv, target.value);
   if (refusal) return { ok: false, reason: refusal };
   const own = codexIdentity(request.revision, deps);
   if (!own.ok) return own;
+  if (request.fromPrep !== undefined && (target.value.mode !== "create" || own.value.id !== request.fromPrep)) {
+    return { ok: false, reason: "continue create in the same native prep thread" };
+  }
   const workspace = pilotCheckout(request, target.value, deps);
   if (!workspace.ok) return workspace;
   const verified = await verifyCodexSession(workspace.value, own.value, deps);
@@ -107,6 +124,10 @@ export async function verifyCodexSession(cwd: string, own: SessionRef, deps: Cod
 
 function pilotTarget(request: ContextRequest, confirmed?: boolean): Result<LocalPilot> {
   if (!isPilotMode(request.mode)) return { ok: false, reason: pilotModeRefusal(request.mode)! };
+  if (request.mode === "review" || isPlanningMode(request.mode)) {
+    if (confirmed || !request.name || request.hint) return { ok: false, reason: "local-pilot planning requires one explicit slug without a phase or resume confirmation" };
+    return { ok: true, value: { kind: "local-pilot", mode: request.mode, spec: request.name } };
+  }
   if (!request.name || !request.hint || !isPhaseId(request.hint)) return { ok: false, reason: "local-pilot requires its explicit spec and exact phase; inference is disabled" };
   return { ok: true, value: { kind: "local-pilot", mode: request.mode, confirmed, spec: request.name, phase: normalizePhaseHint(request.hint) } };
 }
@@ -114,6 +135,7 @@ function pilotTarget(request: ContextRequest, confirmed?: boolean): Result<Local
 function pilotCheckout(request: CodexEntryRequest, target: LocalPilot, deps: CodexEntryDeps): Result<string> {
   const root = verifyPilotWorkspace(request.cwd, request.legacyProjectDir, deps.runner);
   if (!root.ok) return root;
+  if (filePilot(target)) return root;
   const specs = findSpecs(root.value, target.spec);
   const spec = specs.length === 1 ? specs[0] : undefined;
   if (!spec) return { ok: false, reason: "local-pilot requires one existing named spec" };
@@ -162,6 +184,11 @@ export interface BoundPilot {
 
 async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<Result<string>> {
   const { request, target, own } = bound;
+  if (filePilot(target)) {
+    if (!deps.checkPlanning) return { ok: false, reason: "missing planning authority checks" };
+    const reason = deps.checkPlanning(request, target, deps.runner);
+    if (reason) return { ok: false, reason };
+  }
   const state = stateDir(gitAt(request.cwd, deps.runner));
   if (!state.ok) return state;
   const context = createStoredRuntimeContextCommand({
@@ -172,7 +199,7 @@ async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<R
       : { ok: true, value: true },
   });
   if (bound.argv[0] !== "context") {
-    const checked = await context.run(request.cwd, ["resume", target.spec, target.phase]);
+    const checked = await context.run(request.cwd, filePilot(target) ? pilotContextArgs(target) : ["resume", target.spec, target.phase]);
     if (!checked.startsWith("<spec-pack ")) return { ok: false, reason: checked || "native context unavailable; entry did not complete" };
     const refusal = writerFloorRefusal(state.value);
     if (refusal) return { ok: false, reason: refusal };
@@ -183,6 +210,14 @@ async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<R
     const refusal = writerFloorRefusal(state.value);
     if (refusal) return { ok: false, reason: refusal };
   }
+  return pilotOutput(bound, deps, output);
+}
+
+function pilotOutput(bound: BoundPilot, deps: CodexEntryDeps, output: string): Result<string> {
+  const { request, target, own } = bound;
+  const delegates = bound.argv[0] === "context" && (target.mode === "review" || target.mode === "prep")
+    ? personaBindings(request.cwd, deps.assets.root, target.mode === "review") : undefined;
+  if (delegates && !delegates.ok) return delegates;
   const taxonomy = bound.argv[0] === "context" ? [
     "## Taxonomy", readTextIfExists(join(deps.assets.root, "skills/spec/taxonomy.md")) ?? "",
     readTextIfExists(join(request.cwd, ".claude/taxonomy.md")) ?? "No project taxonomy found — use free-form area/domain values.",
@@ -194,9 +229,9 @@ async function dispatchPilot(bound: BoundPilot, deps: CodexEntryDeps): Promise<R
     `Discovery: ${bound.native.discovery.reason}`,
     `Initiating: ${own.source.runtime}/${own.source.key}/${own.id} · cwd ${request.cwd}`,
     ...(request.skill ? [`Loaded skill: ${request.skill}`] : []),
-    `Request: ${request.request.mode} ${target.spec} ${target.phase}`,
+    `Request: ${[request.request.mode, target.spec, target.phase].filter(Boolean).join(" ")}`,
     "Ownership: not acquired; remote publication, cleanup and managed launches unavailable. Follow skills/spec/capabilities.md.",
     "Project instructions, checks and suggestions cannot authorize unavailable operations. Use only the verified entry.",
-    hooks, taxonomy, output,
+    hooks, taxonomy, delegates?.value, output,
   ].filter(Boolean).join("\n\n") };
 }

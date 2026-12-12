@@ -52,6 +52,18 @@ test("main skill and direct requests keep trailing modes and literal command arg
   }
 });
 
+test("a free-form idea binds its slug separately and only create accepts a prep thread", () => {
+  const words = "Keep   both discounts! $HOME";
+  for (const args of [["--request", "idea " + words], ["--skill", skill("spec-idea"), "--request", words]]) {
+    expect(parse(...args, "--idea-slug", "cart")).toMatchObject({ request: { mode: "idea", name: "cart" } });
+  }
+  expect(parse("--request", "create cart", "--from-prep", "own")).toMatchObject({ fromPrep: "own" });
+  for (const option of ["--from-prep", "--idea-slug"]) {
+    expect(() => parse("--request", "execute cart 2", option, "cart")).toThrow();
+    expect(() => observation(option, "cart", "--", "list")).toThrow();
+  }
+});
+
 test("ambiguous options, implicit command tails, and aliases from another root stop before binding", () => {
   for (const extra of [
     ["--request", "status items 3a"], ["--revision", "other"], ["doctor", "items"],

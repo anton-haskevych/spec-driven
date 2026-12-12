@@ -15,7 +15,7 @@ import { copyFromFolder } from "./upgrade-read";
 // A spec joined under an older layout is upgraded by the first command that writes it, before that command's
 // own change. Never queued: offline, the next online write upgrades it. `left` names PR numbers no group took.
 export async function upgradeIfBehind(world: RecordWorld, projectDir: string, joined: JoinedPlan, runner: Runner): Promise<string[]> {
-  if (joined.spec.layout >= RECORD_LAYOUT) return [];
+  if (world.identityProblem || joined.spec.layout >= RECORD_LAYOUT) return [];
   const spec = joined.spec.name;
   const dir = await specFilesDir(world, projectDir, spec);
   if (dir === undefined) return [`upgrade: no files for ${spec} here; it stays on layout ${joined.spec.layout}`];

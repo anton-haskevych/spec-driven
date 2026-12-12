@@ -7,8 +7,7 @@ import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { once, sessionFactsOf, treeFolder } from "../sessions/facts";
-import { claudeSessionRef } from "../sessions/session-doc";
-import { ownSessionId } from "../sessions/own";
+import { claudeSessionRef, type SessionActor } from "../sessions/session-doc";
 import { withStamp, type SessionFacts } from "../sessions/stamp";
 import { intentRunners } from "./intents";
 import { validateRecordDoc } from "./kinds";
@@ -20,7 +19,8 @@ export interface RecordWorld {
   defaultBranch?: string;
   port?: RecordPort;
   outbox?: string;
-  session?: string;
+  actor?: SessionActor;
+  identityProblem?: string;
   tree: string;
   now: Date;
   runners: IntentRunners;
@@ -37,29 +37,33 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
   const common = gitCommonDir(git);
   const branch = defaultBranch(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
-  const session = ownSessionId(deps.env);
+  const ref = claudeSessionRef(deps.env);
+  const host = hostname();
   const tree = treeFolder(git, projectDir);
   return {
     git,
     ...(branch ? { defaultBranch: branch } : {}),
     ...(port ? { port } : {}),
     ...(common.ok ? { outbox: outboxDir(common.value) } : {}),
-    ...(session ? { session } : {}),
+    ...(ref ? { actor: { ref, host } } : {}),
+    ...(!ref && (deps.env.CLAUDE_CODE_SESSION_ID || deps.env.CODEX_THREAD_ID) ? { identityProblem: "cannot verify this Claude session" } : {}),
     tree,
     now: deps.now(),
     runners: intentRunners(git),
-    sessionFacts: once(() => sessionFactsOf(git, claudeSessionRef(deps.env), tree, hostname())),
+    sessionFacts: once(() => sessionFactsOf(git, ref, tree, host)),
   };
 }
 
 // One intent, sent after anything queued before it; `plan` is the caller's own run of it, so it can watch
 // what the plan saw at the tip.
 export async function sendRecordIntent(world: RecordWorld, command: string, args: unknown, plan: RecordPlan): Promise<RecordWrite | undefined> {
+  if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
   if (!world.port || !world.outbox) return undefined;
   const { watch } = world;
   const watched: RecordPlan = watch ? (view) => (watch(view), plan(view)) : plan;
   const stamped = withStamp(watched, world.sessionFacts, world.now);
-  return sendIntent(world.port, world.outbox, { session: world.session, command, args }, world.runners, { validate: validateRecordDoc }, world.now, stamped);
+  const intent = { session: world.actor?.ref.id, actor: world.actor, command, args };
+  return sendIntent(world.port, world.outbox, intent, world.runners, { validate: validateRecordDoc }, world.now, stamped);
 }
 
 // The store's refusals, as one command line: `<action>: refused, nothing written. <reason>`.

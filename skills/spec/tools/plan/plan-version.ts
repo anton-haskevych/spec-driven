@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import type { Env } from "../core/env";
 import { isRecord } from "../core/frontmatter";
 import { sessionStateFile, writeAtomically } from "../core/session-state";
-import { ownSessionId } from "../sessions/own";
+import { claudeSessionRef } from "../sessions/session-doc";
 import { planChangedLine, type PlanShape } from "./plan-diff";
 
 export interface PlanMemory {
@@ -25,7 +25,7 @@ interface Stored {
 }
 
 export function planMemoryFor(env: Env, dir = tmpdir()): PlanMemory | undefined {
-  const session = ownSessionId(env);
+  const session = claudeSessionRef(env)?.id;
   return session ? sessionPlanMemory(session, dir) : undefined;
 }
 

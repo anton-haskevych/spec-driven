@@ -1,20 +1,30 @@
 import { normalizePhaseHint, parseContextRequest } from "../context/request";
 
-const MODES = ["resume", "execute", "update", "handoff", "status"] as const;
+const PLANNING = ["idea", "prep", "create"] as const;
+const MODES = ["resume", "execute", "update", "handoff", "status", "review", ...PLANNING] as const;
 type PilotMode = typeof MODES[number];
+type PlanningMode = typeof PLANNING[number];
 
-export interface LocalPilot {
-  kind: "local-pilot";
-  mode: PilotMode;
-  confirmed?: boolean;
-  spec: string;
-  phase: string;
-}
+interface Target { kind: "local-pilot"; spec: string }
+export type PlanningPilot = Target & { mode: PlanningMode; phase?: never; confirmed?: never };
+export type FilePilot = PlanningPilot | (Target & { mode: "review"; phase?: never; confirmed?: never });
+export type LocalPilot = FilePilot | (Target & { mode: Exclude<PilotMode, FilePilot["mode"]>; phase: string; confirmed?: boolean });
 
 export const PILOT_MODES: ReadonlySet<string> = new Set(MODES);
 const LOCAL_REPORTS = new Set(["doctor", "graph", "ready", "playbooks"]);
 const LOCAL_LESSONS = new Set(["recall", "similar", "candidates"]);
-const PLANNING = new Set(["idea", "prep", "create"]);
+
+export function isPlanningMode(mode: string): mode is PlanningMode {
+  return PLANNING.some((name) => name === mode);
+}
+
+export function planningPilot(pilot: LocalPilot): pilot is PlanningPilot {
+  return isPlanningMode(pilot.mode);
+}
+
+export function filePilot(pilot: LocalPilot): pilot is FilePilot {
+  return pilot.mode === "review" || planningPilot(pilot);
+}
 
 export function isPilotMode(mode: string): mode is PilotMode {
   return PILOT_MODES.has(mode);
@@ -22,16 +32,22 @@ export function isPilotMode(mode: string): mode is PilotMode {
 
 export function pilotModeRefusal(mode: string): string | undefined {
   if (isPilotMode(mode)) return undefined;
-  const pending = PLANNING.has(mode) ? "local planning" : mode === "review" ? "review delegation" : "full interactive parity";
-  return `${mode || "mode"} unavailable in local-pilot; ${pending} remains pending`;
+  return `${mode || "mode"} unavailable in local-pilot; full interactive parity remains pending`;
 }
 
-export function pilotPackMode(pilot: LocalPilot): "execute" | "status" | "resume" {
+export function pilotPackMode(pilot: LocalPilot): "execute" | "status" | "resume" | FilePilot["mode"] {
+  if (filePilot(pilot)) return pilot.mode;
   if (pilotAllows(pilot, "implement")) return "execute";
   return pilot.mode === "status" ? "status" : "resume";
 }
 
+export function pilotContextArgs(pilot: LocalPilot): string[] {
+  return filePilot(pilot) ? [pilot.mode, pilot.spec] : [pilotPackMode(pilot), pilot.spec, pilot.phase];
+}
+
 export function pilotSteps(pilot: LocalPilot): string {
+  if (pilot.mode === "review") return "Follow native-entry.md → Local review and review.md. Whole-spec council first, then all five independent lenses. No implementation.";
+  if (planningPilot(pilot)) return `Follow ${pilot.mode}.md locally. Preserve approval stops and skip implementation.`;
   if (pilot.mode === "status") return "Print only the status table and summary, then stop.";
   if (pilot.mode === "resume" && !pilot.confirmed) return "Stage A only. Stop for user confirmation before Stage B.";
   if (pilot.mode === "update") return "Update the named phase locally. Stop after reporting progress.";
@@ -42,6 +58,18 @@ export function pilotSteps(pilot: LocalPilot): string {
 export function pilotCommandRefusal(argv: readonly string[], pilot: LocalPilot): string | undefined {
   const [name, ...args] = argv;
   if (!isPilotMode(pilot.mode) || (pilot.confirmed && pilot.mode !== "resume")) return "invalid local-pilot mode or confirmation";
+  if (filePilot(pilot)) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(pilot.spec) || pilot.phase !== undefined) return "invalid local-pilot planning slug or phase";
+    if (name === "context") {
+      return args.length === 2 && args[0] === pilot.mode && args[1] === pilot.spec ? undefined : "local-pilot requires its exact mode and target";
+    }
+  }
+  if (planningPilot(pilot)) {
+    if (name === "list" && args[0] === "table" && args.slice(1).every((word) => word.trim() && !word.startsWith("-"))) return undefined;
+    if (name === "graph" && args[0] === "files" && args.length > 1 && args.slice(1).every((path) => path.trim())) return undefined;
+    if (name === "graph" && args[0] === "suggest" && args[1] === pilot.spec && args.length === 2) return undefined;
+    if (pilot.mode === "idea" && name === "doctor" && args.length !== 1) return "local-pilot idea doctor checks only its backlog file";
+  }
   if (name === "context") {
     const request = parseContextRequest(args, (name) => name === pilot.spec);
     if (request.mode === pilotPackMode(pilot) && request.name === pilot.spec && request.hint
@@ -66,10 +94,10 @@ export function pilotAllows(pilot: LocalPilot, operation: string): boolean {
   const executing = pilot.mode === "execute" || (pilot.mode === "resume" && pilot.confirmed === true);
   switch (operation) {
     case "implement": return executing;
-    case "progress":
-    case "commit": return executing || pilot.mode === "handoff" || pilot.mode === "update";
-    case "planning":
-    case "review":
+    case "progress": return executing || pilot.mode === "handoff" || pilot.mode === "update";
+    case "commit": return filePilot(pilot) || pilotAllows(pilot, "progress");
+    case "planning": return planningPilot(pilot);
+    case "review": return pilot.mode === "review";
     case "hooks":
     default: return false;
   }

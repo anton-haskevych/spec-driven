@@ -42,7 +42,7 @@ const TASK_PHASE_NOTE = "Task phase (code: false): follow execute.md → Task ph
 
 function nextChunk({ state, ready, held, workflow }: PackInput): string {
   if (workflow) {
-    const phase = exactPhase(state.phases, workflow.phase);
+    const phase = workflow.phase && exactPhase(state.phases, workflow.phase);
     if (!phase) return "Requested phase unavailable. Stop and check the target.";
     const waiting = ready.waiting.some((row) => row.phase.id === phase.id);
     const status = phase.done ? "complete" : waiting ? "waiting" : "ready";

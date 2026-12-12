@@ -1,9 +1,24 @@
 import { realpathSync, statSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { BACKLOG_DIR, CLOSED_DIR } from "../backlog/items";
+import { readTextIfExists } from "../core/files";
+import { checkBacklogItem } from "../doctor/backlog-item";
 import { resolveSpec } from "../core/spec-folders";
 import { formatIssues } from "../doctor/issue";
 import type { Runner } from "../core/run";
 import { issuesForWrittenFile } from "../hooks/spec-file-check";
+
+export function ideaDoctor(root: string, slug: string): string {
+  const files = ["", CLOSED_DIR].flatMap((folder) => {
+    const file = join(root, BACKLOG_DIR, folder, slug + ".md");
+    const text = readTextIfExists(file);
+    return text === undefined ? [] : [{ file, text, closed: !!folder }];
+  });
+  const [item] = files;
+  if (!item || files.length !== 1) return "doctor: expected one open or closed idea file";
+  const issues = checkBacklogItem(item.file, item.text, item.closed);
+  return issues.length ? formatIssues(issues, root) : "doctor: clean (1 idea)";
+}
 
 export function doctorFileReport(projectDir: string, specName: string, path: string, options: { runner?: Runner; readOnlyBoard?: boolean } = {}): string {
   const spec = resolveSpec(projectDir, specName);

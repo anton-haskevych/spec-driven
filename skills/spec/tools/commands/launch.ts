@@ -1,13 +1,15 @@
-import { existsSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Result } from "../core/result";
-import { systemRunner, type Runner } from "../core/run";
-import { LAUNCH_USAGE, sessionLaunch } from "../launch/command-line";
+import { ranOutOfTime, systemRunner, type Runner } from "../core/run";
+import { sessionLaunch, type SessionLaunch } from "../launch/command-line";
+import { checkoutPath, launchRequest, LAUNCH_USAGE, terminalWord } from "../launch/request";
+import { inCheckout, prepareClaude } from "../runtime/claude/launch";
 import { launchedLine, launchInBackground } from "../launch/background";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../launch/place-for-launch";
 import type { Env } from "../core/env";
-import { launchArgv, pickTerminal } from "../launch/terminal";
+import { pickTerminal, terminalPlan } from "../launch/terminal";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { renderPlacement, systemPlaceDeps } from "./trees";
@@ -16,58 +18,88 @@ export { LAUNCH_USAGE } from "../launch/command-line";
 
 export type { PlaceFn } from "../launch/place-for-launch";
 
-interface LaunchRequest {
+interface LaunchArgs {
   positionals: string[];
   brief?: string;
 }
 
-// `launch execute <spec> <phase>` opens the session in the tree placement picks, and `launch babysit
-// <spec> <group>` in the group's existing tree (the PR's code lives there); anything else opens here.
-export async function launchCommand(projectDir: string, args: readonly string[], place?: PlaceFn, env: Env = process.env, runner: Runner = systemRunner): Promise<string> {
-  const request = parseLaunchArgs(projectDir, args);
-  if (!request.ok) return `launch: ${request.reason}`;
-  const { positionals, brief } = request.value;
-  const launch = sessionLaunch(projectDir, positionals, env);
-  if (!launch.ok) return `launch: ${launch.reason}`;
-  const [subCommand, spec, target] = positionals;
-  if (!spec || target === undefined) return launchReport(projectDir, positionals, env, runner);
-
-  const placeIt = place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())));
-  const placed = await placeForLaunch({ subCommand: subCommand ?? "", spec, target }, placeIt);
-  if (!placed.ok) return `launch: ${placed.reason}`;
-  const placement = renderPlacement(placed);
-  if (brief === undefined) return [placement, launchReport(placed.value.path, positionals, env, runner)].join("\n");
-  const inTree = sessionLaunch(placed.value.path, positionals, env);
-  if (!inTree.ok) return `launch: ${inTree.reason}`;
-  return [placement, launchedLine(launchInBackground(inTree.value, brief, freshTreeNotes(placement), runner), inTree.value.title)].join("\n");
+interface LaunchDeps {
+  place: PlaceFn;
+  env: Env;
+  runner: Runner;
 }
 
-function parseLaunchArgs(projectDir: string, args: readonly string[]): Result<LaunchRequest> {
+function systemLaunchDeps(projectDir: string): LaunchDeps {
+  const place: PlaceFn = (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps()));
+  return { place, env: process.env, runner: systemRunner };
+}
+
+export async function launchCommand(projectDir: string, args: readonly string[], deps: LaunchDeps = systemLaunchDeps(projectDir)): Promise<string> {
+  if (!checkoutPath(projectDir)) return "launch: invalid checkout path";
+  const parsed = parseLaunchArgs(projectDir, args);
+  if (!parsed.ok) return `launch: ${parsed.reason}`;
+  const { positionals, brief } = parsed.value;
+  const request = launchRequest(positionals);
+  if (!request.ok) return `launch: ${request.reason}`;
+  const { place, env, runner } = deps;
+  const launch = prepareClaude(request.value, env);
+  if (!launch.ok) return `launch: ${launch.reason}`;
+  const { subCommand, spec, target } = request.value;
+  if (target === undefined) return openTerminal(inCheckout(projectDir, launch.value), env, runner);
+
+  const placed = await placeForLaunch({ subCommand, spec, target }, place);
+  if (!placed.ok) return `launch: ${placed.reason}`;
+  if (!checkoutPath(placed.value.path)) return "launch: invalid placed checkout path";
+  const placement = renderPlacement(placed);
+  const inTree = inCheckout(placed.value.path, launch.value);
+  const report = brief === undefined
+    ? openTerminal(inTree, env, runner)
+    : launchedLine(launchInBackground(inTree, brief, freshTreeNotes(placement), runner), inTree.title);
+  return [placement, report].join("\n");
+}
+
+function parseLaunchArgs(projectDir: string, args: readonly string[]): Result<LaunchArgs> {
   let parsed;
   try {
-    parsed = parseArgs({ args: [...args], options: { bg: { type: "boolean" }, brief: { type: "string" } }, allowPositionals: true, strict: true });
+    parsed = parseArgs({ args: [...args], options: { bg: { type: "boolean" }, brief: { type: "string" } }, allowPositionals: true, strict: true, tokens: true });
   } catch {
     return { ok: false, reason: `usage: ${LAUNCH_USAGE}` };
+  }
+  const seen = new Set<string>();
+  for (const token of parsed.tokens) {
+    if (token.kind !== "option") continue;
+    if (seen.has(token.name)) return { ok: false, reason: `duplicate --${token.name}` };
+    seen.add(token.name);
   }
   const { bg, brief } = parsed.values;
   if (!bg && brief === undefined) return { ok: true, value: { positionals: parsed.positionals } };
   if (!bg || brief === undefined) return { ok: false, reason: "--bg and --brief <file> go together" };
   if (parsed.positionals[2] === undefined) return { ok: false, reason: "--bg needs a phase or PR group" };
   const briefPath = resolve(projectDir, brief);
-  if (!existsSync(briefPath)) return { ok: false, reason: `no brief file ${brief}` };
+  if (!terminalWord(brief) || !regularFile(briefPath)) return { ok: false, reason: `no brief file ${brief}` };
   return { ok: true, value: { positionals: parsed.positionals, brief: briefPath } };
+}
+
+function regularFile(path: string): boolean {
+  try { return lstatSync(path).isFile(); }
+  catch { return false; }
 }
 
 export function launchReport(projectDir: string, args: readonly string[], env: Env = process.env, runner: Runner = systemRunner): string {
   const launch = sessionLaunch(projectDir, args, env);
   if (!launch.ok) return `launch: ${launch.reason}`;
-  const runYourself = `launch: run this in a new terminal: ${launch.value.shellLine}`;
+  return openTerminal(launch.value, env, runner);
+}
 
-  const terminal = pickTerminal(env);
-  if (!terminal) return runYourself;
-  if (terminal === "orca" && launch.value.effort && !launch.value.model) return `${runYourself} (orca: --effort needs --model: set SPEC_LAUNCH_MODEL too)`;
-  const result = runner.run(launchArgv(terminal, launch.value, env));
-  if (result.code === 0) return `Launched: ${terminal}${terminal === "iTerm" ? tabNote(result.stdout) : ""} — ${launch.value.title}`;
+function openTerminal(launch: SessionLaunch, env: Env, runner: Runner): string {
+  const runYourself = `launch: run this in a new terminal: ${launch.shellLine}`;
+
+  const plan = terminalPlan(launch, env);
+  if (!plan.ok) return pickTerminal(env) ? `${runYourself} (${plan.reason})` : runYourself;
+  const { terminal, argv } = plan.value;
+  const result = runner.run(argv, { timeoutMs: 15_000 });
+  if (ranOutOfTime(result)) return `launch: ${terminal} outcome unknown. Check for ${launch.title} before retrying.`;
+  if (result.code === 0) return `Launched: ${terminal}${terminal === "iTerm" ? tabNote(result.stdout) : ""} — ${launch.title}`;
   return `${runYourself} (${terminal}: ${result.stderr.trim().split("\n")[0] ?? `exit ${result.code}`})`;
 }
 

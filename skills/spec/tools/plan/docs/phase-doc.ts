@@ -3,6 +3,7 @@ import { GATE_KINDS, type GateKind } from "../../core/gate";
 import { flag, oneOf, optionalText, requiredText, stringArray, withoutUndefined } from "../../core/read-fields";
 import { isCalendarDay, readSchedule } from "../../core/schedule";
 import type { ParkEntry } from "../../core/park";
+import { readActor, type SessionActor } from "../../sessions/session-doc";
 import { readParks } from "./parks";
 import { readObject, type DocRead } from "./read";
 
@@ -17,6 +18,7 @@ export interface Task {
   // Who closed it and when: the session id and the tree's folder name. Join leaves them out.
   doneAt?: string;
   doneBy?: string;
+  doneBySession?: SessionActor;
   doneIn?: string;
 }
 
@@ -112,7 +114,10 @@ function readTask(value: unknown, index: number, problems: string[]): Task {
   const fields: FrontmatterData = typeof value === "object" && value !== null && !Array.isArray(value) ? (value as FrontmatterData) : {};
   const own: string[] = [];
   const id = requiredText(fields.id, "id", own);
+  const actor = readActor(fields.doneBySession);
+  if (fields.doneBySession !== undefined && (!actor || actor.ref.id !== fields.doneBy)) own.push("doneBySession must match doneBy");
   const task = withoutUndefined({
+    ...fields,
     id: id ?? "",
     text: requiredText(fields.text, "text", own) ?? "",
     done: flag(fields.done, "done", own) ?? false,

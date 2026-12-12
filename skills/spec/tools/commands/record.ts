@@ -1,4 +1,5 @@
 import { ago } from "../board/cells";
+import { hostname } from "node:os";
 import type { Env } from "../core/env";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
@@ -6,7 +7,7 @@ import { systemRunner, type Runner } from "../core/run";
 import { readRecordCopy, refreshRecordCopy } from "../record/mirror";
 import { dropEntry, flushOutbox, listOutbox, outboxDir, refusedFor, type IntentRunners } from "../record/outbox";
 import type { Validate } from "../record/plan-writes";
-import { ownSessionId } from "../sessions/own";
+import { claudeSessionRef } from "../sessions/session-doc";
 import { intentRunners } from "../plan/intents";
 import { validateRecordDoc } from "../plan/kinds";
 import { EXPORT_USAGE, recordExport } from "./record-export";
@@ -42,6 +43,7 @@ export async function recordCommand(projectDir: string, args: readonly string[],
   if (!commonDir.ok) return `record: ${commonDir.reason}`;
   const world = { git, commonDir: commonDir.value, outbox: outboxDir(commonDir.value), deps };
   if (action === "status") return `record: ${statusLine(world)}`;
+  if ((deps.env.CLAUDE_CODE_SESSION_ID || deps.env.CODEX_THREAD_ID) && !claudeSessionRef(deps.env)) return "record: cannot verify this Claude session";
   if (action === "sync") return `record: ${await syncLine(world)}`;
   if (action === "drop" && n !== undefined && /^\d+$/.test(n)) return dropEntry(world.outbox, Number(n)) ? `record: dropped #${n}` : `record: no queued change #${n}`;
   return usage;
@@ -81,6 +83,8 @@ function copyPart(world: RecordWorld): string {
 function outboxParts(world: RecordWorld): string[] {
   const entries = listOutbox(world.outbox);
   const pending = entries.length === 0 ? "nothing queued" : `${entries.length} ${entries.length === 1 ? "change" : "changes"} not shared yet`;
-  const refused = refusedFor(entries, ownSessionId(world.deps.env)).map((entry) => `#${entry.n} refused: ${entry.refused} (record drop ${entry.n})`);
-  return [pending, ...refused];
+  const ref = claudeSessionRef(world.deps.env);
+  const refused = refusedFor(entries, ref && { ref, host: hostname() }).map((entry) => `#${entry.n} refused: ${entry.refused} (record drop ${entry.n})`);
+  const blocked = entries.filter((entry) => entry.blocked).map((entry) => `#${entry.n} pending: ${entry.blocked}`);
+  return [pending, ...refused, ...blocked];
 }

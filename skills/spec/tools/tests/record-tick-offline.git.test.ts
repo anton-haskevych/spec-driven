@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
+import { hostname } from "node:os";
+import { legacyClaudeRef } from "../sessions/own";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
 import { recordCommand, systemRecordDeps } from "../commands/record";
@@ -48,7 +50,9 @@ describe("ticks made while origin is unreachable (real git)", () => {
     expect(pack).toContain("· 2 changes not shared yet");
 
     online();
-    expect(await sync()).toContain("sent 2 · nothing queued");
+    const other = { ...systemRecordDeps(), runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "other" }, now: () => NOW };
+    expect(await recordCommand(tree.dir, ["sync"], other)).toContain("sent 2 · nothing queued");
+    expect(recordPhase(repo, "2").tasks[0]?.doneBySession).toEqual({ host: hostname(), ref: legacyClaudeRef(ENV.CLAUDE_CODE_SESSION_ID) });
     expect(recordPhase(repo, "2").tasks.slice(0, 2)).toEqual([
       expect.objectContaining({ id: "2.3", done: true, evidence: `${first} on origin/${BRANCH}` }),
       expect.objectContaining({ id: "2.4", done: true, evidence: `${second} on origin/${BRANCH}` }),
