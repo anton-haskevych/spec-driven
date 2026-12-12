@@ -14,12 +14,15 @@ Use this path for named status, read-only context, list or board requests in a n
 | Request | Read arguments |
 |---|---|
 | Named status | `status <spec> [phase]` |
+| Latest published status | `status <spec> [phase] --published` |
 | Inspect phase context | `context <spec> [phase]` |
 | Board or lane | `board [focus|flight|ready|blocked|you] [--who <name>] [--for <name>] [--json]` |
 | All lanes | `list` |
 | Filtered specs and backlog | `list table [all] [filter] [--json]` |
 
 The status and list aliases supply their own mode. Pass only their actual arguments after `--`, keeping the terminator even for an empty list request. For example, a list alias can take `focus --who me`. Keep a person's full name in one argument. Use `--local` after the mode for cached plans without origin reads. Local board and context skip live claims on origin and cross-host session discovery. Every invocation still verifies the initiating Codex session.
+
+When the user asks what is published or explicitly requests `--published`, use the published status read for a named spec. The status alias takes `<spec> [phase] --published`. Keep the reported origin branch, commit, claim information and freshness warnings with the table. Never combine this with `--local`. If origin, the board or the session cannot be verified, report the refusal and stop.
 
 3. Stop on any refusal. For a successful `project-observation` report preserve warnings, including cached, unavailable or pending state. Print JSON as returned when requested. Treat claim, tree and suggested action data as display only. Never start work, write a plan, register, replay, synchronize, publish, allocate, resolve a question or follow any suggested action. Stop after reporting.
 

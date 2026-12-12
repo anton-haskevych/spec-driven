@@ -1,4 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { buildSnapshot, pendingSpecDocs, pinDefault, specDocChanges } from "../publish/snapshot";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
@@ -14,6 +16,67 @@ describe("specDocChanges", () => {
 
   test("empty output means nothing changed", () => {
     expect(specDocChanges("")).toEqual({ publish: [], deleted: [] });
+  });
+});
+
+describe("pinDefault (real git)", () => {
+  let repo: TestRepo;
+  let published: string;
+  let unsent: string;
+  const git = () => gitAt(repo.dir, isolatedRunner);
+
+  beforeAll(() => {
+    repo = repoWithOrigin("spec-pin-default-");
+    repo.git("fetch", "-q", "origin", "main");
+    const publisher = repo.clone("publisher");
+    publisher.commitAll("new published tip");
+    publisher.git("push", "-q", "origin", "main", "main:refs/heads/alias", "main:refs/heads/late");
+    published = publisher.git("rev-parse", "HEAD");
+
+    repo.commitAll("unsent local work");
+    unsent = repo.git("rev-parse", "main");
+    repo.git("switch", "-q", "-c", "feature", "origin/main");
+    repo.git("config", "--add", "remote.origin.fetch", "+refs/heads/main:refs/heads/main");
+    repo.git("symbolic-ref", "refs/remotes/origin/alias", "refs/heads/main");
+  });
+  afterAll(() => repo.cleanup());
+
+  test("refreshes only the tracking tip despite a configured fetch into local main", () => {
+    const fetchHead = () => readFileSync(join(repo.dir, ".git", "FETCH_HEAD"), "utf8");
+    const before = fetchHead();
+    expect(pinDefault(git(), "main")).toEqual({ ok: true, value: published });
+    expect(repo.git("rev-parse", "main")).toBe(unsent);
+    expect(repo.git("rev-parse", "origin/main")).toBe(published);
+    expect(fetchHead()).toBe(before);
+  });
+
+  test("refuses a symbolic tracking destination or wildcard before fetching", () => {
+    const before = repo.git("show-ref");
+    expect(pinDefault(git(), "alias").ok).toBeFalse();
+    expect(pinDefault(git(), "*").ok).toBeFalse();
+    expect(repo.git("show-ref")).toBe(before);
+  });
+
+  test.each(["fetch", "update-ref"])("a symbolic destination appearing at %s cannot redirect the write", (command) => {
+    const tracking = "refs/remotes/origin/late";
+    const racing = gitAt(repo.dir, { run(argv, options) {
+      if (argv[1] === command) repo.git("symbolic-ref", tracking, "refs/heads/main");
+      return isolatedRunner.run(argv, options);
+    } });
+    try {
+      const result = pinDefault(racing, "late");
+      expect(repo.git("rev-parse", "refs/heads/main")).toBe(unsent);
+      expect(repo.git("symbolic-ref", tracking)).toBe("refs/heads/main");
+      expect(result.ok).toBeFalse();
+    } finally {
+      repo.git("update-ref", "--no-deref", "-d", tracking);
+    }
+  });
+
+  test("a missing remote branch cannot certify a stale tracking tip", () => {
+    repo.git("update-ref", "refs/remotes/origin/missing", unsent);
+    expect(pinDefault(git(), "missing").ok).toBeFalse();
+    expect(repo.git("rev-parse", "refs/remotes/origin/missing")).toBe(unsent);
   });
 });
 

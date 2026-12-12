@@ -6,6 +6,7 @@ import { isPhaseId, normalizePhaseHint, parseContextRequest } from "../context/r
 import { isoDay } from "../core/schedule";
 import { readTextIfExists } from "../core/files";
 import { listSpecs, type SpecFolder } from "../core/spec-folders";
+import { SPEC_NAME } from "../launch/title";
 import { hasBoardBanner } from "../plan/banner";
 import type { Result } from "../core/result";
 import { readLocalPlans, readPlansAt, type PlanSource } from "../plan/read-plans";
@@ -17,6 +18,7 @@ import { boardCards, listRoute, portfolioTable } from "./list";
 import { observeSpec, type NamedObservation } from "./observe-spec";
 
 export type ProjectObservation = NamedObservation | { kind: "board"; args: BoardArgs } | { kind: "table"; args: string[]; local: boolean };
+type PublishedStatus = { kind: "published-status"; spec: string; phase?: string };
 
 export type RuntimeBoardBuilder = (inputs: RuntimeBoardInputs, now: Date, me?: string, own?: SessionRef, who?: string) => Board;
 export interface ObservationDeps extends RuntimeBoardRunners {
@@ -25,17 +27,21 @@ export interface ObservationDeps extends RuntimeBoardRunners {
   buildRuntimeBoard?: RuntimeBoardBuilder;
 }
 
-export function observationRequest(command: readonly string[]): Result<ProjectObservation> {
+export function observationRequest(command: readonly string[]): Result<ProjectObservation | PublishedStatus> {
   const [kind, ...args] = command;
   if (args.includes("--") || args.some((arg) => !arg.trim())) return { ok: false, reason: "invalid observation arguments" };
   const local = args.includes("--local");
+  const published = args.includes("--published");
+  if (published && (kind !== "status" || local)) return { ok: false, reason: "--published requires non-local named status" };
   if (kind === "status" || kind === "context") {
-    const target = args.filter((word) => word !== "--local");
+    const target = args.filter((word) => word !== "--local" && word !== "--published");
     const { name, hint } = parseContextRequest(["status", ...target], () => true);
-    if (!name || name.startsWith("-") || (hint && !isPhaseId(hint)) || args.length > target.length + 1) {
+    if (!name || name.startsWith("-") || (published && !SPEC_NAME.test(name)) || (hint && !isPhaseId(hint)) || args.length > target.length + 1) {
+      if (published) return { ok: false, reason: "published status requires status <spec> [phase] --published" };
       return { ok: false, reason: `observation requires ${kind} <spec> [phase] [--local]` };
     }
-    return { ok: true, value: { kind, name, phase: hint && normalizePhaseHint(hint), local } };
+    const phase = hint && normalizePhaseHint(hint);
+    return { ok: true, value: published ? { kind: "published-status", spec: name, phase } : { kind, name, phase, local } };
   }
   if (kind !== "board" && kind !== "list") return { ok: false, reason: "observation supports only named status, context, list and board" };
   if (kind === "list" && !LANES.some((lane) => args[0] === lane) && !args.some((arg) => /^--(who|for|keep)(=|$)/.test(arg))) {
@@ -73,7 +79,7 @@ async function observeBoard(projectDir: string, args: BoardArgs, deps: Observati
   return { ok: true, value: boardOutput({ ok: true, value: board }, args, true) };
 }
 
-function planProblem(plans: PlanSource, specs: SpecFolder[]): string | undefined {
+export function planProblem(plans: PlanSource, specs: SpecFolder[]): string | undefined {
   const { record } = plans;
   if (record.kind === "newer") return `unsupported board layout ${record.layout}`;
   if (record.kind === "none" && record.problem) return record.problem;

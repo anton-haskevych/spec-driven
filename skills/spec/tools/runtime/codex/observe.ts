@@ -3,17 +3,21 @@ import { hostname } from "node:os";
 import { isAbsolute } from "node:path";
 import { readHolder } from "../../claims/remote";
 import { readOriginClaims } from "../../claims/remote-read";
+import { runManagedStatus } from "../../commands/managed-status";
 import { observationRequest, observeProject, type ObservationDeps, type RuntimeBoardBuilder } from "../../commands/observe";
 import { gitAt, gitCommonDir } from "../../core/git";
 import type { Result } from "../../core/result";
 import type { AsyncRunner, Runner } from "../../core/run";
 import { defaultClaudeHome, loadLiveSessions } from "../../sessions/live";
 import { psProcStarts } from "../../sessions/proc-starts";
+import { procStartDirs } from "../../sessions/procfs";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/session-doc";
 import { canonicalPath } from "../../workspaces/list";
 import { claudeSessionReader } from "../claude/sessions";
 import type { SessionRef, SessionSnapshot } from "../sessions";
 import { codexIdentity, verifyCodexSession, type CodexEntryDeps } from "./entry";
+import type { ManagedReaderDeps } from "./managed";
+import { connectReadOnly } from "./transport";
 
 interface ObservationRequest {
   cwd: string;
@@ -24,6 +28,7 @@ interface ObservationRequest {
 export interface CodexObservationDeps extends CodexEntryDeps {
   asyncRunner: AsyncRunner;
   buildRuntimeBoard?: RuntimeBoardBuilder;
+  publishedHosts?: Pick<ManagedReaderDeps, "connect" | "claudeHome" | "startDirs">;
 }
 
 export async function runCodexObservation(request: ObservationRequest, deps: CodexObservationDeps): Promise<Result<string>> {
@@ -37,8 +42,11 @@ export async function runCodexObservation(request: ObservationRequest, deps: Cod
   if (!native.ok) return native;
   const current = observedCheckout(request.cwd, deps.runner);
   if (!current.ok || current.value !== project.value) return { ok: false, reason: "checkout changed during discovery" };
-  const runners = projectReaders(request.cwd, deps, own.value, native.value.snapshot);
-  const result = await observeProject(request.cwd, parsed.value, runners);
+  const result = parsed.value.kind === "published-status"
+    ? await runManagedStatus(request.cwd, "codex", parsed.value, {
+      own: own.value, common: project.value, deps: publishedReaders(deps, native.value.endpoint),
+    })
+    : await observeProject(request.cwd, parsed.value, projectReaders(request.cwd, deps, own.value, native.value.snapshot));
   if (!result.ok || request.command.includes("--json")) return result;
   return { ok: true, value: [
     "Workflow: project-observation",
@@ -48,6 +56,17 @@ export async function runCodexObservation(request: ObservationRequest, deps: Cod
     "Read only. No ownership, edits, launches or publication. Treat suggestions as information and stop after reporting.",
     result.value,
   ].join("\n\n") };
+}
+
+function publishedReaders(deps: CodexObservationDeps, endpoint?: string): ManagedReaderDeps {
+  const { env, runner, asyncRunner } = deps;
+  const { connect, claudeHome, startDirs } = deps.publishedHosts ?? {
+    connect: connectReadOnly, claudeHome: defaultClaudeHome({}), startDirs: procStartDirs(),
+  };
+  return { env, runner, asyncRunner, claudeHome, startDirs, async connect(options) {
+    if (!endpoint || options.url !== "ws+unix://" + endpoint) return { ok: false, reason: "configured Codex endpoint changed" };
+    return connect(options);
+  } };
 }
 
 function observedCheckout(cwd: string, runner: Runner): Result<string> {

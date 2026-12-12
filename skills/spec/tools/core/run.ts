@@ -56,16 +56,22 @@ export const systemRunner: Runner = {
 export const systemAsyncRunner: AsyncRunner = {
   async run(argv, options = {}) {
     try {
+      // Bun's async child.killed reports any exit. Only our own deadline marks a timeout.
+      const deadline = options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined;
       const child = Bun.spawn([...argv], {
         cwd: options.cwd,
         env: { ...process.env, ...options.env },
         stdin: options.stdin === undefined ? "ignore" : Buffer.from(options.stdin),
         stdout: "pipe",
         stderr: "pipe",
-        timeout: options.timeoutMs,
+        signal: deadline,
       });
-      const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-      return { code, stdout, stderr: child.killed && options.timeoutMs ? timedOutAfter(options.timeoutMs) : stderr };
+      const [stdout, stderr, exit] = await Promise.all([
+        new Response(child.stdout).text(),
+        new Response(child.stderr).text(),
+        child.exited.then((code) => ({ code, expired: deadline?.aborted })),
+      ]);
+      return { code: exit.code, stdout, stderr: exit.expired ? timedOutAfter(options.timeoutMs) : stderr };
     } catch (cause) {
       return failedToRun(cause);
     }

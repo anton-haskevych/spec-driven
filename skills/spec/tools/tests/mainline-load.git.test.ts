@@ -33,6 +33,23 @@ describe("loadMainline (real git)", () => {
 
   const git = () => gitAt(repo.dir, isolatedRunner);
 
+  test("the base date comes from the original commit when a local replacement exists", async () => {
+    const sha = repo.git("rev-parse", "origin/main");
+    const date = repo.git("log", "-1", "--format=%cI", sha);
+    const replacement = isolatedRunner.run(["git", "commit-tree", sha + "^{tree}", "-m", "local"], {
+      cwd: repo.dir, env: { GIT_COMMITTER_DATE: "2001-01-01T00:00:00Z" },
+    });
+    expect(replacement.code).toBe(0);
+    repo.git("replace", sha, replacement.stdout.trim());
+    try {
+      const result = await loadMainline(git(), "main", { ...FETCHED, local: true });
+      if (!result.ok) throw Error(result.reason);
+      expect(result.value.base.date).toBe(date);
+    } finally {
+      repo.git("replace", "-d", sha);
+    }
+  });
+
   test("baseProject extracts the spec docs at a given sha, not the checkout's", async () => {
     const sha = repo.git("rev-parse", "HEAD");
     const project = await baseProject(git(), sha);

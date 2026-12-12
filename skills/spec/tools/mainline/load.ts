@@ -10,7 +10,7 @@ import { loadNodes, type SpecNode } from "../graph/nodes";
 import { readPlans, type PlanSource } from "../plan/read-plans";
 import { loadSettings, type ProjectSettings } from "../playbook/settings";
 import { originTip, pinDefault } from "../publish/snapshot";
-import { baseCache } from "./base-cache";
+import { baseCache, PUBLISHED_OBJECTS } from "./base-cache";
 
 export interface MainlineOptions {
   timeoutMs: number;
@@ -40,7 +40,7 @@ export async function loadMainline(git: Git, branch: string, options: MainlineOp
   const pinned = pinBase(git, branch, options);
   if (!pinned.ok) return pinned;
   const { sha, fetch } = pinned.value;
-  const date = git.out(["log", "-1", "--format=%cI", sha]);
+  const date = git.out(["log", "-1", "--format=%cI", sha], PUBLISHED_OBJECTS);
   if (!date.ok) return date;
   const project = await baseProject(git, sha);
   if (!project.ok) return project;

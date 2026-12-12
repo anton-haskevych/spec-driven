@@ -1,3 +1,4 @@
+import { validClaimSha } from "../claims/remote-documents";
 import { gitFailureReason, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { RunOptions } from "../core/run";
@@ -21,9 +22,32 @@ export interface SnapshotRequest {
 }
 
 export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "cwd"> = {}): Result<string> {
-  const fetched = git.out(["fetch", "-q", "origin", branch], options);
+  const source = "refs/heads/" + branch;
+  const tracking = "refs/remotes/origin/" + branch;
+  if (!git.out(["check-ref-format", source]).ok) return { ok: false, reason: "invalid branch to fetch" };
+  const isDirect = () => git.run(["symbolic-ref", "-q", "--no-recurse", tracking]).code === 1;
+  const unsafe = { ok: false, reason: "cannot verify a direct tracking ref for origin/" + branch } as const;
+  if (!isDirect()) return unsafe;
+  const previous = originTip(git, branch);
+  const fetched = fetchAdvertisedCommit(git, source, options);
   if (!fetched.ok) return fetched;
-  return originTip(git, branch);
+  if (!isDirect()) return unsafe;
+  // A fetch destination could become symbolic during the network call and redirect the write into a local branch.
+  const updated = git.out(["update-ref", "--no-deref", tracking, fetched.value, previous.ok ? previous.value : ""]);
+  if (!updated.ok) return updated;
+  const pinned = originTip(git, branch);
+  return pinned.ok && pinned.value === fetched.value ? pinned : unsafe;
+}
+
+function fetchAdvertisedCommit(git: Git, source: string, options: Omit<RunOptions, "cwd">): Result<string> {
+  const listed = git.out(["ls-remote", "--refs", "origin", source], options);
+  if (!listed.ok) return { ok: false, reason: "git fetch failed: " + listed.reason };
+  const [tip] = listed.value.split("\t");
+  if (!tip || !validClaimSha(tip) || listed.value !== tip + "\t" + source)
+    return { ok: false, reason: "cannot verify " + source + " on origin" };
+  const fetched = git.out(["fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune",
+    "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin", tip], options);
+  return fetched.ok ? { ok: true, value: tip } : fetched;
 }
 
 export function originTip(git: Git, branch: string): Result<string> {

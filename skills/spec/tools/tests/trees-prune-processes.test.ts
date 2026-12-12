@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Runner, RunResult } from "../core/run";
 import { treesCommand } from "../commands/trees";
 import { liveSession } from "./factories";
+import { fetchMain } from "./pin-default";
 import { asyncStubRunner, gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
@@ -34,8 +35,7 @@ describe("prune checks every process of a resumed Claude session", () => {
       [list, { stdout: trees.join("\n") }],
       [[...list, "-z"], { stdout: trees.join("\0") }],
       [["git", "-C", target, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H tracked\0" }],
-      [["git", "fetch", "-q", "origin", "main"], {}],
-      [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { stdout: head }],
+      ...fetchMain(head),
       [["git", "log", "-1", "--format=%cI", head], { code: 1 }],
       [["git", "for-each-ref", "--format=%(refname:short)%09%(upstream:short)", "refs/heads/"], { stdout: `${branch}\torigin/${branch}` }],
       [["git", "worktree", "remove", target], {}],

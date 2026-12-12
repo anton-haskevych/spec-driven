@@ -1,0 +1,211 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import type { RuntimeBoardInputs } from "../board/load";
+import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
+import { managedStatus, type ManagedStatusDeps } from "../commands/managed-status";
+import { BASE_LAYOUT } from "../mainline/base-cache";
+import { planSourceOf } from "../plan/read-plans";
+import { RECORD_REF } from "../record/layout";
+import { outboxDir, queueIntent } from "../record/outbox";
+import { claimPath, holder, observations, target } from "./claims-managed-fixture";
+import { viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
+import { claimant, claimDocument, claudeSource, runtimeSession } from "./runtime-claim-factories";
+import { gitStub } from "./stub-runner";
+import { createTree, JOINED_STUB, type Tree } from "./tree";
+
+const main = "a".repeat(40);
+const record = "b".repeat(40);
+const feature = "d".repeat(40);
+const refs = "ref: refs/heads/main\tHEAD\n" + main + "\tHEAD";
+const phase = "docs/specs/alpha/phases/phase-1.md";
+const base = (sha: string) => ".git/spec-board/base/" + sha + "." + BASE_LAYOUT + "/";
+let tree: Tree;
+let cwd: string;
+let inputs: RuntimeBoardInputs;
+let deps: ManagedStatusDeps;
+let listed: string;
+const status = () => managedStatus(cwd, target, deps);
+
+function runner(branch = "main", head = main, advertised = head + "\trefs/heads/" + branch) {
+  const args = branch === "main" ? [] : ["refs/heads/" + branch];
+  const url = { stdout: "https://example.test/alpha.git\n" };
+  return gitStub({ commonDir: join(cwd, ".git"), branch, head, answers: [
+    [["git", "remote", "get-url", "--all", "origin"], url],
+    [["git", "remote", "get-url", "--push", "--all", "origin"], url],
+    [["git", "config", "--name-only", "--get-regexp", "^url\\..*\\.(insteadof|pushinsteadof)$"], { code: 1 }],
+    [["git", "rev-parse", "--show-prefix"], {}],
+    [["git", "symbolic-ref", "-q", "HEAD"], { stdout: "refs/heads/" + branch }],
+    [["git", "ls-remote", "--refs", "origin", "refs/heads/" + branch], { stdout: advertised }],
+    [["git", "ls-remote", "--symref", "origin", "HEAD", ...args, RECORD_REF, CLAIM_REFS + "/*"], { stdout: listed }],
+  ] });
+}
+
+function published(sha: string, progress: string, docs = "main") {
+  tree.write(base(sha) + "docs/specs/_playbook/settings.md", "---\ndocs: " + docs + "\nboard:\n  record: on\n---\n");
+  tree.write(base(sha) + "docs/specs/alpha/CLAUDE.md", "# Alpha");
+  tree.write(base(sha) + "docs/specs/alpha/progress.md", progress);
+  tree.write(base(sha) + phase, "## Deliverables\n- [x] A\n- [ ] B\n");
+}
+
+beforeEach(() => {
+  tree = createTree();
+  cwd = realpathSync(tree.root);
+  const observed = observations(cwd);
+  inputs = { ...observed, remoteDocuments: [], thisHost: holder.host,
+    base: { ...observed.base, sha: main, fetch: { ok: true, value: undefined } } };
+  listed = refs;
+  published(main, "- [ ] Phase 1 — Published → phases/phase-1.md\n");
+  tree.spec("alpha", { "progress.md": "- [x] Phase 1 — Unsent → phases/phase-1.md\n" });
+  deps = { runner: runner(), own: claimant, holder, read: async () => ({ ok: true, value: inputs }),
+    refreshSessions: async () => ({ ok: true, value: inputs.snapshot }) };
+});
+afterEach(() => tree.cleanup());
+
+test("status uses published files, reports the exact phase and preserves the canonical table", async () => {
+  const result = await status();
+  if (!result.ok) throw Error(result.reason);
+  expect(result.value).toContain('<spec-pack spec="alpha" mode="status">');
+  expect(result.value).toContain("| Phase | Status | Delivers | Work |");
+  expect(result.value).toContain("| 1 — Published | 🟡 WIP (1/2) |");
+  expect(result.value).toContain("origin/main");
+  expect(result.value).not.toContain("Unsent");
+  expect(result.value).not.toContain("Suggested next chunk");
+  expect((await managedStatus(cwd, { ...target, phase: "2" }, deps)).ok).toBeFalse();
+});
+
+test("docs on a branch use its published tip and refuse an unconfirmed tip", async () => {
+  const branch = "feat/alpha";
+  published(main, "- [ ] Phase 1 — Published → phases/phase-1.md\n", "branch");
+  published(feature, "- [x] Phase 1 — Branch → phases/phase-1.md\n", "branch");
+  inputs.worktrees = inputs.worktrees.map((tree) => ({ ...tree, head: feature, branch }));
+  deps.runner = runner(branch, feature);
+  expect((await status()).ok).toBeFalse();
+  listed += "\n" + feature + "\trefs/heads/" + branch;
+  deps.runner = runner(branch, feature);
+  expect(await status()).toMatchObject({ ok: true, value: expect.stringContaining("| 1 — Branch | ✅ done |") });
+});
+
+test("a missing published target is conclusive only while the exact feature tip is current", async () => {
+  const branch = "feat/alpha";
+  const ref = "refs/heads/" + branch;
+  published(main, "- [ ] Phase 1 — Main → phases/phase-1.md\n", "branch");
+  published(feature, "- [x] Phase 1 — Branch → phases/phase-1.md\n", "branch");
+  inputs.worktrees = inputs.worktrees.map((tree) => ({ ...tree, head: feature, branch }));
+  const absent = () => managedStatus(cwd, { spec: "absent" }, deps);
+  const missingPhase = () => managedStatus(cwd, { ...target, phase: "2" }, deps);
+  listed = refs + "\n" + feature + "\t" + ref;
+  deps.runner = runner(branch, feature);
+  expect(await absent()).toMatchObject({ ok: false, reason: "no spec named absent" });
+  expect(await missingPhase()).toMatchObject({ ok: false, reason: expect.stringContaining("missing or ambiguous") });
+  for (const advertised of ["", feature + "\t" + ref + "-other", feature + "\t" + ref + "\n" + main + "\t" + ref]) {
+    deps.runner = runner(branch, feature, advertised);
+    expect((await status()).ok).toBeFalse();
+  }
+  listed = refs + "\n" + main + "\t" + ref;
+  deps.runner = runner(branch, feature);
+  for (const read of [absent, missingPhase, status]) {
+    const result = await read();
+    if (result.ok) throw Error("accepted a moved tip");
+    expect(result.reason).toContain("refresh origin");
+  }
+});
+
+test("Claude sees live joined tasks even if the files still have older ticks", async () => {
+  deps.own = { ...claimant, source: claudeSource };
+  inputs.snapshot.sessions = [runtimeSession(deps.own, { cwd })];
+  published(main, JOINED_STUB);
+  const docs = joinedDocs("alpha", [phaseDoc({ title: "Live", tasks: [task({ done: true })] })]);
+  const view = viewOf(docs, { kind: "at", sha: record });
+  inputs.plans = planSourceOf({ kind: "read", live: true, view });
+  listed += "\n" + record + "\t" + RECORD_REF;
+  deps.runner = runner();
+  const result = await status();
+  if (!result.ok) throw Error(result.reason);
+  expect(result.value).toContain("Board: live");
+  expect(result.value).toContain("| 1 — Live | ✅ done |");
+  inputs.plans = planSourceOf({ kind: "read", live: false, view });
+  expect((await status()).ok).toBeFalse();
+  inputs.plans = planSourceOf({ kind: "read", live: true, view }, 1);
+  expect((await status()).ok).toBeFalse();
+});
+
+test("a frozen file or incomplete record cannot stand in for the shared plan", async () => {
+  published(main, JOINED_STUB);
+  expect((await status()).ok).toBeFalse();
+  const docs = joinedDocs("alpha", [], { phases: ["1"] });
+  const view = viewOf(docs, { kind: "at", sha: record });
+  inputs.plans = planSourceOf({ kind: "read", live: true, view });
+  listed += "\n" + record + "\t" + RECORD_REF;
+  deps.runner = runner();
+  expect((await status()).ok).toBeFalse();
+});
+
+test("a remote takeover with the same native id stays visible, including local recovery", async () => {
+  const local = claimDocument({ workspace: cwd });
+  tree.write(claimPath, JSON.stringify(local.record));
+  inputs.documents = [local];
+  inputs.remoteDocuments = [{ document: claimDocument(), holder: { ...holder, host: "desktop" }, sha: feature }];
+  listed += "\n" + feature + "\t" + claimRef("alpha", "1");
+  deps.runner = runner();
+  const result = await status();
+  if (!result.ok) throw Error(result.reason);
+  expect(result.value).toContain("spec-tests@desktop");
+  expect(result.value).toContain("alpha#1");
+  expect(result.value).toContain("reconcile");
+});
+
+test("stale base, partial coverage, changed initiator or unchecked origin fail closed", async () => {
+  expect((await status()).ok).toBeTrue();
+  const good = inputs;
+  inputs = { ...good, base: { ...good.base, fetch: "local" } };
+  expect((await status()).ok).toBeFalse();
+  inputs = { ...good, remoteDocuments: undefined };
+  expect((await status()).ok).toBeFalse();
+  inputs = { ...good, snapshot: { ...good.snapshot, coverage: [] } };
+  expect((await status()).ok).toBeFalse();
+  inputs = good;
+  deps.refreshSessions = async () => ({ ok: true, value: { ...inputs.snapshot, sessions: [runtimeSession(claimant)] } });
+  expect((await status()).ok).toBeFalse();
+});
+
+test("claim owner liveness uses the last native read and leaves the closed claim intact", async () => {
+  const ref = { source: claudeSource, id: claimant.id };
+  const local = claimDocument({ workspace: cwd, ref });
+  tree.write(claimPath, JSON.stringify(local.record));
+  inputs.documents = [local];
+  inputs.snapshot.sessions = [...inputs.snapshot.sessions, runtimeSession(ref, { cwd })];
+  deps.refreshSessions = async () => ({ ok: true, value: { ...inputs.snapshot, sessions: [runtimeSession(claimant, { cwd })] } });
+  const result = await status();
+  if (!result.ok) throw Error(result.reason);
+  expect(result.value).toContain("alpha#1 · closed");
+  expect(result.value).toContain("reconcile ownership");
+  expect((await status()).ok).toBeTrue();
+});
+
+test("invalid published docs policy cannot silently choose a branch", async () => {
+  published(main, "- [ ] Phase 1 — Published → phases/phase-1.md\n", "other");
+  expect((await status()).ok).toBeFalse();
+});
+
+test("origin-only claims belonging to this session flag recovery without taking them", async () => {
+  inputs.remoteDocuments = [{ document: claimDocument({ workspace: cwd }), holder, sha: feature }];
+  listed += "\n" + feature + "\t" + claimRef("alpha", "1");
+  deps.runner = runner();
+  expect(await status()).toMatchObject({ ok: true, value: expect.stringContaining("reconcile ownership") });
+});
+
+test("late claims, origin movement and queued changes require a refresh", async () => {
+  listed = refs.replace(main, feature);
+  deps.runner = runner();
+  expect((await status()).ok).toBeFalse();
+  listed = refs;
+  deps.runner = runner();
+  tree.write(claimPath, JSON.stringify(claimDocument().record));
+  expect((await status()).ok).toBeFalse();
+  inputs.documents = [claimDocument()];
+  expect((await status()).ok).toBeTrue();
+  queueIntent(outboxDir(join(cwd, ".git")), { session: "earlier", command: "field", args: { spec: "alpha" } }, new Date());
+  expect(await status()).toMatchObject({ ok: false, reason: expect.stringContaining("queued") });
+});

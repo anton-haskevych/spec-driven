@@ -86,7 +86,7 @@ describe("trees place (real git)", () => {
     const marker = ".git/spec-board/writer-floor.json";
     const late: PlaceDeps["runner"] = { run(argv, options) {
       const result = runner.run(argv, options);
-      if (argv[1] === "fetch" && argv.at(-1) === "main") repo.write(marker, "{}");
+      if (argv[1] === "fetch" && argv.includes("--refmap=")) repo.write(marker, "{}");
       return result;
     } };
     try {

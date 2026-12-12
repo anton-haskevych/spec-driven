@@ -1,18 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
-import { BASE_LAYOUT, baseCache, matchingPatterns, moveIntoPlace, pruneBases } from "../mainline/base-cache";
+import { BASE_LAYOUT, baseCache, moveIntoPlace, pruneBases } from "../mainline/base-cache";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-
-describe("matchingPatterns", () => {
-  test("keeps only the read-set patterns that match a path, so git archive never sees an empty one", () => {
-    expect(matchingPatterns(["docs/specs/a/CLAUDE.md", "docs/specs/a/research/r.md", "src/app.ts"])).toEqual(["docs/specs/*/*.md"]);
-    expect(matchingPatterns(["landing/docs/specs/b/phases/x/plan.md"])).toEqual(["*/docs/specs/*/phases/**/*.md"]);
-    expect(matchingPatterns(["src/app.ts"])).toEqual([]);
-  });
-});
 
 describe("moveIntoPlace", () => {
   test("a second extract of the same sha keeps the first one and drops its own copy", () => {
@@ -71,6 +63,89 @@ describe("baseCache (real git)", () => {
 
   afterAll(() => repo.cleanup());
 
+  test("local replacement commits cannot hide published docs or review markers", async () => {
+    const path = "docs/specs/a/CLAUDE.md";
+    const replacement = repo.git("rev-parse", "HEAD^");
+    repo.git("replace", sha, replacement);
+    const root = mkdtempSync(join(repo.root, "fresh-"));
+    try {
+      const result = await baseCache(gitAt(repo.dir, isolatedRunner), sha, root);
+      if (!result.ok) throw Error(result.reason);
+      expect(existsSync(join(result.value, "docs/specs/a/reviews"))).toBeTrue();
+      expect(await Bun.file(join(result.value, path)).text()).toContain("“quoted” →");
+    } finally {
+      repo.git("replace", "-d", sha);
+    }
+  });
+
+  test("the cache ignores replacement blobs, even when the read set is unchanged", async () => {
+    const path = "docs/specs/a/CLAUDE.md";
+    const blob = repo.git("rev-parse", sha + ":" + path);
+    repo.git("replace", blob, sha + ":src/app.ts");
+    const root = mkdtempSync(join(repo.root, "blob-"));
+    try {
+      const result = await baseCache(gitAt(repo.dir, isolatedRunner), sha, root);
+      if (!result.ok) throw Error(result.reason);
+      expect(await Bun.file(join(result.value, path)).text()).toContain("“quoted” →");
+    } finally {
+      repo.git("replace", "-d", blob);
+    }
+  });
+
+  test("published notes survive local and committed export attributes when read from a subproject", async () => {
+    const fixture = repo.addWorktree("attributes", "export-attributes");
+    const attributes = join(commonDir, "info/attributes");
+    try {
+      const note = "landing/docs/specs/a/in-flight/phase-1.md";
+      const progress = "docs/specs/b/progress.md";
+      const plan = "docs/specs/b/phases/phase-1.md";
+      const literal = "  $Format:%H$ — work remaining\n\n";
+      fixture.write(note, literal);
+      fixture.write(progress, "- [ ] Published\n");
+      fixture.write(plan, "Phase one\n");
+      fixture.write(".gitattributes", plan + " export-ignore\n");
+      fixture.commitAll("published notes");
+      const tip = fixture.git("rev-parse", "HEAD");
+      mkdirSync(join(commonDir, "info"), { recursive: true });
+      writeFileSync(attributes, note + " export-subst\n" + progress + " export-ignore\n");
+      fixture.write(note, "unpublished edit\n");
+
+      const git = gitAt(join(fixture.dir, "landing"), isolatedRunner);
+      const result = await baseCache(git, tip, mkdtempSync(join(repo.root, "attributes-")));
+      if (!result.ok) throw Error(result.reason);
+      expect(await Bun.file(join(result.value, note)).text()).toBe(literal);
+      expect(await Bun.file(join(result.value, progress)).text()).toBe("- [ ] Published\n");
+      expect(await Bun.file(join(result.value, plan)).text()).toBe("Phase one\n");
+    } finally {
+      rmSync(attributes, { force: true });
+    }
+  });
+
+  test("rejects links and lossy blob reads without leaving a partial cache", async () => {
+    const fixture = repo.addWorktree("invalid", "invalid-files");
+    const root = mkdtempSync(join(repo.root, "invalid-"));
+    const path = join(fixture.dir, "docs/specs/a/linked.md");
+    const git = gitAt(fixture.dir, isolatedRunner);
+    symlinkSync("CLAUDE.md", path);
+    fixture.commitAll("linked note");
+    expect((await baseCache(git, fixture.git("rev-parse", "HEAD"), root)).ok).toBeFalse();
+    rmSync(path);
+    writeFileSync(path, Buffer.from([0xff, 0xfe]));
+    fixture.commitAll("invalid UTF-8");
+    expect((await baseCache(git, fixture.git("rev-parse", "HEAD"), root)).ok).toBeFalse();
+    expect(readdirSync(join(root, "spec-board/base"))).toEqual([]);
+  });
+
+  test.each([3, 4])("layout %i caches affected by replacements or export attributes are never reused", async (layout) => {
+    const root = mkdtempSync(join(repo.root, "polluted-"));
+    const old = join(root, "spec-board/base", sha + "." + layout, "docs/specs/a");
+    mkdirSync(old, { recursive: true });
+    writeFileSync(join(old, "CLAUDE.md"), "local only\n");
+    const result = await baseCache(gitAt(repo.dir, isolatedRunner), sha, root);
+    if (!result.ok) throw Error(result.reason);
+    expect(await Bun.file(join(result.value, "docs/specs/a/CLAUDE.md")).text()).toContain("“quoted” →");
+  });
+
   test("extracts the read set of both spec roots into <common-dir>/spec-board/base/<sha>.<layout>", async () => {
     const result = await baseCache(gitAt(repo.dir, isolatedRunner), sha, commonDir);
     if (!result.ok) throw new Error(result.reason);
@@ -108,7 +183,7 @@ describe("baseCache (real git)", () => {
     empty.cleanup();
   });
 
-  test("a repo with one spec root still archives (an unmatched pattern would make git exit 128)", async () => {
+  test("a repo with one spec root still loads", async () => {
     const single = repoWithOrigin("spec-base-single-");
     single.write("docs/specs/c/CLAUDE.md", "# c\n");
     single.commitAll("one root");

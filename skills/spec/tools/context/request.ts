@@ -14,13 +14,19 @@ const PHASE_WORD_WITH_ID = /^phase[-\s]*\d+[a-z]*(\.\d+)?$/i;
 const PHASE_WORD = /^phase$/i;
 const PHASE_PREFIX = /^phase[-\s]*/i;
 
-export function parseContextRequest(argv: readonly string[], isSpecName: IsSpecName = () => false): ContextRequest {
+export function contextCommand(argv: readonly string[]) {
   const tokens = tokenize(argv);
   const first = tokens[0]?.toLowerCase();
   const last = tokens.at(-1)?.toLowerCase();
-  if (first && SUB_COMMANDS.has(first)) return withChunkReferenceAsHint(first, tokens.slice(1), isSpecName);
-  if (last && SUB_COMMANDS.has(last)) return withChunkReferenceAsHint(last, tokens.slice(0, -1), isSpecName);
-  return { mode: "route", name: tokens[0], hint: undefined };
+  if (first && SUB_COMMANDS.has(first)) return { mode: first, args: tokens.slice(1) };
+  if (last && SUB_COMMANDS.has(last)) return { mode: last, args: tokens.slice(0, -1) };
+  return { mode: "route", args: tokens };
+}
+
+export function parseContextRequest(argv: readonly string[], isSpecName: IsSpecName = () => false): ContextRequest {
+  const { mode, args } = contextCommand(argv);
+  if (mode === "route") return { mode, name: args[0], hint: undefined };
+  return withChunkReferenceAsHint(mode, args, isSpecName);
 }
 
 export function normalizePhaseHint(hint: string): string {

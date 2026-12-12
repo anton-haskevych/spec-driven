@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { validClaimSha } from "../claims/remote-documents";
 import type { Git } from "../core/git";
 import type { FileChange, RefPort, Tip, TipRead } from "../core/land-on-ref";
 import { leasePushRun, NETWORK, pushOutcome, REMOTE_TIMEOUT_MS } from "../core/remote-push";
@@ -19,7 +20,11 @@ const LS_REMOTE_NO_MATCH = 2;
 const REF_LOCKED = /cannot lock ref|unable to create '[^']*\.lock'|unable to update local ref/i;
 const REMOVE_PATH = `0 ${"0".repeat(40)}`;
 
-export function gitRecordPort(git: Git): RecordPort | undefined {
+export function gitRecordPort(raw: Git): RecordPort | undefined {
+  const git: Git = {
+    run: (args, opts) => raw.run(args, { ...opts, env: { ...opts?.env, GIT_NO_REPLACE_OBJECTS: "1" } }),
+    out: (args, opts) => raw.out(args, { ...opts, env: { ...opts?.env, GIT_NO_REPLACE_OBJECTS: "1" } }),
+  };
   if (!git.out(["remote", "get-url", "origin"]).ok) return undefined;
   return {
     fetchTip: () => fetchRecordTip(git),
@@ -28,7 +33,7 @@ export function gitRecordPort(git: Git): RecordPort | undefined {
       const result = leasePushRun(git, RECORD_REF, lease.kind === "at" ? lease.sha : "", `${commit}:${RECORD_REF}`);
       // Git can report "=" before checking the lease when two writers produce the same commit.
       const pushed = pushOutcome(result, RECORD_REF, "refused");
-      if (pushed.kind === "pushed") git.run(["update-ref", RECORD_TRACKING_REF, commit]);
+      if (pushed.kind === "pushed") moveTracking(git, lease, { kind: "at", sha: commit });
       return pushed;
     },
     blobIdsByPath: (tip) => listBlobIds(git, tip),
@@ -40,24 +45,49 @@ export function gitRecordPort(git: Git): RecordPort | undefined {
   };
 }
 
-// One round trip when the record exists; ls-remote only after a failed fetch, to tell absent from unreachable.
-// A fetch that ran out of time already answered that: asking again would wait out a second limit.
+const unsafe = { kind: "failed", reason: "cannot verify the direct board tracking ref" } as const;
+
+export function directRecordTip(git: Git): Tip | undefined {
+  // for-each-ref alone omits dangling symbolic refs.
+  const symbolic = git.run(["symbolic-ref", "-q", "--no-recurse", RECORD_TRACKING_REF]);
+  if (symbolic.code !== 1 || symbolic.stdout || symbolic.stderr) return;
+  const listed = git.run(["for-each-ref", "--format=%(refname)%09%(objectname)%09%(symref)", RECORD_TRACKING_REF]);
+  if (listed.code || listed.stderr) return;
+  if (!listed.stdout) return { kind: "absent" };
+  const [, sha] = listed.stdout.split("\t");
+  if (sha && validClaimSha(sha) && listed.stdout === RECORD_TRACKING_REF + "\t" + sha + "\t\n")
+    return { kind: "at", sha };
+}
+
+function moveTracking(git: Git, before: Tip, after: Tip): TipRead {
+  const current = directRecordTip(git);
+  if (!current) return unsafe;
+  const old = before.kind === "at" ? before.sha : "";
+  if ((current.kind === "at" ? current.sha : "") !== old) return { kind: "busy", reason: "board tracking ref changed" };
+  if (after.kind === "absent" && !old) return after;
+  const change = after.kind === "at" ? [RECORD_TRACKING_REF, after.sha, old] : ["-d", RECORD_TRACKING_REF, old];
+  const result = git.run(["update-ref", "--no-deref", ...change]);
+  if (!result.code) return after;
+  return { kind: REF_LOCKED.test(result.stderr) ? "busy" : "failed", reason: result.stderr.trim() || unsafe.reason };
+}
+
 export function fetchRecordTip(git: Git, timeoutMs = REMOTE_TIMEOUT_MS): TipRead {
+  const before = directRecordTip(git);
+  if (!before) return unsafe;
   const network = { ...NETWORK, timeoutMs };
-  const fetched = git.run(["fetch", "-q", "--no-tags", "origin", `+${RECORD_REF}:${RECORD_TRACKING_REF}`], network);
-  if (fetched.code === 0) {
-    const tip = git.out(["rev-parse", "--verify", "-q", RECORD_TRACKING_REF]);
-    return tip.ok ? { kind: "at", sha: tip.value } : { kind: "failed", reason: tip.reason };
-  }
+  const fetched = git.run(["fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags",
+    "--no-recurse-submodules", "--no-auto-maintenance", "origin", RECORD_REF], network);
   if (ranOutOfTime(fetched)) return { kind: "offline", reason: fetched.stderr };
-  if (REF_LOCKED.test(fetched.stderr)) return { kind: "busy", reason: fetched.stderr.trim() };
-  const listed = git.run(["ls-remote", "--exit-code", "origin", RECORD_REF], network);
-  if (listed.code === LS_REMOTE_NO_MATCH) {
-    git.run(["update-ref", "-d", RECORD_TRACKING_REF]);
-    return { kind: "absent" };
-  }
-  const reason = fetched.stderr.trim() || `git fetch exit ${fetched.code}`;
-  return listed.code === 0 ? { kind: "failed", reason } : { kind: "offline", reason };
+  const listed = git.run(["ls-remote", "--refs", "--exit-code", "origin", RECORD_REF], network);
+  if (listed.code === LS_REMOTE_NO_MATCH && !listed.stdout) return moveTracking(git, before, { kind: "absent" });
+  if (listed.code) return { kind: "offline", reason: listed.stderr.trim() || `git ls-remote exit ${listed.code}` };
+  if (fetched.code) return { kind: "failed", reason: fetched.stderr.trim() || `git fetch exit ${fetched.code}` };
+  const [sha] = listed.stdout.split("\t");
+  if (!sha || !validClaimSha(sha) || listed.stdout !== sha + "\t" + RECORD_REF + "\n")
+    return { kind: "failed", reason: "ambiguous origin board advertisement" };
+  const type = git.out(["cat-file", "-t", sha], { env: { GIT_NO_REPLACE_OBJECTS: "1", GIT_NO_LAZY_FETCH: "1" } });
+  if (!type.ok || type.value !== "commit") return { kind: "failed", reason: "cannot verify origin board commit" };
+  return moveTracking(git, before, { kind: "at", sha });
 }
 
 function commitChanges(git: Git, base: Tip, changes: readonly FileChange[], message: string): Result<string> {

@@ -10,6 +10,8 @@ function scripted(reply: (argv: readonly string[]) => RunResult): Runner & { cal
   return {
     calls,
     run(argv, options) {
+      if (argv[1] === "symbolic-ref") return { code: 1, stdout: "", stderr: "" };
+      if (argv[1] === "for-each-ref") return { code: 0, stdout: "", stderr: "" };
       calls.push({ argv, ...(options ? { options } : {}) });
       return reply(argv);
     },
@@ -29,7 +31,7 @@ describe("fetchRecordTip", () => {
   test("any other failed fetch still asks ls-remote whether the record exists", () => {
     const runner = scripted((argv) => (argv[1] === "ls-remote" ? { code: 2, stdout: "", stderr: "" } : { code: 128, stdout: "", stderr: "fatal: couldn't find remote ref" }));
     expect(fetchRecordTip(gitAt("/w", runner))).toEqual({ kind: "absent" });
-    expect(runner.calls.map(gitVerb)).toEqual(["fetch", "ls-remote", "update-ref"]);
+    expect(runner.calls.map(gitVerb)).toEqual(["fetch", "ls-remote"]);
     expect(runner.calls[0]?.options?.timeoutMs).toBe(10_000);
   });
 });
