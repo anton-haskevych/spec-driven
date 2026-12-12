@@ -85,18 +85,29 @@ function current(context: Context, scope: HandoffScope, remoteHead: string, veri
   return verify();
 }
 
+function approvedSync(git: Git, next: string, { head, main }: SyncRequest) {
+  if (!validClaimSha(next)) return false;
+  const tree = git.out(["--no-replace-objects", "rev-parse", "--verify", head + "^{tree}"]);
+  const commit = git.run(["--no-replace-objects", "cat-file", "commit", next]);
+  if (!tree.ok || !validClaimSha(tree.value) || commit.code || commit.stderr) return false;
+  const header = commit.stdout.split("\n\n", 1)[0]?.split("\n");
+  return header?.[0] === "tree " + tree.value && isDeepStrictEqual(
+    header.filter(line => line.startsWith("parent ")), ["parent " + head, "parent " + main]);
+}
+
 async function publish(context: Context, scope: HandoffScope, verify: VerifyLease): Promise<Result<string>> {
   const { git, request } = context;
   const prepared = prepareSync(git, request, scope.specDir);
   if (!prepared.ok) return prepared;
   const next = prepared.value;
-  if (!validClaimSha(next)) return { ok: false, reason: "cannot verify sync commit" };
+  if (!approvedSync(git, next, request)) return { ok: false, reason: "cannot verify sync commit" };
   const fresh = await owner(context);
   if (!fresh.ok) return fresh;
   const before = current(context, scope, request.head, verify);
   if (!before.ok) return before;
   const ref = "refs/heads/" + scope.branch;
-  const result = git.run(["push", "--porcelain", "--no-follow-tags", "--recurse-submodules=no", "origin", next + ":" + ref], NETWORK);
+  const result = git.run(["push", "--porcelain", "--no-follow-tags", "--recurse-submodules=no",
+    "--force-with-lease=" + ref + ":" + request.head, "origin", next + ":" + ref], NETWORK);
   const reconcile = "Keep the claim and reconcile " + ref + " at " + next + " before editing.";
   if (result.code || pushOutcome(result, ref, "refused").kind !== "pushed" ||
     !result.stdout.split("\n").some((line) => line.startsWith(" \t" + next + ":" + ref + "\t")))

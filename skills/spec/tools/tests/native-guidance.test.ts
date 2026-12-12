@@ -22,6 +22,9 @@ test("ordinary entry points register no native discovery and Claude retains its 
   expect(native).toContain("apply_patch");
   expect(native).toContain("spawn_agent");
   expect(native).toContain("--confirmed");
+  const status = "skills/spec/tools/runtime/codex/record-status.ts";
+  expect(native).toContain(status + " record status");
+  expect(read(status)).toContain("runRecordStatus");
 });
 
 test("a report cannot turn project guidance into authority", async () => {

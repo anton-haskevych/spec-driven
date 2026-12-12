@@ -111,7 +111,7 @@ test("a partial skill inventory cannot bootstrap even when fingerprinted after r
   }
 });
 
-const pickupModules = ["pickup", "pickup-native", "pickup-state"];
+const requiredNativeModules = ["pickup", "pickup-native", "pickup-state", "record-status"];
 
 test("a partial review binding cannot bootstrap", () => {
   for (const path of [...PERSONAS.map((role) => `agents/${role}.md`), "skills/spec/review.md", "skills/spec/native-review.md",
@@ -132,12 +132,12 @@ test("a partial planning workflow cannot bootstrap", () => {
   }
 });
 
-test.each(pickupModules)("a missing %s module blocks the entire candidate", (name) => {
+test.each(requiredNativeModules)("a missing %s module blocks the entire candidate", (name) => {
   rmSync(join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts"));
   expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
 });
 
-test.each(pickupModules)("a symlink to identical bytes in %s blocks the candidate", (name) => {
+test.each(requiredNativeModules)("a symlink to identical bytes in %s blocks the candidate", (name) => {
   const path = `skills/spec/tools/runtime/codex/${name}.ts`;
   const file = join(tree.root, path);
   const original = readFileSync(file);
@@ -152,7 +152,7 @@ test.each(pickupModules)("a symlink to identical bytes in %s blocks the candidat
   });
 });
 
-test.each(pickupModules)("a same-size edit to %s changes the fingerprint at the same version", (name) => {
+test.each(requiredNativeModules)("a same-size edit to %s changes the fingerprint at the same version", (name) => {
   const file = join(tree.root, "skills/spec/tools/runtime/codex", name + ".ts");
   const original = readFileSync(file, "utf8");
   writeFileSync(file, `${original}\n// A\n`);
