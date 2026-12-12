@@ -84,7 +84,9 @@ test("the ownership protection helper must ship with the pilot", () => {
 });
 
 test("a partial skill inventory cannot bootstrap even when fingerprinted after removal", () => {
-  for (const path of ["skills/spec/tools/runtime/legacy-writer.ts", "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec-execute/SKILL.md", "skills/spec-review/SKILL.md", "skills/spec/principles.md", "skills/persona-council/references/code.md"]) {
+  for (const path of ["skills/spec/tools/runtime/legacy-writer.ts", "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts",
+    "skills/spec-execute/SKILL.md", "skills/spec-review/SKILL.md", "skills/spec/principles.md", "skills/persona-council/references/code.md",
+    "skills/explore-waves/SKILL.md", "skills/explore-waves/agents/openai.yaml"]) {
     const file = join(tree.root, path);
     rmSync(file);
     expect(inspectCandidate(tree.root).ok, path).toBe(false);

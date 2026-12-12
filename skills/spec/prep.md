@@ -48,7 +48,7 @@ Resolve the target folder `docs/specs/<name>/`:
 Goal: learn what's *actually* being asked before naming anything. Cheap and **proportional** — a one-line ask needs a paragraph of framing; a vague "make X better" may need real exploration.
 
 - Read the relevant project `CLAUDE.md` files for stack, conventions, and vocabulary.
-- If the ask is unclear or likely already partly solved, run a *light* exploration to find out. Prefer the project's own tooling if present (e.g. an `explore-waves` skill); otherwise fire 1–2 `Agent` calls with `subagent_type: "Explore"` to map the territory. Keep it small — deep recon is Stage 3's job, after the brief exists.
+- If the ask is unclear or likely already partly solved, use the project's own tooling if available. Otherwise invoke `spec-driven:explore-waves` (in Codex, read [Explore Waves](../explore-waves/SKILL.md)) with the `spec-prep` lens for **one wave** of 1–2 read-only explorers. Report only what helps frame the ask. Save deep recon for Stage 3 after the brief is confirmed.
 - Surface what you found and the **candidate real change** in a few bullets.
 
 This is conversation, not a gate. Do not create any files in this stage.

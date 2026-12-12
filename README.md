@@ -76,11 +76,10 @@ Why no synthesizer agent: a hand-off compresses forty findings into an output bu
 |-------|---------|---------|
 | **spec** | You (via `/spec`) | The core spec lifecycle — prep, create, review, update, status, resume, execute, handoff |
 | **code-quality-review** | code-quality-reviewer agent | Deep quality review framework |
+| **[explore-waves](skills/explore-waves/SKILL.md)** | You via `/spec-driven:explore-waves` in Claude Code or `$spec-driven:explore-waves` in Codex, plus prep and code execution | Read-only explorers work in parallel. The parent uses each wave’s findings to guide the next. Prep can use one wave to clarify the ask. Execution checks what to change, what to reuse and what might block testing. |
 | **phase-preflight** | You (via `/spec-driven:phase-preflight`) and `execute` mode (*Preflight the plan*, a mandatory gate before decomposition) | Pre-implementation review of a planned chunk against house idioms + named canon, every finding anchored to `file:line` |
 | **persona-council** | You (via `/spec-driven:persona-council`) and `execute` mode (*Then the persona council*, right after preflight on every chunk) | 3-5 reviewer personas judge one question in parallel, then one synthesis. Mode `code` picks experts for the plan's scope and always covers maintainability, layers, smells, clean architecture and clean code; `rank` and `design` serve pricing, offers and other non-code calls |
 | **structural-principles** | code-quality-reviewer agent | Mechanism vs business logic classification, size gates |
-
-**Optional companion:** execute mode's phase-seam recon uses the `explore-waves` skill when it is installed, and falls back to running the same read-only Explore-agent waves inline when it isn't.
 
 The `spec` skill ships an `engineering-principles` reference (`skills/spec/principles.md`) that **execute** mode loads at the start of every chunk. 18 rules covering self-documenting code, hard size caps (function < 50 lines, file < 250 lines), extract-on-second-use with mandatory unit tests, frontend layered separation (with backend deferring to project-specific rules), and the rest of the engineering hygiene the workflow enforces.
 

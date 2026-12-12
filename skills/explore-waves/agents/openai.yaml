@@ -1,0 +1,4 @@
+interface:
+  display_name: "Explore Waves"
+  short_description: "Run multi-wave codebase exploration"
+  default_prompt: "Use $spec-driven:explore-waves to run a structured wave exploration of this codebase area."

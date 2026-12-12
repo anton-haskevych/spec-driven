@@ -55,6 +55,7 @@ Compare each entry in `skills/spec/tools/spec.ts` COMMANDS with this table. Ever
 | Name | Phases | Required behavior |
 |---|---|---|
 | `spec` | 4 | Route the actual request and load project guidance |
+| `explore-waves` | 4a, 4b, 4d | Run read-only exploration on request, frame unclear prep asks and inspect the selected code chunk before preflight |
 | `phase-preflight`, `persona-council` | 4d, 4b | Preserve execution checks and independent review |
 | `structural-principles`, `code-quality-review` | 4b | Apply project rules and the code quality lens |
 | `principal-engineer`, `integration-architect`, `adversarial-tester`, `prior-art-reviewer`, `code-quality-reviewer` | 4b | Run all five review lenses separately |
