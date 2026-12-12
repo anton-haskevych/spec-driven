@@ -73,17 +73,18 @@ export interface PruneOutcome {
 }
 
 // `worktree remove` without --force refuses a tree with edited or untracked files: that is the clean check.
-export function applyPrune(git: Git, candidates: readonly PruneCandidate[], beforeChange: () => string | undefined): PruneOutcome[] {
+export function applyPrune(git: Git, candidates: readonly PruneCandidate[], beforeChange: (candidate: PruneCandidate, action: "remove" | "delete-branch") => string | undefined): PruneOutcome[] {
   let refusal: string | undefined;
-  return candidates.map(({ path, branch }) => {
-    refusal ??= beforeChange();
+  return candidates.map((candidate) => {
+    const { path, branch } = candidate;
+    refusal ??= beforeChange(candidate, "remove");
     if (refusal) return { path, branch, kept: refusal, protected: true };
     const removed = git.out(["worktree", "remove", path]);
     if (!removed.ok) return { path, ...(branch ? { branch } : {}), kept: removed.reason };
     if (!branch) return { path };
-    refusal = beforeChange();
+    refusal = beforeChange(candidate, "delete-branch");
     if (refusal) return { path, branch, branchKept: refusal, protected: true };
-    const deleted = git.out(["branch", "-D", branch]);
+    const deleted = git.out(["branch", "-D", "--", branch]);
     return deleted.ok ? { path, branch } : { path, branch, branchKept: deleted.reason };
   });
 }

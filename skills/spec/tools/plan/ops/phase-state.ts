@@ -66,6 +66,7 @@ export function unparkEdit(intent: UnparkIntent): (phase: PhaseDoc) => Edit<Phas
 
 export function noteEdit(intent: NoteIntent): (phase: PhaseDoc) => Edit<PhaseStateChange> {
   return (phase) => {
+    if (phase.handoff && Date.parse(phase.handoff.at) > Date.parse(intent.at)) return { refused: `Phase ${phase.id} already has a newer hand-off note` };
     const note = intent.note === undefined ? "" : noteBody(intent.note);
     if (note === "") {
       if (!phase.handoff) return { unchanged: `note: phase ${phase.id} has no hand-off note` };

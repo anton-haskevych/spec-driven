@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { UNREADABLE } from "../record/outbox";
 import { isGateKind } from "../core/gate";
 import { isPlainObject } from "../record/document";
 import type { RecordPlan } from "../record/write";
@@ -83,14 +85,12 @@ export const PLAN_INTENTS: PlanIntents = {
   },
 };
 
-const UNREADABLE: RecordPlan = () => ({ refused: "this queued change can't be read; drop it" });
-
 // What the outbox replays: a malformed entry plans a refusal rather than a guess.
 export function planIntentRunner(command: PlanCommand): (args: unknown) => RecordPlan {
   return (args) => {
     const row = PLAN_INTENTS[command] as PlanIntent<unknown>;
     const intent = isPlainObject(args) ? row.read(args) : undefined;
-    return intent === undefined ? UNREADABLE : row.plan(intent);
+    return intent === undefined || !isDeepStrictEqual(intent, args) ? UNREADABLE : row.plan(intent);
   };
 }
 

@@ -6,7 +6,7 @@ import { treesCommand } from "../commands/trees";
 import type { RunOptions } from "../core/run";
 import type { PlaceDeps } from "../trees/place";
 import type { TreesDeps } from "../commands/trees";
-import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { cannedGh } from "./stub-runner";
 import { claimDocument } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";
@@ -18,6 +18,7 @@ describe("trees prune (real git, gh stubbed)", () => {
   let claude: Tree;
   let squashedHead: string;
   let elsewhere: string;
+  let late: WorkingCopy;
   const runner = { run: (argv: readonly string[], options?: RunOptions) => (argv[0] === "ps" ? { code: 0, stdout: `${process.pid} start\n`, stderr: "" } : isolatedRunner.run(argv, options)) };
   const deps = (gh: string): PlaceDeps => ({
     runner,
@@ -53,6 +54,7 @@ describe("trees prune (real git, gh stubbed)", () => {
     const scratch = repo.addWorktree("scratch", "feat/scratch");
     scratch.write("notes.md", "untracked");
     scratch.git("push", "-q", "-u", "origin", "feat/scratch");
+    late = repo.addWorktree("aaa", "feat/late");
     repo.addWorktree("fresh", "feat/fresh");
     repo.git("worktree", "add", "-q", "-b", "me/chat", join(elsewhere, "chat"));
     repo.git("push", "-q", "-u", "origin", "me/chat");
@@ -111,6 +113,18 @@ describe("trees prune (real git, gh stubbed)", () => {
       expect(repo.git("branch", "--list", "feat/ff")).toContain("feat/ff");
       expect(line).toContain("writer protection");
     } finally { rmSync(join(repo.dir, marker), { force: true }); }
+  });
+
+  test("a clean commit made after the worktree scan protects both the tree and branch", async () => {
+    late.git("push", "-q", "-u", "origin", "feat/late");
+    const baseline = deps(merged());
+    const asyncRunner: PlaceDeps["asyncRunner"] = { async run(argv, options) {
+      if (argv[0] === "gh") late.commitAll("unpushed after preview");
+      return baseline.asyncRunner.run(argv, options);
+    } };
+    const result = await treesCommand(repo.dir, ["prune", "--apply"], { ...baseline, asyncRunner });
+    expect(result).toContain("worktree changed");
+    expect(late.git("rev-parse", "HEAD")).toBe(repo.git("rev-parse", "refs/heads/feat/late"));
   });
 
   test("--apply removes the trees and their branches; git itself keeps edited ones", async () => {

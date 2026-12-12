@@ -10,7 +10,7 @@ import { specPrNumbers } from "../pr/resolve";
 import type { PhaseDoc } from "./docs/phase-doc";
 import { missingPrDocs, type PrDoc, type PrState } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
-import { readJoinedPlan } from "./state-source";
+import { readWritablePlan } from "./state-source";
 import { notesStepOps, type NotesFromFiles } from "./upgrade-notes";
 import { prDocPath, specDocPath } from "./kinds";
 
@@ -94,7 +94,7 @@ function fileLinks(prOpening: string): FileLinks {
 // document a plan change created meanwhile is kept. Each step the spec is behind on runs, in one batch.
 export function upgradePlan(spec: string, copied: CopiedFromFiles, at: string): RecordPlan {
   return (view) => {
-    const plan = readJoinedPlan(view, spec);
+    const plan = readWritablePlan(view, spec);
     if (!plan) return { refused: `${spec} is not on the board` };
     const { layout } = plan.spec;
     if (layout >= RECORD_LAYOUT) return { unchanged: true };

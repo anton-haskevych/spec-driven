@@ -1,3 +1,4 @@
+import { RECORD_LAYOUT } from "../../record/layout";
 import { isPlainObject } from "../../record/document";
 import type { RecordPlan } from "../../record/write";
 import { readSpecDoc, type SpecDoc } from "../docs/spec-doc";
@@ -11,6 +12,7 @@ export interface FieldIntent {
   spec: string;
   key: SpecFieldKey;
   value: string | null;
+  expected?: string | null;
   focus?: "add" | "move" | "drop";
 }
 
@@ -19,11 +21,12 @@ export const FIELD_COMMAND = "field";
 export function fieldPlan(intent: FieldIntent): RecordPlan {
   return (view) => {
     const spec = readSpecDoc(view.doc(specDocPath(intent.spec))).doc;
-    if (!spec) return { refused: `${intent.spec} is not on the board` };
+    if (!spec || spec.name !== intent.spec || spec.layout > RECORD_LAYOUT) return { refused: `${intent.spec} is not on the board` };
     const current = spec[intent.key];
     const refusal = intent.focus ? focusRefusal(intent, spec) : undefined;
     if (refusal) return { refused: refusal };
     if ((current ?? null) === intent.value) return { unchanged: true };
+    if (intent.expected !== undefined && (current ?? null) !== intent.expected) return { refused: `${intent.spec} ${intent.key} changed since it was read; read it again` };
     return { ops: [{ op: "update", path: specDocPath(intent.spec), patch: { [intent.key]: intent.value } }], message: `record: ${intent.key} ${intent.spec} ${intent.value ?? "none"}` };
   };
 }
@@ -37,9 +40,11 @@ function focusRefusal({ spec, focus, value }: FieldIntent, doc: SpecDoc): string
 
 export function readFieldIntent(args: unknown): FieldIntent | undefined {
   if (!isPlainObject(args)) return undefined;
-  const { spec, key, value, focus } = args;
+  const { spec, key, value, focus, expected } = args;
+  if (expected !== undefined && expected !== null && typeof expected !== "string") return undefined;
   if (typeof spec !== "string" || !SPEC_FIELD_KEYS.includes(key as SpecFieldKey)) return undefined;
   if (value !== null && typeof value !== "string") return undefined;
   if (focus !== undefined && focus !== "add" && focus !== "move" && focus !== "drop") return undefined;
-  return { spec, key: key as SpecFieldKey, value, ...(focus ? { focus } : {}) };
+  if (key === "focus" ? !focus || (focus === "drop") !== (value === null) : focus !== undefined) return undefined;
+  return { spec, key: key as SpecFieldKey, value, ...(focus ? { focus } : {}), ...(expected === undefined ? {} : { expected }) };
 }

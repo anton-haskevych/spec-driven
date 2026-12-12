@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../runtime/codex/entry";
-import { parseInvocation } from "../runtime/codex/invocation";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 import { SETTINGS_FILE } from "../playbook/settings";
+import { brief, dir, own, plan, planningRequest, quote, research, slug, stub } from "./planning-fixture";
 import { hookDir } from "../hooks/codex-scope";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { JOINED_STUB, withSettings } from "./tree";
@@ -49,17 +49,11 @@ test("a sole linked tree of a bare repository is not an independent checkout", (
 });
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
-const slug = "cart-totals";
-const dir = "docs/specs/" + slug;
 const open = "docs/specs/_backlog/cart-totals.md";
 const closed = "docs/specs/_backlog/_closed/cart-totals.md";
-const quote = "Keep my  two discounts, please!";
 const idea = `---\ntitle: Cart totals\npriority: p1\n---\n${quote}\n`;
-const brief = "# Product brief\nShoppers keep both discounts.\n";
-const own = "native-own";
 let deps: CodexEntryDeps;
-let commands: string[];
-let cwd: string;
+let commands: string[], cwd: string;
 
 beforeEach(() => {
   cwd = realpathSync(pilot.dir);
@@ -76,35 +70,13 @@ beforeEach(() => {
 });
 
 function request(mode: string): CodexEntryRequest {
-  const args = ["--skill", join(root, "skills", "spec-" + mode, "SKILL.md"), "--legacy-project", repo.dir, "--revision", "expected"];
-  if (mode === "idea") args.push("--request", quote, "--idea-slug", slug);
-  else args.push("--request", slug);
-  if (mode === "create") args.push("--from-prep", own);
-  return { cwd, ...parseInvocation(args, root, () => false) };
+  return planningRequest(mode, root, cwd, repo.dir);
 }
 
 async function output(mode: string, ...command: string[]) {
   const result = await runCodexEntry({ ...request(mode), command: command.length ? command : undefined }, deps);
   if (!result.ok) throw Error(result.reason);
   return result.value;
-}
-
-function stub() {
-  pilot.write(`${dir}/CLAUDE.md`, "---\nstatus: prep\ncreated: a\nupdated: b\npriority: p1\narea: [shop]\n---\n# Cart totals\n");
-  pilot.write(`${dir}/product-brief.md`, brief);
-}
-
-function research() {
-  pilot.write(`${dir}/research/2026-12-11-wave-1-cart.md`, "---\nlens: implementation\nwave: 1\n---\n# Cart\nsrc/cart.ts:1\n");
-  pilot.write(`${dir}/research/2026-12-11-craft-cart.md`, "---\nlens: craft\n---\n# Reuse fixtures\n");
-}
-
-function plan() {
-  pilot.write(`${dir}/CLAUDE.md`, "---\nstatus: draft\ncreated: a\nupdated: b\npriority: p1\narea: [shop]\n---\n# Cart totals\n");
-  pilot.write(`${dir}/ledger/INDEX.md`, "# Ledger Index (layout v1)\n");
-  pilot.write(`${dir}/progress.md`, "- [ ] Phase 1 — Discounts → `phases/phase-1-price.md`\n- [ ] Phase 2 — Announce → `phases/phase-2-post.md`\n");
-  pilot.write(`${dir}/phases/phase-1-price.md`, "---\nneeds: []\npr: A\n---\n## Deliverables\n- [ ] Compute both discounts\n");
-  pilot.write(`${dir}/phases/phase-2-post.md`, "---\nneeds: [1]\ncode: false\ngate: outward\n---\n## Deliverables\n- [ ] Gate: owner approval\n- [ ] Send release note\n");
 }
 
 test("capture, promote, prep and create share a native root and leave origin and the board untouched", async () => {
@@ -116,7 +88,7 @@ test("capture, promote, prep and create share a native root and leave origin and
   expect(await output("idea", "list", "table", "cart")).toContain("Cart totals");
   pilot.commitAll("captured");
   expect(await output("prep")).toContain(`Read ${open} first`);
-  stub();
+  stub(pilot);
   mkdirSync(join(pilot.dir, "docs/specs/_backlog/_closed"));
   pilot.git("mv", open, closed);
   pilot.write(closed, idea.replace("priority:", `resolution: promoted → ${dir}/\npriority:`));
@@ -125,12 +97,12 @@ test("capture, promote, prep and create share a native root and leave origin and
   expect(prep).toContain("product-brief.md");
   expect(await output("prep", "graph", "files", "src/cart.ts")).toContain("No spec");
   pilot.commitAll("brief");
-  research();
+  research(pilot);
   pilot.commitAll("locked");
   const creating = await output("create");
   expect(creating).toContain("2026-12-11-craft-cart.md");
   expect(creating).toContain("phasing before writing");
-  plan();
+  plan(pilot);
   expect(await output("create", "doctor", slug, "--file", "phases/phase-2-post.md")).toContain("clean (1 file)");
   expect(await output("create", "doctor", slug)).toContain("clean (1 spec)");
   const ready = await output("create", "ready", slug);
@@ -147,7 +119,7 @@ test("capture, promote, prep and create share a native root and leave origin and
 }, 30000);
 
 test("existing plans refuse prep and create, including validation after commit", async () => {
-  plan();
+  plan(pilot);
   for (const mode of ["prep", "create"]) expect(await runCodexEntry(request(mode), deps)).toMatchObject({
     ok: false, reason: expect.stringContaining("already exists"),
   });
@@ -159,11 +131,15 @@ test("seed and inherited research survive, but cannot replace implementation rec
   pilot.write(dir + "/seed.md", quote);
   pilot.write(dir + "/research/2026-12-11-wave-0-cart.md", "---\nlens: inherited\n---\n# Earlier\n");
   expect(await output("prep")).toContain("wave-0-cart");
-  stub();
+  stub(pilot);
   expect((await runCodexEntry(request("create"), deps)).ok).toBe(false);
-  research();
+  research(pilot);
   for (const fromPrep of ["other", undefined]) expect((await runCodexEntry({ ...request("create"), fromPrep }, deps)).ok).toBe(false);
+  expect((await runCodexEntry(request("create"), deps)).ok).toBe(false);
+  pilot.commitAll("locked");
   expect(await output("create")).toContain("seed.md");
+  pilot.write(dir + "/product-brief.md", "Different business decision");
+  expect((await runCodexEntry(request("create"), deps)).ok).toBe(false);
 });
 
 test("a configured board, ambiguous settings, a joined stub and unresolved claims block planning", async () => {
@@ -219,6 +195,9 @@ test("live origin evidence must still be available with the record absent and cu
 
 test("remote, cached and queued records each stop file planning even with no settings", async () => {
   const head = pilot.git("rev-parse", "HEAD");
+  pilot.git("--git-dir", repo.origin, "update-ref", "refs/spec-claims/cart-totals/1", head);
+  expect(await runCodexEntry(request("prep"), deps)).toMatchObject({ ok: false, reason: expect.stringContaining("claim") });
+  pilot.git("--git-dir", repo.origin, "update-ref", "-d", "refs/spec-claims/cart-totals/1");
   pilot.git("--git-dir", repo.origin, "update-ref", RECORD_REF, head);
   expect((await runCodexEntry(request("idea"), deps)).ok).toBe(false);
   pilot.git("--git-dir", repo.origin, "update-ref", "-d", RECORD_REF);
@@ -238,5 +217,34 @@ test("remote-free pilot checks local settings again after discovery and rejects 
   deps.observe = observe;
   rmSync(join(cwd, SETTINGS_FILE));
   symlinkSync(repo.dir, join(cwd, dir));
+  expect((await runCodexEntry(request("prep"), deps)).ok).toBe(false);
+});
+
+test("implementation alone cannot stand in for the craft lock", async () => {
+  stub(pilot);
+  research(pilot);
+  pilot.write(dir + "/research/2026-12-11-craft-cart.md", "---\nlens: craft\n---\n");
+  pilot.commitAll("partial");
+  expect(await output("prep")).toContain("craft-cart.md");
+  expect((await runCodexEntry(request("create"), deps)).ok).toBe(false);
+});
+
+test("an unstaged deletion cannot hide staged board settings or a joined stub", async () => {
+  withSettings(repo);
+  repo.git("add", SETTINGS_FILE);
+  rmSync(join(repo.dir, SETTINGS_FILE));
+  expect((await runCodexEntry(request("idea"), deps)).ok).toBe(false);
+  repo.git("rm", "--cached", SETTINGS_FILE);
+  pilot.write(dir + "/progress.md", JOINED_STUB);
+  pilot.git("add", dir);
+  rmSync(join(cwd, dir, "progress.md"));
+  expect((await runCodexEntry(request("prep"), deps)).ok).toBe(false);
+});
+
+test("the original checkout cannot hide a file plan or unresolved claim from a new target", async () => {
+  repo.write(".git/spec-board/claims/cart#2.json", "{");
+  expect((await runCodexEntry(request("prep"), deps)).ok).toBe(false);
+  rmSync(join(repo.dir, ".git/spec-board/claims/cart#2.json"));
+  plan(repo);
   expect((await runCodexEntry(request("prep"), deps)).ok).toBe(false);
 });

@@ -1,5 +1,5 @@
 import { landOnRef, type FileChange, type RefEdit, type Tip } from "../core/land-on-ref";
-import { serializeDoc } from "./document";
+import { mergePatch, serializeDoc } from "./document";
 import { META_PATH, RECORD_LAYOUT } from "./layout";
 import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-writes";
 import type { RecordPort } from "./ref";
@@ -35,6 +35,7 @@ function planEdit(port: RecordPort, tip: Tip, plan: RecordPlan, { validate, maxO
   const view = openRecordView(port, tip);
   if (!view.ok) return stop({ kind: "failed", reason: view.reason });
   const layout = recordLayout(view.value);
+  if (layout === undefined && view.value.version(META_PATH) !== undefined) return stop({ kind: "refused", reason: "unreadable board layout" });
   if (layout !== undefined && layout > RECORD_LAYOUT) return stop({ kind: "refused", reason: OLDER_PLUGIN });
 
   const intent = plan(view.value);
@@ -43,12 +44,12 @@ function planEdit(port: RecordPort, tip: Tip, plan: RecordPlan, { validate, maxO
   const planned = planWrites(view.value, intent.ops, validate, intent.alongside, maxOps);
   if (planned.kind !== "planned") return stop(planned);
   if (planned.changes.length === 0) return stop({ kind: "unchanged" });
-  return { kind: "commit", changes: withMeta(planned.changes, layout), message: intent.message ?? DEFAULT_MESSAGE, landed: planned.versions };
+  return { kind: "commit", changes: withMeta(planned.changes, layout, view.value), message: intent.message ?? DEFAULT_MESSAGE, landed: planned.versions };
 }
 
 // Raising the layout is what makes an older plugin stop writing to homes this one no longer reads.
-function withMeta(changes: FileChange[], layout: number | undefined): FileChange[] {
-  return layout === RECORD_LAYOUT ? changes : [{ path: META_PATH, text: serializeDoc({ layout: RECORD_LAYOUT }) }, ...changes];
+function withMeta(changes: FileChange[], layout: number | undefined, view: RecordView): FileChange[] {
+  return layout === RECORD_LAYOUT ? changes : [{ path: META_PATH, text: serializeDoc(mergePatch(view.doc(META_PATH), { layout: RECORD_LAYOUT })) }, ...changes];
 }
 
 function stop(outcome: Stopped): RefEdit<Record<string, string>, Stopped> {

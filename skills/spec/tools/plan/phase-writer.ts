@@ -12,9 +12,10 @@ import type { SplitRequest } from "../phases/split";
 import type { TaskRequest } from "../phases/task";
 import type { TickRequest } from "../phases/tick";
 import { pilotJoinedRefusal, type LocalPilot } from "../runtime/workflow-capabilities";
+import { recordViewOf } from "../record/read";
 import { fileWriter } from "./file-writer";
 import type { PlanMemory } from "./plan-version";
-import type { PlanSource } from "./read-plans";
+import { planWriteProblem, type PlanSource } from "./read-plans";
 import { recordWriter } from "./record-writer";
 
 // `invalid`: the request can't be written anywhere (bad phase, missing evidence); `refused`: the record said
@@ -53,11 +54,13 @@ export interface PhaseDeps extends Seamed {
 
 // Chosen once per command: a joined spec writes the record, every other spec its files.
 export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: PlanSource, deps: PhaseDeps, workflow?: LocalPilot): PhaseWriter {
+  const problem = planWriteProblem(projectDir, plans, spec.name);
+  if (problem) return refusingWriter(problem);
   const files = fileWriter(projectDir, spec, deps, workflow);
   const joined = plans.joined(spec.name);
   if (!joined) return files;
   if (workflow) return refusingWriter(pilotJoinedRefusal(spec.name));
-  return recordWriter(projectDir, spec, joined, files, deps);
+  return recordWriter(projectDir, spec, { joined, files, view: recordViewOf(plans.record) }, deps);
 }
 
 export function refusingWriter(reason: string): PhaseWriter {

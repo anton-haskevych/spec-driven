@@ -21,6 +21,7 @@ export async function recordPr(projectDir: string, joined: JoinedPlan, seen: PrO
   const result = await legacyEffect(projectDir, deps.runner, async () => {
     const spec = joined.spec.name;
     const world = recordWorld(projectDir, deps);
+    if (world.identityProblem) return [`${command}: PR #${seen.number} not recorded: ${world.identityProblem}`];
     const notes = await upgradeIfBehind(world, projectDir, joined, deps.runner);
     if (!world.port) return [...notes, `${command}: PR #${seen.number} not recorded: this repo has no origin`];
     const written = await writeRecord(world.port, prSyncPlan([{ spec, seen }], gitAncestry(gitAt(projectDir, deps.runner))), { validate: validateRecordDoc });

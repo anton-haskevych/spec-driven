@@ -8,6 +8,8 @@ import { isoTimestamp } from "../core/schedule";
 import { findSpecs } from "../core/spec-folders";
 import { loadSpecStateFromFiles } from "../core/spec-state";
 import { isPlainObject } from "../record/document";
+import { writerIdentityProblem } from "../sessions/session-doc";
+import { readWritablePlan } from "../plan/state-source";
 import { stampedBy } from "../sessions/facts";
 import type { RecordPort } from "../record/ref";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
@@ -52,6 +54,8 @@ export function systemJoinDeps(): JoinDeps {
 }
 
 export async function joinCommand(projectDir: string, args: readonly string[], deps: JoinDeps = systemJoinDeps()): Promise<string> {
+  const problem = writerIdentityProblem(deps.env);
+  if (problem) return `join: refused, nothing written. ${problem}`;
   const [spec, ...extra] = args;
   if (spec !== undefined && extra.length === 1 && extra[0] === FROM_TREE) return joinFromTree(projectDir, spec, deps);
   if (spec !== undefined && extra.length === 1 && extra[0] === TIDY) return joinTidy(projectDir, spec, deps);
@@ -117,7 +121,10 @@ export function newSpecPlan({ spec, phases, prs, questions, card }: NewSpec, ver
   return (view) => {
     const current = view.doc(specDocPath(spec.name));
     seen(current);
-    if (current !== undefined) return { unchanged: true };
+    if (view.version(specDocPath(spec.name)) !== undefined) {
+      if (!readWritablePlan(view, spec.name)) return { refused: `cannot verify the existing board plan for ${spec.name}` };
+      return { unchanged: true };
+    }
     return {
       ops: [
         { op: "create", path: specDocPath(spec.name), doc: spec },

@@ -2,8 +2,8 @@ import type { Env } from "../core/env";
 import type { Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import { FIELD_COMMAND, fieldPlan, type FieldIntent } from "../plan/ops/field";
-import { readPlansAt } from "../plan/read-plans";
-import { OLDER_PLUGIN } from "../record/write";
+import { readPlansAt, planWriteProblem } from "../plan/read-plans";
+import { FIELDS_LAYOUT } from "../record/layout";
 import { recordWorld, sendRecordIntent } from "../plan/record-send";
 import { upgradeIfBehind } from "../plan/upgrade-send";
 
@@ -27,12 +27,14 @@ export type FieldWritten =
 // A record on a newer layout may hold the field: landing it on main would hide it, so it refuses.
 export async function writeJoinedField(projectDir: string, intent: FieldIntent, deps: FieldWriteDeps): Promise<FieldWritten | undefined> {
   const plans = readPlansAt(projectDir, deps, deps.now());
-  if (plans.record.kind === "newer") return { kind: "refused", reason: OLDER_PLUGIN, notes: [] };
+  const problem = planWriteProblem(projectDir, plans, intent.spec);
+  if (problem) return { kind: "refused", reason: problem, notes: [] };
   const joined = plans.joined(intent.spec);
   if (!joined) return undefined;
   const world = recordWorld(projectDir, deps);
   const notes = await upgradeIfBehind(world, projectDir, joined, deps.runner);
-  const written = await sendRecordIntent(world, FIELD_COMMAND, intent, fieldPlan(intent));
+  const change = joined.spec.layout < FIELDS_LAYOUT ? intent : { ...intent, expected: joined.spec[intent.key] ?? null };
+  const written = await sendRecordIntent(world, FIELD_COMMAND, change, fieldPlan(change));
   if (!written) return { kind: "refused", reason: "this repo has no origin; the board's record lives there", notes };
   switch (written.kind) {
     case "landed":

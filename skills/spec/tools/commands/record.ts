@@ -7,7 +7,7 @@ import { systemRunner, type Runner } from "../core/run";
 import { readRecordCopy, refreshRecordCopy } from "../record/mirror";
 import { dropEntry, flushOutbox, listOutbox, outboxDir, refusedFor, type IntentRunners } from "../record/outbox";
 import type { Validate } from "../record/plan-writes";
-import { claudeSessionRef } from "../sessions/session-doc";
+import { claudeSessionRef, writerIdentityProblem } from "../sessions/session-doc";
 import { intentRunners } from "../plan/intents";
 import { validateRecordDoc } from "../plan/kinds";
 import { EXPORT_USAGE, recordExport } from "./record-export";
@@ -36,6 +36,8 @@ export function systemRecordDeps(): RecordDeps {
 export async function recordCommand(projectDir: string, args: readonly string[], deps: RecordDeps = systemRecordDeps()): Promise<string> {
   const [action, n, ...extra] = args;
   const usage = `usage: ${RECORD_USAGE}`;
+  const problem = writerIdentityProblem(deps.env);
+  if (problem && action !== "status") return `record: ${problem}`;
   if (action === "export" && n !== undefined && (extra.length === 0 || (extra.length === 1 && extra[0] === "--unjoin"))) return recordExport(projectDir, n, extra.length === 1, deps);
   if (extra.length > 0 || (action !== "drop" && n !== undefined)) return usage;
   const git = gitAt(projectDir, deps.runner);
@@ -43,7 +45,6 @@ export async function recordCommand(projectDir: string, args: readonly string[],
   if (!commonDir.ok) return `record: ${commonDir.reason}`;
   const world = { git, commonDir: commonDir.value, outbox: outboxDir(commonDir.value), deps };
   if (action === "status") return `record: ${statusLine(world)}`;
-  if ((deps.env.CLAUDE_CODE_SESSION_ID || deps.env.CODEX_THREAD_ID) && !claudeSessionRef(deps.env)) return "record: cannot verify this Claude session";
   if (action === "sync") return `record: ${await syncLine(world)}`;
   if (action === "drop" && n !== undefined && /^\d+$/.test(n)) return dropEntry(world.outbox, Number(n)) ? `record: dropped #${n}` : `record: no queued change #${n}`;
   return usage;

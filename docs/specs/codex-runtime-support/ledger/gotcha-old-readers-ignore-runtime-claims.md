@@ -17,3 +17,5 @@ Phase 2 clone-isolation evidence extends that exact enumerator: with the same lo
 ## Native resume can change the selected plugin
 
 In the [2.74.0 trial](../research/phase-2d/2026-12-11-release-2.74.0.md), the same Claude Code session refused a future writer floor when explicitly resumed on the candidate. Ordinary resume loaded 2.72.0. This repeated the earlier 2.73.0 result. A stable session ID does not establish which code will run next. Verify the actual package on each supported entry and maintenance route before mixed activation. Never infer compatibility from the initial install or the presence of a marker.
+
+In the [2.75.0 retry](../research/phase-2d/2026-12-11-native-reentry.md), ordinary Claude resume ran a compatible copy. An already loaded client could still retain earlier paths. An older detached cleanup removed a merged test worktree despite an incompatible floor. Inspect each process separately. For current cleanup, preserve the scanned head through application, since a new local commit leaves a clean worktree.

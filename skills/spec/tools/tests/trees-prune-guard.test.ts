@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import type { Claim } from "../claims/store";
+import { gitAt } from "../core/git";
+import { applyPrune } from "../trees/prune";
+import { pruneGuard } from "../trees/prune-guard";
+import { gitStub } from "./stub-runner";
+import { createTree, type Tree } from "./tree";
+
+let tree: Tree;
+const head = "a".repeat(40);
+const moved = "b".repeat(40);
+const branch = "feat/late";
+
+function fixture(tip = head, attrs = "branch refs/heads/" + branch) {
+  const path = realpathSync(join(tree.root, "target"));
+  const candidate = { head, path, branch, evidence: "merged" };
+  const stdout = ["worktree /main", "HEAD " + head, "branch refs/heads/main", "",
+    "worktree " + path, "HEAD " + head, attrs, "", ""].join("\0");
+  const runner = gitStub({ commonDir: tree.root, answers: [
+    [["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"], { stdout }],
+    [["git", "rev-parse", "--verify", "refs/heads/" + branch], { stdout: tip }],
+    [["ps", "-o", "pid=,lstart=", "-p", String(process.pid)], { stdout: process.pid + " start\n" }],
+    [["git", "worktree", "remove", path], {}],
+    [["git", "branch", "-D", "--", branch], {}],
+  ] });
+  const guard = pruneGuard("/main", { runner, claudeHome: tree.root });
+  return { runner, candidate, guard, apply: () => applyPrune(gitAt("/main", runner), [candidate], guard) };
+}
+
+describe("prune checks the target again before each change", () => {
+  beforeEach(() => {
+    tree = createTree();
+    mkdirSync(join(tree.root, "target"));
+    mkdirSync(join(tree.root, "sessions"));
+  });
+  afterEach(() => tree.cleanup());
+
+  test("a parked session inside the candidate holds it", () => {
+    const { candidate, apply, runner } = fixture();
+    tree.write(`sessions/${process.pid}.json`, JSON.stringify({
+      pid: process.pid, sessionId: "late", procStart: "start", updatedAt: Date.now(),
+      parkedJobId: "parked", cwd: join(candidate.path, "src"), status: "idle",
+    }));
+    expect(apply()[0]?.kept).toContain("open there");
+    expect(runner.calls.some((argv) => argv[2] === "remove")).toBeFalse();
+  });
+
+  test("an unreadable session keeps the worktree", () => {
+    tree.write("sessions/broken.json", "{");
+    expect(fixture().apply()[0]?.kept).toContain("sessions can't be read");
+  });
+
+  test("an ordinary claim through another spelling of the checkout is enough", () => {
+    const { candidate, apply } = fixture();
+    const alias = join(tree.root, "alias");
+    symlinkSync(candidate.path, alias, "dir");
+    const claim: Claim = { spec: "a", phase: "1", claimedAt: "now", workspace: alias, sessionId: "late" };
+    tree.write("spec-board/claims/a#1.json", JSON.stringify(claim));
+    expect(apply()[0]?.kept).toContain("now claimed");
+  });
+
+  test.each([
+    ["detached", "detached"],
+    ["other branch", "branch refs/heads/other"],
+    ["locked", "branch refs/heads/feat/late\0locked"],
+  ] as const)("rejects changed worktree metadata (%s)", (_, attrs) => {
+    expect(fixture(head, attrs).apply()[0]?.kept).toContain("worktree changed");
+  });
+
+  test("a branch that advanced during removal survives", () => {
+    const { apply, runner } = fixture(moved);
+    expect(apply()[0]?.branchKept).toContain("branch changed");
+    expect(runner.calls.some((argv) => argv.includes("-D"))).toBeFalse();
+  });
+
+  test("a late claim against the branch blocks deletion even in another checkout", () => {
+    const { candidate, guard } = fixture();
+    const claim: Claim = { spec: "a", phase: "1", claimedAt: "now", workspace: "/other", branch, sessionId: "late" };
+    tree.write("spec-board/claims/a#1.json", JSON.stringify(claim));
+    expect(guard(candidate, "delete-branch")).toContain("now claimed");
+  });
+});

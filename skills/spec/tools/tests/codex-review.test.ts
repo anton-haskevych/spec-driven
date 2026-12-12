@@ -2,6 +2,9 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { contextPack } from "../commands/context";
+import { reviewCheckout } from "../runtime/codex/review-commit";
+import type { Pickup } from "../runtime/codex/pickup-state";
+import { stubRunner } from "./stub-runner";
 import { parseInvocation } from "../runtime/codex/invocation";
 import { personaBindings, PERSONAS, REVIEWERS } from "../runtime/codex/personas";
 import { pilotAllows, pilotCommandRefusal, type LocalPilot } from "../runtime/workflow-capabilities";
@@ -102,4 +105,31 @@ test("a linked project override cannot silently fall through to the package", ()
   tree.write(".claude/agents/prior-art-reviewer.md", "Read the code");
   symlinkSync(join(root, "agents/principal-engineer.md"), join(project, ".claude/agents/principal-engineer.md"));
   expect(personaBindings(project, root, true)).toMatchObject({ ok: false, reason: expect.stringContaining("principal-engineer") });
+});
+
+test("review receipts preserve missing results without accepting fabricated roles, duplicate credit or mismatched files", () => {
+  const pickup: Pickup = {
+    schema: 2, mode: "review", outgoing: "author", successor: "reviewer", orientation: "first", spec: "checkout",
+    cwd: project, original: "/original", head, root, revision: "candidate",
+  };
+  const commit = "b".repeat(40);
+  const id = "c".repeat(40);
+  const evidence = `---\ndate: 2026-12-11\nslug: checkout\nagents: [principal-engineer]\n---\nOnly one lens responded.\n`;
+  const verify = (text: string, date = "2026-12-11") => {
+    const diff = `:000000 100644 ${"0".repeat(40)} ${id} A\0docs/specs/checkout/reviews/${date}-checkout.md\0`;
+    return reviewCheckout(pickup, stubRunner([
+      [["git", "rev-parse"], { stdout: commit }],
+      [["git", "--no-optional-locks", "status"], {}],
+      [["git", "rev-list"], { stdout: commit + " " + head }],
+      [["git", "diff"], { stdout: diff }],
+      [["git", "cat-file", "blob", id], { stdout: text }],
+    ]), commit).ok;
+  };
+  expect(verify(evidence)).toBe(true);
+  expect(verify(evidence, "2026-12-12")).toBe(false);
+  expect(verify(evidence.replace("2026-12-11", "2026-11-31"), "2026-11-31")).toBe(false);
+  expect(verify(evidence.replace("checkout", "other"))).toBe(false);
+  expect(verify(evidence.replace("principal-engineer", "debugger"))).toBe(false);
+  expect(verify(evidence.replace("principal-engineer", "principal-engineer, principal-engineer"))).toBe(false);
+  expect(verify(evidence.replace("Only one lens responded.", " "))).toBe(false);
 });

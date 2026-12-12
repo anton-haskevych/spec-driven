@@ -9,7 +9,7 @@ import { shipAloneMoves } from "../docs/spec-branch-rules";
 import { specPlanProblems } from "../docs/spec-plan";
 import { missingPrDocs, prGroupOf } from "../docs/pr-doc";
 import { phaseDocPath, prDocPath, specDocPath } from "../kinds";
-import { readJoinedPlan, type JoinedPlan } from "../state-source";
+import { readWritablePlan, type JoinedPlan } from "../state-source";
 
 // A plan change's new phase list, in order, and the line it reports at the version it lands as.
 export interface PlanChange {
@@ -34,7 +34,7 @@ const ignore: See = () => {};
 // Re-run against every tip: ids, `planVersion + 1` and the edge checks all come from the record as it is now.
 export function planChangePlan(spec: string, action: string, edit: (plan: JoinedPlan) => Edit<PlanChange>, see: See = ignore): RecordPlan {
   return (view) => {
-    const plan = readJoinedPlan(view, spec);
+    const plan = readWritablePlan(view, spec);
     if (!plan) return { refused: `${spec} is not on the board` };
     const change = edit(plan);
     if ("refused" in change) return change;
@@ -51,7 +51,7 @@ export function planChangePlan(spec: string, action: string, edit: (plan: Joined
 
 export function phaseStatePlan(spec: string, action: string, phaseId: string, edit: (phase: PhaseDoc, plan: JoinedPlan) => Edit<PhaseStateChange>, see: See = ignore): RecordPlan {
   return (view) => {
-    const plan = readJoinedPlan(view, spec);
+    const plan = readWritablePlan(view, spec);
     if (!plan) return { refused: `${spec} is not on the board` };
     const phase = findPhaseDoc(plan, phaseId);
     if (typeof phase === "string") return { refused: phase };

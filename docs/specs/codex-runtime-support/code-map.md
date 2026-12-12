@@ -95,3 +95,12 @@ The branch `feat/codex-runtime-support-pr-b` at `ed3cf55` diverged from `dd063e0
 | `.codex-plugin/plugin.json`, `T/runtime/capabilities.ts` | Explicit relative skills packaging; native-installation evidence replaces obsolete updater/retention capability wording | `ledger/decision-source-based-immutable-releases.md` |
 | `T/trees/place.ts`, `commands/trees.ts`, `commands/launch.ts`, `commands/crew/{launch,tick}.ts` | Request + narrow PlacementDeps; legacy PlaceDeps type retained for prune/historical fixture compatibility | `ledger/decision-runtime-boundaries.md` |
 | `T/commands/{doctor,phase,context,runtime-context}.ts`, `T/context/packs.ts` | Explicit per-file doctor dispatch and declared-workflow lesson/park feedback; default Claude behavior preserved | `ledger/decision-runtime-boundaries.md` |
+
+## Follow-up checks after 2.75.0
+
+| Phase | Files | Checks |
+|---|---|---|
+| 2d | `T/trees/{prune,prune-rules,prune-guard}.ts`, `T/runtime/legacy-writer.ts` | Retain the scanned head and check claims, live sessions and current worktree identity before cleanup. See [native reentry limits](research/phase-2d/2026-12-11-native-reentry.md). |
+| 4a | `T/runtime/planning.ts`, `T/context/planning.ts` | Inspect the working files, index, committed plan and advertised origin. Require both committed research lenses after prep. |
+| 4b | `T/runtime/codex/review-commit.ts`, `skills/spec/native-review.md` | Limit the review commit and preserve evidence. The public entry has no review transport. |
+| 2e | `T/record/{intent-actor,overlay,outbox,read,view,write}.ts`, `T/plan/{intents,read-plans,pr-sync,record-writer}.ts`, `T/sessions/{facts,stamp}.ts` | Check actor, versions and record authority. Keep unknown work pending and preserve raw fields. |

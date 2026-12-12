@@ -24,6 +24,8 @@ export interface OutboxEntry extends Intent {
   blocked?: string;
 }
 
+export const UNREADABLE: RecordPlan = () => ({ refused: "this queued change can't be read; drop it" });
+
 // A runner may do its own network step before it plans (a queued tick pushes its commit first); when that
 // can't reach origin the entry stays queued.
 export type IntentRun = RecordPlan | { offline: string };
@@ -46,6 +48,7 @@ export function outboxDir(commonDir: string): string {
 export async function sendIntent(port: RecordPort, dir: string, intent: Intent, runners: IntentRunners, options: WriteOptions, now: Date, plan?: RecordPlan): Promise<RecordWrite> {
   const problem = replayProblem(intent);
   if (problem) return { kind: "refused", reason: problem };
+  if (!plan && !Object.hasOwn(runners, intent.command)) return { kind: "invalid", problems: [`no runner for ${intent.command} intents`] };
   const flushed = await flushOutbox(port, dir, runners, options);
   const run = plan ?? runners[intent.command]?.(intent.args);
   if (!run) return { kind: "invalid", problems: [`no runner for ${intent.command} intents`] };
@@ -117,6 +120,7 @@ async function flushUnderLock(port: RecordPort, dir: string, runners: IntentRunn
     const runner = runners[entry.command];
     if (!runner) continue;
     const run = runner(entry.args);
+    if (run === UNREADABLE) continue;
     const written = typeof run === "function" ? await writeRecord(port, run, options) : ({ kind: "offline" } as const);
     if (written.kind === "offline") return { kind: "offline", pending: listOutbox(dir).length };
     if (written.kind === "failed") break;

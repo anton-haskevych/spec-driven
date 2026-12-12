@@ -25,15 +25,22 @@ export function cardIntentPlan(intent: CardIntent, see?: See): RecordPlan {
 
 export function readCardIntent(args: unknown): CardIntent | undefined {
   if (!isPlainObject(args)) return undefined;
+  if (args.ifVersion !== undefined && (typeof args.ifVersion !== "string" || !args.ifVersion.trim())) return undefined;
   if (args.action === "source") {
     const source = readSourceDoc(args.source).doc;
-    return source ? { action: "source", source } : undefined;
+    if (!source || !isPlainObject(args.source) || Object.keys(args.source).some((key) => !Object.hasOwn(source, key))) return undefined;
+    return { action: "source", source: { ...source, ...args.source } };
   }
   if (args.action === "cover" || args.action === "tag") return refListIntentOf(args, args.action);
-  if (args.action === "tag-set") return typeof args.name === "string" && isPlainObject(args.fields) ? { action: "tag-set", name: args.name, fields: args.fields as TagFields, ...versionOf(args) } : undefined;
+  if (args.action === "tag-set") return typeof args.name === "string" && editableFields(args.fields, ["kind", "priority", "summary"]) ? { action: "tag-set", name: args.name, fields: args.fields as TagFields, ...versionOf(args) } : undefined;
   if (args.action === "close") return closeIntentOf(args);
-  if (args.action !== "update" || typeof args.id !== "string" || !isPlainObject(args.fields)) return undefined;
+  if (args.action !== "update" || typeof args.id !== "string" || !editableFields(args.fields, ["title", "commitment", "status", "priority", "due", "assignee", "note"])) return undefined;
+  if (args.fields.status !== undefined && args.fields.status !== "open" && args.fields.status !== "doing") return undefined;
   return { action: "update", id: args.id, fields: args.fields as CardFields, ...versionOf(args) };
+}
+
+function editableFields(value: unknown, keys: readonly string[]): value is Record<string, string | null> {
+  return isPlainObject(value) && Object.entries(value).every(([key, field]) => keys.includes(key) && (field === null || typeof field === "string"));
 }
 
 function refListIntentOf(args: Record<string, unknown>, action: "cover" | "tag"): CardIntent | undefined {

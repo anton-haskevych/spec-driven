@@ -1,6 +1,9 @@
 import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { BACKLOG_DIR, CLOSED_DIR } from "../backlog/items";
+import { readClaimDocuments } from "../claims/read-documents";
+import { CLAIM_REFS } from "../claims/remote-payload";
+import { claimsDir } from "../claims/store";
 import { markdownFilesIn, readTextIfExists } from "../core/files";
 import { parseFrontmatter } from "../core/frontmatter";
 import { gitAt, gitCommonDir, stateDirIn, type Git } from "../core/git";
@@ -25,18 +28,19 @@ interface PlanningRequest {
 const UNKNOWN = "cannot verify a file-backed project for local planning. Stop before edits.";
 const BOARD = "board state detected. Local planning cannot create competing files.";
 const UNSAFE = "planning paths must be local files and directories without links";
+const EXISTS = "Spec already exists. Stop planning and preserve the current plan.";
+const CLAIM = "cannot verify an unclaimed planning target. Preserve the original checkout.";
 const LOCAL_OBJECTS = { env: { GIT_NO_LAZY_FETCH: "1" } };
 
 export function planningRefusal(request: PlanningRequest, target: FilePilot, runner: Runner): string | undefined {
   try {
     const projects = [request.cwd, realpathSync(request.legacyProjectDir)].map((root) => ({ root, git: gitAt(root, runner) }));
-    const files = [SETTINGS_FILE, join("docs/specs", target.spec, "progress.md")];
     for (const { git } of projects) {
-      const refusal = remoteRefusal(git, files);
+      const refusal = remoteRefusal(git, target);
       if (refusal) return refusal;
     }
     for (const { root, git } of projects) {
-      const refusal = projectRefusal(root, git, files);
+      const refusal = projectRefusal(root, git, target, root === request.cwd);
       if (refusal) return refusal;
     }
     return targetRefusal(request, target, gitAt(request.cwd, runner));
@@ -45,7 +49,7 @@ export function planningRefusal(request: PlanningRequest, target: FilePilot, run
   }
 }
 
-function projectRefusal(root: string, git: Git, files: readonly string[]): string | undefined {
+function projectRefusal(root: string, git: Git, target: FilePilot, pilot: boolean): string | undefined {
   const top = git.out(["rev-parse", "--show-toplevel"]);
   const common = gitCommonDir(git);
   if (!top.ok || realpathSync(top.value) !== root || !common.ok) return UNKNOWN;
@@ -54,40 +58,66 @@ function projectRefusal(root: string, git: Git, files: readonly string[]): strin
   const refs = git.run(["for-each-ref", "--format=%(refname)", RECORD_REF, RECORD_TRACKING_REF]);
   if (refs.code || refs.stderr) return UNKNOWN;
   if (refs.stdout || lstatSync(outboxDir(common.value), { throwIfNoEntry: false })) return BOARD;
-  for (const file of files) {
+  if (!pilot) {
+    const dir = claimsDir(git);
+    if (!dir.ok) return UNKNOWN;
+    const claims = readClaimDocuments(dir.value);
+    if (!claims.ok || claims.value.some(({ claim }) => claim.spec === target.spec)) return CLAIM;
+  }
+  const path = join("docs/specs", target.spec);
+  if (target.mode !== "idea" && findSpecs(root, target.spec).some(({ dir }) => dir !== join(root, path))) {
+    return "ambiguous or nested planning target";
+  }
+  for (const file of [SETTINGS_FILE, join(path, "progress.md")]) {
     if (!safePath(root, file)) return UNSAFE;
     const current = readTextIfExists(join(root, file));
     const local = current === undefined ? undefined : fileRefusal(file, current);
     if (local) return local;
   }
-  return committedRefusal(git, "HEAD", files);
+  if (!pilot && newPlan(target) && ["progress.md", "phases"].some((name) => existsSync(join(root, path, name)))) return EXISTS;
+  return storedRefusal(git, target, "HEAD") ?? storedRefusal(git, target, undefined, pilot);
 }
 
-function remoteRefusal(git: Git, files: readonly string[]): string | undefined {
+function newPlan(target: FilePilot): boolean {
+  return target.mode === "prep" || target.mode === "create";
+}
+
+function remoteRefusal(git: Git, target: FilePilot): string | undefined {
   const remotes = git.out(["remote"]);
   if (!remotes.ok) return UNKNOWN;
   if (!remotes.value) return;
   if (!remotes.value.split("\n").includes("origin")) return UNKNOWN;
-  const advertised = git.out(["ls-remote", "--exit-code", "origin", "HEAD", RECORD_REF], NETWORK);
+  const claim = `${CLAIM_REFS}/${target.spec}/`;
+  const advertised = git.out(["ls-remote", "--exit-code", "origin", "HEAD", RECORD_REF, claim + "*"], NETWORK);
   if (!advertised.ok) return UNKNOWN;
   if (advertised.value.includes(RECORD_REF)) return BOARD;
+  if (advertised.value.includes(claim)) return CLAIM;
   const tip = /^([0-9a-f]{40}|[0-9a-f]{64})\tHEAD$/.exec(advertised.value)?.[1];
   if (!tip || !git.out(["merge-base", "--is-ancestor", tip, "HEAD"], LOCAL_OBJECTS).ok) return UNKNOWN;
-  return committedRefusal(git, tip, files);
+  return storedRefusal(git, target, tip);
 }
 
-function committedRefusal(git: Git, tip: string, files: readonly string[]): string | undefined {
-  const rows = git.out(["ls-tree", tip, "--", ...files], LOCAL_OBJECTS);
-  if (!rows.ok) return UNKNOWN;
-  if (!rows.value) return;
-  for (const row of rows.value.split("\n")) {
-    const file = row.split("\t")[1];
-    if (!file || !files.includes(file) || !/^100(644|755) blob /.test(row)) return UNSAFE;
-    const contents = git.run(["cat-file", "blob", `${tip}:${file}`], LOCAL_OBJECTS);
-    if (contents.code !== 0) return UNKNOWN;
+// An unstaged edit can hide a staged board setting or joined stub. Read the indexed
+// blob itself and refuse unresolved stages. The pilot can stage its new plan for checks.
+function storedRefusal(git: Git, target: FilePilot, tip?: string, pilotIndex = false): string | undefined {
+  const path = join("docs/specs", target.spec);
+  const progress = join(path, "progress.md");
+  const args = tip ? ["ls-tree", "-z", tip] : ["ls-files", "--stage", "-z"];
+  const rows = git.run([...args, "--", SETTINGS_FILE, progress, join(path, "phases")], LOCAL_OBJECTS);
+  if (rows.code || rows.stderr) return UNKNOWN;
+  let exists = false;
+  for (const row of rows.stdout.split("\0").filter(Boolean)) {
+    const [meta, file] = row.split("\t");
+    if (!file || !meta || (!tip && !meta.endsWith(" 0"))) return UNKNOWN;
+    if (file !== SETTINGS_FILE) exists = true;
+    if (file !== SETTINGS_FILE && file !== progress) continue;
+    if (!/^100(644|755) /.test(meta)) return UNSAFE;
+    const contents = git.run(["cat-file", "blob", `${tip ?? ""}:${file}`], LOCAL_OBJECTS);
+    if (contents.code || contents.stderr) return UNKNOWN;
     const refusal = fileRefusal(file, contents.stdout);
     if (refusal) return refusal;
   }
+  if (exists && newPlan(target) && !(pilotIndex && target.mode === "create")) return EXISTS;
 }
 
 function fileRefusal(file: string, text: string): string | undefined {
@@ -109,30 +139,38 @@ function targetRefusal(request: PlanningRequest, target: FilePilot, git: Git): s
   if (!safeTree(dir)) return UNSAFE;
   const progress = readTextIfExists(join(dir, "progress.md"));
   if (mode === "idea") return;
-  if (findSpecs(cwd, spec).some((folder) => folder.dir !== dir)) return "ambiguous or nested planning target";
   if (progress && parsePhaseLines(progress).some(({ pointer }) => pointer.split("/").includes(".."))) return UNSAFE;
   const complete = progress !== undefined || existsSync(join(dir, "phases"));
-  const tracked = git.out(["ls-tree", "HEAD", "--", join(path, "progress.md"), join(path, "phases")], LOCAL_OBJECTS);
-  if (!tracked.ok) return UNKNOWN;
   if (mode === "review") {
-    if (!tracked.value || !progress || !existsSync(join(dir, "ledger/INDEX.md"))) return "review requires a committed file plan with a ledger";
+    const tracked = git.out(["ls-tree", "-z", "HEAD", "--", join(path, "progress.md"), join(path, "ledger/INDEX.md")], LOCAL_OBJECTS);
+    if (!tracked.ok || tracked.value.split("\0").length !== 3 || !progress || !existsSync(join(dir, "ledger/INDEX.md"))) {
+      return "review requires a committed file plan with a ledger";
+    }
     return;
   }
-  if (tracked.value || (complete && (mode !== "create" || !command || command[0] === "context"))) {
-    return `Spec '${spec}' already exists. Stop planning and preserve the current plan.`;
-  }
-  if (mode === "create") return createRefusal(dir, request.fromPrep);
+  if (complete && (mode !== "create" || !command || command[0] === "context")) return EXISTS;
+  if (mode === "create") return createRefusal(request, path, git);
 }
 
-function createRefusal(dir: string, fromPrep?: string): string | undefined {
+function createRefusal(request: PlanningRequest, path: string, git: Git): string | undefined {
+  const dir = join(request.cwd, path);
   const brief = readTextIfExists(join(dir, "product-brief.md"));
   const research = join(dir, "research");
   const snapshots = markdownFilesIn(research);
-  if (brief === undefined && !fromPrep && !existsSync(join(dir, "seed.md")) && !snapshots.length) return;
-  if (!brief?.trim() || !fromPrep || !snapshots.some((name) => {
+  const evidence = ["product-brief.md", "seed.md", "research"].map((name) => join(path, name));
+  const status = git.run(["--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=all", "--ignored", "--", ...evidence], LOCAL_OBJECTS);
+  if (status.code || status.stderr || status.stdout) return "preserve the committed prep evidence. Finish prep before create.";
+  if (brief === undefined && !request.fromPrep && !existsSync(join(dir, "seed.md")) && !snapshots.length) return;
+  const lenses = new Set<string>();
+  for (const name of snapshots) {
     const parsed = parseFrontmatter(readTextIfExists(join(research, name)) ?? "");
-    return parsed.kind === "ok" && parsed.data.lens === "implementation" && parsed.body.trim().length > 0;
-  })) return "finish prep first. Create needs the approved brief, locked recon and the same prep thread (--from-prep).";
+    if (parsed.kind !== "ok" || !parsed.body.trim()) continue;
+    const { lens, wave } = parsed.data;
+    if (lens === "craft" || (lens === "implementation" && typeof wave === "number" && Number.isInteger(wave) && wave > 0)) lenses.add(lens);
+  }
+  if (!brief?.trim() || !request.fromPrep || lenses.size !== 2) {
+    return "finish prep first. Create needs the approved brief, committed implementation and craft research, and the same prep thread (--from-prep).";
+  }
 }
 
 function safePath(root: string, path: string): boolean {

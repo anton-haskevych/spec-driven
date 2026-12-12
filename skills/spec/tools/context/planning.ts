@@ -34,7 +34,7 @@ export function planningBody(root: string, { mode, spec }: PlanningPilot): strin
 function planningSteps(mode: PlanningPilot["mode"]): string {
   switch (mode) {
     case "idea": return "Capture, close with evidence or drop with a reason. Use prep for promotion. Check the backlog file with doctor <slug>.";
-    case "prep": return "Agree on the name and scope. Commit the product brief locally and stop for user confirmation before recon. Preserve seed and wave 0. Lock implementation and craft, then offer create in this same session.";
-    case "create": return "Use approved prep findings in this session. Agree on design and phasing before writing. Check graph, doctor, gates and ready. Leave independent review pending.";
+    case "prep": return "Agree on the name and scope. Commit the product brief locally and stop for user confirmation before recon. A resumed brief still needs that approval. Preserve seed and wave 0. Commit implementation and craft findings, then offer create in this same session.";
+    case "create": return "Use approved prep findings in this session when present. Brief approval covers recon only. Obtain explicit agreement on design and phasing before writing. Check graph, doctor, gates and ready. Leave independent review pending.";
   }
 }

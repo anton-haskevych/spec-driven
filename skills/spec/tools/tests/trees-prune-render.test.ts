@@ -7,7 +7,7 @@ import { strictRunner } from "./stub-runner";
 describe("prune summary line", () => {
   test("a late refusal keeps the removed tree's branch and stops the rest of the batch", () => {
     const runner = strictRunner([[["git", "worktree", "remove", "/trees/a"], {}]]);
-    const candidates = ["a", "b"].map((name) => ({ path: "/trees/" + name, branch: "feat/" + name, evidence: "in origin/main" }));
+    const candidates = ["a", "b"].map((name) => ({ head: "a1", path: "/trees/" + name, branch: "feat/" + name, evidence: "in origin/main" }));
     const outcomes = applyPrune(gitAt("/repo", runner), candidates, () => runner.calls.length ? "writer protection: unavailable" : undefined);
     expect(runner.calls).toHaveLength(1);
     expect(renderPruneSummaryLine(outcomes, { candidates, strays: [] })).toBe(

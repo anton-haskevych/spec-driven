@@ -1,3 +1,5 @@
+import type { RecordView } from "../record/view";
+import { questionDocPath } from "./kinds";
 import { gitAt } from "../core/git";
 import { phaseInFlightFile } from "../core/in-flight";
 import { openPark } from "../core/park";
@@ -17,9 +19,15 @@ import { recordTick } from "./record-tick";
 import type { JoinedPlan } from "./state-source";
 import { withPlanNotice } from "./write-notice";
 
+interface RecordInputs {
+  joined: JoinedPlan;
+  files: PhaseWriter;
+  view: RecordView | undefined;
+}
+
 // A joined spec: every action writes the record, one batch per command. A park answered here that was
 // left in an in-flight file before parks moved onto the record is answered in that file.
-export function recordWriter(projectDir: string, spec: SpecFolder, joined: JoinedPlan, files: PhaseWriter, deps: PhaseDeps): PhaseWriter {
+export function recordWriter(projectDir: string, spec: SpecFolder, { joined, files, view }: RecordInputs, deps: PhaseDeps): PhaseWriter {
   const name = spec.name;
   const noticed = (write: (world: RecordWorld) => PhaseOutcome | Promise<PhaseOutcome>) => withPlanNotice(projectDir, name, joined, deps, write);
   const send = (command: PlannedIntent["command"], args: object, plan: PlannedIntent["plan"]) =>
@@ -68,11 +76,14 @@ export function recordWriter(projectDir: string, spec: SpecFolder, joined: Joine
     },
     unpark(request): PhaseOutcome | Promise<PhaseOutcome> {
       const phase = findPhaseDoc(joined, request.phase);
-      if (typeof phase !== "string" && !openQuestionOn(joined, phase.id)) {
+      const question = typeof phase !== "string" ? openQuestionOn(joined, phase.id) : undefined;
+      if (typeof phase !== "string" && !question) {
         if (openRecordPark(phase)) return sendUnpark(request);
         if (fileParkOf(spec, joined, request.phase)) return files.unpark(request);
       }
-      const intent = { spec: name, phase: request.phase, text: request.answer, at: request.at, by: answererOf(gitAt(projectDir, deps.runner)) };
+      const version = question && view?.version(questionDocPath(name, question.id));
+      const target = question && version ? { id: question.id, ifVersion: version } : { phase: request.phase };
+      const intent = { spec: name, ...target, text: request.answer, at: request.at, by: answererOf(gitAt(projectDir, deps.runner)) };
       return send("answer", intent, (see) => PLAN_INTENTS.answer.plan(intent, see));
     },
   };

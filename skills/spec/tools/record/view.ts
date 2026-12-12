@@ -1,6 +1,6 @@
 import type { FileChange, Tip } from "../core/land-on-ref";
 import type { Result } from "../core/result";
-import { blobVersion, isPlainObject, parseDoc, serializeDoc } from "./document";
+import { blobVersion, isPlainObject, parseDoc } from "./document";
 import { META_PATH } from "./layout";
 import type { RecordPort } from "./ref";
 
@@ -38,17 +38,28 @@ export function viewOfTexts(texts: ReadonlyMap<string, string>, tip: Tip): Recor
 
 // The view as it reads once these planned changes land (a change with no text deletes its path).
 export function viewWith(view: RecordView, changes: readonly FileChange[]): RecordView {
-  const texts = new Map(view.paths().map((path) => [path, serializeDoc(view.doc(path))]));
-  for (const change of changes) {
-    if (change.text === undefined) texts.delete(change.path);
-    else texts.set(change.path, change.text);
+  const overlay = new Map(changes.map(({ path, text }) => [path, text]));
+  const paths = new Set(view.paths());
+  for (const [path, text] of overlay) {
+    if (text === undefined) paths.delete(path);
+    else paths.add(path);
   }
-  return viewOfTexts(texts, view.tip);
+  const changed = <T>(path: string, read: (text: string) => T, prior: (path: string) => T): T | undefined => {
+    if (!overlay.has(path)) return prior(path);
+    const text = overlay.get(path);
+    return text === undefined ? undefined : read(text);
+  };
+  return {
+    tip: view.tip,
+    paths: () => [...paths].toSorted(),
+    version: (path) => changed(path, blobVersion, view.version),
+    doc: (path) => changed(path, parseDoc, view.doc),
+  };
 }
 
 export function recordLayout(view: RecordView): number | undefined {
   const meta = view.doc(META_PATH);
-  return isPlainObject(meta) && typeof meta.layout === "number" ? meta.layout : undefined;
+  return isPlainObject(meta) && typeof meta.layout === "number" && Number.isSafeInteger(meta.layout) && meta.layout >= 0 ? meta.layout : undefined;
 }
 
 export function openRecordView(port: Pick<RecordPort, "blobIdsByPath" | "readBlob">, tip: Tip): Result<RecordView> {

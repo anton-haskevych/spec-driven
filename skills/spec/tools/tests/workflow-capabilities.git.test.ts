@@ -95,6 +95,8 @@ const root = realpathSync(join(import.meta.dir, "../../../.."));
 const dir = "docs/specs/checkout";
 const oldReview = dir + "/reviews/2026-12-01-initial.md";
 const newReview = dir + "/reviews/2026-12-11-payment-boundary.md";
+const evidence = "---\ndate: 2026-12-11\nslug: payment-boundary\nspec-phase-at-review: 1 Total\nagents: [principal-engineer]\n---\n# Partial review\nFour lenses missing.\n";
+const badReviews = ["outside", "overwrite", "missing", "empty", "progress", "task", "research"];
 let repo: TestRepo;
 let reviewCopy: WorkingCopy;
 let deps: CodexEntryDeps;
@@ -129,7 +131,7 @@ const request: ProbeRpc["request"] = async (method, params) => {
 const checkouts = new Map<string, WorkingCopy>();
 beforeAll(() => {
   repo = repoWithOrigin("pilot-review-");
-  for (const name of ["scoped", "busy", "lost", "outside", "overwrite", "missing"]) checkouts.set(name, repo.clone(name));
+  for (const name of ["scoped", "busy", "lost", ...badReviews]) checkouts.set(name, repo.clone(name));
 });
 afterAll(() => repo.cleanup());
 
@@ -181,7 +183,8 @@ test("a new root can review across turns and finish one scoped commit without ch
   reviewCopy.write(dir + "/design.md", "# Agreed boundary\n");
   const checked = await review({ command: ["doctor", "checkout", "--file", "design.md"] });
   expect(checked).toMatchObject({ ok: true, value: expect.stringContaining("clean (1 file)") });
-  reviewCopy.write(newReview, "# Review\nFixture evidence only.\n");
+  reviewCopy.write(dir + "/phases/phase-1-total.md", "---\nneeds: []\n---\nClarify usage.\n## Deliverables\n- [ ] Compute total\n");
+  reviewCopy.write(newReview, evidence);
   reviewCopy.commitAll("review");
   const reviewedAt = reviewCopy.git("rev-parse", "HEAD");
   expect((await review()).ok).toBe(false);
@@ -225,7 +228,7 @@ test("lost acknowledgement reconciles once and a reserved reviewer cannot change
   expect(calls.filter((method) => method.endsWith("/start"))).toEqual(["thread/start", "turn/start"]);
 }, 15000);
 
-test.each(["outside", "overwrite", "missing"])("a review commit with %s evidence cannot end the reservation", async (problem) => {
+test.each(badReviews)("a review commit with %s evidence cannot end the reservation", async (problem) => {
   setupReview(problem);
   await enter();
   if (problem === "outside") reviewCopy.write("src/changes.ts", "implementation");
@@ -233,7 +236,10 @@ test.each(["outside", "overwrite", "missing"])("a review commit with %s evidence
     reviewCopy.write(oldReview, "replacement");
     expect(await review()).toMatchObject({ ok: false, reason: expect.stringContaining("history") });
   }
-  if (problem !== "missing") reviewCopy.write(newReview, "New findings");
+  if (problem === "progress") reviewCopy.write(dir + "/progress.md", "- [x] Phase 1 — Total → `phases/phase-1-total.md`\n");
+  if (problem === "task") reviewCopy.write(dir + "/phases/phase-1-total.md", "---\nneeds: []\n---\n## Deliverables\n- [ ] Replaced task\n");
+  if (problem === "research") reviewCopy.write(dir + "/research/unrelated.md", "New research");
+  if (problem !== "missing") reviewCopy.write(newReview, problem === "empty" ? "  " : evidence);
   else reviewCopy.write(dir + "/design.md", "No findings file");
   reviewCopy.commitAll("bad scope");
   const reviewedAt = reviewCopy.git("rev-parse", "HEAD");

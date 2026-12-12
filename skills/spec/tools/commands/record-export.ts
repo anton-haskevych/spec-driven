@@ -4,9 +4,11 @@ import { readTextIfExists } from "../core/files";
 import { gitAt, type Git } from "../core/git";
 import { defaultBranch } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
+import { planBanner } from "../plan/banner";
 import { hasPhaseLines, planExport } from "../plan/export";
 import { frozenProgress } from "../plan/frozen-progress";
-import { readPlansWith } from "../plan/read-plans";
+import type { RecordView } from "../record/view";
+import { planWriteProblem, readPlansWith } from "../plan/read-plans";
 import type { JoinedPlan } from "../plan/state-source";
 import { recordPortsOf } from "../core/git-seams";
 import { writeRecord, type RecordPlan, type StoreWrite } from "../record/write";
@@ -19,8 +21,16 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   if (typeof folder === "string") return `export: ${folder}`;
   const git = gitAt(projectDir, deps.runner);
   const plans = readPlansWith(git, deps, { fetch: true, now: deps.now() });
+  const problem = planWriteProblem(projectDir, plans, spec);
+  if (problem) return `export: refused, nothing written. ${problem}`;
   const plan = plans.joined(spec);
-  if (!plan) return `export: ${spec} is not on the board; its files already hold its plan`;
+  if (!plan || plans.record.kind !== "read") return `export: ${spec} is not on the board; its files already hold its plan`;
+  const { view } = plans.record;
+  if (unjoin) {
+    if (!plans.record.live || plans.pending) return "export: refused, nothing written. Sync the board and pending changes before unjoining.";
+    const invalid = specPaths(view, spec).find((path) => deps.validate(path, view.doc(path)).length > 0);
+    if (invalid) return `export: refused, nothing written. Cannot safely unjoin ${invalid}.`;
+  }
   const read = (pointer: string) => readTextIfExists(join(folder.dir, pointer));
   const phases = plan.phases.flatMap((doc) => {
     const text = read(doc.file);
@@ -35,7 +45,13 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   if (!unjoin) return `${written}; still on the board`;
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return `${written}; still on the board: this repo has no origin`;
-  return `${written}${unjoinPart(await writeRecord(port, unjoinPlan(spec), { validate: deps.validate }))}`;
+  const result = await writeRecord(port, unjoinPlan(spec, view), { validate: deps.validate });
+  if (result.kind !== "landed" && result.kind !== "unchanged") {
+    const current = read("progress.md");
+    const banner = current && planBanner(current, plan.spec.joinedAt.slice(0, 10));
+    if (banner && banner.kind === "write") applyEdits({ kind: "ok", edits: [{ file: join(folder.dir, "progress.md"), text: banner.text }] });
+  }
+  return `${written}${unjoinPart(result)}`;
 }
 
 function frozenAtDefault(projectDir: string, git: Git, file: string, deps: RecordDeps): string | undefined {
@@ -43,11 +59,17 @@ function frozenAtDefault(projectDir: string, git: Git, file: string, deps: Recor
   return branch ? frozenProgress(git, `origin/${branch}`, relative(projectDir, file)) : undefined;
 }
 
-function unjoinPlan(spec: string): RecordPlan {
-  const prefix = `specs/${spec}/`;
+function specPaths(view: RecordView, spec: string): string[] {
+  return view.paths().filter((path) => path.startsWith(`specs/${spec}/`));
+}
+
+function unjoinPlan(spec: string, exported: RecordView): RecordPlan {
+  const expected = specPaths(exported, spec);
   return (view) => {
-    const paths = view.paths().filter((path) => path.startsWith(prefix));
-    if (paths.length === 0) return { unchanged: true };
+    const paths = specPaths(view, spec);
+    if (paths.length !== expected.length || expected.some((path) => view.version(path) !== exported.version(path))) {
+      return { refused: `${spec} changed after export. Read the new plan and export again` };
+    }
     return { ops: paths.map((path) => ({ op: "delete" as const, path })), message: `record: ${spec} off the board` };
   };
 }

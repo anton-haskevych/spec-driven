@@ -1,5 +1,6 @@
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import type { StoredSessionClaim } from "../claims/document";
 import { readClaimDocuments } from "../claims/read-documents";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
@@ -10,7 +11,9 @@ import { writerFloorRefusal } from "./writer-protection";
 
 const UNSAFE = "unsafe or unreadable writer state; preserve work and restart with a compatible installation";
 
-function checkState(dir: string): string | undefined {
+type ClaimGuard = (claim: StoredSessionClaim) => boolean;
+
+function checkState(dir: string, protectedClaim?: ClaimGuard): string | undefined {
   const refusal = writerFloorRefusal(dir);
   if (refusal) return refusal;
   const path = join(dir, "claims");
@@ -24,12 +27,13 @@ function checkState(dir: string): string | undefined {
   if (claims.value.some(({ record }) => Object.hasOwn(record, "schemaVersion"))) {
     return "qualified claims remain here, restart through the managed entry";
   }
+  if (protectedClaim && claims.value.some(({ claim }) => protectedClaim(claim))) return "worktree or branch now claimed";
 }
 
-export function legacyWriterRefusal(cwd: string, runner: Runner): string | undefined {
+export function legacyWriterRefusal(cwd: string, runner: Runner, protectedClaim?: ClaimGuard): string | undefined {
   const dir = stateDir(gitAt(cwd, runner));
   if (!dir.ok) return dir.reason;
-  try { return checkState(dir.value); }
+  try { return checkState(dir.value, protectedClaim); }
   catch { return UNSAFE; }
 }
 

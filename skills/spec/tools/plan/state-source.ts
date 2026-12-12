@@ -5,6 +5,7 @@ import { allTasksDone, countTasks, summarizePhaseEntry, type PhaseEntrySummary }
 import type { SpecFolder } from "../core/spec-folders";
 import { diskReader, loadSpecStateFromFiles, type PhaseState, type ReadSpecFile, type SpecState } from "../core/spec-state";
 import type { PhaseMark } from "../graph/nodes";
+import { RECORD_LAYOUT } from "../record/layout";
 import type { RecordView } from "../record/view";
 import { readPhaseDoc, type PhaseDoc, type Task } from "./docs/phase-doc";
 import { readSpecDoc, type SpecDoc } from "./docs/spec-doc";
@@ -43,6 +44,17 @@ export function readJoinedPlan(view: RecordView, name: string): JoinedPlan | und
   });
   const questions = readSpecQuestions(view, name);
   return questions.length > 0 ? { spec, phases, questions } : { spec, phases };
+}
+
+export function completePlan(plan: JoinedPlan, name: string): boolean {
+  const { spec, phases } = plan;
+  return spec.name === name && spec.layout <= RECORD_LAYOUT && spec.phases.length === phases.length
+    && new Set(spec.phases).size === phases.length && phases.every((phase, i) => phase.id === spec.phases[i]);
+}
+
+export function readWritablePlan(view: RecordView, name: string): JoinedPlan | undefined {
+  const plan = readJoinedPlan(view, name);
+  return plan && completePlan(plan, name) ? plan : undefined;
 }
 
 export function joinedSpecState(spec: SpecFolder, read: ReadSpecFile, plan: JoinedPlan): SpecState {

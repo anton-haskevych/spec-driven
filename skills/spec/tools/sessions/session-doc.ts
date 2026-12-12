@@ -38,6 +38,10 @@ export function claudeSessionRef(env: Env): SessionRef | undefined {
   return own.ok ? own.value : undefined;
 }
 
+export function writerIdentityProblem(env: Env | undefined): string | undefined {
+  if (env && (env.CLAUDE_CODE_SESSION_ID || env.CODEX_THREAD_ID) && !claudeSessionRef(env)) return "cannot verify this Claude session";
+}
+
 export function sameHost(first: string, second: string): boolean {
   return first.toLowerCase() === second.toLowerCase();
 }
