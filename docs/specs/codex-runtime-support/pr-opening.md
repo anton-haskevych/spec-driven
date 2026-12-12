@@ -137,7 +137,7 @@ Require the pre-pr gate on the frozen commit. Keep public mixed operation disabl
 
 ### 2.84.0 · [Published status on both hosts](research/phase-2f/2026-12-11-published-status.md)
 
-- [x] Compare the installed status alias and Claude context command against one origin commit with an unsent local edit.
+- [x] Compare the installed status alias and Claude context command on file and joined plans with unsent local edits.
 - [x] Verify that local branch tips, edits, remote refs and pending board changes stay intact.
 - [x] Check stale feature tips, Git replacements, export attributes and redirected fetch destinations in disposable repositories.
 
