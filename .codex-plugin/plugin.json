@@ -1,6 +1,6 @@
 {
   "name": "spec-driven",
-  "version": "2.81.0",
+  "version": "2.82.0",
   "skills": "./skills/",
   "hooks": "./codex-hooks/hooks.json",
   "description": "Spec-driven development toolkit: create, review, and iterate on feature specifications with an expert review panel.",

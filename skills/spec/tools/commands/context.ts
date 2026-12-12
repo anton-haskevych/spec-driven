@@ -7,21 +7,21 @@ import { findSpecs, type SpecFolder } from "../core/spec-folders";
 import { diskReader, firstOpenPhase, loadSpecStateFromFiles } from "../core/spec-state";
 import { planShapeOf } from "../plan/plan-diff";
 import { noticePlanChange, planMemoryFor, type PlanMemory } from "../plan/plan-version";
-import { readPlansAt, type PlanSource } from "../plan/read-plans";
+import { readPlansAt, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { boardLine, treeAheadLine } from "../context/board-lines";
 import { babysitPack } from "../context/babysit-pack";
 import { specLayout } from "../pr/groups";
 import { executePack, resumePack, type PackInput } from "../context/packs";
 import { neighborhoodReport } from "./graph";
-import { loadNodes } from "../graph/nodes";
+import { hasFinishedStatus, loadNodes } from "../graph/nodes";
 import { readySet } from "../ready/ready-set";
 import { loadProjectLessons } from "../lessons/project-ledger";
 import { doctorReport } from "./doctor";
-import { playbooksForSpec } from "../playbook/playbooks";
+import { playbooksForGuide, playbooksForSpec } from "../playbook/playbooks";
 import { describeSettings, loadSettings } from "../playbook/settings";
 import type { ContextRequest } from "../context/request";
 import { specsInPlay } from "../context/infer-spec";
-import { systemRunner, type Runner } from "../core/run";
+import { systemRunner } from "../core/run";
 import { heldByOthers, type HeldRead } from "../claims/live";
 import { specsInFlight } from "../context/held-phases";
 import { defaultClaudeHome } from "../sessions/live";
@@ -34,7 +34,7 @@ import { sessionLine, sessionsOnSpec } from "../sessions/list";
 import { claudeSessionRef } from "../sessions/session-doc";
 import type { SessionRef } from "../runtime/sessions";
 import { recordViewOf } from "../record/read";
-import { pilotSteps, planningPilot, type LocalPilot } from "../runtime/workflow-capabilities";
+import { pilotSteps, planningPilot } from "../runtime/workflow-capabilities";
 import { planningBody } from "../context/planning";
 
 const DOCTOR_LINES = 6;
@@ -47,11 +47,9 @@ const APPLY_TOP_READY =
 
 export type HeldReader = (projectDir: string) => HeldRead | Promise<HeldRead>;
 
-export interface ContextDeps {
-  runner: Runner;
+export interface ContextDeps extends PlanReadDeps {
   readHeld: HeldReader;
   readClaimsHere: ClaimsHereReader;
-  workflow?: LocalPilot;
   observer?: SessionRef;
   env?: Env;
   now?: () => Date;
@@ -133,12 +131,13 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   if ("ok" in held) return `context: ${held.reason}`;
   const relations = neighborhoodReport(nodes, state.spec.name, projectDir, specsInFlight(held, state.spec.name));
   const ready = readySet(state, nodes);
-  const playbooks = playbooksForSpec(projectDir, state.spec, selected?.playbook);
   const settings = settingsLine(projectDir);
-  const stale = nodes.get(state.spec.name)?.meta.stale;
+  const node = nodes.get(state.spec.name);
+  const lifecycle = node?.status ? { status: node.status, stopped: node.status === "paused" || hasFinishedStatus(node) } : undefined;
+  const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, workflow: deps.workflow };
   const body = mode === "execute"
-    ? executeBody(projectDir, { state, doctor, relations, ready, held, playbooks, settings, stale, workflow: deps.workflow, lessons: loadProjectLessons(projectDir) }, selected?.id ?? request.hint)
-    : resumePack({ state, doctor, relations, ready, held, playbooks, settings, stale, workflow: deps.workflow, lessons: [] });
+    ? executeBody(projectDir, { ...common, lessons: loadProjectLessons(projectDir) }, selected?.id ?? request.hint)
+    : resumePack({ ...common, playbooks: playbooksForSpec(projectDir, state.spec, selected?.playbook), lessons: [] });
   if (!deps.workflow) return block(body);
   const guidance = projectGuidance(relative(projectDir, state.spec.dir), (file) => existsSync(join(projectDir, file)));
   const steps = plans.isJoined(name) ? "Joined plan is read-only. Stop before edits." : pilotSteps(deps.workflow);
@@ -182,13 +181,13 @@ function packBlock(spec: string, mode: string, inferredFrom: string | undefined,
   return `${header}\n${note}${body}\n</spec-pack>`;
 }
 
-function executeBody(projectDir: string, input: PackInput, hint: string | undefined): string {
+function executeBody(projectDir: string, input: Omit<PackInput, "playbooks">, hint: string | undefined): string {
   const selected = selectExecutePhase(input, hint);
   if (!selected.ok) return selected.reason;
   const { phase, note } = selected.value;
-  const playbooks = phase.playbook && !input.workflow ? playbooksForSpec(projectDir, input.state.spec, phase.playbook) : input.playbooks;
   const references = loadPackReferences(diskReader(input.state.spec.dir));
-  return executePack({ ...input, playbooks }, phase, note, references);
+  const selection = playbooksForGuide(projectDir, references.instructions.text, phase.playbook);
+  return executePack({ ...input, ...selection }, phase, note, references);
 }
 
 function settingsLine(projectDir: string): string | undefined {

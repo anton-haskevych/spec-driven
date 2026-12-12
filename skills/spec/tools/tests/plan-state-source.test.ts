@@ -104,6 +104,7 @@ describe("joinedSpecState", () => {
     const second = notes.find((note) => note.file === "in-flight/phase-2.md")?.text ?? "";
     expect(second).toContain("half-wired");
     expect(parkOf(notes, "2")?.question).toBe("Why?");
+    expect(notes.find((note) => note.file === "in-flight/phase-2.md")?.record).toMatchObject({ base: "file", parks: true });
   });
 
   test("question documents read as their phase's Needs you entries, after its parks, answers included", () => {
@@ -133,7 +134,7 @@ describe("joinedSpecState", () => {
       { file: "in-flight/pr-A.md", text: "group note\n" },
       { file: "in-flight/phase-1.md", text: "# In-flight — phase 1\n\nPick up here.\n" },
     ]);
-    expect(upgraded[1]?.where).toBe("the board: git show refs/spec-board-remote/record:specs/checkout/phases/1.json (its handoff.note)");
+    expect(upgraded[1]?.record).toEqual({ path: phaseDocPath("checkout", "1"), base: "record" });
     const before = joinedSpecState(SPEC, read(files), { spec: specDoc({ phases: ["1", "2"], layout: 2 }), phases }).inFlight ?? [];
     expect(before.find((note) => note.file === "in-flight/phase-1.md")?.text).toBe("stale file note\n");
   });

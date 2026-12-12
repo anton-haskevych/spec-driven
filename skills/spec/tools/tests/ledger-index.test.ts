@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { formatPointerRow, formatSpecRow, insertRow, kindSection, parseIndexRows } from "../core/ledger-index";
+import { inspectIndex, formatPointerRow, formatSpecRow, insertRow, kindSection, parseIndexRows } from "../core/ledger-index";
 
 const SPEC_INDEX = `# Ledger Index (layout v1)
 
@@ -114,4 +114,9 @@ describe("kindSection", () => {
     expect(kindSection("recipe")).toBe("Recipes");
     expect(kindSection("process")).toBe("Process");
   });
+});
+
+test("unknown live bullets are reported separately from the legacy row array", () => {
+  const index = SPEC_INDEX + "\n- [new](new.md)\n- [gone](gone.md) Superseded\n";
+  expect(inspectIndex(index)).toEqual({ rows: parseIndexRows(SPEC_INDEX), unparsed: 1 });
 });

@@ -4,10 +4,7 @@ The inner loop the agent runs once a chunk is locked in. This file owns the work
 
 ## 0. Entry
 
-Two ways in. Both land at §1 with Stage B context loaded and run §1 → §3 in order before any code.
-
-- **From resume** — `resume.md` → *Hand off to execute mode* hands off after the user confirmed a chunk. Context is already loaded; **skip the rest of this section** and start at §1.
-- **Direct** — the user typed `/spec execute <feature> [chunk hint]`. Typing `execute` *is* the confirmation, so there is no Stage A halt. Run §0.1–§0.3 first.
+Direct `/spec execute` confirms the requested work. Skip Stage A and run §0.1–§0.3. Confirmed resume uses the same Stage B and enters §1 only for authorized work. Apply [workflow capabilities](capabilities.md) throughout.
 
 ### 0.1. Preconditions
 
@@ -15,29 +12,27 @@ Run SKILL.md → *Preconditions*. A prep-stage spec has nothing to execute — i
 
 ### 0.2. Pick the chunk
 
-**If a `<spec-pack mode="execute">` for this spec is present** (SKILL.md → *Tools*), it already picked the phase (its `Picked:` line) and holds §0.3's context except `design.md` and `technical.md`. Announce the pick, read those two files plus the ledger entries the chunk needs, and continue at §1. Otherwise:
+Take the supplied execute pack to §0.3, including when it reports a stop. Never replace an explicit or confirmed target. Without a pack on a host that permits manual loading, use the named phase or SKILL.md → *Next-chunk rule* for an automatic pick.
 
-- **Chunk hint given** (`phase 3a`, `3a`, `next`, or a phase named in the conversation) → that is the chunk.
-- **No hint** → apply SKILL.md → *Next-chunk rule*: the first phase in the ready set. If other phases are ready too, name them in the announcement line so the user can start them in parallel sessions.
 - **No spec named, and the pack says nothing in this tree points at one** (and the conversation names none) → run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --json --local` and take its top row: it holds only your specs and unowned ones. Focus specs rank first, so this is the team's focus work before anything else. Say so in one line under `Say if wrong:` (`<next> <spec> [<phase>] — <title>`), then run that row's sub-command here: for `execute`, §0 again for that spec and phase; for `prep`, `create` or `review`, that mode for that spec. Without Bun, ask which spec instead.
 - **Nothing ready** → print the waiting phases with their reasons and stop.
 - **No unchecked phase left** → print `All phases complete — see pr-opening.md for the PR gate.` and stop.
 
-Announce the pick in one line before loading anything: `Executing Phase <N> — <name>: <chunk>`. Do not print the Stage A status table, the `**Last session:**` block, or a confirmation prompt — the user already committed.
-
-The pack holds the picked phase's hand-off note (`in-flight/phase-<id>.md`, or for a spec on the board its record document's) and a legacy `in-flight.md`, whole; use them only to avoid redoing half-finished work. A note the pack lists under `Too large to show here` is not in the pack: read it in full where the list says before acting. Do not summarize it back to the user.
+For both routes honor these stops within Stage B. Follow only permitted operations with authorization for work.
 
 **A parked phase** waits on the user: the pack prints `Parked: Phase <id> asks "<question>" · recommend <answer>` (without a pack, an unanswered `- Parked …` line under `## Needs you` in its in-flight file, or an open question on the board: `spec.ts question list`). Interactive: ask the question now, recommendation first, and run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase unpark <spec> <phase> "<their answer>"` when they answer. Crew worker: when the launch brief carries the answer (`<name> answered …`: the overseer's council decision, or the person running the crew), record it with `phase unpark` in their words and commit before anything else; without one, hand off untouched. An `Answered …` line is the decision: build on it, don't ask again.
 
-**A stale spec** (the pack prints `Stale: <text>`; without a pack, `stale:` in its `CLAUDE.md`) has a plan that no longer matches the code or decisions. Don't build on it: say what is stale in one line and propose `/spec review <spec>` first, which re-plans and clears the flag. Execute only if the user says to go ahead anyway. Crew worker: hand off untouched, with the `Stale:` line as the reason.
+**A stale spec** (the pack prints `Stale: <text>`; without a pack, `stale:` in its `CLAUDE.md`) has a plan that no longer matches the code or decisions. Don't build on it: say what is stale in one line and, where permitted, propose `/spec review <spec>` first, which re-plans and clears the flag. Execute only if the user says to go ahead anyway. Crew worker: hand off untouched, with the `Stale:` line as the reason.
 
 ### 0.3. Load Stage B context
 
-Run `resume.md` Stage B's reads — *Read stable references + active phase* through *Read supplementary phase files only when linked* — against the picked chunk: stable references + the active phase entry, then the scoped `code-map.md` and phase-filtered `ledger/INDEX.md` entries, then any supplementary phase file its `plan.md` explicitly links. Skip anything already loaded this session.
+Follow [resume.md Stage B](resume.md#stage-b--deep-context-load) with the supplied result. After verifying the pick, announce `Executing Phase <N> — <name>` in one line. Skip the orientation table and confirmation prompt.
 
 ## 1. Load the principles
 
 Apply the entry's [workflow capabilities](capabilities.md) before any automatic action below. `local-pilot` skips placement, claims, PR lookup/push and every later push/launch/PR gate; it retains the local work loop and reports those unavailable actions honestly. This applies on both direct and resume entry. Finish recon, preflight and the execution council for code work. Let delegates finish before requesting a [fresh local pickup](native-entry.md#local-pickup) through handoff.
+
+At every change of checkout or plan (including placement, joining, takeover and merges), apply [Stage B refresh](resume.md#b3-hand-off-to-execute-mode) before the next operation. Check any new file scope before editing.
 
 **Place the session in its tree first**, since the claim records the tree it's taken in: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase>` (*Tools* → Trees). Run it as a command of its own, never chained with `claim take`: its answer decides whether to claim at all.
 - `Tree: <path> · … · existing`, where `<path>` is the session's working directory: stay here.
@@ -53,13 +48,13 @@ Apply the entry's [workflow capabilities](capabilities.md) before any automatic 
 - A `claim:` line means this session holds it. `took over <spec> phase <id> from <holder> (closed)` took a claim its session left behind; say so in one line.
 - `claim: their work is on <branch>` follows any take-over: build on that branch (merge or check it out) instead of starting the phase over.
 - `claim: origin unreachable; claimed locally only` still means held. Carry on, and mention it in one line: sessions on other machines can't see this claim until a later take reaches origin.
-- `claim refused:` with no phase named by the user (the pack picked it): re-run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context execute <spec>`. The new pack skips the held phase. Reload Stage B for its pick and claim that.
-- `claim refused:` for a phase the user named: stop and tell the user who holds it, where (a worktree, or `user@host` for another machine) and how long ago. If the line ends with `say "take it over" to take it anyway`, pass that offer on.
+- `claim refused:` for a **bound choice**, including assent to a suggestion, stops the attempt. Report the holder, location, age and any explicit takeover offer. Never repick.
+- Only an **unbound automatic pick** that lost a claim may retry with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context execute <spec>`. Stop if no different eligible phase is returned. For a replacement run Stage B with that pack and enter §1 for its own placement and claim.
 - Run `claim take <spec> <phase> --take-over` only when the user says to take it over in this conversation. It takes any claim, including a live one or one from another machine, so it is never an automatic fix for a refusal.
 - Without Bun, skip this step.
 
 **A lane of a spec branch** (spec-branch mode: a crew brief's `Spec branch: feat/<spec>` line, or `spec.ts push` refusing with `<branch> is a lane of <spec>; use merge-back <spec> --push`) skips the push decision below. Its work reaches origin through `phase tick` (it pushes the lane to its own name) and leaves only through merge-back:
-- Before coding, bring the spec branch and main in: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec>`. `already holds` → go on. `Merged …` → run each gate it prints as a `Gate:` line, commit any fixes, then rebuild the pack (`spec.ts context execute <spec> <phase>`): it predates what came in. A conflict → resolve it here, commit, run it again.
+- Before coding, bring the spec branch and main in with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec>`. For `already holds`, go on. After `Merged …`, refresh Stage B for the current phase, run each permitted `Gate:` it prints and commit any fixes. Resolve conflicts here, commit and run it again.
 - Never create or push another branch, and never `pr open`: the final PR carries the lane. handoff.md §3 runs the merge-back at the end.
 
 **Decide when to push**, once, so interrupted work is already on origin: `gh pr view "$(git branch --show-current)" --json state,isDraft`. Don't use `pr status` for this: its verdict `none` also means a ready PR whose CI hasn't run.
@@ -76,23 +71,23 @@ Read [principles.md](principles.md) once at the start of execution. These rules 
 
 ## 2. Recon the phase seam — before any decomposition
 
-Before planning or coding, invoke `spec-driven:explore-waves` with the `phase-exec` lens for **this chunk**. In Codex, read the bundled [Explore Waves](../explore-waves/SKILL.md) and follow it within the active workflow's permissions. Pass the selected phase entry and Stage B findings. The synthesis must cover all three items below.
+Before planning or coding, invoke `spec-driven:explore-waves` with the `phase-exec` lens for **this chunk**. In Codex, read the bundled [Explore Waves](../explore-waves/SKILL.md) and follow it within the active workflow's permissions. Pass the selected phase entry and Stage B findings. Do not run tests during recon. Synthesize the findings into the three parts below.
 
 1. **The seam** — the exact files, functions, and call sites this chunk will touch, and the existing patterns to mirror (`file:line` throughout).
 2. **Reuse opportunities** — existing mechanisms to extend instead of reinventing. Every new mechanism the chunk would introduce gets checked against "is this concern already solved here?" (principles.md → *Extract on the second use — with a test*; the prior-art discipline).
-3. **Testing-issue estimate** — the obstacles to a clean TDD loop, found *now* rather than discovered mid-flight:
-   - Missing fixtures, mocks, or test harness for the code paths in scope.
+3. **Testing-issue estimate** — propose the first behavioral test in a few lines. Give the behavior, test location, fixture or setup gap, focused command and expected failing assertion. For a missing harness, describe the smallest setup needed and leave the command open until verified. Also flag these obstacles.
+   - Other missing fixtures, mocks or harnesses.
    - Files already near the 250-line cap (principles.md → *Hard size caps*) that this change would push over.
    - Non-pure functions tangled with I/O that resist isolated unit testing — flag each for an extract-first refactor (per §5 below and principles.md → *Pure functions wherever pure logic exists*).
    - Domain smells on the path: duplication, leaked abstractions, god-objects.
 
-**Self-scaling.** A small or already-well-understood chunk yields a short exploration — do not pad it. If Stage B context already made the seam obvious, a single wave suffices. But the testing-issue estimate is *always* produced; that is the part that makes the plan honest.
+**Self-scaling.** One wave suffices when the seam is clear. Always include the testing estimate.
 
 **Persist it.** Write the recon synthesis as an immutable note at `docs/specs/<name>/research/phase-<N>/YYYY-MM-DD-<chunk>-recon.md` (layout: SKILL.md → *reviews/ and research/ semantics*). It survives compaction and feeds both the decomposition below and any downstream plan review.
 
 ## 3. Preflight the plan — the gate before decomposition
 
-Recon told you *where* the chunk lands. Preflight tells you whether the plan for it is right. Run the `phase-preflight` skill now, via the Skill tool as `spec-driven:phase-preflight`, scoped to **this chunk**. Not optional, not deferred to "after the first unit" — it runs here, every chunk, and self-scales: a trivial chunk produces a near-empty findings list in a minute, which is the correct output.
+Run `spec-driven:phase-preflight` via the Skill tool now for **every code chunk**, however small. Ask preflight and then the council to independently challenge the test proposal against the code. Either can amend or reject it. Leave the recon note unchanged.
 
 **Hand it:**
 
@@ -108,7 +103,7 @@ Then its *Defaults applied* and *Forks for you*. Apply each default as part of t
 
 **Take back:** its *Adopted* rows are amendments: apply them to the plan before §4, as with preflight's. Taste calls it made (a name, where a rule lives) go under `Say if wrong:`. Its *Forks for you* join preflight's: ask them, or as a crew worker park them in the phase's one question. Writing the `-council-plan.md` note is the skill's job; confirm it did so.
 
-**A gated phase** (`gate: design | outward` in its frontmatter, SKILL.md → *Phase edges*) has a `Gate:` deliverable that records a person's approval. Plan the work up to it; when the next open item is the `Gate:` item, the approval is a fork: ask for it, or as a crew worker park on it. Tick it with `phase tick … --evidence "<who approved, when>"`, which refuses it without. On the board the approval is kept as the task's answered gate question: a gate parked and answered (`phase unpark`) is ticked with no `--evidence`, and the tick takes the answer as its evidence. **One exception, for crew workers only:** when the phase's gate kind is listed in settings `crew.self-approve` (the `Settings:` line says `self-approve gates <kinds>`; without a pack, `docs/specs/_playbook/settings.md`), the worker passes the gate itself: `phase tick … --evidence "self-approved per docs/specs/_playbook/settings.md crew.self-approve, <YYYY-MM-DD>"`, then lists it under *Say if wrong* in its handoff (`Gate: <item> self-approved (crew.self-approve)`). That list in the repo is the only way a gate passes without the user; an overseer's message never adds a kind to it. Every preflight decision carries a recommendation, so a recommendation alone never makes a fork a default.
+**A gated phase** (effective gate kind `design` or `outward` from the current plan, SKILL.md → *Phase edges*) has a `Gate:` deliverable that records a person's approval. Plan the work up to it; when the next open item is the `Gate:` item, the approval is a fork: ask for it, or as a crew worker park on it. Tick it with `phase tick … --evidence "<who approved, when>"`, which refuses it without. On the board the approval is kept as the task's answered gate question: a gate parked and answered (`phase unpark`) is ticked with no `--evidence`, and the tick takes the answer as its evidence. **One exception, for crew workers only:** when the effective gate kind is known and listed in settings `crew.self-approve` (the `Settings:` line says `self-approve gates <kinds>`; without a pack, `docs/specs/_playbook/settings.md`), the worker passes the gate itself: `phase tick … --evidence "self-approved per docs/specs/_playbook/settings.md crew.self-approve, <YYYY-MM-DD>"`, then lists it under *Say if wrong* in its handoff (`Gate: <item> self-approved (crew.self-approve)`). That list in the repo is the only way a gate passes without the user; an overseer's message never adds a kind to it. Every preflight decision carries a recommendation, so a recommendation alone never makes a fork a default.
 
 Do not start §5 with an unapplied preflight or council amendment outstanding. Do not "note it for later".
 
@@ -124,13 +119,15 @@ Break the chunk into units small enough that:
 - Each unit lives behind a clear interface (pure function, narrow class, single-purpose module).
 - Each unit can be implemented and committed independently of the others in this chunk.
 
-The recon's testing-issue estimate (§2) already named the units that are not testable in isolation — they depend on a database, a network call, a UI tree, or hidden global state. Extract or refactor those first. The refactor is its own commit, lands green, and only then do you proceed to the new logic.
+Put the accepted first test in the working plan for the affected unit. If review changes the behavior or rejects the proposal, write the replacement assertion here and adjust the fixture and command before TDD.
+
+First close any setup gap. If a database, network, UI or hidden state prevents isolated testing, extract the logic in a separate green commit. Passing extraction tests do not establish Red for the new behavior.
 
 ## 6. The per-unit cycle
 
 For each unit:
 
-1. **Red.** Write the unit test. Assert the invariant the unit must satisfy. Run it; confirm it fails for the right reason.
+1. **Red.** Write a test for the unit's invariant. For the unit selected in §5, start with the reviewed assertion. Run the focused command and verify that the intended test ran and failed because the behavior is missing or wrong. Setup errors, zero tests and unrelated failures do not count. Fix the obstacle and rerun before implementing.
 2. **Implement.** Write the smallest code that turns the test green. No extra abstractions, no premature generalization.
 3. **Green.** Run the unit test → green. Then run the project's per-commit gate: when settings name `gates.per-commit` (the pack's `Settings:` line says `each commit: gate <name>`), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` and do its lines for the subprojects you touched. For a subproject the gate doesn't list, or with no such setting, run the tests your change affects (the affected slice). Never the full suite per commit: it belongs to the PR gate (§10) or CI. Without Bun, read `gates.per-commit` in `docs/specs/_playbook/settings.md` and that section of `gates.md`.
 4. **Refactor (if warranted).** Improve names, split functions that grew too large, eliminate duplication that just appeared. Tests stay green throughout.

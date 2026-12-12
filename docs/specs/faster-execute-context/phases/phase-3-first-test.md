@@ -22,6 +22,6 @@ Trace a changed assertion from the original immutable proposal through the amend
 
 ## Deliverables
 
-- [ ] A code chunk's recon note gives the behavior, test location, fixture or setup gap, focused invocation and expected failing assertion. A missing harness is explicitly identified.
-- [ ] A plan amendment that changes the behavior also changes the proposed test before TDD. Demonstrate that setup errors and zero discovered tests do not count as red.
-- [ ] Verify both recon paths preserve independent review, test-first execution and existing gates. Task phases do not acquire code-test requirements.
+- [x] A code chunk's recon note gives the behavior, test location, fixture or setup gap, focused invocation and expected failing assertion. A missing harness is explicitly identified.
+- [x] A plan amendment that changes the behavior also changes the proposed test before TDD. Demonstrate that setup errors and zero discovered tests do not count as red.
+- [x] Verify both recon paths preserve independent review, test-first execution and existing gates. Task phases do not acquire code-test requirements.

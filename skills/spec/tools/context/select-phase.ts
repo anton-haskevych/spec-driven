@@ -8,21 +8,31 @@ import { normalizePhaseHint } from "./request";
 
 type SelectionInput = Pick<PackInput, "state" | "ready" | "held">;
 
-export function exactPhase(phases: readonly PhaseState[], id: string): PhaseState | undefined {
+function uniquePhase(phases: readonly PhaseState[], id: string): Result<PhaseState> {
   const matches = phases.filter((phase) => samePhase(phase.id, id));
-  return matches.length === 1 && matches[0]?.id === id ? matches[0] : undefined;
+  if (!matches[0]) return { ok: false, reason: `no Phase ${id}` };
+  if (matches.length > 1) return { ok: false, reason: `ambiguous Phase ${id}` };
+  return { ok: true, value: matches[0] };
+}
+
+export function exactPhase(phases: readonly PhaseState[], id: string): PhaseState | undefined {
+  const match = uniquePhase(phases, id);
+  return match.ok && match.value.id === id ? match.value : undefined;
 }
 
 export function selectExecutePhase(input: SelectionInput, hint?: string): Result<{ phase: PhaseState; note: string }> {
   const id = hint ? normalizePhaseHint(hint) : undefined;
-  const hinted = id && id.toLowerCase() !== "next" ? input.state.phases.find((phase) => samePhase(phase.id, id)) : undefined;
+  if (id !== undefined && id.toLowerCase() !== "next") {
+    const match = uniquePhase(input.state.phases, id);
+    if (!match.ok) return { ok: false, reason: `Stop: ${match.reason} in ${input.state.spec.name}. Check the requested phase.` };
+    return { ok: true, value: { phase: match.value, note: `from your hint "${hint}"` } };
+  }
   const unheld = firstUnheld(input.state.spec.name, input.ready.ready, input.held);
-  const phase = hinted ?? unheld.phase;
+  const phase = unheld.phase;
   if (!phase && unheld.skipped.length > 0) return { ok: false, reason: `Every ready phase is in flight in another session: ${unheld.skipped.join(", ")}. Tell the user and stop.` };
   if (!phase) return { ok: false, reason: noPhaseReady(input) };
   const others = input.ready.ready.length - unheld.skipped.length > 1 ? "first ready phase; others are ready too" : "first ready phase";
-  const fallback = unheld.skipped.length > 0 ? `${others}; skipped ${unheld.skipped.join(", ")}` : others;
-  const note = hinted ? `from your hint "${hint}"` : hint ? `hint "${hint}" matched no phase; ${fallback}` : fallback;
+  const note = unheld.skipped.length > 0 ? `${others}; skipped ${unheld.skipped.join(", ")}` : others;
   return { ok: true, value: { phase, note } };
 }
 

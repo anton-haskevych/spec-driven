@@ -5,18 +5,19 @@ import type { PhaseState, SpecState } from "../core/spec-state";
 import type { ReadySet } from "../ready/ready-set";
 import { renderReadySet } from "../ready/render";
 import type { Playbook } from "../playbook/playbooks";
-import { renderPlaybooks } from "../playbook/render";
+import { renderExecutePlaybooks, renderOrientationPlaybooks } from "../playbook/render";
 import type { Lesson } from "../lessons/project-ledger";
 import { lessonsForFiles, pointToLesson } from "../lessons/recall";
-import { codeMapForPhase } from "./code-map";
-import { parseLedgerIndex, rowsForPhase } from "./ledger-scope";
+import { codeMapBlock } from "./code-map";
+import { ledgerBlock } from "./ledger-block";
 import { renderStatusTable } from "./status-table";
-import { clip, kilobytes } from "./text";
+import { fileBlock, kilobytes, splitAtBudget } from "./text";
 import type { HeldPhases } from "../claims/live";
 import { exactPhase } from "./select-phase";
 import { firstUnheld } from "./held-phases";
-import type { PackReferences } from "./references";
+import { locationOf, type PackReferences } from "./references";
 import { pilotAllows, type LocalPilot } from "../runtime/workflow-capabilities";
+import { phaseBlock } from "./phase-block";
 import { inFlightBlock } from "./in-flight";
 
 export interface PackInput {
@@ -27,32 +28,43 @@ export interface PackInput {
   ready: ReadySet;
   held: HeldPhases;
   playbooks: readonly Playbook[];
+  unresolvedMatches?: boolean;
   settings?: string;
+  lifecycle?: { status: string; stopped: boolean };
   stale?: string;
   workflow?: LocalPilot;
 }
 
-const PHASE_ENTRY_LIMIT = 8000;
 const SMALL_FILE_LIMIT = 3000;
-const LEDGER_LIMIT = 6000;
 const PROJECT_LESSONS_LIMIT = 3000;
-const PLAYBOOKS_LIMIT = 3000;
+const DELIVERY_CHECK = "Check for the closing spec-pack tag and host truncation warnings. If cut, recover the full result before trusting coverage.";
 const PATH_LIKE = /^[\w@.{}-]+(\/[\w@.{}*-]+)+$/;
 const TASK_PHASE_NOTE = "Task phase (code: false): follow execute.md → Task phases. No recon, preflight or TDD; tick each item with its evidence.";
 
-function nextChunk({ state, ready, held, workflow }: PackInput): string {
+function phaseStatus(phase: PhaseState, ready: ReadySet) {
+  if (phase.done) return "complete";
+  return ready.ready.some((candidate) => candidate.id === phase.id) ? "ready" : "waiting";
+}
+
+function lifecycleLine({ lifecycle }: PackInput): string[] {
+  if (!lifecycle) return [];
+  return [lifecycle.stopped ? `Stop execution: spec is ${lifecycle.status}. Inspection only.` : `Effective spec status: ${lifecycle.status}`];
+}
+
+function nextChunk({ state, ready, held, workflow, lifecycle }: PackInput): string {
   if (workflow) {
     const phase = workflow.phase && exactPhase(state.phases, workflow.phase);
     if (!phase) return "Requested phase unavailable. Stop and check the target.";
-    const waiting = ready.waiting.some((row) => row.phase.id === phase.id);
-    const status = phase.done ? "complete" : waiting ? "waiting" : "ready";
-    const heading = workflow.mode === "resume" && status === "ready" ? "Next chunk" : "Requested phase";
-    const items = status === "ready" ? phase.summary?.nextRun ?? [] : [];
+    const status = phaseStatus(phase, ready);
+    const available = status === "ready" && !lifecycle?.stopped;
+    const heading = workflow.mode === "resume" && available ? "Next chunk" : "Requested phase";
+    const items = available ? phase.summary?.nextRun ?? [] : [];
     return [
       `### ${heading}: Phase ${phase.id} — ${phase.name} (${status})`,
       ...parkLine(state, phase.id, workflow), ...items.map((item) => `- ${item}`),
     ].join("\n");
   }
+  if (lifecycle?.stopped) return "";
   const { phase: next, skipped } = firstUnheld(state.spec.name, ready.ready, held);
   const skippedLine = skipped.length > 0 ? `\nSkipped: ${skipped.join(", ")}` : "";
   return next
@@ -63,14 +75,15 @@ function nextChunk({ state, ready, held, workflow }: PackInput): string {
 export function resumePack(input: PackInput): string {
   const { state, doctor, relations, ready, playbooks, settings, stale, workflow } = input;
   return [
-    "Covers the Stage A reads (progress.md, phase entries, in-flight notes). Do not re-read those files, except an in-flight note listed by path instead of shown.",
+    `Stage A orientation. ${DELIVERY_CHECK} Recover any omitted required handoffs in full before acting.`,
     ...staleLine(stale, workflow),
     ...optionalLine(settings),
+    ...lifecycleLine(input),
     `### Status table\n${renderStatusTable(state)}`,
     `### Ready set\n${renderReadySet(ready)}`,
     inFlightBlock(state.spec.dir, state.inFlight ?? []),
-    nextChunk(input),
-    ...playbooksBlock(playbooks),
+    ...optionalLine(nextChunk(input)),
+    ...renderOrientationPlaybooks(playbooks),
     `### Related specs\n${relations}`,
     `### Doctor\n${doctor}`,
   ].join("\n\n");
@@ -80,20 +93,23 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
   const { state, doctor, lessons, relations } = input;
   const notes = state.inFlight ?? [];
   const own = notesForPhase(notes, phase.id, phase.edges.pr);
+  const status = phaseStatus(phase, input.ready);
   return [
-    "Covers execute §0.2–§0.3: the picked phase, its ledger rows, its code-map rows, CLAUDE.md and its in-flight notes. Do not re-read those files, except an in-flight note listed by path instead of shown.",
+    `${DELIVERY_CHECK} Resolve required gaps before acting.`,
+    ...lifecycleLine(input),
     `Picked: Phase ${phase.id} — ${phase.name} (${pickNote})`,
+    ...optionalLine(status === "ready" ? undefined : `Stop execution: Phase ${phase.id} is ${status}. Inspection only.`),
     ...parkLine(state, phase.id, input.workflow),
     ...staleLine(input.stale, input.workflow),
     ...optionalLine(input.settings),
     ...(phase.code ? [] : [TASK_PHASE_NOTE]),
     `### Ready set\n${renderReadySet(input.ready)}`,
-    `### Phase entry (${phase.pointer})\n${clip(phase.entry ?? "(missing)", PHASE_ENTRY_LIMIT, phase.pointer)}`,
+    phaseBlock(phase),
     ledgerBlock(references.ledgerIndex, phase.id),
-    codeMapBlock(references.codeMap, phase.entry ?? ""),
-    projectLessonsBlock(lessons, phase.entry ?? "", input.workflow),
-    `### CLAUDE.md\n${clip(references.instructions ?? "(missing)", SMALL_FILE_LIMIT, "CLAUDE.md")}`,
-    ...playbooksBlock(input.playbooks),
+    codeMapBlock(references.codeMap, phase.entry),
+    projectLessonsBlock(lessons, phase.entry, input.workflow),
+    `### CLAUDE.md\n${fileBlock(references.instructions.text, SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
+    renderExecutePlaybooks(input.playbooks, phase.playbook, input.unresolvedMatches),
     stableReferencesBlock(references.stable),
     `### Related specs\n${relations}`,
     inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note))),
@@ -109,6 +125,9 @@ function nextChunkAbsent(ready: ReadySet, skipped: readonly string[]): string {
 function parkLine(state: SpecState, phaseId: string, workflow?: LocalPilot): string[] {
   const park = lastPark(state.inFlight ?? [], phaseId);
   if (!park) return [];
+  if (park.question.length + (park.recommend?.length ?? 0) + (park.answer?.text.length ?? 0) > 500) {
+    return [`${park.answer ? "Answered" : "Parked"}: Phase ${phaseId} — stop and read the full in-flight question and any answer.`];
+  }
   if (park.answer) return [`Answered ${park.answer.at}: "${park.answer.text}" (Phase ${phaseId} asked "${park.question}"). Build on it.`];
   const advice = park.recommend ? ` · recommend ${park.recommend}` : "";
   return [`Parked: Phase ${phaseId} asks "${park.question}"${advice}. Unanswered: ${workflow ? "stop and ask the user." : "ask the user; a crew worker hands off."}`];
@@ -123,58 +142,24 @@ function optionalLine(line: string | undefined): string[] {
   return line ? [line] : [];
 }
 
-function playbooksBlock(playbooks: readonly Playbook[]): string[] {
-  return playbooks.length > 0 ? [clip(renderPlaybooks(playbooks), PLAYBOOKS_LIMIT, "docs/specs/_playbook/")] : [];
-}
-
-function ledgerBlock(index: string | undefined, phaseId: string): string {
-  if (index === undefined) return "### Ledger\n(no ledger/INDEX.md)";
-  const { rows, unparsed } = parseLedgerIndex(index);
-  const matching = rowsForPhase(rows, phaseId);
-  const shown = withinBudget(matching.map((row) => row.line), LEDGER_LIMIT);
-  const hiddenNote = shown.length < matching.length
-    ? `\n${matching.length - shown.length} more [general] rows apply; scan ledger/INDEX.md if this phase touches their topic.`
-    : "";
-  const unparsedNote = unparsed > 0 ? `\n${unparsed} rows use another format; scan ledger/INDEX.md for them.` : "";
-  const body = shown.length > 0 ? shown.join("\n") : "(no rows apply)";
-  const heading = `### Ledger rows for phase ${phaseId} (${matching.length} of ${rows.length} apply; load-bearing and phase rows first)`;
-  return `${heading}\nOpen only the entries this chunk needs.\n${body}${hiddenNote}${unparsedNote}`;
-}
-
-function withinBudget(lines: readonly string[], budget: number): string[] {
-  const kept: string[] = [];
-  let used = 0;
-  for (const line of lines) {
-    if (used + line.length > budget) break;
-    kept.push(line);
-    used += line.length + 1;
-  }
-  return kept;
-}
-
-function codeMapBlock(codeMap: string | undefined, phaseEntry: string): string {
-  if (codeMap === undefined) return "### Code map\n(no code-map.md)";
-  const slice = codeMapForPhase(codeMap, phaseEntry);
-  const label = slice.filtered ? "rows this phase names" : "no rows matched this phase; full table";
-  return `### Code map (${label})\n${clip(slice.rows.join("\n") || "(empty)", SMALL_FILE_LIMIT, "code-map.md")}`;
-}
-
 function stableReferencesBlock(references: PackReferences["stable"]): string {
-  const present = references.map(({ name, text }) => `- ${name} (${kilobytes(text)})`);
-  return `### Read now (not inlined)\n${present.length > 0 ? present.join("\n") : "(none)"}`;
+  const lines = references.map((ref) => ref.text === undefined
+    ? `- Missing — ${locationOf(ref)}. Stop until available.`
+    : `- Linked — ${ref.name} (${kilobytes(ref.text)})`);
+  return ["### Read now (not inlined)", ...lines].join("\n");
 }
 
-function projectLessonsBlock(lessons: readonly Lesson[], phaseEntry: string, workflow?: LocalPilot): string {
-  const paths = outlineMarkdown(phaseEntry).codeSpans.map((span) => span.code).filter((code) => PATH_LIKE.test(code));
+function projectLessonsBlock(lessons: readonly Lesson[], phaseEntry: string | undefined, workflow?: LocalPilot): string {
+  const paths = outlineMarkdown(phaseEntry ?? "").codeSpans.map((span) => span.code).filter((code) => PATH_LIKE.test(code));
   const matching = lessonsForFiles(lessons, paths);
-  if (matching.length === 0) return "### Project lessons for this phase's files (docs/specs/_ledger)\n(none match the files this phase names)";
-  const shown = withinBudget(matching.map(pointToLesson), PROJECT_LESSONS_LIMIT);
+  const { shown } = splitAtBudget(matching.map(pointToLesson), PROJECT_LESSONS_LIMIT, String);
   const recall = workflow
     ? "run `lessons recall <file…>` through the verified entry before edits, including when native feedback is unavailable"
     : "the edit hook shows its rule before you change a matching file";
   const hiddenNote = shown.length < matching.length
     ? `\n${matching.length - shown.length} more lessons match; ${workflow ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`
     : "";
+  const coverage = phaseEntry === undefined || shown.length < matching.length ? "Partial" : "Complete";
   const heading = `### Project lessons for this phase's files (${matching.length} match, most-seen first)`;
-  return `${heading}\nEach is docs/specs/_ledger/<file>; ${recall}.\n${shown.join("\n")}${hiddenNote}`;
+  return `${heading}\n${coverage} pointer list. Linked lessons in docs/specs/_ledger/<file> — ${recall}.\n${shown.join("\n")}${hiddenNote}`;
 }

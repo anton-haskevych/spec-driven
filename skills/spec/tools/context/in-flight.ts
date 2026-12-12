@@ -7,12 +7,25 @@ const INLINE_LIMIT = 8000;
 export function inFlightBlock(specDir: string, own: readonly InFlightNote[], others: readonly InFlightNote[] = []): string {
   const { whole, tooLarge } = fitWhole(own.filter(hasText));
   const elsewhere = others.filter(hasText);
-  const paths = (notes: readonly InFlightNote[]) => notes.map((note) => `- ${note.where ?? join(specDir, note.file)}`);
+  const status = tooLarge.length ? (whole.length ? "Partial" : "Linked") : "Complete";
+  const paths = (notes: readonly InFlightNote[]) => notes.map((note) => `- ${recovery(specDir, note)}`);
   return [
-    `### In-flight (raw)\n${whole.length > 0 ? whole.map((note) => `#### ${note.file}\n${note.text.trim()}`).join("\n\n") : "(none)"}`,
-    ...(tooLarge.length > 0 ? [["Too large to show here. Read each in full before acting:", ...paths(tooLarge)].join("\n")] : []),
-    ...(elsewhere.length > 0 ? [["Other phases' pending notes, not this chunk's. Read one only when the work touches that phase:", ...paths(elsewhere)].join("\n")] : []),
-  ].join("\n\n");
+    `### In-flight (raw) — ${status}`,
+    whole.map((note) => `#### ${note.file}\n${note.text.trim()}`).join("\n\n") || (tooLarge.length ? "" : "(none)"),
+    ...(tooLarge.length ? ["\nToo large to show here. Read each in full before acting:", ...paths(tooLarge)] : []),
+    ...(elsewhere.length ? ["\nOther phases' pending notes, not this chunk's. Read one only when the work touches that phase:", ...paths(elsewhere)] : []),
+  ].filter(Boolean).join("\n");
+}
+
+function recovery(specDir: string, { file, record }: InFlightNote): string {
+  if (!record) return join(specDir, file);
+  const parts = [
+    record.base === "file" && join(specDir, file),
+    record.base === "record" && "handoff",
+    record.parks && "parks",
+    record.questions && "questions and answers",
+  ].filter(Boolean);
+  return `Missing effective content for ${record.path} ${parts.join(" + ")} including queued edits. Stop until recovered.`;
 }
 
 function fitWhole(notes: readonly InFlightNote[]): { whole: InFlightNote[]; tooLarge: InFlightNote[] } {
