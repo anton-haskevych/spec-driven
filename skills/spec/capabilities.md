@@ -8,6 +8,8 @@ In a normal Git checkout Codex can inspect named status, named context, list and
 
 ## Local writer recovery
 
+[Local board summary](native-entry.md#read-the-local-board) is available through the exact canonical Codex request `page summary`. The last local snapshot shows up to five open questions, unfinished cards and joined plans per section. It can be read offline when origin is configured. Queued edits are counted separately. Live publication, session activity and claims are unverified.
+
 [Local queue status](native-entry.md#inspect-unsent-board-changes) is available through the exact canonical Codex request `record status`. It checks local evidence only. An absent or unreadable queue cannot establish current publication. Shared Codex sends and queue removal remain disabled.
 
 [Recovery](native-entry.md#recover-an-existing-writer-record) is a separate, explicitly confirmed local operation on a previously paired checkout. It cannot activate a fresh project, claim a phase, publish work, change hook trust or grant permission to execute a spec.
