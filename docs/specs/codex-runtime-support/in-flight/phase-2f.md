@@ -22,3 +22,7 @@ See [installed handoffs](../research/phase-2f/2026-12-11-installed-handoffs.md).
 ## Guarded file cycle
 
 The [later file trial](../research/phase-2d/2026-12-11-installed-ownership.md) exercised explicit selectors, phase context, separate native confirmation, a temporary sync claim and guarded note edits on both hosts. Check the cross-command receipt and interruption cases in a fresh package.
+
+## Published status
+
+Both installed hosts [reported the same published phase table](../research/phase-2f/2026-12-11-published-status.md) with local edits excluded. Verify the joined plan and recovery after a failed send in the two-way installed handoff. Keep shared Codex edits off.
