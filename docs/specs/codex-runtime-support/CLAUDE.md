@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-11T20:06:09-08:00
+updated: 2026-12-11T20:27:27-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -20,7 +20,9 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
-Start with [2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md). Detached cleanup now reserves before launch. The new claim and workspace operations remain disconnected from both public entries.
+Read [2.79.0](research/phase-6/2026-12-11-release-2.79.0.md) for current cleanup, page, close and review checks. Eight of eighteen phases are complete. Keep mixed activation off.
+
+See [2.78.0](research/phase-2d/2026-12-11-release-2.78.0.md). Detached cleanup now reserves before launch. The new claim and workspace operations remain disconnected from both public entries.
 
 [2.77.0](research/phase-2d/2026-12-11-release-2.77.0.md) protects parked processes during cleanup. Read the [cutover review](research/phase-2d/2026-12-11-cutover-review.md) before any change to writer activation.
 

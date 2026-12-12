@@ -87,6 +87,15 @@ This protective release leaves the full group N scenario open.
 
 This release covers protective changes and disconnected tests. Group N still requires installed host competition and native enforcement before activation.
 
+### 2.79.0 · [Cleanup, page and handoff checks](research/phase-6/2026-12-11-release-2.79.0.md)
+
+- [x] gate: pre-pr
+- [x] Verify frozen install, versions, assets, graph and spec.
+- [x] Test cleanup, stale answers, interrupted publication, queued work and declared review evidence.
+- [x] Compare both installed packages and exercise the Claude close check and disabled Codex entry.
+
+All outstanding group scenarios remain open.
+
 ### Later groups
 
 Repeat all four checks above for each new candidate.

@@ -37,6 +37,16 @@ The branch `feat/codex-runtime-support-pr-b` at `ed3cf55` diverged from `dd063e0
 | 3b–3c | `T/launch/background.ts`, `T/sessions/{agents,transcript}.ts`, `T/crew/{deps,run-state,roster,close-out-run}.ts`, `T/commands/crew/` | Own one worker before connecting crew and PR automation |
 | 6 | `T/tests/`, `.github/workflows/plugin-metadata.yml`, `scripts/version.py` | Enforce inventory, packaging, imports and installed evidence |
 
+## Protections in 2.79.0
+
+| Phase | Files | Scope |
+|---|---|---|
+| 2d | `T/page/{process,serve,server}.ts`, `T/commands/page.ts` | Verify the detached server generation before answering |
+| 2d | `T/trees/{uncommitted,prune,prune-render,managed-effects}.ts` | Check for index flags that hide tracked changes |
+| 2f | `T/close/{board,gather,verdict}.ts`, `T/commands/close-check.ts`, `T/trees/lane-facts.ts` | Verify remote refs and pending changes before a close verdict |
+| 4b | `T/runtime/codex/{review-commit,review-evidence,personas}.ts`, `skills/spec/native-review.md` | Check declared results and fork dispositions for isolated review tests |
+| 6 | `README.md` | Current limits and recovery after a native update |
+
 ## Coordination checks in 2.78.0
 
 | Phase | Files | Scope |
