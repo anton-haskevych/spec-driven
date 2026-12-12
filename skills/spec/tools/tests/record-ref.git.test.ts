@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import type { FileChange } from "../core/land-on-ref";
 import { serializeDoc } from "../record/document";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
-import { gitRecordReadPort } from "../record/read";
-import { gitRecordPort, type RecordPort } from "../record/ref";
+import { gitRecordReadPort, readRecord } from "../record/read";
+import { fetchRecordTip, gitRecordPort, type RecordPort } from "../record/ref";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { landed, recordPortContract } from "./record-port-contract";
 import { recordReadPortContract } from "./record-read-port-contract";
@@ -49,7 +49,7 @@ const gitIn = (dir: string, ...args: string[]) => isolatedRunner.run(["git", ...
 function resetRecord(): void {
   gitIn(repo.root, "--git-dir", repo.origin, "update-ref", "-d", RECORD_REF);
   for (const copy of [repo, desktop]) {
-    gitIn(copy.dir, "update-ref", "-d", RECORD_TRACKING_REF);
+    gitIn(copy.dir, "update-ref", "--no-deref", "-d", RECORD_TRACKING_REF);
     gitIn(copy.dir, "remote", "set-url", "origin", repo.origin);
     gitIn(copy.dir, "config", "--unset-all", "fetch.negotiationAlgorithm");
   }
@@ -93,6 +93,64 @@ describe("gitRecordPort adapter", () => {
   const path = "specs/alpha/list.json";
   const published = serializeDoc({ title: "published" });
   const local = serializeDoc({ title: "local" });
+
+  test.each([false, true])("a symbolic board ref cannot redirect a refresh or supply cached data (published: %p)", (exists) => {
+    resetRecord();
+    if (exists) landElsewhere([{ path, text: published }]);
+    const branch = "refs/heads/preserve";
+    const head = repo.git("rev-parse", "HEAD");
+    repo.git("update-ref", branch, head);
+    repo.git("symbolic-ref", RECORD_TRACKING_REF, branch);
+    const read = readAt(repo.dir);
+    expect(read.fetchTip().kind).toBe("failed");
+    expect(read.trackingTip()).toBeUndefined();
+    expect(readRecord(read, { fetch: true, now: new Date() })).toMatchObject({ kind: "none", problem: expect.any(String) });
+    expect(repo.git("rev-parse", "--verify", branch)).toBe(head);
+    expect(repo.git("symbolic-ref", RECORD_TRACKING_REF)).toBe(branch);
+  });
+
+  test("configured refmaps, pruning and FETCH_HEAD cannot redirect the object fetch", () => {
+    resetRecord();
+    const sha = landElsewhere([{ path, text: published }]);
+    const branch = "refs/heads/untouched";
+    const head = repo.git("rev-parse", "HEAD");
+    const fetchHead = join(repo.dir, ".git", "FETCH_HEAD");
+    writeFileSync(fetchHead, "previous fetch\n");
+    repo.git("update-ref", branch, head);
+    repo.git("update-ref", "refs/remotes/origin/kept", head);
+    const mapping = "+" + RECORD_REF + ":" + branch;
+    repo.git("config", "--add", "remote.origin.fetch", mapping);
+    repo.git("config", "fetch.prune", "true");
+    try {
+      expect(readAt(repo.dir).fetchTip()).toEqual({ kind: "at", sha });
+      expect(repo.git("rev-parse", RECORD_TRACKING_REF)).toBe(sha);
+      expect(repo.git("rev-parse", branch)).toBe(head);
+      expect(repo.git("rev-parse", "refs/remotes/origin/kept")).toBe(head);
+      expect(readFileSync(fetchHead, "utf8")).toBe("previous fetch\n");
+    } finally {
+      repo.git("config", "--unset", "fetch.prune");
+      repo.git("config", "--fixed-value", "--unset", "remote.origin.fetch", mapping);
+    }
+  });
+
+  test.each(["redirect", "local change", "origin change"])("no stale update after a mid-fetch %s", (change) => {
+    resetRecord();
+    const sha = landElsewhere([{ path, text: published }]);
+    const head = repo.git("rev-parse", "HEAD");
+    const git = gitAt(repo.dir, { run(argv, opts) {
+      const result = isolatedRunner.run(argv, opts);
+      if (argv[1] === "fetch") {
+        if (change === "redirect") repo.git("symbolic-ref", RECORD_TRACKING_REF, "refs/heads/main");
+        if (change === "local change") repo.git("update-ref", RECORD_TRACKING_REF, head);
+        if (change === "origin change") landElsewhere([{ path, text: local }]);
+      }
+      return result;
+    } });
+    expect(fetchRecordTip(git).kind).toBe(change === "local change" ? "busy" : "failed");
+    expect(repo.git("rev-parse", "HEAD")).toBe(head);
+    expect(readAt(repo.dir).trackingTip()).toBe(change === "local change" ? head : undefined);
+    if (change === "origin change") expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF)).not.toBe(sha);
+  });
 
   function replacement() {
     resetRecord();

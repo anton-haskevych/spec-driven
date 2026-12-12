@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node
 import { dirname } from "node:path";
 import { gitCommonDir, stateDirIn, type Git } from "../core/git";
 import type { TipRead } from "../core/land-on-ref";
-import { META_PATH, RECORD_LAYOUT, RECORD_TRACKING_REF } from "./layout";
-import { fetchRecordTip, gitRecordPort, type RecordPort } from "./ref";
+import { META_PATH, RECORD_LAYOUT } from "./layout";
+import { directRecordTip, fetchRecordTip, gitRecordPort, type RecordPort } from "./ref";
 import { readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
 export interface RecordReadPort extends Pick<RecordPort, "blobIdsByPath" | "readBlobs"> {
@@ -74,8 +74,8 @@ export function recordReadPortOn(git: Git, port: RecordPort, fetchTimeoutMs?: nu
     blobIdsByPath: port.blobIdsByPath,
     readBlobs: port.readBlobs,
     trackingTip() {
-      const tip = git.out(["rev-parse", "--verify", "-q", RECORD_TRACKING_REF]);
-      return tip.ok && tip.value ? tip.value : undefined;
+      const tip = directRecordTip(git);
+      return tip?.kind === "at" ? tip.sha : undefined;
     },
     lastFetched: () => {
       const path = stampPath();
