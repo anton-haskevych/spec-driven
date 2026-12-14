@@ -1,3 +1,4 @@
+import { checkQuestion } from "./pickup-question";
 import { expect } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -50,7 +51,7 @@ export function receiverTurns(host: Pick<Receiver, "root" | "turns" | "note">, p
   function reply(preview: Record<string, unknown>, text: string) {
     const active = turns.at(-1)!;
     if (typeof preview.finalAnswer !== "string") throw Error("missing approval question");
-    expect(preview.finalAnswer).toContain(text);
+    checkQuestion(preview.finalAnswer, text, phase);
     if (preview.kind === "orientation") {
       expect(preview.commentary).toContain(note.trim());
       active.items.push({ type: "agentMessage", phase: "commentary", id: "pack-" + active.id, text: preview.commentary });

@@ -83,7 +83,7 @@ export function cleanupFixture(tree: Tree, mode: Mode, real?: Parameters<typeof 
   };
   async function approve() {
     const result = await cleanupPass(seed, "question", mode, host);
-    if (!result.ok || result.value.kind !== "question") throw Error("missing cleanup question");
+    if (!result.ok || result.value.kind !== "question") throw Error(result.ok ? "missing cleanup question" : result.reason);
     state.question = result.value.question;
     state.answer = "Yes, run one " + mode + " cleanup fixture";
     controller.selectionId = "cleanup approval";

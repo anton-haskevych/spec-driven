@@ -1,3 +1,4 @@
+import { checkQuestion } from "./pickup-question";
 import { expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -106,7 +107,7 @@ echo '${JSON.stringify(listing)}'
       turns.push({ id, status: "inProgress", items: [{ id: "request-" + id, type: "userMessage", content: [{ type: "text", text }, ...selected] }] });
     }
     function reply(question: string, text: string) {
-      expect(question).toContain(text);
+      checkQuestion(question, text, "2");
       turns.at(-1)!.items.push({ id: "q-" + turns.length, type: "agentMessage", phase: "final_answer", text: question });
       turn(text);
     }

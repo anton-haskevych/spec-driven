@@ -112,6 +112,7 @@ let brief: unknown;
 let loseTurn: boolean;
 let firstStatus: string;
 
+const firstMessage = () => ({ id: "first-message", type: "userMessage", content: brief });
 const request: ProbeRpc["request"] = async (method, params) => {
   calls.push(method);
   const cwd = outgoing.cwd;
@@ -125,9 +126,14 @@ const request: ProbeRpc["request"] = async (method, params) => {
       brief = params.input;
       if (loseTurn) return { ok: false, reason: "lost" };
       return { ok: true, value: { turn: { id: "first", status: "inProgress" } } };
-    case "thread/read": return { ok: true, value: threads[String(params.threadId)] };
+    case "thread/read":
+      if (params.includeTurns && loseTurn && params.threadId === "next") return { ok: true, value: { thread: {
+        ...threads.next!.thread, status: { type: "active", activeFlags: [] },
+        turns: [{ id: "first", status: firstStatus, items: [firstMessage()] }],
+      } } };
+      return { ok: true, value: threads[String(params.threadId)] };
     case "thread/turns/list": return { ok: true, value: { data: [{ id: "first", status: firstStatus }], nextCursor: null } };
-    case "thread/items/list": return { ok: true, value: { data: [{ turnId: "first", item: { type: "userMessage", content: brief } }] } };
+    case "thread/items/list": return { ok: true, value: { data: [{ turnId: "first", item: firstMessage() }] } };
     default: throw Error("unexpected RPC: " + method);
   }
 };

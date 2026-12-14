@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { existsSync, readdirSync, renameSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { ideaPaths } from "../runtime/codex/planning-entry-local";
 import type { TestRepo, WorkingCopy } from "./git-repo";
@@ -13,8 +13,8 @@ export async function installedAuthorPreview(repo: TestRepo, pilot: WorkingCopy)
   const { cwd, original, home, root, revision, installer, catalog, runScript } = pkg;
   const entry = join(import.meta.dir, "installed-author-local.ts");
   const args = [home, root, installer, join(home, "i.sock"), revision];
-  const snapshot = () => [head(), repo.git("rev-parse", "HEAD"), refs(), ...[cwd, original].map(path =>
-    readdirSync(join(path, ".git")).sort())];
+  const snapshot = () => ({ head: head(), originalHead: repo.git("rev-parse", "HEAD"), refs: refs(),
+    pilot: readdirSync(join(cwd, ".git")).sort(), original: readdirSync(join(original, ".git")).sort() });
   const before = snapshot();
   const run = (mode: string, env?: Record<string, string>) => runScript(entry, [...args, mode], {}, env);
   async function select(mode: "idea" | "prep") {
@@ -73,7 +73,13 @@ export async function installedAuthorPreview(repo: TestRepo, pilot: WorkingCopy)
     expect(preview.out).toContain("Stop at the preview");
     expect(preview.out).not.toContain("Approve create");
     expect(existsSync(join(cwd, dir, "progress.md"))).toBeFalse();
-    expect(snapshot()).toEqual(before);
+    const after = snapshot();
+    const receipts = readdirSync(join(cwd, ".git")).filter(name => /^spec-driven-proposal-[a-f0-9]{64}$/.test(name));
+    expect(receipts).toHaveLength(2);
+    const saved = receipts.map(file => JSON.parse(readFileSync(join(cwd, ".git", file), "utf8")));
+    expect(saved).toContainEqual(expect.objectContaining({ step: "research", question: prep.out.trimEnd(), binding: expect.stringMatching(/^[a-f0-9]{64}$/) }));
+    expect(saved).toContainEqual(expect.objectContaining({ step: "create", question: expect.stringContaining("Plan for " + slug), binding: expect.stringMatching(/^[a-f0-9]{64}$/) }));
+    expect(after).toEqual({ ...before, pilot: [...before.pilot, ...receipts].sort() });
     for (const copy of [repo, pilot]) expect(copy.git("status", "--porcelain")).toBe("");
     expect(sessions.methods).toEqual(new Set(["thread/loaded/list", "thread/read", "thread/turns/list", "thread/items/list"]));
     expect(catalog.methods).toEqual(new Set(["plugin/installed", "skills/list"]));

@@ -96,7 +96,7 @@ export async function installedClaudeAnswers(repo: TestRepo, host: Pilot, port: 
   expect(first.question).toContain("Which color?");
   expect(first.question).toContain("Green");
   await call("2", "confirm", true);
-  writeFileSync(grant, JSON.stringify({ ...first.approval, reply: { type: "user", message: { role: "user", content: "Blue" } } }));
+  writeFileSync(grant, JSON.stringify({ ...first.approval, reply: { ...first.approval.reply, session_id: crypto.randomUUID() } }));
   await call("2", "confirm", true);
   writeFileSync(grant, JSON.stringify(first.approval));
   writeFileSync(sessionPath, JSON.stringify({ ...live, sessionId: crypto.randomUUID() }));

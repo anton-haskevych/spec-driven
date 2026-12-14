@@ -13,11 +13,13 @@ import type { Tree } from "./tree";
 type Host = Parameters<typeof receiptPass>[2];
 
 export function receiptFixture(tree: Tree, real?: { seed: CrewSeed; runner: Host["runner"]; check: Host["check"] }) {
-  const repo = real && { common: join(real.seed.cwd, ".git"), projectDir: real.seed.cwd, runner: real.runner };
+  // The reusable scheduler fixture enrolls its root. Never enroll the unregistered delivery seed.
+  const repo = real && { common: realpathSync(tree.root), projectDir: real.seed.cwd, runner: real.runner };
   const f = workerPassFixture(tree, repo, undefined, real?.seed.request.choices[0]!.assignment ?? {
     path: realpathSync(tree.root), head: "c".repeat(40), base: { url: "/origin", branch: "main", head: "b".repeat(40) },
   });
   const { controller, state } = f;
+  if (real) controller.common = join(real.seed.cwd, ".git");
   const { common, cwd, installation } = controller;
   const seed = real?.seed ?? { root: tree.root, cwd, request: f.request, generation: crypto.randomUUID(),
     plan: "b".repeat(40), markerInstance: ["fixture"] };
@@ -68,7 +70,7 @@ export function receiptFixture(tree: Tree, real?: { seed: CrewSeed; runner: Host
   const reply = () => receiptPass(seed, "reply", host);
   async function approve() {
     const result = await ask();
-    if (!result.ok || result.value.kind !== "question") throw Error("missing question");
+    if (!result.ok || result.value.kind !== "question") throw Error(result.ok ? "missing question" : result.reason);
     state.question = result.value.question;
     state.answer = "Yes, start one receipt-only worker";
     controller.selectionId = "approval";

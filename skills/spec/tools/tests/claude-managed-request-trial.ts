@@ -1,3 +1,4 @@
+import { checkQuestion } from "./pickup-question";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -74,7 +75,7 @@ function claude(host: Host, copy: WorkingCopy, session: string, generation: stri
     return question;
   }
   async function confirm(command: ClaudeManagedRequest, answer: string, note?: string, purpose?: FixtureGrant["purpose"]) {
-    assert(question.includes(answer));
+    checkQuestion(question, answer, phase);
     const turn = turns.user(answer);
     const grant: FixtureGrant = { action: command.action, session, generation, completed, turn, note, phase, purpose,
       head: copy.git("rev-parse", "HEAD"), approved: true, unanswered: false };
