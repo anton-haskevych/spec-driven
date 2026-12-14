@@ -14,7 +14,7 @@ import { bindCodexHooks, LOCAL_CODEX as SOURCE } from "../../hooks/codex-scope";
 import { lessonFileName, PROJECT_LEDGER_DIR } from "../../lessons/project-ledger";
 import { specDocPath } from "../../plan/kinds";
 import { readLocalPlans } from "../../plan/read-plans";
-import { run } from "../../spec";
+import { run } from "../../dispatch";
 import { sameSession, sameSource } from "../identity";
 import { withPickup } from "./pickup";
 import type { connectPickup } from "./pickup-native";

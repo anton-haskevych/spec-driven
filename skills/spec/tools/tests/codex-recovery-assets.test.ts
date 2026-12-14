@@ -7,11 +7,12 @@ import { createTree, type Tree } from "./tree";
 
 const source = join(import.meta.dir, "../../../..");
 const entry = "skills/spec/tools/codex.ts";
+const claudeEntry = "skills/spec/tools/spec.ts";
 const statusEntry = "skills/spec/tools/runtime/codex/record-status.ts";
 const recovery = "skills/spec/tools/runtime/codex/native-rebind.ts";
 
 async function runtimeImports() {
-  const { metafile } = await Bun.build({ entrypoints: [join(source, entry), join(source, statusEntry)], target: "bun", metafile: true });
+  const { metafile } = await Bun.build({ entrypoints: [entry, claudeEntry, statusEntry].map(path => join(source, path)), target: "bun", metafile: true });
   if (!metafile) throw Error("Missing Codex package graph");
   const graph = metafile.inputs;
   function reachable(start: string, dynamic: boolean) {
@@ -26,7 +27,8 @@ async function runtimeImports() {
     return new Set([...files].map(file => relative(source, file)));
   }
   const eager = reachable(entry, false);
-  const packaged = reachable(entry, true).union(reachable(statusEntry, true));
+  const packaged = reachable(entry, true).union(reachable(statusEntry, true)).union(reachable(claudeEntry, true));
+  expect(packaged.has(claudeEntry)).toBeTrue();
   expect(packaged.has(statusEntry)).toBeTrue();
   const lazy = reachable(recovery, true).difference(eager);
   expect(packaged.has(recovery)).toBeTrue();

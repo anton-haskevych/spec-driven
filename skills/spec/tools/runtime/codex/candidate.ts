@@ -14,9 +14,9 @@ export interface CandidateAssets {
 // Keep startup independent of command execution. The package test cuts each lazy import
 // derived from Bun's graph so a new dependency cannot silently escape this inventory.
 const RECOVERY = [
-  "backlog/idea-intent", "cards/idea",
+  "backlog/idea-intent", "cards/idea", "context/managed-pack",
   "claims/release-recovery", "plan/export-source", "publish/managed-handoff", "publish/managed-sync", "runtime/claude/managed-entry",
-  "runtime/claude/file-bindings", "runtime/claude/interactive", "runtime/claude/interactive-witness",
+  "runtime/claude/active-capture", "runtime/claude/file-bindings", "runtime/claude/interactive", "runtime/claude/interactive-witness",
   "runtime/claude/pickup-authority-transcript",
   "runtime/resume-choice",
   ...["interactive-request-approval", "managed-terminal", "terminal-reconcile", "managed", "interactive-adapter",
@@ -54,7 +54,7 @@ const REQUIRED = new Set([
   "skills/spec/SKILL.md", "skills/spec/native-entry.md", "skills/spec/installed-local-cycle.md", "skills/spec/capabilities.md", "skills/spec/taxonomy.md",
   "skills/spec/scripts/spec-bump.sh", "skills/spec/archetypes.md",
   "skills/spec/tools/runtime/planning.ts", "skills/spec/tools/context/planning.ts",
-  "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/runtime/pilot-workspace.ts", "skills/spec/tools/runtime/writer-protection.ts",
+  "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/dispatch.ts", "skills/spec/tools/runtime/pilot-workspace.ts", "skills/spec/tools/runtime/writer-protection.ts",
   "skills/spec/tools/runtime/legacy-writer.ts", "skills/spec/tools/runtime/codex/record-status.ts",
   "skills/spec/tools/runtime/codex/page-summary.ts",
   ...["invocation", "entry", "candidate", "probe", "probe-rpc", "transport", "scan", "decode", "pickup", "pickup-native", "pickup-state"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),

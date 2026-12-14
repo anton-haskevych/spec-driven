@@ -12,7 +12,7 @@ import { launchRequest } from "../../launch/request";
 import { SPEC_NAME } from "../../launch/title";
 import { ghClient } from "../../pr/gh";
 import { parsePrNumber } from "../../pr/resolve";
-import { run } from "../../spec";
+import { run } from "../../dispatch";
 import { loadWorkspaces } from "../../workspaces/list";
 import { crewId, withCrewHost } from "../crew-host";
 import { sameSession } from "../identity";
