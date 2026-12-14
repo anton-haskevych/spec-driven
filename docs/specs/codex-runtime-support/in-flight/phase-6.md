@@ -1,15 +1,21 @@
 # In-flight state
 
-**Session ended** 2026-12-13
+**Last updated** 2026-12-14
 **Active phase** 6 — Keep the workflow inventory current
 
 ## Where things stand
 
 **58/59 complete. Phase 6 stays open at rank 50.** Private integration `566d65ae` passed the [installed one-spec Codex exercise](../research/phase-6/2026-12-13-installed-one-spec.md). A new client rejoined the original running controller turn. The controller verified two worker handoffs, closed both and refilled once. The normal installation and configuration were restored. No crew worker, controller or trial remains active. Preserve earlier uncertain claims and failed attempts separately.
 
+## Ordinary crew on the release branch
+
+The December 14 local follow-up to PR #82 uses the existing [crew commands](../../../../skills/spec/tools/commands/crew.ts) for both hosts. The Claude workflow defines the behavior. Codex supplies the current session, worker dispatch, observation and archive through the [native adapter](../../../../skills/spec/tools/runtime/codex/native-crew.ts). The named request starts in the main checkout with a joined spec. The controller creates the spec branch and places one worktree per lane. Dependent phases can reuse a lane. Only a completed merge-back counts toward the final PR. Project gates and shipping policy apply.
+
+At `5752ce6`, the [ordinary crew regression](../../../../skills/spec/tools/tests/crew-ordinary-git.ts) runs the packaged command against real local Git with a simulated daemon and GitHub CLI. It starts without prepared worker branches, exercises nested JavaScript files, checks task authorship and handoff notes, reuses one worktree across two phases, and opens a simulated final PR held for review. A second case dispatches parallel lanes. The test drives the model's steps explicitly. The earlier live exercise used an isolated installation and remains a separate trial.
+
 ## Pick up from here
 
-Decide which complete workflow can meet the [public delivery rules](../pr-opening.md#public-delivery) earliest, then iterate via Codex. Compare the actual public baseline and reviewed dependencies with the tested revision. For the named crew, establish how an ordinary installation would provide the verified project, writer and machine inputs. Keep every existing group requirement. A scope change requires its own decision.
+The release is paused. The local follow-up has not been pushed, merged or installed. Ordinary live GitHub and installed model behavior are still unverified. The older Claude terminal reconciliation test for a lost reply failed at the final witness check on both the PR base for these changes (`04afb74`) and the local follow-up. Preserve the pending delivery when that evidence is missing.
 
 The [workflow inventory](../workflow-parity.md) still needs broader project and crew coverage, real cross-host compatibility, trusted hooks, upgrades, reinstall and recovery. Keep the frozen-plan status refusal open. Full frozen-suite, review, CI, publication authority and clean public verification remain outstanding. No new launch, live Claude call or publication is authorized.
 
