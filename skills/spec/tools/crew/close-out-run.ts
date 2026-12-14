@@ -1,11 +1,9 @@
-import { crewHost } from "../runtime/crew-host";
 import { prClaimId } from "../claims/pr-claim";
 import type { HeldClaim } from "../claims/rules";
 import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
 import { parseLaunchTitle, type LaunchTitle } from "../launch/title";
 import type { Agent } from "../sessions/agents";
-import { lastTurnText } from "../sessions/transcript";
 import { babysitterVerdict, closeOutVerdict, type CloseOut } from "./close-out";
 import { findCrewLine } from "./crew-line";
 import { laneFacts, laneTarget, type SpecBranchWorld } from "./lane-close-out";
@@ -14,7 +12,7 @@ import type { LaunchedEntry } from "./run-state";
 export interface CloseOutWorld extends SpecBranchWorld {
   agents: readonly Agent[];
   claims: readonly HeldClaim[];
-  claudeHome: string;
+  report(id: string, session?: string): string | undefined;
   runner: Runner;
 }
 
@@ -42,8 +40,7 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
   const agent = world.agents.find((candidate) => candidate.id === entry.id);
   const held = claimFor(title, world.claims);
   const claimLive = isClaimLive(held);
-  const host = crewHost();
-  const lastTurn = (host ? host.lastTurn(entry.id) : lastTurnText(world.claudeHome, agent?.sessionId ?? entry.id)) ?? "";
+  const lastTurn = world.report(entry.id, agent?.sessionId) ?? "";
   if (title.sub === "babysit" && title.group) return babysitterVerdict(title.group, claimLive, lastTurn);
   const tree = agent?.cwd ?? held?.claim.workspace;
   if (tree === undefined) return closeOutVerdict({ dirty: false, pushed: false, handedOff: false, claimLive });

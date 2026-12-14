@@ -1,4 +1,4 @@
-import { crewHost } from "../../runtime/crew-host";
+import { crewRuntime } from "./runtime";
 import { buildBoard } from "../../board/lanes";
 import { loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
@@ -36,12 +36,8 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
     },
     overseen: () => openSpecRuns(projectDir, deps.runner),
     agents: () => deps.agents(),
-    closeOut: (entry, agents, { claims, layouts, phaseTasks }) => closeOut(entry, { agents, claims, layouts, ...(phaseTasks ? { phaseTasks } : {}), claudeHome: deps.claudeHome, runner: deps.runner }),
-    stop(id) {
-      if (crewHost()) return;
-      deps.runner.run(["claude", "stop", id]);
-      deps.runner.run(["claude", "rm", id]);
-    },
+    closeOut: (entry, agents, { claims, layouts, phaseTasks }) => closeOut(entry, { agents, claims, layouts, ...(phaseTasks ? { phaseTasks } : {}), report: crewRuntime(deps).report, runner: deps.runner }),
+    stop: crewRuntime(deps).stop,
     launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),
   };
 }

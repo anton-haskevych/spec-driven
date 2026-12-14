@@ -35,6 +35,9 @@ export async function crewWait(_projectDir: string, args: readonly string[], dep
     if (!agents.ok) return [];
     const now = rosterSnapshot(agents.value, ids);
     const lines = rosterChange(before, now, ids);
+    if (!before) for (const job of agents.value) {
+      if (job.id && now.has(job.id) && (job.state === "done" || job.state === "stopped")) lines.push(now.get(job.id)!);
+    }
     before = now;
     return lines;
   };

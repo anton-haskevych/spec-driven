@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Runner } from "../core/run";
 import { gitAt } from "../core/git";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { phaseDocPath } from "../plan/kinds";
@@ -9,13 +10,13 @@ import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { joinedSocket } from "./crew-joined-socket";
-import { isolatedRunner, type TestRepo } from "./git-repo";
+import type { TestRepo } from "./git-repo";
 import { installedCommand } from "./installed-commands";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { joinedFiles } from "./tree";
 import { unwrap } from "./crew-tick-fixture";
 
-export function ordinaryChecks(create: (prefix: string) => TestRepo) {
+export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRunner: Runner) {
   test.each([["serial", false], ["parallel", true]] as const)("ordinary crew creates the spec and lane, %s", async (_, parallel) => {
     const repo = create("ordinary-");
     const assets = unwrap(inspectCandidate(realpathSync(join(import.meta.dir, "../../../.."))));
@@ -113,6 +114,8 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo) {
           rotate("second");
         }
       };
+      expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "wait", "codex-worker", "--timeout", "1s"]))
+        .toContain("codex-worker done");
       const closed = await controller("tick");
       expect(closed).toContain("1 closed out");
       if (!refill) expect(await controller("tick")).toContain("Launched: background codex-second");

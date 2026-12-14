@@ -1,3 +1,4 @@
+import { ordinaryChecks } from "./crew-ordinary-git";
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -6,7 +7,7 @@ import { crewOverseer, crewStart } from "../commands/crew/overseer";
 import { parseRunFile, withRunner } from "../crew/run-state";
 import { liveSession } from "./factories";
 import { crewDeps } from "./crew-deps";
-import { anonymousRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { anonymousRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { stubRunner } from "./stub-runner";
 
 const OWN = "48777164-0d07-4950-a27e-f5187ba29739";
@@ -87,5 +88,4 @@ describe("crew overseer / crew start", () => {
   });
 });
 
-import { ordinaryChecks } from "./crew-ordinary-git";
-ordinaryChecks(repoWithOrigin);
+ordinaryChecks(repoWithOrigin, isolatedRunner);

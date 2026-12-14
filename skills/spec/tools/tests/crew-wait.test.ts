@@ -15,6 +15,13 @@ describe("crew wait", () => {
     expect(clock.sleeps).toEqual([20_000, 20_000]);
   });
 
+  test("a worker already done when polling starts wakes the overseer immediately", async () => {
+    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "done"])]]]);
+    const clock = fakeClock();
+    expect(await crewWait("/repo", ["a1"], { runner, clock })).toBe("a1 done");
+    expect(clock.sleeps).toEqual([]);
+  });
+
   test("a launched id missing from the roster exits at once as gone", async () => {
     const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"])]]]);
     expect(await crewWait("/repo", ["a1", "b2"], { runner, clock: fakeClock() })).toBe("b2 gone");

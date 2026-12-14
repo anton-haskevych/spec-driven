@@ -1,3 +1,4 @@
+import type { BackgroundSession } from "../launch/background";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { Result } from "../core/result";
 import type { Agent } from "../sessions/agents";
@@ -36,4 +37,16 @@ export function crewHost() {
 // argv-safe token. Structured records retain the actual source and native ID.
 export function crewId(ref: SessionRef) {
   return ref.source.runtime === "claude" ? ref.id : ref.source.runtime + "-" + ref.id;
+}
+
+interface Prepared {
+  title: string;
+  start(file: string, brief: string): Promise<Result<BackgroundSession & Partial<Pick<NativeJob, "thread" | "turn">>>>;
+}
+
+export interface CrewRuntime {
+  version(): string | undefined;
+  prepare(cwd: string, args: readonly string[]): Result<Prepared>;
+  report(id: string, session?: string): string | undefined;
+  stop(id: string): void;
 }

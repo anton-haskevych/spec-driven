@@ -58,6 +58,7 @@ function observation(args: readonly string[]): boolean {
   if (name === "page") return args.includes("--json") && !args.includes("--serve");
   if (name === "card" && (action === "list" || action === "check")) return true;
   if (name === "question" && action === "list") return true;
+  if (name === "crew" && action === "wait") return true;
   return name === "record" && action === "status";
 }
 

@@ -1,3 +1,4 @@
+import { crewRuntime } from "./runtime";
 import { crewHost } from "../../runtime/crew-host";
 import { heldClaims } from "../../claims/held";
 import { gitAt } from "../../core/git";
@@ -19,6 +20,6 @@ export function crewCheck(projectDir: string, args: readonly string[], deps: Cre
   const agents = crewHost()?.agents() ?? loadAgents(deps.runner);
   if (!agents.ok) return `crew check: ${agents.reason}`;
   const claims = heldClaims(gitAt(projectDir, deps.runner), deps.liveSessions(), new Map());
-  const verdict = closeOut(entry, { agents: agents.value, claims, claudeHome: deps.claudeHome, runner: deps.runner });
+  const verdict = closeOut(entry, { agents: agents.value, claims, report: crewRuntime(deps).report, runner: deps.runner });
   return verdict ? closeOutLine(verdict) : `crew check: ${entry.title} is not a launch title`;
 }

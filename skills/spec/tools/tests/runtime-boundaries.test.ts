@@ -19,7 +19,7 @@ test("policy and shared runtime modules cannot reach native adapters through hel
   expect(scanner.reaches(join(tools, "sessions/live.ts"), [join(tools, "runtime/read-sessions.ts")])).toBe(false);
   const transcripts = files("sessions/transcript.ts");
   const readers = shared.filter((file) => scanner.reaches(file, transcripts)).map((file) => relative(tools, file));
-  expect(readers.filter((file) => file !== "crew/close-out-run.ts")).toEqual([]);
+  expect(readers).toEqual([]);
 });
 
 function moduleSpecifier(node: SgNode): boolean {
@@ -49,8 +49,7 @@ function nativeReferences(file: string, source: string): string[] {
 
 function permitted(file: string, name: string): boolean {
   if (file === "runtime/resolve-identity.ts") return identityName.test(name);
-  // Remove the legacy transcript exception with the 3b completion port.
-  return file === "crew/close-out-run.ts" && name === "../sessions/transcript";
+  return false;
 }
 
 test("new policy code cannot depend on host SDKs, transcript readers or identity discovery", () => {
