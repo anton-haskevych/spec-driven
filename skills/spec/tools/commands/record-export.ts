@@ -3,6 +3,8 @@ import { applyEdits } from "../core/apply-edits";
 import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
 import { defaultBranch, type Runner } from "../core/run";
+import type { Result } from "../core/result";
+import { exportPointers, exportText } from "../plan/export-source";
 import { resolveSpec } from "../core/spec-folders";
 import { planBanner } from "../plan/banner";
 import { hasPhaseLines, planExport, type ExportPlan } from "../plan/export";
@@ -46,6 +48,30 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
     if (banner && banner.kind === "write") applyEdits({ kind: "ok", edits: [{ file: join(folder.dir, "progress.md"), text: banner.text }] });
   }
   return `${written}${unjoinPart(result)}`;
+}
+
+export type ExportTarget = { file: string; before: string; staged: string; after: string };
+
+export function prepareExportFiles(dir: string, plan: JoinedPlan, unjoin: boolean, runner: Runner): Result<ExportTarget[]> {
+  const folder = resolveSpec(dir, plan.spec.name);
+  if (typeof folder === "string") return { ok: false, reason: folder };
+  const source = new Map<string, string>();
+  const pointers = exportPointers(plan);
+  if (!pointers) return { ok: false, reason: "unsafe or duplicate export target" };
+  for (const pointer of ["progress.md", ...pointers]) {
+    const text = exportText(join(folder.dir, pointer));
+    if (text === undefined) return { ok: false, reason: "missing or unsafe export target " + pointer };
+    source.set(pointer, text);
+  }
+  const exported = exportFiles(dir, folder.dir, plan, unjoin, runner, (pointer) => source.get(pointer));
+  const edits = new Map(exported.files.map(({ pointer, text }) => [pointer, text]));
+  const files = [...source].map(([pointer, before]) => {
+    const final = edits.get(pointer) ?? before;
+    const banner = pointer === "progress.md" && planBanner(final, plan.spec.joinedAt.slice(0, 10));
+    const staged = banner && banner.kind === "write" ? banner.text : final;
+    return { file: join(folder.dir, pointer), before, staged, after: unjoin ? final : staged };
+  });
+  return { ok: true, value: files };
 }
 
 export function exportFiles(projectDir: string, dir: string, plan: JoinedPlan, unjoin: boolean, runner: Runner, read: (pointer: string) => string | undefined): ExportPlan {

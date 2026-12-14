@@ -2,10 +2,10 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { managedHandoff, type HandoffDeps, type HandoffRequest } from "../commands/managed-handoff";
 import { gitAt } from "../core/git";
-import { cleanHandoff } from "../publish/managed-handoff";
+import { cleanHandoff, sendPublication } from "../publish/managed-handoff";
 import { claimDeps, target } from "./claims-managed-fixture";
 import { claimDocument } from "./runtime-claim-factories";
-import { gitStub } from "./stub-runner";
+import { gitStub, stubRunner } from "./stub-runner";
 import { createTree } from "./tree";
 
 const branch = "feat/alpha";
@@ -14,6 +14,44 @@ const input: HandoffRequest = {
   ...target, expected: { local: claimDocument({ branch }) }, head, defaultBranch: "main",
   plan: { kind: "files" }, docs: "branch", note: "next",
 };
+
+test("an atomic file publication needs an exact remote rejection for every proposed ref", () => {
+  const main = "b".repeat(40);
+  const publish = "c".repeat(40);
+  const expected = { branch: "d".repeat(40), main, board: null };
+  const feature = "!\t" + head + ":refs/heads/" + branch + "\t[remote rejected] (pre-receive hook declined)";
+  const docs = "!\t" + publish + ":refs/heads/main\t[remote rejected] (pre-receive hook declined)";
+  const send = (rows: string[], code = 1, branchOnly = false, plan = input.plan, board: string | null = null) => {
+    const git = gitAt("/repo", stubRunner([
+      [["git", "check-ref-format"], {}],
+      [["git", "--no-replace-objects", "merge-base", "--is-ancestor"], {}],
+      [["git", "push", "--porcelain", "--atomic"], { code, stdout: rows.join("\n") }],
+    ]));
+    return sendPublication(git, { branch, defaultBranch: "main" }, head, branchOnly ? { main } : { main, publish },
+      { ...expected, board }, plan);
+  };
+  const recordHead = "e".repeat(40);
+  const joined = { kind: "joined", recordHead } as const;
+  expect(send([feature], 1, true, joined, recordHead).declined).toBeTrue();
+  expect(send([feature], 1, true, joined, main).declined).toBeUndefined();
+  expect(send([feature, docs], 1, false, joined, recordHead).declined).toBeUndefined();
+  expect(send([], 1, true, joined, recordHead).unacknowledged).toBeTrue();
+  expect(send([feature], 1, true).declined).toBeTrue();
+  for (const rows of [[], [docs], [feature, docs], [feature, feature], [feature.replace(head, publish)],
+    [feature.replace("!", " ")], [feature.replace("[remote rejected]", "[rejected]")],
+    [feature.replace("pre-receive hook declined", "incorrect old value provided")]]) {
+    expect(send(rows, 1, true).declined).toBeUndefined();
+    expect(send(rows, 1, true, joined, recordHead).declined).toBeUndefined();
+  }
+  expect(send([feature, docs]).declined).toBeTrue();
+  expect(send([docs, feature], 0).declined).toBeUndefined();
+  expect(send([]).unacknowledged).toBeTrue();
+  for (const rows of [[], [feature], [docs], [feature, feature], [feature, docs, feature], [feature, docs.replace(publish, main)],
+    [feature.replace("!", " "), docs], [feature.replace("[remote rejected]", "[rejected]"), docs],
+    [feature, docs.replace("pre-receive hook declined", "failed to update ref")]]) {
+    expect(send(rows).declined).toBeUndefined();
+  }
+});
 
 test("a refused writer cannot observe the plan, send, release or end a session", async () => {
   const tree = createTree("managed-handoff-");

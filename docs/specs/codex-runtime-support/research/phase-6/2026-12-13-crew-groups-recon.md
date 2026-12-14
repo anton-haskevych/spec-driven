@@ -1,0 +1,7 @@
+# Phase 6 · T and positive close recon
+
+Rank 50. Incoming H4 e0e09f66, local bcdbaf44. Two independent Codex reviewers traced the actual send and test callers under skills/spec/tools. No live probes.
+
+- runtime/codex/joined-work.ts in H4 adds observeGroupRequest and witnessedStep. The no-tail claim must include the T context pack inside the same witnessed operation. Preserve the first command digest, the ordinary environment and the assigned controller. T installed-crew.ts:62–72 permits only literal bun test. H4 commands/worker-check.ts:55–68 invokes the absolute executable.
+- publish/managed-lane-scope.ts:114–122 rejects even the verified idle review helpers. commands/release-check.ts:35–51 already checks the exact set. Share the check for the assigned handoff without changing ordinary releases. Keep the spec ref through worker-cleanup.ts and worker-trial.ts.
+- tests/crew-packaged-git.ts:15–48 supplies the external daemon and installer evidence. tests/crew-positive-git.ts:7–25 still constructs the former application class. Preserve its assertions through the existing test command boundary. Exercise ordinary raw CLI messages separately with real Git, test and commit. Use distinct helper IDs per worker and keep both snapshots and command history through archive. The first combined test should reproduce the unwitnessed bootstrap, absolute Bun or lane occupant failure before the repair.

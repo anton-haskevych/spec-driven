@@ -4,40 +4,37 @@ import { changeIfUnchanged } from "../../claims/atomic-file";
 import type { Holder } from "../../claims/remote-payload";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
-import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner, systemRunner, type Runner } from "../../core/run";
 import { LOCAL_CODEX } from "../../hooks/codex-scope";
-import { terminalWord } from "../../launch/request";
 import { withWorkspaceLease, type VerifyLease } from "../../workspaces/coordination";
-import { sameSession, sessionKey } from "../identity";
+import { sameSession } from "../identity";
 import { verifyWriter } from "../writer-contract";
 import { inspectCandidate } from "./candidate";
 import { cycleReaders } from "./cycle-readers";
 import { nativeRoot, codexSession } from "./decode";
-import type { EntryReceipt } from "./entry-success";
+import { entryMarker, previousTurn, receiptKey, syncKey, turnToken } from "./entry-success";
+export { previousTurn } from "./entry-success";
 import type { RestartCatalogs } from "./installed-restart";
 import { installedSelection, installedWriterHost, type InstalledSelection } from "./installed-selection";
 import { managedReaders } from "./managed";
-import { entryFile, readEntry, successFile } from "./managed-entry-intent";
+import { entryFile, readEntry } from "./managed-entry-intent";
+import { activeOrientation } from "./managed-target-native";
 import { installedPair } from "./ownership-entry";
+import type { RetryPermit } from "./pre-send-recovery";
 import { connectPickup } from "./pickup-native";
 import { localDaemon } from "./probe";
 import { runSharedCycle, type SharedCycleRequest } from "./shared-cycle";
 import { runSharedHandoff, type SharedHandoffRequest } from "./shared-handoff";
 import type { FileHistory } from "./shared-handoff-scope";
-import type { WriterPair } from "./writer-pair";
+import type { WriterPair, WriterPairPort } from "./writer-pair";
 
 type Step<T> = T extends unknown ? Omit<T, "runtime" | "claudeRoot" | "codexRoot"> & { executionPath: string } : never;
 export type InstalledCycleRequest = Step<SharedCycleRequest | SharedHandoffRequest>;
 type Selection = WriterPair & { selectionId: string };
 type Actor = { holder: Holder; common: string };
 type Scope = Actor & { selection: Selection; request: InstalledCycleRequest; priorTurn?: string };
-type ReceiptScope = Omit<Scope, "request"> & { request: InstalledCycleRequest |
-  (Pick<InstalledCycleRequest, "generation" | "target"> & { action: "update" | "handoff" | "feedback"; receipt: EntryReceipt }) };
 type Consent = { scope: Scope; turn: string; restarted: boolean; approved: boolean; completed?: string };
-type Stage = "orientation" | "sync" | "ready";
-
 export interface InstalledCyclePort {
   read: InstalledSelection["read"];
   catalogs?: RestartCatalogs;
@@ -49,7 +46,7 @@ interface Deps {
   runner: Runner;
   select: typeof installedSelection;
   native?: typeof managedReaders;
-  host?: typeof installedWriterHost;
+  host?(...args: Parameters<typeof installedWriterHost>): WriterPairPort["readHost"];
   actor(pair: WriterPair): Promise<Result<Actor>>;
   writer(pair: WriterPair, generation: string, verify: VerifyLease): Result<true>;
   connect(): ReturnType<typeof connectPickup>;
@@ -83,10 +80,6 @@ const live: Deps = {
   },
 };
 
-function token(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 512 && value.trim() === value && terminalWord(value);
-}
-
 export async function codexTurn(pair: Selection, prior: string | undefined, deps: Pick<Deps, "connect"> = live) {
   const connection = await deps.connect();
   if (!connection.ok) return false;
@@ -107,7 +100,7 @@ export async function codexTurn(pair: Selection, prior: string | undefined, deps
       if (!page.ok || !isRecord(page.value) || !Array.isArray(page.value.data)
         || !page.value.data.length || page.value.data.length > 20) return false;
       for (const turn of page.value.data) {
-        if (!isRecord(turn) || !token(turn.id) || seen.has(turn.id)) return false;
+        if (!isRecord(turn) || !turnToken(turn.id) || seen.has(turn.id)) return false;
         if (!seen.size) {
           if (turn.id !== pair.selectionId || turn.status !== "inProgress") return false;
         } else if ((turn.status !== "completed" && turn.status !== "failed" && turn.status !== "interrupted")
@@ -115,7 +108,7 @@ export async function codexTurn(pair: Selection, prior: string | undefined, deps
         seen.add(turn.id);
       }
       if (!prior || seen.has(prior)) return true;
-      if (!token(page.value.nextCursor) || cursors.has(page.value.nextCursor)) return false;
+      if (!turnToken(page.value.nextCursor) || cursors.has(page.value.nextCursor)) return false;
       cursor = page.value.nextCursor;
       cursors.add(cursor);
     }
@@ -125,7 +118,7 @@ export async function codexTurn(pair: Selection, prior: string | undefined, deps
 
 function selected(request: InstalledCycleRequest, pair: Selection): boolean {
   const { expectedOwn, executionPath, action } = request;
-  if (!token(pair.selectionId) || !isDeepStrictEqual(expectedOwn, pair.own) || pair.runtime !== expectedOwn.source.runtime
+  if (!turnToken(pair.selectionId) || !isDeepStrictEqual(expectedOwn, pair.own) || pair.runtime !== expectedOwn.source.runtime
     || pair.cwd !== request.cwd || pair.revision !== request.revision) return false;
   if (pair.runtime === "claude") return executionPath === pair.claudeRoot;
   if (pair.runtime !== "codex") return false;
@@ -134,57 +127,6 @@ function selected(request: InstalledCycleRequest, pair: Selection): boolean {
     request: { type: "string" }, confirmed: { type: "boolean" }, skill: { type: "string" }, revision: { type: "string" },
   } });
   return values.skill === executionPath && values.revision === request.revision;
-}
-
-function receiptKey({ schema, nonce, binding, claim, pickup, registration }: EntryReceipt) {
-  const board = registration.kind === "registered" ? registration.sha : registration.reason;
-  return JSON.stringify([schema, nonce, binding, claim, pickup, registration.kind, board]);
-}
-
-function syncKey({ binding, digest }: { binding: string; digest: string }) {
-  return JSON.stringify([binding, digest]);
-}
-
-function pin(scope: ReceiptScope, file: string, turn: string, stage: Stage, key: string, retain = true) {
-  const { cwd, runtime, own, codexRoot, claudeRoot, revision, selectionId } = scope.selection;
-  const { generation, target } = scope.request;
-  const intent = readEntry(file);
-  const saved = parseJson(intent ?? "");
-  const success = readEntry(successFile(file));
-  if (!isRecord(saved) || saved.schema !== 1 || saved.cwd !== cwd || saved.generation !== generation
-    || !isDeepStrictEqual(saved.own, own) || !isDeepStrictEqual(saved.holder, scope.holder)
-    || !isDeepStrictEqual(saved.target, target)) return;
-  if (stage === "ready") {
-    if (saved.stage !== "claim" || !success) return;
-  } else if (saved.stage !== "orientation" || success !== undefined
-    || saved.orientationTurn !== (runtime === "codex" ? turn : undefined)) return;
-  const args = stage !== "ready" && "args" in scope.request ? scope.request.args : undefined;
-  const invocation = runtime === "codex" ? args?.filter(arg => arg !== "--confirmed") : args;
-  const binding = JSON.stringify([stage, turn, key, invocation, cwd, sessionKey(own), scope.common, scope.holder.host, scope.holder.user,
-    generation, target.spec, target.phase, target.head, target.branch, target.defaultBranch, target.docs, target.fresh,
-    codexRoot, claudeRoot, revision, runtime === "claude" ? selectionId : undefined, intent, success]);
-  const continuation = retain && stage !== "ready" ? key : undefined;
-  return JSON.stringify({ schema: 1, stage, turn, digest: Bun.CryptoHasher.hash("sha256", binding, "hex"), continuation });
-}
-
-export function previousTurn(scope: ReceiptScope, file: string, text?: string) {
-  const { request } = scope;
-  if (text === undefined && (request.action === "resume" || request.action === "execute")) return;
-  const saved = parseJson(text ?? "");
-  if (!isRecord(saved) || saved.schema !== 1 || !token(saved.turn)) return false;
-  if (request.action === "execute") return false;
-  if (request.action === "resume") {
-    const { stage, turn, digest, continuation } = saved;
-    if ((stage !== "orientation" && stage !== "sync") || typeof digest !== "string" || !/^[a-f0-9]{64}$/.test(digest)
-      || (continuation !== undefined && !token(continuation))
-      || JSON.stringify({ schema: 1, stage, turn, digest, continuation }) !== text) return false;
-    return;
-  }
-  const key = request.action === "sync" ? syncKey(request.syncReceipt) : request.action === "confirm" ? request.orientation
-    : request.receipt && receiptKey(request.receipt);
-  const stage = request.action === "sync" ? "sync" : request.action === "confirm" ? "orientation" : "ready";
-  if (!key || pin(scope, file, saved.turn, stage, key, saved.continuation !== undefined) !== text) return false;
-  return saved.turn;
 }
 
 export function installerCatalogs(readers?: RestartCatalogs): RestartCatalogs | undefined {
@@ -208,17 +150,17 @@ async function consent(scope: Scope, port: InstalledCyclePort) {
   if (signal.aborted || !result.ok) return;
   const { turn } = result.value;
   const { selection, priorTurn } = scope;
-  if (!token(turn) || (selection.runtime === "codex" && selection.selectionId !== turn)
+  if (!turnToken(turn) || (selection.runtime === "codex" && selection.selectionId !== turn)
     || (turn === priorTurn && scope.request.action !== "file-note")) return;
   const completed = priorTurn && priorTurn !== turn ? { completed: priorTurn } : {};
   if (isDeepStrictEqual(result.value, { scope, turn, approved: true, restarted: true, ...completed })) return turn;
 }
 
 export function runInstalledFileHandoff(input: Extract<InstalledCycleRequest, { action: "handoff" }>,
-  port: InstalledCyclePort, history: FileHistory) {
+  port: InstalledCyclePort, history: FileHistory, retry?: RetryPermit) {
   const approved = structuredClone(history);
   return runInstalledCycle(input, port, {
-    ...live, handoff: (step, _, readers) => runSharedHandoff(step, undefined, readers, approved),
+    ...live, handoff: (step, _, readers) => runSharedHandoff(step, undefined, readers, approved, retry),
   });
 }
 
@@ -275,8 +217,10 @@ export async function runInstalledCycle(input: InstalledCycleRequest, port: Inst
     if (!key || (value.kind === "orientation" && value.orientation && value.syncReceipt)) return uncertain;
     const stage = value.kind === "orientation" && value.syncReceipt ? "sync" : value.kind;
     const saved = await withWorkspaceLease<true>(cwd, deps.runner, async (verify) => {
+      const inferred = value.kind === "orientation" && activeOrientation();
+      if (inferred && !await inferred.current()) return uncertain;
       if (!(await check(verify)).ok || readEntry(marker) !== before) return uncertain;
-      const text = pin(scope, file, turn, stage, key);
+      const text = entryMarker(scope, file, turn, stage, key);
       return text && verify().ok && changeIfUnchanged(marker, before, text) ? { ok: true, value: true } : uncertain;
     });
     return saved.ok ? result : uncertain;

@@ -19,7 +19,7 @@ import { previousTurn, runInstalledCycle, runInstalledFileHandoff, type Installe
 import { entryFile, readEntry, validOperation } from "./managed-entry-intent";
 import { boardWithCatalogs, recoverPairedBoard, runPairedBoard, type BoardScope, type PairedBoardDeps } from "./paired-board";
 import { entryOperation } from "./shared-handoff";
-import { fileCommits, type FileHistory } from "./shared-handoff-scope";
+import { joinedHistory, type FileHistory } from "./shared-handoff-scope";
 
 type Handoff = Extract<InstalledCycleRequest, { action: "handoff" }>;
 type Base = Omit<Handoff, "action" | "head" | "plan">;
@@ -37,7 +37,7 @@ const refused = { ok: false, reason: "verify the original installed entry, joine
 const uncertain = { ok: false, reason: "reconcile the board note and held claim before continuing. Do not resend." } as const;
 
 function handoff(base: Base, recordHead: string, history?: FileHistory): Handoff {
-  const head = history?.commits.at(-1)?.sha ?? base.target.head;
+  const head = history?.commits.at(-1)?.sha ?? history?.published ?? base.target.head;
   return { ...base, action: "handoff", head, plan: { kind: "joined", recordHead } };
 }
 
@@ -55,10 +55,13 @@ function verifyEntry(base: Base, scope: BoardScope, runner: Runner, history?: Fi
   if (!records || tip?.kind !== "at") return;
   const request = handoff(base, tip.sha, history);
   const { head, note } = request;
-  if (history && (history.board !== tip.sha
-    || !isDeepStrictEqual(history.commits, fileCommits(git, target.head, head)))) return;
   const view = openRecordView(records, tip);
   if (!view.ok || !editRegistration(git, cwd, target, own, holder, receipt.registration, view.value)) return;
+  if (history) {
+    const work = joinedHistory(git, target, head, view.value, scope, receipt.registration);
+    if (!work || history.board !== tip.sha || history.published !== work.published
+      || !isDeepStrictEqual(work.commits, history.commits)) return;
+  }
   const plan = readWritablePlan(view.value, spec);
   const previous = plan?.phases.find(row => row.id === phase)?.handoff;
   if (!plan || plan.spec.layout < NOTES_LAYOUT || !previous) return;
@@ -91,7 +94,8 @@ export async function runJoinedCycle(input: JoinedCycleRequest, port: JoinedCycl
     const runner = deps.board?.runner ?? systemRunner;
     const history = structuredClone(deps.history);
     if (history && (!history.board || !fullCommit(history.board) || !fullCommit(history.main))) return refused;
-    const expectedTip = history?.board ? { board: history.board, head: history.commits.at(-1)?.sha ?? target.head } : undefined;
+    const expectedTip = history?.board ? { board: history.board, head: history.commits.at(-1)?.sha ?? history.published ?? target.head,
+      published: history.published } : undefined;
     let approved: ReturnType<typeof verifyEntry>;
     const authorize = async (scope: BoardScope): Promise<Result<true>> => {
       const check = () => withWorkspaceLease(cwd, runner, async verify => {

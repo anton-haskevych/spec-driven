@@ -21,10 +21,38 @@ import { claudeSessionRef, sessionDocPath, type SessionDoc } from "../sessions/s
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
+import { pairedSessionChecks } from "./paired-session-remote";
+import { phaseDoc, task } from "./record-factories";
+import { prepareRoundTrip } from "./session-handoff";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
 const REAL_GIT_MS = 30_000;
 const TRACKING = "refs/spec-board-remote/record";
+
+describe("fresh joined handoffs in both directions", () => {
+  const repos: TestRepo[] = [];
+  const trips: ReturnType<typeof prepareRoundTrip>[] = [];
+  beforeAll(() => {
+    for (const first of ["claude", "codex"] as const) {
+      const repo = repoWithOrigin("spec-session-handoff-");
+      repos.push(repo);
+      trips.push(prepareRoundTrip(repo, isolatedRunner, first));
+    }
+  }, REAL_GIT_MS);
+  afterAll(() => { for (const repo of repos) repo.cleanup(); });
+  test("fresh processes carry the note and plan through a lost reply, then clear registration and claim", async () => {
+    const results = await Promise.allSettled(trips.map(run => run()));
+    for (const result of results) if (result.status === "rejected") throw result.reason;
+  }, 550_000);
+});
+
+describe("paired session attribution and current plan receipts", () => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = joinedRepo("spec-paired-session-", [phaseDoc()]); });
+  afterAll(() => repo.cleanup());
+  test("same-ID callers see each plan edit once and only update or end their own current session",
+    () => pairedSessionChecks(repo, isolatedRunner), 150_000);
+});
 
 describe("session register (real git)", () => {
   let repo: TestRepo;
@@ -209,4 +237,26 @@ describe("entry session identities on a joined Git record", () => {
     expect(readFileSync(join(cwd, path), "utf8")).toBe(data);
     expect(refs()).toBe(before);
   }, 20_000);
+});
+
+describe("native PR status sync", () => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = joinedRepo("native-sync-", [
+    phaseDoc({ gate: "design", tasks: [task({ text: "Gate: confirm design", gate: true })] }),
+  ]); });
+  afterAll(() => repo?.cleanup());
+  test("only an approved linked observation updates the PR, retaining the hold, gate and registration", async () => {
+    const { nativePrSync } = await import("./native-pr-sync-remote");
+    await nativePrSync(repo, isolatedRunner);
+  }, 210_000);
+});
+
+describe("private paired PR observations", () => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = joinedRepo("spec-paired-pr-", [phaseDoc()]); });
+  afterAll(() => repo.cleanup());
+  test("registered callers publish only the exact approved PR changes and leave held work intact", async () => {
+    const { pairedPrSyncChecks } = await import("./paired-pr-sync-remote");
+    await pairedPrSyncChecks(repo, isolatedRunner);
+  }, 150_000);
 });

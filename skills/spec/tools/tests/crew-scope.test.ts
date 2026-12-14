@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { boardScope, inScope, isRunOpen, scopeWorld, specRun } from "../crew/scope";
+import { boardScope, boardSpecOffered, inScope, isRunOpen, scopeWorld, specRun } from "../crew/scope";
 import { specLayout } from "../pr/groups";
 import { phaseState } from "./factories";
 import { newRunFile, parseRunFile } from "../crew/run-state";
-import { readyRow } from "./board-factories";
+import { readyRow, specFixture } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { questionDoc } from "./record-factories";
 import { createTree, type Tree } from "./tree";
@@ -59,4 +59,15 @@ describe("specRun", () => {
     expect(specRun(tree.root, runner, "beta")).toEqual({ ok: true, value: undefined });
     expect(specRun(tree.root, runner, "gamma")).toEqual({ ok: true, value: undefined });
   });
+});
+
+test("both schedulers limit board work to current specs offered to this runner", () => {
+  const { node } = specFixture("alpha");
+  expect(boardSpecOffered(node, "anton")).toBeTrue();
+  for (const status of ["paused", "abandoned", "done", "good-enough"]) {
+    expect(boardSpecOffered({ ...node, status }, "anton")).toBeFalse();
+  }
+  for (const meta of [{ owner: "other" }, { ownerInvalid: true as const }, { stale: "review" }]) {
+    expect(boardSpecOffered({ ...node, meta: { ...node.meta, ...meta } }, "anton")).toBeFalse();
+  }
 });

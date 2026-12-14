@@ -9,7 +9,7 @@ import { validateRecordDoc } from "../plan/kinds";
 import { CARDS_FOLDER, cardDocPath, sourcesFolder } from "./paths";
 import { closeCardPlan, type CloseCardIntent } from "./close";
 import { coverPlan, type CoverIntent } from "./cover";
-import { readSourceDoc, type SourceDoc } from "./source-doc";
+import { canonicalSource, readSourceDoc, sourceQuoteKey, type SourceDoc } from "./source-doc";
 import { setTagPlan, tagCardPlan, type SetTagIntent, type TagCardIntent, type TagFields } from "./tags";
 import { cardSourcePlan, updateCardPlan, type CardFields, type See, type UpdateCardIntent } from "./plans";
 
@@ -32,7 +32,7 @@ export function readManagedSource(args: unknown): ManagedSourceIntent | undefine
   if (!actor || quote?.action !== "source" || typeof generation !== "string" || !generation
     || typeof cardVersion !== "string" || !/^[a-f0-9]{40}$/.test(cardVersion)) return;
   if (expectedTip !== undefined && (typeof expectedTip !== "string" || !fullCommit(expectedTip)
-    || !isDeepStrictEqual(readSourceDoc(quote.source).doc, quote.source))) return;
+    || !canonicalSource(quote.source))) return;
   const intent = { generation, cardVersion, actor, source: quote.source, ...(expectedTip && { expectedTip }) };
   return isDeepStrictEqual(intent, args) ? intent : undefined;
 }
@@ -48,6 +48,7 @@ function checkCard(view: RecordView, id: string, cardVersion: string, expectedTi
   let matched = false;
   let origins = 0;
   const quotes = new Set<string>();
+  const proposedKey = proposed && sourceQuoteKey(proposed);
   const folder = sourcesFolder(id);
   for (const path of view.paths()) {
     if (expectedTip && path.startsWith(CARDS_FOLDER) && path.endsWith("/" + id + ".json") && path !== target) {
@@ -57,15 +58,15 @@ function checkCard(view: RecordView, id: string, cardVersion: string, expectedTi
     const raw = view.doc(path);
     const source = readSourceDoc(raw).doc;
     if (!source || !isPlainObject(raw) || validateRecordDoc(path, raw).length) return { refused: "unreadable source at " + path };
+    const key = sourceQuoteKey(source);
     if (expectedTip) {
-      const key = JSON.stringify([source.role, source.quote]);
       if (quotes.has(key) || ("actor" in raw && !isDeepStrictEqual(readActor(raw.actor), raw.actor))) {
         return { refused: "ambiguous source or attribution at " + path };
       }
       quotes.add(key);
     }
     if (source.role === "origin") origins++;
-    if (source.role !== proposed?.role || source.quote !== proposed.quote.trim()) continue;
+    if (key !== proposedKey) continue;
     if (matched || !isDeepStrictEqual(raw, proposed)) return { refused: "conflicting source or attribution at " + path };
     matched = true;
   }

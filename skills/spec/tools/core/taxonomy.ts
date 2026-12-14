@@ -7,9 +7,13 @@ const PROJECT_TAXONOMY = join(".claude", "taxonomy.md");
 const VALUE_TOKEN = /^[a-z][a-z-]*$/;
 
 export function allowedStatuses(projectDir: string): string[] {
-  const project = statusValues(readTextIfExists(join(projectDir, PROJECT_TAXONOMY)) ?? "");
-  if (project.length > 0) return project;
-  return statusValues(readTextIfExists(PLUGIN_TAXONOMY) ?? "");
+  return allowedFieldValues(projectDir, "status");
+}
+
+export function allowedFieldValues(projectDir: string, field: string): string[] {
+  const project = projectFieldValues(projectDir, field);
+  if (project.length || (field !== "status" && field !== "scope")) return project;
+  return fieldValues(readTextIfExists(PLUGIN_TAXONOMY) ?? "", field);
 }
 
 export function statusValues(markdown: string): string[] {

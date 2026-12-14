@@ -9,7 +9,7 @@ import { terminalWord } from "../../launch/request";
 import { checkEvidence } from "../../phases/tick";
 import { phaseDocPath } from "../../plan/kinds";
 import { readWritablePlan } from "../../plan/state-source";
-import { approvalEvidence, approvalOf } from "../../questions/gate";
+import { approvalEvidence } from "../../questions/gate";
 import { openQuestionOn } from "../../questions/on-phase";
 import { NOTES_LAYOUT } from "../../record/layout";
 import { gitRecordPort } from "../../record/ref";
@@ -18,7 +18,9 @@ import { cycleReaders } from "../codex/cycle-readers";
 import { fileProgress } from "../codex/file-progress";
 import { readEntry } from "../codex/managed-entry-intent";
 import { runPairedBoard, type BoardScope } from "../codex/paired-board";
+import { publishedJoinedCode } from "../codex/shared-handoff-scope";
 import { withManagedEdit } from "../managed-edit";
+import { pickupPhase, taskApproval, verifiedTick } from "../task-progress";
 import { editCheckout, editRefs, editRegistration } from "../managed-edit-checks";
 import type { ClaudePairedDeps } from "./paired-entry";
 import { claudeBoardDependencies, observeClaudeClaim } from "./paired-joined";
@@ -101,19 +103,21 @@ async function updateJoined(held: Held, readers: Readers, input: Input, authorit
   const records = gitRecordPort(git);
   if (!records) return stale;
   const original = openRecordView(records, { kind: "at", sha: registration.sha });
-  const prior = original.ok && readWritablePlan(original.value, spec)?.phases.find(p => p.id === phase)?.handoff;
+  const pickup = original.ok ? readWritablePlan(original.value, spec) : undefined;
   const phaseVersion = record.view.version(phaseDocPath(spec, phase));
   const plan = readWritablePlan(record.view, spec);
   const row = plan?.phases.find(p => p.id === phase);
   const item = row?.tasks.find(t => t.id === task);
+  const prior = plan && row && pickupPhase(pickup, plan, row, { actor: { ref: own, host: holder.host }, cwd })?.handoff;
   if (!phaseVersion || !fullCommit(phaseVersion) || !plan || plan.spec.layout < NOTES_LAYOUT
     || !row || row.deployed || row.parks?.length || openQuestionOn(plan, phase) || !prior || !isDeepStrictEqual(prior, row.handoff)
     || !item || item.done || plan.phases.flatMap(p => p.tasks).filter(t => t.id === task).length !== 1) return stale;
 
   const gate = item.gate || isGateItem(item.text);
-  const approval = gate && approvalOf(plan, phase, task);
+  const approval = gate && taskApproval(record.view, plan, phase, task);
   if (gate && (!approval || evidence !== undefined)) return stale;
-  if (!gate && (checkEvidence(row, item.text, evidence) || (row.code && head !== target.head))) return stale;
+  if (!gate && checkEvidence(row, item.text, evidence)) return stale;
+  if (!gate && row.code && head !== target.head && !publishedJoinedCode(git, target, head)) return stale;
   const shown = approval ? approvalEvidence(approval) : row.code
     ? head + " on origin/" + target.branch + (evidence ? " · " + evidence : "") : evidence;
   if (!shown) return stale;
@@ -126,17 +130,14 @@ async function updateJoined(held: Held, readers: Readers, input: Input, authorit
   const boardDeps = claudeBoardDependencies({ selection, caller: commonScope.caller, ports }, readers, matches, deps);
   const sent = await runPairedBoard({ cwd, revision, executionPath, expectedOwn: own, read: authority.read.bind(authority) },
     operation, async actual => isDeepStrictEqual(actual, board) && await ports.current() ? { ok: true, value: true } : stale,
-    boardDeps, { head, board: recordHead });
+    boardDeps, { head, board: recordHead, ...(row.code && !gate && { published: head }) });
   const actor = { ref: own, host: holder.host };
   if (!sent.ok || sent.value.kind !== "landed" || !isDeepStrictEqual(sent.attemptedBy, actor) || !await ports.current()) return uncertain;
   const tip = records.fetchTip();
   if (tip.kind !== "at" || tip.sha !== sent.value.sha) return uncertain;
   const after = openRecordView(records, tip);
   if (!after.ok || !editRegistration(git, cwd, target, own, holder, registration, after.value)) return uncertain;
-  const updated = readWritablePlan(after.value, spec)?.phases.find(p => p.id === phase);
-  const done = updated?.tasks.find(t => t.id === task);
-  if (!done?.done || done.evidence !== shown || !isDeepStrictEqual(done.doneBySession, actor)
-    || !isDeepStrictEqual(updated?.handoff, prior)) return uncertain;
+  if (!verifiedTick(record.view, after.value, operation, { actor, evidence: shown, cwd })) return uncertain;
   return { ok: true, value: { plan: "joined", task, evidence: shown, complete } };
 }
 

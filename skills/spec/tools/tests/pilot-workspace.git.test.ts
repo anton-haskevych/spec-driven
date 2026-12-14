@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../runtime/codex/entry";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
@@ -7,15 +7,89 @@ import { SETTINGS_FILE } from "../playbook/settings";
 import { brief, dir, own, plan, planningRequest, quote, research, slug, stub } from "./planning-fixture";
 import { hookDir } from "../hooks/codex-scope";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
+import { authorReviewCycle } from "./author-review-cycle";
+import { endIdea, ideaRequests } from "./idea-request-cases";
+import { planningLive } from "./planning-live-cases";
+import { installedAuthorPreview } from "./installed-author-local-cases";
+import { installedReviewRoute } from "./planning-review-cases";
+import { resumeLocalIdea, resumeLocalPrep } from "./planning-resume";
+import { changedPublishedSeed, resumedAuthor, revisedSpinOff, seededAuthor } from "./planning-spin-off";
+import { reviewLive } from "./review-live-cases";
+import { claudeLocalFindings, claudeReviewReceipt } from "./managed-claude-receipt-cases";
+import { claudeReviewPlan } from "./managed-claude-review-cases";
+import { authorPublication } from "./codex-author-bridge-cases";
+import { changedApproval, planningCycle } from "./codex-planning-cases";
+import { planningEntryCases } from "./planning-prep-cases";
+import { approvedPublication, publicationRace, publicationRefusals } from "./codex-planning-publication-cases";
 import { JOINED_STUB, withSettings } from "./tree";
 import { verifyPilotWorkspace } from "../runtime/pilot-workspace";
-import { planningRefusal } from "../runtime/planning";
+import { gitAt } from "../core/git";
+import { planningRefusal, prepRefusal } from "../runtime/planning";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 
 let repo: TestRepo;
 let pilot: WorkingCopy;
 beforeEach(() => { repo = repoWithOrigin("pilot-workspace-"); pilot = repo.clone("pilot"); });
 afterEach(() => repo?.cleanup());
+
+test("private installed review recovers a missing specialist before committing an executable plan", async () => {
+  const assets = await reviewLive(repo, pilot, isolatedRunner);
+  const executor = "fresh-executor";
+  const observe = fixtureObserver({ [executor]: nativeThread(executor, cwd) }, []);
+  const execute = async (...command: string[]) => {
+    const result = await runCodexEntry({
+      request: { mode: "execute", name: slug, hint: "1" }, cwd, legacyProjectDir: repo.dir, revision: assets.revision,
+      command: command.length ? command : undefined,
+    }, { assets, observe, env: { CODEX_THREAD_ID: executor }, runner: isolatedRunner, hookStateDir: repo.root, now: deps.now });
+    if (!result.ok) throw Error(result.reason);
+    return result.value;
+  };
+  const pack = await execute();
+  expect(pack).toContain("Workflow: local-pilot");
+  expect(pack).toContain(assets.revision);
+  expect(pack).toContain("Picked: Phase 1 — Discounts");
+  expect(pack).toContain("Ready now: 1 Discounts");
+  expect(pack).toContain("Waiting: 2 Announce: needs 1");
+  expect(pack).toContain("Complete — code-map.md");
+  expect(pack).toContain("principle-subtotal.md");
+  expect(pack).not.toContain("Stop until available.");
+  for (const path of ["design.md", "technical.md"]) expect(pack).toContain("Linked — " + path);
+  const files = pilot.git("ls-files", "--", dir).split("\n");
+  for (const path of files) {
+    const local = path.slice(dir.length + 1);
+    expect(await execute("doctor", slug, "--file", local), local).toContain("doctor: clean (1 file)");
+  }
+  expect(await execute("doctor", slug)).toContain("doctor: clean (1 spec)");
+  expect(pilot.git("show", "HEAD:" + dir + "/phases/phase-2-post.md")).toContain("- [ ] Gate: owner approval");
+  expect(pilot.git("status", "--porcelain")).toBe("");
+}, 120000);
+test("private idea requests verify the installed turn and commit once in an origin-free pilot", () => ideaRequests(repo, pilot), 90000);
+test.each(["close", "drop"] as const)("private idea %s archives only the approved file", action => endIdea(repo, pilot, action), 90000);
+test("private installed author previews the cart plan without edits", () => installedAuthorPreview(repo, pilot), 120000);
+test("private planning author uses only the isolated catalog with the configured native session", () => planningLive(repo, pilot), 120000);
+test("installed author recovers an unacknowledged fresh reviewer without the test drivers", () =>
+  installedReviewRoute(repo, pilot, isolatedRunner), 180000);
+test("private planning resumes local prep with fresh decisions and creates once", () => resumeLocalPrep(repo, pilot), 120000);
+test("private planning resumes a saved idea after interruption and creates only the approved plan", () => resumeLocalIdea(repo, pilot), 180000);
+test.each(["plain", "seeded"] as const)("private author resumes published %s prep through the review invitation", kind =>
+  resumedAuthor(repo, pilot, kind === "seeded"), 180000);
+test("seeded planning author keeps the published parent and wave zero through creation", () => seededAuthor(repo, pilot), 180000);
+test("new published spin-off evidence invalidates approval of an unchanged brief", () => changedPublishedSeed(repo, pilot), 90000);
+test("private planning reuses spin-off research and creates only the revised plan once", () => revisedSpinOff(repo, pilot), 180000);
+test("private author review cycle verifies a late specialist and explicit decision", () => authorReviewCycle(repo, pilot, isolatedRunner), 120000);
+for (const [name, scenario, timeout] of planningEntryCases) test(name, () => scenario(repo, pilot, isolatedRunner), timeout);
+
+test("one active author confirms research, design and a scoped local review invitation", () => planningCycle(repo, pilot, isolatedRunner), 30000);
+test("changed decisions, brief replacements and unrelated commits preserve pending work", () => changedApproval(repo, pilot, isolatedRunner), 30000);
+test.each(["approved", "rethink", "answered rethink", "late drift", "publish", "lost ack"] as const)("Codex publication to local Claude findings with %s",
+  scenario => claudeLocalFindings(repo, pilot, isolatedRunner, scenario), 180000);
+test("Codex publication reaches only the independently witnessed fresh Claude reviewer", () => claudeReviewReceipt(repo, pilot, isolatedRunner), 180000);
+test("Codex publication needs a separate exact Claude review invitation", () => claudeReviewPlan(repo, pilot, isolatedRunner), 90000);
+test("native author resumes an uncertain publication without resending or replacing later work", () => authorPublication(repo, pilot, isolatedRunner), 60000);
+test("publication requires a new exact decision and preserves unrelated work", () => approvedPublication(repo, pilot, isolatedRunner), 30000);
+test("publication rechecks original authority, project, competing claims and board", () => publicationRefusals(repo, pilot, isolatedRunner), 30000);
+test.each(["moved", "lost"] as const)("publication keeps the receipt after %s acknowledgement", (race) =>
+  publicationRace(repo, pilot, isolatedRunner, race), 30000);
 
 test("separate clone of the same origin has its own common directory", () => {
   expect(verifyPilotWorkspace(pilot.dir, repo.dir, isolatedRunner)).toEqual({ ok: true, value: realpathSync(pilot.dir) });
@@ -228,6 +302,126 @@ test("implementation alone cannot stand in for the craft lock", async () => {
   expect(await output("prep")).toContain("craft-cart.md");
   expect((await runCodexEntry(request("create"), deps)).ok).toBe(false);
 });
+
+test("resume preserves committed prep and rechecks board authority after discovery on each request", async () => {
+  stub(repo);
+  research(repo);
+  repo.commitAll("earlier prep session");
+  repo.git("push", "origin", "main");
+  pilot.git("pull", "--ff-only", "origin", "main");
+  const head = pilot.git("rev-parse", "HEAD");
+  const prep = await output("prep");
+  expect(prep).toContain("prep in progress");
+  expect(prep).toContain("stop for user confirmation");
+  expect(prep).toContain("lock check");
+  expect(await output("create")).toContain("does not prove approval");
+
+  const observe = deps.observe;
+  deps.observe = async (input) => {
+    const snapshot = await observe(input);
+    repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, head);
+    return snapshot;
+  };
+  const blocked = { ok: false, reason: expect.stringContaining("board") };
+  expect(await runCodexEntry(request("prep"), deps)).toMatchObject(blocked);
+  deps.observe = observe;
+  expect(await runCodexEntry({ ...request("create"), command: ["doctor", slug] }, deps)).toMatchObject(blocked);
+  expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF)).toBe(head);
+  expect(repo.git("--git-dir", repo.origin, "rev-parse", "main")).toBe(head);
+  for (const copy of [repo, pilot]) {
+    expect(copy.git("status", "--porcelain", "--ignored")).toBe("");
+    expect(copy.git("rev-parse", "HEAD")).toBe(head);
+    expect(existsSync(join(copy.dir, ".git/spec-board"))).toBe(false);
+  }
+  expect(existsSync(hookDir(own, repo.root))).toBe(false);
+  expect(commands.some((command) => /\b(push|fetch|update-ref|commit|merge |checkout|pull|add)\b/.test(command))).toBe(false);
+}, 15000);
+
+test("a captured idea can start prep with missing parents, docs alone or sibling specs in the original", async () => {
+  for (const copy of [repo, pilot]) copy.git("remote", "remove", "origin");
+  pilot.write(open, idea);
+  pilot.commitAll("captured idea");
+  const check = async () => {
+    expect(await output("prep")).toContain(`Read ${open} first`);
+    expect(existsSync(join(repo.dir, dir))).toBe(false);
+  };
+  await check();
+  repo.write("docs/README.md", "Other docs");
+  await check();
+  repo.write("docs/specs/shipping/CLAUDE.md", "# Shipping");
+  repo.write("docs/specs/_backlog/another.md", "Other idea");
+  repo.commitAll("existing specs");
+  repo.write("docs/specs/shipping/seed.md", "Unrelated local edit");
+  await check();
+  expect(await runCodexEntry(request("create"), deps)).toMatchObject({ ok: false, reason: expect.stringContaining("finish prep first") });
+  stub(pilot);
+  research(pilot);
+  pilot.commitAll("approved prep");
+  expect(await output("create")).toContain("phasing before writing");
+}, 15000);
+
+test("absent prep cannot hide deleted evidence, ignored research, unsafe parents or Git warnings", () => {
+  const original = gitAt(repo.dir, isolatedRunner);
+  const check = () => prepRefusal(original, gitAt(cwd, isolatedRunner), dir, "prep");
+  const parent = join(repo.dir, "docs/specs");
+  repo.write("docs/specs/shipping/CLAUDE.md", "# Shipping");
+  repo.write(".gitignore", dir + "/research/\n");
+  repo.commitAll("sibling and ignore rule");
+  expect(check()).toBeUndefined();
+  if (process.getuid?.() !== 0) {
+    for (const mode of [0o100, 0o000]) {
+      chmodSync(parent, mode);
+      try { expect(check()).toContain("original checkout"); }
+      finally { chmodSync(parent, 0o755); }
+    }
+  }
+  symlinkSync("missing", join(repo.dir, dir));
+  expect(check()).toContain("original checkout");
+  rmSync(join(repo.dir, dir));
+  research(repo);
+  expect(check()).toContain("original checkout");
+  rmSync(join(repo.dir, dir), { recursive: true });
+  stub(repo);
+  repo.commitAll("original prep");
+  rmSync(join(repo.dir, dir), { recursive: true });
+  expect(check()).toContain("original checkout");
+  repo.git("add", "-u");
+  expect(repo.git("ls-files", "--", dir)).toBe("");
+  expect(check()).toContain("original checkout");
+});
+
+test("unpublished prep in the original checkout cannot be silently replaced in the pilot", async () => {
+  stub(repo);
+  const blocked = { ok: false, reason: expect.stringContaining("original checkout") };
+  expect(await runCodexEntry(request("prep"), deps)).toMatchObject(blocked);
+  repo.git("add", dir);
+  expect(await runCodexEntry({ ...request("create"), fromPrep: undefined }, deps)).toMatchObject(blocked);
+  repo.commitAll("unpublished brief");
+  expect(await runCodexEntry(request("prep"), deps)).toMatchObject(blocked);
+  expect(existsSync(join(cwd, dir))).toBe(false);
+  stub(pilot);
+  pilot.write(dir + "/product-brief.md", "Independent draft");
+  pilot.commitAll("different brief under the same name");
+  expect(await runCodexEntry(request("prep"), deps)).toMatchObject(blocked);
+  expect(pilot.git("show", "HEAD:" + dir + "/product-brief.md")).toBe("Independent draft");
+  expect(repo.git("show", "HEAD:" + dir + "/product-brief.md")).toBe(brief.trim());
+}, 15000);
+
+test("a clean status cannot vouch for prep evidence hidden by index flags", async () => {
+  stub(pilot);
+  research(pilot);
+  pilot.commitAll("complete research");
+  const path = dir + "/product-brief.md";
+  for (const flag of ["assume-unchanged", "skip-worktree"]) {
+    pilot.git("update-index", "--" + flag, path);
+    pilot.write(path, "Unapproved replacement");
+    expect(pilot.git("status", "--porcelain")).toBe("");
+    expect(await runCodexEntry(request("create"), deps)).toMatchObject({ ok: false, reason: expect.stringContaining("prep evidence") });
+    pilot.git("update-index", "--no-" + flag, path);
+    pilot.write(path, brief);
+  }
+  expect(await output("create")).toContain("phasing before writing");
+}, 15000);
 
 test("an unstaged deletion cannot hide staged board settings or a joined stub", async () => {
   withSettings(repo);

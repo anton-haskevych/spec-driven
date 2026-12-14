@@ -110,6 +110,8 @@ Use Claude Code for planning, review, shared handoff, publishing, PRs, cleanup a
 
 **Recover a previously paired checkout.** After both hosts update, use the Codex `spec` skill with `rebind writers` to update the existing local writer record. To return to Claude-only writing, use `rollback writers`. Finish any older jobs and spec sessions first. Check the proposed checkout and confirm in a separate reply. Recovery can archive verified completed receipts locally. If it stops, preserve the checkout and any unresolved work. Neither operation downgrades the plugin, activates a fresh project or publishes changes. See [recovery](skills/spec/native-entry.md#recover-an-existing-writer-record).
 
+**Version and recovery limits.** Release 2.89.0 added the local board summary. On that version an unrelated frozen plan can prevent a named local status request from returning a table. Preserve the frozen plan and any queued changes. A failed read leaves status unknown. The [workflow inventory](docs/specs/codex-runtime-support/workflow-parity.md#private-caller-evidence) separates private checks from installed support. Two copies with the same version can contain different files.
+
 ## Teammates
 
 A teammate, or a customer's team, needs nothing sent to them:

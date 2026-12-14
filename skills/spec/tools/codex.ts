@@ -12,6 +12,11 @@ import { writerReadiness } from "./runtime/codex/writer-readiness";
 import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
 
+export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDeps) {
+  const parsed = parseInvocation(args, deps.assets.root, name => findSpecs(cwd, name).length > 0);
+  return runCodexEntry({ cwd, ...parsed }, deps);
+}
+
 async function main(): Promise<void> {
   const args = Bun.argv.slice(2);
   const assets = inspectCandidate(join(import.meta.dir, "../../.."));
@@ -46,7 +51,7 @@ async function main(): Promise<void> {
   };
   const result = args[0] === "--observe"
     ? await runCodexObservation({ cwd, ...parseObservationInvocation(args.slice(1), assets.value.root) }, { ...deps, asyncRunner: systemAsyncRunner, buildRuntimeBoard })
-    : await runCodexEntry({ cwd, ...parseInvocation(args, assets.value.root, (name) => findSpecs(cwd, name).length > 0) }, deps);
+    : await runCodexCommand(args, cwd, deps);
   if (!result.ok) throw new Error(result.reason);
   console.log(result.value);
 }

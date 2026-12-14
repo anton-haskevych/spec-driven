@@ -14,7 +14,7 @@ import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import type { VerifyLease } from "../workspaces/coordination";
 import { canonicalPath } from "../workspaces/list";
-import { interactivePhase, type InteractiveTarget } from "./interactive";
+import { interactiveSelection, type InteractiveTarget } from "./interactive";
 import { checkoutPath, terminalWord } from "./request";
 
 const pending = { ok: false, reason: "reconcile the pending interactive launch before retrying" } as const;
@@ -39,7 +39,7 @@ function token(value: unknown): value is string {
   return typeof value === "string" && value.trim() === value && terminalWord(value);
 }
 
-function validTarget(value: unknown): value is InteractiveTarget {
+export function validTarget(value: unknown): value is InteractiveTarget {
   if (!isRecord(value) || !isRecord(value.installation)) return false;
   const { mode, spec, phase, group, branch, cwd, commit, installation } = value;
   const { source, root, skill, version, revision } = installation;
@@ -48,9 +48,12 @@ function validTarget(value: unknown): value is InteractiveTarget {
     || !token(root) || !checkoutPath(root) || skill !== join(root, "skills/spec/SKILL.md")
     || !token(version) || !token(revision) || !/^sha256:[0-9a-f]{64}$/.test(revision)
     || !isRecord(source) || !token(source.key) || (source.runtime !== "claude" && source.runtime !== "codex")) return false;
-  const parsed = interactivePhase([mode, spec, phase]);
+  const { prNumber, hold } = value;
+  if (mode === "babysit" && (phase !== group || typeof hold !== "boolean"
+    || typeof prNumber !== "number" || !Number.isSafeInteger(prNumber) || prNumber < 1)) return false;
+  const parsed = interactiveSelection([mode, spec, phase, ...(hold === true ? ["hold"] : [])]);
   return parsed.ok && parsed.value.phase === phase && branch === prBranch(spec, group)
-    && isDeepStrictEqual(value, { mode, spec, phase, group, branch, cwd, commit,
+    && isDeepStrictEqual(value, { mode, spec, phase, group, branch, cwd, commit, ...(mode === "babysit" && { prNumber, hold }),
       installation: { root, skill, version, revision, source: { runtime: source.runtime, key: source.key } } });
 }
 
@@ -71,7 +74,9 @@ function overlaps(target: InteractiveTarget, branch: string, path: string): bool
 }
 
 function conflicts(saved: InteractiveTarget, target: InteractiveTarget): boolean {
-  return overlaps(saved, target.branch, target.cwd) || (saved.spec === target.spec && samePhase(saved.phase, target.phase));
+  return overlaps(saved, target.branch, target.cwd)
+    || (saved.mode === "babysit" && target.mode === "babysit" && saved.prNumber === target.prNumber)
+    || (saved.mode !== "babysit" && target.mode !== "babysit" && saved.spec === target.spec && samePhase(saved.phase, target.phase));
 }
 
 export function pendingInteractiveLaunches(state: string): Result<PendingInteractiveLaunch[]> {

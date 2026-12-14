@@ -9,8 +9,8 @@ import { savePeerSelection } from "./peer-selection-proof";
 
 const blocked = { ok: false, reason: "Verify the selected execute skill, published phase and current ownership before starting." } as const;
 
-export async function runNativeExecute(spec: string, phase: string, catalogs?: RestartCatalogs) {
-  const bound = await bindNativeStep(spec, phase, "question", "execute", catalogs);
+export async function runNativeExecute(spec: string, phase: string, catalogs?: RestartCatalogs, source?: "witnessed") {
+  const bound = await bindNativeStep(spec, phase, "question", "execute", catalogs, source);
   if (!bound.ok) return blocked;
   const { base, args, selection, holder, common, native, captured, input, unchanged, file } = bound.value;
   if (captured.originalTurn !== captured.selectionId || readEntry(file) !== undefined || readEntry(file + ".installed") !== undefined)

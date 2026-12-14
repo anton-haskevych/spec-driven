@@ -20,7 +20,10 @@ import { pinnedPlan, type ManagedPlanRequest } from "./managed-plan-edit";
 import type { FieldWriteDeps, FieldWritten } from "./spec-field-write";
 
 export type { ManagedPlanRequest } from "./managed-plan-edit";
-type Deps = FieldWriteDeps & { boardSession: BoardSession };
+export interface JoinedProgress {
+  readJoinedProgress?(localPath: string): string | undefined;
+}
+type Deps = FieldWriteDeps & JoinedProgress & { boardSession: BoardSession };
 type Written = Extract<FieldWritten, { kind: "landed" | "unchanged" }>;
 
 function prosePresent(dir: string, files: string[]): boolean {
@@ -65,8 +68,10 @@ export async function writeManagedPlan(dir: string, request: ManagedPlanRequest,
       return { ok: false, reason: "reconcile pending board changes before editing the plan" };
     }
     const settings = loadSettings(dir);
+    const progress = join(folder.dir, "progress.md");
+    const read = deps.readJoinedProgress ?? readTextIfExists;
     if (!settings.board.record || settings.docs !== "main"
-      || !hasBoardBanner(readTextIfExists(join(folder.dir, "progress.md")) ?? "") || !prosePresent(folder.dir, files)) {
+      || !hasBoardBanner(read(progress) ?? "") || !prosePresent(folder.dir, files)) {
       return { ok: false, reason: "active joined spec with phase files required" };
     }
     return { ok: true, value: true };

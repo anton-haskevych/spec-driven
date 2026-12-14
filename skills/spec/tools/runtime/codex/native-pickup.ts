@@ -1,33 +1,28 @@
 import { realpathSync } from "node:fs";
-import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { claimOriginKey } from "../../claims/managed-store";
-import { isPhaseId, normalizePhaseHint } from "../../context/request";
+import { laterStart } from "../../commands/managed-pickup-plan";
 import { isRecord } from "../../core/frontmatter";
-import { gitAt } from "../../core/git";
 import { parseJson } from "../../core/json";
-import { defaultBranch, systemRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
-import { SPEC_NAME } from "../../launch/title";
-import { loadSettings } from "../../playbook/settings";
-import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
-import { withWorkspaceLease } from "../../workspaces/coordination";
-import { sameSource } from "../identity";
-import { readWriterGeneration } from "../writer-contract";
-import { captureRestartCodex } from "./active-capture";
-import { inspectCandidate } from "./candidate";
-import { installerCatalogs, previousTurn, runInstalledCycle, type InstalledCyclePort, type InstalledCycleRequest } from "./installed-cycle";
+import { systemRunner } from "../../core/run";
+import { pickupOffer } from "../pickup-offer";
+import { resumeChoice } from "../resume-choice";
+import { previousTurn, runInstalledCycle, type InstalledCyclePort, type InstalledCycleRequest } from "./installed-cycle";
 import type { RestartCatalogs } from "./installed-restart";
-import { installedSelection, type InstalledSelection } from "./installed-selection";
+import { installedWriterHost } from "./installed-selection";
 import { managedReaders } from "./managed";
-import { entryFile, readEntry } from "./managed-entry-intent";
-import { installedPair } from "./ownership-entry";
-import { claudePeers } from "./peer-selection";
+import { readEntry } from "./managed-entry-intent";
+import { activeOrientation } from "./managed-target-native";
+import { bindNativeStep } from "./native-step";
 import { savePeerSelection } from "./peer-selection-proof";
+import { choosePhase } from "./phase-pickup";
+import { initialWriterProject } from "./writer-project";
 
+export { bindNativeStep, discoverNativeStep } from "./native-step";
+
+type Bound = Extract<Awaited<ReturnType<typeof bindNativeStep>>, { ok: true }>["value"];
+type Start = Awaited<ReturnType<typeof laterStart>>;
 const stale = { ok: false, reason: "Pickup changed or cannot be verified. Repeat the explicit resume request." } as const;
-const declined = { ok: false, reason: "The immediate reply did not confirm the exact preceding pickup question." } as const;
-const hash = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
+const declined = { ok: false, reason: "Choose one available phase from the current orientation." } as const;
 const digest = (text: unknown): text is string => typeof text === "string" && /^[a-f0-9]{64}$/.test(text);
 
 function continuation(text: string, originalTurn: string) {
@@ -41,126 +36,106 @@ function continuation(text: string, originalTurn: string) {
   return { action: "sync", confirmed: true, syncReceipt: { binding: keys[0]!, digest: keys[1]! } } as const;
 }
 
-export async function bindNativeStep(spec: string, phase: string, stage: "question" | "reply", mode: "resume" | "handoff" | "update" | "execute",
-  readers?: RestartCatalogs) {
-  const catalogs = installerCatalogs(readers);
-  if (!SPEC_NAME.test(spec) || !isPhaseId(phase) || normalizePhaseHint(phase) !== phase) return stale;
-  const cwd = realpathSync(process.cwd());
-  const assets = inspectCandidate(realpathSync(join(import.meta.dir, "../../../../..")));
-  if (!assets.ok) return stale;
-  const { root, revision } = assets.value;
-  const native = await managedReaders(cwd, "codex");
-  if (!native.ok) return stale;
-  const { own, holder, common } = native.value;
-  const captured = await captureRestartCodex({ cwd, expectedOwn: own, revision }, stage, catalogs?.codex);
-  if (!captured.ok) return stale;
-  const { executionPath, selectionId, refresh, matchesRequest } = captured.value;
-  const canonical = executionPath === join(root, "skills/spec/SKILL.md");
-  if (!canonical && executionPath !== join(root, "skills/spec-" + mode + "/SKILL.md")) return stale;
-  const request = (canonical ? mode + " " : "") + spec + " " + phase;
-  if (!matchesRequest(request)) return stale;
-  const git = gitAt(cwd, systemRunner);
-  const origin = claimOriginKey(git);
-  const head = git.out(["rev-parse", "--verify", "HEAD"]);
-  const branch = git.out(["symbolic-ref", "--short", "HEAD"]);
-  const main = defaultBranch(cwd, systemRunner);
-  if (!origin.ok || !origin.value || !head.ok || !branch.ok || !main) return stale;
-  const target = { spec, phase, branch: branch.value, defaultBranch: main, head: head.value, docs: loadSettings(cwd).docs };
-  const unchanged = () => realpathSync(process.cwd()) === cwd && isDeepStrictEqual(claimOriginKey(git), origin);
-  const input: InstalledSelection = {
-    cwd, executionPath, revision, expectedOwn: own,
+function proposal(bound: Bound, start: Start) {
+  const { args, selection, holder, common, file, origin, captured: { originalTurn, binding } } = bound;
+  const base = start ? { ...bound.base, target: start.target } : bound.base;
+  const { target, cwd } = base;
+  const { spec, phase } = target;
+  const text = readEntry(file + ".installed");
+  const step = text && continuation(text, originalTurn);
+  if (!step) return;
+  const next = { ...base, ...step, args: [...args, "--confirmed"] } as const;
+  if (previousTurn({ selection, holder, common, request: next }, file, text) !== originalTurn) return;
+  const inferred = activeOrientation();
+  const offer = pickupOffer(common, selection.own, originalTurn, [binding, origin, selection.claudeRoot,
+    selection.codexRoot, common, holder, base, args, text, inferred?.fingerprint]);
+  const question = [
+    (start ? "Start " : "Resume ") + spec + " phase " + phase + " on " + JSON.stringify(target.branch) + " at " + target.head + " in " + JSON.stringify(cwd) + "?",
+    ...(start ? ["The published plan at " + start.main + " completed phase " + start.prior + ". Phase " + phase + " has no previous note."] : []),
+    next.action === "sync" ? "Reply “Yes, sync” to reserve the phase temporarily, sync and publish the branch, then stop for a fresh orientation."
+      : "This will claim the phase on origin and start shared execution.",
+  ].join("\n\n");
+  return { next, offer, question };
+}
+
+function dispatch(bound: Bound, step: InstalledCycleRequest, approved?: () => boolean) {
+  const { input, selection, common, holder, unchanged, captured } = bound;
+  const { selectionId, originalTurn } = captured;
+  const port: InstalledCyclePort = {
     async read(dir, source, signal) {
-      if (signal.aborted || dir !== cwd || !unchanged()) return stale;
-      const snapshot = { source, cwd, state: "complete" } as const;
-      if (sameSource(source, CLAUDE_CODE_SOURCE)) {
-        const sessions = await claudePeers(cwd, assets.value, native.value, signal, catalogs?.claude);
-        return sessions && unchanged() ? { ok: true, value: { ...snapshot, sessions } } : stale;
-      }
-      if (!sameSource(source, LOCAL_CODEX)) return stale;
-      const row = await refresh(signal);
-      return row.ok && unchanged() ? { ok: true, value: { ...snapshot, sessions: [row.value] } } : stale;
+      if (approved && !approved()) return stale;
+      return input.read(dir, source, signal);
+    },
+    catalogs: bound.catalogs,
+    async authorize(scope, signal) {
+      const fresh = await captured.refresh(signal);
+      if (!fresh.ok || !unchanged() || scope.common !== common || !isDeepStrictEqual(scope.holder, holder)
+        || !isDeepStrictEqual(scope.selection, selection) || !isDeepStrictEqual(scope.request, step)) return stale;
+      if (!approved) {
+        if (step.action !== "resume" || scope.priorTurn !== undefined || selectionId !== originalTurn) return stale;
+      } else if (scope.priorTurn !== originalTurn || !approved()) return declined;
+      const completed = approved ? { completed: originalTurn } : {};
+      return { ok: true, value: { scope, turn: selectionId, approved: true, restarted: true, ...completed } };
     },
   };
-  const selected = await installedSelection(input, undefined, catalogs);
-  if (!selected.ok || selected.value.selectionId !== selectionId) return stale;
-  const selection = selected.value;
-  const pair = installedPair(selection);
-  if (!pair.ok) return stale;
-  const floor = await withWorkspaceLease(cwd, systemRunner, async verifyLease =>
-    readWriterGeneration({ projectDir: cwd, own, runner: systemRunner, verifyLease, installations: pair.value, inspectCandidate }));
-  if (!floor.ok || !unchanged()) return stale;
-  const args = ["--skill", executionPath, "--revision", revision, "--request", request];
-  const base = { shared: true, expectedOwn: own, cwd, executionPath, revision, target, generation: floor.value } as const;
-  const path = entryFile(git, own, target);
-  if (!path.ok) return stale;
-  const file = path.value;
-  return { ok: true, value: { base, args, selection, input, holder, common, file, git, unchanged, catalogs,
-    origin: origin.value, native: native.value, installations: pair.value, captured: captured.value } } as const;
+  return runInstalledCycle(step, port);
+}
+
+async function alternative(bound: Bound, prior: NonNullable<ReturnType<typeof proposal>>) {
+  const { base, native, selection, holder, common, captured, input, catalogs, unchanged } = bound;
+  const { cwd, target, generation } = base;
+  const project = await initialWriterProject(cwd, native);
+  if (!project.ok) return stale;
+  const board = await native.read();
+  if (!board.ok || !unchanged() || !(await activeOrientation()?.current())) return stale;
+  const request = { action: "confirm", target, executionPath: base.executionPath } as const;
+  return choosePhase(["resume", target.spec], { request, selection, holder, common }, {
+    ...captured, inputs: board.value, generation, project: project.value, runner: systemRunner, env: process.env,
+    native: managedReaders, readHost: installedWriterHost(input, catalogs), cwd: () => realpathSync(process.cwd()),
+    current: async () => unchanged() && (await captured.refresh()).ok && unchanged(),
+  }, prior);
+}
+
+async function confirm(bound: Bound, start: Start) {
+  const { base, captured } = bound;
+  const prior = proposal(bound, start);
+  if (!prior || !captured.matchesQuestion(prior.question)) return stale;
+  const text = await captured.readReply?.();
+  if (!text || !captured.matchesAnswer(text)) return declined;
+  const { next, offer } = prior;
+  const { target } = next;
+  const selected = resumeChoice(text, target.phase, next.action === "sync" ? "sync" : start ? "start" : "resume");
+  if (!selected) return declined;
+  const changed = selected !== target.phase;
+  if (changed && (!activeOrientation() || start || next.action !== "confirm")) return declined;
+  const pinned = changed ? undefined : offer.select([captured.binding, captured.selectionId, selected, text]);
+  if (!changed && !pinned) return stale;
+  const result = changed ? await alternative(bound, prior) : await dispatch(bound, next, pinned);
+  if (!result.ok || result.value.kind !== "ready") return result;
+  if (captured.peerBinding) {
+    savePeerSelection({ cwd: base.cwd, target: { ...target, phase: selected }, generation: base.generation,
+      ref: base.expectedOwn, installations: bound.installations, receipt: result.value.receipt,
+      instance: { kind: "codex-entry", binding: captured.peerBinding } }, captured.selectionId);
+  }
+  return { ok: true, value: { kind: "ready", receipt: result.value.receipt, pack: result.value.pack, selectedPhase: selected } } as const;
 }
 
 async function pickup(spec: string, phase: string, stage: "question" | "reply", readers?: RestartCatalogs) {
-  const bound = await bindNativeStep(spec, phase, stage, "resume", readers);
-  if (!bound.ok) return bound;
-  const { base, args, selection, input, holder, common, file, unchanged, origin, captured } = bound.value;
-  const { cwd, target } = base;
-  const { binding, originalTurn, selectionId, refresh, matchesQuestion, matchesAnswer } = captured;
-  const marker = file + ".installed";
-  const resume = { ...base, action: "resume", args } as const;
-  const proposal = () => {
-    const text = readEntry(marker);
-    const step = text && continuation(text, originalTurn);
-    if (!step) return;
-    const next = { ...base, ...step, args: [...args, "--confirmed"] } as const;
-    if (previousTurn({ selection, holder, common, request: next }, file, text) !== originalTurn) return;
-    const key = hash([binding, origin, selection.claudeRoot, selection.codexRoot, common, holder, resume, text]);
-    const sync = next.action === "sync";
-    const answer = sync ? "Yes, sync" : "Yes, resume";
-    const question = [
-      "Resume " + spec + " phase " + phase + " on " + JSON.stringify(target.branch) + " at " + target.head + " in " + JSON.stringify(cwd) + "?",
-      sync ? "Reply “" + answer + "” to reserve the phase temporarily, sync and publish the branch, then stop for a fresh orientation."
-        : "Reply “" + answer + "” to claim this phase on origin and start shared execution.",
-      "Pickup check " + key,
-    ].join("\n\n");
-    return { next, question, answer };
-  };
-  const dispatch = async (step: InstalledCycleRequest) => {
-    const port: InstalledCyclePort = {
-      read: input.read, catalogs: bound.value.catalogs,
-      async authorize(scope, signal) {
-        const fresh = await refresh(signal);
-        if (!fresh.ok || !unchanged() || scope.common !== common || !isDeepStrictEqual(scope.holder, holder)
-          || !isDeepStrictEqual(scope.selection, selection) || !isDeepStrictEqual(scope.request, step)) return stale;
-        if (stage === "question") {
-          if (step.action !== "resume" || scope.priorTurn !== undefined || selectionId !== originalTurn) return stale;
-        } else {
-          const prior = proposal();
-          if (!prior || scope.priorTurn !== originalTurn || !isDeepStrictEqual(prior.next, step)
-            || !matchesQuestion(prior.question) || !matchesAnswer(prior.answer)) return declined;
-        }
-        const completed = stage === "reply" ? { completed: originalTurn } : {};
-        return { ok: true, value: { scope, turn: selectionId, approved: true, restarted: true, ...completed } };
-      },
-    };
-    return runInstalledCycle(step, port);
-  };
-  if (stage === "reply") {
-    const prior = proposal();
-    if (!prior || !matchesQuestion(prior.question)) return stale;
-    if (!matchesAnswer(prior.answer)) return declined;
-    const result = await dispatch(prior.next);
-    if (result.ok && result.value.kind === "ready" && captured.peerBinding) {
-      savePeerSelection({ cwd, target, generation: base.generation, ref: base.expectedOwn, installations: bound.value.installations,
-        receipt: result.value.receipt, instance: { kind: "codex-entry", binding: captured.peerBinding } }, captured.selectionId);
-    }
-    return result;
-  }
-  const first = await dispatch(resume);
+  const observed = await bindNativeStep(spec, phase, stage, "resume", readers);
+  if (!observed.ok) return observed;
+  const bound = observed.value;
+  const { base, args, native, git, holder, unchanged, captured } = bound;
+  const start = activeOrientation() ? undefined : await laterStart(base.cwd, base.target, git,
+    { own: native.own, user: holder.user }, native.read);
+  if (stage === "reply") return confirm(bound, start);
+  const first = await dispatch(bound, { ...base, target: start?.target ?? base.target, action: "resume", args });
   if (!first.ok) return first;
   if (first.value.kind !== "orientation") return stale;
-  const prepared = proposal();
-  if (!prepared || !unchanged() || !(await refresh()).ok) return stale;
+  const prepared = proposal(bound, start);
+  if (!prepared || !unchanged() || !(await captured.refresh()).ok) return stale;
   const { orientation, syncReceipt, pack } = first.value;
-  if (orientation !== prepared.next.orientation || !isDeepStrictEqual(syncReceipt, prepared.next.syncReceipt)) return stale;
+  if (orientation !== prepared.next.orientation || !isDeepStrictEqual(syncReceipt, prepared.next.syncReceipt)
+    || !prepared.offer.show()) return stale;
   return { ok: true, value: { kind: "orientation", pack, question: prepared.question } } as const;
 }
 

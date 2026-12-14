@@ -1,0 +1,17 @@
+# Phase 2h recon, 2026-12-12
+
+Rank 21/36, group O, INT2 281237fe415c8d66697fe359dcf325a972bdc051. All 190 paths and hashes matched both plan copies. 2e complete, no stale flag, park or gate. Independent Codex phase-exec explorers contracts (approval and retry paths) and fixtures (runtime tools, doubles and gates) completed one read-only wave. I checked their findings against these sources under skills/spec/tools.
+
+## Seam
+
+- runtime/codex/board-decision.ts:22–49,87–135 handles question answers. paired-board-writer.ts:13 imports it. Keep that contract and avoid importing the installed orchestration back into it. board-action.ts:58–99 binds one task edit to a copied authorization.
+- runtime/codex/phase-structure.ts:27–113 parses structural commands. plan/ops/move.ts:19–29 can skip tasks already there. phase-structure-source.ts:41–75 checks combined dependencies and exact additions. commands/managed-plan-edit.ts:59–113 protects gates, questions and completed work. managed-plan.ts:56–99 deliberately never queues structure. plan/ops/change.ts:35–48 produces one version.
+- runtime/codex/plan-draft.ts:33–55 validates a fresh draft, commands/join.ts:114–133 builds its atomic records. plan-apply.ts:60–138 also owns installed source verification, registration end and stub creation. Deployment belongs to commands/managed-completion.ts:89–120.
+- runtime/codex/field-request-target.ts:12–26 and plan/ops/field.ts:21–51 validate four fields and compare prior values. record/outbox.ts:55–82 auto-flushes before new sends, :142–196 skips refusals and compares queue bytes. Never supply a broad runner set. plan/intents.ts:18–21 uses the queued field without restamping. This preserves the registration as required by tests/paired-offline.ts:60–76.
+- record/replay.ts:19–39,53–84 reserves before send, hashes original actor and payload, but reconciliation can stop before verifying older evidence. record/ref.ts:50–58 checks actual ancestry. runtime/codex/field-request-preview.ts:36–52,91–138 checks a sole original-editor receipt and shows conflicts. paired-export.ts:128–141 checks before dropping. Generic sync also reaches queued ticks with network effects at plan/intents.ts:53–64,81–88.
+
+## Reuse and test estimate
+
+Reuse pinnedPlan, newSpecPlan, fieldPlan, withStamp, planWrites, writeRecord, outbox and compare-if-unchanged. Bun 1.4.4 has structuredClone and bun:test. Node util and crypto are already used here. No new library. Integrity red in tests/record-decision-replay.test.ts with bun run test:fast ./skills/spec/tools/tests/record-decision-replay.test.ts should expect failed when a landed latest attempt hides broken history. Current result is unchanged. Test the whole approved change with tests/fake-record.ts:20–41 plus the typed factories in tests/record-factories.ts:11–39, current layout and a temporary outbox. Fake ancestry alone cannot prove Git semantics.
+
+The 135/113/84 line source files have room for one decision boundary. Use new focused tests because codex-board-decision and record-managed-replay have 220/224 lines. tests/real-git-allowlist.test.ts:32–76 guards registration and imports. Follow tests/fixtures/board-action-proof.ts:13–53 for a standalone file-only disposable proof. No live host, mixed suites or installation. writer-pair.ts:97 calls writer-host.ts:60–62 and crew-registry-read.ts:122 reaches crew-registry-capacity.ts:46–48. Exclude both paths. Installed acceptance, shared registration, progress and ledger remain with the serialized owner.

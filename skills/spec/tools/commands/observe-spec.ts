@@ -17,6 +17,7 @@ import { registeredSources } from "../sessions/list";
 import { sessionLabel } from "../sessions/label";
 import { withBoardLines } from "./context";
 import { neighborhoodReport } from "./graph";
+import { localResolutionLines } from "./resolve-docs";
 import type { ObservationDeps } from "./observe";
 
 export interface NamedObservation {
@@ -35,6 +36,8 @@ export async function observeSpec(
   const phase = request.phase ? exactPhase(state.phases, request.phase) : undefined;
   if (request.phase && !phase) return { ok: false, reason: "requested phase missing or ambiguous" };
   const lines = [renderStatusTable(state)];
+  if (request.kind === "status" && request.local && phase)
+    lines.push(...localResolutionLines(dir, spec, phase.id, deps.runner));
   if (!plans.isJoined(spec.name)) lines.push(...warnings);
   if (request.kind === "context") {
     const held = await loadRuntimeBoardClaimInputs(dir, {

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readCardDoc } from "../cards/card-doc";
 import { contactDetailsIn } from "../cards/contact";
 import { cardDocPath, cardNumber, nextSourceLetter, sourceDocPath, tagDocPath, tagSlug } from "../cards/paths";
-import { readSourceDoc } from "../cards/source-doc";
+import { canonicalSource, readSourceDoc, sourceQuoteKey } from "../cards/source-doc";
 import { readTagDoc } from "../cards/tag-doc";
 import { validateRecordDoc } from "../plan/kinds";
 import { cardDoc, sourceDoc, tagDoc } from "./record-factories";
@@ -68,6 +68,17 @@ describe("readSourceDoc", () => {
   test("a source reads back as written", () => {
     const source = sourceDoc({ person: "Chasity", refUrl: "https://example.com/m/1" });
     expect(readSourceDoc(JSON.parse(JSON.stringify(source)))).toEqual({ doc: source, problems: [] });
+  });
+
+  test("quote identity ignores outer spacing but pinned requests and stored wording stay distinct", () => {
+    const source = sourceDoc({ quote: "First  line" });
+    const padded = { ...source, quote: "  " + source.quote + "\r\n" };
+    expect(readSourceDoc(padded).doc).toEqual(padded);
+    expect(canonicalSource(padded)).toBeUndefined();
+    expect(canonicalSource(source)).toEqual(source);
+    expect(sourceQuoteKey(padded)).toBe(sourceQuoteKey(source));
+    expect(sourceQuoteKey({ ...padded, quote: "First line" })).not.toBe(sourceQuoteKey(source));
+    expect(readSourceDoc({ ...source, quote: "\n " }).problems).toEqual(["quote must be text"]);
   });
 
   test("every bad field is named, and a quote with a phone number is refused", () => {

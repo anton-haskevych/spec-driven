@@ -1,7 +1,7 @@
 import { isRecord, numberField, stringField, type FrontmatterData } from "../core/frontmatter";
+import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import { parseJson } from "../core/json";
 import { ownerOf } from "../workspaces/owner";
 
 const KNOWN_STATES = ["working", "done", "blocked", "stopped"] as const;
@@ -24,10 +24,10 @@ export interface Agent {
   waitingFor?: string;
 }
 
-export function loadAgents(runner: Runner): Result<Agent[]> {
+export function loadAgents(runner: Runner, decode: (text: string) => Result<Agent[]> = parseAgents): Result<Agent[]> {
   const result = runner.run(["claude", "agents", "--json", "--all"]);
   if (result.code !== 0) return { ok: false, reason: `claude agents failed: ${result.stderr.trim().split("\n")[0] || `exit ${result.code}`}` };
-  return parseAgents(result.stdout);
+  return decode(result.stdout);
 }
 
 export function parseAgents(text: string): Result<Agent[]> {

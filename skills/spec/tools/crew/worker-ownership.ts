@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { fullCommit } from "../core/commit";
 import { isRecord } from "../core/frontmatter";
 import { checkoutPath, launchRequest, terminalWord } from "../launch/request";
 import { sameSession, sameSource } from "../runtime/identity";
@@ -10,6 +11,8 @@ export interface WorkerReservation {
   generation: string;
   launchKey: string;
   target: { kind: "execute" | "babysit"; spec: string; id: string };
+  // An absent auto method always preserves the original review hold.
+  heldPr?: { number: number; head: string; origin: string; base: string; baseHead?: string; auto?: "merge" | "squash"; deployGate?: string | null };
   slot: number;
   machine: string;
   user: string;
@@ -28,6 +31,7 @@ export interface StartingWorker {
   state: "starting" | "outcome-unknown";
   reservation: WorkerReservation;
   session?: SessionRef;
+  backgroundId?: string;
 }
 
 export interface WorkerControl {
@@ -60,6 +64,13 @@ export function validReservation(r: unknown): r is WorkerReservation {
     || (r.source.runtime !== "claude" && r.source.runtime !== "codex")) return false;
   const { kind, spec, id } = r.target;
   if ((kind !== "execute" && kind !== "babysit") || !token(spec) || !token(id)) return false;
+  const pin = r.heldPr;
+  if (pin !== undefined && (kind !== "babysit" || !isRecord(pin) || typeof pin.number !== "number"
+    || !Number.isSafeInteger(pin.number) || pin.number < 1 || !token(pin.head) || !fullCommit(pin.head) || /^0+$/.test(pin.head)
+    || !token(pin.origin) || !checkoutPath(pin.origin) || !token(pin.base)
+    || (pin.baseHead !== undefined && (!token(pin.baseHead) || !fullCommit(pin.baseHead) || /^0+$/.test(pin.baseHead)))
+    || (pin.auto !== undefined && (!pin.baseHead || pin.deployGate === undefined || (pin.auto !== "merge" && pin.auto !== "squash")))
+    || (pin.deployGate != null && !token(pin.deployGate)))) return false;
   const request = launchRequest([kind, spec, id]);
   return request.ok && request.value.target === id && typeof r.slot === "number" && Number.isSafeInteger(r.slot) && r.slot > 0
     && [r.repository, r.run, r.generation, r.launchKey, r.machine, r.user, r.source.key].every(token)

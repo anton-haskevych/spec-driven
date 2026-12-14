@@ -12,7 +12,8 @@ export interface CloseOutFacts {
 }
 
 // `lane`: the worker's PR group is a lane, whose work ships in the final PR, never a PR of its own.
-export type CloseOut = { kind: "ok"; report: string; crewLine?: CrewLine; lane?: true } | { kind: "missing"; missing: string[] } | { kind: "waiting"; claim: string };
+export type CloseOut = { kind: "ok"; report: string; crewLine?: CrewLine; lane?: true } | { kind: "missing"; missing: string[] }
+  | { kind: "waiting"; claim: string } | { kind: "waiting"; deployment: string };
 
 export function closeOutVerdict(facts: CloseOutFacts): CloseOut {
   if (facts.tree === undefined) return { kind: "missing", missing: ["its tree (session gone, no claim)"] };
@@ -36,6 +37,7 @@ export function babysitterVerdict(group: string, claimLive: boolean, lastTurn: s
 
 export function closeOutLine(verdict: CloseOut): string {
   if (verdict.kind === "ok") return `Close-out: ok · ${verdict.report}`;
+  if (verdict.kind === "waiting" && "deployment" in verdict) return `Close-out: waiting (deploy ${verdict.deployment})`;
   if (verdict.kind === "waiting") return `Close-out: waiting (${verdict.claim} claim live)`;
   return `Close-out: missing ${verdict.missing.join(", ")}`;
 }

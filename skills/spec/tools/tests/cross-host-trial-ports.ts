@@ -96,7 +96,7 @@ export function codexPort(host: Host, session: string) {
       const result = await invoke({ ...target, action: "resume" });
       assert(result.kind === "orientation");
       question = result.question;
-      assert(question.includes(sync ? "Yes, sync" : "Yes, resume"));
+      assert(question.includes(sync ? "Yes, sync" : "start shared execution"));
       return result.pack;
     },
     async confirm(sync: boolean) {

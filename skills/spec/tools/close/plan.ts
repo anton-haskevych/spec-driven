@@ -1,14 +1,14 @@
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
-import { planSourceOf, planWriteProblem, type SpecPlans } from "../plan/read-plans";
+import { planSourceOf, planWriteProblem, type PlanSource, type SpecPlans } from "../plan/read-plans";
 import { RECORD_REF } from "../record/layout";
 import { gitRecordReadPort, readRecord, recordViewOf, type RecordReadPort } from "../record/read";
 import { pendingBoardChange } from "./board";
 import { CLOSE_FETCH_TIMEOUT_MS, type CloseScope } from "./gather";
 
 interface ClosePlan {
-  plans: SpecPlans;
+  plans: SpecPlans & Pick<PlanSource, "record">;
   readBoard: CloseScope["readBoard"];
 }
 

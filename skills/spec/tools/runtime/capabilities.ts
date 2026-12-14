@@ -1,6 +1,6 @@
 import type { SourceRef } from "./sessions";
 
-export type Capability = "session-discovery" | "managed-ownership" | "background-workers" | "mixed-writers" | "native-installation";
+export type Capability = "delegation" | "session-discovery" | "managed-ownership" | "background-workers" | "mixed-writers" | "native-installation";
 
 export interface CapabilityOutcome {
   source: SourceRef;

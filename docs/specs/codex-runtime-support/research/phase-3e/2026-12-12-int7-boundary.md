@@ -1,0 +1,3 @@
+# INT7 decision boundary · 2026-12-12
+
+Correction before coding. tests/crew-world-schedule-git.ts:140–153 explicitly requires a historical board answer to remain readable after manual continuation with superseded ownership and held capacity. The proposed global restriction on checkWorkerAnswer would break that existing contract. Keep this readback separate. crew/managed-check.ts:61–65 already requires ownership before routing a preview. Add a controlled native request reader and route only through the actual lifecycle and restart caller when the observed decision still belongs to the exact running turn. Never use a board answer to authorize it. Keep all publication and approval paths unchanged.

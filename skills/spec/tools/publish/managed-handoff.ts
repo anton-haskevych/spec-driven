@@ -7,13 +7,15 @@ import type { CloseScope } from "../close/gather";
 import type { Git } from "../core/git";
 import { phaseInFlightFile } from "../core/in-flight";
 import { mergeTree } from "../core/merge-tree";
-import { NETWORK, pushOutcome } from "../core/remote-push";
+import { NETWORK, pushDeclined, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { isSpecDocPath, resolveSpec } from "../core/spec-folders";
+import { joinedHandoffNote } from "../plan/joined-handoff-note";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { loadSettings, parseSettings, SETTINGS_FILE } from "../playbook/settings";
 import { laneOf, phasesOnBranch, specLayout } from "../pr/groups";
 import { NOTES_LAYOUT, RECORD_TRACKING_REF } from "../record/layout";
+import { recordViewOf } from "../record/read";
 import { verifiedIndexForRemoval } from "../trees/uncommitted";
 import { uncommittedPaths } from "../workspaces/changes";
 import { divergedOnMain } from "./publish";
@@ -83,11 +85,18 @@ export function handoffScope(git: Git, projectDir: string, request: HandoffReque
     !phasesOnBranch(layout, branch).includes(target) || layout.finalPr?.head === branch) {
     return { ok: false, reason: "handoff requires the phase's ordinary PR branch" };
   }
-  const actual = state.inFlight?.find((row) => row.file === phaseInFlightFile(phase))?.text;
+  const recordNote = joined && joined.spec.layout >= NOTES_LAYOUT;
+  // The display appends the question history. Compare the approved text
+  // with the stored note itself, retaining the separate open-question check.
+  const displayed = state.inFlight?.find(row => row.file === phaseInFlightFile(phase));
+  let actual = displayed?.text;
+  if (recordNote && note !== null) {
+    const view = recordViewOf(plans.record);
+    actual = view && joinedHandoffNote(view, spec, phase)?.note;
+  }
   if (note === null ? !target.done || actual !== undefined : !note.trim() || actual !== note) {
     return { ok: false, reason: "phase note changed or incomplete" };
   }
-  const recordNote = joined && joined.spec.layout >= NOTES_LAYOUT;
   if (!recordNote && note !== null) {
     const file = git.run(["--no-replace-objects", "show", request.head + ":" + specDir + phaseInFlightFile(phase)]);
     if (file.code || file.stdout !== note) return { ok: false, reason: "phase note is not committed" };
@@ -156,8 +165,15 @@ export function preparePublication(git: Git, scope: PublicationScope): Result<Pu
   return merged.ok ? { ok: true, value: { main, publish: merged.value } } : merged;
 }
 
+export function publishedFeature(git: Git, branch: string, head: string) {
+  const ref = "refs/heads/" + branch;
+  if (!validClaimSha(head) || !git.out(["check-ref-format", ref]).ok) return false;
+  const remote = git.run(["ls-remote", "--refs", "origin", ref], NETWORK);
+  return remote.code === 0 && !remote.stderr && remote.stdout === head + "\t" + ref + "\n";
+}
+
 export function sendPublication(git: Git, scope: Pick<CloseScope, "branch" | "defaultBranch">, head: string, prepared: Publication,
-  expected?: HandoffRequest["approvedHeads"]): Result<true> & { unacknowledged?: true } {
+  expected?: HandoffRequest["approvedHeads"], plan?: HandoffRequest["plan"]): Result<true> & { unacknowledged?: true; declined?: true } {
   const refs = ["refs/heads/" + scope.branch];
   const specs = [head + ":" + refs[0]];
   if (prepared.publish) {
@@ -170,11 +186,7 @@ export function sendPublication(git: Git, scope: Pick<CloseScope, "branch" | "de
     const changed = { ok: false, reason: "approved origin tips changed or publication is not a fast-forward" } as const;
     if (prepared.main !== expected.main || scope.branch === scope.defaultBranch) return changed;
     if (head === expected.branch && !prepared.publish) {
-      const ref = refs[0]!;
-      if (!validClaimSha(head) || !git.out(["check-ref-format", ref]).ok) return changed;
-      const remote = git.run(["ls-remote", "--refs", "origin", ref], NETWORK);
-      return remote.code === 0 && !remote.stderr && remote.stdout === head + "\t" + ref + "\n"
-        ? { ok: true, value: true } : changed;
+      return publishedFeature(git, scope.branch, head) ? { ok: true, value: true } : changed;
     }
     for (const [index, ref] of refs.entries()) {
       const from = index === 0 ? expected.branch : expected.main;
@@ -187,10 +199,16 @@ export function sendPublication(git: Git, scope: Pick<CloseScope, "branch" | "de
   const sent = git.run(["push", "--porcelain", "--atomic", "--no-follow-tags", "--recurse-submodules=no", ...leases, "origin", ...specs], NETWORK);
   if (sent.code || refs.some((ref, i) => pushOutcome(sent, ref).kind !== "pushed"
     || (expected && !sent.stdout.split("\n").some(line => line.startsWith(" \t" + specs[i] + "\t"))))) {
-    const missing = expected && prepared.publish && refs.some(ref => pushOutcome(sent, ref).kind === "offline")
+    const rows = sent.stdout.split("\n").filter(line => line.includes("\t"));
+    const declined = sent.code === 1 && expected && (plan?.kind === "files"
+      || (plan?.kind === "joined" && !prepared.publish && expected.board === plan.recordHead))
+      && rows.length === specs.length && refs.every((ref, i) => pushDeclined(sent, ref)
+        && rows.some(line => line.startsWith("!\t" + specs[i] + "\t") && line.split("\t").length === 3));
+    const missing = expected && (prepared.publish || (plan?.kind === "joined" && expected.board === plan.recordHead))
+      && refs.some(ref => pushOutcome(sent, ref).kind === "offline")
       && refs.every(ref => pushOutcome(sent, ref, "refused").kind !== "refused");
     return { ok: false, reason: "handoff push refused or unknown, refresh origin and retry with the same committed work",
-      ...(missing && { unacknowledged: true }) };
+      ...(missing && { unacknowledged: true }), ...(declined && { declined: true }) };
   }
   return { ok: true, value: true };
 }

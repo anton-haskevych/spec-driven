@@ -16,6 +16,24 @@ launch brief names the mode too; the prompt's word wins.
 Every command below is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …`; `<n>` is the PR number `pr open`
 printed, pinned for the whole babysit (a spec with two groups has two PRs).
 
+### Verified interactive handoff
+
+When the handoff already identifies a PR, use only that PR in its assigned existing checkout.
+Verify the repository, group, branch, full head and base before starting. Stop if the checkout
+is missing, dirty, occupied or uncertain. Skip the open step for this handoff. A current red
+check can need a fix. Checks from a different commit cannot guide the decision.
+
+Keep the mode delivered with the request. A delivered hold survives review, fixes and head
+changes. A new approval on the fixed head cannot turn that session into a merge session.
+After a head change, obtain fresh checks and review for the new commit. Never reuse the old
+merge approval. A status-only session remains read-only throughout.
+
+Before an authorized merge, recheck the exact head, approval, review threads, checks and
+deployment requirements. Stop on a hold or uncertain evidence. If the merge reply is lost,
+reconcile the same PR before any further action. Verify the method and merge commit separately.
+Report any deployment still owed for that commit. Only report a verified close after the
+required gate is live, the claim is released and the close check succeeds for this work.
+
 ## How to run the commands
 
 | Command | Bash call | Takes |
@@ -169,3 +187,9 @@ Everything above applies, with these differences:
 `pr log <n> --stopped "<why>"`, `claim release <spec> pr-<group>`, then one message: what it needs, the
 check and run it concerns, what was tried (from `pr log`), and that "go on" resumes. On "go on": take the
 claim again, `pr log <n> --start <spec> --group <group>` (a fresh clock), and start a new wait.
+
+### Private joined crew observation
+
+For the recorded Codex crew path, follow the reserved observer brief. Stay on the assigned existing PR and exact commit. Preserve the delivered hold even if approval arrives. Report the checked PR and head only after completing the observation. Report a blocker truthfully if the evidence is unavailable. The observer cannot merge, deploy or change permissions.
+
+The continuing controller rechecks the original request, current ship policy and review evidence without another scheduling question. Only a separately supplied simulation can exercise the merge boundary. An unanswered question, stale checks, unresolved review or uncertain attempt keeps the slot held. A merge receipt still needs independent branch, deployment and shutdown verification. A labelled PR remains open for review after the observer closes.

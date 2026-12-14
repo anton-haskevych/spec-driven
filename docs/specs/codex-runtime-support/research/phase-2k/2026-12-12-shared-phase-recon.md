@@ -1,0 +1,17 @@
+# Shared phase recon · 2026-12-12
+
+Rank 8/36 · P · 2k · base 1957674e. Independent Codex source and fixture explorers returned static evidence. I checked the following seams in skills/spec/tools. One wave resolved scope, reuse and the fixture gap.
+
+## Seam
+
+- Ordinary named status goes through codex.ts:43–49 and observation. native-entry.md:36–69 keeps local pilot separate. No public binding for shared Codex execution. Private coordination-request.ts:145–161 calls runtime/codex/managed-request.ts:116–128. Explicit resume, execute and update use managed-invocation.ts:97–146. Inference uses managed-target-native.ts:24–52, which reaches active capture without native-pickup.ts:59–60's initialWriterProject check.
+- managed-target.ts:121–161 selects ready work with owner and claim filters. commands/managed-status.ts:118–150 rechecks the observed checkout, actor and origin. commands/managed-pickup.ts:169–228 checks the actual tree and pins docs, origin, board and caller. managed-pickup-plan.ts:52–64 permits verified absence of a required peer and a locked tree. managed-entry.ts:128–134 persists intent and can update plan memory even for orientation. installed-cycle.ts:273–286 and tests/native-pickup.ts:156–166 require a local marker for the existing installed protocol.
+- native-execute-entry.ts:10–31 uses shared-handoff.ts:72–88 to recover the original operation. native-update.ts:59–83,156–232 verifies receipt, question, registration, evidence and landed attribution. phase-note.ts:86–89 retains the original note or checks 2f proof. cycle-readers.ts:130–175 and writer-project.ts:155–161 enforce 2j requirements with supplied observations. Do not call managed.ts:157–174 for live native evidence.
+
+## Preserved refusal
+
+Only paused-2026-12-12/TRIALS.md and its permitted evidence were read. In five-file-main-parallel-09666e75, parallel.json names peer feat/alpha-pr-b at f5ce1436. overlap.log and overlap-ready.json confirm phase 1 claim 54dff6a6, task 1.1 and board dbfb836b. claude.log stops at the update preview. The recorded board shows its result. parallel-actual-orientation.json and parallel-completed-orientation.json show peer session-a3b42d63 turn session-18543ff8 completed with one failed command. codex.log shows the subsequent assertion. The returned refusal matches installed-cycle.ts:62,227–257,287. Selection, actor, marker, consent and leased writer or turn revalidation share it. No narrower cause is established. The refusal preceded operator cancellation. No phase 2 claim or update, no verified peer archive, no concurrent pass. Retain all holds.
+
+## Reuse and testing estimate
+
+Moderate. First run bun run test:fast ./skills/spec/tools/tests/shared-phase.test.ts with tests/managed-pickup.test.ts:18–49 style observations. Expect verified absence to block before host reads. Existing status and target suites cover owner and request syntax. Build a separate Git proof with tests/managed-entry.ts:34–91, git-repo.ts:6–19, installed-writer-fixture.ts:33–84 and phase-note-private-save.ts:45–57 patterns. Assert no Stage A state, exact reply only, independent execute and one attributed tick with stale refusal. Missing harness is a typed turn and paired reader around the joined path. Do not run installed trials. No registration edits. managed-pickup is 233 lines and native-update 242. Keep changes small and split the long joined update by responsibility. Avoid the oversized installed-cycle and native capture. No new libraries needed.

@@ -40,6 +40,10 @@ Compare recent commits against unchecked sub-items in the current phase entry. F
 
 Every change below is one `spec.ts phase …` command (SKILL.md → *Plan changes*). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` before the first one and pass on its line when it joins the spec. Report each command's own line.
 
+An explicit update or a worker recording its own completed task covers the supported tick. Verify the current owner, version, task and evidence and read back the result. Preserve actual gate decisions. In files, prefer exact task text when recording multiple completions in one turn because the open-item numbers change.
+
+When a managed tick reports a pending receipt, keep the claim and use the offered recovery check. An exact published match needs no reply and sends nothing. Leave any uncertain result pending. A retry that would send again needs its own decision. Follow the current entry’s capabilities throughout.
+
 ### Check off sub-checkboxes inside the phase entry
 
 - Tick each completed sub-item with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, naming the task as the pack shows it (its id on the board, its text or `#N` in files). Without Bun, change `- [ ]` to `- [x]` in the phase's flat file or folder `plan.md`.

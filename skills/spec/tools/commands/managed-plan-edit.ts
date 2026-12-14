@@ -60,7 +60,10 @@ function validTarget(request: ManagedPlanRequest, plan: JoinedPlan): boolean {
 function protectedWorkChanged(before: JoinedPlan, after: JoinedPlan): boolean {
   for (const question of before.questions ?? []) {
     const about = aboutOf(question.about);
-    if (!about?.task) continue;
+    if (!about) continue;
+    const remaining = after.phases.find(p => p.id === about.phase);
+    if (!question.answer && !remaining?.tasks.some(t => !t.done)) return true;
+    if (!about.task) continue;
     const linked = (plan: JoinedPlan) => plan.phases.find((p) => p.id === about.phase)?.tasks.find((t) => t.id === about.task);
     if (about.spec !== before.spec.name || !isDeepStrictEqual(linked(before), linked(after))) return true;
   }

@@ -1,16 +1,16 @@
-import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { applyEdits } from "../core/apply-edits";
 import type { Env } from "../core/env";
 import { gitAt, runnerName, stateDir, type Git } from "../core/git";
-import { recordPortsOf, type Seamed } from "../core/git-seams";
+import { recordPortsOf, type RecordPorts, type Seamed } from "../core/git-seams";
 import { isOffered, UNKNOWN } from "../core/people";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
-import { planBanner } from "../plan/banner";
+import { exportText } from "../plan/export-source";
 import type { Task } from "../plan/docs/phase-doc";
 import { specPlanProblems } from "../plan/docs/spec-plan";
 import { phaseDocPath, prDocPath, questionDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
@@ -23,9 +23,9 @@ import { recordLayout, type RecordView } from "../record/view";
 import { writeRecord } from "../record/write";
 import { boardWriter, type BoardSession } from "../sessions/board-writer";
 import { sessionFactsOf, treeFolder } from "../sessions/facts";
-import { readActor, type SessionActor } from "../sessions/session-doc";
+import { readActor, sessionDocPath, SESSIONS_FOLDER, type SessionActor } from "../sessions/session-doc";
 import { canStamp, withStamp } from "../sessions/stamp";
-import { exportFiles, specPaths, unjoinPlan } from "./record-export";
+import { prepareExportFiles, specPaths, unjoinPlan, type ExportTarget } from "./record-export";
 
 export interface ExportRequest {
   action: "export" | "unjoin";
@@ -50,40 +50,11 @@ export interface ExportDeps extends Seamed {
   runner: Runner;
   now(): Date;
   authorizeExport?(scope: ExportScope): Result<true>;
+  snapshotGuard?: ((scope: ExportScope) => Result<true>) | { unjoin(scope: ExportScope, tip: string): Result<true> };
 }
 
-type Written = { kind: "exported" | "unjoined"; sha: string; line: string };
-type File = { file: string; before: string; staged: string; after: string };
+export type ExportWritten = { kind: "exported" | "unjoined"; sha: string; line: string; cleanup?: "pending" | "complete" };
 const changed = { ok: false, reason: "export scope changed, reconcile files and board before retrying" } as const;
-
-function safeText(file: string): string | undefined {
-  const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (!stat?.isFile() || stat.nlink !== 1 || realpathSync(file) !== file) return;
-  return readFileSync(file, "utf8");
-}
-
-function prepareExportFiles(dir: string, plan: JoinedPlan, unjoin: boolean, runner: Runner): Result<File[]> {
-  const folder = resolveSpec(dir, plan.spec.name);
-  if (typeof folder === "string") return { ok: false, reason: folder };
-  const source = new Map<string, string>();
-  for (const pointer of ["progress.md", ...plan.phases.map((p) => p.file)]) {
-    if (source.has(pointer) || (pointer !== "progress.md" && !/^phases\/[A-Za-z0-9][A-Za-z0-9._-]*\.md$/.test(pointer))) {
-      return { ok: false, reason: "unsafe or duplicate export target" };
-    }
-    const text = safeText(join(folder.dir, pointer));
-    if (text === undefined) return { ok: false, reason: "missing or unsafe export target " + pointer };
-    source.set(pointer, text);
-  }
-  const exported = exportFiles(dir, folder.dir, plan, unjoin, runner, (pointer) => source.get(pointer));
-  const edits = new Map(exported.files.map(({ pointer, text }) => [pointer, text]));
-  const files = [...source].map(([pointer, before]) => {
-    const final = edits.get(pointer) ?? before;
-    const banner = pointer === "progress.md" && planBanner(final, plan.spec.joinedAt.slice(0, 10));
-    const staged = banner && banner.kind === "write" ? banner.text : final;
-    return { file: join(folder.dir, pointer), before, staged, after: unjoin ? final : staged };
-  });
-  return { ok: true, value: files };
-}
 
 const taskFields: Record<keyof Task, true> = {
   id: true, text: true, done: true, evidence: true, gate: true, unpushed: true,
@@ -111,7 +82,18 @@ function knownDocuments(view: RecordView, plan: JoinedPlan): boolean {
   });
 }
 
-function guard(git: Git, scope: ExportScope, deps: ExportDeps, files: File[], stage: "before" | "staged"): Result<true> {
+interface Check { git: Git; scope: ExportScope; deps: ExportDeps; files: ExportTarget[] }
+
+function guard({ git, scope, deps, files }: Check, stage: "before" | "staged", tip = scope.tip): Result<true> {
+  if (typeof deps.snapshotGuard === "function") {
+    if (scope.action !== "export" || stage !== "before") return changed;
+    const checked = deps.snapshotGuard(structuredClone(scope));
+    if (!checked.ok) return checked;
+  } else if (deps.snapshotGuard) {
+    if (scope.action !== "unjoin" || files.some(file => file.before !== file.staged)) return changed;
+    const checked = deps.snapshotGuard.unjoin(structuredClone(scope), tip);
+    if (!checked.ok || checked.value !== true) return changed;
+  }
   const queue = stateDir(git, "outbox");
   if (!queue.ok) return queue;
   const pending = lstatSync(queue.value, { throwIfNoEntry: false });
@@ -124,16 +106,16 @@ function guard(git: Git, scope: ExportScope, deps: ExportDeps, files: File[], st
   if (!writer.ref || !isDeepStrictEqual(writer.ref, scope.actor.ref) || !who.ok || who.value !== scope.who ||
     typeof folder === "string" || join(folder.dir, "progress.md") !== files[0]?.file ||
     !branch.ok || branch.value !== scope.branch || !head.ok || head.value !== scope.head ||
-    files.some((entry) => safeText(entry.file) !== entry[stage])) return changed;
+    files.some((entry) => exportText(entry.file) !== entry[stage])) return changed;
   return { ok: true, value: true };
 }
 
-function apply(files: File[], from: "before" | "staged", to: "staged" | "after"): void {
+function apply(files: ExportTarget[], from: "before" | "staged", to: "staged" | "after"): void {
   applyEdits({ kind: "ok", edits: files.filter((entry) => entry[from] !== entry[to]).map((entry) => ({ file: entry.file, text: entry[to] })) });
 }
 
 export function previewExport(request: ExportRequest, view: RecordView,
-  context: Pick<ExportScope, "projectDir" | "actor" | "who">, runner: Runner, now: Date): Result<{ scope: ExportScope; files: File[] }> {
+  context: Pick<ExportScope, "projectDir" | "actor" | "who">, runner: Runner, now: Date): Result<{ scope: ExportScope; files: ExportTarget[] }> {
   const { spec, tip } = request;
   const { projectDir, actor, who } = context;
   const unjoin = request.action === "unjoin";
@@ -154,7 +136,39 @@ export function previewExport(request: ExportRequest, view: RecordView,
   return { ok: true, value: { scope, files } };
 }
 
-export async function writeManagedExport(projectDir: string, input: ExportRequest, deps: ExportDeps): Promise<Result<Written>> {
+async function finishStandalone(check: Check, ports: RecordPorts, landed: { tip: string; versions: Record<string, string> },
+  now: Date): Promise<Result<ExportWritten>> {
+  const { scope, files, deps } = check;
+  const path = sessionDocPath(scope.actor.ref);
+  const version = landed.versions[path];
+  let sha = landed.tip;
+  let pending = "Check the temporary stamp " + path + " at version " + version + " and end only that unchanged registration.";
+  const held = () => ({ ok: true, value: { kind: "unjoined", sha, cleanup: "pending",
+    line: scope.spec + " was removed at " + landed.tip + ". Do not repeat unjoin. Verify the board on origin. "
+      + pending + " Check " + scope.files[0]?.path + " against " + scope.head + " before removing the banner and publishing the file." } } as const);
+  try {
+    const verifyLease = () => guard(check, "staged", sha);
+    if (!version || !verifyLease().ok) return held();
+    const ended = await writeRecord(ports.port, view => {
+      if (view.tip.kind !== "at" || view.tip.sha !== landed.tip || view.version(path) !== version
+        || specPaths(view, scope.spec).length) return { refused: changed.reason };
+      return { ops: [{ op: "delete", path, ifVersion: version }], message: "record: session ended after unjoin" };
+    }, { validate: validateRecordDoc, boardSession: { ...deps.boardSession, verifyLease } });
+    if (ended.kind !== "landed") return held();
+    sha = ended.tip;
+    const fresh = readRecord(ports.read, { fetch: true, now });
+    if (fresh.kind !== "read" || !fresh.live || fresh.view.tip.kind !== "at" || fresh.view.tip.sha !== sha
+      || fresh.view.version(path) || specPaths(fresh.view, scope.spec).length) return held();
+    pending = "The temporary registration ended at " + sha + ".";
+    if (!verifyLease().ok) return held();
+    apply(files, "staged", "after");
+    if (files.some(entry => exportText(entry.file) !== entry.after)) return held();
+    return { ok: true, value: { kind: "unjoined", sha, cleanup: "complete",
+      line: scope.spec + " off the board. The temporary session ended. Commit and publish the banner removal." } };
+  } catch { return held(); }
+}
+
+export async function writeManagedExport(projectDir: string, input: ExportRequest, deps: ExportDeps): Promise<Result<ExportWritten>> {
   try {
     const request = structuredClone(input);
     const { action, spec, generation, tip, branch, head } = request;
@@ -181,33 +195,45 @@ export async function writeManagedExport(projectDir: string, input: ExportReques
     const prepared = previewExport(request, view, { projectDir: dir, actor, who: who.value }, deps.runner, now);
     if (!prepared.ok) return prepared;
     const { scope, files } = prepared.value;
-    const initial = guard(git, scope, deps, files, "before");
+    const standalone = unjoin && typeof deps.snapshotGuard === "object";
+    const check = { git, scope, deps, files, standalone };
+    if (standalone && view.paths().some(path => path.startsWith(SESSIONS_FOLDER))) return changed;
+    const initial = guard(check, "before");
     if (!initial.ok) return initial;
     const allowed = deps.authorizeExport(structuredClone(scope));
     if (!allowed.ok || allowed.value !== true) return { ok: false, reason: "export not authorized" };
     const current = ports.port.fetchTip();
     if (current.kind !== "at" || current.sha !== tip) return changed;
-    const verified = guard(git, scope, deps, files, "before");
+    const verified = guard(check, "before");
     if (!verified.ok) return verified;
     apply(files, "before", "staged");
     if (!unjoin) return { ok: true, value: { kind: "exported", sha: tip, line: spec + " written to files, still on the board" } };
 
-    const verifyLease = () => guard(git, scope, deps, files, "staged");
-    const facts = sessionFactsOf(git, actor.ref, treeFolder(git, dir), actor.host);
-    if (!facts || facts.who !== scope.who || facts.branch !== branch) return changed;
-    const remove = withStamp(unjoinPlan(spec, view), () => facts, now);
-    const result = await writeRecord(ports.port, (fresh) =>
-      fresh.tip.kind === "at" && fresh.tip.sha === tip ? remove(fresh) : { refused: changed.reason },
-    { validate: validateRecordDoc, boardSession: { ...deps.boardSession, verifyLease } });
-    if (result.kind !== "landed") return { ok: false, reason: "files exported with banner, verify origin before retrying unjoin" };
-    const confirmed = readRecord(ports.read, { fetch: true, now });
-    if (confirmed.kind !== "read" || !confirmed.live || confirmed.view.tip.kind !== "at" || confirmed.view.tip.sha !== result.tip ||
-      specPaths(confirmed.view, spec).length || !verifyLease().ok) {
-      return { ok: false, reason: "unjoin reported at " + result.tip + ", reconcile files and origin before removing the banner" };
-    }
-    apply(files, "staged", "after");
-    return { ok: true, value: { kind: "unjoined", sha: result.tip, line: spec + " off the board. Commit and publish the exported files." } };
+    return await removeExportedPlan(check, view, ports, now);
   } catch {
     return { ok: false, reason: "export interrupted, reconcile local files and origin before retrying" };
   }
+}
+
+async function removeExportedPlan(check: Check & { standalone: boolean }, view: RecordView, ports: RecordPorts, now: Date): Promise<Result<ExportWritten>> {
+  const { git, scope, deps, files, standalone } = check;
+  const { projectDir: dir, actor, branch, spec, tip } = scope;
+  const verifyLease = () => guard(check, "staged");
+  const facts = sessionFactsOf(git, actor.ref, treeFolder(git, dir), actor.host);
+  if (!facts || facts.who !== scope.who || facts.branch !== branch) return changed;
+  const remove = withStamp(unjoinPlan(spec, view), () => facts, now);
+  const result = await writeRecord(ports.port, (fresh) =>
+    fresh.tip.kind === "at" && fresh.tip.sha === tip ? remove(fresh) : { refused: changed.reason },
+  { validate: validateRecordDoc, boardSession: { ...deps.boardSession, verifyLease } });
+  if (result.kind !== "landed") return { ok: false, reason: standalone
+    ? "Unjoin not confirmed. Keep the banner and check origin for this plan and its session stamp before any further action."
+    : "files exported with banner, verify origin before retrying unjoin" };
+  if (standalone) return await finishStandalone(check, ports, result, now);
+  const confirmed = readRecord(ports.read, { fetch: true, now });
+  if (confirmed.kind !== "read" || !confirmed.live || confirmed.view.tip.kind !== "at" || confirmed.view.tip.sha !== result.tip ||
+    specPaths(confirmed.view, spec).length || !verifyLease().ok) {
+    return { ok: false, reason: "unjoin reported at " + result.tip + ", reconcile files and origin before removing the banner" };
+  }
+  apply(files, "staged", "after");
+  return { ok: true, value: { kind: "unjoined", sha: result.tip, line: spec + " off the board. Commit and publish the exported files." } };
 }

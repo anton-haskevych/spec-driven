@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { joinCommand, type JoinDeps } from "../commands/join";
 import { ON_BOARD } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
+import { approvedImport, staleRegistration } from "./fixtures/join-import";
+import { project } from "./fixtures/join-project";
+import { lateEdit, newerBoard, roundTrip, uninterrupted } from "./fixtures/join-round-trip";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
 
@@ -75,4 +78,34 @@ describe("spec.ts join --tidy (real git)", () => {
   test("a spec that is not on the board is refused", async () => {
     expect(await joinCommand(repo.dir, ["other-spec", "--tidy"], deps)).toBe("join: refused, nothing written. other-spec is not on the board; only a joined spec is tidied.");
   });
+});
+
+describe("managed join round trip", () => {
+  let repo: TestRepo;
+  beforeEach(() => { repo = repoWithOrigin("spec-round-trip-"); });
+  afterEach(() => repo.cleanup());
+
+  test("import approves only the reviewed branch ticks", async () => {
+    await approvedImport(project(repo));
+  }, 120_000);
+
+  test("export refuses an older writer registration even with a fresh board tip", async () => {
+    await staleRegistration(project(repo));
+  }, 120_000);
+
+  test("an unrelated card update is never mistaken for the cleanup commit", async () => {
+    await newerBoard(project(repo));
+  }, 120_000);
+
+  test("approved unjoin completes without a second question when both replies arrive", async () => {
+    await uninterrupted(project(repo));
+  }, 120_000);
+
+  test.each([1, 2])("recover after losing reply %i without repeating a landed change", async lose => {
+    await roundTrip(project(repo), lose);
+  }, 120_000);
+
+  test("a change during stamp cleanup keeps the banner and all local edits", async () => {
+    await lateEdit(project(repo));
+  }, 120_000);
 });

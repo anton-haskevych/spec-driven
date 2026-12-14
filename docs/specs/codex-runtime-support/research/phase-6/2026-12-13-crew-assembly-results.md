@@ -1,0 +1,9 @@
+# Private crew composition · rank 50 · 2026-12-13
+
+T at 3fa0cf10 met the initial S, P and V integrations in bac998f5. [Recon](2026-12-13-crew-assembly-recon.md), [personal preflight](2026-12-13-crew-assembly-preflight.md) and [three independent reviews](2026-12-13-crew-assembly-council-plan.md) precede this work. The port remains in files. Installed, mixed-host and release evidence are separate.
+
+The earlier [paired-only refusal](2026-12-13-installed-crew-results.md) remains correct outside the [verified exclusive disposable project](../../ledger/decision-exclusive-crew-writers.md). The packaged alias regression reproduced the old blanket refusal even with the required provision, recorded daemon and census. The real CLI now obtains the main checkout, controller, origin, configured daemon reader, board, trusted gate mapping and machine from the invoking environment and durable evidence. The raw command test observes one real dispatch to the recorded socket and preservation of the occupied slot during an input hold. Missing evidence still stops the operation.
+
+The controller retains the exact current request across passes. The worker uses its own identity to recapture the enrolled controller. The local origin has no hosted PR service. This project limits execution to the assigned named spec, verified lane and file-only Git. Keep the ship hold. No personal or public state changes are part of the test.
+
+A board containing only completion marks previously returned an idle report. It cannot attest closes. The terminal transition requires current controller and writer authority under the machine and workspace leases, matched sealed dispatches for the originally open phases and actual destination refs. Save the exact registration deletion before sending. Read back the child, mark the run finished and restore the previous machine enrollment. Retain all evidence on uncertainty. Verified prelaunch reversal stays separate.

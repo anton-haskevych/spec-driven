@@ -13,7 +13,7 @@ export interface RuntimeContextClaims {
   here: ClaimHere[];
 }
 
-export interface RuntimeContextDeps extends Pick<ContextDeps, "runner" | "workflow"> {
+export interface RuntimeContextDeps extends Pick<ContextDeps, "runner" | "workflow" | "inlineReferences"> {
   env: Env;
   binding?: SessionRef;
   readers: readonly SessionReader[];
@@ -35,7 +35,7 @@ export async function runtimeContextPack(projectDir: string, request: ContextReq
   const held = heldPhasesFromSnapshot(claims.value.claims, { own: own.value, snapshot: snapshot.value });
   const pack = await contextPack(projectDir, request, {
     observer: own.value, now: () => new Date(at),
-    runner: deps.runner, workflow: deps.workflow, readClaimsHere: () => claims.value.here, readHeld: () => held,
+    runner: deps.runner, workflow: deps.workflow, inlineReferences: deps.inlineReferences, readClaimsHere: () => claims.value.here, readHeld: () => held,
   });
   return { ok: true, value: pack };
 }

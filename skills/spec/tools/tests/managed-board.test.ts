@@ -234,3 +234,10 @@ test("PR publication never falls back to live queries without an authorized read
   expect(await managedBoard(dir, request, deps)).toMatchObject({ ok: false, reason: "verified PR reader required" });
   expect(record.tip).toBe(prior);
 });
+
+test("a status-only request without approval never falls through to broader PR maintenance", async () => {
+  const deps = fixture();
+  const result = await managedBoard(dir, { action: "pr-status", generation }, deps);
+  expect(result).toMatchObject({ ok: false, reason: "Exact PR sync approval required." });
+  expect(checkout.record.fetches).toBe(0);
+});

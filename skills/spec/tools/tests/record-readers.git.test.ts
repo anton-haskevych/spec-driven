@@ -1,3 +1,4 @@
+import { buildRuntimeBoard } from "../board/runtime-board";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -212,5 +213,37 @@ describe("one-spec readers of a joined spec (real git)", () => {
       repo.git("remote", "set-url", "origin", repo.origin);
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("explicit local file status", () => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = repoWithOrigin("local-status-");
+    for (const name of ["alpha", "safe-to-close"]) repo.write("docs/specs/" + name + "/CLAUDE.md", "# Spec\n");
+    repo.write("docs/specs/safe-to-close/progress.md", STUB);
+    repo.write("docs/specs/alpha/progress.md", "- [ ] Phase 1 — Build → `phases/phase-1.md`\n");
+    repo.write("docs/specs/alpha/phases/phase-1.md", "# Build\n- [ ] do it\n");
+    repo.commitAll("file and frozen");
+    repo.git("push", "-q", "origin", "main");
+  });
+  afterAll(() => repo.cleanup());
+  test("isolates an unrelated frozen plan without granting ownership", async () => {
+    const cwd = realpathSync(repo.dir), runner = counting();
+    const observe = (...command: string[]) => runCodexObservation({ cwd, revision: "test", command }, {
+      env: { CODEX_THREAD_ID: "current" }, runner, buildRuntimeBoard, asyncRunner: isolatedAsyncRunner, now: () => NOW.toISOString(),
+      assets: { root: cwd, version: "test", revision: "test" }, observe: fixtureObserver({ current: nativeThread("current", cwd) }, []),
+    });
+    const result = await observe("status", "--local", "alpha");
+    if (!result.ok) throw Error(result.reason);
+    expect(result.value).toContain("Build");
+    expect(result.value).toMatch(/Initiating: codex.*current.*\n+Read only\. No ownership/);
+    for (const command of [["status", "safe-to-close"], ["context", "alpha"], ["list", "table", "all"], ["board"]])
+      expect(await observe(...command, "--local")).toMatchObject({ ok: false, reason: expect.stringContaining("frozen") });
+    expect((await observe("status", "missing", "--local")).ok).toBeFalse();
+    expect(await observe("status", "alpha")).toMatchObject({ ok: false, reason: expect.stringContaining("frozen") });
+    expect(runner.recordFetches).toBe(0);
+    expect(repo.git("status", "--porcelain")).toBe("");
+    repo.write("nested/docs/specs/alpha/CLAUDE.md", "# Duplicate");
+    expect((await observe("status", "alpha", "--local")).ok).toBeFalse();
   });
 });

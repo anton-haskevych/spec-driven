@@ -15,7 +15,7 @@ export function planClaudeLaunch(request: InteractiveRequest, evidence: LaunchEv
   const target = interactiveTarget(request, evidence);
   if (!target.ok) return target;
   const { mode, spec, phase, cwd } = target.value;
-  const launch = prepareClaude({ subCommand: mode, spec, target: phase, hold: false }, env);
+  const launch = prepareClaude({ subCommand: mode, spec, target: phase, hold: target.value.mode === "babysit" && target.value.hold }, env);
   if (!launch.ok) return launch;
   const plan = terminalPlan(inCheckout(cwd, launch.value), env);
   if (!plan.ok) return plan;

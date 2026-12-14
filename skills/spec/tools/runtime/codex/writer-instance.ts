@@ -1,14 +1,6 @@
-import { lstatSync, statSync, type BigIntStats } from "node:fs";
-
-function identity(entry: BigIntStats) {
-  return [entry.dev, entry.ino, entry.birthtimeNs, entry.ctimeNs].map(String);
-}
-
-export function writerInstance(path: string) {
-  const file = lstatSync(path, { bigint: true });
-  if (!file.isFile()) throw Error("invalid writer state file");
-  return identity(file);
-}
+import { lstatSync, statSync } from "node:fs";
+import { identity } from "../../core/writer-instance";
+export { writerInstance } from "../../core/writer-instance";
 
 // The configured daemon can advertise a stable link to its per-user Unix socket.
 // Preserve both identities across selection, approval and any peer recheck.

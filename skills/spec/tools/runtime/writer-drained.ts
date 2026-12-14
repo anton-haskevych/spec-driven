@@ -67,7 +67,7 @@ interface Dependencies {
 
 const hold = { ok: false, reason: "Cannot verify a drained project and the original writer generation. Keep the writer contract." } as const;
 
-function previousFloor(file: string, request: DrainedRequest, current: WriterInstallation[]) {
+export function previousFloor(file: string, request: Pick<DrainedRequest, "generation" | "originKey">, current: WriterInstallation[]) {
   const info = lstatSync(file);
   if (!info.isFile() || info.nlink !== 1 || info.size > 64_000) return;
   const text = readFileSync(file, "utf8");
@@ -149,10 +149,14 @@ function quietState(common: string, release?: CompletedRelease, handoff?: Handof
     if (!handoff.intact()) return false;
     files.push(...handoff.active);
   }
-  const intents = handoff ? [handoff.intent] : [];
+  const intents = handoff?.intents ?? [];
   return readdirSync(dir, { withFileTypes: true }).every(entry => entry.isDirectory()
-    ? folders.includes(entry.name) || (entry.name === "handoff-intents" && isDeepStrictEqual(readdirSync(join(dir, entry.name)), intents))
+    ? folders.includes(entry.name) || (entry.name === "handoff-intents" && isDeepStrictEqual(readdirSync(join(dir, entry.name)).sort(), intents))
     : entry.isFile() && files.includes(entry.name));
+}
+
+export function quietWriterState(common: string) {
+  return quietState(common);
 }
 
 export async function transitionDrained(request: DrainedRequest, deps: Dependencies): Promise<Result<string | true>> {

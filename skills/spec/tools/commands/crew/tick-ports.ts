@@ -1,13 +1,13 @@
-import { loadBoardInputs } from "../../board/load";
 import { buildBoard } from "../../board/lanes";
+import { loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
 import { closeOut } from "../../crew/close-out-run";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { openSpecRuns } from "../../crew/scope";
 import { planShapeOf } from "../../plan/plan-diff";
 import { noticePlanChange, planMemoryFor } from "../../plan/plan-version";
-import { specLayout } from "../../pr/groups";
 import type { PlanSource } from "../../plan/read-plans";
+import { specLayout } from "../../pr/groups";
 import { questionRows } from "../../questions/list";
 import { recordViewOf } from "../../record/read";
 import type { LiveSession } from "../../sessions/live";
@@ -31,7 +31,7 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
       const { states, nodes } = inputs.value;
       const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
       const phaseTasks = (name: string, phase: string) => inputs.value.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
-      return { ok: true, value: { sessions, claims: inputs.value.claims, ready: buildBoard(inputs.value, deps.now()).lanes.ready, states, layouts, phaseTasks, questions, ...(planChange ? { planChange } : {}) } };
+      return { ok: true, value: { sessions, nodes, claims: inputs.value.claims, ready: buildBoard(inputs.value, deps.now()).lanes.ready, states, layouts, phaseTasks, questions, ...(planChange ? { planChange } : {}) } };
     },
     overseen: () => openSpecRuns(projectDir, deps.runner),
     agents: () => deps.agents(),
@@ -40,7 +40,7 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
       deps.runner.run(["claude", "stop", id]);
       deps.runner.run(["claude", "rm", id]);
     },
-    launch: (request) => launchCrewSession(request, store, deps, (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps()))),
+    launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),
   };
 }
 

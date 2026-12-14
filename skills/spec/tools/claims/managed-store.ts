@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import type { Git } from "../core/git";
 import { parseJson } from "../core/json";
+import { RECORD_REF } from "../record/layout";
 import { NETWORK, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { acquireClaimLock, readIfPresent, type ClaimLock } from "./atomic-file";
@@ -152,8 +153,10 @@ export function sameMessage(git: Git, sha: string, record: Readonly<Record<strin
   return result.code === 0 && separator > 0 && isDeepStrictEqual(parseJson(result.stdout.slice(separator + 2)), record);
 }
 
+type HandoffUpdate = { end?: { before: string; after: string } };
+
 export function publishClaim(
-  store: ClaimStore, change: ClaimChange, beforeRelease?: (mirror: string) => Result<true>,
+  store: ClaimStore, change: ClaimChange, beforeRelease?: (mirror: string) => Result<true | HandoffUpdate>,
 ): Result<string | undefined> {
   const { git, ref, pair: { remote, originKey } } = store;
   if (!originKey) return { ok: true, value: undefined };
@@ -175,10 +178,16 @@ export function publishClaim(
   const origin = current(store, old);
   if (!origin.ok) return origin;
   if (!origin.value) return { ok: false, reason: "missing claim origin" };
+  let end: HandoffUpdate["end"];
   if (change.kind === "released" && beforeRelease) {
     if (store.bytes === undefined) return { ok: false, reason: "missing local mirror" };
     const saved = beforeRelease(store.bytes);
     if (!saved.ok) return saved;
+    if (saved.value !== true) {
+      end = saved.value.end;
+      const guard = store.verifyLease();
+      if (!guard.ok) return guard;
+    }
   }
   if (sha && remote && store.pair.local && matchingMirror(store.pair.local, remote, remote.holder)) {
     if (!store.bytes || !store.head) return { ok: false, reason: "missing takeover evidence" };
@@ -186,8 +195,11 @@ export function publishClaim(
     if (!saved.ok) return saved;
   }
   const run = git.run(["push", "--porcelain", "--no-verify", "--no-follow-tags", "--recurse-submodules=no",
-    `--force-with-lease=${ref}:${old ?? ""}`, "--", origin.value, `${sha ?? ""}:${ref}`], NETWORK);
-  if (run.code !== 0 || pushOutcome(run, ref, "refused").kind !== "pushed") {
+    ...(end ? ["--atomic", "--force-with-lease=" + RECORD_REF + ":" + end.before] : []),
+    `--force-with-lease=${ref}:${old ?? ""}`, "--", origin.value, `${sha ?? ""}:${ref}`,
+    ...(end ? [end.after + ":" + RECORD_REF] : [])], NETWORK);
+  if (run.code !== 0 || pushOutcome(run, ref, "refused").kind !== "pushed"
+    || (end && pushOutcome(run, RECORD_REF, "refused").kind !== "pushed")) {
     return { ok: false, reason: "origin claim lease refused or outcome unknown; reread before retrying" };
   }
   return { ok: true, value: sha };

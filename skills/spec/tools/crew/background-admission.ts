@@ -1,0 +1,120 @@
+import { lstatSync, realpathSync } from "node:fs";
+import { hostname } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { parseFrontmatter, stringField } from "../core/frontmatter";
+import { launchTitle } from "../launch/title";
+import type { Agent } from "../sessions/agents";
+import { CLAUDE_CODE_SOURCE, legacyClaudeRef, ownSessionId } from "../sessions/own";
+import { backgroundCapacity, rosterObservation } from "./background-capacity";
+import type { CrewDeps, RunFileStore } from "./deps";
+import { machineDirectory, machineIndex, prepareMachine, unavailable } from "./machine-index";
+import { participant } from "./machine-participants";
+import { reserveOnMachine } from "./managed-run-capacity";
+import { updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
+import { parseRunFile, type LaunchedEntry } from "./run-state";
+import { workerAuthority, type WorkerRun } from "./worker-authority";
+import type { StartingWorker } from "./worker-ownership";
+
+const hash = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
+
+function runIdentity(store: RunFileStore, text: string, machine: string): WorkerRun | undefined {
+  const { runner, spec, overseer } = parseRunFile(text);
+  const parsed = parseFrontmatter(text);
+  const started = parsed.kind === "ok" && stringField(parsed.data, "started");
+  if (!runner || !overseer || !started) return;
+  const repository = realpathSync.native(dirname(dirname(dirname(store.path))));
+  return { repository, run: basename(store.path), runner, spec: spec ?? null,
+    generation: hash([started, runner, spec, overseer, machine]),
+    owner: { machine, user: runner, session: legacyClaudeRef(overseer) } };
+}
+
+function reservationContext(store: RunFileStore, deps: CrewDeps, current: WorkerRun, text: string): ReservationContext {
+  const { caps } = parseRunFile(text);
+  const { repository, run, generation } = current;
+  const { projectDir, path } = store;
+  return { background: true, repository, run, generation, projectDir: projectDir ?? dirname(repository), runner: deps.runner,
+    controlCurrent: () => store.read() === text && realpathSync.native(path) === join(repository, "spec-board", "crew", run),
+    refresh: async verify => {
+      const held = verify();
+      if (!held.ok) return held;
+      return { ok: true, value: { repository, run, generation, capsAfterUnreservedWork: caps, otherMachineWorkers: 0 } };
+    } };
+}
+
+export async function admitBackground(store: RunFileStore, deps: CrewDeps, text: string, target: ReservationRequest["target"]) {
+  const current = runIdentity(store, text, deps.machine?.host ?? hostname());
+  const own = ownSessionId(deps.env);
+  if (!current || (own && own !== current.owner.session.id) || parseRunFile(text).state !== "running") return unavailable;
+  const { repository, owner } = current;
+  const directory = deps.machine?.directory(repository) ?? machineDirectory();
+  const index = prepareMachine(directory, repository, deps.runner, deps.machine?.enrollment);
+  if (!index || !index.repositories.includes(repository)) return unavailable;
+  const ctx = reservationContext(store, deps, current, text);
+  const request: ReservationRequest = {
+    target, machine: owner.machine, user: owner.user, source: CLAUDE_CODE_SOURCE, cwd: repository,
+    revision: "sha256:" + hash([current.generation, target, text]),
+  };
+  const refresh = workerAuthority(current, async (sample, verify) => {
+    const live = machineIndex(directory);
+    if (!live || live.epoch !== index.epoch || !verify().ok || store.read() !== text) return unavailable;
+    if (!deps.machine?.observe && (live.configured.length !== 1 || !isDeepStrictEqual(live.configured[0], CLAUDE_CODE_SOURCE))) return unavailable;
+    const observed = deps.machine?.observe
+      ? await deps.machine.observe(live, sample) : rosterObservation(live, sample, deps.agents(), deps.runner);
+    if (!observed.ok) return observed;
+    if (observed.value.inventory.sample !== sample || live.revision !== machineIndex(directory)?.revision) return unavailable;
+    const capacity = backgroundCapacity(live, current, observed.value);
+    if (!capacity.ok) return capacity;
+    return { ok: true, value: { sample, current, caller: owner, state: "running", caps: parseRunFile(text).caps,
+      coverage: "complete", selection: { request, specOwner: null }, ...capacity.value } };
+  });
+  const saved = await reserveOnMachine(directory, { ...ctx, refresh }, request);
+  if (!saved.ok) return saved;
+  return { ok: true, value: backgroundAttempt(ctx, saved.value) } as const;
+}
+
+function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker) {
+  let saved = starting;
+  async function replace(next: StartingWorker | undefined) {
+    const result = await updateBackground(ctx, saved, next);
+    if (result.ok && next) saved = next;
+    return result.ok;
+  }
+  return {
+    cancel: () => replace(undefined),
+    bind: (cwd: string) => replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd } }),
+    receipt: (backgroundId: string) => replace({ ...saved, backgroundId }),
+  };
+}
+
+export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { entry: LaunchedEntry; agents: readonly Agent[] }): Promise<boolean> {
+  const { entry, agents } = receipt;
+  try {
+    const file = join(dirname(store.path), "reservations.json");
+    if (!lstatSync(file, { throwIfNoEntry: false })) return true;
+    const current = runIdentity(store, text, deps.machine?.host ?? hostname());
+    if (!current) return false;
+    const directory = deps.machine?.directory(current.repository) ?? machineDirectory();
+    const index = machineIndex(directory);
+    if (!index || index.machine !== current.owner.machine || !index.repositories.includes(current.repository)) return false;
+    const rows = participant(current.repository, false);
+    if (!rows) return false;
+    const matches = rows.workers.filter((row): row is StartingWorker =>
+      "reservation" in row && row.backgroundId === entry.id);
+    const [worker] = matches;
+    if (!worker) return true;
+    const { reservation: r } = worker;
+    const observed = agents.filter(a => a.id === entry.id);
+    const agent = observed[0];
+    if (observed.length !== 1 || !agent || agent.kind !== "background" || !agent.sessionId
+      || (agent.state !== "done" && agent.state !== "stopped") || agent.name !== entry.title || agent.cwd !== r.cwd
+      || (worker.session && worker.session.id !== agent.sessionId)) return false;
+    if (matches.length !== 1 || r.run !== current.run || r.generation !== current.generation
+      || !isDeepStrictEqual(r.source, CLAUDE_CODE_SOURCE) || !parseRunFile(text).launched.some(row => isDeepStrictEqual(row, entry))
+      || entry.title !== (r.target.kind === "execute" ? launchTitle(r.target.spec, "execute", r.target.id)
+        : [r.target.spec, "babysit", r.target.id].join(" "))) return false;
+    const ctx = reservationContext(store, deps, current, text);
+    ctx.machineCurrent = () => machineIndex(directory)?.revision === index.revision;
+    return (await updateBackground(ctx, worker, undefined)).ok;
+  } catch { return false; }
+}

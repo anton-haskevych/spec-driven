@@ -16,7 +16,7 @@ import type { TestRepo } from "./git-repo";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { joinedFiles, withSettings } from "./tree";
 
-export async function checkClaudePairedProgress(repo: TestRepo, plan: "files" | "joined", runner: Runner) {
+export async function checkClaudePairedProgress(repo: TestRepo, plan: "files" | "joined", runner: Runner, publish = false) {
   const { bin, invoke } = pairedHandoffFixture(repo, plan);
   const home = realpathSync(repo.root);
   const spec = "checkout";
@@ -40,6 +40,11 @@ export async function checkClaudePairedProgress(repo: TestRepo, plan: "files" | 
   repo.git("checkout", "-q", "-b", branch);
   repo.git("push", "-q", "origin", branch);
   await invoke("resume");
+  if (publish) {
+    repo.write("tests/checkout.ts", "export const passed = true;\n");
+    repo.commitAll("work since pickup");
+    repo.git("push", "-q", "origin", branch);
+  }
 
   const tools = join(home, "candidate/skills/spec/tools");
   const child = Bun.spawn([process.execPath, "--preload", join(tools, "tests/claude-paired-progress-child.ts"),

@@ -10,6 +10,7 @@ import { writeManagedProgress, type ProgressRecovery } from "../../commands/mana
 import { fullCommit } from "../../core/commit";
 import { gitAt, type Git } from "../../core/git";
 import { systemGitSeams, type GitSeams } from "../../core/git-seams";
+import { publishedFeature } from "../../publish/managed-handoff";
 import { isPlainObject, parseDoc } from "../../record/document";
 import { listOutbox, outboxDir, queueIntent } from "../../record/outbox";
 import type { RecordPort } from "../../record/ref";
@@ -19,7 +20,7 @@ import { withWorkspaceLease } from "../../workspaces/coordination";
 import type { BoardScope } from "./paired-board";
 
 export type RecoveryMode = "reconcile" | "retry";
-export interface ProgressPin { head: string; board: string }
+export interface ProgressPin { head: string; board: string; published?: string }
 export interface RecoveryScope {
   mode: RecoveryMode;
   n: number;
@@ -36,27 +37,40 @@ function currentHead(git: Git) {
   return head.ok && fullCommit(head.value) ? head.value : undefined;
 }
 
-function progressIntent(scope: BoardScope, head: string, base: string) {
+type ProgressWriter = Pick<BoardScope, "own" | "operation" | "common" | "holder">;
+type RetainAttempt = (attempt: Attempt) => (() => boolean) | undefined;
+
+export function progressIntent(scope: Pick<ProgressWriter, "own" | "operation">, head: string, base: string) {
   const actor = { ref: scope.own, host: hostname() };
   return { command: COMMAND, session: actor.ref.id, actor, args: { operation: scope.operation, head, base } };
 }
 
-export function trackedProgress(scope: BoardScope, pin?: ProgressPin): GitSeams {
+export function trackedProgress(scope: ProgressWriter, pin?: ProgressPin, retainNote?: RetainAttempt): GitSeams {
   const dir = outboxDir(scope.common);
   return { recordPorts(git) {
     const ports = systemGitSeams.recordPorts(git);
     if (!ports) return;
+    const branch = scope.operation.expected.local?.claim.branch;
+    const current = () => pin?.published === undefined || (!!branch && fullCommit(pin.published)
+      && (pin.head === pin.published || git.out(["--no-replace-objects", "merge-base", "--is-ancestor", pin.published, pin.head]).ok)
+      && publishedFeature(git, branch, pin.published));
     let delivery: RecordPort | undefined;
     return { read: ports.read, port: {
       ...ports.port,
       commit(base, changes, message) {
         const head = currentHead(git);
-        if (!head || base.kind !== "at" || (pin && (base.sha !== pin.board || head !== pin.head)))
+        if (!head || base.kind !== "at" || (pin && (base.sha !== pin.board || head !== pin.head)) || !current())
           return { ok: false, reason: CHANGED.reason };
         const intent = progressIntent(scope, head, base.sha);
+        let intact: (() => boolean) | undefined;
         delivery = firstPush(ports.port, intent, {
-          current: () => currentHead(git) === head && sameHolder(readHolder(git, hostname()), scope.holder),
+          current: () => currentHead(git) === head && sameHolder(readHolder(git, hostname()), scope.holder)
+            && current() && (!intact || intact()),
           reserve(attempt) {
+            if (retainNote) {
+              intact = scope.operation.action === "note" ? retainNote(structuredClone(attempt)) : undefined;
+              if (!intact || !intact()) throw Error("Cannot retain the exact phase note attempt");
+            }
             const now = new Date();
             const queued = { ...intent, attempt };
             const n = queueIntent(dir, queued, now);
@@ -90,7 +104,7 @@ export function pendingProgress(scope: BoardScope, mode: RecoveryMode) {
 type Pending = NonNullable<ReturnType<typeof pendingProgress>>;
 
 export async function recoverProgress(scope: BoardScope, deps: ManagedBoardDeps, pending: Pending,
-  pin?: ProgressPin): Promise<ManagedBoardResult> {
+  pin?: ProgressPin & { current?(): boolean; verifyRecovery?(sha: string): Promise<boolean> }): Promise<ManagedBoardResult> {
   const { cwd, operation, own } = scope;
   const { runner, installations, inspectCandidate } = deps;
   const { file, entry, scope: { attempt, head, base, mode } } = pending;
@@ -104,7 +118,7 @@ export async function recoverProgress(scope: BoardScope, deps: ManagedBoardDeps,
     const recovery: ProgressRecovery = {
       file, text: pending.text,
       check(port, tip) {
-        if (readIfPresent(file) !== pending.text) return CHANGED;
+        if ((pin?.current && !pin.current()) || readIfPresent(file) !== pending.text) return CHANGED;
         if (pin && (tip.kind !== "at" || tip.sha !== pin.board || currentHead(git) !== pin.head || head !== pin.head)) return CHANGED;
         const prior = reconcileAttempt(port, tip, entry, attempt);
         if (prior) return prior;
@@ -127,7 +141,11 @@ export async function recoverProgress(scope: BoardScope, deps: ManagedBoardDeps,
     } };
     const written = await writeManagedProgress(cwd, operation, { ...bound, recovery, seams });
     if (!written.ok) return written;
-    if (!boardSession.verifyLease().ok || !removeIfUnchanged(file, recovery.text)) return { ok: false, reason: CHANGED.reason };
+    if (pin?.verifyRecovery) {
+      const sha = written.value.kind === "landed" ? written.value.sha : mode === "reconcile" ? attempt.commit : undefined;
+      if (!sha || !await pin.verifyRecovery(sha)) return { ok: false, reason: CHANGED.reason };
+    }
+    if (!boardSession.verifyLease().ok || (pin?.current && !pin.current()) || !removeIfUnchanged(file, recovery.text)) return { ok: false, reason: CHANGED.reason };
     return written;
   });
   return { ...result, attemptedBy: entry.actor };

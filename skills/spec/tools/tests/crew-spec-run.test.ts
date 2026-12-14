@@ -78,7 +78,9 @@ describe("a crew on one spec", () => {
     tree.run({ spec: "alpha", workers: 2 });
     const deps = fastCrewDeps(tree.root, { env, claude });
     await crewLaunch(tree.root, ["execute", "alpha", "3"], deps, placeFound);
-    await crewLaunch(tree.root, ["execute", "beta", "1"], deps, placeFound);
+    const beta = fastCrewDeps(tree.root, { env, claude: [[["claude", "--bg"], { stdout: BACKGROUNDED.replace("8b25966f", "aabbccdd") }]] });
+    await crewLaunch(tree.root, ["execute", "beta", "1"], beta, async () =>
+      ({ ok: true, value: { kind: "found", path: "/trees/beta", branch: "feat/beta" } }));
     expect(parseRunFile(readFileSync(crewFile("run-alpha.md"), "utf8")).launched.map((entry) => entry.title)).toEqual(["alpha execute 3"]);
     expect(parseRunFile(readFileSync(crewFile("run.md"), "utf8")).launched.map((entry) => entry.title)).toEqual(["beta execute 1"]);
   });

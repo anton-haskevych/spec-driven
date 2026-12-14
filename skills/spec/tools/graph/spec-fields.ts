@@ -29,7 +29,11 @@ const H1 = /^#[ \t]+(.+?)\s*$/m;
 // The one reader of a spec's fields in either home: with `fromRecord`, the record is the home of its four
 // fields, set or not; everything else comes from CLAUDE.md.
 export function readSpecFields(specDir: string, fromRecord?: RecordFields): SpecFields {
-  const parsed = parseFrontmatter(readTextIfExists(join(specDir, "CLAUDE.md")) ?? "");
+  return specFieldsFrom(readTextIfExists(join(specDir, "CLAUDE.md")) ?? "", fromRecord);
+}
+
+export function specFieldsFrom(text: string, fromRecord?: RecordFields): SpecFields {
+  const parsed = parseFrontmatter(text);
   const data = parsed.kind === "ok" ? parsed.data : {};
   const title = parsed.kind === "ok" ? H1.exec(parsed.body)?.[1] : undefined;
   const fileMeta = readSpecMeta(data);

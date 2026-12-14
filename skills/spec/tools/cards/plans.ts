@@ -6,7 +6,7 @@ import type { RecordPlan } from "../record/write";
 import { readCardDoc, type CardDoc, type Commitment } from "./card-doc";
 import { cardDocPath, cardNumber, nextSourceLetter, sourceDocPath, sourcesFolder } from "./paths";
 import { cardPaths, readSourceEntries } from "./read";
-import type { SourceDoc } from "./source-doc";
+import { sourceQuoteKey, type SourceDoc } from "./source-doc";
 
 export type OriginQuote = Omit<SourceDoc, "card" | "role">;
 
@@ -115,7 +115,8 @@ function sourceEdit(view: RecordView, source: SourceDoc): CardEdit {
   const card = findCard(view, source.card);
   if (typeof card === "string") return { refused: card };
   const entries = readSourceEntries(view, card.id);
-  const same = entries.find((entry) => entry.doc.quote === source.quote && entry.doc.role === source.role);
+  const key = sourceQuoteKey(source);
+  const same = entries.find((entry) => sourceQuoteKey(entry.doc) === key);
   if (same) return { unchanged: `card: ${card.id} already has that quote (${same.letter})` };
   const origin = entries.find((entry) => entry.doc.role === "origin");
   if (source.role === "origin" && origin) return { refused: `${card.id} already has its origin (${origin.letter}); add this one as a mention` };

@@ -1,25 +1,25 @@
 ---
-needs: [2e, 4d]
+needs: [2d, 4d]
 pr: P
 ---
 
-# Phase 2f — Continue a spec in either tool
+# Phase 2f — Recover a saved handoff note
 
-**Goal:** Connect execution on existing specs to the shared state in the normal repository.
+**Goal:** Recover a saved handoff note.
 
-**Outcome:** Switch tools between chunks of an existing spec without copying prompts. Know when the work is safely on origin.
+**Outcome:** An interrupted handoff keeps one note and its approved progress.
 
 **Files to touch:**
 
-- `SKILL.md`, `tools/runtime/workflow-capabilities.ts`, `tools/commands/{context,close-check,push,publish-docs,sync-main,resolve-docs,merge-back}.ts`, `tools/close/`, `tools/publish/`, interactive mode files
-- Focused tests under `skills/spec/tools/tests/` and installed checks in [the release plan](../pr-opening.md).
+- `tools/runtime/codex/native-joined-handoff.ts`, `tools/runtime/codex/phase-note.ts`, `tools/plan/joined-handoff-note.ts` and their focused tests.
 
 ## Implementation guidance
 
-Use the existing spec, ledger, in-flight note and shared record for continuity. Re-read the current plan and claim before resuming. Keep the existing approval, owner, ship, docs location and remote safety rules. General next-session routing belongs to 3a.
+Recover the existing note work. Reuse the stored note comparison for answered questions. Leave code publication and merge-back to 2m and 2n.
+
+Follow the [one-session worker contract](../design.md#one-session-worker-contract). Use focused tests for this outcome and record any deferred [installed checks](../pr-opening.md#installed-acceptance-by-group).
 
 ## Deliverables
 
-- [ ] Enable status, resume, execute, update and handoff on the shared path with registration, inference, owner filtering, placement, guarded edits, hooks, durable progress and pickup. Keep explicit restricted use available.
-- [ ] Bind sync, conflict resolution, scoped publication, merge-back, close check, release and safe cleanup. Preserve evidence of local-only work, failed sends, pending board data and outstanding ownership across interruptions.
-- [ ] Exercise Claude → Codex → Claude and the reverse in installed fresh sessions on disposable repos. Include file and joined plans, both docs policies, simultaneous work on different phases, interrupted handoff and retry. Verify no duplicate work, hidden writes or accidental merge.
+- [x] Verify a retry finds the same note once. Preserve the answer and refuse unresolved questions, incompatible versions and a different owner.
+- [x] Allow clearing only with the original receipt, preserved progress and a safe next save. Otherwise refuse without clearing.

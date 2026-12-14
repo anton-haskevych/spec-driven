@@ -156,3 +156,26 @@ test("a prefixed system skill may coexist but cannot shadow an installed entry",
     expect((await run()).ok).toBeFalse();
   }
 });
+
+test("a pinned skill identifies one of two coexisting installations by exact path and bytes", async () => {
+  const other = join(cwd, "ordinary");
+  copyCandidateFiles(other);
+  writeFileSync(join(other, "skills/spec/execute.md"), "different bytes");
+  for (const reverse of [false, true]) for (const alias of [false, true]) {
+    const f = fixture();
+    const pluginId = "spec-driven@ordinary";
+    const markets = [f.market, { name: "ordinary", plugins: [{ ...f.plugin, id: pluginId }] }];
+    f.replies["plugin/installed"] = { marketplaces: reverse ? markets.reverse() : markets, marketplaceLoadErrors: [] };
+    const siblings = f.row.skills.map(skill => ({ ...skill, pluginId, path: skill.path.replace(assets.root, other) }));
+    f.row.skills.push(...siblings);
+    if (reverse) f.row.skills.reverse();
+    const skill = alias ? f.alias : f.canonical;
+    f.input.skillPath = skill.path;
+    expect(await f.run()).toMatchObject({ ok: true, value: { ...assets, id } });
+    expect((await readCodexInstallation({ cwd, source: LOCAL_CODEX, revision: assets.revision }, f.reader)).ok).toBeFalse();
+    const otherSkill = siblings[alias ? 1 : 0]!;
+    expect((await readCodexInstallation({ ...f.input, skillPath: otherSkill.path }, f.reader)).ok).toBeFalse();
+    otherSkill.path = skill.path;
+    expect((await f.run()).ok).toBeFalse();
+  }
+});

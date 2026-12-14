@@ -5,6 +5,7 @@ import type { Env } from "../core/env";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { loadPageModel } from "../page/load";
+import type { PageModel } from "../page/model";
 import { ensurePageServer, mainCheckoutOf, pagePort, pluginVersion, type Health, type ProcessDeps } from "../page/process";
 import { servePage } from "../page/serve";
 import { defaultClaudeHome } from "../sessions/live";
@@ -68,9 +69,22 @@ export async function pageCommand(projectDir: string, args: readonly string[], d
 async function jsonModel(projectDir: string, card: string | undefined, deps: PageDeps): Promise<string> {
   const loaded = await loadPageModel(projectDir, deps, deps.now());
   if (!loaded.ok) return JSON.stringify({ page: null, error: loaded.reason });
-  if (!card) return JSON.stringify({ page: loaded.value }, null, 2);
-  const found = loaded.value.cards.find((each) => each.id === card);
-  return JSON.stringify(found ? { card: found } : { card: null, error: `no card ${card} on the board` }, null, 2);
+  return pageJson(loaded.value, card);
+}
+
+export function pageJson(page: PageModel, card?: string, snapshot?: object): string {
+  if (!card) return JSON.stringify({ page, snapshot }, null, 2);
+  const found = page.cards.find((each) => each.id === card);
+  return JSON.stringify(found ? { card: found, snapshot } : { card: null, error: `no card ${card} on the board`, snapshot }, null, 2);
+}
+
+export function snapshotArgs(args: readonly string[]) {
+  const local = args.includes("--local");
+  const remaining = args.filter(arg => arg !== "--local");
+  if (remaining.length + Number(local) !== args.length || remaining.some(arg => !CARD.test(arg) && arg !== "--json")
+    || remaining.indexOf("--json") !== remaining.lastIndexOf("--json")) return;
+  const parsed = parsePageArgs(remaining);
+  if (typeof parsed !== "string") return { card: parsed.card, json: parsed.json, local };
 }
 
 interface PageArgs {

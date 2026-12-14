@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { fullCommit } from "../../core/commit";
-import { parseContextRequest, SUB_COMMANDS, type IsSpecName } from "../../context/request";
+import { isPhaseId, parseContextRequest, SUB_COMMANDS, type IsSpecName } from "../../context/request";
 
 export const ALIASES = new Map([...SUB_COMMANDS].map((mode) => [`skills/spec-${mode}/SKILL.md`, mode]));
 
@@ -40,11 +40,18 @@ export function parseObservationInvocation(args: string[], root: string) {
 
 export function parseInvocation(args: string[], root: string, isSpecName: IsSpecName) {
   const { values, positionals } = parseOptions(args);
-  if (!values.request?.trim() || !values.revision || !values["legacy-project"]) {
+  if (!values.request?.trim() || !values.revision) {
     throw new Error("native entry requires --request, --revision and --legacy-project; --assets identifies candidate content only");
   }
   const mode = aliasMode(root, values.skill);
   const parsed = parseContextRequest(mode ? [mode, values.request] : [values.request], isSpecName);
+  if (!values["legacy-project"]) {
+    const named = parsed.mode === "oversee-crew" && (!parsed.hint || parsed.hint === "hold") && !positionals.length;
+    const reserved = parsed.mode === "execute" && !mode && parsed.hint && isPhaseId(parsed.hint)
+      && values.request === "execute " + parsed.name + " " + parsed.hint;
+    if (!values.skill || !parsed.name || values["legacy-project"] !== undefined || values.confirmed || (!named && !reserved))
+      throw Error("isolated pilot requires --legacy-project");
+  }
   const idea = values["idea-slug"];
   if (idea !== undefined && (parsed.mode !== "idea" || !(parsed.name || parsed.hint))) {
     throw new Error("--idea-slug requires the actual idea request");
@@ -64,10 +71,34 @@ export function parseInvocation(args: string[], root: string, isSpecName: IsSpec
     ...(reviewedAt ? { reviewedAt } : {}),
     ...(fromPrep ? { fromPrep } : {}),
     ...(head ? { continueAt: head } : {}),
-    request, confirmed: values.confirmed, revision: values.revision, legacyProjectDir: values["legacy-project"],
+    request, confirmed: values.confirmed, revision: values.revision, legacyProjectDir: values["legacy-project"] ?? "",
     ...(values.skill ? { skill: values.skill } : {}),
     ...(positionals.length ? { command: positionals } : {}),
   };
 }
 
 export { fullCommit };
+
+// Private planning needs the original text. The public context parser replaces it with the slug.
+export function parseIdeaInvocation(argv: readonly string[], root: string) {
+  const stage = argv[0] === "reply" ? "reply" : "question";
+  const args = argv.slice(stage === "reply" ? 1 : 0);
+  const { values, positionals, seen } = parseOptions(args);
+  const { request: text, skill, "idea-slug": spec, revision, "legacy-project": legacyProjectDir } = values;
+  if (seen.size !== 5 || !text || !skill || !spec || !revision || !legacyProjectDir) return;
+  const alias = aliasMode(root, skill);
+  if (alias ? alias !== "idea" : !text.startsWith("idea ")) return;
+  const quote = alias ? text : text.slice(5);
+  const [action, title] = positionals;
+  const common = { stage, text, spec, skill, revision, legacyProjectDir } as const;
+  if (action === "close" || action === "drop") {
+    const prefix = action + " " + spec + " ";
+    if (positionals.length !== 1 || !quote.startsWith(prefix)) return;
+    const reason = quote.slice(prefix.length);
+    if (!reason || reason.trim() !== reason || /[\r\n\0]/.test(reason)) return;
+    return { ...common, action, reason } as const;
+  }
+  if (action !== "capture" && action !== "append") return;
+  if (action === "capture" ? !title || positionals.length !== 2 : !quote.trim() || positionals.length !== 1) return;
+  return { ...common, action, quote, title } as const;
+}

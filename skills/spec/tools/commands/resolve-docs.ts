@@ -1,9 +1,12 @@
 import { homedir } from "node:os";
+import { relative } from "node:path";
+import type { SpecFolder } from "../core/spec-folders";
 import { parseArgs } from "node:util";
 import { gitAt } from "../core/git";
 import { defaultBranch, systemRunner, type Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
 import { laneRefusal } from "../pr/load-layout";
+import { localSyncWork } from "../publish/managed-sync";
 import { pushResolution, resolveDocs, type ResolveSetup } from "../publish/resolve-docs";
 import { resolutionLines } from "../publish/resolve-docs-render";
 import { branchSide, mainSide } from "../publish/resolve-docs-sides";
@@ -55,4 +58,40 @@ function parseRequest(args: readonly string[]): { spec?: string; push: boolean }
   } catch {
     return `usage: ${RESOLVE_DOCS_USAGE}`;
   }
+}
+
+export function localDocsRecovery(cwd: string, location: Parameters<typeof localSyncWork>[1], runner: Runner) {
+  const git = gitAt(cwd, runner);
+  const local = localSyncWork(git, location);
+  if (!local) return { ok: false, reason: "Cannot verify local work. Preserve the checkout and inspect resolution refs." } as const;
+  const { resolution } = local;
+  if (!resolution) return { ok: true, value: local } as const;
+  const saved = git.out(["--no-replace-objects", "show", "-s", "--format=%B", resolution]);
+  if (!saved.ok) return saved;
+  return { ok: true, value: { ...local, summary: saved.value, message: "Local resolution only. Review before separate publication." } } as const;
+}
+
+export function localResolutionLines(cwd: string, spec: SpecFolder, phase: string, runner: Runner): string[] {
+  const git = gitAt(cwd, runner);
+  const current = git.out(["symbolic-ref", "--no-recurse", "-q", "HEAD"]);
+  if (!current.ok || !current.value.startsWith("refs/heads/")) return ["Local resolution evidence unavailable on this checkout."];
+  const branch = current.value.slice("refs/heads/".length);
+  const main = git.out(["--no-replace-objects", "rev-parse", "--verify", "refs/remotes/origin/HEAD^{commit}"]);
+  const read = localDocsRecovery(cwd, { spec: spec.name, phase, branch, main: main.ok ? main.value : "" }, runner);
+  if (!read.ok) return ["Cannot verify local work. Preserve the checkout and inspect resolution refs."];
+  const { resolution, ref, working, committed, deleted, comparisonUnavailable } = read.value;
+  const prefix = relative(cwd, spec.dir) + "/";
+  const lines: string[] = [];
+  const show = (label: string, paths: string[]) => {
+    const scoped = paths.filter(path => path.startsWith(prefix)).map(path => JSON.stringify(path));
+    if (scoped.length) lines.push(label + " " + scoped.join(", "));
+  };
+  show("Working edits", working);
+  if (comparisonUnavailable) lines.push("Cached default comparison unavailable. Preserve local commits.");
+  else {
+    show("Committed docs differing from the cached default", committed);
+    show("Committed deletions since the cached base", deleted);
+  }
+  if (resolution) lines.push("Local resolution " + resolution + " at " + ref + ". Review separately before publication.");
+  return lines;
 }

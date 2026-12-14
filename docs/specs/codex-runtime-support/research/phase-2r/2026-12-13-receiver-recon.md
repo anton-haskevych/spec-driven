@@ -1,0 +1,8 @@
+# 2r · Combined receiver recon
+
+Two independent Codex readers traced the confirmed controller and its fixture on staged tree 8e6d7b38. Paths start at skills/spec/tools.
+
+- tests/interactive-request-cases.ts:142–146 drops the acknowledgement. Lines 338–353 exercise the old challenge through confirmed-controller-child.ts. The witness and ticket survived in the disposable fixture, but the controller reported pending before receiverProgress. Both the combined run and isolated rerun failed at line 343. The original receipts in .git/merge2r remain unchanged.
+- runtime/codex/interactive-controller-run.ts:84–90 reopens the exact request for reconciliation. launch/interactive-request.ts:218, interactive-request-host.ts:76–79 and runtime/codex/host-restart.ts:34–36 supply no receiver to writer-project-local.ts:39–43. An unobserved reservation correctly blocks general writer discovery.
+- Reuse the 3p witnessed inventory mechanism at runtime/codex/held-receiver.ts:44–78 and launch/selected-launch.ts:96. Retain the original challenge, attempt, sender, target, registration and ongoing checks. tests/interactive-request-progress.ts:29–122 covers invalid history, idle launcher, changed work and eventual handoff.
+- tests/selected-launch-cases.ts:7–55 currently stops at working. The actual first input is a structured launch prompt. runtime/codex/native-update.ts:34–42 only tries ordinary feedback for execute and native-step.ts:46–73 recognizes that prompt only for witnessed execute. Exercise an evidenced phase tick from the registered selected receiver through coordination-request.ts with no new turn, exact file readback and no repeated effect.

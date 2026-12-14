@@ -6,6 +6,10 @@ worktree of the clone and never committed. Only the overseer writes there.
 
 ## Launch brief
 
+For Codex, the reserved phase worker receives one first user turn with the selected skill and the [crew worker rules](execute.md#crew-worker). Reuse verified delegation support for the same effective launch configuration. Revalidate after a runtime, launcher, permission or tool change or contrary evidence. Verify the exact input on the acknowledged turn separately. Only execution assignments consume the six machine slots, subject to smaller crew caps. Helpers and tools use none. Babysitters retain their separate cap. The worker must run the actual reviews. Ownership proves which turn to follow. A delivery echo or unscoped hold never counts as execution. Preserve an uncertain start and its slot for reconciliation.
+
+### System prompt transport
+
 `crew launch` writes one per launch to `<crew>/briefs/<spec>#<phase>.md` (a babysitter:
 `<spec>#pr-<group>.md`) and passes it to `claude --bg --append-system-prompt-file`. It carries data and
 one pointer. The rules live in execute.md → *Crew worker* and handoff.md §4, so they don't drift

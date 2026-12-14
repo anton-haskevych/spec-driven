@@ -58,7 +58,12 @@ export function observationRequest(command: readonly string[]): Result<ProjectOb
 export async function observeProject(projectDir: string, request: ProjectObservation, deps: ObservationDeps): Promise<Result<string>> {
   if (request.kind === "board") return observeBoard(projectDir, request.args, deps);
   const plans = (request.local ? readLocalPlans : readPlansAt)(projectDir, deps, deps.now);
-  const problem = planProblem(plans, listSpecs(projectDir));
+  const specs = listSpecs(projectDir);
+  const fileStatus = request.kind === "status" && request.local && SPEC_NAME.test(request.name)
+    && specs.filter(spec => spec.name === request.name).length === 1
+    && !(plans.record.kind === "read" && plans.record.view.version(specDocPath(request.name)))
+    ? request.name : undefined;
+  const problem = planProblem(plans, specs, fileStatus);
   if (problem) return { ok: false, reason: problem };
   const warnings = planWarnings(projectDir, plans);
   if (request.kind !== "table") return observeSpec(projectDir, request, plans, warnings, deps);
@@ -81,7 +86,7 @@ async function observeBoard(projectDir: string, args: BoardArgs, deps: Observati
   return { ok: true, value: boardOutput({ ok: true, value: board }, args, true) };
 }
 
-export function planProblem(plans: PlanSource, specs: SpecFolder[]): string | undefined {
+export function planProblem(plans: PlanSource, specs: SpecFolder[], fileStatus?: string): string | undefined {
   const { record } = plans;
   if (record.kind === "newer") return `unsupported board layout ${record.layout}`;
   if (record.kind === "none" && record.problem) return record.problem;
@@ -92,7 +97,7 @@ export function planProblem(plans: PlanSource, specs: SpecFolder[]): string | un
       if (!plan || !completePlan(plan, name)) {
         return `unreadable board plan for ${name}`;
       }
-    } else if (hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? "")) {
+    } else if ((!fileStatus || name === fileStatus) && hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? "")) {
       return `board snapshot unavailable for ${name}. Its file plan is frozen.`;
     }
   }

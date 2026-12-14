@@ -5,11 +5,22 @@ import { readTextIfExists } from "../core/files";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
+import type { PlaceFn } from "../launch/place-for-launch";
 import { loadAgents, type Agent } from "../sessions/agents";
+import { capacityRoster } from "../sessions/capacity-roster";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
+import type { BackgroundObservation } from "./background-capacity";
+import type { Enrollment, MachineIndex } from "./machine-index";
 
 export interface CrewDeps {
+  machine?: {
+    host: string;
+    enrollment?: Enrollment;
+    directory(repository: string): string;
+    observe?(index: MachineIndex, sample: string): Promise<Result<BackgroundObservation>>;
+  };
+  place?: PlaceFn;
   runner: Runner;
   asyncRunner: AsyncRunner;
   claudeHome: string;
@@ -29,11 +40,12 @@ export function systemCrewDeps(): CrewDeps {
     env: process.env,
     now: () => new Date(),
     liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner)),
-    agents: () => loadAgents(systemRunner),
+    agents: () => loadAgents(systemRunner, capacityRoster),
   };
 }
 
 export interface RunFileStore {
+  projectDir?: string;
   path: string;
   read(): string | undefined;
   write(text: string): void;
@@ -42,7 +54,7 @@ export interface RunFileStore {
 // One run per crew: `run.md` for the whole board, `run-<spec>.md` for a crew on one spec.
 export function runFileStore(projectDir: string, runner: Runner, spec?: string): Result<RunFileStore> {
   const dir = crewDir(projectDir, runner);
-  return dir.ok ? { ok: true, value: storeAt(dir.value, runFileName(spec)) } : dir;
+  return dir.ok ? { ok: true, value: { ...storeAt(dir.value, runFileName(spec)), projectDir } } : dir;
 }
 
 export interface ListedRun {
@@ -66,7 +78,7 @@ export function listRunFiles(projectDir: string, runner: Runner): Result<ListedR
   return { ok: true, value: [...board, ...specs] };
 }
 
-function runFileName(spec: string | undefined): string {
+export function runFileName(spec: string | undefined): string {
   return spec === undefined ? "run.md" : `run-${spec}.md`;
 }
 

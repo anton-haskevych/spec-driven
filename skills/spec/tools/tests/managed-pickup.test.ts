@@ -88,7 +88,7 @@ test("fresh is explicit and refuses notes, progress, uncertain activity and unpu
 
 test("file pickup enforces owner, spec and phase dependencies, open state and a phase-specific note", () => {
   const check = () => pickupPlan(inputs, request, actor);
-  for (const meta of ["owner: Another", "owner: []", "needs: [beta]", "status: abandoned"]) {
+  for (const meta of ["owner: Another", "owner: []", "needs: [beta]", "status: paused", "stale: revised scope", "status: abandoned"]) {
     tree.write("docs/specs/alpha/CLAUDE.md", "---\n" + meta + "\n---\n");
     expect(check().ok).toBeFalse();
   }
@@ -99,6 +99,8 @@ test("file pickup enforces owner, spec and phase dependencies, open state and a 
   }
   tree.write("docs/specs/alpha/phases/phase-1.md", "# Work\n");
   expect(check().ok).toBeTrue();
+  tree.write("docs/specs/alpha/in-flight/phase-1.md", "## Needs you\n- Parked 2026-12-12: Which policy?\n");
+  expect(check().ok).toBeFalse();
   tree.write("docs/specs/alpha/in-flight/phase-1.md", " \n");
   tree.write("docs/specs/alpha/in-flight.md", "Generic");
   expect(check().ok).toBeFalse();

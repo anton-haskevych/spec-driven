@@ -7,8 +7,10 @@ import type { Result } from "../../core/result";
 import { sameSession, sameSource } from "../identity";
 import { captureActiveCodex } from "./active-capture";
 import { installedWriterHost } from "./installed-selection";
+import { initialWriterProject } from "./writer-project";
 import { managedReaders } from "./managed";
-import { runPairedWorkspace } from "./paired-operations";
+import { afterInstallation, type PreparedReader } from "./writer-host";
+import { runPairedWorkspace, type PairedOperationsPort } from "./paired-operations";
 import type { WorkspaceEntryRequest } from "./workspace-entry";
 import type { WriterPair } from "./writer-pair";
 import type { WriterSelectionSession } from "./writer-selection";
@@ -61,6 +63,7 @@ export async function runPairedCleanup(input: CleanupRequest): ReturnType<typeof
     const runtime = "codex";
     const native = await managedReaders(cwd, runtime);
     if (!native.ok) return native;
+    if (!(await initialWriterProject(cwd, native.value)).ok) return REFUSED;
     const { own, holder, common, refreshSessions } = native.value;
     const bootstrap = { cwd, revision, expectedOwn: own, executionPath };
     const captured = await captureActiveCodex(bootstrap);
@@ -88,24 +91,34 @@ export async function runPairedCleanup(input: CleanupRequest): ReturnType<typeof
         return { ok: true, value: { source, cwd, state: "complete", sessions } };
       },
     });
-    let approval: CleanupApproval | undefined;
-    return await runPairedWorkspace({ cwd, revision, runtime, expectedOwn: own, operation }, {
-      async readHost(dir, source, signal) {
-        const host = await installed(dir, source, signal);
-        if (!host.ok || !readApproval || source.runtime !== "claude") return host;
-        const claudeRoot = host.value.installations[0]?.root;
-        if (!claudeRoot || signal.aborted) return REFUSED;
-        const expected = { cwd, revision, runtime, own, holder, common, operation, codexRoot, claudeRoot, executionPath, selectionId } as const;
-        const decision = await readApproval(signal);
-        if (signal.aborted || decision.ok !== true || !isDeepStrictEqual(expected, decision.value)
-          || (approval && !isDeepStrictEqual(approval, expected))) return REFUSED;
-        approval = expected;
-        return host;
-      },
-      async authorize(scope) {
-        return approval && isDeepStrictEqual(approval, { ...scope, executionPath, selectionId })
-          ? { ok: true, value: true } : REFUSED;
-      },
-    });
+    const context = { cwd, revision, runtime, own, holder, common, operation, codexRoot, executionPath, selectionId } as const;
+    return await runPairedWorkspace({ cwd, revision, runtime, expectedOwn: own, operation },
+      cleanupWriters(installed, context, readApproval));
   } catch { return REFUSED; }
+}
+
+export function cleanupWriters(installed: PreparedReader, context: Omit<CleanupApproval, "claudeRoot">,
+  readApproval: CleanupRequest["readApproval"]): PairedOperationsPort {
+  const fixed = structuredClone(context);
+  let approval: CleanupApproval | undefined;
+  const readHost = afterInstallation(installed, async (host, signal) => {
+    const result = { ok: true, value: host } as const;
+    if (!readApproval || host.source.runtime !== "claude") return result;
+    const claudeRoot = host.installations[0]?.root;
+    if (!claudeRoot || signal.aborted) return REFUSED;
+    const expected = { ...fixed, claudeRoot };
+    const decision = await readApproval(signal);
+    if (signal.aborted || decision.ok !== true || !isDeepStrictEqual(expected, decision.value)
+      || (approval && !isDeepStrictEqual(approval, expected))) return REFUSED;
+    approval = expected;
+    return result;
+  });
+  return {
+    readHost,
+    async authorize(scope) {
+      const { executionPath, selectionId } = fixed;
+      return approval && isDeepStrictEqual(approval, { ...scope, executionPath, selectionId })
+        ? { ok: true, value: true } : REFUSED;
+    },
+  };
 }

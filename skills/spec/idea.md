@@ -24,6 +24,8 @@ Instead, offer once, in the reply, to do it now or draft it ("I can draft the te
 
 Triggered by `/spec idea <text>`, or by the user saying "idea: …", "add to the backlog", "jot this down for later" in any session.
 
+A clear request authorizes one capture in the configured store. Preserve the exact words. Ask which text or target the user meant if either is unclear, or if the request could mean an edit, close, drop, archive or promotion. Never use a capture to make one of those choices. Check existing work before saving and stop after reporting the result.
+
 0. **Check it is a card** (*What is a card*). If it isn't, say so in one line and offer to do or draft it; write nothing.
 1. **Check it isn't already there.** Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <two or three key words>`. If an open spec or idea already covers it, say which and add to that one instead (a line in the idea's body, or a note for the spec's next session). Without Bun, list `docs/specs/_backlog/` and skim the titles.
 2. **Write it down.**
@@ -40,10 +42,10 @@ Triggered by `/spec idea <text>`, or by the user saying "idea: …", "add to the
    due: YYYY-MM-DD            # only if the user gave a date
    created: <spec-bump.sh --now>
    ---
-   <what and why, in the user's words, under 120 words>
+   <the user's original wording, including spacing and line breaks>
    ```
 
-   Leave out `priority` and `due` unless the user gave them; never invent urgency (the same goes for the card's flags). Ideas carry no `owner:`: owners are set on specs, on someone's word, with `spec.ts owner`.
+   Aim for under 120 words. Preserve a longer quote intact. Leave out `priority` and `due` unless the user gave them; never invent urgency (the same goes for the card's flags). Ideas carry no `owner:`: owners are set on specs, on someone's word, with `spec.ts owner`.
 3. **Confirm in one line**: `Added idea <slug>` (or `<c-number>`) plus its priority or due if set.
 4. **Board off, send the file** like any spec doc: `git add <file>` and `git commit -m "[idea] <slug>" -- <file>`, never a bare `git commit` (the checkout may hold other work), then send it as SKILL.md → *Send to origin* step 2 says (on the default branch, `spec.ts push`). In a session working a spec, end with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name> --also <file>`'s sentence; a session on no spec ends with the send's `Remote:` line, since close-check judges one spec. Board on, the card is already on the record: nothing to send.
 
@@ -71,6 +73,12 @@ Closed items stay for the record; the list view ignores them.
 ## Promote
 
 `/spec prep <slug>` grows an idea into a spec. Prep reads the idea as its starting ask. Board off, it closes the file with `resolution: promoted → docs/specs/<name>/` when the spec folder is created; board on, the idea's card covers the new spec instead (prep.md → Stage 2).
+
+Keep the original words in the archive and the brief. Continue in the same author session and stop for separate approval of the brief before research.
+
+In an authorized isolated planning trial, use the original request once. Keep files local. If the acknowledgement is lost, reconcile that request with the exact saved commit. Preserve staged or uncertain work. Explicit prep of an identified open idea reads it again and reaches the brief in that turn. Stop if the source changed.
+
+The separate private managed path requires an authorized, registered writer. Save one idea card with its original quote and actor. Check the original attempt before any retry. A conflicting source or unconfirmed send stays unresolved. Never queue a new card or fall back to a local file. Public Codex planning remains gated.
 
 ## What this mode does not do
 

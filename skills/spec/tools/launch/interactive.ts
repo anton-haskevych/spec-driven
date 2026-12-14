@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { isPrGroup } from "../claims/pr-claim";
 import { exactPhase } from "../context/select-phase";
 import { fullCommit } from "../core/commit";
@@ -11,7 +12,9 @@ import type { SessionSnapshot, SourceRef } from "../runtime/sessions";
 import type { Placement } from "../trees/place";
 import type { Workspace } from "../workspaces/list";
 import { ownerOf } from "../workspaces/owner";
+import type { PrPlan } from "./interactive-pr";
 import { checkoutPath, launchRequest } from "./request";
+import { launchTitle } from "./title";
 
 export interface InteractiveRequest {
   args: readonly string[];
@@ -31,6 +34,7 @@ interface Installation {
 }
 
 export interface LaunchEvidence {
+  babysit?: PrPlan;
   installation: Installation;
   published: SpecLayout;
   checkout: SpecLayout;
@@ -40,8 +44,7 @@ export interface LaunchEvidence {
   snapshot: SessionSnapshot;
 }
 
-export interface InteractiveTarget {
-  mode: "execute" | "resume";
+export type InteractiveTarget = {
   spec: string;
   phase: string;
   group: string;
@@ -49,10 +52,12 @@ export interface InteractiveTarget {
   cwd: string;
   commit: string;
   installation: Installation;
-}
+} & ({ mode: "execute" | "resume" } | { mode: "babysit"; prNumber: number; hold: boolean });
 
-export function interactivePhase(args: readonly string[]): Result<Pick<InteractiveTarget, "mode" | "spec" | "phase">> {
+export function interactivePhase(args: readonly string[]): Result<{ mode: "execute" | "resume"; spec: string; phase: string }> {
   const [mode] = args;
+  if ((mode === "execute" || mode === "resume") && args.length > 3)
+    return { ok: false, reason: mode + " accepts no extra options. Hold is only available for PR babysit" };
   if ((mode !== "execute" && mode !== "resume") || args.length !== 3) {
     return { ok: false, reason: "interactive planning requires execute or resume with an explicit spec and phase" };
   }
@@ -63,13 +68,40 @@ export function interactivePhase(args: readonly string[]): Result<Pick<Interacti
   return { ok: true, value: { mode, spec, phase } };
 }
 
-export function interactiveTarget(request: InteractiveRequest, evidence: LaunchEvidence): Result<InteractiveTarget> {
-  const { args, commit, cwd } = request;
-  const parsed = interactivePhase(args);
+export function interactiveSelection(args: readonly string[]) {
+  if (args[0] !== "babysit") return interactivePhase(args);
+  const parsed = launchRequest(args, "interactive");
   if (!parsed.ok) return parsed;
-  const { mode, spec, phase } = parsed.value;
+  const { spec, target, hold } = parsed.value;
+  if (!target || target.toLowerCase() === "hold" || launchTitle(spec, "babysit", target) !== [spec, "babysit", target].join(" "))
+    return { ok: false, reason: "need an unambiguous PR group" } as const;
+  return { ok: true, value: { mode: "babysit", spec, phase: target, hold } } as const;
+}
+
+export function interactiveRequest(request: InteractiveRequest) {
+  if (!Object.keys(request).every(key => ["args", "source", "cwd", "root", "commit", "revision"].includes(key)))
+    return { ok: false, reason: "unsupported interactive launch options" } as const;
+  return interactiveSelection(request.args);
+}
+
+export function interactiveTarget(request: InteractiveRequest, evidence: LaunchEvidence): Result<InteractiveTarget> {
+  const { commit, cwd } = request;
+  const parsed = interactiveRequest(request);
+  if (!parsed.ok) return parsed;
+  const { spec, phase } = parsed.value;
   const { installation, published, checkout, placement } = evidence;
   if (!matchesInstallation(request, installation)) return { ok: false, reason: "launch source, skill or release mismatch" };
+  const pinned = { ...installation, source: { ...installation.source } };
+  if (parsed.value.mode === "babysit") {
+    const pr = evidence.babysit;
+    const branch = prBranch(spec, phase);
+    if (!pr || !Number.isSafeInteger(pr.prNumber) || pr.prNumber <= 0 || pr.assignment.branch !== branch
+      || placement.branch !== branch || pr.assignment.path !== cwd || pr.assignment.head !== commit
+      || !isDeepStrictEqual(pr.request, request) || checkoutRefusal(request, evidence))
+      return { ok: false, reason: "verified babysit plan required for this exact PR and checkout" };
+    return { ok: true, value: { ...parsed.value, group: phase, prNumber: pr.prNumber, branch, cwd, commit, installation: pinned } };
+  }
+  if (evidence.babysit) return { ok: false, reason: "cannot substitute a phase for babysit" };
   const group = openGroup(published, spec, phase);
   if (!group || openGroup(checkout, spec, phase) !== group) {
     return { ok: false, reason: "expected one open code phase in the same published and checkout PR group" };
@@ -82,8 +114,7 @@ export function interactiveTarget(request: InteractiveRequest, evidence: LaunchE
   }
   const refusal = checkoutRefusal(request, evidence);
   if (refusal) return { ok: false, reason: refusal };
-  const pinned = { ...installation, source: { ...installation.source } };
-  return { ok: true, value: { mode, spec, phase, group, branch: lane.branch, cwd, commit, installation: pinned } };
+  return { ok: true, value: { ...parsed.value, group, branch: lane.branch, cwd, commit, installation: pinned } };
 }
 
 function sameLane(published: GroupLayout, local: GroupLayout): boolean {

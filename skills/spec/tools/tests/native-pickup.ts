@@ -6,7 +6,11 @@ import { claimRef } from "../claims/remote-payload";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { questionDocPath, validateRecordDoc } from "../plan/kinds";
+import { PLAN_INTENTS } from "../plan/plan-intents";
 import { RECORD_REF } from "../record/layout";
+import { gitRecordPort } from "../record/ref";
+import { writeRecord } from "../record/write";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { entryFile, successFile } from "../runtime/codex/managed-entry-intent";
 import type { runManagedInvocation } from "../runtime/codex/managed-invocation";
@@ -15,6 +19,7 @@ import { CLAUDE_CODE_SOURCE, sessionDocPath } from "../sessions/session-doc";
 import { claimPath } from "./claims-managed-fixture";
 import { nativeThread } from "./codex-fixture";
 import type { TestRepo } from "./git-repo";
+import { installedPath } from "./installed-commands";
 import { checkInstalledRestart } from "./installed-restart-fixture";
 import { fixture } from "./managed-entry";
 import { managedFeedbackChecks, seedFeedback, silentOrientation } from "./managed-feedback";
@@ -25,11 +30,13 @@ import { nativeUpdateChecks } from "./native-update";
 import { nativeJoinedChecks } from "./native-joined-handoff";
 import { joinedFixture } from "./shared-handoff";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
+import { questionDoc, task } from "./record-factories";
 import { createTree, type Tree } from "./tree";
 
 export function nativePickupChecks(create: (prefix: string) => TestRepo, runner: Runner) {
-  const cases = ["resume", "sync", "handoff", "joined", "interrupted", "update-files", "update-joined",
-    "execute-files", "execute-joined", "execute-fresh", "handoff-branch", "surface-resume", "surface-execute"] as const;
+  const cases = ["resume", "sync", "handoff", "joined", "notice-joined", "progress-joined", "interrupted", "update-files", "update-joined",
+    "execute-files", "execute-joined", "execute-fresh", "handoff-branch", "surface-resume", "surface-execute",
+    "recover-joined", "reconcile-joined", "published-recover-joined"] as const;
   describe.each([...cases])("native pickup %s", action => {
     let tree: Tree;
     let repo: TestRepo;
@@ -38,15 +45,19 @@ export function nativePickupChecks(create: (prefix: string) => TestRepo, runner:
 
     const direct = action.startsWith("execute-");
     test(direct ? "only an exact active execute request starts work with the original receipt"
-      : "only the immediate exact reply to the original selected phase can cross the process boundary", async () => {
+      : "only a clear immediate choice for the original selected phase can cross the process boundary", async () => {
       const joined = action === "joined" || action === "interrupted" || action.endsWith("-joined");
-      const fresh = action === "execute-fresh";
+      const fresh = action === "execute-fresh" || action === "surface-execute";
       const updating = action.startsWith("update-") || (direct && !fresh);
       if (action === "resume" || action === "execute-files") seedFeedback(repo);
       const surface = action === "surface-resume" || action === "surface-execute";
       const phaseEntry = updating || fresh || surface ? "# Phase 1\n\n## Deliverables\n- [ ] Do the thing\n" : undefined;
       const docs = action === "handoff-branch" ? "branch" : "main";
-      const { target, generation } = joined ? joinedFixture(repo, runner, updating) : fixture(repo, docs, phaseEntry, fresh);
+      const recovery = action === "recover-joined" ? "offline" : action === "reconcile-joined" ? "lost"
+        : action === "published-recover-joined" ? "published" : undefined;
+      const progress = action === "progress-joined" || !!recovery;
+      const tasks = progress ? [task(), task({ id: "1.2", text: "Check the result" })] : undefined;
+      const { target, generation } = joined ? joinedFixture(repo, runner, updating || progress, tasks) : fixture(repo, docs, phaseEntry, fresh);
       if (action === "sync") {
         for (const branch of ["main", target.branch]) {
           repo.git("switch", "-q", branch);
@@ -75,8 +86,9 @@ export function nativePickupChecks(create: (prefix: string) => TestRepo, runner:
       const refs = () => repo.git("ls-remote", "origin");
       const before = refs();
       await checkInstalledRestart(repo, home, assets.value, async host => {
-        if (surface) return managedRequestChecks(repo, host, action === "surface-execute");
+        if (surface || progress) return managedRequestChecks(repo, host, action === "surface-execute", recovery ?? progress);
         const { cwd, sessionId, bin, replies } = host;
+        const childPath = installedPath(bin);
         const mode = action === "interrupted" || action.endsWith("-joined") ? "isolated"
           : action.startsWith("handoff") || action === "update-files" || direct ? "configured" : undefined;
         if (mode === "isolated") {
@@ -115,7 +127,7 @@ export function nativePickupChecks(create: (prefix: string) => TestRepo, runner:
           const module = mode ? "tests/managed-invocation-fixture.ts" : "runtime/codex/native-pickup.ts";
           const child = Bun.spawn([process.execPath, "-e", script, join(root, "skills/spec/tools", module), phase], {
             cwd, stdout: "pipe", stderr: "pipe", timeout: 90_000, env: {
-              HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH, CODEX_THREAD_ID: sessionId,
+              HOME: home, TMPDIR: home, PATH: childPath, CODEX_THREAD_ID: sessionId,
               GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file",
               GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: "spec-tests@example.com",
               GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com",
@@ -140,7 +152,7 @@ export function nativePickupChecks(create: (prefix: string) => TestRepo, runner:
         if (!start.ok) throw Error(start.reason);
         if (!("question" in start.value) || start.value.kind !== "orientation") throw Error("missing pickup question");
         expect(start.value.pack).toContain("Stage A");
-        expect(start.value.question).toContain(action === "sync" ? "Yes, sync" : "Yes, resume");
+        expect(start.value.question).toContain(action === "sync" ? "Yes, sync" : "start shared execution");
         expect(start.value.question).toContain(head);
         const receipt = readFileSync(marker, "utf8");
         const untouched = () => {
@@ -152,13 +164,45 @@ export function nativePickupChecks(create: (prefix: string) => TestRepo, runner:
         };
         untouched();
         question.text = start.value.question;
+        if (action === "notice-joined") {
+          expect(start.value.pack).not.toContain("Plan changed since");
+          const port = gitRecordPort(git);
+          if (!port) throw Error("no board");
+          const edit = PLAN_INTENTS.task.plan({ action: "add", spec: "alpha", phase: "1", texts: ["New work"] });
+          const sent = await writeRecord(port, edit, { validate: validateRecordDoc });
+          if (sent.kind !== "landed") throw Error(sent.kind);
+          const currentRefs = refs();
+          expect((await invoke("confirm")).ok).toBeFalse();
+          const orientation = async () => {
+            original.id = crypto.randomUUID();
+            const result = await invoke("prepare");
+            if (!result.ok || result.value.kind !== "orientation") throw Error(JSON.stringify(result));
+            expect(refs()).toBe(currentRefs);
+            expect(existsSync(mirror)).toBeFalse();
+            expect(existsSync(successFile(entry.value))).toBeFalse();
+            return result.value.pack;
+          };
+          expect(await orientation()).toContain("Plan changed since this session loaded it (v1 → v2): 1.2 added to phase 1");
+          expect(await orientation()).not.toContain("Plan changed since");
+          return;
+        }
         if (action === "resume") await silentOrientation({ root, home, bin, cwd, sessionId, replies, original, current });
         if (action.startsWith("handoff") || joined || updating) {
           const ready = await invoke("confirm");
           if (!ready.ok || ready.value.kind !== (mode ? "working" : "ready")) throw Error("missing successful native pickup");
           const host = { root, bin, home, cwd, sessionId, replies, original, current, mode } as const;
           if (updating) await nativeUpdateChecks(repo, host, joined, entry.value);
-          else if (joined) await nativeJoinedChecks(repo, host, action === "interrupted");
+          else if (joined && action === "interrupted") {
+            const path = questionDocPath("alpha", "q1");
+            const doc = questionDoc({ about: "alpha#1", answer: { text: "Keep it.", at: "2026-12-12T09:00:00Z", by: "owner" } });
+            const port = gitRecordPort(git);
+            if (!port) throw Error("missing question fixture origin");
+            const saved = await writeRecord(port, () => ({ ops: [{ op: "create", path, doc }] }), { validate: validateRecordDoc });
+            if (saved.kind !== "landed") throw Error(saved.kind);
+            const version = (tip: string) => repo.git("--git-dir", repo.origin, "rev-parse", tip + ":" + path);
+            await nativeJoinedChecks(repo, host, true);
+            expect(version(RECORD_REF)).toEqual(version(saved.tip));
+          } else if (joined) await nativeJoinedChecks(repo, host, false);
           else await nativeHandoffChecks(repo, host, false, docs);
           return;
         }
@@ -180,7 +224,7 @@ export function nativePickupChecks(create: (prefix: string) => TestRepo, runner:
         }
         answer.text = "Yes, resume later";
         expect((await invoke("confirm")).ok).toBeFalse();
-        answer.text = "Yes, resume";
+        answer.text = "Phase 1";
         original.id = "different";
         expect((await invoke("confirm")).ok).toBeFalse();
         original.id = "orientation";
@@ -200,7 +244,7 @@ export function nativePickupChecks(create: (prefix: string) => TestRepo, runner:
         expect((await invoke("confirm")).ok).toBeFalse();
         expect(answer.text).toBe("Wait");
         changeUnderLease = false;
-        answer.text = "Yes, resume";
+        answer.text = "Phase 1";
         untouched();
         const result = await invoke("confirm");
         if (!result.ok) throw Error(result.reason);

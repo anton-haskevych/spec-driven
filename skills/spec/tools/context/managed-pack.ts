@@ -86,6 +86,7 @@ function render(
     executePack(input, phase, pickup.mode === "execute" ? "explicit request" : "confirmed resume", references),
   ] : [
     `Stage A for Phase ${phase.id}. Stop after orientation. No edits, claims or publication.`,
+    ...(pickup.after ? [`First start of phase ${phase.id}. The published plan shows phase ${pickup.after.phase} is complete. This phase has no prior note.`] : []),
     pickup.kind === "orientation" && pickup.syncRequired ? `Explain the prerequisite without performing it. ${pickup.syncRequired}`
       : "Wait for separate confirmation of this phase before Stage B.",
     resumePack(input),

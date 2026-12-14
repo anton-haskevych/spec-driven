@@ -12,6 +12,7 @@ import { claimPath } from "./claims-managed-fixture";
 import { nativeThread } from "./codex-fixture";
 import { completedHandoffChecks } from "./completed-handoff";
 import type { TestRepo } from "./git-repo";
+import { installedPath } from "./installed-commands";
 import { fixture } from "./managed-entry";
 
 const path = "docs/specs/alpha/in-flight/phase-1.md";
@@ -31,6 +32,7 @@ interface Host {
 
 export function handoffHost(host: Host) {
   const { root, bin, home, cwd, sessionId, replies, original, current } = host;
+  const childPath = installedPath(bin);
   writeFileSync(join(bin, "gh"), "#!/bin/sh\necho 'no pull requests found' >&2\nexit 1\n");
   const skill = { type: "skill", name: "spec-driven:spec-handoff", path: join(root, "skills/spec-handoff/SKILL.md") };
   const message = { type: "userMessage", id: "handoff-request", content: [skill, { type: "text", text: "alpha 1" }] };
@@ -65,7 +67,7 @@ export function handoffHost(host: Host) {
     const child = Bun.spawn([process.execPath, "-e", script, join(root, "skills/spec/tools", entry),
       action, edit ? body : JSON.stringify(args)], {
       cwd, stdout: "pipe", stderr: "pipe", timeout: 100_000, env: {
-        HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH, CODEX_THREAD_ID: sessionId,
+        HOME: home, TMPDIR: home, PATH: childPath, CODEX_THREAD_ID: sessionId,
         GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file",
         GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: "spec-tests@example.com",
         GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com",

@@ -23,7 +23,7 @@ const notePath = "docs/specs/alpha/in-flight/phase-1.md";
 const note = "Continue from the recovered atomic handoff.\n";
 const ref = claimRef("alpha", "1");
 
-async function installed(copy: WorkingCopy, runner: Runner, run: (host: Host, generation: string) => Promise<void>) {
+export async function installed(copy: WorkingCopy, runner: Runner, run: (host: Host, generation: string) => Promise<void>) {
   const tree = createTree("ip-");
   try {
     const home = realpathSync(tree.root);

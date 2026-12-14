@@ -6,6 +6,7 @@ import type { RuntimeId } from "../runtime/sessions";
 import { liveSession } from "./factories";
 import { checkHostRestart } from "./host-restart-fixture";
 import type { WorkingCopy } from "./git-repo";
+import { installedCommand } from "./installed-commands";
 import type { RestartFixture } from "./installed-restart-child";
 
 export async function checkInstalledRestart(pilot: WorkingCopy, home: string, assets: CandidateAssets,
@@ -28,14 +29,8 @@ export async function checkInstalledRestart(pilot: WorkingCopy, home: string, as
   const listing = [{ id, version, enabled: true, scope: "user", installPath: claudeRoot }];
   const socketPath = join(home, "r.sock");
   const daemon = { socketPath, status: "running", cliVersion: "0.177.1", appServerVersion: "0.177.1" };
-  function command(name: string, args: string, result: unknown) {
-    writeFileSync(join(bin, name), `#!${process.execPath}
-if (Bun.argv.slice(2).join(" ") !== ${JSON.stringify(args)}) process.exit(99);
-console.log(${JSON.stringify(JSON.stringify(result))});
-`, { mode: 0o755 });
-  }
-  command("claude", "plugin list --json", listing);
-  command("codex", "app-server daemon version", daemon);
+  installedCommand(bin, "claude", listing);
+  installedCommand(bin, "codex", daemon);
   writeFileSync(join(bin, "ps"), `#!/bin/sh\necho "${process.pid} ${procStart}"\n`, { mode: 0o755 });
   writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 

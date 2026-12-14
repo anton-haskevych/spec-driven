@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { phaseActivity } from "../board/activity";
 import { rowKey } from "../board/phase-keys";
@@ -6,11 +6,12 @@ import type { RuntimeBoardInputs } from "../board/load";
 import { prClaimId } from "../claims/pr-claim";
 import { takeRefusal } from "../claims/rules";
 import { parseFrontmatter } from "../core/frontmatter";
+import type { Git } from "../core/git";
 import { notesForPhase, phaseInFlightFile } from "../core/in-flight";
 import { isOffered, ownerOf } from "../core/people";
 import { samePhase } from "../core/phase-title";
 import type { Result } from "../core/result";
-import type { SpecFolder } from "../core/spec-folders";
+import { resolveSpec, type SpecFolder } from "../core/spec-folders";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { hasFinishedStatus, type SpecNode } from "../graph/nodes";
 import { isOpen } from "../graph/neighborhood";
@@ -19,11 +20,13 @@ import { readSpecFields } from "../graph/spec-fields";
 import { launchLayout } from "../launch/published";
 import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
 import { laneOf, phasesOnBranch } from "../pr/groups";
+import { openQuestionOn } from "../questions/on-phase";
 import { readySet } from "../ready/ready-set";
 import { NOTES_LAYOUT } from "../record/layout";
 import { sameSession, sameSource } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { sameActor } from "../sessions/session-doc";
+import { publishedStart, type Predecessor } from "./published-start";
 
 export interface PickupTarget {
   fresh?: true;
@@ -35,7 +38,7 @@ export interface PickupTarget {
   docs: "main" | "branch";
 }
 
-export type PickupEvidence = { fresh: true; note?: never } | { fresh?: never; note: string };
+export type PickupEvidence = { fresh: true; note?: never; after?: Predecessor } | { fresh?: never; note: string; after?: never };
 
 type Plan = PickupEvidence & {
   state: SpecState;
@@ -52,12 +55,12 @@ function covered(inputs: RuntimeBoardInputs, request: PickupTarget, own: Session
     (record.kind === "read" && (!record.live || record.view.tip.kind !== "at"))) return false;
   const trees = worktrees.filter((tree) => tree.path === currentPath);
   const tree = trees[0];
-  if (trees.length !== 1 || !tree || tree.detached || tree.prunable ||
+  if (trees.length !== 1 || !tree || tree.detached || tree.locked || tree.prunable ||
     tree.branch !== request.branch || tree.head !== request.head) return false;
   const sessions = snapshot.sessions.filter(({ ref }) => sameSession(ref, own));
   const source = snapshot.coverage.filter((entry) => sameSource(entry.source, own.source));
   return sessions.length === 1 && sessions[0]?.cwd === currentPath && source.length === 1 && source[0]?.state === "complete"
-    && snapshot.coverage.every((entry) => entry.state !== "unavailable")
+    && snapshot.coverage.every((entry) => entry.state === "complete")
     && ["claude", "codex"].every((runtime) => snapshot.coverage.some(({ source }) => source.runtime === runtime));
 }
 
@@ -135,25 +138,43 @@ export function readyPlan(
   return { ok: true, value: { phase, state, active: activity.has(rowKey(request)) } };
 }
 
+export async function laterStart(cwd: string, target: PickupTarget, git: Git, actor: { own: SessionRef; user: string },
+  read: () => Promise<Result<RuntimeBoardInputs>>) {
+  if (target.docs !== "main") return;
+  const folder = resolveSpec(cwd, target.spec);
+  if (typeof folder === "string" || lstatSync(join(folder.dir, phaseInFlightFile(target.phase)), { throwIfNoEntry: false })) return;
+  const board = await read();
+  if (!board.ok || board.value.base.sha === target.head) return;
+  const fresh = { ...target, fresh: true } as const;
+  const plan = pickupPlan(board.value, fresh, actor, git);
+  if (plan.ok && plan.value.after) return { target: fresh, prior: plan.value.after.phase, main: board.value.base.sha };
+}
+
 export function pickupPlan(
   inputs: RuntimeBoardInputs, request: PickupTarget, actor: { own: SessionRef; user: string },
+  resumeGit?: Git,
 ): Result<Plan> {
   const ready = readyPlan(inputs, request, actor);
   if (!ready.ok) return ready;
   const { state, phase, active } = ready.value;
   const { spec, phase: id, branch } = request;
   const joined = inputs.plans.joined(spec);
+  if (joined && openQuestionOn(joined, id)) return { ok: false, reason: "phase has an unanswered question" };
   if (request.fresh !== undefined) {
     const tasks = phase.summary?.deliverables;
-    const base = inputs.baseStates.get(spec)?.phases.find((row) => row.id === id);
+    const published = inputs.baseStates.get(spec);
+    const base = published?.phases.find((row) => row.id === id);
     const priorSession = inputs.sessionDocs.some((session) => session.branch === branch
       && !sameActor(session, { ref: actor.own, host: inputs.thisHost }));
     const priorPr = inputs.prs !== "local" && inputs.prs.ok && inputs.prs.value.some((pr) => pr.branch === branch);
-    if (request.fresh !== true || joined || request.head !== inputs.base.sha || !base || base.entry !== phase.entry
+    if (request.fresh !== true || joined || !published || !base || base.entry !== phase.entry
       || priorSession || priorPr || phase.deployed || base.deployed || !tasks || tasks.checked || !tasks.unchecked || active
       || notesForPhase(state.inFlight ?? [], id, phase.edges.pr).length)
       return { ok: false, reason: "fresh start requires an untouched file phase at the published default tip" };
-    return { ok: true, value: { phase, state, fresh: true, recordNote: false, kind: "files" } };
+    if (request.head === inputs.base.sha) return { ok: true, value: { phase, state, fresh: true, recordNote: false, kind: "files" } };
+    const start = resumeGit && publishedStart(resumeGit, inputs.currentPath, request, actor.own, inputs.base.sha, state, published);
+    if (!start) return { ok: false, reason: "cannot verify an untouched phase after a published predecessor" };
+    return { ok: true, value: { phase, state, fresh: true, after: start.proof, recordNote: false, kind: "files" } };
   }
   const recordNote = !!joined && joined.spec.layout >= NOTES_LAYOUT;
   const note = state.inFlight?.find((row) => row.file === phaseInFlightFile(id))?.text;

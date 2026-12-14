@@ -1,17 +1,23 @@
 import { parseArgs } from "node:util";
 import type { ReadyRow } from "../../board/model";
+import { changeIfUnchanged } from "../../claims/atomic-file";
 import type { HeldClaim } from "../../claims/rules";
+import type { SpecNode } from "../../graph/nodes";
+import { parkedPhases } from "../../crew/managed-tick-picks";
+import { targetKey } from "../../crew/reservations-document";
+import { aboutOf } from "../../questions/question-doc";
 import type { Result } from "../../core/result";
 import { isoTimestamp } from "../../core/schedule";
 import type { SpecState } from "../../core/spec-state";
+import { releaseBackground } from "../../crew/background-admission";
 import type { CloseOut } from "../../crew/close-out";
 import { claimFor, isClaimLive } from "../../crew/close-out-run";
 import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
-import { overseerLine, whoseRun } from "../../crew/overseer";
 import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
+import { overseerLine, whoseRun } from "../../crew/overseer";
 import { pickRows, workKey, type Pick } from "../../crew/pick";
 import { parseRunFile, withLaunched, withLog, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
-import { boardScope, inScope, isRunOpen, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
+import { boardScope, boardSpecOffered, inScope, isRunOpen, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
 import { staleToolsLine } from "../../crew/stale-tools";
 import { actionLines, afterCloseOut, finalPrMoment, nextAction } from "../../crew/tick-step";
 import { parseLaunchTitle } from "../../launch/title";
@@ -31,6 +37,7 @@ export interface TickWorld {
   sessions: Result<LiveSession[]>;
   claims: readonly HeldClaim[];
   ready: readonly ReadyRow[];
+  nodes?: ReadonlyMap<string, SpecNode>;
   states: ReadonlyMap<string, SpecState>;
   layouts: ReadonlyMap<string, SpecLayout>;
   // A joined phase's tasks: close-out reads a lane's recorded commit from them.
@@ -73,6 +80,7 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   if (!loaded.value.sessions.ok) return `crew tick: can't read sessions (${loaded.value.sessions.reason}); acting on nothing`;
   const sessions = loaded.value.sessions.value;
   const own = ownSessionId(deps.env);
+  const original = text;
   const run = parseRunFile(text);
   const verdict = whoseRun(run.overseer, sessions, own);
   if (verdict.kind === "other") return overseerLine(verdict);
@@ -89,17 +97,26 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const remaining = run.launched.filter((entry) => !passed.removed.has(entry.id));
   const finished = spec !== undefined && run.launched.length === 0 && hasNoOpenPhase(world.states.get(spec));
   if (finished) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
-  store.value.write(withLog(withLaunched(finished ? withState(text, "finished") : text, remaining), passed.logs));
+  for (const entry of run.launched) {
+    if (passed.removed.has(entry.id) && !await releaseBackground(store.value, deps, original, { entry, agents: agents.value }))
+      return "crew tick: close-out changed. Preserve the reservation and reconcile.";
+  }
+  for (const id of passed.removed) ports.stop(id);
+  const next = withLog(withLaunched(finished ? withState(text, "finished") : text, remaining), passed.logs);
+  if (!changeIfUnchanged(store.value.path, original, next)) return "crew tick: run changed. Reconcile before retrying.";
 
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
   const { runner } = run;
-  const relaunches = passed.relaunches.filter((relaunch) => inScope(relaunch.spec, scope.value.scope));
+  const eligible = eligibleWorld(world, run);
+  const relaunches = passed.relaunches.filter(relaunch => inScope(relaunch.spec, scope.value.scope)
+    && eligible.available(relaunch) && (spec !== undefined || !world.nodes || eligible.ready.some(row => row.spec === relaunch.spec
+      && row.phase === relaunch.phase && row.next === "execute" && !row.treeBusy && !row.readyIn && !row.onlyOn)));
   const held = flags.noLaunch || finished || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") report.forYou.push(NO_RUNNER);
   if (held) report.forYou.push(...relaunches.map((relaunch) => `Relaunch held (${held}): ${relaunch.spec} ${relaunch.phase}`));
-  const launched = held || runner === undefined ? 0 : await fillSlots({ remaining, agents: agents.value, machineBusy: machineWorkers(agents.value), relaunches, world, run: { ...run, runner }, ports, report });
-  const questions = world.questions ?? [];
+  const launched = held || runner === undefined ? 0 : await fillSlots({ remaining, agents: agents.value, machineBusy: machineWorkers(agents.value), relaunches, world: eligible, run: { ...run, runner }, ports, report });
+  const { questions } = eligible;
   // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
   const asked = questions.map((row) => row.kind === "gate"
     ? `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`
@@ -108,6 +125,29 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const toDecide = questions.length - gates;
   const open = `${toDecide === 0 ? "" : ` · ${toDecide} to decide`}${gates === 0 ? "" : ` · ${gates} ${gates === 1 ? "approval" : "approvals"} open`}`;
   return [...report.done, ...report.forYou, ...asked, `Tick: ${passed.removed.size} closed out · ${launched} launched · ${report.forYou.length} for you${open}`].join("\n");
+}
+
+function eligibleWorld(world: TickWorld, run: RunFile) {
+  const { states, nodes } = world;
+  const open = (spec: string) => {
+    if (!nodes) return true;
+    const node = nodes.get(spec);
+    return node && run.runner && boardSpecOffered(node, run.runner);
+  };
+  const pending = (world.questions ?? []).filter(row => !row.answer && row.version && open(row.spec));
+  const questions = pending.filter(row => {
+    const target = aboutOf(row.about);
+    if (!target) return row.about.startsWith("card:");
+    if (target.spec !== row.spec) return false;
+    const phases = states.get(row.spec)?.phases;
+    if (phases && !phases.some(p => p.id === target.phase && !p.done && !p.deployed)) return false;
+    const tasks = world.phaseTasks?.(row.spec, target.phase);
+    return !target.task || !tasks || tasks.some(t => t.id === target.task && !t.done);
+  });
+  const parked = parkedPhases({ states, run, questions: world.questions ?? [] });
+  const available = ({ spec, phase }: Pick) => open(spec) && !parked.has(targetKey({ kind: "execute", spec, id: phase }));
+  const ready = world.ready.filter(r => r.safe && r.stale === undefined && r.phase && available({ spec: r.spec, phase: r.phase }));
+  return { ...world, available, ready, questions };
 }
 
 function parseTickArgs(args: readonly string[]): { spec?: string; noLaunch: boolean } | undefined {
@@ -152,7 +192,6 @@ function closeOutLaunched(launched: readonly LaunchedEntry[], agents: readonly A
     const moment = finalPrMoment(title, checked, world.layouts.get(title.spec));
     if (moment) report.forYou.push(moment);
     if (outcome.remove) {
-      ports.stop(entry.id);
       passed.removed.add(entry.id);
       report.done.push(outcome.lines[0] ?? `Closed out ${entry.title}`);
       report.forYou.push(...outcome.lines.slice(1));

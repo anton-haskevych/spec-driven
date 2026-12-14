@@ -76,12 +76,16 @@ export async function checkDrained(repo: WorkingCopy, legacy: TestRepo, home: st
         ? { marketplaces: [{ name: marketplace, plugins: [plugin] }], marketplaceLoadErrors: [] }
         : { data: [{ cwd, skills: [skill], errors: [] }] } };
     } },
+    async readProject() {
+      return { ok: true, value: { currentPath: cwd, holder, protectedWorkspaces: [{ path: cwd }],
+        physicalDirectories: new Map([[cwd, cwd]]), startDirs, localJobs: [], documents: [], remoteDocuments: [], activeRegistrations: [] } };
+    },
     async sessions() { return { ok: true, value: { own, initial, async refreshSessions() { return { ok: true, value: initial }; } } }; },
   };
   let locked = 0;
   let during = () => {};
   const readers: typeof managedReaders = async () => ({ ok: true, value: {
-    common, holder, own, initial, initialClaudeProcesses: new Map(),
+    common, holder, own, initial, initialStartDirs: startDirs, initialClaudeProcesses: new Map(),
     async refreshSessions() { return { ok: true, value: initial }; },
     async read() { throw Error("no board writes"); },
     async refreshWorkspace() {

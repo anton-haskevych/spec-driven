@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostname } from "node:os";
@@ -17,6 +17,7 @@ import { gitRecordPort } from "../record/ref";
 import { contextDeps } from "./context-fixture";
 import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
+import { managedFirstPush, managedReplay } from "./managed-replay-remote";
 import { ghPrViewJson } from "./pr-factories";
 import { phaseDoc, task } from "./record-factories";
 import { routeGh, stubRunner } from "./stub-runner";
@@ -25,6 +26,38 @@ const NOW = new Date("2026-11-12T10:00:00Z");
 const REAL_GIT_MS = 30_000;
 const ENV = { CLAUDE_CODE_SESSION_ID: "s-offline" };
 const BRANCH = "feat/alpha-pr-a";
+
+describe("managed replay (real git)", () => {
+  let repo: TestRepo;
+  let other: WorkingCopy;
+  let initial: string;
+  beforeAll(() => {
+    repo = joinedRepo("spec-managed-replay-");
+    initial = repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
+    other = repo.clone("other");
+  });
+  beforeEach(() => { repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, initial); });
+  afterAll(() => repo.cleanup());
+
+  for (const scenario of ["interrupted", "lost", "stale", "conflict", "delayed"] as const) {
+    let local: WorkingCopy;
+    beforeAll(() => { local = repo.clone(scenario); });
+    test(`first managed push is ${scenario}`, () => managedFirstPush(local.dir, isolatedRunner, scenario), REAL_GIT_MS);
+  }
+
+  test("Claude reconciles Codex's interrupted addition after another origin commit under the verified generation", async () => {
+    await managedReplay(repo.dir, isolatedRunner, () => {
+      expect(recordPhase(repo, "2").tasks).toHaveLength(4);
+      const port = gitRecordPort(gitAt(other.dir, isolatedRunner));
+      const base = port?.fetchTip();
+      if (!port || base?.kind !== "at") throw Error("no record");
+      const commit = port.commit(base, [{ path: "other.json", text: "{}" }], "another writer");
+      if (!commit.ok) throw Error(commit.reason);
+      expect(port.push(commit.value, base)).toEqual({ kind: "pushed" });
+    });
+    expect(recordPhase(repo, "2").tasks.map((task) => task.text)).toEqual(["three", "four", "five", "Offline task"]);
+  }, REAL_GIT_MS);
+});
 
 describe("ticks made while origin is unreachable (real git)", () => {
   let repo: TestRepo;

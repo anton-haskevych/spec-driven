@@ -1,3 +1,5 @@
+import { isOffered, ownerOf } from "../core/people";
+import { hasFinishedStatus, type SpecNode } from "../graph/nodes";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { parseLaunchTitle } from "../launch/title";
@@ -18,6 +20,10 @@ interface ScopedWorld {
 export function boardScope(runs: readonly RunFile[], layouts: ReadonlyMap<string, SpecLayout>): { overseen: ReadonlySet<string> } {
   const inMode = [...layouts].filter(([, layout]) => layout.mode === "spec-branch").map(([spec]) => spec);
   return { overseen: new Set([...runs.flatMap((run) => run.spec ?? []), ...inMode]) };
+}
+
+export function boardSpecOffered(node: SpecNode, runner: string) {
+  return isOffered(ownerOf(node.meta), runner) && node.status !== "paused" && !hasFinishedStatus(node) && !node.meta.stale;
 }
 
 export function inScope(spec: string, scope: CrewScope): boolean {

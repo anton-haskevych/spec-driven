@@ -14,6 +14,7 @@ import { codexSession } from "./decode";
 import { ALIASES } from "./invocation";
 import type { ManagedEntryRequest } from "./managed-entry";
 import { validOperation, type EntryOperation } from "./managed-entry-intent";
+import { activeOrientation } from "./managed-target-native";
 import { installedPair } from "./ownership-entry";
 import { connectPickup } from "./pickup-native";
 import { localDaemon } from "./probe";
@@ -56,8 +57,14 @@ function matchesRequest({ args, managed, cwd }: CodexSharedRequest): boolean {
   const canonical = skill === join(codexRoot, "skills/spec/SKILL.md");
   if (!canonical && ![...ALIASES].some(([path, alias]) => alias === mode && skill === join(codexRoot, path))) return false;
   const parsed = parseContextRequest(canonical ? [request] : [mode, request], (name) => name === target.spec);
-  if (!SPEC_NAME.test(target.spec) || parsed.mode !== mode || parsed.name !== target.spec || !parsed.hint
-    || !isPhaseId(parsed.hint) || normalizePhaseHint(parsed.hint) !== target.phase) return false;
+  if (!SPEC_NAME.test(target.spec) || parsed.mode !== mode || parsed.name !== target.spec) return false;
+  const inferred = activeOrientation();
+  if (inferred) {
+    if (parsed.hint || request !== inferred.request || inferred.executionPath !== skill || inferred.revision !== revision
+      || !sameSession(inferred.own, expectedOwn) || inferred.cwd !== cwd || inferred.target.mode !== mode
+      || inferred.target.spec !== target.spec || inferred.target.phase !== target.phase
+      || inferred.stage !== (action === "confirm" ? "reply" : "question")) return false;
+  } else if (!parsed.hint || !isPhaseId(parsed.hint) || normalizePhaseHint(parsed.hint) !== target.phase) return false;
   if (action !== "confirm") return orientationTurn === undefined;
   const { own, cwd: original, originKey, main, recordHead, holder, plan, ...prior } = operation.confirmation;
   return !!orientationTurn && orientationTurn.trim() === orientationTurn && original === cwd

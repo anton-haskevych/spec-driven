@@ -27,28 +27,28 @@ const CHANGED = { ok: false, reason: "installed Codex package differs from the p
 const CANONICAL = "skills/spec/SKILL.md";
 const ENTRY = "spec-driven:spec";
 
-function installedPlugin(value: unknown) {
+function installedPlugins(value: unknown) {
   if (!isRecord(value) || !Array.isArray(value.marketplaces)
     || !Array.isArray(value.marketplaceLoadErrors) || value.marketplaceLoadErrors.length) return;
-  let found: { id: string; version: string } | undefined;
+  const found = new Map<string, string>();
   for (const market of value.marketplaces) {
     if (!isRecord(market) || typeof market.name !== "string" || !Array.isArray(market.plugins)) return;
     for (const plugin of market.plugins) {
       if (!isRecord(plugin) || typeof plugin.id !== "string" || typeof plugin.name !== "string") return;
       if (plugin.name !== "spec-driven" && !plugin.id.startsWith("spec-driven@")) continue;
-      if (found || plugin.name !== "spec-driven" || !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(market.name)
+      if (found.has(plugin.id) || plugin.name !== "spec-driven" || !/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(market.name)
         || plugin.id !== `spec-driven@${market.name}` || plugin.installed !== true || plugin.enabled !== true
         || plugin.availability !== "AVAILABLE" || plugin.disabledReason !== null
         || typeof plugin.localVersion !== "string" || !plugin.localVersion) return;
-      found = { id: plugin.id, version: plugin.localVersion };
+      found.set(plugin.id, plugin.localVersion);
     }
   }
-  return found;
+  if (found.size) return found;
 }
 
 type CatalogRequest = Omit<InstallationRequest, "revision">;
 
-function skillRoot(value: unknown, id: string, { cwd, skillPath }: CatalogRequest) {
+function skillRoot(value: unknown, id: string, { cwd, skillPath }: CatalogRequest, owners: ReadonlyMap<string, string>) {
   if (!isRecord(value) || !Array.isArray(value.data) || value.data.length !== 1) return;
   const [row] = value.data;
   if (!isRecord(row) || row.cwd !== cwd || !Array.isArray(row.skills) || !Array.isArray(row.errors) || row.errors.length) return;
@@ -60,8 +60,9 @@ function skillRoot(value: unknown, id: string, { cwd, skillPath }: CatalogReques
     if (!isRecord(skill) || typeof skill.name !== "string" || typeof skill.path !== "string"
       || typeof skill.enabled !== "boolean" || !(skill.pluginId === null || typeof skill.pluginId === "string")) return;
     if (skill.pluginId !== id) {
-      if (skill.pluginId?.startsWith("spec-driven@")) return;
-      if (skill.name.startsWith("spec-driven:")) {
+      if (skill.pluginId?.startsWith("spec-driven@")) {
+        if (!owners.has(skill.pluginId) || !isAbsolute(skill.path) || realpathSync(skill.path) !== skill.path) return;
+      } else if (skill.name.startsWith("spec-driven:")) {
         if (skill.pluginId !== null || skill.scope !== "system") return;
         systemNames.add(skill.name);
       }
@@ -87,25 +88,30 @@ function skillRoot(value: unknown, id: string, { cwd, skillPath }: CatalogReques
   }
 }
 
-async function observe(input: CatalogRequest, reader: CodexInstallationReader, signal: AbortSignal): Promise<Result<CodexInstallation>> {
+async function observe(input: CatalogRequest | InstallationRequest, reader: CodexInstallationReader, signal: AbortSignal): Promise<Result<CodexInstallation>> {
   const { cwd } = input;
   const bound = () => !signal.aborted && sameSource(reader.source, LOCAL_CODEX);
   if (!bound() || !sameSource(input.source, LOCAL_CODEX)
     || !isAbsolute(cwd) || realpathSync(cwd) !== cwd || !statSync(cwd).isDirectory()) return UNKNOWN;
   const catalog = await reader.request("plugin/installed", { cwds: [cwd] }, signal);
   if (!catalog.ok || !bound()) return UNKNOWN;
-  const plugin = installedPlugin(catalog.value);
-  if (!plugin) return UNKNOWN;
+  const owners = installedPlugins(catalog.value);
+  if (!owners || (owners.size > 1 && (!input.skillPath || !("revision" in input)))) return UNKNOWN;
   const skills = await reader.request("skills/list", { cwds: [cwd], forceReload: true }, signal);
   if (!skills.ok || !bound()) return UNKNOWN;
-  const root = skillRoot(skills.value, plugin.id, input);
-  if (!root) return UNKNOWN;
+  const matches = [...owners].flatMap(([id, version]) => {
+    const root = skillRoot(skills.value, id, input, owners);
+    return root ? [{ root, id, version }] : [];
+  });
+  const [plugin] = matches;
+  if (!plugin || matches.length !== 1) return UNKNOWN;
+  const { root } = plugin;
   const assets = inspectCandidate(root);
   if (!assets.ok || assets.value.root !== root || assets.value.version !== plugin.version || !bound()) return CHANGED;
   return { ok: true, value: { ...assets.value, id: plugin.id, enabled: true } };
 }
 
-export async function inspectCodexCatalog(input: CatalogRequest, reader: CodexInstallationReader,
+async function catalogRead(input: CatalogRequest | InstallationRequest, reader: CodexInstallationReader,
   cancel?: AbortSignal): Promise<Result<CodexInstallation>> {
   const deadline = AbortSignal.timeout(5_000);
   const signal = cancel ? AbortSignal.any([deadline, cancel]) : deadline;
@@ -121,10 +127,15 @@ export async function inspectCodexCatalog(input: CatalogRequest, reader: CodexIn
   }
 }
 
+export function inspectCodexCatalog({ source, cwd, skillPath }: CatalogRequest, reader: CodexInstallationReader,
+  cancel?: AbortSignal) {
+  return catalogRead({ source, cwd, skillPath }, reader, cancel);
+}
+
 export async function readCodexInstallation(input: InstallationRequest, reader: CodexInstallationReader,
   cancel?: AbortSignal): Promise<Result<CodexInstallation>> {
   const { revision } = input;
   if (!/^sha256:[0-9a-f]{64}$/.test(revision)) return UNKNOWN;
-  const found = await inspectCodexCatalog(input, reader, cancel);
+  const found = await catalogRead(input, reader, cancel);
   return found.ok && found.value.revision !== revision ? CHANGED : found;
 }

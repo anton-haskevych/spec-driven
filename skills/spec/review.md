@@ -10,6 +10,8 @@ Launch a collegium review panel to evaluate the spec from five independent lense
 
 See `SKILL.md` for layout rules and the extraction-step discipline.
 
+For the [private review receiver](native-review.md#private-review-receiver), keep the review sequence and synthesis rules below. Follow the receiver limits for evidence, commands, changes and commit scope.
+
 ## 0. Preconditions
 
 **Sync first:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts sync-main` brings the default branch, when this checkout has it, up to origin's (a fast-forward, or a merge over spec-doc commits of its own), so you read today's spec, not one left behind on an old main; in a worktree it does nothing. Report its line. A `sync-main:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `sync-main:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. Without Bun, skip it.

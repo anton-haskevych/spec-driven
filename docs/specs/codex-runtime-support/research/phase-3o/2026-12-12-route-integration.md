@@ -1,0 +1,9 @@
+# Review invitation after the 4g refresh
+
+The private integration branch advanced to f436349912970599790e9e2c52b10b8e2e8dfbf6 during the [initial review checks](2026-12-12-route-results.md). The worker brought that verified parent into its own checkout by local fast-forward and reapplied its verified staged changes. The combined plan retains 4g and 2o, both ledger entries, both test registrations and the 4g export of `offered`.
+
+The new 4g consumer in `publication-request.ts` independently reconstructs the review invitation. Before reconciliation both registered publication cases stopped at their question because they still expected the old invitation. The file publisher now uses the same selected installation and route digest when checking the prior invitation. Its separate publication question, reply and destination checks remain mandatory. The review handoff itself cannot publish or start the managed writer.
+
+Both publication cases passed using the copied planning entry with isolated native clients and a recording Git boundary. The fixture translated the requested send to a local object import and a checked ref change inside its disposable bare repository. No push or remote command ran. One case dropped the reply after the fixture changed. Reconciliation verified that same result. Each recorder counted one attempted send and zero reviewer launches.
+
+The combined candidate has source revision `sha256:62c32be69a3a2522e1cef6e549214982e36d60e3d050d783ac41298321197613`. The worker repeated the registered local review delivery and panel checks on that candidate. The earlier compatibility cases and the corrected legacy fixture setup are in the private handoff under `.git/3o/pre4g`. The same [installed and public obligations](../../pr-opening.md#public-delivery) remain open. This handoff authorizes no promotion.

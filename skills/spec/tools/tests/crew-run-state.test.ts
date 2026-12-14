@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { LOG_LINES, newRunFile, parseRunFile, withLaunched, withLog, withOverseer, withRunner } from "../crew/run-state";
+import { LOG_LINES, managedRunFile, newRunFile, parseRunFile, withLaunched, withLog, withOverseer, withRunner } from "../crew/run-state";
 
 const RUN = `---
 overseer: 4efef1e3-0f75-4623-beeb-95b1e6509824
@@ -83,4 +83,11 @@ describe("writers", () => {
     expect(run).toMatchObject({ overseer: "abc", runner: "anton-haskevych", state: "running", caps: { workers: 4, babysitters: 1 }, launched: [] });
     for (const heading of ["## Launched", "## Questions", "## Stood down", "## Log"]) expect(text).toContain(heading);
   });
+});
+
+test("a managed run stores limits without a legacy overseer identity", () => {
+  const caps = { workers: 1, babysitters: 2 };
+  const text = managedRunFile({ spec: "alpha", runner: "anton", started: "today", caps });
+  expect(text).not.toContain("overseer:");
+  expect(parseRunFile(text)).toEqual({ spec: "alpha", runner: "anton", caps, state: "running", launched: [], unanswered: [] });
 });

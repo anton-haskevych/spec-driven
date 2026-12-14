@@ -77,13 +77,13 @@ function workingCopy(dir: string): WorkingCopy {
   };
 }
 
-export function repoWithOrigin(prefix: string, branch = "main"): TestRepo {
+export function repoWithOrigin(prefix: string, branch = "main", folder: "work" | "pilot" = "work"): TestRepo {
   const root = mkdtempSync(join(tmpdir(), prefix));
   const origin = join(root, "origin.git");
   runGit(root, ["init", "-q", "--bare", "-b", branch, "origin.git"]);
-  runGit(root, ["init", "-q", "-b", branch, "work"]);
+  runGit(root, ["init", "-q", "-b", branch, folder]);
   const repo: TestRepo = {
-    ...workingCopy(join(root, "work")),
+    ...workingCopy(join(root, folder)),
     root,
     origin,
     clone(name) {
@@ -91,7 +91,7 @@ export function repoWithOrigin(prefix: string, branch = "main"): TestRepo {
       return workingCopy(join(root, name));
     },
     addWorktree(name, branch) {
-      runGit(join(root, "work"), ["worktree", "add", "-q", "-b", branch, join(root, name)]);
+      runGit(join(root, folder), ["worktree", "add", "-q", "-b", branch, join(root, name)]);
       return workingCopy(join(root, name));
     },
     cleanup: () => rmSync(root, { recursive: true, force: true }),

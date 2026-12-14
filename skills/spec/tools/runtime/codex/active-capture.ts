@@ -1,31 +1,22 @@
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import type { Env } from "../../core/env";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
-import { systemAsyncRunner, type AsyncRunner } from "../../core/run";
+import { systemAsyncRunner } from "../../core/run";
 import { LOCAL_CODEX } from "../../hooks/codex-scope";
-import { checkoutPath, terminalWord } from "../../launch/request";
-import { sameSession, sameSource } from "../identity";
-import { resolveIdentity } from "../resolve-identity";
-import { nativeRoot, codexSession } from "./decode";
-import { readCodexInstallation, type CodexInstallationReader } from "./installation";
-import type { InstalledSelection } from "./installed-selection";
+import type { PendingInteractiveLaunch } from "../../launch/managed-terminal-state";
+import type { NumberedTurn } from "../../launch/numbered-choice";
+import { checkoutPath } from "../../launch/request";
+import { launchTitle } from "../../launch/title";
+import { sameSource } from "../identity";
+import { type CodexInstallationReader } from "./installation";
+import { launchPrompt } from "./launch";
 import { connectPickup } from "./pickup-native";
-import { socketInstance } from "./writer-instance";
-import { localDaemon } from "./probe";
-import type { ProbeRpc } from "./probe-rpc";
-import { selectedSkill, type WriterSelectionSession } from "./writer-selection";
-
-type Bootstrap = Omit<InstalledSelection, "read">;
-type CaptureRequest = Bootstrap | (Omit<Bootstrap, "executionPath"> & { restart: "question" | "reply" });
-interface Deps {
-  env: Env;
-  runner: AsyncRunner;
-  connect: typeof connectPickup;
-  catalog?: CodexInstallationReader;
-}
+import { matchesMessage } from "./terminal-proof";
+import { type WriterSelectionSession } from "./writer-selection";
+import { digest, token, plainReply, replyTo, requestOf, selectedMessage, type Bootstrap, type CaptureRequest, type CompletedLauncher, type History } from "./active-turn";
+import { read, inspectTurn, type Deps } from "./active-observation";
 
 interface ActiveCapture {
   selectionId: string;
@@ -33,6 +24,10 @@ interface ActiveCapture {
 }
 
 interface CapturedInput extends ActiveCapture {
+  completedBoardApproval(spec: string, question: string): Promise<BoardApproval | undefined>;
+  choiceBinding?: string;
+  decisionBindings?: readonly string[];
+  priorApproval(entryTurn: string, answer: string, pinMessages?: true): Promise<PriorApproval | undefined>;
   peerBinding?: string;
   executionPath: string;
   binding: string;
@@ -40,146 +35,64 @@ interface CapturedInput extends ActiveCapture {
   matchesRequest(request: string): boolean;
   matchesQuestion(question: string): boolean;
   matchesAnswer(answer: string): boolean;
+  readReply?(): Promise<string | undefined>;
+}
+
+interface BoardApproval {
+  binding: string;
+  originalTurn: string;
+  receipts: WriterSelectionSession["receipts"];
+}
+
+interface PriorApproval {
+  messages?: { question: string; answer: string };
+  requestHash: string;
+  questionHash: string;
+  turnId: string;
+  replyId: string;
+  executionPath: string;
+  binding: string;
 }
 
 const unavailable = { ok: false, reason: "cannot verify the active Codex skill and package for this turn" } as const;
 
-function token(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 512 && terminalWord(value) && value.trim() === value;
-}
-
-const digest = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
-
-function replyTo(items: unknown[], turn: Record<string, unknown>) {
-  const question = items.at(-1);
-  if (!isRecord(question) || question.type !== "agentMessage" || question.phase !== "final_answer"
-    || !token(question.id) || typeof question.text !== "string" || !token(turn.id) || !Array.isArray(turn.items)
-    || items.slice(0, -1).some(item => isRecord(item) && item.type === "agentMessage" && item.phase === "final_answer")) return;
-  const [message, ...rest] = turn.items;
-  if (!isRecord(message) || message.type !== "userMessage" || !token(message.id)
-    || !Array.isArray(message.content) || message.content.length !== 1
-    || rest.some(item => !isRecord(item) || item.type === "userMessage" || item.id === message.id)) return;
-  const [input] = message.content;
-  if (!isRecord(input) || input.type !== "text" || typeof input.text !== "string") return;
-  for (const spans of [input.textElements, input.text_elements])
-    if (spans !== undefined && (!Array.isArray(spans) || spans.length)) return;
-  return { turnId: turn.id, messageId: message.id, questionId: question.id,
-    questionHash: digest(question.text), answerHash: digest(input.text) };
-}
-
-function requestOf(value: unknown, input: CaptureRequest, root: string) {
-  const { expectedOwn: { id: threadId }, cwd } = input;
-  const session = codexSession(value, threadId, LOCAL_CODEX, new Date().toISOString());
-  if (!session.ok || session.value.cwd !== cwd || session.value.status !== "busy" || session.value.attention
-    || !isRecord(value) || !isRecord(value.thread)) return;
-  const thread = value.thread;
-  if (!nativeRoot(thread)
-    || !Array.isArray(thread.turns)) return;
-  const turn = thread.turns.at(-1);
-  if (!isRecord(turn) || !token(turn.id) || turn.status !== "inProgress" || !Array.isArray(turn.items)
-    || thread.turns.slice(0, -1).some(t => !isRecord(t) || t.id === turn.id || t.status === "inProgress")) return;
-  const replying = "restart" in input && input.restart === "reply";
-  const selected = replying ? thread.turns.at(-2) : turn;
-  if (!isRecord(selected) || !token(selected.id) || !Array.isArray(selected.items)
-    || (replying && (selected.status !== "completed" || thread.turns.slice(0, -2).some(t => t.id === selected.id)))) return;
-  const [message, ...remaining] = selected.items;
-  if (!isRecord(message) || message.type !== "userMessage" || !token(message.id)
-    || remaining.some(item => !isRecord(item) || item.type === "userMessage" || item.id === message.id)
-    || !Array.isArray(message.content)) return;
-  const executionPath = selectedSkill(message.content, root);
-  if (!executionPath || ("executionPath" in input && executionPath !== input.executionPath)) return;
-  const item = message.content.find(entry => entry.type === "skill");
-  const skill = { type: "skill", name: item.name, path: executionPath };
-  const text = message.content.find(entry => entry.type === "text");
-  const plain = message.content.length === 2 && text && [text.textElements, text.text_elements].every(
-    spans => spans === undefined || (Array.isArray(spans) && !spans.length));
-  const reply = replying ? replyTo(selected.items, turn) : undefined;
-  if (replying && !reply) return;
-  return { digest: digest(message.content), requestHash: plain ? digest(text.text) : undefined,
-    observed: { threadId, cwd, turnId: selected.id, messageId: message.id, skill }, reply };
-}
-
-async function active(rpc: ProbeRpc, input: CaptureRequest, root: string, signal: AbortSignal) {
-  const threadId = input.expectedOwn.id;
-  const thread = await rpc.request("thread/read", { threadId, includeTurns: true });
-  if (!thread.ok || signal.aborted) return;
-  const request = requestOf(thread.value, input, root);
-  if (!request) return;
-  const limit = request.reply ? 2 : 1;
-  const latest = await rpc.request("thread/turns/list", { threadId, sortDirection: "desc", limit });
-  if (!latest.ok || signal.aborted || !isRecord(latest.value) || !Array.isArray(latest.value.data)
-    || latest.value.data.length !== limit) return;
-  const [turn, prior] = latest.value.data;
-  if (request.reply && (!isRecord(prior) || prior.id !== request.observed.turnId || prior.status !== "completed")) return;
-  if (isRecord(turn) && turn.id === (request.reply?.turnId ?? request.observed.turnId) && turn.status === "inProgress") return request;
-}
-
-async function observe(input: CaptureRequest, deps: Deps, signal: AbortSignal, endpoint?: string) {
-  const { cwd, expectedOwn, revision } = input;
-  const own = () => {
-    const id = resolveIdentity({ env: deps.env, sources: [LOCAL_CODEX] });
-    return !signal.aborted && !deps.env.CODEX_HOME && id.ok && sameSession(id.value, expectedOwn);
-  };
-  if (!own() || !token(expectedOwn.id) || !checkoutPath(cwd)
-    || !/^sha256:[a-f0-9]{64}$/.test(revision)) return;
-  const root = realpathSync(join(import.meta.dir, "../../../../.."));
-  return inspectTurn(input, deps, signal, root, own, endpoint);
-}
-
-async function inspectTurn(input: CaptureRequest, deps: Deps, signal: AbortSignal, root: string, own: () => boolean, endpoint?: string) {
-  const { cwd, revision } = input;
-  const daemon = await localDaemon(deps.runner);
-  if (!daemon.ok || !own() || (endpoint && daemon.value.socketPath !== endpoint)) return;
-  const socket = deps.connect === connectPickup ? socketInstance(daemon.value.socketPath) : undefined;
-  const connected = await deps.connect(daemon.value.socketPath);
-  if (!connected.ok) return;
-  const rpc = connected.value;
-  const close = () => rpc.close();
-  if (signal.aborted) { close(); return; }
-  signal.addEventListener("abort", close, { once: true });
-  try {
-    if (!own()) return;
-    const before = await active(rpc, input, root, signal);
-    if (!before || !own()) return;
-    const installation = await readCodexInstallation({ cwd, source: LOCAL_CODEX, revision, skillPath: before.observed.skill.path }, deps.catalog ?? {
-      source: LOCAL_CODEX, request: (method, params) => rpc.request(method, params),
-    }, signal);
-    if (!installation.ok || installation.value.root !== root || !own()) return;
-    const after = await active(rpc, input, root, signal);
-    if (!after || !isDeepStrictEqual(before, after) || !own()) return;
-    const latest = await localDaemon(deps.runner);
-    if (!latest.ok || !isDeepStrictEqual(daemon.value, latest.value) || !own()) return;
-    if (socket && !isDeepStrictEqual(socket, socketInstance(daemon.value.socketPath))) return;
-    return { ...after, daemon: daemon.value, installation: installation.value, socket };
-  } finally {
-    signal.removeEventListener("abort", close);
-    if (!signal.aborted) close();
-  }
-}
-
-async function read(input: CaptureRequest, deps: Deps, cancel?: AbortSignal, endpoint?: string) {
-  const deadline = AbortSignal.timeout(5_000);
-  const signal = cancel ? AbortSignal.any([cancel, deadline]) : deadline;
-  const expired = Promise.withResolvers<undefined>();
-  const abort = () => expired.resolve(undefined);
-  signal.addEventListener("abort", abort, { once: true });
-  try {
-    return await Promise.race([observe(input, deps, signal, endpoint), expired.promise]);
-  } catch { return; }
-  finally { signal.removeEventListener("abort", abort); }
-}
-
 const native: Deps = { env: process.env, runner: systemAsyncRunner, connect: connectPickup };
 
-export async function observePeerTurn(request: Omit<Bootstrap, "executionPath">, root: string, reply: boolean,
+export async function observeLaunchedPeer(attempt: PendingInteractiveLaunch, endpoint: string, signal: AbortSignal,
   catalog?: CodexInstallationReader) {
+  const { observed, target } = attempt;
+  if (!observed || target.mode !== "execute" || !sameSource(observed.ref.source, LOCAL_CODEX)) return;
+  const { cwd, spec, phase, installation: { root, revision, skill } } = target;
+  const valid = () => !signal.aborted && !process.env.CODEX_HOME;
+  if (!valid() || !token(observed.ref.id) || !checkoutPath(cwd) || root !== realpathSync(join(import.meta.dir, "../../../../.."))) return;
+  const pin = await inspectTurn({ cwd, expectedOwn: observed.ref, revision, restart: "question",
+    firstLaunch: launchTitle(spec, target.mode, phase),
+    history(thread) {
+      const turn = Array.isArray(thread.turns) && thread.turns[0];
+      const item = isRecord(turn) && Array.isArray(turn.items) && turn.items[0];
+      return isRecord(item) && matchesMessage(item.content, [
+        { type: "text", text: launchPrompt(target) }, { type: "skill", name: "spec", path: skill },
+      ]);
+    },
+  }, { ...native, catalog }, signal, { root, own: valid, endpoint });
+  if (valid() && pin?.socket && pin.observed.turnId === observed.firstTurn) return selection(pin);
+}
+
+export async function observePeerTurn(request: Omit<Bootstrap, "executionPath">, root: string, reply: boolean,
+  catalog?: CodexInstallationReader, approved?: { request: string; question?: string; answer?: string; completedLauncher?: CompletedLauncher; numbered?: NumberedTurn }) {
   const signal = AbortSignal.timeout(5000);
   const valid = () => !signal.aborted && !process.env.CODEX_HOME && sameSource(request.expectedOwn.source, LOCAL_CODEX);
   if (!valid() || !token(request.expectedOwn.id) || !checkoutPath(request.cwd)) return;
-  const observed = await inspectTurn({ ...request, restart: reply ? "reply" : "question" }, { ...native, catalog }, signal, root, valid);
-  if (observed?.socket && valid()) return {
-    selectionId: observed.reply?.turnId ?? observed.observed.turnId, binding: digest(observed),
-  };
+  const observed = await inspectTurn({ ...request, restart: reply ? "reply" : "question",
+    completedLauncher: approved?.completedLauncher, numbered: approved?.numbered }, { ...native, catalog }, signal, { root, own: valid });
+  if (approved && (observed?.requestHash !== digest(approved.request) || (observed.reply
+    ? !approved.question || !approved.answer || observed.reply.questionHash !== digest(approved.question)
+      || observed.reply.answerHash !== digest(approved.answer)
+    : approved.question !== undefined || approved.answer !== undefined))) return;
+  if (!observed?.socket || !valid()) return;
+  const { idle, unloaded, ...pin } = observed;
+  return { selectionId: pin.reply?.turnId ?? pin.observed.turnId, binding: digest(pin),
+    ...(unloaded ? { unloaded: true } : approved && { session: selection(observed), idle: !!idle }) };
 }
 
 export function captureActiveCodex(request: Bootstrap, signal?: AbortSignal, deps: Deps = native): Promise<Result<ActiveCapture>> {
@@ -189,34 +102,143 @@ export function captureActiveCodex(request: Bootstrap, signal?: AbortSignal, dep
 }
 
 export function captureRestartCodex(request: Omit<Bootstrap, "executionPath">, restart: "question" | "reply",
-  catalog?: CodexInstallationReader) {
-  return capture({ ...structuredClone(request), restart }, undefined, { ...native, catalog });
+  catalog?: CodexInstallationReader, firstLaunch?: string, history?: History, numbered?: NumberedTurn) {
+  const { cwd, expectedOwn, revision } = request;
+  return capture({ cwd, expectedOwn: structuredClone(expectedOwn), revision, restart, ...(firstLaunch && { firstLaunch }), history, numbered },
+    undefined, { ...native, catalog });
 }
 
-async function capture(input: CaptureRequest, signal: AbortSignal | undefined, deps: Deps): Promise<Result<CapturedInput>> {
+type CapturePin = NonNullable<Awaited<ReturnType<typeof inspectTurn>>>;
+
+function receipts({ observed, reply, installation: { root, version, revision } }: CapturePin): WriterSelectionSession["receipts"] {
+  const restartReply = reply && { turnId: reply.turnId, messageId: reply.messageId, questionId: reply.questionId };
+  const ref = { source: { ...LOCAL_CODEX }, id: observed.threadId };
+  return [{ kind: "codex-skill", ref, cwd: observed.cwd, observed: structuredClone({ ...observed, ...(restartReply && { restartReply }) }),
+    assetsAtLoad: { root, version, revision } }];
+}
+
+function selection(pin: CapturePin): WriterSelectionSession {
+  const { observed, reply } = pin;
+  const selectionId = reply?.turnId ?? observed.turnId;
+  const ref = { source: { ...LOCAL_CODEX }, id: observed.threadId };
+  const cwd = observed.cwd;
+  return {
+    ref, cwd, ...(!pin.idle && { active: { kind: "codex-skill" as const, turn: { id: selectionId, status: "inProgress" } } }),
+    receipts: receipts(pin),
+  };
+}
+
+function completedBoardApproval(turns: unknown[], input: CaptureRequest, pin: CapturePin, target: { spec: string; question: string }) {
+  if (!turns.every(isRecord) || new Set(turns.map(turn => turn.id)).size !== turns.length) return;
+  const end = turns.findIndex(turn => turn.id === pin.observed.turnId);
+  const { root } = pin.installation;
+  let result: BoardApproval | undefined;
+  for (let i = 0; i + 1 < end; i++) {
+    const request = turns[i]!;
+    const response = turns[i + 1]!;
+    if (request.status !== "completed" || response.status !== "completed" || !Array.isArray(request.items)) continue;
+    const reply = replyTo(request.items, response);
+    if (!reply || reply.questionHash !== digest(target.question)) continue;
+    const prior = selectedMessage(request, input, root);
+    if (!prior || result || reply.answerHash !== digest("Yes, update this plan")) return;
+    const path = prior.observed.skill.path;
+    const canonical = path === join(root, "skills/spec/SKILL.md");
+    if ((!canonical && path !== join(root, "skills/spec-update/SKILL.md"))
+      || prior.requestHash !== digest((canonical ? "update " : "") + target.spec)) return;
+    result = {
+      originalTurn: prior.observed.turnId, binding: digest([pin.daemon, pin.installation, prior.observed, prior.digest]),
+      receipts: receipts({ ...pin, ...prior, reply }),
+    };
+  }
+  return result;
+}
+
+export async function capture(input: CaptureRequest, signal: AbortSignal | undefined, deps: Deps): Promise<Result<CapturedInput>> {
   const pin = await read(input, deps, signal);
   if (!pin) return unavailable;
-  const { observed, reply, installation: { root, version, revision } } = pin;
+  const { observed, reply } = pin;
   const selectionId = reply?.turnId ?? observed.turnId;
-  const restartReply = reply && { turnId: reply.turnId, messageId: reply.messageId, questionId: reply.questionId };
   return { ok: true, value: {
     selectionId, executionPath: observed.skill.path,
+    ...(pin.numbered && { choiceBinding: digest(pin.numbered.choice) }),
+    ...(pin.numbered?.decisionBindings && { decisionBindings: pin.numbered.decisionBindings }),
     ...(pin.socket && { peerBinding: digest(pin) }),
     binding: digest([pin.daemon, pin.installation, observed, pin.digest]),
     originalTurn: observed.turnId,
     matchesRequest: request => pin.requestHash === digest(request),
     matchesQuestion: question => reply?.questionHash === digest(question),
     matchesAnswer: answer => reply?.answerHash === digest(answer),
+    readReply: () => readReply(pin, deps),
+    async completedBoardApproval(spec, question) {
+      const connection = await deps.connect(pin.daemon.socketPath);
+      if (!connection.ok) return;
+      try {
+        const response = await connection.value.request("thread/read", { threadId: observed.threadId, includeTurns: true });
+        if (!response.ok || !isRecord(response.value) || !isRecord(response.value.thread)) return;
+        const active = requestOf(response.value, input, pin.installation.root);
+        const { turns } = response.value.thread;
+        if (Array.isArray(turns) && isDeepStrictEqual(active, { digest: pin.digest, requestHash: pin.requestHash, observed, reply }))
+          return completedBoardApproval(turns, input, pin, { spec, question });
+      } finally { connection.value.close(); }
+    },
+    priorApproval: (entry, answer, pinMessages) => priorApproval({ pin, input, deps }, entry, answer, pinMessages),
     async refresh(cancel) {
       const fresh = await read(input, deps, cancel, pin.daemon.socketPath);
       if (!fresh || !isDeepStrictEqual(fresh, pin)) return unavailable;
-      const ref = { source: { ...LOCAL_CODEX }, id: observed.threadId };
-      const cwd = observed.cwd;
-      return { ok: true, value: {
-        ref, cwd, active: { kind: "codex-skill", turn: { id: selectionId, status: "inProgress" } },
-        receipts: [{ kind: "codex-skill", ref, cwd, observed: structuredClone({ ...observed, ...(restartReply && { restartReply }) }),
-          assetsAtLoad: { root, version, revision } }],
-      } };
+      return { ok: true, value: selection(pin) };
     },
   } };
+}
+
+async function priorApproval(scope: { pin: CapturePin; input: CaptureRequest; deps: Deps },
+  entryTurn: string, answer: string, pinMessages?: true) {
+  const { pin, deps, input } = scope;
+  const { observed, reply } = pin;
+  const { root } = pin.installation;
+  const connection = await deps.connect(pin.daemon.socketPath);
+  if (!connection.ok) return;
+  try {
+    const response = await connection.value.request("thread/read", { threadId: observed.threadId, includeTurns: true });
+    if (!response.ok || !isRecord(response.value) || !isRecord(response.value.thread)) return;
+    const active = requestOf(response.value, input, root);
+    const { turns } = response.value.thread;
+    if (!Array.isArray(turns) || !isDeepStrictEqual(active, {
+      digest: pin.digest, requestHash: pin.requestHash, observed, reply,
+    }) || new Set(turns.map(t => t.id)).size !== turns.length) return;
+    const from = turns.findIndex(t => t.id === entryTurn && t.status === "completed");
+    const to = turns.findIndex(t => t.id === observed.turnId);
+    if (from < 0 || to < from + 3) return;
+    let match: PriorApproval | undefined;
+    for (let i = from + 1; i + 1 < to; i++) {
+      const prompt = turns[i], response = turns[i + 1];
+      if (prompt.status !== "completed" || response.status !== "completed" || !Array.isArray(prompt.items)) continue;
+      const prior = replyTo(prompt.items, response);
+      if (!prior || prior.answerHash !== digest(answer)) continue;
+      const approved = selectedMessage(prompt, input, root);
+      if (!approved?.requestHash || match) return;
+      match = { turnId: approved.observed.turnId, replyId: prior.turnId, executionPath: approved.observed.skill.path,
+        ...(pinMessages && { messages: { question: prior.questionId, answer: prior.messageId } }),
+        requestHash: approved.requestHash, questionHash: prior.questionHash,
+        binding: digest([pin.daemon, pin.installation, approved.observed, approved.digest]) };
+    }
+    return match;
+  } finally { connection.value.close(); }
+}
+
+async function readReply(pin: CapturePin, deps: Deps) {
+  const { reply, observed } = pin;
+  if (!reply || pin.numbered || pin.idle || pin.unloaded) return;
+  const connection = await deps.connect(pin.daemon.socketPath);
+  if (!connection.ok) return;
+  try {
+    const response = await connection.value.request("thread/read", { threadId: observed.threadId, includeTurns: true });
+    if (!response.ok || !isRecord(response.value) || !isRecord(response.value.thread)) return;
+    const { turns } = response.value.thread;
+    if (!Array.isArray(turns)) return;
+    const original = turns.at(-2), current = turns.at(-1);
+    if (!isRecord(original) || original.id !== observed.turnId || original.status !== "completed"
+      || !Array.isArray(original.items) || !isRecord(current) || current.status !== "inProgress") return;
+    const message = plainReply(original.items, current);
+    if (message && isDeepStrictEqual(message.evidence, reply)) return message.text;
+  } finally { connection.value.close(); }
 }

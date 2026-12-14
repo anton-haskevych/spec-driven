@@ -27,7 +27,7 @@ function moduleSpecifier(node: SgNode): boolean {
   if (parent?.field("source")?.id() === node.id()) return true;
   if (parent?.kind() !== "arguments") return false;
   const callee = parent.parent()?.field("function")?.text();
-  return callee === "require" || callee === "import";
+  return callee === "require" || callee === "import" || callee === "require.resolve" || callee === "import.meta.resolve";
 }
 
 const nativePath = /(?:^|\/)runtime\/(?:codex|claude|resolve-identity)(?:[/.]|$)|(?:^|\/)sessions\/transcript(?:[/.]|$)/;
@@ -40,6 +40,8 @@ function nativeReferences(file: string, source: string): string[] {
   const strings = root.findAll({ rule: { kind: "string" } });
   return [
     ...names.map((node) => node.text()).filter((name) => name === "WebSocket" || identityName.test(name)),
+    ...strings.filter(node => node.parent()?.kind() === "subscript_expression" && node.parent()?.field("index")?.id() === node.id())
+      .map(node => node.text().slice(1, -1)).filter(name => identityName.test(name)),
     ...strings.filter(moduleSpecifier).map((node) => node.text().slice(1, -1))
       .filter((path) => nativePackage.test(path) || nativePath.test(join(dirname(file), path))),
   ];
@@ -75,4 +77,16 @@ test("type-only and dynamic boundary violations are visible even without an inst
     "./codex/decode", "@anthropic-ai/sdk", "@openai/codex-sdk", "WebSocket",
     "CODEX_THREAD_ID", "../runtime/resolve-identity", "../runtime/claude/sessions",
   ].sort());
+});
+
+test("literal identity reads and module resolution cannot hide inside policy", () => {
+  expect(nativeReferences("runtime/policy.ts", `
+    const current = process.env["CODEX_THREAD_ID"];
+    const peer = env?.['CLAUDE_CODE_SESSION_ID'];
+    const client = require.resolve("@openai/codex-sdk");
+    const daemon = import.meta.resolve("./codex/probe");
+    const text = "CODEX_THREAD_ID";
+    // require.resolve("./codex/other")
+    const local = require.resolve("./sessions");
+  `).sort()).toEqual(["CODEX_THREAD_ID", "CLAUDE_CODE_SESSION_ID", "@openai/codex-sdk", "./codex/probe"].sort());
 });

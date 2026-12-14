@@ -6,7 +6,7 @@ import type { PageCard, PageModel, PlanRow, SpecPanel } from "./model";
 const SORT_CHIPS = `<span class="grp"><span class="more">Sort</span><button class="chip on" type="button" data-sort="rank">Priority</button><button class="chip" type="button" data-sort="due">Deadline</button></span>`;
 const SHOW_CHIPS = `<span class="grp"><span class="more">Show</span><button class="chip on" type="button" data-show="">Everyone</button><button class="chip" type="button" data-show="mine">Mine</button><button class="chip" type="button" data-show="nobody">Nobody has it</button></span>`;
 
-export function planView(model: PageModel, now: Date): string {
+export function planView(model: PageModel, now: Date, snapshot = false): string {
   const open = model.plan.filter((row) => !row.closed);
   const closed = model.plan.filter((row) => row.closed);
   let rank = 0;
@@ -17,7 +17,8 @@ export function planView(model: PageModel, now: Date): string {
   });
   const closedFold = closed.length > 0 ? `<details class="folded" data-id="closed-projects" data-rank="${rank}"><summary class="fold">Closed · ${closed.length}<i class="chev"></i></summary><div class="plan">${closed.map((row) => planRow(model, row, rank, now)).join("")}</div></details>` : "";
   const body = groups.length + closed.length > 0 ? groups.join("") + closedFold : `<p class="empty">No projects yet: a project is a tag on a card.</p>`;
-  return `<div class="chips">${SORT_CHIPS}${SHOW_CHIPS}</div><div class="plan" id="plan">${body}</div>`;
+  const controls = snapshot ? "" : `<div class="chips">${SORT_CHIPS}${SHOW_CHIPS}</div>`;
+  return `${controls}<div class="plan" id="plan">${body}</div>`;
 }
 
 function planRow(model: PageModel, row: PlanRow, rank: number, now: Date): string {

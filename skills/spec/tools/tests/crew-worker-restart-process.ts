@@ -1,0 +1,12 @@
+import { realpathSync } from "node:fs";
+import { workerPassFixture } from "./crew-worker-lifecycle-fixture";
+import { gitStub } from "./stub-runner";
+
+const root = realpathSync(process.argv[2]!);
+const unused = () => { throw Error("unexpected fixture write"); };
+const f = workerPassFixture({ root, write: unused, spec: unused, cleanup: unused },
+  { projectDir: "/work", common: root, runner: gitStub({ commonDir: root }) });
+await f.approve();
+const result = await f.pass();
+if (!result.ok || result.value.kind !== "wait") throw Error("missing confirmed worker");
+process.stdout.write(f.state.question);

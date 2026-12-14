@@ -1,8 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
+import { lstatSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
-import type { RefPush, Tip } from "../core/land-on-ref";
-import { isPlainObject } from "./document";
-import type { Intent } from "./outbox";
+import type { FileChange, RefPush, Tip } from "../core/land-on-ref";
+import { isPlainObject, parseDoc } from "./document";
+import type { Intent, OutboxEntry } from "./outbox";
 import type { RecordPort } from "./ref";
 
 export interface Attempt {
@@ -72,13 +75,96 @@ export function trackPush(port: RecordPort, intent: Intent & { attempt?: Attempt
 // The earlier push can win its lease during a retry whose own response is lost.
 // Each trailer binds the preceding commit so dropping a receipt cannot authorize a duplicate.
 export function reconcileAttempt(port: RecordPort, tip: Tip, intent: Intent, attempt: Attempt) {
+  const failed = { kind: "failed", reason: "cannot verify previous record push" } as const;
+  if (!validAttempt(attempt)) return failed;
   const previous = [...(attempt.previous ?? [])];
+  if (new Set([...previous, attempt.commit]).size !== previous.length + 1) return failed;
+  let landed = false;
   let commit: string | undefined = attempt.commit;
   while (commit) {
     const marker = trailer(intent, attempt.nonce, previous.at(-1));
     const checked = tip.kind === "at" && port.includesAttempt?.(tip.sha, commit, marker);
-    if (!checked || !checked.ok) return { kind: "failed", reason: "cannot verify previous record push" } as const;
-    if (checked.value) return { unchanged: true } as const;
+    if (!checked || !checked.ok || (landed && checked.value)) return failed;
+    landed ||= checked.value;
     commit = previous.pop();
   }
+  if (landed) return { unchanged: true } as const;
+}
+
+export interface ReceiptSnapshot {
+  entry: OutboxEntry;
+  file: string;
+  text: string;
+}
+
+export function soleReceipt(dir: string, entries: OutboxEntry[]): ReceiptSnapshot | undefined {
+  const [entry] = entries;
+  if (entries.length !== 1 || !entry || entry.blocked || !entry.actor || !entry.attempt
+    || !Number.isSafeInteger(entry.n) || entry.n < 1 || !lstatSync(dir).isDirectory()) return;
+  const file = join(dir, entry.n + ".json");
+  const info = lstatSync(file);
+  if (!info.isFile() || info.nlink !== 1 || readdirSync(dir).length !== 1) return;
+  const text = readIfPresent(file);
+  if (text && isDeepStrictEqual(parseDoc(text), entry)) return { entry, file, text };
+}
+
+export function sameReceipt(dir: string, snapshot: ReceiptSnapshot, lock?: string) {
+  const names = readdirSync(dir).filter(name => name !== lock);
+  const info = lstatSync(snapshot.file, { throwIfNoEntry: false });
+  return lstatSync(dir).isDirectory() && names.length === 1 && names[0] === snapshot.entry.n + ".json"
+    && !!info?.isFile() && info.nlink === 1 && readIfPresent(snapshot.file) === snapshot.text;
+}
+
+interface Approval {
+  tip: Tip;
+  changes: readonly FileChange[];
+  receipt?: ReceiptSnapshot;
+  current(): boolean;
+  queueMatches(): boolean;
+}
+
+function approvedMarkers(receipt?: ReceiptSnapshot) {
+  const markers = new Map<string, string>();
+  const attempt = receipt?.entry.attempt;
+  if (receipt && attempt) {
+    const chain = [...(attempt.previous ?? []), attempt.commit];
+    chain.forEach((sha, i) => markers.set(sha, trailer(receipt.entry, attempt.nonce, chain[i - 1])));
+  }
+  return markers;
+}
+
+// A lease refusal spends this approval. Even an unchanged retry could retire a different receipt.
+export function approvedRecordPort(port: RecordPort, approval: Approval): RecordPort {
+  const { tip, changes, current, queueMatches } = approval;
+  const failed = { kind: "failed", reason: "Board or approval changed. Review again." } as const;
+  const denied = { ok: false, reason: failed.reason } as const;
+  const markers = approvedMarkers(approval.receipt);
+  let prepared: string | undefined;
+  let attempted = false;
+  return {
+    ...port,
+    fetchTip() {
+      if (attempted || !current()) return failed;
+      const fresh = port.fetchTip();
+      return isDeepStrictEqual(fresh, tip) && current() && queueMatches() ? tip : failed;
+    },
+    includesAttempt(head, sha, marker) {
+      if (tip.kind !== "at" || head !== tip.sha || markers.get(sha) !== marker || !current() || !queueMatches()) return denied;
+      const result = port.includesAttempt?.(head, sha, marker);
+      return result && current() && queueMatches() ? result : denied;
+    },
+    commit(base, files, message) {
+      if (prepared || !isDeepStrictEqual(base, tip) || !isDeepStrictEqual(files, changes) || !current() || !queueMatches()) return denied;
+      const result = port.commit(base, files, message);
+      if (!current() || !queueMatches()) return denied;
+      if (result.ok) prepared = result.value;
+      return result;
+    },
+    push(commit, lease) {
+      if (attempted || commit !== prepared || !isDeepStrictEqual(lease, tip) || !current()) return failed;
+      attempted = true;
+      const result = port.push(commit, lease);
+      return result.kind === "refused" ? failed : result;
+    },
+  };
 }

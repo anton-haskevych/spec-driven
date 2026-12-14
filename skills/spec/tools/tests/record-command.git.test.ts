@@ -33,7 +33,7 @@ describe("spec.ts record (real git)", () => {
   });
   afterEach(() => repo.cleanup());
 
-  test("native Codex record status reads pending work without contacting origin",
+  test("private native record status never fetches, flushes or writes and keeps qualified owners separate",
     () => nativeRecordStatus(repo, isolatedRunner), 90_000);
 
   const record = (...args: string[]) => recordCommand(repo.dir, args, deps);

@@ -34,6 +34,7 @@ export interface PackInput {
   stale?: string;
   workflow?: LocalPilot;
   managedPhase?: string;
+  inlineReferences?: true;
 }
 
 const SMALL_FILE_LIMIT = 3000;
@@ -108,13 +109,14 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     `### Ready set\n${renderReadySet(input.ready)}`,
     phaseBlock(phase),
     ledgerBlock(references.ledgerIndex, phase.id),
-    codeMapBlock(references.codeMap, phase.entry),
+    input.inlineReferences && references.codeMap.text !== undefined
+      ? "### Code map\n" + references.codeMap.text : codeMapBlock(references.codeMap, phase.entry),
     projectLessonsBlock(input, phase.entry),
-    `### CLAUDE.md\n${fileBlock(references.instructions.text, SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
+    `### CLAUDE.md\n${fileBlock(references.instructions.text, input.inlineReferences ? Infinity : SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
     renderExecutePlaybooks(input.playbooks, phase.playbook, input.unresolvedMatches),
-    stableReferencesBlock(references.stable),
+    stableReferencesBlock(references.stable, input.inlineReferences),
     `### Related specs\n${relations}`,
-    inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note))),
+    inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note)), input.inlineReferences),
     `### Doctor\n${doctor}`,
   ].join("\n\n");
 }
@@ -144,7 +146,10 @@ function optionalLine(line: string | undefined): string[] {
   return line ? [line] : [];
 }
 
-function stableReferencesBlock(references: PackReferences["stable"]): string {
+function stableReferencesBlock(references: PackReferences["stable"], inline = false): string {
+  if (inline) return references.map(ref => ref.text?.trim()
+    ? "### " + ref.name + "\n" + ref.text
+    : "Missing — " + locationOf(ref) + ". Stop until available.").join("\n\n");
   const lines = references.map((ref) => ref.text === undefined
     ? `- Missing — ${locationOf(ref)}. Stop until available.`
     : `- Linked — ${ref.name} (${kilobytes(ref.text)})`);

@@ -1,13 +1,124 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { changedTask, fileTicks, recoverCurrentTick } from "./authorized-progress-git";
 import { phaseCommand } from "../commands/phase";
 import type { WorkingCopy } from "./git-repo";
-import { isolatedRunner, type TestRepo } from "./git-repo";
+import { checkPublication, checkMissingReply, checkLostNote, checkPublishedHead } from "./phase-publication-git";
+import { checkHandoffConflict, checkInterruptedResolution, checkMovedTips } from "./shared-conflict-git";
+import { checkDirectPhase, checkInterruptedChoice, checkInterruptedPhase, checkPickupHold, checkSharedPhase } from "./shared-phase-git";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
+import { progressChecks, progressHandoffChecks } from "./managed-progress-remote";
+import { pairedBoardChecks } from "./paired-board-remote";
+import { pairedRecoveryChecks } from "./paired-board-recovery-remote";
 import { phaseDoc, task } from "./record-factories";
+
+async function withFileOrigin(check: () => Promise<void>) {
+  const protocol = process.env.GIT_ALLOW_PROTOCOL;
+  try {
+    process.env.GIT_ALLOW_PROTOCOL = "file";
+    await check();
+  } finally {
+    if (protocol === undefined) delete process.env.GIT_ALLOW_PROTOCOL;
+    else process.env.GIT_ALLOW_PROTOCOL = protocol;
+  }
+}
+
+describe.each(["joined", "main", "branch"] as const)("phase publication on %s", policy => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = repoWithOrigin("spec-phase-publication-"); });
+  afterAll(() => repo.cleanup());
+  test("recovers only the scoped effect", () =>
+    withFileOrigin(() => checkPublication(repo, { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner }, policy)), 360_000);
+});
+
+for (const check of [checkMissingReply, checkLostNote, checkPublishedHead]) {
+  describe("publication interruption " + check.name, () => {
+    let repo: TestRepo;
+    beforeAll(() => { repo = repoWithOrigin("spec-phase-interruption-"); });
+    afterAll(() => repo.cleanup());
+    test("preserves unresolved evidence", () =>
+      withFileOrigin(() => check(repo, { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner })), 240_000);
+  });
+}
+
+test.each(["paused", "parked"] as const)("shared phase waits on %s work", async plan => {
+  const repo = repoWithOrigin("spec-pickup-hold-");
+  try { await checkPickupHold(repo, { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner }, plan); }
+  finally { repo.cleanup(); }
+}, 120_000);
+
+test.each(["file-main", "branch"] as const)("authorized file progress on %s", async policy => {
+  const repo = repoWithOrigin("spec-file-update-");
+  try { await fileTicks(repo, { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner }, policy); }
+  finally { repo.cleanup(); }
+}, 240_000);
+
+for (const check of [recoverCurrentTick, changedTask, checkSharedPhase, checkDirectPhase, checkInterruptedChoice, checkInterruptedPhase]) {
+  describe("shared phase " + check.name, () => {
+    let repo: TestRepo;
+    beforeAll(() => { repo = repoWithOrigin("spec-shared-phase-"); });
+    afterAll(() => repo.cleanup());
+    test("guards the selected checkout and actor", () =>
+      check(repo, { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner }), 240_000);
+  });
+}
+
+describe.each(["main", "branch"] as const)("handoff conflict on %s", docs => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = repoWithOrigin("spec-handoff-conflict-"); });
+  afterAll(() => repo.cleanup());
+  test("requires a separate decision and exposes local work to a new session", () =>
+    checkHandoffConflict(repo, { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner }, docs), 240_000);
+});
+
+for (const check of [checkInterruptedResolution, checkMovedTips]) {
+  describe("handoff conflict refusal " + check.name, () => {
+    let repo: TestRepo;
+    beforeAll(() => { repo = repoWithOrigin("spec-handoff-refusal-"); });
+    afterAll(() => repo.cleanup());
+    test("preserves the original edits and reservation", () =>
+      check(repo, { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner }), 360_000);
+  });
+}
 
 const NOW = new Date("2026-11-12T10:00:00Z");
 // Each tick is a push and a record write against a local origin: about a second apiece on a loaded Mac.
 const REAL_GIT_MS = 30_000;
+
+describe("paired progress after an offline push", () => {
+  let repo: TestRepo;
+  let peer: WorkingCopy;
+  beforeAll(() => {
+    repo = joinedRepo("spec-paired-progress-retry-", [phaseDoc()]);
+    peer = repo.clone("peer");
+  });
+  afterAll(() => repo.cleanup());
+  test("only a newly authorized retry can deliver the pending note once", () => pairedRecoveryChecks(repo, peer, isolatedRunner), 90_000);
+});
+
+describe("paired progress under the active installed selection", () => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = joinedRepo("spec-paired-board-", [phaseDoc({ tasks: [task(), task({ id: "1.2" })] })]); });
+  afterAll(() => repo.cleanup());
+  test("Claude hands off to Codex and a lost push response keeps the task actor", () => pairedBoardChecks(repo, isolatedRunner), 90_000);
+});
+
+describe("managed progress on a joined spec", () => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = joinedRepo("spec-managed-progress-", [phaseDoc()]); });
+  afterAll(() => repo.cleanup());
+  test("Claude writes only under the exact mirrored claim and published code tip", () => progressChecks(repo, isolatedRunner), REAL_GIT_MS);
+});
+
+describe("joined progress and handoff after offline replay", () => {
+  let repo: TestRepo;
+  beforeAll(() => {
+    const tasks = [task(), task({ id: "1.2" })];
+    repo = joinedRepo("spec-progress-handoff-", [phaseDoc({ tasks })]);
+  });
+  afterAll(() => repo.cleanup());
+  test("Codex drains a Claude note and rejects mismatched attribution before release", () => progressHandoffChecks(repo, isolatedRunner), 90_000);
+});
 
 function session(copy: WorkingCopy, id: string) {
   const deps = { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW };

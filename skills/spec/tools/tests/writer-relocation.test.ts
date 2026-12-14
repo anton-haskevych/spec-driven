@@ -151,18 +151,35 @@ test("a known path, stale session or edited candidate cannot authorize relocatio
   expect(readFileSync(f.file, "utf8")).toBe(f.bytes);
 });
 
-test("stale generations, unknown fields, changed sources, revisions or origin and ambiguous roots are preserved", async () => {
-  const f = await moved();
-  for (const text of [
-    "{", f.bytes.replace(f.request.generation, crypto.randomUUID()), f.bytes.replace('"schemaVersion":1', '"schemaVersion":2'),
-    f.bytes.replace('{"schemaVersion":', '{"extra":1,"schemaVersion":'), f.bytes.replace(LOCAL_CODEX.key, "other"),
-    f.bytes.replace(revision, "sha256:" + "0".repeat(64)), f.bytes.replace(version, "old"),
-    f.bytes.replace(executing.root, f.old + "-also-moved"), f.bytes.replace(f.old, "relative"),
-  ]) {
+async function expectRefusedRecords(f: Awaited<ReturnType<typeof moved>>, records: string[]) {
+  for (const text of records) {
+    expect(text).not.toBe(f.bytes);
     writeFileSync(f.file, text);
     expect((await f.run()).ok).toBeFalse();
     expect(readFileSync(f.file, "utf8")).toBe(text);
   }
+}
+
+test("relocation leaves malformed records, stale generations and unknown schemas or fields unchanged", async () => {
+  const f = await moved();
+  await expectRefusedRecords(f, [
+    "{", f.bytes.replace(f.request.generation, crypto.randomUUID()), f.bytes.replace('"schemaVersion":1', '"schemaVersion":2'),
+    f.bytes.replace('{"schemaVersion":', '{"extra":1,"schemaVersion":'),
+  ]);
+});
+
+test("relocation refuses a changed source, revision or version without replacing the writer record", async () => {
+  const f = await moved();
+  await expectRefusedRecords(f, [
+    f.bytes.replace(LOCAL_CODEX.key, "other"), f.bytes.replace(revision, "sha256:" + "0".repeat(64)), f.bytes.replace(version, "old"),
+  ]);
+});
+
+test("relocation refuses ambiguous roots, linked paths and a changed origin", async () => {
+  const f = await moved();
+  await expectRefusedRecords(f, [
+    f.bytes.replace(executing.root, f.old + "-also-moved"), f.bytes.replace(f.old, "relative"),
+  ]);
   writeFileSync(f.file, f.bytes);
   symlinkSync(f.root, f.old, "dir");
   expect((await f.run()).ok).toBeFalse();

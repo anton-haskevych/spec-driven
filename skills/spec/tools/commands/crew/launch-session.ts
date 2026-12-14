@@ -1,22 +1,24 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { changeIfUnchanged } from "../../claims/atomic-file";
 import { prClaimId } from "../../claims/pr-claim";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
 import { findSpecs } from "../../core/spec-folders";
+import { admitBackground } from "../../crew/background-admission";
+import { renderBrief, type BriefRequest } from "../../crew/brief";
+import type { CrewDeps, RunFileStore } from "../../crew/deps";
+import { MACHINE_WORKERS } from "../../crew/machine";
+import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "../../crew/run-state";
 import { readSpecFields } from "../../graph/spec-fields";
-import { readLocalPlans } from "../../plan/read-plans";
 import { launchedLine, launchInBackground } from "../../launch/background";
 import { sessionLaunch } from "../../launch/command-line";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
-import { renderPlacement } from "../trees";
-import { renderBrief, type BriefRequest } from "../../crew/brief";
+import { readLocalPlans } from "../../plan/read-plans";
 import { loadSettings } from "../../playbook/settings";
 import { laneSpecBranch } from "../../pr/groups";
 import { loadSpecLayout } from "../../pr/load-layout";
-import type { CrewDeps, RunFileStore } from "../../crew/deps";
-import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
-import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "../../crew/run-state";
+import { renderPlacement } from "../trees";
 
 export interface CrewLaunchRequest {
   subCommand: "execute" | "babysit";
@@ -26,7 +28,7 @@ export interface CrewLaunchRequest {
   notes: readonly string[];
   // The tick counts the machine's workers once for all its picks; `crew launch` leaves it unset.
   machineBusy?: number;
-  // A relaunch reuses the slot its closed-out worker freed.
+  // A relaunch competes for a new slot.
   relaunch?: true;
 }
 
@@ -46,15 +48,21 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
   const valid = sessionLaunch(".", positionals, deps.env);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
-  const full = machineRefusal(request, deps);
-  if (full) return { text: full };
-
+  const admission = await admitBackground(store, deps, runText, {
+    kind: request.subCommand, spec: request.spec,
+    id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
+  });
+  if (!admission.ok) return { text: admission.reason === "machine capacity reached"
+    ? machineFullLine(MACHINE_WORKERS) : "crew launch: " + admission.reason };
+  const attempt = admission.value;
+  const cancel = async (text: string) => !await attempt.cancel() ? uncertain : { text };
   const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: run.runner }, place);
-  if (!placed.ok) return { text: `launch: ${placed.reason}` };
+  if (!placed.ok) return cancel(`launch: ${placed.reason}`);
   const placement = renderPlacement(placed);
   const tree = placed.value.path;
   const inTree = sessionLaunch(tree, positionals, deps.env);
-  if (!inTree.ok) return { text: `crew launch: ${inTree.reason}` };
+  if (!inTree.ok) return cancel(`crew launch: ${inTree.reason}`);
+  if (!await attempt.bind(tree)) return uncertain;
 
   const target = request.subCommand === "babysit" ? { group: request.target } : { phase: normalizePhaseHint(request.target) };
   const ship: BriefRequest["ship"] = request.hold ? { mode: "hold-for-review", from: "spec" } : shipOf(tree, request.spec, deps);
@@ -63,24 +71,20 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   mkdirSync(dirname(brief), { recursive: true });
   writeFileSync(brief, renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), notes: [...request.notes, ...freshTreeNotes(placement)] }));
 
+  if (store.read() !== runText) return uncertain;
   const session = launchInBackground(inTree.value, brief, [], deps.runner);
   const text = [placement, launchedLine(session, inTree.value.title)].join("\n");
-  if (!session.ok) return { text };
+  if (!session.ok) return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
   const at = isoTimestamp(deps.now());
   const launched = { id: session.value.id, title: inTree.value.title, at };
-  const current = store.read() ?? runText;
-  store.write(withLog(withLaunched(current, [...parseRunFile(current).launched, launched]), [`${at} launched ${launched.id} · ${launched.title}`]));
+  if (!await attempt.receipt(launched.id)) return uncertain;
+  const current = runText;
+  const next = withLog(withLaunched(current, [...parseRunFile(current).launched, launched]), [`${at} launched ${launched.id} · ${launched.title}`]);
+  if (!changeIfUnchanged(store.path, current, next)) return uncertain;
   return { text, launched };
 }
 
-function machineRefusal(request: CrewLaunchRequest, deps: CrewDeps): string | undefined {
-  if (request.subCommand !== "execute" || request.relaunch) return undefined;
-  if (request.machineBusy !== undefined) return machineFree(request.machineBusy) > 0 ? undefined : machineFullLine(request.machineBusy);
-  const agents = deps.agents();
-  if (!agents.ok) return `crew launch: ${agents.reason}`;
-  const busy = machineWorkers(agents.value);
-  return machineFree(busy) > 0 ? undefined : machineFullLine(busy);
-}
+const uncertain = { text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
 
 function machineFullLine(busy: number): string {
   return `launch: ${busy} of ${MACHINE_WORKERS} machine workers busy; nothing launched`;

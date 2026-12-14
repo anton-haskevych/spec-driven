@@ -1,3 +1,5 @@
+import { crewPaths } from "./crew-inputs";
+import { unhostedCrew, type LocalCrewOrigin } from "../crew/local-origin";
 import { basename, dirname, join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitAt, runnerName, type Git } from "../core/git";
@@ -54,6 +56,7 @@ type ProjectInputs = Omit<BoardInputs, "sessions" | "claims" | "ownSessionId">;
 export interface RuntimeBoardInputs extends ProjectInputs, RuntimeBoardClaimInputs {}
 export interface RuntimeBoardRunners extends Omit<StoredRuntimeClaimDeps, "readBaseStates" | "now"> {
   asyncRunner: AsyncRunner;
+  crewOrigin?: LocalCrewOrigin;
 }
 
 interface BoardBase {
@@ -125,7 +128,7 @@ async function runtimeInputs(
   });
   if (!observed.ok) return observed;
   const { worktrees, claimedWorktreePaths } = observed.value;
-  const scan = await scanListedWorkspaces(git, runners.asyncRunner, mainline.base.sha, claimedWorktreePaths, worktrees);
+  const scan = await scanListedWorkspaces(git, runners.asyncRunner, mainline.base.sha, crewPaths(claimedWorktreePaths, worktrees, mainline, runners.crewOrigin), worktrees);
   if (!scan.ok) return scan;
   const { documents, remoteDocuments } = observed.value;
   const legacy = runners.legacySource;
@@ -136,10 +139,13 @@ async function runtimeInputs(
   return { ok: true, value: { ...project, ...observed.value } };
 }
 
-async function loadBoardBase(projectDir: string, local: boolean, runners: Pick<BoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
+async function loadBoardBase(projectDir: string, local: boolean, runners: Pick<RuntimeBoardRunners, "runner" | "asyncRunner" | "crewOrigin">, now: Date): Promise<Result<BoardBase>> {
   const branch = defaultBranch(projectDir, runners.runner);
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
-  const prLists = local ? undefined : fetchPrLists(projectDir, runners.asyncRunner);
+  if (runners.crewOrigin && !unhostedCrew(projectDir, runners.crewOrigin, runners.runner))
+    return { ok: false, reason: "Cannot verify the local-only crew origin" };
+  const prLists = local ? undefined : runners.crewOrigin ? Promise.resolve<Result<PrLists>>({ ok: true, value: { open: [], recent: [] } })
+    : fetchPrLists(projectDir, runners.asyncRunner);
   const git = gitAt(projectDir, runners.runner);
   const mainline = await loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, local, now });
   return mainline.ok ? { ok: true, value: { projectDir, git, runner: runners.runner, now, mainline: mainline.value, prLists } } : mainline;
