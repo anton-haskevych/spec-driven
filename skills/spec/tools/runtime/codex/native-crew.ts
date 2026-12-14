@@ -40,6 +40,18 @@ function emptyPage(value: unknown) {
   return isRecord(value) && value.nextCursor === null && Array.isArray(value.data) && value.data.length === 0;
 }
 
+async function isArchived(rpc: ProbeRpc, handle: WorkerHandle) {
+  const threadId = handle.session.id;
+  const result = await rpc.request("thread/list", { includedThreadIds: [threadId], archived: true,
+    sourceKinds: workerSources, modelProviders: [], limit: 2 });
+  const list = result.ok && result.value;
+  if (emptyPage(list)) return false;
+  if (!isRecord(list) || list.nextCursor !== null || !Array.isArray(list.data) || list.data.length !== 1
+    || !isRecord(list.data[0]) || list.data[0].id !== threadId || list.data[0].cwd !== handle.reservation.cwd)
+    throw Error("Cannot verify worker archive");
+  return true;
+}
+
 async function settled(rpc: ProbeRpc, threadId: string) {
   const terminals = await rpc.request("thread/backgroundTerminals/list", { threadId, limit: 1 });
   if (!terminals.ok || !emptyPage(terminals.value)) return false;
@@ -82,7 +94,8 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
     return { agent };
   }
   const items = await turnItems({ handle, reads: { handle, read: reader(rpc) }, signal: AbortSignal.timeout(15000) });
-  if (items.final && await settled(rpc, threadId)) {
+  const archived = thread.status.type === "notLoaded" && await isArchived(rpc, handle);
+  if (items.final && (archived || await settled(rpc, threadId))) {
     agent.state = "done";
     return { agent, text: items.final };
   }
@@ -147,13 +160,13 @@ export function nativeCrew(context: Context): CrewHost {
         const final = await inspect(rpc, handle);
         if (!final.text || rows.get(id)?.text !== final.text) return false;
         const threadId = handle.session.id;
-        const ack = await rpc.request("thread/archive", { threadId });
-        if (!ack.ok) return false;
-        const result = await rpc.request("thread/list", { includedThreadIds: [threadId], archived: true,
-          sourceKinds: workerSources, modelProviders: [], limit: 2 });
-        const list = result.ok && result.value;
-        if (!isRecord(list) || list.nextCursor !== null || !Array.isArray(list.data) || list.data.length !== 1
-          || !isRecord(list.data[0]) || list.data[0].id !== threadId || list.data[0].cwd !== handle.reservation.cwd) return false;
+        if (!await isArchived(rpc, handle)) {
+          const ack = await rpc.request("thread/archive", { threadId });
+          if (!ack.ok || !await isArchived(rpc, handle)) return false;
+        }
+        const remaining = await rpc.request("thread/list", { ancestorThreadId: threadId,
+          archived: false, sourceKinds: workerSources, modelProviders: [], limit: 1 });
+        if (!remaining.ok || !emptyPage(remaining.value)) return false;
         rows.delete(id);
         return true;
       } catch { return false; }

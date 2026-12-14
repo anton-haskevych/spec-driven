@@ -20,7 +20,7 @@ export function nativeFixture() {
     calls.push(method);
     const active = { type: "active", activeFlags: [] };
     const thread = { ...nativeThread("worker", lane).thread, name, turns: [],
-      status: !launched || status === "completed" ? { type: "idle" } : active };
+      status: archived ? { type: "notLoaded" } : !launched || status === "completed" ? { type: "idle" } : active };
     const ok = (value: unknown) => ({ ok: true as const, value });
     const page = (...data: unknown[]) => ok({ data, nextCursor: null });
     switch (method) {
@@ -63,9 +63,15 @@ test("a normal native worker receives the same project brief and only its record
   f.complete();
   await f.host.refresh();
   expect(f.host.lastTurn("codex-worker")).toBe("handed off");
+  expect(await f.host.archive("codex-worker")).toBe(true);
+  // A crash after archive but before the reservation write must not send twice.
+  await f.host.refresh();
+  expect(await f.host.archive("codex-worker")).toBe(true);
+  expect(f.calls.filter(m => m === "thread/archive")).toHaveLength(1);
+  await f.host.refresh();
   f.replace();
   expect(await f.host.archive("codex-worker")).toBe(false);
-  expect(f.calls).not.toContain("thread/archive");
+  expect(f.calls.filter(m => m === "thread/archive")).toHaveLength(1);
   await f.host.refresh();
   const jobs = f.host.agents();
   expect(jobs.ok && jobs.value[0]?.state).toBe("blocked");
