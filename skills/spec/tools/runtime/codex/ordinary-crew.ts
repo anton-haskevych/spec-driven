@@ -91,7 +91,7 @@ export function crewRequest(argv: readonly string[], root: string) {
 function owned(common: string): WorkerHandle[] {
   const record = participant(common, false);
   if (!record) throw Error("Crew state unreadable. Preserve assignments.");
-  return record.workers.flatMap(row => row.state === "owned" && row.handle.reservation.run.endsWith(".md") ? [row.handle] : []);
+  return record.workers.flatMap(row => row.state === "owned" && row.handle.reservation.checkout !== undefined ? [row.handle] : []);
 }
 
 export async function ordinaryCrew(argv: readonly string[], cwd: string, deps: CodexEntryDeps) {

@@ -33,7 +33,7 @@ function reconcile(worker: ReservedWorker, jobs: Map<string, CapacityJob>, launc
     if (match) key = match[0];
     launches.delete(id);
   }
-  if ("handle" in worker && ref && r.source.runtime === "codex" && r.run.endsWith(".md")) {
+  if ("handle" in worker && ref && r.source.runtime === "codex" && r.checkout !== undefined) {
     const id = "codex-" + ref.id;
     const entry = launches.get(id);
     if (!entry || entry.repository !== r.repository || entry.title !== title || entry.run !== r.run) return;
