@@ -1,3 +1,4 @@
+import { crewHost } from "../../runtime/crew-host";
 import { heldClaims } from "../../claims/held";
 import { gitAt } from "../../core/git";
 import { closeOutLine } from "../../crew/close-out";
@@ -15,7 +16,7 @@ export function crewCheck(projectDir: string, args: readonly string[], deps: Cre
   if (!runs.ok) return `crew check: ${runs.reason}`;
   const entry = runs.value.flatMap(({ store }) => parseRunFile(store.read() ?? "").launched).find((launched) => launched.id === id);
   if (!entry) return `crew check: ${id} is not in any run's ## Launched; the overseer closes out only its own sessions`;
-  const agents = loadAgents(deps.runner);
+  const agents = crewHost()?.agents() ?? loadAgents(deps.runner);
   if (!agents.ok) return `crew check: ${agents.reason}`;
   const claims = heldClaims(gitAt(projectDir, deps.runner), deps.liveSessions(), new Map());
   const verdict = closeOut(entry, { agents: agents.value, claims, claudeHome: deps.claudeHome, runner: deps.runner });

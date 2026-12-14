@@ -68,7 +68,9 @@ export function participants(scope: CapacityScope, strict = true) {
     if (record.claims.some(({ claim }) => !scope.configured.some(s => sameSource(s, claim.ref.source)))) return;
     claims.push(...record.claims);
     for (const entry of record.launches) {
-      if (launches.has(entry.id) || !scope.configured.some(s => sameSource(s, CLAUDE_CODE_SOURCE))) return;
+      const native = record.workers.find(row => "handle" in row && "codex-" + row.handle.session.id === entry.id);
+      const source = native ? reservationOf(native).source : CLAUDE_CODE_SOURCE;
+      if (launches.has(entry.id) || !scope.configured.some(s => sameSource(s, source))) return;
       launches.set(entry.id, entry);
     }
     for (const worker of record.workers) {

@@ -1,3 +1,4 @@
+import { crewHost } from "../../runtime/crew-host";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
@@ -12,6 +13,8 @@ import { MACHINE_WORKERS } from "../../crew/machine";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "../../crew/run-state";
 import { readSpecFields } from "../../graph/spec-fields";
 import { launchedLine, launchInBackground } from "../../launch/background";
+import { launchRequest } from "../../launch/request";
+import { launchTitle } from "../../launch/title";
 import { sessionLaunch } from "../../launch/command-line";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
 import { readLocalPlans } from "../../plan/read-plans";
@@ -46,7 +49,8 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   if (run.runner === undefined) return { text: "crew launch: can't tell who runs this crew; run crew start again" };
   const overseer = run.overseer ?? "unknown";
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
-  const valid = sessionLaunch(".", positionals, deps.env);
+  const host = crewHost();
+  const valid = host ? launchRequest(positionals) : sessionLaunch(".", positionals, deps.env);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
   const admission = await admitBackground(store, deps, runText, {
     kind: request.subCommand, spec: request.spec,
@@ -60,8 +64,8 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   if (!placed.ok) return cancel(`launch: ${placed.reason}`);
   const placement = renderPlacement(placed);
   const tree = placed.value.path;
-  const inTree = sessionLaunch(tree, positionals, deps.env);
-  if (!inTree.ok) return cancel(`crew launch: ${inTree.reason}`);
+  const inTree = host ? undefined : sessionLaunch(tree, positionals, deps.env);
+  if (inTree && !inTree.ok) return cancel(`crew launch: ${inTree.reason}`);
   if (!await attempt.bind(tree)) return uncertain;
 
   const target = request.subCommand === "babysit" ? { group: request.target } : { phase: normalizePhaseHint(request.target) };
@@ -69,15 +73,19 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const specBranch = request.subCommand === "execute" ? laneOfLaunch(tree, request.spec, placed.value.branch, deps) : undefined;
   const brief = briefPath(store.path, request);
   mkdirSync(dirname(brief), { recursive: true });
-  writeFileSync(brief, renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), notes: [...request.notes, ...freshTreeNotes(placement)] }));
+  const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), notes: [...request.notes, ...freshTreeNotes(placement)] });
+  writeFileSync(brief, message);
 
   if (store.read() !== runText) return uncertain;
-  const session = launchInBackground(inTree.value, brief, [], deps.runner);
-  const text = [placement, launchedLine(session, inTree.value.title)].join("\n");
+  const title = launchTitle(request.spec, request.subCommand, request.target);
+  const native = host && await host.launch({ cwd: tree, title, brief: message, args: positionals });
+  const session = native ?? (inTree?.ok && launchInBackground(inTree.value, brief, [], deps.runner));
+  if (!session) return uncertain;
+  const text = [placement, launchedLine(session, title)].join("\n");
   if (!session.ok) return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
   const at = isoTimestamp(deps.now());
-  const launched = { id: session.value.id, title: inTree.value.title, at };
-  if (!await attempt.receipt(launched.id)) return uncertain;
+  const launched = { id: session.value.id, title, at };
+  if (!await attempt.receipt(launched.id, native?.ok ? native.value : undefined)) return uncertain;
   const current = runText;
   const next = withLog(withLaunched(current, [...parseRunFile(current).launched, launched]), [`${at} launched ${launched.id} · ${launched.title}`]);
   if (!changeIfUnchanged(store.path, current, next)) return uncertain;

@@ -40,7 +40,7 @@ function reconcile(worker: ReservedWorker, jobs: Map<string, CapacityJob>, launc
   if (job && job.jobId && launches.has(job.jobId)) {
     const entry = launches.get(job.jobId)!;
     const file = r.run === "board" ? "run.md" : "run-" + r.run + ".md";
-    if (!sameSource(r.source, CLAUDE_CODE_SOURCE) || entry.repository !== r.repository
+    if ((!sameSource(r.source, CLAUDE_CODE_SOURCE) && (!ref || job.jobId !== "codex-" + ref.id)) || entry.repository !== r.repository
       || entry.title !== title || (entry.run !== file && entry.run !== r.run)) return;
     launches.delete(job.jobId);
   }

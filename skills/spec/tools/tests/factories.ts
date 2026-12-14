@@ -7,7 +7,7 @@ import type { SpecMeta } from "../core/spec-meta";
 import type { PhaseState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
 import type { SpecRow } from "../portfolio/rows";
-import type { LiveSession } from "../sessions/live";
+import type { ProcessSession } from "../sessions/live";
 
 export function phaseLine(overrides: Partial<PhaseLine> = {}): PhaseLine {
   return { done: false, deployed: false, title: "Phase 1 — One", pointer: "phases/phase-1.md", ...overrides };
@@ -67,7 +67,7 @@ export function phaseEdges(overrides: Partial<PhaseEdges> = {}): PhaseEdges {
   return { declared: false, needs: [], needsDeployed: [], sameFilesAs: [], ...overrides };
 }
 
-export function liveSession(overrides: Partial<LiveSession> = {}): LiveSession {
+export function liveSession(overrides: Partial<ProcessSession> = {}): ProcessSession {
   return { pid: 1, sessionId: "session-1", cwd: "/repo", status: "idle", updatedAt: new Date("2026-10-01T20:00:00Z"), updatedFrom: "updatedAt", procStart: "x", ...overrides };
 }
 

@@ -1,3 +1,4 @@
+import { crewHost } from "../../runtime/crew-host";
 import { buildBoard } from "../../board/lanes";
 import { loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
@@ -37,6 +38,7 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
     agents: () => deps.agents(),
     closeOut: (entry, agents, { claims, layouts, phaseTasks }) => closeOut(entry, { agents, claims, layouts, ...(phaseTasks ? { phaseTasks } : {}), claudeHome: deps.claudeHome, runner: deps.runner }),
     stop(id) {
+      if (crewHost()) return;
       deps.runner.run(["claude", "stop", id]);
       deps.runner.run(["claude", "rm", id]);
     },

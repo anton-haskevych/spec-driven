@@ -1,3 +1,4 @@
+import { crewHost } from "../runtime/crew-host";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Env } from "../core/env";
@@ -40,7 +41,7 @@ export function systemCrewDeps(): CrewDeps {
     env: process.env,
     now: () => new Date(),
     liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner)),
-    agents: () => loadAgents(systemRunner, capacityRoster),
+    agents: () => crewHost()?.agents() ?? loadAgents(systemRunner, capacityRoster),
   };
 }
 

@@ -1,3 +1,4 @@
+import { crewHost } from "../runtime/crew-host";
 import { prClaimId } from "../claims/pr-claim";
 import type { HeldClaim } from "../claims/rules";
 import { gitAt, type Git } from "../core/git";
@@ -41,7 +42,8 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
   const agent = world.agents.find((candidate) => candidate.id === entry.id);
   const held = claimFor(title, world.claims);
   const claimLive = isClaimLive(held);
-  const lastTurn = lastTurnText(world.claudeHome, agent?.sessionId ?? entry.id) ?? "";
+  const host = crewHost();
+  const lastTurn = (host ? host.lastTurn(entry.id) : lastTurnText(world.claudeHome, agent?.sessionId ?? entry.id)) ?? "";
   if (title.sub === "babysit" && title.group) return babysitterVerdict(title.group, claimLive, lastTurn);
   const tree = agent?.cwd ?? held?.claim.workspace;
   if (tree === undefined) return closeOutVerdict({ dirty: false, pushed: false, handedOff: false, claimLive });

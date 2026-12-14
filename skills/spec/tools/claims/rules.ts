@@ -39,6 +39,7 @@ export interface TakeView {
 export function claimStatus(claim: Claim, context: ClaimContext): ClaimStatus {
   if (!context.sessions.ok) return "unknown";
   if (context.sessions.value.some((session) => session.sessionId === claim.sessionId)) return "live";
+  if (claim.sessionId.startsWith("codex-")) return "unknown";
   return inactiveClaimStatus(claim, context);
 }
 

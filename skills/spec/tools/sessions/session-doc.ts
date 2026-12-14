@@ -1,3 +1,4 @@
+import { crewHost } from "../runtime/crew-host";
 import type { Env } from "../core/env";
 import type { FrontmatterData } from "../core/frontmatter";
 import { count, oneOf, optionalText, requiredText, withoutUndefined } from "../core/read-fields";
@@ -34,7 +35,9 @@ export interface SessionDoc extends SessionActor {
 const WRITE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/;
 
 export function claudeSessionRef(env: Env): SessionRef | undefined {
-  const own = resolveIdentity({ env, sources: [CLAUDE_CODE_SOURCE] });
+  const host = crewHost();
+  if (host && !env.CODEX_THREAD_ID) return;
+  const own = resolveIdentity(host ? { env, sources: [host.own.source], binding: host.own } : { env, sources: [CLAUDE_CODE_SOURCE] });
   return own.ok ? own.value : undefined;
 }
 

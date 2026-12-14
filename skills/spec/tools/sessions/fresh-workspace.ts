@@ -8,11 +8,11 @@ import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import { sameSource, sessionKey } from "../runtime/identity";
 import type { SessionSnapshot } from "../runtime/sessions";
-import type { LiveSession } from "./live";
+import type { ProcessSession } from "./live";
 import { CLAUDE_CODE_SOURCE } from "./own";
 import { validStart } from "./proc-starts";
 
-type Process = Pick<LiveSession, "pid" | "procStart">;
+type Process = Pick<ProcessSession, "pid" | "procStart">;
 type Processes = ReadonlyMap<string, Process>;
 interface Scope {
   path: string;
