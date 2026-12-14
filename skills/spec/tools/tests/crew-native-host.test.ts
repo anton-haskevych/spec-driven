@@ -66,4 +66,7 @@ test("a normal native worker receives the same project brief and only its record
   f.replace();
   expect(await f.host.archive("codex-worker")).toBe(false);
   expect(f.calls).not.toContain("thread/archive");
+  await f.host.refresh();
+  const jobs = f.host.agents();
+  expect(jobs.ok && jobs.value[0]?.state).toBe("blocked");
 });

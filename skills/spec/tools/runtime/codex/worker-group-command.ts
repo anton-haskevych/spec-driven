@@ -27,7 +27,7 @@ function invocation(reservation: WorkerReservation, root: string, tail: readonly
   const { target: { spec, id }, revision, cwd } = reservation;
   if (![root, process.execPath, spec, id, revision, cwd].every(v => word.test(v))) return;
   const skill = join(root, "skills/spec/SKILL.md");
-  const args = [process.execPath, join(root, "skills/spec/tools/codex.ts"), "--revision", revision, "--skill", skill,
+  const args = [process.execPath, join(root, "skills/spec/tools/codex.ts"), ...(legacy ? [] : ["--trial-crew"]), "--revision", revision, "--skill", skill,
     "--request", "execute " + spec + " " + id, ...(legacy ? ["--legacy-project", cwd] : []), ...(tail.length ? ["--", ...tail] : [])];
   const text = args.map(arg => word.test(arg) ? arg : '"' + arg + '"').join(" ");
   return "GIT_ALLOW_PROTOCOL=file exec " + text;

@@ -1,4 +1,4 @@
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { isRecord } from "../core/frontmatter";
 import type { Result } from "../core/result";
 import { parseJson } from "../core/json";

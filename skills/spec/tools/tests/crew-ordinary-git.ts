@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { SETTINGS_FILE } from "../playbook/settings";
-import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { phaseDocPath } from "../plan/kinds";
+import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
 import { inspectCandidate } from "../runtime/codex/candidate";
@@ -15,7 +16,7 @@ import { joinedFiles } from "./tree";
 import { unwrap } from "./crew-tick-fixture";
 
 export function ordinaryChecks(create: (prefix: string) => TestRepo) {
-  test.each([false, true])("ordinary crew creates the spec and lane, parallel=%s", async parallel => {
+  test.each([["serial", false], ["parallel", true]] as const)("ordinary crew creates the spec and lane, %s", async (_, parallel) => {
     const repo = create("ordinary-");
     const assets = unwrap(inspectCandidate(realpathSync(join(import.meta.dir, "../../../.."))));
     const home = realpathSync(repo.root);
@@ -44,7 +45,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo) {
       writeFileSync(join(bin, "claude"), '#!/bin/sh\ntouch "$HOME/claude-called"\nexit 98\n', { mode: 0o755 });
       socket.hooks.native = method => method === "initialize" ? { codexHome: join(home, ".codex") } : undefined;
       async function invoke(dir: string, id: string, request: string, args: string[]) {
-        const child = Bun.spawn([process.execPath, join(assets.root, "skills/spec/tools/codex.ts"), "--crew",
+        const child = Bun.spawn([process.execPath, join(assets.root, "skills/spec/tools/codex.ts"),
           "--revision", assets.revision, "--skill", join(assets.root, "skills/spec/SKILL.md"), "--request", request,
           "--", ...args], { cwd: dir, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30000,
           env: { PATH: bin + ":" + process.env.PATH, HOME: home, CODEX_THREAD_ID: id, TMPDIR: process.env.TMPDIR,
@@ -55,6 +56,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo) {
         return out;
       }
       const controller = (action: string) => invoke(cwd, "controller", "oversee-crew alpha", ["crew", action, "--spec", "alpha"]);
+      expect(await invoke(cwd, "controller", "oversee-crew alpha", [])).toContain("Overseer: this session");
       expect(await controller("start")).toContain("Spec branch: feat/alpha cut from main");
       if (parallel) {
         socket.hooks.native = method => {
@@ -87,7 +89,13 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo) {
       const head = repo.git("-C", lane, "rev-parse", "HEAD");
       const tick = await worker("phase", "tick", "alpha", "1", "1.1", "--evidence", head);
       expect(tick).not.toContain("refused");
-      await worker("phase", "note", "alpha", "1", "Value implemented");
+      const note = join(home, "note.md");
+      writeFileSync(note, "Value implemented");
+      const saved = await worker("phase", "note", "alpha", "1", "--file", note);
+      expect(saved).not.toContain("refused");
+      const published = (id: string) => repo.git("--git-dir", repo.origin, "show", RECORD_REF + ":" + phaseDocPath("alpha", id));
+      expect(published("1"), saved).toContain("Value implemented");
+      expect(JSON.parse(published("1")).tasks[0].doneBySession.ref.source.runtime).toBe("codex");
       await worker("merge-back", "alpha", "--push");
       expect(repo.git("rev-parse", "origin/feat/alpha")).toBe(head);
       await worker("claim", "release", "alpha", "1");
@@ -117,7 +125,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo) {
       repo.git("-C", lane, "commit", "-qam", "[handoff] alpha: second");
       const secondHead = repo.git("-C", lane, "rev-parse", "HEAD");
       expect(await second("phase", "tick", "alpha", "2", "2.1", "--evidence", secondHead)).not.toContain("refused");
-      await second("phase", "note", "alpha", "2", "Updated value");
+      writeFileSync(note, "Updated value");
+      await second("phase", "note", "alpha", "2", "--file", note);
+      expect(published("2")).toContain("Updated value");
       await second("merge-back", "alpha", "--push");
       expect(repo.git("rev-parse", "origin/feat/alpha")).toBe(secondHead);
       await second("claim", "release", "alpha", "2");
@@ -129,6 +139,21 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo) {
       expect(sitter).toContain("Launched: background codex-sitter");
       expect(socket.state.input?.[0].text).toContain("babysit alpha default hold");
       expect(repo.git("-C", socket.state.worker, "branch", "--show-current")).toBe("feat/alpha");
+      const babysit = (...args: string[]) => invoke(socket.state.worker, "sitter", "babysit alpha default hold", args);
+      expect(await babysit("claim", "take", "alpha", "pr-default")).toContain("claim: took");
+      writeFileSync(join(bin, "gh"), `#!/bin/sh
+case "$1 $2" in
+  "pr list") echo "[]" ;;
+  "pr create") [ "$3 $4 $5 $6" = "--base main --head feat/alpha" ] || exit 2
+    echo "https://github.com/example/project/pull/123" ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o755 });
+      expect(await babysit("pr", "open", "alpha", "default")).toContain("PR: #123 opened ready");
+      await babysit("claim", "release", "alpha", "pr-default");
+      socket.state.report = "PR #123 held for review";
+      expect(await controller("tick")).toContain("1 closed out");
+      expect(await controller("tick")).toContain("Finished: alpha");
       expect(repo.git("rev-parse", "HEAD")).toBe(base);
       expect(existsSync(join(home, "claude-called"))).toBeFalse();
     } finally { socket.stop(); repo.cleanup(); }

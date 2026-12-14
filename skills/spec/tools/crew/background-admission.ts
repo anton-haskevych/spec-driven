@@ -27,7 +27,8 @@ function runIdentity(store: RunFileStore, text: string, machine: string): Worker
   if (!runner || !overseer || !started) return;
   const repository = realpathSync.native(dirname(dirname(dirname(store.path))));
   return { repository, run: basename(store.path), runner, spec: spec ?? null,
-    generation: hash([started, runner, spec, overseer, machine]),
+    // A verified takeover changes the controller, not the run's outstanding jobs.
+    generation: hash([started, runner, spec, crewHost()?.own.source ?? overseer, machine]),
     owner: { machine, user: runner, session: crewHost()?.own ?? legacyClaudeRef(overseer) } };
 }
 

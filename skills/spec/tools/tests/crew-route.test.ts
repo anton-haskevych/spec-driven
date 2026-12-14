@@ -23,6 +23,10 @@ test("crew scope cannot be changed by a command suffix or another skill", () => 
   expect(() => invoke("spec", "babysit xyz default hold", "pr", "merge", "82")).toThrow();
   expect(() => invoke("spec", "babysit xyz default hold", "claim", "take", "xyz", "pr-b")).toThrow();
   expect(() => invoke("spec", "oversee-crew xyz", "crew", "launch", "execute", "other", "1")).toThrow();
+  expect(() => invoke("spec", "execute xyz 1", "record", "drop", "2")).toThrow();
+  expect(() => invoke("spec", "babysit xyz default", "pr", "merge", "91", "--now")).toThrow();
+  expect(() => invoke("spec", "execute xyz 1", "phase", "set", "xyz", "1", "--pr", "B")).toThrow();
+  expect(invoke("spec", "execute xyz 1", "claim", "release", "xyz").args).toEqual(["claim", "release", "xyz", "1"]);
   expect(invoke("spec", "execute xyz 1", "push").args).toEqual(["push"]);
   expect(invoke("spec", "execute xyz 1").args).toEqual(["context", "execute", "xyz", "1"]);
   expect(invoke("spec", "babysit xyz default hold").args).toEqual(["context", "babysit", "xyz", "default"]);

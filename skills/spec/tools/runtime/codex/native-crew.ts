@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { WorkerHandle } from "../../crew/worker-ownership";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX } from "../sessions";
 import { launchTitle } from "../../launch/title";
 import type { Agent } from "../../sessions/agents";
 import type { LiveSession } from "../../sessions/live";
@@ -109,7 +109,13 @@ export function nativeCrew(context: Context): CrewHost {
       rows.clear();
       for (const handle of workers()) {
         if (sameSession(own, handle.session)) continue;
-        rows.set(crewId(handle.session), await inspect(rpc, handle));
+        const id = crewId(handle.session);
+        try { rows.set(id, await inspect(rpc, handle)); }
+        catch {
+          const { target, cwd } = handle.reservation;
+          rows.set(id, { agent: { id, cwd, sessionId: handle.session.id, kind: "background",
+            name: launchTitle(target.spec, target.kind, target.id), state: "blocked", waitingFor: "verify worker identity and turn" } });
+        }
       }
     },
     async launch(input) {

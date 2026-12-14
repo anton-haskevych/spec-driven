@@ -61,6 +61,16 @@ describe("crew tick --spec", () => {
     expect(parseRunFile(runText("run-alpha.md")).state).toBe("running");
   });
 
+  test.each(["working", "done"] as const)("final PR waits for all lanes and fires once when the second is %s", async state => {
+    tree = crewTree();
+    tree.run({ spec: "alpha", launched: ["1", "2"].map(id => ({ id, title: "alpha execute " + id, at: "t0" })) });
+    const world = lanes("alpha", ["1", "2"].map(id => ({ ...lanePhase(id, "G" + id), done: true })));
+    const ok: CloseOut = { kind: "ok", report: DONE, lane: true, crewLine: findCrewLine(DONE) };
+    const { fake } = tickPorts(world, [agent("1", "done"), agent("2", state)], { "1": ok, "2": ok });
+    const text = await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake);
+    expect(text.split("PR moment: alpha final PR").length - 1).toBe(state === "done" ? 1 : 0);
+  });
+
   test("a spec with an open phase keeps running", async () => {
     tree = crewTree();
     tree.run({ spec: "alpha" });

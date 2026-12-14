@@ -14,7 +14,11 @@ import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
 
 export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDeps) {
-  if (args[0] === "--crew") return ordinaryCrew(args.slice(1), cwd, deps);
+  // Trial fixtures opt into their own bounded command vocabulary. An ordinary
+  // crew never selects that implementation based on the repository or remote.
+  if (args[0] === "--trial-crew") args = args.slice(1);
+  else if (!deps.crew && !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project"))
+    return ordinaryCrew(args, cwd, deps);
   const parsed = parseInvocation(args, deps.assets.root, name => findSpecs(cwd, name).length > 0);
   return runCodexEntry({ cwd, ...parsed }, deps);
 }

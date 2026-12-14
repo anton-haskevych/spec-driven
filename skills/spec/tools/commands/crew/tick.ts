@@ -80,7 +80,7 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   if (!loaded.value.sessions.ok) return `crew tick: can't read sessions (${loaded.value.sessions.reason}); acting on nothing`;
   const sessions = loaded.value.sessions.value;
   const own = ownSessionId(deps.env);
-  const original = text;
+  let original = text;
   const run = parseRunFile(text);
   const verdict = whoseRun(run.overseer, sessions, own);
   if (verdict.kind === "other") return overseerLine(verdict);
@@ -97,11 +97,20 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const remaining = run.launched.filter((entry) => !passed.removed.has(entry.id));
   const finished = spec !== undefined && run.launched.length === 0 && hasNoOpenPhase(world.states.get(spec));
   if (finished) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
+  const released = new Set<string>();
   for (const entry of run.launched) {
-    if (passed.removed.has(entry.id) && !await releaseBackground(store.value, deps, original, { entry, agents: agents.value }))
+    if (!passed.removed.has(entry.id)) continue;
+    if (!await releaseBackground(store.value, deps, original, { entry, agents: agents.value }))
       return "crew tick: close-out changed. Preserve the reservation and reconcile.";
+    ports.stop(entry.id);
+    released.add(entry.id);
+    // If the next archive fails, never ask for this worker's receipt twice.
+    if (released.size < passed.removed.size) {
+      const partial = withLaunched(original, run.launched.filter(row => !released.has(row.id)));
+      if (!changeIfUnchanged(store.value.path, original, partial)) return "crew tick: run changed. Reconcile before retrying.";
+      original = partial;
+    }
   }
-  for (const id of passed.removed) ports.stop(id);
   const next = withLog(withLaunched(finished ? withState(text, "finished") : text, remaining), passed.logs);
   if (!changeIfUnchanged(store.value.path, original, next)) return "crew tick: run changed. Reconcile before retrying.";
 
@@ -180,6 +189,7 @@ interface ClosedOut {
 function closeOutLaunched(launched: readonly LaunchedEntry[], agents: readonly Agent[], world: TickWorld, ports: TickPorts, at: string, report: Report): ClosedOut {
   const { claims } = world;
   const passed: ClosedOut = { removed: new Set(), logs: [], relaunches: [] };
+  const moments = new Map<string, string>();
   for (const entry of launched) {
     const title = parseLaunchTitle(entry.title);
     if (!title) continue;
@@ -190,7 +200,7 @@ function closeOutLaunched(launched: readonly LaunchedEntry[], agents: readonly A
     if (!checked) continue;
     const outcome = afterCloseOut(entry, title, checked, agent === undefined, at);
     const moment = finalPrMoment(title, checked, world.layouts.get(title.spec));
-    if (moment) report.forYou.push(moment);
+    if (moment && outcome.remove) moments.set(title.spec, moment);
     if (outcome.remove) {
       passed.removed.add(entry.id);
       report.done.push(outcome.lines[0] ?? `Closed out ${entry.title}`);
@@ -198,6 +208,14 @@ function closeOutLaunched(launched: readonly LaunchedEntry[], agents: readonly A
     } else report.forYou.push(...outcome.lines);
     if (outcome.log) passed.logs.push(outcome.log);
     if (outcome.relaunch) passed.relaunches.push(outcome.relaunch);
+  }
+  for (const [spec, moment] of moments) {
+    const outstanding = launched.some(entry => {
+      const title = parseLaunchTitle(entry.title);
+      return title?.spec === spec && title.sub === "execute" && !passed.removed.has(entry.id)
+        && world.layouts.get(spec)?.finalPr?.phases.some(p => p.id === title.phase);
+    });
+    if (!outstanding) report.forYou.push(moment);
   }
   return passed;
 }

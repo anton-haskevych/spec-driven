@@ -40,7 +40,7 @@ export function prepare(setup: Setup, recordKernel = false) {
   const initialize = () => ({ codexHome: join(home, ".codex") });
   socket.hooks.native = method => method === "initialize" ? initialize() : undefined;
   function launch(id: string, path: string, request: string, skill: string, ...tail: string[]) {
-    const args = [join(assets.root, "skills/spec/tools/codex.ts"), "--revision", assets.revision, "--skill", skill, "--request", request];
+    const args = [join(assets.root, "skills/spec/tools/codex.ts"), "--trial-crew", "--revision", assets.revision, "--skill", skill, "--request", request];
     const preload = recordKernel ? ["--preload", join(import.meta.dir, "fixtures/codex-lifecycle/worker-kernel.ts")] : [];
     const child = Bun.spawn([process.execPath, ...preload, ...args, ...(tail.length ? ["--", ...tail] : [])], {
       cwd: path, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 600000,

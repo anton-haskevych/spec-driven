@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { gitAt, gitCommonDir } from "../../core/git";
@@ -10,6 +10,8 @@ import { parseRunFile } from "../../crew/run-state";
 import type { WorkerHandle } from "../../crew/worker-ownership";
 import { launchRequest } from "../../launch/request";
 import { SPEC_NAME } from "../../launch/title";
+import { ghClient } from "../../pr/gh";
+import { parsePrNumber } from "../../pr/resolve";
 import { run } from "../../spec";
 import { loadWorkspaces } from "../../workspaces/list";
 import { crewId, withCrewHost } from "../crew-host";
@@ -57,15 +59,24 @@ export function crewRequest(argv: readonly string[], root: string) {
         || args.some(a => a.startsWith("--spec=")))) throw Error(invalid);
     if (action === "launch" && spec && phase !== spec) throw Error(invalid);
   }
-  if (command === "claim" && action !== "list" && (controller || name !== spec
-    || !phase || (mode === "execute" ? target !== phase : phase !== "pr-" + target) || args.includes("--take-over"))) throw Error(invalid);
+  if (command === "claim" && action !== "list") {
+    const key = mode === "execute" ? target! : "pr-" + target;
+    if (controller || name !== spec || args.includes("--take-over")) throw Error(invalid);
+    if (action === "release" && args.length === 3) args.push(key);
+    else if (phase !== key) throw Error(invalid);
+  }
+  if (command === "record" && action !== "status" && action !== "sync") throw Error(invalid);
+  if (command === "question" && action !== "list" && (!controller || (spec && name !== spec))) throw Error(invalid);
+  if (command === "phase" && !controller && !["tick", "note", "park", "unpark"].includes(action ?? "")) throw Error(invalid);
   if (command === "phase" && spec && (name !== spec || (!controller && phase !== target))) throw Error(invalid);
   if (command === "context" && (action !== mode || name !== spec || phase !== target)) throw Error(invalid);
   if (worker.has(command) && args[1] && !args[1].startsWith("--") && args[1] !== spec) throw Error(invalid);
   if (command === "session" && action === "register" && (name !== (controller ? "overseer" : mode) || phase !== spec)) throw Error(invalid);
   if (command === "ship" && spec && action !== spec) throw Error(invalid);
-  if (command === "pr" && (mode === "execute" || (action === "merge" && (hold || controller))
-    || (action === "open" && (mode !== "babysit" || name !== spec || phase !== target)))) throw Error(invalid);
+  if (command === "pr" && (mode === "execute" || (action === "merge" && (hold || controller || args.includes("--now")))
+    || (action === "open" && (mode !== "babysit" || name !== spec || phase !== target))
+    || (controller && !["status", "log", "wait"].includes(action ?? ""))
+    || (!controller && action !== "open" && name && parsePrNumber(name) === undefined && (name !== spec || phase !== target)))) throw Error(invalid);
   return { spec, target, mode, args, hold, revision: values.revision, controller };
 }
 
@@ -81,6 +92,7 @@ export async function ordinaryCrew(argv: readonly string[], cwd: string, deps: C
   const identity = codexIdentity(request.revision, deps);
   if (!identity.ok) return identity;
   const own = identity.value;
+  if (!existsSync(join(cwd, ".git"))) throw Error("Crew requires a Git checkout root");
   const git = gitAt(cwd, deps.runner);
   const dir = gitCommonDir(git);
   const trees = loadWorkspaces(git);
@@ -116,11 +128,22 @@ export async function ordinaryCrew(argv: readonly string[], cwd: string, deps: C
         || bound.target.id !== target || !turn.ok || soleWorkerTurn(turn.value) !== handle.turn) throw Error(invalid);
     }
     await host.refresh();
+    if (!request.controller && args[0] === "pr" && args[2]) {
+      const number = parsePrNumber(args[2]);
+      if (number !== undefined) {
+        const pr = ghClient(cwd, deps.runner).prView(number);
+        if (!pr.ok || pr.value.number !== number || pr.value.headRefName !== tree.branch || pr.value.headRefOid !== tree.head)
+          throw Error("PR does not match the assigned branch and commit");
+      }
+    }
     if (request.controller && args[0] === "crew" && !["start", "overseer"].includes(args[1] ?? "")) {
       const store = runFileStore(cwd, deps.runner, spec);
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
-      if (args[1] === "roster") return host.agents().ok ? { ok: true as const, value: JSON.stringify(host.agents()) } : { ok: false as const, reason: "Roster unavailable" };
+      if (args[1] === "roster") {
+        const jobs = host.agents();
+        return jobs.ok ? { ok: true as const, value: JSON.stringify(jobs.value) } : jobs;
+      }
     }
     const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => run(args, cwd)));
     return { ok: true as const, value };

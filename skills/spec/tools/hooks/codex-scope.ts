@@ -11,10 +11,10 @@ import { sessionPlanMemory } from "../plan/plan-version";
 import { readLocalPlans } from "../plan/read-plans";
 import type { CandidateAssets } from "../runtime/codex/candidate";
 import { sameSource, sessionKey } from "../runtime/identity";
-import type { CodexSource, RuntimeSession } from "../runtime/sessions";
+import { LOCAL_CODEX, type RuntimeSession } from "../runtime/sessions";
 import { pilotAllows, type LocalPilot } from "../runtime/workflow-capabilities";
 
-export const LOCAL_CODEX: CodexSource = { runtime: "codex", key: "configured-local-daemon" };
+export { LOCAL_CODEX };
 export const EXPLICIT_CHECKS = "Run explicit lesson recall and doctor. Scope registration does not prove hook trust or delivery.";
 const SCOPE = "scope.json";
 
