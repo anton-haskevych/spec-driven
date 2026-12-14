@@ -1,0 +1,90 @@
+import { expect } from "bun:test";
+import { gitAt } from "../core/git";
+import type { Runner } from "../core/run";
+import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
+import { PLAN_INTENTS } from "../plan/plan-intents";
+import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
+import { gitRecordPort } from "../record/ref";
+import { writeRecord } from "../record/write";
+import { sessionDocPath } from "../sessions/session-doc";
+import { fieldPreview } from "./active-field-remote";
+import type { activeJoinChecks } from "./active-plan-join";
+import { observe, type ReaderHost } from "./codex-board-read";
+import type { TestRepo } from "./git-repo";
+import { SPEC } from "./join-fixtures";
+
+type Host = Omit<Parameters<typeof activeJoinChecks>[1], "mode"> & ReaderHost & { cwd: string };
+
+export async function activeBoardDrift(repo: TestRepo, runner: Runner, host: Host) {
+  const { turns, own, invoke } = host;
+  const peer = repo.clone("reader");
+  const remote = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+  const tip = () => remote("rev-parse", RECORD_REF);
+  const session = sessionDocPath(own);
+  const spec = specDocPath(SPEC);
+  const base = repo.git("rev-parse", "HEAD");
+  turns.user("join " + SPEC);
+  const draft = await invoke("question");
+  if (!draft.ok || typeof draft.value !== "string") throw Error(draft.ok ? "missing join question" : draft.reason);
+  turns.final(draft.value);
+  const result = await invoke("approve", turns.user("Yes, join this spec"));
+  if (!result.ok) throw Error(result.reason);
+  const joined = tip();
+  const banner = remote("rev-parse", "main");
+  expect(result).toMatchObject({ value: { kind: "joined", sha: joined, main: banner }, attemptedBy: { ref: own } });
+  expect(remote("rev-parse", banner + "^")).toBe(base);
+  expect(repo.git("rev-parse", "HEAD")).toBe(base);
+  expect(JSON.parse(remote("show", joined + ":" + session))).toMatchObject({ ref: own, spec: SPEC, planVersion: 1 });
+  turns.final("The spec is on the board.");
+
+  const preview = fieldPreview(host, turns);
+  const change = await preview({ action: "field", intent: { spec: SPEC, key: "focus", focus: "add", value: "must" } });
+  expect(change.question).toContain(joined);
+  const changed = await change.confirm();
+  if (!changed.ok) throw Error(changed.reason);
+  const marked = tip();
+  expect(changed).toMatchObject({ value: { kind: "landed", sha: marked }, attemptedBy: { ref: own } });
+  expect(changed).not.toHaveProperty("ended");
+  expect(remote("rev-parse", marked + "^")).toBe(joined);
+  expect(remote("rev-parse", marked + ":" + spec)).not.toBe(remote("rev-parse", joined + ":" + spec));
+  expect(JSON.parse(remote("show", marked + ":" + session))).toMatchObject({ ref: own, spec: SPEC, planVersion: 1 });
+  const board = JSON.parse(await observe(peer, host, ["list", "focus", "--json"]));
+  expect(board.board.lanes.focus).toContainEqual(expect.objectContaining({ spec: SPEC, band: "must" }));
+  expect(peer.git("rev-parse", RECORD_TRACKING_REF)).toBe(marked);
+  expect(await observe(peer, host, ["context", SPEC, "2"])).toContain("Board: live · plan v1");
+  expect(tip()).toBe(marked);
+  turns.final("Focus is now must.");
+
+  const request = { action: "field", intent: { spec: SPEC, key: "ship", value: "auto" } } as const;
+  const stale = await preview(request);
+  expect(stale.question).toContain(marked);
+  const port = gitRecordPort(gitAt(peer.dir, runner));
+  if (!port) throw Error("missing peer origin");
+  const edit = PLAN_INTENTS.task.plan({ spec: SPEC, phase: "2", action: "edit", task: "2.2", text: "New requirement" });
+  const advanced = await writeRecord(port, edit, { validate: validateRecordDoc });
+  if (advanced.kind !== "landed") throw Error(advanced.kind);
+  const newer = advanced.tip;
+  expect(remote("rev-parse", newer + "^")).toBe(marked);
+  expect((await stale.confirm()).ok).toBeFalse();
+  expect(tip()).toBe(newer);
+  expect(JSON.parse(remote("show", newer + ":" + spec))).not.toHaveProperty("ship");
+  const context = await observe(peer, host, ["context", SPEC, "2"]);
+  expect(context).toContain("Board: live · plan v2");
+  expect(context).toContain("New requirement");
+  turns.final("The previous preview is stale.");
+  const fresh = await preview(request);
+  expect(fresh.question).toContain(newer);
+  expect(fresh.question).not.toBe(stale.question);
+  const confirmed = await fresh.confirm();
+  if (!confirmed.ok) throw Error(confirmed.reason);
+  const final = tip();
+  expect(remote("rev-parse", final + "^")).toBe(newer);
+  expect(JSON.parse(remote("show", final + ":" + spec))).toMatchObject({ planVersion: 2, focus: "must", ship: "auto" });
+  expect(JSON.parse(remote("show", final + ":" + session))).toMatchObject({ ref: own, planVersion: 2 });
+  expect(remote("show", final + ":" + phaseDocPath(SPEC, "2"))).toContain("New requirement");
+  expect(remote("rev-parse", "main")).toBe(banner);
+  for (const copy of [repo, peer]) {
+    expect(copy.git("rev-parse", "HEAD")).toBe(base);
+    expect(copy.git("status", "--porcelain")).toBe("");
+  }
+}

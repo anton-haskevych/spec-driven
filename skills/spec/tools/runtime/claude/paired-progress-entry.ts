@@ -50,7 +50,7 @@ export function validClaudeDecision<S extends ClaudeStepScope>(scope: S, decisio
   const { caller, confirmation, selectionId, generation, receipt, orientation } = scope;
   const prior = pickup.scope;
   const resumed = claudeResumeTarget(prior.request);
-  if (prior.action !== "confirm" || !validClaudePickup(prior, pickup) || prior.generation !== generation
+  if (prior.action !== "confirm" || prior.firstStart?.step === "sync" || !validClaudePickup(prior, pickup) || prior.generation !== generation
     || !prior.receipt.selectionId || prior.receipt.selectionId === caller.selectionId || !/^[a-f0-9]{64}$/.test(prior.packDigest)
     || resumed?.spec !== confirmation.spec || resumed.phase !== confirmation.phase
     || !isDeepStrictEqual(prior.confirmation, confirmation)
@@ -88,7 +88,7 @@ async function initCatalog(caller: ClaudeEntryReceipt, read: InstalledSelection[
 export async function bindClaudeStep<S extends ClaudeStepScope>(
   input: ClaudeStepInput, mode: "update" | "handoff", authority: ClaudeAuthority<S> | ActiveClaudeAuthority<S>,
   validate: (scope: S, decision: ClaudeDecision<S>) => boolean, deps?: ClaudePairedDeps,
-  source: "init" | "active" = "init",
+  source: "init" | "active" = "init", retry: boolean | "joined" = false,
 ) {
   const { cwd, request, generation, receipt } = input;
   const { mode: requested, name: spec, hint } = parseContextRequest([request], () => true);
@@ -118,13 +118,17 @@ export async function bindClaudeStep<S extends ClaudeStepScope>(
   const head = tip.value;
   const live = { spec, phase, branch: branch.value, defaultBranch: base, docs: loadSettings(cwd).docs, head };
   const file = entryFile(git, own, live);
-  if (!file.ok || readEntry(file.value + ".handoff") !== undefined) return;
+  if (!file.ok || (retry && (source !== "active" || mode !== "handoff"))) return;
+  const attempt = readEntry(file.value + ".handoff");
+  if ((attempt !== undefined) !== !!retry) return;
   const orientation = readEntry(file.value + ".claude");
   const saved = parseJson(readEntry(file.value) ?? "");
   if (!orientation || !/^[a-f0-9]{64}$/.test(orientation) || !isRecord(saved) || !isRecord(saved.target)
     || typeof saved.target.head !== "string" || !fullCommit(saved.target.head) || !isRecord(saved.resume)) return;
-  const target = { ...live, head: saved.target.head };
+  if (saved.target.fresh && (source !== "active" || mode !== "handoff" || live.docs !== "main" || saved.resume.plan !== "files")) return;
+  const target = { ...live, head: saved.target.head, ...(saved.target.fresh === true && { fresh: true as const }) };
   const joined = saved.resume.plan === "joined";
+  if (retry && joined !== (retry === "joined")) return;
   if (joined && receipt.registration.kind !== "registered") return;
   const plan = joined && receipt.registration.kind === "registered"
     ? { kind: "joined", recordHead: receipt.registration.sha } as const : { kind: "files" } as const;
@@ -139,6 +143,7 @@ export async function bindClaudeStep<S extends ClaudeStepScope>(
   const before = readEntry(marker);
   const commonScope = { caller, selectionId, request, generation, receipt, confirmation: op.confirmation, orientation, head };
   const unchanged = () => proof.current() && readEntry(marker) === before && readEntry(file.value + ".claude") === orientation
+    && (!retry || readEntry(file.value + ".handoff") === attempt)
     && isDeepStrictEqual(origin, claimOriginKey(git)) && isDeepStrictEqual(tip, git.out(["rev-parse", "HEAD"]));
   let approved: ClaudeDecision<S> | undefined;
   const read = authority.authorize.bind(authority);

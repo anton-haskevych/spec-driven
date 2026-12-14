@@ -1,3 +1,4 @@
+import { crewHost, crewId } from "../runtime/crew-host";
 import type { Env } from "../core/env";
 import type { ClaudeSource, SessionRef } from "../runtime/sessions";
 
@@ -9,5 +10,7 @@ export function legacyClaudeRef(id: string): SessionRef {
 }
 
 export function ownSessionId(env: Env): string | undefined {
+  const host = crewHost();
+  if (host) return env.CODEX_THREAD_ID === host.own.id && !env.CLAUDE_CODE_SESSION_ID ? crewId(host.own) : undefined;
   return env.CLAUDE_CODE_SESSION_ID || undefined;
 }

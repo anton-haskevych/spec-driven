@@ -18,7 +18,7 @@ export async function crewLaunch(projectDir: string, args: readonly string[], de
   if (!run.ok) return `crew launch: ${run.reason}`;
   const store = runFileStore(projectDir, deps.runner, run.value ? request.value.spec : undefined);
   if (!store.ok) return `crew launch: ${store.reason}`;
-  const placeIt = place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())));
+  const placeIt = place ?? deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())));
   return (await launchCrewSession(request.value, store.value, deps, placeIt)).text;
 }
 

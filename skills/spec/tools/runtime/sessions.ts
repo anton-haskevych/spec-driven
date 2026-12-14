@@ -10,6 +10,8 @@ export interface SourceRef {
 export type ClaudeSource = SourceRef & { runtime: "claude" };
 export type CodexSource = SourceRef & { runtime: "codex" };
 
+export const LOCAL_CODEX: CodexSource = { runtime: "codex", key: "configured-local-daemon" };
+
 export interface SessionRef {
   source: SourceRef;
   id: string;

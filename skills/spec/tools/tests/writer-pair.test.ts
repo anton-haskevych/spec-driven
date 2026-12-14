@@ -3,11 +3,13 @@ import { readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { inspectCandidate } from "../runtime/codex/candidate";
+import { writerHostReader, type WriterHostDeps } from "../runtime/codex/writer-host";
 import type { discoverWriterPair, WriterPairPort, WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import type { RuntimeId, SessionSnapshot } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { runtimeSession } from "./runtime-claim-factories";
+import { asyncStubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
@@ -205,4 +207,37 @@ test("read errors, lost identity, and an unresponsive reader refuse without retr
   expect((await f.run(AbortSignal.timeout(20))).ok).toBeFalse();
   f.port.sessions = async () => ({ ok: false, reason: "unbound" });
   expect((await f.run()).ok).toBeFalse();
+});
+
+test("prepared reads cannot run after cancellation or be replayed after a failed catalog check", async () => {
+  const f = fixture();
+  const runner = asyncStubRunner([]);
+  const rpc: string[] = [];
+  const deps: WriterHostDeps = {
+    expectedOwn: f.own, revision, executionPath: f.codex.selection.path, claude: runner,
+    codex: { source: LOCAL_CODEX, async request(method) {
+      rpc.push(method);
+      return { ok: false, reason: "unavailable" };
+    } },
+    async readSelections(_, source) { return { ok: true, value: f[source.runtime].host }; },
+  };
+  const { prepareHost } = writerHostReader(deps);
+  for (const source of Object.values(sources)) {
+    const cancel = new AbortController();
+    const held = await prepareHost(cwd, source, cancel.signal);
+    if (!held.ok) throw Error(held.reason);
+    cancel.abort();
+    expect((await held.value.readInstallation()).ok).toBeFalse();
+  }
+  expect({ cli: runner.calls, rpc }).toEqual({ cli: [], rpc: [] });
+  for (const source of Object.values(sources)) {
+    const ready = await prepareHost(cwd, source, new AbortController().signal);
+    if (!ready.ok) throw Error(ready.reason);
+    expect((await ready.value.readInstallation()).ok).toBeFalse();
+    expect((await ready.value.readInstallation()).ok).toBeFalse();
+  }
+  expect(runner.calls).toHaveLength(1);
+  expect(rpc).toEqual(["plugin/installed"]);
+  deps.codex.source = { ...LOCAL_CODEX, key: "another-daemon" };
+  expect((await prepareHost(cwd, CLAUDE_CODE_SOURCE, new AbortController().signal)).ok).toBeFalse();
 });

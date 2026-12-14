@@ -48,7 +48,7 @@ function setup(repo: TestRepo, runner: Runner, asyncRunner: AsyncRunner) {
   };
   const workspace = { snapshot: initial, startDirs: new Map(), claudeProcesses: new Map() };
   const native: Deps["native"] = async () => ({ ok: true, value: {
-    own, holder, common, initial, initialClaudeProcesses: workspace.claudeProcesses,
+    own, holder, common, initial, initialStartDirs: workspace.startDirs, initialClaudeProcesses: workspace.claudeProcesses,
     async refreshWorkspace() { return { ok: true, value: workspace }; },
     async refreshSessions() { return { ok: true, value: initial }; },
     async read() {

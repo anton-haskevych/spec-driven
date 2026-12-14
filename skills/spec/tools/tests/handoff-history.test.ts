@@ -70,3 +70,49 @@ test.each(["missing", "multiple", "link", "symlink"])("refuses %s receipt eviden
   expect(() => handoffHistory(common)).toThrow();
   expect(existsSync(archive)).toBeFalse();
 });
+
+function twoTransfers() {
+  const common = realpathSync(tree.root);
+  const receipts: { name: string; text: string }[] = [];
+  function save(name: string, text = name) {
+    tree.write(join("spec-board", name), text);
+    receipts.push({ name, text });
+  }
+  for (const runtime of ["codex", "claude"]) {
+    const claude = runtime === "claude";
+    const entry = "entry-" + (claude ? "a" : "b").repeat(64) + ".json";
+    const request = { expected: { local: { claim: { ref: { source: { runtime } } } } } };
+    for (const suffix of ["", ".success", ".handoff", ...(claude ? [".claude", ".claude-ready", ".claude-note"] : [".installed"])])
+      save(entry + suffix);
+    save("release-" + Bun.CryptoHasher.hash("sha256", JSON.stringify(request), "hex") + ".json");
+    save("handoff-intents/" + (claude ? "c" : "d").repeat(64) + ".json", JSON.stringify({ request }));
+  }
+  chmodSync(join(common, "spec-board/handoff-intents"), 0o700);
+  const history = handoffHistory(common);
+  if (!history?.prior) throw Error("missing pair");
+  return { history, common, receipts, path: (name: string) => join(common, "spec-board", name) };
+}
+
+test("an interrupted two-transfer retirement restores both complete sets, including the earlier intent", () => {
+  const { history, common, receipts, path } = twoTransfers();
+  expect(history.prior?.claude).toBeTrue();
+  expect(history.claude).toBeFalse();
+  expect(history.retire(() => true, () => false)).toBeFalse();
+  for (const { name, text } of receipts) expect(readFileSync(path(name), "utf8")).toBe(text);
+  const archive = readFileSync(join(common, "spec-driven-handoff-history", history.key + ".json"), "utf8");
+  expect(JSON.parse(archive).receipts).toEqual(expect.arrayContaining(receipts));
+  expect(JSON.parse(archive).receipts).toHaveLength(receipts.length);
+  expect(handoffHistory(common)?.key).toBe(history.key);
+  expect(history.retire(() => true, () => true)).toBeTrue();
+  expect(receipts.filter(row => existsSync(path(row.name)))).toBeEmpty();
+});
+
+test.each([".claude-note", ".claude-ready", ".installed", ".handoff"])("missing %s blocks retirement of both sets", suffix => {
+  const { history, common, receipts, path } = twoTransfers();
+  const missing = receipts.find(row => row.name.endsWith(suffix))!;
+  unlinkSync(path(missing.name));
+  expect(() => handoffHistory(common)).toThrow();
+  expect(() => history.retire(() => true, () => true)).toThrow();
+  expect(existsSync(join(common, "spec-driven-handoff-history"))).toBeFalse();
+  for (const { name, text } of receipts) if (name !== missing.name) expect(readFileSync(path(name), "utf8")).toBe(text);
+});

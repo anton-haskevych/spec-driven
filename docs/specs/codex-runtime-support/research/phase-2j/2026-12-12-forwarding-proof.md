@@ -1,0 +1,30 @@
+# Phase 2j forwarding proof · 2026-12-12
+
+Private source verification for rank 7/36, group P. Controller session-08d95ce8. Worker session-981f2e69 on feat/writers-01a26bec. Two read-only explorers and three independent council reviewers completed. See the adjacent forwarding recon, preflight and council plan.
+
+## Ancestry and scope
+
+Merge 1942dcafbcc7108ee0e7033d5a051e344c954d16 has INT3 6276b23ec62529200ce4cfac0d5a9b8188918bf7 and incoming 3ee6e982726a72c048354739f15b4788eca40d3f as its parents. Their merge base was 5f8331b065f229b09581c75c26488b551f20a520. The nine incoming paths matched byte for byte. The four original notes and three incoming tests remain unchanged. Journal extraction 0b8cfd64b5eadb6494279798fb654a1e9b16d332 separates the oversized recovery module before changing its readers. All 203 INT3 plan paths and digests remain present. Only eight phase 2j notes added. No integration checkout, dispatch, shared progress, ledger, test registration or guard changes.
+
+## What changed
+
+Paths start in skills/spec/tools/runtime/codex unless otherwise noted.
+
+- ../writer-participation.ts exposes the same durable requirements used by the full selection join. writer-project.ts checks the bound roster and inventory before writer-specific active capture in host-restart, native-pickup, native-claim, native-claim-recovery and paired-cleanup. Unavailable and verified-absent coverage both hold the mandatory mixed pair.
+- installed-selection.ts retains preparation, checks pinned caller selection before repeat discovery and opens the configured catalog only within a delayed read. peer-selection.ts validates the saved floor through the existing peer entry proof and defers peer workspace marketplace verification until after the join. A changed root or version still fails. Standalone reader behavior remains available.
+- writer-pair.ts preserves the post-catalog inventory and two complete observations. paired-operations.ts pins completed, unfiltered observations. paired-operations-scope.ts rechecks local and advertised remote state on leased reads. cycle-readers.ts advances a locked claim only after successful validation. installed-cycle.ts retains the type of the existing injected atomic reader. Cleanup rechecks exact approval, claim recovery rechecks the lease, receipt, generation and roots, and relocation preserves both observations, mirrors and conditional replacement.
+- tests/installed-writer-fixture.ts supplies typed, recording doubles used by installed-selection.test.ts and writer-forwarding.test.ts. The drained transition fixture supplies explicit synthetic project inventory. No installed calls or production activation.
+
+## Checks
+
+- Red through installedSelection with an unresolved job recorded both receipt reads, one CLI and two RPC calls. A roster without inventory incorrectly succeeded. After repair both holds produce empty traces. An independent replacement-selection Red recorded a second catalog round. It now stops after one. Retry with valid evidence still checks both catalogs twice in both caller directions.
+- The focused gate passed 160 tests across 23 files with 1,353 assertions. Includes lost coverage, changed pins, delayed cancellation, late claims and jobs, exact cleanup approval, refused restart, recovery, retry after a failed locked take and external occupancy. TypeScript and diff checks passed.
+- Fresh disposable Git proof with a local bare origin passed using recording runners, synthetic occupancy and copied candidate assets. A pending prune blocked binding, bootstrap and refresh. Claim recovery held and retried under a real fixture lease. A missing writer prevented relocation and preserved the floor. Restoring evidence allowed the two verified relocation observations. A claimed peer without a saved floor held before marketplace. In total 18 receipt reads, 9 CLI doubles and 18 RPC doubles on authorized rounds. No external remote or live host.
+- Rechecked G 850ef0a743bcb8efa7173e70f2c81b438aa81322, the exact eleven release paths, INT1–3 reports and changed effects. No changes to guarded readiness children, absolute-path shell matcher, fast filters, lockfile or Git tripwire. Registry observation requires an injected capacity port. Continuation and capacity tests retain injected runners. The newly exercised writer catalogs use recording doubles. The Git tripwire alone cannot demonstrate this.
+- Bun 1.4.4 with cached frozen dependencies and lifecycle scripts off. Fast gates on the exact merge and journal split each passed 4,460 tests. The final unfiltered fast tier passed 4,477 tests in 529 files with 19,707 assertions. Each run passed the tripwire self-test and reported no unexpected Git calls. Logs, disposable driver, verification and checksums reside under .git/forwarding in this checkout.
+
+## Holds for the serialized owner
+
+This evidence begins with supplied native identity and coverage. managed.ts:157–174 still reads native session evidence to obtain them. active-capture.ts:253,440 verifies Codex turn installation during capture and refresh after the durable check and before every required receipt is necessarily known. No claim of zero native bootstrap calls or of installed acceptance. A session-only injected selection is insufficient. A one-use managed session port cannot be reused for two independent relocation observations. Explicit atomic callers remain responsible for the effects inside their callbacks. Do not wrap an installed reader in an opaque callable.
+
+The standalone display at paired-page.ts:69 and the separate Claude entry checks at ../claude/paired-progress-entry.ts:73–83 and ../claude/active-handoff-readers.ts:35–47 are outside the Codex mixed writer proof. No installed positive peer-entry run, full pre-PR suite, integrated acceptance or activation. Keep group P pending. Serialized owner to verify ancestry and evidence and reconcile shared tracking. Ledger candidate for that owner is that an ordinary function wrapper can erase delayed discovery even when the wrapped reader was guarded.

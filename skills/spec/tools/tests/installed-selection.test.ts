@@ -1,24 +1,22 @@
+import { cleanupWriters } from "../runtime/codex/paired-cleanup";
+import { leasedWriterHosts } from "../runtime/codex/paired-operations-scope";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { installedSelection, installedWriterHost, type InstalledSelection, type InstalledSelectionDeps } from "../runtime/codex/installed-selection";
-import type { WriterSelectionSession } from "../runtime/codex/writer-selection";
-import type { RuntimeId, SessionSnapshot } from "../runtime/sessions";
+import { installedSelection, installedWriterHost } from "../runtime/codex/installed-selection";
+import type { RuntimeId } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
-import { runtimeSession } from "./runtime-claim-factories";
-import { asyncStubRunner } from "./stub-runner";
+import { claimDocument } from "./runtime-claim-factories";
+import { installedFixture, own } from "./installed-writer-fixture";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
 let cwd: string, revision: string, version: string;
 let roots: Record<RuntimeId, string>;
 let discover: Record<RuntimeId, typeof installedSelection>;
-const marketplace = "spec-driven-marketplace";
-const id = "spec-driven@" + marketplace;
-const own = { claude: { source: CLAUDE_CODE_SOURCE, id: "namesake" }, codex: { source: LOCAL_CODEX, id: "namesake" } };
 
 beforeAll(async () => {
   tree = createTree("installed-selection-");
@@ -33,63 +31,8 @@ beforeAll(async () => {
 });
 afterAll(() => tree?.cleanup());
 
-function proof(runtime: RuntimeId, selectionId: string, pin: string): WriterSelectionSession {
-  const ref = own[runtime];
-  const assetsAtLoad = { root: roots[runtime], revision: pin, version };
-  if (runtime === "claude") {
-    const plugin = { source: id, name: "spec-driven", path: roots.claude, version };
-    const init = { type: "system", subtype: "init", session_id: ref.id, cwd, uuid: selectionId, plugins: [plugin] };
-    return { ref, cwd, active: { kind: "claude-init", uuid: selectionId },
-      receipts: [{ kind: "claude-init", ref, cwd, init, assetsAtLoad }] };
-  }
-  const turn = { id: selectionId, status: "inProgress" };
-  const skill = { type: "skill", name: "spec-handoff", path: join(roots.codex, "skills/spec-handoff/SKILL.md") };
-  const params = { threadId: ref.id, input: [skill] };
-  return { ref, cwd, active: { kind: "codex-skill", turn },
-    receipts: [{ kind: "codex-skill", ref, cwd, params, result: { turn }, assetsAtLoad }] };
-}
-
 function fixture(runtime: RuntimeId = "codex") {
-  const listing = { id, version, installPath: roots.claude, scope: "user", enabled: true };
-  const claude = asyncStubRunner([[["claude", "plugin", "list", "--json"], { stdout: JSON.stringify([listing]) }]]);
-  const skill = { pluginId: id, name: "spec-driven:spec", enabled: true, path: join(roots.codex, "skills/spec/SKILL.md") };
-  const alias = { ...skill, name: "spec-driven:spec-handoff", path: join(roots.codex, "skills/spec-handoff/SKILL.md") };
-  const plugin = { id, name: "spec-driven", enabled: true, installed: true, availability: "AVAILABLE",
-    disabledReason: null, localVersion: version };
-  const initial: SessionSnapshot = {
-    coverage: Object.values(own).map(({ source }) => ({ source, state: "complete" })),
-    sessions: Object.values(own).map(ref => runtimeSession(ref, { cwd, status: "busy" })),
-  };
-  const selectionIds = { claude: "init-event", codex: "active-turn" };
-  const pins = { claude: revision, codex: revision };
-  const reads: RuntimeId[] = [];
-  const requests: string[] = [];
-  const refresh = { run() {} };
-  const input: InstalledSelection = {
-    cwd, expectedOwn: own[runtime], revision, executionPath: runtime === "codex" ? alias.path : roots.claude,
-    async read(dir, source) {
-      reads.push(source.runtime);
-      const sessions = [proof(source.runtime, selectionIds[source.runtime], pins[source.runtime])];
-      return { ok: true, value: { source, cwd: dir, state: "complete", sessions } };
-    },
-  };
-  const deps: InstalledSelectionDeps = {
-    claude, codex: { source: LOCAL_CODEX, async request(method) {
-      requests.push(method);
-      const value = method === "plugin/installed"
-        ? { marketplaces: [{ name: marketplace, plugins: [plugin] }], marketplaceLoadErrors: [] }
-        : { data: [{ cwd, errors: [], skills: [skill, alias] }] };
-      return { ok: true, value };
-    } },
-    async sessions() {
-      return { ok: true, value: { own: own[runtime], initial, async refreshSessions() {
-        refresh.run();
-        return { ok: true, value: initial };
-      } } };
-    },
-  };
-  const run = (signal?: AbortSignal) => discover[runtime](input, signal, deps);
-  return { input, deps, run, claude, alias, reads, requests, selectionIds, pins, refresh };
+  return installedFixture({ cwd, roots, version, revision }, runtime, discover[runtime]);
 }
 
 for (const runtime of ["claude", "codex"] as const) {
@@ -139,4 +82,124 @@ test("the per-operation host reader pins the caller and never accepts a differen
   input.executionPath = alias.path;
   input.read = async (dir, source) => ({ ok: true, value: { cwd: dir, source, state: "complete", sessions: [] } });
   expect((await installedWriterHost(input, deps)(cwd, LOCAL_CODEX, signal)).ok).toBeFalse();
+});
+
+test("a missing required job holds both installed forwards before receipts, then a fresh retry checks both rounds", async () => {
+  const f = fixture();
+  f.project.localJobs = [{ source: CLAUDE_CODE_SOURCE, id: "missing" }];
+  const ok = (await f.run()).ok;
+  expect({ ok, cli: f.claude.calls.length, rpc: f.requests, receipts: f.reads }).toEqual({
+    ok: false, cli: 0, rpc: [], receipts: [],
+  });
+  expect(f.inventory).toHaveLength(1);
+  f.project.localJobs = [];
+  expect((await f.run()).ok).toBeTrue();
+  expect(f.claude.calls).toHaveLength(2);
+  expect(f.requests).toEqual(["plugin/installed", "skills/list", "plugin/installed", "skills/list"]);
+  expect(f.inventory).toHaveLength(5);
+});
+
+test("an injected roster alone cannot authorize catalog discovery", async () => {
+  const f = fixture();
+  delete f.deps.readProject;
+  expect((await f.run()).ok).toBeFalse();
+  expect([f.reads, f.claude.calls, f.requests]).toEqual([[], [], []]);
+});
+
+for (const state of ["verified-absent", "unavailable"] as const) {
+  test(state + " peer holds installed refresh and retry with no new lookup", async () => {
+    const f = fixture();
+    f.refresh.run = () => {
+      f.initial.sessions = f.initial.sessions.filter(row => row.ref.source.runtime === "codex");
+      f.initial.coverage = [{ source: LOCAL_CODEX, state: "complete" }, { source: CLAUDE_CODE_SOURCE, state, reason: "held" }];
+    };
+    expect((await f.run()).ok).toBeFalse();
+    expect((await f.run()).ok).toBeFalse();
+    expect(f.claude.calls).toHaveLength(1);
+    expect(f.requests).toHaveLength(2);
+    expect(f.reads).toHaveLength(2);
+  });
+}
+
+test("the late inventory still sees claims arriving inside the first lookup", async () => {
+  const f = fixture();
+  const run = f.claude.run.bind(f.claude);
+  f.claude.run = (...args) => {
+    f.project.documents = [claimDocument({ ref: { id: "late", source: { runtime: "codex", key: "unbound" } } })];
+    return run(...args);
+  };
+  expect((await f.run()).ok).toBeFalse();
+  expect(f.inventory).toHaveLength(2);
+  expect(f.claude.calls).toHaveLength(1);
+  expect(f.requests).toHaveLength(2);
+});
+
+test("a late receipt after cancellation cannot open either configured catalog", async () => {
+  const f = fixture();
+  const cancel = new AbortController();
+  const ready = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<void>();
+  const done = Promise.withResolvers<void>();
+  const read = f.input.read;
+  f.input.read = async (...args) => {
+    const result = await read(...args);
+    if (args[1].runtime === "codex") {
+      ready.resolve();
+      await pending.promise;
+      done.resolve();
+    }
+    return result;
+  };
+  const operation = f.run(cancel.signal);
+  await ready.promise;
+  cancel.abort();
+  expect((await operation).ok).toBeFalse();
+  pending.resolve();
+  await done.promise;
+  await new Promise<void>(resolve => setImmediate(resolve));
+  expect([f.claude.calls, f.requests]).toEqual([[], []]);
+});
+
+test("cleanup approval is deferred with installation and pinned across refresh", async () => {
+  const f = fixture();
+  const head = "a".repeat(40);
+  const scope = {
+    cwd, own: own.codex, runtime: "codex", holder: f.project.holder, common: join(cwd, ".git"), revision,
+    codexRoot: roots.codex, operation: { action: "prune", generation: "one", head, path: "/tree", branch: "work",
+      base: { url: "fixture", branch: "main", head }, evidence: "merged" },
+  } as const;
+  const context = { ...scope, selectionId: f.selectionIds.codex, executionPath: f.input.executionPath };
+  let approvals = 0;
+  const approval = { ...context, claudeRoot: roots.claude };
+  const cleanup = cleanupWriters(installedWriterHost(f.input, f.deps), context, async () => {
+    approvals++;
+    return { ok: true, value: approval };
+  });
+  const refresh = () => leasedWriterHosts(cleanup.readHost, { cwd, own: own.codex, snapshot: f.initial }, () => f.project);
+  const coverage = f.initial.coverage;
+  const sessions = f.initial.sessions;
+  f.initial.sessions = sessions.filter(row => row.ref.source.runtime === "codex");
+  for (const state of ["verified-absent", "unavailable"] as const) {
+    f.initial.coverage = [{ source: LOCAL_CODEX, state: "complete" }, { source: CLAUDE_CODE_SOURCE, state, reason: "held" }];
+    expect(await refresh()).toBeUndefined();
+  }
+  f.initial.coverage = coverage;
+  f.initial.sessions = sessions;
+  f.project.localJobs = [{ source: CLAUDE_CODE_SOURCE, id: "lost" }];
+  expect(await refresh()).toBeUndefined();
+  expect([approvals, f.reads, f.requests, f.claude.calls]).toEqual([0, [], [], []]);
+  f.project.localJobs = [];
+  expect((await refresh())?.hosts).toHaveLength(2);
+  expect(await cleanup.authorize?.({ ...scope, claudeRoot: roots.claude })).toEqual({ ok: true, value: true });
+  approval.selectionId = "new";
+  expect(await refresh()).toBeUndefined();
+  expect([approvals, f.requests.length, f.claude.calls.length]).toEqual([2, 4, 2]);
+});
+
+test("a replacement selection cannot spend a second catalog round", async () => {
+  const f = fixture();
+  f.refresh.run = () => { f.selectionIds.codex = "replacement"; };
+  expect((await f.run()).ok).toBeFalse();
+  expect(f.claude.calls).toHaveLength(1);
+  expect(f.requests).toEqual(["plugin/installed", "skills/list"]);
 });

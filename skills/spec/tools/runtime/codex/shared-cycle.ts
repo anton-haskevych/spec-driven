@@ -74,7 +74,8 @@ function operationFor(input: SharedCycleRequest, runner: Runner): (EntryOperatio
   if (action !== "confirm" && action !== "sync" && input.confirmed !== undefined) return;
   if (action === "resume" || action === "execute") return { ...common, action };
   if (action === "sync") {
-    if (input.confirmed !== true || !input.syncReceipt || target.docs !== "main" || target.fresh !== undefined) return;
+    if (input.confirmed !== true || !input.syncReceipt || target.docs !== "main"
+      || (target.fresh !== undefined && (input.runtime !== "codex" || target.fresh !== true))) return;
   } else if (action === "confirm") {
     if (input.confirmed !== true || !input.orientation) return;
   } else if (action !== "file-note" || input.receipt.schema !== 1 || "ok" in input.receipt

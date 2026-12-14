@@ -118,7 +118,8 @@ const local = (path: string) => readFileSync(path, "utf8");
 const original = [local(file + ".success"), local(file + ".claude"), local(mirror), remote("rev-parse", claim)];
 const before = run("ls-remote", "origin");
 const input = { cwd, generation, receipt, request, action: "update", task, evidence: proof } as const;
-const shown = joined ? target.head + " on origin/" + target.branch + " · " + proof : proof;
+const head = run("rev-parse", "HEAD");
+const shown = joined ? head + " on origin/" + target.branch + " · " + proof : proof;
 assert(receipt.registration.kind === "registered");
 const board = receipt.registration.sha;
 const phaseDoc = phaseDocPath(target.spec, target.phase);
@@ -136,7 +137,7 @@ const update: ClaudeProgressAuthority = {
     assert.equal(scope.evidence, shown);
     assert.equal(scope.plan, target.plan);
     assert.equal(scope.complete, true);
-    assert.equal(scope.head, target.head);
+    assert.equal(scope.head, head);
     assert.deepEqual(scope.receipt, receipt);
     if (scope.plan === "joined") {
       assert.equal(scope.recordHead, board);
@@ -170,7 +171,7 @@ assert.equal(run("status", "--porcelain"), "");
 assert(!existsSync(file + ".ticks"));
 assert.deepEqual(unwrap(await attempt()), { plan: target.plan, task, evidence: shown, complete: true });
 assert.deepEqual([local(file + ".success"), local(file + ".claude"), local(mirror), remote("rev-parse", claim)], original);
-assert.equal(remote("rev-parse", target.branch), target.head);
+assert.equal(remote("rev-parse", target.branch), head);
 assert.equal(remote("rev-parse", "main"), target.main);
 assert(!existsSync(file + ".handoff"));
 assert(!existsSync(file + ".claude-note"));

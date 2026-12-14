@@ -1,10 +1,14 @@
-import { statSync } from "node:fs";
+import { orientationBinding } from "./file-bindings";
 import { isDeepStrictEqual } from "node:util";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import type { OwnershipDeps } from "../../commands/managed-ownership";
 import type { PickupConfirmation } from "../../commands/managed-pickup";
+import { laterStart } from "../../commands/managed-pickup-plan";
+import { isPhaseId } from "../../context/request";
 import { managedPack } from "../../context/managed-pack";
+import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
+import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { defaultBranch, systemRunner } from "../../core/run";
 import { LOCAL_CODEX } from "../../hooks/codex-scope";
@@ -25,12 +29,14 @@ import { enterManaged } from "../codex/managed-entry";
 import { entryFile, pendingIntent, readEntry, rememberEntry, successFile } from "../codex/managed-entry-intent";
 import { installedPair } from "../codex/ownership-entry";
 import { refreshProject } from "../codex/paired-operations-scope";
+import { syncEntry, syncEvidence } from "../codex/sync-entry";
 import { managedWriterPort, nativeScope } from "../codex/writer-project";
 import { sameSession, sessionKey } from "../identity";
 import { verifyWriter } from "../writer-contract";
 import { captureActiveClaude, type ClaudeEntryReceipt } from "./active-capture";
 import { savePeerSelection } from "../codex/peer-selection-proof";
 import { managedClaude } from "./managed";
+import type { ClaudeApprovals } from "./managed-request-authority";
 import { claudeResumeTarget, runClaudePairedContext } from "./paired-context";
 import { currentClaudeWithPeers, type ClaudePairedDeps } from "./paired-entry";
 
@@ -38,6 +44,7 @@ type Request = { cwd: string; request: string; generation: string; action: "resu
 type Scope = {
   action: Request["action"]; request: string; generation: string; receipt: ClaudeEntryReceipt;
   codex: CodexInstallation; confirmation: PickupConfirmation; packDigest: string;
+  firstStart?: { step: "sync" | "start"; prior: string };
 };
 type Evidence = { scope: Scope; turn: string } & (
   | { kind: "orientation" }
@@ -49,6 +56,7 @@ export interface ClaudePickupAuthority {
 }
 
 type Outcome = { kind: "orientation"; pack: string } | { kind: "ready"; pack: string; receipt: EntryReceipt };
+type ManagedOutcome = Outcome | { kind: "reorient"; head: string };
 const DENIED = { ok: false, reason: "verify Stage A and separate user approval for this exact Claude pickup" } as const;
 const CHANGED = { ok: false, reason: "Claude pickup changed, repeat orientation before confirming" } as const;
 const INTERRUPTED = { ok: false, reason: "preserve work and reconcile the attempted claim and registration before editing" } as const;
@@ -59,6 +67,10 @@ function turnId(id: string, scope: Scope) {
 }
 
 export function validClaudePickup(scope: Scope, evidence: Evidence): boolean {
+  const { firstStart, confirmation } = scope;
+  if (!!firstStart !== !!confirmation.fresh || (firstStart && (confirmation.docs !== "main" || confirmation.plan !== "files"
+    || !isPhaseId(firstStart.prior) || firstStart.prior === confirmation.phase
+    || (firstStart.step !== "sync" && firstStart.step !== "start")))) return false;
   const { turn } = evidence;
   if (!turnId(turn, scope)) return false;
   if (scope.action === "resume") return isDeepStrictEqual(evidence, { scope, turn, kind: "orientation" });
@@ -79,16 +91,6 @@ async function decision(read: ClaudePickupAuthority["read"], scope: Scope) {
 
 function digest(text: string) {
   return Bun.CryptoHasher.hash("sha256", text, "hex");
-}
-
-function orientationBinding(evidence: Evidence, intent: string) {
-  const { scope: { action, receipt: { selectionId, ...caller }, ...scope } } = evidence;
-  const turn = evidence.kind === "orientation" ? evidence.turn : evidence.completed;
-  const checkout = [caller.cwd, caller.common, caller.gitDir].map(path => {
-    const { dev, ino } = statSync(path, { bigint: true });
-    return String(dev) + ":" + ino;
-  });
-  return digest(JSON.stringify([turn, caller, checkout, scope, intent]));
 }
 
 async function bindPickup({ action, cwd, request, generation }: Request, read: ClaudePickupAuthority["read"], deps?: ClaudePairedDeps) {
@@ -172,21 +174,48 @@ async function bindPickup({ action, cwd, request, generation }: Request, read: C
     },
   };
 
-  const authorize = async (confirmation: PickupConfirmation, pack: string) => {
-    approved = await decision(read, { action, request, generation, receipt, codex: first.value, confirmation, packDigest: digest(pack) });
+  const authorize = async (confirmation: PickupConfirmation, pack: string, firstStart?: Scope["firstStart"]) => {
+    approved = await decision(read, { action, request, generation, receipt, codex: first.value, confirmation, packDigest: digest(pack),
+      ...(firstStart && { firstStart }) });
     if (!approved || (approved.kind === "confirmed-resume" && (!prior || orientationBinding(approved, prior) !== before))) return;
-    const context = await runClaudePairedContext({ cwd, request, generation }, deps);
-    if (!context.ok || context.value !== pack || readEntry(file.value) !== prior || readEntry(marker) !== before) return;
+    if (firstStart) {
+      const next = await managedPack(cwd, { ...target, fresh: true, mode: "resume" }, claims);
+      if (!next.ok || next.value.kind !== "orientation" || next.value.pack !== pack || next.value.after?.phase !== firstStart.prior
+        || !!next.value.syncRequired !== (firstStart.step === "sync")) return;
+    } else {
+      const context = await runClaudePairedContext({ cwd, request, generation }, deps);
+      if (!context.ok || context.value !== pack) return;
+    }
+    if (readEntry(file.value) !== prior || readEntry(marker) !== before) return;
     return approved;
   };
 
   return { ok: true, value: {
-    target, receipt, claims, writer, current, authorize, marker, before, file: file.value,
+    target, receipt, claims, writer, current, authorize, marker, before, file: file.value, prior, git,
   } } as const;
 }
 
 export async function runClaudePairedConfirm(input: Request, authority: ClaudePickupAuthority,
   deps?: ClaudePairedDeps): Promise<Result<Outcome>> {
+  const result = await runPickup(input, authority, false, deps);
+  if (!result.ok) return result;
+  return result.value.kind === "reorient" ? CHANGED : { ok: true, value: result.value };
+}
+
+export async function runManagedClaudePickup(input: Request, caller: ClaudeEntryReceipt, approvals?: ClaudeApprovals) {
+  const { managedPickup } = await import("./managed-request-authority");
+  const source = managedPickup(defaultClaudeHome({}), caller, approvals);
+  const result = await runPickup(input, source.authority, true);
+  return { source, result };
+}
+
+export function runClaudeFirstStart(input: Request, step: "sync" | "start", authority: ClaudePickupAuthority, deps: ClaudePairedDeps) {
+  if (!deps?.managed || !deps.capture || !deps.codex || (step !== "sync" && step !== "start")) return Promise.resolve(DENIED);
+  return runPickup(input, authority, step, deps);
+}
+
+async function runPickup(input: Request, authority: ClaudePickupAuthority, allowStart: boolean | "sync" | "start",
+  deps?: ClaudePairedDeps): Promise<Result<ManagedOutcome>> {
   let attempted = false;
   try {
     const { action, cwd, request, generation } = structuredClone(input);
@@ -194,17 +223,25 @@ export async function runClaudePairedConfirm(input: Request, authority: ClaudePi
       || !isDeepStrictEqual(input, { action, cwd, request, generation }) || typeof authority?.read !== "function") return DENIED;
     const bound = await bindPickup({ action, cwd, request, generation }, authority.read.bind(authority), deps);
     if (!bound.ok) return bound;
-    const { target, receipt, claims, writer, current, authorize, marker, before, file } = bound.value;
+    const { target: live, receipt, claims, writer, current, authorize, marker, before, file, prior, git } = bound.value;
     const { runner } = claims;
     const { ref } = receipt;
+    const start = allowStart && await laterStart(cwd, live, git, { own: ref, user: claims.holder.user }, claims.read);
+    const target = start ? start.target : live;
     let view: ReturnType<typeof recordViewOf>;
     const stage = await managedPack(cwd, { ...target, mode: "resume" }, claims, (_, __, inputs) => {
       view = recordViewOf(inputs.plans.record);
     });
     if (!stage.ok) return stage;
-    if (stage.value.kind !== "orientation" || !stage.value.confirmation) return CHANGED;
-    const { confirmation, pack } = stage.value;
-    const approved = await authorize(confirmation, pack);
+    if (stage.value.kind !== "orientation" || !!start !== !!stage.value.after) return CHANGED;
+    const { pack } = stage.value;
+    const sync = start && stage.value.syncRequired ? syncEvidence(stage.value) : undefined;
+    if (typeof allowStart === "string" && (!start || allowStart !== (sync ? "sync" : "start"))) return CHANGED;
+    const { attempt: unused, ...pin } = sync?.syncPin ?? {};
+    const confirmation = sync ? { ...target, main: sync.syncPin.main, recordHead: sync.syncPin.recordHead,
+      plan: sync.syncPin.plan, cwd, originKey: sync.syncPin.originKey, own: ref, holder: claims.holder } : stage.value.confirmation;
+    if (!confirmation || (sync && !isDeepStrictEqual(confirmation, pin))) return CHANGED;
+    const approved = await authorize(confirmation, pack, start ? { step: sync ? "sync" : "start", prior: start.prior } : undefined);
     if (!approved) return DENIED;
     const op = { shared: true, generation, target } as const;
     if (approved.kind === "orientation") {
@@ -217,6 +254,16 @@ export async function runClaudePairedConfirm(input: Request, authority: ClaudePi
           || readEntry(successFile(file)) !== undefined || !verify().ok || !changeIfUnchanged(marker, before, text)) return CHANGED;
         return { ok: true, value: { kind: "orientation", pack } };
       });
+    }
+    if (sync) {
+      const saved = parseJson(prior ?? "");
+      if (!isRecord(saved) || !isRecord(saved.syncPin) || typeof saved.syncPin.attempt !== "string"
+        || !isDeepStrictEqual(saved.syncPin, { ...confirmation, attempt: saved.syncPin.attempt })) return CHANGED;
+      attempted = true;
+      const synced = await syncEntry(cwd, { ...op, action: "resume" }, { ok: true,
+        value: { ...sync, syncPin: { ...sync.syncPin, attempt: saved.syncPin.attempt } } }, claims);
+      if (!synced.ok || synced.partialClaim || !(await current()).ok) return INTERRUPTED;
+      return { ok: true, value: { kind: "reorient", head: synced.value.target.head } };
     }
     const managed = deps?.managed ?? { runner, claudeHome: defaultClaudeHome({}), startDirs: procStartDirs(), env: process.env };
     attempted = true;

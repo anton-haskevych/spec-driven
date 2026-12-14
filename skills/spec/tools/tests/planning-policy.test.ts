@@ -4,6 +4,7 @@ import { run } from "../spec";
 import { createTree } from "./tree";
 import { contextPack } from "../commands/context";
 import { contextDeps } from "./context-fixture";
+import { dir, research, stub } from "./planning-fixture";
 import { pilotAllows, pilotCommandRefusal, type LocalPilot } from "../runtime/workflow-capabilities";
 
 const slug = "cart-totals";
@@ -84,4 +85,25 @@ test("a planning slug is one local path component", () => {
   for (const spec of ["", "..", ".", "nested/deeper", "_backlog", "alpha beta", "-flag", "alpha\\other"]) {
     expect(pilotCommandRefusal(["context", "prep", spec], { kind: "local-pilot", mode: "prep", spec })).toContain("slug");
   }
+});
+
+test("resumed prep keeps the approval stop and directs the next wave using nonempty findings", async () => {
+  const tree = createTree();
+  try {
+    const deps = contextDeps({ workflow: { kind: "local-pilot", mode: "prep", spec: slug } });
+    const resume = () => contextPack(tree.root, { mode: "prep", name: slug }, deps);
+    stub(tree);
+    tree.write(dir + "/research/wave-0.md", "---\nlens: inherited\nwave: 0\n---\nEarlier findings\n");
+    expect(await resume()).toContain("continue implementation recon");
+    research(tree);
+    tree.write(dir + "/research/2026-12-11-craft-cart.md", "---\nlens: craft\n---\n");
+    const partial = await resume();
+    expect(partial).toContain("stop for user confirmation");
+    expect(partial).toContain("continue with the craft wave");
+    research(tree);
+    const complete = await resume();
+    expect(complete).toContain("stop for user confirmation");
+    expect(complete).toContain("lock check for both lenses");
+    expect(complete).toContain("offer create in this same session");
+  } finally { tree.cleanup(); }
 });

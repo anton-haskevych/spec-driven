@@ -10,6 +10,7 @@ import { claimPath } from "./claims-managed-fixture";
 import type { TestRepo } from "./git-repo";
 import type { fixture, ports } from "./managed-entry";
 import { claimant } from "./runtime-claim-factories";
+import { conflictChecks } from "./sync-conflict";
 
 const timeout = 60_000;
 const ref = claimRef("alpha", "1");
@@ -31,7 +32,13 @@ function published(repo: TestRepo, setup: typeof fixture) {
   return { operation, main };
 }
 
-export function syncEntryChecks(
+export function syncEntryChecks(...fixtures: Parameters<typeof temporarySyncChecks>) {
+  const [create, base, asyncRunner, setup, bind] = fixtures;
+  conflictChecks({ create, base, asyncRunner, setup, bind });
+  temporarySyncChecks(...fixtures);
+}
+
+function temporarySyncChecks(
   create: (prefix: string) => TestRepo, base: Runner, asyncRunner: AsyncRunner, setup: typeof fixture, bind: typeof ports,
 ) {
   describe.each(["normal", "stale", "claim", "sync", "release", "drift"] as const)("sync-only entry %s", (event) => {

@@ -9,7 +9,7 @@ const task = "#2";
 const evidence = "2026-12-12 tests/checkout.ts";
 const note = "Keep  both discounts.\n\n## Tests\n\nPassed.\n";
 
-test("the four explicit requests and their distinct reply turns preserve each field", () => {
+test("explicit requests preserve each field and only resume and handoff accept replies", () => {
   expect(parseManagedRequest(["execute", ...phase])).toEqual({ ...target, action: "execute" });
   expect(parseManagedRequest(["handoff", ...phase, "--save-note", note])).toEqual({ ...target, action: "note", note });
   for (const prefix of [[], ["reply"]]) {
@@ -18,9 +18,9 @@ test("the four explicit requests and their distinct reply turns preserve each fi
     expect(parseManagedRequest([...prefix, "handoff", ...phase])).toEqual({ ...target, action: action("handoff") });
     expect(parseManagedRequest([...prefix, "handoff", ...phase, "--note", note])).toEqual({ ...target, action: action("handoff"), note });
     expect(parseManagedRequest([...prefix, "update", ...phase, "--task", task, "--evidence", evidence]))
-      .toEqual({ ...target, action: action("update"), task, evidence });
+      .toEqual(prefix.length ? undefined : { ...target, action: "update", task, evidence });
     expect(parseManagedRequest([...prefix, "update", ...phase, "--task", "2b.4"]))
-      .toEqual({ ...target, action: action("update"), task: "2b.4" });
+      .toEqual(prefix.length ? undefined : { ...target, action: "update", task: "2b.4" });
   }
 });
 
@@ -60,11 +60,14 @@ test("Stage A and the final approval question are separate verbatim messages", (
   expect(managedDelivery({ ok: true, value: { kind: "orientation", pack, question } })).toEqual({
     ok: true, value: { kind: "orientation", commentary: pack, finalAnswer: question },
   });
-  for (const kind of ["update", "publication"] as const) {
+  for (const kind of ["note-question", "publication"] as const) {
     expect(managedDelivery({ ok: true, value: { kind, plan: "joined", question } })).toEqual({
       ok: true, value: { kind, plan: "joined", finalAnswer: question },
     });
   }
+  expect(managedDelivery({ ok: true, value: { kind: "release-only", plan: "files", question } })).toEqual({
+    ok: true, value: { kind: "release-only", plan: "files", finalAnswer: question },
+  });
 });
 
 test("reorientation, held work, local edits, closure and uncertainty retain their exact native status", () => {
@@ -79,4 +82,20 @@ test("reorientation, held work, local edits, closure and uncertainty retain thei
     const failure = { ok: false, status, reason: "Keep the claim." } as const;
     expect(managedDelivery(failure)).toEqual(failure);
   }
+});
+
+test("resolution drafts stay private, exact and separate from publication or note requests", async () => {
+  const draft = ["handoff", ...phase, "--resolution", "both\n"];
+  for (const prefix of [[], ["reply"]]) {
+    const args = [...prefix, ...draft];
+    expect(parseManagedRequest(args)).toEqual({
+      ...target, action: prefix.length ? "confirm-handoff" : "handoff", resolution: "both\n",
+    });
+    expect(await runManagedRequest(args)).toMatchObject({ ok: false, status: "blocked" });
+  }
+  for (const args of [
+    [...draft, "--note", "separate"], [...draft, "--save-note", "separate"], [...draft, "--resolution", "different"],
+    ["execute", ...phase, "--resolution", "both"], ["handoff", ...phase, "--resolution", "x".repeat(65537)],
+    [...draft, "--approved"], [...draft, "--answer", "Yes, resolve locally"],
+  ]) expect(parseManagedRequest(args)).toBeUndefined();
 });

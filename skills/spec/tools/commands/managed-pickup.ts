@@ -171,7 +171,7 @@ function inspect(context: Context, request: PickupRequest, inputs: RuntimeBoardI
   const { mode, confirmation, ...target } = request;
   const main = inputs.base.sha;
   if (inputs.currentPath !== cwd || !validClaimSha(main)) return { ok: false, reason: "invalid checkout or default tip" };
-  const read = pickupPlan(inputs, request, { own, user: holder.user });
+  const read = pickupPlan(inputs, request, { own, user: holder.user }, mode === "resume" ? git : undefined);
   if (!read.ok) return read;
   const { phase, state, kind: plan } = read.value;
   const tip = recordViewOf(inputs.plans.record)?.tip;
@@ -184,7 +184,8 @@ function inspect(context: Context, request: PickupRequest, inputs: RuntimeBoardI
     return { ok: false, reason: "phase, plan or note is not committed in this checkout" };
   const sync = docsSync(git, pin, dir);
   if (!sync.ok) return sync;
-  const details = read.value.fresh ? { fresh: true, title: phase.name } as const : { note: read.value.note, title: phase.name };
+  const details = read.value.fresh ? { fresh: true, title: phase.name, ...(read.value.after && { after: read.value.after }) } as const
+    : { note: read.value.note, title: phase.name };
   let pickup: Pickup;
   if (mode === "resume" && confirmation === undefined) {
     pickup = sync.value ? { ...details, kind: "orientation", syncRequired: sync.value, syncPin: { ...pin, attempt: crypto.randomUUID() } }
@@ -201,6 +202,17 @@ function inspect(context: Context, request: PickupRequest, inputs: RuntimeBoardI
   const fresh = current(git, pin, inputs);
   if (notes && !notesAbsent(notes)) return { ok: false, reason: "phase notes changed during pickup" };
   return fresh.ok ? { ok: true, value: pickup } : fresh;
+}
+
+// A preview cannot issue a ready entry. The leased path checks the pin again before execution.
+export function previewPickup(context: Context, target: PickupTarget, inputs: RuntimeBoardInputs) {
+  const request = { ...target, mode: "resume", confirmation: undefined } as const;
+  const { git, cwd, holder } = context;
+  if (!validRequest(request, git) || !validHolder(holder) || !cleanCheckout(git, cwd, target)) return;
+  let state: SpecState | undefined;
+  const result = inspect(context, request, inputs, (_, selected) => { state = selected.state; });
+  if (state && result.ok && result.value.kind === "orientation" && result.value.confirmation)
+    return { preview: result.value, state };
 }
 
 export async function managedPickup(

@@ -90,7 +90,7 @@ export function fileProgress(git: Git, cwd: string, target: PickupTarget, marker
     for (const item of saved.ticks) {
       if (!isRecord(item) || expected.complete || !text(item.selector) || !text(item.item) || !text(item.evidence)
         || !text(item.turn) || !text(item.approval) || !/^[a-f0-9]{64}$/.test(item.approval)
-        || steps.some(t => t.turn === item.turn)) return;
+        || steps.some(t => t.turn === item.turn && t.selector === item.selector)) return;
       const tick = { selector: item.selector, item: item.item, evidence: item.evidence, turn: item.turn, approval: item.approval };
       const next = singleTick(expected.entry, expected.overview, phase.pointer, phase.code, tick);
       if (!next) return;
@@ -121,9 +121,10 @@ export function fileProgress(git: Git, cwd: string, target: PickupTarget, marker
       return { item, complete: next.complete, version: hash([before, expected, next]),
         apply(turn: string, approval: string) {
           const record = serialize([...steps, { ...edit, turn, approval }]);
-          if (!valid() || steps.some(t => t.turn === turn) || !changeIfUnchanged(proof, before, record)
+          if (!valid() || steps.some(t => t.turn === turn && t.selector === selector) || !changeIfUnchanged(proof, before, record)
             || !changeIfUnchanged(file, expected.entry, next.entry)
-            || (next.complete && !changeIfUnchanged(progress, expected.overview, next.overview))) return interrupted;
+            || (next.complete && !changeIfUnchanged(progress, expected.overview, next.overview))
+            || readEntry(proof) !== record || current(file) !== next.entry || current(progress) !== next.overview) return interrupted;
           return { ok: true, value: true } as const;
         },
       };

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { claimRef } from "../claims/remote-payload";
@@ -14,9 +14,10 @@ import { recordViewOf } from "../record/read";
 import type { CycleEntryRequest } from "../runtime/codex/cycle-entry";
 import { managedEnd } from "../runtime/codex/managed-end";
 import { enterManaged } from "../runtime/codex/managed-entry";
-import { runSharedHandoff, type SharedHandoffRequest } from "../runtime/codex/shared-handoff";
+import { runSharedHandoff, withSharedHandoffEvidence, type SharedHandoffRequest } from "../runtime/codex/shared-handoff";
 import { sessionDocPath } from "../sessions/session-doc";
 import { claimPath, target } from "./claims-managed-fixture";
+import { checkClaudePairedJoined } from "./claude-paired-joined-fixture";
 import type { TestRepo } from "./git-repo";
 import { fixture, ports } from "./managed-entry";
 import { joinedDocs, phaseDoc } from "./record-factories";
@@ -27,11 +28,12 @@ import { joinedFiles } from "./tree";
 const notePath = "docs/specs/alpha/in-flight/phase-1.md";
 const note = "Continue after the handoff.\n";
 
-export function joinedFixture(repo: TestRepo, runner: Runner, withNext = false) {
-  const phase = phaseDoc({ handoff: { note: "Previous.\n", by: "peer", at: "2026-11-11T21:00:00Z" } });
+export function joinedFixture(repo: TestRepo, runner: Runner, withNext = false, tasks?: ReturnType<typeof phaseDoc>["tasks"],
+  docsPolicy: "main" | "branch" = "main") {
+  const phase = phaseDoc({ ...(tasks && { tasks }), handoff: { note: "Previous.\n", by: "peer", at: "2026-11-11T21:00:00Z" } });
   const phases = withNext ? [phase, phaseDoc({ id: "2", needs: ["1"] })] : [phase];
   joinedFiles(repo, phases);
-  repo.write(SETTINGS_FILE, "---\ndocs: main\nboard:\n  record: on\n---\n");
+  repo.write(SETTINGS_FILE, "---\ndocs: " + docsPolicy + "\nboard:\n  record: on\n---\n");
   repo.commitAll("joined phase");
   repo.git("push", "-q", "origin", "main");
   const branch = "feat/alpha";
@@ -49,6 +51,17 @@ export function joinedFixture(repo: TestRepo, runner: Runner, withNext = false) 
 }
 
 export function sharedHandoffChecks(create: (prefix: string) => TestRepo, isolated: Runner, git: AsyncRunner) {
+  describe("shared handoff after the joined note", () => {
+    let repo: TestRepo;
+    beforeEach(() => { repo = create("post-note-"); });
+    afterEach(() => repo.cleanup());
+    test("Claude preserves the claim if a project client arrives alongside an unrelated client", async () => {
+      await checkClaudePairedJoined(repo, "inventory", isolated);
+    }, 180_000);
+    test("Claude publishes once if only an unrelated Codex thread arrives after the note", async () => {
+      await checkClaudePairedJoined(repo, "external", isolated);
+    }, 180_000);
+  });
   const asyncRunner = cannedGh(git, [[["gh"], { stdout: "[]" }]]);
   const runner = routeGh(stubRunner([[["gh", "pr", "view", "feat/alpha"], { code: 1, stderr: "no pull requests found" }]]), isolated);
   describe.each(["branch", "main", "joined", "lost", "unrelated"] as const)("shared handoff %s", (scenario) => {
@@ -125,12 +138,21 @@ export function sharedHandoffChecks(create: (prefix: string) => TestRepo, isolat
         expect((await runSharedHandoff(input, { ...deps, read: claims.read })).ok).toBeFalse();
       }
       if (scenario === "joined" && receipt.registration.kind === "registered") {
-        expect((await send({ plan: { kind: "joined", recordHead: receipt.registration.sha } })).ok).toBeFalse();
+        const stale = { kind: "joined", recordHead: receipt.registration.sha } as const;
+        const refused = await withSharedHandoffEvidence(() => send({ plan: stale }));
+        expect(refused.result.ok).toBeFalse();
+        expect(refused.refusal).toEqual({ stage: "current-scope" });
+        const unreadable = await withSharedHandoffEvidence(() => runSharedHandoff(input, {
+          ...deps, async read() { return { ok: false, reason: cwd }; },
+        }));
+        expect(unreadable.refusal).toEqual({ stage: "board-read" });
+        expect(JSON.stringify(unreadable)).not.toContain(cwd);
         expect((await send({ plan: { kind: "files" } })).ok).toBeFalse();
       }
       expect(calls).toHaveLength(0);
       expect(repo.git("ls-remote", "origin")).toBe(before);
-      const outcome = await send();
+      const { result: outcome, refusal } = await withSharedHandoffEvidence(send);
+      expect(refusal).toEqual(scenario === "lost" ? { stage: "cycle", threw: true } : undefined);
       expect(calls).toHaveLength(1);
       expect(calls[0]?.operation).toEqual({ action: "handoff", generation: start.generation,
         request: { ...target, head: input.head, defaultBranch: "main", docs: input.target.docs, note, plan, expected } });

@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
+import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { parseJson } from "../../core/json";
@@ -23,6 +23,12 @@ export type Pickup = ({ schema: 1; mode?: never; phase: string } | { schema: 2; 
   revision: string;
   idleChildren?: string[];
   successor?: string;
+  reviewRoute?: string;
+  publishedPlan?: string;
+  // Missing means no reply. Null records a contradictory reply, which must never be recovered as a timeout.
+  reviewAck?: string | null;
+  reviewMessage?: string;
+  reviewTurn?: string | null;
   orientation?: string;
 };
 
@@ -67,14 +73,30 @@ export function pendingPickup(file: string): Pickup | undefined {
     || !nonempty(p.root) || !nonempty(p.revision)
     || (p.idleChildren !== undefined && (!Array.isArray(p.idleChildren) || !p.idleChildren.every(nonempty)))
     || (p.successor !== undefined && (!nonempty(p.successor) || p.successor === p.outgoing))
+    || (p.publishedPlan !== undefined && (!p.reviewRoute || !nonempty(p.publishedPlan) || !fullCommit(p.publishedPlan)))
+    || !validReviewDelivery(p)
+    || (p.reviewTurn !== undefined && (p.schema !== 2 || !p.successor || (p.reviewTurn !== null && !nonempty(p.reviewTurn))
+      || (p.orientation !== undefined && p.orientation !== p.reviewTurn)))
     || (p.orientation !== undefined && (!p.successor || !nonempty(p.orientation)))) {
     throw Error("invalid local pickup receipt; preserve the checkout and reconcile before continuing");
   }
   return {
     ...action, outgoing: p.outgoing, spec: p.spec, cwd: p.cwd, original: p.original,
     head: p.head, root: p.root, revision: p.revision, successor: p.successor, orientation: p.orientation,
-    idleChildren: p.idleChildren,
+    idleChildren: p.idleChildren, reviewTurn: p.reviewTurn,
+    ...(p.publishedPlan !== undefined && { publishedPlan: p.publishedPlan }),
+    ...(p.reviewRoute !== undefined && { reviewRoute: p.reviewRoute, reviewAck: p.reviewAck, reviewMessage: p.reviewMessage }),
   };
+}
+
+function validReviewDelivery(p: Record<string, unknown>): p is Record<string, unknown> & {
+  reviewRoute?: string; reviewAck?: string | null; reviewMessage?: string;
+} {
+  if (p.reviewRoute === undefined) return p.reviewAck === undefined && p.reviewMessage === undefined;
+  if (p.schema !== 2 || typeof p.reviewRoute !== "string" || !/^[a-f0-9]{64}$/.test(p.reviewRoute)) return false;
+  if (p.reviewAck !== undefined && (!p.successor || p.reviewTurn === null || (p.reviewAck !== null && !nonempty(p.reviewAck)))) return false;
+  if (!nonempty(p.reviewTurn)) return p.reviewMessage === undefined && p.orientation === undefined;
+  return nonempty(p.reviewMessage) && (p.reviewAck === undefined || p.reviewAck === p.reviewTurn);
 }
 
 function pickupAction(p: Record<string, unknown>) {
@@ -90,6 +112,10 @@ export function reservePickup(file: string, pickup: Pickup): boolean {
   return createExclusive(file, JSON.stringify(pickup), crypto.randomUUID());
 }
 
+export function advanceLaunch(file: string, previous: Pickup, next: Pickup): boolean {
+  return !!pendingPickup(file) && changeIfUnchanged(file, JSON.stringify(previous), JSON.stringify(next));
+}
+
 export function recordPickup(file: string, pickup: Pickup): void {
   writeAtomically(file, JSON.stringify(pickup));
 }
@@ -99,7 +125,7 @@ export function completePickup(file: string, pickup: Pickup): void {
   renameSync(file, spent(file, { source: LOCAL_CODEX, id: pickup.outgoing }));
 }
 
-export async function serializePilotWrite(file: string, run: () => Promise<Result<string>>): Promise<Result<string>> {
+export async function serializePilotWrite<T>(file: string, run: () => Promise<Result<T>>): Promise<Result<T>> {
   const token = crypto.randomUUID();
   const lock = file + ".writer";
   if (!createExclusive(lock, token, token)) return { ok: false, reason: "another local pilot operation is pending; verify it before retrying" };

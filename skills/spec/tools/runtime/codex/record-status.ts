@@ -3,6 +3,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { ago } from "../../board/cells";
+import { MANAGED_SOURCE, readManagedSource } from "../../cards/intents";
 import { claimOriginKey } from "../../claims/managed-store";
 import { validClaimSha } from "../../claims/remote-documents";
 import { isRecord } from "../../core/frontmatter";
@@ -27,6 +28,7 @@ import { captureRestartCodex } from "./active-capture";
 import { pageSummary } from "./page-summary";
 import { inspectCandidate } from "./candidate";
 import type { CodexInstallationReader } from "./installation";
+import { keepPublishedCommand, validFieldRequest } from "./field-request-target";
 import { readEntry } from "./managed-entry-intent";
 
 const unavailable = { ok: false, reason: "Cannot verify the current Codex reader or local board state. Keep queued work intact." } as const;
@@ -44,6 +46,14 @@ function queueAt(common: string) {
   if (files.some(f => !f.isFile() || !/^[1-9]\d*\.json$/.test(f.name) || lstatSync(join(dir, f.name)).nlink !== 1)) return;
   const entries = listOutbox(dir, [LOCAL_CODEX, CLAUDE_CODE_SOURCE]);
   if (entries.length === files.length) return entries;
+}
+
+export function pendingRecordCount(common: string): number | null {
+  try {
+    const state = lstatSync(stateDirIn(common), { throwIfNoEntry: false });
+    if (state && !state.isDirectory()) return null;
+    return queueAt(common)?.length ?? null;
+  } catch { return null; }
 }
 
 function copyAt(common: string, now: Date) {
@@ -98,21 +108,31 @@ export function describeQueued(entry: OutboxEntry, actor: SessionActor, state: {
     || INTENT_PLANNERS[entry.command]?.(entry.args, true, entry.actor) === UNREADABLE) return blocked;
   const refused = refusedFor([entry], actor)[0];
   const field = entry.command === "field" && readFieldIntent(entry.args);
+  const source = entry.command === MANAGED_SOURCE && readManagedSource(entry.args);
   const result = { n: entry.n, owner, mine: true, command: entry.command, publication,
     ...(field && { field: field.key, spec: field.spec }),
+    ...(source && { card: source.source.card }),
     status: refused ? "refused" : "queued", ...(refused && { reason: refused.refused }) };
   if (origin !== "configured" || publication === "unverified") return { ...result, next: preserve };
+  if (source && source.expectedTip && entry.attempt && !refused && source.source.role !== "origin"
+    && (count === 1 || publication === "in-local-tip")) return {
+    ...result, next: "Review record sync to verify the source and its publication. Do not submit the source again.",
+  };
   if (publication === "in-local-tip") return { ...result,
     next: "This attempt appears in the last local board tip. Verify it on origin before reconciling. Do not resend it." };
-  if (field && entry.attempt && field.expected !== undefined && count === 1)
-    return { ...result, next: refused
-      ? "Keep the refused change. Compare the published value with your local copy before deciding what to do."
-      : "Reconnect and verify the published value before retrying from the original writer." };
+  if (field && entry.attempt && field.expected !== undefined) {
+    const { expected, ...intent } = field;
+    if (validFieldRequest({ action: "field", intent })) {
+      if (refused?.refused && (field.key === "owner" || (field.key === "focus" && field.focus === "move")))
+        return { ...result, next: "Review " + keepPublishedCommand(field.spec, field.key) + " before deciding whether to discard this local change." };
+      if (!refused && count === 1)
+        return { ...result, next: "Use record sync when connected to reconcile this pending change." };
+    }
+  }
   return { ...result, next: preserve };
 }
 
-function snapshot(cwd: string, actor: SessionActor, now: Date) {
-  const git = gitAt(cwd, local);
+function snapshot(cwd: string, actor: SessionActor, now: Date, git: Git) {
   const top = git.out(["rev-parse", "--show-toplevel"]);
   const common = gitCommonDir(git);
   if (!top.ok || realpathSync(top.value) !== cwd || !common.ok || realpathSync(common.value) !== common.value) return;
@@ -152,7 +172,7 @@ function snapshot(cwd: string, actor: SessionActor, now: Date) {
     mirror: mirror ?? null, pending: queue?.length ?? null, queue: queue ?? null, lines } };
 }
 
-async function nativeRecordReader(command: string, catalog?: CodexInstallationReader) {
+export async function nativeRecordReader(command: string, catalog?: CodexInstallationReader) {
   try {
     const cwd = realpathSync(process.cwd());
     const own = resolveIdentity({ env: process.env, sources: [LOCAL_CODEX] });
@@ -162,13 +182,22 @@ async function nativeRecordReader(command: string, catalog?: CodexInstallationRe
     const selected = await captureRestartCodex({ cwd, expectedOwn: own.value, revision: assets.value.revision }, "question", catalog);
     if (!selected.ok || selected.value.executionPath !== join(root, "skills/spec/SKILL.md")
       || !selected.value.matchesRequest(command)) return;
-    const now = new Date();
-    const actor = { ref: own.value, host: hostname() };
-    const first = snapshot(cwd, actor, now);
-    if (!first) return;
-    const current = async () => (await selected.value.refresh()).ok && isDeepStrictEqual(first, snapshot(cwd, actor, now));
-    return { cwd, own: own.value, git: gitAt(cwd, local), report: first.report, now, current };
+    return inspectLocalRecord(cwd, {
+      actor: { ref: own.value, host: hostname() }, now: new Date(),
+      refresh: async () => (await selected.value.refresh()).ok,
+    }, local);
   } catch { return; }
+}
+
+export function inspectLocalRecord(cwd: string, reader: { actor: SessionActor; now: Date; refresh(): Promise<boolean> }, runner: Runner) {
+  const { actor, now } = reader;
+  const git = gitAt(cwd, runner);
+  const origin = claimOriginKey(git);
+  const first = snapshot(cwd, actor, now, git);
+  if (!first) return;
+  const current = async () => await reader.refresh() && isDeepStrictEqual(first, snapshot(cwd, actor, now, git))
+    && isDeepStrictEqual(origin, claimOriginKey(git));
+  return { cwd, own: actor.ref, git, report: first.report, now, current };
 }
 
 export async function runRecordStatus(argv: readonly string[], catalog?: CodexInstallationReader) {

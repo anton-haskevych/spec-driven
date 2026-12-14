@@ -51,6 +51,7 @@ interface ManagedReaders {
   own: SessionRef;
   holder: Holder;
   initial: SessionSnapshot;
+  initialStartDirs: NativeWorkspace["startDirs"];
   initialClaudeProcesses: ClaudeObservation["processes"];
   common: string;
   refreshWorkspace(): Promise<Result<NativeWorkspace>>;
@@ -173,7 +174,7 @@ export async function managedReaders(cwd: string, runtime: RuntimeId, deps: Mana
     const refresh = () => refreshWorkspace(project.value, own.value, daemon, deps);
     return { ok: true, value: {
       own: own.value, holder: project.value.holder, initial: initial.value,
-      common: project.value.common, initialClaudeProcesses: claude.value.processes,
+      common: project.value.common, initialStartDirs: claude.value.startDirs, initialClaudeProcesses: claude.value.processes,
       read: () => readBoard(project.value, own.value, daemon, deps),
       refreshWorkspace: refresh,
       async refreshSessions() {

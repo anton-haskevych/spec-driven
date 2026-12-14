@@ -49,23 +49,11 @@ export async function nativeUpdateChecks(repo: TestRepo, host: Host, joined: boo
   const step = (action: "update" | "confirm-update", item = task, proof = evidence) =>
     invoke(action, JSON.stringify({ action, spec: "alpha", phase: "1", task: item, evidence: proof }));
   expect((await step("update", joined ? "2.1" : "#2")).ok).toBeFalse();
-  const proposed = await step("update");
-  if (!proposed.ok) throw Error(proposed.reason);
-  expect(proposed.value).toMatchObject({ kind: "update", plan: joined ? "joined" : "files" });
-  if (!proposed.value || typeof proposed.value !== "object" || !("question" in proposed.value)
-    || typeof proposed.value.question !== "string") throw Error("missing update question");
-  const asked = { type: "agentMessage", phase: "final_answer", id: "update-question", text: proposed.value.question };
-  const reply = { type: "text", text: joined ? "Yes, update the board" : "Yes, update locally" };
-  for (const part of [task, evidence, "Do the thing", reply.text]) expect(asked.text).toContain(part);
-  expect(snapshot()).toBe(before);
-  turns.pop();
-  turns.push({ ...active, status: "completed", items: [request, asked] },
-    { id: "tick-reply", status: "inProgress", items: [{ type: "userMessage", id: "tick-answer", content: [reply] }] });
-  expect((await step("confirm-update", task, "2026-12-13 other/file")).ok).toBeFalse();
+  expect((await step("confirm-update")).ok).toBeFalse();
   expect(file(phasePath)).toBe(oldPhase);
   expect(file(progressPath)).toBe(oldProgress);
   expect(snapshot()).toBe(before);
-  const done = await step("confirm-update");
+  const done = await step("update");
   if (!done.ok) throw Error(done.reason);
   expect(done.value).toMatchObject({ kind: "updated", task, plan: joined ? "joined" : "files" });
   expect(remote("rev-parse", ref)).toBe(claim);
@@ -92,7 +80,7 @@ export async function nativeUpdateChecks(repo: TestRepo, host: Host, joined: boo
     repo.commitAll("commit approved progress only");
   }
   const after = snapshot();
-  expect((await step("confirm-update")).ok).toBeFalse();
+  expect((await step("update")).ok).toBeFalse();
   expect(snapshot()).toBe(after);
   turns.at(-1)!.status = "completed";
   turns.push(prompt);

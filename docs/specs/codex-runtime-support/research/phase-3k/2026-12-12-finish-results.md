@@ -1,0 +1,18 @@
+# Phase 3k · rank 24 of 36 · T · verified interactive PR handoff
+
+Worker session-e49700d7 for session-6e3cd068. Boot e9e2e62e6ed06727f2f826e6c1ad308eb68a6d4a. The first local merge b73ae7a274a152ee57f0bed5ec3c9fd15d0a1f5a preserves 7be7d882ac48caf7145b06c2542ea17117a2d784 as its second parent. All four prior research notes are unchanged. Verified the intervening 3f and 4e landings and brought 0b6bff5f3153ef4a9d40a1ed3ceeb56cc9b5a124 into this clone. No contested implementation edits. Two independent explorers and three council reviewers finished. The adjacent finish notes record recon, owner preflight and amendments.
+
+## Request and caller
+
+The operator requests `launch babysit alpha A`, optionally with `hold`. The explicit hold and later status go through `runHeldController`. The configured route starts at `runInteractiveController`. Private external ports replace installed identity and writer observations, native RPC, GitHub and merge, deployment and closure effects. Actual runtime board loading, selection and settings, Git inspection, preview, proposal, approval comparison, coordinated reuse, recorded delivery, witness and reconciliation run against disposable repositories. No installed discovery or terminal. No default merge adapter.
+
+- The listed PR and exact rollup agree with the branch and base. Head verification survives normalization. A failing external check uses the project's exclusions. A real diff against the pinned base selects the release gate.
+- Configured hold applies before approval. Initial exact approved review can override a project hold. Explicit hold wins. The held receiver sees a subsequent fix as a descendant, treats the old review as unknown and stays held after approval of the new head.
+- Missing, dirty, occupied or stale targets never start a turn. Late changes after thread creation retain the pending reservation. Acknowledgement alone never proves delivery. An absent, duplicate, busy or competing receiver, stale checks and revoked launch approval stop the turn.
+- Only the first witnessed reconciliation can attempt a simulated merge. It requires a separate current grant for that reservation, receiver, first turn, PR, full head and policy, including for auto. A mismatched grant or unresolved thread blocks. A lost reply or unrelated deployment stays pending even on repeat reconciliation. A verified close requires the exact merge commit and method, current approved review, live required gate, released claim and positive close receipt.
+
+## Checks and release boundary
+
+Evidence is in `.git/finish3k`. The normal registration is `crew-launch.git.test.ts` → `continuationPrCases` → `interactivePrCases`. A local harness calls that registration with a throwing mixed-suite factory and selects only the private group. All Git transport stays file-only. The fast tier keeps the unchanged tripwire and 850ef0a7 recording guard. The recovery gate passed 53 focused and 4,614 fast tests, typecheck, diff and file-only doctor and graph. The combined 18 Git cases passed with 130 assertions. The handoff manifest records the exact combined tree, test counts, hashes and final commit.
+
+The ordinary installed entry remains explicit-hold-only. The private route supplies controller ports directly. Group T still owns real installed authority, receiver and mixed-host acceptance, authorized PR and deployment trials, and publication checks. The next release owner must exercise the same requests with verified installations before enabling them. Keep 3g held, including its participation and capacity evidence. No board, real PR, external merge, publication, activation or full pre-PR run. Only the controller may authorize serialized promotion.

@@ -1,3 +1,4 @@
+import { claudeCrew } from "../runtime/claude/crew";
 import { afterAll, describe, expect, test } from "bun:test";
 import type { HeldClaim } from "../claims/rules";
 import { closeOutLine } from "../crew/close-out";
@@ -42,7 +43,7 @@ function perGroupGit(answers: Answers = {}) {
   ]);
 }
 
-const world = (runner: CloseOutWorld["runner"], extra: Partial<CloseOutWorld> = {}): CloseOutWorld => ({ agents: [agent], claims: [closedClaim], claudeHome: claude.root, runner, ...extra });
+const world = (runner: CloseOutWorld["runner"], extra: Partial<CloseOutWorld> = {}): CloseOutWorld => ({ agents: [agent], claims: [closedClaim], report: claudeCrew(runner, {}, claude.root).report, runner, ...extra });
 
 describe("closeOut, per-group (today's checks)", () => {
   transcript("sess-w1", `Handed off.\n${CREW}`);

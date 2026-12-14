@@ -47,13 +47,19 @@ function published(git: Git, release: Publication, paths: Set<string>) {
 }
 
 export function completedFiles(git: Git, cwd: string, history: Pick<HandoffHistory, "entry" | "ticks" | "claude">, release: Publication) {
+  return !!verifiedFiles(git, cwd, history, release);
+}
+
+export function verifiedFiles(git: Git, cwd: string, history: Pick<HandoffHistory, "entry" | "ticks" | "claude">, release: Publication,
+  successor?: { pickup: string; note: string }) {
   const { target, entry, note, head } = release;
   const folder = resolveSpec(cwd, target.spec);
   if (typeof folder === "string" || realpathSync(folder.dir) !== folder.dir) return false;
   const file = join(folder.dir, phaseInFlightFile(target.phase));
   const path = relative(cwd, file);
   if (!isSpecDocPath(path) || !lstatSync(file).isFile() || realpathSync(file) !== file
-    || readFileSync(file, "utf8") !== note || noteAt(git, head, path) !== note) return false;
+    || readFileSync(file, "utf8") !== (successor?.note ?? note) || noteAt(git, head, path) !== note
+    || (successor && noteAt(git, successor.pickup, path) !== note)) return false;
   const progress = fileProgress(git, cwd, target, history.entry, entry.receipt);
   if (!progress || history.ticks !== !!progress.history) return false;
   const commits = fileCommits(git, target.head, head, path, progress.history);
@@ -66,5 +72,5 @@ export function completedFiles(git: Git, cwd: string, history: Pick<HandoffHisto
     paths.add(progress.history.phase);
     paths.add(progress.history.overview);
   }
-  return published(git, release, paths) && progress.valid() && entry.current();
+  return published(git, release, paths) && progress.valid() && entry.current() && { commits, path };
 }

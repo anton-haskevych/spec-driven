@@ -1,3 +1,4 @@
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { isRecord } from "../core/frontmatter";
 import type { Result } from "../core/result";
 import { parseJson } from "../core/json";
@@ -54,6 +55,8 @@ function claimFields(record: Record<string, unknown>): Omit<StoredSessionClaim, 
 
 function legacyRef(record: Record<string, unknown>, source?: ClaudeSource): SessionRef | undefined {
   if (Object.hasOwn(record, "ref") || source?.runtime !== "claude" || !nonempty(source.key) || !nonempty(record.sessionId)) return undefined;
+  const native = /^codex-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(record.sessionId);
+  if (native?.[1]) return { source: LOCAL_CODEX, id: native[1] };
   return { source: { runtime: "claude", key: source.key }, id: record.sessionId };
 }
 

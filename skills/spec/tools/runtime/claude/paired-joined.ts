@@ -5,11 +5,9 @@ import { fullCommit } from "../../core/commit";
 import type { Git } from "../../core/git";
 import { systemRunner } from "../../core/run";
 import { phaseDocPath } from "../../plan/kinds";
-import { readWritablePlan } from "../../plan/state-source";
 import { cleanHandoff } from "../../publish/managed-handoff";
 import { pendingSpecDocs } from "../../publish/snapshot";
-import { questionsOn } from "../../questions/on-phase";
-import { NOTES_LAYOUT } from "../../record/layout";
+import { joinedHandoffNote } from "../../plan/joined-handoff-note";
 import { gitRecordPort } from "../../record/ref";
 import { openRecordView, type RecordView } from "../../record/view";
 import { defaultClaudeHome } from "../../sessions/live";
@@ -24,8 +22,9 @@ import { readEntry } from "../codex/managed-entry-intent";
 import { installedPair } from "../codex/ownership-entry";
 import { recoverPairedBoard, runPairedBoard, type BoardScope, type PairedBoardDeps } from "../codex/paired-board";
 import { pendingProgress } from "../codex/paired-board-recovery";
+import type { ClaudeAttempt } from "../codex/pre-send-recovery";
 import { runSharedHandoff } from "../codex/shared-handoff";
-import { fileCommits, type FileHistory } from "../codex/shared-handoff-scope";
+import { joinedHistory, type FileHistory } from "../codex/shared-handoff-scope";
 import { managedWriterPort } from "../codex/writer-project";
 import { sessionKey } from "../identity";
 import { editCheckout, editRefs, editRegistration } from "../managed-edit-checks";
@@ -43,6 +42,7 @@ type Context = Pick<Binding, "selection" | "holder"> &
   };
 export interface JoinedApproval {
   action: JoinedCycleRequest["action"];
+  featureRetry?: ClaudeAttempt & { base: string; fingerprint: string };
   path: string;
   board: BoardScope;
   history: FileHistory & { board: string };
@@ -55,10 +55,7 @@ const uncertain = { ok: false, reason: "Keep the claim and reconcile the joined 
 function registeredHandoff(ctx: Context, view: RecordView) {
   const { git, target, holder, receipt, selection: { cwd, own } } = ctx;
   if (!editRegistration(git, cwd, target, own, holder, receipt.registration, view)) return;
-  const plan = readWritablePlan(view, target.spec);
-  const phase = plan?.phases.find(row => row.id === target.phase);
-  if (!plan || plan.spec.layout < NOTES_LAYOUT || !phase?.handoff || phase.parks?.length || questionsOn(plan, target.phase).length) return;
-  return phase.handoff;
+  return joinedHandoffNote(view, target.spec, target.phase);
 }
 
 function parent(git: Git, tip: string) {
@@ -77,7 +74,7 @@ function matchesCheckout(ctx: Context, inputs: RuntimeBoardInputs, approval: Joi
     && inputs.base.sha === history.main && readEntry(file + ".handoff") === undefined && ctx.entry.current()
     && pending.ok && !pending.value.deleted.length && !pending.value.publish.length
     && cleanHandoff(git, { spec, phase, docs, defaultBranch, head, plan, note, expected }).ok
-    && editRefs(git, inputs, target, target.head) && editCheckout(git, cwd, target, head, inputs, holder);
+    && editRefs(git, inputs, target, history.published ?? target.head) && editCheckout(git, cwd, target, head, inputs, holder);
 }
 
 export function claudeBoardDependencies(ctx: Pick<Context, "caller" | "selection" | "ports">,
@@ -147,9 +144,9 @@ async function prepare(ctx: Context) {
   if (!expected.originKey || record.kind !== "read" || !record.live || record.view.tip.kind !== "at") return;
   const board = record.view.tip.sha;
   const main = inputs.base.sha;
-  const commits = fileCommits(git, target.head, head);
+  const work = joinedHistory(git, target, head, record.view, { own, holder }, receipt.registration);
   const prior = registeredHandoff(ctx, record.view);
-  if (!prior || !commits || !fullCommit(board) || !fullCommit(main)) return;
+  if (!prior || !work || !fullCommit(board) || !fullCommit(main)) return;
   const actor = { ref: own, host: holder.host };
   const path = phaseDocPath(spec, phase);
   const recovering = action === "reconcile";
@@ -165,7 +162,7 @@ async function prepare(ctx: Context) {
       || prior.note !== note || !isDeepStrictEqual(prior.actor, actor)) return;
   } else if (inputs.plans.pending || prior.note === note || record.view.version(path) !== version.value) return;
   const approval: JoinedApproval = {
-    action, path, board: { ...scope, ...(recovery && { recovery }) }, history: { board, main, commits },
+    action, path, board: { ...scope, ...(recovery && { recovery }) }, history: { board, main, ...work },
     destination: { originKey: expected.originKey, branch: target.branch, docs: target.defaultBranch, release: true, endRegistration: true },
   };
   if (!matchesCheckout(ctx, inputs, approval)) return;
@@ -182,7 +179,7 @@ export async function runClaudeJoined(ctx: Context, approve: (proposal: JoinedAp
   const { history: { board }, board: { operation, recovery } } = approval;
   const boardDeps = claudeBoardDependencies(ctx, readers, inputs => matchesCheckout(ctx, inputs, approval), deps);
   const input = { cwd, revision, executionPath, expectedOwn: own, read };
-  const pin = { head, board };
+  const pin = { head, board, published: approval.history.published };
   const authorize = async (actual: BoardScope) => isDeepStrictEqual(actual, approval.board) && await ports.current()
     ? { ok: true, value: true } as const : stale;
   const sent = recovery

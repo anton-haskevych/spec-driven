@@ -7,6 +7,8 @@ import { phaseDocPath } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
 import type { ClaudePairedDeps } from "../runtime/claude/paired-entry";
 import { runActiveClaudeHandoff, type ActiveHandoffAuthority } from "../runtime/claude/paired-handoff";
+import { withSharedHandoffEvidence } from "../runtime/codex/shared-handoff";
+import { nativeThread } from "./codex-fixture";
 
 type Decision = Extract<Awaited<ReturnType<ActiveHandoffAuthority["authorize"]>>, { ok: true }>["value"];
 type Input = Extract<Parameters<typeof runActiveClaudeHandoff>[0], { action: "publish" | "reconcile" }>;
@@ -36,7 +38,7 @@ export async function checkJoinedStep(input: Input, stageB: Decision["stageB"],
       assert.equal(scope.history.board, board);
       assert.equal(scope.history.main, confirmation.main);
       assert.equal(scope.head, head);
-      assert.deepEqual(scope.history.commits, scenario === "work" ? [{ sha: head, files: ["src/checkout.ts"] }] : []);
+      assert.deepEqual(scope.history.commits, scenario === "lost" ? [] : [{ sha: head, files: ["src/checkout.ts"] }]);
       assert.equal(scope.note, note);
       assert.equal(scope.path, phaseDocPath("checkout", "4"));
       assert.equal(scope.board.operation.phaseVersion, version);
@@ -89,7 +91,35 @@ export async function checkJoinedStep(input: Input, stageB: Decision["stageB"],
   }
   assert.equal(refs(), before);
   assert(!existsSync(file + ".handoff"));
-  const result = await attempt();
+  let reads = 0;
+  if (scenario === "inventory" || scenario === "external") {
+    const connect = deps.managed.connect;
+    const threads = new Map([["unrelated", deps.managed.claudeHome]]);
+    if (scenario === "inventory") threads.set("project", cwd);
+    deps.managed.connect = async options => {
+      if (run("ls-remote", "origin", RECORD_REF).split("\t")[0] === board) return connect(options);
+      return { ok: true, value: { close() {}, async request(method, params) {
+        if (method === "thread/loaded/list") return { ok: true, value: { data: [...threads.keys()], nextCursor: null } };
+        assert.equal(method, "thread/read");
+        const id = String(params.threadId);
+        const dir = threads.get(id);
+        assert(dir);
+        reads++;
+        return { ok: true, value: nativeThread(id, dir) };
+      } } };
+    };
+  }
+  if (scenario === "inventory") {
+    const { result, refusal } = await withSharedHandoffEvidence(() => runActiveClaudeHandoff(input, authority, deps, "record"));
+    assert(reads >= 2);
+    assert.deepEqual(refusal, { stage: "native-readers", reader: "inventory-scope" });
+    assert(!result.ok);
+    assert.equal(result.reason, "verify the exact shared entry, claim and committed phase note before handoff");
+    assert(!existsSync(file + ".handoff"));
+    return;
+  }
+  const result = scenario === "external" ? await runActiveClaudeHandoff(input, authority, deps, "record") : await attempt();
+  if (scenario === "external") assert(reads > 1);
   assert(checks > 1);
   if (scenario === "lost" && action === "publish") {
     assert(!result.ok);

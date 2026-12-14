@@ -158,26 +158,33 @@ test("rejects noncanonical paths and aborts a silent read without returning clie
 });
 
 test("both explicit host checks report unavailable clients without entering an ordinary workflow", () => {
-  const env = { HOME: tree.root, PATH: cwd, CODEX_THREAD_ID: "", CODEX_HOME: tree.root };
-  const invoke = (program: string, args: string[], text = "") => Bun.spawnSync(
-    [process.execPath, join(codex.root, "skills/spec/tools", program), ...args],
-    { cwd, env, stdin: Buffer.from(text) },
-  );
-  for (const result of [
-    invoke("codex.ts", ["--check-hosts"]),
-    invoke("spec.ts", ["context", "-"], "--check-hosts\n"),
-  ]) {
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout.toString()).toContain("Could not verify both installations");
-    expect(result.stdout.toString()).toContain("Shared Codex edits remain disabled");
-    expect(result.stdout.toString()).not.toContain("<spec-pack");
-  }
-  for (const result of [
-    invoke("codex.ts", ["--check-hosts", "--confirmed"]),
-    invoke("spec.ts", ["context", "-"], "execute checkout --check-hosts\n"),
-  ]) {
-    expect(result.exitCode).not.toBe(0);
-    expect(result.stdout.toString()).not.toContain("<spec-pack");
+  const env = { HOME: tree.root, PATH: process.env.PATH, CODEX_THREAD_ID: "", CODEX_HOME: tree.root };
+  const tools = join(codex.root, "skills/spec/tools");
+  const preload = join(tools, "tests/writer-readiness-preload.ts");
+  const catalog = { argv: ["claude", "plugin", "list", "--json"], cwd };
+  for (const [program, args, stdin, refusal] of [
+    ["codex.ts", ["--check-hosts"], ""],
+    ["spec.ts", ["context", "-"], "--check-hosts\n"],
+    ["codex.ts", ["--check-hosts", "--confirmed"], "", "native entry: use --check-hosts alone"],
+    ["spec.ts", ["context", "-"], "execute checkout --check-hosts\n", "spec tools failed: use --check-hosts alone"],
+  ] as const) {
+    const result = Bun.spawnSync([process.execPath, "--preload", preload, join(tools, program), ...args], {
+      cwd, env, stdin: Buffer.from(stdin),
+    });
+    const trace = { sync: [], async: refusal ? [] : [catalog], spawns: 0 };
+    expect(result.stderr.toString()).toBe("writer-readiness " + JSON.stringify(trace) + "\n");
+    const output = result.stdout.toString();
+    expect(output).not.toContain("<spec-pack");
+    if (refusal) {
+      expect(result.exitCode).toBe(1);
+      expect(output).toBe(refusal + "\n");
+    } else {
+      expect(result.exitCode).toBe(0);
+      expect(output).toContain("Configured Codex plugin · no verified installation");
+      expect(output).toContain("Configured Claude Code plugin · no verified installation");
+      expect(output).toContain("Could not verify both installations");
+      expect(output).toContain("Shared Codex edits remain disabled");
+    }
   }
   expect(readdirSync(cwd)).toEqual([]);
 });

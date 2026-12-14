@@ -16,6 +16,24 @@ launch brief names the mode too; the prompt's word wins.
 Every command below is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …`; `<n>` is the PR number `pr open`
 printed, pinned for the whole babysit (a spec with two groups has two PRs).
 
+### Verified interactive handoff
+
+When the handoff already identifies a PR, use only that PR in its assigned existing checkout.
+Verify the repository, group, branch, full head and base before starting. Stop if the checkout
+is missing, dirty, occupied or uncertain. Skip the open step for this handoff. A current red
+check can need a fix. Checks from a different commit cannot guide the decision.
+
+Keep the mode delivered with the request. A delivered hold survives review, fixes and head
+changes. A new approval on the fixed head cannot turn that session into a merge session.
+After a head change, obtain fresh checks and review for the new commit. Never reuse the old
+merge approval. A status-only session remains read-only throughout.
+
+Before an authorized merge, recheck the exact head, approval, review threads, checks and
+deployment requirements. Stop on a hold or uncertain evidence. If the merge reply is lost,
+reconcile the same PR before any further action. Verify the method and merge commit separately.
+Report any deployment still owed for that commit. Only report a verified close after the
+required gate is live, the claim is released and the close check succeeds for this work.
+
 ## How to run the commands
 
 | Command | Bash call | Takes |

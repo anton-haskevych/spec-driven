@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
 import { readRelease, recoverRelease } from "../claims/release-recovery";
 import { previewClaim, type ManagedClaimDeps } from "../claims/managed";
@@ -8,14 +9,17 @@ import { claimRef, sameHolder } from "../claims/remote-payload";
 import { gatherCloseFacts, type CloseScope } from "../close/gather";
 import { closeVerdict, type CloseVerdict } from "../close/verdict";
 import { gitAt } from "../core/git";
+import { parseJson } from "../core/json";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
+import { readPhaseDoc } from "../plan/docs/phase-doc";
+import { phaseDocPath } from "../plan/kinds";
 import { ghClient } from "../pr/gh";
 import { cleanHandoff, handoffScope, preparePublication, sendPublication, type HandoffRequest } from "../publish/managed-handoff";
 import { RECORD_REF } from "../record/layout";
 import { sameSession } from "../runtime/identity";
-import { withWorkspaceLease, type VerifyLease } from "../workspaces/coordination";
-import { releaseWithIntent } from "./handoff-intent";
+import { withInterruptedPublication, withPublicationLease, withWorkspaceLease, type SealPublication, type VerifyLease } from "../workspaces/coordination";
+import { publicationIntent, releaseWithIntent, rememberHandoff } from "./handoff-intent";
 import { endRegistration, registration, verifyLocalRelease, type HandoffContext as Context, type HandoffRecovery } from "./handoff-recovery";
 import type { OwnershipDeps } from "./managed-ownership";
 
@@ -31,7 +35,18 @@ type Reconciled = { kind: "registered" } | { kind: "ended"; verdict: Closed };
 type Released = { verdict: Closed; recovery: HandoffRecovery };
 type HandoffResult = Result<Closed> & { recovery?: HandoffRecovery };
 
-function claimDeps(deps: OwnershipDeps, verify: VerifyLease, request: HandoffRequest): ManagedClaimDeps {
+type Rejection = (intent: NonNullable<ReturnType<typeof publicationIntent>>) => void;
+const nativeApproval = new AsyncLocalStorage<{ approval: string; rejected?: Rejection }>();
+
+export function withNativePublication<T>(approval: string, run: () => Promise<T>, rejected?: Rejection) {
+  return nativeApproval.run({ approval, rejected }, run);
+}
+
+function publicationEvidence(generation: string, request: HandoffRequest, approval: string) {
+  return JSON.stringify([generation, request, approval]);
+}
+
+export function claimDeps(deps: OwnershipDeps, verify: VerifyLease, request: HandoffRequest): ManagedClaimDeps {
   return {
     get own() { return deps.own; },
     get holder() { return deps.holder; },
@@ -68,7 +83,7 @@ function claimDeps(deps: OwnershipDeps, verify: VerifyLease, request: HandoffReq
   };
 }
 
-async function verifyClaim({ dir, request, claims }: Context): Promise<Result<true>> {
+export async function verifyClaim({ dir, request, claims }: Context): Promise<Result<true>> {
   const { spec, phase, expected } = request;
   const preview = await previewClaim(dir, { action: "release", spec, phase }, claims);
   if (!preview.ok) return preview;
@@ -80,19 +95,20 @@ async function verifyClaim({ dir, request, claims }: Context): Promise<Result<tr
   return { ok: true, value: true };
 }
 
-function verifyRefs(context: Context, scope: CloseScope, main: string, boardTip: string | null,
-  stage: "publish" | "acknowledge" | "release" | "end"): Result<true> {
+export function verifyRefs(context: Context, scope: CloseScope, main: string, boardTip: string | null,
+  stage: "publish" | "acknowledge" | "original" | "release" | "end"): Result<true> {
   const { request, git, claims } = context;
   const { defaultBranch, branch } = scope;
   const claim = claimRef(request.spec, request.phase);
   const ref = stage === "publish" ? claim : "refs/heads/" + branch;
-  const sha = stage === "publish" ? request.expected.remote?.sha : request.head;
-  const alsoClaim = stage === "end" || stage === "acknowledge";
+  const sha = stage === "publish" ? request.expected.remote?.sha : stage === "original" ? request.approvedHeads?.branch : request.head;
+  const observing = stage === "acknowledge" || stage === "original";
+  const alsoClaim = stage === "end" || observing;
   const listed = git.run(["ls-remote", "--symref", "origin", "HEAD", ref, RECORD_REF, ...(alsoClaim ? [claim] : [])], NETWORK);
   const expected = ["ref: refs/heads/" + defaultBranch + "\tHEAD", main + "\tHEAD", sha + "\t" + ref];
-  if (stage === "acknowledge") expected.push(request.expected.remote?.sha + "\t" + claim);
+  if (observing) expected.push(request.expected.remote?.sha + "\t" + claim);
   if (boardTip) expected.push(boardTip + "\t" + RECORD_REF);
-  if (listed.code || (stage === "acknowledge" && listed.stderr)
+  if (listed.code || (observing && listed.stderr)
     || !isDeepStrictEqual(listed.stdout.trim().split("\n").sort(), expected.sort())) {
     return { ok: false, reason: "handoff refs changed on origin, refresh before retrying" };
   }
@@ -126,7 +142,18 @@ async function closeAndRelease(context: Context, main: string, board: string | n
   return released.ok ? { ok: true, value: { verdict, recovery } } : released;
 }
 
-async function publishAndRelease(context: Context, generation?: string): Promise<Result<Released>> {
+function confirmedJoinedNote({ git, request, claims }: Context, board: string | null) {
+  const { plan, approvedHeads, spec, phase, note } = request;
+  if (plan.kind !== "joined" || !note || !board || !validClaimSha(board) || plan.recordHead !== board
+    || approvedHeads?.board !== board || approvedHeads.branch === request.head) return false;
+  const blob = git.run(["--no-replace-objects", "cat-file", "blob", board + ":" + phaseDocPath(spec, phase)]);
+  if (blob.code || blob.stderr) return false;
+  const row = readPhaseDoc(parseJson(blob.stdout)).doc;
+  return row?.id === phase && row.handoff?.note === note && row.handoff.by === claims.own.id
+    && isDeepStrictEqual(row.handoff.actor, { ref: claims.own, host: claims.holder.host });
+}
+
+async function publishAndRelease(context: Context, generation?: string, seal?: SealPublication): Promise<Result<Released>> {
   const { dir, git, claims, request } = context;
   const writer = claims.verifyLease();
   if (!writer.ok) return writer;
@@ -147,14 +174,36 @@ async function publishAndRelease(context: Context, generation?: string): Promise
     return { ok: false, reason: "board changed after publication approval" };
   const ready = verifyRefs(context, scope.value, main, stamp.value.board, "publish");
   if (!ready.ok) return ready;
-  const sent = sendPublication(git, scope.value, request.head, prepared.value, request.approvedHeads);
+  const { approval, rejected } = nativeApproval.getStore() ?? {};
+  if (approval && request.approvedHeads && request.plan.kind === "files"
+    && (claims.own.source.runtime === "claude" || (publish && request.docs === "main"))) {
+    if (!generation || !seal || main !== request.approvedHeads.main) return { ok: false, reason: "publication scope changed" };
+    const saved = rememberHandoff(context, generation);
+    if (!saved.ok || (claims.own.source.runtime === "codex" && (!publish || !seal(publish, publicationEvidence(generation, request, approval))))
+      || !saved.value().ok || !claims.verifyLease().ok)
+      return { ok: false, reason: "cannot preserve this publication attempt" };
+  }
+  const sent = sendPublication(git, scope.value, request.head, prepared.value, request.approvedHeads, request.plan);
   if (!sent.ok) {
-    if (!sent.unacknowledged || !generation || !request.approvedHeads || !publish || request.docs !== "main") return sent;
+    if (sent.declined && rejected && approval && generation
+      && (claims.own.source.runtime === "codex" || (claims.own.source.runtime === "claude"
+        && (request.plan.kind === "joined" || request.docs === "branch")))
+      && verifyRefs(context, scope.value, main, stamp.value.board, "original").ok) {
+      const eligible = request.plan.kind === "joined"
+        ? request.docs === "main" && !publish && stamp.value.registered && confirmedJoinedNote(context, stamp.value.board)
+        : request.docs === "branch" ? !publish && !stamp.value.registered && stamp.value.board === null : !!publish;
+      if (!eligible || (!publish && !rememberHandoff(context, generation).ok)) return sent;
+      const intent = publicationIntent(dir, { generation, spec: request.spec, phase: request.phase }, claims);
+      if (intent && isDeepStrictEqual(intent.request, request) && claims.verifyLease().ok) rejected(intent);
+    }
+    if (!sent.unacknowledged || !generation || !request.approvedHeads || request.docs !== "main") return sent;
+    if (!publish && (!scope.value.board || !stamp.value.registered || !claims.verifyLease().ok)) return sent;
     const held = await verifyClaim(context);
     if (!held.ok) return held;
     const latest = registration(context);
     if (!latest.ok || !isDeepStrictEqual(latest.value, stamp.value) || (scope.value.board && !latest.value.registered)) return sent;
-    const landed = verifyRefs(context, scope.value, publish, latest.value.board, "acknowledge");
+    if (!publish && !confirmedJoinedNote(context, latest.value.board)) return sent;
+    const landed = verifyRefs(context, scope.value, publish ?? main, latest.value.board, "acknowledge");
     if (!landed.ok) return landed;
   }
   return closeAndRelease(context, publish ?? main, stamp.value.board, generation);
@@ -164,8 +213,8 @@ export async function managedHandoff(dir: string, input: HandoffRequest, deps: H
   try {
     const request = structuredClone(input);
     const { generation } = deps;
-    const result = await withWorkspaceLease(dir, deps.runner, (verify) =>
-      publishAndRelease({ dir, request, git: gitAt(dir, deps.runner), claims: claimDeps(deps, verify, request) }, generation));
+    const result = await withPublicationLease(dir, deps.runner, (verify, seal) =>
+      publishAndRelease({ dir, request, git: gitAt(dir, deps.runner), claims: claimDeps(deps, verify, request) }, generation, seal));
     if (!result.ok) {
       const recorded = readRelease(dir, request, deps.runner);
       return recorded.ok ? { ...result, recovery: recorded.value } : result;
@@ -181,6 +230,72 @@ export async function managedHandoff(dir: string, input: HandoffRequest, deps: H
   } catch {
     return { ok: false, reason: "handoff interrupted, reconcile publication, ownership and session before retrying" };
   }
+}
+
+async function withPublishedBranch<T>(dir: string, generation: string, input: HandoffRequest, deps: OwnershipDeps,
+  authorize: () => Promise<boolean>, run: (context: Context, main: string) => Promise<Result<T>>): Promise<Result<T>> {
+  const request = structuredClone(input);
+  const { approvedHeads, expected, head } = request;
+  const uncertain = { ok: false, reason: "Preserve the reservation. Verify the approved branch publication and its original reply." } as const;
+  if (!generation || deps.own.source.runtime !== "codex" || request.docs !== "branch" || request.plan.kind !== "files"
+    || !request.note || !approvedHeads || approvedHeads.board !== null || !validClaimSha(approvedHeads.main)
+    || !validClaimSha(approvedHeads.branch) || !validClaimSha(head) || head === approvedHeads.branch
+    || !expected.local || !expected.remote) return uncertain;
+  return withWorkspaceLease<T>(dir, deps.runner, async verify => {
+    const claims = claimDeps(deps, verify, request);
+    const git = gitAt(dir, deps.runner);
+    const context = { dir, git, claims, request };
+    if (!claims.verifyLease().ok || !(await verifyClaim(context)).ok) return uncertain;
+    const scope = handoffScope(git, dir, request, new Date(claims.now()));
+    const current = registration(context);
+    if (!scope.ok || !current.ok || current.value.registered || current.value.board !== null
+      || !git.out(["--no-replace-objects", "merge-base", "--is-ancestor", approvedHeads.branch, head]).ok
+      || !await authorize() || !verifyRefs(context, scope.value, approvedHeads.main, null, "acknowledge").ok) return uncertain;
+    return run(context, approvedHeads.main);
+  });
+}
+
+export function inspectPublishedBranch(dir: string, generation: string, input: HandoffRequest, deps: OwnershipDeps,
+  authorize: () => Promise<boolean>) {
+  return withPublishedBranch<true>(dir, generation, input, deps, authorize, async () => ({ ok: true, value: true }));
+}
+
+export async function finishPublishedBranch(dir: string, generation: string, input: HandoffRequest, deps: OwnershipDeps,
+  authorize: () => Promise<boolean>): Promise<Result<Closed>> {
+  const released = await withPublishedBranch(dir, generation, input, deps, authorize,
+    (context, main) => closeAndRelease(context, main, null, generation));
+  return released.ok ? finishHandoff(dir, released.value.recovery, deps) : released;
+}
+
+export async function resumePublishedHandoff(dir: string, target: { spec: string; phase: string; generation: string },
+  deps: OwnershipDeps, approval: string, authorize: (request: HandoffRequest, publish: string) => Promise<boolean>): Promise<Result<Closed>> {
+  const uncertain = { ok: false, reason: "Publication cannot be confirmed. Preserve the reservation and inspect origin before proceeding." } as const;
+  const intent = publicationIntent(dir, target, deps);
+  if (!intent || !approval) return uncertain;
+  const { request } = intent;
+  const { approvedHeads } = request;
+  if (!approvedHeads || request.docs !== "main" || request.plan.kind !== "files" || !validClaimSha(approvedHeads.main)
+    || !validClaimSha(approvedHeads.branch) || request.head === approvedHeads.branch) return uncertain;
+  const evidence = publicationEvidence(target.generation, request, approval);
+  const released = await withInterruptedPublication<Released>(dir, deps.runner, evidence, async (lease, publish) => {
+    const verify = () => lease().ok && publicationIntent(dir, target, deps)?.text === intent.text ? lease() : uncertain;
+    const claims = claimDeps(deps, verify, request);
+    if (!claims.verifyLease().ok || !await authorize(structuredClone(request), publish)) return uncertain;
+    const git = gitAt(dir, deps.runner);
+    const context = { dir, request, claims, git };
+    const held = await verifyClaim(context);
+    if (!held.ok) return held;
+    const scope = handoffScope(git, dir, request, new Date(claims.now()));
+    const stamp = registration(context);
+    if (!scope.ok || !stamp.ok || stamp.value.board !== approvedHeads.board || (scope.value.board && !stamp.value.registered))
+      return uncertain;
+    if (verifyRefs(context, scope.value, approvedHeads.main, stamp.value.board, "original").ok)
+      return { ok: false, reason: "Both published refs still have their original tips. Keep the reservation. Nothing was resent." };
+    if (!verifyRefs(context, scope.value, publish, stamp.value.board, "acknowledge").ok || !verify().ok) return uncertain;
+    return closeAndRelease(context, publish, stamp.value.board, target.generation);
+  });
+  if (!released.ok) return released;
+  return finishHandoff(dir, released.value.recovery, deps);
 }
 
 async function verifyReleased({ dir, request, claims }: Context): Promise<Result<true>> {

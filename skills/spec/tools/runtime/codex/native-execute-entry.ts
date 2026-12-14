@@ -1,3 +1,5 @@
+import { resumeChoice } from "../resume-choice";
+import type { PhasePickup } from "./phase-pickup";
 import { fullCommit } from "../../core/commit";
 import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
@@ -18,14 +20,28 @@ export function pickupSource(saved: Record<string, unknown>) {
   if (plan) return { plan, originKey: pin.originKey };
 }
 
-export function nativeEntry({ base, native, origin, file }: Bound) {
+type EntryBinding = Pick<Bound, "base" | "origin" | "file"> & { launchCommit?: string; native: Pick<Bound["native"], "own" | "holder"> };
+
+export function nativeEntry(bound: EntryBinding) {
+  if (readEntry(bound.file + ".handoff") === undefined) return originalEntry(bound);
+}
+
+export function originalEntry({ base, native, origin, file, launchCommit }: EntryBinding) {
   const saved = parseJson(readEntry(file) ?? "");
-  if (!isRecord(saved) || !isRecord(saved.target) || typeof saved.target.head !== "string" || !fullCommit(saved.target.head)
-    || readEntry(file + ".handoff") !== undefined) return;
+  if (!isRecord(saved) || !isRecord(saved.target) || typeof saved.target.head !== "string" || !fullCommit(saved.target.head)) return;
+  if (launchCommit !== undefined && saved.target.head !== launchCommit) return;
   const source = pickupSource(saved);
   if (!source || source.originKey !== origin) return;
   const { plan } = source;
   const target = { ...base.target, head: saved.target.head, ...(saved.target.fresh === true && { fresh: true as const }) };
   const op = entryOperation({ ...base, target, runtime: "codex", plan }, saved, native);
   if (op && validOperation(op) && op.action === (saved.mode === "resume" ? "confirm" : "execute")) return { target, plan, op };
+}
+
+export async function workingTurn(op: NonNullable<ReturnType<typeof nativeEntry>>["op"],
+  captured: Pick<PhasePickup, "originalTurn" | "matchesAnswer" | "readReply"> & { selectionId: string }, mode: "resume" | "execute") {
+  if (mode === "execute") return op.action === "execute" && captured.originalTurn === captured.selectionId;
+  const text = await captured.readReply?.();
+  return op.action === "confirm" && op.orientationTurn === captured.originalTurn && captured.selectionId !== captured.originalTurn
+    && !!text && captured.matchesAnswer(text) && resumeChoice(text, op.target.phase, op.target.fresh ? "start" : "resume") === op.target.phase;
 }

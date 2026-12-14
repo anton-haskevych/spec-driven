@@ -18,6 +18,14 @@ export interface FieldIntent {
 
 export const FIELD_COMMAND = "field";
 
+export function staleField(spec: string, key: SpecFieldKey) {
+  return `${spec} ${key} changed since it was read; read it again`;
+}
+
+export function missingFocus(spec: string) {
+  return `${spec} is not in focus`;
+}
+
 export function fieldPlan(intent: FieldIntent): RecordPlan {
   return (view) => {
     const spec = readSpecDoc(view.doc(specDocPath(intent.spec))).doc;
@@ -26,14 +34,14 @@ export function fieldPlan(intent: FieldIntent): RecordPlan {
     const refusal = intent.focus ? focusRefusal(intent, spec) : undefined;
     if (refusal) return { refused: refusal };
     if ((current ?? null) === intent.value) return { unchanged: true };
-    if (intent.expected !== undefined && (current ?? null) !== intent.expected) return { refused: `${intent.spec} ${intent.key} changed since it was read; read it again` };
+    if (intent.expected !== undefined && (current ?? null) !== intent.expected) return { refused: staleField(intent.spec, intent.key) };
     return { ops: [{ op: "update", path: specDocPath(intent.spec), patch: { [intent.key]: intent.value } }], message: `record: ${intent.key} ${intent.spec} ${intent.value ?? "none"}` };
   };
 }
 
 function focusRefusal({ spec, focus, value }: FieldIntent, doc: SpecDoc): string | undefined {
   if (focus === "add" && doc.focus) return `${spec} is already in focus (${doc.focus}); use move`;
-  if ((focus === "move" || focus === "drop") && !doc.focus) return `${spec} is not in focus`;
+  if ((focus === "move" || focus === "drop") && !doc.focus) return missingFocus(spec);
   if (focus === "move" && doc.focus === value) return `${spec} is already ${value}`;
   return undefined;
 }

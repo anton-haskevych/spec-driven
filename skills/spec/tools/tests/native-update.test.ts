@@ -55,8 +55,7 @@ test("only a verified held handoff can use the last tick and ordinary pickup sti
   expect(one?.complete).toBeFalse();
   expect(one?.apply("first", question).ok).toBeTrue();
   expect(readFileSync(join(phase.dir, "progress.md"), "utf8")).toContain("[ ] Phase 1");
-  expect(read()?.plan("Second", taskEvidence)?.apply("first", question).ok).toBeFalse();
-  expect(read()?.plan("#1", taskEvidence)?.apply("second", question).ok).toBeTrue();
+  expect(read()?.plan("Second", taskEvidence)?.apply("first", question).ok).toBeTrue();
   const progress = read();
   if (!progress) throw Error("missing verified last tick");
   expect(progress.complete).toBeTrue();
@@ -70,6 +69,17 @@ test("only a verified held handoff can use the last tick and ordinary pickup sti
   rmSync(marker + ".ticks");
   expect(read()).toBeUndefined();
   expect(readyPlan(inputs, pickup, actor, () => progress.complete && progress.valid()).ok).toBeFalse();
+});
+
+test("repeating an open index cannot retarget the same turn", () => {
+  const { read, phase, marker } = fixture();
+  expect(read()?.plan("#1", taskEvidence)?.apply("worker", question).ok).toBeTrue();
+  const receipt = readFileSync(marker + ".ticks", "utf8");
+  expect(read()?.plan("#1", "other.ts")?.apply("worker", question).ok).toBeFalse();
+  expect(readFileSync(marker + ".ticks", "utf8")).toBe(receipt);
+  expect(readFileSync(join(phase.dir, "phases/phase-1.md"), "utf8")).toBe("- [x] First — tests/checkout.ts\n- [ ] Second\n");
+  expect(read()?.plan("Second", taskEvidence)?.apply("worker", question).ok).toBeTrue();
+  expect(read()?.complete).toBeTrue();
 });
 
 test("a prefix, a substituted target, changed bytes or an implicit gate cannot authorize progress", () => {

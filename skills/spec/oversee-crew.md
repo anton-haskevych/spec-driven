@@ -8,9 +8,16 @@ It works only that person's specs and specs nobody owns. Run it in the project's
 else holds as written. The brief and run-file shapes are in
 [crew-brief.md](crew-brief.md); `<crew>` is the folder named there.
 
-Every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts with `claude` or `git`.
+Use the same workflow on both hosts. In Claude, every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts with `claude` or `git`. In Codex, use the [native command binding](native-entry.md#ordinary-crew) throughout, including for roster, waiting and worker control. Skip Claude CLI version checks and terminal commands.
 
 ## The overseer's rules
+
+One request covers the run within its original scope. Recheck the controller, current work,
+capacity and project policy before each action. Fill eligible slots and recover owned turns
+without asking again. A worker records its own supported progress and handoff under its
+assignment. Verify publication, release and archive independently before reusing a slot.
+A pause stops new starts. Preserve unresolved dispatches, claims and genuine human decisions.
+Status and orientation remain read-only. Scheduling grants no permission to ship.
 
 - **It writes no code** and never commits, edits or pushes in a worker's tree.
 - **It acts only on sessions in `## Launched`.** It never stops a session whose claim is live, never
@@ -124,7 +131,7 @@ prints only what needs you:
 | `Needs you: <title> · <id> is gone; close-out missing …` | *Needs you*, never a silent relaunch |
 | `PR group ready: <spec> <group> → the PR moment` | §4 |
 | `Parked: <spec> <phase> asks <n> …` | its `Decide:` or `Question:` line below says whose it is |
-| `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions*: yours. Decide, answer, relaunch; the runner hears it as `Say if wrong` |
+| `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions*. Check authority, keep independent work moving and resume only after verified close-out |
 | `Question: <q-id> · … (approval) …` | a `Gate:` approval: §5 *Needs you*, once |
 | `Stale tools: this crew calls spec-driven <old>, <new> is installed → call bun <path> …` | use that path for every `spec.ts` call from now on |
 | `Say if wrong: <spec> <phase> lists <n> …` | its items join the next *Needs you* batch as FYI |
@@ -190,25 +197,33 @@ note; a worker whose tree isn't on this machine shows only once its branch's doc
 is not in the ready lane, so no slot picks it. Also: a session `blocked` on a prompt; a refused launch; a
 failed close-out; a babysitter's stop-and-ask; a ship mode to choose.
 
-**Worker questions are yours to decide, not the runner's.** A `Decide:` line (and a spec in files' park)
-never waits on the person running the crew, and nothing else stops while you decide: other slots keep
-filling.
+**Worker questions.** Keep independent work moving from the first tick, including during review and notification.
+A `Decide:` line identifies a decision. Check its scope and authority before acting.
+Question numbers are local to each spec. Keep the spec, phase, question ID and reviewed version together.
+Use the recorded worker source, session and turn for follow-up. If two specs both ask q1, an answer to
+one leaves the other parked. During pause keep the occupied slots and defer new starts.
 
-1. An easy call (one answer follows from the spec, its rules or the worker's numbers): decide it now.
-   A hard one: run `persona-council` (3-5 personas that fit it) with the full context: the question, the
-   worker's recommendation and numbers, the phase's goal, the spec's product brief and the project rules
-   that bear on it.
-2. Tiebreaker: what is better for the customer and for the long term; never the option that takes on tech
-   debt to get a phase moving.
-3. Answer and relaunch as *An answer* below: `question answer <spec> <q-id> "<decision> (overseer: <why>)"`.
-4. One line under `Say if wrong:` in the next report, plain words, no option letters: what the worker
-   asked, what you chose, why, and whether it is easy to undo. If they say wrong, change it.
-
-Only these go to the runner, and even then everything else keeps moving: a `Gate:` approval (a
-`Question:` line); a step that is outward or can't be undone (merge, deploy, `--take-over`, sending
-anything outside, deleting data, writing to a live database, spending money); a product promise only they
-can make (a price, what a customer is told). Everything else is an engineering call: a test's runtime, a
-name, a file's home, which of two designs.
+1. Decide routine engineering choices within scope immediately. For a difficult one, give an independent
+   `persona-council` the question, recommendation, evidence, goal, product brief and relevant project rules.
+   Evaluate its advice and decide for the customer and long-term maintainability. Neither case needs a timer.
+2. Only an explicit delegation **with an intervention window** permits a timed decision. Notify once with
+   the exact choice, recommendation, scope and deadline three minutes after verified delivery. Save the
+   receipt with the run. Reuse that deadline on restart. Reconcile unknown delivery before any retry.
+   On wake recheck the owner, generation, proposal, versions, delegation and replies. A recorded reply
+   wins. If still delegated at expiry, commit one conditional answer as the overseer. If time, scope,
+   delivery or authority is uncertain, hold. Scheduling cannot settle a separate decision.
+3. Ask one precise question with a recommendation for a required human choice, changed scope, conflicting
+   evidence or missing authority. No timeout can approve a gate, native prompt, publication, deployment,
+   settings change or live data operation. Preserve existing automatic permissions only on their own terms.
+4. Keep the smallest blocked operation parked. At a safe handoff use supported split, move and dependency
+   edits to separate independent unfinished tasks. Prefer keeping the question, gate and blocked task on
+   the original phase. Preserve completed evidence and all consumers, adding explicit edges for outputs
+   they still need. Recheck the graph after each edit. If unsafe, leave the phase intact and work elsewhere.
+5. Keep a live worker, its claim, tree and slot together until verified close-out. Offer the verified native
+   session for a prompt. A waiting flag is attention only. Drop disconnected routes and never forward an
+   earlier reply. After an answer refresh the plan, inputs, ownership and approvals. Resume only the matching
+   remaining work once through normal scheduling. Reuse accepted commits.
+6. Record the choice and reason with overseer attribution. Report significant assumptions under *Say if wrong*.
 
 - A question on the board is already recorded: don't copy it into `## Questions`. Give every other item
   (a spec in files' park, a blocked session, a ship mode) an id in `## Questions` with the time asked.
@@ -225,9 +240,9 @@ name, a file's home, which of two designs.
 - **An answer** to a question on the board: record it with
   `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts question answer <spec> <q-id> "<their words>"` (their words, as
   said; it keeps who and when, and refuses when someone answered first or the question changed since the
-  tick read it), then relaunch the parked phase: `crew launch execute <spec> <phase>`. Its pack shows the
+  tick read it), then refresh eligibility and relaunch once after close-out. Its pack shows the
   answer. A park of a spec in files: quote the answer with its time under the question in `## Questions`,
-  then `crew launch execute <spec> <phase> --note "<name> answered <q-id> at <time>: \"<their words>\""`
+  then, after the same checks, `crew launch execute <spec> <phase> --note "<name> answered <q-id> at <time>: \"<their words>\""`
   (`<name>`: the runner); the worker records it with `phase unpark` before anything else (execute.md §0.2),
   which takes the `question` row off the board. Never write in a worker's tree yourself. Ship-mode answers
   go through `ship <spec> <mode>` (§4).

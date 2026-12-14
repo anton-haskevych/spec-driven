@@ -29,17 +29,24 @@ export function loadBacklog(projectDir: string): BacklogItem[] {
   });
 }
 
+// A final CR in the author's words can sit immediately before the file's LF.
+export function backlogNewline(text: string): string {
+  return /^[^\n]*\r\n/.test(text) ? "\r\n" : "\n";
+}
+
 export function parseBacklogItem(file: string, slug: string, text: string): BacklogItem | undefined {
   const parsed = parseFrontmatter(text);
   if (parsed.kind !== "ok") return undefined;
   const title = stringField(parsed.data, "title");
   if (!title) return undefined;
   const { priority, due } = readSchedule(parsed.data);
+  const newline = backlogNewline(text);
+  const body = parsed.body.endsWith(newline) ? parsed.body.slice(0, -newline.length) : parsed.body;
   return {
     file,
     slug,
     title,
-    body: parsed.body.trim(),
+    body: body.trim() ? body : "",
     tags: stringList(parsed.data, "tags"),
     priority,
     due,

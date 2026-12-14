@@ -1,0 +1,83 @@
+import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { readClaimDocuments } from "../claims/read-documents";
+import { stateDirIn } from "../core/git";
+import { sectionLines } from "../core/markdown-sections";
+import { checkoutPath } from "../launch/request";
+import { parseLaunchTitle } from "../launch/title";
+import { sameSource } from "../runtime/identity";
+import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import { sameHost } from "../sessions/session-doc";
+import { reservationDocument, reservationOf, type ReservedWorker } from "./reservations-document";
+import { parseRunFile, type LaunchedEntry } from "./run-state";
+import type { CapacityScope } from "./worker-authority";
+
+export type RecordedLaunch = LaunchedEntry & { repository: string; run: string };
+
+function files(path: string, briefs = false) {
+  if (!lstatSync(path, { throwIfNoEntry: false })) return [];
+  if (realpathSync.native(path) !== path || !lstatSync(path).isDirectory()) throw Error("unsafe crew directory");
+  return readdirSync(path, { withFileTypes: true }).flatMap(entry => {
+    if (briefs && entry.isDirectory() && entry.name === "briefs") return [];
+    if (!entry.isFile()) throw Error("unverified crew state");
+    return [entry.name];
+  });
+}
+
+function launched(path: string, repository: string) {
+  const text = readFileSync(path, "utf8");
+  const { spec, launched, runner, state } = parseRunFile(text);
+  const run = spec ? "run-" + spec + ".md" : "run.md";
+  if (!path.endsWith("/" + run) || !runner || !state || text.split("\n").filter(line => line.trim() === "## Launched").length !== 1
+    || launched.length !== sectionLines(text, "Launched").length) throw Error("unverified run");
+  return launched.map(entry => {
+    const target = parseLaunchTitle(entry.title);
+    if (!target || (spec && target.spec !== spec) || (target.sub !== "execute" && target.sub !== "babysit"))
+      throw Error("unverified launch");
+    return { ...entry, repository, run };
+  });
+}
+
+export function participant(common: string, strict = true, claimLock?: string) {
+  if (!checkoutPath(common) || realpathSync.native(common) !== common || !lstatSync(common).isDirectory()) return;
+  const state = stateDirIn(common);
+  const folder = lstatSync(state, { throwIfNoEntry: false });
+  if (folder && !folder.isDirectory()) return;
+  const dir = join(state, "crew");
+  const names = files(dir, true);
+  const runs = names.filter(n => n !== "reservations.json");
+  if (runs.some(n => !/^run(-.+)?\.md$/.test(n))
+    || (strict && ["outbox", "interactive"].some(folder => files(join(state, folder)).length))) return;
+  const claimsDir = join(state, "claims");
+  const namesOnDisk = files(claimsDir).filter(name => !name.endsWith(".json.lock") || join(claimsDir, name) !== claimLock);
+  const claims = readClaimDocuments(claimsDir, CLAUDE_CODE_SOURCE);
+  if (!claims.ok || claims.value.length !== namesOnDisk.length) return;
+  const launches = runs.flatMap(name => launched(join(dir, name), common));
+  const workers = names.includes("reservations.json")
+    ? reservationDocument(readFileSync(join(dir, "reservations.json"), "utf8"), common) : [];
+  if (workers) return { workers, launches, claims: claims.value };
+}
+
+export function participants(scope: CapacityScope, strict = true) {
+  const workers = new Map<string, ReservedWorker[]>();
+  const launches = new Map<string, RecordedLaunch>();
+  const claims = [];
+  for (const repository of scope.repositories) {
+    const record = participant(repository, strict);
+    if (!record) return;
+    if (record.claims.some(({ claim }) => !scope.configured.some(s => sameSource(s, claim.ref.source)))) return;
+    claims.push(...record.claims);
+    for (const entry of record.launches) {
+      const native = record.workers.find(row => "handle" in row && "codex-" + row.handle.session.id === entry.id);
+      const source = native ? reservationOf(native).source : CLAUDE_CODE_SOURCE;
+      if (launches.has(entry.id) || !scope.configured.some(s => sameSource(s, source))) return;
+      launches.set(entry.id, entry);
+    }
+    for (const worker of record.workers) {
+      const r = reservationOf(worker);
+      if (!sameHost(scope.machine, r.machine) || !scope.configured.some(s => sameSource(s, r.source))) return;
+    }
+    workers.set(repository, record.workers);
+  }
+  return { workers, launches, claims };
+}

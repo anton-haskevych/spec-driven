@@ -69,8 +69,22 @@ export function parseRunFile(text: string): RunFile {
   };
 }
 
-export function newRunFile({ spec, overseer, runner, started, caps, cli }: NewRun): string {
-  const frontmatter = [...(spec ? [`spec: ${spec}`] : []), `overseer: ${overseer}`, `runner: ${runner}`, `started: ${started}`, "state: running", `workers: ${caps.workers}`, `babysitters: ${caps.babysitters}`, ...(cli ? [`cli: ${cli}`] : [])];
+export function newRunFile(run: NewRun): string {
+  return renderRun(run);
+}
+
+export function managedRunFile(run: Omit<NewRun, "overseer">): string {
+  return renderRun({ ...run, overseer: undefined });
+}
+
+function renderRun({ spec, overseer, runner, started, caps, cli }: Omit<NewRun, "overseer"> & { overseer?: string }): string {
+  const frontmatter = [
+    ...(spec ? [`spec: ${spec}`] : []),
+    ...(overseer === undefined ? [] : [`overseer: ${overseer}`]),
+    `runner: ${runner}`, `started: ${started}`, "state: running",
+    `workers: ${caps.workers}`, `babysitters: ${caps.babysitters}`,
+    ...(cli ? [`cli: ${cli}`] : []),
+  ];
   return ["---", ...frontmatter, "---", "", "## Launched", "", "## Questions", "", "## Stood down", "", "## Log", ""].join("\n");
 }
 

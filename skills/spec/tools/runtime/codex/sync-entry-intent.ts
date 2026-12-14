@@ -15,6 +15,7 @@ import type { RecordView } from "../../record/view";
 import { withWorkspaceLease } from "../../workspaces/coordination";
 import { entryTips } from "./managed-entry-claim";
 import { checkEntryBoard, entryFile, pendingIntent, readEntry, successFile, type EntryOperation, type Intent } from "./managed-entry-intent";
+import { activeOrientation } from "./managed-target-native";
 
 const changed = { ok: false, reason: "sync evidence changed, reconcile this session and its claim before editing" } as const;
 
@@ -34,6 +35,8 @@ export function beginSync(
     const expected = { schema: 1, own, holder, cwd, generation, target, stage: "orientation", confirmation: null, syncPin,
       ...(orientationTurn !== undefined && { orientationTurn }) };
     if (!previous || !isDeepStrictEqual(parseJson(previous), expected) || readEntry(successFile(file)) !== undefined) return changed;
+    const inferred = activeOrientation();
+    if (inferred && (!await inferred.current() || !deps.verifyWriter(verify).ok)) return changed;
     const board = checkEntryBoard(git, target.spec, view);
     if (!board.ok) return board;
     const text = JSON.stringify({ ...expected, stage: "sync" });

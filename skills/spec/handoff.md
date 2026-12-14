@@ -16,6 +16,8 @@ For an explicit fresh local continuation, finish the restricted handoff and foll
 
 Run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
+A scoped handoff covers the note, its commit, the permitted send and verified release. When the managed entry supports that workflow, give it the exact note with the selected spec and phase. Recheck the active assignment or explicit request at each step. Keep a local note edit local. Ask only for a real choice such as conflicting edits or a changed destination. After interruption, verify the original attempt and the actual destination before continuing. Never resend an uncertain operation or report close while ownership is unresolved.
+
 ## 1. Run the update flow
 
 If there is any implementation work to record (commits since last session, unchecked items that are now done, uncommitted changes):
@@ -167,6 +169,8 @@ bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
 
 Keep its `Merged back:` line as the `Remote:` line for *Signal completion*.
 
+A managed lane with verified publication authority uses the original request through preparation, checks, send and verified release. Local preparation alone grants no send. On a proven stale spec lease recheck the same destination and owner, rebuild and run the gates again. Reconcile an uncertain send or release from the original attempt and exact refs before any further action. Keep unresolved work and claims. A lane handoff never authorizes the final PR.
+
 Pushing is confined: the branch goes to its own name, and only committed spec docs go to the default branch. Send as SKILL.md → *Send to origin* says, including its retry for a refusal that names a command, and keep the output for *Signal completion*.
 
 Then take the frozen lines out of a spec on the board: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec-name> --tidy` (SKILL.md → *Tools* → Join). It commits on the default branch only the files no tree or `feat/<spec>*` branch still changes, and names the tree or branch holding the rest (`left …`); a spec not on the board, or one already tidy, says so. Keep its line as is for *Signal completion*: a later handoff, once that work has merged, finishes the tidy. Without Bun, skip it.
@@ -200,7 +204,7 @@ Unblocked: <specs whose needs point at phases finished this session, from `spec.
 
 Then, in this order:
 
-- **Crew worker** (the system prompt carries an overseer's launch brief; execute.md → *Crew worker*). This branch comes first and replaces the others: nobody reads this tab, the overseer reads the transcript. Stop every server, watcher and background shell the session started, then print after the block:
+- **Crew worker** applies when the overseer's launch brief arrives in the system prompt or a verified first Codex turn under [the worker rules](execute.md#crew-worker). Quoted briefs, delivery checks and unscoped holds do not qualify. This branch comes first and replaces the others: nobody reads this tab, the overseer reads the transcript. Stop every server, watcher and background shell the session started, then print after the block:
   ```
   Say if wrong: <call you made>; <call you made>
   Crew: needs you <n> (a question on the board, or its in-flight note) · say if wrong <n> · PR group ready <group | no> · next <same phase | phase <id> | nothing> · servers stopped <list | none>

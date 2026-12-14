@@ -12,7 +12,7 @@ import { notOpenedPrDoc, prBranch } from "../plan/docs/pr-doc";
 import { phaseDocPath, prDocPath } from "../plan/kinds";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { serializeDoc } from "../record/document";
-import { RECORD_LAYOUT, RECORD_REF } from "../record/layout";
+import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { gitRecordPort } from "../record/ref";
 import { inspectCandidate } from "../runtime/codex/candidate";
@@ -25,7 +25,7 @@ import { checkInstalledRestart } from "./installed-restart-fixture";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import type { Held, Outcome, Step } from "./parallel-handoff-child";
 import { activePeers } from "./parallel-handoff-native";
-import { joinedDocs, phaseDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { createTree, joinedFiles } from "./tree";
 
 const spec = "alpha";
@@ -33,15 +33,23 @@ const branches = { claude: prBranch(spec, "A"), codex: prBranch(spec, "B") };
 const phases = { claude: "1", codex: "2" };
 const runtimes = ["claude", "codex"] as const;
 
-function seed(repo: TestRepo, runner: Runner, native = false) {
+export function seedParallel(repo: TestRepo, runner: Runner, native = false, progress = false) {
   const rows = ["A", "B"].map((pr, i) => phaseDoc({ ...(!native || i ? { pr } : {}), id: String(i + 1), needs: [],
+    ...(progress && { tasks: [task({ id: (i + 1) + ".1", text: "Verify source " + pr }),
+      task({ id: (i + 1) + ".2", text: "Continue phase " + pr })] }),
     handoff: { note: "Continue " + pr + ".\n", by: "peer", at: "2026-11-11T21:00:00Z" } }));
   joinedFiles(repo, rows);
+  if (progress) {
+    repo.write("src/alpha.ts", "export const alpha = 1;\n");
+    repo.write("src/beta.ts", "export const beta = 2;\n");
+  }
   repo.write(SETTINGS_FILE, "---\ndocs: main\nboard:\n  record: on\n---\n");
   repo.commitAll("independent phases");
   const groups = [native ? "default" : "A", "B"];
   repo.git("push", "-q", "origin", "main", ...groups.map(group => "HEAD:refs/heads/" + prBranch(spec, group)));
-  const docs = { ...joinedDocs(spec, rows, { layout: RECORD_LAYOUT }), ...Object.fromEntries(
+  const metadata = progress ? { [META_PATH]: { layout: RECORD_LAYOUT } } : {};
+  const fields = progress ? { joinedFrom: repo.git("rev-parse", "HEAD") } : {};
+  const docs = { ...metadata, ...joinedDocs(spec, rows, { layout: RECORD_LAYOUT, ...fields }), ...Object.fromEntries(
     groups.map(group => [prDocPath(spec, group), notOpenedPrDoc(spec, group)])) };
   const port = gitRecordPort(gitAt(repo.dir, runner));
   if (!port) throw Error("missing record");
@@ -50,7 +58,7 @@ function seed(repo: TestRepo, runner: Runner, native = false) {
 }
 
 async function trial(repo: TestRepo, runner: Runner) {
-  seed(repo, runner);
+  seedParallel(repo, runner);
   const copies = { claude: repo.clone("one"), codex: repo.clone("two") };
   for (const copy of Object.values(copies)) copy.git("switch", "-q", "--track", "origin/" + branches.claude);
   const paths = { claude: realpathSync(copies.claude.dir), codex: realpathSync(copies.codex.dir) };
@@ -193,7 +201,7 @@ async function trial(repo: TestRepo, runner: Runner) {
 export function parallelHandoffChecks(create: (prefix: string) => TestRepo, runner: Runner) {
   describe("active peer selection", () => {
     let repo: TestRepo;
-    beforeAll(() => { repo = create("peer-selection-"); seed(repo, runner, true); });
+    beforeAll(() => { repo = create("peer-selection-"); seedParallel(repo, runner, true); });
     afterAll(() => repo?.cleanup());
     test("native adapters validate the other checkout's completed entry", () => activePeers(repo, runner), 480_000);
   });

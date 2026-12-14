@@ -1,20 +1,22 @@
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
-import { isRecord, parseFrontmatter, stringField } from "../../core/frontmatter";
+import { isRecord, parseFrontmatter } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 
 export const REVIEWERS = ["principal-engineer", "integration-architect", "adversarial-tester", "code-quality-reviewer", "prior-art-reviewer"] as const;
 export const PERSONAS = [...REVIEWERS, "debugger", "deep-research-analyst"] as const;
 
-function selectedPersona(project: string, root: string, role: string) {
+export function selectedPersona(project: string, root: string, role: string, host: "codex" | "claude" = "codex") {
   const native = join(project, ".codex/agents", role + ".toml");
   const markdown = join(project, ".claude/agents", role + ".md");
-  const file = [native, markdown].find((path) => lstatSync(path, { throwIfNoEntry: false })) ?? join(root, "agents", role + ".md");
+  const overrides = host === "claude" ? [markdown] : [native, markdown];
+  const file = overrides.find((path) => lstatSync(path, { throwIfNoEntry: false })) ?? join(root, "agents", role + ".md");
   if (realpathSync(file) !== file || !lstatSync(file).isFile()) throw Error(file);
   const text = readFileSync(file, "utf8");
   if (file === native) {
     const data = Bun.TOML.parse(text);
-    if (!isRecord(data) || (data.name !== undefined && data.name !== role) || !stringField(data, "developer_instructions")) throw Error(file);
+    if (!isRecord(data) || (data.name !== undefined && data.name !== role)
+      || typeof data.developer_instructions !== "string" || !data.developer_instructions.trim()) throw Error(file);
   } else {
     const parsed = parseFrontmatter(text);
     if (parsed.kind === "invalid" || !parsed.body.trim() || (parsed.kind === "ok" && parsed.data.name !== undefined && parsed.data.name !== role)) throw Error(file);
@@ -22,9 +24,9 @@ function selectedPersona(project: string, root: string, role: string) {
   return { file, local: relative(file === native || file === markdown ? project : root, file) };
 }
 
-export function matchesPersonaPath(project: string, root: string, role: string, declared: string): boolean {
+export function matchesPersonaPath(project: string, root: string, role: string, declared: string, host: "codex" | "claude" = "codex"): boolean {
   try {
-    const { file, local } = selectedPersona(project, root, role);
+    const { file, local } = selectedPersona(project, root, role, host);
     return declared === file || declared === local;
   } catch {
     return false;

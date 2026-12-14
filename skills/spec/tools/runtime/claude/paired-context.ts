@@ -77,7 +77,7 @@ export async function bindClaudeRead(cwd: string, deps?: ClaudePairedDeps, direc
   const git = gitAt(cwd, runner);
   const writer = { projectDir: cwd, runner, own, installations: pair.value, inspectCandidate };
   return {
-    ok: true, own, holder, initial, runner, git, read,
+    ok: true, own, holder, initial, runner, git, read, receipt, installations: pair.value,
     verify(verifyLease: VerifyLease) {
       const context = { ...writer, verifyLease };
       if (generation !== undefined) return verifyWriter(context, generation);

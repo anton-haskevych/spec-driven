@@ -143,7 +143,7 @@ function questionPlan(request: QuestionRequest, actor: SessionActor, by: string,
     if (!("ops" in result)) return result;
     const [op] = result.ops;
     if (op?.op !== "update" || !isPlainObject(op.patch.answer)) return { refused: "unexpected answer edit" };
-    op.patch.answer = { ...op.patch.answer, actor };
+    op.patch.answer = { ...op.patch.answer, actor, ...(decision.kind === "approval" && { approvedVersion: decision.target.questionVersion }) };
     return result;
   };
 }

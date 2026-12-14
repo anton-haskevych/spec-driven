@@ -235,3 +235,15 @@ test("rollback cannot resolve an unknown start through a missing parent componen
   expect(readFileSync(file, "utf8")).toBe(before);
   expect((await rollbackWriter(ctx, snapshot, generation)).ok).toBeTrue();
 }));
+
+test("a single package and complete self snapshot cannot activate or inherit exclusive project authority", () => fixture(async (ctx, snapshot, file) => {
+  const single = { ...ctx, installations: [codex] };
+  snapshot.coverage = [{ source: codexSource, state: "complete" }];
+  expect((await activateWriter(single, snapshot, true)).ok).toBeFalse();
+  expect(existsSync(file)).toBeFalse();
+  const generation = crypto.randomUUID();
+  writeFileSync(file, JSON.stringify({ schemaVersion: 2, generation, installations: [codex] }));
+  expect(verifyWriter(single, generation).ok).toBeFalse();
+  expect((await rollbackWriter(single, snapshot, generation)).ok).toBeFalse();
+  expect(existsSync(file)).toBeTrue();
+}));

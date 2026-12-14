@@ -6,9 +6,11 @@ import { outboxDir, queueIntent } from "../record/outbox";
 import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { managedHandoffChecks } from "./managed-handoff";
+import { checkManagedReviewResult } from "./managed-review-result-remote";
+import { managedSyncChecks } from "./managed-sync";
 import { ghPrViewJson } from "./pr-factories";
 import { routeGh, stubRunner } from "./stub-runner";
-import { managedSyncChecks } from "./managed-sync";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 
@@ -16,7 +18,7 @@ describe("push and publish-docs commands (real git)", () => {
   let repo: TestRepo;
 
   beforeEach(() => {
-    repo = repoWithOrigin("spec-publish-cmd-");
+    repo = repoWithOrigin("spec-publish-cmd-", "main", "pilot");
     repo.write("docs/specs/a/progress.md", "- [ ] Phase 1\n");
     repo.write(SETTINGS, "---\ndocs: main\n---\n");
     repo.commitAll("spec a");
@@ -26,7 +28,25 @@ describe("push and publish-docs commands (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
+  managedHandoffChecks(() => repo, isolatedRunner);
   managedSyncChecks(() => repo, isolatedRunner);
+
+  test("Claude invitation through local findings and fresh requester inspection", async () => {
+    repo.git("switch", "-q", "main");
+    await checkManagedReviewResult(repo, isolatedRunner, "branch", "local");
+  }, 30_000);
+
+  test.each(["branch", "main"] as const)("Claude invitation through confirmed publication and exact receipt (docs on %s)", async docs => {
+    repo.git("switch", "-q", "main");
+    await checkManagedReviewResult(repo, isolatedRunner, docs, "confirmed");
+  }, 45_000);
+
+  for (const delivery of ["userMessage", "commandExecution"] as const) {
+    test.each(["branch", "main"] as const)(`Claude invitation through verified review delivery (docs on %s, ${delivery})`, async docs => {
+      repo.git("switch", "-q", "main");
+      await checkManagedReviewResult(repo, isolatedRunner, docs, delivery);
+    }, 20_000);
+  }
 
   const sha = () => repo.git("--git-dir", repo.origin, "rev-parse", "--short=7", "main");
 

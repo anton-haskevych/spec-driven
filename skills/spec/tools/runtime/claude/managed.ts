@@ -1,6 +1,6 @@
 import type { Result } from "../../core/result";
 import type { Runner } from "../../core/run";
-import { loadSessionProcesses, type LiveSession, type StartDirs } from "../../sessions/live";
+import { loadSessionProcesses, type ProcessSession, type StartDirs } from "../../sessions/live";
 import { CLAUDE_CODE_SOURCE, legacyClaudeRef } from "../../sessions/own";
 import { verifySessionProcesses } from "../../sessions/proc-starts";
 import { sessionKey } from "../identity";
@@ -14,7 +14,7 @@ interface ClaudeDeps {
   startDirs: StartDirs;
 }
 
-function initiatingProcess(sessions: readonly LiveSession[], runner: Runner): Result<LiveSession> {
+function initiatingProcess(sessions: readonly ProcessSession[], runner: Runner): Result<ProcessSession> {
   let pid = process.ppid;
   for (let depth = 0; depth < 12 && pid > 1; depth++) {
     const found = sessions.filter((session) => session.pid === pid);
@@ -31,7 +31,7 @@ export interface ClaudeObservation {
   reader: SessionReader;
   binding?: SessionRef;
   startDirs: ReadonlyMap<string, string>;
-  processes: ReadonlyMap<string, Pick<LiveSession, "pid" | "procStart">>;
+  processes: ReadonlyMap<string, Pick<ProcessSession, "pid" | "procStart">>;
 }
 
 export function managedClaude(deps: ClaudeDeps, initiating: boolean): Result<ClaudeObservation> {
@@ -39,7 +39,7 @@ export function managedClaude(deps: ClaudeDeps, initiating: boolean): Result<Cla
   const live = loadSessionProcesses(claudeHome, verifySessionProcesses(runner), startDirs);
   if (!live.ok) return live;
   const dirs = new Map<string, string>();
-  const processes = new Map<string, Pick<LiveSession, "pid" | "procStart">>();
+  const processes = new Map<string, Pick<ProcessSession, "pid" | "procStart">>();
   for (const session of live.value) {
     const ref = legacyClaudeRef(session.sessionId);
     const key = sessionKey(ref);

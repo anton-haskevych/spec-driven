@@ -3,10 +3,14 @@ import { planningRefusal } from "../runtime/planning";
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../runtime/codex/entry";
-import { pickupFile } from "../runtime/codex/pickup-state";
+import { pendingPickup, pickupFile } from "../runtime/codex/pickup-state";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { paymentReview } from "./codex-review-fixture";
+import { checkReviewEntry } from "./codex-review-entry-fixture";
+import { changedInvitation, checkAuthorReview } from "./author-review-cases";
+import { checkReviewBridge } from "./codex-review-bridge-fixture";
+import { panelForPickup } from "./codex-reviewer-receipts-fixture";
 import { withSettings } from "./tree";
 import { pilotCommandRefusal, pilotModeRefusal, type LocalPilot } from "../runtime/workflow-capabilities";
 import { run } from "../spec";
@@ -108,6 +112,7 @@ let brief: unknown;
 let loseTurn: boolean;
 let firstStatus: string;
 
+const firstMessage = () => ({ id: "first-message", type: "userMessage", content: brief });
 const request: ProbeRpc["request"] = async (method, params) => {
   calls.push(method);
   const cwd = outgoing.cwd;
@@ -121,9 +126,14 @@ const request: ProbeRpc["request"] = async (method, params) => {
       brief = params.input;
       if (loseTurn) return { ok: false, reason: "lost" };
       return { ok: true, value: { turn: { id: "first", status: "inProgress" } } };
-    case "thread/read": return { ok: true, value: threads[String(params.threadId)] };
+    case "thread/read":
+      if (params.includeTurns && loseTurn && params.threadId === "next") return { ok: true, value: { thread: {
+        ...threads.next!.thread, status: { type: "active", activeFlags: [] },
+        turns: [{ id: "first", status: firstStatus, items: [firstMessage()] }],
+      } } };
+      return { ok: true, value: threads[String(params.threadId)] };
     case "thread/turns/list": return { ok: true, value: { data: [{ id: "first", status: firstStatus }], nextCursor: null } };
-    case "thread/items/list": return { ok: true, value: { data: [{ turnId: "first", item: { type: "userMessage", content: brief } }] } };
+    case "thread/items/list": return { ok: true, value: { data: [{ turnId: "first", item: firstMessage() }] } };
     default: throw Error("unexpected RPC: " + method);
   }
 };
@@ -131,9 +141,18 @@ const request: ProbeRpc["request"] = async (method, params) => {
 const checkouts = new Map<string, WorkingCopy>();
 beforeAll(() => {
   repo = repoWithOrigin("pilot-review-");
-  for (const name of ["scoped", "busy", "lost", ...badReviews]) checkouts.set(name, repo.clone(name));
+  for (const name of ["scoped", "busy", "lost", "review-entry", ...badReviews]) checkouts.set(name, repo.clone(name));
 });
 afterAll(() => repo.cleanup());
+
+test("approved local creation hands off once to a fresh independent reviewer",
+  () => checkAuthorReview(repo, repo.clone("author-review"), isolatedRunner), 120_000);
+test.each(["withdrawal", "replacement"] as const)("review invitation %s after root creation prevents a send",
+  change => changedInvitation(repo, repo.clone("review-" + change), isolatedRunner, change), 60_000);
+test("private review entry replays native decisions and scoped local evidence",
+  () => checkReviewEntry(repo, checkouts.get("review-entry")!, isolatedRunner), 120_000);
+test("private review bridge binds complete native reports to one scoped commit", () => checkReviewBridge(repo, isolatedRunner), 60_000);
+test("a lost native report after commit preserves the reservation", () => checkReviewBridge(repo, isolatedRunner, true), 60_000);
 
 function setupReview(name: string) {
   reviewCopy = checkouts.get(name)!;
@@ -169,7 +188,7 @@ async function enter() {
   return pack.value;
 }
 
-test("a new root can review across turns and finish one scoped commit without changing origin", async () => {
+test("a scoped commit alone or partial reports preserve the review reservation and origin", async () => {
   setupReview("scoped");
   const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
   const initial = refs();
@@ -197,8 +216,16 @@ test("a new root can review across turns and finish one scoped commit without ch
     reviewCopy.git("update-index", "--no-" + flag, oldReview);
     reviewCopy.git("restore", "--worktree", "--", oldReview);
   }
-  expect(await review({ reviewedAt })).toMatchObject({ ok: true, value: expect.stringContaining("commit scope at " + reviewedAt) });
-  expect(existsSync(pickupFile(reviewCopy.dir, isolatedRunner))).toBe(false);
+  expect(await review({ reviewedAt })).toMatchObject({ ok: false, reason: expect.stringContaining("specialist evidence") });
+  const pickup = pendingPickup(pickupFile(reviewCopy.dir, isolatedRunner))!;
+  const evidence = panelForPickup(pickup, brief);
+  deps.reviewEvidence = evidence.panel;
+  deps.connectReview = async () => ({ ok: true, value: { close() {}, request: evidence.reads.request } });
+  const result = await review({ reviewedAt });
+  if (result.ok) throw Error("retired an incomplete review");
+  expect(result.reason).toContain("prior-art-reviewer — gap (missing)");
+  expect(evidence.calls).toContain("thread/items/list a");
+  expect(pendingPickup(pickupFile(reviewCopy.dir, isolatedRunner))).toEqual(pickup);
   expect((await review()).ok).toBe(false);
   expect(reviewCopy.git("show", "HEAD:" + oldReview)).toBe("# Earlier findings");
   expect(reviewCopy.git("status", "--porcelain")).toBe("");

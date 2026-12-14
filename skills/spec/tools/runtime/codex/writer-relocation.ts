@@ -22,22 +22,33 @@ const HOLD = { ok: false, reason: "cannot verify a single writer relocation; pre
 const GENERATION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const sources = [CLAUDE_CODE_SOURCE, LOCAL_CODEX];
 
-export type RelocationPort = Required<Pick<WriterPairPort, "sessions" | "readHost">>;
+export type RelocationPort = Required<Pick<WriterPairPort, "sessions" | "readHost">> & Pick<WriterPairPort, "readProject">;
 
 async function observe(project: RelocationProject, port: RelocationPort) {
   const { request: { cwd, own }, verifyLease } = project;
   let claims: readonly ClaimDocument[] | undefined;
   let latest: SessionSnapshot | undefined;
+  function current(snapshot: SessionSnapshot) {
+    const observed = readOwnedClaims(project, snapshot);
+    if (!observed || !verifyLease().ok || !mirrorsMatch(project, observed)) return false;
+    claims ??= observed;
+    return isDeepStrictEqual(claims, observed) && verifyLease().ok;
+  }
+  const readProject = port.readProject?.bind(port);
   const pair = await discoverWriterPair(cwd, own.source.runtime, {
-    readHost: (...args) => port.readHost(...args),
+    readHost: port.readHost,
+    readProject: readProject && (async (dir, ref, snapshot, signal) => {
+      if (!current(snapshot)) return HOLD;
+      const result = await readProject(dir, ref, snapshot, signal);
+      return result.ok && current(snapshot) ? result : HOLD;
+    }),
     async sessions(...args) {
       const native = await port.sessions(...args);
       if (!native.ok || !sameSession(native.value.own, own) || !verifyLease().ok) return HOLD;
-      claims = readOwnedClaims(project, native.value.initial);
-      if (!claims) return HOLD;
+      if (!current(native.value.initial)) return HOLD;
       const refreshSessions = async () => {
         const fresh = await native.value.refreshSessions();
-        if (!fresh.ok || !sameSession(native.value.own, own)) return HOLD;
+        if (!fresh.ok || !sameSession(native.value.own, own) || !current(fresh.value)) return HOLD;
         latest = structuredClone(fresh.value);
         return fresh;
       };

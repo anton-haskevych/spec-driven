@@ -51,12 +51,13 @@ export function pairedFixture(repo: TestRepo, isolatedRunner: Runner, idForSessi
   const skill = { pluginId: id, name: "spec-driven:spec", enabled: true, path: join(codexRoot, "skills/spec/SKILL.md") };
   const handoff = { ...skill, name: "spec-driven:spec-handoff", path: join(codexRoot, "skills/spec-handoff/SKILL.md") };
   const update = { ...skill, name: "spec-driven:spec-update", path: join(codexRoot, "skills/spec-update/SKILL.md") };
+  const overseer = { ...skill, name: "spec-driven:spec-oversee-crew", path: join(codexRoot, "skills/spec-oversee-crew/SKILL.md") };
   const catalogs: InstalledSelectionDeps = {
     claude: asyncStubRunner([[["claude", "plugin", "list", "--json"], { stdout: JSON.stringify([listing]) }]]),
     codex: { source: LOCAL_CODEX, async request(method) {
       return { ok: true, value: method === "plugin/installed"
         ? { marketplaces: [{ name: marketplace, plugins: [plugin] }], marketplaceLoadErrors: [] }
-        : { data: [{ cwd, errors: [], skills: [skill, handoff, update] }] } };
+        : { data: [{ cwd, errors: [], skills: [skill, handoff, update, overseer] }] } };
     } },
   };
   const snapshot: SessionSnapshot = {
@@ -80,7 +81,7 @@ export function pairedFixture(repo: TestRepo, isolatedRunner: Runner, idForSessi
     return result;
   } };
 
-  async function caller(runtime: RuntimeId) {
+  function writer(runtime: RuntimeId) {
     const own = refs[runtime];
     const claims = { ...claimDeps(cwd, runner, true, own), holder };
     const read = claims.read;
@@ -89,7 +90,7 @@ export function pairedFixture(repo: TestRepo, isolatedRunner: Runner, idForSessi
       return board.ok ? { ok: true, value: { ...board.value, snapshot } } : board;
     };
     const readers: PairedBoardDeps["readers"] = async () => ({ ok: true, value: {
-      own, holder, common, initial: snapshot, initialClaudeProcesses: claudeProcesses,
+      own, holder, common, initial: snapshot, initialStartDirs: workspace.startDirs, initialClaudeProcesses: claudeProcesses,
       async refreshSessions() { return { ok: true, value: snapshot }; },
       async refreshWorkspace() { return { ok: true, value: workspace }; },
       async read() {
@@ -101,6 +102,8 @@ export function pairedFixture(repo: TestRepo, isolatedRunner: Runner, idForSessi
       cwd, get executionPath() { return runtime === "codex" ? activity.selected.path : claudeRoot; }, revision, expectedOwn: own,
       async read(dir, source) {
         const ref = refs[source.runtime];
+        if (!snapshot.sessions.some(row => sessionKey(row.ref) === sessionKey(ref)))
+          return { ok: true, value: { source, cwd, state: "complete", sessions: [] } };
         const assetsAtLoad = { version, revision, root: source.runtime === "claude" ? claudeRoot : codexRoot };
         const receipt = { ref, cwd: dir, assetsAtLoad };
         const init = { type: "system", subtype: "init", session_id: ref.id, cwd, uuid: activity.claude,
@@ -118,6 +121,11 @@ export function pairedFixture(repo: TestRepo, isolatedRunner: Runner, idForSessi
       readClaudeInitiator: () => ({ ok: true, value: { binding: own } }),
       catalogs: () => ({ ...catalogs, ...managedWriterPort(installedWriterHost(selection, catalogs), { runner, sessions: readers }) }),
     };
+    return { selection, deps, claims, own };
+  }
+
+  async function caller(runtime: RuntimeId) {
+    const { selection, deps, claims, own } = writer(runtime);
     const pair: { runPairedBoard: typeof runPairedBoard; recoverPairedBoard: typeof recoverPairedBoard } = runtime === "codex"
       ? { runPairedBoard, recoverPairedBoard } : await import(join(claudeRoot, "skills/spec/tools/runtime/codex/paired-board.ts"));
     expect(await manageClaim(cwd, take, claims)).toEqual({ ok: true, value: "taken" });
@@ -137,7 +145,7 @@ export function pairedFixture(repo: TestRepo, isolatedRunner: Runner, idForSessi
     return { send, recover, base, approved, selection, deps, actor: { ref: own, host: holder.host },
       release: () => manageClaim(cwd, releaseOf(expected), claims) };
   }
-  return { cwd, common, claudeRoot, codexRoot, revision, installations, generation, caller, activity, handoff, update, refs };
+  return { cwd, common, claudeRoot, codexRoot, revision, installations, generation, caller, activity, handoff, update, refs, writer, overseer, snapshot, claudeProcesses };
 }
 
 export async function pairedBoardChecks(repo: TestRepo, isolatedRunner: Runner) {

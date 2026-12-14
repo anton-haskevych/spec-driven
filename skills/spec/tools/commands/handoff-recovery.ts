@@ -36,7 +36,7 @@ export interface Registration {
 
 const changed = { ok: false, reason: "cannot verify the original handoff registration" } as const;
 
-function onlySessionDeleted(git: Git, before: string, after: string, path: string): boolean {
+export function onlySessionDeleted(git: Git, before: string, after: string, path: string): boolean {
   const diff = git.out(["--no-replace-objects", "diff", "--no-renames", "--name-status", before, after]);
   return diff.ok && diff.value === "D\t" + path;
 }

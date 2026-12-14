@@ -1,3 +1,4 @@
+import { crewHost } from "../../runtime/crew-host";
 import { parseArgs } from "node:util";
 import { durationMs } from "../../core/duration";
 import type { Result } from "../../core/result";
@@ -27,11 +28,16 @@ export async function crewWait(_projectDir: string, args: readonly string[], dep
   if (!request.ok) return request.reason;
   const { ids, timeoutMs, intervalMs } = request.value;
   let before: RosterSnapshot | undefined;
-  const poll = () => {
-    const agents = loadAgents(deps.runner);
+  const poll = async () => {
+    const host = crewHost();
+    await host?.refresh();
+    const agents = host?.agents() ?? loadAgents(deps.runner);
     if (!agents.ok) return [];
     const now = rosterSnapshot(agents.value, ids);
     const lines = rosterChange(before, now, ids);
+    if (!before) for (const job of agents.value) {
+      if (job.id && now.has(job.id) && (job.state === "done" || job.state === "stopped")) lines.push(now.get(job.id)!);
+    }
     before = now;
     return lines;
   };

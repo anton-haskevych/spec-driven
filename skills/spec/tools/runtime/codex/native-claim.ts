@@ -21,6 +21,7 @@ import { readWriterGeneration } from "../writer-contract";
 import { captureActiveCodex } from "./active-capture";
 import { inspectCandidate, type CandidateAssets } from "./candidate";
 import { installedSelection, pinnedWriterHost, type InstalledSelection } from "./installed-selection";
+import { initialWriterProject } from "./writer-project";
 import { managedReaders } from "./managed";
 import { installedPair } from "./ownership-entry";
 import { runPairedOwnership } from "./paired-operations";
@@ -86,6 +87,7 @@ export async function runNativeClaim(input: NativeClaim, approve: Approve): Retu
     const { revision } = assets.value;
     const native = await managedReaders(cwd, "codex");
     if (!native.ok) return native;
+    if (!(await initialWriterProject(cwd, native.value)).ok) return changed;
     const { own, common, holder } = native.value;
     const git = gitAt(cwd, systemRunner);
     const origin = claimOriginKey(git);

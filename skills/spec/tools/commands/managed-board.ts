@@ -10,6 +10,7 @@ import { focusBand, shipMode } from "../core/spec-meta";
 import { allowedStatuses } from "../core/taxonomy";
 import { managedCardRunners } from "../plan/intents";
 import { readFieldIntent, type FieldIntent } from "../plan/ops/field";
+import { sendApprovedPr, type PrStatusAuthority } from "../plan/pr-sync-send";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { readRecord } from "../record/read";
 import type { RecordPort } from "../record/ref";
@@ -23,9 +24,9 @@ import { sessionDocPath, type SessionActor, type SessionMode } from "../sessions
 import { withWorkspaceLease, type VerifyLease } from "../workspaces/coordination";
 import { writeManagedCards, type CardRequest } from "./managed-cards";
 import { writeManagedCompletion, type CompletionRequest, type ConfirmDeployment } from "./managed-completion";
-import { writeManagedExport, type ExportDeps, type ExportRequest } from "./managed-export";
+import { writeManagedExport, type ExportDeps, type ExportRequest, type ExportWritten } from "./managed-export";
 import { writeManagedPrSync, type PrSyncDeps, type PrSyncRequest } from "./managed-pr-sync";
-import { writeManagedPlan, type ManagedPlanRequest } from "./managed-plan";
+import { writeManagedPlan, type JoinedProgress, type ManagedPlanRequest } from "./managed-plan";
 import { writeManagedQuestion, type QuestionDeps, type QuestionRequest } from "./managed-questions";
 import { writeManagedProgress, type ProgressRequest } from "./managed-progress";
 import { recordCommand, systemRecordDeps } from "./record";
@@ -33,14 +34,14 @@ import { sessionCommand } from "./session";
 import { writeJoinedField, type FieldWritten, type FieldWriteDeps } from "./spec-field-write";
 
 type Registration = { action: "register"; mode: SessionMode; spec: string; title?: string };
-type Operation = Registration | CompletionRequest | PrSyncRequest | ManagedPlanRequest | ExportRequest | QuestionRequest | ProgressRequest | CardRequest | { action: "end" } | { action: "sync" | "status" }
+type Operation = { action: "pr-status" } | Registration | CompletionRequest | PrSyncRequest | ManagedPlanRequest | ExportRequest | QuestionRequest | ProgressRequest | CardRequest | { action: "end" } | { action: "sync" | "status" }
   | { action: "field"; intent: Omit<FieldIntent, "expected">; prior?: string | null };
 
 export type ManagedBoardRequest = Operation & { generation: string };
 
 type ClaimReaders = Partial<Pick<ManagedClaimDeps, "holder" | "read">>;
-type Permissions = Pick<QuestionDeps, "readConfirmedAnswer"> & Pick<ExportDeps, "authorizeExport">
-  & Partial<Pick<PrSyncDeps, "readPr">> & { confirmDeployment?: ConfirmDeployment };
+type Permissions = JoinedProgress & Pick<QuestionDeps, "readConfirmedAnswer"> & Pick<ExportDeps, "authorizeExport" | "snapshotGuard">
+  & Partial<Pick<PrSyncDeps, "readPr">> & { confirmDeployment?: ConfirmDeployment; prStatus?: PrStatusAuthority };
 export interface ManagedBoardDeps extends Omit<WriterContext, "projectDir" | "verifyLease">, Seamed, ClaimReaders, Permissions {
   env: Env;
   now(): Date;
@@ -49,7 +50,7 @@ export interface ManagedBoardDeps extends Omit<WriterContext, "projectDir" | "ve
 }
 
 type Outcome = Exclude<FieldWritten, { kind: "refused" }>
-  | { kind: "exported" | "unjoined"; sha: string; line: string }
+  | ExportWritten
   | { kind: "registered"; sha: string; line: string }
   | { kind: "ended"; line: string }
   | { kind: "status"; line: string; pending: number }
@@ -65,19 +66,28 @@ export async function managedBoard(projectDir: string, input: ManagedBoardReques
     const { runner, inspectCandidate } = deps;
     const { own, installations } = structuredClone({ own: deps.own, installations: deps.installations });
     const result = await withWorkspaceLease<Outcome>(projectDir, runner, async (verifyLease) => {
-      const writer = { projectDir, runner, own, installations, inspectCandidate, verifyLease };
+      const { crewWriter, exclusive } = deps;
+      if (exclusive && !crewWriter) return { ok: false, reason: "assigned crew writer required" };
+      if (crewWriter) {
+        const { spec, id } = crewWriter.handle.reservation.target;
+        const allowed = request.action === "register" ? request.mode === "execute" && request.spec === spec
+          : (request.action === "tick" || request.action === "note") && request.spec === spec && request.phase === id;
+        if (!allowed) return { ok: false, reason: "operation outside crew assignment" };
+      }
+      const writer = { projectDir, runner, own, installations, inspectCandidate, verifyLease, crewWriter, exclusive };
       const boardSession = sessionBinding(writer, request.generation, deps);
       const bound: Bound = {
         runner, boardSession, env: deps.env, now: () => deps.now(), seams: deps.seams, holder: deps.holder, read: deps.read,
-        confirmDeployment: deps.confirmDeployment,
-        readConfirmedAnswer: deps.readConfirmedAnswer, authorizeExport: deps.authorizeExport, readPr: deps.readPr,
+        prStatus: deps.prStatus, confirmDeployment: deps.confirmDeployment, readJoinedProgress: deps.readJoinedProgress,
+        readConfirmedAnswer: deps.readConfirmedAnswer, authorizeExport: deps.authorizeExport, snapshotGuard: deps.snapshotGuard, readPr: deps.readPr,
       };
       const initial = boardWriter(bound);
       if (initial.problem) return { ok: false, reason: initial.problem };
       const snapshot = await deps.refreshSessions();
       if (!snapshot.ok) return snapshot;
       const reason = writerSessionRefusal(gitAt(projectDir, runner), {
-        projectDir, sources: boardSession.sources, own, snapshot: snapshot.value, rollback: false,
+        projectDir, sources: boardSession.sources, own, snapshot: snapshot.value,
+        rollback: request.action === "unjoin" && typeof deps.snapshotGuard === "object",
       });
       if (reason) return { ok: false, reason };
       const verified = boardSession.verifyLease();
@@ -113,6 +123,15 @@ export function sessionBinding(writer: WriterContext, generation: string, deps: 
 
 async function execute(dir: string, request: ManagedBoardRequest, bound: Bound): Promise<Result<Outcome>> {
   switch (request.action) {
+    case "pr-status": {
+      const { prStatus, readPr } = bound;
+      if (!prStatus || !readPr) return { ok: false, reason: "Exact PR sync approval required." };
+      const board = recordPortsOf(gitAt(dir, bound.runner), bound);
+      if (!board) return { ok: false, reason: "no board record port" };
+      return sendApprovedPr(dir, prStatus.proposal, {
+        ...bound, readPr, board, write: writeManagedPrSync, pending: prStatus.pending, authorize: prStatus.authorize,
+      });
+    }
     case "pr-sync":
       if (!bound.readPr) return { ok: false, reason: "verified PR reader required" };
       return writeManagedPrSync(dir, request, { ...bound, readPr: bound.readPr });
@@ -123,6 +142,7 @@ async function execute(dir: string, request: ManagedBoardRequest, bound: Bound):
     case "answer":
     case "park":
     case "unpark": return writeManagedQuestion(dir, request, bound);
+    case "card-idea":
     case "card-import":
     case "card-update":
     case "card-source": return writeManagedCards(dir, request, bound);

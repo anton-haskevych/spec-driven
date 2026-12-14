@@ -31,9 +31,15 @@ interface Scope extends Target {
 
 const missing = { ok: false, reason: "missing or changed handoff intent, preserve ownership and reconcile" } as const;
 
+function intentFile(parent: string, target: Omit<Scope, "file">, { own, holder }: Actor) {
+  const { generation, dir, origin, spec, phase, branch, head } = target;
+  const key = JSON.stringify([sessionKey(own), holder.host, holder.user, generation, dir, origin, spec, phase, branch, head]);
+  return join(parent, Bun.CryptoHasher.hash("sha256", key, "hex") + ".json");
+}
+
 function scopeAt(git: Git, dir: string, target: Target, actor: Actor): Result<Scope> {
   const { generation, spec, phase } = target;
-  const { own, holder } = actor;
+  const { holder } = actor;
   if (!generation || generation.trim() !== generation || !spec || !phase || !validHolder(holder)) return missing;
   const root = git.out(["rev-parse", "--show-toplevel"]);
   const state = stateDir(git, "handoff-intents");
@@ -43,10 +49,8 @@ function scopeAt(git: Git, dir: string, target: Target, actor: Actor): Result<Sc
   if (!root.ok || realpathSync(root.value) !== dir || !state.ok || !isAbsolute(state.value) ||
     !branch.ok || !branch.value.startsWith("refs/heads/") || !head.ok || !validClaimSha(head.value) ||
     !origin.ok || !origin.value) return missing;
-  const name = branch.value.slice("refs/heads/".length);
-  const key = JSON.stringify([sessionKey(own), holder.host, holder.user, generation, dir, origin.value, spec, phase, name, head.value]);
-  const file = join(state.value, Bun.CryptoHasher.hash("sha256", key, "hex") + ".json");
-  return { ok: true, value: { generation, spec, phase, dir, branch: name, head: head.value, origin: origin.value, file } };
+  const scope = { generation, spec, phase, dir, branch: branch.value.slice("refs/heads/".length), head: head.value, origin: origin.value };
+  return { ok: true, value: { ...scope, file: intentFile(state.value, scope, actor) } };
 }
 
 function matchesRequest(value: unknown, scope: Scope, { own, holder }: Actor): value is HandoffRequest {
@@ -85,7 +89,7 @@ function serialize(generation: string, request: HandoffRequest): string {
   return JSON.stringify({ schemaVersion: 1, generation, request });
 }
 
-function rememberHandoff({ git, dir, claims, request }: HandoffContext, generation: string): Result<VerifyLease> {
+export function rememberHandoff({ git, dir, claims, request }: HandoffContext, generation: string): Result<VerifyLease> {
   const scope = scopeAt(git, dir, { generation, spec: request.spec, phase: request.phase }, claims);
   if (!scope.ok || !matchesRequest(request, scope.value, claims)) return missing;
   const { file } = scope.value;
@@ -116,7 +120,7 @@ export async function releaseWithIntent(context: HandoffContext, recovery: Hando
   } catch { return missing; }
 }
 
-export function recordedHandoff(dir: string, target: Target, actor: Actor) {
+export function publicationIntent(dir: string, target: Target, actor: Actor) {
   const git = gitAt(dir, actor.runner);
   const scope = scopeAt(git, dir, target, actor);
   if (!scope.ok) return;
@@ -124,11 +128,32 @@ export function recordedHandoff(dir: string, target: Target, actor: Actor) {
   const intent = text && parseJson(text);
   if (!isRecord(intent) || !matchesRequest(intent.request, scope.value, actor)
     || text !== serialize(target.generation, intent.request)) return;
-  const receipt = readRelease(dir, intent.request, actor.runner);
-  if (!receipt.ok) return;
   const latest = scopeAt(git, dir, target, actor);
   if (latest.ok && latest.value.file === scope.value.file && read(scope.value.file) === text)
-    return { file: scope.value.file, text, receipt };
+    return { file: scope.value.file, text, request: intent.request };
+}
+
+export function recordedHandoff(dir: string, target: Target, actor: Actor) {
+  const intent = publicationIntent(dir, target, actor);
+  if (!intent) return;
+  const { file, text, request } = intent;
+  const receipt = readRelease(dir, request, actor.runner);
+  if (receipt.ok && publicationIntent(dir, target, actor)?.text === text) return { file, text, receipt };
+}
+
+export function archivedPredecessor(dir: string, target: Target, actor: Actor, head: string) {
+  const git = gitAt(dir, actor.runner);
+  const current = scopeAt(git, dir, target, actor);
+  if (!current.ok || !validClaimSha(head) || current.value.head === head
+    || !git.out(["--no-replace-objects", "merge-base", "--is-ancestor", head, current.value.head]).ok) return;
+  const prior = { ...current.value, head };
+  const file = intentFile(dirname(prior.file), prior, actor);
+  const text = read(file);
+  const row = text && parseJson(text);
+  if (!isRecord(row) || !matchesRequest(row.request, prior, actor)
+    || text !== serialize(target.generation, row.request)) return;
+  const receipt = readRelease(dir, row.request, actor.runner);
+  if (receipt.ok && read(file) === text) return { file, text, receipt };
 }
 
 export async function inspectHandoffIntent(dir: string, input: Target, reader: Reader): Promise<Result<HandoffRecovery>> {

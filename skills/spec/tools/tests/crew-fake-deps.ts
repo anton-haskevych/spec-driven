@@ -2,6 +2,8 @@ import { join } from "node:path";
 import type { Runner } from "../core/run";
 import type { CrewDeps } from "../crew/deps";
 import type { LiveSession } from "../sessions/live";
+import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import { enrolled } from "./machine-fixture";
 import { asyncStubRunner, gitStub, stubRunner, type CannedRuns } from "./stub-runner";
 
 export const CREW_NOW = new Date("2026-10-12T22:00:00-07:00");
@@ -12,6 +14,7 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): C
   const { sessions = [], ...rest } = overrides;
   return {
     runner,
+    machine: { host: "mac", directory: common => enrolled(common, [common], [CLAUDE_CODE_SOURCE]).directory },
     asyncRunner: asyncStubRunner([]),
     claudeHome: "/nonexistent-claude-home",
     env: {},

@@ -1,0 +1,52 @@
+import type { BackgroundSession } from "../launch/background";
+import { AsyncLocalStorage } from "node:async_hooks";
+import type { Result } from "../core/result";
+import type { Agent } from "../sessions/agents";
+import type { LiveSession } from "../sessions/live";
+import type { SessionRef } from "./sessions";
+
+export interface NativeJob {
+  id: string;
+  name: string;
+  thread: string;
+  turn: string;
+}
+
+// A single verified command may traverse many existing command handlers. Bind
+// its native evidence to that async call only, never to process.env or disk.
+export interface CrewHost {
+  own: SessionRef;
+  revision: string;
+  sessions: LiveSession[];
+  agents(): Result<Agent[]>;
+  refresh(): Promise<void>;
+  lastTurn(id: string): string | undefined;
+  launch(input: { cwd: string; title: string; brief: string; args: readonly string[] }): Promise<Result<NativeJob>>;
+  archive(id: string): Promise<boolean>;
+}
+
+const binding = new AsyncLocalStorage<CrewHost>();
+export function withCrewHost<T>(host: CrewHost, work: () => T): T {
+  return binding.run(host, work);
+}
+export function crewHost() {
+  return binding.getStore();
+}
+
+// A job name in the original human-readable run file must remain a single
+// argv-safe token. Structured records retain the actual source and native ID.
+export function crewId(ref: SessionRef) {
+  return ref.source.runtime === "claude" ? ref.id : ref.source.runtime + "-" + ref.id;
+}
+
+interface Prepared {
+  title: string;
+  start(file: string, brief: string): Promise<Result<BackgroundSession & Partial<Pick<NativeJob, "thread" | "turn">>>>;
+}
+
+export interface CrewRuntime {
+  version(): string | undefined;
+  prepare(cwd: string, args: readonly string[]): Result<Prepared>;
+  report(id: string, session?: string): string | undefined;
+  stop(id: string): void;
+}

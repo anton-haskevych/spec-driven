@@ -3,7 +3,7 @@ import type { Result } from "../../core/result";
 import { parseJson } from "../../core/json";
 
 export interface ProbeRpc {
-  request(method: string, params: Record<string, unknown>): Promise<Result<unknown>>;
+  request(method: string, params: Record<string, unknown>, accepted?: (frame: string) => void): Promise<Result<unknown>>;
   close(): void;
 }
 
@@ -16,13 +16,13 @@ export interface ConnectionOptions {
 
 const MAX_FRAME_BYTES = 2 * 1024 * 1024;
 
-export async function connectProbeRpc(options: ConnectionOptions & { experimentalApi?: true }, observe: (frame: Record<string, unknown>) => void): Promise<Result<ProbeRpc>> {
+export async function connectProbeRpc(options: ConnectionOptions & { experimentalApi?: true }, observe: (frame: Record<string, unknown>) => void, disconnected?: () => void): Promise<Result<ProbeRpc>> {
   if (!options.url.startsWith("ws+unix:///") || !Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1 || options.timeoutMs > 30_000) {
     return { ok: false, reason: "unsupported Codex probe endpoint or deadline" };
   }
   const opened = await openSocket(options);
   if (!opened.ok) return opened;
-  const client = rpcClient(opened.value, options.timeoutMs, observe);
+  const client = rpcClient(opened.value, options.timeoutMs, observe, disconnected);
   const initialized = await client.send("initialize", {
     clientInfo: { name: "spec-driven-capability-probe", version: "1" },
     ...(options.experimentalApi ? { capabilities: { experimentalApi: true } } : {}),
@@ -66,15 +66,17 @@ async function openSocket(options: ConnectionOptions): Promise<Result<WebSocket>
   return result;
 }
 
-function rpcClient(socket: WebSocket, timeoutMs: number, observe: (frame: Record<string, unknown>) => void) {
+function rpcClient(socket: WebSocket, timeoutMs: number, observe: (frame: Record<string, unknown>) => void, disconnected?: () => void) {
   const pending = new Map<number, (result: Result<unknown>) => void>();
   let nextId = 0;
   let closed = false;
   const fail = (reason: string) => {
+    if (closed) return;
     closed = true;
     for (const finish of pending.values()) finish({ ok: false, reason });
     pending.clear();
     socket.terminate();
+    disconnected?.();
   };
   socket.addEventListener("error", () => fail("Codex socket error"));
   socket.addEventListener("close", () => fail("Codex socket closed"));
@@ -92,7 +94,7 @@ function rpcClient(socket: WebSocket, timeoutMs: number, observe: (frame: Record
     pending.delete(frame.id);
     finish(rpcResult(frame));
   });
-  const send = (method: string, params: Record<string, unknown>): Promise<Result<unknown>> => {
+  const send = (method: string, params: Record<string, unknown>, accepted?: (frame: string) => void): Promise<Result<unknown>> => {
     if (closed || socket.readyState !== WebSocket.OPEN) return Promise.resolve({ ok: false, reason: "Codex socket closed" });
     const id = ++nextId;
     const reply = Promise.withResolvers<Result<unknown>>();
@@ -100,7 +102,7 @@ function rpcClient(socket: WebSocket, timeoutMs: number, observe: (frame: Record
     const timedOut = () => fail("Codex RPC timed out");
     deadline.addEventListener("abort", timedOut, { once: true });
     pending.set(id, reply.resolve);
-    try { socket.send(JSON.stringify({ id, method, params })); }
+    try { sendRpcFrame(socket, { id, method, params }, accepted); }
     catch { fail("Codex RPC send failed"); }
     return reply.promise.finally(() => deadline.removeEventListener("abort", timedOut));
   };
@@ -110,4 +112,10 @@ function rpcClient(socket: WebSocket, timeoutMs: number, observe: (frame: Record
 function rpcResult(frame: Record<string, unknown>): Result<unknown> {
   if (isRecord(frame.error)) return { ok: false, reason: `Codex RPC error ${typeof frame.error.code === "number" ? frame.error.code : "unknown"}` };
   return "result" in frame ? { ok: true, value: frame.result } : { ok: false, reason: "invalid Codex RPC response" };
+}
+
+export function sendRpcFrame(socket: { send(text: string): void }, request: Record<string, unknown>, accepted?: (frame: string) => void) {
+  const frame = JSON.stringify(request);
+  socket.send(frame);
+  accepted?.(frame);
 }

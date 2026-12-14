@@ -112,7 +112,7 @@ test("a linked project override cannot silently fall through to the package", ()
 function verify(text: string, date = "2026-12-11") {
   const pickup: Pickup = {
     schema: 2, mode: "review", outgoing: "author", successor: "reviewer", orientation: "first", spec: "checkout",
-    cwd: project, original: "/original", head, root, revision: "candidate",
+    cwd: project, original: "/original", head, root, revision: "candidate", idleChildren: ["author-recon"],
   };
   const commit = "b".repeat(40);
   const id = "c".repeat(40);
@@ -135,8 +135,8 @@ test("review receipts preserve missing results without accepting fabricated role
   expect(verify(evidence.replace("2026-12-11", "2026-11-31"), "2026-11-31")).toBe(false);
   expect(verify(evidence.replace("checkout", "other"))).toBe(false);
   expect(verify(evidence.replace("principal-engineer", "debugger"))).toBe(false);
-  for (const rootId of ["author", "reviewer"]) {
-    expect(verify(evidence.replace("| a | sound", `| ${rootId} | sound`))).toBe(false);
+  for (const participant of ["author", "reviewer", "author-recon", "a\u0007", "a b"]) {
+    expect(verify(evidence.replace("| a | sound", `| ${participant} | sound`))).toBe(false);
   }
   expect(verify(evidence.replace("principal-engineer", "principal-engineer, principal-engineer"))).toBe(false);
   expect(verify(evidence.replace("No findings from the responding seats.", " "))).toBe(false);
@@ -157,6 +157,13 @@ test("the receipt honors the selected native override even for a failed seat", (
   expect(verify(reviewFixture().replace(md, join(project, native)))).toBe(true);
   tree.write(native, "bad toml");
   expect(verify(reviewFixture().replace(md, native))).toBe(false);
+});
+
+test("markup cannot change the declared project override into the selected path", () => {
+  tree.write(".claude/agents/integration-architect.md", "Trace checkout totals.");
+  const receipt = reviewFixture();
+  expect(verify(receipt.replace(".claude/", "<strong>.codex/</strong>.claude/"))).toBe(false);
+  expect(verify(receipt.replace("agents/principal", "<span>.claude/</span>agents/principal"))).toBe(false);
 });
 
 const valid = (text: string) => reviewEvidence("reviews/2026-12-11-checkout.md", text, (role, path) =>
@@ -193,6 +200,35 @@ test("partial coverage preserves each failed, missing, timed out and empty outco
   const silent = reviewFixture({ agents: [] });
   expect(valid(silent)).toBe(false);
   expect(valid(silent.replace("| sound |", "| empty |"))).toBe(true);
+});
+
+test("only the declared specialist verdict counts, without stripping conflicting text", () => {
+  for (const verdict of ["sound <b>failed</b>", "sound ![missing](status.png)", "so~~failed~~und", "so\u200bund"]) {
+    expect(valid(reviewFixture().replace("| sound |", `| ${verdict} |`))).toBe(false);
+  }
+});
+
+test("quoted examples and nested checklist items cannot supply an independent verdict", () => {
+  const receipt = reviewFixture();
+  const reported = receipt.split("\n").find((line) => line.startsWith("- Specialist |"))!;
+  for (const prefix of ["> - Specialist", "- [ ] Pending panel\n  - Specialist"]) {
+    expect(valid(receipt.replace("- Specialist", prefix))).toBe(false);
+  }
+  const example = "\n```\n" + reported + "\n```\n\n";
+  expect(valid(receipt.replace(reported, example + "> " + reported))).toBe(false);
+  expect(valid(receipt.replace(reported, example + reported.replace("sound", "so~~failed~~und")))).toBe(false);
+  expect(valid(receipt.replace(reported, "<div>\0" + reported.slice(2) + "\0</div>\n\n"))).toBe(false);
+  expect(valid(receipt.replace(reported, example + reported))).toBe(true);
+});
+
+test("the same native UUID cannot earn two specialist credits in different spellings", () => {
+  const id = "019310ad-d1bc-76e2-bdf1-4a7e44bcb924";
+  const receipt = reviewFixture({ agents: ["principal-engineer", "integration-architect"] })
+    .replace("| a |", `| ${id} |`).replace("| failed |", "| rethink |");
+  expect(valid(receipt)).toBe(true);
+  for (const alias of [id.toUpperCase(), id.replaceAll("-", "")]) {
+    expect(valid(receipt.replace("| b |", `| ${alias} |`))).toBe(false);
+  }
 });
 
 test("coverage requires all five distinct assignments and explicit outcomes", () => {

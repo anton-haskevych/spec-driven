@@ -2,6 +2,16 @@
 
 These steps require a candidate that explicitly binds the independent review transport. The public entry leaves it disconnected. Never work around a refusal. Use [native entry](native-entry.md#local-review), [capabilities](capabilities.md) and the canonical [review](review.md). These local limits apply to every shared step, suggestion and retry.
 
+## Private review receiver
+
+Use the reserved `planning-request.ts --receiver` command when the handoff provides it. Keep the author idle. Read the original files and verified reports. Preserve the council-first order and all five specialist assignments. Replay actual batches with their original capacities and task names. Wait for `verify-council` and then `synthesize`. Recover a missing report in place. Never replace a seat.
+
+Pause only at a genuine fork. Offer concrete alternatives as “Round up or round down?” and give the recommendation after the question. Prefix each rethink with the specialist role and “ — ”. Present the question verbatim. Record the user's words, including explicit delegation or deferral. Replay prior inputs and wait for verified decision rows. Use an empty list when there are no forks.
+
+Follow §§5–7 of review.md through the receiver. Submit one new dated report with all five credits and verified decisions. Include complete changed files in `commit.edits` in path order. Preserve frontmatter, outcomes and tasks in existing design, technical, code map, PR and phase prose. Add new ledger entries with appended index rows. Include a decision entry for each fork. Preserve deferred work. Keep unsupported changes pending. Never edit files manually, implement, change a board or widen the request.
+
+Only `committed` verifies the local result. After interrupted acknowledgment repeat the identical draft against the original reservation. Preserve uncertain work and locks. Local reviews stop here. For a published file plan with an explicit scoped review request, follow the delivery and readback steps in the private command help. Older findings-only receipts retain their original limits.
+
 ## Independent roots
 
 - **Outgoing root.** An explicit review request permits one fresh root for the named spec. Finish delegates. Check a clean committed file plan, the original checkout and candidate. Use `--request "review <slug>" --continue-at <full-HEAD-commit-id>` with the original checkout and candidate options. The alias takes the slug alone. No phase, command tail or confirmation flag. Report the acknowledgement and stop. Never run the panel here. After a lost response, repeating the exact request only inspects its reservation. Preserve uncertainty and the checkout. Never switch releases, clear a receipt or use a substitute.

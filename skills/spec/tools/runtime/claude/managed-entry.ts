@@ -8,7 +8,7 @@ import { systemRunner, type Runner } from "../../core/run";
 import { listSpecs } from "../../core/spec-folders";
 import { defaultClaudeHome, type StartDirs } from "../../sessions/live";
 import { procStartDirs } from "../../sessions/procfs";
-import { run } from "../../spec";
+import { run } from "../../dispatch";
 import type { ManagedEntryRequest } from "../codex/managed-entry";
 import { validOperation } from "../codex/managed-entry-intent";
 import { installedPair } from "../codex/ownership-entry";

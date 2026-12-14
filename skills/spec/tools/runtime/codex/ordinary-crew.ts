@@ -1,0 +1,159 @@
+import { existsSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { gitAt, gitCommonDir } from "../../core/git";
+import { systemAsyncRunner } from "../../core/run";
+import { participant } from "../../crew/machine-participants";
+import { machineDirectory, machineIndex } from "../../crew/machine-index";
+import { runFileStore } from "../../crew/deps";
+import { parseRunFile } from "../../crew/run-state";
+import type { WorkerHandle } from "../../crew/worker-ownership";
+import { launchRequest } from "../../launch/request";
+import { SPEC_NAME } from "../../launch/title";
+import { ghClient } from "../../pr/gh";
+import { parsePrNumber } from "../../pr/resolve";
+import { run } from "../../dispatch";
+import { loadWorkspaces } from "../../workspaces/list";
+import { crewId, withCrewHost } from "../crew-host";
+import { sameSession } from "../identity";
+import { dispatchLegacy } from "../legacy-writer";
+import { codexIdentity, type CodexEntryDeps } from "./entry";
+import { nativeCrew } from "./native-crew";
+import { localDaemon } from "./probe";
+import { connectPickup } from "./pickup-native";
+import { soleWorkerTurn } from "./worker-observe";
+
+const invalid = "Crew command does not match the selected skill and assignment";
+const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "playbooks", "ready", "context",
+  "board", "list", "claim", "phase", "question", "session", "record", "pr", "close-check", "spec-status"]);
+const worker = new Set(["join", "trees", "push", "merge-back", "publish-docs", "sync-main", "resolve-docs"]);
+
+export function crewRequest(argv: readonly string[], root: string) {
+  const { values, positionals, tokens } = parseArgs({ args: [...argv], options: {
+    skill: { type: "string" }, request: { type: "string" }, revision: { type: "string" },
+  }, tokens: true, allowPositionals: true });
+  const options = tokens.filter(t => t.kind === "option");
+  const separator = tokens.findIndex(t => t.kind === "option-terminator");
+  if (!values.revision || !values.skill || values.request === undefined || options.length !== 3
+    || (positionals.length && separator !== 3)) throw Error(invalid);
+  const alias = values.skill === join(root, "skills/spec-oversee-crew/SKILL.md");
+  if (!alias && values.skill !== join(root, "skills/spec/SKILL.md")) throw Error(invalid);
+  const words = values.request.trim().split(/\s+/).filter(Boolean);
+  const first = alias ? "oversee-crew" : words.shift();
+  const mode = first === "oversee" ? "oversee-crew" : first;
+  const [spec, target] = words;
+  const controller = mode === "oversee-crew";
+  if (spec && !SPEC_NAME.test(spec)) throw Error(invalid);
+  if (controller) {
+    if (words.length > 1) throw Error(invalid);
+  } else if ((mode !== "execute" && mode !== "babysit") || !target || !launchRequest([mode, ...words]).ok) throw Error(invalid);
+  const args = positionals.length ? positionals : controller ?
+    ["crew", "overseer", ...(spec ? ["--spec", spec] : [])] : ["context", mode, spec!, target!];
+  const [command, action, name, phase] = args;
+  if (!command || (!common.has(command) && !(controller ? command === "crew" || command === "ship" : worker.has(command)))) throw Error(invalid);
+  const hold = mode === "babysit" && words[2] === "hold";
+  if (command === "crew") {
+    const i = args.indexOf("--spec");
+    if (["start", "overseer", "tick"].includes(action ?? "")
+      && ((i === -1 ? undefined : args[i + 1]) !== spec || i !== args.lastIndexOf("--spec")
+        || args.some(a => a.startsWith("--spec=")))) throw Error(invalid);
+    if (action === "launch" && spec && phase !== spec) throw Error(invalid);
+  }
+  if (command === "claim" && action !== "list") {
+    const key = mode === "execute" ? target! : "pr-" + target;
+    if (controller || name !== spec || args.includes("--take-over")) throw Error(invalid);
+    if (action === "release" && args.length === 3) args.push(key);
+    else if (phase !== key) throw Error(invalid);
+  }
+  if (command === "record" && action !== "status" && action !== "sync") throw Error(invalid);
+  if (command === "question" && action !== "list" && (!controller || (spec && name !== spec))) throw Error(invalid);
+  if (command === "phase" && !controller && !["tick", "note", "park", "unpark"].includes(action ?? "")) throw Error(invalid);
+  if (command === "phase" && spec && (name !== spec || (!controller && phase !== target))) throw Error(invalid);
+  if (command === "context" && (action !== mode || name !== spec || phase !== target)) throw Error(invalid);
+  if (command === "trees") {
+    if (action === "prune" && name === "--auto" && args.length === 3) {
+      // Keep the fresh native inventory through deletion. The detached
+      // Claude entry cannot authenticate a Codex worker.
+      args.push("--wait");
+    } else if (mode !== "execute" || action !== "place" || name !== spec || phase !== target || args.length !== 4) throw Error(invalid);
+  }
+  if (command === "join" && (name && name !== "--tidy" || args.length > 3)) throw Error(invalid);
+  if (command !== "trees" && worker.has(command) && args[1] && !args[1].startsWith("--") && args[1] !== spec) throw Error(invalid);
+  if (command === "session" && action === "register" && (name !== (controller ? "overseer" : mode) || phase !== spec)) throw Error(invalid);
+  if (command === "ship" && spec && action !== spec) throw Error(invalid);
+  if (command === "pr" && (mode === "execute" || (action === "merge" && (hold || controller || args.includes("--now")))
+    || (action === "open" && (mode !== "babysit" || name !== spec || phase !== target))
+    || (controller && !["status", "log", "wait"].includes(action ?? ""))
+    || (!controller && action !== "open" && name && parsePrNumber(name) === undefined && (name !== spec || phase !== target)))) throw Error(invalid);
+  return { spec, target, mode, args, hold, revision: values.revision, controller };
+}
+
+function owned(common: string): WorkerHandle[] {
+  const record = participant(common, false);
+  if (!record) throw Error("Crew state unreadable. Preserve assignments.");
+  return record.workers.flatMap(row => row.state === "owned" && row.handle.reservation.checkout !== undefined ? [row.handle] : []);
+}
+
+export async function ordinaryCrew(argv: readonly string[], cwd: string, deps: CodexEntryDeps) {
+  const { root } = deps.assets;
+  const request = crewRequest(argv, root);
+  const identity = codexIdentity(request.revision, deps);
+  if (!identity.ok) return identity;
+  const own = identity.value;
+  if (!existsSync(join(cwd, ".git"))) throw Error("Crew requires a Git checkout root");
+  const git = gitAt(cwd, deps.runner);
+  const dir = gitCommonDir(git);
+  const trees = loadWorkspaces(git);
+  const tree = trees.ok && trees.value.find(t => t.path === cwd);
+  if (!dir.ok || !tree || tree.isMain !== request.controller || realpathSync.native(cwd) !== cwd)
+    throw Error("Start the overseer in the main checkout and workers in their assigned worktrees");
+  const repository = realpathSync.native(dir.value);
+  const daemon = await localDaemon(systemAsyncRunner);
+  if (!daemon.ok) return daemon;
+  const connected = await connectPickup(daemon.value.socketPath);
+  if (!connected.ok) return connected;
+  const rpc = connected.value;
+  try {
+    const workers = () => {
+      const index = machineIndex(machineDirectory());
+      const repos = new Set([repository, ...index?.repositories ?? []]);
+      return [...repos].flatMap(owned);
+    };
+    const host = nativeCrew({ own, cwd, root, rpc, workers, revision: request.revision });
+    const { args, spec, target, mode } = request;
+    if (!request.controller) {
+      // The first worker command may race the controller's durable receipt.
+      const find = () => owned(repository).find(w => sameSession(w.session, own));
+      const deadline = Date.now() + 10000;
+      while (!find() && Date.now() < deadline) await Bun.sleep(100);
+      const handle = find();
+      const turn = await rpc.request("thread/turns/list", { threadId: own.id, limit: 2, sortDirection: "desc" });
+      const bound = handle?.reservation;
+      const saved = bound?.checkout;
+      if (!handle || !bound || !saved || saved.branch !== tree.branch || saved.hold !== request.hold
+        || bound.revision !== request.revision || (saved.head !== tree.head && !git.out(["merge-base", "--is-ancestor", saved.head, tree.head]).ok)
+        || bound.cwd !== cwd || bound.target.kind !== mode || bound.target.spec !== spec
+        || bound.target.id !== target || !turn.ok || soleWorkerTurn(turn.value) !== handle.turn) throw Error(invalid);
+    }
+    await host.refresh();
+    if (!request.controller && args[0] === "pr" && args[2]) {
+      const number = parsePrNumber(args[2]);
+      if (number !== undefined) {
+        const pr = ghClient(cwd, deps.runner).prView(number);
+        if (!pr.ok || pr.value.number !== number || pr.value.headRefName !== tree.branch || pr.value.headRefOid !== tree.head)
+          throw Error("PR does not match the assigned branch and commit");
+      }
+    }
+    if (request.controller && args[0] === "crew" && args[1] === "roster") {
+      const jobs = host.agents();
+      return jobs.ok ? { ok: true as const, value: JSON.stringify(jobs.value) } : jobs;
+    }
+    if (request.controller && args[0] === "crew" && !["start", "overseer"].includes(args[1] ?? "")) {
+      const store = runFileStore(cwd, deps.runner, spec);
+      const saved = store.ok && store.value.read();
+      if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
+    }
+    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => run(args, cwd)));
+    return { ok: true as const, value };
+  } finally { rpc.close(); }
+}

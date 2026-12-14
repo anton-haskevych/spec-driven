@@ -6,10 +6,16 @@ import type { OwnershipDeps } from "../../commands/managed-ownership";
 import type { PickupRequest } from "../../commands/managed-pickup";
 import { managedPack, type ManagedPack } from "../../context/managed-pack";
 import { freshNotes } from "../../commands/managed-pickup-fresh";
+import { isRecord } from "../../core/frontmatter";
+import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { systemRunner } from "../../core/run";
+import { planShapeOf } from "../../plan/plan-diff";
+import { noticePlanChange, planMemoryForSession } from "../../plan/plan-version";
+import { readWritablePlan, type JoinedPlan } from "../../plan/state-source";
 import { loadSettings } from "../../playbook/settings";
 import { recordViewOf } from "../../record/read";
+import type { RecordView } from "../../record/view";
 import { defaultClaudeHome } from "../../sessions/live";
 import { procStartDirs } from "../../sessions/procfs";
 import { withWorkspaceLease } from "../../workspaces/coordination";
@@ -77,6 +83,26 @@ async function startExecution(
   }
 }
 
+interface Reader { own: SessionRef; cwd: string; originKey: string }
+
+export function qualifiedNotice({ own, cwd, originKey }: Reader, plan: JoinedPlan, dir?: string) {
+  const { name, joinedAt, joinedFrom } = plan.spec;
+  const key = Bun.CryptoHasher.hash("sha256", JSON.stringify([cwd, originKey, name, joinedAt, joinedFrom]), "hex");
+  return noticePlanChange(planMemoryForSession(own, dir), "joined/" + key, planShapeOf(plan));
+}
+
+function entryNotice(own: SessionRef, intent: string, view: RecordView) {
+  try {
+    const saved = parseJson(intent);
+    if (!isRecord(saved) || !isRecord(saved.target) || typeof saved.target.spec !== "string" || typeof saved.cwd !== "string") return;
+    const pin = saved.confirmation ?? saved.syncPin ?? saved.execute ?? saved.resume;
+    if (!isRecord(pin) || pin.plan !== "joined" || typeof pin.originKey !== "string" || view.tip.kind !== "at"
+      || pin.recordHead !== view.tip.sha) return;
+    const plan = readWritablePlan(view, saved.target.spec);
+    if (plan) return qualifiedNotice({ own, cwd: saved.cwd, originKey: pin.originKey }, plan);
+  } catch { return "Plan history unavailable for this session. Review the current plan."; }
+}
+
 export async function enterManaged(cwd: string, input: EntryOperation, deps: EntryDeps): Promise<ManagedEntryResult> {
   try {
     const op = structuredClone(input);
@@ -101,9 +127,30 @@ export async function enterManaged(cwd: string, input: EntryOperation, deps: Ent
       || !isDeepStrictEqual(actor.own, board.own)) return invalid;
     const intent = await rememberEntry(cwd, op, pickup.value, claims, observed.view);
     if (!intent.ok) return intent;
-    if (pickup.value.kind === "orientation") return { ok: true, value: pickup.value };
-    return await startExecution({ cwd, target, ...observed, intent: intent.value, claims }, pickup.value, op, board);
+    const result: ManagedEntryResult = pickup.value.kind === "orientation" ? { ok: true, value: pickup.value }
+      : await startExecution({ cwd, target, ...observed, intent: intent.value, claims }, pickup.value, op, board);
+    if (result.ok && deps.expectedOwn && actor.own.source.runtime === "codex" && observed.view) {
+      const notice = entryNotice(actor.own, intent.value.text, observed.view);
+      if (notice) result.value.pack = result.value.pack.replace("\n", () => "\n" + notice + "\n");
+    }
+    return result;
   } catch { return uncertain; }
+}
+
+type EntryReaders = Pick<Extract<Awaited<ReturnType<typeof managedReaders>>, { ok: true }>["value"],
+  "own" | "holder" | "read" | "refreshSessions">;
+
+export function entryDependencies(cwd: string, generation: string, readers: EntryReaders,
+  ports: Pick<ManagedBoardDeps, "installations" | "env" | "runner" | "readClaudeInitiator">): EntryDeps {
+  const { own, holder, read, refreshSessions } = readers;
+  const writer = { projectDir: cwd, own, ...ports, inspectCandidate };
+  return {
+    claims: {
+      own, holder, read, runner: ports.runner, now: () => new Date().toISOString(),
+      verifyWriter: verifyLease => verifyWriter({ ...writer, verifyLease }, generation),
+    },
+    board: { ...writer, refreshSessions, now: () => new Date() },
+  };
 }
 
 export async function runManagedEntry(input: ManagedEntryRequest, readers = managedReaders): Promise<ManagedEntryResult> {
@@ -115,20 +162,12 @@ export async function runManagedEntry(input: ManagedEntryRequest, readers = mana
     if (!pair.ok) return pair;
     const native = await readers(cwd, runtime);
     if (!native.ok) return native;
-    const { own, holder, read, refreshSessions } = native.value;
-    const writer = { projectDir: cwd, runner: systemRunner, own, installations: pair.value, inspectCandidate };
-    return await enterManaged(cwd, operation, {
-      expectedOwn: request.expectedOwn,
-      claims: {
-        own, holder, read, runner: systemRunner, now: () => new Date().toISOString(),
-        verifyWriter: (verifyLease) => verifyWriter({ ...writer, verifyLease }, operation.generation),
-      },
-      board: {
-        ...writer, env: process.env, refreshSessions, now: () => new Date(),
-        readClaudeInitiator: () => managedClaude({
-          runner: systemRunner, claudeHome: defaultClaudeHome({}), startDirs: procStartDirs(),
-        }, true),
-      },
+    const deps = entryDependencies(cwd, operation.generation, native.value, {
+      installations: pair.value, runner: systemRunner, env: process.env,
+      readClaudeInitiator: () => managedClaude({
+        runner: systemRunner, claudeHome: defaultClaudeHome({}), startDirs: procStartDirs(),
+      }, true),
     });
+    return await enterManaged(cwd, operation, { ...deps, expectedOwn: request.expectedOwn });
   } catch { return uncertain; }
 }

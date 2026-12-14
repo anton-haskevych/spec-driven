@@ -1,6 +1,6 @@
 ---
 created: 2026-11-08T19:10:00-08:00
-updated: 2026-12-12T03:45:00-08:00
+updated: 2026-12-13T19:47:00-08:00
 status: active
 area: [agent-tooling]
 domain: [runtime-integration]
@@ -20,9 +20,31 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
+**Read [assignment priority](progress.md#assignment-priority) first.** The overseer must use this order on every launch, restart and refill. Workers verify new assignments against that checklist. Existing assignments retain their original brief ranks as recorded there. The graph determines prerequisites. Phase numbers, ready-list display order and old worker assignments do not determine priority.
+
+**[CP1 · Confirmation parity](ledger/decision-confirmation-parity.md).** One request to run a spec covers routine scheduling, worker handoff and refill within existing authority. 3gc precedes 3m in T. Other eligible lanes may proceed independently. Apply CP1 wherever an earlier private result describes an extra reply. For new assignments prioritize work on existing specs. See the checklist for current completion marks. Prior results, including 3l, remain historical evidence.
+
+**58 of 59 phases complete. Phase 6 remains open.** The [installed Codex milestone](research/phase-6/2026-12-13-installed-one-spec.md) passed in a provisioned disposable project. One request produced two tested worker handoffs, two automatic closes and one refill. A client rejoined the same running turn. The normal 2.89.0 installation was restored. This port stays file-backed.
+
+**Delivery target.** Choose the earliest useful workflow that can meet the [public delivery rules](pr-opening.md#public-delivery), then iterate through Codex. Preserve the [adoption decision](ledger/decision-public-adoption.md), every group gate and the existing Claude workflow. No public action or live Claude check is authorized.
+
+**Assign the complete phase.** The [canonical crew brief](../../../skills/spec/crew-brief.md#launch-brief) points to [execution](../../../skills/spec/execute.md#crew-worker) and [handoff](../../../skills/spec/handoff.md#4-signal-completion). The phase owner follows that workflow through the actual caller, registered tests, conflict resolution and permitted merge-back. The [port-specific constraints](design.md#one-session-worker-contract) explain private checkouts and capability limits. The overseer schedules, verifies and refills.
+
+**Execution capacity.** Count up to six execution workers machine-wide. Reviewers and tools consume no worker slots. Reuse delegation support for an unchanged launch configuration and require actual recon and council during execution. Apply the [capacity decision](ledger/decision-execution-capacity.md) to 3g before interpreting older qualification holds.
+
+**Parallel crew work.** [3ga](phases/phase-3ga-shared-worker-capacity.md) handles machine capacity and [3gb](phases/phase-3gb-autonomous-decision-making-and-blocker-isolation.md) handles decisions. Both are complete in the private plan. A three-minute intervention window applies only to an already delegated choice. Continue other work immediately. [Park only the affected work](ledger/decision-blocker-isolation.md). Never infer human approval from silence.
+
+Read the [implementation order](design.md#parallel-implementation), [source starting points](code-map.md#phase-starting-points) and [installed checks](pr-opening.md#codex-overseer-milestone). The [council decision](ledger/decision-overseer-first.md) preserves the full workflow.
+
+[2.89.0](https://github.com/anton-haskevych/spec-driven/pull/81) shipped the local board summary. Its squash is already in the private integration history. Never repeat publication or the earlier merge rehearsal. See the [INT6 assessment](research/phase-3c/2026-12-12-public-delivery-review.md) for the historical baseline. Use the [phase 6 handoff](in-flight/phase-6.md) for current gaps.
+
+[2.88.0](https://github.com/anton-haskevych/spec-driven/pull/80) added local `record status` in Codex. The command reads the last fetched board, local cache and queued work. It does not publish. [Two simultaneous installed clients](research/phase-2e/2026-12-12-concurrent-hosts.md) worked on different phases in a separate private trial.
+
+[2.87.0](https://github.com/anton-haskevych/spec-driven/pull/79) shows the last verified task editor on a named live plan. Both installed hosts distinguished that editor from an active session. Cached and disconnected reads omitted attribution. The private [handoff and offline checks](research/phase-6/2026-12-12-installed-workflows.md) use separate builds.
+
 [2.86.0](research/phase-2d/2026-12-12-release-2.86.0.md) recovers an existing paired checkout after both plugins change. Older sessions must drain before the one-time restart. Use the [compatible writer decision](ledger/decision-compatible-writers.md). Both hosts can [read published status](research/phase-2f/2026-12-11-published-status.md).
 
-Nine of eighteen phases are complete. Phase 2d covers ownership and worktrees. Shared Codex writes stay disabled while [2e](in-flight/phase-2e.md) and [2f](in-flight/phase-2f.md) verify board changes and two-way execution. The [installed plan trial](research/phase-2e/2026-12-12-two-host-edits.md), [file handoff](research/phase-2f/2026-12-12-file-pickup.md) and [joined round trip](research/phase-6/2026-12-12-installed-workflows.md) used isolated projects and private builds.
+The December 12 handoff counted nine completed phases out of eighteen. The current checklist supersedes that count. See [current progress](progress.md). Phase 2d covers ownership and worktrees. Shared Codex writes stay disabled pending the board and handoff gates. The [2e](in-flight/phase-2e.md) and [2f](in-flight/phase-2f.md) notes preserve earlier evidence. The [installed plan trial](research/phase-2e/2026-12-12-two-host-edits.md), [file handoff](research/phase-2f/2026-12-12-file-pickup.md) and [joined round trip](research/phase-6/2026-12-12-installed-workflows.md) used isolated projects and private builds.
 
 ## Earlier release checks
 
@@ -32,13 +54,13 @@ Nine of eighteen phases are complete. Phase 2d covers ownership and worktrees. S
 
 See the [2.76.0 checks](research/phase-6/2026-12-11-release-2.76.0.md) and [ownership history](research/phase-2d/2026-12-12-ownership-history.md). The earlier controller handoff predates the current assignments and releases. Ordinary Claude Code resume loaded 2.72.0 during the [2.74.0 trial](research/phase-2d/2026-12-11-release-2.74.0.md). Group N passed for the tested pair on 2.86.0.
 
-Version 2.76.0 rechecks worktrees during cleanup and preserves unknown or conflicting record edits. A compatible CLI alone does not protect against [older detached processes](research/phase-2d/2026-12-11-native-reentry.md). The partial work in [2e](in-flight/phase-2e.md), [3](in-flight/phase-3.md), [4a](in-flight/phase-4a.md), [4b](in-flight/phase-4b.md) and [6](in-flight/phase-6.md) leaves those phases open. The public Codex entry still refuses planning and review.
+Version 2.76.0 rechecks worktrees during cleanup and preserves unknown or conflicting record edits. A compatible CLI alone does not protect against [older detached processes](research/phase-2d/2026-12-11-native-reentry.md). The work recorded in [2e](in-flight/phase-2e.md), [3](in-flight/phase-3.md), [4a](in-flight/phase-4a.md), [4b](in-flight/phase-4b.md) and [6](in-flight/phase-6.md) was the state at that release. Only phase 6 remains open. The public Codex entry still refuses planning and review.
 
 The later [private installed cycle](research/phase-4b/2026-12-11-installed-local-cycle.md) reached confirmed local pickup from a new idea. Public planning, review and shared Codex writes remain disabled. Check the [loaded hook paths](in-flight/phase-6.md) in a fresh session.
 
 The [2.73.0 release checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover independent local pickup and session identity. Recheck [progress](progress.md) before assigning work.
 
-**Improve the next session on an existing spec first.** Follow [progress.md](progress.md) in order among ready phases. Phases 2b and 4c passed [2.72.0 release checks](research/phase-2b/2026-12-11-release-2.72.0.md). Next, verify compatible writers and protected worktrees in 2d before enabling board writes in 2e and shared handoff in 2f. Planning and full review follow in 4a and 4b. See the [dependency graph](design.md) and [decision](ledger/decision-deliver-value-incrementally.md).
+Phases 2b and 4c passed [2.72.0 release checks](research/phase-2b/2026-12-11-release-2.72.0.md). The [earlier adoption decision](ledger/decision-deliver-value-incrementally.md) records the original sequence.
 
 For each new session, match the loaded plugin root and revision to the handoff. The [2.71.0 release checks](research/phase-4/2026-12-11-release-2.71.0.md) cover groups F and H on both installed hosts. The earlier [phase 2a](research/phase-2a/2026-12-11-installed-local-cycle.md) and [phase 4](research/phase-4/2026-12-11-installed-acceptance.md) checks used separate builds. Check the actual installation before relying on any of them.
 

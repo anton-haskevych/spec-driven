@@ -84,6 +84,7 @@ describe("cardSourcePlan", () => {
     expect(run((see) => cardSourcePlan({ ...mention, role: "origin" }, see), view).result).toEqual({ refused: "c9 already has its origin (a); add this one as a mention" });
     const again = viewOf({ "cards/0/c9.json": cardDoc({ id: "c9" }), "sources/c9/a.json": sourceDoc({ card: "c9" }), "sources/c9/b.json": mention });
     expect(run((see) => cardSourcePlan(mention, see), again)).toEqual({ result: { unchanged: true }, line: "card: c9 already has that quote (b)" });
+    expect(cardSourcePlan({ ...mention, quote: " " + mention.quote + "\n" })(again)).toEqual({ unchanged: true });
     expect(run((see) => cardSourcePlan({ ...mention, card: "c8" }, see), view).result).toEqual({ refused: "no card c8 on the board" });
   });
 });

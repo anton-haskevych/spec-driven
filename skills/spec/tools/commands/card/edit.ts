@@ -42,7 +42,7 @@ export async function addSource(projectDir: string, args: readonly string[], dep
   return sendCardIntent(projectDir, deps, "source", () => ({ action: "source", source: { card, role, ...origin } }));
 }
 
-function fieldsOf(flags: CardFlags, people: readonly string[]): CardFields | string {
+export function fieldsOf(flags: CardFlags, people: readonly string[]): CardFields | string {
   const { values } = flags;
   const chosen = choices({ ...values, priority: values.priority === NONE ? undefined : values.priority });
   if (typeof chosen === "string") return chosen;

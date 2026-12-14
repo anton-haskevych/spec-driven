@@ -19,6 +19,7 @@ import type { RecordView } from "../../record/view";
 import { withWorkspaceLease } from "../../workspaces/coordination";
 import { sessionKey } from "../identity";
 import type { SessionRef } from "../sessions";
+import { activeOrientation } from "./managed-target-native";
 
 export type EntryOperation = { shared: true; generation: string; target: PickupTarget; orientationTurn?: string } & (
   | { action: "resume" | "execute"; confirmed?: never; confirmation?: never }
@@ -119,6 +120,9 @@ export function rememberEntry(
       execute = { plan: joined ? "joined" : "files", originKey: origin.value, recordHead: view?.tip.kind === "at" ? view.tip.sha : null };
     }
     const text = JSON.stringify({ ...identity, ...next, resume, execute });
+    const inferred = activeOrientation();
+    if (inferred && (!await inferred.current() || !deps.verifyWriter(verify).ok))
+      return { ok: false, reason: "Phase selection changed before entry. Refresh the request." };
     const board = checkEntryBoard(git, target.spec, view);
     if (!board.ok) return board;
     if (!verify().ok || !changeIfUnchanged(file, previous, text))

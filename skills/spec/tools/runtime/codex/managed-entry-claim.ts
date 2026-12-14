@@ -21,6 +21,7 @@ import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { hasUncommittedChanges, verifiedIndexForRemoval } from "../../trees/uncommitted";
 import { sameSession } from "../identity";
 import { checkEntryBoard, pendingIntent, type Intent } from "./managed-entry-intent";
+import { activeOrientation } from "./managed-target-native";
 
 export function entryTips(inputs: RuntimeBoardInputs) {
   const tip = recordViewOf(inputs.plans.record)?.tip;
@@ -101,8 +102,11 @@ function checkedClaims(attempt: Attempt, taking: boolean): OwnershipDeps {
         documents: documents.filter(({ claim }) => !selected(claim) || !sameSession(own, claim.ref)),
         remoteDocuments: remoteDocuments?.filter(({ document: { claim }, holder: actor }) =>
           !selected(claim) || !sameHolder(holder, actor) || !sameSession(own, claim.ref)),
-      }, target, { own, user: holder.user });
+      }, target, { own, user: holder.user }, git);
       if (!plan.ok) return plan;
+      const inferred = taking && activeOrientation();
+      if (inferred && !remoteDocuments?.some(({ document }) => selected(document.claim))
+        && !await inferred.currentAtClaim(inputs)) return changed;
       return current(attempt, git, inputs) ? read : changed;
     },
   };

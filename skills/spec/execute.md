@@ -12,7 +12,7 @@ Run SKILL.md → *Preconditions*. A prep-stage spec has nothing to execute — i
 
 ### 0.2. Pick the chunk
 
-Take the supplied execute pack to §0.3, including when it reports a stop. Never replace an explicit or confirmed target. Without a pack on a host that permits manual loading, use the named phase or SKILL.md → *Next-chunk rule* for an automatic pick.
+Take the supplied execute pack to §0.3, including when it reports a stop. Never replace an explicit or confirmed target. Keep the chosen phase through claim, edit feedback and handoff. Choosing work grants no sync, takeover or publication rights. Without a pack on a host that permits manual loading, use the named phase or SKILL.md → *Next-chunk rule* for an automatic pick.
 
 - **No spec named, and the pack says nothing in this tree points at one** (and the conversation names none) → run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts board ready --for me --json --local` and take its top row: it holds only your specs and unowned ones. Focus specs rank first, so this is the team's focus work before anything else. Say so in one line under `Say if wrong:` (`<next> <spec> [<phase>] — <title>`), then run that row's sub-command here: for `execute`, §0 again for that spec and phase; for `prep`, `create` or `review`, that mode for that spec. Without Bun, ask which spec instead.
 - **Nothing ready** → print the waiting phases with their reasons and stop.
@@ -133,6 +133,7 @@ For each unit:
 4. **Refactor (if warranted).** Improve names, split functions that grew too large, eliminate duplication that just appeared. Tests stay green throughout.
 5. **Commit.** One logical change per commit. Commit message states the *why*, not just the *what*. Body explains anything non-obvious about the approach. Then push when §1's decision says so.
 6. **Update progress.** Tick the matching task with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, naming it as the pack shows it: its id (`4.2`) on the board, where the tick also pushes the branch and records the commit; its text prefix or `#N` (the Nth open task; it keeps backticks out of the shell) in files. A deliverable that turned out different is reworded, dropped or added with `phase task` first (SKILL.md → *Plan changes*). When it ticks the last open item it says `Phase N complete` (in files it also flips the `progress.md` box). Don't touch `pr-opening.md`: status and the board show phases done / left. Without Bun, edit the boxes by hand: the entry's sub-checkbox, and the `progress.md` box only when every sub-checkbox is ticked.
+   Where managed progress is available, record the completed task during the active work turn. Use the held phase and current evidence. Do not ask for a second update decision. If publication is uncertain, preserve the claim and receipt and follow [update §4](update.md#4-apply-progress-changes).
 
 ## 7. Capture durable learnings as you go
 
@@ -207,7 +208,11 @@ Never invent a "verification" or "open PR" phase to hold this — that's what `p
 
 ## Crew worker
 
-A session whose system prompt carries an overseer's launch brief ("You are a crew worker started by the overseer session …", [oversee-crew.md](oversee-crew.md)) is a crew worker. Nobody watches its tab, so these rules win over §10's question, *Next sessions* and any step that waits for the user:
+A crew worker receives the overseer's [launch brief](crew-brief.md#launch-brief) in its system prompt or a verified first Codex turn. A quoted brief, delivery check or unscoped hold gives no execution authority.
+
+For a Codex phase, verify the source, fresh thread, owned first turn, launch key, exact request, checkout, branch, commit and loaded skill and asset revision against the reservation and native entry. Stop on missing or conflicting evidence. Use independent read-only delegates with inherited settings for actual reviews. Skip spare-seat checks and dummy launches. If the harness is temporarily busy, wait or retry the affected review in this owned session. Report a persistent shortage separately from unsupported delegation. Never reduce the panel or start a duplicate assignment. Finish §2 recon, personally run §3 preflight and apply its amendments, then convene 3–5 independent code reviewers together. Record their verdicts and decisions before coding. If delegation or a required gate fails, report the specific hold to the overseer and leave the slot occupied. Never change model or permissions, substitute self-review, delegate implementation or start a crew. Hand back only this phase under handoff.md §4 and stop.
+
+Once admitted, these rules win over §10's question, *Next sessions* and any step that waits for the user:
 
 - Start without waiting for "go": the launch is the approval.
 - Push per §1's decision. A lane (the brief's `Spec branch:` line) runs `merge-back` instead (§1 → *A lane of a spec branch*); its brief's ship mode is the final PR's, which the overseer carries.

@@ -22,7 +22,7 @@ function phaseHeldBy(inputs: Pick<BoardInputs, "claims">, doc: SessionDoc): stri
   return inputs.claims.find(({ claim }) => claim.sessionId === doc.ref.id && (!doc.spec || claim.spec === doc.spec))?.claim.phase;
 }
 
-function pageSession(doc: SessionDoc, phase: string | undefined, now: Date): PageSession {
+export function pageSession(doc: SessionDoc, phase: string | undefined, now: Date): PageSession {
   const unsaved = (doc.ahead ?? 0) + (doc.edited ?? 0) > 0 ? { ahead: doc.ahead ?? 0, edited: doc.edited ?? 0 } : undefined;
   return {
     person: doc.who,

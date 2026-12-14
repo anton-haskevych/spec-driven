@@ -1,25 +1,25 @@
 ---
-needs: [3a]
+needs: [2d, 4d]
 pr: S
 ---
 
-# Phase 3b — Own and recover background workers
+# Phase 3b — Establish capacity without forbidden probes
 
-**Goal:** Track exactly which worker, turn and child processes a controller owns.
+**Goal:** Establish capacity without forbidden probes.
 
-**Outcome:** Recover a worker after a disconnect without starting a duplicate or stopping a later user session.
+**Outcome:** An overseer knows whether one execution slot is safe to reserve.
 
 **Files to touch:**
 
-- `tools/launch/background.ts`, `tools/runtime/{claude,codex}/`, `tools/crew/{deps,run-state,roster}.ts`, `tools/sessions/{agents,transcript}.ts`
-- Focused tests under `skills/spec/tools/tests/` and installed checks in [the release plan](../pr-opening.md).
+- `tools/runtime/codex/crew-registry-capacity.ts`, `tools/runtime/codex/crew-registry-read.ts`, `tools/crew/worker-authority.ts` and their focused tests.
 
 ## Implementation guidance
 
-Persist source, worker, exact turn or generation, target, slot, checkout and release. Preserve older Claude entries and unknown run sections. Control follows the saved handle. A missing thread, disconnected client or interrupt acknowledgement alone cannot release capacity.
+Review the pending registry patch first. Use the source participation contract. Keep observation and mutation separate. Delegate Claude roster access to its adapter only when authorized.
+
+Follow the [one-session worker contract](../design.md#one-session-worker-contract). Use focused tests for this outcome and record any deferred [installed checks](../pr-opening.md#installed-acceptance-by-group).
 
 ## Deliverables
 
-- [ ] Reserve one target and numbered slot atomically before placement or launch. Test simultaneous ticks, retries, lost responses, capacity limits and restart reconciliation without blind relaunch.
-- [ ] Implement creation, reconnect, roster, attention, approval and input handling, paginated evidence and verified completion for the owned turn. Preserve Git, publication, handoff and claim checks.
-- [ ] Test foreground and yielded child cleanup, exact-turn interruption, archive acknowledgement, failed control and later user continuation on a controlled native worker. Retain uncertain reservations and never control unrelated sessions.
+- [x] Distinguish verified absence from unavailable participation across repositories and existing reservations. Reject unknown capacity without probing a prohibited host.
+- [x] Prove the existing reservation path consumes that decision under its lease. Assert no Claude invocation on both success and refusal.

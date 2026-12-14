@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { ordinaryCrew } from "./runtime/codex/ordinary-crew";
 import { join } from "node:path";
 import { buildRuntimeBoard } from "./board/runtime-board";
 import { parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
@@ -11,6 +12,16 @@ import { connectPickup } from "./runtime/codex/pickup-native";
 import { writerReadiness } from "./runtime/codex/writer-readiness";
 import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
+
+export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDeps) {
+  // Trial fixtures opt into their own bounded command vocabulary. An ordinary
+  // crew never selects that implementation based on the repository or remote.
+  if (args[0] === "--trial-crew") args = args.slice(1);
+  else if (!deps.crew && !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project"))
+    return ordinaryCrew(args, cwd, deps);
+  const parsed = parseInvocation(args, deps.assets.root, name => findSpecs(cwd, name).length > 0);
+  return runCodexEntry({ cwd, ...parsed }, deps);
+}
 
 async function main(): Promise<void> {
   const args = Bun.argv.slice(2);
@@ -46,7 +57,7 @@ async function main(): Promise<void> {
   };
   const result = args[0] === "--observe"
     ? await runCodexObservation({ cwd, ...parseObservationInvocation(args.slice(1), assets.value.root) }, { ...deps, asyncRunner: systemAsyncRunner, buildRuntimeBoard })
-    : await runCodexEntry({ cwd, ...parseInvocation(args, assets.value.root, (name) => findSpecs(cwd, name).length > 0) }, deps);
+    : await runCodexCommand(args, cwd, deps);
   if (!result.ok) throw new Error(result.reason);
   console.log(result.value);
 }

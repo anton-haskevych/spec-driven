@@ -86,7 +86,7 @@ test("a caller cannot supply a gate answer, reuse another confirmation or count 
   for (const patch of wrong) expect((await run(answer, { ...approval, ...patch })).ok).toBeFalse();
   expect(record.tip).toBe(tip);
   expect(await run(answer, approval)).toMatchObject({ ok: true, value: { kind: "landed", sha: record.tip } });
-  expect(docOf(record, path)).toMatchObject({ ...question, answer: { actor, by, text: approval.text } });
+  expect(docOf(record, path)).toMatchObject({ ...question, answer: { actor, by, text: approval.text, approvedVersion: answer.questionVersion } });
   expect(docOf(record, phasePath)).toEqual(phase);
   expect((await run(answer, approval)).ok).toBeFalse();
 });

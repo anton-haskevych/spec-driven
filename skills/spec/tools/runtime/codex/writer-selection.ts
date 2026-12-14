@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { verifiedIdleLauncher } from "../../launch/interactive-request-approval";
 import { checkoutPath, terminalWord } from "../../launch/request";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sameSession, sameSource } from "../identity";
@@ -13,7 +14,7 @@ import type { WriterSourceEvidence } from "./writer-pair";
 
 type Header = Omit<WriterSourceEvidence, "installations" | "sessions">;
 type Loaded = NonNullable<ReturnType<typeof selection>>;
-type Session = { ref: SessionRef; cwd: string; loaded: Loaded[] };
+type Session = { ref: SessionRef; cwd: string; loaded: Loaded[] | "not-participating" };
 type Selections = Header & { sessions: Session[] };
 type Receipt = { ref: SessionRef; cwd: string; assetsAtLoad: CandidateAssets } & (
   | { kind: "claude-init"; init: unknown }
@@ -146,6 +147,10 @@ async function observe(cwd: string, source: SourceRef, port: WriterSelectionPort
     const { id } = row.ref;
     if (!sameSource(row.ref.source, source) || !token(id) || seen.has(id) || !absolutePath(row.cwd)) return UNKNOWN;
     seen.add(id);
+    if (verifiedIdleLauncher(row, cwd, revision, snapshot.sessions)) {
+      sessions.push({ ref: { source, id }, cwd: row.cwd, loaded: "not-participating" });
+      continue;
+    }
     const loaded = selection(row, revision);
     if (loaded && selections.has(loaded.selectionId)) return UNKNOWN;
     if (loaded) selections.add(loaded.selectionId);

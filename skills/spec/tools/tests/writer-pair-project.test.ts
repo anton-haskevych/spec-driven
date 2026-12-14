@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { discoverWriterPair, type WriterPairPort, type WriterProjectEvidence, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
+import { discoverProjectWriterPair, discoverWriterPair, type ProjectWriterPort, type WriterPairPort,
+  type WriterProjectEvidence, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { sessionKey } from "../runtime/identity";
 import type { SessionSnapshot } from "../runtime/sessions";
 import { writerSessionRefusal } from "../runtime/writer-state";
@@ -67,8 +68,114 @@ function fixture(directory = other) {
     async readHost(_, source) { return { ok: true, value: source.runtime === "codex" ? codex : claude }; },
     async readProject() { state.reads++; return { ok: true, value: project }; },
   };
-  return { run: () => discoverWriterPair(cwd, "codex", port), port, snapshot, project, row, selection, claude, state };
+  return { run: () => discoverWriterPair(cwd, "codex", port), port, snapshot, project, row, selection, claude, codex, state };
 }
+
+function stagedFixture() {
+  const f = fixture();
+  const { port, project, snapshot, state } = f;
+  const calls: string[] = [];
+  const staged: ProjectWriterPort = {
+    async sessions() {
+      calls.push("sessions");
+      return { ok: true, value: { own, initial: snapshot, async refreshSessions() {
+        state.refresh();
+        return { ok: true, value: snapshot };
+      } } };
+    },
+    async readProject() {
+      calls.push("project");
+      return { ok: true, value: project };
+    },
+    async prepareHost(dir, source, signal) {
+      calls.push("prepare " + source.runtime);
+      const selections = structuredClone(f[source.runtime]);
+      return { ok: true, value: {
+        own, selections, async readInstallation() {
+          calls.push("install " + source.runtime);
+          return port.readHost(dir, source, signal);
+        },
+      } };
+    },
+  };
+  const run = (signal?: AbortSignal) => discoverProjectWriterPair(cwd, "codex", staged, signal);
+  return { ...f, run, calls, staged };
+}
+
+test("the project entry refuses a forwarding wrapper without preparation or a failed inventory", async () => {
+  const { staged, calls, run, port } = stagedFixture();
+  staged.readProject = async () => ({ ok: false, reason: "inventory unavailable" });
+  expect((await run()).ok).toBeFalse();
+  expect(calls).toEqual(["sessions"]);
+  const forwarded: WriterPairPort["readHost"] = (...args) => port.readHost(...args);
+  Object.assign(staged, { readHost: forwarded });
+  Reflect.deleteProperty(staged, "prepareHost");
+  expect((await run()).ok).toBeFalse();
+  expect(calls).toEqual(["sessions"]);
+});
+
+test("a newly required writer during catalog checks invalidates even a compatible installation", async () => {
+  const { run, port, row, selection, project, calls } = stagedFixture();
+  row.loaded = [selection];
+  const read = port.readHost;
+  port.readHost = (...args) => {
+    project.localJobs = [peer];
+    return read(...args);
+  };
+  expect((await run()).ok).toBeFalse();
+  expect(calls).toEqual(["sessions", "project", "prepare claude", "prepare codex", "install claude", "install codex", "project"]);
+  expect((await run()).ok).toBeTrue();
+});
+
+test("cancellation during receipt collection cannot schedule late catalog work or poison a retry", async () => {
+  const { staged, run, calls } = stagedFixture();
+  const cancel = new AbortController();
+  const pending = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  const finished = Promise.withResolvers<void>();
+  const prepare = staged.prepareHost;
+  staged.prepareHost = async (...args) => {
+    const result = await prepare(...args);
+    if (args[1].runtime === "claude") {
+      started.resolve();
+      await pending.promise;
+      finished.resolve();
+    }
+    return result;
+  };
+  const result = run(cancel.signal);
+  await started.promise;
+  cancel.abort();
+  expect((await result).ok).toBeFalse();
+  pending.resolve();
+  await finished.promise;
+  await new Promise<void>(resolve => setImmediate(resolve));
+  expect(calls.filter(call => call.startsWith("install"))).toBeEmpty();
+  expect((await run()).ok).toBeTrue();
+  expect(calls.filter(call => call.startsWith("install"))).toHaveLength(4);
+});
+
+test("unavailable or verified absent peer evidence holds on refresh, retry and rollback", async () => {
+  for (const state of ["unavailable", "verified-absent"] as const) {
+    const f = stagedFixture();
+    const hold = () => {
+      f.snapshot.sessions = [runtimeSession(own, { cwd })];
+      f.claude.sessions = [];
+      f.snapshot.coverage = [{ source: own.source, state: "complete" }, { source: peer.source, state, reason: "held" }];
+    };
+    f.state.refresh = hold;
+    expect((await f.run()).ok).toBeFalse();
+    expect(f.calls.filter(call => call.startsWith("install"))).toHaveLength(2);
+    f.calls.length = 0;
+    expect((await f.run()).ok).toBeFalse();
+    expect(f.calls).toEqual(["sessions"]);
+    const runner = stubRunner([]);
+    expect(writerSessionRefusal(gitAt(cwd, runner), {
+      projectDir: cwd, sources: [own.source, peer.source], own, snapshot: f.snapshot, rollback: true,
+    })).toBe("complete writer coverage required");
+    expect(runner.calls).toBeEmpty();
+  }
+});
 
 test("only explicit project observations can exclude unrelated chats from package checks", async () => {
   const { run, claude, row, selection, state, port } = fixture();

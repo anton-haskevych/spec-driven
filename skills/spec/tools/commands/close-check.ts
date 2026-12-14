@@ -39,7 +39,7 @@ function report(request: CloseRequest, verdict: CloseVerdict, also?: string): st
   return [...(also ? [also] : []), closeLine(verdict), closeSentence(verdict)].join("\n");
 }
 
-function closeScope(projectDir: string, request: CloseRequest, { git, runner, now }: { git: Git; runner: Runner; now: Date }): CloseScope | CloseBlocker | string {
+export function closeScope(projectDir: string, request: CloseRequest, { git, runner, now }: { git: Git; runner: Runner; now: Date }): CloseScope | CloseBlocker | string {
   const folder = resolveSpec(projectDir, request.spec);
   if (typeof folder === "string") return folder;
   const head = git.out(["symbolic-ref", "-q", "HEAD"]);

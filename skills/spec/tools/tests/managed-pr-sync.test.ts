@@ -1,3 +1,4 @@
+import { statusChange } from "../plan/pr-sync-send";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
@@ -11,6 +12,7 @@ import type { PrView } from "../pr/checks/types";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { sessionDocPath } from "../sessions/session-doc";
+import { approvedPrSyncCases } from "./approved-pr-sync-cases";
 import { fakeCheckout, type FakeCheckout } from "./command-deps";
 import { docOf, seedRecord } from "./fake-record";
 import { fetchMain } from "./pin-default";
@@ -215,4 +217,16 @@ test("a final merge before the cut stays stale, a current merge updates the lane
   expect(docOf(record, finalPath)).toMatchObject({ state: "merged", mergedSha: merged.mergeCommit, headRefOid: head });
   expect(docOf(record, path)).toMatchObject({ ...initial, state: "merged", mergedSha: merged.mergeCommit });
   expect(docOf(record, specDocPath(spec))).not.toHaveProperty("specBranch");
+});
+approvedPrSyncCases(() => ({ dir, checkout, request, deps, evidence: evidence() }));
+
+test("status approval binds only one exact edit while allowing extension key reordering", () => {
+  const prior = { ...initial, number: 875, state: "draft", headRefOid: head };
+  const text = JSON.stringify({ extension: prior.extension, ...prDoc(), number: 875, state: "open", headRefOid: head });
+  const change = { path, text };
+  expect(statusChange(request, prior, [change])).toEqual({ next: "open", expectedText: text });
+  for (const patch of [{ number: 5 }, { state: "closed" }, { headRefOid: sha }, { extension: null }])
+    expect(statusChange(request, prior, [{ path, text: JSON.stringify({ ...prior, ...patch }) }])).toBeUndefined();
+  expect(statusChange(request, prior, [change, change])).toBeUndefined();
+  expect(statusChange(request, prior, [{ ...change, path: specDocPath(spec) }])).toBeUndefined();
 });

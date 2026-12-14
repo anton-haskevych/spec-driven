@@ -31,7 +31,9 @@ function validWorker(value: unknown): value is ReservedWorker {
   if (!isRecord(value)) return false;
   const { state, reservation, session, handle, pending } = value;
   if (state === "starting" || state === "outcome-unknown") {
-    return knownKeys(value, ["state", "reservation", "session"]) && validReservation(reservation)
+    return knownKeys(value, ["state", "reservation", "session", "backgroundId"]) && validReservation(reservation)
+      && (value.backgroundId === undefined || (state === "outcome-unknown" && token(value.backgroundId)
+        && reservation.source.runtime === "claude"))
       && (session === undefined || (state === "outcome-unknown" && validSession(session, reservation)));
   }
   if (!knownKeys(value, ["state", "handle", "pending"]) || !isRecord(handle)

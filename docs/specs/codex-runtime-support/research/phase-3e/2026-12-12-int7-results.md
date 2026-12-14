@@ -1,0 +1,16 @@
+# Reconnect one assigned turn · INT7 · 3e · rank 10/36 · S
+
+Controller session-6e3cd068, worker session-be3ef964. Private verify/r01a26c5f-int7. Boot 1957674e0c3327e36914d024b77752af65aff4d6, 235 files verified. Merge e39f068ac5dca8fb5eca334b9a330264b842c83a retains boot and eb3f7dd34a44adb2ff1b8c0c9b8f3cd730e05e70 as parents. The eleven incoming paths match the handoff over INT5. Two explorers and three council reviewers finished. See the adjacent INT7 recon, preflight, council and decision boundary correction.
+
+## Evidence
+
+- Before integration fixes a fresh controller could not recover the lost reply. The socket fixture now sees one exact turn/start frame, drops the connection before a response, and compares received bytes to the separate send record. Recovery reads the original root, full assigned input, unique turn and refreshed authority. A new controller can follow the recovered owned row. No send on recovery.
+- Missing, duplicate or changed evidence holds the slot. Replacing evidence during the scan fails. Adoption changes the partial file identity. The scoped start receipt pins the new identity and both records. An interruption between adoption and receipt remains held. No synthetic receipt repair.
+- Through observeRestartedWorker and runWorkerLifecycle, only a stable unique pending request on the same handle and matching attention yields a read-only route. Tests include request zero, resolution, replacement, wrong method, generation, session and later user activity. managedCheck with the real worker observer also rejects later activity for routing. A recorded board answer remains historical information. No answer, approval or control was sent.
+- Merge gates passed 475 focused, one linked Git and 4,570 unfiltered fast tests plus typecheck, doctor and graph. Integration before tracking passed 521 focused tests in 24 files and typecheck. See the final commit receipt and .git/int7 for exact gated counts, diffs and hashes. Git tripwire guards Git only. The writer and roster paths use injected evidence. No installed host checks.
+
+## Ordinary use and release
+
+“Oversee alpha and reconnect to the worker after a disconnect.” The spec-oversee-crew alias forwards to spec oversee-crew alpha. The Codex pilot allowlist in runtime/workflow-capabilities.ts excludes it. Actual use here began at the private crewWorkerPass with controlled registration, controller, delegation, transport and request observations. No installed adoption. The socket was test-owned. The installed connection still needs trusted delegation and live pending-request inventory. A status flag cannot identify a request.
+
+The group S owner retains installed delegation, disconnect, restart, approval/input, later-turn and control acceptance. 3f owns child cleanup and archive. 3g owns ordinary joined entry and composition, 3h owns handoff and refill. 2k stays separate. Keep all mixed-writer, restart, compatibility and activation holds. Release owner must prove installed Codex and separately authorized cross-host checks, full pre-PR and group gates, current-main selection, manifests and marketplace review, release authority, exact-head CI and clean-install verification. No promotion, deployment or public delivery.

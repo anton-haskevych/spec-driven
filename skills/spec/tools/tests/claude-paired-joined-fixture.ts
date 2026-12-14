@@ -20,7 +20,7 @@ import { checkInstalledRestart } from "./installed-restart-fixture";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { joinedFiles, withSettings } from "./tree";
 
-export async function checkClaudePairedJoined(repo: TestRepo, scenario: "work" | "lost", runner: Runner) {
+export async function checkClaudePairedJoined(repo: TestRepo, scenario: "work" | "lost" | "inventory" | "external", runner: Runner) {
   const { bin, invoke } = pairedHandoffFixture(repo, scenario);
   const spec = "checkout";
   const branch = "feat/checkout";
@@ -39,6 +39,7 @@ export async function checkClaudePairedJoined(repo: TestRepo, scenario: "work" |
   if (!commit.ok) throw Error(commit.reason);
   expect(port.push(commit.value, { kind: "absent" }).kind).toBe("pushed");
 
+  mkdirSync(join(repo.dir, ".git/spec-board/claims"), { recursive: true });
   await invoke("resume");
   const remote = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
   const base = remote("rev-parse", RECORD_REF);
@@ -58,7 +59,7 @@ export async function checkClaudePairedJoined(repo: TestRepo, scenario: "work" |
       handoff: { note, by: own.id, actor: { ref: own, host: hostname() } },
     });
   };
-  if (scenario === "work") {
+  if (scenario !== "lost") {
     repo.write("src/checkout.ts", "export const done = true;");
     repo.commitAll("work after pickup");
   } else {
@@ -74,7 +75,21 @@ export async function checkClaudePairedJoined(repo: TestRepo, scenario: "work" |
     ].join("\n"), { mode: 0o755 });
   }
   const head = repo.git("rev-parse", "HEAD");
+  if (scenario === "inventory" || scenario === "external") {
+    writeFileSync(join(repo.origin, "hooks/pre-receive"), "#!/bin/sh\ncat >> attempts\n", { mode: 0o755, flag: "wx" });
+  }
   await invoke("publish");
+  if (scenario === "inventory") {
+    const tip = remote("rev-parse", RECORD_REF);
+    verifyNote(tip);
+    expect(readFileSync(join(repo.origin, "attempts"), "utf8")).toBe(`${base} ${tip} ${RECORD_REF}\n`);
+    expect(queued()).toBeEmpty();
+    expect(remote("rev-parse", claim)).toBe(held);
+    expect(readFileSync(mirror, "utf8")).toBe(bytes);
+    expect(remote("rev-parse", branch)).toBe(original);
+    expect(remote("show", RECORD_REF + ":" + session)).toContain(own.id);
+    return;
+  }
   if (scenario === "lost") {
     const tip = remote("rev-parse", RECORD_REF);
     verifyNote(tip);
@@ -96,6 +111,12 @@ export async function checkClaudePairedJoined(repo: TestRepo, scenario: "work" |
   expect(existsSync(mirror)).toBeFalse();
   expect(existsSync(join(repo.dir, "docs/specs/checkout/in-flight/phase-4.md"))).toBeFalse();
   expect(repo.git("status", "--porcelain")).toBe("");
+  if (scenario === "external") {
+    const attempts = readFileSync(join(repo.origin, "attempts"), "utf8").trim().split("\n");
+    expect(attempts.filter(line => line.endsWith(" refs/heads/" + branch))).toEqual([`${original} ${head} refs/heads/${branch}`]);
+    expect(attempts.filter(line => line.endsWith(" " + RECORD_REF))).toHaveLength(2);
+    return;
+  }
   const home = join(realpathSync(repo.root), "next");
   mkdirSync(home);
   const root = join(home, "codex-package");

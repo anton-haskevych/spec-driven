@@ -4,6 +4,7 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { MANAGED_SOURCE } from "../cards/intents";
 import { cardDocPath, sourceDocPath } from "../cards/paths";
+import { cardCommand } from "../commands/card";
 import { writeManagedCards } from "../commands/managed-cards";
 import { gitAt } from "../core/git";
 import { BASE_LAYOUT } from "../mainline/base-cache";
@@ -13,6 +14,7 @@ import { readPlansAt } from "../plan/read-plans";
 import { blobVersion, serializeDoc } from "../record/document";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { flushOutbox, listOutbox, outboxDir } from "../record/outbox";
+import { ideaEdit } from "../runtime/codex/planning-entry-local";
 import type { BoardSession } from "../sessions/board-writer";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
@@ -177,4 +179,42 @@ test("missing, symlinked or changed files, unknown covers and unreadable records
   const broken = seedRecord(record, { [origin]: { ref: file } });
   expect((await writeManagedCards(dir, fromFile, deps)).ok).toBeFalse();
   expect(record.tip).toBe(broken);
+});
+
+test.each(["managed", "command"])("%s import keeps the exact idea origin on readback and refuses duplicates", async route => {
+  const { dir, deps, record, pending } = fixture();
+  const words = "  Keep both  discounts.\r\n\tShow zero  \n";
+  const item = ideaEdit({ cwd: dir, spec: fromFile.slug }, words, "Events");
+  if (!item) throw Error("Expected a new backlog file");
+  tree.write(item.path, item.text);
+  const request = { ...fromFile, backlogVersion: blobVersion(item.text) };
+  if (route === "managed") {
+    expect(await writeManagedCards(dir, request, deps)).toMatchObject({ ok: true, value: { kind: "landed" } });
+  } else {
+    expect(await cardCommand(dir, ["import", request.slug], deps)).toContain("added");
+  }
+  const tip = record.tip;
+  const result = JSON.parse(await cardCommand(dir, ["list", "--json"], deps));
+  expect(result.cards).toHaveLength(2);
+  expect(result.cards).toContainEqual(expect.objectContaining({
+    origin: expect.objectContaining({ app: "backlog", ref: file, quote: words }),
+  }));
+  expect((await writeManagedCards(dir, request, deps)).ok).toBeFalse();
+  expect(await cardCommand(dir, ["import", request.slug], deps)).toContain("already card");
+  expect(record.tip).toBe(tip);
+  expect(pending()).toEqual([]);
+});
+
+test("a padded mention only permits a byte-identical retry from its original actor", async () => {
+  const { dir, deps, record, pending } = fixture();
+  const padded = { ...source, quote: "  " + source.quote + "\n" };
+  const retry = { ...request, source: padded };
+  const first = seedRecord(record, { [mention]: { ...padded, actor } });
+  expect(await writeManagedCards(dir, retry, deps)).toMatchObject({ ok: true, value: { kind: "unchanged" } });
+  expect((await writeManagedCards(dir, request, deps)).ok).toBeFalse();
+  expect(record.tip).toBe(first);
+  const other = seedRecord(record, { [mention]: { ...padded, actor: { ...actor, host: "elsewhere" } } });
+  for (const attempt of [retry, request]) expect((await writeManagedCards(dir, attempt, deps)).ok).toBeFalse();
+  expect(record.tip).toBe(other);
+  expect(pending()).toEqual([]);
 });

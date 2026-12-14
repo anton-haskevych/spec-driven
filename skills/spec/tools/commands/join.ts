@@ -17,7 +17,7 @@ import { writeRecord, type RecordPlan, type StoreWrite } from "../record/write";
 import { boardBase } from "../plan/board-base";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
-import { planJoin, type JoinInput, type JoinPlan } from "../plan/join";
+import { planJoin, type JoinPlan } from "../plan/join";
 import type { QuestionDoc } from "../questions/question-doc";
 import { specCard, type SpecCardSeed } from "../cards/spec-card";
 import { copyFromFolder } from "../plan/upgrade-read";
@@ -66,23 +66,21 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return "join: this repo has no origin; the board's record lives there";
   const joining = { git, branch, port, spec, gh: ghClient(projectDir, deps.runner), boardSession: deps.boardSession };
-  const copies = await readCopies(joining, deps);
-  if (!copies.ok) return `join: refused, nothing written. ${copies.reason}`;
-  const planned = planJoin({ spec, ...copies.value, joinedAt: isoTimestamp(deps.now()) });
-  if ("refused" in planned) return `join: refused, nothing written. ${planned.refused}`;
+  const preview = await previewJoin(joining, deps);
+  if (!preview.ok) return `join: refused, nothing written. ${preview.reason}`;
+  const { planned, treesRead } = preview.value;
   let existing: unknown;
   const stamp = boardStamp(git, deps, projectDir, deps.now());
   const written = await writeRecord(port, stamp(newSpecPlan(planned, "join", (doc) => (existing = doc))), { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, boardSession: deps.boardSession });
   const lines = [...planned.recorded, ...planned.left].map((line) => `join: ${line}`);
-  return [...lines, await resultLine(joining, planned, written, existing, copies.value.trees.length)].join("\n");
+  return [...lines, await resultLine(joining, planned, written, existing, treesRead)].join("\n");
 }
 
 // A join must land whole (a half-joined spec would read as half its plan), so it takes a load's limit, not an edit's.
 export const JOIN_MAX_OPS = 2000;
 
-type Copies = Pick<JoinInput, "base" | "trees" | "onBase" | "copy">;
-
-async function readCopies(joining: Joining, deps: JoinDeps): Promise<Result<Copies>> {
+export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spec" | "gh">,
+  deps: Pick<JoinDeps, "asyncRunner" | "now">): Promise<Result<{ planned: JoinPlan; treesRead: number }>> {
   const { git, branch, spec } = joining;
   const base = await boardBase(git, branch, "a join");
   if (!base.ok) return base;
@@ -96,15 +94,12 @@ async function readCopies(joining: Joining, deps: JoinDeps): Promise<Result<Copi
   const trees = await readTreeCopies(git, deps.asyncRunner, tip, spec);
   if (!trees.ok) return trees;
   const { gh } = joining;
-  return {
-    ok: true,
-    value: {
-      base: { tree: branch, head: tip, state },
-      trees: trees.value,
-      onBase: (pointer) => existsSync(join(folder.dir, pointer)),
-      copy: (phases) => copyFromFolder(folder.dir, spec, phases, gh),
-    },
-  };
+  const planned = planJoin({
+    spec, joinedAt: isoTimestamp(deps.now()), base: { tree: branch, head: tip, state }, trees: trees.value,
+    onBase: (pointer) => existsSync(join(folder.dir, pointer)),
+    copy: (phases) => copyFromFolder(folder.dir, spec, phases, gh),
+  });
+  return "refused" in planned ? { ok: false, reason: planned.refused } : { ok: true, value: { planned, treesRead: trees.value.length } };
 }
 
 export interface NewSpec {

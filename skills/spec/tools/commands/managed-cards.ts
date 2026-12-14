@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { BACKLOG_DIR, parseBacklogItem } from "../backlog/items";
 import { backlogCardIntent, importCardPlan } from "../cards/backlog-card";
+import { ideaCardPlan, type IdeaCard } from "../cards/idea";
 import { cardProblems } from "../cards/check";
 import { MANAGED_SOURCE, managedSourcePlan, pinnedCardProblem, readCardIntent, readManagedSource } from "../cards/intents";
 import { CARDS_FOLDER, isCardId, SOURCES_FOLDER } from "../cards/paths";
@@ -29,6 +30,7 @@ import { dryRun, writtenReason } from "./card/send";
 import type { FieldWriteDeps, FieldWritten } from "./spec-field-write";
 
 export type CardRequest =
+  | IdeaCard
   | { action: "card-import"; slug: string; backlogVersion: string; covers?: readonly string[] }
   | { action: "card-source"; source: SourceDoc; cardVersion: string; expectedTip?: string }
   | { action: "card-update"; id: string; fields: CardFields; cardVersion: string; expectedTip: string };
@@ -42,7 +44,7 @@ function selectedBacklog(file: string, version: string) {
   return blobVersion(text) === version ? text : undefined;
 }
 
-function outcome(write: RecordWrite | StoreWrite, session: BoardSession, action: "import" | "source" | "update", line?: string): Result<Written> {
+function outcome(write: RecordWrite | StoreWrite, session: BoardSession, action: "import" | "source" | "update" | "add", line?: string): Result<Written> {
   const held = session.verifyLease();
   if (!held.ok) {
     const prefix = write.kind === "landed" ? "card landed at " + write.tip + ". " : "verify origin and pending changes. ";
@@ -65,6 +67,21 @@ export async function writeManagedCards(dir: string, request: CardRequest & { ge
   if (!actor || !port || world.identityProblem) return { ok: false, reason: world.identityProblem ?? "card requires a verified board writer and origin" };
   let line: string | undefined;
   const see = (value: string) => { line = value; };
+  if (request.action === "card-idea") {
+    const facts = world.sessionFacts();
+    if (!facts || !isDeepStrictEqual(actor, { ref: facts.ref, host: facts.host }))
+      return { ok: false, reason: "Missing card writer." };
+    const guarded: BoardSession = { ...boardSession, verifyLease() {
+      const held = boardSession.verifyLease();
+      const settings = loadSettings(dir);
+      const branch = git.out(["branch", "--show-current"]);
+      return held.ok && settings.board.record && settings.docs === "main" && branch.ok && branch.value === facts.branch
+        && authorName(git) === facts.who ? held : { ok: false, reason: "Card writer or checkout changed." };
+    } };
+    const plan = ideaCardPlan(request, facts, see);
+    const written = await writeRecord(port, withStamp(plan, world.sessionFacts, now), { validate: validateRecordDoc, boardSession: guarded });
+    return outcome(written, guarded, "add", line);
+  }
   if (request.action === "card-update") {
     const { action, generation, id, fields, cardVersion, expectedTip } = request;
     const intent = readCardIntent({ action: "update", id, fields, ifVersion: cardVersion });

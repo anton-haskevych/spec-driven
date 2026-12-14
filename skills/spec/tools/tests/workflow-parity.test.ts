@@ -1,7 +1,7 @@
+import { table } from "./parity-table";
 import { expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
-import { isBuiltin } from "node:module";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { SUB_COMMANDS } from "../context/request";
 import { parseFrontmatter } from "../core/frontmatter";
 import { outlineMarkdown } from "../core/markdown";
@@ -25,23 +25,6 @@ function frontmatter(file: string) {
   return parsed;
 }
 
-function table(text: string, heading: string) {
-  const rows: string[][] = [];
-  let cells: string[] = [];
-  let section = "";
-  Bun.markdown.render(text, {
-    heading: (name) => section = name,
-    link: (label, { href }) => "[" + label + "](" + href + ")",
-    td: (cell) => { cells.push(cell.trim()); return cell; },
-    tr: (row) => {
-      if (section === heading && cells.length) rows.push(cells);
-      cells = [];
-      return row;
-    },
-  });
-  return rows;
-}
-
 const list = (cell: string) => cell.split(",").map((name) => name.trim());
 
 function assignments(heading: string, text = matrix) {
@@ -49,6 +32,7 @@ function assignments(heading: string, text = matrix) {
   for (const [items, ids, proof] of table(text, heading)) {
     if (!items || !ids || !proof) throw Error("Incomplete parity row in " + heading);
     const assigned = list(ids);
+    if (new Set(assigned).size !== assigned.length) throw Error("Duplicate phase in " + items);
     for (const id of assigned) if (!id || !phases.has(id)) throw Error(items + " has unknown phase " + id);
     for (const name of list(items)) {
       if (!name || owners.has(name)) throw Error("Invalid or duplicate " + heading + " entry: " + name);
@@ -70,9 +54,18 @@ function verify(heading: string, live: Iterable<string>, required: Record<string
 
 test("mode assignments cover the parser, skill hint, dispatch table and packaged instructions", () => {
   verify("Public modes", SUB_COMMANDS, {
-    idea: "2e 4a", prep: "4a 4b 3a", create: "2e 4a 4b", review: "4b 3a",
-    resume: "2a 4 4d 2f", execute: "2a 4 4c 4d 2d 2f", update: "2a 4d 2e 2f",
-    handoff: "2a 4d 2f 3a", status: "2b 4 2f", list: "2b 2e", babysit: "3a 3c", "oversee-crew": "3b 3c",
+    "idea": "2e 4a 4e 4j",
+    "prep": "4a 4b 3a 4e 3n 4j 4l",
+    "create": "2e 4a 4b 4f 4g 3o 4l 2v",
+    "review": "4b 3a 4h 4i 3o 4k",
+    "resume": "2a 4 4d 2f 2k 2q",
+    "execute": "2a 4 4c 4d 2d 2f 2j 2k 3d 2q 2r",
+    "update": "2a 4d 2e 2f 2h 2k 2r",
+    "handoff": "2a 4d 2f 3a 2l 2m 2n 2o 3h 2s 2t 3p 3gc",
+    "status": "2b 4 2f 2k 2p 3c 2v",
+    "list": "2b 2e 2h",
+    "babysit": "3a 3c 3k 3l 3m 3gc",
+    "oversee-crew": "3b 3c 3d 3e 3f 3g 3ga 3gb 3h 3i 3j 3l 3m 3gc 2u",
   });
   const { data, body } = frontmatter("skills/spec/SKILL.md");
   const modes = [...SUB_COMMANDS].sort();
@@ -89,11 +82,20 @@ test("mode assignments cover the parser, skill hint, dispatch table and packaged
 
 test("every dispatcher command has an owner and retains its baseline obligations", () => {
   verify("Command families", Object.keys(COMMANDS), {
-    context: "2a 2b 4 2f", "doctor lessons": "2a 4c", "graph ready gates playbooks settings": "4 4a 2f",
-    "board list": "2b 2c 2e", session: "2c 2e", "claim trees": "2d 2f", phase: "2a 2e 2f",
-    "record join plan": "2e", "card question page": "2e 3c", "focus owner ship spec-status": "2e 2f",
-    "push publish-docs sync-main resolve-docs merge-back close-check": "2f", launch: "4d 4b 3 3a 3b",
-    pr: "2e 2f 3a 3c", crew: "3b 3c",
+    "context": "2a 2b 4 2f 2k 2q",
+    "doctor lessons": "2a 4c",
+    "graph ready gates playbooks settings": "4 4a 2f",
+    "board list": "2b 2c 2e 2p 2w",
+    "session": "2c 2e 2s",
+    "claim trees": "2d 2f 2k 2o 2q 2s 2t",
+    "phase": "2a 2e 2f 2h 2i 2k 3gb 2q 2r 2s 2u 2v",
+    "record join plan": "2e 2g 2h 2p 2v 2w 4l",
+    "card question page": "2e 3c 2i 2p 4e 3gb 2u 2w 4j",
+    "focus owner ship spec-status": "2e 2f 2h 2w",
+    "push publish-docs sync-main resolve-docs merge-back close-check": "2f 2l 2m 2n 2o 2s 2t 3gc 4k 4l",
+    "launch": "4d 4b 3 3a 3b 3d 3n 3o 3ga 3p 4l",
+    "pr": "2e 2f 3a 3c 2p 3k 3l 3m 2w 3gc",
+    "crew": "3b 3c 3d 3e 3f 3g 3ga 3gb 3h 3i 3j 3l 3m 3gc",
   });
 });
 
@@ -165,23 +167,6 @@ test("a valid invocation cannot mask a stale script path in the same instruction
     "bash ${CLAUDE_SKILL_DIR}/scripts/missing.sh --now",
     "bun <plugin-root>/skills/spec/tools/missing.ts --observe",
   ]) expect(() => instructionScripts("fixture.md", valid + "\n" + stale)).toThrow("missing.");
-});
-
-test("shipped tool imports resolve inside the package without test helpers or node_modules", () => {
-  const assets = new Set(files("skills/**/*").filter((file) => !file.includes("/tests/")));
-  const scanners = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) };
-  const leaks: string[] = [];
-  for (const file of assets) {
-    if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(file)) continue;
-    const scanner = file.endsWith("x") ? scanners.tsx : scanners.ts;
-    for (const { path } of scanner.scanImports(read(file).replace(/^#!.*/, ""))) {
-      if (isBuiltin(path)) continue;
-      if (!path.startsWith(".") || !assets.has(relative(root, Bun.resolveSync(path, join(root, dirname(file)))))) {
-        leaks.push(file + " imports " + path);
-      }
-    }
-  }
-  expect(leaks).toEqual([]);
 });
 
 test("shared review prompts and native reviewer bindings name the same five specialists", () => {

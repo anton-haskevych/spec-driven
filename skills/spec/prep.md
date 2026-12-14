@@ -36,12 +36,15 @@ See `SKILL.md` for layout rules, `product-brief.md` / `research/` semantics, and
 
 **Register the session** once the name is settled, so the sessions executing or reviewing this spec see a prep is under way: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register prep <name> --title "prep <name>"` (SKILL.md → *Tools* → Sessions). Its line is the report; `The board is off here` or an unreachable origin means nothing to do, so carry on. A spin-off's fresh session registers the same way.
 
-Resolve the target folder `docs/specs/<name>/`:
+Resolve the target folder `docs/specs/<name>/` in this order. If board authority or an existing plan is uncertain, preserve the work and stop before writing.
 
+- **Exists as a full spec** (has `progress.md` or `phases/`) → not a prep target. Print `Spec '<name>' already exists at docs/specs/<name>/. Use /spec <name> to resume or /spec <name> review.` and stop.
 - **Does not exist** → fresh prep. Start at Stage 0 (Frame). If `docs/specs/_backlog/<name>.md` exists, or the user names an idea from the backlog (a file, or with the board on an idea card: `spec.ts card list`), that idea is the starting ask: read it first and frame from its title and body or quote.
 - **Exists, seeded** (has `seed.md`, no `product-brief.md`) → another session spun this spec off. Read `seed.md`, every file under its *Evidence*, and `research/*-wave-0-*.md`. The seed replaces Stages 0–1: state the real change in one sentence, then write the brief (Stage 2.2) from the seed, using the user's quoted words and the recorded decisions rather than re-asking them. Keep the existing stub `CLAUDE.md` (refresh it with `spec-bump.sh <name>`). Stop at 2.3 as usual, listing the seed's *Open questions* under the brief path. After the brief is confirmed, wave 0 counts as recon: Wave 1 aims only at what it left open. `seed.md` stays as the origin record.
-- **Exists, prep-stage only** (has `product-brief.md` and/or `research/`, but no `progress.md`) → prep was already started. Read the brief and any `research/` snapshots, print one line (`prep in progress — brief ✓, N research snapshot(s)`), and resume at the right point: no research yet → Stage 3; implementation waves done but no craft snapshot → Stage 5; both lenses covered → Stage 6 lock check / handoff.
-- **Exists as a full spec** (has `progress.md` or `phases/`) → not a prep target. Print `Spec '<name>' already exists at docs/specs/<name>/. Use /spec <name> to resume or /spec <name> review.` and stop.
+- **Research without a brief** → read the saved snapshots and preserve the user's original words and decisions. If an idea also exists, resolve its ownership before proceeding. Draft only the missing brief in Stage 2.2, keep the stub and snapshots intact, and stop at 2.3 for approval.
+- **Saved brief** → read it and the snapshots. Report `prep in progress — brief ✓, N research snapshot(s)`. Confirm the exact brief in this session before continuing. Reuse completed research and fill only the gaps. Start at Stage 3 for missing implementation waves, Stage 5 for missing craft findings, or Stage 6 when both lenses are covered. Creation requires a separate decision on the design and phases.
+
+**Explicit saved-idea prep.** The request identifies the source. Recheck the original wording, version, actor and destination before promotion. Ask only about real ambiguity. In the private file pilot select the open idea and write the brief in this same turn. In the separate managed card path, frame the brief from the current uncovered idea and its origin at the selected board revision. This draft grants no coverage, plan or publication rights. Keep the brief stop in §2.3.
 
 ## Stage 0 — Frame the ask
 
@@ -146,6 +149,8 @@ Template:
 ```
 
 ### 2.3 Stop
+
+For an authorized private Codex planning session, show the saved brief and ask whether it is right. Keep the proposal binding private. Apply corrections to the brief and ask about the revision. Once confirmed, carry the actual decision through research. Offer creation in this session if still undecided. Honor a request to stop after research. Public Codex planning stays gated.
 
 Send the folder first, so a session closed while the user reads the brief loses nothing: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[prep] <name>: product brief" -- docs/specs/<name>/`, plus the backlog file 2.1 moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then send it as SKILL.md → *Send to origin* says and run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`.
 
@@ -305,6 +310,8 @@ Then offer create — a soft offer, not a gate: *"Ready to write the spec? I'll 
 ## Spin-off — a new spec from another spec's session
 
 A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new spec B (prep asked for B here, `create` needs a spec that doesn't exist, or execute/update finds work that is its own spec), it hands B to a fresh session instead of prepping it on a full context. Work that can wait goes to `/spec idea`; spin off what should be prepped now. When the user asks for B ("make a spec for X"), that is not a spin-off: prep and write B here (SKILL.md → *Session lifecycle*).
+
+**Codex boundary.** Public Codex planning remains gated. Never fall back to a Claude terminal. In the private recording workflow, include the sending thread in `from-session` and verify the published seed, inherited findings and waiting edges in the launch question. Use one free, separate author clone. If delivery is uncertain, preserve both reservations and reconcile the original thread. Never resend. Only that fresh author continues with `prep <B>` and the selected skill, then creation in the same session after research and design approval.
 
 1. **Name and check.** Kebab-case name for the intent (Stage 2.1). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`; if an open spec or idea already covers it, point there instead. Without Bun, list `docs/specs/` and `docs/specs/_backlog/`.
 2. **Stub.** `mkdir -p docs/specs/<B>` and write the Stage 2.1 stub `CLAUDE.md`, with the body line `Seeded from <A>: see seed.md. /spec prep <B> continues.` and a `related:` entry `- <A>: <what A needs from it>`. Carry `priority`; add `due:` only when A's date really binds B.

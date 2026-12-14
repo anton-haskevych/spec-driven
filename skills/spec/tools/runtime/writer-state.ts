@@ -9,6 +9,9 @@ import type { Git } from "../core/git";
 import { sectionLines } from "../core/markdown-sections";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
+import { isDeepStrictEqual } from "node:util";
+import { reservationDocument } from "../crew/reservations-document";
+import type { WorkerHandle } from "../crew/worker-ownership";
 import { parseRunFile } from "../crew/run-state";
 import { isPlainObject } from "../record/document";
 import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
@@ -38,7 +41,25 @@ export function finishedCrew(dir: string, file: string): boolean {
 }
 
 // Receipts can outlive a PID. Keep pending, interrupted and unknown work for explicit reconciliation.
-export function writerJobRefusal(dir: string, mode: "activate" | "rollback" | "verify"): string | undefined {
+export interface CrewWriter {
+  handle: WorkerHandle;
+  runFile: string;
+  current(): boolean;
+}
+
+function ownedJob(dir: string, names: string[], writer: CrewWriter) {
+  const { handle, runFile } = writer;
+  const { reservation } = handle;
+  if (reservation.target.kind !== "execute" || names.length !== 2 || !names.includes(runFile)
+    || !names.includes("reservations.json") || !/^run(?:-.+)?\.md$/.test(runFile)) return false;
+  const run = parseRunFile(readFileSync(join(dir, runFile), "utf8"));
+  const rows = reservationDocument(readFileSync(join(dir, "reservations.json"), "utf8"), reservation.repository);
+  return run.state === "running" && !run.launched.length && run.runner === reservation.user
+    && (!run.spec || run.spec === reservation.target.spec) && writer.current()
+    && isDeepStrictEqual(rows, [{ state: "owned", handle }]);
+}
+
+export function writerJobRefusal(dir: string, mode: "activate" | "rollback" | "verify", writer?: CrewWriter): string | undefined {
   if (mode !== "verify" && entries(join(dir, "interactive")).length) return "unresolved interactive dispatch";
   const queued = entries(join(dir, "outbox"), OUTBOX_LOCK);
   if (queued.some((name) => mode !== "verify" || (name !== OUTBOX_LOCK && !/^\d+\.json$/.test(name)))) return "unresolved outbox work";
@@ -47,7 +68,12 @@ export function writerJobRefusal(dir: string, mode: "activate" | "rollback" | "v
     if (entries(join(dir, folder)).some((name) => !allowed.has(name))) return "unresolved " + folder + " work";
   }
   const crew = join(dir, "crew");
-  if (entries(crew).some((name) => !finishedCrew(crew, name))) return "unresolved crew work";
+  const names = entries(crew);
+  if (writer && mode === "verify") {
+    if (ownedJob(crew, names, writer)) return;
+    return "unverified crew assignment";
+  }
+  if (names.some((name) => !finishedCrew(crew, name))) return "unresolved crew work";
 }
 
 interface Transition {

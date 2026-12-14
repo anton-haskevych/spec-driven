@@ -162,9 +162,15 @@ export interface PageContext {
 const NO_RECORD = "The board is off here: no shared record yet. Cards, projects and sessions show once the board is on.";
 
 export function buildPageModel(inputs: BoardInputs, board: Board, context: PageContext): PageModel {
+  return buildPageWithSessions(inputs, board, context, pageSessions(inputs, context.now));
+}
+
+export function buildPageWithSessions(
+  inputs: Pick<BoardInputs, "repo" | "plans" | "nodes" | "states" | "prDocs">,
+  board: Board, context: PageContext, sessions: PageSession[],
+): PageModel {
   const { now } = context;
   const view = recordViewOf(inputs.plans.record);
-  const sessions = pageSessions(inputs, now);
   const questions = view ? pageQuestions(questionRows(view)) : [];
   const cards = view ? pageCards({ docs: readCards(view), sources: (id) => readSourceEntries(view, id).map((entry) => entry.doc), phasesOf: phasesOf(inputs, board), sessions, questions, now }) : [];
   const people = pagePeople(context.people, [...sessions.map((session) => session.person), ...cards.flatMap((card) => (card.assignee ? [card.assignee] : []))]);

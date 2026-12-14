@@ -42,7 +42,9 @@ function canonical(path: string | undefined): path is string {
   return !!path && isAbsolute(path) && !path.includes("\0") && resolve(path) === path;
 }
 
-function projectScope(input: WriterParticipationInput) {
+type Inventory = Omit<WriterParticipationInput, "hosts">;
+
+function projectScope(input: Inventory) {
   const roots = input.protectedWorkspaces.map(({ path }) => path);
   if (!roots.includes(input.currentPath) || !roots.every(canonical) || new Set(roots).size !== roots.length) return;
   const inside = (path: string) => roots.some((root) => root === sep || path === root || path.startsWith(root + sep));
@@ -59,7 +61,7 @@ function projectScope(input: WriterParticipationInput) {
   return local;
 }
 
-function requiredWriters(input: WriterParticipationInput, live: ReadonlyMap<string, string>, sources: ReadonlySet<string>) {
+function requiredWriters(input: Inventory, live: ReadonlyMap<string, string>, sources: ReadonlySet<string>) {
   const { holder, own, localJobs, activeRegistrations, documents, remoteDocuments } = input;
   if (!validHolder(holder)) return;
   const required = new Set([sessionKey(own), ...localJobs.map(sessionKey)]);
@@ -82,9 +84,8 @@ function requiredWriters(input: WriterParticipationInput, live: ReadonlyMap<stri
   return required;
 }
 
-// Never substitute this selection for the full occupancy snapshot or for writer-pair's package check.
-export function writerParticipation(input: WriterParticipationInput): Result<ReadonlyMap<string, string>> {
-  const { hosts, snapshot: { sessions, coverage } } = input;
+export function writerRequirements(input: Inventory, hosts: readonly { source: SourceRef }[]) {
+  const { sessions, coverage } = input.snapshot;
   const sources = new Set(hosts.map(({ source }) => sourceKey(source)));
   if (hosts.length !== 2 || new Set(hosts.map(({ source }) => source.runtime)).size !== 2
     || coverage.length !== sources.size || new Set(coverage.map(({ source }) => sourceKey(source))).size !== sources.size
@@ -99,6 +100,15 @@ export function writerParticipation(input: WriterParticipationInput): Result<Rea
   const required = requiredWriters(input, live, sources);
   if (!local || !required) return UNKNOWN;
 
+  return { ok: true, live, local, required } as const;
+}
+
+// Never substitute this selection for the full occupancy snapshot or for writer-pair's package check.
+export function writerParticipation(input: WriterParticipationInput): Result<ReadonlyMap<string, string>> {
+  const { hosts } = input;
+  const requirements = writerRequirements(input, hosts);
+  if (!requirements.ok) return requirements;
+  const { live, local, required } = requirements;
   const seen = new Set<string>();
   const participants = new Map<string, string>();
   for (const host of hosts) {

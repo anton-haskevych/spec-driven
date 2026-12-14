@@ -1,3 +1,4 @@
+import { checkQuestion } from "./pickup-question";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -77,7 +78,7 @@ export function codexPort(host: Host, session: string) {
       { type: "text", text: "alpha 1" }]);
   }
   function reply(question: string, text: string) {
-    assert(question.includes(text));
+    checkQuestion(question, text, "1");
     turns.at(-1)!.items.push({ type: "agentMessage", id: "question-" + turns.length, phase: "final_answer", text: question });
     turn([{ type: "text", text, textElements: [] }]);
   }
@@ -96,7 +97,7 @@ export function codexPort(host: Host, session: string) {
       const result = await invoke({ ...target, action: "resume" });
       assert(result.kind === "orientation");
       question = result.question;
-      assert(question.includes(sync ? "Yes, sync" : "Yes, resume"));
+      assert(question.includes(sync ? "Yes, sync" : "start shared execution"));
       return result.pack;
     },
     async confirm(sync: boolean) {

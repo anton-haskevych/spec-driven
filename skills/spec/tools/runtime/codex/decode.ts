@@ -52,14 +52,14 @@ export function codexSession(value: unknown, expectedId: string, source: CodexSo
   } };
 }
 
-function spawnParent(thread: Record<string, unknown>, id: string): Result<string | undefined> {
+export function spawnParent(thread: Record<string, unknown>, id: string): Result<string | undefined> {
   const { parentThreadId: parent, forkedFromId: fork, source, threadSource } = thread;
   const invalid = { ok: false, reason: "inconsistent Codex thread ancestry" } as const;
   if (fork != null && (!validId(fork) || fork === id)) return invalid;
   const subAgent = isRecord(source) ? source.subAgent : undefined;
   const spawn = isRecord(subAgent) ? subAgent.thread_spawn : undefined;
   if (parent == null) return spawn === undefined ? { ok: true, value: undefined } : invalid;
-  if (!validId(parent) || parent === id) return invalid;
+  if (!validId(parent) || parent === id || (fork != null && fork !== parent) || thread.attachedToThreadId != null) return invalid;
   if (threadSource != null && threadSource !== "subagent") return invalid;
   if (!isRecord(spawn) || spawn.parent_thread_id !== parent) return invalid;
   return { ok: true, value: parent };

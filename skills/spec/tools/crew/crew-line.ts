@@ -27,3 +27,15 @@ export function findCrewLine(text: string): CrewLine | undefined {
 function field(line: string, pattern: RegExp): string | undefined {
   return pattern.exec(line)?.[1];
 }
+
+// The display parser accepts older abbreviated reports. Closing a joined worker
+// requires the complete terminal line from both the commit and the final answer.
+export function completedFooter(text: string): string | undefined {
+  const lines = text.trimEnd().split("\n");
+  if (lines.at(-1) === "Handed off.") lines.pop();
+  const line = lines.at(-1);
+  if (!line || lines.filter(l => l.trimStart().startsWith("Crew:")).length !== 1) return;
+  const pattern = /^Crew: needs you 0(?: \([^·\r\n]+\))? · say if wrong (0|[1-9]\d*) · PR group ready (?:no|[\w-]+) · next (?:nothing|phase [\w.-]+) · servers stopped \S[^·\r\n]*$/;
+  const count = pattern.exec(line)?.[1];
+  if (count && Number.isSafeInteger(Number(count))) return line;
+}

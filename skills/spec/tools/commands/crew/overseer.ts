@@ -1,3 +1,4 @@
+import { crewRuntime } from "./runtime";
 import { parseArgs } from "node:util";
 import { setFrontmatterLine } from "../../core/frontmatter-patch";
 import { gitAt, runnerName } from "../../core/git";
@@ -102,8 +103,7 @@ function startedHow(verdict: OverseerVerdict): string {
 }
 
 function cliVersion(deps: CrewDeps): { cli?: string } {
-  const result = deps.runner.run(["claude", "--version"]);
-  const version = result.code === 0 ? result.stdout.trim().split(/\s+/)[0] : undefined;
+  const version = crewRuntime(deps).version();
   return version ? { cli: version } : {};
 }
 

@@ -8,7 +8,7 @@ import { sameSession, sameSource, sessionKey } from "../identity";
 import type { SessionRef, SourceRef } from "../sessions";
 import { readCodexInstallation, type CodexInstallationReader } from "./installation";
 import { ALIASES } from "./invocation";
-import type { WriterPairPort, WriterSourceEvidence } from "./writer-pair";
+import type { ProjectWriterPort, WriterPairPort, WriterSourceEvidence } from "./writer-pair";
 
 type Selections = Omit<WriterSourceEvidence, "installations">;
 type Row = Selections["sessions"][number];
@@ -43,18 +43,32 @@ function singleLoad(loaded: Row["loaded"]) {
   if (loaded !== "not-participating" && loaded.length === 1 && Array.isArray(loaded)) return loaded[0];
 }
 
-async function observe(cwd: string, source: SourceRef, signal: AbortSignal, deps: WriterHostDeps):
-  Promise<Result<WriterSourceEvidence>> {
-  const { expectedOwn, executionPath, revision, claude } = deps;
-  if (signal.aborted || !local(source) || !local(expectedOwn.source) || !expectedOwn.id
-    || !isAbsolute(executionPath) || !/^sha256:[0-9a-f]{64}$/.test(revision)) return UNKNOWN;
-  const caller = sameSource(source, expectedOwn.source);
-  const result = await deps.readSelections(cwd, { ...source }, signal);
-  if (signal.aborted || !result.ok) return UNKNOWN;
-  const receipts = structuredClone(result.value);
-  if (receipts.state !== "complete" || receipts.cwd !== cwd || !sameSource(receipts.source, source)
-    || !Array.isArray(receipts.sessions) || receipts.sessions.length > 400) return UNKNOWN;
+function checkedSelections(receipts: Selections, deps: Omit<WriterHostDeps, "codex">): Selections | undefined {
+  const { source, cwd } = receipts;
+  const { expectedOwn, executionPath, revision } = deps;
+  const seen = new Set<string>();
+  const sessions: Row[] = [];
+  for (const { ref, cwd: dir, loaded } of receipts.sessions) {
+    const key = sessionKey(ref);
+    if (!sameSource(ref.source, source) || !ref.id || ref.id.trim() !== ref.id
+      || !isAbsolute(dir) || seen.has(key)) return;
+    seen.add(key);
+    const selection = singleLoad(loaded);
+    const current = selection?.revisionAtLoad === revision && isAbsolute(selection.path)
+      && (source.runtime === "codex" ? selection.kind === "codex-skill"
+        : selection.kind === "claude-init" || (selection.kind === "claude-entry" && !sameSource(source, expectedOwn.source)));
+    if (sameSession(ref, expectedOwn) && (!current || dir !== cwd || selection.path !== executionPath)) return;
+    sessions.push({ ref, cwd: dir, loaded: current || loaded === "not-participating" ? loaded : [] });
+  }
+  if (sameSource(source, expectedOwn.source) && !seen.has(sessionKey(expectedOwn))) return;
+  return { cwd, source, state: "complete", sessions };
+}
 
+async function installed(receipts: Selections, deps: WriterHostDeps, signal: AbortSignal): Promise<Result<WriterSourceEvidence>> {
+  if (signal.aborted) return UNKNOWN;
+  const { cwd, source } = receipts;
+  const { expectedOwn, executionPath, revision, claude } = deps;
+  const caller = sameSource(source, expectedOwn.source);
   const skillPath = caller && source.runtime === "codex" ? executionPath : undefined;
   const codex = installationSnapshot(deps.codex);
   const installation = source.runtime === "codex"
@@ -68,10 +82,10 @@ async function observe(cwd: string, source: SourceRef, signal: AbortSignal, deps
   if (skillPath) enabled.set(skillPath, true);
 
   async function verified(selection: ReturnType<typeof singleLoad>) {
-    if (!selection || selection.revisionAtLoad !== revision) return false;
-    const { path, kind } = selection;
-    if (source.runtime === "claude") return (kind === "claude-init" || (!caller && kind === "claude-entry")) && path === root;
-    if (kind !== "codex-skill" || (path !== canonical && !aliases.has(path))) return false;
+    if (!selection) return false;
+    const { path } = selection;
+    if (source.runtime === "claude") return path === root;
+    if (path !== canonical && !aliases.has(path)) return false;
     if (!enabled.has(path)) {
       const check = await readCodexInstallation({ source, cwd, revision, skillPath: path }, codex, signal);
       enabled.set(path, check.ok && check.value.root === root && check.value.id === id);
@@ -79,34 +93,80 @@ async function observe(cwd: string, source: SourceRef, signal: AbortSignal, deps
     return enabled.get(path);
   }
 
-  const seen = new Set<string>();
   const sessions: Row[] = [];
   for (const { ref, cwd: dir, loaded } of receipts.sessions) {
-    const key = sessionKey(ref);
-    if (signal.aborted || !sameSource(ref.source, source) || !ref.id || ref.id.trim() !== ref.id
-      || !isAbsolute(dir) || seen.has(key)) return UNKNOWN;
-    seen.add(key);
-    const selection = singleLoad(loaded);
-    const valid = await verified(selection);
-    if (sameSession(ref, expectedOwn) && (!valid || dir !== cwd || selection?.path !== executionPath)) return UNKNOWN;
+    if (signal.aborted) return UNKNOWN;
+    const valid = await verified(singleLoad(loaded));
+    if (sameSession(ref, expectedOwn) && !valid) return UNKNOWN;
     sessions.push({ ref, cwd: dir, loaded: valid || loaded === "not-participating" ? loaded : [] });
   }
-  if (signal.aborted || (caller && !seen.has(sessionKey(expectedOwn)))) return UNKNOWN;
+  if (signal.aborted) return UNKNOWN;
   return { ok: true, value: { source, cwd, state: "complete", installations: [installation.value], sessions } };
 }
 
-export function writerHostReader(input: WriterHostDeps): WriterPairPort["readHost"] {
+type InstallationRead = (reader: CodexInstallationReader) => Promise<Result<WriterSourceEvidence>>;
+type Catalog = (read: InstallationRead) => ReturnType<InstallationRead>;
+export type PreparedReader = WriterPairPort["readHost"] & Pick<ProjectWriterPort, "prepareHost">;
+
+export function writerHostReader(input: Omit<WriterHostDeps, "codex"> & { codex: CodexInstallationReader | Catalog }) {
   const deps = { ...input, expectedOwn: structuredClone(input.expectedOwn) };
-  return async (cwd, source, signal) => {
+  const catalogsBound = () => typeof deps.claude?.run === "function" && (typeof deps.codex === "function"
+    || (typeof deps.codex?.request === "function" && sameSource(deps.codex.source, LOCAL_CODEX)));
+  const prepareHost: ProjectWriterPort["prepareHost"] = async (cwd, requested, signal) => {
+    const { expectedOwn, executionPath, revision } = deps;
+    const source = { ...requested };
+    if (signal.aborted || !catalogsBound() || !local(source) || !local(expectedOwn.source) || !expectedOwn.id
+      || !isAbsolute(executionPath) || !/^sha256:[0-9a-f]{64}$/.test(revision)) return UNKNOWN;
+    const result = await deps.readSelections(cwd, { ...source }, signal);
+    if (signal.aborted || !result.ok) return UNKNOWN;
+    const raw = structuredClone(result.value);
+    if (raw.state !== "complete" || raw.cwd !== cwd || !sameSource(raw.source, source)
+      || !Array.isArray(raw.sessions) || raw.sessions.length > 400) return UNKNOWN;
+    const receipts = checkedSelections(raw, deps);
+    if (!receipts) return UNKNOWN;
+    let used = false;
+    return { ok: true, value: {
+      own: structuredClone(expectedOwn), selections: structuredClone(receipts),
+      async readInstallation() {
+        if (used || signal.aborted || !catalogsBound()) return UNKNOWN;
+        used = true;
+        const read: InstallationRead = codex => installed(receipts, { ...deps, codex }, signal);
+        return typeof deps.codex === "function" ? deps.codex(read) : read(deps.codex);
+      },
+    } };
+  };
+  return preparedReader(prepareHost);
+}
+
+export function preparedReader(prepareHost: ProjectWriterPort["prepareHost"]): PreparedReader {
+  const read: WriterPairPort["readHost"] = async (cwd, source, signal) => {
     const expired = Promise.withResolvers<typeof UNKNOWN>();
     const abort = () => expired.resolve(UNKNOWN);
     signal.addEventListener("abort", abort, { once: true });
     try {
-      return await Promise.race([observe(cwd, { ...source }, signal, deps), expired.promise]);
+      const ready = await Promise.race([prepareHost(cwd, source, signal), expired.promise]);
+      if (!ready.ok || signal.aborted) return UNKNOWN;
+      return await Promise.race([ready.value.readInstallation(), expired.promise]);
     } catch {
       return UNKNOWN;
     } finally {
       signal.removeEventListener("abort", abort);
     }
   };
+  return Object.assign(read, { prepareHost });
+}
+
+export function afterInstallation(reader: PreparedReader,
+  check: (host: WriterSourceEvidence, signal: AbortSignal) => Promise<Result<WriterSourceEvidence>>) {
+  return preparedReader(async (cwd, source, signal) => {
+    const prepared = await reader.prepareHost(cwd, source, signal);
+    if (!prepared.ok || signal.aborted) return UNKNOWN;
+    return { ok: true, value: {
+      ...prepared.value,
+      async readInstallation() {
+        const result = await prepared.value.readInstallation();
+        return result.ok && !signal.aborted ? check(result.value, signal) : UNKNOWN;
+      },
+    } };
+  });
 }

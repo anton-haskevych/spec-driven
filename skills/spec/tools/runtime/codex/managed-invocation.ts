@@ -1,4 +1,6 @@
-import { realpathSync } from "node:fs";
+import { completeHandoff } from "./phase-handoff";
+import { existsSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { CloseVerdict } from "../../close/verdict";
 import { isPhaseId, normalizePhaseHint } from "../../context/request";
@@ -15,29 +17,37 @@ import { resolveIdentity } from "../resolve-identity";
 import { installerCatalogs } from "./installed-cycle";
 import type { RestartCatalogs } from "./installed-restart";
 import { entryFile, readEntry } from "./managed-entry-intent";
+import { activeOrientation } from "./managed-target-native";
+import { recoverNativeHandoff } from "./managed-handoff-recovery";
 import { runNativeExecute } from "./native-execute";
 import { pickupSource } from "./native-execute-entry";
 import { confirmNativeHandoff, prepareNativeHandoff, writeNativeHandoffNote } from "./native-handoff";
 import { confirmNativeJoinedHandoff, prepareNativeJoinedHandoff } from "./native-joined-handoff";
 import { confirmNativePickup, prepareNativePickup } from "./native-pickup";
 import { runNativeUpdate, validUpdate, type UpdateOutcome, type UpdateRequest } from "./native-update";
+import { hasRejection } from "./pre-send-recovery";
 
 type Target = { spec: string; phase: string };
 type Plan = "files" | "joined";
 export type ManagedInvocation = Target & (
   | { action: "resume" | "confirm-resume" | "execute"; note?: never }
   | { action: "note"; note: string }
-  | { action: "handoff" | "confirm-handoff"; note?: string }
+  | { action: "handoff" | "confirm-handoff"; note?: string; resolution?: string }
   | (UpdateRequest & { note?: never })
 );
 
 type Outcome =
   | UpdateOutcome
   | { kind: "orientation"; pack: string; question: string }
-  | { kind: "working"; pack: string; plan: Plan }
+  | { kind: "working"; pack: string; plan: Plan; selectedPhase?: string }
   | { kind: "reorient"; head: string; message: string }
+  | { kind: "published"; head: string; main: string; board: string | null; message: string }
+  | { kind: "note-question"; plan: "joined"; question: string }
   | { kind: "note-saved"; message: string }
+  | { kind: "resolution"; plan: Plan; question: string }
+  | { kind: "resolved-local"; path: string; commit: string; ref: string; message: string }
   | { kind: "publication"; plan: Plan; question: string }
+  | { kind: "release-only"; plan: "files"; question: string }
   | { kind: "closed"; verdict: Exclude<CloseVerdict, { kind: "blocked" }> };
 type Failure = { ok: false; status: "blocked" | "reconcile" | "pending-note"; reason: string };
 type InvocationResult = { ok: true; value: Outcome } | Failure;
@@ -52,7 +62,7 @@ function valid(input: ManagedInvocation) {
   if (typeof spec !== "string" || !SPEC_NAME.test(spec) || typeof phase !== "string"
     || !isPhaseId(phase) || normalizePhaseHint(phase) !== phase) return false;
   if (action === "resume" || action === "confirm-resume" || action === "execute") return isDeepStrictEqual(input, { action, spec, phase });
-  if (input.action === "update" || input.action === "confirm-update") return validUpdate(input);
+  if (input.action === "update") return validUpdate(input);
   if (action !== "note" && action !== "handoff" && action !== "confirm-handoff") return false;
   if (action === "note" && typeof note !== "string") return false;
   if (note === undefined) return isDeepStrictEqual(input, { action, spec, phase });
@@ -82,10 +92,17 @@ function route({ spec, phase }: Target) {
       return op.action === "note" && op.spec === spec && op.phase === phase && op.generation === saved.generation;
     });
   };
-  return { plan, pending, attempted: readEntry(file.value + ".handoff") !== undefined } as const;
+  const common = gitCommonDir(git);
+  const locked = !common.ok || existsSync(join(common.value, "spec-board/workspace.lock"));
+  const attempted = readEntry(file.value + ".handoff") !== undefined;
+  const branchOnly = saved.target.docs === "branch";
+  const rejected = attempted && common.ok && hasRejection(common.value, file.value);
+  return { plan, pending, attempted, locked, branchOnly, rejected } as const;
 }
 
-export async function runManagedInvocation(input: ManagedInvocation, readers?: RestartCatalogs): Promise<InvocationResult> {
+// The structured step API also serves staged controllers. Only a complete request spans the effects.
+export async function runManagedInvocation(input: ManagedInvocation, readers?: RestartCatalogs,
+  handoff: "staged" | "complete" = "staged"): Promise<InvocationResult> {
   try {
     const step = structuredClone(input);
     if (!step || !valid(step)) return invalid;
@@ -104,15 +121,39 @@ export async function runManagedInvocation(input: ManagedInvocation, readers?: R
       const { value } = result;
       if (value.kind === "reorient") return { ok: true, value: { kind: "reorient", head: value.target.head,
         message: "Sync completed. Stop here and repeat the explicit resume request for fresh orientation." } };
-      const state = route(step);
+      const selectedPhase = "selectedPhase" in value ? value.selectedPhase : phase;
+      const state = route({ spec, phase: selectedPhase });
       if (value.kind !== "ready" || !state || state.attempted) return uncertain;
-      return { ok: true, value: { kind: "working", pack: value.pack, plan: state.plan } };
+      return { ok: true, value: { kind: "working", pack: value.pack, plan: state.plan, ...(activeOrientation() && { selectedPhase }) } };
     }
     const state = route(step);
     if (!state) return blocked("This session needs a verified pickup for the requested phase.");
-    if (state.attempted) return uncertain;
+    if (handoff === "complete" && step.action === "handoff" && note !== undefined) return completeHandoff(step, { catalogs });
+    const joinedRetry = state.plan === "joined" && state.rejected && !state.locked && !state.branchOnly
+      && note !== undefined && (action === "handoff" || action === "confirm-handoff");
+    if (state.attempted && !joinedRetry) {
+      if (state.plan !== "files" || note !== undefined) return uncertain;
+      const releaseOnly = state.branchOnly && !state.rejected;
+      if (action === "handoff" && !state.locked) {
+        if (releaseOnly) {
+          const release = await recoverNativeHandoff(spec, phase, catalogs, "branch", "question");
+          if (!release.ok) return reconcile(release.reason);
+          return release.value.kind === "release-only" ? { ok: true, value: release.value } : uncertain;
+        }
+        const retry = await prepareNativeHandoff(spec, phase, catalogs, true);
+        return retry.ok ? { ok: true, value: { kind: "publication", plan: "files", question: retry.value } } : uncertain;
+      }
+      if (action !== "confirm-handoff" || (state.branchOnly && state.locked)) return uncertain;
+      const recovered = state.locked || releaseOnly
+        ? await recoverNativeHandoff(spec, phase, catalogs, state.branchOnly ? "branch" : "main")
+        : await confirmNativeHandoff(spec, phase, catalogs, true);
+      if (!recovered.ok) return reconcile(recovered.reason);
+      const verdict = recovered.value;
+      if (verdict.kind !== "main" && verdict.kind !== "pr" && verdict.kind !== "unopened") return uncertain;
+      return { ok: true, value: { kind: "closed", verdict } };
+    }
     const { plan } = state;
-    if (step.action === "update" || step.action === "confirm-update") return runNativeUpdate(step, catalogs);
+    if (step.action === "update") return runNativeUpdate(step, catalogs);
     if (action === "note") {
       if (plan !== "files") return blocked("Use the joined handoff with the exact board note.");
       const result = await writeNativeHandoffNote(spec, phase, note, catalogs);
@@ -123,13 +164,13 @@ export async function runManagedInvocation(input: ManagedInvocation, readers?: R
       ? "Supply the exact joined note with both handoff steps." : "File handoff reads the separately committed note.");
     if (action === "handoff") {
       const result = note === undefined ? await prepareNativeHandoff(spec, phase, catalogs)
-        : await prepareNativeJoinedHandoff(spec, phase, note, catalogs);
+        : await prepareNativeJoinedHandoff(spec, phase, note, catalogs, joinedRetry);
       if (!result.ok) return blocked(result.reason);
       return typeof result.value === "string"
         ? { ok: true, value: { kind: "publication", plan, question: result.value } } : invalid;
     }
     const result = note === undefined ? await confirmNativeHandoff(spec, phase, catalogs)
-      : await confirmNativeJoinedHandoff(spec, phase, note, catalogs);
+      : await confirmNativeJoinedHandoff(spec, phase, note, catalogs, joinedRetry);
     if (!result.ok) {
       if (plan === "joined" && state.pending()) return { ok: false, status: "pending-note",
         reason: "Keep the claim. Request a fresh joined handoff with the same note to reconcile the board before release. Do not resend." };

@@ -30,6 +30,7 @@ export type BoardScope = WriterPair & {
 };
 export interface PairedBoardDeps extends Pick<ManagedBoardDeps, "runner" | "env" | "readClaudeInitiator"> {
   readers: typeof managedReaders;
+  verifyRecovery?(sha: string): Promise<boolean>;
   catalogs?(): InstalledSelectionDeps;
 }
 
@@ -74,7 +75,7 @@ async function dispatch(input: InstalledSelection, request: PairedProgress, auth
     const selected = await discover();
     if (!selected.ok) return selected;
     const pair = selected.value;
-    const skills = action === "note" ? ["spec", "spec-handoff"] : ["spec", "spec-execute", "spec-update"];
+    const skills = action === "note" ? ["spec", "spec-handoff"] : ["spec", "spec-execute", "spec-resume", "spec-update"];
     if (pair.runtime === "codex" && !skills.some(skill => executionPath === join(pair.codexRoot, "skills", skill, "SKILL.md"))) return DENIED;
     const native = await deps.readers(cwd, pair.runtime);
     if (!native.ok) return native;
@@ -101,7 +102,7 @@ async function dispatch(input: InstalledSelection, request: PairedProgress, auth
         return fresh.ok && isDeepStrictEqual(fresh.value, pair) ? board : CHANGED;
       },
     };
-    if (pending) return await recoverProgress(target, bound, pending, pin);
+    if (pending) return await recoverProgress(target, bound, pending, pin && { ...pin, verifyRecovery: deps.verifyRecovery });
     return await managedBoard(cwd, operation, { ...bound, seams: trackedProgress(target, pin) });
   } catch {
     return CHANGED;

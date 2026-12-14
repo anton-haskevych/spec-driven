@@ -5,11 +5,12 @@ import { answerForm } from "./render-now";
 
 const STAGE_WORDS: Record<string, string> = { todo: "to do", open: "to do", doing: "doing", built: "built", merged: "live", deployed: "live", done: "done" };
 
-export function cardSheet(model: PageModel, card: PageCard, now: Date): string {
+export function cardSheet(model: PageModel, card: PageCard, now: Date, snapshot = false): string {
   const dueChip = card.due.kind === "none" && card.closed ? "" : due(card.due);
   const head = `<div class="lane"><h4>${esc(card.title)}</h4>${ended(card)}<div class="kv">${pri(card.priority)}${card.tags.map((tag) => `<span class="tag">${esc(tag)}</span>`).join("")}<span class="tag${card.stage === "done" ? "" : " todo"}">${esc(card.commitment)}</span>${dueChip}</div></div>`;
-  const parts = [head, quote(card), noteOf(card), question(card, now), ...coveredBy(card), sessions(model, card, now), copy(card)];
-  return `<section class="sheet" id="${esc(card.id)}" data-view="card" data-id="${esc(card.id)}" data-kind="card" data-stage="${card.stage}" hidden>${parts.join("")}</section>`;
+  const activity = snapshot && !card.sessions.length ? "" : sessions(model, card, now);
+  const parts = [head, quote(card), noteOf(card), question(card, now, snapshot), ...coveredBy(card), activity, snapshot ? "" : copy(card)];
+  return `<section class="sheet" id="${esc(card.id)}" data-view="card" data-id="${esc(card.id)}" data-kind="card" data-stage="${card.stage}"${snapshot ? "" : " hidden"}>${parts.join("")}</section>`;
 }
 
 function ended(card: PageCard): string {
@@ -35,11 +36,11 @@ function quote(card: PageCard): string {
   return `<blockquote>“${esc(origin.quote)}”<footer><span>${esc(who)}</span>${more}</footer></blockquote>`;
 }
 
-function question(card: PageCard, now: Date): string {
+function question(card: PageCard, now: Date, snapshot: boolean): string {
   const asked = card.question;
   if (!asked) return "";
   const advice = asked.recommend ? `recommended: ${asked.recommend}` : `${asked.spec}${asked.phase ? ` · phase ${asked.phase}` : ""}`;
-  return `<div class="ny" data-id="${esc(asked.id)}" data-kind="question"><span class="k">Q</span><span class="t">${esc(asked.question)}<span>${esc(advice)}</span></span>${answerForm(asked)}<span class="age">${since(asked.askedAt, now)}</span></div>`;
+  return `<div class="ny" data-id="${esc(asked.id)}" data-kind="question"><span class="k">Q</span><span class="t">${esc(asked.question)}<span>${esc(advice)}</span></span>${snapshot ? "" : answerForm(asked)}<span class="age">${since(asked.askedAt, now)}</span></div>`;
 }
 
 function coveredBy(card: PageCard): string[] {

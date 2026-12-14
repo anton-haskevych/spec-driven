@@ -81,6 +81,7 @@ test("Codex carries only explicit cwd, installed skill and request, no model, pe
   expect(plan.value.name).toBe("checkout execute 2a");
   expect(plan.value.input[1]).toEqual({ type: "skill", name: "spec", path: skill });
   const text = plan.value.input[0].text;
+  expect(text).toContain("receiveInteractiveLaunch()");
   expect(JSON.parse(text.split("\n")[1]!)).toEqual({
     request: "execute checkout 2a", commit, branch, group: "B", cwd, skill, revision, version: "2.0.0",
   });

@@ -9,6 +9,13 @@ export function nowView(model: PageModel, now: Date): string {
   return [needsBlock(model, now), sessionsLane(model, now), movingLane(model, now), finishedToday(model, now)].join("");
 }
 
+export function snapshotNow(model: PageModel, now: Date): string {
+  const rows = model.needs.rows.map(({ question, ...row }) => row);
+  const needs = needsBlock({ ...model, needs: { ...model.needs, rows } }, now);
+  const sessions = model.sessions.length ? sessionsLane(model, now) : "";
+  return needs + sessions + movingLane(model, now, true) + finishedToday(model, now);
+}
+
 // The count is the viewer's rows, so the box lists those (shown + "N more"); other people's rows fold apart.
 function needsBlock(model: PageModel, now: Date): string {
   const mine = model.needs.rows.filter((row) => !isOthers(row, model));
@@ -52,9 +59,9 @@ function sessionsLane(model: PageModel, now: Date): string {
   return `<div class="lane"><div class="h">Sessions <span class="more">${model.sessions.length} in the last day</span></div><div class="fleet">${chips || `<p class="empty">No session wrote to the board today.</p>`}</div></div>`;
 }
 
-function movingLane(model: PageModel, now: Date): string {
+function movingLane(model: PageModel, now: Date, snapshot = false): string {
   const cards = model.moving.flatMap((id) => model.cards.find((card) => card.id === id) ?? []);
-  const tags = [...new Set(cards.flatMap((card) => card.tags))];
+  const tags = snapshot ? [] : [...new Set(cards.flatMap((card) => card.tags))];
   const chips = [`<button class="chip on" type="button" data-filter="">All</button>`, ...tags.map((tag) => `<button class="chip" type="button" data-filter="${esc(tag)}">${esc(tag)}</button>`)].join("");
   const rows = cards.map((card) => cardRow(model, card, now)).join("");
   return `<div class="lane"><div class="h">Moving <span class="more">${cards.length}</span></div>${tags.length > 1 ? `<div class="chips">${chips}</div>` : ""}<div class="slab" id="moving">${rows || `<p class="empty">Nothing is moving.</p>`}</div></div>`;

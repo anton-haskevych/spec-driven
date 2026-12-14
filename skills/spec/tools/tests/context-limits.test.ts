@@ -61,3 +61,23 @@ test("only execute invokes the deep reference loader, once for the selected phas
     cleanup();
   }
 });
+
+test("a bounded execute pack delivers full worker references and preserves missing document stops", async () => {
+  const { project, write, cleanup } = createContextFixture();
+  try {
+    const design = "Worker design".padEnd(4001, "x") + " end";
+    write("design.md", design);
+    const load = () => contextPack(project, { name: "checkout", mode: "execute" }, contextDeps({ inlineReferences: true }));
+    const incomplete = await load();
+    expect(incomplete).toContain(design);
+    expect(incomplete).toContain("Missing — technical.md. Stop until available.");
+    write("technical.md", "Technical constraints for the reviewer.");
+    const complete = await load();
+    expect(complete).toContain("Technical constraints for the reviewer.");
+    expect(complete).not.toContain("Read now (not inlined)");
+    expect(complete).toEndWith("</spec-pack>");
+    const ordinary = await contextPack(project, { name: "checkout", mode: "execute" }, contextDeps());
+    expect(ordinary).toContain("Linked — design.md");
+    expect(ordinary).not.toContain(design);
+  } finally { cleanup(); }
+});

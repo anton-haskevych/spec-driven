@@ -1,3 +1,4 @@
+import { ExclusiveWriter } from "./exclusive-writer";
 import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -11,7 +12,7 @@ import type { Runner } from "../core/run";
 import type { VerifyLease } from "../workspaces/coordination";
 import { sameSource } from "./identity";
 import type { SessionRef, SessionSnapshot, SourceRef } from "./sessions";
-import { unchangedWriterOrigin, writerClaimRefusal, writerJobRefusal, writerOriginEvidence, writerSessionRefusal } from "./writer-state";
+import { type CrewWriter, unchangedWriterOrigin, writerClaimRefusal, writerJobRefusal, writerOriginEvidence, writerSessionRefusal } from "./writer-state";
 
 interface Candidate {
   root: string;
@@ -31,6 +32,8 @@ export interface WriterContext {
   installations: readonly WriterInstallation[];
   inspectCandidate(root: string): Result<Candidate>;
   verifyLease: VerifyLease;
+  crewWriter?: CrewWriter;
+  exclusive?: ExclusiveWriter;
 }
 
 const RESTART = { ok: false, reason: "verify both current packages and restart older spec sessions before mixed use" } as const;
@@ -86,13 +89,22 @@ function inspectFloor(ctx: WriterContext, mode: "activate" | "rollback" | "verif
   const generation = mode === "activate" ? requested : isRecord(floor) && floor.generation;
   if (typeof generation !== "string" || !GENERATION.test(generation)
     || (requested !== undefined && requested !== generation)) return CHANGED;
-  const installations = participants(ctx);
-  if (!installations.ok) return installations;
+
   const origin = claimOriginKey(git);
   if (!origin.ok) return origin;
-  const expected = JSON.stringify({ schemaVersion: 1, generation, installations: installations.value, originKey: origin.value });
+  const { exclusive } = ctx;
+  if (exclusive && (mode !== "verify" || !text || generation !== exclusive.generation
+    || !ExclusiveWriter.permits(exclusive, ctx, origin.value, state.value))) return CHANGED;
+  const installations = exclusive ? { ok: true, value: exclusive.installations } as const : participants(ctx);
+  if (!installations.ok) return installations;
+  const expected = exclusive && text ? text
+    : JSON.stringify({ schemaVersion: 1, generation, installations: installations.value, originKey: origin.value });
   if (text !== undefined && text !== expected) return CHANGED;
-  const job = writerJobRefusal(state.value, mode);
+  const worker = ctx.crewWriter;
+  if (worker && (mode !== "verify" || ctx.projectDir !== worker.handle.reservation.cwd
+    || !isDeepStrictEqual(ctx.own, worker.handle.session)
+    || state.value !== join(worker.handle.reservation.repository, "spec-board"))) return CHANGED;
+  const job = writerJobRefusal(state.value, mode, worker);
   if (job) return { ok: false, reason: job };
   // A lost release reply can leave both claim stores empty before the receipt is reconciled.
   if (mode !== "verify" && readdirSync(state.value).some(name => name.startsWith("native-claim-")))

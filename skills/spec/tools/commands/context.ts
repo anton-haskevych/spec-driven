@@ -55,6 +55,7 @@ export interface ContextDeps extends PlanReadDeps {
   env?: Env;
   now?: () => Date;
   memory?: PlanMemory;
+  inlineReferences?: true;
 }
 
 export function systemContextDeps(): ContextDeps {
@@ -138,7 +139,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const lifecycle = node?.status ? { status: node.status, stopped: node.status === "paused" || hasFinishedStatus(node) } : undefined;
   const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, workflow: deps.workflow };
   const body = mode === "execute"
-    ? executeBody(projectDir, { ...common, lessons: loadProjectLessons(projectDir) }, selected?.id ?? request.hint)
+    ? executeBody(projectDir, { ...common, inlineReferences: deps.inlineReferences, lessons: loadProjectLessons(projectDir) }, selected?.id ?? request.hint)
     : resumePack({ ...common, playbooks: playbooksForSpec(projectDir, state.spec, selected?.playbook), lessons: [] });
   if (!deps.workflow) return block(body);
   const guidance = projectGuidance(relative(projectDir, state.spec.dir), (file) => existsSync(join(projectDir, file)));

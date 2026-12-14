@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { decodeClaimRecord } from "../../claims/document";
 import { sameMessage } from "../../claims/managed-store";
 import { claimRef } from "../../claims/remote-payload";
-import { recordedHandoff } from "../../commands/handoff-intent";
+import { archivedPredecessor, recordedHandoff } from "../../commands/handoff-intent";
 import { isPhaseId } from "../../context/request";
 import { fullCommit } from "../../core/commit";
 import { isRecord } from "../../core/frontmatter";
@@ -19,12 +19,13 @@ import { NOTES_LAYOUT, RECORD_REF } from "../../record/layout";
 import { gitRecordPort } from "../../record/ref";
 import { openRecordView } from "../../record/view";
 import { CLAUDE_CODE_SOURCE, sessionDocPath } from "../../sessions/session-doc";
-import type { HandoffHistory } from "../handoff-history";
+import type { HandoffGroup, HandoffHistory } from "../handoff-history";
 import { sameSource } from "../identity";
 import { editRegistration, type Registration } from "../managed-edit-checks";
 import type { ReleaseScope } from "../native-claim-archive";
 import type { WriterInstallation } from "../writer-contract";
 import { readAdvertisedBoard } from "../writer-state";
+import { priorClaudeFile } from "./completed-claude-file";
 import { completedFiles } from "./completed-files";
 import { originalProof } from "./entry-recovery";
 import { previousTurn } from "./installed-cycle";
@@ -34,7 +35,7 @@ import { entryOperation } from "./shared-handoff";
 type Scope = ReleaseScope & { runner: Runner; previous: WriterInstallation[] };
 const digest = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
 
-function released(scope: Scope, history: HandoffHistory) {
+function released(scope: Scope, history: HandoffGroup, prior = false) {
   const { cwd, common, operation: { generation }, holder, runner, originKey } = scope;
   const row = parseJson(history.text);
   if (!isRecord(row) || !isRecord(row.request) || !isRecord(row.request.expected) || !isRecord(row.request.expected.local)) return;
@@ -44,12 +45,15 @@ function released(scope: Scope, history: HandoffHistory) {
   const source = history.claude ? CLAUDE_CODE_SOURCE : LOCAL_CODEX;
   if (!sameSource(own.source, source) || !branch || !SPEC_NAME.test(spec) || !isPhaseId(phase)) return;
   const actor = { own, holder, runner };
-  const confirmed = recordedHandoff(cwd, { generation, spec, phase }, actor);
+  if (typeof row.request.head !== "string" || (prior && !history.claude)) return;
+  const confirmed = prior ? archivedPredecessor(cwd, { generation, spec, phase }, actor, row.request.head)
+    : recordedHandoff(cwd, { generation, spec, phase }, actor);
   const dir = stateDirIn(common);
   if (!confirmed || confirmed.file !== join(dir, "handoff-intents", history.intent) || confirmed.text !== history.text) return;
   const { request, main, board } = confirmed.receipt.value;
   const { expected, approvedHeads, plan, head, docs, defaultBranch, note } = request;
-  if (history.claude) {
+  if (prior && (plan.kind !== "files" || docs !== "main" || !board)) return;
+  if (history.claude && !prior) {
     const files = plan.kind === "files";
     if (files !== !!history.noteTurn || history.noteTurn === own.id || !("action" in scope.operation)
       || scope.operation.action !== (files ? "rebind" : "rollback")) return;
@@ -66,7 +70,7 @@ function released(scope: Scope, history: HandoffHistory) {
 
 type Released = NonNullable<ReturnType<typeof released>>;
 
-function original(scope: Scope, history: HandoffHistory, release: Released) {
+function original(scope: Scope, history: HandoffGroup, release: Released, prior = false) {
   const { cwd, common, operation: { generation }, previous, revision } = scope;
   const { actor, plan, request, head } = release;
   const { own, holder, runner } = actor;
@@ -84,9 +88,10 @@ function original(scope: Scope, history: HandoffHistory, release: Released) {
   if (!entry?.current() || !entry.proof.matchesClaim(request.expected)) return;
   const { receipt } = entry;
   const { nonce, binding } = receipt;
-  if (readEntry(file + ".handoff") !== JSON.stringify({ schema: 1, binding, nonce, head, plan })) return;
   const [claude, codex] = previous;
   if (!claude || !codex || !sameSource(claude.source, CLAUDE_CODE_SOURCE) || !sameSource(codex.source, LOCAL_CODEX)) return;
+  if (prior && history.claude && plan.kind === "files") return { entry, target, op };
+  if (readEntry(file + ".handoff") !== JSON.stringify({ schema: 1, binding, nonce, head, plan })) return;
   if (history.claude) {
     // Only the sender has the inputs to the orientation and note digests.
     if (op.action !== "confirm" || target.fresh || !fullCommit(op.confirmation.main)
@@ -94,7 +99,7 @@ function original(scope: Scope, history: HandoffHistory, release: Released) {
     const { recordHead } = op.confirmation;
     if (recordHead !== null && !fullCommit(recordHead)) return;
     if (plan.kind === "joined" && (!recordHead || receipt.registration.kind !== "registered")) return;
-    return { entry, target };
+    return { entry, target, op };
   }
   const selected = readEntry(file + ".installed");
   const marker = parseJson(selected ?? "");
@@ -103,7 +108,7 @@ function original(scope: Scope, history: HandoffHistory, release: Released) {
     claudeRoot: claude.candidate.root, codexRoot: codex.candidate.root } as const;
   const step = { action: "handoff", generation, target, receipt } as const;
   if (previousTurn({ selection, common, holder, request: step }, file, selected) !== marker.turn) return;
-  return { entry, target };
+  return { entry, target, op };
 }
 
 function publication(git: Git, release: Released, registration: Registration) {
@@ -141,6 +146,17 @@ export function completedHandoff(scope: Scope, history: HandoffHistory) {
   if (tip === undefined) return;
   const { actor: { own, holder }, board, note, head, main, approvedMain } = release;
   const records = gitRecordPort({ ...git, run: (args, opts) => git.run(["--no-replace-objects", ...args], opts) });
+  if (history.prior) {
+    const prior = released(scope, history.prior, true);
+    const earlier = prior && original(scope, history.prior, prior, true);
+    if (!prior || !earlier || !records || !prior.board || !board || release.plan.kind !== "files"
+      || earlier.op.action !== "confirm" || originalEntry.op.action !== "confirm" || !sameMessage(git, prior.remote.sha, prior.remote.document.record)) return;
+    const registered = openRecordView(records, { kind: "at", sha: prior.board });
+    if (!registered.ok || registered.value.version(specDocPath(target.spec)) !== undefined
+      || !editRegistration(git, scope.cwd, prior.target, prior.actor.own, holder, earlier.entry.receipt.registration, registered.value)
+      || !priorClaudeFile(git, scope, history.prior.entry, { ...prior, board: prior.board, entry: earlier.entry, confirmation: earlier.op.confirmation },
+        { ...release, board, entry, confirmation: originalEntry.op.confirmation })) return;
+  }
   const before = records && openRecordView(records, board ? { kind: "at", sha: board } : { kind: "absent" });
   if (!before?.ok || !editRegistration(git, scope.cwd, target, own, holder, registration, before.value)) return;
   if (release.plan.kind === "files") {

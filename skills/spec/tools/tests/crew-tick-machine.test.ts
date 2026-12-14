@@ -25,7 +25,7 @@ describe("crew tick under the machine limit", () => {
     expect(lines).toContain("Machine full: 5 of 6");
   });
 
-  test("a relaunch goes even on a full machine, marked as one", async () => {
+  test("a relaunch is submitted for fresh admission even when the tick estimate is full", async () => {
     tree = crewTree();
     tree.run({ workers: 2, launched: [{ id: "a1", title: "checkout execute 3", at: "t0" }] });
     const { fake, calls } = tickPorts({ ready: [readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done", "checkout execute 3"), ...others(6)], { a1: crewOk(AGAIN) });

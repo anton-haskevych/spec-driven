@@ -1,16 +1,15 @@
 import { isDeepStrictEqual } from "node:util";
 import { previewClaim } from "../../claims/managed";
+import { withNativePublication } from "../../commands/managed-handoff";
 import { fullCommit } from "../../core/commit";
 import { isRecord } from "../../core/frontmatter";
 import { noteBody } from "../../core/handoff-note";
 import type { Result } from "../../core/result";
 import { systemRunner } from "../../core/run";
 import { phaseDocPath } from "../../plan/kinds";
-import { readWritablePlan } from "../../plan/state-source";
 import { cleanHandoff } from "../../publish/managed-handoff";
 import { pendingSpecDocs } from "../../publish/snapshot";
-import { questionsOn } from "../../questions/on-phase";
-import { NOTES_LAYOUT } from "../../record/layout";
+import { joinedHandoffNote } from "../../plan/joined-handoff-note";
 import { listOutbox, outboxDir } from "../../record/outbox";
 import { gitRecordPort } from "../../record/ref";
 import { openRecordView } from "../../record/view";
@@ -19,14 +18,16 @@ import { editCheckout, editRefs, editRegistration } from "../managed-edit-checks
 import { verifyWriter } from "../writer-contract";
 import { inspectCandidate } from "./candidate";
 import { originalProof } from "./entry-recovery";
-import { codexTurn, previousTurn } from "./installed-cycle";
+import { codexTurn, previousTurn, runInstalledFileHandoff } from "./installed-cycle";
 import type { RestartCatalogs } from "./installed-restart";
 import { runJoinedCycle, type JoinedCyclePort } from "./joined-cycle";
 import { readEntry } from "./managed-entry-intent";
 import { nativeEntry } from "./native-execute-entry";
 import { bindNativeStep } from "./native-pickup";
 import { pendingProgress } from "./paired-board-recovery";
-import { fileCommits } from "./shared-handoff-scope";
+import { recoverPhaseNote } from "./phase-note";
+import { preSendEntry, preSendProof, recordRejection } from "./pre-send-recovery";
+import { joinedHistory, originalJoinedPhase } from "./shared-handoff-scope";
 
 const stale = { ok: false, reason: "Check the original pickup, joined note, registration and current claim." } as const;
 const uncertain = { ok: false, reason: "Preserve work and reconcile the board note and claim before continuing." } as const;
@@ -39,10 +40,8 @@ function boardAt(bound: Bound, expected: string, registration: NonNullable<Retur
   if (!port || tip?.kind !== "at" || tip.sha !== expected) return;
   const view = openRecordView(port, tip);
   if (!view.ok || !editRegistration(git, cwd, target, own, holder, registration, view.value)) return;
-  const plan = readWritablePlan(view.value, target.spec);
-  const phase = plan?.phases.find(row => row.id === target.phase);
-  if (!plan || plan.spec.layout < NOTES_LAYOUT || !phase?.handoff || phase.parks?.length || questionsOn(plan, target.phase).length) return;
-  return { phase, handoff: phase.handoff, view: view.value };
+  const handoff = joinedHandoffNote(view.value, target.spec, target.phase);
+  if (handoff) return { handoff, view: view.value };
 }
 
 function pendingVersion(common: string) {
@@ -54,12 +53,15 @@ function pendingVersion(common: string) {
   return typeof version === "string" && fullCommit(version) ? version : false;
 }
 
-async function proposal(bound: Bound, note: string) {
+const publishAnswer = "Yes, publish and hand off";
+const retryAnswer = "Yes, retry the feature push";
+
+async function proposal(bound: Bound, note: string, retry: boolean) {
   const { base, native, selection, file, git, captured, holder, common, installations, unchanged } = bound;
   const { cwd, target: live, generation, executionPath } = base;
   const { spec, phase, head, branch, docs, defaultBranch } = live;
   const { own, claudeRoot, codexRoot } = selection;
-  const heldEntry = nativeEntry(bound);
+  const heldEntry = retry ? preSendEntry(bound, "joined") : nativeEntry(bound);
   if (!note || note !== noteBody(note) || docs !== "main" || !heldEntry || heldEntry.plan.kind !== "joined") return;
   const { target, op } = heldEntry;
   const deps = { ...native, runner: systemRunner, installations, inspectCandidate, now: () => new Date().toISOString() };
@@ -87,44 +89,60 @@ async function proposal(bound: Bound, note: string) {
   });
   if (!held.ok || !entry.proof.matchesClaim(held.value)) return;
   const expected = held.value;
+  const work = joinedHistory(git, target, head, record.view, deps, receipt.registration);
+  if (!work) return;
   if (!cleanHandoff(git, { head, plan, note, spec, phase, docs, defaultBranch, expected }).ok
-    || !editRefs(git, inputs, target, target.head) || !editCheckout(git, cwd, target, head, inputs, holder)) return;
+    || !editRefs(git, inputs, target, work.published ?? target.head) || !editCheckout(git, cwd, target, head, inputs, holder)) return;
   const main = inputs.base.sha;
   const pending = pendingSpecDocs(git, main);
   if (!pending.ok || pending.value.deleted.length || pending.value.publish.length) return;
-  const commits = fileCommits(git, target.head, head);
+  const { commits } = work;
   const version = pendingVersion(common);
   const latest = boardAt(bound, board, receipt.registration);
-  if (!commits || !latest || version === false) return;
-  const phaseVersion = version ?? latest.view.version(phaseDocPath(spec, phase));
+  if (!latest || version === false) return;
+  const previous = retry ? originalJoinedPhase(git, cwd, target, deps, receipt.registration, board, latest.view, latest.handoff, note) : undefined;
+  if (retry && (!previous || version || inputs.plans.pending || !commits.length)) return;
+  const phaseVersion = previous?.phaseVersion ?? version ?? latest.view.version(phaseDocPath(spec, phase));
   if (!phaseVersion || !fullCommit(phaseVersion)) return;
   const operation = { action: "note", spec, phase, expected, phaseVersion, generation, note } as const;
   const scope = { ...selection, executionPath, common, holder, operation };
-  const recovery = version ? pendingProgress(scope, "reconcile")?.scope : undefined;
+  const queued = version ? pendingProgress(scope, "reconcile") : undefined;
+  const recovery = queued?.scope;
   const actor = { ref: own, host: holder.host };
   if (version) {
-    if (!recovery || recovery.attempt.commit !== board || recovery.head !== head
-      || latest.handoff.note !== note || !isDeepStrictEqual(latest.handoff.actor, actor)) return;
-  } else if (latest.handoff.note === note || inputs.plans.pending) return;
+    if (!queued || !recoverPhaseNote({ git, common, cwd, target, own, holder, generation, entry, expected, head },
+      latest.view, note, queued)) return;
+  } else if (!retry && (latest.handoff.note === note || inputs.plans.pending)) return;
   const approved = { ...scope, ...(recovery && { recovery }), target, receipt, entryTurn };
-  const history = { main, board, commits };
+  const history = { main, board, ...work };
   const action = recovery ? "reconcile" as const : "publish" as const;
   const input = { ...base, action, target, note, expected, phaseVersion, receipt };
-  const digest = JSON.stringify([captured.binding, claudeRoot, codexRoot, holder, common, input, history, entryTurn, recovery]);
-  const answer = recovery ? "Yes, reconcile and hand off" : "Yes, publish and hand off";
-  const question = [
-    "Hand off " + spec + " phase " + phase + " from " + JSON.stringify(cwd) + "?",
-    (recovery ? "Verify the existing joined note without resending it at " : "Publish this joined note on the board at ") + board,
-    JSON.stringify(note),
-    (commits.length ? "Advance " : "Verify ") + "origin/" + branch + " from " + target.head,
-    ...commits.map(commit => commit.sha + " " + JSON.stringify(commit.files)),
-    "Reply “" + answer + "” to approve these steps, release the claim and end this registration.",
-    "Handoff check " + Bun.CryptoHasher.hash("sha256", digest, "hex"),
-  ].join("\n");
+  const render = (pin: { binding: string; executionPath: string }, again = false) => {
+    const tip = !again && previous ? previous.parent : board;
+    const digest = JSON.stringify([pin.binding, claudeRoot, codexRoot, holder, common, { ...input, executionPath: pin.executionPath },
+      { ...history, board: tip }, entryTurn, recovery]);
+    const answer = again ? retryAnswer : recovery ? "Yes, reconcile and hand off" : publishAnswer;
+    return [
+      "Hand off " + spec + " phase " + phase + " from " + JSON.stringify(cwd) + "?",
+      (recovery || again ? "Verify the existing joined note without resending it at " : "Publish this joined note on the board at ") + tip,
+      JSON.stringify(note),
+      work.published && commits.length
+        ? "Advance origin/" + branch + " from " + work.published + " since pickup " + target.head + ". Send only these new commits."
+        : work.published ? "Verify origin/" + branch + " at " + head + " since pickup " + target.head + ". No feature commits will be sent."
+        : (commits.length ? "Advance " : "Verify ") + "origin/" + branch + " from " + target.head,
+      ...commits.map(commit => commit.sha + " " + JSON.stringify(commit.files)),
+      "Reply “" + answer + "” to approve these steps, release the claim and end this registration.",
+      "Handoff check " + Bun.CryptoHasher.hash("sha256", digest, "hex"),
+    ].join("\n");
+  };
+  const prior = retry ? await preSendProof(bound, entryTurn, receipt, publishAnswer, { plan, retryAnswer }) : undefined;
+  const renewed = prior?.proposal({ spec, phase, head, docs, defaultBranch, plan, note, expected }, history,
+    work.published ?? target.head, render, render(captured, true));
+  if (retry && (!renewed || !await prior?.current())) return;
   const port: JoinedCyclePort = {
     read: bound.input.read, catalogs: bound.catalogs,
     async authorizeNote(scope) {
-      if (!isDeepStrictEqual(scope, approved) || !await current()) return stale;
+      if (retry || !isDeepStrictEqual(scope, approved) || !await current()) return stale;
       return { ok: true, value: true };
     },
     async authorize(scope, signal) {
@@ -136,29 +154,33 @@ async function proposal(bound: Bound, note: string) {
       if (!isDeepStrictEqual(scope, expectedScope) || !await current(signal)) return stale;
       const landed = boardAt(bound, tip, receipt.registration);
       const parent = git.out(["--no-replace-objects", "show", "-s", "--format=%P", tip]);
-      if (!landed || !parent.ok || parent.value !== (recovery?.base ?? board) || (recovery && tip !== board)
+      if (!landed || !parent.ok || parent.value !== (previous?.parent ?? recovery?.base ?? board) || ((recovery || retry) && tip !== board)
         || landed.handoff.note !== note || !isDeepStrictEqual(landed.handoff.actor, actor)) return stale;
       return { ok: true, value: { scope, turn: captured.selectionId, completed: entryTurn, restarted: true, approved: true } };
     },
   };
-  return { input, question, answer, port, history };
+  return { input, request, question: renewed?.question ?? render(captured),
+    answer: retry ? retryAnswer : recovery ? "Yes, reconcile and hand off" : publishAnswer, port, history, permit: renewed?.permit };
 }
 
-async function joined(spec: string, phase: string, note: string, stage: "question" | "reply", catalogs?: RestartCatalogs) {
+async function joined(spec: string, phase: string, note: string, stage: "question" | "reply", catalogs?: RestartCatalogs, retry = false) {
   const bound = await bindNativeStep(spec, phase, stage, "handoff", catalogs);
   if (!bound.ok) return stale;
-  const ready = await proposal(bound.value, note);
+  const ready = await proposal(bound.value, note, retry);
   if (!ready) return stale;
   if (stage === "question") return { ok: true, value: ready.question } as const;
   const { captured } = bound.value;
   if (!captured.matchesQuestion(ready.question) || !captured.matchesAnswer(ready.answer)) return stale;
-  return runJoinedCycle(ready.input, ready.port, { history: ready.history });
+  if (retry) return ready.permit ? runInstalledFileHandoff(ready.request, ready.port, ready.history, ready.permit) : stale;
+  const send = () => runJoinedCycle(ready.input, ready.port, { history: ready.history });
+  return captured.peerBinding && ready.input.action === "publish" && ready.history.commits.length
+    ? withNativePublication(captured.peerBinding, send, recordRejection(bound.value, ready.question)) : send();
 }
 
-export function prepareNativeJoinedHandoff(spec: string, phase: string, note: string, catalogs?: RestartCatalogs) {
-  return joined(spec, phase, note, "question", catalogs).catch(() => stale);
+export function prepareNativeJoinedHandoff(spec: string, phase: string, note: string, catalogs?: RestartCatalogs, retry = false) {
+  return joined(spec, phase, note, "question", catalogs, retry).catch(() => stale);
 }
 
-export function confirmNativeJoinedHandoff(spec: string, phase: string, note: string, catalogs?: RestartCatalogs) {
-  return joined(spec, phase, note, "reply", catalogs).catch(() => uncertain);
+export function confirmNativeJoinedHandoff(spec: string, phase: string, note: string, catalogs?: RestartCatalogs, retry = false) {
+  return joined(spec, phase, note, "reply", catalogs, retry).catch(() => uncertain);
 }

@@ -7,7 +7,7 @@ import { findCrewLine } from "../crew/crew-line";
 import { parseRunFile } from "../crew/run-state";
 import type { SpecState } from "../core/spec-state";
 import { specLayout } from "../pr/groups";
-import { readyRow } from "./board-factories";
+import { readyRow, specFixture } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { liveSession, phaseState } from "./factories";
@@ -59,6 +59,16 @@ describe("crew tick --spec", () => {
     const { fake } = tickPorts({ states: states("alpha", [true, true]) }, [agent("a1", "done")], { a1: crewOk(DONE) });
     await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake);
     expect(parseRunFile(runText("run-alpha.md")).state).toBe("running");
+  });
+
+  test.each(["working", "done"] as const)("final PR waits for all lanes and fires once when the second is %s", async state => {
+    tree = crewTree();
+    tree.run({ spec: "alpha", launched: ["1", "2"].map(id => ({ id, title: "alpha execute " + id, at: "t0" })) });
+    const world = lanes("alpha", ["1", "2"].map(id => ({ ...lanePhase(id, "G" + id), done: true })));
+    const ok: CloseOut = { kind: "ok", report: DONE, lane: true, crewLine: findCrewLine(DONE) };
+    const { fake } = tickPorts(world, [agent("1", "done"), agent("2", state)], { "1": ok, "2": ok });
+    const text = await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake);
+    expect(text.split("PR moment: alpha final PR").length - 1).toBe(state === "done" ? 1 : 0);
   });
 
   test("a spec with an open phase keeps running", async () => {
@@ -125,5 +135,22 @@ describe("the whole-board tick beside a spec crew", () => {
     const { fake, calls } = tickPorts({ ready: [readyRow({ spec: "alpha", phase: "4" })] }, []);
     await crewTick(tree.root, [], fastCrewDeps(tree.root, { env }), fake);
     expect(calls.launched).toEqual(["alpha 4"]);
+  });
+
+  test("board tick isolates matching question numbers, parked relaunches and foreign owners", async () => {
+    tree = crewTree();
+    tree.run({ workers: 3, launched: [{ id: "a1", title: "alpha execute 1", at: "t0" }] });
+    const names = ["alpha", "beta", "other", "ready", "unsafe"];
+    const nodes = new Map(names.map(name => [name, specFixture(name, {
+      phases: [phaseState({ id: "1" })], meta: name === "other" ? { owner: "somebody" } : {},
+    }).node]));
+    const questions = names.slice(0, 3).map(name => ({ ...question(name), id: "q1" }));
+    questions.push({ ...question("ready"), id: "q1", answer: { by: "runner", at: "today", text: "Done" } });
+    const ready = names.map(spec => readyRow({ spec, safe: spec !== "unsafe" }));
+    const { fake, calls } = tickPorts({ nodes, ready, questions }, [agent("a1", "done")], { a1: crewOk(AGAIN) });
+    const result = await crewTick(tree.root, [], fastCrewDeps(tree.root, { env }), fake);
+    expect(calls.launched).toEqual(["ready 1"]);
+    const lines = result.split("\n").filter(line => line.startsWith("Decide:"));
+    expect(lines).toEqual([expect.stringContaining("q1 · alpha"), expect.stringContaining("q1 · beta")]);
   });
 });

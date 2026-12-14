@@ -16,14 +16,14 @@ export function seedFeedback(repo: TestRepo) {
   repo.write(lesson, "---\nkind: gotcha\npaths: [src/**]\nseen-in: [alpha]\n---\n# Use the checkout tests\n");
 }
 
-async function invoke(host: Host, event: "PreToolUse" | "PostToolUse", detail: Record<string, unknown> = {}) {
+async function invoke(host: Host, event: "PreToolUse" | "PostToolUse", detail: Record<string, unknown> = {}, phase = "1") {
   const { cwd, home, root, bin, sessionId } = host;
   const patch = event === "PreToolUse" ? "*** Update File: src/alpha.ts\n@@\n-old\n+new" : "*** Add File: " + file + "\n+body";
   const input = { session_id: sessionId, cwd, hook_event_name: event, tool_name: "apply_patch",
     tool_input: { command: "*** Begin Patch\n" + patch + "\n*** End Patch" }, ...detail };
-  const script = "const api = await import(process.argv[1]);const value = await api.managedEditFeedback({spec:'alpha',phase:'1'},"
+  const script = "const api = await import(process.argv[1]);const value = await api.managedEditFeedback({spec:'alpha',phase:process.argv[2]},"
     + "JSON.parse(await Bun.stdin.text())); if (value) console.log(value)";
-  const child = Bun.spawn([process.execPath, "-e", script, join(root, "skills/spec/tools/hooks/managed-feedback.ts")], {
+  const child = Bun.spawn([process.execPath, "-e", script, join(root, "skills/spec/tools/hooks/managed-feedback.ts"), phase], {
     cwd, stdin: Buffer.from(JSON.stringify(input)), stdout: "pipe", stderr: "pipe", timeout: 45_000, env: {
       HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH, CODEX_THREAD_ID: sessionId,
       GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file",
@@ -77,4 +77,9 @@ export async function managedFeedbackChecks(repo: TestRepo, host: Host, entry: s
   expect(receipts()).toEqual(state);
   expect(refs()).toBe(published);
   expect(repo.git("status", "--porcelain")).toBe("");
+}
+
+export async function selectedFeedback(host: Host, phase: string) {
+  const event = { turn_id: host.current.id };
+  expect(await invoke(host, "PreToolUse", event, phase)).toContain("Use the checkout tests");
 }

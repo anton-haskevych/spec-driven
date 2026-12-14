@@ -6,7 +6,9 @@ import { ghClient } from "../pr/gh";
 import { specLayout } from "../pr/groups";
 import { mergeLane, pushLane, type LaneRef } from "../publish/merge-back";
 import { phaseEdges, phaseState } from "./factories";
-import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { reviewedLaneCases, type Workspace } from "./reviewed-lane-cases";
+import { managedLaneChecks } from "./managed-lane";
 import { stubRunner } from "./stub-runner";
 
 // One origin for the file; each case uses its own spec, so its spec branch and lane are its own.
@@ -166,6 +168,26 @@ describe("merge-back (real git)", () => {
     expect(result).toMatchObject({ kind: "pushed", commits: 1, unsaved: "feat/resave-race moved" });
     expect(onOrigin("feat/resave-race-pr-a")).toBe(repo.git("rev-parse", "HEAD"));
   });
+
+  managedLaneChecks({ repo: () => repo, runner: isolatedRunner, landOn });
+});
+
+describe("scoped lane through coordination", () => {
+  const roots: Workspace[] = [];
+  const protocol = process.env.GIT_ALLOW_PROTOCOL;
+  beforeAll(() => {
+    process.env.GIT_ALLOW_PROTOCOL = "file";
+    for (let i = 0; i < 10; i++) {
+      const repo = repoWithOrigin("spec-reviewed-");
+      roots.push({ repo, other: repo.clone("incoming") });
+    }
+  }, 30_000);
+  afterAll(() => {
+    for (const { repo } of roots) repo.cleanup();
+    if (protocol === undefined) delete process.env.GIT_ALLOW_PROTOCOL;
+    else process.env.GIT_ALLOW_PROTOCOL = protocol;
+  });
+  reviewedLaneCases(roots, { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner });
 });
 
 function beforeLease(git: Git, race: () => void): Git {
