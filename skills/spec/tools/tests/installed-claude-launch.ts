@@ -38,8 +38,9 @@ function callerMatches(caller: unknown, scope: LaunchScope, processPin: { pid: n
 
 async function reconcile(setup: string[], text: string, catalogs: RestartCatalogs, placement?: ReturnType<typeof physicalPlacement>) {
   const scope = launchScope(setup);
-  const host = await interactiveHost("reconcile", text, catalogs);
-  if (!scope || !host.ok || !host.capture.peerBinding || !host.capture.matchesAnswer(answer)) return pending;
+  if (!scope) return pending;
+  const host = await interactiveHost({ inspect: { receipt: scope.attempt } }, text, catalogs);
+  if (!host.ok || !host.capture.peerBinding || !host.capture.matchesAnswer(answer)) return pending;
   const { attempt, adapter, invitation, receipt } = scope;
   const plan = invitedTerminal(attempt, process.env);
   if (!plan || !host.capture.matchesQuestion(proposal(host.snapshot, attempt.target, plan.approved))

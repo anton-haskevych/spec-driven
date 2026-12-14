@@ -15,7 +15,7 @@ import { CLAUDE_CODE_SOURCE, legacyClaudeRef } from "../../sessions/own";
 import { sameHost } from "../../sessions/session-doc";
 import type { SessionRef } from "../sessions";
 import { finishedCrew } from "../writer-state";
-import type { HeldReceiver } from "./held-receiver";
+import type { PendingReceiver } from "./held-receiver";
 import type { WriterProjectEvidence } from "./writer-pair";
 
 const UNKNOWN = { ok: false, reason: "cannot verify local claims or pending writers" } as const;
@@ -30,7 +30,7 @@ function files(dir: string) {
   });
 }
 
-function localJobs(state: string, common: string, holder: Holder, receiver?: HeldReceiver): Result<SessionRef[]> {
+function localJobs(state: string, common: string, holder: Holder, receiver?: PendingReceiver): Result<SessionRef[]> {
   if (files(join(state, "prune")).some(name => !["last.txt", "last.log"].includes(name))
     || files(join(state, "page")).some(name => name !== "server.log")) return UNKNOWN;
   const jobs: SessionRef[] = [];
@@ -39,7 +39,7 @@ function localJobs(state: string, common: string, holder: Holder, receiver?: Hel
   const pending = launches.value.filter(row => !row.observed);
   if (receiver) {
     if (!isDeepStrictEqual(pending, [receiver.attempt]) || !receiver.pending()) return UNKNOWN;
-    jobs.push(receiver.root.ref);
+    if (receiver.root) jobs.push(receiver.root.ref);
   } else if (pending.length) return UNKNOWN;
   for (const { observed } of launches.value) if (observed) jobs.push(observed.ref);
   const crew = join(state, "crew");
@@ -66,7 +66,7 @@ function localJobs(state: string, common: string, holder: Holder, receiver?: Hel
   return { ok: true, value: jobs };
 }
 
-function readLocalWriters(common: string, holder: Holder, locked?: ClaimRequest, receiver?: HeldReceiver):
+function readLocalWriters(common: string, holder: Holder, locked?: ClaimRequest, receiver?: PendingReceiver):
   Result<Pick<WriterProjectEvidence, "documents" | "localJobs">> {
   if (!lstatSync(common).isDirectory()) return UNKNOWN;
   const state = stateDirIn(common);
@@ -83,7 +83,7 @@ function readLocalWriters(common: string, holder: Holder, locked?: ClaimRequest,
   return jobs.ok ? { ok: true, value: { documents: docs.value, localJobs: jobs.value } } : jobs;
 }
 
-export function localWriters(common: string, holder: Holder, origin: string, receiver?: HeldReceiver) {
+export function localWriters(common: string, holder: Holder, origin: string, receiver?: PendingReceiver) {
   const read = readLocalWriters(common, holder, undefined, receiver);
   if (read.ok && read.value.documents.some(({ record }) =>
     record.originClaimSha !== undefined && record.originKey !== origin)) return UNKNOWN;

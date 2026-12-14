@@ -23,7 +23,7 @@ import { LOCAL_CODEX } from "../../hooks/codex-scope";
 import { writerRequirements } from "../writer-participation";
 import { managedReaders } from "./managed";
 import type { WriterPairPort, WriterProjectEvidence } from "./writer-pair";
-import type { HeldReceiver } from "./held-receiver";
+import type { PendingReceiver } from "./held-receiver";
 import { localWriters } from "./writer-project-local";
 
 type Readers = Pick<Extract<Awaited<ReturnType<typeof managedReaders>>, { ok: true }>["value"],
@@ -95,7 +95,7 @@ export function directories(snapshot: SessionSnapshot, starts: ReadonlyMap<strin
 }
 
 async function project(git: Git, cwd: string, readers: Readers,
-  { snapshot, signal, receiver }: { snapshot: SessionSnapshot; signal: AbortSignal; receiver?: HeldReceiver }):
+  { snapshot, signal, receiver }: { snapshot: SessionSnapshot; signal: AbortSignal; receiver?: PendingReceiver }):
   Promise<Result<WriterProjectEvidence>> {
   const fresh = await readers.refreshWorkspace();
   if (!fresh.ok || signal.aborted) return UNKNOWN;
@@ -119,7 +119,7 @@ export function readWriterInventory(git: Git, cwd: string, readers: Pick<Readers
   return writerInventory(git, cwd, { common: readers.common, holder: readers.holder, sessions }, signal);
 }
 
-type InventoryScope = Pick<Readers, "common" | "holder"> & Pick<SessionSnapshot, "sessions"> & { receiver?: HeldReceiver };
+type InventoryScope = Pick<Readers, "common" | "holder"> & Pick<SessionSnapshot, "sessions"> & { receiver?: PendingReceiver };
 
 function writerInventory(git: Git, cwd: string, readers: InventoryScope, signal: AbortSignal): Result<WriterInventory> {
   const { sessions } = readers;
@@ -170,7 +170,7 @@ export function managedWriterPort(readHost: WriterPairPort["readHost"],
   };
 }
 
-export async function initialWriterProject(cwd: string, readers: Readers, runner: Runner = systemRunner, receiver?: HeldReceiver) {
+export async function initialWriterProject(cwd: string, readers: Readers, runner: Runner = systemRunner, receiver?: PendingReceiver) {
   const { initial: snapshot, own } = readers;
   const sources = [CLAUDE_CODE_SOURCE, LOCAL_CODEX].map(source => ({ source }));
   if (snapshot.coverage.length !== 2 || snapshot.coverage.some(row => row.state !== "complete")) return UNKNOWN;

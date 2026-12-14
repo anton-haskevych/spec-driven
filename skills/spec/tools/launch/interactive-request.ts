@@ -211,7 +211,7 @@ export async function runInteractiveRequest(argv: readonly string[], catalogs?: 
 function confirmationStage(request: Request) {
   if (request.stage !== "reconcile") return request.stage;
   if (request.hold) return { held: request };
-  if (request.host === "claude") return request.stage;
+  if (request.host === "claude") return { selection: "reply", request: request.text } as const;
   const { spec, phase, text } = request;
   return { selection: "reply", request: text, confirmed: { spec, phase } } as const;
 }

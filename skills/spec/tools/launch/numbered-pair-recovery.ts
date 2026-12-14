@@ -102,7 +102,7 @@ export async function inspectNumberedPair(argv: readonly string[], reader?: Pair
     const second = targetRow(targets[1], args.numbers[1]);
     if (!first || !second || first.target.cwd === second.target.cwd || first.target.branch === second.target.branch) return held;
     const turn = { ...menu.turn, confirmations: saved.questions };
-    const host = await interactiveHost("reconcile", args.text, catalogs, turn);
+    const host = await interactiveHost({ inspect: { pair: [first.target, second.target] } }, args.text, catalogs, turn);
     if (!host.ok || !menu.current()) return held;
     const { decisionBindings, peerBinding: sender } = host.capture;
     if (!sender || decisionBindings?.length !== 2) return held;

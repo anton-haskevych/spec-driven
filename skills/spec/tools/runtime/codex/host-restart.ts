@@ -12,7 +12,7 @@ import { captureRestartCodex } from "./active-capture";
 import { inspectCandidate } from "./candidate";
 import { runInstalledRestart, type RestartApproval, type RestartCatalogs } from "./installed-restart";
 import { installedSelection, type InstalledSelection } from "./installed-selection";
-import { HeldReceiver, type HeldReconciliation, type SelectedReconciliation } from "./held-receiver";
+import { HeldReceiver, inspectReservation, type Inspection, type HeldReconciliation, type SelectedReconciliation } from "./held-receiver";
 import { initialWriterProject } from "./writer-project";
 import { managedReaders } from "./managed";
 
@@ -23,7 +23,7 @@ const answer = "Yes, activate";
 // Only catalog reads are replaceable for isolated installations. Live identity, input,
 // occupancy, ownership and approval remain bound to the executing hosts.
 export async function readRestartHost(stage: "question" | "reply" | HeldReconciliation | SelectedReconciliation, readers?: RestartCatalogs, numbered?: NumberedTurn,
-  history?: Parameters<typeof captureRestartCodex>[4]) {
+  history?: Parameters<typeof captureRestartCodex>[4], inspection?: Inspection) {
   const catalogs = readers ? { codex: readers.codex, claude: readers.claude } : undefined;
   const cwd = realpathSync(process.cwd());
   const assets = inspectCandidate(realpathSync(join(import.meta.dir, "../../../../..")));
@@ -33,7 +33,11 @@ export async function readRestartHost(stage: "question" | "reply" | HeldReconcil
   if (!native.ok) return stale;
   const recovery = typeof stage === "object" ? await HeldReceiver.read(stage, native.value) : undefined;
   if (typeof stage === "object" && (!recovery || history || ("held" in stage && numbered))) return stale;
-  if (!(await initialWriterProject(cwd, native.value, systemRunner, recovery)).ok || (recovery && !recovery.pending())) return stale;
+  if (inspection && (stage !== "reply" || history)) return stale;
+  const inspected = inspection && inspectReservation(inspection, native.value.common);
+  if (inspection && "receipt" in inspection && !inspected) return stale;
+  const pending = recovery ?? inspected;
+  if (!(await initialWriterProject(cwd, native.value, systemRunner, pending)).ok || (pending && !pending.pending())) return stale;
   const { own, holder, common } = native.value;
   const origin = () => claimOriginKey(gitAt(cwd, systemRunner));
   const initial = origin();
@@ -46,7 +50,7 @@ export async function readRestartHost(stage: "question" | "reply" | HeldReconcil
 
   const unchanged = () => {
     const current = origin();
-    return current.ok && current.value === initial.value && realpathSync(process.cwd()) === cwd && (!recovery || recovery.current());
+    return current.ok && current.value === initial.value && realpathSync(process.cwd()) === cwd && (!recovery || recovery.current()) && (!inspected || inspected.pending());
   };
   const input: InstalledSelection = {
     cwd, executionPath, revision, expectedOwn: own,

@@ -68,15 +68,17 @@ async function installations(host: Host, reconcile: boolean, endpoint?: string) 
 
 type HeldRead = { history(thread: Record<string, unknown>): boolean };
 
-type HostStage = "question" | "reply" | "reconcile" | HeldRead | HeldReconciliation | SelectedReconciliation | { activeSelection: "question" | "reply" };
+type Inspect = { inspect: import("../runtime/codex/held-receiver").Inspection };
+type HostStage = Inspect | "question" | "reply" | "reconcile" | HeldRead | HeldReconciliation | SelectedReconciliation | { activeSelection: "question" | "reply" };
 
 async function selectHost(stage: HostStage, text: string, readers?: RestartCatalogs,
   numbered?: NumberedTurn) {
   const history = typeof stage === "object" && "history" in stage ? stage.history : undefined;
   const recovery = typeof stage === "object" && ("held" in stage || "selection" in stage) ? stage : undefined;
-  const readOnly = stage === "reconcile" || !!history || !!recovery;
+  const inspection = typeof stage === "object" && "inspect" in stage ? stage.inspect : undefined;
+  const readOnly = stage === "reconcile" || !!history || !!recovery || !!inspection;
   const activeStage = typeof stage === "object" && "activeSelection" in stage ? stage.activeSelection : undefined;
-  const host = await readRestartHost(recovery ?? activeStage ?? (stage === "question" || history ? "question" : "reply"), readers, numbered, history);
+  const host = await readRestartHost(recovery ?? activeStage ?? (stage === "question" || history ? "question" : "reply"), readers, numbered, history, inspection);
   if (!host.ok || !host.capture.matchesRequest(text)
     || host.input.executionPath !== join(import.meta.dir, "../../../..", "skills/spec/SKILL.md")) return changed;
   const { input, capture, common, holder, originKey } = host;
