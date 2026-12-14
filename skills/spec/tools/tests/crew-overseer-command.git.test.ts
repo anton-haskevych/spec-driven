@@ -6,13 +6,16 @@ import { SETTINGS_FILE } from "../playbook/settings";
 import { crewOverseer, crewStart } from "../commands/crew/overseer";
 import { parseRunFile, withRunner } from "../crew/run-state";
 import { liveSession } from "./factories";
-import { crewDeps } from "./crew-deps";
+import { claudeAnd, crewDeps as gitCrewDeps } from "./crew-deps";
 import { anonymousRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { stubRunner } from "./stub-runner";
 
 const OWN = "48777164-0d07-4950-a27e-f5187ba29739";
 const TAB = "4efef1e3-0f75-4623-beeb-95b1e6509824";
 const env = { CLAUDE_CODE_SESSION_ID: OWN };
+// Exercise real Git without consulting a developer's installed Claude CLI.
+const crewDeps = (override: Parameters<typeof gitCrewDeps>[0] = {}) =>
+  gitCrewDeps({ runner: claudeAnd([[["claude", "--version"], { code: 1 }]]), ...override });
 
 describe("crew overseer / crew start", () => {
   let repo: TestRepo;
