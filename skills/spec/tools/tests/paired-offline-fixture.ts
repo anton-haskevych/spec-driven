@@ -32,6 +32,8 @@ export async function offlineFixture(repo: TestRepo, peer: WorkingCopy, runner: 
   const queue = () => listOutbox(directory, sources);
   const remote = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
   const tip = () => remote("rev-parse", RECORD_REF);
+  const localPort = gitRecordPort(gitAt(repo.dir, runner));
+  if (!localPort) throw Error("missing local origin");
   const peerPort = gitRecordPort(gitAt(peer.dir, runner));
   if (!peerPort) throw Error("missing peer origin");
   const activated = await writeRecord(peerPort, () => ({ ops: [{ op: "update", path, patch: {
@@ -113,5 +115,5 @@ export async function offlineFixture(repo: TestRepo, peer: WorkingCopy, runner: 
   }
   const claude = await participant("claude");
   const codex = await participant("codex");
-  return { claude, codex, peerPort, activity, common, generation, advance, fresh, remote, tip, queue, spec, path };
+  return { claude, codex, localPort, peerPort, activity, common, generation, advance, fresh, remote, tip, queue, spec, path };
 }

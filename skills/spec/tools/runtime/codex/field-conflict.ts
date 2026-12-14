@@ -6,7 +6,7 @@ import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
 import { fullCommit } from "../../core/commit";
 import { SPEC_NAME } from "../../launch/title";
-import { fieldPlan, readFieldIntent } from "../../plan/ops/field";
+import { fieldPlan, missingFocus, readFieldIntent, staleField } from "../../plan/ops/field";
 import { readWritablePlan } from "../../plan/state-source";
 import { loadSettings } from "../../playbook/settings";
 import { RECORD_LAYOUT } from "../../record/layout";
@@ -112,7 +112,12 @@ async function preview(bound: BoardBinding, spec: string, key: Field) {
   const published = plan.spec[key] ?? null;
   if (intent.value === published || intent.expected === published || intent.expected === intent.value) return;
   const history = fieldHistory(bound, entry, tip.sha);
-  if (!history || change.refused !== entry.refused || history.joinedAt !== plan.spec.joinedAt
+  // A peer can remove focus after a stale move was refused. The original
+  // conflict remains, but the current plan now reports "not in focus".
+  const dropped = key === "focus" && published === null && intent.focus === "move"
+    && entry.refused === staleField(spec, key)
+    && change.refused === missingFocus(spec);
+  if (!history || (!dropped && change.refused !== entry.refused) || history.joinedAt !== plan.spec.joinedAt
     || history.joinedFrom !== plan.spec.joinedFrom) return;
   const writer = await boardWriterSelection(bound);
   if (!writer) return;

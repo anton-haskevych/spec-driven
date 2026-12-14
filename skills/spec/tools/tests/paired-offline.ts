@@ -67,8 +67,11 @@ async function replay(f: Fixture, repo: TestRepo, writer: Participant, peer: Par
     expect(current.view.version(actor.stamp)).toBe(prior.view.version(actor.stamp));
   }
   const accepted = { nonce: attempt.nonce, commit: landed, previous: [attempt.commit] };
-  expect(reconcileAttempt(f.peerPort, current.view.tip, pending, accepted)).toEqual({ unchanged: true });
-  expect(reconcileAttempt(f.peerPort, current.view.tip, { ...pending, actor: peer.actor }, accepted)).toMatchObject({ kind: "failed" });
+  // Only the writer has the first, unpushed commit. The other clone cannot
+  // attest this chain from the landed retry alone.
+  expect(reconcileAttempt(f.peerPort, current.view.tip, pending, accepted)).toMatchObject({ kind: "failed" });
+  expect(reconcileAttempt(f.localPort, current.view.tip, pending, accepted)).toEqual({ unchanged: true });
+  expect(reconcileAttempt(f.localPort, current.view.tip, { ...pending, actor: peer.actor }, accepted)).toMatchObject({ kind: "failed" });
   expect(current.view.version(path)).toBe((await peer.notice()).specVersion);
   expect(tip()).toBe(landed);
 }

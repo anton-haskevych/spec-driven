@@ -123,5 +123,7 @@ test("a model is withheld if coverage, checkout, layout, session or writer gener
     tree.write(floor, "{}");
     return { ok: true, value: snapshot };
   };
-  expect(await loadManagedPage(dir, request, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("writer contract") });
+  const failed = await loadManagedPage(dir, request, deps);
+  expect(failed.ok).toBeFalse();
+  if (!failed.ok) expect(failed.reason).toContain("writer contract");
 });
