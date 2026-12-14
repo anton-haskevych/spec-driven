@@ -8,7 +8,7 @@ It works only that person's specs and specs nobody owns. Run it in the project's
 else holds as written. The brief and run-file shapes are in
 [crew-brief.md](crew-brief.md); `<crew>` is the folder named there.
 
-Every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts with `claude` or `git`.
+Use the same workflow on both hosts. In Claude, every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts with `claude` or `git`. In Codex, use the [native command binding](native-entry.md#ordinary-crew) throughout, including for roster, waiting and worker control. Skip Claude CLI version checks and terminal commands.
 
 ## The overseer's rules
 

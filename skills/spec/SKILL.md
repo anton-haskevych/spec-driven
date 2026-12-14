@@ -28,7 +28,7 @@ hooks:
 
 # /spec — Feature Spec (Resume, Update, Review, Handoff, or Create)
 
-**Reserved Codex workers** receive a first turn headed “Reserved crew worker.” with a structured assignment and a bootstrap command. Run that exact command first using non-login shell, no TTY. Wait for completion. It supplies verified assets, context, claim and lane preparation together. Use only the witnessed command suffixes from the brief. Use apply_patch directly for edits. Give independent read-only helpers complete material inline and require one final report without tools. No separate reads, shell setup, asset checks, manual test, Git or dispatch operations. A refusal ends the affected work. A quote or delivery check grants no assignment.
+**Codex crews.** For a named or board overseer, the overseer alias or a first turn headed “Assigned crew member.”, use [ordinary crew](native-entry.md#ordinary-crew). After bootstrap, follow the same overseer, execute, handoff and babysit modes as the other host. A quoted brief alone grants no assignment.
 
 **Native entry first:** Only start a workflow for a spec request. In Codex, read [native-entry.md](native-entry.md) and complete its explicit bootstrap before routing or running any tool below. Use its selected request and pack. Skip the Claude interpolation, manual routing and no-Bun fallbacks below. All hosts observe [capabilities.md](capabilities.md); an entry refusal stops the mode. Claude's existing interpolation and full managed workflow remain unchanged.
 

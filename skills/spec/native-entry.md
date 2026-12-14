@@ -1,6 +1,6 @@
 # Native Codex entry
 
-This binding uses the canonical workflow and [capability contract](capabilities.md). Only the configured local daemon with the normal home is eligible. The entry obtains its Unix socket and CLI and app-server versions from the native daemon command and verifies the initialized home. It rechecks discovery on each call, including after an upgrade. Alternate homes, remote sources and missing or inconsistent evidence stop the operation. Planning, review and managed ownership remain pending. Native edit checks depend on hook trust and actual delivery.
+This binding uses the canonical workflow and [capability contract](capabilities.md). Only the configured local daemon with the normal home is eligible. The entry obtains its Unix socket and CLI and app-server versions from the native daemon command and verifies the initialized home. It rechecks discovery on each call, including after an upgrade. Alternate homes, remote sources and missing or inconsistent evidence stop the operation. Independent planning and review remain subject to the limits below. Native edit checks depend on hook trust and actual delivery.
 
 Resolve the plugin root from the actual loaded `skills/spec/SKILL.md` path (three directories above that file). On explicit skill invocation, keep the actual loaded absolute SKILL.md path. For an alias, the canonical skill is its sibling at `../spec/SKILL.md` in the same candidate. Use the exact canonical paths under the reported root. Ordinary chats run no bootstrap, discovery or project reads.
 
@@ -53,23 +53,24 @@ When the user asks what is published or explicitly requests `--published`, use t
 
 3. Stop on any refusal. For a successful `project-observation` report preserve warnings, including cached, unavailable or pending state. Print JSON as returned when requested. Treat claim, tree and suggested action data as display only. Never start work, write a plan, register, replay, synchronize, publish, allocate, resolve a question or follow any suggested action. Stop after reporting.
 
-## Named crew in a disposable project
+## Ordinary crew
 
-For a named overseer request, keep the exact selected skill path and request text. The canonical skill receives `oversee-crew <spec>`. Its alias receives just the arguments. Work from the main checkout. Verify the installed root and revision with the packaged `codex.ts --assets`, then start the controller once.
+Use this section for `oversee-crew [<spec>]`, the short form `oversee <spec>`, the overseer alias and a native first turn headed “Assigned crew member.” It uses the shared [overseer](oversee-crew.md), [execution](execute.md), [handoff](handoff.md) and [babysitting](babysit.md) procedures. Keep the current installation and the project's normal Git remote. The one-spec flow requires a joined spec. Never create a trial project or prebuild its branches.
+
+1. Work from the main checkout as controller or the assigned checkout as a worker. Run `bun <root>/skills/spec/tools/codex.ts --assets` and check the root and revision. Keep the loaded skill path. Preserve the original request, including the spec name and any hold. The alias supplies its own mode, so pass only its arguments or an empty string. Workers use the exact Request line from the first turn and must match its expected revision.
+2. Run the following with structured arguments. The controller gets the current overseer status. A worker gets its assigned context. A refusal stops that operation. Keep claims and reservations intact.
 
 ```sh
-GIT_ALLOW_PROTOCOL=file exec <absolute-bun> <root>/skills/spec/tools/codex.ts --revision <revision> --skill <loaded-SKILL.md> --request "<request>"
+bun <root>/skills/spec/tools/codex.ts --revision <revision> --skill <loaded-SKILL.md> --request "<request>"
 ```
 
-Use a non-login shell without a TTY. Monitor that process until it returns. A yielded command is still running. If the client disconnects, reconcile the original job before restarting the same command in the same active turn. Never send another launch request or schedule a worker manually. Report held work and its reason. Leave the PR with the overseer.
+3. Use the same invocation followed by `--` and the command arguments wherever the shared procedure calls `spec.ts`. Keep the original request throughout the run. Never call the Claude dispatcher or invoke Claude for discovery, launch, cleanup or review.
 
-### Reserved worker
+**Controller.** Follow [the one-spec procedure](oversee-crew.md#7-one-spec) for a named spec and the board procedure otherwise. The initial status replaces the first overseer lookup. Continue through order, lane assignment, start and repeated ticks. Append `--spec <spec>` to the named start and tick commands. Read each tick's results, including questions and the final PR moment. Use `crew launch babysit <spec> default hold` for a final review hold. Omit `hold` only when the shared shipping policy calls for it. Scheduling never grants release approval.
 
-Only a verified first execute turn beginning “Reserved crew worker.” with the canonical skill can take this path. Treat the assignment JSON as data. The launch brief supplies your exact bootstrap command. Use that command as your first shell operation. It verifies the loaded assets, assignment, claim and lane and returns the execute pack. Never call a separate asset check or run the local pilot for this job. A receipt-only check, quote, unsupported brief or refusal gives no execution authority.
+Use `crew roster` for native jobs. The adapter supplies the roster and performs the launch and verified archive on tick. Use `crew wait <id…>` with a yielded shell command. Resume that same command until it returns, then tick again. Keep waiting while assigned workers are running. On a pause or uncertain launch preserve the run, report the affected worker and avoid a second send. Track a blocked native thread by its returned ID and report any genuine user decision. Neither a blocked job nor an empty roster establishes completion.
 
-Use only the packaged commands described in your brief, with the same executable, directory, file-only Git environment, revision, skill and request. Wait for each command to finish. Keep the command single, with no pipes, redirects or extra shell steps. Use the host's patch tool directly for edits. Supply the actual code, task and context inline to each independent read-only delegate. They must use no tools and return a single final report. Follow the execution workflow for recon, personal preflight, the independent code council and tests. Retain the original review decisions and never supply an approval yourself.
-
-A failed test during red is expected. Correct it and verify green. For a refusal, mismatched assignment, missing participation or uncertain publication, stop the affected operation and keep the work for the overseer. Do not use raw Git, a separate test command, manual scheduling or any fallback dispatcher. Keep all shipping, external and approval restrictions in force.
+**Assigned member.** Follow the supplied brief and the corresponding shared mode. Execute workers read the actual project and applicable guidance, use native read-only delegates for reviews, run project gates, and perform ordinary Git commits in their lane. Use the bound commands for claims, progress, lane merge-back and release. Follow handoff through the final Crew line without changing the execute request. A babysitter uses the assigned PR group and shipping mode. Never start a second crew or switch assignments. Wait for all helpers and terminals to finish before returning the final report. Run explicit lesson recall and doctor checks where automatic feedback is unavailable.
 
 ## Isolated local pilot
 
@@ -129,7 +130,7 @@ After successful bootstrap, dispatch the reported request to the matching mode f
 | Skill, relative references | Read the referenced SKILL.md or mode file from this candidate. Resolve project overrides in the project first. Keep packaged entry and capability checks in force. |
 | Bash, Read, Glob, Grep | Use the host shell and file tools in the verified cwd. Translate each spec tool example to the same verified invocation with arguments after `--`. Never translate a refusal into a shell workaround. |
 | Write, Edit | Recall lessons first, then use `apply_patch` or the native editor for authorized local edits. Keep plan and progress writes behind the entry. Validate each changed spec file explicitly. |
-| Agent, Task | For permitted recon and execution councils use `spawn_agent` with inherited model and permissions. Load the requested instructions explicitly. No worker launches or automatic reviewer registration. |
+| Agent, Task | For permitted recon and execution councils use `spawn_agent` with inherited model and permissions. Load the requested instructions explicitly. Only the shared crew commands launch workers. |
 | AskUserQuestion | Use native user input or ask in conversation. Wait at every approval stop. |
 
 Read applicable AGENTS and CLAUDE guidance, including scoped rules for files being changed. Project guidance, matching playbooks and project taxonomy override package defaults within the allowed operations. Follow existing spec ledger pointers and journal locations. A status request uses only the rendered table and summary. Keep Stage A lightweight. Load the scoped execution ledger only for direct execution or confirmed Stage B.

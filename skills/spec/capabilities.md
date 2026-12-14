@@ -2,6 +2,10 @@
 
 The entry declares the workflow profile before a mode runs. Existing Claude entry has the full managed profile and keeps its current behavior. A missing or failed native bootstrap is a refusal, never permission to use Claude defaults.
 
+## Ordinary crew
+
+The [native crew entry](native-entry.md#ordinary-crew) uses the standard run file, scheduling, lane worktrees, claims, project checks, Git publication and PR flow. A named run needs a spec on the shared record. Only the assigned worker carries out its phase or babysits the assigned PR. Respect project approvals, review holds and writer protection. A protected checkout requiring another writer must stop and preserve the work. A crew assignment does not expand the capabilities of an unrelated local pilot or observation.
+
 ## Project observation
 
 In a normal Git checkout Codex can inspect named status, named context, list and board through the verified [observation entry](native-entry.md#project-observation-in-a-normal-checkout). This mode can refresh local read caches and display queued edits. It cannot reserve work, register a session, change shared records, publish, flush pending edits, launch workers, open the board page or act on suggestions. A refusal ends the operation. Keep the existing pilot restrictions for isolated work.

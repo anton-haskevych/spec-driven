@@ -187,9 +187,3 @@ Everything above applies, with these differences:
 `pr log <n> --stopped "<why>"`, `claim release <spec> pr-<group>`, then one message: what it needs, the
 check and run it concerns, what was tried (from `pr log`), and that "go on" resumes. On "go on": take the
 claim again, `pr log <n> --start <spec> --group <group>` (a fresh clock), and start a new wait.
-
-### Private joined crew observation
-
-For the recorded Codex crew path, follow the reserved observer brief. Stay on the assigned existing PR and exact commit. Preserve the delivered hold even if approval arrives. Report the checked PR and head only after completing the observation. Report a blocker truthfully if the evidence is unavailable. The observer cannot merge, deploy or change permissions.
-
-The continuing controller rechecks the original request, current ship policy and review evidence without another scheduling question. Only a separately supplied simulation can exercise the merge boundary. An unanswered question, stale checks, unresolved review or uncertain attempt keeps the slot held. A merge receipt still needs independent branch, deployment and shutdown verification. A labelled PR remains open for review after the observer closes.

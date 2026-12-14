@@ -2,7 +2,7 @@
 
 A spec-driven development toolkit for [Claude Code](https://claude.ai/code). Write specifications first, review them with an expert panel, then implement with confidence.
 
-In [Codex](#codex), you can inspect shared work or continue an existing phase locally. The full workflow below uses Claude Code.
+In [Codex](#codex), you can also oversee a crew, inspect shared work or continue an existing phase locally.
 
 ## The workflow
 
@@ -96,6 +96,7 @@ The `spec` skill ships an `engineering-principles` reference (`skills/spec/princ
 
 Install or update `spec-driven` from `anton-haskevych/spec-driven` through Codex’s plugin manager. Use [Bun](https://bun.com) and the configured local Codex daemon with its default home. Start at the Git checkout root. The agent verifies the loaded plugin, session and checkout and runs the checks for you.
 
+- **To run a joined spec**, open the main checkout and give the spec skill `oversee-crew my-feature`. The overseer uses `feat/my-feature` and one worktree per lane. Phases in the same lane reuse its worktree. Independent lanes can run concurrently. The final PR follows the project’s shipping policy and defaults to holding for review. A group marked to ship independently has its own PR.
 - **In your usual checkout**, ask “Use the spec skill to show status for my-feature.” Codex can read spec status, phase context, lists and the board. It may refresh local caches. It cannot claim work or change shared records.
 - **To see what needs attention in Codex**, select the main spec skill and enter `page summary`. It shows open questions, unfinished cards and progress on joined plans from the last local board snapshot. The snapshot may be stale. Queued edits are counted separately.
 - **To check unsent changes in Codex**, select the main spec skill and enter `record status`. This reads the local queue, last fetched board commit and age of the local copy. It works offline. It cannot confirm what reached the server, send changes or discard them.
@@ -104,7 +105,7 @@ Install or update `spec-driven` from `anton-haskevych/spec-driven` through Codex
 - **To check what others can see**, ask “Show the published status of my-feature.” The agent checks origin and the live board where enabled, then identifies the branch and commit behind the table. Local edits are excluded. A pending board change or an unverifiable remote can prevent a current answer.
 - **For local work**, use an exclusive separate clone with no linked worktrees or stored claims. Name an existing file-backed spec, its exact phase and the original checkout. Try “Use the spec skill to resume my-feature phase 3a. The original checkout is /projects/shop.” Resume waits for confirmation. Codex can implement, test, update progress and commit a local handoff. On request, a fresh Codex session can pick up that same phase at the clean handoff commit and wait for confirmation again.
 
-Use Claude Code for planning, review, shared handoff, publishing, PRs, cleanup and crew work. The [Codex limits](skills/spec/capabilities.md) apply even when the plugin lists those skills.
+Use Claude Code for standalone planning and review. A Codex crew handles its own assigned work, handoffs and PRs. The [Codex limits](skills/spec/capabilities.md) apply even when the plugin lists those skills.
 
 **After an update**, if a helper path disappears, stop and open a fresh session in the same checkout so the agent can verify the installed copy. Leave any uncertain handoff reservation intact. Hooks may need review again. If they are missing, untrusted or silent, the agent still recalls lessons and validates edits explicitly. No trust change is required.
 

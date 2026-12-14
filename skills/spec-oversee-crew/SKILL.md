@@ -1,7 +1,7 @@
 ---
 name: spec-oversee-crew
 description: "Oversee a crew: keep background workers busy on the board's ready work, check each handoff, send finished PRs to babysitters."
-argument-hint: ""
+argument-hint: "[spec-name]"
 disable-model-invocation: true
 ---
 
