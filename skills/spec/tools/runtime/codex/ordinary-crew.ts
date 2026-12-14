@@ -26,7 +26,7 @@ import { soleWorkerTurn } from "./worker-observe";
 const invalid = "Crew command does not match the selected skill and assignment";
 const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "playbooks", "ready", "context",
   "board", "list", "claim", "phase", "question", "session", "record", "pr", "close-check", "spec-status"]);
-const worker = new Set(["push", "merge-back", "publish-docs", "sync-main", "resolve-docs"]);
+const worker = new Set(["join", "trees", "push", "merge-back", "publish-docs", "sync-main", "resolve-docs"]);
 
 export function crewRequest(argv: readonly string[], root: string) {
   const { values, positionals, tokens } = parseArgs({ args: [...argv], options: {
@@ -70,7 +70,15 @@ export function crewRequest(argv: readonly string[], root: string) {
   if (command === "phase" && !controller && !["tick", "note", "park", "unpark"].includes(action ?? "")) throw Error(invalid);
   if (command === "phase" && spec && (name !== spec || (!controller && phase !== target))) throw Error(invalid);
   if (command === "context" && (action !== mode || name !== spec || phase !== target)) throw Error(invalid);
-  if (worker.has(command) && args[1] && !args[1].startsWith("--") && args[1] !== spec) throw Error(invalid);
+  if (command === "trees") {
+    if (action === "prune" && name === "--auto" && args.length === 3) {
+      // Keep the fresh native inventory through deletion. The detached
+      // Claude entry cannot authenticate a Codex worker.
+      args.push("--wait");
+    } else if (mode !== "execute" || action !== "place" || name !== spec || phase !== target || args.length !== 4) throw Error(invalid);
+  }
+  if (command === "join" && (name && name !== "--tidy" || args.length > 3)) throw Error(invalid);
+  if (command !== "trees" && worker.has(command) && args[1] && !args[1].startsWith("--") && args[1] !== spec) throw Error(invalid);
   if (command === "session" && action === "register" && (name !== (controller ? "overseer" : mode) || phase !== spec)) throw Error(invalid);
   if (command === "ship" && spec && action !== spec) throw Error(invalid);
   if (command === "pr" && (mode === "execute" || (action === "merge" && (hold || controller || args.includes("--now")))
@@ -123,7 +131,7 @@ export async function ordinaryCrew(argv: readonly string[], cwd: string, deps: C
       const bound = handle?.reservation;
       const saved = bound?.checkout;
       if (!handle || !bound || !saved || saved.branch !== tree.branch || saved.hold !== request.hold
-        || bound.revision !== request.revision || (args[0] === "context" && saved.head !== tree.head)
+        || bound.revision !== request.revision || (saved.head !== tree.head && !git.out(["merge-base", "--is-ancestor", saved.head, tree.head]).ok)
         || bound.cwd !== cwd || bound.target.kind !== mode || bound.target.spec !== spec
         || bound.target.id !== target || !turn.ok || soleWorkerTurn(turn.value) !== handle.turn) throw Error(invalid);
     }
@@ -136,14 +144,14 @@ export async function ordinaryCrew(argv: readonly string[], cwd: string, deps: C
           throw Error("PR does not match the assigned branch and commit");
       }
     }
+    if (request.controller && args[0] === "crew" && args[1] === "roster") {
+      const jobs = host.agents();
+      return jobs.ok ? { ok: true as const, value: JSON.stringify(jobs.value) } : jobs;
+    }
     if (request.controller && args[0] === "crew" && !["start", "overseer"].includes(args[1] ?? "")) {
       const store = runFileStore(cwd, deps.runner, spec);
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
-      if (args[1] === "roster") {
-        const jobs = host.agents();
-        return jobs.ok ? { ok: true as const, value: JSON.stringify(jobs.value) } : jobs;
-      }
     }
     const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => run(args, cwd)));
     return { ok: true as const, value };

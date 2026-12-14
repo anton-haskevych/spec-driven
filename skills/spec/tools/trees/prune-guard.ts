@@ -1,3 +1,6 @@
+import { crewHost } from "../runtime/crew-host";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { gitAt, type Git } from "../core/git";
 import { legacyWriterRefusal } from "../runtime/legacy-writer";
 import { loadSessionProcesses } from "../sessions/live";
@@ -9,7 +12,10 @@ import type { PlaceDeps } from "./place";
 import type { PruneCandidate } from "./prune-rules";
 
 export function pruneSessions(deps: Pick<PlaceDeps, "runner" | "claudeHome">) {
-  return loadSessionProcesses(deps.claudeHome, verifySessionProcesses(deps.runner), procStartDirs());
+  const host = crewHost();
+  if (host && !existsSync(join(deps.claudeHome, "sessions"))) return { ok: true as const, value: host.sessions };
+  const local = loadSessionProcesses(deps.claudeHome, verifySessionProcesses(deps.runner), procStartDirs());
+  return host && local.ok ? { ok: true as const, value: [...local.value, ...host.sessions] } : local;
 }
 
 function unchangedTree(git: Git, candidate: PruneCandidate): boolean {

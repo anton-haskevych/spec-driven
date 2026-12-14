@@ -58,6 +58,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       }
       const controller = (action: string) => invoke(cwd, "controller", "oversee-crew alpha", ["crew", action, "--spec", "alpha"]);
       expect(await invoke(cwd, "controller", "oversee-crew alpha", [])).toContain("Overseer: this session");
+      expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "roster"])).toBe("[]\n");
       expect(await controller("start")).toContain("Spec branch: feat/alpha cut from main");
       if (parallel) {
         socket.hooks.native = method => {
@@ -81,6 +82,8 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(repo.git("-C", lane, "branch", "--show-current")).toBe("feat/alpha-pr-a");
       const worker = (...args: string[]) => invoke(lane, "worker", "execute alpha 1", args);
       expect(await worker()).toContain("alpha");
+      expect(await worker("trees", "place", "alpha", "1")).toContain("existing");
+      expect(await worker("join", "alpha")).toContain("already on the board");
       expect(await worker("claim", "take", "alpha", "1")).toContain("claim: took");
       await worker("merge-back", "alpha");
       writeFileSync(join(lane, "src/lib/value.js"), "export const value = 1;\n");
@@ -99,7 +102,11 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(JSON.parse(published("1")).tasks[0].doneBySession.ref.source.runtime).toBe("codex");
       await worker("merge-back", "alpha", "--push");
       expect(repo.git("rev-parse", "origin/feat/alpha")).toBe(head);
-      await worker("claim", "release", "alpha", "1");
+      expect(await worker()).toContain("alpha");
+      expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
+      await worker("claim", "release", "alpha");
+      await worker("session", "end");
+      expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
       socket.state.report = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
       const rotate = (id: string) => {
         socket.previous.set(socket.state.workerId, { ...socket.state });
