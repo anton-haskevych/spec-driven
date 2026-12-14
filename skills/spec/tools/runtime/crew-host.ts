@@ -15,6 +15,7 @@ export interface NativeJob {
 // its native evidence to that async call only, never to process.env or disk.
 export interface CrewHost {
   own: SessionRef;
+  revision: string;
   sessions: LiveSession[];
   agents(): Result<Agent[]>;
   refresh(): Promise<void>;

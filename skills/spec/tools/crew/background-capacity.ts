@@ -48,10 +48,15 @@ export function rosterObservation(index: MachineIndex, sample: string, agents: R
   } };
 }
 
-export function backgroundCapacity(index: MachineIndex, current: WorkerRun, observation: BackgroundObservation) {
+export function backgroundCapacity(index: MachineIndex, current: WorkerRun, observation: BackgroundObservation, automatic = false) {
   const { inventory, coverage, jobs } = observation;
   const records = participants(index, false);
-  if (!records || !validateCapacitySources(index, inventory, coverage, [current.owner.session.source, ...jobs.map(row => row.ref.source)]))
+  // A normal background adapter observes its native roster. Every other host
+  // must have a durable reservation for each launch. Count those slots even
+  // when that host is idle. Never infer completion from a foreign roster.
+  const source = current.owner.session.source;
+  const required = automatic ? { ...index, configured: index.configured.filter(s => sameSource(source, s)) } : index;
+  if (!records || !validateCapacitySources(required, inventory, coverage, [source, ...jobs.map(row => row.ref.source)]))
     return unavailable;
   const { workers, launches } = records;
   const local = workers.get(current.repository);

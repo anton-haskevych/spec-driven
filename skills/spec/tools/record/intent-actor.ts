@@ -1,3 +1,4 @@
+import { crewHost } from "../runtime/crew-host";
 import { isDeepStrictEqual } from "node:util";
 import { hostname } from "node:os";
 import type { SourceRef } from "../runtime/sessions";
@@ -10,7 +11,7 @@ import { validAttempt } from "./replay";
 const ENVELOPE = new Set(["n", "queuedAt", "refused", "session", "actor", "command", "args", "attempt"]);
 const IDENTITY_ALIASES = ["ref", "runtime", "source", "host", "sessionId", "sessionRef", "version", "schemaVersion"];
 
-export function replayProblem(intent: Intent, sources: readonly SourceRef[] = [CLAUDE_CODE_SOURCE]): string | undefined {
+export function replayProblem(intent: Intent, sources: readonly SourceRef[] = [crewHost()?.own.source ?? CLAUDE_CODE_SOURCE]): string | undefined {
   const { session, command, args } = intent;
   if (session !== undefined && (!session || session.trim() !== session)) return "invalid session";
   if (Object.keys(intent).some((key) => !ENVELOPE.has(key))) return "unknown session format";

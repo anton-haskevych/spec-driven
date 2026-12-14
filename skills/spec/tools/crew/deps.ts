@@ -1,3 +1,5 @@
+import { hostname } from "node:os";
+import { machineDirectory } from "./machine-index";
 import { crewHost } from "../runtime/crew-host";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +19,7 @@ import type { Enrollment, MachineIndex } from "./machine-index";
 export interface CrewDeps {
   machine?: {
     host: string;
+    automatic?: boolean;
     enrollment?: Enrollment;
     directory(repository: string): string;
     observe?(index: MachineIndex, sample: string): Promise<Result<BackgroundObservation>>;
@@ -35,6 +38,7 @@ export interface CrewDeps {
 export function systemCrewDeps(): CrewDeps {
   const claudeHome = defaultClaudeHome();
   return {
+    machine: { host: hostname(), directory: machineDirectory, automatic: true },
     runner: systemRunner,
     asyncRunner: systemAsyncRunner,
     claudeHome,

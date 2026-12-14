@@ -4,7 +4,7 @@ import { releaseBackground } from "../crew/background-admission";
 import { crewStart } from "../commands/crew/overseer";
 import { crewLaunch } from "../commands/crew/launch";
 import { runFileStore } from "../crew/deps";
-import { parseRunFile } from "../crew/run-state";
+import { parseRunFile, withLaunched } from "../crew/run-state";
 import { participant } from "../crew/machine-participants";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { withCrewHost, type CrewHost } from "../runtime/crew-host";
@@ -14,6 +14,8 @@ import { fastCrewDeps } from "./crew-fake-deps";
 import { createTree } from "./tree";
 import { mkdirSync } from "node:fs";
 import { enrolled } from "./machine-fixture";
+import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import { machineIndex } from "../crew/machine-index";
 import { join } from "node:path";
 
 test("the same start and launch use the bound native identity, branch starter, place and worker", async () => {
@@ -27,7 +29,7 @@ test("the same start and launch use the bound native identity, branch starter, p
   const calls: string[] = [];
   let archived = false;
   const host: CrewHost = {
-    own: ref, sessions: [], agents: () => ({ ok: true, value: [] }),
+    own: ref, revision: "sha256:" + "a".repeat(64), sessions: [], agents: () => ({ ok: true, value: [] }),
     async refresh() {}, async archive() { return archived; },
     lastTurn: () => undefined,
     async launch({ cwd, title, brief }) {
@@ -37,7 +39,11 @@ test("the same start and launch use the bound native identity, branch starter, p
       return { ok: true, value: { id: "codex-" + id, name: title, thread: id, turn: "one" } };
     },
   };
-  const deps = fastCrewDeps(repo.dir, { env, machine: { host: "mac", directory: common => enrolled(common, [common], [LOCAL_CODEX]).directory } });
+  const directory = join(repo.dir, ".metadata");
+  mkdirSync(directory);
+  const common = join(repo.dir, ".git");
+  enrolled(directory, [common], [CLAUDE_CODE_SOURCE]);
+  const deps = fastCrewDeps(repo.dir, { env, machine: { host: "mac", directory: () => directory, automatic: true } });
   try {
     await withCrewHost(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
@@ -49,6 +55,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       const launched = await crewLaunch(repo.dir, ["execute", "alpha", "1"], deps, async () =>
         ({ ok: true, value: { kind: "found", branch: "feat/alpha-pr-a", path: lane } }));
       expect(launched).toContain("Launched: background codex-" + id);
+      expect(machineIndex(directory)?.configured).toEqual([CLAUDE_CODE_SOURCE, LOCAL_CODEX]);
       expect(calls).toEqual(["alpha", "alpha execute 1"]);
       const file = runFileStore(repo.dir, deps.runner, "alpha");
       expect(file.ok && parseRunFile(file.value.read()!).launched[0]?.id).toBe("codex-" + id);
@@ -65,7 +72,13 @@ test("the same start and launch use the bound native identity, branch starter, p
       archived = true;
       expect(await close()).toBe(true);
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
+      file.value.write(withLaunched(text, []));
     });
     expect(ownSessionId(env)).toBeUndefined();
+    const claude = fastCrewDeps(repo.dir, { env: { CLAUDE_CODE_SESSION_ID: "returned" }, machine: deps.machine,
+      claude: [[["claude", "--version"], { stdout: "2.0" }], [["claude", "--bg"], { stdout: "backgrounded · a12 · beta execute 1" }]] });
+    await crewStart(repo.dir, ["--spec", "beta"], claude, async () => ({ ok: true, lines: [] }));
+    expect(await crewLaunch(repo.dir, ["execute", "beta", "1"], claude, async () =>
+      ({ ok: true, value: { kind: "found", branch: "feat/beta-pr-a", path: lane } }))).toContain("Launched: background a12");
   } finally { tree.cleanup(); }
 });

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { prClaimId } from "../../claims/pr-claim";
+import { gitAt } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
 import { findSpecs } from "../../core/spec-folders";
@@ -66,7 +67,10 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const tree = placed.value.path;
   const inTree = host ? undefined : sessionLaunch(tree, positionals, deps.env);
   if (inTree && !inTree.ok) return cancel(`crew launch: ${inTree.reason}`);
-  if (!await attempt.bind(tree)) return uncertain;
+  const head = host && gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]);
+  if (head && !head.ok) return cancel("crew launch: missing worker commit");
+  const checkout = head && { head: head.value, branch: placed.value.branch, hold: request.hold };
+  if (!await attempt.bind(tree, checkout)) return uncertain;
 
   const target = request.subCommand === "babysit" ? { group: request.target } : { phase: normalizePhaseHint(request.target) };
   const ship: BriefRequest["ship"] = request.hold ? { mode: "hold-for-review", from: "spec" } : shipOf(tree, request.spec, deps);

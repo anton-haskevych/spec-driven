@@ -86,3 +86,6 @@ describe("crew overseer / crew start", () => {
     expect(await crewStart(repo.dir, ["--workers", "zero"], crewDeps({ env }))).toStartWith("usage: crew start");
   });
 });
+
+import { ordinaryChecks } from "./crew-ordinary-git";
+ordinaryChecks(repoWithOrigin);

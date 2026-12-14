@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { ordinaryCrew } from "./runtime/codex/ordinary-crew";
 import { join } from "node:path";
 import { buildRuntimeBoard } from "./board/runtime-board";
 import { parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
@@ -13,6 +14,7 @@ import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
 
 export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDeps) {
+  if (args[0] === "--crew") return ordinaryCrew(args.slice(1), cwd, deps);
   const parsed = parseInvocation(args, deps.assets.root, name => findSpecs(cwd, name).length > 0);
   return runCodexEntry({ cwd, ...parsed }, deps);
 }

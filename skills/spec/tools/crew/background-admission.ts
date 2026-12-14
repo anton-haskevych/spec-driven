@@ -1,3 +1,4 @@
+import { localEnrollment } from "./background-enrollment";
 import { crewHost, crewId } from "../runtime/crew-host";
 import { lstatSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
@@ -6,7 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { parseFrontmatter, stringField } from "../core/frontmatter";
 import { launchTitle } from "../launch/title";
 import type { Agent } from "../sessions/agents";
-import { CLAUDE_CODE_SOURCE, legacyClaudeRef, ownSessionId } from "../sessions/own";
+import { legacyClaudeRef, ownSessionId } from "../sessions/own";
 import { backgroundCapacity, rosterObservation } from "./background-capacity";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { machineDirectory, machineIndex, prepareMachine, unavailable } from "./machine-index";
@@ -49,22 +50,23 @@ export async function admitBackground(store: RunFileStore, deps: CrewDeps, text:
   if (!current || (crewHost() && parseRunFile(text).overseer !== own) || (own && own !== crewId(current.owner.session)) || parseRunFile(text).state !== "running") return unavailable;
   const { repository, owner } = current;
   const directory = deps.machine?.directory(repository) ?? machineDirectory();
-  const index = prepareMachine(directory, repository, deps.runner, deps.machine?.enrollment);
+  const enrollment = deps.machine?.automatic ? localEnrollment(directory, current, deps) : deps.machine?.enrollment;
+  const index = prepareMachine(directory, repository, deps.runner, enrollment);
   if (!index || !index.repositories.includes(repository)) return unavailable;
   const ctx = reservationContext(store, deps, current, text);
   const request: ReservationRequest = {
     target, machine: owner.machine, user: owner.user, source: owner.session.source, cwd: repository,
-    revision: "sha256:" + hash([current.generation, target, text]),
+    revision: crewHost()?.revision ?? "sha256:" + hash([current.generation, target, text]),
   };
   const refresh = workerAuthority(current, async (sample, verify) => {
     const live = machineIndex(directory);
     if (!live || live.epoch !== index.epoch || !verify().ok || store.read() !== text) return unavailable;
-    if (!deps.machine?.observe && (live.configured.length !== 1 || !isDeepStrictEqual(live.configured[0], owner.session.source))) return unavailable;
+    if (!deps.machine?.observe && !deps.machine?.automatic && (live.configured.length !== 1 || !isDeepStrictEqual(live.configured[0], owner.session.source))) return unavailable;
     const observed = deps.machine?.observe
       ? await deps.machine.observe(live, sample) : rosterObservation(live, sample, crewHost()?.agents() ?? deps.agents(), deps.runner, owner.session.source);
     if (!observed.ok) return observed;
     if (observed.value.inventory.sample !== sample || live.revision !== machineIndex(directory)?.revision) return unavailable;
-    const capacity = backgroundCapacity(live, current, observed.value);
+    const capacity = backgroundCapacity(live, current, observed.value, deps.machine?.automatic);
     if (!capacity.ok) return capacity;
     return { ok: true, value: { sample, current, caller: owner, state: "running", caps: parseRunFile(text).caps,
       coverage: "complete", selection: { request, specOwner: null }, ...capacity.value } };
@@ -83,7 +85,8 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker) {
   }
   return {
     cancel: () => replace(undefined),
-    bind: (cwd: string) => replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd } }),
+    bind: (cwd: string, checkout?: ReservationRequest["checkout"]) =>
+      replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } }),
     async receipt(backgroundId: string, native?: { thread: string; turn: string }) {
       if (!native) return replace({ ...saved, backgroundId });
       const session = { id: native.thread, source: saved.reservation.source };
