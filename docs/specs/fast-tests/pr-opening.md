@@ -21,10 +21,10 @@ Apply these checks to each new group. Keep results scoped to its revision. Reope
 
 | Evidence | B | C |
 | --- | --- | --- |
-| Revision, environment, normal workflow and failures | Pending | Pending |
-| Local fast and full, before and after | Pending | Pending |
+| Revision, environment, normal workflow and failures | [`10f9799` · Group B](research/2026-12-14-local-handoff.md#group-b) · 4,966 fast passes | [`8070d42` · Group C](research/2026-12-14-local-handoff.md#group-c) · 5,052 fast passes |
+| Local fast and full, before and after | [133.77 s → 123.66 s](research/2026-12-14-local-handoff.md#local-measurements) · full pending | [123.66 s → 98.83 s](research/2026-12-14-local-handoff.md#local-measurements) · full pending |
 | CI full, elapsed and total runner time | Pending | Pending |
-| Lock changes, coverage map and slowest ten files | Pending | Pending |
+| Lock changes, coverage map and slowest ten files | [2,308 locked · B scanner](research/2026-12-14-local-handoff.md#resume-verification) · [slowest ten](research/2026-12-14-local-handoff.md#slowest-fast-files) | [2,273 locked · final scanner](research/2026-12-14-local-handoff.md#resume-verification) · [slowest ten](research/2026-12-14-local-handoff.md#slowest-fast-files) |
 
 ## Hosted acceptance
 
