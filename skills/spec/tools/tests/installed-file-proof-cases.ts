@@ -2,6 +2,7 @@ import { checkQuestion } from "./pickup-question";
 import { expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { systemRunner } from "../core/run";
 import { claimRef } from "../claims/remote-payload";
 import { RECORD_REF } from "../record/layout";
 import { inspectCandidate } from "../runtime/codex/candidate";
@@ -180,6 +181,7 @@ echo '${JSON.stringify(listing)}'
       expect((await invoke(["reply", ...restart]))?.kind).toBe("writers");
       if (later) {
         await consecutiveFilePhases({ pilot, bin, qa, cwd, remote, invoke, turn, reply,
+          runner: { run: (argv, options) => systemRunner.run(argv, { ...options, env: { ...env, ...options?.env } }) },
           ...((setupPilot === "claude-next" || setupPilot === "sdk-next") && { receiveInClaude }), nextSession,
         }, setupPilot !== "consecutive");
         return;

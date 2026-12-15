@@ -33,6 +33,18 @@ test("no invocation accepts a caller identity, native receipt, approval or catal
   expect(calls).toEqual([]);
 });
 
+test("a fabricated update confirmation cannot reach the installed catalogs", async () => {
+  const { calls, readers } = fixture();
+  const input: ManagedInvocation = { action: "update", spec: "alpha", phase: "1", task: "#1", evidence: "tests/checkout.ts" };
+  Reflect.set(input, "action", "confirm-update");
+  const result = await runManagedInvocation(input, {
+    get claude() { calls.push("claude catalog"); return readers.claude; },
+    get codex() { calls.push("codex catalog"); return readers.codex; },
+  });
+  expect(result).toMatchObject({ ok: false, status: "blocked" });
+  expect(calls).toBeEmpty();
+});
+
 test("reject ambiguous phases and empty notes before reading the host", async () => {
   const { calls, readers } = fixture();
   for (const phase of ["", "next", "1 2", "phase-1", " 1", "2; execute"]) {

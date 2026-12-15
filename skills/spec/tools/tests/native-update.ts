@@ -46,14 +46,18 @@ export async function nativeUpdateChecks(repo: TestRepo, host: Host, joined: boo
   turns.pop();
   const active = { id: "update", status: "inProgress", items: [request] };
   turns.push(active);
-  const step = (action: "update" | "confirm-update", item = task, proof = evidence) =>
-    invoke(action, JSON.stringify({ action, spec: "alpha", phase: "1", task: item, evidence: proof }));
-  expect((await step("update", joined ? "2.1" : "#2")).ok).toBeFalse();
-  expect((await step("confirm-update")).ok).toBeFalse();
-  expect(file(phasePath)).toBe(oldPhase);
-  expect(file(progressPath)).toBe(oldProgress);
-  expect(snapshot()).toBe(before);
-  const done = await step("update");
+  const update = (item = task) =>
+    invoke("update", JSON.stringify({ action: "update", spec: "alpha", phase: "1", task: item, evidence }));
+  // Both entry modes exercise the held receipt. The storage-specific refusals
+  // below run once for each plan, on the direct execute path.
+  const direct = !host.original;
+  if (direct) {
+    expect((await update(joined ? "2.1" : "#2")).ok).toBeFalse();
+    expect(file(phasePath)).toBe(oldPhase);
+    expect(file(progressPath)).toBe(oldProgress);
+    expect(snapshot()).toBe(before);
+  }
+  const done = await update();
   if (!done.ok) throw Error(done.reason);
   expect(done.value).toMatchObject({ kind: "updated", task, plan: joined ? "joined" : "files" });
   expect(remote("rev-parse", ref)).toBe(claim);
@@ -80,11 +84,13 @@ export async function nativeUpdateChecks(repo: TestRepo, host: Host, joined: boo
     repo.commitAll("commit approved progress only");
   }
   const after = snapshot();
-  expect((await step("update")).ok).toBeFalse();
-  expect(snapshot()).toBe(after);
+  if (direct) {
+    expect((await update()).ok).toBeFalse();
+    expect(snapshot()).toBe(after);
+  }
   turns.at(-1)!.status = "completed";
   turns.push(prompt);
-  if (!joined) {
+  if (direct && !joined) {
     const record = readFileSync(entry + ".ticks", "utf8");
     writeFileSync(entry + ".ticks", record.replace(evidence, "2026-12-12 other/file"));
     expect((await invoke("writeNativeHandoffNote", note)).ok).toBeFalse();
@@ -94,6 +100,8 @@ export async function nativeUpdateChecks(repo: TestRepo, host: Host, joined: boo
     expect((await invoke("writeNativeHandoffNote", note)).ok).toBeFalse();
     repo.write(phasePath, exact);
     expect(file(notePath)).toBe(oldNote);
+  }
+  if (!joined) {
     const edited = await invoke("writeNativeHandoffNote", note);
     if (!edited.ok) throw Error(edited.reason);
     repo.commitAll("commit handoff note separately");
@@ -121,6 +129,6 @@ export async function nativeUpdateChecks(repo: TestRepo, host: Host, joined: boo
     expect(remote("show", "main:" + phasePath)).toContain("[x] Do the thing");
     expect(remote("show", "main:" + progressPath)).toContain("[x] Phase 1");
     expect(remote("show", "main:" + notePath)).toBe(note.trim());
-    if (!host.original) await completedHandoffChecks(repo, host, "progress");
+    if (direct) await completedHandoffChecks(repo, host, "progress");
   }
 }

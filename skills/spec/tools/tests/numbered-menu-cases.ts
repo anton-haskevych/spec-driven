@@ -292,46 +292,52 @@ export function numberedMenuCases(create: (prefix: string) => TestRepo, runner: 
           expect(repo.git("ls-remote", "origin")).not.toContain(claimRef(spec, "1"));
           return;
         }
-        if (selected) {
-          selected.response.text = "unverified";
+        // Direct and preview launches each exercise the refusal matrix once.
+        // The unloaded case continues through the receiver's subsequent pause and publication.
+        if (!pause) {
+          if (selected) {
+            selected.response.text = "unverified";
+            expect((await launch(...next)).ok).toBeFalse();
+            selected.response.text = menu;
+          }
+          publication.response.text = "different handoff";
           expect((await launch(...next)).ok).toBeFalse();
-          selected.response.text = menu;
+          publication.response.text = proposal.value.finalAnswer;
+          expect((await launch("next", "1")).ok).toBeFalse();
+          expect((await launch(...next, "--host", "claude")).ok).toBeFalse();
         }
-        publication.response.text = "different handoff";
-        expect((await launch(...next)).ok).toBeFalse();
-        publication.response.text = proposal.value.finalAnswer;
-        expect((await launch("next", "1")).ok).toBeFalse();
-        expect((await launch(...next, "--host", "claude")).ok).toBeFalse();
         const preview = await launch(...next);
         if (!preview.ok || preview.value.kind !== "question") throw Error(JSON.stringify(preview));
         expect(preview.value.finalAnswer).toContain(target);
         expect(preview.value.finalAnswer).toContain("Launch codex");
-        expect((await launch(...next)).ok).toBeFalse();
-        const approve = start("yes", preview.value.finalAnswer);
+        if (!pause) expect((await launch(...next)).ok).toBeFalse();
+        const approve = start(pause ? "Yes, launch" : "yes", preview.value.finalAnswer);
         const confirm = ["reply", ...next];
-        expect((await launch(...confirm)).ok).toBeFalse();
-        approve.input.text = "Yes, launch";
-        const choice = turns.at(-2)!;
-        const original = choice.id;
-        choice.id = "substitute";
-        expect((await launch(...confirm)).ok).toBeFalse();
-        choice.id = original;
-        const changedPlan = repo.clone("changed-plan");
-        const main = changedPlan.git("rev-parse", "HEAD");
-        changedPlan.write("docs/specs/" + spec + "/phases/phase-1.md", "# Phase 1\n\n## Deliverables\n- [ ] different item\n");
-        changedPlan.commitAll("changed tasks with identical title");
-        changedPlan.git("push", "-q", "origin", "main");
-        expect((await launch(...confirm)).ok).toBeFalse();
-        repo.git("--git-dir", repo.origin, "update-ref", "refs/heads/main", main, changedPlan.git("rev-parse", "HEAD"));
-        fresh.cwd = target;
-        loaded.push(fresh.id);
-        expect((await launch(...confirm)).ok).toBeFalse();
-        loaded.pop();
-        fresh.cwd = cwd;
         const dirty = join(target, "keep");
-        writeFileSync(dirty, "work");
-        expect((await launch(...confirm)).ok).toBeFalse();
-        rmSync(dirty);
+        if (!pause) {
+          expect((await launch(...confirm)).ok).toBeFalse();
+          approve.input.text = "Yes, launch";
+          const choice = turns.at(-2)!;
+          const original = choice.id;
+          choice.id = "substitute";
+          expect((await launch(...confirm)).ok).toBeFalse();
+          choice.id = original;
+          const changedPlan = repo.clone("changed-plan");
+          const main = changedPlan.git("rev-parse", "HEAD");
+          changedPlan.write("docs/specs/" + spec + "/phases/phase-1.md", "# Phase 1\n\n## Deliverables\n- [ ] different item\n");
+          changedPlan.commitAll("changed tasks with identical title");
+          changedPlan.git("push", "-q", "origin", "main");
+          expect((await launch(...confirm)).ok).toBeFalse();
+          repo.git("--git-dir", repo.origin, "update-ref", "refs/heads/main", main, changedPlan.git("rev-parse", "HEAD"));
+          fresh.cwd = target;
+          loaded.push(fresh.id);
+          expect((await launch(...confirm)).ok).toBeFalse();
+          loaded.pop();
+          fresh.cwd = cwd;
+          writeFileSync(dirty, "work");
+          expect((await launch(...confirm)).ok).toBeFalse();
+          rmSync(dirty);
+        }
         expect(starts).toBeEmpty();
         expect(pendingInteractiveLaunches(join(cwd, ".git/spec-board"))).toEqual({ ok: true, value: [] });
         const sent = launch(...confirm);

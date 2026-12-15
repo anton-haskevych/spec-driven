@@ -6,16 +6,13 @@ import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { loadSpecStateFromFiles } from "../core/spec-state";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
-import { preparePublication, sendPublication } from "../publish/managed-handoff";
 import { prepareSync } from "../publish/managed-sync";
 import type { TestRepo } from "./git-repo";
-import { laterPhasePilot } from "./installed-later-phase";
+import { laterPhasePilot, publishPredecessor } from "./installed-later-phase";
 import { claimDocument } from "./runtime-claim-factories";
 
 const folder = "docs/specs/alpha/";
-const prior = folder + "in-flight/phase-1.md";
 const missing = folder + "in-flight/phase-2.md";
-const phase = folder + "phases/phase-1.md";
 const progress = folder + "progress.md";
 const note = "Phase one published.\n";
 
@@ -42,18 +39,7 @@ export function checkPublishedStart(repo: TestRepo, runner: Runner, change: "nor
     pilot.commitAll("change the next phase");
     pilot.git("revert", "--no-edit", "HEAD");
   }
-  pilot.write(phase, pilot.git("show", "HEAD:" + phase).replace("[ ] Verify the work", "[x] Verify the work — src/one.ts") + "\n");
-  pilot.write(progress, pilot.git("show", "HEAD:" + progress).replace("[ ] Phase 1", "[x] Phase 1") + "\n");
-  pilot.commitAll("complete predecessor");
-  pilot.write(prior, note);
-  if (change === "ambiguous") pilot.write("src/unapproved.ts", "mixed work\n");
-  pilot.commitAll("handoff");
-  const start = pilot.git("rev-parse", "HEAD");
-  const publish = preparePublication(git, { defaultBranch: "main", spec: "alpha", specDir: folder,
-    board: true, docs: "main", handoffFiles: [phase, progress, prior] });
-  if (!publish.ok || !publish.value.publish) throw Error("missing publication");
-  const main = publish.value.publish;
-  expect(sendPublication(git, { branch, defaultBranch: "main" }, start, publish.value).ok).toBeTrue();
+  const { start, main } = publishPredecessor(pilot, git, note, change === "ambiguous");
   const target = { spec: "alpha", phase: "2", docs: "main", branch, defaultBranch: "main", head: start, fresh: true } as const;
   const state = loadSpecStateFromFiles({ name: "alpha", dir: join(cwd, folder).replace(/\/$/, "") });
   const check = (head = start, tip = main) => publishedStart(git, cwd, { ...target, head }, own, tip, state, state);

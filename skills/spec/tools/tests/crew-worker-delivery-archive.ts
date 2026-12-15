@@ -20,7 +20,7 @@ import { publishWorker } from "./crew-worker-publication";
 import type { WorkingCopy } from "./git-repo";
 import { runtimeSession } from "./runtime-claim-factories";
 
-type Outcome = "acknowledged" | "changed turn" | "ambiguous" | "continued";
+type Outcome = "acknowledged" | "changed turn";
 
 export async function checkDeliveryArchive(f: ReturnType<typeof workerPassFixture>, registry: ReturnType<typeof registryFixture>,
   registered: WorkerRun, worker: WorkingCopy, outcome: Outcome) {
@@ -68,8 +68,6 @@ export async function checkDeliveryArchive(f: ReturnType<typeof workerPassFixtur
       || !origin.current() || !proof.current()) return pending;
     calls.push(call);
     intent = saved();
-    if (outcome === "continued") native.state.later = true;
-    if (outcome === "ambiguous") return { ok: true, value: { ...call, id: "other", outcome: "acknowledged" } };
     return { ok: true, value: { ...call, outcome: "acknowledged" } };
   };
   const checks = cleanupChecks(base, { handoff: proof.handoff, archive }, handle, start, git);
@@ -94,9 +92,8 @@ export async function checkDeliveryArchive(f: ReturnType<typeof workerPassFixtur
     expect(result).toMatchObject({ kind: "closed", capacity: "release", verdict: { report: published.report } });
     expect(readIfPresent(file)).toBeUndefined();
   } else {
-    const state = outcome === "continued" ? "superseded" : outcome === "ambiguous" ? "control-outcome-unknown" : "owned";
-    expect(result).toMatchObject({ capacity: "hold", worker: { state, handle } });
-    expect(saved()).toMatchObject([{ state, handle }]);
+    expect(result).toMatchObject({ capacity: "hold", worker: owned });
+    expect(saved()).toEqual([owned]);
   }
   expect(calls).toHaveLength(outcome === "changed turn" ? 0 : 1);
   if (calls[0]) expect(intent).toEqual([{ state: "archive-pending", handle, pending: { action: "archive", id: calls[0].id } }]);

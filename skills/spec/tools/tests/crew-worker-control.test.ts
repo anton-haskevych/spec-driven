@@ -146,6 +146,8 @@ test("unexpected control receipts cannot close or automatically retry", async ()
     capacity: "hold", worker: { state: "control-outcome-unknown" },
   });
   const pending = await saved();
+  expect(pending).toEqual({ state: "control-outcome-unknown", handle: owned.handle,
+    pending: { action: "archive", id: calls[0]!.id } });
   const observe = port.observe;
   port.observe = async (...args) => ok({ ...unwrap(await observe(...args)),
     control: { ...calls[0]!, outcome: "acknowledged" } });
@@ -154,7 +156,7 @@ test("unexpected control receipts cannot close or automatically retry", async ()
 });
 
 test("a continuation during archive invalidates even the exact reply", async () => {
-  const { port, state } = fixture(owned);
+  const { port, state, calls } = fixture(owned);
   const control = port.control;
   port.control = async (...args) => {
     state.resumed = true;
@@ -163,7 +165,8 @@ test("a continuation during archive invalidates even the exact reply", async () 
   expect(unwrap(await controlReservedWorker(ctx, owned, port, "archive"))).toMatchObject({
     capacity: "hold", worker: { state: "superseded" },
   });
-  expect(await saved()).toMatchObject({ state: "superseded" });
+  expect(await saved()).toMatchObject({ state: "superseded", handle: owned.handle });
+  expect(calls).toEqual([{ action: "archive", id: expect.any(String), handle: owned.handle }]);
 });
 
 test("the saved launch, run generation, source and owned turn must match before any native read", async () => {

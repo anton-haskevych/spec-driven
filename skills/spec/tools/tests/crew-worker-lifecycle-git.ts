@@ -264,7 +264,9 @@ export function crewWorkerLifecycleChecks(create: (prefix: string) => TestRepo, 
       expect(worker.git("status", "--porcelain")).toBe("");
     }, 120_000);
 
-    test.each(["acknowledged", "changed turn", "ambiguous", "continued"] as const)(
+    // Real publication and a stale receiver before the send. Wrong acknowledgements
+    // and post-send continuations exercise the same caller in crew-worker-control.test.ts.
+    test.each(["acknowledged", "changed turn"] as const)(
       "marked receipt-only archive with %s evidence", async outcome => {
         const generation = markDelivery();
         const { f, registry, registered } = await registeredPass(generation);
