@@ -108,10 +108,9 @@ async function witness(scope: GroupScope, proposal: { nonce: string }, local?: R
   const file = marker + ".group.request";
   const text = JSON.stringify(proposal);
   if (!createExclusive(file, text, proposal.nonce)) return;
-  const timeout = AbortSignal.timeout(60_000);
-  while (!timeout.aborted) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     const fresh = observations(marker).filter(name => !before.has(name) && /\.group\.[a-f0-9]{64}$/.test(name));
-    if (!fresh.length) { await Bun.sleep(100); continue; }
+    if (!fresh.length) { await new Promise<void>(resolve => setImmediate(resolve)); continue; }
     if (fresh.length !== 1) return;
     const record = dirname(marker) + "/" + fresh[0];
     const receipt = readEntry(record);

@@ -1,4 +1,5 @@
-import { lstatSync, realpathSync } from "node:fs";
+import type { ManagedWorldSample } from "../../crew/managed-world";
+import { realpathSync } from "node:fs";
 import { gitAt, gitCommonDir } from "../../../../core/git";
 import type { Result } from "../../../../core/result";
 import type { Runner } from "../../../../core/run";
@@ -143,7 +144,7 @@ function localReservations(current: WorkerRun, trees: string[], multiple = false
 }
 
 export function observedCapacity(current: WorkerRun, observation: CapacityObservation,
-  context: { trees: string[]; required: SourceRef[]; sample: string; status?: boolean; exclusive?: import("../../crew/managed-world").ManagedWorldSample["exclusive"] }, runner: Runner): Result<Capacity> {
+  context: { trees: string[]; required: SourceRef[]; sample: string; status?: boolean; exclusive?: ManagedWorldSample["exclusive"] }, runner: Runner): Result<Capacity> {
   const { live, repositories } = observation;
   const { trees, required, sample } = context;
   const { sessions, coverage } = live.snapshot;

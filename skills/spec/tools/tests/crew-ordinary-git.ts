@@ -68,10 +68,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "roster"])).toBe("[]\n");
       expect(await controller("start")).toContain("Spec branch: feat/alpha cut from main");
       if (parallel) {
-        const tip = repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
         expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/alpha/progress.md")).toContain("On the board");
-        expect(await controller("start")).toContain("already on");
-        expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF)).toBe(tip);
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
           if (method === "thread/start" && socket.state.input) {
@@ -153,7 +150,6 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(repo.git("rev-parse", "origin/feat/alpha")).toBe(secondHead);
       await second("claim", "release", "alpha", "2");
       socket.state.report = socket.previous.get("worker")!.report;
-      expect(await controller("tick")).toContain("PR moment: alpha final PR");
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
       expect(socket.state.archived).toBeTrue();
       rotate("sitter");

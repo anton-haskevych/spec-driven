@@ -1,12 +1,12 @@
 import type { Result } from "../../../../core/result";
-import { systemAsyncRunner, type Runner } from "../../../../core/run";
+import { type Runner } from "../../../../core/run";
 import { LOCAL_CODEX } from "../../../../hooks/codex-scope";
 import { SPEC_NAME } from "../../../../launch/title";
 import { withWorkspaceLease } from "../../../../workspaces/coordination";
 import { openDelivery, readDelivery, type Delivery } from "./crew-delivery";
 import { archiveCrewDelivery, observeCrewDelivery } from "./crew-delivery-archive";
 import { recoverCrewDelivery } from "./crew-delivery-recovery";
-import { runCrewEntry, type CrewEntryPorts, type CrewRequest } from "./crew-entry";
+import type { CrewEntryPorts, CrewRequest } from "./crew-entry-control";
 import { controlCrew, type Controller } from "./crew-entry-control";
 import { installedWorkerHost, type InstalledWorkerSource } from "./crew-worker-host";
 import { crewWorkerReader, pending, type CrewWorkerAuthority, type WorkerWorld } from "./crew-worker-read";
@@ -23,7 +23,7 @@ interface Host extends DecisionReader {
   runner: Runner;
   controller: Controller;
   world: WorkerWorld;
-  ask: typeof runCrewEntry;
+  ask(request: CrewRequest, ports: CrewEntryPorts): ReturnType<typeof controlCrew>;
   start: CrewEntryPorts["codex"]["request"];
   observe: WorkerTrialConnection["observe"];
   deliveryRead?: DeliveryRead;
@@ -105,8 +105,7 @@ async function installedPass<T>(input: CrewRequest,
     try {
       const pass = await crewWorkerPass(request, authority, {
         ...opened.value, controller, runner, reconnect: connect, deliveryAction,
-        ask: (request, ports) => !delivery && read ? controlCrew(request, ports, controller, runner) : runCrewEntry(request, ports,
-          delivery && { codex: delivery.catalog, claude: systemAsyncRunner }),
+        ask: (request, ports) => controlCrew(request, ports, controller, runner),
       });
       return await finish(pass);
     } finally { opened.value.close(); }
@@ -205,7 +204,7 @@ export async function proveCrewWorker({ request, authority, controller, runner, 
     try {
       let processReceipt: WorkerTrialConnection["processReceipt"];
       const result = await crewWorkerPass(request, authority, {
-        runner, world: connection.world, observe: connection.observe, ask: runCrewEntry,
+        runner, world: connection.world, observe: connection.observe, ask: (input, ports) => controlCrew(input, ports, controller, runner),
         controller: { ...controller, current: async () => proof.current() && await controller.current() && proof.current() },
         start(call, signal, accepted, current) {
           if (!proof.current() || (call.method === "turn/start" && !proof.arm(call.threadId))) return Promise.resolve(pending);
@@ -229,7 +228,6 @@ export async function proveCrewWorker({ request, authority, controller, runner, 
         const observed = await result.follow("observe");
         if (!observed.ok || !proof.complete()) return pending;
         if (observed.value.kind !== "wait") return observed;
-        await Bun.sleep(250);
       }
       return pending;
     } finally { connection.close(); }

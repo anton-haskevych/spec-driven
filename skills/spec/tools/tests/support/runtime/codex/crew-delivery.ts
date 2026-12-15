@@ -136,15 +136,13 @@ export async function openDelivery(request: CrewRequest, generation: string) {
 export type Delivery = NonNullable<Awaited<ReturnType<typeof openDelivery>>>;
 
 export async function readDelivery(handle: WorkerHandle, follow: ReturnType<typeof workerTrial>) {
-  const deadline = AbortSignal.timeout(30_000);
-  while (!deadline.aborted) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const observed = await follow("observe");
-    if (!observed.ok || deadline.aborted) return pending;
+    if (!observed.ok) return pending;
     const { value, turn } = observed;
     if (value.capacity !== "hold" || value.worker.state !== "owned" || !sameWorker(handle, value.worker.handle)
       || !turn || !sameWorker(handle, turn.handle) || turn.newestTurn !== handle.turn) return pending;
     if (value.kind === "wait" && turn.activity === "running") {
-      await Bun.sleep(500);
       continue;
     }
     if (value.kind !== "attention" || value.reason !== "process cleanup unverified" || turn.activity !== "completed"

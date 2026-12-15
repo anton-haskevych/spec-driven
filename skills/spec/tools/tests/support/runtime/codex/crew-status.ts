@@ -16,7 +16,7 @@ import { readSessionDoc, sameActor, sessionDocPath } from "../../../../sessions/
 import type { SessionSnapshot } from "../../../../runtime/sessions";
 import { sameSession, sameSource } from "../../../../runtime/identity";
 import { captureRestartCodex } from "../../../../runtime/codex/active-capture";
-import { inspectCandidate } from "../../../../runtime/codex/candidate";
+import type { CandidateAssets } from "../../../../runtime/codex/candidate";
 import type { Controller, CrewEntryPorts } from "./crew-entry-control";
 import { observedCapacity } from "./crew-registry-capacity";
 import type { CapacityReader } from "./crew-registry-read";
@@ -30,7 +30,7 @@ export interface CrewStatusPorts extends Pick<CrewEntryPorts, "read" | "observer
 const stale = { ok: false, reason: "Verify the current controller, board and reservations. Keep all slots held." } as const;
 
 export async function runCrewStatus(argv: readonly string[], context: ManagedTickContext, ports: CrewStatusPorts,
-  catalog?: CodexInstallationReader): Promise<Result<string>> {
+  assets: CandidateAssets, catalog?: CodexInstallationReader): Promise<Result<string>> {
   try {
     const expected = structuredClone(context.expected);
     const { spec, owner, repository } = expected;
@@ -48,9 +48,8 @@ export async function runCrewStatus(argv: readonly string[], context: ManagedTic
       return common.ok && realpathSync.native(common.value) === repository && top.ok && top.value === cwd
         && name.ok && name.value === owner.user && realpathSync.native(process.cwd()) === cwd;
     };
-    const assets = inspectCandidate(realpathSync.native(join(import.meta.dir, "../../../../../../..")));
-    if (!assets.ok || !project()) return stale;
-    const { root, revision } = assets.value;
+    if (!project()) return stale;
+    const { root, revision } = assets;
     const captured = await captureRestartCodex({ cwd, expectedOwn: owner.session, revision }, "question", catalog);
     if (!captured.ok || !captured.value.peerBinding) return stale;
     const { executionPath, matchesRequest, refresh } = captured.value;
@@ -58,7 +57,7 @@ export async function runCrewStatus(argv: readonly string[], context: ManagedTic
     const canonical = executionPath === skill;
     if ((!canonical && executionPath !== join(root, "skills/spec-status/SKILL.md"))
       || !matchesRequest(canonical ? "status " + spec : spec)) return stale;
-    const installation = { ...assets.value, skill, source: LOCAL_CODEX };
+    const installation = { ...assets, skill, source: LOCAL_CODEX };
     const result = await registeredCrewStatus({ ...context, expected }, ports, index, installation);
     if (!result.ok || !(await refresh()).ok || !project()) return stale;
     return { ok: true, value: crewStatusReport(spec, result.value) };

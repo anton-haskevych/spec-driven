@@ -69,6 +69,11 @@ describe("crew tick --spec", () => {
     const { fake } = tickPorts(world, [agent("1", "done"), agent("2", state)], { "1": ok, "2": ok });
     const text = await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake);
     expect(text.split("PR moment: alpha final PR").length - 1).toBe(state === "done" ? 1 : 0);
+    if (state === "done") {
+      const resumed = await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake);
+      expect(resumed).toContain("PR moment: alpha final PR");
+      expect(resumed).not.toContain("Finished:");
+    }
   });
 
   test("a spec with an open phase keeps running", async () => {

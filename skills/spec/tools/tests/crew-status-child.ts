@@ -153,7 +153,7 @@ async function readStatus(trial: StatusTrial) {
       current: async () => true,
     },
     choices: repo.choices, read: recordingReader(trial, repo), observers: records.map(r => r.guarded),
-  });
+  }, repo.installation);
   const observed = records.flatMap(({ calls, handle }) => calls.map(call =>
     isDeepStrictEqual(call, handle) ? handle.reservation.slot : "wrong handle"));
   console.error(JSON.stringify({ samples: samples.length, distinct: new Set(samples).size, observed, attempts }));

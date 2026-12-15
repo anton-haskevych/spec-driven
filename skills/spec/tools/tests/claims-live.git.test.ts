@@ -152,7 +152,7 @@ describe("heldByOthers", () => {
     expect(result.value).toContain("1 — Published");
     expect(result.value).not.toContain("Unsent");
     expect(await observe(["status", "alpha", "--local"])).toMatchObject({ ok: true, value: expect.stringContaining("Unsent") });
-    expect((await observe(["status", "alpha", "--local"], () => { state.common = join(author.dir, ".git"); })).ok).toBeFalse();
+    expect((await observe(request.command, () => { state.common = join(author.dir, ".git"); })).ok).toBeFalse();
     state.common = "";
     state.threads.push("other");
     expect((await observe(request.command, () => { state.env.CODEX_THREAD_ID = "other"; })).ok).toBeFalse();
