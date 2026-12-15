@@ -1,13 +1,9 @@
 import { readFileSync, realpathSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { testFilesUnder } from "./scan";
+import { importLoader, testFilesUnder } from "./scan";
 
 const code = /\.[cm]?[jt]sx?$/;
 const frozen = "/tests/fixtures/runtime-2.51.0/";
-const loaders = {
-  ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }),
-  js: new Bun.Transpiler({ loader: "js" }), jsx: new Bun.Transpiler({ loader: "jsx" }),
-};
 
 export interface Source {
   text: string;
@@ -35,13 +31,11 @@ export function indexSources(directory: string) {
     if (!code.test(path) || path.includes(frozen) || path.includes("/node_modules/")) continue;
     if (/\/(tests|fixtures)\//.test(path)) targets.add(path);
     const text = readFileSync(join(root, path), "utf8").replace(/^#!.*/, "");
-    const loader = path.endsWith(".tsx") ? loaders.tsx : path.endsWith(".jsx") ? loaders.jsx
-      : path.endsWith("js") ? loaders.js : loaders.ts;
     const source: Source = { text, imports: new Map(), invalid: false };
     files.set(path, source);
     let imports;
     try {
-      imports = loader.scanImports(text);
+      imports = importLoader(path).scanImports(text);
     } catch {
       source.invalid = true;
       continue;

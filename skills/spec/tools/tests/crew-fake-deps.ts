@@ -27,9 +27,9 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): C
 
 // No git at all: the checkout at `root` answers from gitStub, its common dir `<root>/.git`; `claude …` answers
 // from `claude` by argv prefix, and fails when nothing matches.
-export function fastCrewDeps(root: string, overrides: CrewDepsOverrides & { claude?: CannedRuns } = {}): CrewDeps & { runner: Runner & { calls: string[][] } } {
-  const { claude = [], ...rest } = overrides;
-  const git = gitStub({ commonDir: join(root, ".git"), toplevel: root });
+export function fastCrewDeps(root: string, overrides: CrewDepsOverrides & { claude?: CannedRuns; gitAnswers?: CannedRuns } = {}): CrewDeps & { runner: Runner & { calls: string[][] } } {
+  const { claude = [], gitAnswers, ...rest } = overrides;
+  const git = gitStub({ commonDir: join(root, ".git"), toplevel: root, answers: gitAnswers });
   const claudeRuns = stubRunner(claude);
   const calls: string[][] = [];
   const runner: Runner & { calls: string[][] } = {

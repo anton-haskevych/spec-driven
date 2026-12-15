@@ -6,6 +6,7 @@ import { LOCAL_CODEX } from "../../hooks/codex-scope";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sameSession, sameSource, sessionKey } from "../identity";
 import type { RuntimeId, SessionRef, SessionSnapshot, SourceRef } from "../sessions";
+import type { WriterContext } from "../writer-contract";
 import { writerParticipation, writerRequirements, type WriterParticipationInput } from "../writer-participation";
 import { ALIASES } from "./invocation";
 import { installedPair, type OwnershipEntryRequest } from "./ownership-entry";
@@ -49,7 +50,8 @@ export interface ProjectWriterPort extends Required<Pick<WriterPairPort, "sessio
 }
 
 type RoundPort = WriterPairPort | Omit<ProjectWriterPort, "sessions">;
-type Discovery = (WriterPairPort | ProjectWriterPort) & { completed?: Completed };
+type Checks = { completed?: Completed; inspectCandidate?: WriterContext["inspectCandidate"] };
+type Discovery = (WriterPairPort | ProjectWriterPort) & Checks;
 interface Observation {
   cwd: string;
   own: SessionRef;
@@ -207,7 +209,7 @@ async function discover(cwd: string, runtime: RuntimeId, port: Discovery, signal
   const current = await check(latest.value);
   if (!current || !isDeepStrictEqual(first, current)) return CHANGED;
   const pair = { cwd, runtime, own, claudeRoot: current.claude.plugin.root, codexRoot: current.codex.plugin.root, revision: current.revision };
-  const checked = installedPair(pair);
+  const checked = installedPair(pair, port.inspectCandidate);
   if (!checked.ok || checked.value.some(({ candidate }) => candidate.version !== current.claude.plugin.version)) return CHANGED;
   return { ok: true, value: pair };
 }
@@ -220,7 +222,7 @@ export function discoverProjectWriterPair(cwd: string, runtime: RuntimeId, port:
   }, cancel);
 }
 
-export function discoverWriterPair(cwd: string, runtime: RuntimeId, port: WriterPairPort & { completed?: Completed }, cancel?: AbortSignal) {
+export function discoverWriterPair(cwd: string, runtime: RuntimeId, port: WriterPairPort & Checks, cancel?: AbortSignal) {
   const host: WriterPairPort["readHost"] & Partial<Pick<ProjectWriterPort, "prepareHost">> = port.readHost;
   if (typeof host !== "function") return Promise.resolve(UNKNOWN);
   if ("prepareHost" in host) {

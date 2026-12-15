@@ -14,6 +14,7 @@ import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { withWorkspaceLease } from "../../workspaces/coordination";
 import { sameSession } from "../identity";
 import type { SessionSnapshot } from "../sessions";
+import type { WriterContext } from "../writer-contract";
 import { mirrorsMatch, readOwnedClaims, relocateMissingRoot, type Relocation, type RelocationProject } from "../writer-relocation";
 import { installedPair } from "./ownership-entry";
 import { discoverWriterPair, type WriterPairPort } from "./writer-pair";
@@ -22,7 +23,8 @@ const HOLD = { ok: false, reason: "cannot verify a single writer relocation; pre
 const GENERATION = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const sources = [CLAUDE_CODE_SOURCE, LOCAL_CODEX];
 
-export type RelocationPort = Required<Pick<WriterPairPort, "sessions" | "readHost">> & Pick<WriterPairPort, "readProject">;
+export type RelocationPort = Required<Pick<WriterPairPort, "sessions" | "readHost">> & Pick<WriterPairPort, "readProject">
+  & Partial<Pick<WriterContext, "inspectCandidate">>;
 
 async function observe(project: RelocationProject, port: RelocationPort) {
   const { request: { cwd, own }, verifyLease } = project;
@@ -37,6 +39,7 @@ async function observe(project: RelocationProject, port: RelocationPort) {
   const readProject = port.readProject?.bind(port);
   const pair = await discoverWriterPair(cwd, own.source.runtime, {
     readHost: port.readHost,
+    inspectCandidate: port.inspectCandidate,
     readProject: readProject && (async (dir, ref, snapshot, signal) => {
       if (!current(snapshot)) return HOLD;
       const result = await readProject(dir, ref, snapshot, signal);
@@ -65,7 +68,7 @@ async function verifiedMove(project: RelocationProject, port: RelocationPort, te
   if (!first) return;
   const latest = await observe(project, port);
   if (!latest || !isDeepStrictEqual(first, latest)) return;
-  const packages = installedPair(latest.pair);
+  const packages = installedPair(latest.pair, port.inspectCandidate);
   if (!packages.ok) return;
   return relocateMissingRoot(text, project.request.generation, packages.value, project.originKey);
 }

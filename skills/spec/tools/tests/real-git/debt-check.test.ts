@@ -40,6 +40,26 @@ test("the event tree caps the first lock and subsequent locks, even when a chang
   expect(() => checkTarget(branch.root, base.root)).toThrow();
 });
 
+test("only the first lock can replace one recovery matrix with its single-case CLI check", () => {
+  const base = fixture(), branch = fixture();
+  const file = "skills/spec/tools/tests/codex-recovery-assets.test.ts";
+  const helper = 'function cli(...args) { return Bun.spawnSync(args) }';
+  const loop = 'for (const args of [["--assets"], ["--recover-writers", "rebind"], ["--recover-writers", "rollback", "--reply"]]) cli(...args);';
+  const matrix = `test.each([recovery, "skills/spec/tools/runtime/writer-drained.ts"])("startup names the missing recovery asset %s", file => { ${loop} });`;
+  const single = `test("startup names the missing recovery asset", () => { ${loop} });`;
+  base.write(file, helper + matrix);
+  function errors(source: string) {
+    branch.write(file, helper + source);
+    lock(branch);
+    return checkTarget(branch.root, base.root).errors;
+  }
+  expect(errors(single)).toEqual([]);
+  for (const change of [matrix + single, single + single, single.replace("rebind", "other")])
+    expect(errors(change)).not.toHaveLength(0);
+  lock(base);
+  expect(errors(single)).not.toHaveLength(0);
+});
+
 test("an unchanged caller is checked when its helper changes, even after a rejected run", () => {
   const tree = fixture();
   lock(tree);

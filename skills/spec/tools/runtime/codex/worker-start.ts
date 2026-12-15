@@ -30,6 +30,7 @@ export interface WorkerStartPorts extends WorkerStartRpc {
   read: (...args: [...Parameters<ReadAuthority<StartEvidence>>, receiver?: SessionRef]) => ReturnType<ReadAuthority<StartEvidence>>;
   delegation?: DelegationSupport;
   prepareDispatch?(intent: DispatchIntent, current: () => boolean): void;
+  admissionDeadline?: typeof AbortSignal.timeout;
   cancel?: AbortSignal;
 }
 
@@ -229,7 +230,8 @@ export async function startCodexWorker(
   const source = { runtime: "codex", key: reservation.source.key } as const;
   if (!sameSource(source, ports.source)) return CHANGED;
   const ctx = { ...context, expected: structuredClone(context.expected) };
-  const window = launchWindow(ports, source, reservation.cwd, !!ctx.expected.capacityScope && reservation.target.kind === "execute");
+  const scoped = !!ctx.expected.capacityScope && reservation.target.kind === "execute";
+  const window = launchWindow(ports, source, reservation.cwd, scoped, ports.admissionDeadline);
   const { native, expired, held } = window;
   try {
     const read: WorkerStartPorts["read"] = async (...args) => {

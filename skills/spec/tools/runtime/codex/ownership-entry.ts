@@ -25,7 +25,7 @@ export interface OwnershipEntryRequest {
   operation: Operation;
 }
 
-export function installedPair(request: Omit<OwnershipEntryRequest, "operation">): Result<WriterInstallation[]> {
+export function installedPair(request: Omit<OwnershipEntryRequest, "operation">, inspect = inspectCandidate): Result<WriterInstallation[]> {
   const { runtime, claudeRoot, codexRoot, revision } = request;
   const executing = realpathSync(join(import.meta.dir, "../../../../.."));
   if (claudeRoot === codexRoot || (runtime === "claude" ? claudeRoot : codexRoot) !== executing) {
@@ -33,7 +33,7 @@ export function installedPair(request: Omit<OwnershipEntryRequest, "operation">)
   }
   const installations: WriterInstallation[] = [];
   for (const [source, root] of [[CLAUDE_CODE_SOURCE, claudeRoot], [LOCAL_CODEX, codexRoot]] as const) {
-    const candidate = inspectCandidate(root);
+    const candidate = inspect(root);
     if (!candidate.ok) return candidate;
     if (candidate.value.root !== root || candidate.value.revision !== revision) {
       return { ok: false, reason: "installed path or candidate revision changed" };

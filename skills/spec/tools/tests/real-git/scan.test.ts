@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { createTree, type Tree } from "../tree";
 import { importScanner, testFilesUnder, TEST_SUFFIX } from "./scan";
@@ -13,13 +14,18 @@ function project(files: Record<string, string>): string {
 }
 
 describe("importScanner", () => {
-  test("follows imports through helpers to the end of the chain", () => {
+  test("follows helpers to a linked target without leaking it into another boundary", () => {
     const root = project({
       "a.test.ts": 'import { joined } from "./joined";\n',
       "joined.ts": 'import { repo } from "./repo";\nexport const joined = repo;\n',
       "repo.ts": "export const repo = 1;\n",
+      "other.ts": "export const other = 2;\n",
     });
-    expect(importScanner(root).reaches(join(root, "a.test.ts"), [join(root, "repo.ts")])).toBe(true);
+    const alias = join(root, "linked.ts");
+    symlinkSync(join(root, "repo.ts"), alias);
+    const scanner = importScanner(root);
+    expect(scanner.reaches(join(root, "a.test.ts"), [alias])).toBe(true);
+    expect(scanner.reaches(join(root, "a.test.ts"), [join(root, "other.ts")])).toBe(false);
   });
 
   test("a type-only import doesn't count", () => {

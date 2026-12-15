@@ -95,7 +95,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "commit-onto.git.test.ts": "one repo per file in phase 9",
   "context-stored-runtime.git.test.ts": "moves to fakes in phase 8",
   "crew-check.git.test.ts": "moves to fakes in phase 8",
-  "crew-launch.git.test.ts": "moves to fakes in phase 8",
   "crew-overseer-command.git.test.ts": "moves to fakes in phase 8",
   "crew-tick.git.test.ts": "moves to fakes in phase 8",
   "deployed-land.git.test.ts": "moves to fakes in phase 7",

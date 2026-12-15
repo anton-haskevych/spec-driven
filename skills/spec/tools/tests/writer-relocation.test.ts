@@ -6,15 +6,13 @@ import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
 import type { Result } from "../core/result";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { RECORD_REF } from "../record/layout";
-import { inspectCandidate } from "../runtime/codex/candidate";
 import { relocateWriter } from "../runtime/codex/writer-relocation";
 import type { RelocationPort } from "../runtime/codex/writer-relocation";
 import type { WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import type { SessionSnapshot } from "../runtime/sessions";
-import { activateWriter, rollbackWriter, verifyWriter } from "../runtime/writer-contract";
+import { activateWriter, rollbackWriter, verifyWriter, type WriterContext } from "../runtime/writer-contract";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { withWorkspaceLease } from "../workspaces/coordination";
-import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { claimDocument, runtimeSession } from "./runtime-claim-factories";
 import { gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
@@ -25,7 +23,19 @@ function unwrap<T>(result: Result<T>): T {
 }
 
 const own = { source: LOCAL_CODEX, id: "active-owner" };
-const executing = unwrap(inspectCandidate(join(import.meta.dir, "../../../..")));
+const workflow = "skills/spec/execute.md";
+const inspectWorkflow: WriterContext["inspectCandidate"] = (path) => {
+  try {
+    const root = realpathSync(path);
+    const file = join(root, workflow);
+    if (realpathSync(file) !== file) return { ok: false, reason: "linked workflow" };
+    const revision = "sha256:" + Bun.SHA256.hash(readFileSync(file), "hex");
+    return { ok: true, value: { root, version: "fixture", revision } };
+  } catch {
+    return { ok: false, reason: "missing workflow" };
+  }
+};
+const executing = unwrap(inspectWorkflow(join(import.meta.dir, "../../../..")));
 const { version, revision } = executing;
 const holder = { host: hostname(), user: "spec-tests" };
 let tree: Tree;
@@ -57,6 +67,7 @@ function evidence(cwd: string, root: string, native: { own: typeof own; initial:
   const host: WriterSourceEvidence = { source: CLAUDE_CODE_SOURCE, cwd, state: "complete", installations: [plugin], sessions: [] };
   const loaded = { kind: "codex-skill" as const, path: join(executing.root, "skills/spec/SKILL.md"), revisionAtLoad: revision };
   const port: RelocationPort = {
+    inspectCandidate: inspectWorkflow,
     async sessions() { return { ok: true, value: native }; },
     async readHost(_, source) {
       return { ok: true, value: source.runtime === "claude" ? host : {
@@ -71,10 +82,10 @@ async function moved() {
   const cwd = realpathSync(tree.root);
   const old = join(cwd, "old");
   const root = join(cwd, "new");
-  copyCandidateFiles(old, { includeTests: false });
+  tree.write(join("old", workflow), readFileSync(join(executing.root, workflow), "utf8"));
   const { runner, url, advertisement, payload } = originFixture(cwd);
   const installations = [
-    { source: CLAUDE_CODE_SOURCE, candidate: unwrap(inspectCandidate(old)) },
+    { source: CLAUDE_CODE_SOURCE, candidate: unwrap(inspectWorkflow(old)) },
     { source: LOCAL_CODEX, candidate: executing },
   ];
   const initial: SessionSnapshot = {
@@ -82,14 +93,14 @@ async function moved() {
     coverage: installations.map(({ source }) => ({ source, state: "complete" })),
   };
   const native = { own, initial, refreshSessions: async (): Promise<Result<SessionSnapshot>> => ({ ok: true, value: initial }) };
-  const context = { projectDir: cwd, runner, own, installations, inspectCandidate, refreshSessions: native.refreshSessions };
+  const context = { projectDir: cwd, runner, own, installations, inspectCandidate: inspectWorkflow, refreshSessions: native.refreshSessions };
   const generation = unwrap(await withWorkspaceLease(cwd, runner, (verifyLease) =>
     activateWriter({ ...context, verifyLease }, initial, true)));
   const file = join(cwd, ".git/spec-board/writer-floor.json");
   const bytes = readFileSync(file, "utf8");
   renameSync(old, root);
   const current = { ...context, installations: [
-    { source: CLAUDE_CODE_SOURCE, candidate: unwrap(inspectCandidate(root)) },
+    { source: CLAUDE_CODE_SOURCE, candidate: unwrap(inspectWorkflow(root)) },
     { source: LOCAL_CODEX, candidate: executing },
   ] };
   const verify = () => withWorkspaceLease(cwd, runner, async (verifyLease) => verifyWriter({ ...current, verifyLease }, generation));
