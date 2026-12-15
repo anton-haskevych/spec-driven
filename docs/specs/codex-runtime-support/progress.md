@@ -9,11 +9,11 @@
 
 ## Assignment priority
 
-Start from the published 2.90.0 tree (`b92f5c1f`). The checked rows below preserve earlier implementation work. Several ran only against private fixtures. Measure remaining work by these three user outcomes.
+The 2.91.0 planning changes build on 2.90.0 (`b92f5c1f`). The checked rows below preserve earlier implementation work. Several ran only against private fixtures. Measure remaining work by these three user outcomes.
 
 | Order | User outcome | Release baseline |
 |---|---|---|
-| 1 · [6a](phases/phase-6a-plan-in-the-project.md) | Turn an idea into a plan on this project's board, from the usual checkout | Installed Codex refuses planning |
+| 1 · [6a](phases/phase-6a-plan-in-the-project.md) | Turn an idea into a plan on this project's board, from the usual checkout | 2.91.0 implements ordinary planning. [Installed workflow verification](in-flight/phase-6.md) remains open. |
 | 2 · [6b](phases/phase-6b-review-and-continue.md) | Review independently, implement and pick up in either host | Standalone review refused, direct work restricted to the pilot |
 | 3 · [6](phases/phase-6-compatibility-gates.md) | Run a crew through the project's PR policy and recover after interruption | Crew shipped, full installed and mixed-host operation unverified |
 

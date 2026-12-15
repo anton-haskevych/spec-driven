@@ -3,7 +3,7 @@
 **Last updated** 2026-12-14
 **Current work** [6a](../phases/phase-6a-plan-in-the-project.md), then [6b](../phases/phase-6b-review-and-continue.md), then [6](../phases/phase-6-compatibility-gates.md). See [assignment priority](../progress.md#assignment-priority).
 
-[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) shipped as `b92f5c1f` on December 14. The old pause below was resolved for that release. Ordinary prep and review still refuse in that package. Work from the merged source and verify the next actual user outcome before marking it available. Keep the existing file-backed plan, all earlier evidence and the hold on live Claude calls and publication.
+[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) shipped as `b92f5c1f` on December 14. In that package the ordinary entry still refused planning and independent review. 2.91.0 adds Codex planning and trims tests. Standalone review stays in 6b. Keep the existing file-backed plan and earlier evidence. This handoff authorizes no live Claude calls or future releases.
 
 ## 6a · Local branch verification, December 14
 
@@ -11,7 +11,9 @@ The branch routes ordinary planning through the shared commands. A fresh Codex s
 
 Separate scripted runs exercised the ordinary commands on two independent origins with the same spec name. Each produced one plan, one card and its own tasks. The packaged CLI tests also simulate a lost Git response, concurrent edits, interrupted progress-file creation and fresh readback. Tests now check actual command coverage without copying the historical phase lists, function names or an exact count of user turns from a private run.
 
-**Next proof.** The normal installation still contains 2.90.0. In an authorized test installation, start before the brief, correct it, finish both research lenses and create the approved plan in that same conversation. Confirm a fresh session reads that revision. Repeat the relevant compatibility checks before rollout. The scripted command checks above do not establish this result. Keep independent review in 6b.
+**Next proof for 2.91.0.** In a fresh installation, start before the brief, correct it, finish both research lenses and create the approved plan in that same conversation. Confirm a fresh session reads that revision. Repeat the relevant compatibility checks before rollout. The scripted command checks above do not establish this result. Keep independent review in 6b.
+
+**Test cleanup.** Reuse the existing production handlers. The tests now exercise board defaults, independent registrations, refusal without writes and recovery after a lost response. The maintenance pass removed unused test-only writers, repeated private scenarios and assertions tied to historical paperwork. The full Git suite remains part of release verification. Keep future cleanup with the workflow being changed.
 
 ## December 13 baseline
 
