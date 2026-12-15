@@ -16,6 +16,7 @@ import { inspectCandidate } from "../runtime/codex/candidate";
 import { CLAUDE_CODE_SOURCE, sessionDocPath } from "../sessions/session-doc";
 import { nativeThread } from "./codex-fixture";
 import type { TestRepo } from "./git-repo";
+import { selectedAppleGit } from "./installed-commands";
 import { checkInstalledRestart } from "./installed-restart-fixture";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { prTarget, statusResponse } from "./pr-sync-observation-fixture";
@@ -27,7 +28,7 @@ export async function nativePrSync(repo: TestRepo, runner: Runner) {
   try {
     const home = realpathSync(tree.root);
     const root = join(home, "codex-package");
-    copyCandidateFiles(root);
+    copyCandidateFiles(root, { includeTests: false });
     const assets = inspectCandidate(root);
     if (!assets.ok) throw Error(assets.reason);
     const { version, revision } = assets.value;
@@ -65,7 +66,7 @@ export async function nativePrSync(repo: TestRepo, runner: Runner) {
       ] }), { validate: validateRecordDoc });
       if (initial.kind !== "landed") throw Error(initial.kind);
 
-      const git = Bun.which("git");
+      const git = selectedAppleGit() ?? Bun.which("git", { PATH: process.env.PATH });
       if (!git) throw Error("missing git");
       // Only the displayed remote is synthetic. All transport still uses the disposable bare origin.
       writeFileSync(join(bin, "git"), "#!/bin/sh\n" +

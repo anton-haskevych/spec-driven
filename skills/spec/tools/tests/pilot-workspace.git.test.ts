@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import { runCodexCommand } from "../codex";
 import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../runtime/codex/entry";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
-import { DEFAULT_SETTINGS, loadSettings, SETTINGS_FILE } from "../playbook/settings";
+import { loadSettings, SETTINGS_FILE } from "../playbook/settings";
 import { brief, dir, own, plan, planningRequest, quote, research, slug, stub } from "./planning-fixture";
 import { hookDir } from "../hooks/codex-scope";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
@@ -30,7 +31,7 @@ import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from 
 
 let repo: TestRepo;
 let pilot: WorkingCopy;
-beforeEach(() => { repo = repoWithOrigin("pilot-workspace-"); pilot = repo.clone("pilot"); });
+beforeEach(() => { repo = repoWithOrigin("pilot-"); pilot = repo.clone("pilot"); });
 afterEach(() => repo?.cleanup());
 
 test("private installed review recovers a missing specialist before committing an executable plan", async () => {
@@ -445,15 +446,26 @@ test("the original checkout cannot hide a file plan or unresolved claim from a n
 });
 
 test.each(["fresh", "configured"])("ordinary planning through packaged Codex in a %s project", project =>
-  ordinaryPlanningChecks(repo, project === "fresh"), 90_000);
+  ordinaryPlanningChecks(repo, pilot, project === "fresh"), 90_000);
 
-test("ordinary planning keeps existing file specs, explicit opt-outs and originless projects file-backed", () => {
+test("ordinary planning keeps existing file specs, explicit opt-outs and originless projects file-backed", async () => {
+  const filePolicy = { docs: "branch", board: { record: false } };
+  const progress = "docs/specs/existing/progress.md";
+  const original = "- [ ] Phase 1";
+  expect(loadSettings(repo.dir)).toMatchObject({ docs: "main", board: { record: true } });
   repo.write("docs/specs/existing/CLAUDE.md", "# Existing");
-  repo.write("docs/specs/existing/progress.md", "- [ ] Phase 1");
-  expect(loadSettings(repo.dir)).toEqual(DEFAULT_SETTINGS);
+  repo.write(progress, original);
+  expect(loadSettings(repo.dir)).toMatchObject(filePolicy);
+  expect(loadSettings(repo.dir, "origin")).toMatchObject(filePolicy);
+  const project = realpathSync(repo.dir);
+  const author = { thread: { ...nativeThread(own, project).thread, status: { type: "active", activeFlags: [] } } };
+  const args = ["--skill", join(root, "skills/spec/SKILL.md"), "--request", "create existing", "--revision", deps.assets.revision];
+  await expect(runCodexCommand(args, project, { ...deps, observe: fixtureObserver({ [own]: author }, []) }))
+    .rejects.toThrow("Spec already exists");
+  expect(readFileSync(join(project, progress), "utf8")).toBe(original);
   pilot.write(SETTINGS_FILE, "---\ndocs: main\nboard:\n  record: off\n---\n");
   expect(loadSettings(pilot.dir)).toMatchObject({ docs: "main", board: { record: false } });
   rmSync(join(pilot.dir, SETTINGS_FILE));
   pilot.git("remote", "remove", "origin");
-  expect(loadSettings(pilot.dir)).toEqual(DEFAULT_SETTINGS);
+  expect(loadSettings(pilot.dir)).toMatchObject(filePolicy);
 });

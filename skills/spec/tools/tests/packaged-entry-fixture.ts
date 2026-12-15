@@ -1,13 +1,22 @@
-import { chmodSync, cpSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import type { WorkingCopy } from "./git-repo";
 import type { Tree } from "./tree";
 
-export function copyCandidateFiles(root: string) {
+export function copyCandidateFiles(root: string, { includeTests = true } = {}) {
+  const excluded = includeTests ? "" : "skills/spec/tools/tests";
+  function copy(path: string) {
+    if (path === excluded) return;
+    const source = join(import.meta.dir, "../../../..", path);
+    if (excluded.startsWith(path + "/")) {
+      mkdirSync(join(root, path), { recursive: true });
+      for (const name of readdirSync(source)) copy(join(path, name));
+    } else cpSync(source, join(root, path), { recursive: true });
+  }
   for (const path of ["skills", "agents", "scripts", ".codex-plugin", ".claude-plugin", "codex-hooks", "hooks"]) {
-    cpSync(join(import.meta.dir, "../../../..", path), join(root, path), { recursive: true });
+    copy(path);
   }
 }
 

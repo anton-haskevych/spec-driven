@@ -15,7 +15,6 @@ import type { WorkingCopy } from "./git-repo";
 interface Receiver {
   docs: "main" | "branch";
   lost: boolean;
-  renew: boolean;
   pilot: WorkingCopy;
   cwd: string;
   root: string;
@@ -187,10 +186,10 @@ export async function resumeAfterClaude(host: Receiver) {
     };
     const prompt = turns.at(-2)!.items;
     const approved = turns.at(-1)!;
-    if (host.renew) {
+    if (host.replacement) {
       approved.items.push({ type: "agentMessage", phase: "final_answer", id: "unconfirmed", text: "Keep the claim." });
       select("handoff");
-      retained = await host.replacement?.();
+      retained = await host.replacement();
       const answer = approved.items.shift();
       await refused(handoff);
       approved.items.unshift(answer);

@@ -167,10 +167,12 @@ echo '${JSON.stringify(listing)}'
     try {
       const restart = ["restart", "writers"];
       turn("restart writers", "spec");
-      await invoke(restart, 1);
+      if (!setupPilot) await invoke(restart, 1);
       writeFileSync(join(qa, ".spec-driven-file-proof"), marker);
-      await invoke(["--stop-after-acceptance", ...restart], 1);
-      await invoke(["restart", "writers", "--approved"], 1);
+      if (!setupPilot) {
+        await invoke(["--stop-after-acceptance", ...restart], 1);
+        await invoke([...restart, "--approved"], 1);
+      }
       expect(remote("show-ref")).toBe(initial);
       const activation = await invoke(restart);
       if (activation?.kind !== "question") throw Error("missing restart");

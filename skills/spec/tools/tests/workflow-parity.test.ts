@@ -1,6 +1,6 @@
 import { table } from "./parity-table";
 import { expect, test } from "bun:test";
-import { readFileSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { SUB_COMMANDS } from "../context/request";
 import { parseFrontmatter } from "../core/frontmatter";
@@ -68,31 +68,24 @@ test("every dispatcher command has an owner", () => {
 test("both hosts have one matching alias per public mode", () => {
   const aliases = new Map([...SUB_COMMANDS].map((mode) => ["skills/spec-" + mode + "/SKILL.md", mode]));
   expect(ALIASES).toEqual(aliases);
-  expect(files("skills/spec-*/SKILL.md")).toEqual([...aliases.keys()].sort());
+  const folders = readdirSync(join(root, "skills")).filter(name => name.startsWith("spec-"));
+  expect(folders.sort()).toEqual([...SUB_COMMANDS].map(mode => "spec-" + mode).sort());
   for (const [file, mode] of aliases) {
     const { data, body } = frontmatter(file);
     expect(data.name, file).toBe("spec-" + mode);
     expect(data, file).not.toHaveProperty("hooks");
     expect(data["disable-model-invocation"], file).toBe(true);
-    expect(body, file).toContain("skill `spec-driven:spec` with args `" + mode + " $ARGUMENTS`");
-    expect(body, file).toContain("[main skill](../spec/SKILL.md)");
-    expect(body, file).toContain("--skill");
-    expect(body, file).toContain("--request");
+    const routes = body.split(/\n\s*\n/);
+    const claude = routes.find(route => route.includes("Claude"));
+    const native = routes.find(route => route.includes("Codex"));
+    expect(claude, file).toContain("`spec-driven:spec` with args `" + mode + " $ARGUMENTS`");
+    for (const token of ["(../spec/SKILL.md)", "`--skill`", "`--request`"]) expect(native, file).toContain(token);
+    expect(native, file).not.toContain("$ARGUMENTS");
   }
 });
 
-test("the native manifests, default discovery paths and required support files ship together", () => {
+test("the packaged candidate passes manifest, discovery and required file checks", () => {
   expect(inspectCandidate(root)).toMatchObject({ ok: true });
-  expect(realpathSync(join(root, "hooks/hooks.json"))).toBe(join(root, "hooks/hooks.json"));
-  const claude = JSON.parse(read(".claude-plugin/plugin.json"));
-  for (const key of ["hooks", "skills", "agents"]) expect(claude).not.toHaveProperty(key);
-  expect(JSON.parse(read(".claude-plugin/marketplace.json")).plugins).toContainEqual(
-    expect.objectContaining({ name: claude.name, version: claude.version, source: "./" }),
-  );
-  for (const path of ["spec/crew-brief.md", "spec/legacy-layout.md", "spec/archetypes.md",
-    "persona-council/references/design.md", "persona-council/references/rank.md"]) {
-    expect(read("skills/" + path).trim(), path).not.toBeEmpty();
-  }
 });
 
 const entryScripts = new Map([

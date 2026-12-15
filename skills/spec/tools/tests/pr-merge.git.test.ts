@@ -52,8 +52,9 @@ describe("pr merge", () => {
   }
   const put = (result: Partial<RunResult>): Reply => [["gh", "api", "-X", "PUT"], [result]];
   const merged = () => put({ stdout: fixture("gh-merge-200.json") });
+  const now = () => new Date("2026-10-10T21:58:00");
   const merge = (args: string[], runner: ReturnType<typeof gh>["runner"]) =>
-    prMerge(tree.dir, [...args, "--date", "2026-10-10"], { runner, now: () => new Date("2026-10-11T04:58:00Z") });
+    prMerge(tree.dir, args, { runner, now });
   const onMain = () => repo.git("--git-dir", repo.origin, "show", `main:${OPENING}`);
   const mainCommits = () => Number(repo.git("--git-dir", repo.origin, "rev-list", "--count", "main"));
   const events = () => {
@@ -68,7 +69,7 @@ describe("pr merge", () => {
     expect(stub.calls.find((call) => call[2] === "-X")).toEqual(["gh", "api", "-X", "PUT", "repos/{owner}/{repo}/pulls/921/merge", "-f", "merge_method=merge", "-f", `sha=${HEAD}`]);
     expect(onMain()).toContain(`Done: phase 1.\n${LINE}\n\n## Pre-PR checks`);
     expect(specPrNumbers(onMain())).toEqual([921]);
-    expect(events()).toEqual([{ at: "2026-10-11T04:58:00.000Z", event: "merged", sha: "9b0c1d2", detail: "merge · 9b0c1d2" }]);
+    expect(events()).toEqual([{ at: now().toISOString(), event: "merged", sha: "9b0c1d2", detail: "merge · 9b0c1d2" }]);
   });
 
   test("not green: refuses with what blocks it and never PUTs", async () => {
@@ -147,7 +148,7 @@ describe("pr merge on a joined spec (real git)", () => {
       [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number: 31, headRefOid: HEAD, headRefName: "feat/alpha", checks: [check({ name: "Backend Tests" })] }) }]],
       [["gh", "api", "-X", "PUT"], [{ stdout: fixture("gh-merge-200.json") }]],
     ]);
-    const line = await prMerge(tree.dir, ["alpha", "--method", "squash", "--date", "2026-11-12"], { runner: routeGh(stub, isolatedRunner), now: () => new Date("2026-11-12T10:00:00Z"), env: {} });
+    const line = await prMerge(tree.dir, ["alpha", "--method", "squash"], { runner: routeGh(stub, isolatedRunner), now: () => new Date("2026-11-12T00:01:00"), env: {} });
     expect(line).toBe("Merged: #31 · squash · 9b0c1d2");
     expect(onRecord(prDocPath("alpha", "default"))).toEqual({ group: "default", branch: "feat/alpha", state: "merged", number: 31, headRefOid: HEAD, mergedAt: "2026-11-12", mergedSha: MERGE_SHA, method: "squash" });
     expect(Number(repo.git("--git-dir", repo.origin, "rev-list", "--count", "main"))).toBe(before);

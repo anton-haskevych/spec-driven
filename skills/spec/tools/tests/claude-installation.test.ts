@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { inspectClaudeSessionInstallation, readClaudeInstallation } from "../runtime/claude/installation";
+import { readClaudeInstallation } from "../runtime/claude/installation";
 import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
 import type { WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
@@ -24,7 +24,7 @@ beforeAll(() => {
   mkdirSync(cwd);
   mkdirSync(other);
   const root = join(base, "plugin");
-  copyCandidateFiles(root);
+  copyCandidateFiles(root, { includeTests: false });
   alias = join(base, "linked-plugin");
   symlinkSync(root, alias, "dir");
   const assets = inspectCandidate(root);
@@ -96,27 +96,7 @@ test("refused, malformed and cancelled lookups stay refused without returning CL
   expect((await readClaudeInstallation(cwd, { async run() { throw Error("unavailable"); } }, signal)).ok).toBeFalse();
 });
 
-function session() {
-  const { root, version, revision } = candidate;
-  const plugin = { name: "spec-driven", source, path: root, version };
-  return { plugin, proof: { cwd, root, revisionAtLoad: revision, plugins: [plugin] } };
-}
-
-test("isolated QA requires one exact inline init selection bound to the expected workspace and package", () => {
-  const { plugin, proof } = session();
-  const check = (plugins: unknown) => inspectClaudeSessionInstallation(cwd, { ...proof, plugins });
-  expect(check([{ name: "other", source: "other@inline" }, plugin]))
-    .toEqual({ ok: true, value: { id: source, ...candidate, enabled: true } });
-  for (const plugins of [[], {}, [null, plugin], [plugin, plugin], [{ ...plugin, source: id }], [{ ...plugin, name: "other" }],
-    [{ ...plugin, path: alias }], [{ ...plugin, version: "stale" }], [plugin, { ...plugin, source: id }]]) {
-    expect(check(plugins).ok, JSON.stringify(plugins)).toBeFalse();
-  }
-  expect(inspectClaudeSessionInstallation(other, proof).ok).toBeFalse();
-  expect(inspectClaudeSessionInstallation(cwd, { ...proof, root: alias }).ok).toBeFalse();
-});
-
-test("same-version edits change fresh catalog evidence and invalidate an earlier inline init", async () => {
-  const { proof } = session();
+test("same-version edits change the revision returned by the catalog", async () => {
   const file = join(candidate.root, "skills/spec/execute.md");
   const original = readFileSync(file);
   try {
@@ -124,7 +104,6 @@ test("same-version edits change fresh catalog evidence and invalidate an earlier
     const current = await read([registration()]);
     if (!current.ok) throw Error(current.reason);
     expect(current.value.revision).not.toBe(candidate.revision);
-    expect(inspectClaudeSessionInstallation(cwd, proof).ok).toBeFalse();
   } finally {
     writeFileSync(file, original);
   }

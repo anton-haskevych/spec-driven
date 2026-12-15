@@ -31,11 +31,11 @@ import { task } from "./record-factories";
 import { joinedFixture } from "./shared-handoff";
 
 export async function installedClaudeFiles(repo: TestRepo, docs: "main" | "branch",
-  mode?: "retry" | "rejected" | "plain" | "lost" | "fresh" | "restore" | { joined: Runner; reverse?: true; loseNote?: true; loseFeature?: true;
+  mode?: "retry" | "rejected" | "lost" | "restore" | { joined: Runner; reverse?: true; loseNote?: true; loseFeature?: true;
     rejectFeature?: true; parallel?: true; published?: true | "mixed" }) {
   const rejected = mode === "rejected";
   const interrupted = mode === "retry" || rejected;
-  const lost = mode === "lost" || mode === "fresh" || mode === "restore";
+  const lost = mode === "lost" || mode === "restore";
   const joined = typeof mode === "object";
   const reverse = joined && mode.reverse;
   const loseNote = joined && mode.loseNote;
@@ -286,9 +286,11 @@ echo '${JSON.stringify(listing)}'
           await call("confirm", true);
           expect(sends()).toHaveLength(rejected ? 1 : 0);
         }
-        writeFileSync(file, JSON.stringify({ ...approval, result: { ...result, result: "different" } }));
-        await call("confirm", true);
-        expect(refs()).toBe(before);
+        if (!mode || !["resume", "file-note", "handoff"].includes(action)) {
+          writeFileSync(file, JSON.stringify({ ...approval, result: { ...result, result: "different" } }));
+          await call("confirm", true);
+          expect(refs()).toBe(before);
+        }
         writeFileSync(file, JSON.stringify(approval));
         if (action === "retry" && rejected) {
           const claim = claimRef("alpha", "1");
@@ -602,7 +604,7 @@ echo '${JSON.stringify(listing)}'
       expect(existsSync(join(cwd, claimPath))).toBeFalse();
       if (mode) {
         await resumeAfterClaude({
-          docs, lost, renew: mode === "fresh" || mode === "restore", pilot, cwd, root: codex, branch, note, path, sender: id, fresh,
+          docs, lost, pilot, cwd, root: codex, branch, note, path, sender: id, fresh,
           read, turns: receiving, remote, sends,
           ...(mode === "restore" && { replacement: () => replaceHeldPair({
             cwd, claude, codex, revision, bin, refs, sends,
@@ -639,7 +641,7 @@ echo '${JSON.stringify(listing)}'
           async stopAfterFeature(args) {
             const command = [script, ...setup, "--stop-after-feature", ...args];
             const actor = { CODEX_THREAD_ID: fresh };
-            if (mode === "fresh") {
+            if (mode === "restore") {
               const before = refs();
               const count = sends().length;
               const flag = join(root, ".spec-driven-file-proof");

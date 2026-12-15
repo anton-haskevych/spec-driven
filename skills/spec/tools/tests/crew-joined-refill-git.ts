@@ -99,7 +99,6 @@ export function refillChecks(setup: () => Fixture) {
     expect(f.worker()).toEqual({ state: "owned", handle });
     expect(f.socket.frames).toHaveLength(1);
   }, 180000);
-  test("refill closes and restarts once", () => cycle(setup()), 600000);
 }
 
 export function shutdown(f: Fixture, handle: WorkerHandle, archives: WorkerHandle[]) {
@@ -169,11 +168,9 @@ async function refuseGaps(f: Fixture, handle: WorkerHandle, archives: WorkerHand
   renameSync(file, file + ".lost");
   await held();
   renameSync(file + ".lost", file);
-  if (!f.crew.writer) {
-    f.socket.state.incomplete = true;
-    await held();
-    f.socket.state.incomplete = false;
-  }
+  f.socket.state.incomplete = true;
+  await held();
+  f.socket.state.incomplete = false;
   const current = machine.observation.current;
   machine.observation.current = async () => false;
   await held();
@@ -191,7 +188,6 @@ async function refuseGaps(f: Fixture, handle: WorkerHandle, archives: WorkerHand
 export async function cycle(f: Fixture) {
   const { state, frames } = f.socket;
   const archives: WorkerHandle[] = [];
-  if (f.crew.writer) writeFileSync(join(f.repo.origin, "spec-driven-worker-trial"), f.generation);
   for (const copy of f.workers.values()) copy.git("push", "-q", "origin", "HEAD");
   const first = await launch(f);
   const { notices } = decisions(f, true);
@@ -211,18 +207,15 @@ export async function cycle(f: Fixture) {
   expect((await restart(f)).ok).toBeFalse();
   expect(frames).toHaveLength(1);
   renameSync(archived + ".missing", archived);
-  delete f.crew.writerGeneration;
   delete f.crew.processReceipt;
   delete f.crew.decisions;
   Object.assign(state, { worker: "", archived: false, workerId: "worker2", turn: "assigned2",
     input: undefined, name: null, report: "", actions: [] });
-  if (!f.crew.writer) {
-    f.socket.state.incomplete = true;
-    expect((await restart(f)).ok).toBeFalse();
-    expect(frames).toHaveLength(1);
-    expect(existsSync(closed)).toBeFalse();
-    f.socket.state.incomplete = false;
-  }
+  f.socket.state.incomplete = true;
+  expect((await restart(f)).ok).toBeFalse();
+  expect(frames).toHaveLength(1);
+  expect(existsSync(closed)).toBeFalse();
+  f.socket.state.incomplete = false;
   const second = await launch(f, () => restart(f));
   expect(existsSync(closed)).toBeTrue();
   expect(second.turn).not.toBe(first.turn);

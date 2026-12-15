@@ -6,11 +6,10 @@ import type { AsyncRunner } from "../../core/run";
 import { inspectCandidate, type CandidateAssets } from "../codex/candidate";
 
 const MARKETPLACE = "spec-driven@spec-driven-marketplace";
-const INLINE = "spec-driven@inline";
 const UNVERIFIED = { ok: false, reason: "cannot verify one enabled Claude installation for this workspace" } as const;
 
 export interface ClaudeInstallation extends CandidateAssets {
-  id: typeof MARKETPLACE | typeof INLINE;
+  id: typeof MARKETPLACE;
   enabled: true;
 }
 
@@ -18,11 +17,11 @@ function canonicalDirectory(path: unknown): path is string {
   return typeof path === "string" && isAbsolute(path) && realpathSync(path) === path && statSync(path).isDirectory();
 }
 
-function installation(id: ClaudeInstallation["id"], root: unknown, version: unknown): Result<ClaudeInstallation> {
+function installation(root: unknown, version: unknown): Result<ClaudeInstallation> {
   if (!canonicalDirectory(root) || typeof version !== "string") return UNVERIFIED;
   const assets = inspectCandidate(root);
   if (!assets.ok || assets.value.root !== root || assets.value.version !== version) return UNVERIFIED;
-  return { ok: true, value: { id, enabled: true, ...assets.value } };
+  return { ok: true, value: { id: MARKETPLACE, enabled: true, ...assets.value } };
 }
 
 function noLoadErrors(errors: unknown) {
@@ -44,7 +43,7 @@ function selectedInstallation(cwd: string, rows: unknown): Result<ClaudeInstalla
       || row.readFromFolder !== undefined || row.folderVersion !== undefined) return UNVERIFIED;
     selected = row;
   }
-  return selected ? installation(MARKETPLACE, selected.installPath, selected.version) : UNVERIFIED;
+  return selected ? installation(selected.installPath, selected.version) : UNVERIFIED;
 }
 
 export async function readClaudeInstallation(cwd: string, runner: AsyncRunner, signal: AbortSignal): Promise<Result<ClaudeInstallation>> {
@@ -53,31 +52,6 @@ export async function readClaudeInstallation(cwd: string, runner: AsyncRunner, s
     const result = await runner.run(["claude", "plugin", "list", "--json"], { cwd, timeoutMs: 5_000 });
     if (signal.aborted || result.code !== 0 || result.stderr || result.stdout.length > 4_000_000 || !canonicalDirectory(cwd)) return UNVERIFIED;
     return selectedInstallation(cwd, JSON.parse(result.stdout));
-  } catch {
-    return UNVERIFIED;
-  }
-}
-
-export interface IsolatedClaudeSessionProof {
-  cwd: string;
-  root: string;
-  revisionAtLoad: string;
-  plugins: unknown;
-}
-
-export function inspectClaudeSessionInstallation(cwd: string, proof: IsolatedClaudeSessionProof): Result<ClaudeInstallation> {
-  try {
-    if (proof.cwd !== cwd || !canonicalDirectory(cwd) || !Array.isArray(proof.plugins)) return UNVERIFIED;
-    let selected: Record<string, unknown> | undefined;
-    for (const plugin of proof.plugins) {
-      if (!isRecord(plugin) || typeof plugin.name !== "string" || typeof plugin.source !== "string") return UNVERIFIED;
-      if (plugin.name !== "spec-driven" && !plugin.source.startsWith("spec-driven@")) continue;
-      if (selected || plugin.name !== "spec-driven" || plugin.source !== INLINE || plugin.path !== proof.root) return UNVERIFIED;
-      selected = plugin;
-    }
-    if (!selected) return UNVERIFIED;
-    const found = installation(INLINE, proof.root, selected.version);
-    return found.ok && found.value.revision === proof.revisionAtLoad ? found : UNVERIFIED;
   } catch {
     return UNVERIFIED;
   }

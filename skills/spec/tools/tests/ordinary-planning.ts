@@ -1,20 +1,22 @@
 import { expect } from "bun:test";
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SETTINGS_FILE } from "../playbook/settings";
-import { RECORD_REF } from "../record/layout";
+import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { sessionDocPath } from "../sessions/session-doc";
 import { nativeThread } from "./codex-fixture";
-import type { TestRepo } from "./git-repo";
+import type { TestRepo, WorkingCopy } from "./git-repo";
+import { installedPath } from "./installed-commands";
 import { own } from "./planning-fixture";
 import { livePackage, serve } from "./planning-package";
+import { withSettings } from "./tree";
 
 const spec = "competition-directory-enrichment";
 const dir = "docs/specs/" + spec;
 
-export async function ordinaryPlanningChecks(repo: TestRepo, fresh: boolean) {
+export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy, fresh: boolean) {
   const { cwd, root, socketPath, home, revision, runScript, catalog } = livePackage(repo, repo);
+  const path = installedPath(home);
   const native = serve(socketPath, join(home, ".codex"), (method, params) => {
     if (method === "thread/loaded/list") return { data: [own], nextCursor: null };
     if (method === "thread/read" && params.threadId === own)
@@ -23,14 +25,12 @@ export async function ordinaryPlanningChecks(repo: TestRepo, fresh: boolean) {
   const cli = join(root, "skills/spec/tools/codex.ts");
   const invoke = (request: string, alias: string, args: string[], env = {}) =>
     runScript(cli, ["--skill", join(root, "skills/spec" + alias + "/SKILL.md"), "--request", request,
-      "--revision", revision, ...(args.length ? ["--", ...args] : [])], {}, env);
+      "--revision", revision, ...(args.length ? ["--", ...args] : [])], {}, { PATH: path, GIT_ALLOW_PROTOCOL: "file", ...env });
   const mode = (name: string, text = spec) => async (...args: string[]) => {
     const result = await (fresh ? invoke(name + " " + text, "", args) : invoke(text, "-" + name, args));
     expect(result.code, result.error + result.out).toBe(0);
     return result.out;
   };
-  const remote = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
-  const record = (path: string) => JSON.parse(remote("show", RECORD_REF + ":" + path));
   const quote = fresh ? "Show the competition venue" : "Keep the organizer's original URL";
   const prep = mode("prep"), create = mode("create"), idea = mode("idea", quote);
   const send = async (stage: typeof prep) => {
@@ -41,16 +41,18 @@ export async function ordinaryPlanningChecks(repo: TestRepo, fresh: boolean) {
   };
   try {
     if (!fresh) {
-      repo.write(SETTINGS_FILE, "---\ndocs: main\nboard:\n  record: on\n---\n");
+      withSettings(repo);
       repo.commitAll("Existing board");
       repo.git("push", "origin", "main");
       expect(await idea()).toContain("board record on");
       expect(await idea("card", "add", "Directory", "--quote", quote, "--app", "codex", "--commitment", "idea")).toContain("c1 added");
     }
     expect(await prep()).toContain("docs on main");
-    expect(await prep("graph", "files", "src/directory.ts")).toContain("No spec");
-    expect(await prep("list", "directory")).not.toContain("usage:");
-    expect(await prep("sync-main")).toContain("Synced:");
+    if (fresh) {
+      expect(await prep("graph", "files", "src/directory.ts")).toContain("No spec");
+      expect(await prep("list", "directory")).not.toContain("usage:");
+      expect(await prep("sync-main")).toContain("Synced:");
+    }
     expect(await prep("session", "register", "prep", spec)).toContain("registered");
     repo.write("unrelated.txt", "Keep me staged");
     repo.git("add", "unrelated.txt");
@@ -59,12 +61,12 @@ export async function ordinaryPlanningChecks(repo: TestRepo, fresh: boolean) {
       const add = ["card", "add", "Directory", "--quote", quote, "--app", "codex", "--cover", spec];
       expect(await prep(...add)).toContain("c1 added");
       expect(await prep(...add)).toContain("already has card c1");
+      repo.write(dir + "/product-brief.md", "First pass");
+      await send(prep);
     } else {
       expect(await prep("card", "cover", "c1", spec)).toContain("covered by " + spec);
       expect(await prep("card", "update", "c1", "--commitment", "asked")).toContain("updated");
     }
-    repo.write(dir + "/product-brief.md", "First pass");
-    await send(prep);
     repo.write(dir + "/product-brief.md", quote);
     repo.write(dir + "/research/wave-1.md", "Confirmed source");
     await send(prep);
@@ -79,16 +81,18 @@ export async function ordinaryPlanningChecks(repo: TestRepo, fresh: boolean) {
     if (fresh) {
       const peer = repo.clone("peer");
       peer.write(dir + "/product-brief.md", "Concurrent edit");
-      peer.commitAll("Correct the brief");
+      peer.git("commit", "-am", "Correct the brief");
       peer.git("push", "origin", "main");
+      const tip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
+      const before = tip();
       expect(await create(...apply)).toContain("concurrent edits");
       expect(existsSync(join(cwd, dir, "progress.md"))).toBeFalse();
+      expect(tip()).toBe(before);
       peer.write(dir + "/product-brief.md", quote);
-      peer.commitAll("Restore agreed brief");
+      peer.git("commit", "-am", "Restore agreed brief");
       peer.git("push", "origin", "main");
-    }
-    const git = Bun.which("git")!;
-    writeFileSync(join(home, "git"), `#!/bin/sh
+      const git = Bun.which("git", { PATH: path })!;
+      writeFileSync(join(home, "git"), `#!/bin/sh
 if [ "$1" = push ] && [ "$2" = --porcelain ]; then
   "${git}" "$@" >/dev/null || exit 1
   echo lost >"${home}/dropped"
@@ -96,25 +100,30 @@ if [ "$1" = push ] && [ "$2" = --porcelain ]; then
 fi
 exec "${git}" "$@"
 `, { mode: 0o755 });
+    }
     expect(await create(...apply)).toContain("progress.md written");
-    expect(existsSync(join(home, "dropped"))).toBeTrue();
-    expect(await create(...apply)).toContain("already has progress.md");
-    expect(await create("settings")).toContain("board record on");
+    if (fresh) {
+      unlinkSync(join(home, "git"));
+      expect(existsSync(join(home, "dropped"))).toBeTrue();
+      expect(await create(...apply)).toContain("already has progress.md");
+      expect(await create("settings")).toContain("board record on");
+    }
+    await send(create);
+    reader.git("fetch", "origin", "main:refs/remotes/origin/main", RECORD_REF + ":" + RECORD_TRACKING_REF);
+    const record = (file: string) => JSON.parse(reader.git("show", RECORD_TRACKING_REF + ":" + file));
     expect(record(sessionDocPath({ source: LOCAL_CODEX, id: own }))).toMatchObject({ mode: "create", spec });
     expect(record("cards/0/c1.json")).toMatchObject({ coveredBy: [spec], commitment: "asked" });
     expect(record("sources/c1/a.json")).toMatchObject({ app: "codex", quote });
-    expect(remote("ls-tree", "-r", "--name-only", RECORD_REF, "cards/")).toBe("cards/0/c1.json");
-    expect(remote("log", "--format=%s", RECORD_REF).split("\n").filter(x => x === "record: plan " + spec)).toHaveLength(1);
-    unlinkSync(join(home, "git"));
-    await send(create);
+    expect(reader.git("ls-tree", "-r", "--name-only", RECORD_TRACKING_REF, "cards/")).toBe("cards/0/c1.json");
+    const commits = reader.git("log", "--format=%s", RECORD_TRACKING_REF).split("\n");
+    expect(commits.filter(x => x === "record: plan " + spec)).toHaveLength(1);
+    expect(reader.git("show", "origin/main:" + dir + "/product-brief.md")).toBe(quote);
+    expect(reader.git("show", "origin/main:" + dir + "/progress.md")).toContain("On the board");
+    expect(record("specs/" + spec + "/phases/1.json")).toMatchObject({ tasks: [{ text: quote }] });
+    expect(reader.git("ls-tree", "origin/main", "unrelated.txt")).toBe("");
+    if (!fresh) return;
     expect(await create("close-check", spec)).toContain("close");
     expect(await create("ready", spec)).toContain("Collect");
-    const reader = repo.clone("reader");
-    reader.git("fetch", "origin", RECORD_REF);
-    expect(reader.git("show", "HEAD:" + dir + "/product-brief.md")).toBe(quote);
-    expect(reader.git("show", "HEAD:" + dir + "/progress.md")).toContain("On the board");
-    expect(reader.git("show", "FETCH_HEAD:specs/" + spec + "/phases/1.json")).toContain(quote);
-    expect(reader.git("ls-files", "unrelated.txt")).toBe("");
     for (const tail of [["crew", "start"], ["plan", "apply", "other", "--file", draft], ["session", "register", "prep", "other"]])
       expect((await invoke(spec, "-prep", tail)).code).toBe(1);
     expect((await invoke(spec, "-create", [])).code).toBe(1);

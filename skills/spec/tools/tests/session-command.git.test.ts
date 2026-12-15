@@ -5,6 +5,7 @@ import { buildRuntimeBoard } from "../board/runtime-board";
 import { boardCommand } from "../commands/board";
 import { gitAt } from "../core/git";
 import { validateRecordDoc } from "../plan/kinds";
+import { RECORD_REF } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { runCodexObservation, type CodexObservationDeps } from "../runtime/codex/observe";
@@ -27,7 +28,6 @@ import { prepareRoundTrip } from "./session-handoff";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
 const REAL_GIT_MS = 30_000;
-const TRACKING = "refs/spec-board-remote/record";
 
 describe("fresh joined handoffs in both directions", () => {
   const repos: TestRepo[] = [];
@@ -59,14 +59,10 @@ describe("session register (real git)", () => {
   let tree: WorkingCopy;
   const deps = (id: string | undefined) => ({ runner: isolatedRunner, env: id ? { CLAUDE_CODE_SESSION_ID: id } : {}, now: () => NOW });
   const run = (id: string | undefined, ...args: string[]) => Promise.resolve(sessionCommand(tree.dir, args, deps(id)));
-  const sessionPaths = (): string[] => {
-    repo.git("fetch", "-q", "origin", `+refs/spec-board/record:${TRACKING}`);
-    return repo.git("ls-tree", "-r", "--name-only", TRACKING).split("\n");
-  };
-  const doc = (id: string): SessionDoc => {
-    repo.git("fetch", "-q", "origin", `+refs/spec-board/record:${TRACKING}`);
-    return JSON.parse(repo.git("show", `${TRACKING}:${sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: id })!)}`)) as SessionDoc;
-  };
+  const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
+  const path = (id: string) => sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: id })!);
+  const sessionPaths = () => origin("ls-tree", "-r", "--name-only", RECORD_REF).split("\n");
+  const doc = (id: string): SessionDoc => JSON.parse(origin("show", `${RECORD_REF}:${path(id)}`));
 
   beforeAll(() => {
     repo = joinedRepo("spec-session-");
@@ -74,13 +70,11 @@ describe("session register (real git)", () => {
   });
   afterAll(() => repo.cleanup());
 
-  test("a review session registers its mode, spec and title", async () => {
+  test("a review session registers its mode, spec and title and a later write keeps them", async () => {
     expect(await run("s1", "register", "review", "alpha", "--title", "review alpha")).toBe("session: review alpha registered (s1 in pr-a)");
     expect(doc("s1")).toMatchObject({ mode: "review", spec: "alpha", title: "review alpha", tree: "pr-a", who: "spec-tests" });
-  }, REAL_GIT_MS);
-
-  test("a later write by that session keeps the registration", async () => {
-    await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], undefined, deps("s1"));
+    const parked = await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], undefined, deps("s1"));
+    expect(parked).toContain('open on phase 3 — "Ship?"');
     expect(doc("s1")).toMatchObject({ mode: "review", spec: "alpha", title: "review alpha" });
   }, REAL_GIT_MS);
 
@@ -92,9 +86,9 @@ describe("session register (real git)", () => {
 
   test("ending a session removes its document, once", async () => {
     await run("s3", "register", "review", "alpha");
-    expect(sessionPaths()).toContain(sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: "s3" })!));
+    expect(sessionPaths()).toContain(path("s3"));
     expect(await run("s3", "end")).toBe("session: s3 ended; its document is removed");
-    expect(sessionPaths()).not.toContain(sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: "s3" })!));
+    expect(sessionPaths()).not.toContain(path("s3"));
     expect(await run("s3", "end")).toBe("session: s3 has no document to remove");
   }, REAL_GIT_MS);
 
@@ -114,8 +108,12 @@ describe("session register where the board is off (real git)", () => {
       repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\nboard:\n  record: off\n---\n");
       repo.commitAll("Opt out of the shared record");
       repo.git("push", "origin", "main");
+      const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
+      const before = refs();
       const line = await sessionCommand(repo.dir, ["register", "review", "alpha"], { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW });
       expect(line).toStartWith("session: nothing registered. The board is off here");
+      expect(refs()).toBe(before);
+      expect(repo.git("status", "--porcelain")).toBe("");
     } finally {
       repo.cleanup();
     }

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
+import { selectedAppleGit } from "./installed-commands";
 
 // CI has no git identity, and a developer's global config (hooks, signing) must not leak into tests.
 const ISOLATED_GIT_ENV = {
@@ -13,9 +14,14 @@ const ISOLATED_GIT_ENV = {
   GIT_CONFIG_NOSYSTEM: "1",
 };
 
+function command(argv: readonly string[], env?: Record<string, string>) {
+  const git = argv[0] === "git" && env?.PATH === undefined && selectedAppleGit();
+  return git ? [git, ...argv.slice(1)] : argv;
+}
+
 // Code under test spawns its own git; route it through the same isolated identity.
 export const isolatedRunner: Runner = {
-  run: (argv, options = {}) => systemRunner.run(argv, { ...options, env: { ...ISOLATED_GIT_ENV, ...options.env } }),
+  run: (argv, options = {}) => systemRunner.run(command(argv, options.env), { ...options, env: { ...ISOLATED_GIT_ENV, ...options.env } }),
 };
 
 const IDENTITY_ENV = ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"];
@@ -28,7 +34,7 @@ export const anonymousRunner: Runner = {
     const saved = IDENTITY_ENV.map((key) => [key, process.env[key]] as const);
     for (const key of IDENTITY_ENV) delete process.env[key];
     try {
-      return systemRunner.run(argv, { ...options, env: { ...NO_SHARED_CONFIG, ...options.env } });
+      return systemRunner.run(command(argv, options.env), { ...options, env: { ...NO_SHARED_CONFIG, ...options.env } });
     } finally {
       for (const [key, value] of saved) if (value !== undefined) process.env[key] = value;
     }
@@ -36,7 +42,7 @@ export const anonymousRunner: Runner = {
 };
 
 export const isolatedAsyncRunner: AsyncRunner = {
-  run: (argv, options = {}) => systemAsyncRunner.run(argv, { ...options, env: { ...ISOLATED_GIT_ENV, ...options.env } }),
+  run: (argv, options = {}) => systemAsyncRunner.run(command(argv, options.env), { ...options, env: { ...ISOLATED_GIT_ENV, ...options.env } }),
 };
 
 export interface WorkingCopy {
@@ -80,9 +86,15 @@ function workingCopy(dir: string): WorkingCopy {
 export function repoWithOrigin(prefix: string, branch = "main", folder: "work" | "pilot" = "work"): TestRepo {
   const root = mkdtempSync(join(tmpdir(), prefix));
   const origin = join(root, "origin.git");
-  runGit(root, ["init", "-q", "--bare", "-b", branch, "origin.git"]);
-  runGit(root, ["init", "-q", "-b", branch, folder]);
-  const repo: TestRepo = {
+  try {
+    runGit(root, ["init", "-q", "--bare", "-b", branch, origin]);
+    runGit(root, ["--git-dir", origin, "--work-tree", root, "commit", "-q", "--allow-empty", "-m", "init"]);
+    runGit(root, ["clone", "-q", "--no-hardlinks", origin, folder]);
+  } catch (error) {
+    rmSync(root, { recursive: true, force: true });
+    throw error;
+  }
+  return {
     ...workingCopy(join(root, folder)),
     root,
     origin,
@@ -96,9 +108,4 @@ export function repoWithOrigin(prefix: string, branch = "main", folder: "work" |
     },
     cleanup: () => rmSync(root, { recursive: true, force: true }),
   };
-  repo.git("remote", "add", "origin", origin);
-  repo.commitAll("init");
-  repo.git("push", "-q", "-u", "origin", branch);
-  repo.git("remote", "set-head", "origin", branch);
-  return repo;
 }

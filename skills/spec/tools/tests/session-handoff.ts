@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Runner } from "../core/run";
 import type { RuntimeId } from "../runtime/sessions";
 import type { TestRepo } from "./git-repo";
+import { installedPath } from "./installed-commands";
 import type { SessionLeg } from "./session-handoff-child";
 import { joinedFixture } from "./shared-handoff";
 
@@ -27,7 +28,7 @@ export function prepareRoundTrip(repo: TestRepo, runner: Runner, first: RuntimeI
       const child = Bun.spawn([process.execPath, join(import.meta.dir, "session-handoff-child.ts"), JSON.stringify(leg)], {
         cwd: leg.cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 180_000,
         env: {
-          HOME: leg.home, TMPDIR: leg.home, PATH: process.env.PATH,
+          HOME: leg.home, TMPDIR: leg.home, PATH: installedPath(leg.home), GIT_ALLOW_PROTOCOL: "file",
           [leg.runtime === "codex" ? "CODEX_THREAD_ID" : "CLAUDE_CODE_SESSION_ID"]: leg.sessionId,
           GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "spec-tests",
           GIT_AUTHOR_EMAIL: "spec-tests@example.com", GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com",

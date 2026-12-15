@@ -4,8 +4,10 @@ import { join } from "node:path";
 import { readStoredRuntimeClaims, type StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
 import { claimRef } from "../claims/remote-payload";
 import type { SpecState } from "../core/spec-state";
+import { claim, phaseState } from "./factories";
 import { claimTree } from "./runtime-claim-tree";
-import { claimDocument, codexSource, runtimeSession } from "./runtime-claim-factories";
+import { claimDocument, claudeSource, codexSource, runtimeSession } from "./runtime-claim-factories";
+import { gitStub } from "./stub-runner";
 
 let repo: ReturnType<typeof claimTree>;
 beforeEach(() => { repo = claimTree(); });
@@ -20,23 +22,28 @@ function deps(overrides: Partial<StoredRuntimeClaimDeps> = {}): StoredRuntimeCla
   }) }], now: () => "2026-11-09T12:00:00Z", readBaseStates: async () => ({ ok: true, value: new Map() }), ...overrides };
 }
 
-function store() {
-  const document = claimDocument({ workspace: realpathSync(repo.dir) });
+function store(record = claimDocument({ workspace: realpathSync(repo.dir) }).record) {
   const dir = join(repo.dir, ".git", "spec-board", "claims");
   mkdirSync(dir, { recursive: true });
-  const file = join(dir, "alpha#1.json");
-  const bytes = JSON.stringify(document.record);
+  const file = join(dir, `alpha#${record.phase}.json`);
+  const bytes = JSON.stringify(record);
   writeFileSync(file, bytes);
-  return { document, file, bytes };
+  return { record, file, bytes };
 }
 
-test("stored plan retains original local documents, snapshot objects, registered clean trees and base state", async () => {
+test("a linked checkout reads shared claims and classifies inactive owners using registered trees and base progress", async () => {
   const original = store();
   const tree = repo.linked;
-  const base = new Map<string, SpecState>();
-  const result = await readStoredRuntimeClaims(repo.dir, deps({ readBaseStates: async () => ({ ok: true, value: base }) }));
+  const ref = { source: codexSource, id: "ended" };
+  store(claimDocument({ ref, phase: "2", workspace: realpathSync(tree.dir) }).record);
+  store(claimDocument({ ref, phase: "3", workspace: "/missing" }).record);
+  store(claimDocument({ ref, phase: "4", workspace: "/missing" }).record);
+  const base = new Map<string, SpecState>([["alpha", { spec: { name: "alpha", dir: "/base/alpha" },
+    hasProgress: true, phases: [phaseState({ id: "4", done: true })] }]]);
+  const result = await readStoredRuntimeClaims(tree.dir, deps({ readBaseStates: async () => ({ ok: true, value: base }) }));
   if (!result.ok) throw new Error(result.reason);
-  expect(result.value.documents[0]?.record).toEqual(original.document.record);
+  expect(result.value.local.map(row => row.status)).toEqual(["live", "closed", "gone", "done"]);
+  expect(result.value.documents[0]?.record).toEqual(original.record);
   expect(result.value.local[0]?.document).toBe(result.value.documents[0]);
   expect(result.value.snapshot.sessions[0]).toBe(parked);
   expect(result.value.baseStates).toBe(base);
@@ -54,13 +61,36 @@ test("stored plan keeps a displaced raw local document separately from the autho
   } }));
   if (!result.ok) throw new Error(result.reason);
   expect(result.value.local).toEqual([]);
-  expect(result.value.documents[0]?.record).toEqual(original.document.record);
+  expect(result.value.documents[0]?.record).toEqual(original.record);
   expect(result.value.remote[0]?.document.record).toEqual(remote);
   expect(result.value.remote[0]?.status).toBe("remote");
   expect(readFileSync(original.file, "utf8")).toBe(original.bytes);
 });
 
-test("stored plan propagates failed base/remote and duplicate-source evidence without empty success", async () => {
+test("local legacy binding never qualifies a remote holder or borrows a matching Codex ID", async () => {
+  const original = store({ ...claim({ sessionId: parked.ref.id }) });
+  expect((await readStoredRuntimeClaims(repo.dir, deps())).ok).toBeFalse();
+  const record = { ...claim({ phase: "2" }), holder: { ...holder, host: "desktop" } };
+  const listing = `${claimRef("alpha", "2")}\0${"a".repeat(40)}\0${JSON.stringify(record)}\0`;
+  const read = async () => ({ ok: true as const, value: { remote: "origin", listing } });
+  const unbound = deps({ legacySource: claudeSource, remote: { holder, read, legacySource: () => undefined } });
+  expect((await readStoredRuntimeClaims(repo.dir, unbound)).ok).toBeFalse();
+  const desktop = { runtime: "claude", key: "desktop-home" } as const;
+  const result = await readStoredRuntimeClaims(repo.dir, deps({ legacySource: claudeSource,
+    remote: { holder, read, legacySource: owner => owner.host === "desktop" ? desktop : undefined },
+  }));
+  if (!result.ok) throw new Error(result.reason);
+  expect(result.value.local).toMatchObject([{ status: "unknown", document: { claim: { ref: { source: claudeSource } } } }]);
+  expect(result.value.remote).toMatchObject([{ status: "remote", document: { claim: { ref: { source: desktop } } } }]);
+  expect(readFileSync(original.file, "utf8")).toBe(original.bytes);
+});
+
+test("failed worktree, base, remote or duplicate-source evidence never returns partial claims", async () => {
+  const original = store();
+  const runner = gitStub({ commonDir: join(repo.dir, ".git"), answers: [
+    [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { code: 1, stderr: "unavailable" }],
+  ] });
+  expect((await readStoredRuntimeClaims(repo.dir, deps({ runner }))).ok).toBeFalse();
   const failure = { ok: false as const, reason: "base unavailable" };
   expect(await readStoredRuntimeClaims(repo.dir, deps({ readBaseStates: async () => failure }))).toBe(failure);
   const configured = deps();
@@ -69,6 +99,7 @@ test("stored plan propagates failed base/remote and duplicate-source evidence wi
   expect(await readStoredRuntimeClaims(repo.dir, deps({ remote: { holder, legacySource: () => undefined,
     read: async () => ({ ok: false, reason: "origin unavailable" }),
   } }))).toEqual({ ok: false, reason: "origin unavailable" });
+  expect(readFileSync(original.file, "utf8")).toBe(original.bytes);
 });
 
 test("a hidden mirror keeps its remote document and SHA distinct from the local projection", async () => {

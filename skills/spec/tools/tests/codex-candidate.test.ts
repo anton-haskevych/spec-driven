@@ -12,15 +12,20 @@ const sourceVersion = JSON.parse(readFileSync(join(source, ".codex-plugin/plugin
 let tree: Tree;
 beforeEach(() => {
   tree = createTree("candidate-");
-  copyCandidateFiles(tree.root);
+  copyCandidateFiles(tree.root, { includeTests: false });
 });
 afterEach(() => tree?.cleanup());
 
 test("copied source identifies actual bytes without Git or installed runtime dependencies", () => {
   expect(existsSync(join(tree.root, ".git"))).toBe(false);
   expect(existsSync(join(tree.root, "node_modules"))).toBe(false);
-  const result = inspectCandidate(tree.root);
-  expect(result).toMatchObject({ ok: true, value: { root: realpathSync(tree.root), version: sourceVersion, revision: expect.stringMatching(/^sha256:[a-f0-9]{64}$/) } });
+  expect(existsSync(join(tree.root, "skills/spec/tools/tests"))).toBe(false);
+  const original = inspectCandidate(source);
+  if (!original.ok) throw Error(original.reason);
+  expect(original.value.revision).toMatch(/^sha256:[a-f0-9]{64}$/);
+  expect(inspectCandidate(tree.root)).toEqual({
+    ok: true, value: { root: realpathSync(tree.root), version: sourceVersion, revision: original.value.revision },
+  });
   const native = JSON.parse(readFileSync(join(tree.root, ".codex-plugin/plugin.json"), "utf8"));
   expect(native.skills).toBe("./skills/");
   const versions = Bun.spawnSync(["python3", join(tree.root, "scripts/version.py")]);

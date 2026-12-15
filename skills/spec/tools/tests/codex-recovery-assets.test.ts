@@ -41,8 +41,7 @@ let root: string;
 beforeEach(() => {
   tree = createTree("recovery-assets-");
   root = realpathSync(tree.root);
-  copyCandidateFiles(root);
-  rmSync(join(root, "skills/spec/tools/tests"), { recursive: true });
+  copyCandidateFiles(root, { includeTests: false });
 });
 afterEach(() => tree?.cleanup());
 

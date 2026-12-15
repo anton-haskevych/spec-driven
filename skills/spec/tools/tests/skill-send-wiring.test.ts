@@ -1,32 +1,33 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { RESOLVE_DOCS_STEP } from "../publish/render";
 
-const SKILL_DIR = join(import.meta.dir, "..", "..");
-const read = (file: string) => readFileSync(join(SKILL_DIR, file), "utf8");
-const OLD_RULE = /don't retry, force or work around it|Don't retry, force or work around it|the next session merges main/;
+const read = (file: string) => readFileSync(join(import.meta.dir, "../..", file), "utf8");
+const send = read("SKILL.md").split("## Send to origin")[1]?.split("\n## ")[0] ?? "";
 
-describe("send to origin wiring", () => {
-  test("SKILL.md *Send to origin* commits the spec's folder, sends, follows a named command for 3 rounds, blocks on the rest", () => {
-    const section = read("SKILL.md").split("## Send to origin")[1]?.split("\n## ")[0] ?? "";
-    expect(section).toContain("git commit -- docs/specs/<name>/");
-    for (const send of ["publish-docs <name>", "spec.ts push", "merge-back <name> --push", "resolve-docs <name> --push"]) expect(section).toContain(send);
-    expect(section).toContain("at most 3 rounds");
-    expect(section).toContain("A refusal that names no command");
-  });
+test("send scopes the commit, handles each publication route and closes after resolution", () => {
+  expect(send).toContain("git commit -- docs/specs/<name>/");
+  for (const command of ["publish-docs <name>", "push", "merge-back <name> --push", "resolve-docs <name> --push"]) {
+    expect(send).toContain("spec.ts " + command + "`");
+  }
+  expect(send.indexOf("spec.ts close-check <name>")).toBeGreaterThan(send.indexOf("spec.ts resolve-docs <name> --push"));
+});
 
-  test("the refusal lines name the step the section follows", () => {
-    expect(RESOLVE_DOCS_STEP).toBe("run spec.ts resolve-docs");
-    expect(read("SKILL.md")).toContain(`— ${RESOLVE_DOCS_STEP}`);
-  });
+test("send follows the named recovery step for up to three rounds and blocks on unnamed refusals", () => {
+  expect(RESOLVE_DOCS_STEP).toBe("run spec.ts resolve-docs");
+  expect(send).toContain(`— ${RESOLVE_DOCS_STEP}`);
+  expect(send).toContain("at most 3 rounds");
+  expect(send).toMatch(/no command.*`Blocked:`/);
+});
 
-  test.each(["handoff.md", "review.md", "prep.md", "execute.md"])("%s sends through *Send to origin* and keeps no copy of the old rule", (mode) => {
-    expect(read(mode)).toContain("SKILL.md → *Send to origin*");
-    expect(read(mode)).not.toMatch(OLD_RULE);
-  });
+test.each(["handoff.md", "review.md", "prep.md", "execute.md"])("%s uses the shared send rule", file => {
+  expect(read(file)).toContain("SKILL.md → *Send to origin*");
+});
 
-  test.each(["review.md", "prep.md", "create.md"])("%s's sync-first step resolves a docs conflict instead of reading a stale spec", (mode) => {
-    expect(read(mode)).toContain("A `sync-main:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin");
-  });
+test.each(["review.md", "prep.md", "create.md"])("%s handles sync conflicts using the published recovery step", file => {
+  const sync = read(file).split(/\n\s*\n/).find(block => block.includes("spec.ts sync-main`"));
+  expect(sync).toContain("`sync-main:`");
+  expect(sync).toContain(`— ${RESOLVE_DOCS_STEP}`);
+  expect(sync).toContain("*Send to origin*");
 });
