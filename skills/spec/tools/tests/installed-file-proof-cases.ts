@@ -1,4 +1,5 @@
 import { checkQuestion } from "./pickup-question";
+import { cachedInstalledPath } from "./installed-commands";
 import { expect } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -114,7 +115,7 @@ echo '${JSON.stringify(listing)}'
     }
     const email = tracking ? "proof@example.invalid" : "spec-tests@example.com";
     const env = {
-      HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH,
+      HOME: home, TMPDIR: home, PATH: cachedInstalledPath(bin),
       GIT_ALLOW_PROTOCOL: "file", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
       GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: email,
       GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: email,

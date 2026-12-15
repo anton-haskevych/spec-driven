@@ -18,6 +18,7 @@ if ("reason" in plan) {
 const show = (label: string, names: string[]) => console.log(label, names.length, names.join(" "));
 show("Changed", plan.changed);
 show("Fast selection", plan.selected);
+if (plan.unknown.length) show("Incomplete scope (runtime loads, subprocesses, unresolved inputs or guard changes)", plan.unknown);
 if (plan.untested.length) show("No known tests", plan.untested);
 if (plan.deferred.length) show("Deferred fast", plan.deferred);
 if (!plan.selected.length) {
@@ -29,7 +30,7 @@ const run = Bun.spawnSync([process.execPath, "run", "test:fast", ...plan.selecte
   cwd: root, stdio: ["inherit", "inherit", "inherit"],
 });
 if (run.exitCode !== 0) process.exit(run.exitCode ?? 1);
-if (plan.deferred.length || plan.untested.length || !isDeepStrictEqual(snapshot(root), current)) {
+if (plan.unknown.length || plan.deferred.length || plan.untested.length || !isDeepStrictEqual(snapshot(root), current)) {
   console.log("Partial selection or concurrent edits. Baseline unchanged.");
   process.exit(2);
 }
