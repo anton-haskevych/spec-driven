@@ -5,7 +5,7 @@ import { readHolder } from "../../claims/remote";
 import { readOriginClaims } from "../../claims/remote-read";
 import { runManagedStatus } from "../../commands/managed-status";
 import { observationRequest, observeProject, type ObservationDeps, type RuntimeBoardBuilder } from "../../commands/observe";
-import { gitAt, gitCommonDir } from "../../core/git";
+import { checkoutPaths, gitAt } from "../../core/git";
 import type { Result } from "../../core/result";
 import type { AsyncRunner, Runner } from "../../core/run";
 import { defaultClaudeHome, loadLiveSessions } from "../../sessions/live";
@@ -73,11 +73,9 @@ function observedCheckout(cwd: string, runner: Runner): Result<string> {
   const invalid = { ok: false, reason: "project observation requires the canonical Git checkout root" } as const;
   if (!isAbsolute(cwd)) return invalid;
   try {
-    const git = gitAt(cwd, runner);
-    const root = git.out(["rev-parse", "--show-toplevel"]);
-    if (!root.ok || realpathSync(root.value) !== cwd || realpathSync(cwd) !== cwd) return invalid;
-    const common = gitCommonDir(git);
-    return common.ok ? { ok: true, value: realpathSync(common.value) } : invalid;
+    const paths = checkoutPaths(gitAt(cwd, runner));
+    if (!paths || realpathSync(paths.top) !== cwd || realpathSync(cwd) !== cwd) return invalid;
+    return { ok: true, value: realpathSync(paths.common) };
   } catch {
     return invalid;
   }

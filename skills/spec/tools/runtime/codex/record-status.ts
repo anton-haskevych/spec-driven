@@ -7,7 +7,7 @@ import { MANAGED_SOURCE, readManagedSource } from "../../cards/intents";
 import { claimOriginKey } from "../../claims/managed-store";
 import { validClaimSha } from "../../claims/remote-documents";
 import { isRecord } from "../../core/frontmatter";
-import { gitAt, gitCommonDir, stateDirIn, type Git } from "../../core/git";
+import { checkoutPaths, gitAt, stateDirIn, type Git } from "../../core/git";
 import { parseJson } from "../../core/json";
 import { systemRunner, type Runner } from "../../core/run";
 import { LOCAL_CODEX } from "../../hooks/codex-scope";
@@ -133,17 +133,17 @@ export function describeQueued(entry: OutboxEntry, actor: SessionActor, state: {
 }
 
 function snapshot(cwd: string, actor: SessionActor, now: Date, git: Git) {
-  const top = git.out(["rev-parse", "--show-toplevel"]);
-  const common = gitCommonDir(git);
-  if (!top.ok || realpathSync(top.value) !== cwd || !common.ok || realpathSync(common.value) !== common.value) return;
-  const state = lstatSync(stateDirIn(common.value), { throwIfNoEntry: false });
+  const paths = checkoutPaths(git);
+  if (!paths || realpathSync(paths.top) !== cwd || realpathSync(paths.common) !== paths.common) return;
+  const { common } = paths;
+  const state = lstatSync(stateDirIn(common), { throwIfNoEntry: false });
   if (state && !state.isDirectory()) return;
-  const origin = originOf(git, common.value);
+  const origin = originOf(git, common);
   const tracked = directRecordTip(git);
   const object = tracked?.kind === "at" && git.out(["cat-file", "-t", tracked.sha]);
   const tip = object && object.ok && object.value === "commit" && tracked?.kind === "at" ? tracked.sha : undefined;
-  const mirror = copyAt(common.value, now);
-  const entries = queueAt(common.value);
+  const mirror = copyAt(common, now);
+  const entries = queueAt(common);
   const queue = entries?.map(entry => describeQueued(entry, actor, { origin, count: entries.length,
     publication: origin === "configured" && entry.actor && !entry.blocked && sameActor(actor, entry.actor)
       ? publication(git, entry, tip) : "unverified" }));
@@ -168,7 +168,7 @@ function snapshot(cwd: string, actor: SessionActor, now: Date, git: Git) {
       return "#" + row.n + " · " + (row.owner ?? "owner unknown") + " · " + state + "." + detail + evidence + " " + row.next;
     }),
   ];
-  return { common: common.value, entries, report: { kind: "record-status", live: false, origin, tip: tip ?? null,
+  return { common, entries, report: { kind: "record-status", live: false, origin, tip: tip ?? null,
     mirror: mirror ?? null, pending: queue?.length ?? null, queue: queue ?? null, lines } };
 }
 

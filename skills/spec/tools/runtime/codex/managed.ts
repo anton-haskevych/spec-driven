@@ -8,7 +8,7 @@ import { readHolder } from "../../claims/remote";
 import type { Holder } from "../../claims/remote-payload";
 import { readOriginClaims } from "../../claims/remote-read";
 import type { Env } from "../../core/env";
-import { gitAt, gitCommonDir } from "../../core/git";
+import { checkoutPaths, gitAt } from "../../core/git";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../../core/run";
 import { LOCAL_CODEX } from "../../hooks/codex-scope";
@@ -67,9 +67,8 @@ function projectAt(cwd: string, deps: ManagedReaderDeps): Result<Project> {
     return { ok: false, reason: "managed claims require the configured local homes" };
   }
   const git = gitAt(cwd, runner);
-  const root = git.out(["rev-parse", "--show-toplevel"]);
-  const common = gitCommonDir(git);
-  if (!root.ok || !common.ok || realpathSync(cwd) !== cwd || realpathSync(root.value) !== cwd) {
+  const paths = checkoutPaths(git);
+  if (!paths || realpathSync(cwd) !== cwd || realpathSync(paths.top) !== cwd) {
     return { ok: false, reason: "managed claims require the canonical checkout root" };
   }
   const holder = readHolder(git, hostname());
@@ -77,7 +76,7 @@ function projectAt(cwd: string, deps: ManagedReaderDeps): Result<Project> {
   const origin = claimOriginKey(git);
   if (!origin.ok) return origin;
   if (!origin.value) return { ok: false, reason: "managed board observations require origin" };
-  return { ok: true, value: { cwd, common: realpathSync(common.value), holder, origin: origin.value } };
+  return { ok: true, value: { cwd, common: realpathSync(paths.common), holder, origin: origin.value } };
 }
 
 function daemonReader(deps: ManagedReaderDeps): SessionReader {

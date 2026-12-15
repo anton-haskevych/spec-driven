@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { authorName, gitAt, gitCommonDir, gitFailureReason, runnerName, stateDir, stateDirIn } from "../core/git";
+import { authorName, checkoutPaths, gitAt, gitCommonDir, gitFailureReason, runnerName, stateDir, stateDirIn } from "../core/git";
 import { anonymousRunner, isolatedRunner, repoWithOrigin } from "./git-repo";
 import { stubRunner } from "./stub-runner";
 
@@ -117,6 +117,7 @@ describe("gitCommonDir", () => {
       const expected = realpathSync(join(repo.dir, ".git"));
       expect(gitCommonDir(gitAt(repo.dir, isolatedRunner))).toEqual({ ok: true, value: expected });
       expect(gitCommonDir(gitAt(tree.dir, isolatedRunner))).toEqual({ ok: true, value: expected });
+      expect(checkoutPaths(gitAt(tree.dir, isolatedRunner))).toEqual({ top: realpathSync(tree.dir), common: expected });
     } finally {
       repo.cleanup();
     }
