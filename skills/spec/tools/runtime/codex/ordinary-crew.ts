@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import type { OrdinaryRequest } from "./invocation";
 import { gitAt, gitCommonDir } from "../../core/git";
@@ -28,11 +29,8 @@ const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "play
   "board", "list", "claim", "phase", "question", "session", "record", "pr", "close-check", "spec-status"]);
 const worker = new Set(["join", "trees", "push", "merge-back", "publish-docs", "sync-main", "resolve-docs"]);
 
-export function crewRequest({ alias, request, revision, positionals }: OrdinaryRequest) {
+export function crewRequest({ alias, mode, words, revision, positionals }: OrdinaryRequest) {
   if (alias && alias !== "oversee-crew") throw Error(invalid);
-  const words = request.trim().split(/\s+/).filter(Boolean);
-  const first = alias ? "oversee-crew" : words.shift();
-  const mode = first === "oversee" ? "oversee-crew" : first;
   const [spec, target] = words;
   const controller = mode === "oversee-crew";
   if (spec && !SPEC_NAME.test(spec)) throw Error(invalid);
@@ -113,12 +111,14 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     };
     const host = nativeCrew({ own, cwd, root, rpc, workers, revision: request.revision, controller: request.controller });
     const { args, spec, target, mode } = request;
+    let worker: WorkerHandle | undefined;
     if (!request.controller) {
       // The first worker command may race the controller's durable receipt.
       const find = () => owned(repository).find(w => sameSession(w.session, own));
       const deadline = Date.now() + 10000;
       while (!find() && Date.now() < deadline) await Bun.sleep(100);
       const handle = find();
+      worker = handle;
       const turn = await rpc.request("thread/turns/list", { threadId: own.id, limit: 2, sortDirection: "desc" });
       const bound = handle?.reservation;
       const saved = bound?.checkout;
@@ -145,7 +145,15 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
     }
-    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => run(args, cwd)));
+    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
+      if (worker) {
+        const fresh = loadWorkspaces(git);
+        const current = fresh.ok && fresh.value.find(t => t.path === cwd);
+        if (!current || current.branch !== tree.branch || current.head !== tree.head
+          || !isDeepStrictEqual(owned(repository).find(w => sameSession(w.session, own)), worker)) throw Error(invalid);
+      }
+      return run(args, cwd);
+    }));
     return { ok: true as const, value };
   } finally { rpc.close(); }
 }

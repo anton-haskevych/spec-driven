@@ -2,6 +2,10 @@
 
 The entry declares the workflow profile before a mode runs. Existing Claude entry has the full managed profile and keeps its current behavior. A missing or failed native bootstrap is a refusal, never permission to use Claude defaults.
 
+## Ordinary daily work
+
+Use [the project checkout](native-entry.md#ordinary-daily-work) and the shared mode procedures. Local resume and reports need no live daemon. Direct execute, review, update, handoff and babysit select their own mode. Commands that change state verify the active session and target, preserve writer protections and use the shared handlers. Only assigned workers use crew authority. Preserve review holds. Never use Claude for Codex launches or detached cleanup.
+
 ## Ordinary planning
 
 [Planning](native-entry.md#ordinary-planning) uses the project's shared idea, prep and create procedures, including authorized document publication, registration, cards and plan creation. Keep the brief and design decisions with the author. Respect writer protection and project policy. This grants no phase claims, execution, review, launch or cleanup powers.

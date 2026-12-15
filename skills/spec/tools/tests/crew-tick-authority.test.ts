@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type ManagedTickEvidence } from "../crew/managed-tick";
+import { type ManagedTickEvidence } from "./support/crew/managed-tick";
 import { readWorkerReservations } from "../crew/reservations";
 import { legacyClaudeRef } from "../sessions/own";
 import { questionDoc } from "./record-factories";

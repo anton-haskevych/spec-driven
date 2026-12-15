@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Runner } from "../core/run";
-import { reconnectCodexWorker } from "../runtime/codex/worker-reconnect";
+import { reconnectCodexWorker } from "./support/runtime/codex/worker-reconnect";
 import { reconnectFixture } from "./codex-worker-reconnect-fixture";
 import { unwrap } from "./crew-tick-fixture";
 import { worldFixture } from "./crew-world-schedule-fixture";

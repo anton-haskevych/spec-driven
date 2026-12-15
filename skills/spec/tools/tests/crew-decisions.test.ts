@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, renameSync } from "node:fs";
 import { basename, join } from "node:path";
-import { runReceipt } from "../crew/decision-notice";
+import { runReceipt } from "./support/crew/decision-notice";
 import { machineIndex } from "../crew/machine-index";
 import { participants } from "../crew/machine-participants";
 import { enrolled } from "./machine-fixture";

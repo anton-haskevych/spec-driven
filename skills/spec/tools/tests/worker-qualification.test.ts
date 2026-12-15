@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { workerHelper } from "../runtime/codex/worker-helper";
-import { dispatchRecord } from "../runtime/codex/worker-intent";
+import { workerHelper } from "./support/runtime/codex/worker-helper";
+import { dispatchRecord } from "./support/runtime/codex/worker-intent";
 import { delegationFixture } from "./worker-delegation-fixture";
 import { offer, unwrap } from "./crew-tick-fixture";
 import { runtimeSession } from "./runtime-claim-factories";

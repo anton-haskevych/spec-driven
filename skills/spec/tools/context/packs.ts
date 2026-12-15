@@ -21,6 +21,7 @@ import { phaseBlock } from "./phase-block";
 import { inFlightBlock } from "./in-flight";
 
 export interface PackInput {
+  unavailableClaims?: string;
   state: SpecState;
   doctor: string;
   lessons: readonly Lesson[];
@@ -53,7 +54,8 @@ function lifecycleLine({ lifecycle }: PackInput): string[] {
   return [lifecycle.stopped ? `Stop execution: spec is ${lifecycle.status}. Inspection only.` : `Effective spec status: ${lifecycle.status}`];
 }
 
-function nextChunk({ state, ready, held, workflow, lifecycle, managedPhase }: PackInput): string {
+function nextChunk({ state, ready, held, workflow, lifecycle, managedPhase, unavailableClaims }: PackInput): string {
+  if (unavailableClaims) return "Ownership unavailable. Check before selecting work. " + unavailableClaims;
   if (workflow || managedPhase !== undefined) {
     const id = workflow ? workflow.phase : managedPhase;
     const phase = id && exactPhase(state.phases, id);

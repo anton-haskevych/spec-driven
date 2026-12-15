@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { gitAt } from "../../core/git";
+import { gitAt, gitCommonDir } from "../../core/git";
 import type { Result } from "../../core/result";
 import { sameSession, sameSource } from "../identity";
 import { LOCAL_CODEX as SOURCE, type SessionRef } from "../sessions";
@@ -28,7 +28,10 @@ function relatedCheckout(project: string, cwd: string, deps: CodexEntryDeps) {
   if (process.cwd() !== cwd || realpathSync.native(project) !== project) return false;
   const source = gitAt(project, deps.runner);
   const root = source.out(["rev-parse", "--show-toplevel"]);
+  if (!root.ok || root.value !== project) return false;
+  const parent = gitCommonDir(source), child = gitCommonDir(gitAt(cwd, deps.runner));
+  if (parent.ok && child.ok && parent.value === child.value) return true;
   const head = source.out(["rev-parse", "--verify", "HEAD"]);
-  return root.ok && root.value === project && head.ok &&
+  return head.ok &&
     gitAt(cwd, deps.runner).run(["merge-base", "--is-ancestor", head.value, "HEAD"]).code === 0;
 }

@@ -1,12 +1,12 @@
 import { isRecord } from "../core/frontmatter";
-import type { DispatchIntent } from "../runtime/codex/worker-intent";
+import type { DispatchIntent } from "./support/runtime/codex/worker-intent";
 import { delegationFixture } from "./worker-delegation-fixture";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { heldPhaseData, phaseBrief } from "../crew/brief";
 import { reserveOnMachine } from "../crew/managed-run-capacity";
 import { readWorkerReservations } from "../crew/reservations";
 import { capacityDigest, workerAuthority } from "../crew/worker-authority";
-import { deliveryInput, startCodexWorker } from "../runtime/codex/worker-start";
+import { deliveryInput, startCodexWorker } from "./support/runtime/codex/worker-start";
 import { scheduleFixture, startFixture } from "./codex-worker-start-fixture";
 import { unwrap } from "./crew-tick-fixture";
 import { createTree, type Tree } from "./tree";

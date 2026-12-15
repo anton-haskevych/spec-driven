@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { prBlock, reviewHold } from "../crew/pr-progress";
+import { prBlock, reviewHold } from "./support/crew/pr-progress";
 import { validReservation } from "../crew/worker-ownership";
 import { openForMerge, reviewedGreen } from "../launch/interactive-merge";
 import { heldCrew } from "./crew-held-pr-fixture";

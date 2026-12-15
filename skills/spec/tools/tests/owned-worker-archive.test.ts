@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
-import type { WorkerControlPort } from "../crew/worker-control";
+import type { WorkerControlPort } from "./support/crew/worker-control";
 import { ownedCases, replace } from "./owned-worker-fixture";
 import { processFixture } from "./worker-process-fixture";
 

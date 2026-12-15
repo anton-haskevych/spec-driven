@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import type { CrewCheck } from "../crew/managed-check";
-import { crewStatusReport } from "../crew/managed-status";
+import type { CrewCheck } from "./support/crew/managed-check";
+import { crewStatusReport } from "./support/crew/managed-status";
 import type { WorkerHandle } from "../crew/worker-ownership";
 import { offer } from "./crew-tick-fixture";
 

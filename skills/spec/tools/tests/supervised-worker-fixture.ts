@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { WorkerProcessReceipt } from "../runtime/codex/worker-processes";
+import { WorkerProcessReceipt } from "./support/runtime/codex/worker-processes";
 import type { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import type { Tree } from "./tree";
 

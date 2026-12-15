@@ -38,7 +38,15 @@ export async function runCodexObservation(request: ObservationRequest, deps: Cod
   if (!own.ok) return own;
   const project = observedCheckout(request.cwd, deps.runner);
   if (!project.ok) return project;
-  const native = await verifyCodexSession(request.cwd, own.value, deps);
+  const target = parsed.value;
+  const local = target.kind !== "published-status" && (target.kind === "board" ? target.args.local : target.local);
+  if (local || target.kind === "status" || target.kind === "table") {
+    const result = await observeProject(request.cwd, target, { ...deps, now: new Date(deps.now()), own: own.value,
+      legacySource: CLAUDE_CODE_SOURCE, readers: [] });
+    return !result.ok || request.command.includes("--json") ? result :
+      { ok: true, value: "Workflow: project-observation\nRead only. Live sessions not checked.\n\n" + result.value };
+  }
+  const native = await verifyCodexSession(request.cwd, own.value, deps, request.cwd);
   if (!native.ok) return native;
   const current = observedCheckout(request.cwd, deps.runner);
   if (!current.ok || current.value !== project.value) return { ok: false, reason: "checkout changed during discovery" };

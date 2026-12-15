@@ -1,8 +1,26 @@
 # Native Codex entry
 
-This binding uses the canonical workflow and [capability contract](capabilities.md). Only the configured local daemon with the normal home is eligible. The entry obtains its Unix socket and CLI and app-server versions from the native daemon command and verifies the initialized home. It rechecks discovery on each call, including after an upgrade. Alternate homes, remote sources and missing or inconsistent evidence stop the operation. Independent planning and review remain subject to the limits below. Native edit checks depend on hook trust and actual delivery.
+Follow the same mode files as Claude Code. Read the selected spec in the project checkout. Keep permission decisions, claims, board policy, handoff and PR handling in the shared workflow. Use the configured Codex daemon for live actions. Local orientation works without it.
 
 Resolve the plugin root from the actual loaded `skills/spec/SKILL.md` path (three directories above that file). On explicit skill invocation, keep the actual loaded absolute SKILL.md path. For an alias, the canonical skill is its sibling at `../spec/SKILL.md` in the same candidate. Use the exact canonical paths under the reported root. Ordinary chats run no bootstrap, discovery or project reads.
+
+## Ordinary daily work
+
+Use this path for `resume`, a bare spec name, `status`, `list`, `execute`, `review`, `update`, `handoff` and `babysit`. A worker assigned by the overseer uses [ordinary crew](#ordinary-crew). For explicit published status, board filters or JSON observation see [project observation](#project-observation-in-a-normal-checkout).
+
+Run this command yourself at the checkout root. Pass the loaded skill's actual absolute path. For an alias pass only its argument text, for example `checkout` for `spec-resume`. The main skill accepts `resume checkout`. Keep an empty list request as one empty argument.
+
+```sh
+bun <plugin-root>/skills/spec/tools/codex.ts --skill <loaded-SKILL.md> --request "<request>"
+```
+
+- **Read.** Render status, list or [resume Stage A](resume.md#stage-a--orientation) directly. Keep source and freshness warnings visible. A local suggestion checks local claims only. Preserve work when a holder cannot be verified. Stop after orientation and wait for the user's natural selection.
+- **Continue.** For an approved selection use the main skill with `execute <spec> <phase>`. Read [Stage B](resume.md#stage-b--deep-context-load). Direct execute starts here without asking again. A request for context alone ends before placement or claims. Honor blocked phases, held work and stale checkout notices. Re-read the current plan in the selected tree.
+- **Work.** Follow the corresponding shared mode file. For each example using `spec.ts`, repeat the native invocation with the original skill and request, followed by `--` and the command arguments. Run placement in the original checkout, then commands in the selected tree. Take the phase claim before editing implementation files. Use the existing review, approval and publication rules. Run lesson recall and doctor explicitly where hooks are unavailable. A read never grants a write.
+- **Review.** Use [review.md](review.md) with native read-only delegates and the returned persona paths. If this conversation authored the plan, use a fresh independent Codex reviewer with the named spec and ordinary review skill. Never substitute a self-review or invoke Claude. Run the council before the five specialists. Report any missing result.
+- **Finish.** Follow [handoff.md](handoff.md). Verify the note, commit, authorized publication and release separately. Do not use detached Claude launch or cleanup commands. Use native Codex for requested follow-up sessions. Preserve unresolved work and report any pending cleanup.
+
+The isolated workflow below exists for explicitly requested restricted work in a separate clone. Never require it to use these modes.
 
 ## Check the two installations
 
@@ -47,7 +65,7 @@ Use this path for named status, read-only context, list or board requests in a n
 | All lanes | `list` |
 | Filtered specs and backlog | `list table [all] [filter] [--json]` |
 
-The status and list aliases supply their own mode. Pass only their actual arguments after `--`, keeping the terminator even for an empty list request. For example, a list alias can take `focus --who me`. Keep a person's full name in one argument. Use `--local` after the mode for cached plans without origin reads. Local board and context skip live claims on origin and cross-host session discovery. Every invocation still verifies the initiating Codex session.
+The status and list aliases supply their own mode. Pass only their actual arguments after `--`, keeping the terminator even for an empty list request. For example, a list alias can take `focus --who me`. Keep a person's full name in one argument. Use `--local` after the mode for cached plans without origin reads. Local board and context skip live claims on origin and cross-host session discovery. Named status, table and local reports do not require a live daemon. Published and live board requests verify the initiating session.
 
 When the user asks what is published or explicitly requests `--published`, use the published status read for a named spec. The status alias takes `<spec> [phase] --published`. Keep the reported origin branch, commit, claim information and freshness warnings with the table. Never combine this with `--local`. If origin, the board or the session cannot be verified, report the refusal and stop.
 
@@ -71,7 +89,7 @@ Use the current checkout and the loaded `spec`, `spec-idea`, `spec-prep` or `spe
 
 For a controller in macOS Desktop, the configured daemon can report the calling chat as unloaded. The entry checks the calling app server, its open thread file and the exact local thread and checkout. This evidence applies only to the caller. Workers still require their daemon assignment. Leave an unobserved overseer's run intact.
 
-Use this section for `oversee-crew [<spec>]`, the short form `oversee <spec>`, the overseer alias and a native first turn headed “Assigned crew member.” It uses the shared [overseer](oversee-crew.md), [execution](execute.md), [handoff](handoff.md) and [babysitting](babysit.md) procedures. Keep the current installation and the project's normal Git remote. The one-spec flow requires a joined spec. Never create a trial project or prebuild its branches.
+Use this section for `oversee-crew [<spec>]`, the short form `oversee <spec>`, the overseer alias and a native first turn headed “Assigned crew member.” It uses the shared [overseer](oversee-crew.md), [execution](execute.md), [handoff](handoff.md) and [babysitting](babysit.md) procedures. Keep the current installation and the project's normal Git remote. For a named run, crew start joins eligible file plans automatically. Preserve conflicting branches or worktrees and report the specific conflict.
 
 1. Work from the main checkout as controller or the assigned checkout as a worker. Run `bun <root>/skills/spec/tools/codex.ts --assets` and check the root and revision. Keep the loaded skill path. Preserve the original request, including the spec name and any hold. The alias supplies its own mode, so pass only its arguments or an empty string. Workers use the exact Request line from the first turn and must match its expected revision.
 2. Run the following with structured arguments. The controller gets the current overseer status. A worker gets its assigned context. A refusal stops that operation. Keep claims and reservations intact.
@@ -90,7 +108,7 @@ Use `crew roster` for native jobs. The adapter supplies the roster and performs 
 
 ## Isolated local pilot
 
-For direct execute from macOS Desktop, run the entry at the exclusive clone root. The calling chat may be in that clone or in the exact original project supplied with `--legacy-project` when its current commit is an ancestor of the clone tip. The second case requires explicit edit checks in the clone. All isolation, occupancy and claim restrictions remain in effect.
+For an explicitly isolated execute from macOS Desktop, run the entry at the exclusive clone root. The calling chat may be in that clone or in the exact original project supplied with `--legacy-project` when its current commit is an ancestor of the clone tip. The second case requires explicit edit checks in the clone. All isolation, occupancy and claim restrictions remain in effect.
 
 This pilot requires an explicit existing spec, exact phase and exclusive checkout root. Unsupported modes stop with the capability refusal.
 
@@ -118,7 +136,7 @@ The isolated local pilot excludes planning. Start ordinary idea, prep and creati
 
 ## Local review
 
-The packaged entry refuses review, including fresh review requests. Leave the review pending. Do not review in place or substitute a generic launch. The [independent review procedure](native-review.md) is reserved for a future acceptance build.
+Use [ordinary daily work](#ordinary-daily-work) for standalone review. The isolated workflow requires a reserved [independent reviewer](native-review.md).
 
 ## Local pickup
 

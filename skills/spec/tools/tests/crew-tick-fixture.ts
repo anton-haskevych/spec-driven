@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import { machineIndex } from "../crew/machine-index";
-import { managedTick, type ManagedTickContext, type ManagedTickPorts } from "../crew/managed-tick";
+import { managedTick, type ManagedTickContext, type ManagedTickPorts } from "./support/crew/managed-tick";
 import type { ManagedOffer, ManagedTickWorld } from "../crew/managed-tick-picks";
 import { type ReservationContext, type RunCapacity } from "../crew/reservations";
 import type { RunFile } from "../crew/run-state";

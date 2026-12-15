@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { managedCheck } from "../crew/managed-tick";
-import { managedWait } from "../crew/managed-wait";
-import { managedWorldReader } from "../crew/managed-world";
+import { managedCheck } from "./support/crew/managed-tick";
+import { managedWait } from "./support/crew/managed-wait";
+import { managedWorldReader } from "./support/crew/managed-world";
 import { githubHeldStatusReader } from "../launch/held-pr-reader";
 import { toPrRows, type PrReview } from "../pr/checks/rollup";
 import { crewFixture } from "./crew-entry-fixture";

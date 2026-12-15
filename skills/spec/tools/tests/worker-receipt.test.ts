@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { deliveryInput } from "../runtime/codex/worker-start";
+import { deliveryInput } from "./support/runtime/codex/worker-start";
 import { createTree, type Tree } from "./tree";
 import { receiptFixture } from "./worker-receipt-fixture";
 

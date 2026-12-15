@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { launchTitle } from "../launch/title";
-import { handoffReport } from "../runtime/codex/worker-group-coverage";
-import { workerArchive } from "../runtime/codex/worker-archive";
+import { handoffReport } from "./support/runtime/codex/worker-group-coverage";
+import { workerArchive } from "./support/runtime/codex/worker-archive";
 import type { WorkerHistory } from "../runtime/codex/worker-activity";
 import type { WorkerInput } from "../runtime/codex/worker-start-native";
 import { nativeThread } from "./codex-fixture";

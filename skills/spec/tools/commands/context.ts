@@ -49,6 +49,8 @@ const APPLY_TOP_READY =
 export type HeldReader = (projectDir: string) => HeldRead | Promise<HeldRead>;
 
 export interface ContextDeps extends PlanReadDeps {
+  localPlans?: PlanSource;
+  unavailableClaims?: string;
   readHeld: HeldReader;
   readClaimsHere: ClaimsHereReader;
   observer?: SessionRef;
@@ -93,7 +95,7 @@ export async function contextPack(
     if (request.mode !== deps.workflow.mode || request.hint) return "";
     return packBlock(deps.workflow.spec, request.mode, undefined, planningBody(projectDir, deps.workflow));
   }
-  if (!PACK_MODES.has(request.mode)) return "";
+  if (!PACK_MODES.has(request.mode) && !(deps.localPlans && ["review", "update", "handoff"].includes(request.mode))) return "";
   if (request.name) return specPack(projectDir, request, { name: request.name }, deps);
   if (!INFERRING_MODES.has(request.mode)) return "";
 
@@ -116,15 +118,17 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const specs = findSpecs(projectDir, name);
   if (specs.length !== 1 || !specs[0]) return "";
 
-  const plans = readPlansAt(projectDir, deps, deps.now?.() ?? new Date());
+  const plans = deps.localPlans ?? readPlansAt(projectDir, deps, deps.now?.() ?? new Date());
   const state = plans.state(specs[0]);
   const hasLedger = existsSync(join(state.spec.dir, "ledger", "INDEX.md"));
-  if (!state.hasProgress || !hasLedger) return "";
+  if (!state.hasProgress || (!hasLedger && (!deps.localPlans || request.mode === "execute"))) return "";
 
   const selected = deps.workflow?.phase ? exactPhase(state.phases, deps.workflow.phase) : undefined;
   if (deps.workflow && !selected?.entry) return "";
   if (deps.workflow && request.mode === "status") return packBlock(name, "status", undefined, renderStatusTable(state));
-  const doctor = doctorReport(projectDir, name, deps.runner, { plans, readOnlyBoard: !!deps.workflow }).split("\n").slice(0, DOCTOR_LINES).join("\n");
+  const doctor = hasLedger
+    ? doctorReport(projectDir, name, deps.runner, { plans, readOnlyBoard: !!deps.workflow || !!deps.localPlans }).split("\n").slice(0, DOCTOR_LINES).join("\n")
+    : "Ledger unavailable in this view. Validate in the working checkout.";
   const mode = request.mode === "route" ? "resume" : request.mode;
   const history = request.name && !deps.workflow ? { dir: projectDir, runner: deps.runner } : undefined;
   const block = (body: string) => packBlock(state.spec.name, mode, inferredFrom, withBoardLines(plans, state.spec, body, deps, history));
@@ -137,7 +141,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   const settings = settingsLine(projectDir);
   const node = nodes.get(state.spec.name);
   const lifecycle = node?.status ? { status: node.status, stopped: node.status === "paused" || hasFinishedStatus(node) } : undefined;
-  const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, workflow: deps.workflow };
+  const common = { state, doctor, relations, ready, held, settings, lifecycle, stale: node?.meta.stale, workflow: deps.workflow, unavailableClaims: deps.unavailableClaims };
   const body = mode === "execute"
     ? executeBody(projectDir, { ...common, inlineReferences: deps.inlineReferences, lessons: loadProjectLessons(projectDir) }, selected?.id ?? request.hint)
     : resumePack({ ...common, playbooks: playbooksForSpec(projectDir, state.spec, selected?.playbook), lessons: [] });

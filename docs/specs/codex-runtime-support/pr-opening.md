@@ -7,7 +7,7 @@
 | Delivery | Group → phase |
 |---|---|
 | Plan in the project | X → 6a, covering ordinary planning, board creation and the affected writer checks |
-| Review and continue | Y → 6b, after X, covering independent review and the development cycle |
+| Review and continue | Y → 6b, starting with existing specs and also verifying review of the plan from X |
 | Crew through delivery | U → 6, after Y, covering automation and the remaining compatibility checks |
 
 ### Earlier groups

@@ -191,8 +191,11 @@ test("native observation refuses unsupported actions, invalid sources and stale 
   expect(commands).toEqual([]);
   expect(methods).toEqual([]);
   deps.env = { CODEX_THREAD_ID: "absent" };
-  expect((await observe("list", "--json")).ok).toBe(false);
-  expect(commands.every((args) => args.includes("rev-parse"))).toBe(true);
+  const list = await observe("list", "--json");
+  expect(list.ok && JSON.parse(list.value).specs[0].name).toBe("checkout");
+  expect(methods).toEqual([]);
+  expect(commands.flat()).not.toContain("push");
+  expect((await observe("board")).ok).toBe(false);
 });
 
 test("read-only named context keeps local and remote work visible without registration or mutation", async () => {

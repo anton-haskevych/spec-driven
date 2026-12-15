@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readWorkerReservations, recoverWorkerLaunch, reserveWorker } from "../crew/reservations";
 import type { ReservedWorker } from "../crew/reservations-document";
-import { startCodexWorker } from "../runtime/codex/worker-start";
+import { startCodexWorker } from "./support/runtime/codex/worker-start";
 import { runtimeSession } from "./runtime-claim-factories";
 import { startFixture } from "./codex-worker-start-fixture";
 import { unwrap } from "./crew-tick-fixture";

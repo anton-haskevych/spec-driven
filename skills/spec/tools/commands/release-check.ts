@@ -1,4 +1,3 @@
-import { unhostedCrew, type LocalCrewOrigin } from "../crew/local-origin";
 import { isDeepStrictEqual } from "node:util";
 import type { RuntimeBoardInputs } from "../board/load";
 import { matchingMirror } from "../claims/managed-owner";
@@ -21,7 +20,6 @@ import { onlySessionDeleted, registration, type HandoffContext, type HandoffReco
 
 export interface PublishedHandoff extends HandoffRecovery {
   lane?: { group: string; specBranch: string };
-  crewOrigin?: LocalCrewOrigin;
 }
 
 export const keep = { ok: false, reason: "Keep the checkout and slot. Reconcile the original publication, owner and release attempt." } as const;
@@ -68,10 +66,7 @@ export function inspectClose(ctx: HandoffContext, proof: PublishedHandoff, board
   if (!scope) return;
   const stamp = registration(ctx, proof.board);
   if (!stamp.ok || stamp.value.board !== board || stamp.value.registered !== (board !== null && board === proof.board)) return;
-  const localLane = proof.crewOrigin && proof.lane?.specBranch;
-  if (proof.crewOrigin && (!localLane || proof.crewOrigin.spec !== request.spec || !unhostedCrew(dir, proof.crewOrigin, claims.runner))) return;
-  const verdict = closeVerdict(gatherCloseFacts({ git, gh: ghClient(dir, claims.runner), localLane }, scope));
-  if (localLane && verdict.kind === "main") return { scope, verdict: { kind: "unopened", branch: localLane, opensAfter: [] as string[] } as const };
+  const verdict = closeVerdict(gatherCloseFacts({ git, gh: ghClient(dir, claims.runner) }, scope));
   if (verdict.kind !== "blocked") return { scope, verdict };
 }
 

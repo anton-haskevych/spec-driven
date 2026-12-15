@@ -47,7 +47,6 @@ export interface CodexEntryRequest {
 }
 
 export interface CodexEntryDeps {
-  crew?: import("./joined-crew").JoinedCrewPorts;
   checkPlanning?: typeof planningRefusal;
   hookStateDir?: string;
   connectPickup?: typeof connectPickup;
@@ -64,12 +63,6 @@ export interface CodexEntryDeps {
 
 export async function runCodexEntry(request: CodexEntryRequest, deps: CodexEntryDeps): Promise<Result<string>> {
   const { mode } = request.request;
-  if (!request.legacyProjectDir || (deps.crew && (["oversee-crew", "status"].includes(mode) || (mode === "execute" && deps.crew.worker)))) {
-    const identity = codexIdentity(request.revision, deps);
-    if (!identity.ok) return identity;
-    const { runJoinedEntry } = await import("./joined-crew");
-    return runJoinedEntry(request, deps, identity.value);
-  }
   const target = pilotTarget(request.request, request.confirmed);
   if (!target.ok) return target;
   if (target.value.mode === "review" && !deps.connectReview) {

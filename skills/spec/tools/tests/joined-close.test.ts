@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { priorDispatchesClosed } from "../runtime/codex/joined-close";
+import { priorDispatchesClosed } from "./support/runtime/codex/joined-close";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;

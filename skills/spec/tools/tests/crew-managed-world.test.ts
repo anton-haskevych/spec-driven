@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { joinedActivity } from "../board/joined-activity";
-import { crewStatusReport } from "../crew/managed-status";
-import { checkWorkerAnswer, managedCheck, managedTick } from "../crew/managed-tick";
-import { managedWorldReader, type ManagedWorldSample } from "../crew/managed-world";
-import { managedWait } from "../crew/managed-wait";
-import type { ManagedChoice } from "../crew/managed-world-offers";
+import { crewStatusReport } from "./support/crew/managed-status";
+import { checkWorkerAnswer, managedCheck, managedTick } from "./support/crew/managed-tick";
+import { managedWorldReader, type ManagedWorldSample } from "./support/crew/managed-world";
+import { managedWait } from "./support/crew/managed-wait";
+import type { ManagedChoice } from "./support/crew/managed-world-offers";
 import { readWorkerReservations } from "../crew/reservations";
 import { newRunFile, parseRunFile } from "../crew/run-state";
 import { LOCAL_CODEX } from "../hooks/codex-scope";

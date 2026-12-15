@@ -2,10 +2,13 @@
 import { ordinaryCrew } from "./runtime/codex/ordinary-crew";
 import { join } from "node:path";
 import { buildRuntimeBoard } from "./board/runtime-board";
-import { contextCommand } from "./context/request";
+import { ordinaryContext, localReport, simpleRead } from "./runtime/codex/ordinary-context";
+import { ordinaryWork } from "./runtime/codex/ordinary-work";
+import { resolveIdentity } from "./runtime/resolve-identity";
+import { LOCAL_CODEX } from "./runtime/sessions";
 import { isPlanningMode } from "./runtime/workflow-capabilities";
 import { ordinaryPlanning } from "./runtime/codex/ordinary-planning";
-import { ordinaryRequest, parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
+import { parseOrdinary, parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
 import { systemAsyncRunner, systemRunner } from "./core/run";
 import { findSpecs } from "./core/spec-folders";
 import { inspectCandidate } from "./runtime/codex/candidate";
@@ -16,24 +19,49 @@ import { writerReadiness } from "./runtime/codex/writer-readiness";
 import { probeCodex } from "./runtime/codex/probe";
 import { connectReadOnly } from "./runtime/codex/transport";
 
+type Parsed = ReturnType<typeof parseOrdinary>;
+
+async function read(input: Parsed, cwd: string, root: string, deps: Pick<CodexEntryDeps, "runner" | "env">) {
+  const identity = resolveIdentity({ env: deps.env, sources: [LOCAL_CODEX] });
+  if (!identity.ok) return identity;
+  return input.mode === "resume" ? ordinaryContext(input, cwd, root, deps.runner)
+    : localReport(input, cwd, deps.runner, identity.value);
+}
+
+function ordinary(input: Parsed, cwd: string, deps: CodexEntryDeps) {
+  if (input.revision && input.revision !== deps.assets.revision) throw Error("Plugin revision changed. Refresh the selected skill.");
+  if (simpleRead(input)) return read(input, cwd, deps.assets.root, deps);
+  const request = { ...input, revision: input.revision ?? deps.assets.revision };
+  if (isPlanningMode(input.mode)) return ordinaryPlanning(request, input.mode, input.words, cwd, deps);
+  if (input.mode === "oversee-crew") return ordinaryCrew(request, cwd, deps);
+  if (input.mode === "status" && input.words.includes("--published") && !input.positionals.length)
+    return runCodexObservation({ cwd, revision: request.revision, command: ["status", ...input.words] },
+      { ...deps, asyncRunner: systemAsyncRunner, buildRuntimeBoard });
+  return ordinaryWork(request, cwd, deps);
+}
+
+function standard(args: string[]) {
+  return !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project");
+}
+
 export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDeps) {
-  // Trial fixtures opt into their own bounded command vocabulary. An ordinary
-  // crew never selects that implementation based on the repository or remote.
-  if (args[0] === "--trial-crew") args = args.slice(1);
-  else if (!deps.crew && !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project")) {
-    const input = ordinaryRequest(args, deps.assets.root);
-    const { mode, args: words } = contextCommand([input.alias ?? "", input.request]);
-    return isPlanningMode(mode)
-      ? ordinaryPlanning(input, mode, words, cwd, deps)
-      : ordinaryCrew(input, cwd, deps);
-  }
+  if (standard(args)) return ordinary(parseOrdinary(args, deps.assets.root), cwd, deps);
   const parsed = parseInvocation(args, deps.assets.root, name => findSpecs(cwd, name).length > 0);
   return runCodexEntry({ cwd, ...parsed }, deps);
 }
 
 async function main(): Promise<void> {
   const args = Bun.argv.slice(2);
-  const assets = inspectCandidate(join(import.meta.dir, "../../.."));
+  const root = join(import.meta.dir, "../../..");
+  const input = (args[0] === "--skill" || args[0] === "--request" || args[0] === "--revision") && standard(args)
+    ? parseOrdinary(args, root) : undefined;
+  if (input && !input.revision && simpleRead(input)) {
+    const result = await read(input, process.cwd(), root, { runner: systemRunner, env: process.env });
+    if (!result.ok) throw Error(result.reason);
+    console.log(result.value);
+    return;
+  }
+  const assets = inspectCandidate(root);
   if (!assets.ok) throw new Error(assets.reason);
   if (args.length === 1 && args[0] === "--assets") {
     console.log(JSON.stringify(assets.value));
@@ -65,7 +93,7 @@ async function main(): Promise<void> {
   };
   const result = args[0] === "--observe"
     ? await runCodexObservation({ cwd, ...parseObservationInvocation(args.slice(1), assets.value.root) }, { ...deps, asyncRunner: systemAsyncRunner, buildRuntimeBoard })
-    : await runCodexCommand(args, cwd, deps);
+    : await (input ? ordinary(input, cwd, deps) : runCodexCommand(args, cwd, deps));
   if (!result.ok) throw new Error(result.reason);
   console.log(result.value);
 }

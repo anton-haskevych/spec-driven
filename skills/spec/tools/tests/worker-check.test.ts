@@ -1,7 +1,7 @@
 import { linkSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { exerciseSources, workerCommit } from "../commands/worker-check";
+import { exerciseSources, workerCommit } from "./support/commands/worker-check";
 import { createTree } from "./tree";
 
 test("the bounded test gate rejects unsupported project inputs", () => {

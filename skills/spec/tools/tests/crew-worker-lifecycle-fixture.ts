@@ -1,8 +1,8 @@
 import { realpathSync } from "node:fs";
-import { controlCrew } from "../runtime/codex/crew-entry-control";
-import { crewWorkerPass } from "../runtime/codex/crew-worker";
-import { singleRun, type CrewWorkerAuthority, type WorkerWorld } from "../runtime/codex/crew-worker-read";
-import type { WorkerTrialConnection } from "../runtime/codex/worker-trial";
+import { controlCrew } from "./support/runtime/codex/crew-entry-control";
+import { crewWorkerPass } from "./support/runtime/codex/crew-worker";
+import { singleRun, type CrewWorkerAuthority, type WorkerWorld } from "./support/runtime/codex/crew-worker-read";
+import type { WorkerTrialConnection } from "./support/runtime/codex/worker-trial";
 import type { Tree } from "./tree";
 import { lifecycleFixture } from "./worker-lifecycle-fixture";
 

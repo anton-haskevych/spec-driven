@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { nativeWorkerGroups } from "../../../runtime/codex/worker-groups";
+import { nativeWorkerGroups } from "../../support/runtime/codex/worker-groups";
 
 const file = (pid: number) => join(homedir(), "group-" + pid);
 const parent = String(process.ppid);

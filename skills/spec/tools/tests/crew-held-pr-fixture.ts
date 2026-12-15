@@ -1,6 +1,6 @@
-import { managedWorldReader } from "../crew/managed-world";
-import type { WorkerTrial } from "../runtime/codex/worker-reconnect";
-import { runWorkerLifecycle } from "../runtime/codex/worker-lifecycle";
+import { managedWorldReader } from "./support/crew/managed-world";
+import type { WorkerTrial } from "./support/runtime/codex/worker-reconnect";
+import { runWorkerLifecycle } from "./support/runtime/codex/worker-lifecycle";
 import { observer } from "./crew-observer-fixture";
 import { unwrap } from "./crew-tick-fixture";
 import { check } from "./pr-factories";

@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
-import type { CrewWorkerAuthority } from "../runtime/codex/crew-worker-read";
-import { workerSender, type InstalledWorkerReader } from "../runtime/codex/crew-worker-host";
+import type { CrewWorkerAuthority } from "./support/runtime/codex/crew-worker-read";
+import { workerSender, type InstalledWorkerReader } from "./support/runtime/codex/crew-worker-host";
 import type { WorkerStartRpc } from "../runtime/codex/worker-start-native";
-import type { WorkerTrialConnection } from "../runtime/codex/worker-trial";
+import type { WorkerTrialConnection } from "./support/runtime/codex/worker-trial";
 import type { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 
 export function installedFixture(f: ReturnType<typeof workerPassFixture>, authority: CrewWorkerAuthority = f.authority,

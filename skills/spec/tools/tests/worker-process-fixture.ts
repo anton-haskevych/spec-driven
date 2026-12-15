@@ -1,6 +1,6 @@
 import type { RunResult } from "../core/run";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { WorkerProcessReceipt } from "../runtime/codex/worker-processes";
+import { WorkerProcessReceipt } from "./support/runtime/codex/worker-processes";
 import type { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import observed from "./fixtures/codex-lifecycle/observed.json";
 import { strictRunner } from "./stub-runner";

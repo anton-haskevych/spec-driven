@@ -1,7 +1,7 @@
 import type { RuntimeSession } from "../runtime/sessions";
 import { babysitterVerdict, closeOutVerdict, type CloseOut, type CloseOutFacts } from "./close-out";
 import { findCrewLine } from "./crew-line";
-import type { CheckHeldPr } from "./held-pr-close-out";
+export type CheckHeldPr = (handle: WorkerHandle) => CloseOut | undefined;
 import { sameWorker, sameWorkerSession, type OwnedWorker, type WorkerControl, type WorkerHandle } from "./worker-ownership";
 
 type ProcessStatus = "clear" | "present" | "unknown";

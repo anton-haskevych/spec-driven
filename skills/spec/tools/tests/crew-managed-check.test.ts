@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { unlinkSync } from "node:fs";
 import { stateDirIn } from "../core/git";
-import { managedCheck, managedTick } from "../crew/managed-tick";
-import { managedWait } from "../crew/managed-wait";
-import { managedWorldReader } from "../crew/managed-world";
+import { managedCheck, managedTick } from "./support/crew/managed-tick";
+import { managedWait } from "./support/crew/managed-wait";
+import { managedWorldReader } from "./support/crew/managed-world";
 import { readWorkerReservations } from "../crew/reservations";
 import type { WorkerObservation } from "../crew/worker-reconcile";
 import { observeWorker } from "../runtime/codex/worker-observe";
-import { scheduleWorld } from "../runtime/codex/world-schedule";
+import { scheduleWorld } from "./support/runtime/codex/world-schedule";
 import { reconnectFixture } from "./codex-worker-reconnect-fixture";
 import { observer } from "./crew-observer-fixture";
 import { fixture, offer, unwrap, world } from "./crew-tick-fixture";

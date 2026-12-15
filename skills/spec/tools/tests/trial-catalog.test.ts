@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { realpathSync, symlinkSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { trialCatalogSocket } from "../runtime/codex/crew-delivery";
+import { trialCatalogSocket } from "./support/runtime/codex/crew-delivery";
 import { createTree } from "./tree";
 
 test("a worker trial cannot borrow another trial's catalog or accept a socket through a linked root", () => {

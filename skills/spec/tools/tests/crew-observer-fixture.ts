@@ -1,4 +1,4 @@
-import type { WorkerObserver } from "../crew/worker-control";
+import type { WorkerObserver } from "./support/crew/worker-control";
 import type { WorkerHandle } from "../crew/worker-ownership";
 import type { WorkerObservation } from "../crew/worker-reconcile";
 

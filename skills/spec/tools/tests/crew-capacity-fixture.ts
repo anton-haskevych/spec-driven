@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Runner } from "../core/run";
 import type { CapacityInventory } from "../crew/worker-authority";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
-import { registryReader, type CapacityReader } from "../runtime/codex/crew-registry-read";
+import { registryReader, type CapacityReader } from "./support/runtime/codex/crew-registry-read";
 import type { Agent } from "../sessions/agents";
 import { CLAUDE_CODE_SOURCE } from "../sessions/session-doc";
 import { lease, registryFixture } from "./crew-registry-fixture";

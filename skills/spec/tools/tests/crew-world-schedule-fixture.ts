@@ -1,7 +1,7 @@
 import { joinedActivity } from "../board/joined-activity";
 import type { Runner } from "../core/run";
-import type { ManagedWorldSample } from "../crew/managed-world";
-import type { ManagedChoice } from "../crew/managed-world-offers";
+import type { ManagedWorldSample } from "./support/crew/managed-world";
+import type { ManagedChoice } from "./support/crew/managed-world-offers";
 import { readWorkerReservations } from "../crew/reservations";
 import type { ReadAuthority } from "../crew/worker-authority";
 import { notOpenedPrDoc } from "../plan/docs/pr-doc";
@@ -10,7 +10,7 @@ import { planSourceOf } from "../plan/read-plans";
 import { joinedSpecState } from "../plan/state-source";
 import { specLayout } from "../pr/groups";
 import { viewOfTexts, viewWith } from "../record/view";
-import { scheduleWorld } from "../runtime/codex/world-schedule";
+import { scheduleWorld } from "./support/runtime/codex/world-schedule";
 import { legacyClaudeRef } from "../sessions/own";
 import { baseRef, boardInputs, NOW, prRow, specFixture, workspaceView } from "./board-factories";
 import { scheduleFixture } from "./codex-worker-start-fixture";
