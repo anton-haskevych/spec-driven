@@ -1,36 +1,28 @@
 ---
 needs: [3a]
-pr: A
+pr: C
 ---
 
-# Phase 4 — Claims and board tests on fakes
+# Phase 4 — Claims and board decisions
 
-**Goal:** `claim-command` (49.6 s, the slowest file), `claims-live` and `board-command` run on `fakeRemote`, the
-mainline seam and `gitStub`.
+**Goal:** Test remaining claim and board decisions at the smallest reliable boundary.
 
-**Outcome:** the slowest test file goes from ~50 s to under a second · a few hours · low risk: logic already covered
-by claims-rules, claims-remote-take, claims-taken-over and board-claims.
+**Outcome:** Ordinary decisions avoid fresh board loads. Claims cannot be stolen, duplicated or released by the wrong actor.
 
 **Files to touch:**
-- `skills/spec/tools/tests/claim-command.git.test.ts` → `claim-command.test.ts` (+ a slim `claim-command.git.test.ts` if a smoke stays)
-- `skills/spec/tools/tests/claims-live.git.test.ts` → `claims-live.test.ts`
-- `skills/spec/tools/tests/board-command.git.test.ts` → `board-command.test.ts` (+ a slim `.git` smoke if needed)
-- `skills/spec/tools/tests/real-git-allowlist.test.ts`
+- `tests/{claim-command,claims-live,board-command}.git.test.ts` and their surviving fast siblings
+- `tests/{claims-remote,push}.git.test.ts`, `tests/{fake-remote,command-deps,stub-runner}.ts`
 
 ## Implementation guidance
 
-claim-command does a full board load and fetch on every call (wave 1). With `seams` (`mainline`, `remote`,
-`recordPorts`) and `gitStub` answering what phase 3's trace listed for claim, the 17 tests become in-memory. Keep one real smoke only if a git behaviour isn't proven
-elsewhere: claim refs mirrored to origin and the branch pushed on take — check `claims-remote.git.test.ts` and
-`push.git.test.ts` first. Read results from `fakeRemote` refs, not `for-each-ref`.
+Start with what remains after 3g. Check claims-rules, claims-remote-take, claims-taken-over and board-claims for existing coverage. Use fakeRemote, seeded board state and strict checkout answers for decisions. Assert resulting refs and preserved state rather than the incidental command transcript.
 
 ## Deliverables
 
-- [ ] `claim-command` on fakes; the git behaviours it proved are named in their remaining homes (or one smoke kept)
-- [ ] `claims-live` on `gitStub`; `board-command` on fakes (one real smoke at most), through the same board-load seam
-- [ ] Allowlist lines removed, `REAL_GIT_CAP` lowered, `beforeEach` exceptions shrunk; full suite green
+- [ ] Remove duplicated decision cases and move remaining claim-command and board-command variants to typed inputs or contract-tested fakes.
+- [ ] Reconcile claims-live with 3g. Preserve the independent worktree, actual branch push, mirrored claims, ownership conflict and lost-reply behavior wherever uniquely proven.
+- [ ] Verify the wrong actor cannot release a claim and a failed take leaves refs and the local claim consistent. Reconcile inventory, checklist and timings.
 
 ## Phase-local notes
 
-- Per commit: `test:fast` plus the `.git` files covering what you touched; full `bun test` before ticking the last item.
-- Handoff lists every removed test name and where its git behaviour is still proven (fake test or `<file>.git.test.ts:<test>`).
+Follow the [batch checks](../technical.md#6-batch-checks). Paths above start at `skills/spec/tools/` unless marked as repo paths.

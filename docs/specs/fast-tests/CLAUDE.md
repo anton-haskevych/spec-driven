@@ -1,18 +1,23 @@
 ---
 created: 2026-11-13T15:05:10-08:00
-updated: 2026-11-13T15:46:11-08:00
+updated: 2026-12-14T20:04:38-08:00
 status: draft
 area: [tools, tests]
 domain: [spec-workflow]
 scope: [improvement, refactor]
 related:
+  - codex-runtime-support: ordinary and trial workflows share the launch, ownership and recovery paths measured in December
   - live-board: its phases added most of the real-git command tests; it also edits record/ref.ts, fake-record.ts, read-plans.ts and phase-writer.ts
   - spec-loop-automation: edits tests/git-repo.ts
-  - pr-babysit: edits core/land-on-main.ts, which phase 3a puts behind the land seam
-  - oversee-crew-spec: also edits core/land-on-main.ts, which phase 3a puts behind the land seam
+  - pr-babysit: edits core/land-on-main.ts, a possible phase 3a dependency
+  - oversee-crew-spec: shares the land-on-main caller and crew lifecycle tests
 ---
 
 # Fast Tests Spec
+
+**Next: phase 3b.** Phases 1–3 shipped in PR #48. Keep their contracts and tripwire. Deliver the lock, value review and measured substitutions in 3b–3d first. The [progress index](progress.md) and phase dependencies define execution order. Phase 3a follows 3g.
+
+Start every cleanup batch by identifying a user-visible failure and checking for existing coverage. Apply the [decision table](design.md#start-with-the-failure). Only retained cases need faster setup. Preserve both hosts and the normal workflow.
 
 ## Files
 
@@ -20,16 +25,16 @@ related:
 |------|---------|
 | `seed.md` | Origin record: spun off from live-board phase 10a |
 | `product-brief.md` | Business intent from prep |
-| `design.md` | The rule, the decisions, how the guard and the two speeds behave |
-| `technical.md` | Seams, fakes, contract suite, guard, gate — contracts and file tree |
+| `design.md` | Value review, batch priority and delivery milestones |
+| `technical.md` | Site-level lock, agent checklist, measurements, existing seams and validation |
 | `progress.md` | Thin index of phases (checkboxes + pointers) |
 | `pr-opening.md` | PR-readiness gate — spec state + pre-PR checks (not a phase) |
 | `code-map.md` | Load-bearing files inventory |
 | `phases/` | Per-phase detail — one entry per phase |
 | `ledger/INDEX.md` | Forward-propagating learnings — scan here first |
 | `in-flight/` | Ephemeral pending state, one file per phase (on-demand) |
-| `research/` | Prep snapshots: wave 0 (timings, council), wave 1 (seams, inventory), craft |
-| `reviews/` | Collegium reviews: 2026-11-13 seam-reach |
+| `research/` | [December evidence](research/2026-12-14-test-costs.md) and November prep snapshots |
+| `reviews/` | November seam review, predating this replan |
 
 ## Relationship to code
 

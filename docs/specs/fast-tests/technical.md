@@ -1,84 +1,77 @@
-# Fast Tests — Technical
+# Fast tests · implementation contracts
 
-Paths are relative to `skills/spec/tools/` unless they start with `docs/`, `skills/` or a repo-root file.
-Ground truth: `research/2026-11-13-wave-1-seams-and-inventory.md` (seams, classification of all 74 files),
-`research/2026-11-13-craft-fakes-guard-tiers.md` (names, fixtures, extraction) and
-`reviews/2026-11-13-seam-reach.md` (why the seam is a `GitSeams` bundle and the guard checks what it does).
+Paths start at `skills/spec/tools/` unless marked as repo paths. The [December inventory](research/2026-12-14-test-costs.md) is a starting point. Rebuild it on the implementation base. Phases 1–3 shipped. Everything described below as a change is still planned.
 
-## 1. Guard — `tests/real-git/` + `tests/real-git-allowlist.test.ts`
+## 1. Lock and checklist
 
-Three files, so the data that every migration phase edits sits apart from the scanning logic:
+Extend `tests/real-git/` and the existing `tests/real-git-allowlist.test.ts`. Use the pinned development dependency `@ast-grep/napi` for syntax, the Bun import scanner for runtime dependencies and the existing PATH tripwire for actual Git. Keep the suffix, exact file inventory, nonempty reasons, helper checks and shrinking `REAL_GIT_CAP` in `allowlist.ts`. A file exemption currently hides a second setup inside the same file. Replace that exemption with per-site coverage only after verifying parity.
 
-- `tests/real-git/allowlist.ts`: data only.
-- `tests/real-git/scan.ts`: `realGitClosure(file)` and `repoBuildsOutsideBeforeAll(src)`.
-- `tests/real-git-allowlist.test.ts`: the thin test (the lesson's `enforced-by`).
+### What to scan
 
-```ts
-// tests/real-git/allowlist.ts — one line per file: the git behaviour it proves. May only shrink.
-export const REAL_GIT_FILES: Record<string, string> = {
-  "record-ref.git.test.ts": "gitRecordPort: lease refusal, busy lock, offline, ref is not a branch",
-  // a file due to move says "moves to fakes in phase <N>"
-};
-export const REAL_GIT_CAP = 74; // equals the list length; lowered by every phase that moves a file. Raising it needs a reason in the PR.
-export const HELPER_EXCEPTIONS: Record<string, string> = { "crew-deps.ts": "drops git-repo in phase 8" };
-export const REPO_BUILD_EXCEPTIONS: Record<string, string> = { /* current offenders, emptied by phases 4–9 */ };
-```
+Use the existing collection rules under `skills/`. Include helper modules, executable test fixtures and subprocess entry points even when they are excluded from Bun collection. Preserve frozen historical input under `tests/fixtures/runtime-2.51.0/`. Follow aliases, linked helpers and reverse imports for affected tests. Respect the correct language loader, shebangs, type-only imports and cycles. Parse an affected file once per scan. A parse gap must be visible and cannot silently clear debt.
 
-Checks (each a `test`, failure messages as in `design.md`):
-1. **Every test bun collects under `skills/` that runs real git is named `*.git.test.ts`.** Collection follows `bunfig.toml` `root = "skills"`, minus `**/fixtures/**`. Any other test suffix (`_test`, `.spec`, `_spec`) fails outright.
-   - "Runs real git" means the file's transitive import closure reaches `tests/git-repo.ts` or `tests/joined-repo.ts`.
-   - The closure is built from `new Bun.Transpiler({ loader: "ts" }).scanImports(src)`, which drops type-only imports, with each specifier resolved by `Bun.resolveSync(spec, dir)` and walked to the end.
-   - Named imports such as `systemRunner` are not scanned: the runtime tripwire (§2) catches real git that arrives through production defaults.
-2. **The set of `*.git.test.ts` files equals `Object.keys(REAL_GIT_FILES)`**, and every reason is non-empty.
-3. **`Object.keys(REAL_GIT_FILES).length === REAL_GIT_CAP`.** On mismatch the message says which way to move the cap.
-4. **A repo builder runs only inside `beforeAll`.** Builders are `repoWithOrigin`, `joinedRepo`, `.clone(`, `.addWorktree(`, or a same-file function whose body calls one (followed one level). A builder inside a `test`, `it` or `beforeEach` callback fails, whether directly or through that same-file function.
-   - It uses `@ast-grep/napi`: find builder `call_expression`s, then walk ancestors to the nearest `beforeAll` / `test` / `it` / `beforeEach` call.
-   - A builder at module or `describe` collection time also fails (`page-process`).
-   - Files in `REPO_BUILD_EXCEPTIONS` are skipped; that set may only shrink.
-5. **Only `git-repo.ts`, `joined-repo.ts`, `tests/fixtures/**` and `HELPER_EXCEPTIONS` may import `git-repo` among the non-test helpers.** Fixtures are subprocess scripts launched by path, not imported, so their callers are judged by check 1.
+| Pattern | Initial policy | December sample |
+| --- | --- | ---: |
+| Repo creation outside `beforeAll`, including collection, hooks and helpers | Lock at the consuming scope. Extend `repo-builds.ts`. | 211 |
+| Other named repo builders in Git files or helpers | Lock additional sites, avoid double-counting the same build. | 103 + 9 |
+| `inspectCandidate` and `copyCandidateFiles` calls | Lock new full inspections and copies. Review what actually requires package bytes. | 126 + 56 |
+| Direct child launches and `checkInstalledRestart` | Lock new process and installation setup. Identify the CLI or restart behavior. | 109 + 30 |
+| Long literal sleeps, known delayed responses, direct only/skip/todo and parser gaps | Lock deterministic matches. Ignore a zero-delay yield. | 5 + 0 + 1 |
+| Known test-only launch calls | Lock `numberedApproval` and `inspectNumberedPair` while retiring the protocol. | 3 |
+| Nearby parameter tables, worker setup, trial or staged routes, other waits, repeated path resolution | Review leads. Trace actual invocations and product intent. | 104 + 36 + 2 + 10 + 5 |
 
-Exemplars:
-- `tests/skill-wiring.test.ts:13-14,38-42`: scans source against an exact list.
-- `tests/commands-table.test.ts:30`: names the offending file.
+Calibrate against the 653 locked occurrences (649 keys) and 157 review leads. These numbers are observations, never target counts. Test both positive and near-miss examples including wrappers, computed access and fixture strings. If an ambiguous form cannot be resolved, report the limitation and use runtime evidence. Retain a recognizable boundary check after retiring obsolete names.
 
-New dev dependency: `@ast-grep/napi`, pinned. It is a dev-only exception to `ROADMAP.md`'s "zero dependencies": it never ships to users. The lockfile must carry the linux-x64 binary for CI.
+### Lock contract
 
-## 2. Tiers, tripwire and gate
+Keep one versioned, deterministically sorted `test-debt.lock.json` under `tests/real-git/`. Use a multiset keyed by rule, repo-relative path, enclosing test or named helper and normalized operation. Fingerprint selected semantics, including the relevant callee, arguments and loop scope. Ignore line numbers, formatting, comments, unrelated callback bodies and timestamps. Count duplicate occurrences. Display readable context separately. Track newly added calls to expensive helpers, even when the helper itself is unchanged.
 
-- **`package.json` `test:fast`.** It runs `bun test --path-ignore-patterns='**/*.git.test.ts' --path-ignore-patterns='**/fixtures/**'` with a `git` tripwire.
-  - A CLI `--path-ignore-patterns` replaces bunfig's list (`runtime/bunfig.mdx:206`); the flag exists on bun 1.4.4. Verify in phase 1 that it repeats; if not, use one brace glob.
-  - **Tripwire:** a `git` shim first on `PATH` (`tests/real-git/tripwire/git`) exits non-zero, prints `real git in the fast tier: <argv>` and appends to a log that an `afterAll` in the guard fails on.
-  - Phase 1 verifies that `Bun.spawn`/`spawnSync` resolve `git` through the test process's `PATH` even when a runner passes its own `env`. If they don't, fall back to a `--preload` that wraps `Bun.spawn`/`Bun.spawnSync`.
-  - One guard test proves the tripwire is armed.
-- **`docs/specs/_playbook/gates.md` (new).** `# Gates`, then:
-  - `## per-commit`: `- [ ] bun run test:fast`, and `- [ ] changed record/, claims/, core/land-*, publish/, trees/ or mainline/? also run the *.git.test.ts files that cover them`.
-  - `## pre-pr`: `- [ ] bun test` and `- [ ] bun run typecheck`.
+- Let **B** be the lock from the trusted target revision, **L** the proposed lock and **S** the current scan. Compare every key in the union, treating absence as zero. Require `S = L` and `L ≤ B` per key. Moving allowance between files or tests cannot satisfy this condition.
+- On first adoption, scan the unchanged target tree with the proposed rules and review its inventory. Compare the candidate with that result. Future CI obtains B from the actual PR target or the preceding trusted revision on a push. A missing base, invalid schema or unreadable scope must be reported, never treated as permission to reset.
+- Pruning emits only the reduction explained by the scan. Do not silently rewrite the lock during checks. An identity rename or new legitimate integration boundary needs an explicit reviewed mapping or exception with the failure it protects. Review scanner and baseline changes separately from automatic pruning. A PR cannot approve its own growth by editing a count.
+- Test a new site in an exempt file, another identical call, a deletion plus unrelated addition, a count-only increase, a hidden live finding, a stale entry, a harmless edit and a legitimate removal. Prove previously guarded cases still fail after retiring any file-wide exception.
 
-  `docs/specs/_playbook/settings.md` gains `gates: { per-commit: per-commit }` (allowed keys `playbook/settings.ts:64`). CI (`.github/workflows/plugin-metadata.yml`) keeps `bun test`.
-- **Phases 3–8 per-commit bar.** `test:fast` plus every `*.git.test.ts` covering a touched module. Each phase ends with a full `bun test`. Those real-git tests are the safety net for the seam refactor and the migrations.
+### Agent view
+
+Generate the queue from the same scan and current measurements. Keep review decisions outside the lock. Use the existing phase task and handoff records for durable decisions. Preserve notes and checked items for unchanged identities on regeneration, map removals to evidence and show new sites as open. Equal occurrences share a count. Never discard a note on an ambiguous remap.
+
+Each row needs an ID, rule, path and line, caller, affected tests, measured cost and scope, confidence, risk, disposition, surviving protection and before/after evidence. Group by shared transformation. Show the smallest useful batch first. Distinguish a measured case from a whole-file upper bound. Keep unmeasured helpers visible. Never multiply a file's duration by its finding count.
+
+Integrate changed-file and affected-caller checks into normal local automation. Fall back to a full comparison for scanner, configuration or dependency changes and when the affected set is unknown. Run a full comparison before the expensive CI suite. Keep the generated view out of shipped assets and ordinary session context. Avoid a second full scan in the fast suite. No additional user command.
+
+## 2. Measurement
+
+| Surface | Run | Reference and acceptance |
+| --- | --- | --- |
+| Local fast | `bun run test:fast` with Git tripwire | 143.81s → ≤1.44s |
+| Local full | `bun test` including real Git | Capture a comparable baseline in 3b and report elapsed time and ratio in 9 |
+| CI full | Existing comprehensive `bun test` step | 5,799.86s → ≤58s |
+| Types | `bun check` | Clean on the complete project |
+
+Use wall time for end-to-end comparisons. Record revision, platform, Bun version, command, filters, run count, load, warm or cold state, test discovery, pass/fail/skip and retries. Keep diagnostic instrumentation separate from acceptance. Record median and range for repeated comparisons. Use existing CI logs and normal runs where available. Record uncertainty when runs are sparse. Compare a matched implementation base as well as the fixed historical reference. A missing baseline or failing run is not proof of success.
+
+Extract group and case times from normal output or JUnit. Exclude summary duplicates, keep unassigned gaps separate and reconcile counts against Bun's summary. Profiling should include direct Git launches, other child processes, package inspections, copies and fixture setup. Overlapping intervals count once for wall time. Keep aggregate runner time and total gate time visible. Flag changes in invocation counts and cases over 100ms for review. Do not enforce a hard timing cutoff for individual cases.
+
+If work moves between groups or runs concurrently, show what work was removed. No credit for disabled cases, selection, retries, relaxed assertions, deferred checks or additional hardware. For retained real workflows, instrument actual CLI children as well as the parent. The original runner-only trace misses some direct launches.
 
 ## 3. Fakes and the contract suite
 
-The ports:
-- `RefPort` (`core/land-on-ref.ts:17-21`)
-- `RecordPort` (`record/ref.ts:12-16`)
-- `RecordReadPort` (`record/read.ts:9-14`)
-- `RemotePort` (`claims/remote-take.ts:7-13`)
+The existing `RefPort`, `RecordPort`, `RecordReadPort` and `RemotePort` represent distinct effects. Reuse `tests/fake-ref.ts`, `tests/fake-record.ts` and `tests/fake-remote.ts`. Keep the three shared contracts exercised by `tests/fake-record.test.ts` and the real record-ref and claims-remote suites. Extend both sides for new behavior a migration depends on.
 
-| File | Change |
-|---|---|
-| `tests/fake-ref.ts` | 40-hex commit ids (sha1 of parent + message + a per-instance counter, so golden outputs don't depend on test order). `fetchTip` can return `failed` (`failNextFetch`). Keep `offline`, `busyFetches` and `racerBeforeNextPush`. `viewOf`'s default tip stays `t1`: it never reaches git. |
-| `tests/fake-record.ts` | `readBlobs` throws `record blob <id> is missing`, like `record/ref.ts:112`. Add `fakeRecordPorts(record) → { port, read }`, a linked pair sharing tracking and fetched-stamp state: a push moves the tracking tip, an absent fetch clears it, and `markFetched` survives a new read port on the same fake. Lifted from `record-read.test.ts:20-38`. Add `seedRecord(record, docs)` (replaces 3 `landed()` copies) and the read-backs `docOf`, `recordPhaseOf`, `commitLog`. |
-| `tests/fake-remote.ts` (new) | `fakeRemote(): FakeRemote`, lifted from `claims-remote-take.test.ts:13-39`. Closure state, no `this`. `hasBranch` returns true, false or unreachable. |
-| `tests/record-port-contract.ts` (new, not collected) | `recordPortContract(name, make)`. `make` returns the port plus `landElsewhere`, `goOffline` and `lock`. Cases: absent ref, create-only refusal, lease landing with deletes, refused lease after a race, offline, busy, one-call blob batch, missing blob throws, non-ASCII bytes round-trip. |
-| `tests/record-read-port-contract.ts` (new) | `recordReadPortContract(name, make)`: push moves `trackingTip`, absent clears it, `lastFetched`/`markFetched` persist across a new port. |
-| `tests/remote-port-contract.ts` (new) | The same for claims: create-only push, lease take-over, delete, fetch prunes, offline, `hasBranch` true/false/unreachable. |
-| `tests/fake-record.test.ts` (new) | Runs the three contracts on the fakes (fast tier). |
-| `tests/record-ref.git.test.ts`, `tests/claims-remote.git.test.ts` | Run the same contracts on real git. The real `make()` reuses one `beforeAll` repo and deletes the record ref on origin and the local tracking ref (`update-ref -d`) before each case; no clone per case. Keep only adapter-only cases (ref not a branch, `.lock` busy, hash-object count) beside them. |
-
-"No origin" is not a port case: `gitRecordPort` returns `undefined` (`record/ref.ts:23`), and `recordPortsOf` does the same (§4).
+Preserve create-only writes, lease refusal after a race, deletion, offline and busy results, non-ASCII blobs, missing blobs, batch reads and pruning. Use linked record read/write state. A push moves the tracking tip, an absent fetch clears it and fetched state survives a new reader. Use independent expected data. A missing origin returns no port. Never turn an unexpected call into an answer that silently selects a fallback.
 
 ## 4. Command seam
+
+Phase 3 introduced `recordPorts` on `GitSeams`. Use `seamsOf` and existing optional dependencies with system defaults. `recordPortsOf` never looks up the default branch. Preserve origin-only operation for session end, sync, export and join from a tree. Preserve read fetch limits.
+
+Phase 3a follows 3g. Treat the November trace below as historical. It covers the earlier suite and excludes test setup. Re-trace the actual surviving call before proposing any of these changes.
+
+| Candidate | Trace first | Constraint |
+| --- | --- | --- |
+| Mainline and board input | `board/load.ts` through `BoardRunners`, including synced PR docs | Use the current record port when adequate. Preserve worktree changes. |
+| Claims remote | `claims/held.ts`, `commands/claim.ts` and claim-push | Prove the holder, branch push and remote effect where relevant. |
+| Land | `core/land-spec-field.ts`, deployed, focus, banner, join-tidy and PR merge | Route through actual deps. Fake main must stay distinct from checkout. |
+| Board base | Plan, session, join, card landing | Preserve reads of settings at the published tip. |
 
 ### The trace (phase 3, 2026-11-13)
 
@@ -149,84 +142,15 @@ anything it isn't given, so each migration finds the exact list):
 | 8 | trees-place-owner | recordPorts, boardBase, mainline | commonDir, defaultBranch, toplevel, worktrees | worktree add/remove |
 | 8 | trees-prune | boardBase | commonDir, defaultBranch, originTip, worktrees | worktree add/remove |
 
-Findings:
-- **Real GitHub.** join-command and record-upgrade run a real `gh pr view <n>` (`copyFromFolder` reads PR lines on a
-  join or an upgrade). On fakes, answer it through `answers`; `strictRunner` throws if a test forgets.
-- **Nothing in phases 4–8 is stuck on real git** beyond what their phases already keep: record-command's `sync`
-  (mirror), trees-command/trees-prune/trees-place-* cutting and removing worktrees, publish-docs' merge.
-- **Phase 4's headline holds.** claim-command reaches only the four 3a seams (`recordPorts`, `boardBase`, `mainline`,
-  `remote`: the claim ref pushes and `remoteHeldClaims`' origin lookup) plus stub answers, the bulk of them 304
-  worktree scans and the branch push after a take. Once 3a lands, nothing in it needs a repo.
-- **`board/load.ts:134`** still calls `gitRecordPort` inline (`syncedPrDocs`); 3a routes it through `recordPorts`.
-
-### `core/git-seams.ts` (new)
-
-```ts
-export interface GitSeams {
-  recordPorts: (git: Git) => { port: RecordPort; read: RecordReadPort } | undefined; // gitRecordPort + a read port built from it
-  mainline: typeof loadMainline;                                                   // mainline/load.ts:39
-  land: typeof landOnMain;                                                         // core/land-on-main.ts:25
-  remote: (git: Git) => RemotePort | undefined;                                    // claims/remote-take.ts:26
-  boardBase: BoardBaseReader;                                                      // plan/board-base.ts:13
-}
-export const systemGitSeams: GitSeams;
-export function seamsOf(deps: { seams?: Partial<GitSeams> }): GitSeams;   // fills each missing field with its system default
-export function recordPortsOf(git: Git, deps: { seams?: Partial<GitSeams> }): { port: RecordPort; read: RecordReadPort } | undefined;
-```
-
-One optional field, `seams?: Partial<GitSeams>`, goes on these carriers:
-- `BoardRunners` (`board/load.ts:41`). `BoardDeps`, `ClaimDeps`, `PageDeps` and `PlaceDeps` inherit it.
-- `PhaseDeps` (`plan/phase-writer.ts:46`)
-- `JoinDeps` (`commands/join.ts:34`)
-- `RecordDeps` (`commands/record.ts:17`)
-- `FieldWriteDeps` (owner, ship, spec-status, focus)
-- `MergeDeps` (`pr/actions/merge.ts:28`)
-
-Defaults are applied at the use site, and production callers don't change. A new adapter is one field in `GitSeams`.
-
-`recordPortsOf` replaces each inline `gitRecordPort(git)`. It does not resolve the default branch: commands that need a branch (plan, session register, card/land, join) keep their own `defaultBranch` call, in their current order. Session end, record sync, record-export and join-from-tree stay origin-only. Each command keeps its exact refusal line. `recordWorld` fills `port` and the new `read` from `recordPortsOf`, and keeps `defaultBranch?` optional: a port without a branch still works (`record-tick.ts:48`, `pr-sync-send.ts:22`, `upgrade-send.ts:22`).
-
-### Reads (phase 3)
-
-- `plan/read-plans.ts:34 readPlans(git, options)` gains `options.read?: RecordReadPort`. The default stays `gitRecordReadPort(git, options.fetchTimeoutMs)`, so `hooks/plan-changed.ts` keeps its fetch limit.
-- `readPlansAt`, `readLocalPlans`, `plansOnDemandAt` and `specStatesAt` take `{ runner, seams? }` instead of a bare `runner`.
-- Every caller that holds deps passes them: `commands/phase/context.ts:26`, `plan/write-notice.ts:28`, `commands/question.ts:36`, `commands/card/send.ts:22`, `commands/spec-field-write.ts:28`, `commands/join-tidy.ts:33`, `commands/record-export.ts:19`, `mainline/load.ts:49` (via `mainline`).
-
-### Board, land and remote (phase 3a)
-
-| Seam | Read in | Callers changed |
-|---|---|---|
-| `mainline` | `loadBoardInputs` | `board/load.ts:67` |
-| `recordPorts` | `board/load.ts:134` (`syncedPrDocs`) | — |
-| `remote` | `loadBoardInputs`, `claimCommand` | `claims/held.ts:27-29` `remoteHeldClaims` takes `RemotePort \| undefined` instead of `Git` |
-| `land` | `landSpecField`, `deployedOnMain`, `landFocus`, `landBanner`, `join-tidy`, `mergePr` | these take a deps object (`{ runner \| git, seams? }`) instead of a bare `runner`/`git`; `commands/phase/deployed.ts:15` passes `context.deps.runner` (today it silently defaults to `systemRunner`) |
-| `boardBase` | plan, session, join, card/land | — |
-
-`branchPort` stays private. `stateDir`/`claimsDir` keep resolving through the runner, and `gitStub` answers them.
-
 ## 5. Test helpers
 
-| Helper | Home | Notes |
-|---|---|---|
-| `joinedDocs(spec, phases)` | `tests/record-factories.ts` | Pure doc list. `joinedRepo` (`tests/joined-repo.ts:28-31`) consumes it. |
-| `joinedFiles(tree, phases)` | `tests/tree.ts` | The disk half of `joined-repo.ts:19-23`. |
-| `withSettings(tree, extra?)` | `tests/tree.ts` | Settings `docs: main`, `board.record: on`, people. Replaces 11 inline copies as files are touched. |
-| `strictRunner(canned)` + `gitStub({ commonDir, ident?, head?, branch?, defaultBranch?, toplevel?, answers? })` | `tests/stub-runner.ts` | Beside `stubRunner`/`routeGh`. Named answers for the argv the trace lists. Unknown argv throws, never returns code 1. Extra answers are canned results, never a `Runner`, so a stub can't fall through to real git. |
-| `phaseDeps()`, `joinDeps()`, `recordDeps()`, `claimDeps()`, `fieldWriteDeps()` | `tests/command-deps.ts` (new) | `Partial<XDeps>` overrides. Defaults are `seams` from the fakes plus `gitStub`. Never imports `git-repo`. |
-| fake `land` | `tests/command-deps.ts` | Keeps a `main` file map apart from the tree. Runs `plan` on a temp dir seeded from that map. Returns the full `MainLanding` union (landed / unchanged / refused / failed / offline) and records `{ branch, files, message }`. Held to a land contract shared with `landOnMain` (phase 3a). |
+Use `tests/command-deps.ts` and `fakeCheckout` with the existing phase, join, record and field-write builders. Add only a missing dependency proven necessary in 3a. `tests/stub-runner.ts` provides `notARepoRunner` and strict `gitStub` answers for checkout facts. Keep unrecognized commands loud. Stub external GitHub queries explicitly, particularly join and upgrade.
 
-## 6. Lesson and principle
+Use `joinedDocs` for consistent seeds, `joinedFiles` and `withSettings` for real prose in temporary folders, and `seedRecord`, `docOf`, `recordPhaseOf` and `commitLog` for the fake record. Use `fastCrewDeps` for incidental crew setup. `crew-deps.ts` still imports real Git. Provide fresh typed worker states, preserve actual package mutation tests and avoid global mocks.
 
-- **New lesson** `docs/specs/_ledger/principle-tests-use-real-git-only-for-code-that-runs-git.md`:
-  - Frontmatter: `kind: principle`, `paths: [skills/spec/tools/tests/**]`, `seen-in: [live-board, fast-tests]`, `enforced-by: skills/spec/tools/tests/real-git-allowlist.test.ts` (Anton, review 2026-11-13: house rule; recall stays silent and the guard's red message teaches).
-  - First paragraph: the rule, the fakes to use, the `*.git.test.ts` suffix and the guard.
-  - Write path: `lessons similar` → write → `lessons add`.
-- **Existing gotcha:** shorten the cost note at the end of `gotcha-code-under-test-that-spawns-git-needs-the-isolated-runner.md` to a pointer.
-- **`skills/spec/principles.md` §13:** one sentence. Real git only for code that runs git; `real-git-allowlist.test.ts` enforces it.
+## 6. Batch checks
 
-## 7. Migration targets (from wave 1)
-
-- **Smoke tests.** A migrated file keeps one real smoke test only when the command itself proves a git behaviour nothing else covers. That test moves to `<name>.git.test.ts`.
-- **Assertions.** Assertions that read origin (`git --git-dir … show`, `recordPhase()`) become `docOf(fake, …)` / `recordPhaseOf`.
-- **Before deleting a real test,** name where its git behaviour is still proven (land-on-main, record-ref, claims-remote, push, trees-acquire).
-- **Handoff.** Each migration phase's handoff lists the test names it removed, each mapped to a fake test or to `<file>.git.test.ts:<test>`.
+1. Name the observable regression and compare existing protection. Choose delete, simplify production, rewrite setup or keep. Supply the live caller and evidence.
+2. Preview a structural transformation on a small, uniform set. Exclude real boundaries. For a replacement, introduce an isolated representative defect and show that the relevant protection fails before restoring it. Check refused operations leave protected state unchanged.
+3. Run changed cases alone and with related cases. Apply the repository [gates](../_playbook/gates.md) and the [covering Git test principle](ledger/principle-real-git-tests-run-per-commit-while-seams-move.md). Keep the full suite at the end of migration phases. Reuse a qualifying complete run for the same revision. Use `bun check` for types.
+4. Record removed test names and surviving coverage or retirement evidence. Refresh timings and checklist decisions, reduce the lock and file inventory where justified, and pick the next batch by measured return. Keep genuine independent setup where shared mutable state would weaken the test.

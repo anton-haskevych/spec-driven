@@ -1,34 +1,22 @@
-# Fast Tests — Product Brief
+# Fast Tests — Product brief
 
-## Who & what
-Anton, and every agent session working on the spec plugin, wants the plugin's test suite to finish in a
-couple of minutes and to stay that fast as new work adds tests.
+**What would break for a user if this test disappeared?** Start there, before spending effort on speed.
 
-## Why
-The full suite takes 4.5–6.5 minutes before every PR, and longer when several sessions share the Mac.
-About a quarter of the test files build real git repositories on disk, mostly to prove logic that has
-nothing to do with git. Agents write that kind of test by default, so the suite gets slower with every spec.
-A written principle against it already exists and was not followed.
+Anton and the agents working on this plugin need fast feedback on every change. On PR #83, testing took 96m 40s and the live two-row recovery test failed. A separate test spent 41.62s on a test-only approval sequence and passed. On the Mac, the suite that already excludes real Git still took 143.81s. [Measurements and limits](research/2026-12-14-test-costs.md).
 
-## What we'll build
-- A check that fails while a test is being written if it reaches for real git without a reason, says the
-  rule in its message, and points at the fast in-memory stand-ins.
-- Proof that the in-memory stand-ins behave like real git, so fast green tests can be trusted.
-- A way for command tests to use the stand-ins (today most commands can't be tested without real git).
-- Two speeds: the quick suite on every commit, the real-git tests before a PR.
-- The rule shown to an agent the first time a new test runs (the guard's red message).
-- The existing real-git tests rewritten onto the stand-ins, slowest first, keeping real git only where
-  the code under test runs git itself; measured before and after.
+## What changes
 
-## The real change
-Real git in a test becomes the exception that must justify itself, enforced by a red test — not a reviewer —
-and the tests that break that rule today are rewritten so the suite is actually fast.
+1. Stop growth first. Detect expensive patterns as agents work, cap each existing occurrence and generate one checklist from the same scan. Show the live caller, cost evidence, proposed action and surviving protection.
+2. Drop duplicate coverage and obsolete private flows. Challenge production logic that creates avoidable checks or approvals. Preserve genuine choices, user work, ownership and recovery on both hosts.
+3. Deliver the smallest verified fixes first. Batch a repeated transformation only after a representative replacement detects the original bug and measurably saves time.
+4. Reduce setup in the remaining suites and simplify repeated product work using evidence from the real caller. Keep real Git, process and package tests wherever the boundary changes the result.
 
-## Where it touches (product level)
-- The plugin's test suite and its guard tests
-- The pre-commit and pre-PR checks every spec session runs
-- The lessons shown to agents before they edit a test
+## What success means
 
-## Out of scope
-- A reviewer agent or per-test time limits (rejected: runs too late, flaky under load)
-- Changing what the plugin does for users
+Target a 100× reduction in both local fast feedback and comprehensive CI test time. Measure local full runs separately. Keep the ordinary commands and existing playbook gates. Agents own discovery, verification and checklist updates. Anton has no new routine command, approval phrase or maintenance task.
+
+The first delivery ends after 3d with prevention and measured savings. Final acceptance requires the [performance and coverage evidence](pr-opening.md). Faster subsets, dropped assertions without equivalent protection, increased timeouts and additional runner capacity cannot stand in for work removed.
+
+## Scope
+
+The plugin's own tests, their fixtures and guards, repository checks, and production paths proven to repeat unnecessary work. Preserve the supported Claude and Codex workflows. A change to an intended user decision requires a separate product decision. No rollout to other projects or changes to their conventions.

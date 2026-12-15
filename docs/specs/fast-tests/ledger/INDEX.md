@@ -8,7 +8,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `docs/specs/_ledger/gotcha-bun-scan-imports-needs-the-right-loader-and-no-shebang.md` — [general] — scanImports: strip shebang, loader by extension, skip JSON
 
 ## Principles
-- `principle-real-git-tests-run-per-commit-while-seams-move.md` — [phase 3, 3a, 4–8] — per commit: test:fast + covering .git files
+- `principle-real-git-tests-run-per-commit-while-seams-move.md` — [phase 3+] — per commit: test:fast + covering .git files
 - `docs/specs/_ledger/principle-tests-use-real-git-only-for-code-that-runs-git.md` — [general] — real git only for code that runs git; *.git.test.ts on a shrinking list
 
 ## Domain

@@ -1,36 +1,28 @@
 ---
 needs: [3a]
-pr: A
+pr: C
 ---
 
-# Phase 5 — Record-writing command tests on fakes
+# Phase 5 — Record-writing commands
 
-**Goal:** the commands that write the board's record are tested on `fakeRecord`: card, card-load, question,
-record-plan-changes, spec-field, session, session-stamp, plan-command.
+**Goal:** Prove the effects of card, question, plan, field and session changes without repeating full command setup.
 
-**Outcome:** ~80 s of the suite's slowest command tests become in-memory · a day · low risk: each file's logic has a
-pure sibling (card-plans, question-plans, plan-ops-*, session-stamp, plan-apply).
+**Outcome:** Record-writing decisions stay fast while preserving user edits, actor identity and retry semantics.
 
 **Files to touch:**
-- `skills/spec/tools/tests/card-command`, `card-load-command`, `question-command`, `record-plan-changes`, `spec-field-commands`, `session-command`, `session-stamp-command`, `plan-command` (`.git.test.ts` → `.test.ts`)
-- `skills/spec/tools/tests/real-git-allowlist.test.ts`
+- `tests/{card-command,card-load-command,question-command,record-plan-changes,spec-field-commands,session-command,session-stamp-command,plan-command}.git.test.ts` and their fast siblings
+- `tests/{fake-record,fake-ref,record-factories,command-deps}.ts`
 
 ## Implementation guidance
 
-Seed with `seedRecord(fakeRecord(), joinedDocs(...))` and `joinedFiles(tree)`; assert with `docOf` / `recordPhaseOf`
-/ `commitLog`. Races use `racerBeforeNextPush`; offline uses `fake.offline`. `card-load-command`'s "one commit" is
-`commitLog(fake).length`; its JSON-parsing test duplicates `card-load.test.ts` — delete it. spec-field's
-"lands on main" goes through the fake `land`. Two-session tests share one fake record.
+Prioritize record-plan-changes and spec-field-commands by current cost. Seed one linked pair of fake record ports with `seedRecord` and `joinedDocs`. Use `joinedFiles` for checkout prose. Read through `docOf`, `recordPhaseOf` and `commitLog`. Use independent expectations. Share the fake record between sessions inside one case only.
 
 ## Deliverables
 
-- [ ] card-command and card-load-command on fakes (drop the duplicate parse test)
-- [ ] question-command and record-plan-changes on fakes (race via `racerBeforeNextPush`, offline via the flag)
-- [ ] spec-field-commands on fakes + fake `land`
-- [ ] session-command, session-stamp-command, plan-command on fakes
-- [ ] Allowlist lines removed, `REAL_GIT_CAP` lowered; full suite green
+- [ ] Check the card-load parse duplication against card-load.test.ts, preserve the single-commit outcome and cover card and question behavior.
+- [ ] Test plan changes and field writes on fake record or land inputs where adequate. Keep real interrupted publication and actor recovery when their effects depend on the boundary.
+- [ ] Cover session registration, stamping, plan changes, offline outcomes and races. Exercise `racerBeforeNextPush` and verify an unrelated edit survives. Update lock and timings.
 
 ## Phase-local notes
 
-- Per commit: `test:fast` plus the `.git` files covering what you touched; full `bun test` before ticking the last item.
-- Handoff lists every removed test name and where its git behaviour is still proven (fake test or `<file>.git.test.ts:<test>`).
+Follow the [batch checks](../technical.md#6-batch-checks). Paths above start at `skills/spec/tools/` unless marked as repo paths.

@@ -13,7 +13,9 @@ migrations need. Its `recordAccess` union and fields on `PhaseDeps`/`JoinDeps`/`
 - read helpers that take a bare `runner` (`readPlansAt`, `readLocalPlans`, `plansOnDemandAt`);
 - 5 of 6 land callers (`landSpecField`, `deployedOnMain`, `landFocus`, `landBanner`, `mergePr`).
 
-The fix:
+**December replan.** Phase 3 shipped record ports. Phase 3a follows 3g and supplies only missing dependencies proven by a surviving caller. Keep the bundle and branch semantics. The adapter list below records the November design options. Recheck the actual execution path against [technical §4](../technical.md#4-command-seam) before extending the bundle.
+
+November design:
 
 - **One bundle.** `core/git-seams.ts` defines `GitSeams`: `recordPorts`, `mainline`, `land`, `remote` and `boardBase`.
 - **One field.** Each carrier gets `seams?: Partial<GitSeams>`: `BoardRunners`, `PhaseDeps`, `JoinDeps`, `RecordDeps`, `FieldWriteDeps` and `MergeDeps`.

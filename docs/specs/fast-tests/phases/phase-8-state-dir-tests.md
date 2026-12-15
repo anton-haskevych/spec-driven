@@ -1,39 +1,31 @@
 ---
 needs: [3a]
-pr: A
+pr: C
 ---
 
-# Phase 8 — Tests that only needed git's common dir
+# Phase 8 — Separate incidental Git from real workspace behavior
 
-**Goal:** crew-tick, crew-overseer-command, crew-launch, crew-check, pr-log, pr-wait, pr-open and pr-merge
-refusals, codex-entry, context-stored-runtime, trees-place-owner, trees-command and trees-prune run on `gitStub`
-and fakes.
+**Goal:** Classify leftover tests by observable workspace behavior after the earlier cleanup.
 
-**Outcome:** the long tail of files that built a repo just to find a folder become in-memory · a day · low risk: git
-was incidental in all of them.
+**Outcome:** Path-only tests need no repository. Tests of checkout identity or an actual ref still exercise that boundary.
 
 **Files to touch:**
-- `skills/spec/tools/tests/crew-*.git.test.ts`, `crew-deps.ts`, `pr-log`, `pr-wait`, `pr-open`, `pr-merge`, `codex-entry`, `context-stored-runtime`, `trees-place-owner`, `trees-command`, `trees-prune`
-- `skills/spec/tools/tests/real-git-allowlist.test.ts`
+- `tests/{crew-check,crew-overseer-command,crew-launch,crew-tick,context-stored-runtime,codex-entry}.git.test.ts` and `tests/{crew-deps,crew-fake-deps}.ts`
+- `tests/{pr-log,pr-wait,pr-open,pr-merge,trees-place-owner,trees-command,trees-prune}.git.test.ts` and corresponding fast tests
 
 ## Implementation guidance
 
-`gitStub({ commonDir: tree.root + "/.git", ident, head, branch })` replaces the repo; pr-status-command's full stub
-(`pr-status-command.test.ts:68`) is the exemplar, with exact argv so `rev-parse HEAD` never gets the dir.
-`crew-deps.ts` drops its `git-repo` import and defaults to `gitStub`. pr-open/pr-merge keep one real smoke each
-(branch pushed; merge line lands on main) in `.git` files; their refusal tests need only spec files. codex-entry keeps
-one real test of the workspace check; trees-command and trees-prune keep cut/reuse and `--apply` real.
+Reconcile each group with decisions from 3c–3g. A file can mix pure validation, state-directory access, real Git and installed workflows. Identify each distinct failure. For directory-only tests use a fresh tree plus `gitStub` with exact common directory, toplevel, identity, branch or HEAD answers. Unknown commands must fail. A blanket conversion would conceal real failures.
+
+Use `fastCrewDeps` for incidental crew setup. Keep an isolated real runner for genuine effects. Do not remove the last helper exception until import analysis and the runtime tripwire agree.
 
 ## Deliverables
 
-- [ ] crew-tick, crew-overseer-command, crew-launch, crew-check on `gitStub`; `crew-deps.ts` free of `git-repo`
-- [ ] pr-log and pr-wait on `gitStub`; pr-open and pr-merge refusals on stubs, one real smoke each
-- [ ] codex-entry and context-stored-runtime on stubs, one real workspace test kept
-- [ ] trees-place-owner on fakes; trees-command and trees-prune keep only cut/reuse and `--apply` real
-- [ ] Allowlist and `REAL_GIT_CAP` updated; full suite green
+- [ ] Check the remaining crew, Codex and stored-runtime cases for path-only setup. Preserve real restart, worktree identity, ownership and handoff checks assigned in 3g.
+- [ ] Move PR log, wait, validation and refusal decisions to stubs where equivalent. Retain actual branch publication and merge behavior at the owning boundary.
+- [ ] Move tree placement and pruning decisions to typed fixtures. Preserve cut, reuse, separate-clone versus linked-tree identity and applied pruning with unrelated work untouched.
+- [ ] Prove every remaining helper exception has a concrete reason. Lower the file cap when files leave, prune site entries and record timings.
 
 ## Phase-local notes
 
-- Per commit: `test:fast` plus the `.git` files covering what you touched; full `bun test` before ticking the last item.
-- Handoff lists every removed test name and where its git behaviour is still proven (fake test or `<file>.git.test.ts:<test>`).
-- Phase 3 trace: trees-place-owner also cuts real worktrees in its "placed" cases (`addTree`), like trees-command. Its refusals go to fakes; the placing cases stay real or fold into trees-command's kept cut test.
+Follow the [batch checks](../technical.md#6-batch-checks). Paths above start at `skills/spec/tools/` unless marked as repo paths.

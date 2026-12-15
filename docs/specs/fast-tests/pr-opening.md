@@ -2,21 +2,30 @@
 
 ## Spec state
 
-Spec written 2026-11-13 from prep (wave 0, wave 1, craft). 10 code phases (3 split into 3 and 3a by review 2026-11-13), one PR (Anton: one PR, quality and
-completion time first). **A:** phases 1–9 on `feat/fast-tests`. Phases 4–8 are independent of each other after
-phase 3a. Baseline: 443 s full suite, 439 s of it in 74 real-git files (`research/2026-11-13-wave-0-timings-and-council.md`).
+Group A shipped phases 1–3 in [PR #48](https://github.com/anton-haskevych/spec-driven/pull/48), squash `af987bd`. Its guard, contract tests and record dependency injection are the starting point. The original 443s timing belongs to November. See the [December audit](research/2026-12-14-test-costs.md) for the revised targets.
 
-Partial merge (Anton, 2026-11-13: "this is good enough, please merge the work into the main"): PR A lands phases 1–3
-from `feat/fast-tests-pr-a`; phases 3a–9 follow in a later PR from a fresh branch.
-PR #48 merged 2026-11-13 as af987bd (squash).
+**B** delivers 3b–3d independently. **C** contains 3e–3g, then 3a, 4–8 and 9. Use the current base for each group. Preserve existing phase IDs. Do not infer completion, review or release of either group from the older PR.
 
 ## Pre-PR checks
 
-Scoped to the plugin repo (`skills/spec/`). Plugin PRs open ready, not draft — never straight to `main`.
+Apply these checks to each new group. Keep results scoped to its revision. Reopen the checklist for the next group and preserve the previous result below.
 
-- [x] gate: pre-pr
-- [x] `bun run test:fast` runs no `*.git.test.ts`, its git tripwire stayed silent, and it passes
-- [ ] `real-git-allowlist.test.ts` green with `REAL_GIT_CAP` equal to the list length and empty repo-build and helper exception sets
-- [ ] Full-suite junit timing recorded here against the 443 s baseline (phase 9)
-- [x] `bun install --frozen-lockfile` makes no changes and CI installs `@ast-grep/napi`'s linux binary (pinned)
-- [x] `bun /Users/antonhaskevych/.claude/plugins/cache/spec-driven-marketplace/spec-driven/2.58.0/skills/spec/tools/spec.ts doctor fast-tests` clean, and no settings/gates errors
+- [ ] gate: pre-pr
+- [ ] `bun run test:fast` passes with the Git tripwire armed. The covering real-Git tests pass and the comprehensive run includes them.
+- [ ] The trusted-base comparison blocks new unapproved sites and stale entries. The regenerated checklist preserves decisions. Changed-source scanning agrees with full scanning for the affected cases.
+- [ ] Removed cases map to surviving protection or an obsolete requirement. Replacement tests detect the representative defect, and normal invocations preserve state on rejection.
+- [ ] Record before/after timings, slowest files, failure and skip counts, setup costs and coverage changes. Explain deviations from the reference environment.
+- [ ] For B, show measured pilot savings and the outcome of the two-row recovery investigation. For C, verify remaining real boundaries and local isolation. No target is met by skipping or relocating work.
+
+## Group results
+
+| Evidence | B | C |
+| --- | --- | --- |
+| Revision, environment, normal workflow and failures | Pending | Pending |
+| Local fast and full, before and after | Pending | Pending |
+| CI full, elapsed and total runner time | Pending | Pending |
+| Lock changes, coverage map and slowest ten files | Pending | Pending |
+
+## Hosted acceptance
+
+Attach the hosted run after opening the corresponding PR. B can ship measured improvement without reaching the final targets. For C confirm the unchanged full CI command took at most 58s, local fast took at most 1.44s and both passed with equivalent coverage. Keep final acceptance open on missing evidence, unresolved failures or a shortfall. Report the next measured cause. Do not mark these checks complete from a simulation, subset, or pre-PR estimate.
