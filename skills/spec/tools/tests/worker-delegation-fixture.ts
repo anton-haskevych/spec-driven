@@ -1,7 +1,7 @@
 import { runtimeSession } from "./runtime-claim-factories";
 import type { CapabilityOutcome } from "../runtime/capabilities";
 import type { SourceRef } from "../runtime/sessions";
-import { delegationSupport, type DelegationProfile } from "../runtime/codex/worker-qualification";
+import { delegationSupport, type DelegationProfile } from "./support/runtime/codex/worker-qualification";
 
 export function delegationFixture(source: SourceRef = { runtime: "codex", key: "home" }) {
   const profile: DelegationProfile = {

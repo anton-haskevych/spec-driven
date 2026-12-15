@@ -14,6 +14,7 @@ import type { TestRepo } from "./git-repo";
 import { installedCommand } from "./installed-commands";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { joinedFiles } from "./tree";
+import { specFiles } from "./join-fixtures";
 import { unwrap } from "./crew-tick-fixture";
 
 export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRunner: Runner) {
@@ -27,6 +28,10 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
     try {
       const phases = [phaseDoc({ pr: "A" }), phaseDoc({ id: "2", pr: parallel ? "B" : "A", needs: parallel ? [] : ["1"] })];
       joinedFiles(repo, phases);
+      if (parallel) {
+        const plan = specFiles([{ id: "1", edges: "pr: A", tasks: ["First"] }, { id: "2", edges: "pr: B", tasks: ["Second"] }]);
+        for (const [file, text] of plan) repo.write("docs/specs/alpha/" + file, text);
+      }
       repo.write("docs/specs/alpha/reviews/review.md", "# Reviewed\n");
       repo.write("src/lib/value.js", "export const value = 0;\n");
       repo.write("package.json", '{"private":true}\n');
@@ -37,9 +42,11 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       const port = gitRecordPort(gitAt(cwd, isolatedRunner))!;
       const docs = { [META_PATH]: { layout: RECORD_LAYOUT },
         ...joinedDocs("alpha", phases, { owner: "spec-tests", status: "active", layout: RECORD_LAYOUT }) };
-      const tip = unwrap(port.commit({ kind: "absent" }, Object.entries(docs).map(([path, doc]) =>
-        ({ path, text: serializeDoc(doc) })), "Reviewed spec"));
-      expect(port.push(tip, { kind: "absent" }).kind).toBe("pushed");
+      if (!parallel) {
+        const tip = unwrap(port.commit({ kind: "absent" }, Object.entries(docs).map(([path, doc]) =>
+          ({ path, text: serializeDoc(doc) })), "Reviewed spec"));
+        expect(port.push(tip, { kind: "absent" }).kind).toBe("pushed");
+      }
       mkdirSync(bin);
       installedCommand(bin, "codex", socket.daemon);
       writeFileSync(join(bin, "gh"), '#!/bin/sh\n[ "$1 $2" = "pr list" ] || exit 1\necho "[]"\n', { mode: 0o755 });
@@ -61,6 +68,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "roster"])).toBe("[]\n");
       expect(await controller("start")).toContain("Spec branch: feat/alpha cut from main");
       if (parallel) {
+        expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/alpha/progress.md")).toContain("On the board");
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
           if (method === "thread/start" && socket.state.input) {

@@ -3,7 +3,7 @@ import { readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readIfPresent } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
-import { observeRestartedWorker } from "../runtime/codex/worker-restart";
+import { observeRestartedWorker } from "./support/runtime/codex/worker-restart";
 import { writerInstance } from "../runtime/codex/writer-instance";
 import { runText, workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import { otherCodexSource, runtimeSession } from "./runtime-claim-factories";

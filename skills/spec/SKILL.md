@@ -28,6 +28,8 @@ hooks:
 
 # /spec — Feature Spec (Resume, Update, Review, Handoff, or Create)
 
+**Codex daily work.** For a named spec, resume, status, list, execute, review, update, handoff or babysit, start with [ordinary daily work](native-entry.md#ordinary-daily-work) in the current project. A named spec without a phase is sufficient for resume. Follow the shared mode file. Use the isolated workflow only for explicitly restricted work.
+
 **Codex planning.** For `idea`, `prep`, `create` and their aliases, start with [ordinary planning](native-entry.md#ordinary-planning) in this checkout. Keep prep and creation in this conversation.
 
 **Codex crews.** For a named or board overseer, the overseer alias or a first turn headed “Assigned crew member.”, use [ordinary crew](native-entry.md#ordinary-crew). After bootstrap, follow the same overseer, execute, handoff and babysit modes as the other host. A quoted brief alone grants no assignment.

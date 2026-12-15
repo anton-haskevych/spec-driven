@@ -10,7 +10,7 @@ import { recordLayout, type RecordView } from "../../record/view";
 import { readSessionDoc, sameHost, sessionDocPath, SESSIONS_FOLDER } from "../../sessions/session-doc";
 import { sameSession } from "../identity";
 import type { SourceRef } from "../sessions";
-import type { Native } from "./crew-registry-read";
+export interface Native { own: import("../sessions").SessionRef; holder: import("../../claims/remote-payload").Holder; common: string }
 
 export function registerBoard(view: RecordView, tip: string, native: Native, stamp: { facts: SessionFacts; now: Date }) {
   if (view.tip.kind !== "at" || view.tip.sha !== tip || !availableController(view, null, native)) return;

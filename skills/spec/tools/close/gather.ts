@@ -29,17 +29,16 @@ export interface CloseScope {
 export interface CloseDeps {
   git: Git;
   gh: GhClient;
-  localLane?: string;
 }
 
-export function gatherCloseFacts({ git, gh, localLane }: CloseDeps, scope: CloseScope): CloseFacts {
+export function gatherCloseFacts({ git, gh }: CloseDeps, scope: CloseScope): CloseFacts {
   const { branch, defaultBranch, layout } = scope;
   const place = branch === defaultBranch ? "main" : laneOf(layout, branch) === undefined ? "branch" : "lane";
   const origin = fetchOrigin(git, defaultBranch);
   const onOrigin = place !== "main" && fetchOrigin(git, branch).kind === "fresh";
   const specBranch = place === "lane" ? laneSpecBranch(layout, branch) : undefined;
   const fetchedSpec = specBranch && fetchOrigin(git, specBranch).kind === "fresh" ? specBranch : undefined;
-  const pr = place === "main" || (specBranch && localLane === specBranch) ? undefined : prFact(git, gh, specBranch ?? branch, scope);
+  const pr = place === "main" ? undefined : prFact(git, gh, specBranch ?? branch, scope);
   return {
     spec: scope.spec,
     specDir: scope.specDir,

@@ -1,7 +1,15 @@
 # In-flight state
 
-**Last updated** 2026-12-14
-**Current work** [6a](../phases/phase-6a-plan-in-the-project.md), then [6b](../phases/phase-6b-review-and-continue.md), then [6](../phases/phase-6-compatibility-gates.md). See [assignment priority](../progress.md#assignment-priority).
+**Last updated** 2026-12-15
+**Current work** Verify ordinary [6b](../phases/phase-6b-review-and-continue.md) commands on existing specs independently of [6a](../phases/phase-6a-plan-in-the-project.md) planning acceptance. Preserve end-to-end [6](../phases/phase-6-compatibility-gates.md) coverage.
+
+## 2.93.0 candidate
+
+Use the public skills in an ordinary checkout. Start with `resume <spec>` and compare the source, status, handoff and suggested phase. The new packaged checks cover the public aliases, an update, a note and a release. The separate Claude CLI entry was exercised with a disposable checkout. These checks do not establish live cross-host transfer.
+
+The shared crew test now starts the parallel case from files and retries enrollment. The serial case reconnects before the final PR step. Git is real and the daemon and GitHub service are simulated. The previous private scheduler and its dedicated end-to-end driver are retired. Supporting fixtures for remaining fault tests live under `tests/support/`. Treat older private path references below as historical.
+
+## Earlier release
 
 **Published 2.92.0** at [7e0ef4a5](https://github.com/anton-haskevych/spec-driven/commit/7e0ef4a5b651c19f0c358f7cf4d59b9f4e580f56). The marketplace checkout recognized the Desktop controller and returned the isolated Phase 6 pack. Codex still selected 2.91.0 at the [release check](../research/phase-6/2026-12-14-release-2.92.0.md). The local updater requires a merged PR. This direct commit has none.
 

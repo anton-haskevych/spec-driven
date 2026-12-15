@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
-import { installedDelegation } from "../runtime/codex/installed-delegation";
-import { delegationSupport } from "../runtime/codex/worker-qualification";
+import { installedDelegation } from "./support/runtime/codex/installed-delegation";
+import { delegationSupport } from "./support/runtime/codex/worker-qualification";
 import { createTree } from "./tree";
 import { activityReview, reviewReceipt } from "./crew-review-fixture";
 

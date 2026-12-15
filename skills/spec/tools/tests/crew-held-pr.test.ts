@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { CLAIM_REFS } from "../claims/remote-payload";
-import { heldPrCheck } from "../crew/held-pr-close-out";
-import { managedCheck, managedTick } from "../crew/managed-tick";
-import { managedWait } from "../crew/managed-wait";
+import { heldPrCheck } from "./support/crew/held-pr-close-out";
+import { managedCheck, managedTick } from "./support/crew/managed-tick";
+import { managedWait } from "./support/crew/managed-wait";
 import { validReservation } from "../crew/worker-ownership";
-import type { WorkerTrial } from "../runtime/codex/worker-reconnect";
+import type { WorkerTrial } from "./support/runtime/codex/worker-reconnect";
 import { heldCrew } from "./crew-held-pr-fixture";
 import { unwrap } from "./crew-tick-fixture";
 import { fakeClock } from "./fake-clock";

@@ -47,7 +47,7 @@ export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingC
     return ["--request", `${mode} checkout 2`, "--revision", revision, "--legacy-project", legacy.dir];
   }
 
-  function fixtureDaemon(threadId = "package-own", home = homedir()) {
+  function fixtureDaemon(threadId = "package-own", home = homedir(), status = "idle") {
     const methods: string[] = [];
     const socket = join(tree.root, `${threadId}.sock`);
     const server = Bun.serve({ unix: socket,
@@ -58,7 +58,7 @@ export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingC
         if (request.id === undefined) return;
         const result = request.method === "initialize" ? { userAgent: "codex/0.177.1", codexHome: join(home, ".codex") }
           : request.method === "thread/loaded/list" ? { data: [threadId], nextCursor: null }
-            : { thread: { id: threadId, cwd: realpathSync(pilot.dir), updatedAt: 1794225600, status: { type: "idle" } } };
+            : { thread: { id: threadId, cwd: realpathSync(pilot.dir), updatedAt: 1794225600, status: { type: status, activeFlags: [] } } };
         ws.send(JSON.stringify({ id: request.id, result }));
       } },
     });

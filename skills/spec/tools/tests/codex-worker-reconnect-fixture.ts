@@ -1,6 +1,6 @@
 import type { Result } from "../core/result";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import type { WorkerReconnectPorts } from "../runtime/codex/worker-reconnect";
+import type { WorkerReconnectPorts } from "./support/runtime/codex/worker-reconnect";
 import type { worldFixture } from "./crew-world-schedule-fixture";
 
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });

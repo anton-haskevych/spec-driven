@@ -3,7 +3,7 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Runner } from "../core/run";
 import { readWorkerReservations } from "../crew/reservations";
-import { scheduleWorkers } from "../runtime/codex/worker-schedule";
+import { scheduleWorkers } from "./support/runtime/codex/worker-schedule";
 import { scheduleFixture } from "./codex-worker-start-fixture";
 import { offer, unwrap, world } from "./crew-tick-fixture";
 import type { TestRepo } from "./git-repo";

@@ -1,11 +1,11 @@
 ---
-needs: [6a, 4k, 2q, 2r, 2s, 2t]
+needs: [4k, 2q, 2r, 2s, 2t]
 pr: Y
 ---
 
 # Phase 6b — Review and continue in either host
 
-**Outcome:** Start with the actual plan from 6a. An independent reviewer delivers corrections. A developer can then execute, update, hand off and continue from a new session in either host without reconstructing context.
+**Outcome:** Resume an existing spec by name. Execute the selected phase, update, hand off and continue from a new session in either host without reconstructing context. Also review the actual plan produced in 6a independently. The existing-spec cycle can run before planning acceptance.
 
 ## Implementation guidance
 

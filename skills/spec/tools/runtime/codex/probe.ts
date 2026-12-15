@@ -66,7 +66,8 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
     const own = scan.snapshot.sessions.find((s) => s.ref.id === request.threadId);
     const desktop = !own && request.threadId && request.desktopProject
       ? await callingDesktop(connected.value, request.threadId, request.desktopProject, deps.observedAt) : undefined;
-    if (!desktop && (!own || own.cwd !== request.cwd)) {
+    const moved = own && own.cwd !== request.cwd && own.cwd === request.desktopProject;
+    if (!desktop && !moved && (!own || own.cwd !== request.cwd)) {
       if (!own && request.desktopProject) return {
         ...unavailable(request, "unverified", "Thread absent from the configured daemon and no live Desktop caller matched this project"),
         snapshot: scan.snapshot, pages: scan.pages,
@@ -78,7 +79,7 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
         (desktop ? " · Desktop caller in " + desktop.cwd : "") },
       endpoint: daemon.socketPath, managed: unverifiedManagedCapabilities(request.source), pages: scan.pages,
       snapshot: desktop ? { ...scan.snapshot, sessions: [...scan.snapshot.sessions, desktop] } : scan.snapshot,
-      ...(desktop && { desktopProject: desktop.cwd }),
+      ...(desktop && { desktopProject: desktop.cwd }), ...(moved && { desktopProject: own.cwd }),
     };
   } finally { connected.value.close(); }
 }

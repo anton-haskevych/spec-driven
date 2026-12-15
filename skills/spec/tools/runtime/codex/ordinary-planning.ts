@@ -63,7 +63,7 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   const identity = codexIdentity(revision, deps);
   if (!identity.ok) return identity;
   const own = identity.value;
-  const observed = await verifyCodexSession(cwd, own, deps);
+  const observed = await verifyCodexSession(cwd, own, deps, cwd);
   if (!observed.ok) return observed;
   const { sessions } = observed.value.snapshot;
   const author = sessions.find(s => sameSession(s.ref, own));

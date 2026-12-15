@@ -1,6 +1,6 @@
 import type { WorkerHandle } from "../crew/worker-ownership";
 import type { WorkerObservation } from "../crew/worker-reconcile";
-import { runWorkerLifecycle } from "../runtime/codex/worker-lifecycle";
+import { runWorkerLifecycle } from "./support/runtime/codex/worker-lifecycle";
 import { reconnectFixture } from "./codex-worker-reconnect-fixture";
 import { crewFixture } from "./crew-entry-fixture";
 import { unwrap } from "./crew-tick-fixture";

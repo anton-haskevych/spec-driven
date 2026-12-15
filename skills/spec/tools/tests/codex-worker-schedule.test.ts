@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { managedTick, type ManagedTickPorts } from "../crew/managed-tick";
+import { managedTick, type ManagedTickPorts } from "./support/crew/managed-tick";
 import { readWorkerReservations } from "../crew/reservations";
-import { scheduleWorkers } from "../runtime/codex/worker-schedule";
+import { scheduleWorkers } from "./support/runtime/codex/worker-schedule";
 import { scheduleFixture } from "./codex-worker-start-fixture";
 import { offer, unwrap, world } from "./crew-tick-fixture";
 import { createTree, type Tree } from "./tree";

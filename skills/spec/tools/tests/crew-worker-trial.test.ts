@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readIfPresent } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
 import { reservationDocument } from "../crew/reservations-document";
-import { runInstalledCrewWorker } from "../runtime/codex/crew-worker";
-import { readDelivery } from "../runtime/codex/crew-delivery";
+import { runInstalledCrewWorker } from "./support/runtime/codex/crew-worker";
+import { readDelivery } from "./support/runtime/codex/crew-delivery";
 import { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import { createTree, type Tree } from "./tree";
 

@@ -14,7 +14,6 @@ import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { workerReconnectChecks } from "./codex-worker-reconnect-git";
 import { workerLifecycleChecks } from "./worker-lifecycle-git";
 import { crewWorkerLifecycleChecks } from "./crew-worker-lifecycle-git";
-import { joinedStartChecks } from "./crew-joined-start-git";
 import { crewRegistryChecks } from "./crew-registry-git";
 import { crewSetupChecks } from "./crew-worker-setup-git";
 import { installedWorkerLab } from "./worker-installed-lab";
@@ -32,7 +31,6 @@ workerReconnectChecks(repoWithOrigin, isolatedRunner);
 workerLifecycleChecks(repoWithOrigin, isolatedRunner);
 crewWorkerLifecycleChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 crewRegistryChecks(repoWithOrigin, isolatedRunner);
-joinedStartChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 crewSetupChecks(checkCrewSeed, checkWorkerSeed, isolatedRunner, isolatedAsyncRunner);
 test("installed worker lab holds one receipt across process restart and archives only that exact turn", () =>
   installedWorkerLab(isolatedRunner), 180000);

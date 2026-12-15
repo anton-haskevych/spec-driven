@@ -1,0 +1,120 @@
+import { existsSync, realpathSync } from "node:fs";
+import { join } from "node:path";
+import type { SessionRef } from "../sessions";
+import { normalizePhaseHint } from "../../context/request";
+import { gitAt, gitCommonDir, stateDirIn } from "../../core/git";
+import { readIfPresent } from "../../claims/atomic-file";
+import { readClaimDocuments } from "../../claims/read-documents";
+import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
+import { reservationDocument, reservationOf } from "../../crew/reservations-document";
+import { run } from "../../dispatch";
+import { SPEC_NAME } from "../../launch/title";
+import { ghClient } from "../../pr/gh";
+import { parsePrNumber } from "../../pr/resolve";
+import { loadWorkspaces } from "../../workspaces/list";
+import { withSessionHost } from "../crew-host";
+import { sameSession } from "../identity";
+import { dispatchLegacy } from "../legacy-writer";
+import { codexIdentity, type CodexEntryDeps } from "./entry";
+import type { OrdinaryRequest } from "./invocation";
+import { liveSession } from "./native-crew";
+import { ordinaryContext } from "./ordinary-context";
+import { ordinaryCrew } from "./ordinary-crew";
+import { verifyCodexSession } from "./verify-session";
+
+const invalid = "Command outside the requested spec and operation";
+
+function assigned(common: string, cwd: string, own: SessionRef) {
+  const text = readIfPresent(stateDirIn(common, "crew", "reservations.json"));
+  if (text === undefined) return false;
+  const workers = reservationDocument(text, common);
+  if (!workers) throw Error("Cannot verify existing work. Preserve assignments.");
+  return workers.some(row => {
+    const session = "handle" in row ? row.handle.session : row.session;
+    return (session && sameSession(session, own)) || reservationOf(row).cwd === cwd;
+  });
+}
+
+function scoped(input: OrdinaryRequest, spec: string) {
+  const { mode, positionals: args, words } = input;
+  const [cmd, action, name, phase] = args;
+  const target = words.length > 1 ? normalizePhaseHint(words.slice(1).join(" ")) : undefined;
+  const key = mode === "babysit" ? "pr-" + words[1] : target;
+  if (!args.length) return true;
+  switch (cmd) {
+    case "context": return name === spec && (action === mode || action === "status" ||
+      (action === "execute" && ["handoff", "update"].includes(mode))) && (!target || !phase || phase === target);
+    case "settings": case "gates": case "graph": case "ready": case "playbooks": case "doctor":
+    case "lessons": return true;
+    case "claim": return action === "list" || (mode === "handoff" && action === "release" && name === spec && !key && args.length === 3) ||
+      (mode !== "review" && name === spec && !!phase &&
+      (action === "take" || action === "release") && (!key || key === "next" || phase === key) && args.length === 4);
+    case "phase": return name === spec && mode !== "babysit" && (!target || target === "next" || target === phase) &&
+      (mode !== "execute" || ["note", "tick", "unpark", "park"].includes(action ?? ""));
+    case "trees": return action === "place" && mode === "execute" && name === spec && !!phase &&
+      (!target || target === "next" || phase === target);
+    case "session": return (action === "end" && args.length === 2) || (action === "register" && name === mode && phase === spec);
+    case "record": return action === "status" || action === "sync";
+    case "question": return action === "list" || name === spec;
+    case "sync-main": case "push": return args.length === 1;
+    case "publish-docs": case "resolve-docs": case "close-check": case "merge-back": return action === spec;
+    case "join": return action === spec && (args.length === 2 || (name === "--tidy" && args.length === 3));
+    case "spec-status": return action === spec;
+    case "pr":
+      if (action === "status" || action === "log" || action === "wait") return true;
+      if (action === "open") return name === spec && (mode === "execute" || (mode === "babysit" && phase === words[1]));
+      return mode === "babysit" && !!name && !!parsePrNumber(name) &&
+        (action === "hold" || action === "rerun" || (action === "merge" && !words.includes("hold") && !args.includes("--now")));
+    default: return false;
+  }
+}
+
+export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: CodexEntryDeps) {
+  const { words, mode, positionals: args } = input;
+  const spec = words[0];
+  if (!spec || !SPEC_NAME.test(spec) || !["execute", "review", "update", "handoff", "babysit"].includes(mode)) throw Error(invalid);
+  if (mode === "babysit" && (!words[1] || words.length > 3 || (words[2] && words[2] !== "hold"))) throw Error("Specify the PR group and optional hold");
+  const identity = codexIdentity(input.revision, deps);
+  if (!identity.ok) return identity;
+  const own = identity.value;
+  if (!existsSync(join(cwd, ".git"))) throw Error("Spec work requires a Git checkout root");
+  const git = gitAt(cwd, deps.runner);
+  const dir = gitCommonDir(git);
+  const tree = git.out(["rev-parse", "--show-toplevel"]);
+  if (!dir.ok || !tree.ok || tree.value !== cwd || realpathSync.native(cwd) !== cwd) throw Error("Use the project checkout root");
+  const repository = realpathSync.native(dir.value);
+  if (assigned(repository, cwd, own)) return ordinaryCrew(input, cwd, deps);
+  if (!scoped(input, spec)) throw Error(invalid);
+  if (!args.length) return ordinaryContext(input, cwd, deps.assets.root, deps.runner);
+  const workspaces = loadWorkspaces(git);
+  const main = workspaces.ok && workspaces.value.find(t => t.isMain);
+  if (!main) throw Error("Cannot verify the original checkout");
+  const observed = await verifyCodexSession(cwd, own, deps, main.path);
+  if (!observed.ok) return observed;
+  const { sessions } = observed.value.snapshot;
+  const actor = sessions.find(s => sameSession(s.ref, own));
+  if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
+  const host = { own, revision: input.revision, sessions: sessions.map(liveSession) };
+  const value = await withSessionHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
+    if (assigned(repository, cwd, own)) throw Error("Crew assignment changed. Recheck the assigned work.");
+    if (args[0] === "phase") {
+      const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
+      if (!claims.ok) throw Error(claims.reason);
+      for (const { claim } of claims.value) {
+        if (claim.spec === spec && claim.phase === args[3] && (!sameSession(claim.ref, own) || claim.workspace !== cwd))
+          throw Error("This phase belongs to another session or checkout.");
+      }
+    }
+    if (args[0] === "pr" && args[2] && !["status", "wait", "log"].includes(args[1] ?? "")) {
+      const number = parsePrNumber(args[2]);
+      if (number !== undefined) {
+        const pr = ghClient(cwd, deps.runner).prView(number);
+        const head = git.out(["rev-parse", "HEAD"]), branch = git.out(["branch", "--show-current"]);
+        if (!head.ok || !branch.ok || !pr.ok || pr.value.headRefName !== branch.value || pr.value.headRefOid !== head.value)
+          throw Error("PR does not match this checkout");
+      }
+    }
+    return run(args, cwd);
+  }));
+  return { ok: true as const, value };
+}

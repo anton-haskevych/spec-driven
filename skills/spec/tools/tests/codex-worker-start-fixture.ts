@@ -1,7 +1,7 @@
 import type { Result } from "../core/result";
 import { reserveWorker } from "../crew/reservations";
 import type { LaunchEvidence } from "../launch/interactive";
-import { startCodexWorker, type WorkerStartPorts } from "../runtime/codex/worker-start";
+import { startCodexWorker, type WorkerStartPorts } from "./support/runtime/codex/worker-start";
 import { fixture, offer, unwrap, world } from "./crew-tick-fixture";
 import type { Tree } from "./tree";
 

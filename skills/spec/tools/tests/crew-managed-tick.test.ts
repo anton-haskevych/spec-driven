@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { managedTick } from "../crew/managed-tick";
+import { managedTick } from "./support/crew/managed-tick";
 import type { ManagedTickWorld } from "../crew/managed-tick-picks";
 import { readWorkerReservations, reserveWorker } from "../crew/reservations";
 import { specLayout } from "../pr/groups";

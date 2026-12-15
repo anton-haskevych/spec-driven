@@ -8,7 +8,7 @@ import { carryReservations } from "./reservation-instance";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { withCrewLease, withWorkspaceLease, type VerifyLease } from "../workspaces/coordination";
-import type { CheckHeldPr } from "./held-pr-close-out";
+import type { CheckHeldPr } from "./worker-reconcile";
 import { machineFree } from "./machine";
 import { reservationDocument, reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import type { Caps } from "./run-state";

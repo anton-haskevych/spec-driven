@@ -278,8 +278,7 @@ Every rule above holds, with these differences:
 
 - **Every crew command takes `--spec <spec>`**: `crew overseer`, `crew start`, `crew tick`. The run file is
   `<crew>/run-<spec>.md`; `crew launch` files under it while it is open.
-- **The spec must be on the board's record.** `crew start --spec` always turns spec-branch mode on and refuses a
-  spec in files (`crew start: <spec> is not on the board; …`): pass the line on and stop.
+- **Start from the published plan.** `crew start --spec` joins a file plan when the default branch enables the board and keeps docs on main. Preserve incomplete or conflicting copies. Only start workers after the board plan and spec branch are verified.
 
 ### Start
 

@@ -5,7 +5,7 @@ import { stateDirIn } from "../core/git";
 import type { WorkerHandle } from "../crew/worker-ownership";
 import { capacityDigest, workerAuthority } from "../crew/worker-authority";
 import { launchTitle } from "../launch/title";
-import { reconnectCodexWorker, type WorkerDispatch } from "../runtime/codex/worker-reconnect";
+import { reconnectCodexWorker, type WorkerDispatch } from "./support/runtime/codex/worker-reconnect";
 import { reconnectFixture } from "./codex-worker-reconnect-fixture";
 import { unwrap } from "./crew-tick-fixture";
 import { worldFixture } from "./crew-world-schedule-fixture";

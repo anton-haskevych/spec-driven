@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { copyFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { prepareWorkerProof } from "../runtime/codex/worker-proof";
+import { prepareWorkerProof } from "./support/runtime/codex/worker-proof";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { WorkerProcessReceipt } from "../runtime/codex/worker-processes";
+import { WorkerProcessReceipt } from "./support/runtime/codex/worker-processes";
 import { createTree, type Tree } from "./tree";
 import { lifecycleFixture } from "./worker-lifecycle-fixture";
 import { execution } from "./supervised-worker-fixture";

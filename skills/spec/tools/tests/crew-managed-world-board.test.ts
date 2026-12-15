@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { joinedActivity } from "../board/joined-activity";
-import { managedTick } from "../crew/managed-tick";
-import { managedWorldReader, type ManagedWorldSample } from "../crew/managed-world";
-import type { ManagedChoice } from "../crew/managed-world-offers";
+import { managedTick } from "./support/crew/managed-tick";
+import { managedWorldReader, type ManagedWorldSample } from "./support/crew/managed-world";
+import type { ManagedChoice } from "./support/crew/managed-world-offers";
 import { notOpenedPrDoc, prBranch } from "../plan/docs/pr-doc";
 import { prDocPath, questionDocPath } from "../plan/kinds";
 import { planSourceOf } from "../plan/read-plans";

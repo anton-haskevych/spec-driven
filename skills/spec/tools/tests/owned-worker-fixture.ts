@@ -3,7 +3,7 @@ import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { readIfPresent } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
 import { reservationDocument } from "../crew/reservations-document";
-import { confirmationFile } from "../runtime/codex/crew-entry-control";
+import { confirmationFile } from "./support/runtime/codex/crew-entry-control";
 import { capacityFixture, exclusive } from "./crew-capacity-fixture";
 import { recordDelegation } from "./crew-delegation-fixture";
 import { lease } from "./crew-registry-fixture";

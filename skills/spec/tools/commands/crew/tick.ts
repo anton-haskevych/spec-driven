@@ -11,7 +11,7 @@ import { isoTimestamp } from "../../core/schedule";
 import type { SpecState } from "../../core/spec-state";
 import { releaseBackground } from "../../crew/background-admission";
 import type { CloseOut } from "../../crew/close-out";
-import { claimFor, isClaimLive } from "../../crew/close-out-run";
+import { closeOutLaunched, finalDelivery } from "./tick-close";
 import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
 import { overseerLine, whoseRun } from "../../crew/overseer";
@@ -19,7 +19,6 @@ import { pickRows, workKey, type Pick } from "../../crew/pick";
 import { parseRunFile, withLaunched, withLog, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
 import { boardScope, boardSpecOffered, inScope, isRunOpen, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
 import { staleToolsLine } from "../../crew/stale-tools";
-import { actionLines, afterCloseOut, finalPrMoment, nextAction } from "../../crew/tick-step";
 import { parseLaunchTitle } from "../../launch/title";
 import type { Task } from "../../plan/docs/phase-doc";
 import type { SpecLayout } from "../../pr/groups";
@@ -61,7 +60,7 @@ export interface TickPorts {
   staleTools?(): string | undefined;
 }
 
-interface Report {
+export interface Report {
   done: string[];
   forYou: string[];
 }
@@ -95,7 +94,9 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   if (own && run.overseer !== own) text = withOverseer(text, own);
   const passed = closeOutLaunched(run.launched, agents.value, world, ports, isoTimestamp(deps.now()), report);
   const remaining = run.launched.filter((entry) => !passed.removed.has(entry.id));
-  const finished = spec !== undefined && run.launched.length === 0 && hasNoOpenPhase(world.states.get(spec));
+  const delivery = finalDelivery({ text, run, passed, report }, world);
+  text = delivery.text;
+  const finished = spec !== undefined && !delivery.pending && run.launched.length === 0 && hasNoOpenPhase(world.states.get(spec));
   if (finished) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
   const released = new Set<string>();
   for (const entry of run.launched) {
@@ -178,46 +179,6 @@ function tickScope(spec: string | undefined, ports: TickPorts, layouts: Readonly
 
 function hasNoOpenPhase(state: SpecState | undefined): boolean {
   return state !== undefined && state.phases.length > 0 && state.phases.every((phase) => phase.done);
-}
-
-interface ClosedOut {
-  removed: Set<string>;
-  logs: string[];
-  relaunches: Array<{ spec: string; phase: string }>;
-}
-
-function closeOutLaunched(launched: readonly LaunchedEntry[], agents: readonly Agent[], world: TickWorld, ports: TickPorts, at: string, report: Report): ClosedOut {
-  const { claims } = world;
-  const passed: ClosedOut = { removed: new Set(), logs: [], relaunches: [] };
-  const moments = new Map<string, string>();
-  for (const entry of launched) {
-    const title = parseLaunchTitle(entry.title);
-    if (!title) continue;
-    const agent = agents.find((candidate) => candidate.id === entry.id);
-    const action = nextAction(title, agent, isClaimLive(claimFor(title, claims)));
-    report.forYou.push(...actionLines(entry, action));
-    const checked = action.kind === "close-out" ? ports.closeOut(entry, agents, world) : undefined;
-    if (!checked) continue;
-    const outcome = afterCloseOut(entry, title, checked, agent === undefined, at);
-    const moment = finalPrMoment(title, checked, world.layouts.get(title.spec));
-    if (moment && outcome.remove) moments.set(title.spec, moment);
-    if (outcome.remove) {
-      passed.removed.add(entry.id);
-      report.done.push(outcome.lines[0] ?? `Closed out ${entry.title}`);
-      report.forYou.push(...outcome.lines.slice(1));
-    } else report.forYou.push(...outcome.lines);
-    if (outcome.log) passed.logs.push(outcome.log);
-    if (outcome.relaunch) passed.relaunches.push(outcome.relaunch);
-  }
-  for (const [spec, moment] of moments) {
-    const outstanding = launched.some(entry => {
-      const title = parseLaunchTitle(entry.title);
-      return title?.spec === spec && title.sub === "execute" && !passed.removed.has(entry.id)
-        && world.layouts.get(spec)?.finalPr?.phases.some(p => p.id === title.phase);
-    });
-    if (!outstanding) report.forYou.push(moment);
-  }
-  return passed;
 }
 
 interface FillContext {

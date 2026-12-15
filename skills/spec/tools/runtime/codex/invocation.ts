@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { fullCommit } from "../../core/commit";
-import { isPhaseId, parseContextRequest, SUB_COMMANDS, type IsSpecName } from "../../context/request";
+import { contextCommand, isPhaseId, parseContextRequest, SUB_COMMANDS, type IsSpecName } from "../../context/request";
 
 export const ALIASES = new Map([...SUB_COMMANDS].map((mode) => [`skills/spec-${mode}/SKILL.md`, mode]));
 
@@ -28,13 +28,23 @@ function parseOptions(args: string[]) {
   return { values, positionals, seen };
 }
 
-export function ordinaryRequest(argv: readonly string[], root: string) {
+export function parseOrdinary(argv: readonly string[], root: string) {
   const { values, positionals, seen } = parseOptions([...argv]);
   const { skill, request, revision } = values;
-  if (!skill || request === undefined || !revision || seen.size !== 3)
-    throw Error("expected the loaded --skill, --request and --revision");
+  if (!skill || request === undefined || seen.size !== (revision ? 3 : 2))
+    throw Error("expected the loaded --skill and --request");
   const alias = aliasMode(root, skill);
-  return { alias, request, revision, positionals };
+  const parsed = contextCommand(alias ? [alias, request] : [request]);
+  const [first, ...rest] = parsed.args;
+  const short = parsed.mode === "route" && first === "oversee";
+  const mode = short ? "oversee-crew" : parsed.mode === "route" ? "resume" : parsed.mode;
+  return { alias, request, revision, positionals, mode, words: short ? rest : parsed.args };
+}
+
+export function ordinaryRequest(argv: readonly string[], root: string) {
+  const input = parseOrdinary(argv, root);
+  if (!input.revision) throw Error("expected a package revision");
+  return { ...input, revision: input.revision };
 }
 
 export type OrdinaryRequest = ReturnType<typeof ordinaryRequest>;

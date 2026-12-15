@@ -1,5 +1,5 @@
 import type { Result } from "../core/result";
-import { type WorkerControlPort } from "../crew/worker-control";
+import { type WorkerControlPort } from "./support/crew/worker-control";
 import type { OwnedWorker, WorkerHandle } from "../crew/worker-ownership";
 import { observeWorker, type WorkerReads } from "../runtime/codex/worker-observe";
 

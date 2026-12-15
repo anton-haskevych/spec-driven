@@ -3,7 +3,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import { readWorkerReservations, recoverWorkerLaunch, reserveWorker, type ReservationContext, type RunCapacity } from "../crew/reservations";
-import { controlReservedWorker, inspectReservedWorker, type WorkerControlPort } from "../crew/worker-control";
+import { controlReservedWorker, inspectReservedWorker, type WorkerControlPort } from "./support/crew/worker-control";
 import type { OwnedWorker } from "../crew/worker-ownership";
 import { fixture } from "./crew-control-fixture";
 import { gitStub } from "./stub-runner";

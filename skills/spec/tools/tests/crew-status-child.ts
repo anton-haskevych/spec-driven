@@ -5,7 +5,7 @@ import { joinedActivity } from "../board/joined-activity";
 import { gitAt } from "../core/git";
 import { systemRunner, type Runner } from "../core/run";
 import type { WorkerRun } from "../crew/worker-authority";
-import type { WorkerControlPort } from "../crew/worker-control";
+import type { WorkerControlPort } from "./support/crew/worker-control";
 import type { WorkerHandle } from "../crew/worker-ownership";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { prBranch } from "../plan/docs/pr-doc";
@@ -16,8 +16,8 @@ import { RECORD_REF } from "../record/layout";
 import { directRecordTip, gitRecordPort } from "../record/ref";
 import { readRecordSnapshot, type RecordView } from "../record/view";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { runCrewStatus, type CrewStatusPorts } from "../runtime/codex/crew-status";
-import { singleRun } from "../runtime/codex/crew-worker-read";
+import { runCrewStatus, type CrewStatusPorts } from "./support/runtime/codex/crew-status";
+import { singleRun } from "./support/runtime/codex/crew-worker-read";
 import type { SessionSnapshot } from "../runtime/sessions";
 import { unchangedWriterOrigin } from "../runtime/writer-state";
 import { CLAUDE_CODE_SOURCE, sessionDocPath } from "../sessions/session-doc";
@@ -153,7 +153,7 @@ async function readStatus(trial: StatusTrial) {
       current: async () => true,
     },
     choices: repo.choices, read: recordingReader(trial, repo), observers: records.map(r => r.guarded),
-  });
+  }, repo.installation);
   const observed = records.flatMap(({ calls, handle }) => calls.map(call =>
     isDeepStrictEqual(call, handle) ? handle.reservation.slot : "wrong handle"));
   console.error(JSON.stringify({ samples: samples.length, distinct: new Set(samples).size, observed, attempts }));

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
-import { controlCrew, type Controller, type CrewEntryPorts, type CrewRequest } from "../runtime/codex/crew-entry-control";
+import { controlCrew, type Controller, type CrewEntryPorts, type CrewRequest } from "./support/runtime/codex/crew-entry-control";
 import { worldFixture } from "./crew-world-schedule-fixture";
 import { runtimeSession } from "./runtime-claim-factories";
 import type { Tree } from "./tree";

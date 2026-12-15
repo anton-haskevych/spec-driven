@@ -7,6 +7,7 @@ import { repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { createTree, type Tree } from "./tree";
 import { checkOwnershipPair, checkWorkspaceEntry } from "./ownership-entry-fixture";
 import { packagedFixture } from "./packaged-entry-fixture";
+import { ordinaryCommands } from "./ordinary-commands";
 import { checkPairedOperations } from "./paired-operations-fixture";
 import { checkInstalledRestart } from "./installed-restart-fixture";
 
@@ -29,6 +30,9 @@ beforeEach(() => {
   fixture.cleanup();
 });
 afterEach(() => { stop?.(); legacy?.cleanup(); tree?.cleanup(); });
+
+test("ordinary aliases and the main skill reach the shared spec workflow", () =>
+  ordinaryCommands(pilot, { root, revision, version, cli, options, fixtureDaemon, stop }), 30000);
 
 function installedPair() {
   pilot.commitAll("checkout phases");
@@ -105,7 +109,7 @@ test("the installed-style observation entry binds an alias, preserves JSON and r
   const list = await cli([...header, "--", "list", "--json", "--local"], env);
   expect(list.code, list.stdout).toBe(0);
   expect(JSON.parse(list.stdout).specs[0].name).toBe("checkout");
-  expect(methods.filter((method) => method === "thread/loaded/list")).toHaveLength(2);
+  expect(methods).toEqual([]);
 });
 
 test("installed board alias renders v3 JSON without registering feedback or taking a claim", async () => {
@@ -114,7 +118,7 @@ test("installed board alias renders v3 JSON without registering feedback or taki
   const result = await cli([...header, "ready", "--for", "me", "--json", "--local"], env);
   expect(result.code, result.stdout).toBe(0);
   expect(JSON.parse(result.stdout).board).toMatchObject({ version: 3, lanes: { ready: expect.any(Array) } });
-  expect(methods.filter((method) => method === "thread/loaded/list")).toHaveLength(1);
+  expect(methods).toEqual([]);
   expect(existsSync(hookDir("package-own", tree.root))).toBe(false);
   expect(existsSync(join(pilot.dir, ".git/spec-board/claims"))).toBe(false);
 });

@@ -5,7 +5,7 @@ import type { RecordPlan } from "../record/write";
 import { DEFAULT_PR_GROUP, prBranch } from "../plan/docs/pr-doc";
 import type { SpecBranch } from "../plan/docs/spec-doc";
 import { specBranchPlan, specBranchStartProblems, type SpecBranchIntent } from "../plan/ops/spec-branch";
-import { readJoinedPlan, type JoinedPlan } from "../plan/state-source";
+import { readWritablePlan, type JoinedPlan } from "../plan/state-source";
 import { loadWorkspaces } from "../workspaces/list";
 
 export type BranchPlace = "origin" | "local branch" | "tree";
@@ -27,7 +27,12 @@ export interface StartWorld {
 export function specBranchRefusal(world: StartWorld): string | undefined {
   const { spec, plan } = world;
   if (!plan) return `${spec} is not on the board; spec-branch mode needs the record (spec.ts join ${spec})`;
-  const problems = [...specBranchStartProblems(plan, world.specBranch), ...world.existing.map(existingProblem)];
+  const collisions = world.existing.filter(({ branch }) => {
+    const lane = plan.phases.filter(p => p.pr && prBranch(spec, p.pr) === branch);
+    return branch === prBranch(spec, DEFAULT_PR_GROUP) || !lane.length ||
+      lane.some(p => !p.tasks.length || p.tasks.some(t => !t.done));
+  });
+  const problems = [...specBranchStartProblems(plan, world.specBranch), ...collisions.map(existingProblem)];
   return problems.length > 0 ? problems.join("; ") : undefined;
 }
 
@@ -36,7 +41,7 @@ export type StartSeen = { kind: "started" | "taken-over"; cutFrom: string };
 // Read at the tip: the mode already on is a takeover, which skips every check.
 export function startPlan(intent: SpecBranchIntent, existing: readonly ExistingBranch[], see: (seen: StartSeen) => void): RecordPlan {
   return (view) => {
-    const plan = readJoinedPlan(view, intent.spec);
+    const plan = readWritablePlan(view, intent.spec);
     const on = plan?.spec.specBranch;
     if (on) {
       see({ kind: "taken-over", cutFrom: on.cutFrom });

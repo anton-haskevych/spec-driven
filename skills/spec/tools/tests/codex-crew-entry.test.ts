@@ -23,7 +23,7 @@ test("ordinary crew refuses a non-checkout before native discovery or registrati
       });
       expect(child.exitCode).toBe(1);
       expect(child.stderr.toString()).toBe('writer-readiness {"sync":[],"async":[],"spawns":0}\n');
-      expect(child.stdout.toString()).toContain("Crew requires a Git checkout root");
+      expect(child.stdout.toString()).toContain("requires a Git checkout root");
       expect(readdirSync(cwd)).toEqual([]);
     }
   } finally { tree.cleanup(); }

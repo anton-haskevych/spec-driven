@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { managedTick } from "../crew/managed-tick";
+import { managedTick } from "./support/crew/managed-tick";
 import { participant } from "../crew/machine-participants";
 import { reservationInstance } from "../crew/reservation-instance";
 import { reservationOf } from "../crew/reservations-document";

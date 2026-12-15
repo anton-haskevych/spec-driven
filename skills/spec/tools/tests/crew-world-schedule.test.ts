@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { MACHINE_WORKERS } from "../crew/machine";
-import { scheduleWorld } from "../runtime/codex/world-schedule";
+import { scheduleWorld } from "./support/runtime/codex/world-schedule";
 import { unwrap } from "./crew-tick-fixture";
 import { worldFixture } from "./crew-world-schedule-fixture";
 import { claimDocument, runtimeSession } from "./runtime-claim-factories";

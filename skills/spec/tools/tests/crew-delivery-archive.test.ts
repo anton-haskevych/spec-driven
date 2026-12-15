@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { archiveCrewDelivery, observeCrewDelivery } from "../runtime/codex/crew-delivery-archive";
-import { archiveInstalledCrewDelivery, observeInstalledCrewDelivery } from "../runtime/codex/crew-worker";
+import { archiveCrewDelivery, observeCrewDelivery } from "./support/runtime/codex/crew-delivery-archive";
+import { archiveInstalledCrewDelivery, observeInstalledCrewDelivery } from "./support/runtime/codex/crew-worker";
 import { completedDelivery, deliveredFixture, deliveryArchiveFixture, deliveryNativeFixture } from "./crew-delivery-archive-fixture";
 import { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import { otherCodexSource } from "./runtime-claim-factories";

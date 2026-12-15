@@ -11,10 +11,10 @@ import { workerAuthority, type WorkerRun } from "../../../crew/worker-authority"
 import type { WorkerHandle } from "../../../crew/worker-ownership";
 import { LOCAL_CODEX } from "../../../hooks/codex-scope";
 import { launchTitle } from "../../../launch/title";
-import { deliveryObservation, type DeliveryRead, type DeliveryRpc } from "../../../runtime/codex/delivery-archive-native";
+import { deliveryObservation, type DeliveryRead, type DeliveryRpc } from "../../support/runtime/codex/delivery-archive-native";
 import { writerInstance } from "../../../runtime/codex/writer-instance";
 import { readEntry } from "../../../runtime/codex/managed-entry-intent";
-import { deliveryInput } from "../../../runtime/codex/worker-start";
+import { deliveryInput } from "../../support/runtime/codex/worker-start";
 import { checkEmptyRoot, createWorkerRoot, nameWorker, sendWorkerTask, type WorkerStartRpc } from "../../../runtime/codex/worker-start-native";
 import { sameSource } from "../../../runtime/identity";
 import type { CrewSeed } from "./crew-setup";
