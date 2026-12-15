@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { RuntimeBoardInputs } from "../board/load";
 import { validHolder } from "../claims/managed-owner";
@@ -8,7 +7,6 @@ import { CLAIM_REFS, claimRef, type Holder } from "../claims/remote-payload";
 import { pendingBoardChange } from "../close/board";
 import { exactPhase } from "../context/select-phase";
 import { renderStatusTable } from "../context/status-table";
-import { readTextIfExists } from "../core/files";
 import { gitAt, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -18,7 +16,7 @@ import type { SpecState } from "../core/spec-state";
 import { SPEC_NAME } from "../launch/title";
 import { baseProject } from "../mainline/load";
 import { planWriteProblem, type PlanSource } from "../plan/read-plans";
-import { DEFAULT_SETTINGS, parseSettings, SETTINGS_FILE } from "../playbook/settings";
+import { readProjectSettings } from "../playbook/settings";
 import { RECORD_REF } from "../record/layout";
 import { recordViewOf } from "../record/read";
 import { managedReaders, type ManagedReaderDeps } from "../runtime/codex/managed";
@@ -72,8 +70,7 @@ async function published(git: Git, inputs: RuntimeBoardInputs): Promise<Result<P
     || base.fetch === "local" || !base.fetch.ok || !validClaimSha(base.sha) || !inputs.remoteDocuments) return retry;
   const main = await baseProject(git, base.sha);
   if (!main.ok) return main;
-  const raw = readTextIfExists(join(main.value.dir, SETTINGS_FILE));
-  const { settings, problems } = raw === undefined ? { settings: DEFAULT_SETTINGS, problems: [] } : parseSettings(raw);
+  const { settings, problems } = readProjectSettings(main.value.dir, "origin");
   if (problems.length) return { ok: false, reason: "cannot verify published settings. " + problems.join(", ") };
   if (plans.record.kind === "read" && (!settings.board.record || !plans.record.live
     || plans.record.view.tip.kind !== "at" || !validClaimSha(plans.record.view.tip.sha))) return retry;

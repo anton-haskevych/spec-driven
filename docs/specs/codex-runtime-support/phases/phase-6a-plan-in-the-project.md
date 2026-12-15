@@ -13,7 +13,7 @@ Follow the [shared workflow](../design.md#how-work-moves) from the main skill an
 
 ## Deliverables
 
-- [ ] Capture an idea once or start prep directly. Resolve the actual project and its board. Preserve existing seeds, research and quotes. Stop at the brief and respect corrections, research-only requests and genuine design choices.
-- [ ] Create from the revised brief in the same conversation. Publish prose per project policy and one plan with one associated card, attributed to the right host. Reopen the approved revision in a fresh reader. Keep unrelated staged work intact.
-- [ ] Exercise the installed skill and its aliases in two ordinary disposable projects with the same spec name, one existing board and one fresh project. Start before any draft exists. Include the real transition from published prep stub to edited guide, a competing edit and a lost acknowledgement. A retry must never publish twice or silently switch to files.
+- [x] Capture an idea once or start prep directly. Resolve the actual project and its board. Preserve existing seeds, research and quotes. Stop at the brief and respect corrections, research-only requests and genuine design choices.
+- [x] Create from the revised brief in the same conversation. Publish prose per project policy and one plan with one associated card, attributed to the right host. Reopen the approved revision in a fresh reader. Keep unrelated staged work intact.
+- [x] Exercise the installed skill and its aliases in two ordinary disposable projects with the same spec name, one existing board and one fresh project. Start before any draft exists. Include the real transition from published prep stub to edited guide, a competing edit and a lost acknowledgement. A retry must never publish twice or silently switch to files.
 - [ ] Compare the user steps with Claude. Verify no manual clone, test installer, crew assignment or extra confirmation. Preserve a real refusal for unknown ownership, leave recovery possible and check the [release evidence](../pr-opening.md#public-delivery).

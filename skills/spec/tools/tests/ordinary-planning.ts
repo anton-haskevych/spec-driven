@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { existsSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 import { LOCAL_CODEX } from "../runtime/sessions";
@@ -122,6 +122,12 @@ exec "${git}" "$@"
     expect(record("specs/" + spec + "/phases/1.json")).toMatchObject({ tasks: [{ text: quote }] });
     expect(reader.git("ls-tree", "origin/main", "unrelated.txt")).toBe("");
     if (!fresh) return;
+    mkdirSync(join(home, ".claude/sessions"), { recursive: true });
+    const published = await runScript(cli, ["--observe", "--revision", revision,
+      "--skill", join(root, "skills/spec-status/SKILL.md"), "--", spec, "--published"], {},
+      { PATH: path, GIT_ALLOW_PROTOCOL: "file" });
+    expect(published.code, published.error + published.out).toBe(0);
+    expect(published.out).toContain("1 — Collect");
     expect(await create("close-check", spec)).toContain("close");
     expect(await create("ready", spec)).toContain("Collect");
     for (const tail of [["crew", "start"], ["plan", "apply", "other", "--file", draft], ["session", "register", "prep", "other"]])

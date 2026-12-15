@@ -73,12 +73,21 @@ const SECTION_KEYS: Record<string, readonly string[]> = {
 };
 const TOP_KEYS = new Set(["docs", ...Object.keys(SECTION_KEYS)]);
 
-// An extracted origin snapshot has no .git of its own. Existing settings
-// and file plans keep their policy, even when a project adds a remote.
 export function loadSettings(projectDir: string, source: "checkout" | "origin" = "checkout"): ProjectSettings {
+  return readProjectSettings(projectDir, source).settings;
+}
+
+export function readProjectSettings(projectDir: string, source: "checkout" | "origin"): ParsedSettings {
   const file = join(projectDir, SETTINGS_FILE);
   const text = readTextIfExists(file);
-  if (text !== undefined) return { ...parseSettings(text).settings, file };
+  if (text === undefined) return { settings: projectDefaults(projectDir, source), problems: [] };
+  const { settings, problems } = parseSettings(text);
+  return { settings: { ...settings, file }, problems };
+}
+
+// An extracted origin snapshot has no .git of its own. Existing file plans
+// keep their policy even when a project adds a remote.
+function projectDefaults(projectDir: string, source: "checkout" | "origin"): ProjectSettings {
   // A linked worktree uses a gitfile. A state directory alone is not a checkout.
   const metadata = join(projectDir, ".git");
   if (source === "checkout" && !existsSync(join(metadata, "config")) && !statSync(metadata, { throwIfNoEntry: false })?.isFile())

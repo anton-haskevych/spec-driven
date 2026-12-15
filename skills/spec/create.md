@@ -376,7 +376,7 @@ Section headings are free-form — add new ones (e.g., `## Research findings`) a
 
 #### `.gitattributes` (repo root)
 
-Parallel worktrees of one spec append rows to its ledger `INDEX.md`, and a plain merge conflicts on them. Union merge keeps both sides in local merges; GitHub's PR check ignores it, so a PR can still show a conflict there until main is merged in. If the repo root's `.gitattributes` lacks either line below, append it (create the file if needed) and commit it with the spec. Leave every other line alone.
+Parallel worktrees can append different rows to the same ledger `INDEX.md`. Union merge keeps both sides in local merges. GitHub's PR check can still show a conflict until main is merged in. If either rule below is missing, leave the root file untouched during spec creation. Mention the missing rule once for the next implementation change. The documentation publisher only accepts spec files.
 
 ```gitattributes
 docs/specs/**/INDEX.md merge=union
