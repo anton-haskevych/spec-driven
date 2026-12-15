@@ -28,6 +28,17 @@ function parseOptions(args: string[]) {
   return { values, positionals, seen };
 }
 
+export function ordinaryRequest(argv: readonly string[], root: string) {
+  const { values, positionals, seen } = parseOptions([...argv]);
+  const { skill, request, revision } = values;
+  if (!skill || request === undefined || !revision || seen.size !== 3)
+    throw Error("expected the loaded --skill, --request and --revision");
+  const alias = aliasMode(root, skill);
+  return { alias, request, revision, positionals };
+}
+
+export type OrdinaryRequest = ReturnType<typeof ordinaryRequest>;
+
 export function parseObservationInvocation(args: string[], root: string) {
   const { values, positionals, seen } = parseOptions(args);
   if (!values.revision || [...seen].some((key) => key !== "skill" && key !== "revision") || !args.includes("--")) {

@@ -349,7 +349,7 @@ When `spec.ts settings` says `board record on`, the plan is written in one batch
    ] }
    ```
    `needs` on every phase (`[]` when none: nothing is implied on the record); leave out the other edges, `pr` and `gate` when they don't apply, and `code` for a code phase. Tasks are plain texts; the tool gives them ids `<phase>.<n>`.
-4. **Run** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan apply <name> --file <draft.json>`. It checks the draft as the doctor checks a plan (edges that resolve, no `needs` cycle, each phase file present), writes it to the record and writes the stub `progress.md`. Pass its line on. A refusal writes nothing: fix the draft or the missing file and run it again. When it refuses because the board is off or origin is unreachable, write the plan into files as above instead and say so in one line.
+4. **Run** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts plan apply <name> --file <draft.json>`. It checks the draft as the doctor checks a plan (edges that resolve, no `needs` cycle, each phase file present), writes it to the record and writes the stub `progress.md`. Pass its line on. Correct a rejected draft or a missing file before trying again. If a board send is uncertain, inspect the original plan and local progress file first. Preserve both and report any conflict. Never switch a board plan to files because origin is unreachable.
 
 #### `docs/specs/$ARGUMENTS/ledger/INDEX.md`
 
@@ -401,7 +401,7 @@ Do not pre-create empty instances of these.
 
 Once the spec files are created, send them: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[create] <name>" -- docs/specs/<name>/`, plus any backlog file this session moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then SKILL.md → *Send to origin*, and print `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`'s sentence (SKILL.md → *Reports*).
 
-Then end with SKILL.md → *Next sessions*, with this spec's review at 1: `<spec> review — <title> · current checkout`, launched as `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>`. The review is always the next step after create; put an execute row first only when the user says to go ahead without it. Don't ask whether the user is happy with the spec or whether to update project docs: list project docs the feature touches under `Say if wrong:` above the block. The review never runs in this session, even when the user asks for it directly: launch it ([review.md](review.md)).
+In ordinary Codex planning, report independent review as the next step and stop here. Otherwise end with SKILL.md → *Next sessions*, with this spec's review at 1: `<spec> review — <title> · current checkout`, launched as `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>`. The review is always the next step after create; put an execute row first only when the user says to go ahead without it. Don't ask whether the user is happy with the spec or whether to update project docs: list project docs the feature touches under `Say if wrong:` above the block. The review never runs in this session, even when the user asks for it directly: launch it ([review.md](review.md)).
 
 ## Style guide
 

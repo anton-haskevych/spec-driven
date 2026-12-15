@@ -51,7 +51,23 @@ describe("spec.ts plan apply (real git)", () => {
     expect(onRecord("specs/beta/phases/1.json").tasks).toEqual([{ id: "1.1", text: "Write it", done: false }, { id: "1.2", text: "Test it", done: false }]);
     expect(repo.git("--git-dir", repo.origin, "log", "--format=%s", RECORD_REF)).toBe("record: plan beta");
     expect(readFileSync(join(repo.dir, "docs/specs/beta/progress.md"), "utf8")).toContain(manualReadLine("beta"));
-    expect(await apply()).toBe("plan: refused, nothing written. beta already has progress.md: a spec on files goes on the board with join beta.");
+    expect(await apply()).toBe("plan: refused, nothing written. beta already has progress.md pointing to the board. Check the existing plan before editing it.");
+  });
+
+  test("a progress file created during board publication is never overwritten", async () => {
+    const progress = "docs/specs/beta/progress.md";
+    const line = await planCommand(repo.dir, ["apply", "beta", "--file", draftFile], {
+      ...deps, runner: { run(args, options) {
+        const result = isolatedRunner.run(args, options);
+        if (args[1] === "push" && result.code === 0) repo.write(progress, "Concurrent work");
+        return result;
+      } },
+    });
+    expect(line).toContain("landed on the board");
+    expect(line).toContain("Preserve local edits");
+    expect(readFileSync(join(repo.dir, progress), "utf8")).toBe("Concurrent work");
+    expect(await apply()).toContain("with join beta");
+    expect(repo.git("--git-dir", repo.origin, "log", "--format=%s", RECORD_REF)).toBe("record: plan beta");
   });
 
   test("refuses a draft with problems, missing phase files, or the board off, writing nothing", async () => {

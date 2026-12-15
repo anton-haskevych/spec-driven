@@ -1,3 +1,8 @@
+import { existsSync, statSync } from "node:fs";
+import { gitAt } from "../core/git";
+import { systemRunner } from "../core/run";
+import { listSpecs } from "../core/spec-folders";
+import { hasBoardBanner } from "../plan/banner";
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { count, oneOf, stringArray } from "../core/read-fields";
@@ -68,10 +73,22 @@ const SECTION_KEYS: Record<string, readonly string[]> = {
 };
 const TOP_KEYS = new Set(["docs", ...Object.keys(SECTION_KEYS)]);
 
-export function loadSettings(projectDir: string): ProjectSettings {
+// An extracted origin snapshot has no .git of its own. Existing settings
+// and file plans keep their policy, even when a project adds a remote.
+export function loadSettings(projectDir: string, source: "checkout" | "origin" = "checkout"): ProjectSettings {
   const file = join(projectDir, SETTINGS_FILE);
   const text = readTextIfExists(file);
-  return text === undefined ? DEFAULT_SETTINGS : { ...parseSettings(text).settings, file };
+  if (text !== undefined) return { ...parseSettings(text).settings, file };
+  // A linked worktree uses a gitfile. A state directory alone is not a checkout.
+  const metadata = join(projectDir, ".git");
+  if (source === "checkout" && !existsSync(join(metadata, "config")) && !statSync(metadata, { throwIfNoEntry: false })?.isFile())
+    return DEFAULT_SETTINGS;
+  for (const spec of listSpecs(projectDir)) {
+    const progress = readTextIfExists(join(spec.dir, "progress.md"));
+    if (progress !== undefined && !hasBoardBanner(progress)) return DEFAULT_SETTINGS;
+  }
+  if (source === "checkout" && !gitAt(projectDir, systemRunner).out(["remote", "get-url", "origin"]).ok) return DEFAULT_SETTINGS;
+  return { ...DEFAULT_SETTINGS, docs: "main", board: { record: true, people: [] } };
 }
 
 export function parseSettings(text: string): ParsedSettings {

@@ -1,3 +1,4 @@
+import { originOf as cardOrigin, readCards } from "../../cards/read";
 import { loadNodes } from "../../graph/nodes";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import type { RecordPlan } from "../../record/write";
@@ -19,7 +20,19 @@ export async function addCard(projectDir: string, args: readonly string[], deps:
   if (typeof origin === "string") return refusedLine("add", origin);
   const covers = coverProblems(projectDir, flags.values.cover ?? []);
   if (covers) return refusedLine("add", covers);
-  return landNewCard(projectDir, deps, "add", (people, at) => addIntent(title, flags, origin, people, at), addCardPlan);
+  return landNewCard(projectDir, deps, "add", (people, at) => addIntent(title, flags, origin, people, at),
+    (intent, see) => view => {
+      if (origin.app === "codex" && origin.ref.startsWith("session codex-")) {
+        const existing = readCards(view).find(card => {
+          if (card.title !== intent.title || card.commitment !== intent.commitment ||
+            card.coveredBy.join() !== (intent.coveredBy ?? []).join()) return false;
+          const source = cardOrigin(view, card.id);
+          return source?.ref === origin.ref && source.app === origin.app && source.quote === origin.quote;
+        });
+        if (existing) return { refused: `This request already has card ${existing.id}. Check that card before changing it.` };
+      }
+      return addCardPlan(intent, see)(view);
+    });
 }
 
 export async function landNewCard(projectDir: string, deps: PhaseDeps, action: string, intentFor: NewCardIntent, planOf: (intent: AddCardIntent, see: See) => RecordPlan): Promise<string> {

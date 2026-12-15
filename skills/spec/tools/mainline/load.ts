@@ -45,7 +45,7 @@ export async function loadMainline(git: Git, branch: string, options: MainlineOp
   const project = await baseProject(git, sha);
   if (!project.ok) return project;
   const { commonDir, dir } = project.value;
-  const settings = loadSettings(dir);
+  const settings = loadSettings(dir, "origin");
   const plans = readPlans(git, { fetch: settings.board.record && !options.local, now: options.now });
   return { ok: true, value: { base: { branch, sha, date: date.value, fetch }, commonDir, settings, plans, ...loadSpecDocs(dir, plans) } };
 }

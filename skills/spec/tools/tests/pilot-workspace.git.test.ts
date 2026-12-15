@@ -3,12 +3,13 @@ import { chmodSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync } f
 import { join } from "node:path";
 import { runCodexEntry, type CodexEntryDeps, type CodexEntryRequest } from "../runtime/codex/entry";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
-import { SETTINGS_FILE } from "../playbook/settings";
+import { DEFAULT_SETTINGS, loadSettings, SETTINGS_FILE } from "../playbook/settings";
 import { brief, dir, own, plan, planningRequest, quote, research, slug, stub } from "./planning-fixture";
 import { hookDir } from "../hooks/codex-scope";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { authorReviewCycle } from "./author-review-cycle";
 import { endIdea, ideaRequests } from "./idea-request-cases";
+import { ordinaryPlanningChecks } from "./ordinary-planning";
 import { planningLive } from "./planning-live-cases";
 import { installedAuthorPreview } from "./installed-author-local-cases";
 import { installedReviewRoute } from "./planning-review-cases";
@@ -441,4 +442,18 @@ test("the original checkout cannot hide a file plan or unresolved claim from a n
   rmSync(join(repo.dir, ".git/spec-board/claims/cart#2.json"));
   plan(repo);
   expect((await runCodexEntry(request("prep"), deps)).ok).toBe(false);
+});
+
+test.each(["fresh", "configured"])("ordinary planning through packaged Codex in a %s project", project =>
+  ordinaryPlanningChecks(repo, project === "fresh"), 90_000);
+
+test("ordinary planning keeps existing file specs, explicit opt-outs and originless projects file-backed", () => {
+  repo.write("docs/specs/existing/CLAUDE.md", "# Existing");
+  repo.write("docs/specs/existing/progress.md", "- [ ] Phase 1");
+  expect(loadSettings(repo.dir)).toEqual(DEFAULT_SETTINGS);
+  pilot.write(SETTINGS_FILE, "---\ndocs: main\nboard:\n  record: off\n---\n");
+  expect(loadSettings(pilot.dir)).toMatchObject({ docs: "main", board: { record: false } });
+  rmSync(join(pilot.dir, SETTINGS_FILE));
+  pilot.git("remote", "remove", "origin");
+  expect(loadSettings(pilot.dir)).toEqual(DEFAULT_SETTINGS);
 });

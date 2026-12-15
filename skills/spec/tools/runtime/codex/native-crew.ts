@@ -24,7 +24,7 @@ interface Context {
   workers(): WorkerHandle[];
 }
 
-function live(session: RuntimeSession): LiveSession {
+export function liveSession(session: RuntimeSession): LiveSession {
   return { sessionId: crewId(session.ref), cwd: session.cwd, name: session.name,
     status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
 }
@@ -118,7 +118,7 @@ export function nativeCrew(context: Context): CrewHost {
       if (scan.reason) throw Error(scan.reason);
       const me = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
       if (!me || me.parent || me.cwd !== cwd || me.status !== "busy") throw Error("Cannot verify the initiating Codex session and checkout");
-      sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(live));
+      sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(liveSession));
       rows.clear();
       for (const handle of workers()) {
         if (sameSession(own, handle.session)) continue;

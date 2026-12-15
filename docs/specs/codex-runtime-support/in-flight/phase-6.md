@@ -1,11 +1,21 @@
 # In-flight state
 
 **Last updated** 2026-12-14
-**Active phase** 6 — Keep the workflow inventory current
+**Current work** [6a](../phases/phase-6a-plan-in-the-project.md), then [6b](../phases/phase-6b-review-and-continue.md), then [6](../phases/phase-6-compatibility-gates.md). See [assignment priority](../progress.md#assignment-priority).
 
-## Where things stand
+[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) shipped as `b92f5c1f` on December 14. The old pause below was resolved for that release. Ordinary prep and review still refuse in that package. Work from the merged source and verify the next actual user outcome before marking it available. Keep the existing file-backed plan, all earlier evidence and the hold on live Claude calls and publication.
 
-**58/59 complete. Phase 6 stays open at rank 50.** Private integration `566d65ae` passed the [installed one-spec Codex exercise](../research/phase-6/2026-12-13-installed-one-spec.md). A new client rejoined the original running controller turn. The controller verified two worker handoffs, closed both and refilled once. The normal installation and configuration were restored. No crew worker, controller or trial remains active. Preserve earlier uncertain claims and failed attempts separately.
+## 6a · Local branch verification, December 14
+
+The branch routes ordinary planning through the shared commands. A fresh Codex session used the development skill from a checkout with a local Git origin and no settings. Given an agreed name and a request to keep empty calendar days visible, it wrote the brief and guide, recorded the original words on a Codex card, published only those files to the disposable origin, ended registration and stopped for approval. An unrelated staged file remained staged.
+
+Separate scripted runs exercised the ordinary commands on two independent origins with the same spec name. Each produced one plan, one card and its own tasks. The packaged CLI tests also simulate a lost Git response, concurrent edits, interrupted progress-file creation and fresh readback. Tests now check actual command coverage without copying the historical phase lists, function names or an exact count of user turns from a private run.
+
+**Next proof.** The normal installation still contains 2.90.0. In an authorized test installation, start before the brief, correct it, finish both research lenses and create the approved plan in that same conversation. Confirm a fresh session reads that revision. Repeat the relevant compatibility checks before rollout. The scripted command checks above do not establish this result. Keep independent review in 6b.
+
+## December 13 baseline
+
+Private integration `566d65ae` passed the [installed one-spec Codex exercise](../research/phase-6/2026-12-13-installed-one-spec.md). A new client rejoined the original running controller turn. The controller verified two worker handoffs, closed both and refilled once. The normal installation and configuration were restored. No crew worker, controller or trial remains active. Preserve earlier uncertain claims and failed attempts separately.
 
 ## Ordinary crew on the release branch
 
@@ -13,9 +23,9 @@ The December 14 local follow-up to PR #82 uses the existing [crew commands](../.
 
 At `5752ce6`, the [ordinary crew regression](../../../../skills/spec/tools/tests/crew-ordinary-git.ts) runs the packaged command against real local Git with a simulated daemon and GitHub CLI. It starts without prepared worker branches, exercises nested JavaScript files, checks task authorship and handoff notes, reuses one worktree across two phases, and opens a simulated final PR held for review. A second case dispatches parallel lanes. The test drives the model's steps explicitly. The earlier live exercise used an isolated installation and remains a separate trial.
 
-## Pick up from here
+## Pre-merge snapshot (historical)
 
-The release is paused. The local follow-up has not been pushed, merged or installed. Ordinary live GitHub and installed model behavior are still unverified. The older Claude terminal reconciliation test for a lost reply failed at the final witness check on both the PR base for these changes (`04afb74`) and the local follow-up. Preserve the pending delivery when that evidence is missing.
+At this checkpoint the release was paused and the local follow-up was unpublished. Ordinary live GitHub and installed model behavior are still unverified. The older Claude terminal reconciliation test for a lost reply failed at the final witness check on both the PR base for these changes (`04afb74`) and the local follow-up. Preserve the pending delivery when that evidence is missing.
 
 The [workflow inventory](../workflow-parity.md) still needs broader project and crew coverage, real cross-host compatibility, trusted hooks, upgrades, reinstall and recovery. Keep the frozen-plan status refusal open. Full frozen-suite, review, CI, publication authority and clean public verification remain outstanding. No new launch, live Claude call or publication is authorized.
 

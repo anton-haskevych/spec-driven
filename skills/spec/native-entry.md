@@ -53,6 +53,20 @@ When the user asks what is published or explicitly requests `--published`, use t
 
 3. Stop on any refusal. For a successful `project-observation` report preserve warnings, including cached, unavailable or pending state. Print JSON as returned when requested. Treat claim, tree and suggested action data as display only. Never start work, write a plan, register, replay, synchronize, publish, allocate, resolve a question or follow any suggested action. Stop after reporting.
 
+## Ordinary planning
+
+Use the current checkout and the loaded `spec`, `spec-idea`, `spec-prep` or `spec-create` skill. Keep the user's exact words for the idea or brief. If the spec name is missing, agree on a slug during framing.
+
+1. Run `bun <plugin-root>/skills/spec/tools/codex.ts --assets`. Check the root and use its revision. Run the following from the project root with structured arguments.
+
+   ```sh
+   bun <plugin-root>/skills/spec/tools/codex.ts --revision <revision> --skill <loaded-SKILL.md> --request "<request>"
+   ```
+
+   The main skill takes `idea <text>`, `prep <spec>` or `create <spec>`. An alias takes just the text or spec name. On `Workflow: planning`, follow the selected [idea](idea.md), [prep](prep.md) or [create](create.md) procedure with [native tools](#native-tool-binding). Stop on a bootstrap or writer refusal.
+2. For every `spec.ts` example, repeat this invocation with `--` followed by the command arguments. Resolve the timestamp script from this package. Use the project's settings and the shared **Send to origin** procedure. Stage and commit only this work. If a send is uncertain, preserve the original files, check the board and origin, and report what remains unresolved. Never switch to a file plan after a board write failed or use another dispatcher.
+3. Show the saved brief. Accept corrections and wait for approval of the revised brief before research. Honor research-only requests. When proceeding to creation, use the same thread, revision and spec. Repeat step 1 with the main skill and `create <spec>`. Get agreement on design and phases before writing the plan. Keep review, implementation and spin-off launches separate. At the end of planning, run `session end` for a registered session and report any pending review. Never invoke Claude.
+
 ## Ordinary crew
 
 Use this section for `oversee-crew [<spec>]`, the short form `oversee <spec>`, the overseer alias and a native first turn headed “Assigned crew member.” It uses the shared [overseer](oversee-crew.md), [execution](execute.md), [handoff](handoff.md) and [babysitting](babysit.md) procedures. Keep the current installation and the project's normal Git remote. The one-spec flow requires a joined spec. Never create a trial project or prebuild its branches.
@@ -96,7 +110,7 @@ The entry enforces separate-common-directory/exclusive-checkout constraints. Fol
 
 ## Local planning
 
-The packaged entry refuses idea, prep and create while installed acceptance is pending. Stop before editing any files. Keep the original request for a future planning session.
+The isolated local pilot excludes planning. Start ordinary idea, prep and creation requests in the [project checkout](#ordinary-planning).
 
 ## Local review
 

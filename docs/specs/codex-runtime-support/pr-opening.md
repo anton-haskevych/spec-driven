@@ -2,10 +2,17 @@
 
 ## Spec state
 
-PR #33 · feat/codex-runtime-support-pr-a
-PR #33 merged 2026-11-09 as f55dfbd (squash).
+[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) merged as `b92f5c1f`. The following increments build on that release. The older groups identify retained coverage. Keep their evidence and reuse it where the boundary is unchanged.
 
-Group A covered 1 and 2. See [installed acceptance](research/phase-2/2026-11-09-final-combined-acceptance.md). Retire the previous B–E grouping. Preserve the unmerged B work at ed3cf55 for selective reuse. Each new group ships independently when its dependencies land.
+| Delivery | Group → phase |
+|---|---|
+| Plan in the project | X → 6a, covering ordinary planning, board creation and the affected writer checks |
+| Review and continue | Y → 6b, after X, covering independent review and the development cycle |
+| Crew through delivery | U → 6, after Y, covering automation and the remaining compatibility checks |
+
+### Earlier groups
+
+PR #33 delivered phases 1 and 2. Keep B–E retired. Preserve old B work at `ed3cf55`.
 
 | Delivery | Group → phase |
 |---|---|
@@ -13,7 +20,6 @@ Group A covered 1 and 2. See [installed acceptance](research/phase-2/2026-11-09-
 | Parallel observation, shared state and handoff | G → 2b, M → 2c, N → 2d, O → 2e, 2g–2i, 2p, 2u–2w. P → 2f, 2j–2o, 2q–2t |
 | Planning and review | I → 4a, 4e–4g, 3n, 4j, 4l. J → 4b, 4h, 4i, 3o, 4k |
 | Automation | Q → 3. R → 3a, 3p. S → 3b, 3d–3f. V → 3ga. W → 3gb. T → 3c, 3g, 3h, 3i, 3j, 3k, 3l, 3gc, 3m |
-| Continuing parity | U → 6 |
 
 Use [progress](progress.md) for priority and phase dependencies for eligibility. Check the published default branch and board before placement. Keep current project settings for ready PRs and squash merges. Historical PR A permissions do not authorize further publication or personal rollout.
 
@@ -55,6 +61,8 @@ Each row is a release obligation for the combined work. Record results as the re
 
 | Group | Required installed evidence before acceptance |
 |---|---|
+| X | Run 6a against two independent origins with matching spec names, including an already active project. Confirm the approved revisions, card attribution, one board plan per origin and recovery after a lost response. Reuse relevant I and O checks. |
+| Y | Run 6b from that exact plan. Verify independent review, an edit by another session and fresh handoff pickup in both directions. Reuse J, O, P and R checks. |
 | O | File and joined plans, join and import, progress, edits, questions, parking, field conflicts, offline replay, PR sync, page, record, export and unjoin. Verify both editors, attribution and stale refusal. |
 | P | Normal status, inferred and named targets, owner filtering, confirmed resume, direct execute, update and handoff with guarded hooks. Exercise Claude → Codex → Claude and the reverse, both docs policies, file and joined plans, simultaneous different phases, rejected and uncertain sends, retry, merge-back and clean release. |
 | Q, R | Real terminal placement, loaded revision and exact request, ordinary routing, multiple numbered choices, inheritance and overrides both ways, unavailable terminal, busy refusal and lost replies. |

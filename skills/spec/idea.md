@@ -30,7 +30,7 @@ A clear request authorizes one capture in the configured store. Preserve the exa
 1. **Check it isn't already there.** Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <two or three key words>`. If an open spec or idea already covers it, say which and add to that one instead (a line in the idea's body, or a note for the spec's next session). Without Bun, list `docs/specs/_backlog/` and skim the titles.
 2. **Write it down.**
 
-   **Board on:** run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<title>" --quote "<the user's words, verbatim>" --app claude-code --commitment idea [--priority p0-p3] [--due YYYY-MM-DD] [--tag <word>]…`. Print its `card: c<n> added …` line; that number is the idea's name from now on. It refuses offline (a new card is never queued): say so and write nothing; never fall back to a file. Never put contact details in the title or quote.
+   **Board on:** run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<title>" --quote "<the user's words, verbatim>" --app <host> --commitment idea [--priority p0-p3] [--due YYYY-MM-DD] [--tag <word>]…`. Use `codex` in Codex and `claude-code` in Claude Code. Print its `card: c<n> added …` line; that number is the idea's name from now on. It refuses offline (a new card is never queued): say so and write nothing; never fall back to a file. Never put contact details in the title or quote.
 
    **Board off:** write the file `docs/specs/_backlog/<kebab-slug>.md`:
 
@@ -78,7 +78,7 @@ Keep the original words in the archive and the brief. Continue in the same autho
 
 In an authorized isolated planning trial, use the original request once. Keep files local. If the acknowledgement is lost, reconcile that request with the exact saved commit. Preserve staged or uncertain work. Explicit prep of an identified open idea reads it again and reaches the brief in that turn. Stop if the source changed.
 
-The separate private managed path requires an authorized, registered writer. Save one idea card with its original quote and actor. Check the original attempt before any retry. A conflicting source or unconfirmed send stays unresolved. Never queue a new card or fall back to a local file. Public Codex planning remains gated.
+The separate private managed path requires an authorized, registered writer. Save one idea card with its original quote and actor. Check the original attempt before any retry. A conflicting source or unconfirmed send stays unresolved. Never queue a new card or fall back to a local file.
 
 ## What this mode does not do
 

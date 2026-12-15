@@ -3,7 +3,7 @@ import { normalizePhaseHint, parseContextRequest } from "../context/request";
 const PLANNING = ["idea", "prep", "create"] as const;
 const MODES = ["resume", "execute", "update", "handoff", "status", "review", ...PLANNING] as const;
 type PilotMode = typeof MODES[number];
-type PlanningMode = typeof PLANNING[number];
+export type PlanningMode = typeof PLANNING[number];
 
 interface Target { kind: "local-pilot"; spec: string }
 export type PlanningPilot = Target & { mode: PlanningMode; phase?: never; confirmed?: never };

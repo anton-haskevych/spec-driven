@@ -111,6 +111,9 @@ describe("session register where the board is off (real git)", () => {
   test("says so in one line and writes nothing", async () => {
     const repo = repoWithOrigin("spec-session-off-");
     try {
+      repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\nboard:\n  record: off\n---\n");
+      repo.commitAll("Opt out of the shared record");
+      repo.git("push", "origin", "main");
       const line = await sessionCommand(repo.dir, ["register", "review", "alpha"], { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW });
       expect(line).toStartWith("session: nothing registered. The board is off here");
     } finally {

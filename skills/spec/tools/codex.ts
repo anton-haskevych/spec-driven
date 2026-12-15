@@ -2,7 +2,10 @@
 import { ordinaryCrew } from "./runtime/codex/ordinary-crew";
 import { join } from "node:path";
 import { buildRuntimeBoard } from "./board/runtime-board";
-import { parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
+import { contextCommand } from "./context/request";
+import { isPlanningMode } from "./runtime/workflow-capabilities";
+import { ordinaryPlanning } from "./runtime/codex/ordinary-planning";
+import { ordinaryRequest, parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
 import { systemAsyncRunner, systemRunner } from "./core/run";
 import { findSpecs } from "./core/spec-folders";
 import { inspectCandidate } from "./runtime/codex/candidate";
@@ -17,8 +20,13 @@ export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDep
   // Trial fixtures opt into their own bounded command vocabulary. An ordinary
   // crew never selects that implementation based on the repository or remote.
   if (args[0] === "--trial-crew") args = args.slice(1);
-  else if (!deps.crew && !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project"))
-    return ordinaryCrew(args, cwd, deps);
+  else if (!deps.crew && !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project")) {
+    const input = ordinaryRequest(args, deps.assets.root);
+    const { mode, args: words } = contextCommand([input.alias ?? "", input.request]);
+    return isPlanningMode(mode)
+      ? ordinaryPlanning(input, mode, words, cwd, deps)
+      : ordinaryCrew(input, cwd, deps);
+  }
   const parsed = parseInvocation(args, deps.assets.root, name => findSpecs(cwd, name).length > 0);
   return runCodexEntry({ cwd, ...parsed }, deps);
 }

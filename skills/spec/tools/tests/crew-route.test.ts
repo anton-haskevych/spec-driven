@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
+import { ordinaryRequest } from "../runtime/codex/invocation";
 import { crewRequest } from "../runtime/codex/ordinary-crew";
 
 const root = "/installed";
-const invoke = (skill: string, request: string, ...tail: string[]) => crewRequest([
+const invoke = (skill: string, request: string, ...tail: string[]) => crewRequest(ordinaryRequest([
   "--skill", root + "/skills/" + skill + "/SKILL.md", "--request", request, "--revision", "sha256:abc", "--", ...tail,
-], root);
+], root));
 
 test("one controller request selects the canonical crew from either skill", () => {
   const normal = invoke("spec", "oversee-crew xyz");
