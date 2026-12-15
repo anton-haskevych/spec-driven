@@ -3,6 +3,10 @@
 Named check lists the `/spec` loop runs. `settings.md` names which gate runs when; `pr-opening.md` files reference
 them as `gate: <name>`.
 
+## Optional feedback between edits
+
+Agents can run `bun scripts/test-feedback.ts` from the root after a passing unfiltered fast run. It follows static runtime imports from changed files, selects up to eight fast test files and runs them under the normal debt check and Git tripwire. A partial selection or unknown scope leaves the passing baseline unchanged and exits 2. The local Git impact list is cumulative and does not prove which checks ran. Use the regular gates below for coverage, including dynamic and installed paths.
+
 ## per-commit
 
 Runs after every green unit, before the commit. Seconds, no real git: the full suite belongs to `pre-pr` and CI.

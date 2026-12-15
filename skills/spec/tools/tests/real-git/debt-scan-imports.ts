@@ -26,6 +26,7 @@ export function indexSources(directory: string) {
   const files = new Map<string, Source>();
   const forward = new Map<string, Set<string>>();
   const reverse = new Map<string, Set<string>>();
+  const unresolved = new Set<string>();
   const targets = new Set<string>(tests);
   for (const path of new Bun.Glob("skills/**/*").scanSync({ cwd: root, onlyFiles: true })) {
     if (!code.test(path) || path.includes(frozen) || path.includes("/node_modules/")) continue;
@@ -50,6 +51,7 @@ export function indexSources(directory: string) {
         file = relative(root, Bun.resolveSync(specifier, from));
       } catch {
         // Some fixture programs deliberately refer to files populated by their harness.
+        unresolved.add(path);
         continue;
       }
       if (!file.startsWith("skills/") || !code.test(file) || file.includes(frozen)) continue;
@@ -69,5 +71,5 @@ export function indexSources(directory: string) {
   const product = new Set(closure(entries, forward));
   const support = [...reachable].filter(path => files.has(path) && !targets.has(path) && !product.has(path));
   for (const path of support) targets.add(path);
-  return { files, targets, tests, forward, reverse, support };
+  return { files, targets, tests, forward, reverse, support, unresolved };
 }

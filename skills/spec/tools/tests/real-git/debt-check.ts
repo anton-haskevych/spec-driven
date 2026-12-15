@@ -4,6 +4,7 @@ import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
 import { checkCurrent, checkLock, debtLock, lockPath, parseLock, type DebtLock } from "./debt-lock";
 import { scanAffected, scanDebt } from "./debt-scan";
+import { snapshot } from "./test-inputs";
 
 const GUARDS = "skills/spec/tools/tests/real-git/";
 export const LOCK = GUARDS + "test-debt.lock.json";
@@ -47,14 +48,6 @@ export function checkTarget(root: string, target: string) {
 
 // Local checks must be Git-free. Store only content digests after S = L passes.
 // No cached decision or candidate lock ever authorizes growth in CI.
-function snapshot(root: string) {
-  const paths = new Bun.Glob("skills/**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs,json}").scanSync({ cwd: root });
-  const inputs = [...paths, "bun.lock", "tsconfig.json", "bunfig.toml", "package.json"];
-  const entries = inputs.map(path => [path, existsSync(join(root, path))
-    ? Bun.CryptoHasher.hash("sha256", readFileSync(join(root, path)), "hex") : "absent"] as const);
-  return Object.fromEntries([...entries, ["bun", Bun.revision]]);
-}
-
 function changedPaths(cache: string, current: Record<string, string>): string[] | undefined {
   if (!existsSync(cache)) return;
   const previous = parseJson(readFileSync(cache, "utf8"));
@@ -63,7 +56,7 @@ function changedPaths(cache: string, current: Record<string, string>): string[] 
   for (const [path, digest] of Object.entries(current)) {
     if (!Object.hasOwn(previous, path)) return; // additions, deletions or ambiguous remaps
     if (previous[path] === digest) continue;
-    if (!path.startsWith("skills/") || path.startsWith(GUARDS) || path.endsWith(".json")) return;
+    if (!path.startsWith("skills/") || path.startsWith(GUARDS) || !/\.[cm]?[jt]sx?$/.test(path)) return;
     changed.push(path);
   }
   return changed;
@@ -73,7 +66,7 @@ export function checkLocal(root: string) {
   const cache = join(root, "node_modules/.cache/test-debt.json");
   const current = snapshot(root);
   const paths = changedPaths(cache, current);
-  if (paths?.length === 0) return { paths, errors: [] };
+  if (paths?.length === 0) return { paths, errors: [], inputs: current };
   const proposed = readLock(root);
   const scope = paths ? scanAffected(root, paths, proposed.entries.map(row => lockPath(row.key))) : { paths: undefined, findings: scanDebt(root) };
   const errors = checkCurrent(scope.findings, proposed, scope.paths);
@@ -81,7 +74,7 @@ export function checkLocal(root: string) {
     mkdirSync(dirname(cache), { recursive: true });
     writeFileSync(cache, JSON.stringify(current));
   }
-  return { paths: scope.paths, errors };
+  return { paths: scope.paths, errors, inputs: current };
 }
 
 if (import.meta.main) {
