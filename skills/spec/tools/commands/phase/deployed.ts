@@ -12,7 +12,7 @@ export function phaseDeployed(context: PhaseContext, args: readonly string[]): s
   if (!parsed || !specName || !phase) return `usage: ${DEPLOYED_USAGE}`;
   const day = parsed.values.date ?? isoDay(context.deps.now());
   // A joined spec's marker is on the record, which every tree reads: nothing lands on main.
-  if (parsed.values.land && !context.isJoined(specName)) return deployedOnMain(context.projectDir, { spec: specName, phase, day });
+  if (parsed.values.land && !context.isJoined(specName)) return deployedOnMain(context.projectDir, { spec: specName, phase, day }, context.deps.runner);
   const writer = context.writerFor(specName);
   if (typeof writer === "string") return `phase deployed: ${writer}`;
   return renderWritten("deployed", writer.deployed({ phase, day }));

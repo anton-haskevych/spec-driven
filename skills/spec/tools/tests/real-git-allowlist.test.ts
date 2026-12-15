@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { systemRunner } from "../core/run";
-import { HELPER_EXCEPTIONS, REAL_GIT_CAP, REAL_GIT_FILES, REPO_BUILD_EXCEPTIONS } from "./real-git/allowlist";
+import { REAL_GIT_CAP, REAL_GIT_FILES, REPO_BUILD_EXCEPTIONS } from "./real-git/allowlist";
 import { repoBuildsOutsideBeforeAll } from "./real-git/repo-builds";
 import { importScanner, TEST_SUFFIX, testFilesUnder } from "./real-git/scan";
 import { TRIPWIRE_LOG_ENV } from "./real-git/tripwire";
@@ -66,13 +66,12 @@ describe("real-git test allowlist", () => {
     expect(fixed, "these now build in beforeAll (or are gone): drop them from REPO_BUILD_EXCEPTIONS").toEqual([]);
   });
 
-  test("only the real-git helpers and the named exceptions import them", () => {
+  test("shared helper modules cannot import the real-git helpers", () => {
     const helpers = [...new Bun.Glob("**/*.{ts,tsx}").scanSync({ cwd: SKILLS_DIR })]
       .map((path) => join(SKILLS_DIR, path))
       .filter((file) => !TEST_SUFFIX.test(file) && !file.split("/").includes("fixtures") && !REAL_GIT_HELPERS.includes(file));
-    const offenders = helpers.filter((file) => !Object.hasOwn(HELPER_EXCEPTIONS, named(file)) && scanner.reaches(file, REAL_GIT_HELPERS));
+    const offenders = helpers.filter((file) => scanner.reaches(file, REAL_GIT_HELPERS));
     expect(offenders.map((file) => `${relative(REPO_ROOT, file)} reaches tests/git-repo.ts; ${RULE}`)).toEqual([]);
-    expect(Object.keys(HELPER_EXCEPTIONS).filter((name) => !scanner.reaches(join(TESTS_DIR, name), REAL_GIT_HELPERS)), "drop exceptions that no longer import git-repo").toEqual([]);
   });
 
   test.if(process.env[TRIPWIRE_LOG_ENV] !== undefined)("the fast tier's git tripwire is armed", () => {

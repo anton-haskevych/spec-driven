@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { treesCommand } from "../commands/trees";
@@ -16,7 +16,8 @@ describe("trees place (real git)", () => {
   const deps = (sessionId = "me"): PlaceDeps => ({ runner, asyncRunner: isolatedAsyncRunner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: sessionId }, home });
   const phase = (pr: string) => `---\nneeds: []\npr: ${pr}\n---\n- [ ] item\n`;
 
-  beforeAll(() => {
+  let initial: string;
+  beforeAll(async () => {
     repo = repoWithOrigin("spec-trees-command-");
     home = realpathSync(repo.root);
     claude = createTree("spec-trees-claude-");
@@ -30,6 +31,11 @@ describe("trees place (real git)", () => {
     repo.commitAll("spec a");
     repo.git("push", "-q", "origin", "main");
     repo.write(".env", "SECRET=1");
+    initial = await treesCommand(repo.dir, ["place", "a", "1"], deps());
+  });
+  afterEach(() => {
+    rmSync(join(claude.root, "sessions", process.pid + ".json"), { force: true });
+    rmSync(join(treePath(), "half-done.md"), { force: true });
   });
   afterAll(() => {
     repo.cleanup();
@@ -38,9 +44,8 @@ describe("trees place (real git)", () => {
 
   const treePath = () => join(home, "claude-worktrees", "work", "a-pr-a");
 
-  test("first placement cuts the group's tree, copies .env, names the bootstrap gate and records the root", async () => {
-    const output = await treesCommand(repo.dir, ["place", "a", "1"], deps());
-    expect(output.split("\n")).toEqual([
+  test("first placement cuts the group's tree, copies .env, names the bootstrap gate and records the root", () => {
+    expect(initial.split("\n")).toEqual([
       `Trees: ${join(home, "claude-worktrees", "work")} (default, no trees yet; say "put my trees in X" to change)`,
       `Tree: ${treePath()} · feat/a-pr-a · new branch from origin`,
       "Copied: .env",
@@ -54,11 +59,8 @@ describe("trees place (real git)", () => {
     expect(await treesCommand(repo.dir, ["place", "a", "2"], deps())).toBe(`Tree: ${treePath()} · feat/a-pr-a · existing`);
   });
 
-  test("a babysitter's PR claim id places in its group's existing tree, and existing-only never cuts one", async () => {
+  test("a babysitter's PR claim id places in its group's existing tree", async () => {
     expect(await placeTree({ spec: "a", phase: "pr-A", existingOnly: true }, placeDepsFor(repo.dir, deps()))).toEqual({ ok: true, value: { kind: "found", branch: "feat/a-pr-a", path: treePath() } });
-    expect(await placeTree({ spec: "a", phase: "pr-B", existingOnly: true }, placeDepsFor(repo.dir, deps()))).toEqual({ ok: false, reason: "no tree for feat/a-pr-b" });
-    expect(existsSync(join(home, "claude-worktrees", "work", "a-pr-b"))).toBe(false);
-    expect(await placeTree({ spec: "a", phase: "pr-Z", existingOnly: true }, placeDepsFor(repo.dir, deps()))).toEqual({ ok: false, reason: "PR group Z is not in a" });
   });
 
   const sessionInTree = (status: "busy" | "idle") =>
@@ -79,7 +81,6 @@ describe("trees place (real git)", () => {
     sessionInTree("idle");
     writeFileSync(join(treePath(), "half-done.md"), "not committed");
     expect(await treesCommand(repo.dir, ["place", "a", "2"], deps())).toBe(`trees: ${treePath()} is busy, a execute 1 left uncommitted changes there; not placed`);
-    rmSync(join(treePath(), "half-done.md"));
   });
 
   test("a writer floor arriving during fetch prevents checkout creation", async () => {

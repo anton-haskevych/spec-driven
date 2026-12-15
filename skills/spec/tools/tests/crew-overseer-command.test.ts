@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { SETTINGS_FILE } from "../playbook/settings";
+import { crewOverseer, crewStart } from "../commands/crew/overseer";
+import { parseRunFile, withRunner } from "../crew/run-state";
+import { liveSession } from "./factories";
+import { fastCrewDeps } from "./crew-fake-deps";
+import { createTree, type Tree } from "./tree";
+
+const OWN = "48777164-0d07-4950-a27e-f5187ba29739";
+const TAB = "4efef1e3-0f75-4623-beeb-95b1e6509824";
+const env = { CLAUDE_CODE_SESSION_ID: OWN };
+
+describe("crew overseer / crew start", () => {
+  let tree: Tree;
+  beforeEach(() => { tree = createTree("crew-start-"); });
+  afterEach(() => tree.cleanup());
+  const runPath = () => join(tree.root, ".git", "spec-board", "crew", "run.md");
+  const crewDeps = (overrides: Parameters<typeof fastCrewDeps>[1] = {}) =>
+    fastCrewDeps(realpathSync(tree.root), { env, ...overrides });
+
+  test("with no run yet it is this session's; start writes the run with this id and the caps", async () => {
+    expect(crewOverseer(tree.root, [], crewDeps())).toBe("Overseer: this session");
+    expect(await crewStart(tree.root, ["--workers", "2", "--babysitters", "1"], crewDeps())).toBe("Crew: started for spec-tests · overseer " + OWN + " · 2 workers, 1 babysitters");
+    expect(parseRunFile(readFileSync(runPath(), "utf8"))).toMatchObject({ overseer: OWN, runner: "spec-tests", state: "running", caps: { workers: 2, babysitters: 1 } });
+  });
+
+  test("a new run takes its caps from settings crew:, and a flag beats the setting", async () => {
+    const settings = join(tree.root, SETTINGS_FILE);
+    mkdirSync(dirname(settings), { recursive: true });
+    writeFileSync(settings, "---\ncrew:\n  workers: 5\n  babysitters: 1\n---\n");
+    expect(await crewStart(tree.root, ["--babysitters", "0"], crewDeps())).toBe(`Crew: started for spec-tests · overseer ${OWN} · 5 workers, 0 babysitters`);
+  });
+
+  test("a resumed overseer whose old tab parked into it takes its own run over", async () => {
+    await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
+    const sessions = [liveSession({ sessionId: TAB, parkedJobId: "48777164" }), liveSession({ sessionId: OWN })];
+    expect(crewOverseer(tree.root, [], crewDeps({ sessions }))).toBe(`Overseer: taking over from ${TAB} (parked into this session)`);
+    expect(await crewStart(tree.root, [], crewDeps({ sessions }))).toBe(`Crew: taken over from ${TAB} for spec-tests · overseer ${OWN} · 3 workers, 2 babysitters`);
+    expect(parseRunFile(readFileSync(runPath(), "utf8")).overseer).toBe(OWN);
+  });
+
+  test("no git user.name: start refuses and writes no run", async () => {
+    expect(await crewStart(tree.root, [], crewDeps({ gitAnswers: [
+      [["git", "-c", "user.useConfigOnly=true", "-c", "user.email=spec-driven@invalid", "var", "GIT_AUTHOR_IDENT"], { code: 128 }],
+    ] }))).toBe("crew start: can't tell who you are; set git user.name, then start again");
+    expect(existsSync(runPath())).toBe(false);
+  });
+
+  test("a takeover rewrites the runner from the new session's git name and says when it changed", async () => {
+    await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
+    writeFileSync(runPath(), withRunner(readFileSync(runPath(), "utf8"), "taras-korpach"));
+    const sessions = [liveSession({ sessionId: TAB, parkedJobId: "48777164" }), liveSession({ sessionId: OWN })];
+    expect(await crewStart(tree.root, [], crewDeps({ sessions }))).toBe(`Crew: taken over from ${TAB} for spec-tests (was taras-korpach) · overseer ${OWN} · 3 workers, 2 babysitters`);
+    expect(parseRunFile(readFileSync(runPath(), "utf8")).runner).toBe("spec-tests");
+  });
+
+  test("another live overseer: start refuses and writes nothing", async () => {
+    await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
+    const before = readFileSync(runPath(), "utf8");
+    const sessions = [liveSession({ sessionId: TAB, name: "repo oversee-crew" })];
+    expect(await crewStart(tree.root, [], crewDeps({ sessions }))).toBe(`crew start: another live overseer ${TAB} · repo oversee-crew`);
+    expect(readFileSync(runPath(), "utf8")).toBe(before);
+  });
+
+  test("unreadable sessions: no take-over", async () => {
+    await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
+    const blind = crewDeps({ liveSessions: () => ({ ok: false, reason: "no sessions" }) });
+    expect(crewOverseer(tree.root, [], blind)).toBe("crew overseer: can't read sessions (no sessions); not taking over");
+  });
+
+  test("start records the claude version when it answers", async () => {
+    await crewStart(tree.root, [], crewDeps({ claude: [[["claude", "--version"], { stdout: "2.1.296 (Claude Code)\n" }]] }));
+    expect(readFileSync(runPath(), "utf8")).toContain("cli: 2.1.296");
+  });
+
+  test("bad caps are a usage line", async () => {
+    expect(await crewStart(tree.root, ["--workers", "zero"], crewDeps())).toStartWith("usage: crew start");
+  });
+});

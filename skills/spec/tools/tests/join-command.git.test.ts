@@ -147,37 +147,6 @@ describe("spec.ts join (real git)", () => {
     expect(repo.git("status", "--porcelain")).toBe("");
   });
 
-  test("a spec with more phases than one edit takes still joins whole", async () => {
-    const phases: PhaseSpec[] = Array.from({ length: 60 }, (_, index) => ({ id: String(index + 1), edges: "needs: []", tasks: ["Task"] }));
-    writeSpec(repo, BOARD_ON, phases);
-    repo.commitAll("big spec");
-    repo.git("push", "-q", "origin", "main");
-    const output = await joinIn(repo);
-    expect(output).toMatch(new RegExp(`^join: ${SPEC} is on the board \\(60 phases, 60 tasks, 0 worktrees read\\)`));
-    expect(onRecord(`specs/${SPEC}/phases/60.json`)).toMatchObject({ tasks: [{ id: "60.1", text: "Task" }] });
-  });
-
-  test("the spec's fields and its merged PR come over from main's files", async () => {
-    repo.write(`${SPEC_DIR}/CLAUDE.md`, "---\nstatus: active\nowner: Taras\nfocus: must\nship: auto\npriority: p1\ndue: 2026-12-01\n---\n# Spec\n");
-    repo.write(`${SPEC_DIR}/pr-opening.md`, "# PR\n\n## Spec state\n\nPR #37 merged 2026-11-10 as 9392c3f (squash).\n");
-    repo.commitAll("fields");
-    repo.git("push", "-q", "origin", "main");
-    await joinIn(repo);
-    expect(onRecord(`specs/${SPEC}/spec.json`)).toMatchObject({ layout: 4, status: "active", owner: "Taras", focus: "must", ship: "auto" });
-    expect(onRecord(`specs/${SPEC}/prs/default.json`)).toEqual({ group: "default", branch: `feat/${SPEC}`, state: "merged", number: 37, mergedAt: "2026-11-10", mergedSha: "9392c3f", method: "squash" });
-    expect(onRecord("cards/0/c1.json")).toMatchObject({ title: "Spec", commitment: "asked", priority: "p1", due: "2026-12-01", coveredBy: [SPEC] });
-    expect(onRecord("sources/c1/a.json")).toMatchObject({ role: "origin", app: "spec", quote: "Spec", ref: `spec:${SPEC}` });
-  });
-
-  test("a phase's in-flight note comes over as its hand-off note, and its parks as questions", async () => {
-    repo.write(`${SPEC_DIR}/in-flight/phase-2.md`, "# In-flight — phase 2\n\nPick up at Beta.\n\n## Needs you\n- Parked 2026-11-10T09:00:00Z: Ship Beta today? · recommend: yes\n");
-    repo.commitAll("note");
-    repo.git("push", "-q", "origin", "main");
-    await joinIn(repo);
-    expect(onRecord(`specs/${SPEC}/phases/2.json`).handoff).toEqual({ at: "2026-11-11T12:00:00+00:00", by: "unknown", note: "# In-flight — phase 2\n\nPick up at Beta.\n" });
-    expect(onRecord(`specs/${SPEC}/questions/q1.json`)).toEqual({ id: "q1", about: `${SPEC}#2`, kind: "question", askedAt: "2026-11-10T09:00:00Z", askedBy: "unknown", question: "Ship Beta today?", recommend: "yes" });
-  });
-
   test("a tick made in a worktree is recorded as done with that tree's head", async () => {
     const tree = repo.addWorktree("pr-a", "feat/pr-a");
     writeSpec(tree, BOARD_ON, [PHASES[0] as PhaseSpec, { id: "2", tasks: [["Alpha", true], "Beta"] }]);

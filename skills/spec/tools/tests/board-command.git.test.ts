@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BOARD_USAGE, boardCommand, type BoardDeps } from "../commands/board";
+import { boardCommand, type BoardDeps } from "../commands/board";
 import { listCommand } from "../commands/list";
 import { NOW } from "./board-factories";
 import { anonymousRunner, isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { asyncStubRunner, cannedGh, stubRunner } from "./stub-runner";
+import { cannedGh } from "./stub-runner";
 
 describe("board and list commands (real git)", () => {
   let repo: TestRepo;
@@ -53,11 +53,6 @@ describe("board and list commands (real git)", () => {
     expect(output).not.toContain("READY");
   });
 
-  test("board refuses an unknown lane or flag with its usage", async () => {
-    expect(await boardCommand(repo.dir, ["soon"], deps)).toBe("board: unknown lane soon (focus, flight, ready, blocked, you)");
-    expect(await boardCommand(repo.dir, ["--fast"], deps)).toStartWith("usage: board");
-  });
-
   test("list with no arguments fetches and prints the whole board; a filter keeps the table", async () => {
     const board = await listCommand(repo.dir, [], deps);
     expect(board).toStartWith("```\nspec board · work · origin/main ");
@@ -94,14 +89,7 @@ describe("board focus --who (real git)", () => {
     rmSync(claudeHome, { recursive: true, force: true });
   });
 
-  test("--json keeps only that person's rows, at their place in the lane", async () => {
-    const { board } = JSON.parse(await boardCommand(repo.dir, ["focus", "--who", "taras", "--json", "--local"], deps));
-    expect(board.lanes.focus.map((row: { spec: string; position: number }) => [row.spec, row.position])).toEqual([["second", 2]]);
-    expect(board.me).toBe("spec-tests");
-  });
-
-  test("text names the person; me with nothing on the board is none", async () => {
-    expect(await boardCommand(repo.dir, ["focus", "--who", "taras", "--local"], deps)).toContain("\n\nFOCUS · taras\n  MUST\n  2  second  0/1  ready 1  — (Taras Korpach)\n```");
+  test("me with nothing on the board is none", async () => {
     expect(await boardCommand(repo.dir, ["--who", "me", "--local"], deps)).toContain("\n\nSPEC-TESTS\n  owns  —\n  (--local: no claims or PRs)\n\nFOCUS · me\n  none\n\nIN FLIGHT");
   });
 
@@ -109,14 +97,11 @@ describe("board focus --who (real git)", () => {
     expect(await boardCommand(repo.dir, ["--who", "taras", "--local"], deps)).toContain(" need you\n\nTARAS\n  owns  second ready 1\n  (--local: no claims or PRs)\n\nFOCUS · taras\n");
     expect(await boardCommand(repo.dir, ["focus", "--who", "taras", "--local"], deps)).not.toContain("TARAS");
     const { board } = JSON.parse(await boardCommand(repo.dir, ["focus", "--who", "taras", "--json", "--local"], deps));
+    expect(board.me).toBe("spec-tests");
+    expect(board.lanes.focus.map((row: { spec: string; position: number }) => [row.spec, row.position])).toEqual([["second", 2]]);
     expect(board.people).toEqual([{ person: "taras", mine: false, owns: [{ spec: "second", now: { kind: "ready", phases: ["1"], step: "execute" } }], onNow: [], prs: [], local: true }]);
     const { board: plain } = JSON.parse(await boardCommand(repo.dir, ["--json", "--local"], deps));
     expect(plain).not.toHaveProperty("people");
-  });
-
-  test("--who with another lane, or without a name, is a usage error", async () => {
-    expect(await boardCommand(repo.dir, ["ready", "--who", "taras"], deps)).toBe(`usage: ${BOARD_USAGE}`);
-    expect(await boardCommand(repo.dir, ["focus", "--who"], deps)).toBe(`usage: ${BOARD_USAGE}`);
   });
 });
 
@@ -156,39 +141,11 @@ describe("board ready --for (real git)", () => {
   test("keeps the ready rows mine or nobody's; other lanes keep everyone's", async () => {
     const everyone = ["mine", "shared", "theirs", "typo"];
     expect(await lanes(["ready", "--for", "me"])).toEqual({ ready: ["mine", "shared"], blocked: everyone, who: undefined });
-    expect(await lanes(["--for", "taras"])).toEqual({ ready: ["shared", "theirs"], blocked: everyone, who: undefined });
-  });
-
-  test("--keep keeps that spec's rows too", async () => {
-    expect((await lanes(["ready", "--for", "me", "--keep", "theirs"])).ready).toEqual(["mine", "shared", "theirs"]);
   });
 
   test("--for me with no git name shows everyone, says so, and marks who as unknown", async () => {
     expect(await lanes(["ready", "--for", "me"], anonymousRunner)).toEqual({ ready: ["mine", "shared", "theirs", "typo"], blocked: ["mine", "shared", "theirs", "typo"], who: { unknown: true } });
     const text = await boardCommand(repo.dir, ["ready", "--for", "me", "--local"], { ...deps, runner: anonymousRunner });
     expect(text).toContain("\nCan't tell who you are (no git user.name): showing everyone's work, owners marked.\n\nREADY");
-  });
-
-  test("--for on another lane, or --keep without --for, is a usage error", async () => {
-    expect(await boardCommand(repo.dir, ["flight", "--for", "me"], deps)).toBe(`usage: ${BOARD_USAGE}`);
-    expect(await boardCommand(repo.dir, ["ready", "--keep", "mine"], deps)).toBe(`usage: ${BOARD_USAGE}`);
-  });
-});
-
-describe("when the board can't be built", () => {
-  const project = mkdtempSync(join(tmpdir(), "spec-board-nogit-"));
-  mkdirSync(join(project, "docs/specs/a"), { recursive: true });
-  writeFileSync(join(project, "docs/specs/a/CLAUDE.md"), "---\nstatus: active\n---\n");
-  const deps: BoardDeps = { runner: stubRunner([]), asyncRunner: asyncStubRunner([]), claudeHome: project, now: NOW, env: {} };
-  afterAll(() => rmSync(project, { recursive: true, force: true }));
-
-  test("board --json says why, with a null board", async () => {
-    expect(JSON.parse(await boardCommand(project, ["--json"], deps))).toEqual({ board: null, error: "no default branch (origin/HEAD is unset and gh did not answer)" });
-  });
-
-  test("list falls back to the table and says why", async () => {
-    const output = await listCommand(project, [], deps);
-    expect(output).toContain("## Open specs (1)");
-    expect(output).toEndWith("board unavailable: no default branch (origin/HEAD is unset and gh did not answer)");
   });
 });

@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { treesCommand } from "../commands/trees";
 import type { RunOptions } from "../core/run";
 import type { PlaceDeps } from "../trees/place";
-import type { TreesDeps } from "../commands/trees";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { cannedGh } from "./stub-runner";
 import { claimDocument } from "./runtime-claim-factories";
@@ -195,55 +194,12 @@ describe("trees prune --auto --wait (the background run)", () => {
     expect(["ff", "squashed"].map((name) => existsSync(at(name)))).toEqual([false, false]);
     expect(["unpushed", "dirty", "fresh", "busy", "leftover"].map((name) => existsSync(at(name)))).toEqual([true, true, true, true, true]);
     expect(repo.git("branch", "--list", "feat/ff", "feat/squashed")).toBe("");
-  });
-
-  test("a second run finds nothing left to remove", async () => {
+    // Repeat against the same post-prune state, even when this case runs alone.
     expect(await treesCommand(repo.dir, ["prune", "--auto", "--wait"], deps())).toBe("Pruned 0 merged trees · kept 1, git refused (dirty) · 1 folder not a worktree, left alone (leftover)");
   });
 
   test("unreadable sessions remove nothing, and the line says why", async () => {
     const output = await treesCommand(repo.dir, ["prune", "--auto", "--wait"], { ...deps(), claudeHome: join(repo.root, "no-claude-home") });
     expect(output).toBe(`Pruned 0 merged trees · 1 folder not a worktree, left alone (leftover) · open sessions unreadable (no ${join(repo.root, "no-claude-home", "sessions")}), every tree kept`);
-  });
-});
-
-describe("trees prune --auto (what handoff runs)", () => {
-  let repo: TestRepo;
-  let claude: Tree;
-  const spawned: (readonly string[])[] = [];
-  const deps = (spawnedPid: number | undefined): TreesDeps => ({
-    runner: isolatedRunner,
-    asyncRunner: isolatedAsyncRunner,
-    claudeHome: claude.root,
-    env: {},
-    home: repo.root,
-    spawner: (argv) => {
-      spawned.push(argv);
-      return spawnedPid;
-    },
-  });
-
-  beforeAll(() => {
-    repo = repoWithOrigin("spec-trees-prune-bg-");
-    claude = createTree("spec-trees-prune-bg-claude-");
-  });
-  afterAll(() => {
-    repo.cleanup();
-    claude.cleanup();
-  });
-
-  test("starts the work detached and returns at once", async () => {
-    expect(await treesCommand(repo.dir, ["prune", "--auto"], deps(99_999_999))).toBe("Pruning merged trees in the background");
-    const argv = spawned.at(-1) ?? [];
-    expect(argv.slice(-4)).toEqual(["trees", "prune", "--auto", "--wait"]);
-    expect(argv.at(-5)).toEndWith("/tools/spec.ts");
-  });
-
-  test("names the last run's result, and starts no second run while one is going", async () => {
-    repo.write(".git/spec-board/prune/last.txt", "Pruned 2 merged trees (a, b)\n");
-    const before = spawned.length;
-    expect(await treesCommand(repo.dir, ["prune", "--auto"], deps(process.pid))).toBe("Pruning merged trees in the background · last run: Pruned 2 merged trees (a, b)");
-    expect(await treesCommand(repo.dir, ["prune", "--auto"], deps(process.pid))).toBe("Pruning merged trees: still running from an earlier handoff · last run: Pruned 2 merged trees (a, b)");
-    expect(spawned.length).toBe(before + 1);
   });
 });

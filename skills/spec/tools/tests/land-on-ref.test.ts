@@ -60,13 +60,26 @@ describe("landOnRef", () => {
     expect((await land(ref, "one")).kind).toBe("offline");
   });
 
-  test("a ref that keeps moving fails after the last attempt, naming it", async () => {
+  test.each([
+    { races: 4, attempts: undefined, limit: 5, landed: true },
+    { races: 5, attempts: undefined, limit: 5, landed: false },
+    { races: 3, attempts: 3, limit: 3, landed: false },
+  ])("replans after $races competing pushes with a $limit-attempt limit", async ({ races, attempts, limit, landed }) => {
     const ref = fakeRef();
-    const raceEveryPush = (tip: Tip): RefEdit<string, string> => {
-      ref.racerBeforeNextPush = () => ref.landFromAnotherMachine([{ path: "other", text: String(Math.random()) }]);
-      return appendLine(ref, "mine")(tip);
-    };
-    const outcome = await landOnRef(ref, raceEveryPush, { name: "the list", pause: noPause, attempts: 3 });
-    expect(outcome).toEqual({ kind: "failed", reason: "the list moved 3 times while writing; nothing written — run it again" });
+    const plan = appendLine(ref, "mine");
+    let competing = 0;
+    const result = await landOnRef(ref, tip => {
+      if (competing < races) ref.racerBeforeNextPush = () => {
+        ref.landFromAnotherMachine([{ path: LIST, text: `raced ${++competing}\n` }]);
+      };
+      return plan(tip);
+    }, { name: "main", pause: noPause, attempts });
+    if (landed) {
+      expect(result.kind).toBe("landed");
+      expect(ref.filesAt(ref.tip).get(LIST)).toBe("raced 4\nmine\n");
+    } else {
+      expect(result).toEqual({ kind: "failed", reason: `main moved ${limit} times while writing; nothing written — run it again` });
+      expect(ref.filesAt(ref.tip).get(LIST)).toBe(`raced ${races}\n`);
+    }
   });
 });

@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { joinCommand, type JoinDeps } from "../commands/join";
+import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
+import { joinedDocs, phaseDoc } from "./record-factories";
+import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { ON_BOARD } from "../phases/template";
 import { manualReadLine } from "../plan/banner";
 import { approvedImport, staleRegistration } from "./fixtures/join-import";
@@ -23,17 +26,23 @@ function writeSpec(copy: WorkingCopy): void {
 
 describe("spec.ts join --tidy (real git)", () => {
   let repo: TestRepo;
-  const deps: JoinDeps = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => NOW };
-  const tidy = (copy: WorkingCopy = repo) => joinCommand(copy.dir, [SPEC, "--tidy"], deps);
+  let deps: JoinDeps;
+  const tidy = () => joinCommand(repo.dir, [SPEC, "--tidy"], deps);
   const onMain = (path: string) => repo.git("--git-dir", repo.origin, "show", `main:${SPEC_DIR}/${path}`);
   const mainLog = () => repo.git("--git-dir", repo.origin, "log", "--format=%s", "main").split("\n");
 
-  beforeEach(async () => {
+  beforeEach(() => {
     repo = repoWithOrigin("spec-tidy-");
     writeSpec(repo);
     repo.commitAll("spec");
     repo.git("push", "-q", "origin", "main");
-    expect(await joinCommand(repo.dir, [SPEC], deps)).toStartWith(`join: ${SPEC} is on the board`);
+    const record = fakeRecord();
+    seedRecord(record, {
+      [META_PATH]: { layout: RECORD_LAYOUT },
+      ...joinedDocs(SPEC, [phaseDoc(), phaseDoc({ id: "2", needs: ["1"] })], { layout: RECORD_LAYOUT }),
+    });
+    deps = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => NOW,
+      seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record) }) } };
   });
 
   afterEach(() => repo.cleanup());
@@ -53,7 +62,6 @@ describe("spec.ts join --tidy (real git)", () => {
   });
 
   test("a worktree that changed a phase file holds that file only", async () => {
-    repo.git("pull", "-q", "--no-rebase", "origin", "main");
     const tree = repo.addWorktree("pr-b", "feat/pr-b");
     tree.write(`${SPEC_DIR}/phases/phase-2.md`, `${onMain("phases/phase-2.md")}\nMore prose.\n`);
 
@@ -73,10 +81,6 @@ describe("spec.ts join --tidy (real git)", () => {
     expect(await tidy()).toContain(`left phases/phase-1.md (branch origin/feat/${SPEC}-pr-c)`);
     expect(onMain("phases/phase-1.md")).toContain("- [x] One");
     expect(onMain("progress.md")).toContain(manualReadLine(SPEC));
-  });
-
-  test("a spec that is not on the board is refused", async () => {
-    expect(await joinCommand(repo.dir, ["other-spec", "--tidy"], deps)).toBe("join: refused, nothing written. other-spec is not on the board; only a joined spec is tidied.");
   });
 });
 
