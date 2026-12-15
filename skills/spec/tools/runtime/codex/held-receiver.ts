@@ -92,11 +92,8 @@ export class HeldReceiver {
   }
 }
 
-// Read-only receipt inspection cannot authorize a launch. A numbered pair can
-// have one still-vacant reservation. The SDK lab supplies its original ticket.
-export type Inspection =
-  | { pair: readonly PendingInteractiveLaunch["target"][] }
-  | { receipt: PendingInteractiveLaunch };
+// The SDK lab can only inspect its own original ticket.
+export type Inspection = { receipt: PendingInteractiveLaunch };
 
 export type PendingReceiver = Pick<HeldReceiver, "attempt" | "active" | "pending"> & {
   root?: Pick<InteractiveRoot, "ref">;
@@ -112,20 +109,13 @@ export function inspectReservation(scope: Inspection, common: string): PendingRe
   if (!attempt || pending.length !== 1) return;
   const { target } = attempt;
   const runtime = target.installation.source.runtime;
-  let ref: SessionRef | undefined;
-  if ("pair" in scope) {
-    if (runtime !== "codex" || target.mode !== "execute" || initial.value.length > 2
-      || !isDeepStrictEqual(target, scope.pair[initial.value.length - 1])) return;
-  } else {
-    if (runtime !== "claude" || !isDeepStrictEqual(scope.receipt, attempt)) return;
-    ref = legacyClaudeRef(attempt.id);
-  }
+  if (runtime !== "claude" || !isDeepStrictEqual(scope.receipt, attempt)) return;
+  const ref = legacyClaudeRef(attempt.id);
   return {
-    attempt, ...(ref && { root: { ref } }),
+    attempt, root: { ref },
     pending: () => isDeepStrictEqual(read(), initial),
     active(snapshot) {
-      const matches = snapshot.sessions.filter(row => row.cwd === target.cwd || (ref && sameSession(row.ref, ref)));
-      if (!ref) return matches.length === 0;
+      const matches = snapshot.sessions.filter(row => row.cwd === target.cwd || sameSession(row.ref, ref));
       const [peer] = matches;
       return matches.length === 1 && peer && sameSession(peer.ref, ref) && peer.cwd === target.cwd
         && peer.status === "busy" && !peer.parent && !peer.continuation && !peer.attention;

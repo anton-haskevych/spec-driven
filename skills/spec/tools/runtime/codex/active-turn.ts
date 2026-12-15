@@ -64,10 +64,8 @@ export function selectedMessage(selected: Record<string, unknown>, input: Captur
 
 function adjacentMenuTurns(turns: unknown[], input: CaptureRequest, root: string, expected: NumberedTurn) {
   const confirming = "restart" in input && input.restart === "reply";
-  const questions = expected.confirmations;
-  if (questions && (!confirming || expected.preview || !Array.isArray(questions)
-    || questions.length < 1 || questions.length > 2)) return;
-  const count = questions?.length ?? Number(confirming);
+  if ("confirmations" in expected) return;
+  const count = Number(confirming);
   const tail = turns.slice(-(3 + count + Number(!!expected.preview)));
   const [start, closed] = tail;
   const prior = expected.preview ? tail[2] : closed;
@@ -83,28 +81,18 @@ function adjacentMenuTurns(turns: unknown[], input: CaptureRequest, root: string
   if (expected.preview && (!preview || preview.questionHash !== expected.menu || preview.answerHash !== digest(expected.preview.choice)
     || digest(preview) !== expected.preview.binding)) return;
   const choice = replyTo(prior.items, picked);
-  const decisions = [];
-  for (let i = 0; i < count; i++) {
-    const before = tail.at(i - count - 1);
-    const after = tail.at(i - count);
-    if (!isRecord(before) || before.status !== "completed" || !Array.isArray(before.items) || !isRecord(after)) return;
-    const decision = replyTo(before.items, after);
-    if (!decision || (questions && (decision.questionHash !== questions[i] || decision.answerHash !== digest("Yes, launch")))) return;
-    decisions.push(decision);
-  }
-  const reply = decisions.at(-1) ?? choice;
+  const reply = confirming && isRecord(answer) ? replyTo(picked.items, answer) : choice;
   if (!selected || !approval || !choice || !reply || selected.requestHash !== digest(expected.handoff)
     || selected.observed.skill.path !== join(root, "skills/spec/SKILL.md")
     || approval.answerHash !== digest("Yes, publish and hand off") || choice.questionHash !== (expected.preview?.question ?? expected.menu)
     || choice.answerHash !== digest(expected.choice)) return;
-  const replies = [approval, ...(preview ? [preview] : []), choice, ...decisions];
+  const replies = [approval, ...(preview ? [preview] : []), choice, ...(confirming ? [reply] : [])];
   const ids = [selected.observed.turnId, ...replies.map(item => item.turnId)];
   const messages = [selected.observed.messageId, ...replies.flatMap(item => [item.messageId, item.questionId])];
   if (new Set(ids).size !== ids.length || new Set(messages).size !== messages.length
     || turns.slice(0, -ids.length).some(t => !isRecord(t) || ids.includes(String(t.id)))) return;
   return { digest: selected.digest, observed: selected.observed, requestHash: choice.answerHash, reply,
-    numbered: { approval, choice, ids, initial: selected.requestHash,
-      ...(questions && { decisionBindings: decisions.map(digest) }) } };
+    numbered: { approval, choice, ids, initial: selected.requestHash } };
 }
 
 type ObservedRequest = NonNullable<ReturnType<typeof selectedMessage>> & {

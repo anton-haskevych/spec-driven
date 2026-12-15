@@ -8,7 +8,6 @@ export interface NumberedTurn {
   menu: string;
   choice: string;
   preview?: { choice: string; binding: string; question: string };
-  confirmations?: readonly string[];
 }
 
 export const menuDigest = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);

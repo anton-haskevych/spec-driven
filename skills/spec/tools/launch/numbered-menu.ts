@@ -89,43 +89,22 @@ function savedMenu() {
   return { file, text, saved, source, items, rows };
 }
 
-interface Coordination {
-  preflight: string;
-  questions: string[];
-  decisions: string[];
-  sender?: string;
-  recovery?: object;
-}
-
-export function menuForCoordination(args: NonNullable<ReturnType<typeof previewArgs>>) {
+export function menuForPreview(args: NonNullable<ReturnType<typeof previewArgs>>) {
   const stored = savedMenu();
   if (!stored) return;
-  const { file, text, source, items, rows, saved } = stored;
+  const { file, text, source, items, rows } = stored;
   const original = { ...source, items };
-  const { coordination } = saved;
-  if (text !== JSON.stringify({ ...original, coordination }) || args.numbers.some(number => !items[Number(number) - 1])) return;
-  const turn = { ...source, choice: args.text };
+  // Only an untouched menu can advance. In particular leave older coordination receipts intact.
+  if (text !== JSON.stringify(original) || args.numbers.some(number => !items[Number(number) - 1])) return;
   const current = () => readProofFile(file) === text;
   return {
-    turn, current, rows, coordination, roster: digest(original),
-    advance(state: { preview: { choice: string; binding: string; question: string } } | { coordination: Coordination }) {
-      const next = JSON.stringify({ ...original, ...state });
-      return Buffer.byteLength(next) <= 64_000 && current() && changeIfUnchanged(file, text, next) && readProofFile(file) === next;
-    },
-  };
-}
-
-export function menuForPreview(args: NonNullable<ReturnType<typeof previewArgs>>) {
-  const menu = menuForCoordination(args);
-  if (!menu || menu.coordination !== undefined) return;
-  const { turn, current, rows } = menu;
-  return {
-    turn, current, rows,
+    turn: { ...source, choice: args.text }, current, rows,
     save(caller: Host, finalAnswer: string) {
       const binding = caller.capture.choiceBinding;
       if (!binding || !current()) return false;
       const preview = { choice: args.text, binding, question: digest(finalAnswer) };
-      return menu.advance({ preview });
+      const next = JSON.stringify({ ...original, preview });
+      return Buffer.byteLength(next) <= 64_000 && changeIfUnchanged(file, text, next) && readProofFile(file) === next;
     },
   };
 }

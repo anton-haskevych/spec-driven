@@ -4,7 +4,7 @@ import { dependencies } from "./selection-dependencies";
 import type { RestartCatalogs } from "../runtime/codex/installed-restart";
 import { previewSelections } from "./continuation-entry";
 import { interactiveHost } from "./interactive-request-host";
-import type { NumberedTurn, previewArgs } from "./numbered-choice";
+import type { previewArgs } from "./numbered-choice";
 import { menuForPreview } from "./numbered-menu";
 import { routeContinuations, type RoutingEvidence } from "./routing";
 import { pickTerminal } from "./terminal";
@@ -22,11 +22,11 @@ function describe(deps: NonNullable<ReturnType<typeof dependencies>>) {
   return lines.join(" · ") || "No listed dependencies";
 }
 
-type Menu = Pick<NonNullable<ReturnType<typeof menuForPreview>>, "current" | "rows"> & { turn: NumberedTurn };
+type Menu = NonNullable<ReturnType<typeof menuForPreview>>;
 
-export async function preflightNumbered(args: Input, menu: Menu, catalogs?: RestartCatalogs) {
+async function preflightNumbered(args: Input, menu: Menu, catalogs?: RestartCatalogs) {
   try {
-    const host = await interactiveHost(menu.turn.confirmations ? "reply" : "question", args.text, catalogs, menu.turn);
+    const host = await interactiveHost("question", args.text, catalogs, menu.turn);
     if (!host.ok || !host.capture.choiceBinding || !menu.current()) return changed;
     const env = { ...process.env };
     if (args.host === "claude" && (!pickTerminal(env) || pickTerminal(env) === "orca"))
@@ -67,7 +67,7 @@ export async function preflightNumbered(args: Input, menu: Menu, catalogs?: Rest
       host: target.installation.source.runtime, dependencies: selection.needs[index]!,
     }));
     const { deferred } = selection;
-    return { ok: true, value: { host, rows, deferred, targets: plans.value, selection } } as const;
+    return { ok: true, value: { host, rows, deferred } } as const;
   } catch { return changed; }
 }
 
