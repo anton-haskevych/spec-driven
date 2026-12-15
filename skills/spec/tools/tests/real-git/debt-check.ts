@@ -13,7 +13,7 @@ function readLock(root: string) {
   return parseLock(readFileSync(join(root, LOCK), "utf8"));
 }
 
-// These two reviewed reductions expire with the first lock. The recovery
+// These reviewed reductions expire with the first lock. The recovery
 // matrix lost three child launches and the review fixture takes a smaller package.
 function adoptionLock(target: string, proposed: DebtLock) {
   const file = "skills/spec/tools/tests/codex-recovery-assets.test.ts";
@@ -23,8 +23,18 @@ function adoptionLock(target: string, proposed: DebtLock) {
   const review = (operation: string) => JSON.stringify(["helper", "skills/spec/tools/tests/managed-review-origin-fixture.ts", "managedResult", operation]);
   const full = review("resultFixture(cwd,runner,head,{ plans , commands })");
   const scoped = review("resultFixture(cwd,runner,head,{ plans , commands , root : tree . reviewRoot })");
+  // The native recovery fixture activates both writers. The dedicated host
+  // restart caller retains the full refusal matrix and post-activation replay.
+  const restart = (mode: string) => JSON.stringify(["restart", "skills/spec/tools/tests/native-claim-recovery-fixture.ts",
+    "checkNativeRecovery", `checkInstalledRestart(pilot,home,assets,"${mode}")`]);
+  const delegate = (input: string) => JSON.stringify(["helper", "skills/spec/tools/tests/installed-restart-fixture.ts",
+    "checkInstalledRestart", `checkHostRestart(${input})`]);
+  const moves = [
+    [matrix, single], [full, scoped], [restart("host"), restart("activate")],
+    [delegate("{ cwd , home , bin , sessionId , sessionPath , session , replies , alias , codexRoot }"), delegate("host,runtime")],
+  ] as const;
   const sites = scanDebt(target);
-  for (const [from, to] of [[matrix, single], [full, scoped]] as const) {
+  for (const [from, to] of moves) {
     const [site, duplicate] = sites.filter(row => row.key === from);
     if (site && !duplicate && !sites.some(row => row.key === to) && !proposed.entries.some(row => row.key === from)
       && proposed.entries.some(row => row.key === to && row.count === 1)) site.key = to;

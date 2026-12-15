@@ -10,7 +10,7 @@ import { installedCommand } from "./installed-commands";
 import type { RestartFixture } from "./installed-restart-child";
 
 export async function checkInstalledRestart(pilot: WorkingCopy, home: string, assets: CandidateAssets,
-  runtime: RuntimeId | "host" | typeof checkHostRestart) {
+  runtime: RuntimeId | "host" | "activate" | typeof checkHostRestart) {
   const cwd = realpathSync(pilot.dir);
   const { root: codexRoot, version, revision } = assets;
   const claudeRoot = join(home, "claude-package");
@@ -63,9 +63,10 @@ export async function checkInstalledRestart(pilot: WorkingCopy, home: string, as
     } },
   });
   try {
-    if (typeof runtime === "function") return await runtime({ cwd, home, bin, sessionId, sessionPath, session, replies, alias, codexRoot });
-    if (runtime === "host") {
-      await checkHostRestart({ cwd, home, bin, sessionId, sessionPath, session, replies, alias, codexRoot });
+    const host = { cwd, home, bin, sessionId, sessionPath, session, replies, alias, codexRoot };
+    if (typeof runtime === "function") return await runtime(host);
+    if (runtime === "host" || runtime === "activate") {
+      await checkHostRestart(host, runtime);
       expect(pilot.git("ls-remote", "--refs", "origin", "refs/spec-claims/*")).toBe("");
       return;
     }

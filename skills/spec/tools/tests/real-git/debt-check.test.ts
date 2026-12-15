@@ -101,3 +101,29 @@ test("an unchanged caller is checked when its helper changes, even after a rejec
   unlinkSync(join(tree.root, helper));
   expect(checkLocal(tree.root).errors.length).toBeGreaterThan(0);
 });
+
+test("activation replaces exactly one full restart and its existing delegate only on first adoption", () => {
+  const base = fixture(), branch = fixture();
+  const old = 'checkInstalledRestart(pilot, home, assets, "host");';
+  const activate = 'checkInstalledRestart(pilot, home, assets, "activate");';
+  const prior = "checkHostRestart({ cwd, home, bin, sessionId, sessionPath, session, replies, alias, codexRoot });";
+  const delegate = "checkHostRestart(host, runtime);";
+  function write(tree: Tree, restart: string, call: string) {
+    tree.write("skills/spec/tools/tests/native-claim-recovery-fixture.ts", `function checkNativeRecovery(){ ${restart} }`);
+    tree.write("skills/spec/tools/tests/installed-restart-fixture.ts",
+      `function checkHostRestart(){ Bun.spawn(["bun"]); } function checkInstalledRestart(){ ${call} }`);
+  }
+  write(base, old, prior);
+  function errors(restart: string, call: string) {
+    write(branch, restart, call);
+    lock(branch);
+    return checkTarget(branch.root, base.root).errors;
+  }
+  expect(errors(activate, delegate)).toEqual([]);
+  for (const changed of [activate + old, activate + activate, activate.replace("activate", "other")])
+    expect(errors(changed, delegate)).not.toHaveLength(0);
+  for (const changed of [prior + delegate, delegate + delegate, delegate.replace("runtime", "other")])
+    expect(errors(activate, changed)).not.toHaveLength(0);
+  lock(base);
+  expect(errors(activate, delegate)).not.toHaveLength(0);
+});
