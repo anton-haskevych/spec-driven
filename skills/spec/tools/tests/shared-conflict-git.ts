@@ -55,7 +55,7 @@ async function status({ f }: Conflict, comparison = true) {
     observe: fixtureObserver({ [id]: nativeThread(id, cwd) }, calls),
   });
   if (!result.ok) throw Error(result.reason);
-  expect(calls).toContain("thread/read");
+  expect(calls).toEqual([]);
   expect(network).toHaveLength(before);
   if (comparison) expect(result.value).toContain(path);
   expect(result.value).not.toContain("unrelated.md");

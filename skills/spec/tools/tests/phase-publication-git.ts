@@ -77,7 +77,7 @@ async function receiver(repo: TestRepo, { f, remote }: Fixture, policy: Policy, 
     observe: fixtureObserver({ [id]: nativeThread(id, cwd) }, calls),
   });
   if (!result.ok) throw Error(result.reason);
-  expect(calls).toContain("thread/read");
+  expect(calls).toEqual([]);
   expect(result.value.split(note.trim())).toHaveLength(2);
   if (board) {
     expect(result.value).toContain("Keep the original order.");

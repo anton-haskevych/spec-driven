@@ -195,7 +195,10 @@ describe("one-spec readers of a joined spec (real git)", () => {
       expect(status).toContain("Board: live · plan v1 · 1 change not shared yet");
       expect(status).toContain("2 of 2 done");
       expect(status).not.toMatch(/mode="execute"|Picked:|frozen two/);
+      expect(calls).toEqual([]);
       const context = await observe("context", "alpha", "2");
+      expect(calls).toContain("thread/read");
+      calls.length = 0;
       expect(context).toContain("- [x] 2.1 second");
       expect(context).not.toContain("frozen two");
       repo.git("remote", "set-url", "origin", join(repo.root, "absent.git"));
@@ -205,7 +208,7 @@ describe("one-spec readers of a joined spec (real git)", () => {
       expect(runner.recordFetches).toBe(3);
       expect(await observe("status", "alpha", "--local")).toContain("Board: local copy");
       expect(runner.recordFetches).toBe(3);
-      expect(calls.filter((call) => call === "thread/loaded/list")).toHaveLength(4);
+      expect(calls).toEqual([]);
       expect(listOutbox(dir)).toEqual(queued);
       expect(tip()).toBe(baseline);
       expect(repo.git("status", "--porcelain")).toBe("");
@@ -236,7 +239,8 @@ describe("explicit local file status", () => {
     const result = await observe("status", "--local", "alpha");
     if (!result.ok) throw Error(result.reason);
     expect(result.value).toContain("Build");
-    expect(result.value).toMatch(/Initiating: codex.*current.*\n+Read only\. No ownership/);
+    expect(result.value).toContain("Read only. Live sessions not checked.");
+    expect(result.value).not.toContain("Initiating:");
     for (const command of [["status", "safe-to-close"], ["context", "alpha"], ["list", "table", "all"], ["board"]])
       expect(await observe(...command, "--local")).toMatchObject({ ok: false, reason: expect.stringContaining("frozen") });
     expect((await observe("status", "missing", "--local")).ok).toBeFalse();
