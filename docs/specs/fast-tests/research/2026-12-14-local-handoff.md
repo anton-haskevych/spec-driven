@@ -1,6 +1,24 @@
 # Fast tests · Local handoff, December 14, 2026
 
-**The fast gate passed in 98.83 s. The 1.44 s target remains open.** All three local full suites were running at handoff. Both groups still need pre-PR and hosted results.
+**The 1.44 s local and 58 s hosted targets remain open.** The final code at `e738227` passed the fast gate in 112.25 s. Full-suite and CI acceptance are still pending.
+
+## December 15 follow-up
+
+Both fast runs had zero failures and zero skips.
+
+| Snapshot | Wall time | Cases | Assertions | `bun check` |
+| --- | ---: | ---: | ---: | --- |
+| Branch `e738227` | 112.25 s | 5,058 | 23,466 | 2,154 files clean |
+| Isolated 2.92 snapshot combining `e738227` with `1c2bb5a` | 115.54 s | 5,061 | 23,482 | 2,157 files clean |
+
+The combined snapshot also passed `scripts/version.py` and the full first-adoption comparison with 2,273 locked occurrences and 402 advisory findings.
+
+- **Quick feedback** (`7ce9b6b`, `3f2f5a6`). After a passing unfiltered fast run, agents can use `bun scripts/test-feedback.ts` between edits. It runs up to eight affected fast files. It caught a deliberately broken hook renderer in 0.86 s. A partial selection passed eight tests in 3.66 s, reported Git impact and exited 2 without advancing the baseline. Static imports cannot prove runtime coverage. Keep the normal gates.
+- **Joined handoff** (`6cd34fb`). Five recovery cases passed with 26 fewer child calls. The successful journeys still exercise the refusals. Recovery still checks the original claims, publication evidence and send counts.
+- **Installed fixtures** (`3f2f5a6`). On macOS, children reuse Git selected during setup, with fixture commands first. Paired ownership passed in 72.57 s under the original 90 s deadline. The mixed lost-response case passed in 151.30 s versus 206.10 s in one comparison.
+- **Claim recovery** (`e738227`). The dedicated host restart passed in 31.25 s. Recovery after lost take and release replies passed in 135.46 s and 153.87 s respectively. The original deadlines and checks against duplicate pushes remain intact.
+
+The original base, B and C full runs remain active in isolated checkouts. Both base and B recorded timeouts in paired ownership and both lost-reply cases. None of these runs exercises the final code. The B and C measurements below are historical.
 
 ## Local measurements
 
@@ -53,6 +71,6 @@ Each column ranks its own ten files by the sum of printed case durations, in sec
 
 ## Resume verification
 
-1. Collect unfiltered `bun test` results on `c0d69da8`, `10f9799` and `8070d42` from the isolated checkouts. Record exit status, times, counts, failures and slowest files in [Group results](../pr-opening.md#group-results). The runs overlapped.
+1. Verify the final code with unfiltered `bun test`. Keep the overlapping runs on `c0d69da8`, `10f9799` and `8070d42` separate. Record exit status, times, counts, failures and slowest files by revision in [Group results](../pr-opening.md#group-results).
 2. Follow the [project gates](../../_playbook/gates.md) and reuse the checklist outside the plugin. The fast check compares current code with the working lock. CI also caps it against the event target. The B scanner counted 2,308 occurrences in 1,874 keys. The final scanner additionally resolves scoped aliases and test helpers. The untouched base rescans at 2,360 occurrences. C has 2,273 in 1,839 keys, down 87, plus 402 advisory findings. Dynamic calls and tables still need review.
 3. Profile package inspection and worker archive setup next. The cold scan alone exceeds the fast target. Verify the 58 s CI goal with the unfiltered `bun test` step of [Plugin metadata](../../../../.github/workflows/plugin-metadata.yml), job `spec-tools`. Record step and total runner time. The [historical run](2026-12-14-test-costs.md#source-and-scope) failed after 5,799.86 s of tests.
