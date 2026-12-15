@@ -8,7 +8,8 @@ const WHAT_TO_DO =
 
 // A CLI --path-ignore-patterns replaces bunfig's list, so fixtures are named again.
 export function fastTierArgs(callerArgs: readonly string[]): string[] {
-  return ["test", ...FAST_TIER_IGNORES.map((pattern) => `--path-ignore-patterns=${pattern}`), ...callerArgs];
+  return ["test", "--preload=" + join(import.meta.dir, "debt-local.ts"),
+    ...FAST_TIER_IGNORES.map((pattern) => `--path-ignore-patterns=${pattern}`), ...callerArgs];
 }
 
 export function tripwireReport(log: string): string | undefined {
