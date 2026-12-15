@@ -45,17 +45,9 @@ Mirror the project's pattern. Do not impose a new one.
 
 One place per fact. Never duplicate the validation rule, the constant, or the datum. Duplication is a bug-in-waiting.
 
-## 9. Extract on the second use — with a test
+## 9. Extract on the second use
 
-When you envision 2+ uses of the same logic, lift it into a helper **immediately** — its own file, its own unit test. Do not let duplication accumulate.
-
-The trigger is *envisioned reuse*, not speculation: the second call site is concrete and named in the current chunk. A hypothetical future use is not a reason to extract.
-
-When you do extract:
-
-- The helper lives in its own file, named for what it does.
-- The file has a corresponding unit test that exercises the helper directly.
-- Both files commit together (or the test commits first, red, in TDD form).
+When two concrete callers share the same rule, extract it once. Keep existing caller tests through the refactor. Add a direct test only for a distinct risk the callers do not cover.
 
 ## 10. Cohesion over file-type clustering
 
@@ -71,11 +63,9 @@ User input, API responses, file contents — validated once at the edge. Inside 
 
 ## 13. Tests at the right grain
 
-Pure logic → exhaustive unit tests. Layer wiring → a small set of high-value integration tests. Don't unit-test glue; don't integration-test arithmetic. Tests should match the shape of the risk.
+Name the regression and check existing coverage first. Use a small test for a decision or transformation. Spend real Git, database or browser setup on behavior that depends on it, such as a lost push response or competing writers. Exercise each distinct risk at the cheapest reliable level.
 
-Real infrastructure (a git repo, a database, the network) only in tests of the adapter that talks to it; everything else runs on fakes held to the same contract. Where the project keeps a guard for this, such as this plugin's real-git allowlist, it fails the test the moment it is written.
-
-Every extracted helper (per principle 9) gets a unit test. No exceptions.
+Assert an observable outcome against an independent expectation. Check preserved state on refusal. Run changed cases alone and together. Prune tests of historical removals, mock answers, type guarantees and internal call order unless the order itself matters. Keep exact text checks for real contracts such as CLI syntax. Remove code left solely for deleted tests after checking callers.
 
 ## 14. Composition over inheritance, composition over giant procedures
 

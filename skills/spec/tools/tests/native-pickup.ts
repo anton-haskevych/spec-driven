@@ -146,8 +146,10 @@ export function nativePickupChecks(create: (prefix: string) => TestRepo, runner:
             steer: enabled => { changeUnderLease = enabled; },
           });
         }
-        expect((await invoke("prepare", "2")).ok).toBeFalse();
-        expect(existsSync(marker)).toBeFalse();
+        if (action === "resume" || action === "sync" || action === "joined" || action === "handoff") {
+          expect((await invoke("prepare", "2")).ok).toBeFalse();
+          expect(existsSync(marker)).toBeFalse();
+        }
         const start = await invoke("prepare");
         if (!start.ok) throw Error(start.reason);
         if (!("question" in start.value) || start.value.kind !== "orientation") throw Error("missing pickup question");

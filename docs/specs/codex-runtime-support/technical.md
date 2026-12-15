@@ -4,6 +4,12 @@ Historical starting facts: `research/2026-11-08-runtime-seams.md` and `research/
 
 ## Entry and permissions
 
+**Ordinary use after 2.90.0.** Resolve the requested command before enforcing crew membership. Bind the installed host and original session to the appropriate shared handler. A planning request has no worker powers. Preserve the writer lease and recheck ownership at the effect. Prevent one host from impersonating the other, including the source app recorded on a card.
+
+For a fresh project with an origin, default to its own board with docs on the default branch. Keep explicit settings and existing plans stable as files appear. Without an origin, retain useful local work and report the actual publication limit. For a joined spec, use the board for structured state and keep prose in the project. Never create a competing plan on an uncertain read. The expected change from a published prep stub to a revised guide must be distinguishable from another author's edit.
+
+The isolated contracts below describe earlier pilots. Keep their restrictions scoped to those pilots. Do not impose a special clone, local transport, isolated catalog or literal reply format on ordinary users.
+
 Use `runtime/codex/entry.ts`, `resolveIdentity`, `createStoredRuntimeContextCommand`, `runtimeContextPack`, `readSessionSnapshot` and the shared dispatcher. Keep all checks at the operation boundary, including automatic steps, retries and generated follow-up advice. No unverified command may fall through to Claude factories.
 
 | Scope | Evidence required | Allowed effects |

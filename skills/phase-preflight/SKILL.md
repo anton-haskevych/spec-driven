@@ -112,7 +112,7 @@ When a guard is blind, that is a finding, and the fix is its **own** change, sep
 ## Stage 4 — Seam and testability
 
 - **Size caps.** Which files does this push over the project's limit? Name them with current line counts. A file already at the cap needs its split committed *before* the new logic, as its own green commit.
-- **TDD obstacles.** Which planned units cannot be tested without a database, network, or UI tree? Each one needs an extract-first refactor named now, not discovered mid-flight.
+- **Test value.** Which regression would each proposed test catch that existing coverage misses? Reuse an existing test where possible. Reserve expensive setup for failures that depend on the real boundary.
 - **Missing fixtures.** What test data or harness does not exist yet?
 
 ## Stage 5 — Output

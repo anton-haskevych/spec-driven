@@ -78,9 +78,11 @@ Code that must be edited in N places when one thing changes:
 - Same validation/guard logic repeated across handlers
 - Same interface defined locally when a canonical one exists
 
-#### Missing test coverage on critical paths
-Not "everything should have tests" — focus on:
-- Pure functions with branching logic that have zero tests
+#### Test quality on critical paths
+Review the changed tests with the code. Flag a test that could stay green with the bug present, depends on a previous case or breaks on harmless refactoring. For duplicates, name the test that preserves coverage. For expensive cases, identify what depends on the real boundary.
+
+Look for uncovered behavior in:
+- Decisions with distinct failure modes
 - Financial/billing calculations
 - Routing/dispatch logic (wrong route = wrong page = SEO/UX disaster)
 - Data transformation functions that are hard to verify by eye

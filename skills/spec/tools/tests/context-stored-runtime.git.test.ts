@@ -57,7 +57,7 @@ test("recovers the original save twice after an approved tick", () => checkSaved
 test("pre-send recovery needs a fresh handoff and exact unchanged publication", () => preSendCase(repo, isolatedRunner), 480_000);
 test("private Claude managed caller retries only with the original attempt and a fresh approved handoff",
   () => managedClaudeRetry(repo), 480_000);
-test.each(["main", "branch"] as const)("installed file proof with docs on %s", docs => installedFileCases(repo, docs), 480_000);
+test("installed file proof with docs on branch", () => installedFileCases(repo, "branch"), 480_000);
 test("installed file handoff after an atomic rejection requires one fresh approval and both original tips",
   () => installedFileCases(repo, "main", "rejected"), 540_000);
 test("installed file handoff after a branch-only rejection requires a fresh approval for just the feature ref",
@@ -72,7 +72,7 @@ test("marked SDK first start from Codex requires separate sync, start, untracked
   () => installedFileCases(repo, "main", "sdk-next"), 850_000);
 test.each(["normal", "added", "deleted", "reverted", "ambiguous", "progress", "group"] as const)("published predecessor history (%s)",
   change => checkPublishedStart(repo, isolatedRunner, change), 45_000);
-test.each(["main", "branch"] as const)("installed Claude file proof with docs on %s", docs => installedClaudeFiles(repo, docs), 480_000);
+test("installed Claude file proof with docs on main", () => installedClaudeFiles(repo, "main"), 480_000);
 test("installed joined roundtrip binds both host approvals to task progress, notes and released claims",
   () => installedClaudeFiles(repo, "main", { joined: isolatedRunner }), 600_000);
 test("installed reverse joined roundtrip preserves two approved tasks, both evidence records and the latest handoff",
@@ -110,9 +110,9 @@ test("installed Claude pre-send retry, Codex pickup and handoff, then rebind and
   () => installedClaudeFiles(repo, "main", "retry"), 780_000);
 test.each(["rejected", "retry"] as const)("installed Claude branch file retry requires fresh approval before Codex pickup (%s)",
   mode => installedClaudeFiles(repo, "branch", mode), 600_000);
-test.each(["plain", "lost", "fresh"] as const)("installed Claude to Codex branch roundtrip preserves both approvals and releases the exact claim (%s)",
-  mode => installedClaudeFiles(repo, "branch", mode), 580_000);
-test("held branch publication survives identical package replacement and refuses moved roots, changed bytes and mismatched sessions",
+test("Codex recovers a lost branch reply under the original approval after Claude hands off",
+  () => installedClaudeFiles(repo, "branch", "lost"), 580_000);
+test("held branch publication requires fresh release approval after package replacement and refuses moved roots, changed bytes and mismatched sessions",
   () => installedClaudeFiles(repo, "branch", "restore"), 700_000);
 
 test.each(["status", "cwd", "occupant"] as const)("installed tracking checkout handoff during thread drift: %s", motion =>

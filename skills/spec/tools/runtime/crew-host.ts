@@ -14,10 +14,14 @@ export interface NativeJob {
 
 // A single verified command may traverse many existing command handlers. Bind
 // its native evidence to that async call only, never to process.env or disk.
-export interface CrewHost {
+export interface SessionHost {
   own: SessionRef;
   revision: string;
   sessions: LiveSession[];
+  planningSpec?: string;
+}
+
+export interface CrewHost extends SessionHost {
   agents(): Result<Agent[]>;
   refresh(): Promise<void>;
   lastTurn(id: string): string | undefined;
@@ -25,12 +29,17 @@ export interface CrewHost {
   archive(id: string): Promise<boolean>;
 }
 
-const binding = new AsyncLocalStorage<CrewHost>();
-export function withCrewHost<T>(host: CrewHost, work: () => T): T {
+const binding = new AsyncLocalStorage<SessionHost | CrewHost>();
+export function withSessionHost<T>(host: SessionHost, work: () => T): T {
   return binding.run(host, work);
 }
-export function crewHost() {
+export const withCrewHost = withSessionHost;
+export function sessionHost() {
   return binding.getStore();
+}
+export function crewHost() {
+  const host = sessionHost();
+  return host && "launch" in host ? host : undefined;
 }
 
 // A job name in the original human-readable run file must remain a single

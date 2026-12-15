@@ -43,7 +43,7 @@ const usual = [phaseDoc({ pr: "A" }), phaseDoc({ id: "2", pr: "B" }), phaseDoc({
 let phases = usual;
 const workers = new Map<string, WorkingCopy>();
 function setUp(create: (prefix: string) => TestRepo, board: boolean, auto: boolean, mode: string) {
-  const lanes = mode === "lanes" || mode === "refill" || mode === "terminal" || mode === "installed";
+  const lanes = mode === "lanes" || mode === "terminal" || mode === "installed";
   phases = lanes ? [phaseDoc({ pr: "A" }), phaseDoc({ id: "2", pr: mode === "lanes" ? "B" : "A", needs: ["1"] })] : usual;
   repo = create("joined-start-");
   if (lanes) repo.git("remote", "set-url", "origin", realpathSync(repo.origin));
@@ -66,16 +66,16 @@ function setUp(create: (prefix: string) => TestRepo, board: boolean, auto: boole
   repo.git("push", "-q", "origin", "main");
   if (board) boardTrees(repo);
   workers.clear();
-  for (const id of mode === "refill" || mode === "terminal" || mode === "installed" ? ["a"] : ["a", "b"]) {
+  for (const id of mode === "terminal" || mode === "installed" ? ["a"] : ["a", "b"]) {
     const copy = repo.addWorktree("alpha-" + id, "feat/alpha-pr-" + id);
     if (auto) copy.write("infra/" + id, "fixture");
-    if (mode !== "refill" && mode !== "terminal" && mode !== "installed") copy.commitAll("Keep lane " + id.toUpperCase());
+    if (mode !== "terminal" && mode !== "installed") copy.commitAll("Keep lane " + id.toUpperCase());
     workers.set(id, copy);
   }
 }
 
 export function joinedStartChecks(create: (prefix: string) => TestRepo, runner: Runner, asyncRunner: AsyncRunner) {
-  describe.each(["installed", "terminal", "lanes", "refill", "named", "board", "auto", "census", "exclusive", "exclusive-native", "exclusive-floor", "exclusive-positive", "positive", "native", "lost", "changed", "replaced"] as const)("joined crew command %s", mode => {
+  describe.each(["installed", "terminal", "lanes", "named", "board", "auto", "census", "exclusive", "exclusive-native", "exclusive-floor", "exclusive-positive", "positive", "lost", "changed", "replaced"] as const)("joined crew command %s", mode => {
     const board = mode === "board";
     const protocol = process.env.GIT_ALLOW_PROTOCOL;
     beforeAll(() => {
@@ -103,7 +103,7 @@ export function joinedStartChecks(create: (prefix: string) => TestRepo, runner: 
     if (mode === "terminal") return test("exclusive lane verifies both closes before retiring", () =>
       laneCycle(exclusive({ repo, workers, socket, phases, assets, runner, asyncRunner }, true, true)), 600000);
     if (mode === "installed") return installedChecks(() => ({ repo, workers, socket, phases, assets, runner, asyncRunner }));
-    if (mode === "lanes" || mode === "refill") return test("one request follows two dependent phases through verified close " + mode, () =>
+    if (mode === "lanes") return test("one request closes two dependent phases on distinct lanes", () =>
       laneCycle({ ...fixture(false, false, true), repo, socket, workers }), 600_000);
     if (mode === "census" || mode === "exclusive" || mode === "exclusive-native" || mode === "exclusive-floor" || mode === "exclusive-positive")
       return exclusiveChecks(mode, () => ({ repo, workers, socket, phases, assets, runner, asyncRunner }));

@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { parseArgs } from "node:util";
+import type { OrdinaryRequest } from "./invocation";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { systemAsyncRunner } from "../../core/run";
 import { participant } from "../../crew/machine-participants";
@@ -28,17 +28,9 @@ const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "play
   "board", "list", "claim", "phase", "question", "session", "record", "pr", "close-check", "spec-status"]);
 const worker = new Set(["join", "trees", "push", "merge-back", "publish-docs", "sync-main", "resolve-docs"]);
 
-export function crewRequest(argv: readonly string[], root: string) {
-  const { values, positionals, tokens } = parseArgs({ args: [...argv], options: {
-    skill: { type: "string" }, request: { type: "string" }, revision: { type: "string" },
-  }, tokens: true, allowPositionals: true });
-  const options = tokens.filter(t => t.kind === "option");
-  const separator = tokens.findIndex(t => t.kind === "option-terminator");
-  if (!values.revision || !values.skill || values.request === undefined || options.length !== 3
-    || (positionals.length && separator !== 3)) throw Error(invalid);
-  const alias = values.skill === join(root, "skills/spec-oversee-crew/SKILL.md");
-  if (!alias && values.skill !== join(root, "skills/spec/SKILL.md")) throw Error(invalid);
-  const words = values.request.trim().split(/\s+/).filter(Boolean);
+export function crewRequest({ alias, request, revision, positionals }: OrdinaryRequest) {
+  if (alias && alias !== "oversee-crew") throw Error(invalid);
+  const words = request.trim().split(/\s+/).filter(Boolean);
   const first = alias ? "oversee-crew" : words.shift();
   const mode = first === "oversee" ? "oversee-crew" : first;
   const [spec, target] = words;
@@ -85,7 +77,7 @@ export function crewRequest(argv: readonly string[], root: string) {
     || (action === "open" && (mode !== "babysit" || name !== spec || phase !== target))
     || (controller && !["status", "log", "wait"].includes(action ?? ""))
     || (!controller && action !== "open" && name && parsePrNumber(name) === undefined && (name !== spec || phase !== target)))) throw Error(invalid);
-  return { spec, target, mode, args, hold, revision: values.revision, controller };
+  return { spec, target, mode, args, hold, revision, controller };
 }
 
 function owned(common: string): WorkerHandle[] {
@@ -94,9 +86,9 @@ function owned(common: string): WorkerHandle[] {
   return record.workers.flatMap(row => row.state === "owned" && row.handle.reservation.checkout !== undefined ? [row.handle] : []);
 }
 
-export async function ordinaryCrew(argv: readonly string[], cwd: string, deps: CodexEntryDeps) {
+export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: CodexEntryDeps) {
   const { root } = deps.assets;
-  const request = crewRequest(argv, root);
+  const request = crewRequest(input);
   const identity = codexIdentity(request.revision, deps);
   if (!identity.ok) return identity;
   const own = identity.value;

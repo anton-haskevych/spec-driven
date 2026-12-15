@@ -111,9 +111,9 @@ body once recon is locked, and finalizes this metadata.
 
 - Started from an idea card: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card cover <id> <name>`, then `card update <id> --commitment asked`.
 - Started from an idea file: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card import <slug> --cover <name>`, then move the file as idea.md → *Touching an idea file* says.
-- Otherwise: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<one-line title>" --quote "<the user's ask, verbatim>" --app claude-code --cover <name> [--priority p0-p3] [--due YYYY-MM-DD]`.
+- Otherwise: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts card add "<one-line title>" --quote "<the user's ask, verbatim>" --app <host> --cover <name> [--priority p0-p3] [--due YYYY-MM-DD]`. Use `codex` in Codex and `claude-code` in Claude Code.
 
-Print its `card:` line. From here the spec's priority and due date are read from its cards: change them with `card update`, and leave them out of the stub. A refusal (offline, board unreachable) leaves the spec without a card; say so in one line, and its join makes one later from the stub. Board off: nothing here; the stub carries `priority` and `due` as before.
+Print its `card:` line. From here the spec's priority and due date are read from its cards: change them with `card update`, and leave them out of the stub. If publication is uncertain, check the existing card and its quote before continuing. Preserve the ask and report any unresolved send. Board off: nothing here; the stub carries `priority` and `due` as before.
 
 ### 2.2 Write the product brief
 
@@ -150,7 +150,7 @@ Template:
 
 ### 2.3 Stop
 
-For an authorized private Codex planning session, show the saved brief and ask whether it is right. Keep the proposal binding private. Apply corrections to the brief and ask about the revision. Once confirmed, carry the actual decision through research. Offer creation in this session if still undecided. Honor a request to stop after research. Public Codex planning stays gated.
+Show the saved brief and ask whether it is right. Apply any corrections and ask about the revision. Honor a request to stop after research.
 
 Send the folder first, so a session closed while the user reads the brief loses nothing: commit this spec's folder only (`git add docs/specs/<name>/`, then `git commit -m "[prep] <name>: product brief" -- docs/specs/<name>/`, plus the backlog file 2.1 moved), never a bare `git commit`, since the main checkout often holds another spec's docs or what the user staged. Then send it as SKILL.md → *Send to origin* says and run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>`.
 
@@ -311,7 +311,7 @@ Then offer create — a soft offer, not a gate: *"Ready to write the spec? I'll 
 
 A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new spec B (prep asked for B here, `create` needs a spec that doesn't exist, or execute/update finds work that is its own spec), it hands B to a fresh session instead of prepping it on a full context. Work that can wait goes to `/spec idea`; spin off what should be prepped now. When the user asks for B ("make a spec for X"), that is not a spin-off: prep and write B here (SKILL.md → *Session lifecycle*).
 
-**Codex boundary.** Public Codex planning remains gated. Never fall back to a Claude terminal. In the private recording workflow, include the sending thread in `from-session` and verify the published seed, inherited findings and waiting edges in the launch question. Use one free, separate author clone. If delivery is uncertain, preserve both reservations and reconcile the original thread. Never resend. Only that fresh author continues with `prep <B>` and the selected skill, then creation in the same session after research and design approval.
+**Codex boundary.** Ordinary planning does not launch a spin-off. Preserve the seed and report the deferred launch. Never fall back to a Claude terminal. In the private recording workflow, include the sending thread in `from-session` and verify the published seed, inherited findings and waiting edges in the launch question. Use one free, separate author clone. If delivery is uncertain, preserve both reservations and reconcile the original thread. Never resend. Only that fresh author continues with `prep <B>` and the selected skill, then creation in the same session after research and design approval.
 
 1. **Name and check.** Kebab-case name for the intent (Stage 2.1). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`; if an open spec or idea already covers it, point there instead. Without Bun, list `docs/specs/` and `docs/specs/_backlog/`.
 2. **Stub.** `mkdir -p docs/specs/<B>` and write the Stage 2.1 stub `CLAUDE.md`, with the body line `Seeded from <A>: see seed.md. /spec prep <B> continues.` and a `related:` entry `- <A>: <what A needs from it>`. Carry `priority`; add `due:` only when A's date really binds B.

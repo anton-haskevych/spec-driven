@@ -9,35 +9,19 @@
 
 ## Assignment priority
 
-**At every start, restart and vacancy, take the highest-ranked eligible phase.** The [phase checklist](#phases) below is the authoritative order. Rank 1 starts at 2e. Read top to bottom, including completed rows when counting ranks. Keep each row in place when ticking it. The table indexes the six milestones in that same order.
+The 2.91.0 planning changes build on 2.90.0 (`b92f5c1f`). The checked rows below preserve earlier implementation work. Several ran only against private fixtures. Measure remaining work by these three user outcomes.
 
-| Rank | Milestone | Phase IDs in priority order |
+| Order | User outcome | Release baseline |
 |---|---|---|
-| 1–5 | Establish the foundations | 2e, 2f, 3, 3a, 3b |
-| 6–19 | Run one recoverable Codex crew | 3c, 2j, 2k, 3d, 3e, 3g, 3ga, 3gb, 2l, 2m, 2n, 3f, 2o, 3h |
-| 20–29 | Scale the crew and automate PRs | 3i, 3j, 2g, 2h, 2i, 2p, 3k, 3l, 3gc, 3m |
-| 30–38 | Complete planning and review | 4a, 4b, 4e, 4f, 4g, 4h, 3n, 3o, 4i |
-| 39–49 | Prioritize existing specs before new planning and review | 3p, 2q, 2r, 2s, 2t, 2u, 2v, 2w, 4j, 4k, 4l |
-| 50 | Close full parity | 6 |
+| 1 · [6a](phases/phase-6a-plan-in-the-project.md) | Turn an idea into a plan on this project's board, from the usual checkout | 2.91.0 implements ordinary planning. [Installed workflow verification](in-flight/phase-6.md) remains open. |
+| 2 · [6b](phases/phase-6b-review-and-continue.md) | Review independently, implement and pick up in either host | Standalone review refused, direct work restricted to the pilot |
+| 3 · [6](phases/phase-6-compatibility-gates.md) | Run a crew through the project's PR policy and recover after interruption | Crew shipped, full installed and mixed-host operation unverified |
 
-1. Refresh the checklist, dependencies, current owners and verified handoffs. Use the ready set for eligibility. It can put unfinished work first, so apply the checklist rank to the eligible results before assigning.
-2. Skip completed, assigned, parked or blocked phases. Require satisfied dependencies, verified predecessor close-out, an available lane and a [qualified worker](design.md#one-session-worker-contract). Schedule actual edit conflicts in sequence. Preserve uncertain ownership and record the condition for revisiting a hold.
-3. Reserve each assignment before choosing another. Re-scan from rank 1 at each vacancy. Keep active workers on their assignments. Milestones allow overlap. If earlier work is blocked, use the next eligible row, even in a later milestone.
-4. Include the rank and phase ID in the brief and handoff. The worker stops after that phase. Only the overseer assigns the next one. Keep this order unless Anton changes it. Earlier launch notes and example slot sequences are historical.
-
-**Existing specs first.** Anton wants to use the plugin on this spec. For new [CP1](ledger/decision-confirmation-parity.md) assignments, prioritize crew operation, session launch, execution, handoff and board work ahead of new idea, planning and review work. Required engineering review still applies to every code assignment. This changes priority only. Keep ranks 1–38, all dependencies and phase 6 at rank 50. Coordinate [overlapping edits](code-map.md#cp1-overlap) at assignment.
-
-**Assignments issued at `8819ea94` keep their brief ranks.** Preserve 3gc (28), 4j (39), 2q (40) and 4k (42) under their original briefs. 2u (41 in its brief, 44 here) landed at `2d9567c1` and stays complete. Reconcile handoffs by phase ID. Never interrupt, reassign or relaunch work because a rank changed.
-
-Apply [blocker isolation](ledger/decision-blocker-isolation.md) at every refill. The three-minute window applies only to the outstanding delegated decision. Continue independent work immediately.
+One implementation owner at a time. Keep related changes together, including removal of duplicate code and tests. A worker can continue across outcomes when the previous result is verified and context allows. On rotation, read the [handoff](in-flight/phase-6.md), current diff and next open phase. Never restart an earlier private trial from its old rank.
 
 ## Installed milestone and release readiness
 
-**58/59 complete.** The [private installed one-spec run](research/phase-6/2026-12-13-installed-one-spec.md) passed with two automatic worker closes, one refill and no routine replies. Client reconnection returned to the original turn. The restored public build differs from the tested candidate.
-
-Phase 6 stays open. Decide which complete workflow can ship earliest under the [existing gates](pr-opening.md#public-delivery), then iterate through Codex. See the [current handoff](in-flight/phase-6.md) for limits and outstanding evidence.
-
-Assign each open phase to one fresh session. The owner implements the outcome through its caller and completes the permitted merge-back. If interrupted, keep the same phase open for continuation. Installed acceptance and publication are tracked by [release group](pr-opening.md#installed-acceptance-by-group).
+For each row, report the changed behavior, what was removed, the strongest test actually run and the remaining gap. Check it off only after the ordinary installed path works. Track public availability separately in [release checks](pr-opening.md#public-delivery). Preserve pending work if a required live check is unavailable.
 
 ## Phases
 
@@ -99,6 +83,8 @@ Assign each open phase to one fresh session. The owner implements the outcome th
 - [x] Phase 4j — Capture a clear idea and start requested prep → `phases/phase-4j-capture-clear-ideas.md`
 - [x] Phase 4k — Review independently and ask only at real forks → `phases/phase-4k-review-real-forks.md`
 - [x] Phase 4l — Keep genuine planning decisions in one session → `phases/phase-4l-plan-with-real-decisions.md`
-- [ ] Phase 6 — Enforce workflow parity in CI → `phases/phase-6-compatibility-gates.md`
+- [ ] Phase 6a — Plan in the project checkout → `phases/phase-6a-plan-in-the-project.md`
+- [ ] Phase 6b — Review and continue in either host → `phases/phase-6b-review-and-continue.md`
+- [ ] Phase 6 — Run and recover a crew through delivery → `phases/phase-6-compatibility-gates.md`
 
 Withdrawn: Phase 5 — native hosts own updates → `phases/phase-5-release-updates.md`

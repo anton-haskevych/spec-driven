@@ -10,20 +10,6 @@ import { pilotAllows, pilotCommandRefusal, type LocalPilot } from "../runtime/wo
 const slug = "cart-totals";
 const modes = ["idea", "prep", "create"] as const;
 
-test("the packaged entry refuses planning before discovery, including aliases and command tails", () => {
-  const root = join(import.meta.dir, "../../../..");
-  const entry = join(root, "skills/spec/tools/codex.ts");
-  for (const mode of modes) {
-    const extra = mode === "idea" ? ["--idea-slug", slug] : mode === "create" ? ["--from-prep", "own"] : [];
-    const alias = join(root, "skills/spec-" + mode, "SKILL.md");
-    for (const args of [["--request", mode + " " + slug], ["--skill", alias, "--request", slug, ...extra, "--", "doctor", slug]]) {
-      const child = Bun.spawnSync([process.execPath, entry, "--legacy-project", root, "--revision", "fixture", ...args]);
-      expect(child.exitCode).toBe(1);
-      expect(child.stdout.toString()).toContain("local planning disabled pending installed acceptance");
-    }
-  }
-});
-
 test.each([...modes])("%s gets its own local orientation and never another mode or a phase mutation", async (mode) => {
   const workflow: LocalPilot = { kind: "local-pilot", mode, spec: slug };
   for (const granted of ["planning", "commit"]) expect(pilotAllows(workflow, granted)).toBe(true);

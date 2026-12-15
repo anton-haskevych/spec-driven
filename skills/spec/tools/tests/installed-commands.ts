@@ -1,13 +1,19 @@
 import { mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
-function selectedAppleGit(): string | null {
-  if (process.platform !== "darwin" || Bun.which("git") !== "/usr/bin/git" || !Bun.which("/usr/bin/xcrun")) return null;
+let appleGit: string | null | undefined;
+
+// /usr/bin/git pays the Xcode lookup cost on every invocation.
+export function selectedAppleGit(): string | null {
+  if (process.platform !== "darwin" || Bun.which("git", { PATH: process.env.PATH }) !== "/usr/bin/git") return null;
+  if (appleGit !== undefined) return appleGit;
+  if (!Bun.which("/usr/bin/xcrun")) return null;
   const result = Bun.spawnSync(["/usr/bin/xcrun", "--find", "git"], {
     env: { PATH: process.env.PATH }, timeout: 5_000,
   });
   const path = result.stdout.toString().trim();
-  return result.exitCode === 0 && isAbsolute(path) && path.endsWith("/git") ? Bun.which(path) : null;
+  appleGit = result.exitCode === 0 && isAbsolute(path) && path.endsWith("/git") ? Bun.which(path) : null;
+  return appleGit;
 }
 
 export function installedPath(bin: string, git = selectedAppleGit()) {

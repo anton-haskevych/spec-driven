@@ -6,7 +6,7 @@ import { defaultBranch } from "../core/run";
 import { isoTimestamp } from "../core/schedule";
 import { resolveSpec, type SpecFolder } from "../core/spec-folders";
 import { planApply } from "../plan/apply";
-import { progressStub } from "../plan/banner";
+import { hasBoardBanner, progressStub } from "../plan/banner";
 import { boardBase } from "../plan/board-base";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { validateRecordDoc } from "../plan/kinds";
@@ -14,6 +14,8 @@ import { specFieldsFromFiles } from "../plan/upgrade";
 import { specCardSeed } from "../cards/spec-card";
 import { boardStamp } from "../sessions/facts";
 import { recordPortsOf } from "../core/git-seams";
+import type { RecordPort } from "../record/ref";
+import { sessionHost } from "../runtime/crew-host";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { newSpecPlan, systemJoinDeps, type JoinDeps } from "./join";
 import { NO_DEFAULT_BRANCH } from "./push";
@@ -27,7 +29,10 @@ export async function planCommand(projectDir: string, args: readonly string[], d
   if (action !== "apply" || spec === undefined || flag !== "--file" || file === undefined || extra.length > 0) return `usage: ${PLAN_USAGE}`;
   const folder = resolveSpec(projectDir, spec);
   if (typeof folder === "string") return `plan: ${folder}`;
-  if (existsSync(join(folder.dir, "progress.md"))) return refused(`${spec} already has progress.md: a spec on files goes on the board with join ${spec}.`);
+  const progress = readTextIfExists(join(folder.dir, "progress.md"));
+  if (progress !== undefined) return refused(hasBoardBanner(progress)
+    ? `${spec} already has progress.md pointing to the board. Check the existing plan before editing it.`
+    : `${spec} already has progress.md: a spec on files goes on the board with join ${spec}.`);
   const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
   if (!draft.ok) return refused(draft.reason);
   return applyDraft(projectDir, folder, draft.value, deps);
@@ -43,6 +48,10 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   if (!base.ok) return refused(base.reason);
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return refused(head.reason);
+  // The author normally edits the published prep stub locally. Only a
+  // concurrent change on the default branch invalidates that starting point.
+  const moved = git.run(["diff", "--quiet", head.value + "..." + base.value.tip, "--", folder.dir]);
+  if (moved.code !== 0) return refused(`Check ${folder.name} on origin/${branch} for concurrent edits before applying the plan.`);
   const now = deps.now();
   const stamp = boardStamp(git, deps, projectDir, now);
   const planned = planApply(folder.name, draft, { joinedAt: isoTimestamp(now), joinedFrom: head.value });
@@ -51,10 +60,26 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   if (missing.length > 0) return refused(`Write the phase files first: ${missing.join(", ")}.`);
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
-  const written = await writeRecord(port, stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc, boardSession: deps.boardSession });
+  const destination = sessionHost()?.planningSpec === folder.name ? verifyPlanPush(port) : port;
+  const written = await writeRecord(destination, stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc, boardSession: deps.boardSession });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);
-  writeFileSync(join(folder.dir, "progress.md"), progressStub("", folder.name, isoTimestamp(now).slice(0, 10)));
+  try {
+    writeFileSync(join(folder.dir, "progress.md"), progressStub("", folder.name, isoTimestamp(now).slice(0, 10)), { flag: "wx" });
+  } catch (cause) {
+    return `plan: ${folder.name} landed on the board at ${written.tip}, but progress.md could not be created. Preserve local edits and reconcile before publishing. ${cause}`;
+  }
   return `plan: ${folder.name} is on the board (${countsOf(planned.phases)}) · progress.md written`;
+}
+
+// A new plan is never queued. Only write its progress stub after Git
+// acknowledges the push or the exact attempted commit is read back.
+function verifyPlanPush(port: RecordPort): RecordPort {
+  return { ...port, push(commit, lease) {
+    const result = port.push(commit, lease);
+    if (result.kind !== "offline") return result;
+    const tip = port.fetchTip();
+    return tip.kind === "at" && tip.sha === commit ? { kind: "pushed" } : result;
+  } };
 }
 
 function readDraft(path: string): { ok: true; value: unknown } | { ok: false; reason: string } {
@@ -67,7 +92,7 @@ function readDraft(path: string): { ok: true; value: unknown } | { ok: false; re
 
 function writtenRefusal(spec: string, written: Exclude<StoreWrite, { kind: "landed" }>): string {
   if (written.kind === "unchanged") return refused(`${spec} is already on the board; change its plan with phase add / split / move / set / task.`);
-  if (written.kind === "offline") return refused(`Can't reach origin (${written.reason}); a new plan is never queued.`);
+  if (written.kind === "offline") return `plan: publication unconfirmed (${written.reason}). Check the board before retrying. No plan was queued.`;
   if (written.kind === "invalid") return refused(written.problems.join("; "));
   if (written.kind === "conflict") return refused(`${written.path} is already on the record.`);
   return refused(written.reason);

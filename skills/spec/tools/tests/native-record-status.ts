@@ -118,8 +118,9 @@ export async function nativeRecordStatus(repo: TestRepo, runner: Runner) {
       expect(JSON.stringify(shared)).not.toContain("private conflict");
       await status(true, page);
       text.text = "page summary";
+      repo.write("docs/specs/_playbook/settings.md", "---\nboard:\n  record: off\n---\n");
       await status(true, page);
-      repo.write("docs/specs/_playbook/settings.md", "---\nboard:\n  record: on\n---\n");
+      unlinkSync(join(cwd, "docs/specs/_playbook/settings.md"));
       const summary = await status(false, page);
       expect(summary).toMatchObject({ kind: "page-summary", live: false, tip: second.tip, pending: 2 });
       expect(JSON.stringify(summary)).toContain("alpha · 0/1 phases complete · should");

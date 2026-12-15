@@ -2,6 +2,10 @@
 
 The entry declares the workflow profile before a mode runs. Existing Claude entry has the full managed profile and keeps its current behavior. A missing or failed native bootstrap is a refusal, never permission to use Claude defaults.
 
+## Ordinary planning
+
+[Planning](native-entry.md#ordinary-planning) uses the project's shared idea, prep and create procedures, including authorized document publication, registration, cards and plan creation. Keep the brief and design decisions with the author. Respect writer protection and project policy. This grants no phase claims, execution, review, launch or cleanup powers.
+
 ## Ordinary crew
 
 The [native crew entry](native-entry.md#ordinary-crew) uses the standard run file, scheduling, lane worktrees, claims, project checks, Git publication and PR flow. A named run needs a spec on the shared record. Only the assigned worker carries out its phase or babysits the assigned PR. Respect project approvals, review holds and writer protection. A protected checkout requiring another writer must stop and preserve the work. A crew assignment does not expand the capabilities of an unrelated local pilot or observation.
@@ -14,7 +18,7 @@ In a normal Git checkout Codex can inspect named status, named context, list and
 
 [Local board summary](native-entry.md#read-the-local-board) is available through the exact canonical Codex request `page summary`. The last local snapshot shows up to five open questions, unfinished cards and joined plans per section. It can be read offline when origin is configured. Queued edits are counted separately. Live publication, session activity and claims are unverified.
 
-[Local queue status](native-entry.md#inspect-unsent-board-changes) is available through the exact canonical Codex request `record status`. It checks local evidence only. An absent or unreadable queue cannot establish current publication. Shared Codex sends and queue removal remain disabled.
+[Local queue status](native-entry.md#inspect-unsent-board-changes) is available through the exact canonical Codex request `record status`. It checks local evidence only. An absent or unreadable queue cannot establish current publication. This read cannot send or discard changes.
 
 [Recovery](native-entry.md#recover-an-existing-writer-record) is a separate, explicitly confirmed local operation on a previously paired checkout. It cannot activate a fresh project, claim a phase, publish work, change hook trust or grant permission to execute a spec.
 
@@ -31,7 +35,7 @@ In a normal Git checkout Codex can inspect named status, named context, list and
 | Placement, worktree cleanup/prune | Unavailable; remain in the verified checkout |
 | Fresh local pickup | Only on an explicit handoff continuation request, at the same clean commit in the same isolated checkout. See [local pickup](native-entry.md#local-pickup) |
 | Push, PR/deployment/publication, managed launches, crew | Unavailable; report local work and leave these pending |
-| Planning (idea, prep, create) | Pending local planning acceptance |
+| Planning (idea, prep, create) | Use ordinary planning in the original project |
 | Review | Pending independent native reviewer acceptance |
 | Automatic hooks | Trusted edit feedback supplements explicit checks. Installation alone cannot confirm delivery |
 

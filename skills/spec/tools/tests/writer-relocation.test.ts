@@ -71,7 +71,7 @@ async function moved() {
   const cwd = realpathSync(tree.root);
   const old = join(cwd, "old");
   const root = join(cwd, "new");
-  copyCandidateFiles(old);
+  copyCandidateFiles(old, { includeTests: false });
   const { runner, url, advertisement, payload } = originFixture(cwd);
   const installations = [
     { source: CLAUDE_CODE_SOURCE, candidate: unwrap(inspectCandidate(old)) },
@@ -178,7 +178,8 @@ test("relocation refuses a changed source, revision or version without replacing
 test("relocation refuses ambiguous roots, linked paths and a changed origin", async () => {
   const f = await moved();
   await expectRefusedRecords(f, [
-    f.bytes.replace(executing.root, f.old + "-also-moved"), f.bytes.replace(f.old, "relative"),
+    f.bytes.replace(JSON.stringify(executing.root), JSON.stringify(f.old + "-also-moved")),
+    f.bytes.replace(f.old, "relative"),
   ]);
   writeFileSync(f.file, f.bytes);
   symlinkSync(f.root, f.old, "dir");

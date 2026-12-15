@@ -1,27 +1,27 @@
-import { describe, expect, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SKILL_DIR = join(import.meta.dir, "..", "..");
+const read = (file: string) => readFileSync(join(import.meta.dir, "../..", file), "utf8");
 
-describe("one-spec overseer wiring", () => {
-  const read = (name: string) => readFileSync(join(SKILL_DIR, name), "utf8");
-  const oneSpec = () => read("oversee-crew.md").slice(read("oversee-crew.md").indexOf("## 7. One spec"));
+test("one-spec crew instructions use scoped commands and retain the default review hold", () => {
+  const text = read("oversee-crew.md").split(/^## .*One spec/m)[1] ?? "";
+  for (const command of [
+    "crew overseer --spec <spec>", "ready <spec> --order",
+    "crew start --spec <spec> [--ship-alone <group,…>]", "crew tick --spec <spec>",
+  ]) expect(text).toContain(`\`${command}\``);
+  expect(text).toMatch(/`PR moment: <spec> final PR`.*`crew launch babysit <spec> default`/);
+  expect(text).toContain("`Finished: <spec>");
+  expect(text).toMatch(/`ship:`.*`pr.ship`.*`hold-for-review`/);
+});
 
-  test("oversee-crew.md's One spec section starts, ticks and ships through the --spec commands, never waiting on ship mode", () => {
-    const text = oneSpec();
-    for (const line of ["`crew overseer --spec <spec>`", "`ready <spec> --order`", "`crew start --spec <spec> [--ship-alone <group,…>]`", "`crew tick --spec <spec>`", "`PR moment: <spec> final PR`", "`crew launch babysit <spec> default`", "`Finished: <spec>"]) expect(text).toContain(line);
-    expect(text).toContain("The spec's `ship:`, else settings `pr.ship`, else `hold-for-review`");
-    expect(text).toContain("ending `Starting.`, never `Go?`");
-  });
-
-  test("a lane worker runs merge-back where others push: execute §1 and Crew worker, handoff §3 with the Crew line in its commit", () => {
-    const execute = read("execute.md");
-    const handoff = read("handoff.md");
-    for (const text of [execute, handoff]) {
-      expect(text).toContain("tools/spec.ts merge-back <spec");
-      expect(text).toContain("--push");
-    }
-    expect(handoff).toContain("`Crew:` line in the commit body");
-  });
+test("lane workers merge before execution and push through merge-back at handoff", () => {
+  const execute = read("execute.md");
+  expect(execute).toContain("tools/spec.ts merge-back <spec>`");
+  expect(execute).toContain("merge-back <spec> --push");
+  const handoff = read("handoff.md");
+  const merge = "tools/spec.ts merge-back <spec-name>";
+  expect(handoff).toContain(merge + "`");
+  expect(handoff.indexOf(merge + " --push`")).toBeGreaterThan(handoff.indexOf(merge + "`"));
+  expect(handoff).toContain("`Crew:` line in the commit body");
 });

@@ -1,6 +1,6 @@
 # Code map
 
-Baseline at the replan is main `6e62167`, plugin 2.70.4. `T/` means `skills/spec/tools/`. The lower tables preserve the original implementation inventory. Recheck source before changing it.
+Use 2.90.0 at `b92f5c1f` as the refactor baseline. `T/` means `skills/spec/tools/`. Earlier rows describe implementation history beginning at 2.70.4.
 
 ## Phase starting points
 
@@ -8,6 +8,9 @@ Start recon here and follow the actual request to its result. File lists through
 
 | Related phases | Starting points under `T/` | Result consumed by other phases |
 |---|---|---|
+| 6a | `codex.ts`, `dispatch.ts`, `playbook/settings.ts`, `commands/plan.ts`, `plan/board-base.ts`, `runtime/codex/plan-apply.ts` | Ordinary idea and prep through a single board plan, recoverable after interruption |
+| 6b | `runtime/codex/personas.ts`, `commands/context.ts`, `sessions/board-writer.ts`, `claims/`, `publish/` | Independent review, active owner and a handoff both hosts can read |
+| 6 | `runtime/codex/ordinary-crew.ts`, `crew/`, `pr/`, `tests/crew-ordinary-git.ts` | Verified continuation from a real plan to the permitted PR outcome |
 | 2e, 2g–2i, 2p | `commands/managed-board.ts`, `plan/`, `record/`, board actions and questions | Verified registration, progress, plan version and pending changes |
 | 2p | `runtime/codex/{page-request,record-status,coordination-request,pr-sync-request,paired-pr-sync}.ts`, `plan/{export-source,pr-sync-send}.ts` | Read recorded PRs, local export paths and pending work. Under 2w only the explicit linked status request enters managed publication. |
 | 2f, 2j–2o | `runtime/codex/{managed-entry,native-joined-handoff,writer-pair,writer-host}.ts`, `publish/`, `close/` | Verified selection, publication, close and released claim |

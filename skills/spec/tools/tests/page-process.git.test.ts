@@ -199,9 +199,9 @@ describe("one page server per clone", () => {
     expect(existsSync(running)).toBe(false);
   });
 
-  test("the port follows the clone; the server runs from the main checkout", () => {
-    expect(pagePort("/Users/a/crm/.git")).toBe(pagePort("/Users/a/crm/.git"));
-    expect(pagePort("/Users/a/crm/.git")).not.toBe(pagePort("/Users/a/other/.git"));
+  test("saved board links keep their port after restart and worktrees use the main checkout", () => {
+    expect(pagePort("/Users/a/crm/.git")).toBe(41_720);
+    expect(pagePort("/Users/a/other/.git")).not.toBe(41_720);
     expect(pagePort("/x/.git")).toBeGreaterThanOrEqual(PORT_BASE);
     expect(mainCheckoutOf("/Users/a/crm/.git", "/tree")).toBe("/Users/a/crm");
     expect(mainCheckoutOf("/srv/crm.git", "/tree")).toBe("/tree");

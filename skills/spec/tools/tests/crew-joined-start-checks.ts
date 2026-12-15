@@ -9,36 +9,32 @@ import { unwrap } from "./crew-tick-fixture";
 import type { Fixture } from "./crew-joined-refill-git";
 
 export function startChecks(setup: (alias?: boolean, files?: boolean) => Fixture) {
-  test.each(["canonical", "alias"])("joined crew starts once and resumes its original worker via %s", async mode => {
-    const alias = mode === "alias";
-    const f = setup(alias);
+  test("the crew alias recovers the original worker after a lost reply without another start", async () => {
+    const f = setup(true);
     const { socket, repo, assets, self: { ref: own } } = f;
     const { state, frames } = socket;
-    state.lose = alias;
+    state.lose = true;
     expect(existsSync(f.run)).toBeFalse();
     const result = await f.invoke();
     expect(frames).toHaveLength(1);
     expect(socket.calls.filter(m => m === "thread/start")).toHaveLength(1);
     expect(JSON.parse(repo.git("--git-dir", repo.origin, "show", RECORD_REF + ":" + sessionDocPath(own)))).toMatchObject({ mode: "overseer", ref: own });
     const before = [repo.git("ls-remote", "origin"), readFileSync(f.run, "utf8")];
-    expect(result.ok, JSON.stringify(result)).toBe(!alias);
-    expect(frames).toHaveLength(1);
+    expect(result.ok, JSON.stringify(result)).toBeFalse();
     const input = JSON.parse(frames[0]!).params.input;
     expect(input[0].text).toContain("3–5 independent reviewers");
     expect(input[0].text).toContain("hold-for-review");
     expect(input[1].path).toBe(join(assets.root, "skills/spec/SKILL.md"));
     const target = JSON.parse(input[0].text.split("\n")[1]);
     expect(target).toMatchObject({ request: "execute alpha 1", cwd: state.worker, revision: assets.revision });
-    expect(f.worker()?.state).toBe(alias ? "outcome-unknown" : "owned");
+    expect(f.worker()?.state).toBe("outcome-unknown");
     const worker = { source: own.source, id: "worker" };
     f.snapshot.sessions = [f.self, runtimeSession(worker, { cwd: state.worker, status: "busy" }),
       runtimeSession({ ...worker, id: "recon" }, { cwd: state.worker, parent: worker })];
-    if (alias) {
-      state.changed = true;
-      expect((await f.invoke()).ok).toBeFalse();
-      expect(f.worker()?.state).toBe("outcome-unknown");
-      state.changed = false;
-    }
+    state.changed = true;
+    expect((await f.invoke()).ok).toBeFalse();
+    expect(f.worker()?.state).toBe("outcome-unknown");
+    state.changed = false;
     expect(unwrap(await f.invoke())).toContain("assigned");
     expect(f.worker()).toMatchObject({ state: "owned", handle: { turn: "assigned", session: worker,
       reservation: { slot: 1, cwd: state.worker, launchKey: target.launchKey } } });
@@ -48,7 +44,7 @@ export function startChecks(setup: (alias?: boolean, files?: boolean) => Fixture
     state.changed = true;
     expect((await f.invoke()).ok).toBeFalse();
     state.changed = false;
-    await checkStatus(f, alias);
+    await checkStatus(f);
     expect([repo.git("ls-remote", "origin"), readFileSync(f.run, "utf8")]).toEqual(before);
     expect(socket.calls.filter(m => m === "thread/start")).toHaveLength(1);
     expect(frames).toHaveLength(1);
@@ -56,15 +52,15 @@ export function startChecks(setup: (alias?: boolean, files?: boolean) => Fixture
   refusalChecks(setup);
 }
 
-async function checkStatus(f: Fixture, alias: boolean) {
+async function checkStatus(f: Fixture) {
   const { socket, repo } = f;
   const { state, calls } = socket;
   const stored = readFileSync(f.file, "utf8");
   const refs = repo.git("show-ref");
   const start = calls.length;
   state.waiting = true;
-  state.request = alias ? "alpha" : "status alpha";
-  state.skill = socket.skills[alias ? 2 : 0]!;
+  state.request = "alpha";
+  state.skill = socket.skills[2]!;
   const status = unwrap(await f.invoke());
   expect(status).toContain("Slot 1 held");
   expect(status).toContain("attention");

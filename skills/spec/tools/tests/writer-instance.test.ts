@@ -32,11 +32,12 @@ test("only daemon sockets may be reached by a link, writer markers must be regul
     const file = tree.write("marker", "writer");
     const link = join(tree.root, "link");
     symlinkSync(file, link);
-    expect(writerInstance(file)).toEqual(writerInstance(file));
+    const before = writerInstance(file);
     expect(() => socketInstance(file)).toThrow();
     expect(() => socketInstance(link)).toThrow();
     expect(() => writerInstance(link)).toThrow();
     renameSync(file, join(tree.root, "old"));
     expect(() => socketInstance(link)).toThrow();
+    expect(writerInstance(tree.write("marker", "writer"))).not.toEqual(before);
   } finally { tree.cleanup(); }
 });

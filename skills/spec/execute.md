@@ -74,7 +74,7 @@ Read [principles.md](principles.md) once at the start of execution. These rules 
 Before planning or coding, invoke `spec-driven:explore-waves` with the `phase-exec` lens for **this chunk**. In Codex, read the bundled [Explore Waves](../explore-waves/SKILL.md) and follow it within the active workflow's permissions. Pass the selected phase entry and Stage B findings. Do not run tests during recon. Synthesize the findings into the three parts below.
 
 1. **The seam** — the exact files, functions, and call sites this chunk will touch, and the existing patterns to mirror (`file:line` throughout).
-2. **Reuse opportunities** — existing mechanisms to extend instead of reinventing. Every new mechanism the chunk would introduce gets checked against "is this concern already solved here?" (principles.md → *Extract on the second use — with a test*; the prior-art discipline).
+2. **Reuse opportunities** — look for existing mechanisms and tests to extend before adding new ones (principles.md → *Extract on the second use*).
 3. **Testing-issue estimate** — propose the first behavioral test in a few lines. Give the behavior, test location, fixture or setup gap, focused command and expected failing assertion. For a missing harness, describe the smallest setup needed and leave the command open until verified. Also flag these obstacles.
    - Other missing fixtures, mocks or harnesses.
    - Files already near the 250-line cap (principles.md → *Hard size caps*) that this change would push over.
@@ -111,26 +111,22 @@ Do not start §5 with an unapplied preflight or council amendment outstanding. D
 
 In one sentence: what does this chunk deliver? Anchor everything below to this goal. If you cannot state the goal in one sentence, the chunk is too large — narrow it before starting.
 
-## 5. Decompose into the smallest testable units
+## 5. Choose the behavior to test
 
-Break the chunk into units small enough that:
-
-- Each unit can be exercised by a single, focused unit test.
-- Each unit lives behind a clear interface (pure function, narrow class, single-purpose module).
-- Each unit can be implemented and committed independently of the others in this chunk.
+Group related edits around one observable outcome. Find the test closest to the failure and extend it when possible. A refactor can rely on existing coverage. Keep the smallest test that would catch each distinct regression (principles.md §13).
 
 Put the accepted first test in the working plan for the affected unit. If review changes the behavior or rejects the proposal, write the replacement assertion here and adjust the fixture and command before TDD.
 
-First close any setup gap. If a database, network, UI or hidden state prevents isolated testing, extract the logic in a separate green commit. Passing extraction tests do not establish Red for the new behavior.
+When setup dominates, separate decisions from I/O where that simplifies the code. Keep a real integration case for risks that only appear at the boundary. For a behavior-preserving refactor, establish green before editing and confirm it afterwards.
 
 ## 6. The per-unit cycle
 
-For each unit:
+For each behavior change (for a pure refactor, use the existing green checks):
 
 1. **Red.** Write a test for the unit's invariant. For the unit selected in §5, start with the reviewed assertion. Run the focused command and verify that the intended test ran and failed because the behavior is missing or wrong. Setup errors, zero tests and unrelated failures do not count. Fix the obstacle and rerun before implementing.
 2. **Implement.** Write the smallest code that turns the test green. No extra abstractions, no premature generalization.
 3. **Green.** Run the unit test → green. Then run the project's per-commit gate: when settings name `gates.per-commit` (the pack's `Settings:` line says `each commit: gate <name>`), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` and do its lines for the subprojects you touched. For a subproject the gate doesn't list, or with no such setting, run the tests your change affects (the affected slice). Never the full suite per commit: it belongs to the PR gate (§10) or CI. Without Bun, read `gates.per-commit` in `docs/specs/_playbook/settings.md` and that section of `gates.md`.
-4. **Refactor (if warranted).** Improve names, split functions that grew too large, eliminate duplication that just appeared. Tests stay green throughout.
+4. **Refactor.** Review the test diff too. Could the bug survive a green test? Would a harmless rewrite break it? Cut redundant cases and setup, then run the affected cases alone and together. Preserve distinct failures and project gates.
 5. **Commit.** One logical change per commit. Commit message states the *why*, not just the *what*. Body explains anything non-obvious about the approach. Then push when §1's decision says so.
 6. **Update progress.** Tick the matching task with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase tick <spec> <phase> <task>`, naming it as the pack shows it: its id (`4.2`) on the board, where the tick also pushes the branch and records the commit; its text prefix or `#N` (the Nth open task; it keeps backticks out of the shell) in files. A deliverable that turned out different is reworded, dropped or added with `phase task` first (SKILL.md → *Plan changes*). When it ticks the last open item it says `Phase N complete` (in files it also flips the `progress.md` box). Don't touch `pr-opening.md`: status and the board show phases done / left. Without Bun, edit the boxes by hand: the entry's sub-checkbox, and the `progress.md` box only when every sub-checkbox is ticked.
    Where managed progress is available, record the completed task during the active work turn. Use the held phase and current evidence. Do not ask for a second update decision. If publication is uncertain, preserve the claim and receipt and follow [update §4](update.md#4-apply-progress-changes).

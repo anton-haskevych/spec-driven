@@ -4,7 +4,7 @@ Anton uses Claude Code across his daily work and wants to use Codex with Astra i
 
 ## What success looks like
 
-Execute an existing phase, hand off and continue in either tool. Each fresh session picks up prior lessons and verified improvements, knows what changed and can explain what is still local. Later, prepare and create a spec in one Claude conversation and ask for an independent Codex review. Repeat with the hosts reversed.
+Start a spec in the normal project checkout. Prepare the brief, do research and create the plan in the same conversation. Each project uses its own board by default. The project keeps its prose in `docs/specs/`. Respect existing plans and explicit settings. Ask for an independent review, execute a phase, hand off and continue in either tool with the same ownership, approvals, lessons and work in progress.
 
 Keep the existing agent-operated experience. Follow the initiating host unless the user explicitly chooses another. Retain native model, permission and sandbox settings. Ordinary conversations incur no spec context or expensive session checks.
 
@@ -24,7 +24,7 @@ A clear idea, direct execute, explicit update, handoff or valid session selectio
 | 4 | Launch follow-up sessions, babysit PRs and supervise workers while isolating decisions that need Anton | 3, 3a–3p, 3ga, 3gb and 3gc |
 | 5 | Catch compatibility drift as either host or the plugin evolves | 6 |
 
-Levels describe what users gain. The next priority is supervising existing work from Codex. Prove a single worker can take a phase, recover and hand off before scaling the crew. [Implementation readiness](design.md#parallel-implementation) allows independent development across levels. Shared writes, cross-host use and unattended actions each require their own evidence.
+These levels describe the original rollout. The [current priority](progress.md#assignment-priority) is to make the ordinary daily workflow usable, starting with planning. Each outcome includes refactoring and testing the shared path. Keep any unverified host, shared writes and unattended actions explicit.
 
 ## Scope
 

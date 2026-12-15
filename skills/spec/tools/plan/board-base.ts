@@ -15,7 +15,7 @@ export async function boardBase(git: Git, branch: string, neverQueued: string): 
   if (!tip.ok) return { ok: false, reason: `Can't reach origin (${tip.reason}); ${neverQueued} is never queued, so run it again when origin answers.` };
   const project = await baseProject(git, tip.value);
   if (!project.ok) return project;
-  const settings = loadSettings(project.value.dir);
+  const settings = loadSettings(project.value.dir, "origin");
   if (!settings.board.record) return { ok: false, reason: `The board is off here: ${SETTINGS_FILE} on ${branch} doesn't say board.record: on.` };
   if (settings.docs !== "main") return { ok: false, reason: "The board needs docs: main in this version." };
   return { ok: true, value: { tip: tip.value, projectDir: project.value.dir } };

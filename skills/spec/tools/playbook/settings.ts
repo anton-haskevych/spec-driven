@@ -1,3 +1,8 @@
+import { existsSync, statSync } from "node:fs";
+import { gitAt } from "../core/git";
+import { systemRunner, type Runner } from "../core/run";
+import { listSpecs } from "../core/spec-folders";
+import { hasBoardBanner } from "../plan/banner";
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { count, oneOf, stringArray } from "../core/read-fields";
@@ -68,10 +73,31 @@ const SECTION_KEYS: Record<string, readonly string[]> = {
 };
 const TOP_KEYS = new Set(["docs", ...Object.keys(SECTION_KEYS)]);
 
-export function loadSettings(projectDir: string): ProjectSettings {
+export function loadSettings(projectDir: string, source: Runner | "origin" = systemRunner): ProjectSettings {
+  return readProjectSettings(projectDir, source).settings;
+}
+
+export function readProjectSettings(projectDir: string, source: Runner | "origin"): ParsedSettings {
   const file = join(projectDir, SETTINGS_FILE);
   const text = readTextIfExists(file);
-  return text === undefined ? DEFAULT_SETTINGS : { ...parseSettings(text).settings, file };
+  if (text === undefined) return { settings: projectDefaults(projectDir, source), problems: [] };
+  const { settings, problems } = parseSettings(text);
+  return { settings: { ...settings, file }, problems };
+}
+
+// An extracted origin snapshot has no .git of its own. Existing file plans
+// keep their policy even when a project adds a remote.
+function projectDefaults(projectDir: string, source: Runner | "origin"): ProjectSettings {
+  // A linked worktree uses a gitfile. A state directory alone is not a checkout.
+  const metadata = join(projectDir, ".git");
+  if (source !== "origin" && !existsSync(join(metadata, "config")) && !statSync(metadata, { throwIfNoEntry: false })?.isFile())
+    return DEFAULT_SETTINGS;
+  for (const spec of listSpecs(projectDir)) {
+    const progress = readTextIfExists(join(spec.dir, "progress.md"));
+    if (progress !== undefined && !hasBoardBanner(progress)) return DEFAULT_SETTINGS;
+  }
+  if (source !== "origin" && !gitAt(projectDir, source).out(["remote", "get-url", "origin"]).ok) return DEFAULT_SETTINGS;
+  return { ...DEFAULT_SETTINGS, docs: "main", board: { record: true, people: [] } };
 }
 
 export function parseSettings(text: string): ParsedSettings {

@@ -285,7 +285,8 @@ export function interactiveRequestCases(repoWithOrigin: (prefix: string, branch:
             expect(starts).toBeEmpty();
             return;
           }
-          if (lab) {
+          if (lab && pause) lab.mark();
+          else if (lab) {
             expect((await run("launch", command)).result.ok).toBeFalse();
             lab.mark();
             expect((await run("launch", ["receive"])).result.ok).toBeFalse();

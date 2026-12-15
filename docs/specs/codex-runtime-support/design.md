@@ -6,23 +6,22 @@ A spec identifies the work. The chosen host supplies a session. A claim protects
 
 ## Parallel implementation
 
-Use the phase files for implementation dependencies and [assignment priority](progress.md#assignment-priority) for every scheduling decision. An open phase now describes one session's result. The [release plan](pr-opening.md#installed-acceptance-by-group) keeps the broader installed obligations with each PR group. A completed implementation can remain private while an installed check is pending.
+The product supports parallel work. For this refactor, keep one implementation owner on the shared path. Independent reviewers can inspect the result without editing it. Use the [current order](progress.md#assignment-priority) in place of the earlier parallel assignment queue.
 
-Follow [oversee-crew §7](../../../skills/spec/oversee-crew.md#7-one-spec). Assign one phase per eligible lane, targeting up to five Codex roots for this private run within the [machine limit of six execution workers](ledger/decision-execution-capacity.md). Count neither helper agents nor tool calls against those slots. Schedule phases touching the same code in one lane or sequence the conflicting work. If recon discovers an overlap, coordinate the order before either worker edits the contested area. The original phase owner retains responsibility for completing the behavior.
+Both hosts invoke the same project operations. The host supplies verified identity, events, discovery, delegation and launch. Shared code owns board selection, Git destinations, approvals, phase selection and recovery. Follow the actual request from the skill through the write to the next session's read. When a rule would have to be copied for a third host, consolidate it at its existing shared owner.
 
 ## One-session worker contract
 
-**Source of truth.** Use the [crew brief](../../../skills/spec/crew-brief.md#launch-brief), [execute](../../../skills/spec/execute.md) and [handoff](../../../skills/spec/handoff.md) instructions from the verified checkout. Aim for one fresh session per phase. Give the owner the phase, outcome, lane, checkout, base, applicable constraints and any real conflict. The [code map](code-map.md#phase-starting-points) guides exploration. The owner follows the call chain wherever the outcome requires changes within the authorized checkout.
+Give the owner the user outcome, starting revision, material constraints and prior evidence. Keep analysis, implementation, test cleanup, verification and handoff together. Work across the caller and its dependencies. Use independent recon and review to challenge the design. A new session should be able to resume from the latest diff, actual results and the next unverified behavior.
 
-**Completion.** The same owner performs recon, preflight, independent code council, implementation, testing, commit and merge-back. Exercise the actual application caller and assert the observable outcome. Include necessary entry wiring, shared code, hooks, test registration and phase evidence. Test doubles may replace unavailable external systems. They cannot replace the application path being claimed. A direct helper test alone leaves the phase open. If public activation is separately gated, test through the highest permitted real caller, name that boundary and keep the [installed and public checks](pr-opening.md#public-delivery) open.
+**Simplification is part of delivery.** Replace private-only branches when the shared route covers their behavior. Prefer one scenario through the public entry to several assertions about helper names, source spelling or checklist wording. Retain tests that catch distinct failures, including wrong ownership, lost replies and stale plans. Compare behavior before removal. Avoid duplicate schedulers, new audit frameworks and deletion quotas.
 
-**Conflicts and exceptions.** If a phase needs a genuine prerequisite, an approval, or a safe stop under the canonical stopping rule, record the exact blocker, preserve completed work and hand back the unfinished phase. Use a narrower task only for a documented exception with a named remaining outcome. Arrange a continuation of that phase, never a routine second implementation pass. There is no standing integration worker.
-
-**Merge-back and refill.** In supported spec-branch mode use [execute §1](../../../skills/spec/execute.md) before coding and [handoff §3](../../../skills/spec/handoff.md#3-commit) before close-out. The owner refreshes from the current spec branch, resolves conflicts, runs required gates and retries on a moved tip. The overseer checks that the result actually landed, then immediately fills the free slot from [the ranked queue](progress.md#assignment-priority). New workers start with the latest verified combined state. A tick or local commit alone cannot unblock dependent work.
-
-**Current private port.** This spec stays file-backed. The [installed crew result](research/phase-6/2026-12-13-installed-one-spec.md) covers one provisioned disposable Codex project. Ordinary public activation remains gated. Use an independent root with a supported launch configuration. Verify delegation support once for that configuration. Skip per-root reviewer availability checks. Keep the normal independent recon and council steps. A failure to complete them must stop implementation and identify the blocker. No Claude calls, external pushes or public activation. The owner brings the latest approved local integration tip into its own clone, resolves and verifies the combined result, then supplies the exact base, tip and checks for serialized local promotion. Only a verified authorized owner may advance the private branch at the agreed boundary. If it moved, return the new base to the phase owner. Mark local-only results accurately. Keep inherited handoffs intact and recover them once. These temporary transport constraints leave phase ownership unchanged.
+Report what changed, what works through an ordinary installation and any limits. Keep unauthorized effects out of verification. Use disposable repositories for real writes and local substitutes for unavailable external services. Preserve existing review, publication and ownership limits. A test installation is a test environment, never a prerequisite for using the product.
 
 ## Parallel paths to one usable crew
+
+The following graph and integration table describe the earlier private implementation. They do not schedule current work.
+
 
 ```text
 3b      → 3ga (V) → 3g (T, also needs 3c, 3a, 3d, 2k) ─┐
@@ -50,7 +49,7 @@ Use [the decision policy](ledger/decision-blocker-isolation.md) to isolate work.
 
 | User request | Behavior |
 |---|---|
-| “Do this named chunk” (2a) | Discover and verify the installed entry, thread and exclusive checkout. Work locally, commit a handoff and demonstrate fresh pickup. Say what remains local. |
+| “Do this named chunk” (2a) | Resolve the current project, session and target. Use normal placement and ownership. Commit and hand off within scope, then demonstrate fresh pickup. Say what remains local. |
 | “Keep working on this spec” (4, 4c, 4d) | Bind the actual request, recall lessons before edits, validate changes and hand off locally. Interactive resume stops at Stage A. Accept natural assent or a clear alternative chunk before Stage B. Direct execute already selects work (2q). |
 | “What’s Taras working on?” (2b) | Read the shared project, including file and board plans. Show owners, freshness and uncertainty. Looking leaves the shared record untouched. |
 | “Take an available phase” (2c–2e, 2g–2i, 2p) | First establish source-aware identity, then exclusive ownership and worktree safety, then compatible record writes. Test these independently before enabling the shared execution loop. |

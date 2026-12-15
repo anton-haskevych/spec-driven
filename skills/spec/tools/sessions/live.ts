@@ -1,4 +1,4 @@
-import { crewHost } from "../runtime/crew-host";
+import { sessionHost } from "../runtime/crew-host";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -69,7 +69,7 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
 }
 
 export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, startDirs: StartDirs = () => new Map()): Result<LiveSession[]> {
-  const host = crewHost();
+  const host = sessionHost();
   if (host && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [...host.sessions] };
   const observed = loadSessionProcesses(claudeHome, (sessions) => {
     const starts = procStarts(sessions.map((session) => session.pid));

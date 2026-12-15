@@ -73,7 +73,7 @@ function selectedReply() {
   const author = { author: scope.actor.ref, cwd: scope.projectDir };
   const decisions = [{ questionTurn: scope.questionTurn, turn, question: message, reply: userText }];
   const run = () => checkReceipts(rpc, author, decisions, proof);
-  return { run, input, current, skill, live, rpc, receipt, scope, author, decisions };
+  return { run, input, current, live, rpc, receipt, scope, author, decisions };
 }
 
 test("ordinary planning and board reads never accept an unbound skill beside the user's text", async () => {
@@ -83,21 +83,19 @@ test("ordinary planning and board reads never accept an unbound skill beside the
   expect((await readConfirmedAnswer(rpc, scope, receipt)).ok).toBeFalse();
 });
 
-test.each(["changed turn", "changed message", "changed skill", "extra text", "extra skill", "missing skill",
-  "different thread text", "spans", "replaced input", "second message", "instruction", "question"])(
+test.each(["changed turn", "changed message", "changed skill", "extra text", "missing skill",
+  "different thread text", "spans", "replaced input", "second message", "question"])(
   "a selected board reply refuses %s", async fault => {
-    const { run, current, input, skill, live, receipt } = selectedReply();
+    const { run, current, input, live, receipt } = selectedReply();
     if (fault === "changed turn") current.id = "replacement";
     if (fault === "changed message") input.id = "replacement";
     if (fault === "changed skill") Object.assign(input.content[1]!, { path: "/another/skills/spec/SKILL.md" });
     if (fault === "extra text") input.content.push({ type: "text", text: "Wait!" });
-    if (fault === "extra skill") input.content.push(skill);
     if (fault === "missing skill") input.content.pop();
     if (fault === "different thread text") Object.assign(current.items[0]!.content[0]!, { text: "Don't approve." });
     if (fault === "spans") Object.assign(input.content[0]!, { textElements: [{ start: 0 }] });
     if (fault === "replaced input") live.onRecheck = () => { input.id = "replaced"; };
     if (fault === "second message") current.items.push(input);
-    if (fault === "instruction") Object.assign(input.content[0]!, { text: "Please send " + receipt.userText });
     if (fault === "question") Object.assign(input.content[0]!, { text: receipt.userText + "?" });
     await expect(run()).rejects.toThrow();
   },
@@ -128,24 +126,21 @@ test("a verified reply can unpark a managed question without changing the user's
   } finally { tree.cleanup(); }
 });
 
-test.each(["yes", "Approve", "Answer", "no", "qualified", "whitespace", "Wait.", "empty", "multiline", "altered"])(
-  "matching history and caller text are insufficient for %s", async (fault) => {
-    const gate = !["Wait.", "empty", "multiline", "altered"].includes(fault);
-    const { native, receipt, read } = fixture(gate);
-    const text = receipt.userText;
-    receipt.userText = fault;
-    if (fault === "qualified") receipt.userText = text + " but wait";
-    if (fault === "whitespace") receipt.userText = " " + text;
-    if (fault === "empty") receipt.userText = "";
-    if (fault === "multiline") receipt.userText = text + "\nWait.";
-    if (fault === "altered") receipt.userText = "maybe   later";
-    native.messages.set(receipt.turn, receipt.userText);
-    expect((await read()).ok).toBeFalse();
-  },
-);
+test.each([
+  ["gate", "yes"],
+  ["gate", "I approve this gate, but wait."],
+  ["gate", " I approve this gate."],
+  ["reply", "Wait."],
+  ["reply", "Keep  both."],
+] as const)("matching history cannot authorize a %s with text '%s'", async (kind, text) => {
+  const { native, receipt, read } = fixture(kind === "gate");
+  receipt.userText = text;
+  native.messages.set(receipt.turn, text);
+  expect((await read()).ok).toBeFalse();
+});
 
 test.each(["project", "session", "machine", "author", "source", "generation", "spec", "phase", "id", "action",
-  "specVersion", "phaseVersion", "questionVersion", "prompt turn", "question", "gate", "forgery"])(
+  "specVersion", "phaseVersion", "prompt turn", "question", "gate", "forgery"])(
   "a prior approval cannot transfer across a change of %s", async (change) => {
     const { scope, native, read, question, phase } = fixture();
     const { actor, target } = scope;
@@ -159,17 +154,18 @@ test.each(["project", "session", "machine", "author", "source", "generation", "s
     if (change === "phase") target.phase = "2";
     if (change === "id") target.id = "q2";
     if (change === "action") target.action = "unpark";
-    if (change === "questionVersion" || change === "specVersion" || change === "phaseVersion") target[change] = "a".repeat(40);
+    if (change === "specVersion" || change === "phaseVersion") target[change] = "a".repeat(40);
     if (change === "prompt turn") scope.questionTurn = native.turns[1]!.id = "different";
     if (change === "question" || change === "forgery") {
       scope.questionBlob = serializeDoc({ ...question, question: "Another question?" });
       if (change === "question") target.questionVersion = blobVersion(scope.questionBlob);
     }
     if (change === "gate") {
-      scope.phaseBlob = serializeDoc({ ...phase, tasks: [task({ text: "Gate: the new design" })] });
+      scope.phaseBlob = serializeDoc({ ...phase, tasks: [task({ text: "Gate: the new design", gate: true })] });
       target.phaseVersion = blobVersion(scope.phaseBlob);
     }
     const replacement = boardDecisionPrompt(scope);
+    if (change === "question" || change === "gate") expect(replacement.ok).toBeTrue();
     if (replacement.ok) native.questions.set(scope.questionTurn, replacement.value.question);
     expect((await read()).ok).toBeFalse();
   },

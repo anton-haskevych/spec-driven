@@ -22,7 +22,6 @@ export interface MergeRequest {
   target: readonly string[];
   now: boolean;
   method?: MergeMethod;
-  date?: string;
 }
 
 export interface MergeDeps {
@@ -78,7 +77,7 @@ async function recordMerge(projectDir: string, request: MergeRequest, deps: Merg
   const spec = specOfTarget(request.target, view);
   if (!spec) return `${result}\npr merge: merged; merge line not landed — ${view.headRefName} names no spec`;
 
-  const record: MergeRecord = { pr: view.number, date: request.date ?? localDate(deps.now()), sha, ...(method ? { method } : {}) };
+  const record: MergeRecord = { pr: view.number, date: localDate(deps.now()), sha, ...(method ? { method } : {}) };
   const joined = plans.joined(spec);
   if (joined) return [result, ...(await recordPr(projectDir, joined, mergedSeen(view, record), "pr merge", { runner: deps.runner, env: deps.env ?? {}, now: deps.now }))].join("\n");
   const landing = await landOnMain(gitAt(projectDir, deps.runner), branch, (dir) => mergeLineEdit(dir, branch, spec, record));

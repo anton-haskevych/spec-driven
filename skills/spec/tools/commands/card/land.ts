@@ -35,6 +35,6 @@ export async function landNow(projectDir: string, deps: PhaseDeps, action: strin
   };
   const written = await writeRecord(port, boardStamp(git, deps, projectDir, deps.now())(atTip), { validate: validateRecordDoc, boardSession: deps.boardSession, ...(maxOps ? { maxOps } : {}) });
   if (written.kind === "landed") return lines.join("\n");
-  if (written.kind === "offline") return refusedLine(action, `Can't reach origin (${written.reason}); card ${action} is never queued, so run it again when origin answers.`);
+  if (written.kind === "offline") return `card ${action}: publication unconfirmed (${written.reason}). Check the board before retrying. No card was queued.`;
   return refusedLine(action, written.kind === "unchanged" ? "nothing to write" : writtenReason(written, action));
 }

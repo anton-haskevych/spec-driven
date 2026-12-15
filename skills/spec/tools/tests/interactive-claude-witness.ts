@@ -57,12 +57,8 @@ if [ "$2" = "ppid=" ]; then echo "${pid}"; else echo "${pid} ${start}"; fi
     expect((await receive()).ok).toBeFalse();
     prompt({ turnPosition: { promptIndex: 2, turnIndex: 2 } });
     expect((await receive()).ok).toBeFalse();
-    prompt({ sessionId: crypto.randomUUID() });
-    expect((await receive()).ok).toBeFalse();
-    prompt({ promptSource: "sdk" });
-    expect((await receive()).ok).toBeFalse();
-    prompt({ cwd: home });
-    expect((await receive()).ok).toBeFalse();
+    // The shared transcript reader's session, SDK and cwd refusals are
+    // covered in claude-pickup-authority.test.ts. Exercise the launch here.
     prompt();
     expect((await receive("execute alpha 1 --approve")).ok).toBeFalse();
     expect((await reconcile()).ok).toBeFalse();
