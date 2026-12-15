@@ -214,7 +214,7 @@ export async function runPageSummary(argv: readonly string[], catalog?: CodexIns
   try {
     if (!isDeepStrictEqual(argv, ["page", "summary"])) return missing;
     const reader = await nativeRecordReader("page summary", catalog);
-    if (!reader || !loadSettings(reader.cwd).board.record) return missing;
+    if (!reader || !loadSettings(reader.cwd, local).board.record) return missing;
     const { git, report } = reader;
     const origin = claimOriginKey(git);
     if (!origin.ok || report.origin !== "configured" || !report.tip) return missing;
@@ -224,7 +224,7 @@ export async function runPageSummary(argv: readonly string[], catalog?: CodexIns
     if (!loaded.ok) return missing;
     const summary = pageSummary(loaded.value, report.pending);
     if (!summary || !await reader.current() || !isDeepStrictEqual(origin, claimOriginKey(git))
-      || !loadSettings(reader.cwd).board.record) return missing;
+      || !loadSettings(reader.cwd, local).board.record) return missing;
     return { ok: true, value: summary } as const;
   } catch { return missing; }
 }
