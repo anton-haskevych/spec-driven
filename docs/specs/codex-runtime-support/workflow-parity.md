@@ -18,6 +18,8 @@ The [2.73.0 checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover instal
 
 The [private installed Codex run](research/phase-6/2026-12-13-installed-one-spec.md) passed the named one-spec milestone on the canonical skill. It covered two tested changes, recorded progress, verified handoffs, a client reconnect, two automatic closes and one refill. The public installation was restored. Pending labels below track the remaining [group checks](pr-opening.md#installed-acceptance-by-group), including both hosts, aliases and [public delivery](pr-opening.md#public-delivery).
 
+The [December 14 failure](in-flight/phase-6.md#december-14-desktop-crew-failure) keeps ordinary named startup open. Verify [one request for a file-backed spec](phases/phase-6-compatibility-gates.md#start-an-existing-spec-from-desktop-or-cli) from Desktop and CLI alongside the prepared board case.
+
 ## Confirmation parity
 
 For every [CP1](ledger/decision-confirmation-parity.md) phase compare the same user task at `22e7ec7b` and `6e621674` with the post-3l private path at `e23bce1e`. Keep the later one-spec and lane behavior. Trace both adapters from the actual entry. A prompt found only in a helper is a lead until reproduced. Use the highest permitted caller and identify any gap to the ordinary installed route.

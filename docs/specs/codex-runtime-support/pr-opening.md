@@ -73,6 +73,8 @@ Each row is a release obligation for the combined work. Record results as the re
 | I, J | Spin-off seed, research, promotion, same-session prep and creation, fresh independent council and all five specialists. Exercise all seven roles, project override and missing results. On one installed release complete the isolated idea-to-review-to-execute cycle with tests, progress, handoff and confirmed pickup. Verify shared plan and review publication both ways and interrupted recovery. |
 | U | All inventory rows, drift checks, upgrades, reinstall, hook trust changes, fresh recovery, rollback limits and both hosts’ regression evidence. |
 
+For group U, include the [Desktop and CLI startup case](phases/phase-6-compatibility-gates.md#start-an-existing-spec-from-desktop-or-cli) in the named run. Start with files, prior branches and a real controller. Retain the existing joined-plan regression. Verify that uncertain ownership leaves the original work intact.
+
 ### Installed confirmation checks
 
 Apply the [CP1 comparison](workflow-parity.md#confirmation-parity) to the affected group on the actual frozen installation. Keep the existing scenarios above. Prove effects, refusals and recovery through ordinary entries. A recorded socket, private binding or separate development controller cannot pass these checks.

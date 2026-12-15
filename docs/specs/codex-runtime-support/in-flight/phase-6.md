@@ -5,6 +5,14 @@
 
 [PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) shipped as `b92f5c1f` on December 14. In that package the ordinary entry still refused planning and independent review. 2.91.0 adds Codex planning and trims tests. Standalone review stays in 6b. Keep the existing file-backed plan and earlier evidence. This handoff authorizes no live Claude calls or future releases.
 
+## December 14 Desktop crew failure
+
+The installed 2.91.0 overseer stopped before launching a worker for `fast-tests` with “Cannot verify the initiating Codex session and checkout”. Desktop showed both the requesting chat and a second diagnostic chat active in the main checkout. The configured daemon returned 17 loaded sessions and neither ID. Five shared the same directory. The cause of the different session lists is still open.
+
+The next two conditions were found by inspection. The project enables recording with docs on main. At `c0d69da8`, `fast-tests` was in files only, with phases 1–3 shipped in PR #48, 3b next in B and C following B. The checkout was behind, with local edits, an existing `feat/fast-tests` worktree and a prior `feat/fast-tests-pr-a` branch on origin. Recreate these conditions away from the live project. The separate crew workaround provides no installed acceptance evidence.
+
+Start Phase 6 with the [named crew task](../phases/phase-6-compatibility-gates.md#start-an-existing-spec-from-desktop-or-cli). See the [execution map and test gaps](../research/phase-6/2026-12-14-desktop-crew-recon.md). Keep 6a and 6b open until their own acceptance checks pass.
+
 ## 6a · Local branch verification, December 14
 
 The branch routes ordinary planning through the shared commands. A fresh Codex session used the development skill from a checkout with a local Git origin and no settings. Given an agreed name and a request to keep empty calendar days visible, it wrote the brief and guide, recorded the original words on a Codex card, published only those files to the disposable origin, ended registration and stopped for approval. An unrelated staged file remained staged.
