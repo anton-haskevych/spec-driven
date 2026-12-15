@@ -11,6 +11,7 @@ import { commitOnto } from "../publish/commit-onto";
 import { RECORD_REF, RECORD_TRACKING_REF } from "./layout";
 
 export interface RecordPort extends RefPort {
+  retryPause?(ms: number): Promise<void>;
   includesAttempt?(tip: string, commit: string, trailer: string): Result<boolean>;
   blobIdsByPath(tip: string): Result<Map<string, string>>;
   readBlob(version: string): Result<string>;

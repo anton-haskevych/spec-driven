@@ -21,6 +21,7 @@ export function fakeRecord(): FakeRecord {
   const ref = fakeRef();
   const blobs = () => new Map([...ref.commits.values()].flatMap((commit) => [...commit.files.values()].map((text) => [blobVersion(text), text] as const)));
   return Object.assign(ref, {
+    retryPause: async () => {},
     fetchedAt: undefined as Date | undefined,
     blobIdsByPath: (tip: string) => ({ ok: true as const, value: new Map([...ref.filesAt(tip)].map(([path, text]) => [path, blobVersion(text)])) }),
     readBlob(version: string): Result<string> {

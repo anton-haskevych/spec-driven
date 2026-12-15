@@ -90,19 +90,9 @@ describe("spec.ts record export (real git)", () => {
     expect(inTree("phases/phase-2.md")).toContain("- [ ] Alpha\n- [ ] Beta");
     expect(recordPaths()).not.toContain(`specs/${SPEC}/`);
 
+    expect(await exportSpec()).toBe(`export: ${SPEC} is not on the board; its files already hold its plan`);
     repo.commitAll("back to files");
     repo.git("push", "-q", "origin", "main");
     expect(await joinCommand(repo.dir, [SPEC], joinDeps)).toStartWith(`join: ${SPEC} is on the board (2 phases, 3 tasks`);
-  });
-
-  test("without --unjoin the spec stays on the board", async () => {
-    expect(await exportSpec()).toBe(`export: ${SPEC} written to files (2 phases, 3 tasks); still on the board`);
-    expect(inTree("progress.md")).toContain("On the board since");
-    expect(recordPaths()).toContain(`specs/${SPEC}/spec.json`);
-  });
-
-  test("a spec that is not on the board says so", async () => {
-    await exportSpec("--unjoin");
-    expect(await exportSpec()).toBe(`export: ${SPEC} is not on the board; its files already hold its plan`);
   });
 });

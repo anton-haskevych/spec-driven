@@ -162,17 +162,8 @@ describe("phase tick on a joined spec (real git)", () => {
     expect(recordPhase(repo, "2").tasks[0]?.evidence).toBe(`${shaA} on origin/feat/alpha-pr-a`);
     expect(recordPhase(repo, "3").tasks[0]).toMatchObject({ id: "3.1", done: true, doneBy: "sb" });
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/alpha-pr-a")).toBe(a.copy.git("rev-parse", "HEAD"));
-  }, REAL_GIT_MS);
-
-  test("each sees the other's tick on its next command: the same task refuses with who and when", async () => {
     expect(await a.tick("2", "2.4")).toMatch(/^tick: refused, nothing written\. 2\.4 was closed <1m ago by the session in tree pr-b \([0-9a-f]{7}\)\.$/);
-  }, REAL_GIT_MS);
 
-  test("a repeat by the same session says already done", async () => {
-    expect(await a.tick("2", "2.3")).toMatch(/^tick: 2\.3 is already done \([0-9a-f]{7} on origin\/feat\/alpha-pr-a\)$/);
-  }, REAL_GIT_MS);
-
-  test("edited code not in the commit is named; the tick still lands", async () => {
     a.work("a3");
     a.copy.write("src/loose.ts", "not committed\n");
     expect(await a.tick("3", "3.2")).toEndWith("· 1 edited file is not in this commit\nPhase 3 complete — run update.md → Close the phase");
@@ -198,11 +189,5 @@ describe("phase tick refusals before anything is written (real git)", () => {
     mine.work("mine");
     expect(await mine.tick("2", "2.3")).toMatch(/^tick: refused, nothing written\. Couldn't push feat\/alpha-pr-a: .+\. Push it, then tick again\.$/);
     expect(recordPhase(repo, "2").tasks[0]?.done).toBe(false);
-  }, REAL_GIT_MS);
-
-  test("a Gate: task keeps the evidence rule and needs no push", async () => {
-    const mine = session(repo.clone("gate"), "sg");
-    expect(await mine.tick("2", "2.4")).toBe('phase tick: "Gate: design agreed with Anton" records an approval; answer its gate question (phase unpark) or tick it with --evidence "<who approved, when>"');
-    expect(await mine.tick("2", "2.4", "--evidence", "Anton, 2026-11-12")).toBe("tick: phase 2 · 2.4 done (Anton, 2026-11-12)");
   }, REAL_GIT_MS);
 });

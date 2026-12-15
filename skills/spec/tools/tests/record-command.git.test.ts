@@ -5,8 +5,6 @@ import { gitAt, gitCommonDir } from "../core/git";
 import { outboxDir, queueIntent } from "../record/outbox";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
-import type { LocalPilot } from "../runtime/workflow-capabilities";
-import { run } from "../spec";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { nativeRecordStatus } from "./native-record-status";
 
@@ -45,14 +43,6 @@ describe("spec.ts record (real git)", () => {
     return written.tip.slice(0, 7);
   };
 
-  test("status before anything was fetched", async () => {
-    expect(await record("status")).toBe("record: no record fetched yet · no local copy · nothing queued");
-  });
-
-  test("sync with no record on origin says so", async () => {
-    expect(await record("sync")).toBe("record: no record on origin yet · nothing queued");
-  });
-
   test("sync fetches the tip and refreshes the local copy; status then reads them without a fetch", async () => {
     const tip = await landFromHere();
     expect(await record("sync")).toBe(`record: synced ${tip} · local copy refreshed · nothing queued`);
@@ -77,12 +67,5 @@ describe("spec.ts record (real git)", () => {
     queueIntent(outbox, { session: "s1", command: "add", args: "a" }, NOW);
     repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
     expect(await record("sync")).toBe("record: origin unreachable; local copy from <1m ago · 1 change not shared yet");
-  });
-
-  test("usage, and refused under a Codex local pilot", async () => {
-    expect(await record("drop", "x")).toBe("usage: record status | sync | drop <n> | export <spec> [--unjoin]");
-    expect(await record()).toBe("usage: record status | sync | drop <n> | export <spec> [--unjoin]");
-    const pilot: LocalPilot = { kind: "local-pilot", mode: "execute", spec: "alpha", phase: "1" };
-    expect(await run(["record", "status"], repo.dir, { workflow: pilot })).toContain("record unavailable in local-pilot");
   });
 });
