@@ -20,7 +20,7 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
-**Start at [progress](progress.md#assignment-priority).** From an ordinary checkout a developer should be able to prepare a brief, revise it and create one plan on the project's board. [PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) shipped crew execution and handoff in 2.90.0. It left the ordinary planning and independent review entries closed. The earlier private runs in [research](research/phase-6/2026-12-13-installed-one-spec.md) covered a different package.
+**Start at [progress](progress.md#assignment-priority).** Version 2.90.0 introduced crew execution and handoff. Version 2.91.0 added planning in the project checkout. [2.92.0](research/phase-6/2026-12-14-release-2.92.0.md) recognized the calling Desktop chat for a crew lookup and isolated execution. Check the active installation before relying on that behavior. The full named crew run remains open.
 
 Use [one owner](design.md#one-session-worker-contract) for the whole active workflow. Remove obsolete paths and low-value tests in the change that replaces them. The [handoff](in-flight/phase-6.md) distinguishes installed behavior, local changes and pending proof. Preserve historical phase IDs, existing file specs and boards. This port's existing plan is file-backed.
 

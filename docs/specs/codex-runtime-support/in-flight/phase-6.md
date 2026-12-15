@@ -3,11 +3,13 @@
 **Last updated** 2026-12-14
 **Current work** [6a](../phases/phase-6a-plan-in-the-project.md), then [6b](../phases/phase-6b-review-and-continue.md), then [6](../phases/phase-6-compatibility-gates.md). See [assignment priority](../progress.md#assignment-priority).
 
-[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) shipped as `b92f5c1f` on December 14. In that package the ordinary entry still refused planning and independent review. 2.91.0 adds Codex planning and trims tests. Standalone review stays in 6b. Keep the existing file-backed plan and earlier evidence. This handoff authorizes no live Claude calls or future releases.
+**Published 2.92.0** at [7e0ef4a5](https://github.com/anton-haskevych/spec-driven/commit/7e0ef4a5b651c19f0c358f7cf4d59b9f4e580f56). The marketplace checkout recognized the Desktop controller and returned the isolated Phase 6 pack. Codex still selected 2.91.0 at the [release check](../research/phase-6/2026-12-14-release-2.92.0.md). The local updater requires a merged PR. This direct commit has none.
+
+**Next for Phase 6.** Recreate the file plan and prior branches below in disposable Git. Verify enrollment and branch recovery before dispatch, then follow one real worker through handoff and refill. Check the active package first. Preserve the existing file-backed port plan and the independent `fast-tests` work. This note grants no live Claude or release authority.
 
 ## December 14 Desktop crew failure
 
-The installed 2.91.0 overseer stopped before launching a worker for `fast-tests` with “Cannot verify the initiating Codex session and checkout”. Desktop showed both the requesting chat and a second diagnostic chat active in the main checkout. The configured daemon returned 17 loaded sessions and neither ID. Five shared the same directory. The cause of the different session lists is still open.
+The installed 2.91.0 overseer stopped before launching a worker for `fast-tests` with “Cannot verify the initiating Codex session and checkout”. Desktop showed two active chats in the main checkout. Its app server held the calling chat open while the shared daemon reported it as unloaded. The daemon listed 17 other sessions, five in the same directory.
 
 The next two conditions were found by inspection. The project enables recording with docs on main. At `c0d69da8`, `fast-tests` was in files only, with phases 1–3 shipped in PR #48, 3b next in B and C following B. The checkout was behind, with local edits, an existing `feat/fast-tests` worktree and a prior `feat/fast-tests-pr-a` branch on origin. Recreate these conditions away from the live project. The separate crew workaround provides no installed acceptance evidence.
 
@@ -19,7 +21,7 @@ The development candidate `sha256:e8edf79a92f0ad836b0566d45b61178742366f4fd95340
 
 The ordinary `fast-tests` alias returned `Overseer: this session` in the main checkout after accounting for an empty, stood-down legacy board run. A direct probe in the separate clone refused the directory mismatch. The `spec-execute` alias with the explicit original project and related exclusive clone returned the complete Phase 6 pack. The pilot acquired no claim. Use explicit edit checks when the chat and the checkout differ.
 
-The installed release is unchanged. No live board join, placement, worker launch, handoff or refill was attempted. Next, exercise plan enrollment and branch recovery in disposable Git. Keep the named acceptance task open through installed Desktop and CLI delivery.
+The [published package](../research/phase-6/2026-12-14-release-2.92.0.md) repeated both checks after the version bump. No live board join, placement, worker launch, handoff or refill was attempted.
 
 ## 6a · Local branch verification, December 14
 
@@ -29,7 +31,7 @@ Separate scripted runs exercised the ordinary commands on two independent origin
 
 **2.91.0 candidate, [PR #83](https://github.com/anton-haskevych/spec-driven/pull/83).** Installed through the native installer from the frozen package in a disposable home. A live Codex author reached the brief stop, saved a correction, ran both research lenses, accepted the fixture design decision and created the board plan in the same session. The first fresh published read refused the implicit board. The status reader now uses the same origin settings as creation. The regression failed before that correction and passed afterwards. A fresh session with the corrected installation reported the published revision and phase. Independent Git readback confirmed the revised brief, two research snapshots, one plan and one card. A second project with explicit settings used the same spec name and a different origin. Its scripted creation and duplicate refusal preserved the first project and all unrelated staged work.
 
-**Remaining verification.** Check the public marketplace build after main CI. Retain the outstanding live Claude comparison and mixed-host checks. The local tests used temporary Git origins and the normal Codex daemon. No live Claude, production boards, GitHub project writes from the fixture, or independent review were exercised.
+**Remaining verification.** [2.91.0 main CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49454419006) passed. Verify the ordinary planning workflow on the selected public package and compare the user steps across hosts. The local tests used temporary Git origins and the normal Codex daemon. No live Claude, production boards, GitHub project writes from the fixture, or independent review were exercised.
 
 **Test cleanup.** Reuse the existing production handlers. The tests now exercise board defaults, independent registrations, refusal without writes and recovery after a lost response. The maintenance pass removed unused test-only writers, repeated private scenarios and assertions tied to historical paperwork. The full Git suite remains part of release verification. Keep future cleanup with the workflow being changed.
 

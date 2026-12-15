@@ -10,7 +10,9 @@ Start recon here and follow the actual request to its result. File lists through
 |---|---|---|
 | 6a | `codex.ts`, `dispatch.ts`, `playbook/settings.ts`, `commands/plan.ts`, `plan/board-base.ts`, `runtime/codex/plan-apply.ts` | Ordinary idea and prep through a single board plan, recoverable after interruption |
 | 6b | `runtime/codex/personas.ts`, `commands/context.ts`, `sessions/board-writer.ts`, `claims/`, `publish/` | Independent review, active owner and a handoff both hosts can read |
-| 6 | `runtime/codex/ordinary-crew.ts`, `crew/`, `pr/`, `tests/crew-ordinary-git.ts` | Verified continuation from a real plan to the permitted PR outcome |
+| 6 · Desktop | `runtime/codex/{desktop-caller,probe,verify-session,entry}.ts`, `tests/desktop-caller.test.ts` | Match the calling app and original project. Validate the explicit clone separately for isolated execute. |
+| 6 · Crew | `runtime/codex/{ordinary-crew,native-crew}.ts`, `crew/{overseer,machine-participants}.ts`, `tests/{crew-overseer,crew-native-host}.test.ts` | Verify the controller before dispatch, preserve absent owners and account for empty legacy runs. |
+| 6 · Delivery | `commands/{join,crew/spec-branch,crew/tick}.ts`, `crew/spec-branch-start.ts`, `pr/`, `tests/crew-ordinary-git.ts` | [Remaining work](research/phase-6/2026-12-14-desktop-crew-recon.md) covers enrollment, placement, recovery and the permitted PR outcome. |
 | 2e, 2g–2i, 2p | `commands/managed-board.ts`, `plan/`, `record/`, board actions and questions | Verified registration, progress, plan version and pending changes |
 | 2p | `runtime/codex/{page-request,record-status,coordination-request,pr-sync-request,paired-pr-sync}.ts`, `plan/{export-source,pr-sync-send}.ts` | Read recorded PRs, local export paths and pending work. Under 2w only the explicit linked status request enters managed publication. |
 | 2f, 2j–2o | `runtime/codex/{managed-entry,native-joined-handoff,writer-pair,writer-host}.ts`, `publish/`, `close/` | Verified selection, publication, close and released claim |
@@ -155,6 +157,8 @@ Phase 2d uses `T/sessions/{live,proc-starts}.ts` and `T/trees/{prune,prune-guard
 
 | File | Role | Phase |
 |---|---|---|
+| `T/runtime/codex/desktop-caller.ts` | Verify the macOS Desktop command's app server and open thread file against the exact project and native thread. | phase 6 |
+| `T/runtime/codex/verify-session.ts` | Validate discovery coverage and the relationship between the original project and an explicit isolated execution clone. | phase 6 |
 | `T/crew/{machine-index,machine-participants,machine-accounting}.ts` | Enroll common directories, verify participant files and match jobs to reservations | phase 3ga |
 | `T/crew/{background-admission,background-capacity}.ts`, `T/runtime/codex/crew-confirmation.ts` | Reserve before legacy placement and keep changing foreign work outside the original approval | phase 3ga |
 | `T/runtime/codex/{joined-crew,joined-controller,joined-selection,crew-controller-record}.ts` | Bind the private command and alias to a registered controller, eligible lane, owned worker and status | phase 3g |
@@ -199,6 +203,7 @@ Phase 2d uses `T/sessions/{live,proc-starts}.ts` and `T/trees/{prune,prune-guard
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `T/runtime/codex/{ordinary-crew,native-crew,probe,entry}.ts`, `T/crew/{overseer,machine-participants}.ts` | Distinguish an active Desktop controller from an absent daemon row and an empty historical run from a live assignment. | [Independent execution](ledger/gotcha-independent-execution.md) |
 | `T/crew/{managed-run-capacity,reservations}.ts`, `T/runtime/codex/{crew-registry,crew-status,crew-worker-host}.ts` | Shared admission, installed authority and read-only status | [Machine membership](ledger/gotcha-machine-membership.md) |
 | `T/codex.ts`, `T/runtime/codex/{entry,paired-session,crew-worker,crew-worker-read}.ts`, `T/crew/{run-state,managed-world-offers}.ts` | Real command, writer, approval and recovery with held shipping | [Controller registration](ledger/gotcha-joined-controller.md) |
 | `T/sessions/live.ts` | Re-exports shared status/name types; reader behavior stays unchanged | `ledger/decision-runtime-boundaries.md` |

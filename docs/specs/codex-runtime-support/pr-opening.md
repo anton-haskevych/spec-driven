@@ -2,7 +2,7 @@
 
 ## Spec state
 
-[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) merged as `b92f5c1f`. The following increments build on that release. The older groups identify retained coverage. Keep their evidence and reuse it where the boundary is unchanged.
+[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) delivered 2.90.0. [PR #83](https://github.com/anton-haskevych/spec-driven/pull/83) delivered 2.91.0 and passed [main CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49454419006). [2.92.0](research/phase-6/2026-12-14-release-2.92.0.md) shipped directly on main. The table tracks remaining acceptance in dependency order.
 
 | Delivery | Group → phase |
 |---|---|
@@ -89,6 +89,13 @@ Apply the [CP1 comparison](workflow-parity.md#confirmation-parity) to the affect
 ## Pre-PR checks
 
 Apply common checks and only the scenarios for the group being shipped. Record results against the candidate for that PR. Earlier checks cannot certify a different build. Batch compatible changes. Run focused checks per change, then exercise the combined interfaces. Keep the repository's per-commit gates and one full local suite per frozen candidate. A prohibited check stays pending and blocks the corresponding gate. Keep independent development moving during CI.
+
+### 2.92.0 · [Desktop discovery](research/phase-6/2026-12-14-release-2.92.0.md)
+
+- [x] Verify the three published declarations, matching candidate and marketplace assets, type check and fast tests.
+- [x] Open the Phase 6 pack in the related exclusive clone and verify the named overseer lookup from Desktop.
+- [ ] Confirm full-suite results and [release CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49483217577). The full local run stopped early.
+- [ ] Verify the active Codex install, trusted hooks and ordinary Desktop and CLI runs. The local updater requires a merged PR and this release has none.
 
 ### Groups F and H · [2.71.0 release checks](research/phase-4/2026-12-11-release-2.71.0.md)
 

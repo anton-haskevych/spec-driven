@@ -9,13 +9,13 @@
 
 ## Assignment priority
 
-The 2.91.0 planning changes build on 2.90.0 (`b92f5c1f`). The checked rows below preserve earlier implementation work. Several ran only against private fixtures. Measure remaining work by these three user outcomes.
+The [2.92.0 release record](research/phase-6/2026-12-14-release-2.92.0.md) distinguishes publication from installed behavior. Earlier checked rows include private fixture results. Measure remaining work by these three user outcomes.
 
 | Order | User outcome | Release baseline |
 |---|---|---|
 | 1 · [6a](phases/phase-6a-plan-in-the-project.md) | Turn an idea into a plan on this project's board, from the usual checkout | 2.91.0 implements ordinary planning. [Installed workflow verification](in-flight/phase-6.md) remains open. |
 | 2 · [6b](phases/phase-6b-review-and-continue.md) | Review independently, implement and pick up in either host | Standalone review refused, direct work restricted to the pilot |
-| 3 · [6](phases/phase-6-compatibility-gates.md) | [Start an existing spec from Desktop or CLI](phases/phase-6-compatibility-gates.md#start-an-existing-spec-from-desktop-or-cli), recover and deliver under project policy | 2.91.0 failed to identify the Desktop controller for `fast-tests` before launch. Installed and mixed-host verification remains open. |
+| 3 · [6](phases/phase-6-compatibility-gates.md) | [Start an existing spec from Desktop or CLI](phases/phase-6-compatibility-gates.md#start-an-existing-spec-from-desktop-or-cli), recover and deliver under project policy | 2.92.0 recognized the Desktop controller for `fast-tests`. File enrollment, branch recovery and the installed crew run remain open. |
 
 One implementation owner at a time. Keep related changes together, including removal of duplicate code and tests. A worker can continue across outcomes when the previous result is verified and context allows. On rotation, read the [handoff](in-flight/phase-6.md), current diff and next open phase. Never restart an earlier private trial from its old rank.
 

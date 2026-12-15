@@ -13,6 +13,8 @@ Exercise the same dispatcher, writers and host adapters used in 6a and 6b. Reuse
 
 ## Start an existing spec from Desktop or CLI
 
+**Partial result, December 14.** [2.92.0](../research/phase-6/2026-12-14-release-2.92.0.md) recognized the calling Desktop chat at the overseer lookup. Continue with file enrollment and branch recovery. The acceptance run below still needs installed evidence through refill on both clients.
+
 Use the installed plugin from an ordinary main checkout. Give it just `/spec oversee-crew fast-tests`. Reproduce the [December 14 starting state](../in-flight/phase-6.md#december-14-desktop-crew-failure) in a disposable project for writes. Keep the real crew and its claims intact.
 
 1. Identify the active controller, its host and checkout automatically in both Codex Desktop and CLI. Cover the case where the default daemon omits a live Desktop chat. A matching directory alone cannot establish ownership. If identity is uncertain, name the missing evidence and stop before changing the plan, claims or workers.

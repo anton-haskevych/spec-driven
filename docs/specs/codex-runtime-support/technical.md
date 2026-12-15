@@ -23,6 +23,10 @@ Use `runtime/codex/entry.ts`, `resolveIdentity`, `createStoredRuntimeContextComm
 
 ### Current-host compatibility
 
+**Desktop discovery in 2.92.0.** For an ordinary crew controller or direct isolated execute, a complete daemon scan may omit the caller. On macOS, verify the calling Desktop process holds the matching thread file open for writing and check the native root, identity and project against the thread metadata. Keep worker discovery and control on their assigned source. An absent Codex overseer still holds its run.
+
+For isolated execute, the calling chat can be in the exclusive clone or its explicitly named original project. In the latter case, verify the original checkout's HEAD is an ancestor of the clone tip, retain the distinct Git directory and occupancy checks, and use explicit edit checks in the clone. See [release evidence and limits](research/phase-6/2026-12-14-release-2.92.0.md).
+
 Discover the actual loaded root and revision, configured daemon and native identity without a user-maintained path. Check response shape, bounded pagination, source identity, current ID/cwd and parentage. Treat versions as recorded evidence. A version change triggers revalidation of affected capabilities. Refuse unknown semantics, malformed responses and incomplete evidence for any action that requires them. Discovery alone cannot activate hooks, shared writes or worker control.
 
 The pilot reports CLI and app-server versions, Unix socket, page count and loaded count on its Discovery line. Require the normal home during initialization. An explicit null cursor ends enumeration. Duplicate IDs, repeated cursors and late results fail coverage. Verify the native spawn parent against parentThreadId before following qualified edges, even when a child also has forkedFromId.

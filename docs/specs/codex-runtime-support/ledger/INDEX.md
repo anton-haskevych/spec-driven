@@ -25,7 +25,7 @@
 - `gotcha-joined-controller.md` — [phase 3g, phase 3h, phase 3i, phase 3j, phase 6] — recheck competing registrations on retry and preserve the original generation during recovery
 
 - `gotcha-run-notice.md` — [phase 3gb] — preserve the pinned run while recording intervention receipts
-- `gotcha-independent-execution.md` — [phase 3ga, phase 3g, phase 3h, phase 6] — standalone execution roots can be absent from the daemon census
+- `gotcha-independent-execution.md` — [phase 3ga, phase 3g, phase 3h, phase 6] — the daemon can miss live Desktop controllers and standalone execution roots
 - `gotcha-machine-membership.md` — [phase 3ga, phase 3g, phase 3h, phase 3i, phase 6] — refresh the machine census independently of original worker identity
 
 - `gotcha-planning-offer.md` — [phase 4l, phase 6] — use the bound offer and verified delivery to distinguish local and managed review
@@ -59,7 +59,7 @@
 
 - `gotcha-session-host-collisions.md` — [phase 2c, phase 2d, phase 2e, phase 2f, phase 3b] — scope session equality to its machine and match the remote holder
 
-- `gotcha-codex-plugin-hook-review.md` — [phase 4c, phase 4d, phase 6] — bundle changes can trigger review even with unchanged commands
+- `gotcha-codex-plugin-hook-review.md` — [phase 4c, phase 4d, phase 6] — verify the selected installation and hook trust separately from marketplace publication
 
 - `gotcha-native-phase-orientation.md` — [phase 4, phase 4d, phase 2f] — a pack cannot grant another operation or select another phase
 
