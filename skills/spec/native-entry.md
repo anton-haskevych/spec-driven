@@ -69,6 +69,8 @@ Use the current checkout and the loaded `spec`, `spec-idea`, `spec-prep` or `spe
 
 ## Ordinary crew
 
+For a controller in macOS Desktop, the configured daemon can report the calling chat as unloaded. The entry checks the calling app server, its open thread file and the exact local thread and checkout. This evidence applies only to the caller. Workers still require their daemon assignment. Leave an unobserved overseer's run intact.
+
 Use this section for `oversee-crew [<spec>]`, the short form `oversee <spec>`, the overseer alias and a native first turn headed “Assigned crew member.” It uses the shared [overseer](oversee-crew.md), [execution](execute.md), [handoff](handoff.md) and [babysitting](babysit.md) procedures. Keep the current installation and the project's normal Git remote. The one-spec flow requires a joined spec. Never create a trial project or prebuild its branches.
 
 1. Work from the main checkout as controller or the assigned checkout as a worker. Run `bun <root>/skills/spec/tools/codex.ts --assets` and check the root and revision. Keep the loaded skill path. Preserve the original request, including the spec name and any hold. The alias supplies its own mode, so pass only its arguments or an empty string. Workers use the exact Request line from the first turn and must match its expected revision.
@@ -87,6 +89,8 @@ Use `crew roster` for native jobs. The adapter supplies the roster and performs 
 **Assigned member.** Follow the supplied brief and the corresponding shared mode. Execute workers read the actual project and applicable guidance, use native read-only delegates for reviews, run project gates, and perform ordinary Git commits in their lane. Use the bound commands for claims, progress, lane merge-back and release. The launch has already placed the worker. Confirm that placement, refresh the same context after each merge, and follow handoff through the final Crew line without changing the execute request. The native prune call waits for the shared cleanup in the verified worker so its session inventory stays available. Resume a yielded command until it finishes. A babysitter uses the assigned PR group and shipping mode. Never start a second crew or switch assignments. Wait for all helpers and terminals to finish before returning the final report. Run explicit lesson recall and doctor checks where automatic feedback is unavailable.
 
 ## Isolated local pilot
+
+For direct execute from macOS Desktop, run the entry at the exclusive clone root. The calling chat may be in that clone or in the exact original project supplied with `--legacy-project` when its current commit is an ancestor of the clone tip. The second case requires explicit edit checks in the clone. All isolation, occupancy and claim restrictions remain in effect.
 
 This pilot requires an explicit existing spec, exact phase and exclusive checkout root. Unsupported modes stop with the capability refusal.
 

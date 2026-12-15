@@ -1,3 +1,5 @@
+import { verifyCodexSession } from "./verify-session";
+export { verifyCodexSession } from "./verify-session";
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { createStoredRuntimeContextCommand } from "../../commands/stored-runtime-context";
@@ -15,7 +17,7 @@ import { lessonFileName, PROJECT_LEDGER_DIR } from "../../lessons/project-ledger
 import { specDocPath } from "../../plan/kinds";
 import { readLocalPlans } from "../../plan/read-plans";
 import { run } from "../../dispatch";
-import { sameSession, sameSource } from "../identity";
+import { sameSession } from "../identity";
 import { withPickup } from "./pickup";
 import type { connectPickup } from "./pickup-native";
 import type { ReviewLaunch } from "./review-launch";
@@ -92,7 +94,8 @@ export async function runCodexEntry(request: CodexEntryRequest, deps: CodexEntry
   }
   const workspace = pilotCheckout(request, target.value, deps);
   if (!workspace.ok) return workspace;
-  const verified = await verifyCodexSession(workspace.value, own.value, deps);
+  const project = mode === "execute" && !request.continueAt ? request.legacyProjectDir : undefined;
+  const verified = await verifyCodexSession(workspace.value, own.value, deps, project);
   if (!verified.ok) return verified;
   const native = verified.value;
   const current = pilotCheckout(request, target.value, deps);
@@ -100,11 +103,11 @@ export async function runCodexEntry(request: CodexEntryRequest, deps: CodexEntry
   if (current.value !== workspace.value) return { ok: false, reason: "pilot checkout changed during discovery" };
   const bound = { request: { ...request, cwd: current.value }, argv, target: target.value, own: own.value, native };
   return withPickup(bound, deps, () => dispatchPilot(bound, deps), async () => {
-    const latest = await verifyCodexSession(bound.request.cwd, bound.own, deps);
+    const latest = await verifyCodexSession(bound.request.cwd, bound.own, deps, project);
     if (!latest.ok) return latest;
     const checkout = pilotCheckout(bound.request, bound.target, deps);
     if (!checkout.ok) return checkout;
-    if (checkout.value !== bound.request.cwd || latest.value.endpoint !== native.endpoint) {
+    if (checkout.value !== bound.request.cwd || latest.value.endpoint !== native.endpoint || latest.value.desktopProject !== native.desktopProject) {
       return { ok: false, reason: "checkout or endpoint changed during pickup" };
     }
     bound.native = latest.value;
@@ -119,20 +122,6 @@ export function codexIdentity(revision: string, deps: CodexEntryDeps): Result<Se
   if (own.value.source.runtime !== "codex") return { ok: false, reason: "native entry requires initiating Codex identity" };
   if (deps.env.CODEX_HOME) return { ok: false, reason: "alternate-home native entry is unsupported" };
   return own;
-}
-
-export async function verifyCodexSession(cwd: string, own: SessionRef, deps: CodexEntryDeps): Promise<Result<ProbeReport>> {
-  const native = await deps.observe({ source: SOURCE, mode: "local-daemon", threadId: own.id, cwd });
-  if (native.discovery.state !== "observed") return { ok: false, reason: native.discovery.reason };
-  if (native.discovery.capability !== "session-discovery" || !sameSource(native.discovery.source, SOURCE)) {
-    return { ok: false, reason: "configured native discovery source required" };
-  }
-  const observed = native.snapshot.sessions.find((session) => sameSession(session.ref, own));
-  const coverage = native.snapshot.coverage[0];
-  if (observed?.cwd !== cwd || native.snapshot.coverage.length !== 1 || coverage?.state !== "complete" || !sameSource(coverage.source, SOURCE)) {
-    return { ok: false, reason: "initiating native ID/cwd and complete source coverage required" };
-  }
-  return { ok: true, value: native };
 }
 
 function pilotTarget(request: ContextRequest, confirmed?: boolean): Result<LocalPilot> {
@@ -239,7 +228,7 @@ function pilotOutput(bound: BoundPilot, deps: CodexEntryDeps, output: string): R
     ? personaBindings(request.cwd, deps.assets.root, target.mode === "review") : undefined;
   if (delegates && !delegates.ok) return delegates;
   const session = bound.native.snapshot.sessions.find((item) => sameSession(own, item.ref));
-  const hooks = session && bound.argv[0] === "context" ? bindCodexHooks(session, target, deps) : undefined;
+  const hooks = session?.cwd === request.cwd && bound.argv[0] === "context" ? bindCodexHooks(session, target, deps) : undefined;
   return { ok: true, value: [
     "Workflow: local-pilot", `Candidate: ${deps.assets.root} · version ${deps.assets.version} · ${deps.assets.revision}`,
     `Discovery: ${bound.native.discovery.reason}`,

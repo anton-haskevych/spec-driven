@@ -28,7 +28,8 @@ function launched(path: string, repository: string) {
   const text = readFileSync(path, "utf8");
   const { spec, launched, runner, state } = parseRunFile(text);
   const run = spec ? "run-" + spec + ".md" : "run.md";
-  if (!path.endsWith("/" + run) || !runner || !state || text.split("\n").filter(line => line.trim() === "## Launched").length !== 1
+  const inactive = !spec && state === "stood-down" && launched.length === 0;
+  if (!path.endsWith("/" + run) || (!runner && !inactive) || !state || text.split("\n").filter(line => line.trim() === "## Launched").length !== 1
     || launched.length !== sectionLines(text, "Launched").length) throw Error("unverified run");
   return launched.map(entry => {
     const target = parseLaunchTitle(entry.title);

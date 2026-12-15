@@ -13,6 +13,14 @@ The next two conditions were found by inspection. The project enables recording 
 
 Start Phase 6 with the [named crew task](../phases/phase-6-compatibility-gates.md#start-an-existing-spec-from-desktop-or-cli). See the [execution map and test gaps](../research/phase-6/2026-12-14-desktop-crew-recon.md). Keep 6a and 6b open until their own acceptance checks pass.
 
+### Local Desktop unblock
+
+The development candidate `sha256:e8edf79a92f0ad836b0566d45b61178742366f4fd9534019102d4318a838747b` verified the initiating macOS Desktop chat while the 0.177.4 daemon listed 17 other threads. The calling app server held this thread's file open for writing. The entry checked the root metadata and project without reading messages. This check covers the caller only. Preserve an absent Codex overseer until ownership can be established.
+
+The ordinary `fast-tests` alias returned `Overseer: this session` in the main checkout after accounting for an empty, stood-down legacy board run. A direct probe in the separate clone refused the directory mismatch. The `spec-execute` alias with the explicit original project and related exclusive clone returned the complete Phase 6 pack. The pilot acquired no claim. Use explicit edit checks when the chat and the checkout differ.
+
+The installed release is unchanged. No live board join, placement, worker launch, handoff or refill was attempted. Next, exercise plan enrollment and branch recovery in disposable Git. Keep the named acceptance task open through installed Desktop and CLI delivery.
+
 ## 6a · Local branch verification, December 14
 
 The branch routes ordinary planning through the shared commands. A fresh Codex session used the development skill from a checkout with a local Git origin and no settings. Given an agreed name and a request to keep empty calendar days visible, it wrote the brief and guide, recorded the original words on a Codex card, published only those files to the disposable origin, ended registration and stopped for approval. An unrelated staged file remained staged.

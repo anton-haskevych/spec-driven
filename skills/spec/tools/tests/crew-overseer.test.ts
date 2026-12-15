@@ -1,3 +1,7 @@
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { participant } from "../crew/machine-participants";
+import { createTree } from "./tree";
 import { describe, expect, test } from "bun:test";
 import { overseerLine, whoseRun } from "../crew/overseer";
 import { liveSession } from "./factories";
@@ -6,6 +10,9 @@ const OWN = "48777164-0d07-4950-a27e-f5187ba29739";
 const TAB = "4efef1e3-0f75-4623-beeb-95b1e6509824";
 
 describe("whoseRun", () => {
+  test("a missing Codex controller may still be active in Desktop", () => {
+    expect(whoseRun("codex-" + TAB, [], "codex-" + OWN)).toEqual({ kind: "other", id: "codex-" + TAB });
+  });
   test("no run yet, or the recorded id is this session: it is this session's", () => {
     expect(whoseRun(undefined, [], OWN)).toEqual({ kind: "own" });
     expect(whoseRun(OWN, [liveSession({ sessionId: OWN })], OWN)).toEqual({ kind: "own" });
@@ -41,4 +48,19 @@ describe("overseerLine", () => {
     expect(overseerLine({ kind: "take-over", from: TAB, why: "closed" })).toBe(`Overseer: taking over from ${TAB} (closed)`);
     expect(overseerLine({ kind: "other", id: TAB, name: "x" })).toBe(`Overseer: another live overseer ${TAB} · x`);
   });
+});
+
+test("an empty legacy stood-down run needs no runner, but cannot hide a launch", () => {
+  const tree = createTree();
+  try {
+    const path = "old/.git/spec-board/crew/run.md";
+    const old = "---\nstate: stood-down\n---\n\n## Launched\n";
+    tree.write(path, old);
+    const read = () => participant(join(realpathSync(tree.root), "old/.git"));
+    expect(read()?.launches).toEqual([]);
+    tree.write(path, old + "- j1 · alpha execute 1 · t0\n");
+    expect(read).toThrow();
+    tree.write(path, old.replace("stood-down", "running"));
+    expect(read).toThrow();
+  } finally { tree.cleanup(); }
 });

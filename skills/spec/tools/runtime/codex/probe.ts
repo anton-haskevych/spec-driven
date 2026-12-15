@@ -1,3 +1,4 @@
+import { callingDesktop } from "./desktop-caller";
 import { isAbsolute, normalize } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { AsyncRunner } from "../../core/run";
@@ -13,6 +14,7 @@ export interface ProbeRequest {
   source: SourceRef & { runtime: "codex" };
   mode: "local-daemon" | "no-daemon" | "remote" | "cloud" | "alternate-home";
   threadId?: string;
+  desktopProject?: string;
   cwd: string;
 }
 
@@ -24,6 +26,7 @@ interface ProbeDeps {
 
 export interface ProbeReport {
   discovery: CapabilityOutcome;
+  desktopProject?: string;
   managed: CapabilityOutcome[];
   endpoint?: string;
   snapshot: SessionSnapshot;
@@ -61,12 +64,21 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
     const scan = await scanLoaded(connected.value, request.source, deps.observedAt);
     if (scan.reason) return { ...unavailable(request, "unavailable", scan.reason), snapshot: scan.snapshot, pages: scan.pages };
     const own = scan.snapshot.sessions.find((s) => s.ref.id === request.threadId);
-    if (!own || own.cwd !== request.cwd) {
+    const desktop = !own && request.threadId && request.desktopProject
+      ? await callingDesktop(connected.value, request.threadId, request.desktopProject, deps.observedAt) : undefined;
+    if (!desktop && (!own || own.cwd !== request.cwd)) {
+      if (!own && request.desktopProject) return {
+        ...unavailable(request, "unverified", "Thread absent from the configured daemon and no live Desktop caller matched this project"),
+        snapshot: scan.snapshot, pages: scan.pages,
+      };
       return { ...unavailable(request, "unverified", "current native thread ID/cwd not correlated"), snapshot: scan.snapshot, pages: scan.pages };
     }
     return {
-      discovery: { source: request.source, capability: "session-discovery", state: "observed", reason: `CLI ${daemon.cliVersion} · app-server ${daemon.appServerVersion} · ${daemon.socketPath} · ${scan.pages} page(s), ${scan.snapshot.sessions.length} loaded, initiating thread verified` },
-      endpoint: daemon.socketPath, managed: unverifiedManagedCapabilities(request.source), snapshot: scan.snapshot, pages: scan.pages,
+      discovery: { source: request.source, capability: "session-discovery", state: "observed", reason: `CLI ${daemon.cliVersion} · app-server ${daemon.appServerVersion} · ${daemon.socketPath} · ${scan.pages} page(s), ${scan.snapshot.sessions.length} loaded, initiating thread verified` +
+        (desktop ? " · Desktop caller in " + desktop.cwd : "") },
+      endpoint: daemon.socketPath, managed: unverifiedManagedCapabilities(request.source), pages: scan.pages,
+      snapshot: desktop ? { ...scan.snapshot, sessions: [...scan.snapshot.sessions, desktop] } : scan.snapshot,
+      ...(desktop && { desktopProject: desktop.cwd }),
     };
   } finally { connected.value.close(); }
 }
@@ -99,7 +111,7 @@ if (import.meta.main) {
     source: { runtime: "codex", key: "configured-local-daemon" },
     mode: process.env.CODEX_HOME ? "alternate-home" : "local-daemon",
     threadId: process.env.CODEX_THREAD_ID,
-    cwd: process.cwd(),
+    cwd: process.cwd(), desktopProject: process.cwd(),
   }, { runner: systemAsyncRunner, connect: connectReadOnly, observedAt: new Date().toISOString() });
   console.log(JSON.stringify({ discovery: report.discovery, managed: report.managed, pages: report.pages, sessions: report.snapshot.sessions.length, coverage: report.snapshot.coverage }, null, 2));
   process.exitCode = report.discovery.state === "observed" ? 0 : 1;

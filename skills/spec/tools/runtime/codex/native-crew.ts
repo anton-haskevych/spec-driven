@@ -9,6 +9,7 @@ import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
 import type { RuntimeSession, SessionRef } from "../sessions";
 import { nativeRoot } from "./decode";
+import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
 import { descendants, workerSources, type WorkerHistory } from "./worker-activity";
@@ -20,6 +21,7 @@ interface Context {
   cwd: string;
   root: string;
   revision: string;
+  controller?: boolean;
   rpc: ProbeRpc;
   workers(): WorkerHandle[];
 }
@@ -116,9 +118,13 @@ export function nativeCrew(context: Context): CrewHost {
     async refresh() {
       const scan = await scanLoaded(rpc, LOCAL_CODEX, new Date().toISOString());
       if (scan.reason) throw Error(scan.reason);
-      const me = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
-      if (!me || me.parent || me.cwd !== cwd || me.status !== "busy") throw Error("Cannot verify the initiating Codex session and checkout");
+      const loaded = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
+      const me = loaded ?? (context.controller && await callingDesktop(rpc, own.id, cwd, new Date().toISOString()));
+      if (!me) throw Error("The daemon cannot see this Codex session and no live Desktop controller matched this checkout");
+      if (me.parent || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
+        throw Error("Crew requires the active root Codex session in this checkout");
       sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(liveSession));
+      if (!loaded) sessions.push(liveSession(me));
       rows.clear();
       for (const handle of workers()) {
         if (sameSession(own, handle.session)) continue;

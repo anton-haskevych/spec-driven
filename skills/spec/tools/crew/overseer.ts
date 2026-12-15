@@ -11,7 +11,8 @@ export type OverseerVerdict =
 export function whoseRun(recorded: string | undefined, sessions: readonly LiveSession[], ownId: string | undefined): OverseerVerdict {
   if (recorded === undefined || recorded === ownId) return { kind: "own" };
   const holder = sessions.find((session) => session.sessionId === recorded);
-  if (!holder && recorded.startsWith("codex-") && !ownId?.startsWith("codex-")) return { kind: "other", id: recorded };
+  // The shared daemon does not enumerate independent Desktop controllers.
+  if (!holder && recorded.startsWith("codex-")) return { kind: "other", id: recorded };
   if (!holder) return { kind: "take-over", from: recorded, why: "closed" };
   if (holder.parkedJobId === undefined) return other(holder);
   const jobId = holder.parkedJobId;

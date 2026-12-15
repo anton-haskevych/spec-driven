@@ -111,7 +111,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const repos = new Set([repository, ...index?.repositories ?? []]);
       return [...repos].flatMap(owned);
     };
-    const host = nativeCrew({ own, cwd, root, rpc, workers, revision: request.revision });
+    const host = nativeCrew({ own, cwd, root, rpc, workers, revision: request.revision, controller: request.controller });
     const { args, spec, target, mode } = request;
     if (!request.controller) {
       // The first worker command may race the controller's durable receipt.
