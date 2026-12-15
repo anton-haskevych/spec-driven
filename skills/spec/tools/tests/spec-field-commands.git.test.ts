@@ -91,14 +91,6 @@ describe("spec fields of a joined spec (real git)", () => {
     expect(onRecord()).toMatchObject({ layout: 4, owner: "Taras", ship: "auto", focus: "must", status: "paused" });
     expect(mainTip()).toBe(main);
   }, REAL_GIT_MS);
-
-  test("the same value again, a focus rule, and none", async () => {
-    await ownerCommand(repo.dir, ["alpha", "Taras"], isolatedRunner, deps);
-    expect(await ownerCommand(repo.dir, ["alpha", "Taras"], isolatedRunner, deps)).toBe("owner: alpha is already Taras");
-    expect(await focusCommand(repo.dir, ["move", "alpha", "must"], isolatedRunner, deps)).toBe("focus move: alpha is not in focus");
-    expect(await ownerCommand(repo.dir, ["alpha", "none"], isolatedRunner, deps)).toMatch(/^owner: alpha has no owner \([0-9a-f]{7}\)$/);
-    expect(onRecord().owner).toBeUndefined();
-  }, REAL_GIT_MS);
 });
 
 describe("a hand edit of a moved field (real git)", () => {

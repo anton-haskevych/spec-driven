@@ -20,5 +20,6 @@ describe("tripwireReport", () => {
 });
 
 test("fastTierArgs leaves out real-git files and fixtures and passes the caller's filters on", () => {
-  expect(fastTierArgs(["claims"])).toEqual(["test", "--path-ignore-patterns=**/*.git.test.ts", "--path-ignore-patterns=**/fixtures/**", "claims"]);
+  expect(fastTierArgs(["claims"])).toEqual(["test", expect.stringMatching(/^--preload=.*debt-local\.ts$/),
+    "--path-ignore-patterns=**/*.git.test.ts", "--path-ignore-patterns=**/fixtures/**", "claims"]);
 });

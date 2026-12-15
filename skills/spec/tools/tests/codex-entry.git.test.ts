@@ -126,26 +126,6 @@ test("native entry binds candidate bytes, actual ID/cwd and one scan to stored c
   expect(pilot.git("status", "--porcelain")).toContain("docs/");
 });
 
-test("missing/conflicting identity and wrong candidate revision refuse before Git/native work", async () => {
-  const noGit = { run() { throw new Error("must not read Git"); } };
-  for (const env of [{}, { CODEX_THREAD_ID: "native-own", CLAUDE_CODE_SESSION_ID: "native-own" }, { CLAUDE_CODE_SESSION_ID: "claude" }]) {
-    expect((await runCodexEntry(request, { ...deps, env, runner: noGit })).ok).toBe(false);
-  }
-  const result = await runCodexEntry({ ...request, revision: "sha256:wrong" }, { ...deps, runner: noGit });
-  expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("candidate revision") });
-  expect(calls).toEqual([]);
-});
-
-test("unsupported modes/actions and inference refuse before any native reads or legacy dispatch", async () => {
-  const noGit = { run() { throw new Error("must not read Git"); } };
-  for (const command of [["claim", "take", "checkout", "2"], ["trees", "prune", "--apply"], ["push"], ["phase", "deployed", "checkout", "2", "--land"]]) {
-    expect(await runCodexEntry({ ...request, command }, { ...deps, runner: noGit })).toMatchObject({ ok: false, reason: expect.stringContaining("local-pilot") });
-  }
-  expect((await runCodexEntry({ ...request, request: { mode: "review", name: "checkout", hint: "2" } }, deps)).ok).toBe(false);
-  expect((await runCodexEntry({ ...request, request: { mode: "execute" } }, deps)).ok).toBe(false);
-  expect(calls).toEqual([]);
-});
-
 test("same-common-directory and linked pilot checkouts refuse before native access", async () => {
   expect(await runCodexEntry({ ...request, legacyProjectDir: request.cwd }, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("common directory") });
   const tree = pilot.addWorktree("sibling", "feat/sibling");

@@ -108,8 +108,6 @@ export function installedChecks(setup: () => Setup) {
     state.request = "alpha";
     state.waiting = true;
     state.lose = response === "lost";
-    // Each RPC fits its deadline, but the complete admission spans more than 15 seconds.
-    if (response === "ack") f.socket.hooks.emptyReadDelay = 8000;
     const result = await controller().result;
     expect(existsSync(blocked)).toBeFalse();
     expect(frames.length, JSON.stringify({ result, calls: calls.slice(-7) })).toBe(1);

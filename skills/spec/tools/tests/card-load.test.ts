@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { cardCommand } from "../commands/card";
+import { phaseDeps } from "./command-deps";
+import { createTree } from "./tree";
+import { join } from "node:path";
 import { loadPlan, type LoadDocs } from "../cards/load";
 import { readLoadFile } from "../cards/load-file";
 import type { RecordView } from "../record/view";
@@ -26,6 +30,18 @@ const ACADEMY = {
   },
   tags: { "Academy Ballroom": tagDoc() },
 };
+
+test("card load refuses missing and unreadable input before opening a record", async () => {
+  const tree = createTree();
+  try {
+    const load = (...args: string[]) => cardCommand(tree.root, ["load", ...args], phaseDeps());
+    expect(await load("--file", tree.write("bad.json", "{"))).toStartWith("card load: refused, nothing written. bad.json is not JSON");
+    expect(await load("--file", tree.write("keys.json", '{"cards":{"x":{}}}'))).toBe('card load: refused, nothing written. cards: "x" is not a card id (c<n>)');
+    const missing = join(tree.root, "missing.json");
+    expect(await load("--file", missing)).toBe(`card load: refused, nothing written. No file ${missing}.`);
+    expect(await load()).toStartWith("usage: ");
+  } finally { tree.cleanup(); }
+});
 
 describe("readLoadFile", () => {
   test("ids are compared by number and written in the record's form; a doc may leave its id to the key", () => {

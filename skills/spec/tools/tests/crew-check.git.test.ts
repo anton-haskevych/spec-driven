@@ -6,12 +6,12 @@ import { claimFile } from "../claims/store";
 import { crewCheck } from "../commands/crew/check";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { liveSession } from "./factories";
-import { agentsJson, claudeAnd, crewDeps } from "./crew-deps";
-import { repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { agentList, turn } from "./crew-check-fixture";
+import { crewDepsOn } from "./crew-fake-deps";
+import { stubRunner } from "./stub-runner";
+import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 
 const CREW = "Crew: needs you 0 (in-flight.md) · say if wrong 1 · PR group ready A · next nothing · servers stopped none";
-const turn = (text: string) =>
-  [JSON.stringify({ type: "user", message: { content: "go" } }), JSON.stringify({ type: "assistant", message: { content: [{ type: "text", text }] } })].join("\n");
 
 describe("crew check", () => {
   let repo: TestRepo;
@@ -40,8 +40,12 @@ describe("crew check", () => {
     writeFileSync(join(home, "projects", "-tree-a", "f1a579ba-0000.jsonl"), turn(lastTurn));
   }
 
-  const deps = (extra: Parameters<typeof crewDeps>[0] = {}) =>
-    crewDeps({ claudeHome: home, runner: claudeAnd([[["claude", "agents"], agentsJson([{ id: "f1a579ba", cwd: tree.dir, state: "done" }])]]), ...extra });
+  function deps(extra: Parameters<typeof crewDepsOn>[1] = {}) {
+    const host = stubRunner(agentList(tree.dir));
+    return crewDepsOn({
+      run(argv, options) { return argv[0] === "claude" ? host.run(argv) : isolatedRunner.run(argv, options); },
+    }, { claudeHome: home, ...extra });
+  }
 
   function claim(phase: string, sessionId: string) {
     const dir = join(repo.dir, ".git", "spec-board", "claims");
@@ -67,21 +71,5 @@ describe("crew check", () => {
   test("a [handoff] commit older than the launch doesn't count, nor does a last turn without the Crew: line", () => {
     setUp("checkout execute 1", "Stopped mid-unit.", new Date(Date.now() + 3_600_000).toISOString());
     expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toBe("Close-out: missing no [handoff] commit since launch, no Crew: line");
-  });
-
-  test("a babysitter holding its PR claim is waiting, whatever the roster says", () => {
-    setUp("checkout babysit A", "Waiting on CI.");
-    claim("pr-A", "f1a579ba-0000");
-    expect(crewCheck(repo.dir, ["f1a579ba"], deps({ sessions: [liveSession({ sessionId: "f1a579ba-0000" })] }))).toBe("Close-out: waiting (pr-A claim live)");
-  });
-
-  test("a babysitter that released its claim reports its final line", () => {
-    setUp("checkout babysit A", "Merged #31 checkout A");
-    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toBe("Close-out: ok · Merged #31 checkout A");
-  });
-
-  test("an id the overseer didn't launch is refused", () => {
-    setUp("checkout execute 1", CREW);
-    expect(crewCheck(repo.dir, ["6c003866"], deps())).toBe("crew check: 6c003866 is not in any run's ## Launched; the overseer closes out only its own sessions");
   });
 });

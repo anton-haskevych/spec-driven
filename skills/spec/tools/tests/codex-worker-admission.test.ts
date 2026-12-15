@@ -81,6 +81,32 @@ test("one qualified root receives the pinned phase exactly once and owns the ack
   expect(text).not.toContain("Reply with exactly");
 });
 
+test("two timely worker reads can together exceed a single RPC deadline", async () => {
+  const f = await scoped();
+  f.ports.delegation = delegationFixture().delegation;
+  const clock = new AbortController();
+  f.ports.prepareDispatch = () => {};
+  let remaining = 0;
+  f.ports.admissionDeadline = ms => {
+    remaining = ms;
+    return clock.signal;
+  };
+  const send = f.ports.request;
+  let reads = 0;
+  f.ports.request = async (call, ...args) => {
+    if (call.method === "thread/read" && !f.turns().length) {
+      reads++;
+      remaining -= 8_000;
+      if (remaining <= 0) clock.abort();
+    }
+    return send(call, ...args);
+  };
+  expect(await f.start()).toMatchObject({ ok: true });
+  expect(reads).toBe(2);
+  expect(clock.signal.aborted).toBeFalse();
+  expect(f.turns()).toHaveLength(1);
+});
+
 test.each(["approvalPolicy", "reasoningEffort", "sandbox", "model", "source"])(
   "effective root %s mismatch holds the partial session and invalidates support", async key => {
     const f = await scoped();

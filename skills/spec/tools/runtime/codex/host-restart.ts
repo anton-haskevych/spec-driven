@@ -35,7 +35,7 @@ export async function readRestartHost(stage: "question" | "reply" | HeldReconcil
   if (typeof stage === "object" && (!recovery || history || ("held" in stage && numbered))) return stale;
   if (inspection && (stage !== "reply" || history)) return stale;
   const inspected = inspection && inspectReservation(inspection, native.value.common);
-  if (inspection && "receipt" in inspection && !inspected) return stale;
+  if (inspection && !inspected) return stale;
   const pending = recovery ?? inspected;
   if (!(await initialWriterProject(cwd, native.value, systemRunner, pending)).ok || (pending && !pending.pending())) return stale;
   const { own, holder, common } = native.value;

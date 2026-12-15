@@ -135,11 +135,7 @@ describe("push and publish-docs commands (real git)", () => {
     );
   });
 
-  test("docs: branch projects and the default branch get a no-op line", () => {
-    repo.write(SETTINGS, "---\ndocs: branch\n---\n");
-    repo.commitAll("docs ride the PR");
-    expect(publishDocsReport(repo.dir, [], isolatedRunner)).toBe("publish-docs: docs: branch — spec docs ride the feature PR; use spec.ts push");
-
+  test("publishing from main needs only one push", () => {
     repo.git("checkout", "-q", "main");
     repo.write("docs/specs/a/progress.md", "- [x] Phase 1\n");
     repo.commitAll("tick on main");

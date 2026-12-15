@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stateDirIn } from "../core/git";
-import { deliveryNativeFixture } from "./crew-delivery-archive-fixture";
+import { deliveryNativeFixture, pendingDeliveryFixture } from "./crew-delivery-archive-fixture";
 import { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import { otherCodexSource } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";
@@ -11,21 +11,24 @@ let tree: Tree;
 beforeEach(() => { tree = createTree("delivery-recovery-"); });
 afterEach(() => tree.cleanup());
 
-async function missed(method: "turn/start" | "thread/items/list" = "turn/start") {
+async function missed(method: "turn/start" | "thread/items/list" | "seed" = "turn/start") {
   const f = workerPassFixture(tree);
   f.controller.delivery = "private";
   await f.approve();
-  const send = f.ports.codex.request;
-  f.ports.codex.request = async (call, signal) => {
-    const reply = await send(call, signal);
-    if (call.method === method) throw Error("lost reply");
-    return reply;
-  };
-  expect(await f.pass()).toMatchObject({ ok: false, capacity: "hold" });
+  const seeded = method === "seed" ? await pendingDeliveryFixture(f) : undefined;
+  if (!seeded) {
+    const send = f.ports.codex.request;
+    f.ports.codex.request = async (call, signal) => {
+      const reply = await send(call, signal);
+      if (call.method === method) throw Error("lost reply");
+      return reply;
+    };
+    expect(await f.pass()).toMatchObject({ ok: false, capacity: "hold" });
+  }
   const [partial] = await f.stored();
   if (partial?.state !== "outcome-unknown" || !partial.session) throw Error("missing partial session");
   const handle = { reservation: partial.reservation, session: partial.session, turn: f.ack.id };
-  const trial = deliveryNativeFixture(f, handle);
+  const trial = seeded ?? deliveryNativeFixture(f, handle);
   const before = readFileSync(trial.file, "utf8");
   f.request.action = "resume";
   f.controller.originalTurn = f.controller.selectionId = "later";
@@ -52,8 +55,8 @@ test.each(["turn/start", "thread/items/list"] as const)(
     expect(f.interrupts).toBeEmpty();
   });
 
-async function recovered() {
-  const trial = await missed();
+async function recovered(method: "turn/start" | "seed" = "turn/start") {
+  const trial = await missed(method);
   const { f, handle, host, state, resume } = trial;
   const held: Extract<Awaited<ReturnType<typeof resume>>, { ok: true }>["value"] = {
     kind: "reconcile", capacity: "hold", remaining: [{ state: "owned", handle }], attempts: [],
@@ -72,8 +75,8 @@ async function recovered() {
   return { ...trial, next, reconcile, archived, held };
 }
 
-test("only an independent archive and a fresh reconciliation free the accepted slot after restart", async () => {
-  const { f, next, reconcile, archived, calls, saved, handle, held, resume, state } = await recovered();
+test.each(["turn/start", "seed"] as const)("only an independent archive and a fresh reconciliation free the accepted slot after restart (%s)", async method => {
+  const { f, next, reconcile, archived, calls, saved, handle, held, resume, state } = await recovered(method);
   expect(await reconcile()).toEqual({ ok: true, value: held });
   archived();
   state.listed = false;
@@ -89,7 +92,7 @@ test("only an independent archive and a fresh reconciliation free the accepted s
   expect(calls.some(c => c.method === "thread/archive")).toBeFalse();
   expect(next.calls).toBeEmpty();
   expect(await reconcile()).toMatchObject({ ok: false, capacity: "hold" });
-  expect(f.calls.filter(c => c.method === "turn/start")).toHaveLength(1);
+  expect(f.calls.filter(c => c.method === "turn/start")).toHaveLength(method === "seed" ? 0 : 1);
 });
 
 function marker(prefix: string) {
@@ -134,13 +137,14 @@ const unsafeArchive: Record<string, (trial: Recovered) => void> = {
 
 for (const [name, change] of Object.entries(unsafeArchive)) {
   test("reconciliation preserves the accepted slot on " + name, async () => {
-    const trial = await recovered();
+    const trial = await recovered("seed");
     trial.archived();
     change(trial);
     const result = await trial.reconcile();
     expect(result.ok ? result.value : result).toMatchObject({ capacity: "hold" });
     expect(trial.saved()).toEqual(trial.held.remaining);
     expect(trial.calls.some(call => call.method === "thread/archive")).toBeFalse();
+    expect(trial.f.calls).toBeEmpty();
     expect(trial.next.calls).toBeEmpty();
     expect(trial.next.interrupts).toBeEmpty();
   });
@@ -236,14 +240,14 @@ const invalid: Record<string, (trial: Trial) => void> = {
 };
 for (const [name, change] of Object.entries(invalid)) {
   test("missed delivery keeps the partial hold on " + name, async () => {
-    const trial = await missed();
+    const trial = await missed("seed");
     const { f, file, before, calls, resume } = trial;
     change(trial);
     const result = await resume();
     expect(result.ok ? result.value : result).toMatchObject({ capacity: "hold" });
     expect(readFileSync(file, "utf8")).toBe(before);
     expect(calls.every(c => c.method !== "thread/archive")).toBeTrue();
-    expect(f.calls.filter(c => c.method === "turn/start")).toHaveLength(1);
+    expect(f.calls).toBeEmpty();
     expect(f.interrupts).toBeEmpty();
   });
 }

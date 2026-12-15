@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { pendingReceiver, witnessedRoot } from "../runtime/codex/launch-witness";
 import { entryFile } from "../runtime/codex/managed-entry-intent";
 import type { Runner } from "../core/run";
 import type { TestRepo } from "./git-repo";
@@ -86,7 +87,16 @@ export function selectedLaunchCases(create: (name: string) => TestRepo, runner: 
       expect(partial).toMatchObject({ ok: false, status: "pending", rows: [
         { number: 1, status: "observed" }, { number: 2, status: "pending" },
       ] });
+      const held = pendingReceiver(trees[1]!.dir);
+      if (!held) throw Error("Missing beta reservation after lost reply");
+      expect(witnessedRoot(held)).toBeUndefined();
+      const before = f.pending();
+      expect(await f.launch("reconcile", ...args)).toMatchObject({ ok: false, status: "blocked" });
+      expect(f.pending()).toEqual(before);
       receive("fresh-2");
+      const deadline = AbortSignal.timeout(60_000);
+      while (!witnessedRoot(held) && !deadline.aborted) await Bun.sleep(20);
+      expect(witnessedRoot(held)?.root).toMatchObject({ ref: { id: "fresh-2" }, firstTurn: "first-fresh-2" });
       const result = await f.launch("reconcile", ...args);
       expect(f.starts, JSON.stringify(result)).toEqual(trees.map(t => t.dir));
       expect(f.sends.map(s => s.threadId)).toEqual(["fresh-1", "fresh-2"]);

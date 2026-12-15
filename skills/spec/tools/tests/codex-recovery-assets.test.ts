@@ -33,6 +33,7 @@ async function runtimeImports() {
   const lazy = reachable(recovery, true).difference(eager);
   expect(packaged.has(recovery)).toBeTrue();
   expect(lazy.has(recovery)).toBeTrue();
+  expect(lazy.has("skills/spec/tools/runtime/writer-drained.ts")).toBeTrue();
   return { packaged, lazy };
 }
 
@@ -87,13 +88,13 @@ test("the minimal public package verifies every lazy writer recovery dependency 
   expect(cli("--assets").code).toBe(0);
 });
 
-test.each([recovery, "skills/spec/tools/runtime/writer-drained.ts"])("startup names the missing recovery asset %s", file => {
-  rmSync(join(root, file));
+test("startup names the missing recovery asset", () => {
+  rmSync(join(root, recovery));
   for (const args of [["--assets"], ["--recover-writers", "rebind"], ["--recover-writers", "rollback", "--reply"]]) {
     const result = cli(...args);
     expect(result.code).toBe(1);
     expect(result.output).toContain("writer recovery");
-    expect(result.output).toContain(file);
+    expect(result.output).toContain(recovery);
     expect(result.output).toContain("fresh session");
   }
 });

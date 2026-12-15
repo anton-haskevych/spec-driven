@@ -45,7 +45,10 @@ describe("writeRecord", () => {
     const record = fakeRecord();
     await writeRecord(record, addItem("a"), options);
     record.racerBeforeNextPush = () => record.landFromAnotherMachine([{ path: LIST, text: serializeDoc({ items: ["a", "theirs"] }) }]);
-    expect((await writeRecord(record, addItem("mine"), options)).kind).toBe("landed");
+    const pauses: number[] = [];
+    const result = await writeRecord(record, addItem("mine"), { ...options, pause: async ms => { pauses.push(ms); } });
+    expect(result.kind).toBe("landed");
+    expect(pauses).toEqual([expect.any(Number)]);
     expect(docAtTip(record, LIST)).toEqual({ items: ["a", "theirs", "mine"] });
   });
 

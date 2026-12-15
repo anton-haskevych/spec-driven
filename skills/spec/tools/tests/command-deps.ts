@@ -1,11 +1,16 @@
+import { join } from "node:path";
 import { systemJoinDeps, type JoinDeps } from "../commands/join";
 import { systemPhaseDeps } from "../commands/phase/context";
 import { systemRecordDeps, type RecordDeps } from "../commands/record";
 import { systemFieldDeps, type FieldWriteDeps } from "../commands/spec-field-write";
 import type { GitSeams } from "../core/git-seams";
 import type { AsyncRunner, Runner } from "../core/run";
+import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PhaseDeps } from "../plan/phase-writer";
-import { fakeRecord, fakeRecordReadPort, type FakeRecord } from "./fake-record";
+import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { fakeRecord, fakeRecordReadPort, seedRecord, type FakeRecord } from "./fake-record";
+import { ALPHA_PHASES, joinedDocs } from "./record-factories";
+import { joinedFiles, withSettings, type Tree } from "./tree";
 import { gitStub, notARepoRunner, type GitStubOptions } from "./stub-runner";
 
 // A checkout with no repo behind it: gitStub answers what it says about itself, the fake record is origin's.
@@ -18,6 +23,14 @@ export interface FakeCheckout {
 export function fakeCheckout(options: GitStubOptions & { record?: FakeRecord }): FakeCheckout {
   const { record = fakeRecord(), ...stub } = options;
   return { runner: gitStub(stub), seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record) }) }, record };
+}
+
+export function joinedCheckout(tree: Tree, phases: readonly PhaseDoc[] = ALPHA_PHASES) {
+  withSettings(tree);
+  joinedFiles(tree, phases);
+  const checkout = fakeCheckout({ commonDir: join(tree.root, ".git") });
+  seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
+  return checkout;
 }
 
 // Each builder starts outside any repo (git answers "not a repository") with no session in the env; pass a

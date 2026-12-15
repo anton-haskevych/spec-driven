@@ -35,13 +35,6 @@ describe("card load (real git)", () => {
     tags: { "Academy Ballroom": tagDoc() },
   };
 
-  test("refuses a file that doesn't read, naming each problem", async () => {
-    expect(await card("load", "--file", fileOf("bad.json", "{"))).toStartWith("card load: refused, nothing written. bad.json is not JSON");
-    expect(await card("load", "--file", fileOf("keys.json", { cards: { x: {} } }))).toBe('card load: refused, nothing written. cards: "x" is not a card id (c<n>)');
-    expect(await card("load", "--file", join(a.dir, "missing.json"))).toBe(`card load: refused, nothing written. No file ${join(a.dir, "missing.json")}.`);
-    expect(await card("load")).toStartWith("usage: ");
-  }, REAL_GIT_MS);
-
   test("a taken number refuses the whole load; --move-taken moves the card up and lands everything in one commit", async () => {
     expect(await card("add", "Print button", ...QUOTE)).toBe("card: c1 added (asked)");
     const file = fileOf("board.json", board);

@@ -44,7 +44,7 @@ recoveryChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 function nativeHosts(cwd: string, claudeHome: string) {
   const state = {
     reads: 0, closed: 0, processes: true, newHolder: false, socketPath: "/fixture/control.sock",
-    threads: ["same"], cwd, env: {} as Record<string, string>,
+    threads: ["same"], cwd, common: "", env: {} as Record<string, string>,
   };
   const runner: Runner = { run(argv, options) {
     if (argv[0] === "ps") {
@@ -52,6 +52,9 @@ function nativeHosts(cwd: string, claudeHome: string) {
       return { code: 0, stdout: argv[2] === "ppid=" ? "123456" : "123456 Thu Oct  1 22:53:33 2026\n", stderr: "" };
     }
     if (state.newHolder && argv.includes("GIT_AUTHOR_IDENT")) return { code: 0, stdout: "Someone else <other@local>", stderr: "" };
+    if (state.common && argv[0] === "git") {
+      return isolatedRunner.run(argv, { ...options, env: { ...options?.env, GIT_COMMON_DIR: state.common } });
+    }
     return isolatedRunner.run(argv, options);
   } };
   const asyncRunner: AsyncRunner = { async run(argv, options) {
@@ -149,6 +152,8 @@ describe("heldByOthers", () => {
     expect(result.value).toContain("1 — Published");
     expect(result.value).not.toContain("Unsent");
     expect(await observe(["status", "alpha", "--local"])).toMatchObject({ ok: true, value: expect.stringContaining("Unsent") });
+    expect((await observe(["status", "alpha", "--local"], () => { state.common = join(author.dir, ".git"); })).ok).toBeFalse();
+    state.common = "";
     state.threads.push("other");
     expect((await observe(request.command, () => { state.env.CODEX_THREAD_ID = "other"; })).ok).toBeFalse();
     state.env.CODEX_THREAD_ID = "same";

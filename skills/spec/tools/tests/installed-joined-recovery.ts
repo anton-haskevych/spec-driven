@@ -7,6 +7,7 @@ import { RECORD_REF } from "../record/layout";
 import { listOutbox, outboxDir } from "../record/outbox";
 import type { SessionRef } from "../runtime/sessions";
 import { sessionDocPath } from "../sessions/session-doc";
+import { cachedFixtureGit } from "./installed-commands";
 import { claimPath } from "./claims-managed-fixture";
 
 interface Recovery {
@@ -30,7 +31,7 @@ export function joinedRejectionLost(origin: string) {
 }
 
 export function traceJoinedPushes(bin: string, pushes: string, cwd: string, origin: string, feature?: string) {
-  const git = Bun.which("git");
+  const git = cachedFixtureGit();
   if (!git) throw Error("missing fixture git");
   writeFileSync(join(bin, "git"), [
     "#!/bin/sh",

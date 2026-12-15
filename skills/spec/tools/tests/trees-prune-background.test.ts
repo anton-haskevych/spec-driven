@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { treesCommand, type TreesDeps } from "../commands/trees";
 import { stateDirIn } from "../core/git";
@@ -44,6 +44,22 @@ function command(token?: string) {
   const deps: TreesDeps = { runner, asyncRunner: asyncStubRunner([]), env: { SPEC_PRUNE_TOKEN: token }, home: tree.root, claudeHome: tree.root };
   return { runner, result: treesCommand(tree.root, ["prune", "--auto", "--wait"], deps) };
 }
+
+test("the handoff command launches one detached prune, reports the last result and blocks a second launch", async () => {
+  const calls: (readonly string[])[] = [];
+  const deps: TreesDeps = {
+    runner: gitStub({ commonDir: tree.root }), asyncRunner: asyncStubRunner([]), env: {}, home: tree.root, claudeHome: tree.root,
+    spawner: argv => { calls.push(argv); return process.pid; },
+  };
+  const run = () => treesCommand(tree.root, ["prune", "--auto"], deps);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(summary(), "Pruned 2 merged trees (a, b)\n");
+  expect(await run()).toBe(launched + " · last run: Pruned 2 merged trees (a, b)");
+  expect(calls[0]?.slice(-4)).toEqual(["trees", "prune", "--auto", "--wait"]);
+  expect(calls[0]?.at(-5)).toEndWith("/tools/spec.ts");
+  expect(await run()).toBe("Pruning merged trees: still running from an earlier handoff · last run: Pruned 2 merged trees (a, b)");
+  expect(calls).toHaveLength(1);
+});
 
 test("reserves before spawning, even for another handoff inside the spawner", () => {
   let calls = 0;

@@ -32,8 +32,9 @@ export interface NativeStart {
 
 // Admission crosses five authority transactions. A single RPC deadline cannot
 // cover their combined Git, roster, controller and native readbacks.
-export function launchWindow(ports: WorkerStartRpc & { cancel?: AbortSignal }, source: CodexSource, cwd: string, scoped: boolean) {
-  const timeout = AbortSignal.timeout(scoped ? 60_000 : 15_000);
+export function launchWindow(ports: WorkerStartRpc & { cancel?: AbortSignal }, source: CodexSource, cwd: string,
+  scoped: boolean, deadline = AbortSignal.timeout) {
+  const timeout = deadline(scoped ? 60_000 : 15_000);
   const signal = ports.cancel ? AbortSignal.any([timeout, ports.cancel]) : timeout;
   const expired = Promise.withResolvers<Result<never>>();
   const abort = () => expired.resolve({ ok: false, reason: "launch interrupted" });

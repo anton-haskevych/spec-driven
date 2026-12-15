@@ -7,7 +7,6 @@ import { asyncStubRunner } from "./stub-runner";
 
 interface SocketHooks {
   created?(cwd: string): void;
-  emptyReadDelay?: number;
   outside?: Map<string, ReturnType<typeof nativeThread>>;
   native?(method: string, params: Record<string, unknown>): object | undefined;
   archived?(id: string): void;
@@ -61,10 +60,7 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
       if (result === undefined) unexpected.push(method);
       if ((method === "thread/archive" && state.loseArchive) || (method === "turn/start" && state.lose)) { ws.close(); return; }
       if (id === undefined) return;
-      const frameText = JSON.stringify({ id, result: result ?? null });
-      if (hooks.emptyReadDelay && method === "thread/read" && params.threadId === state.workerId && params.includeTurns && !state.input)
-        setTimeout(() => { if (ws.readyState === 1) ws.send(frameText); }, hooks.emptyReadDelay);
-      else ws.send(frameText);
+      ws.send(JSON.stringify({ id, result: result ?? null }));
     } },
   });
   return { hooks, event, previous, skills, runner, state, daemon, calls, frames, unexpected, retained, emptyReads, stop: () => server.stop(true) };

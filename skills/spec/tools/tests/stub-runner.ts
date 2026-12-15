@@ -108,6 +108,7 @@ export function gitStub(options: GitStubOptions): Runner & { calls: string[][] }
   return strictRunner([
     ...(options.answers ?? []),
     [["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], line(commonDir)],
+    [["git", "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"], line(toplevel + "\n" + commonDir)],
     [["git", "rev-parse", "--show-toplevel"], line(toplevel)],
     [["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], defaultBranch === null ? NO_DEFAULT_BRANCH : line(`origin/${defaultBranch}`)],
     [["gh", "repo", "view", "--json", "defaultBranchRef", "--jq", ".defaultBranchRef.name"], defaultBranch === null ? { code: 1, stderr: "gh: not answered" } : line(defaultBranch)],

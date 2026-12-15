@@ -9,6 +9,7 @@ import { runNativeClaim, type NativeClaim } from "../runtime/codex/native-claim"
 import { recoverNativeClaim, runRecoverableNativeClaim } from "../runtime/codex/native-claim-recovery";
 import { nativeThread } from "./codex-fixture";
 import type { WorkingCopy } from "./git-repo";
+import { cachedFixtureGit } from "./installed-commands";
 import { checkInstalledRestart } from "./installed-restart-fixture";
 
 type Mode = "start" | "recover" | "ordinary";
@@ -26,7 +27,7 @@ export async function checkNativeRecovery(pilot: WorkingCopy, home: string, asse
   const { root, version } = assets;
   pilot.commitAll("checkout phases");
   pilot.git("push", "origin", "main");
-  await checkInstalledRestart(pilot, home, assets, "host");
+  await checkInstalledRestart(pilot, home, assets, "activate");
   const state = join(cwd, ".git/spec-board");
   const floor = join(state, "writer-floor.json");
   const original = readFileSync(floor, "utf8");
@@ -34,7 +35,7 @@ export async function checkNativeRecovery(pilot: WorkingCopy, home: string, asse
   const ref = "refs/spec-claims/checkout/2";
   const tip = () => pilot.git("ls-remote", "--refs", "origin", ref);
   const bin = join(home, "bin");
-  const git = Bun.which("git") ?? assert.fail("fixture needs Git");
+  const git = cachedFixtureGit() ?? assert.fail("fixture needs Git");
   const gitEnv = {
     HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH, FIXTURE_GIT: git, GIT_ALLOW_PROTOCOL: "file",
     GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",

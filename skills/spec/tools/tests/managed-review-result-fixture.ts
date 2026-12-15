@@ -26,12 +26,12 @@ import { runtimeSession } from "./runtime-claim-factories";
 
 const ok = <T>(value: T) => ({ ok: true, value } as const);
 const spec = "checkout";
-const root = realpathSync(join(import.meta.dir, "../../../.."));
+const packageRoot = realpathSync(join(import.meta.dir, "../../../.."));
 
 export async function resultFixture(dir: string, runner: Runner, head: string,
-  options: { plans?: PlanSource; commands?: boolean; deliver?: typeof runAssignmentCommands;
+  options: { root?: string; plans?: PlanSource; commands?: boolean; deliver?: typeof runAssignmentCommands;
     socket?: ReturnType<typeof reviewSocket>; invite?: (approval: ConfirmedReviewer["invitation"], observe: () => SessionSnapshot) => Promise<ReviewTrial> } = {}) {
-  const { plans = FILES_ONLY, invite } = options;
+  const { plans = FILES_ONLY, invite, root = packageRoot } = options;
   const joined = plans.joined(spec);
   const tip = plans.record.kind === "read" ? plans.record.view.tip : undefined;
   const author = { source: CLAUDE_CODE_SOURCE, id: crypto.randomUUID() };

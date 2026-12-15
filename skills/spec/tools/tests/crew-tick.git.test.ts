@@ -9,8 +9,7 @@ import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
 import type { Agent } from "../sessions/agents";
 import { readyRow } from "./board-factories";
 import { claim, heldClaim, liveSession } from "./factories";
-import { crewDeps } from "./crew-deps";
-import { fastCrewDeps } from "./crew-fake-deps";
+import { crewDepsOn, fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { workerReconnectChecks } from "./codex-worker-reconnect-git";
 import { workerLifecycleChecks } from "./worker-lifecycle-git";
@@ -194,7 +193,7 @@ describe("crew tick with origin claims", () => {
     const claudeHome = join(repo.root, "empty-home");
     mkdirSync(join(claudeHome, "sessions"), { recursive: true });
     const asyncRunner = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
-    const deps = crewDeps({ env, asyncRunner, claudeHome });
+    const deps = crewDepsOn(isolatedRunner, { env, asyncRunner, claudeHome });
     const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
     const publish = (spec: string, fields: Record<string, unknown>) => {
       const data = { ...claim({ spec, phase: "1" }), holder: { user: "Robin", host: "desktop" }, ...fields };

@@ -3,6 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import type { liveSession } from "./factories";
+import { cachedInstalledPath } from "./installed-commands";
 
 interface HostFixture {
   cwd: string;
@@ -16,7 +17,8 @@ interface HostFixture {
   codexRoot: string;
 }
 
-export async function checkHostRestart({ cwd, home, bin, sessionId, sessionPath, session, replies, alias, codexRoot }: HostFixture) {
+export async function checkHostRestart({ cwd, home, bin, sessionId, sessionPath, session, replies, alias, codexRoot }: HostFixture, mode: "host" | "activate" = "host") {
+  const path = cachedInstalledPath(bin);
   const floor = join(cwd, ".git/spec-board/writer-floor.json");
   const lock = join(cwd, ".git/spec-board/workspace.lock");
   const module = join(codexRoot, "skills/spec/tools/runtime/codex/host-restart.ts");
@@ -48,7 +50,7 @@ export async function checkHostRestart({ cwd, home, bin, sessionId, sessionPath,
     const script = "const host = await import(process.argv[1]); console.log(JSON.stringify(await host." + stage + "HostRestart()));";
     const child = Bun.spawn([process.execPath, "-e", script, module], {
       cwd, stdout: "pipe", stderr: "pipe", timeout: 25_000, env: {
-        HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH, CODEX_THREAD_ID: sessionId,
+        HOME: home, TMPDIR: home, PATH: path, CODEX_THREAD_ID: sessionId,
         GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "fixture", GIT_AUTHOR_EMAIL: "fixture@example.com",
       },
     });
@@ -72,26 +74,30 @@ export async function checkHostRestart({ cwd, home, bin, sessionId, sessionPath,
     expect(existsSync(floor)).toBeFalse();
     if (!result.ok) return result.reason;
   }
-  answer.text = "Yes, activate only after I check";
-  expect(await refused()).toContain("No exact confirmation");
-  answer.text = "Yes, activate";
-  message.content.push(answer);
-  await refused();
-  message.content.pop();
-  original.id = "another-skill";
-  expect(await refused()).toContain("evidence changed");
-  original.id = "skill";
-  question.text = "May I do something else?";
-  expect(await refused()).toContain("evidence changed");
-  question.text = proposal.value;
-  writeFileSync(sessionPath, JSON.stringify(session));
-  await refused();
-  rmSync(sessionPath);
-  changeUnderLock = true;
-  await refused();
-  expect(changed).toBeTrue();
-  changeUnderLock = false;
-  answer.text = "Yes, activate";
+  // Recovery needs a real two-turn activation. The dedicated host case owns
+  // the refused replies, concurrent change and replay after activation.
+  if (mode === "host") {
+    answer.text = "Yes, activate only after I check";
+    expect(await refused()).toContain("No exact confirmation");
+    answer.text = "Yes, activate";
+    message.content.push(answer);
+    await refused();
+    message.content.pop();
+    original.id = "another-skill";
+    expect(await refused()).toContain("evidence changed");
+    original.id = "skill";
+    question.text = "May I do something else?";
+    expect(await refused()).toContain("evidence changed");
+    question.text = proposal.value;
+    writeFileSync(sessionPath, JSON.stringify(session));
+    await refused();
+    rmSync(sessionPath);
+    changeUnderLock = true;
+    await refused();
+    expect(changed).toBeTrue();
+    changeUnderLock = false;
+    answer.text = "Yes, activate";
+  }
 
   const approved = await invoke("confirm");
   if (!approved.ok) throw Error(approved.reason);
@@ -99,6 +105,8 @@ export async function checkHostRestart({ cwd, home, bin, sessionId, sessionPath,
   expect(JSON.parse(saved).generation).toBe(approved.value);
   expect(saved).not.toContain(answer.text);
   expect(saved).not.toContain(request.text);
-  expect((await invoke("confirm")).ok).toBeFalse();
-  expect(readFileSync(floor, "utf8")).toBe(saved);
+  if (mode === "host") {
+    expect((await invoke("confirm")).ok).toBeFalse();
+    expect(readFileSync(floor, "utf8")).toBe(saved);
+  }
 }

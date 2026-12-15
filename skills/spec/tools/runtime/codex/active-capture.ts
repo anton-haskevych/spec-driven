@@ -26,7 +26,6 @@ interface ActiveCapture {
 interface CapturedInput extends ActiveCapture {
   completedBoardApproval(spec: string, question: string): Promise<BoardApproval | undefined>;
   choiceBinding?: string;
-  decisionBindings?: readonly string[];
   priorApproval(entryTurn: string, answer: string, pinMessages?: true): Promise<PriorApproval | undefined>;
   peerBinding?: string;
   executionPath: string;
@@ -161,7 +160,6 @@ export async function capture(input: CaptureRequest, signal: AbortSignal | undef
   return { ok: true, value: {
     selectionId, executionPath: observed.skill.path,
     ...(pin.numbered && { choiceBinding: digest(pin.numbered.choice) }),
-    ...(pin.numbered?.decisionBindings && { decisionBindings: pin.numbered.decisionBindings }),
     ...(pin.socket && { peerBinding: digest(pin) }),
     binding: digest([pin.daemon, pin.installation, observed, pin.digest]),
     originalTurn: observed.turnId,

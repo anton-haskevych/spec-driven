@@ -3,6 +3,11 @@ import { existsSync, readFileSync, realpathSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { claimRef } from "../claims/remote-payload";
 import { claimFile } from "../claims/store";
+import { sessionCommand } from "../commands/session";
+import { gitAt, type Git } from "../core/git";
+import type { Runner } from "../core/run";
+import { preparePublication, sendPublication } from "../publish/managed-handoff";
+import { withWorkspaceLease } from "../workspaces/coordination";
 import { fullCommit } from "../core/commit";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { SETTINGS_FILE } from "../playbook/settings";
@@ -41,8 +46,38 @@ export function laterPhasePilot(repo: TestRepo, untouched = false, newPredecesso
   return { pilot, branch, qa: realpathSync(repo.root) };
 }
 
+export function publishPredecessor(pilot: WorkingCopy, git: Git, note: string, ambiguous = false) {
+  pilot.write(phase, pilot.git("show", "HEAD:" + phase).replace("[ ] Verify the work", "[x] Verify the work — src/one.ts") + "\n");
+  pilot.write(progress, pilot.git("show", "HEAD:" + progress).replace("[ ] Phase 1", "[x] Phase 1") + "\n");
+  pilot.commitAll("complete phase one");
+  pilot.write(first, note);
+  if (ambiguous) pilot.write("src/unapproved.ts", "mixed work\n");
+  pilot.commitAll("phase 1 note");
+  const start = pilot.git("rev-parse", "HEAD");
+  const publish = preparePublication(git, { defaultBranch: "main", spec: "alpha", specDir: folder,
+    board: true, docs: "main", handoffFiles: [phase, progress, first] });
+  if (!publish.ok || !publish.value.publish) throw Error("missing publication");
+  const main = publish.value.publish;
+  expect(sendPublication(git, { branch, defaultBranch: "main" }, start, publish.value).ok).toBeTrue();
+  return { start, main };
+}
+
+async function seedReleasedPredecessor({ pilot, runner, cwd }: Host) {
+  const own = { source: LOCAL_CODEX, id: crypto.randomUUID() };
+  const result = await withWorkspaceLease(cwd, runner, async verifyLease => {
+    const deps = { runner, now: () => new Date(), env: { CODEX_THREAD_ID: own.id },
+      boardSession: { own, sources: [own.source], verifyLease } };
+    expect(await sessionCommand(cwd, ["register", "execute", spec], deps)).toContain("registered");
+    publishPredecessor(pilot, gitAt(cwd, runner), note);
+    expect(await sessionCommand(cwd, ["end"], deps)).toContain("removed");
+    return { ok: true, value: true } as const;
+  });
+  if (!result.ok) throw Error(result.reason);
+}
+
 type Value = Extract<Awaited<ReturnType<typeof runCoordinationRequest>>, { ok: true }>["value"];
 interface Host {
+  runner: Runner;
   pilot: WorkingCopy;
   bin: string;
   qa: string;
@@ -98,14 +133,19 @@ export async function consecutiveFilePhases(host: Host, untouched = false) {
     expect(remote("show", "main:" + path)).toBe(body.trim());
     clear();
   }
-  turn("execute alpha 1", "spec");
-  expect(await invoke(["execute", spec, "1"])).toMatchObject({ kind: "working", plan: "files" });
-  held("1");
-  const update = ["update", spec, "1", "--task", "#1", "--evidence", "src/one.ts"];
-  turn("update alpha 1", "spec");
-  expect((await invoke(update))?.kind).toBe("updated");
-  pilot.git("commit", "-qm", "complete phase one", "--only", "--", phase, progress);
-  await publish("1", first, note);
+  if (host.receiveInClaude) {
+    await seedReleasedPredecessor(host);
+    clear();
+  } else {
+    turn("execute alpha 1", "spec");
+    expect(await invoke(["execute", spec, "1"])).toMatchObject({ kind: "working", plan: "files" });
+    held("1");
+    const update = ["update", spec, "1", "--task", "#1", "--evidence", "src/one.ts"];
+    turn("update alpha 1", "spec");
+    expect((await invoke(update))?.kind).toBe("updated");
+    pilot.git("commit", "-qm", "complete phase one", "--only", "--", phase, progress);
+    await publish("1", first, note);
+  }
   const main = sha("main");
   const code = head();
   expect(sha("main^1")).toBe(firstMain);

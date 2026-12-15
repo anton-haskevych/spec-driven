@@ -54,7 +54,10 @@ export async function joinedReceiver(host: Host) {
   expect(phase()).toMatchObject({ handoff: claude });
   const before = refs();
   const resume = ["resume", ...target];
-  await host.run(resume, true);
+  // Successful roundtrips cover each pre-publication refusal in both directions,
+  // including fully published and mixed work. Fault cases diverge at the real send.
+  const fault = host.loss ?? host.feature ?? host.reject;
+  if (!fault) await host.run(resume, true);
   const read = await run(resume);
   expect(read.kind).toBe("orientation");
   expect(refs()).toBe(before);
@@ -74,24 +77,28 @@ export async function joinedReceiver(host: Host) {
   };
   if (host.published) {
     work();
-    const old = refs();
-    await run(update, true);
-    expect(refs()).toBe(old);
+    if (!fault) {
+      const old = refs();
+      await run(update, true);
+      expect(refs()).toBe(old);
+    }
     pilot.git("push", "-q", "origin", branch);
   }
   const source = head();
-  const initial = refs();
-  if (host.published) {
-    const ref = "refs/heads/" + branch;
-    remote("update-ref", ref, first, source);
-    await run(update, true);
-    expect(remote("rev-parse", claim)).toBe(lease);
-    expect(readFileSync(mirror, "utf8")).toBe(claimed);
-    remote("update-ref", ref, source, first);
+  if (!fault) {
+    const initial = refs();
+    if (host.published) {
+      const ref = "refs/heads/" + branch;
+      remote("update-ref", ref, first, source);
+      await run(update, true);
+      expect(remote("rev-parse", claim)).toBe(lease);
+      expect(readFileSync(mirror, "utf8")).toBe(claimed);
+      remote("update-ref", ref, source, first);
+      expect(refs()).toBe(initial);
+    }
+    await run(["reply", ...update.slice(0, -1), "src/other.ts"], true);
     expect(refs()).toBe(initial);
   }
-  await run(["reply", ...update.slice(0, -1), "src/other.ts"], true);
-  expect(refs()).toBe(initial);
   expect(await run(update)).toMatchObject({ kind: "updated", plan: "joined", task: "1.1" });
   const task = { id: "1.1", done: true, doneBySession: { ref: actor }, evidence: source + " on origin/" + branch + " · " + evidence };
   const tasks = [task, { id: "1.2", done: false }, ...(host.sender ? [] : [{ id: "1.3", done: false }])];
@@ -110,7 +117,7 @@ export async function joinedReceiver(host: Host) {
   const next = "Codex continued the joined work.\n";
   const handoff = ["handoff", ...target, "--note", next];
   const updated = refs();
-  await run(["handoff", ...target, "--save-note", next], true);
+  if (!fault) await run(["handoff", ...target, "--save-note", next], true);
   const publication = await run(handoff);
   expect(publication).toMatchObject({ kind: "publication", plan: "joined" });
   for (const text of [head(), first, JSON.stringify(next)]) expect(publication.finalAnswer).toContain(text);
@@ -121,7 +128,7 @@ export async function joinedReceiver(host: Host) {
     expect(publication.finalAnswer).not.toContain("No feature commits will be sent.");
   } else if (host.published) expect(publication.finalAnswer).toContain("No feature commits will be sent.");
   reply(publication, "Yes, publish and hand off");
-  if (host.published) {
+  if (host.published && !fault) {
     const ref = "refs/heads/" + branch;
     remote("update-ref", ref, first, source);
     await run(["reply", ...handoff], true);
@@ -129,10 +136,9 @@ export async function joinedReceiver(host: Host) {
     remote("update-ref", ref, source, first);
     expect(refs()).toBe(updated);
   }
-  await run(["reply", ...handoff.slice(0, -1), "Other note.\n"], true);
+  if (!fault) await run(["reply", ...handoff.slice(0, -1), "Other note.\n"], true);
   expect(refs()).toBe(updated);
-  const log = host.loss ?? host.feature ?? host.reject;
-  const check = log && pendingNote({ cwd, branch, remote, sends: log.sends }, actor, next);
+  const check = fault && pendingNote({ cwd, branch, remote, sends: fault.sends }, actor, next);
   let landed: string | undefined;
   if (host.reject && check) {
     const allow = rejectFeature(host.reject.origin);

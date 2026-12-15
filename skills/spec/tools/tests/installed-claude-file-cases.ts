@@ -12,6 +12,7 @@ import { sessionDocPath } from "../sessions/session-doc";
 import { legacyClaudeRef } from "../sessions/own";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { claimPath } from "./claims-managed-fixture";
+import { cachedFixtureGit, cachedInstalledPath } from "./installed-commands";
 import { nativeThread } from "./codex-fixture";
 import type { TestRepo } from "./git-repo";
 import { answer, type Action } from "./installed-claude-file-stream";
@@ -84,7 +85,7 @@ echo '${JSON.stringify(listing)}'
     const setup = [installerHome, socket, claudeHome, revision, root];
     const env = {
       ...(parallel && { PROOF_PARALLEL: "1" }),
-      HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH,
+      HOME: home, TMPDIR: home, PATH: cachedInstalledPath(bin),
       GIT_ALLOW_PROTOCOL: "file", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1",
       GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: "spec-tests@example.com",
       GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com",
@@ -536,7 +537,7 @@ echo '${JSON.stringify(listing)}'
       pilot.git("commit", "-m", "separate note", "--only", "--", path);
       const closed = { kind: "closed", verdict: { kind: "unopened", branch } };
       if (mode) {
-        const git = Bun.which("git");
+        const git = cachedFixtureGit();
         if (!git) throw Error("missing local Git");
         writeFileSync(join(bin, "git"), [
           "#!/bin/sh", 'if test "$1" = "push"; then echo "$*" >> "' + pushes + '"; fi',

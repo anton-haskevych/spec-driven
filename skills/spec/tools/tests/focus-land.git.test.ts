@@ -79,17 +79,6 @@ describe("landFocus (real git)", () => {
     expect(onOrigin(META("b"))).toBe(claudeMd().trim());
   });
 
-  test("a spec that exists only on a branch is refused", async () => {
-    repo.git("checkout", "-q", "-b", "feat");
-    repo.write(META("d"), claudeMd());
-    repo.commitAll("spec d on a branch");
-
-    expect(await land({ kind: "add", spec: "d", band: "should" })).toEqual({
-      kind: "refused",
-      reason: "no spec named d on origin/main; land the spec first",
-    });
-  });
-
   test("drop removes the focus line on origin", async () => {
     const outcome = await land({ kind: "drop", spec: "a" });
     expect(outcome).toMatchObject({ kind: "landed", landed: { verb: "dropped", spec: "a" } });

@@ -6,7 +6,7 @@ import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candida
 import type { LiveSession } from "../sessions/live";
 import { legacyClaudeRef } from "../sessions/own";
 import { liveSession } from "./factories";
-import { copyCandidateFiles } from "./packaged-entry-fixture";
+import { copyTestPackage } from "./review-package";
 import { strictRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
@@ -25,7 +25,7 @@ let main: string, cwd: string, common: string, home: string;
 beforeAll(async () => {
   plugin = createTree("claude-entry-package-");
   const root = realpathSync(plugin.root);
-  copyCandidateFiles(root);
+  await copyTestPackage(root, ["claude/active-capture.ts"]);
   const inspected = inspectCandidate(root);
   if (!inspected.ok) throw Error(inspected.reason);
   assets = inspected.value;

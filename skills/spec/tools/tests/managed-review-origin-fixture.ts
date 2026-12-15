@@ -12,7 +12,7 @@ import { joinedDocs, phaseDoc } from "./record-factories";
 import { gitStub } from "./stub-runner";
 import { JOINED_STUB, type Tree } from "./tree";
 
-export async function managedResult(tree: Tree, joined = false, stage: "plan" | "published" = "published", commands = false) {
+export async function managedResult(tree: Tree & { reviewRoot?: string }, joined = false, stage: "plan" | "published" = "published", commands = false) {
   const cwd = realpathSync(tree.root);
   tree.write(".git/HEAD", "ref: refs/heads/main");
   tree.write(".claude/agents/integration-architect.md", "Check totals.");
@@ -66,7 +66,7 @@ export async function managedResult(tree: Tree, joined = false, stage: "plan" | 
   const plans = joined ? planSourceOf({ kind: "read", live: true, view }) : undefined;
   const recordLine = joined ? recordHead + "\t" + RECORD_REF + "\n" : "";
   listed.stdout += recordLine;
-  const f = await resultFixture(cwd, runner, head, { plans, commands });
+  const f = await resultFixture(cwd, runner, head, { plans, commands, root: tree.reviewRoot });
   if (stage === "published") {
     listed.stdout = tip(sha) + recordLine;
     checkout.stdout = sha;

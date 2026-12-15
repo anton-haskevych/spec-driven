@@ -32,6 +32,7 @@ test("the multi-row parser accepts two or three distinct row numbers with one ho
 test("a menu never accepts duplicate rows, approval text or injected authority", async () => {
   for (const args of [
     ["next"], ["next", "0"], ["next", "4"], ["next", "01"], ["next", "1 "],
+    ["next", "1", "2", "--confirmed"], ["next", "1", "2", "Yes, launch"],
     ["next", "1", "1"], ["next", "1,2"], ["next", "1 and 2"], ["reply", "next", "1", "Yes, launch"],
     ["next", "1", "2", "3", "1"], ["next", "start", "1", "2"], ["next", "1", "2", "--hold"],
     ["next", "1", "2", "--host", "other"], ["next", "start", "1", "and", "1"], ["next", "0", "2"],
@@ -63,6 +64,7 @@ test("a numbered turn binds a canonical handoff, full pins and one exact reply",
   for (const changed of [
     { handoff: "execute checkout 3a" }, { handoff: "handoff ../checkout 3a" }, { handoff: "handoff checkout" },
     { handoff: "handoff checkout 3a extra" }, { handoff: "handoff checkout phase-3a" }, { binding: "short" },
+    { confirmations: ["a".repeat(64), "b".repeat(64)] },
     { menu: "x".repeat(64) }, { choice: "2 --host claude " }, { choice: "next 2" }, { choice: "1 2" }, { approved: true },
   ]) expect(numberedTurn({ ...turn, ...changed })).toBeFalse();
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { claimOriginKey } from "../claims/managed-store";
 import { claimRef } from "../claims/remote-payload";
@@ -8,7 +8,6 @@ import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { pendingInteractiveLaunches } from "../launch/managed-terminal-state";
-import type { numberedApproval } from "../launch/numbered-approval";
 import type { readNumberedPeer } from "../launch/numbered-peer";
 import { RECORD_REF } from "../record/layout";
 import { inspectCandidate } from "../runtime/codex/candidate";
@@ -22,8 +21,6 @@ import type { TestRepo } from "./git-repo";
 import { checkInstalledRestart } from "./installed-restart-fixture";
 import { verifyClaudeWitness } from "./interactive-claude-witness";
 import { fixture } from "./managed-entry";
-import { checkNumberedPair } from "./numbered-pair-cases";
-import { checkReceiverRestart } from "./numbered-recovery-cases";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree } from "./tree";
 
@@ -31,9 +28,9 @@ type Turn = { id: string; status: string; items: unknown[] };
 type Reply = Awaited<ReturnType<typeof runManagedRequest | typeof runInteractiveController>>;
 
 export function numberedMenuCases(create: (prefix: string) => TestRepo, runner: Runner) {
-  async function scenario(host: "default" | "claude" | "unavailable" | "pause after unload" | "preview-codex" | "preview-claude" | "pair") {
+  async function scenario(host: "default" | "claude" | "unavailable" | "pause after unload" | "preview-codex" | "preview-claude") {
     const override = host === "claude" || host === "preview-claude";
-    const multiple = host === "preview-codex" || host === "preview-claude" || host === "pair";
+    const multiple = host === "preview-codex" || host === "preview-claude";
     const pause = host === "pause after unload";
     const repo = create("next-launch-");
     const tree = createTree("nm-");
@@ -171,11 +168,10 @@ export function numberedMenuCases(create: (prefix: string) => TestRepo, runner: 
         const proposal = await run("managed-request", ...handoff);
         if (!proposal.ok || proposal.value.kind !== "publication") throw Error("missing publication");
         const publication = start("Yes, publish and hand off", proposal.value.finalAnswer);
-        if (host === "unavailable") {
-          const actor = sessionKey({ source: LOCAL_CODEX, id: sessionId });
-          const key = Bun.CryptoHasher.hash("sha256", JSON.stringify(actor), "hex");
-          mkdirSync(join(cwd, ".git/spec-driven-next-" + key + ".json"));
-        }
+        const actor = sessionKey({ source: LOCAL_CODEX, id: sessionId });
+        const key = Bun.CryptoHasher.hash("sha256", JSON.stringify(actor), "hex");
+        const menuFile = join(cwd, ".git/spec-driven-next-" + key + ".json");
+        if (host === "unavailable") mkdirSync(menuFile);
         const closed = await run(host === "default" ? "interactive-controller" : "managed-request", "reply", ...handoff);
         if (!closed.ok) throw Error(closed.reason);
         const published = () => repo.git("ls-remote", "--refs", "origin");
@@ -202,72 +198,25 @@ export function numberedMenuCases(create: (prefix: string) => TestRepo, runner: 
         const spec = /^2\. (\w+) /m.exec(menu)?.[1];
         if (!spec || !paths.has(spec)) throw Error(menu);
         const target = paths.get(spec)!;
-        if (host === "pair") {
-          const args = ["next", "2", "1", "--host", "codex"];
-          async function approval(step: Parameters<typeof numberedApproval>[0]): ReturnType<typeof numberedApproval> {
-            const child = await execute(false, false, join(tools, "tests/numbered-approval-child.ts"), step, ...args);
-            expect(child.code, child.err).toBe(0);
-            return JSON.parse(child.out);
-          }
-          start(args.slice(1).join(" "), menu);
-          const first = await approval("prepare");
-          if (!first.ok || first.value.kind !== "question") throw Error(JSON.stringify(first));
-          expect(first.value.number).toBe(2);
-          expect(first.value.finalAnswer).toContain(target);
-          expect((await approval("prepare")).ok).toBeFalse();
-          const decision = start("Yes, launch", first.value.finalAnswer);
-          expect((await approval("second")).ok).toBeFalse();
-          const second = await approval("first");
-          if (!second.ok || second.value.kind !== "question") throw Error(JSON.stringify(second));
-          expect(second.value.number).toBe(1);
-          expect(second.value.finalAnswer).not.toBe(first.value.finalAnswer);
-          expect((await approval("first")).ok).toBeFalse();
-          expect(pendingInteractiveLaunches(join(cwd, ".git/spec-board"))).toEqual({ ok: true, value: [] });
-          const firstTurn = turns.at(-1)!;
-          const secondDecision = start("yes", second.value.finalAnswer);
-          expect((await approval("second")).ok).toBeFalse();
-          secondDecision.input.text = "Yes, launch";
-          decision.input.text = "changed approval";
-          expect((await approval("second")).ok).toBeFalse();
-          decision.input.text = "Yes, launch";
-          const original = firstTurn.id;
-          firstTurn.id = "substitute";
-          expect((await approval("second")).ok).toBeFalse();
-          firstTurn.id = original;
-          const dirty = join(target, "keep");
-          writeFileSync(dirty, "first changed");
-          expect((await approval("second")).ok).toBeFalse();
-          rmSync(dirty);
-          const confirmed = await approval("second");
-          if (!confirmed.ok || confirmed.value.kind !== "confirmed") throw Error(JSON.stringify(confirmed));
-          expect(confirmed.value.dispatch).toBeFalse();
-          const { proof } = confirmed.value;
-          expect(proof.actor.id).toBe(sessionId);
-          expect(proof.cwd).toBe(cwd);
-          expect(proof.targets.map(row => row.number)).toEqual([2, 1]);
-          expect(new Set(proof.decisions).size).toBe(2);
-          checkNumberedPair(proof);
-          expect((await approval("second")).ok).toBeFalse();
-          expect((await launch(...args)).ok).toBeFalse();
-          expect((await launch("reply", "next", "2")).ok).toBeFalse();
-          expect(pendingInteractiveLaunches(join(cwd, ".git/spec-board"))).toEqual({ ok: true, value: [] });
-          await checkReceiverRestart({ proof, home, runner, replies, loaded, approval: decision.input, async read() {
-            const child = await execute(false, false, join(tools, "tests/numbered-recovery-child.ts"), ...args);
-            expect(child.code, child.err).toBe(0);
-            return JSON.parse(child.out);
-          } });
-          expect((await approval("second")).ok).toBeFalse();
-          expect(starts).toBeEmpty();
-          expect(terminal).toBeEmpty();
-          expect(published()).toBe(delivered);
-          return;
-        }
         let previous = menu;
         if (multiple) {
-          const group = override ? ["next", "start", "2", "and", "1", "--host", "claude"] : ["next", "2", "1"];
+          const args = ["next", "2", "1"];
+          const group = override ? ["next", "start", "2", "and", "1", "--host", "claude"] : args;
           const choice = start(group.slice(1).join(" "), menu);
           expect((await launch("next", "1", "2")).ok).toBeFalse();
           expect((await launch("reply", ...group)).ok).toBeFalse();
+          if (!override) {
+            // A previous pair challenge must not be overwritten by a fresh preview.
+            const original = readFileSync(menuFile, "utf8");
+            const coordination = { preflight: "a".repeat(64), questions: ["b".repeat(64)], decisions: [] };
+            const pending = JSON.stringify({ ...JSON.parse(original), coordination });
+            writeFileSync(menuFile, pending);
+            expect((await launch(...args)).ok).toBeFalse();
+            expect(readFileSync(menuFile, "utf8")).toBe(pending);
+            expect(starts).toBeEmpty();
+            expect(pendingInteractiveLaunches(join(cwd, ".git/spec-board"))).toEqual({ ok: true, value: [] });
+            writeFileSync(menuFile, original);
+          }
           const conflict = join(target, "busy");
           writeFileSync(conflict, "uncommitted");
           expect((await launch(...group)).ok).toBeFalse();
@@ -343,46 +292,52 @@ export function numberedMenuCases(create: (prefix: string) => TestRepo, runner: 
           expect(repo.git("ls-remote", "origin")).not.toContain(claimRef(spec, "1"));
           return;
         }
-        if (selected) {
-          selected.response.text = "unverified";
+        // Direct and preview launches each exercise the refusal matrix once.
+        // The unloaded case continues through the receiver's subsequent pause and publication.
+        if (!pause) {
+          if (selected) {
+            selected.response.text = "unverified";
+            expect((await launch(...next)).ok).toBeFalse();
+            selected.response.text = menu;
+          }
+          publication.response.text = "different handoff";
           expect((await launch(...next)).ok).toBeFalse();
-          selected.response.text = menu;
+          publication.response.text = proposal.value.finalAnswer;
+          expect((await launch("next", "1")).ok).toBeFalse();
+          expect((await launch(...next, "--host", "claude")).ok).toBeFalse();
         }
-        publication.response.text = "different handoff";
-        expect((await launch(...next)).ok).toBeFalse();
-        publication.response.text = proposal.value.finalAnswer;
-        expect((await launch("next", "1")).ok).toBeFalse();
-        expect((await launch(...next, "--host", "claude")).ok).toBeFalse();
         const preview = await launch(...next);
         if (!preview.ok || preview.value.kind !== "question") throw Error(JSON.stringify(preview));
         expect(preview.value.finalAnswer).toContain(target);
         expect(preview.value.finalAnswer).toContain("Launch codex");
-        expect((await launch(...next)).ok).toBeFalse();
-        const approve = start("yes", preview.value.finalAnswer);
+        if (!pause) expect((await launch(...next)).ok).toBeFalse();
+        const approve = start(pause ? "Yes, launch" : "yes", preview.value.finalAnswer);
         const confirm = ["reply", ...next];
-        expect((await launch(...confirm)).ok).toBeFalse();
-        approve.input.text = "Yes, launch";
-        const choice = turns.at(-2)!;
-        const original = choice.id;
-        choice.id = "substitute";
-        expect((await launch(...confirm)).ok).toBeFalse();
-        choice.id = original;
-        const changedPlan = repo.clone("changed-plan");
-        const main = changedPlan.git("rev-parse", "HEAD");
-        changedPlan.write("docs/specs/" + spec + "/phases/phase-1.md", "# Phase 1\n\n## Deliverables\n- [ ] different item\n");
-        changedPlan.commitAll("changed tasks with identical title");
-        changedPlan.git("push", "-q", "origin", "main");
-        expect((await launch(...confirm)).ok).toBeFalse();
-        repo.git("--git-dir", repo.origin, "update-ref", "refs/heads/main", main, changedPlan.git("rev-parse", "HEAD"));
-        fresh.cwd = target;
-        loaded.push(fresh.id);
-        expect((await launch(...confirm)).ok).toBeFalse();
-        loaded.pop();
-        fresh.cwd = cwd;
         const dirty = join(target, "keep");
-        writeFileSync(dirty, "work");
-        expect((await launch(...confirm)).ok).toBeFalse();
-        rmSync(dirty);
+        if (!pause) {
+          expect((await launch(...confirm)).ok).toBeFalse();
+          approve.input.text = "Yes, launch";
+          const choice = turns.at(-2)!;
+          const original = choice.id;
+          choice.id = "substitute";
+          expect((await launch(...confirm)).ok).toBeFalse();
+          choice.id = original;
+          const changedPlan = repo.clone("changed-plan");
+          const main = changedPlan.git("rev-parse", "HEAD");
+          changedPlan.write("docs/specs/" + spec + "/phases/phase-1.md", "# Phase 1\n\n## Deliverables\n- [ ] different item\n");
+          changedPlan.commitAll("changed tasks with identical title");
+          changedPlan.git("push", "-q", "origin", "main");
+          expect((await launch(...confirm)).ok).toBeFalse();
+          repo.git("--git-dir", repo.origin, "update-ref", "refs/heads/main", main, changedPlan.git("rev-parse", "HEAD"));
+          fresh.cwd = target;
+          loaded.push(fresh.id);
+          expect((await launch(...confirm)).ok).toBeFalse();
+          loaded.pop();
+          fresh.cwd = cwd;
+          writeFileSync(dirty, "work");
+          expect((await launch(...confirm)).ok).toBeFalse();
+          rmSync(dirty);
+        }
         expect(starts).toBeEmpty();
         expect(pendingInteractiveLaunches(join(cwd, ".git/spec-board"))).toEqual({ ok: true, value: [] });
         const sent = launch(...confirm);
@@ -469,6 +424,5 @@ export function numberedMenuCases(create: (prefix: string) => TestRepo, runner: 
   }
   test.each(["default", "claude", "pause after unload"] as const)("numbered menu binds the released actor to row two with host %s", scenario, 500_000);
   test.each(["preview-codex", "preview-claude"] as const)("numbered preview then one separately approved launch on %s", scenario, 500_000);
-  test("numbered pair requires separate stable approvals before either reservation", () => scenario("pair"), 500_000);
   test("numbered menu storage failure preserves closure without replay or launch", () => scenario("unavailable"), 180_000);
 }

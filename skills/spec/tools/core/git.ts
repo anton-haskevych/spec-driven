@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { hasMatchKey } from "./people";
 import type { Result } from "./result";
 import type { RunOptions, RunResult, Runner } from "./run";
@@ -58,6 +58,14 @@ function identName(ident: string): string {
 // Shared by the main checkout and every linked worktree: state kept here is per clone, never committed.
 export function gitCommonDir(git: Git): Result<string> {
   return git.out(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+}
+
+export function checkoutPaths(git: Git): { top: string; common: string } | undefined {
+  const { code, stdout } = git.run(["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]);
+  const [top, common, end, ...extra] = stdout.split("\n");
+  if (code !== 0 || !top || !common || end !== "" || extra.length || /[\0\r]/.test(stdout)
+    || !isAbsolute(top) || !isAbsolute(common)) return;
+  return { top, common };
 }
 
 const STATE_FOLDER = "spec-board";

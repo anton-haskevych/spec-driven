@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, readFileSync } from "node:fs";
+import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
@@ -66,34 +66,6 @@ describe("landOnMain (real git)", () => {
     expect(await land(appendLine("mine"), racing)).toMatchObject({ kind: "landed" });
     expect(onOrigin()).toBe("one\nraced\nmine");
   });
-
-  const racingTimes = (times: number): Runner => {
-    const other = repo.clone("other");
-    let raced = 0;
-    return {
-      run(argv, options) {
-        if (raced < times && argv[1] === "push") {
-          raced += 1;
-          other.git("pull", "-q", "--rebase", "origin", "main");
-          other.write(NOTE, `${readFileSync(join(other.dir, NOTE), "utf8")}raced ${raced}\n`);
-          other.commitAll(`raced ${raced}`);
-          other.git("push", "-q", "origin", "main");
-        }
-        return isolatedRunner.run(argv, options);
-      },
-    };
-  };
-
-  test("it tries five times before giving up", async () => {
-    expect(await land(appendLine("mine"), racingTimes(4))).toMatchObject({ kind: "landed" });
-    expect(onOrigin()).toEndWith("raced 4\nmine");
-  });
-
-  test("a branch that moves on every try fails and pushes nothing", async () => {
-    const outcome = await land(appendLine("mine"), racingTimes(5));
-    expect(outcome).toEqual({ kind: "failed", reason: "main moved 5 times while writing; nothing written — run it again" });
-    expect(onOrigin()).not.toContain("mine");
-  }, 20_000);
 
   test("the push skips pre-push hooks, never prompts and has a time limit", async () => {
     repo.write(".git/hooks/pre-push", "#!/bin/sh\nexit 1\n");

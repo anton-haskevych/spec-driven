@@ -154,7 +154,7 @@ The skill ships small Bun scripts in `skills/spec/tools/` that Claude and hooks 
 - **Trees:** execute starts each session in its spec PR group's worktree. `spec.ts trees place` finds the tree, or reuses the local branch, takes over the branch from origin, or cuts a new tree from a fresh `origin/<default>`. It copies the gitignored files `.worktreeinclude` lists and never puts a session in a tree another one is working in; a tab left open after its handoff doesn't count. `spec.ts trees prune` lists merged, pushed trees under the trees root that no session is open in, and every handoff removes them in the background (`--auto`, nothing to wait for), reporting the previous run's `Pruned …` line; a tree with edits, a fresh branch that never held work, a worktree another tool made outside the root (an Orca chat, a Codex task) and a folder git doesn't know as a worktree are never removed.
 - **Doctor:** a drift check that runs at handoff. It compares frontmatter against the taxonomy, the ledger against its INDEX, `progress.md` boxes against phase entries, and checks for stale in-flight notes.
 
-Development: `bun install`, `bun test`, `bun run typecheck`. See [ROADMAP.md](ROADMAP.md) for the planned releases.
+Development uses Bun 1.4.4. Run `bun install` once, `bun run test:fast` for local feedback, `bun test` for the full suite and `bun check` for types. See [ROADMAP.md](ROADMAP.md) for the planned releases.
 
 ## Release
 

@@ -10,5 +10,5 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true
   },
-  "include": ["skills/**/tools/**/*.ts"]
+  "include": ["skills/**/tools/**/*.ts", "scripts/**/*.ts"]
 }

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { archiveCrewDelivery, observeCrewDelivery } from "../runtime/codex/crew-delivery-archive";
 import { archiveInstalledCrewDelivery, observeInstalledCrewDelivery } from "../runtime/codex/crew-worker";
-import { deliveryArchiveFixture, deliveryNativeFixture } from "./crew-delivery-archive-fixture";
+import { completedDelivery, deliveredFixture, deliveryArchiveFixture, deliveryNativeFixture } from "./crew-delivery-archive-fixture";
 import { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import { otherCodexSource } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";
@@ -11,17 +11,18 @@ let tree: Tree;
 beforeEach(() => { tree = createTree("delivery-archive-"); });
 afterEach(() => tree.cleanup());
 
-async function setup() {
+async function setup(mode: "launch" | "delivered" = "delivered") {
   const f = workerPassFixture(tree);
   f.controller.delivery = "pinned trial";
   await f.approve();
-  const trial = await deliveryArchiveFixture(f);
+  const trial = mode === "launch" ? await deliveryArchiveFixture(f) : deliveredFixture(f);
   const archives = () => trial.calls.filter(c => c.method === "thread/archive");
   return { ...trial, f, archives };
 }
 
 test("only the confirmed receipt can be archived once, with intent before RPC and history after acknowledgement", async () => {
-  const { archive, state, saved, handle, archives, calls, f } = await setup();
+  const { archive, state, saved, handle, archives, calls, f, received } = await setup("launch");
+  expect(received).toEqual(completedDelivery(handle));
   expect(f.state.question).toContain("separate archive");
   expect(await archive()).toEqual({ ok: true, value: { kind: "archived", capacity: "release", handle } });
   expect(state.intent).toEqual([{ state: "archive-pending", handle, pending: { action: "archive", id: expect.any(String) } }]);
@@ -35,6 +36,16 @@ test("only the confirmed receipt can be archived once, with intent before RPC an
   expect(f.calls.filter(c => c.method === "turn/start")).toHaveLength(1);
   expect(f.interrupts).toBeEmpty();
   expect(f.native.proofs).toBeEmpty();
+});
+
+test("a delivered worker can be observed and archived without starting another turn", async () => {
+  const { f, received, host, archive, handle, saved, archives } = await setup();
+  expect(await observeCrewDelivery(f.request, host)).toEqual({ ok: true, value: received });
+  expect(saved()).toEqual([{ state: "owned", handle }]);
+  expect(await archive()).toEqual({ ok: true, value: { kind: "archived", capacity: "release", handle } });
+  expect(archives()).toHaveLength(1);
+  expect(saved()).toBeUndefined();
+  expect(f.calls).toBeEmpty();
 });
 
 test("installed observation and archive refuse an unmarked request without touching the reservation", async () => {
@@ -64,6 +75,7 @@ for (const [name, change] of Object.entries(invalid)) {
     change(trial);
     expect(await trial.archive()).toMatchObject({ ok: false, capacity: "hold" });
     expect(trial.calls).toBeEmpty();
+    expect(trial.f.calls).toBeEmpty();
     expect(trial.saved()).toEqual([{ state: "owned", handle: trial.handle }]);
   });
 }
@@ -93,6 +105,7 @@ for (const [name, change] of Object.entries(unsafe)) {
     change(trial);
     expect(await trial.archive()).toMatchObject({ ok: false, capacity: "hold" });
     expect(trial.archives()).toBeEmpty();
+    expect(trial.f.calls).toBeEmpty();
     const state = name === "later turn" ? "superseded" : "owned";
     expect(trial.saved()).toEqual([{ state, handle: trial.handle }]);
   });
@@ -196,7 +209,7 @@ for (const [fault, change] of Object.entries(observationFaults)) {
     expect(await observeCrewDelivery(f.request, host)).toMatchObject({ ok: false, capacity: "hold" });
     expect(saved()).toEqual([{ state: fault === "later turn" ? "superseded" : "owned", handle }]);
     expect(archives()).toBeEmpty();
-    expect(f.calls.filter(call => call.method === "turn/start")).toHaveLength(1);
+    expect(f.calls).toBeEmpty();
     expect(f.interrupts).toBeEmpty();
   });
 }

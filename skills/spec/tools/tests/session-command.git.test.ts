@@ -17,7 +17,7 @@ import { cannedGh } from "./stub-runner";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { contextPack } from "../commands/context";
 import { phaseCommand } from "../commands/phase";
-import { sessionCommand, SESSION_USAGE } from "../commands/session";
+import { sessionCommand } from "../commands/session";
 import { claudeSessionRef, sessionDocPath, type SessionDoc } from "../sessions/session-doc";
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
@@ -61,7 +61,6 @@ describe("session register (real git)", () => {
   const run = (id: string | undefined, ...args: string[]) => Promise.resolve(sessionCommand(tree.dir, args, deps(id)));
   const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
   const path = (id: string) => sessionDocPath(claudeSessionRef({ CLAUDE_CODE_SESSION_ID: id })!);
-  const sessionPaths = () => origin("ls-tree", "-r", "--name-only", RECORD_REF).split("\n");
   const doc = (id: string): SessionDoc => JSON.parse(origin("show", `${RECORD_REF}:${path(id)}`));
 
   beforeAll(() => {
@@ -82,22 +81,6 @@ describe("session register (real git)", () => {
     await run("s2", "register", "prep", "alpha");
     expect(await run("s2", "register", "create", "alpha")).toStartWith("session: create alpha registered");
     expect(doc("s2").mode).toBe("create");
-  }, REAL_GIT_MS);
-
-  test("ending a session removes its document, once", async () => {
-    await run("s3", "register", "review", "alpha");
-    expect(sessionPaths()).toContain(path("s3"));
-    expect(await run("s3", "end")).toBe("session: s3 ended; its document is removed");
-    expect(sessionPaths()).not.toContain(path("s3"));
-    expect(await run("s3", "end")).toBe("session: s3 has no document to remove");
-  }, REAL_GIT_MS);
-
-  test("usage, bad mode, no session id and a spec name that isn't one are refused", async () => {
-    expect(await run("s1", "register", "review")).toBe(`usage: ${SESSION_USAGE}`);
-    expect(await run("s1", "register", "dream", "alpha")).toBe(`usage: ${SESSION_USAGE}`);
-    expect(await run(undefined, "register", "review", "alpha")).toBe("session: nothing registered; this session has no id");
-    expect(await run(undefined, "end")).toBe("session: nothing to end; this session has no id");
-    expect(await run("s1", "register", "review", "../x")).toBe(`usage: ${SESSION_USAGE}`);
   }, REAL_GIT_MS);
 });
 

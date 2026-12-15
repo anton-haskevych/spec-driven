@@ -35,7 +35,10 @@ test("world failure and existing-only requests never add a tree", async () => {
   };
   expect(await placeTree({ spec: "one", phase: "1" }, deps)).toEqual({ ok: false, reason: "cannot read placement inputs" });
   deps.loadWorld = async () => ({ ok: true, value: { ...world, worktrees: [] } });
-  expect(await placeTree({ spec: "one", phase: "1", existingOnly: true }, deps)).toEqual({ ok: false, reason: "no tree for feat/one-pr-a" });
+  for (const phase of ["1", "pr-A"]) {
+    expect(await placeTree({ spec: "one", phase, existingOnly: true }, deps)).toEqual({ ok: false, reason: "no tree for feat/one-pr-a" });
+  }
+  expect(await placeTree({ spec: "one", phase: "pr-Z", existingOnly: true }, deps)).toEqual({ ok: false, reason: "PR group Z is not in one" });
 });
 
 test("ownership refusal precedes the add port and permitted addition receives the loaded world", async () => {

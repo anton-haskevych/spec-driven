@@ -4,10 +4,11 @@ import { assignmentCommand } from "../runtime/codex/review-assignment";
 import { execute, liveAssignments } from "./managed-review-assignment-fixture";
 import { managedResult } from "./managed-review-origin-fixture";
 import { pendingReview, type ReviewController } from "./managed-review-pending";
-import { createTree, type Tree } from "./tree";
+import { reviewProjects } from "./review-package";
 
-let tree: Tree;
-beforeEach(() => { tree = createTree(); });
+const reviewTree = reviewProjects();
+let tree: ReturnType<typeof reviewTree>;
+beforeEach(() => { tree = reviewTree(); });
 afterEach(() => tree.cleanup());
 
 const denied = { code: 1, output: "", error: "" };

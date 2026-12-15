@@ -29,7 +29,7 @@ export async function writeRecord(port: RecordPort, plan: PreparedPlan, options:
   const landing = await landOnRef<Record<string, string>, Stopped>(port, (tip) => planEdit(port, tip, plan, options), {
     name: "the board's record",
     beforePush: () => boardRefusal(options),
-    ...(options.pause ? { pause: options.pause } : {}),
+    pause: options.pause ?? port.retryPause,
   });
   if (landing.kind === "landed") return { kind: "landed", tip: landing.sha, versions: landing.landed };
   return landing.kind === "stopped" ? landing.outcome : landing;

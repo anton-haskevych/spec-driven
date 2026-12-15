@@ -54,8 +54,8 @@ export function handoffHost(host: Host) {
     return { data, nextCursor: start + limit >= turns.length ? null : String(start + limit) };
   };
   async function invoke(action: "writeNativeHandoffNote" | "prepareNativeHandoff" | "confirmNativeHandoff"
-    | "prepareNativeJoinedHandoff" | "confirmNativeJoinedHandoff" | "update" | "confirm-update", body = note) {
-    const edit = action === "update" || action === "confirm-update";
+    | "prepareNativeJoinedHandoff" | "confirmNativeJoinedHandoff" | "update", body = note) {
+    const edit = action === "update";
     const method = edit ? "host.update(JSON.parse(process.argv[3]), '" + host.mode + "')"
       : host.mode ? "host.handoff(process.argv[2], JSON.parse(process.argv[3]), '" + host.mode + "')"
       : "host[process.argv[2]](...JSON.parse(process.argv[3]))";

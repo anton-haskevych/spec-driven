@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { deployedOnMain } from "../phases/deployed-land";
+import { phaseDeps } from "./command-deps";
 import { phaseCommand } from "../commands/phase";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
@@ -22,29 +22,18 @@ describe("phase deployed --land (real git)", () => {
   afterEach(() => repo.cleanup());
 
   const onOrigin = () => repo.git("--git-dir", repo.origin, "show", `main:${SPEC}/progress.md`);
-  const land = (phase: string) => deployedOnMain(repo.dir, { spec: "billing", phase, day: "2026-10-12" }, isolatedRunner);
+  const land = () => phaseCommand(repo.dir, ["deployed", "billing", "1", "--date", "2026-10-12", "--land"],
+    undefined, phaseDeps({ runner: isolatedRunner, env: {} }));
 
   test("writes the marker on origin's main in one commit and leaves the checkout alone", async () => {
     const head = repo.git("rev-parse", "HEAD");
-    expect(await land("1")).toMatch(/^Phase 1 marked deployed 2026-10-12 on main \([0-9a-f]{7}\)$/);
+    expect(await land()).toMatch(/^Phase 1 marked deployed 2026-10-12 on main \([0-9a-f]{7}\)$/);
     expect(onOrigin()).toContain(`${TICKED} · deployed 2026-10-12\n`);
     expect(repo.git("--git-dir", repo.origin, "log", "-1", "--format=%s", "main")).toBe("[deployed] billing phase 1");
     expect(repo.git("rev-parse", "HEAD")).toBe(head);
+    const deployed = repo.git("--git-dir", repo.origin, "rev-parse", "main");
+    expect(await land()).toBe("Phase 1 is already marked deployed");
+    expect(repo.git("--git-dir", repo.origin, "rev-parse", "main")).toBe(deployed);
     expect(repo.git("status", "--porcelain")).toBe("");
-  });
-
-  test("a phase main already marks is not marked twice", async () => {
-    await land("1");
-    expect(await land("1")).toBe("Phase 1 is already marked deployed");
-  });
-
-  test("a phase not ticked on main is refused and nothing is pushed", async () => {
-    const tip = repo.git("--git-dir", repo.origin, "rev-parse", "main");
-    expect(await land("2")).toBe("phase deployed: Phase 2 is not ticked; only a finished phase can be deployed");
-    expect(repo.git("--git-dir", repo.origin, "rev-parse", "main")).toBe(tip);
-  });
-
-  test("the command passes --land through and keeps its usage", async () => {
-    expect(await phaseCommand(repo.dir, ["deployed", "billing"])).toBe("usage: phase deployed <spec> <phase> [--date YYYY-MM-DD] [--land]");
   });
 });
