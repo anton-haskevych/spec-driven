@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { gitAt } from "../core/git";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { inspectCandidate } from "../runtime/codex/candidate";
+import { preparedReader } from "../runtime/codex/writer-host";
 import { discoverProjectWriterPair, discoverWriterPair, type ProjectWriterPort, type WriterPairPort,
   type WriterProjectEvidence, type WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { sessionKey } from "../runtime/identity";
@@ -115,7 +116,7 @@ test("the project entry refuses a forwarding wrapper without preparation or a fa
 });
 
 test("a newly required writer during catalog checks invalidates even a compatible installation", async () => {
-  const { run, port, row, selection, project, calls } = stagedFixture();
+  const { run, port, row, selection, project, calls, staged } = stagedFixture();
   row.loaded = [selection];
   const read = port.readHost;
   port.readHost = (...args) => {
@@ -125,6 +126,11 @@ test("a newly required writer during catalog checks invalidates even a compatibl
   expect((await run()).ok).toBeFalse();
   expect(calls).toEqual(["sessions", "project", "prepare claude", "prepare codex", "install claude", "install codex", "project"]);
   expect((await run()).ok).toBeTrue();
+  const changed = await discoverWriterPair(cwd, "codex", {
+    sessions: staged.sessions, readProject: staged.readProject, readHost: preparedReader(staged.prepareHost),
+    inspectCandidate: () => ({ ok: false, reason: "package changed after catalog refresh" }),
+  });
+  expect(changed.ok).toBeFalse();
 });
 
 test("cancellation during receipt collection cannot schedule late catalog work or poison a retry", async () => {

@@ -50,21 +50,21 @@ test("executable fixtures reveal aliases, literal delays and disabled cases with
   const tree = project('const source = "Bun.spawn()"; // test.only("not code")');
   tree.write(dir + "fixtures/runtime-2.51.0/old.ts", 'test.skip("frozen");');
   tree.write(dir + "fixtures/run.tsx", `
-    import { inspectCandidate as check } from "../candidate";
+    import { inspectCandidate as check, copyTestPackage as partial } from "../candidate";
     const {spawn: start} = Bun;
     const source = <View label="joinedRepo()" />;
     start(["git"]); Bun["spawnSync"](["bun"]); Bun[which]();
     check("a"); ctx["inspectCandidate"](path); copyCandidateFiles("b");
     test["skip"]("disabled", () => {}); it.only("focused", () => {}); test.todo("later");
     Bun.sleep(0); Bun.sleep(25); Bun.sleep(1_000); hooks.emptyReadDelay = 8000;
-    numberedApproval(); inspectNumberedPair();
+    numberedApproval(); inspectNumberedPair(); partial(root, ["one"]);
   `);
   const rows = scanDebt(tree.root);
   expect(rows.filter(r => r.blocking).map(r => r.rule)).toEqual([
     "process", "process", "inspection", "inspection", "copy", "disabled", "disabled", "disabled",
     "wait", "wait", "launch", "launch",
   ]);
-  expect(rows.filter(r => !r.blocking).map(r => r.rule)).toEqual(["ambiguous", "wait"]);
+  expect(rows.filter(r => !r.blocking).map(r => r.rule)).toEqual(["ambiguous", "wait", "partial-copy"]);
 });
 
 test("a syntax gap is visible even when the parser also recovers valid calls", () => {
@@ -72,4 +72,42 @@ test("a syntax gap is visible even when the parser also recovers valid calls", (
   const rows = scanDebt(tree.root);
   expect(rows.some(row => row.rule === "syntax" && row.blocking)).toBeTrue();
   expect(rows.some(row => row.rule === "repo")).toBeTrue();
+});
+
+test("a shadowed local cannot hide an imported disabled test or authorize a child process", () => {
+  const tree = project(`
+    import { test } from "bun:test";
+    import cp, { execSync as shell } from "node:child_process";
+    import * as child from "child_process";
+    const run = Bun.spawn;
+    const exec = run;
+    function local(f) { const { test } = f; test.skip("local"); const exec = f.exec; exec("local"); }
+    test.skip("disabled", () => {});
+    exec(["echo"]); shell("a"); cp.exec("b"); child["execSync"]("c");
+    const {exec: runShell} = require("child_process"); runShell("d");
+    /pattern/.exec("not a process");
+  `);
+  expect(scanDebt(tree.root).map(r => r.rule)).toEqual(["disabled", "process", "process", "process", "process", "process"]);
+});
+
+test("a test-only module outside the test directory is part of the consuming test, shared product operations stay uncharged", () => {
+  const tree = project(`import { prepare } from "../support/prepare"; import { product } from "../library";
+    import { execute } from "../runtime/codex/worker";
+    test("runs", () => { prepare(); product(); execute(); });`);
+  const helper = "skills/spec/tools/support/prepare.ts";
+  tree.write(helper, 'export function prepare() { return Bun.spawn(["echo"]); }');
+  tree.write("skills/spec/tools/runtime/codex/worker.ts", 'export function execute() { return Bun.spawn(["worker"]); }');
+  tree.write("skills/spec/tools/library.ts", 'export function product() { return Bun.spawn(["product"]); }');
+  tree.write("skills/spec/tools/app.ts", 'import { product } from "./library"; product();');
+  const scan = scanDebt(tree.root);
+  expect(scan.map(row => [row.rule, row.path, row.tests])).toEqual([
+    ["process", helper, [entry]], ["helper", entry, [entry]],
+  ]);
+  expect(scanAffected(tree.root, [helper]).findings).toEqual(scan);
+  const app = "skills/spec/tools/app.ts";
+  tree.write(app, 'import { prepare } from "./support/prepare"; import {product} from "./library"; prepare(); product();');
+  const reclassified = scanAffected(tree.root, [app], scan.map(row => row.path));
+  expect(reclassified.paths).toContain(helper);
+  expect(reclassified.paths).toContain(entry);
+  expect(reclassified.findings).toEqual([]);
 });

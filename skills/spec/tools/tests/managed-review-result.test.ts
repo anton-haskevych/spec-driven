@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { join } from "node:path";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { CLAIM_REFS } from "../claims/remote-payload";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_REF } from "../record/layout";
@@ -9,10 +11,11 @@ import { assessment, message } from "./codex-reviewer-receipts-fixture";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { managedResult } from "./managed-review-origin-fixture";
-import { createTree, type Tree } from "./tree";
+import { copyTestPackage, reviewProjects } from "./review-package";
 
-let tree: Tree;
-beforeEach(() => { tree = createTree(); });
+const reviewTree = reviewProjects();
+let tree: ReturnType<typeof reviewTree>;
+beforeEach(() => { tree = reviewTree(); });
 afterEach(() => tree.cleanup());
 
 function fixture(joined = false, stage: "plan" | "published" = "published") {
@@ -60,7 +63,19 @@ test("a confirmed reviewer and an independent publication turn are both required
 });
 
 test("a different invitation, plan, root or installation cannot inherit publication", async () => {
+  tree.reviewRoot = join(realpathSync(tree.root), "isolated-package");
+  await copyTestPackage(tree.reviewRoot, ["codex/managed-review-assignment.ts"]);
   const f = await fixture();
+  const script = join(tree.reviewRoot, "skills/spec/tools/runtime/codex/managed-review-assignment.ts");
+  const bytes = readFileSync(script);
+  try {
+    writeFileSync(script, "changed at the same version");
+    expect((await f.receive()).ok).toBeFalse();
+    expect(f.runner.calls.some(args => args.includes("push"))).toBeFalse();
+  } finally {
+    writeFileSync(script, bytes);
+  }
+  expect((await f.receive()).ok).toBeTrue();
   const { scope } = f.invitation;
   for (const change of [{ originKey: "other" }, { generation: "old" }, { spec: "other" }, { head: "d".repeat(40) },
     { plan: { kind: "joined", version: 4 } as const }, { recordHead: "e".repeat(40) }]) {

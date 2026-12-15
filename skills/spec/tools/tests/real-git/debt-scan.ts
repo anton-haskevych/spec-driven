@@ -20,9 +20,12 @@ export function scanDebt(root: string, paths?: string[]): Finding[] {
   return scan(index, paths ?? [...index.targets]);
 }
 
-export function scanAffected(root: string, changed: string[]) {
+export function scanAffected(root: string, changed: string[], previous: string[] = []) {
   const index = indexSources(root);
-  const paths = closure(changed, index.reverse).filter(path => index.targets.has(path) || changed.includes(path));
+  // Adding or removing a production import can reclassify an unchanged helper.
+  // Include its old keys as well as the tests which consume its new state.
+  const inspect = new Set([...changed, ...index.support, ...previous.filter(path => !index.targets.has(path))]);
+  const paths = closure([...inspect], index.reverse).filter(path => index.targets.has(path) || inspect.has(path));
   return { paths, findings: scan(index, paths) };
 }
 
@@ -50,7 +53,12 @@ function scan(index: Index, paths: string[]) {
     const source = index.files.get(path)!;
     const lang = path.endsWith(".tsx") ? Lang.Tsx : /\.([cm]?js|jsx)$/.test(path) ? Lang.JavaScript : Lang.TypeScript;
     const root = parse(lang, source.text).root();
-    const bindings = bindingsOf(root, source);
+    // Traverse each syntax tree once for the common queries. Resolve all declarations
+    // before looking at calls, including forward references and imported aliases.
+    const nodes = Map.groupBy(root.findAll({ rule: { any: [
+      { kind: "import_statement" }, { kind: "variable_declarator" }, { kind: "ERROR" }, { kind: "call_expression" },
+    ] } }), node => node.kind());
+    const bindings = bindingsOf(nodes.get("import_statement") ?? [], nodes.get("variable_declarator") ?? [], source);
     let tests: string[] | undefined;
 
     function emit(node: SgNode, rule: string, shape: string, blocking = true) {
@@ -64,7 +72,7 @@ function scan(index: Index, paths: string[]) {
       findings.push({ key, path, rule, caller, operation, blocking, tests, line: node.range().start.line + 1 });
     }
 
-    for (const gap of root.findAll({ rule: { kind: "ERROR" } })) emit(gap, "syntax", "unparsed: " + tokens(gap));
+    for (const gap of nodes.get("ERROR") ?? []) emit(gap, "syntax", "unparsed: " + tokens(gap));
     if (source.invalid) emit(root, "syntax", "import scan failed");
     if (source.text.includes("emptyReadDelay")) {
       for (const pair of root.findAll({ rule: { any: [{ kind: "assignment_expression" }, { kind: "pair" }] } })) {
@@ -80,16 +88,18 @@ function scan(index: Index, paths: string[]) {
         if (arg.parent()?.is("array") && literal(arg) === "--trial-crew") emit(arg, "legacy", "--trial-crew", false);
       }
     }
-    for (const call of root.findAll({ rule: { kind: "call_expression" } })) {
+    for (const call of nodes.get("call_expression") ?? []) {
       const fn = call.field("function");
       if (!fn || fn.is("call_expression")) continue;
-      const ref = resolve(callee(fn), bindings);
+      const ref = resolve(callee(fn), bindings, call);
       const name = ref.name;
       const args = () => call.field("arguments")?.namedChildren().filter(n => !n.is("comment")) ?? [];
       const shape = () => name + "(" + args().map(arg => argument(arg, bindings)).join(",") + ")";
       const cost = costs.get(name.split(".").at(-1)!) ?? (/\.(clone|addWorktree)$/.test(name) ? "repo" : undefined);
       if (cost) emit(call, cost, shape());
-      else if (/^(Bun\.)?(spawn|spawnSync|execFile|execFileSync|fork)$/.test(name)) {
+      else if (name === "copyTestPackage") emit(call, "partial-copy", shape(), false);
+      else if (/^(Bun\.)?(spawn|spawnSync|execFile|execFileSync|fork)$/.test(name)
+        || /^child_process\.(spawn|spawnSync|exec|execSync|execFile|execFileSync|fork)$/.test(name)) {
         // Timeouts and stdio plumbing are not additional process launches.
         emit(call, "process", name + "(" + argument(args()[0], bindings) + ")");
       } else if (/^(Bun\.)?(sleep|sleepSync|setTimeout)$/.test(name)) {

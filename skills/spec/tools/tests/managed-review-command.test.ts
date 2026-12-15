@@ -4,10 +4,11 @@ import { nativeThread } from "./codex-fixture";
 import { message } from "./codex-reviewer-receipts-fixture";
 import { localFindings, type ReadLocalApproval } from "./managed-review-local";
 import { managedResult } from "./managed-review-origin-fixture";
-import { createTree, type Tree } from "./tree";
+import { reviewProjects } from "./review-package";
 
-let tree: Tree;
-beforeEach(() => { tree = createTree(); });
+const reviewTree = reviewProjects();
+let tree: ReturnType<typeof reviewTree>;
+beforeEach(() => { tree = reviewTree(); });
 afterEach(() => tree.cleanup());
 
 test("Claude receives findings after nine command assignments without exposing private delivery evidence", async () => {

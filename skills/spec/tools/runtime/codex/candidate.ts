@@ -60,6 +60,10 @@ const REQUIRED = new Set([
   ...["invocation", "entry", "ordinary-planning", "ordinary-crew", "candidate", "probe", "probe-rpc", "transport", "scan", "decode", "pickup", "pickup-native", "pickup-state"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
 ]);
 
+export function requiredCandidateFiles() {
+  return new Set([...REQUIRED, ...RECOVERY]);
+}
+
 function fingerprint(root: string, version: string, paths: Set<string>): Result<CandidateAssets> {
   const hash = new Bun.CryptoHasher("sha256");
   for (const file of [...paths].sort()) {
@@ -97,14 +101,13 @@ export function inspectCandidate(path: string): Result<CandidateAssets> {
     if (published[0].source !== "./" || ["hooks", "skills", "agents"].some(key => Object.hasOwn(plugin, key))) {
       return { ok: false, reason: "candidate discovery paths differ from the published layout" };
     }
-    const paths = new Set(REQUIRED);
+    const paths = requiredCandidateFiles();
     for (const file of RECOVERY) {
       const path = join(root, file);
       const info = lstatSync(path, { throwIfNoEntry: false });
       if (!info?.isFile() || info.nlink !== 1 || !info.size || realpathSync(path) !== path) {
         return { ok: false, reason: `Missing or unsafe writer recovery asset ${file}. Start a fresh session with the complete candidate.` };
       }
-      paths.add(file);
     }
     for (const pattern of ["skills/**/*", "agents/*.md"]) {
       for (const file of new Bun.Glob(pattern).scanSync({ cwd: root })) {

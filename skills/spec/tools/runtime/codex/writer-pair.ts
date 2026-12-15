@@ -214,11 +214,12 @@ async function discover(cwd: string, runtime: RuntimeId, port: Discovery, signal
   return { ok: true, value: pair };
 }
 
-export function discoverProjectWriterPair(cwd: string, runtime: RuntimeId, port: ProjectWriterPort & { completed?: Completed }, cancel?: AbortSignal) {
+export function discoverProjectWriterPair(cwd: string, runtime: RuntimeId, port: ProjectWriterPort & Checks, cancel?: AbortSignal) {
   if (typeof port.prepareHost !== "function" || typeof port.sessions !== "function"
     || typeof port.readProject !== "function") return Promise.resolve(UNKNOWN);
   return boundedDiscovery(cwd, runtime, {
-    completed: port.completed, prepareHost: port.prepareHost.bind(port), sessions: port.sessions.bind(port), readProject: port.readProject.bind(port),
+    completed: port.completed, inspectCandidate: port.inspectCandidate,
+    prepareHost: port.prepareHost.bind(port), sessions: port.sessions.bind(port), readProject: port.readProject.bind(port),
   }, cancel);
 }
 
@@ -228,7 +229,8 @@ export function discoverWriterPair(cwd: string, runtime: RuntimeId, port: Writer
   if ("prepareHost" in host) {
     if (!port.sessions || !port.readProject || !host.prepareHost) return Promise.resolve(UNKNOWN);
     return discoverProjectWriterPair(cwd, runtime, {
-      completed: port.completed, sessions: port.sessions.bind(port), readProject: port.readProject.bind(port), prepareHost: host.prepareHost.bind(host),
+      completed: port.completed, inspectCandidate: port.inspectCandidate,
+      sessions: port.sessions.bind(port), readProject: port.readProject.bind(port), prepareHost: host.prepareHost.bind(host),
     }, cancel);
   }
   return boundedDiscovery(cwd, runtime, port, cancel);

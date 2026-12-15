@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
-import { checkCurrent, checkLock, debtLock, parseLock, type DebtLock } from "./debt-lock";
+import { checkCurrent, checkLock, debtLock, lockPath, parseLock, type DebtLock } from "./debt-lock";
 import { scanAffected, scanDebt } from "./debt-scan";
 
 const GUARDS = "skills/spec/tools/tests/real-git/";
@@ -12,17 +12,22 @@ function readLock(root: string) {
   return parseLock(readFileSync(join(root, LOCK), "utf8"));
 }
 
-// Phase 3d halved these CLI starts from six to three. The lazy graph check
-// still covers both missing assets. This move expires with the first lock.
+// These two reviewed reductions expire with the first lock. The recovery
+// matrix lost three child launches and the review fixture takes a smaller package.
 function adoptionLock(target: string, proposed: DebtLock) {
   const file = "skills/spec/tools/tests/codex-recovery-assets.test.ts";
   const loop = 'cli(... args) in for ( const args of [ [ "--assets" ] , [ "--recover-wri…';
   const matrix = JSON.stringify(["helper", file, 'test.each "startup names the missing recovery asset %s"', loop + "aa0437a77573dee04d40e5dc"]);
   const single = JSON.stringify(["helper", file, 'test "startup names the missing recovery asset"', loop + "4e9a2edc89ab64a0f59ff6bf"]);
+  const review = (operation: string) => JSON.stringify(["helper", "skills/spec/tools/tests/managed-review-origin-fixture.ts", "managedResult", operation]);
+  const full = review("resultFixture(cwd,runner,head,{ plans , commands })");
+  const scoped = review("resultFixture(cwd,runner,head,{ plans , commands , root : tree . reviewRoot })");
   const sites = scanDebt(target);
-  if (sites.filter(site => site.key === matrix).length === 1 && !sites.some(site => site.key === single)
-    && !proposed.entries.some(row => row.key === matrix) && proposed.entries.some(row => row.key === single && row.count === 1))
-    return debtLock(sites.map(site => site.key === matrix ? { ...site, key: single } : site));
+  for (const [from, to] of [[matrix, single], [full, scoped]] as const) {
+    const [site, duplicate] = sites.filter(row => row.key === from);
+    if (site && !duplicate && !sites.some(row => row.key === to) && !proposed.entries.some(row => row.key === from)
+      && proposed.entries.some(row => row.key === to && row.count === 1)) site.key = to;
+  }
   return debtLock(sites);
 }
 
@@ -70,7 +75,7 @@ export function checkLocal(root: string) {
   const paths = changedPaths(cache, current);
   if (paths?.length === 0) return { paths, errors: [] };
   const proposed = readLock(root);
-  const scope = paths ? scanAffected(root, paths) : { paths: undefined, findings: scanDebt(root) };
+  const scope = paths ? scanAffected(root, paths, proposed.entries.map(row => lockPath(row.key))) : { paths: undefined, findings: scanDebt(root) };
   const errors = checkCurrent(scope.findings, proposed, scope.paths);
   if (!errors.length) {
     mkdirSync(dirname(cache), { recursive: true });

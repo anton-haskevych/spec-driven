@@ -7,7 +7,7 @@ import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candida
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { writerSelectionReader, type WriterSelectionSession } from "../runtime/codex/writer-selection";
 import { nativeThread } from "./codex-fixture";
-import { copyCandidateFiles } from "./packaged-entry-fixture";
+import { copyTestPackage } from "./review-package";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
@@ -20,7 +20,7 @@ beforeAll(async () => {
   tree = createTree("active-capture-");
   cwd = realpathSync(tree.root);
   const root = join(cwd, "candidate");
-  copyCandidateFiles(root);
+  await copyTestPackage(root, ["codex/active-capture.ts"]);
   const found = inspectCandidate(root);
   if (!found.ok) throw Error(found.reason);
   assets = found.value;

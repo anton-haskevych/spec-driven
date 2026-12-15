@@ -60,6 +60,25 @@ test("only the first lock can replace one recovery matrix with its single-case C
   expect(errors(single)).not.toHaveLength(0);
 });
 
+test("scoping the installed review fixture cannot retain or multiply the old cost", () => {
+  const base = fixture(), branch = fixture();
+  const file = "skills/spec/tools/tests/managed-review-origin-fixture.ts";
+  const full = "resultFixture(cwd, runner, head, { plans, commands });";
+  const scoped = "resultFixture(cwd, runner, head, { plans, commands, root: tree.reviewRoot });";
+  const source = (body: string) => `function resultFixture() { inspectCandidate(root); } function managedResult() { ${body} }`;
+  base.write(file, source(full));
+  function errors(body: string) {
+    branch.write(file, source(body));
+    lock(branch);
+    return checkTarget(branch.root, base.root).errors;
+  }
+  expect(errors(scoped)).toEqual([]);
+  for (const body of [full + scoped, scoped + scoped, scoped.replace("tree.reviewRoot", "other")])
+    expect(errors(body)).not.toHaveLength(0);
+  lock(base);
+  expect(errors(scoped)).not.toHaveLength(0);
+});
+
 test("an unchanged caller is checked when its helper changes, even after a rejected run", () => {
   const tree = fixture();
   lock(tree);

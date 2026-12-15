@@ -59,5 +59,15 @@ export function indexSources(directory: string) {
       reverse.get(file)!.add(path);
     }
   }
-  return { files, targets, tests, forward, reverse };
+  // A helper can live outside tests/. Follow its runtime imports, but stop at code
+  // shared with production. Standalone commands and host adapters have external
+  // callers even when the only imports visible in this tree are from tests.
+  const reachable = new Set(closure([...targets], forward));
+  const entries = [...files].filter(([path, source]) => !targets.has(path)
+    && (!reachable.has(path) || /^skills\/spec\/tools\/runtime\/(?:codex|claude)\/[^/]+$/.test(path)
+      || /^\s*if\s*\(import\.meta\.main\)/m.test(source.text))).map(([path]) => path);
+  const product = new Set(closure(entries, forward));
+  const support = [...reachable].filter(path => files.has(path) && !targets.has(path) && !product.has(path));
+  for (const path of support) targets.add(path);
+  return { files, targets, tests, forward, reverse, support };
 }
