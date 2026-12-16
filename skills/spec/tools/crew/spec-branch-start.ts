@@ -2,7 +2,7 @@ import type { Git } from "../core/git";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RecordPlan } from "../record/write";
-import { DEFAULT_PR_GROUP, prBranch } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP, deliveryBranch, prBranch } from "../plan/docs/pr-doc";
 import type { SpecBranch } from "../plan/docs/spec-doc";
 import { specBranchPlan, specBranchStartProblems, type SpecBranchIntent } from "../plan/ops/spec-branch";
 import { readWritablePlan, type JoinedPlan } from "../plan/state-source";
@@ -28,6 +28,7 @@ export function specBranchRefusal(world: StartWorld): string | undefined {
   const { spec, plan } = world;
   if (!plan) return `${spec} is not on the board; spec-branch mode needs the record (spec.ts join ${spec})`;
   const collisions = world.existing.filter(({ branch }) => {
+    if (world.specBranch.isolated && branch === prBranch(spec, DEFAULT_PR_GROUP)) return false;
     const lane = plan.phases.filter(p => p.pr && prBranch(spec, p.pr) === branch);
     return branch === prBranch(spec, DEFAULT_PR_GROUP) || !lane.length ||
       lane.some(p => !p.tasks.length || p.tasks.some(t => !t.done));
@@ -36,7 +37,7 @@ export function specBranchRefusal(world: StartWorld): string | undefined {
   return problems.length > 0 ? problems.join("; ") : undefined;
 }
 
-export type StartSeen = { kind: "started" | "taken-over"; cutFrom: string };
+export type StartSeen = { kind: "started" | "taken-over"; cutFrom: string; isolated?: true };
 
 // Read at the tip: the mode already on is a takeover, which skips every check.
 export function startPlan(intent: SpecBranchIntent, existing: readonly ExistingBranch[], see: (seen: StartSeen) => void): RecordPlan {
@@ -44,13 +45,12 @@ export function startPlan(intent: SpecBranchIntent, existing: readonly ExistingB
     const plan = readWritablePlan(view, intent.spec);
     const on = plan?.spec.specBranch;
     if (on) {
-      see({ kind: "taken-over", cutFrom: on.cutFrom });
+      see({ kind: "taken-over", cutFrom: on.cutFrom, ...(on.isolated && { isolated: on.isolated }) });
       return { unchanged: true };
     }
-    const specBranch = { cutFrom: intent.cutFrom, shipAlone: intent.shipAlone };
-    const refused = specBranchRefusal({ spec: intent.spec, plan, specBranch, existing });
+    const refused = specBranchRefusal({ spec: intent.spec, plan, specBranch: intent, existing });
     if (refused) return { refused };
-    see({ kind: "started", cutFrom: intent.cutFrom });
+    see({ kind: "started", cutFrom: intent.cutFrom, ...(intent.isolated && { isolated: intent.isolated }) });
     return specBranchPlan(intent)(view);
   };
 }
@@ -82,7 +82,7 @@ export function existingSpecBranches(git: Git, spec: string): Result<ExistingBra
 }
 
 // Create-only: a branch someone else cut first is left as it is.
-export function cutSpecBranch(git: Git, spec: string, cutFrom: string): PushOutcome {
-  const ref = `refs/heads/${prBranch(spec, DEFAULT_PR_GROUP)}`;
+export function cutSpecBranch(git: Git, spec: string, cutFrom: string, isolated?: true): PushOutcome {
+  const ref = `refs/heads/${deliveryBranch(spec, { cutFrom, isolated })}`;
   return leasePush(git, ref, "", `${cutFrom}:${ref}`);
 }

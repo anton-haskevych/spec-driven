@@ -59,6 +59,7 @@ export function prDocsFromFiles(spec: string, phases: readonly PhaseDoc[], prOpe
     const branch = github?.branch ?? links.branches.get(number) ?? (prs.length === 1 ? prs[0]?.branch : undefined);
     const at = prs.findIndex((doc) => doc.branch === branch);
     const doc = prs[at];
+    if (!doc && github?.state === "merged") continue;
     if (!doc) left.push(`PR #${number} matched no PR group of ${spec}; pr status ${spec} <group> records it`);
     else prs[at] = withPr(doc, number, github, links.merges.get(number));
   }

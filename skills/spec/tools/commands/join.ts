@@ -79,7 +79,7 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
 // A join must land whole (a half-joined spec would read as half its plan), so it takes a load's limit, not an edit's.
 export const JOIN_MAX_OPS = 2000;
 
-export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spec" | "gh">,
+export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spec" | "gh"> & { landed?: (head: string) => boolean },
   deps: Pick<JoinDeps, "asyncRunner" | "now">): Promise<Result<{ planned: JoinPlan; treesRead: number }>> {
   const { git, branch, spec } = joining;
   const base = await boardBase(git, branch, "a join");
@@ -91,7 +91,7 @@ export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spe
   if (folders.length > 1) return { ok: false, reason: `${folders.length} specs are named ${spec} on origin/${branch}.` };
   const state = loadSpecStateFromFiles(folder);
   if (!state.hasProgress) return { ok: false, reason: `${spec} is still in prep; it has no phases to put on the board.` };
-  const trees = await readTreeCopies(git, deps.asyncRunner, tip, spec);
+  const trees = await readTreeCopies(git, deps.asyncRunner, tip, spec, joining.landed);
   if (!trees.ok) return trees;
   const { gh } = joining;
   const planned = planJoin({

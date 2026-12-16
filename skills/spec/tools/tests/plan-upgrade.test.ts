@@ -66,6 +66,9 @@ describe("prDocsFromFiles", () => {
   test("a merge line with no branch fits a one-group spec, and is named when the spec has several", () => {
     const text = "## Spec state\n\nPR #9 merged 2026-10-01 as abc1234 (squash).\n";
     expect(prDocsFromFiles("checkout", [phaseDoc()], text, () => undefined).prs).toEqual([{ ...prDoc({ group: "default", branch: "feat/checkout", number: 9, state: "merged", mergedAt: "2026-10-01", mergedSha: "abc1234", method: "squash" }) }]);
+    const historical = { branch: "old-release", state: "merged" as const };
+    expect(prDocsFromFiles("checkout", TWO_GROUPS, text, () => historical).left).toEqual([]);
+    expect(prDocsFromFiles("checkout", TWO_GROUPS, text, () => ({ ...historical, state: "open" })).left).toHaveLength(1);
     expect(prDocsFromFiles("checkout", TWO_GROUPS, text, () => undefined).left).toEqual(["PR #9 matched no PR group of checkout; pr status checkout <group> records it"]);
   });
 
