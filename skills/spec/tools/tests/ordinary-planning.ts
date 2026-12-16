@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 import { LOCAL_CODEX } from "../runtime/sessions";
@@ -13,6 +13,27 @@ import { withSettings } from "./tree";
 
 const spec = "competition-directory-enrichment";
 const dir = "docs/specs/" + spec;
+
+async function checkUnknownOwner(repo: TestRepo, draft: string, phase: string,
+  apply: () => Promise<{ code: number; out: string }>) {
+  const name = spec + "#1.json";
+  const claim = join(repo.dir, ".git/spec-board/claims", name);
+  mkdirSync(join(repo.dir, ".git/spec-board/claims"), { recursive: true });
+  writeFileSync(claim, JSON.stringify({ schemaVersion: 1, spec, phase: "1", ref: null }), { flag: "wx" });
+  const state = () => ({
+    files: [claim, draft, ...["CLAUDE.md", "product-brief.md", phase].map(file => join(repo.dir, dir, file))]
+      .map(file => readFileSync(file)),
+    index: repo.git("ls-files", "--stage"),
+    origin: repo.git("--git-dir", repo.origin, "show-ref"),
+  });
+  const before = state();
+  const refused = await apply();
+  expect(refused.code, refused.out).toBe(1);
+  expect(refused.out).toContain(name);
+  expect(state()).toEqual(before);
+  expect(existsSync(join(repo.dir, dir, "progress.md"))).toBeFalse();
+  unlinkSync(claim);
+}
 
 export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy, fresh: boolean) {
   const { cwd, root, socketPath, home, revision, runScript, catalog } = livePackage(repo, repo);
@@ -105,6 +126,7 @@ fi
 exec "${git}" "$@"
 `, { mode: 0o755 });
     }
+    if (!fresh) await checkUnknownOwner(repo, draft, phase, () => invoke(spec, "-create", apply));
     expect(await create(...apply)).toContain("progress.md written");
     if (fresh) {
       unlinkSync(join(home, "git"));
