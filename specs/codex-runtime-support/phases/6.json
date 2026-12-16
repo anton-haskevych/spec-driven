@@ -81,7 +81,21 @@
     {
       "id": "6.5",
       "text": "Make missing modes, aliases, commands, roles, hooks, package contents and adapter boundary regressions fail the existing checks.",
-      "done": false
+      "done": true,
+      "evidence": "6f036aad8de6f33d5041e19351748cb6f6ff4caa on origin/feat/codex-runtime-support-pr-u · 6f036aad8de6f33d5041e19351748cb6f6ff4caa",
+      "doneAt": "2026-12-16T06:06:05.994Z",
+      "doneBy": "01a27d4a-994a-72b2-9207-df97c2ef6e44",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a27d4a-994a-72b2-9207-df97c2ef6e44"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "codex-runtime-support-pr-u"
     },
     {
       "id": "6.6",
