@@ -32,7 +32,7 @@ beforeEach(() => {
 afterEach(() => { stop?.(); legacy?.cleanup(); tree?.cleanup(); });
 
 test("ordinary aliases and the main skill reach the shared spec workflow", () =>
-  ordinaryCommands(pilot, { root, revision, version, cli, options, fixtureDaemon, stop }), 30000);
+  ordinaryCommands(pilot, legacy, { root, revision, version, cli, options, fixtureDaemon, stop }), 30000);
 
 function installedPair() {
   pilot.commitAll("checkout phases");

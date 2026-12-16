@@ -1,6 +1,9 @@
 import { existsSync } from "node:fs";
 import { join, relative } from "node:path";
 import { readClaimDocuments } from "../../claims/read-documents";
+import type { ClaimDocument } from "../../claims/document";
+import { loadWorkspaces } from "../../workspaces/list";
+import { unsavedPaths } from "../../workspaces/changes";
 import { claimsDir } from "../../claims/store";
 import { contextPack } from "../../commands/context";
 import { observationRequest, observeProject, planProblem } from "../../commands/observe";
@@ -27,9 +30,26 @@ export function simpleRead({ mode, words, positionals }: Request) {
 function localClaims(dir: string, runner: Runner) {
   const folder = claimsDir(gitAt(dir, runner));
   if (!folder.ok) return folder;
-  const docs = readClaimDocuments(folder.value, CLAUDE_CODE_SOURCE);
-  if (!docs.ok) return docs;
-  return new Map(docs.value.map(({ claim }) => [claim.spec + "#" + claim.phase, sessionLabel(claim.sessionName, claim.ref.id)]));
+  return readClaimDocuments(folder.value, CLAUDE_CODE_SOURCE);
+}
+
+function pendingWork(cwd: string, spec: string, docs: readonly ClaimDocument[], cached: boolean, runner: Runner) {
+  const locations = new Set(docs.filter(({ claim }) => claim.spec === spec).map(({ claim }) => claim.workspace));
+  if (cached) locations.add(cwd);
+  if (!locations.size) return [];
+  const trees = loadWorkspaces(gitAt(cwd, runner));
+  return [...locations].flatMap(path => {
+    if (!trees.ok || !trees.value.some(tree => tree.path === path && !tree.prunable))
+      return [`Cannot verify local work in ${path}.`];
+    const folder = resolveSpec(path, spec);
+    if (typeof folder === "string") return [`Cannot verify local ${spec} files in ${path}.`];
+    const changes = unsavedPaths(gitAt(path, runner), [relative(path, folder.dir)]);
+    if (!changes.ok) return [`Cannot verify local work in ${path}: ${changes.reason}`];
+    if (!changes.value.length) return [];
+    const paths = changes.value.toSorted((a, b) => Number(b.includes("/in-flight")) - Number(a.includes("/in-flight")));
+    return [`Pending local work in ${path} (checked against cached refs): ${paths.slice(0, 5).join(", ")}` +
+      (paths.length > 5 ? ` and ${paths.length - 5} more` : "")];
+  });
 }
 
 async function recentPlan(cwd: string, name: string, runner: Runner) {
@@ -84,13 +104,14 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   const plans = readLocalPlans(cwd, { runner }, new Date());
   const problem = planProblem(plans, [spec]);
   if (problem) throw Error(problem);
-  const held = localClaims(cwd, runner);
-  const uncertain = "ok" in held;
-  if (uncertain && mode !== "resume") throw Error(held.reason);
+  const claims = localClaims(cwd, runner);
+  if (!claims.ok && mode !== "resume") throw Error(claims.reason);
+  const held = new Map(claims.ok ? claims.value.map(({ claim }) =>
+    [claim.spec + "#" + claim.phase, sessionLabel(claim.sessionName, claim.ref.id)] as const) : []);
   const orientation = base && mode === "execute" ? { ...request, mode: "resume" } : request;
   const text = await contextPack(project, orientation, {
-    runner, localPlans: plans, readClaimsHere: () => [], readHeld: () => uncertain ? new Map() : held,
-    ...(uncertain && { unavailableClaims: held.reason }),
+    runner, localPlans: plans, readClaimsHere: () => [], readHeld: () => held,
+    ...(!claims.ok && { unavailableClaims: claims.reason }),
   });
   if (!text.startsWith("<spec-pack ")) {
     if (!plans.state(spec).hasProgress)
@@ -103,6 +124,7 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
     "Workflow: " + mode + " · follow " + mode + ".md",
     base?.note, base && mode === "execute" ? "Orientation only. Load the requested execute context in the up-to-date worktree before claiming or editing." : "",
     "Local context. Live and remote ownership not checked. No work reserved.",
+    ...(mode === "resume" || mode === "execute" ? pendingWork(cwd, spec.name, claims.ok ? claims.value : [], !!base, runner) : []),
     ...(mode === "resume" ? ["Stage A only. Wait for the user's selection."] : []),
     text, reviewers?.value,
   ].filter(Boolean).join("\n\n") };

@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionRef } from "../sessions";
 import { normalizePhaseHint } from "../../context/request";
+import { samePhase } from "../../core/phase-title";
 import { gitAt, gitCommonDir, stateDirIn } from "../../core/git";
 import { readIfPresent } from "../../claims/atomic-file";
 import { readClaimDocuments } from "../../claims/read-documents";
@@ -94,17 +95,11 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const { sessions } = observed.value.snapshot;
   const actor = sessions.find(s => sameSession(s.ref, own));
   if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
-  const host = { own, revision: input.revision, sessions: sessions.map(liveSession) };
+  const checkPhase = phaseGuard(repository, cwd, own, spec, words.slice(1));
+  const host = { own, revision: input.revision, sessions: sessions.map(liveSession), checkPhase };
   const value = await withSessionHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
     if (assigned(repository, cwd, own)) throw Error("Crew assignment changed. Recheck the assigned work.");
-    if (args[0] === "phase") {
-      const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
-      if (!claims.ok) throw Error(claims.reason);
-      for (const { claim } of claims.value) {
-        if (claim.spec === spec && claim.phase === args[3] && (!sameSession(claim.ref, own) || claim.workspace !== cwd))
-          throw Error("This phase belongs to another session or checkout.");
-      }
-    }
+    if (args[0] === "phase" && args[1] !== "park" && args[1] !== "unpark") checkPhase(spec, args[3]);
     if (args[0] === "pr" && args[2] && !["status", "wait", "log"].includes(args[1] ?? "")) {
       const number = parsePrNumber(args[2]);
       if (number !== undefined) {
@@ -117,4 +112,19 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
     return run(args, cwd);
   }));
   return { ok: true as const, value };
+}
+
+function phaseGuard(repository: string, cwd: string, own: SessionRef, spec: string, hint: string[]) {
+  const target = normalizePhaseHint(hint.join(" "));
+  return (name: string, phase: string | undefined) => {
+    const id = phase && normalizePhaseHint(phase);
+    if (name !== spec || (target && target !== "next" && (!id || !samePhase(target, id)))) throw Error(invalid);
+    if (!id) return;
+    const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
+    if (!claims.ok) throw Error(claims.reason);
+    for (const { claim } of claims.value) {
+      if (claim.spec === spec && samePhase(claim.phase, id) && (!sameSession(claim.ref, own) || claim.workspace !== cwd))
+        throw Error("This phase belongs to another session or checkout.");
+    }
+  };
 }
