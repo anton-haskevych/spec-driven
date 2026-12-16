@@ -20,6 +20,8 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
+**Next assignment: Phase 6.** [6b verification](research/phase-6b/2026-12-15-ordinary-work-results.md) completed the Codex continuation work. Anton selected Phase 6 next. Phase 6a remains independently open and may still appear first in automatic suggestions. Keep live Claude Code testing deferred.
+
 **Start at [progress](progress.md#assignment-priority).** Version 2.90.0 introduced crew execution and handoff. Version 2.91.0 added planning in the project checkout. [2.92.0](research/phase-6/2026-12-14-release-2.92.0.md) recognized the calling Desktop chat for a crew lookup and isolated execution. Check the active installation before relying on that behavior. The full named crew run remains open.
 
 Use [one owner](design.md#one-session-worker-contract) for the whole active workflow. Remove obsolete paths and low-value tests in the change that replaces them. The [handoff](in-flight/phase-6.md) distinguishes installed behavior, local changes and pending proof. Preserve historical phase IDs, existing file specs and boards. This port's existing plan is file-backed.
