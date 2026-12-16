@@ -41,6 +41,10 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
 
   expect(await call("spec-execute", "checkout")).toContain("Picked: Phase 2");
   expect(await call("spec", "execute checkout 2")).toContain("Picked: Phase 2");
+  const selected = await call("spec-execute", "phase 2");
+  expect(selected).toContain('spec="checkout"');
+  expect(selected).toContain("Picked: Phase 2");
+  expect(await call("spec", "execute phase 6")).toContain("no Phase 6 in checkout");
   for (const mode of ["update", "handoff", "review", "babysit"]) {
     const result = await call("spec-" + mode, mode === "babysit" ? "checkout default hold" : "checkout");
     expect(result).toContain("mode=\"" + mode + "\"");
@@ -56,9 +60,11 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   repo.write(dir + "/phases/phase-3.md", "## Deliverables\n- [ ] Send receipts\n");
   appendFileSync(join(repo.dir, dir, "progress.md"), "- [ ] Phase 3 — Send → `phases/phase-3.md`\n");
   repo.write(dir + "/in-flight/phase-2.md", "Start the model.");
+  expect(await call("spec-execute", "phase 3")).toContain("Picked: Phase 3");
   repo.commitAll("Original plan");
   repo.git("push", "origin", "HEAD:main");
   const execute = (...args: string[]) => call("spec-execute", "checkout 2", ...args);
+  expect(await call("spec-execute", "next")).toContain("board ready");
   const placement = await execute("trees", "place", "checkout", "2");
   const worker = /^Tree: (.+?) ·/m.exec(placement)?.[1];
   if (!worker || !worker.startsWith(home + "/")) throw Error(placement);
@@ -66,6 +72,7 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   cwd = worker;
   actor = writer.env;
   expect(await execute("claim", "take", "checkout", "2")).toContain("claim: took");
+  expect(await call("spec-execute", "2")).toContain("Picked: Phase 2");
   expect(await call("spec-update", "checkout")).toContain("Next chunk: Phase 2");
   expect((await invoke("spec-execute", "checkout 2", "question", "ask", "checkout", "3", "Ship?")).code).toBe(1);
   expect(repo.git("-C", worker, "status", "--porcelain")).toBe("");

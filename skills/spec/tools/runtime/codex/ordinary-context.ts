@@ -5,13 +5,13 @@ import type { ClaimDocument } from "../../claims/document";
 import { loadWorkspaces } from "../../workspaces/list";
 import { unsavedPaths } from "../../workspaces/changes";
 import { claimsDir } from "../../claims/store";
-import { contextPack } from "../../commands/context";
+import { contextPack, inferContextTarget } from "../../commands/context";
 import { observationRequest, observeProject, planProblem } from "../../commands/observe";
 import { observeSpec } from "../../commands/observe-spec";
 import { parseContextRequest } from "../../context/request";
 import { gitAt } from "../../core/git";
 import { systemAsyncRunner, type Runner } from "../../core/run";
-import { resolveSpec } from "../../core/spec-folders";
+import { findSpecs, resolveSpec } from "../../core/spec-folders";
 import { buildRuntimeBoard } from "../../board/runtime-board";
 import { readLocalPlans, readPlansAt } from "../../plan/read-plans";
 import { taskLine } from "../../plan/state-source";
@@ -94,10 +94,21 @@ export async function localReport(input: Request, cwd: string, runner: Runner, o
   return table.ok ? { ok: true as const, value: table.value + "\n\nBoard unavailable: " + report.reason } : table;
 }
 
-export async function ordinaryContext(input: Request, cwd: string, root: string, runner: Runner, own: SessionRef) {
-  const { mode, words } = input;
-  const request = parseContextRequest([mode, ...words], () => true);
-  if (!request.name) throw Error("Specify the existing spec to " + mode);
+export function ordinarySelection({ mode, words }: Request, cwd: string) {
+  return parseContextRequest([mode, ...words], name => mode !== "execute" || findSpecs(cwd, name).length > 0);
+}
+
+export async function ordinaryContext(input: Request, cwd: string, root: string, runner: Runner, own: SessionRef, parsed = ordinarySelection(input, cwd)) {
+  const { mode } = input;
+  const claims = localClaims(cwd, runner);
+  if (!claims.ok && mode !== "resume") throw Error(claims.reason);
+  const readClaimsHere = () => claims.ok ? claims.value.flatMap(({ claim }) => claim.workspace === cwd ? [claim] : []) : [];
+  const target = parsed.name ? { name: parsed.name, hint: parsed.hint } : inferContextTarget(cwd, parsed, { runner, readClaimsHere });
+  if (typeof target === "string") {
+    if (target && mode === "execute") return { ok: true as const, value: target };
+    throw Error("Specify the existing spec to " + mode);
+  }
+  const request = { mode, ...target };
   const base = mode === "resume" || mode === "execute" ? await recentPlan(cwd, request.name, runner) : undefined;
   const project = base?.dir ?? cwd;
   const spec = resolveSpec(project, request.name);
@@ -113,15 +124,9 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   const problem = planProblem(plans, [spec]);
   if (beforeSync && (problem || !plans.state(spec).hasProgress)) return syncFirst;
   if (problem) throw Error(problem);
-  const claims = localClaims(cwd, runner);
-  if (!claims.ok && mode !== "resume") throw Error(claims.reason);
-  const otherClaims = claims.ok ? claims.value.filter(({ claim }) =>
-    claim.workspace !== cwd || !sameSession(claim.ref, own)) : [];
-  const held = new Map(otherClaims.map(({ claim }) =>
-    [claim.spec + "#" + claim.phase, sessionLabel(claim.sessionName, claim.ref.id)] as const));
   const orientation = base && mode === "execute" ? { ...request, mode: "resume" } : request;
   const text = await contextPack(project, orientation, {
-    runner, observer: own, localPlans: plans, readClaimsHere: () => [], readHeld: () => held,
+    runner, observer: own, localPlans: plans, readClaimsHere, readHeld: () => heldByOtherSessions(claims.ok ? claims.value : [], cwd, own),
     ...(!claims.ok && { unavailableClaims: claims.reason }),
   });
   if (!text.startsWith("<spec-pack ")) {
@@ -143,4 +148,9 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
     ...(mode === "resume" ? ["Stage A only. Wait for the user's selection."] : []),
     text, tasks && ["### Board tasks for review", ...tasks].join("\n"), reviewers?.value,
   ].filter(Boolean).join("\n\n") };
+}
+
+function heldByOtherSessions(docs: readonly ClaimDocument[], cwd: string, own: SessionRef) {
+  return new Map(docs.filter(({ claim }) => claim.workspace !== cwd || !sameSession(claim.ref, own))
+    .map(({ claim }) => [claim.spec + "#" + claim.phase, sessionLabel(claim.sessionName, claim.ref.id)] as const));
 }

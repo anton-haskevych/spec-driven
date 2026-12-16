@@ -2,6 +2,8 @@
 
 ## Gotchas
 
+- `gotcha-ordinary-selection.md` — [phase 6] — bind the selected spec and phase before changing checkout
+
 - `gotcha-crew-lane-coverage.md` — [phase 6] — verify both destination refs, stamped handoff, archive and effective note at refill
 - `gotcha-worker-group-exit.md` — [phase 3f, phase 3h, phase 6] — verify process group exit separately from foreground completion and archived history
 
