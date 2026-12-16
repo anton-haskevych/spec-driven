@@ -36,6 +36,13 @@ function assigned(common: string, cwd: string, own: SessionRef) {
   });
 }
 
+function handoffArgs({ mode, positionals }: OrdinaryRequest, hint?: string) {
+  const [command, action] = positionals;
+  if (mode === "handoff" && command === "claim" && action === "release" && positionals.length === 3 && hint)
+    return [...positionals, normalizePhaseHint(hint)];
+  return positionals;
+}
+
 function scoped(input: OrdinaryRequest, spec: string) {
   const { mode, positionals: args, words } = input;
   const [cmd, action, name, phase] = args;
@@ -71,7 +78,7 @@ function scoped(input: OrdinaryRequest, spec: string) {
 }
 
 export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: CodexEntryDeps) {
-  const { words, mode, positionals: args } = input;
+  const { words, mode, positionals } = input;
   const spec = words[0];
   if (!["execute", "review", "update", "handoff", "babysit"].includes(mode)) throw Error(invalid);
   if (mode === "babysit" && (!words[1] || words.length > 3 || (words[2] && words[2] !== "hold"))) throw Error("Specify the PR group and optional hold");
@@ -87,8 +94,10 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   if (assigned(repository, cwd, own)) return ordinaryCrew(input, cwd, deps);
   const selected = ordinarySelection(input, cwd);
   if ((selected.name && !SPEC_NAME.test(selected.name)) || (!selected.name && mode !== "execute")) throw Error(invalid);
-  if (!args.length) return ordinaryContext(input, cwd, deps.assets.root, deps.runner, own, selected);
-  if (!spec || !selected.name || !scoped(input, spec)) throw Error(invalid);
+  if (!positionals.length) return ordinaryContext(input, cwd, deps.assets.root, deps.runner, own, selected);
+  if (!spec || !selected.name) throw Error(invalid);
+  const args = handoffArgs(input, selected.hint);
+  if (!scoped({ ...input, positionals: args }, spec)) throw Error(invalid);
   const workspaces = loadWorkspaces(git);
   const main = workspaces.ok && workspaces.value.find(t => t.isMain);
   if (!main) throw Error("Cannot verify the original checkout");

@@ -93,7 +93,7 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   repo.git("-C", worker, "add", dir);
   repo.git("-C", worker, "commit", "-m", "Handoff");
   expect(await call("spec-handoff", "checkout", "publish-docs", "checkout")).toContain("published");
-  expect(await call("spec-handoff", "checkout", "claim", "release", "checkout", "2")).toContain("claim: released");
+  expect(await call("spec-handoff", "checkout 2", "claim", "release", "checkout")).toContain("claim: released");
   cwd = reader.dir;
   actor = env;
   reader.git("pull", "--ff-only", "origin", "main");
