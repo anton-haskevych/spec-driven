@@ -22,7 +22,6 @@ import { pushAfterTake } from "./claim-push";
 const TAKE_OVER_FLAG = "--take-over";
 const TAKE_OVER_HINT = 'say "take it over" to take it anyway';
 const OFFLINE_TAKE = "claim: origin unreachable; claimed locally only";
-const OFFLINE_RELEASE = "claim: origin unreachable; released locally only";
 
 export const CLAIM_USAGE = "claim take <spec> <phase> [--take-over] | claim release <spec> [<phase>] | claim list";
 
@@ -186,6 +185,8 @@ function release(world: ClaimWorld, spec: string, phase: string | undefined, ses
   if (!sessionId) return "claim: no session id; nothing released";
   const mirrored = world.remote ? mirrorRelease(world.remote, spec, phase, { sessionId, holder: world.holder }) : undefined;
   if (mirrored?.kind === "refused") return `claim refused: ${mirrored.reason}`;
+  if (mirrored?.kind === "offline")
+    return `claim refused: origin did not confirm release (${mirrored.reason}). Local claims retained. Retry release when origin responds.`;
   const local = releaseClaims(world.dir, sessionId, spec, phase).map((claim) => claim.phase);
   pruneClaims(world.dir, sessionId, (existing) => removable(existing, world.context), world.now);
   const takenOver = takenOverLines(world, spec, phase, sessionId, mirrored?.kind === "released" ? mirrored.takenOver : []);
@@ -193,7 +194,6 @@ function release(world: ClaimWorld, spec: string, phase: string | undefined, ses
   const lines = [
     ...(released.length > 0 ? [`claim: released ${spec} phase ${released.join(", ")}`] : []),
     ...takenOver.values(),
-    ...(mirrored?.kind === "offline" ? [OFFLINE_RELEASE] : []),
   ];
   return lines.length > 0 ? lines.join("\n") : `claim: nothing to release for ${spec}`;
 }

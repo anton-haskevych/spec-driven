@@ -19,6 +19,8 @@ export interface SessionHost {
   revision: string;
   sessions: LiveSession[];
   planningSpec?: string;
+  reviewSpec?: string;
+  checkPhase?: (spec: string, phase: string | undefined) => void;
 }
 
 export interface CrewHost extends SessionHost {

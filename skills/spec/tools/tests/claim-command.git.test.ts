@@ -109,6 +109,13 @@ describe("claim command (real git)", () => {
     expect(await claimCommand(repo.dir, ["release", "a"], deps("s2"))).toBe("claim: nothing to release for a");
     expect(readFileSync(file, "utf8")).toBe(local);
     expect(originClaims()).toBe(remote);
+    const lostReply = { run(argv: readonly string[], options?: RunOptions) {
+      const result = runner.run(argv, options);
+      return argv.includes(":refs/spec-claims/a/1") ? { code: 1, stdout: "", stderr: "lost reply" } : result;
+    } };
+    expect(await claimCommand(repo.dir, ["release", "a"], { ...deps("s1"), runner: lostReply })).toContain("claim refused:");
+    expect(originClaims()).toBe("");
+    expect(readFileSync(file, "utf8")).toBe(local);
     expect(await claimCommand(repo.dir, ["release", "a"], deps("s1"))).toBe("claim: released a phase 1");
     expect(existsSync(file)).toBeFalse();
     expect(originClaims()).toBe("");
@@ -235,6 +242,7 @@ describe("claim command (real git)", () => {
     const stray = repo.clone(`stray-${Date.now()}`);
     stray.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
     expect(await claimCommand(stray.dir, ["take", "a", "1"], deps("s1"))).toBe("claim: took a phase 1\nclaim: origin unreachable; claimed locally only");
-    expect(await claimCommand(stray.dir, ["release", "a"], deps("s1"))).toBe("claim: released a phase 1\nclaim: origin unreachable; released locally only");
+    expect(await claimCommand(stray.dir, ["release", "a"], deps("s1"))).toContain("claim refused:");
+    expect(existsSync(join(stray.dir, ".git/spec-board/claims/a#1.json"))).toBeTrue();
   });
 });

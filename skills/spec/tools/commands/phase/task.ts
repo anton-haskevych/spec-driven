@@ -2,10 +2,11 @@ import { renderWritten } from "../../plan/phase-writer";
 import type { TaskRequest } from "../../phases/task";
 import { parseFlags } from "./args";
 import type { PhaseContext } from "./context";
+import { sessionHost } from "../../runtime/crew-host";
 
-export const TASK_USAGE = 'phase task <spec> <phase> --add "<text>"… | --edit <task-id|#N|prefix> "<text>" | --drop <task-id|#N|prefix>';
+export const TASK_USAGE = 'phase task <spec> <phase> --add "<text>"… | --edit <task-id|#N|prefix> "<text>" | --drop <task-id|#N|prefix> [--if-text "<reviewed wording>"]';
 
-const OPTIONS = { add: { type: "string", multiple: true }, edit: { type: "string" }, drop: { type: "string" } } as const;
+const OPTIONS = { add: { type: "string", multiple: true }, edit: { type: "string" }, drop: { type: "string" }, "if-text": { type: "string" } } as const;
 
 export function phaseTask(context: PhaseContext, args: readonly string[]): string | Promise<string> {
   const parsed = parseFlags(args, OPTIONS);
@@ -13,6 +14,13 @@ export function phaseTask(context: PhaseContext, args: readonly string[]): strin
   if (!parsed || !specName || !phase || extra.length > 0) return `usage: ${TASK_USAGE}`;
   const request = requestOf(phase, parsed.values, text);
   if (!request) return `usage: ${TASK_USAGE}`;
+  const original = parsed.values["if-text"];
+  if (original !== undefined && (!original.trim() || request.action === "add")) return `usage: ${TASK_USAGE}`;
+  if (request.action !== "add") {
+    if (original !== undefined) request.ifText = original;
+    else if (sessionHost()?.reviewSpec === specName && context.isJoined(specName))
+      return "phase task: include --if-text with the original board task wording from review context";
+  }
   const writer = context.writerFor(specName);
   if (typeof writer === "string") return `phase task: ${writer}`;
   return renderWritten("task", writer.task(request));

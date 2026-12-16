@@ -66,9 +66,9 @@ export function livePackage(repo: TestRepo, pilot: WorkingCopy) {
     const args = options.receiver ? ["--receiver", options.receiver] : [installer, endpoint, pin, options.original ?? original, slug];
     return runScript(script, args, step, env);
   }
-  async function runScript(script: string, args: string[], step: object, env?: Record<string, string>) {
+  async function runScript(script: string, args: string[], step: object, env?: Record<string, string>, directory = cwd) {
     const child = Bun.spawn([process.execPath, script, ...args], {
-      cwd, stdin: Buffer.from(JSON.stringify(step)), stdout: "pipe", stderr: "pipe", timeout: 60_000,
+      cwd: directory, stdin: Buffer.from(JSON.stringify(step)), stdout: "pipe", stderr: "pipe", timeout: 60_000,
       env: { HOME: home, TMPDIR: home, PATH: home + ":" + process.env.PATH, CODEX_THREAD_ID: own,
         GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "fixture", GIT_AUTHOR_EMAIL: "fixture@example.com",
         GIT_COMMITTER_NAME: "fixture", GIT_COMMITTER_EMAIL: "fixture@example.com", ...env },

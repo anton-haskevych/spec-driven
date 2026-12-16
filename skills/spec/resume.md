@@ -24,6 +24,8 @@ Read **only** what `status.md` requires: `progress.md` plus per-phase Goal / Imp
 
 ### A.3. Read in-flight (only if it has substantive content)
 
+Surface pending local work with its checkout path. When the named handoff differs there, distinguish the draft from the shared note. Keep the shared task status and ownership rules in force. Never treat a local note as proof of publication.
+
 Use A.2's handoffs. For manual loading only, collect the effective in-flight notes for all phases, PR groups and legacy `in-flight.md` per SKILL.md → *in-flight semantics*. Then apply these rules.
 
 - **Skip the block entirely** if the file is empty, missing, or contains only filler ("No pending work", "Clean boundary reached", a date stamp, a reassurance that the previous session ended cleanly). Absence is itself the signal — never state it.

@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 import { LOCAL_CODEX } from "../runtime/sessions";
@@ -17,8 +17,12 @@ const dir = "docs/specs/" + spec;
 export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy, fresh: boolean) {
   const { cwd, root, socketPath, home, revision, runScript, catalog } = livePackage(repo, repo);
   const path = installedPath(home);
+  const reviewer = "01ab1234-1234-7123-a123-123456789aaa";
+  const reviewDir = realpathSync(reader.dir);
   const native = serve(socketPath, join(home, ".codex"), (method, params) => {
-    if (method === "thread/loaded/list") return { data: [own], nextCursor: null };
+    if (method === "thread/loaded/list") return { data: [own, reviewer], nextCursor: null };
+    if (method === "thread/read" && params.threadId === reviewer)
+      return { thread: { ...nativeThread(reviewer, reviewDir).thread, status: { type: "active", activeFlags: [] } } };
     if (method === "thread/read" && params.threadId === own)
       return { thread: { ...nativeThread(own, cwd).thread, status: { type: "active", activeFlags: [] } } };
   });
@@ -137,6 +141,28 @@ exec "${git}" "$@"
     expect((await invoke(spec, "-prep", ["push"])).code).toBe(1);
     expect((await invoke("other", "-prep", ["card", "update", "c1", "--priority", "p1"])).out).toContain("Card does not cover");
     expect(await create("session", "end")).toContain("ended");
+    const review = async (...args: string[]) => {
+      const result = await runScript(cli, ["--skill", join(root, "skills/spec-review/SKILL.md"), "--request", spec,
+        ...(args.length ? ["--", ...args] : [])], {}, { CODEX_THREAD_ID: reviewer, PATH: path, GIT_ALLOW_PROTOCOL: "file" }, reviewDir);
+      expect(result.code, result.error + result.out).toBe(0);
+      return result.out;
+    };
+    reader.write(".codex/agents/principal-engineer.toml", 'developer_instructions = "Check the venue source."');
+    expect(await review()).toContain("sync-main");
+    expect(await review("sync-main")).toContain("Synced:");
+    const context = await review("context", "review", spec);
+    expect(context).toContain(".codex/agents/principal-engineer.toml");
+    expect(context).toContain("1.1 " + quote);
+    const change = (...args: string[]) => review("phase", "task", spec, "1", "--edit", "1.1", ...args);
+    const revised = "Show the published venue";
+    expect(await change(revised, "--if-text", quote)).toContain("reworded");
+    const tip = () => reader.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
+    const accepted = tip();
+    expect(await change(revised, "--if-text", quote)).toContain("already reads");
+    expect(await change("Show the city", "--if-text", quote)).toContain("changed");
+    expect(tip()).toBe(accepted);
+    expect(await review("context", "review", spec)).toContain("1.1 " + revised);
+    expect(repo.git("diff", "--cached", "--name-only")).toBe("unrelated.txt");
     expect((await invoke(spec, "-prep", [], { CODEX_THREAD_ID: "other" })).code).toBe(1);
     repo.write("docs/specs/other/CLAUDE.md", "# Different target");
     const other = mode("prep", "other");

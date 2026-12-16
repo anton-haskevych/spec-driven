@@ -10,6 +10,8 @@ import { withPlanNotice } from "../../plan/write-notice";
 import { recordViewOf } from "../../record/read";
 import { OLDER_PLUGIN } from "../../record/write";
 import { answererOf } from "../../questions/who";
+import { aboutOf } from "../../questions/question-doc";
+import { sessionHost } from "../../runtime/crew-host";
 
 // An answer by id names the version it was read at: a question someone changed since is a conflict.
 export async function answerById(projectDir: string, specName: string, id: string, text: string, deps: PhaseDeps, ifVersion?: string): Promise<string> {
@@ -19,6 +21,9 @@ export async function answerById(projectDir: string, specName: string, id: strin
   if (typeof spec === "string") return `question answer: ${spec}`;
   const joined = plans.joined(spec.name);
   if (!joined) return `question answer: ${spec.name} is not on the board; answer its park by phase: question answer ${spec.name} <phase> "<answer>"`;
+  const question = joined.questions?.find(doc => doc.id === id);
+  if (!question) return `question answer: no question ${id} in ${spec.name}`;
+  sessionHost()?.checkPhase?.(spec.name, aboutOf(question.about)?.phase);
   const version = ifVersion ?? recordViewOf(plans.record)?.version(questionDocPath(spec.name, id));
   const intent = { spec: spec.name, id, text, by: answererOf(gitAt(projectDir, deps.runner)), at: isoTimestamp(deps.now()), ...(version ? { ifVersion: version } : {}) };
   const outcome = await withPlanNotice(projectDir, spec.name, joined, deps, (world) =>

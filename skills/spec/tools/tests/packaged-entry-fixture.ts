@@ -33,9 +33,9 @@ export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingC
   const stops: (() => void)[] = [];
   const { root, revision, version } = copyCandidate(tree);
 
-  async function cli(args: string[], extraEnv: Record<string, string> = {}) {
+  async function cli(args: string[], extraEnv: Record<string, string> = {}, cwd = pilot.dir) {
     const child = Bun.spawn([process.execPath, join(root, "skills/spec/tools/codex.ts"), ...args], {
-      cwd: realpathSync(pilot.dir), stdout: "pipe", stderr: "pipe", timeout: 25_000,
+      cwd: realpathSync(cwd), stdout: "pipe", stderr: "pipe", timeout: 25_000,
       env: { ...process.env, TMPDIR: tree.root, CODEX_THREAD_ID: "package-own", CLAUDE_CODE_SESSION_ID: "", CODEX_HOME: "",
         GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", ...extraEnv },
     });
@@ -47,7 +47,7 @@ export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingC
     return ["--request", `${mode} checkout 2`, "--revision", revision, "--legacy-project", legacy.dir];
   }
 
-  function fixtureDaemon(threadId = "package-own", home = homedir(), status = "idle") {
+  function fixtureDaemon(threadId = "package-own", home = homedir(), status = "idle", cwd = pilot.dir) {
     const methods: string[] = [];
     const socket = join(tree.root, `${threadId}.sock`);
     const server = Bun.serve({ unix: socket,
@@ -58,7 +58,7 @@ export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingC
         if (request.id === undefined) return;
         const result = request.method === "initialize" ? { userAgent: "codex/0.177.1", codexHome: join(home, ".codex") }
           : request.method === "thread/loaded/list" ? { data: [threadId], nextCursor: null }
-            : { thread: { id: threadId, cwd: realpathSync(pilot.dir), updatedAt: 1794225600, status: { type: status, activeFlags: [] } } };
+            : { thread: { id: threadId, cwd: realpathSync(cwd), updatedAt: 1794225600, status: { type: status, activeFlags: [] } } };
         ws.send(JSON.stringify({ id: request.id, result }));
       } },
     });
