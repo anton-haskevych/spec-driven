@@ -1,5 +1,7 @@
 {
   "group": "X",
   "branch": "feat/codex-runtime-support-pr-x",
-  "state": "not-opened"
+  "state": "open",
+  "number": 90,
+  "headRefOid": "0d9eee8bb640a3d4523eb60b6299097c571bedef"
 }
