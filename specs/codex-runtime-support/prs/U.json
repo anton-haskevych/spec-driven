@@ -1,5 +1,8 @@
 {
   "group": "U",
   "branch": "feat/codex-runtime-support-pr-u",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 89,
+  "headRefOid": "ea59f44f8c85a9a49d5f3b50785077eae520fcdb",
+  "mergedSha": "c727f34703188ee9ce3b9545b72eeb67e89e1088"
 }
