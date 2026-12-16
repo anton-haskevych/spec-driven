@@ -14,6 +14,8 @@ import { SPEC_NAME } from "../../launch/title";
 import { ghClient } from "../../pr/gh";
 import { parsePrNumber } from "../../pr/resolve";
 import { run } from "../../dispatch";
+import { contextPack, systemContextDeps } from "../../commands/context";
+import { parseContextRequest } from "../../context/request";
 import { loadWorkspaces } from "../../workspaces/list";
 import { crewId, withCrewHost } from "../crew-host";
 import { sameSession } from "../identity";
@@ -151,6 +153,10 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         const current = fresh.ok && fresh.value.find(t => t.path === cwd);
         if (!current || current.branch !== tree.branch || current.head !== tree.head
           || !isDeepStrictEqual(owned(repository).find(w => sameSession(w.session, own)), worker)) throw Error(invalid);
+      }
+      if (worker && args[0] === "context" && mode === "execute") {
+        return contextPack(cwd, parseContextRequest(args.slice(1), name => name === spec),
+          { ...systemContextDeps(), inlineReferences: true });
       }
       return run(args, cwd);
     }));

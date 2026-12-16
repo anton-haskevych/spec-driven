@@ -12,7 +12,7 @@ import { inspectCandidate } from "../runtime/codex/candidate";
 import { joinedSocket } from "./crew-joined-socket";
 import type { TestRepo } from "./git-repo";
 import { installedCommand } from "./installed-commands";
-import { joinedDocs, phaseDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { joinedFiles } from "./tree";
 import { specFiles } from "./join-fixtures";
 import { unwrap } from "./crew-tick-fixture";
@@ -26,7 +26,16 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
     const socket = joinedSocket(home, cwd, assets);
     const bin = join(home, "bin");
     try {
-      const phases = [phaseDoc({ pr: "A" }), phaseDoc({ id: "2", pr: parallel ? "B" : "A", needs: parallel ? [] : ["1"] })];
+      const phases = [
+        phaseDoc({ pr: "A", needs: parallel ? [] : ["0"] }),
+        phaseDoc({ id: "2", pr: parallel ? "B" : "A", needs: parallel ? [] : ["1"] }),
+      ];
+      if (!parallel) {
+        phases.unshift(phaseDoc({ id: "0", code: false, tasks: [task({ id: "0.1", done: true })],
+          handoff: { note: "Start with value.js", by: "earlier", at: "2026-11-10T00:00:00Z" } }));
+        repo.git("branch", "feat/alpha");
+        repo.git("push", "-q", "origin", "feat/alpha");
+      }
       joinedFiles(repo, phases);
       if (parallel) {
         const plan = specFiles([{ id: "1", edges: "pr: A", tasks: ["First"] }, { id: "2", edges: "pr: B", tasks: ["Second"] }]);
@@ -39,6 +48,8 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       repo.commitAll("project");
       repo.git("push", "-q", "origin", "main");
       const base = repo.git("rev-parse", "HEAD");
+      const prior = repo.git("rev-parse", "HEAD^");
+      const destination = parallel ? "feat/alpha" : "crew/alpha-" + base.slice(0, 12);
       const port = gitRecordPort(gitAt(cwd, isolatedRunner))!;
       const docs = { [META_PATH]: { layout: RECORD_LAYOUT },
         ...joinedDocs("alpha", phases, { owner: "spec-tests", status: "active", layout: RECORD_LAYOUT }) };
@@ -66,7 +77,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       const controller = (action: string) => invoke(cwd, "controller", "oversee-crew alpha", ["crew", action, "--spec", "alpha"]);
       expect(await invoke(cwd, "controller", "oversee-crew alpha", [])).toContain("Overseer: this session");
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "roster"])).toBe("[]\n");
-      expect(await controller("start")).toContain("Spec branch: feat/alpha cut from main");
+      expect(await controller("start")).toContain("Spec branch: " + destination + " cut from main");
       if (parallel) {
         expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/alpha/progress.md")).toContain("On the board");
         socket.hooks.native = method => {
@@ -84,12 +95,21 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(existsSync(join(home, "claude-called"))).toBeFalse();
         return;
       }
+      let awaitingInput = true;
+      socket.hooks.native = method => {
+        if (method === "initialize") return { codexHome: join(home, ".codex") };
+        if (method === "thread/items/list" && awaitingInput) {
+          awaitingInput = false;
+          return { data: [], nextCursor: null };
+        }
+      };
       expect(await controller("tick")).toContain("Launched: background codex-worker");
+      expect(socket.frames).toHaveLength(1);
       const lane = socket.state.worker;
       expect(lane).toEndWith("/alpha-pr-a");
       expect(repo.git("-C", lane, "branch", "--show-current")).toBe("feat/alpha-pr-a");
       const worker = (...args: string[]) => invoke(lane, "worker", "execute alpha 1", args);
-      expect(await worker()).toContain("alpha");
+      expect(await worker()).toContain("Start with value.js");
       expect(await worker("trees", "place", "alpha", "1")).toContain("existing");
       expect(await worker("join", "alpha")).toContain("already on the board");
       expect(await worker("claim", "take", "alpha", "1")).toContain("claim: took");
@@ -109,7 +129,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(published("1"), saved).toContain("Value implemented");
       expect(JSON.parse(published("1")).tasks[0].doneBySession.ref.source.runtime).toBe("codex");
       await worker("merge-back", "alpha", "--push");
-      expect(repo.git("rev-parse", "origin/feat/alpha")).toBe(head);
+      expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
       expect(await worker()).toContain("alpha");
       expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
       await worker("claim", "release", "alpha");
@@ -147,7 +167,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       await second("phase", "note", "alpha", "2", "--file", note);
       expect(published("2")).toContain("Updated value");
       await second("merge-back", "alpha", "--push");
-      expect(repo.git("rev-parse", "origin/feat/alpha")).toBe(secondHead);
+      expect(repo.git("rev-parse", "origin/" + destination)).toBe(secondHead);
       await second("claim", "release", "alpha", "2");
       socket.state.report = socket.previous.get("worker")!.report;
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
@@ -156,18 +176,21 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       const sitter = await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "babysit", "alpha", "default", "hold"]);
       expect(sitter).toContain("Launched: background codex-sitter");
       expect(socket.state.input?.[0].text).toContain("babysit alpha default hold");
-      expect(repo.git("-C", socket.state.worker, "branch", "--show-current")).toBe("feat/alpha");
+      expect(repo.git("-C", socket.state.worker, "branch", "--show-current")).toBe(destination);
       const babysit = (...args: string[]) => invoke(socket.state.worker, "sitter", "babysit alpha default hold", args);
       expect(await babysit("claim", "take", "alpha", "pr-default")).toContain("claim: took");
       writeFileSync(join(bin, "gh"), `#!/bin/sh
 case "$1 $2" in
   "pr list") echo "[]" ;;
-  "pr create") [ "$3 $4 $5 $6" = "--base main --head feat/alpha" ] || exit 2
+  "pr create") [ "$3 $4 $5 $6" = "--base main --head ${destination}" ] || exit 2
     echo "https://github.com/example/project/pull/123" ;;
   *) exit 1 ;;
 esac
 `, { mode: 0o755 });
       expect(await babysit("pr", "open", "alpha", "default")).toContain("PR: #123 opened ready");
+      expect(repo.git("--git-dir", repo.origin, "rev-parse", destination)).toBe(secondHead);
+      expect(repo.git("rev-parse", "feat/alpha")).toBe(prior);
+      expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat/alpha")).toBe(prior);
       await babysit("claim", "release", "alpha", "pr-default");
       socket.state.report = "PR #123 held for review";
       expect(await controller("tick")).toContain("1 closed out");
