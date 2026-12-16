@@ -2,12 +2,17 @@
 
 ## Spec state
 
+PR #88 · feat/codex-runtime-support-pr-y
+PR #88 merged 2026-12-15 as e234e77 (squash).
+
+[2.93.2](https://github.com/anton-haskevych/spec-driven/pull/88) delivered the [Codex review and continuation fixes](research/phase-6b/2026-12-15-ordinary-work-results.md). Anton requested immediate merge. Check [main CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49725010121) separately. The live Claude Code transfer checks remain open.
+
 [PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) delivered 2.90.0. [PR #83](https://github.com/anton-haskevych/spec-driven/pull/83) delivered 2.91.0 and passed [main CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49454419006). [2.92.0](research/phase-6/2026-12-14-release-2.92.0.md) shipped directly on main. The table tracks remaining acceptance in dependency order.
 
 | Delivery | Group → phase |
 |---|---|
 | Plan in the project | X → 6a, covering ordinary planning, board creation and the affected writer checks |
-| Review and continue | Y → 6b, starting with existing specs and also verifying review of the plan from X |
+| Review and continue | Y → 6b, delivered for Codex in 2.93.2. Verify live cross-host transfer separately. |
 | Crew through delivery | U → 6, after Y, covering automation and the remaining compatibility checks |
 
 ### Earlier groups
