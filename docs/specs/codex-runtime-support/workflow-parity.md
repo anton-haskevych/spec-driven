@@ -16,6 +16,8 @@ The [2.73.0 checks](research/phase-4d/2026-12-11-release-2.73.0.md) cover instal
 
 ## Installed evidence and remaining coverage
 
+[Phase 6 candidate results](research/phase-6/2026-12-15-ordinary-start-results.md) cover phase-only execution, fresh pickup, real Codex crew handoff and refill through the review hold. Installed acceptance remains separate.
+
 [6b results](research/phase-6b/2026-12-15-ordinary-work-results.md) cover the public Codex commands from creation through fresh pickup on a local board and a separate packaged file workflow. The returning reader also checked the installed 2.93.1 alias against the main skill. Keep installed 2.93.2 verification, automatic hook delivery and live two-way Claude Code checks pending.
 
 The [private installed Codex run](research/phase-6/2026-12-13-installed-one-spec.md) passed the named one-spec milestone on the canonical skill. It covered two tested changes, recorded progress, verified handoffs, a client reconnect, two automatic closes and one refill. The public installation was restored. Pending labels below track the remaining [group checks](pr-opening.md#installed-acceptance-by-group), including both hosts, aliases and [public delivery](pr-opening.md#public-delivery).

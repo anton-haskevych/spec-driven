@@ -2,6 +2,8 @@
 
 ## Gotchas
 
+- `gotcha-crew-input-visibility.md` — [phase 6] — read the same acknowledged turn when the input page is initially empty
+
 - `gotcha-ordinary-selection.md` — [phase 6] — bind the selected spec and phase before changing checkout
 
 - `gotcha-crew-lane-coverage.md` — [phase 6] — verify both destination refs, stamped handoff, archive and effective note at refill
