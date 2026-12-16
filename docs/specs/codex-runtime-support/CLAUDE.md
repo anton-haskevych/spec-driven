@@ -22,9 +22,9 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 **Use the live board for tasks, claims and handoffs.** The spec joined on December 15. The [progress file](progress.md) and [earlier notes](in-flight/phase-6.md) preserve history. Check the [release record](pr-opening.md#spec-state) before choosing a package.
 
-**Next recommended work is [6a.4](phases/phase-6a-plan-in-the-project.md).** Compare the ordinary Codex planning steps with the documented workflow. Check for extra user prompts and whether a blocked session can recover without losing work. Keep live Claude Code testing deferred.
+**Next recommended work is [Phase 6](phases/phase-6-compatibility-gates.md).** Verify the selected installation before repeating the named crew run on Desktop and CLI. Keep live Claude Code testing deferred.
 
-[6b](research/phase-6b/2026-12-15-ordinary-work-results.md) is complete for Codex. [Phase 6](phases/phase-6-compatibility-gates.md) remains independently ready. PR #89 merged the 2.93.3 changes, including phase-only selection and crew handoff. Verify the selected installation before repeating the named crew run on Desktop and CLI. Use [one implementation owner](design.md#one-session-worker-contract).
+[6a](research/phase-6a/2026-12-15-6a.4-results.md) verified planning and recovery. The 2.93.4 candidate fixes a validation error after board creation in 2.93.3. Check the release record before assuming that fix is installed. [6b](research/phase-6b/2026-12-15-ordinary-work-results.md) verified Codex review and continuation. Use [one implementation owner](design.md#one-session-worker-contract).
 
 Read the authored parent guide at `~/IdeaProjects/claude-plugins/CLAUDE.md`. In phase files, bare mode filenames and `tools/` are relative to `skills/spec/`. Paths starting with `skills/`, `agents/`, `hooks/`, a dot directory or `scripts/` are repository-relative.
 
