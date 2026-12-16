@@ -2,6 +2,8 @@
 
 ## Gotchas
 
+- `gotcha-ordinary-planning-recovery.md` — [phase 6a, phase 6] — distinguish a refused write from an uncertain plan publication
+
 - `gotcha-crew-input-visibility.md` — [phase 6] — read the same acknowledged turn when the input page is initially empty
 
 - `gotcha-ordinary-selection.md` — [phase 6] — bind the selected spec and phase before changing checkout

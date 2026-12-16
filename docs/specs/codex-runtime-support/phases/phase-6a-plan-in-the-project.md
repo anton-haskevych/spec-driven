@@ -7,7 +7,7 @@
 
 ## Implementation guidance
 
-The board records 6a.1–6a.3 as complete. Reuse the [planning exercise](../in-flight/phase-6.md#6a--local-branch-verification-december-14) and [fresh-session results](../research/phase-6b/2026-12-15-ordinary-work-results.md). For 6a.4, compare the user steps from prep through creation with the shared instructions, including genuine approvals and recovery when ownership is uncertain. Check [release evidence](../pr-opening.md#public-delivery) and record any remaining host-specific gaps. Keep live Claude testing deferred.
+See the [planning comparison and recovery results](../research/phase-6a/2026-12-15-6a.4-results.md), [earlier planning exercise](../in-flight/phase-6.md#6a--local-branch-verification-december-14) and [fresh-session results](../research/phase-6b/2026-12-15-ordinary-work-results.md). For [release verification](../pr-opening.md#public-delivery), validate the revised guide after applying the board plan and before committing the prose. Keep live Claude testing deferred.
 
 ## Deliverables
 
