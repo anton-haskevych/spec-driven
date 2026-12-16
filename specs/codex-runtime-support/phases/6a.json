@@ -49,20 +49,5 @@
       },
       "doneIn": "codex-runtime-support-pr-x"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-15T22:24:39-08:00",
-    "by": "01a27d4a-994a-72b2-9207-df97c2ef6e44",
-    "note": "# Phase 6a · Planning in the project checkout\n\nThe board records 6a.1–6a.3 as complete. Begin with 6a.4. Compare the normal prep, correction, approval and creation steps with the shared workflow. Check for extra prompts or manual setup, confirm that uncertain ownership preserves work and allows recovery, and review the release evidence in pr-opening.md. Use existing evidence before repeating any checks.\n\nKeep live Claude Code testing deferred. The 6b Codex workflow is complete. Phase 6 is independently ready.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "codex",
-          "key": "configured-local-daemon"
-        },
-        "id": "01a27d4a-994a-72b2-9207-df97c2ef6e44"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
