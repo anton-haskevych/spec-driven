@@ -2,18 +2,25 @@
 
 ## Spec state
 
+PR #89 · feat/codex-runtime-support-pr-u
+PR #89 merged 2026-12-15 as c727f34 (squash).
+
+[2.93.3](https://github.com/anton-haskevych/spec-driven/pull/89) merged the [Phase 6 fixes](research/phase-6/2026-12-15-ordinary-start-results.md). The candidate ran two dependent Codex workers through handoff and a final review hold. See the [main CI run](https://github.com/anton-haskevych/spec-driven/actions/runs/49732906747) for the current verdict. Group U has merged. Preserve its PR history when placing follow-up work.
+
+On December 15, the installed Codex 2.93.3 package and a clean archive of `c727f347` both reported `sha256:e30197d29db9be648f6e9e6f77afca17d095587b4bc3d873e2ce372ef236f99a`. The installed update entry read the live board and selected 6a for pickup. The installed Desktop and CLI crew runs and clean reinstall remain open.
+
 PR #88 · feat/codex-runtime-support-pr-y
 PR #88 merged 2026-12-15 as e234e77 (squash).
 
-[2.93.2](https://github.com/anton-haskevych/spec-driven/pull/88) delivered the [Codex review and continuation fixes](research/phase-6b/2026-12-15-ordinary-work-results.md). Anton requested immediate merge. Check [main CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49725010121) separately. The live Claude Code transfer checks remain open.
+[2.93.2](https://github.com/anton-haskevych/spec-driven/pull/88) delivered the [Codex review and continuation fixes](research/phase-6b/2026-12-15-ordinary-work-results.md). [Main CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49725010121) and live transfer between hosts are separate checks.
 
-[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) delivered 2.90.0. [PR #83](https://github.com/anton-haskevych/spec-driven/pull/83) delivered 2.91.0 and passed [main CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49454419006). [2.92.0](research/phase-6/2026-12-14-release-2.92.0.md) shipped directly on main. The table tracks remaining acceptance in dependency order.
+[PR #82](https://github.com/anton-haskevych/spec-driven/pull/82) delivered 2.90.0. [PR #83](https://github.com/anton-haskevych/spec-driven/pull/83) delivered 2.91.0 and passed [main CI](https://github.com/anton-haskevych/spec-driven/actions/runs/49454419006). [2.92.0](research/phase-6/2026-12-14-release-2.92.0.md) shipped directly on main.
 
-| Delivery | Group → phase |
-|---|---|
-| Plan in the project | X → 6a, covering ordinary planning, board creation and the affected writer checks |
-| Review and continue | Y → 6b, delivered for Codex in 2.93.2. Verify live cross-host transfer separately. |
-| Crew through delivery | U → 6, after Y, covering automation and the remaining compatibility checks |
+| Group | Delivered | Remaining evidence |
+|---|---|---|
+| X · 6a | Planning in the project checkout, creation and fresh pickup | 6a.4 covers user steps, ownership refusal, recovery and release evidence. |
+| Y · 6b | Codex review, execution, handoff and fresh pickup in #88 | Live transfer between hosts stays in compatibility verification. |
+| U · 6 | Selection, crew startup, handoff and refill in #89. Task 6.5 covers package and adapter checks. | Installed Desktop and CLI runs, wider crew recovery, hosted delivery, upgrade and compatibility evidence. |
 
 ### Earlier groups
 
@@ -26,7 +33,7 @@ PR #33 delivered phases 1 and 2. Keep B–E retired. Preserve old B work at `ed3
 | Planning and review | I → 4a, 4e–4g, 3n, 4j, 4l. J → 4b, 4h, 4i, 3o, 4k |
 | Automation | Q → 3. R → 3a, 3p. S → 3b, 3d–3f. V → 3ga. W → 3gb. T → 3c, 3g, 3h, 3i, 3j, 3k, 3l, 3gc, 3m |
 
-Use [progress](progress.md) for priority and phase dependencies for eligibility. Check the published default branch and board before placement. Keep current project settings for ready PRs and squash merges. Historical PR A permissions do not authorize further publication or personal rollout.
+Use the [pickup guide](CLAUDE.md#start-here) for priority and the live board for dependencies. Check the published default branch and board before placement. Keep current project settings for ready PRs and squash merges. Historical PR A permissions do not authorize further publication or personal rollout.
 
 ## Public delivery
 
@@ -48,7 +55,7 @@ At handoff retain one entry per outcome with request, owner, revision, installed
 
 **Passed for one private installed Codex spec on December 13, 2026.** The [installed result](research/phase-6/2026-12-13-installed-one-spec.md) verifies one request, two reviewed and tested changes, both local lane handoffs, client reconnection, two automatic closes, one refill and cleanup. The [earlier command test](research/phase-3h/2026-12-12-refill-results.md) used recorded native boundaries. Daemon restart, broader crew scenarios and public delivery remain unverified.
 
-Keep the following checks for the applicable release groups. This port stays file-backed. Do not join it, change the production board or treat external engineering workers as proof.
+The [December 15 exercise](research/phase-6/2026-12-15-ordinary-start-results.md) verified ordinary crew startup through the final PR decision on a disposable file plan. This port now tracks its own work on the shared board. Keep acceptance runs and their writes in disposable projects. The following checks apply to the relevant release groups.
 
 1. Before native calls, establish [participation and capacity](technical.md#source-participation-before-native-calls). Verify zero Claude CLI, SDK, child process or fallback invocations, including discovery, retries and cleanup. If a required check cannot run, preserve the hold.
 2. Give the ordinary Codex overseer one request to run the named spec. Without further routine replies to controller or workers, register one controller and select a ready execution phase. Reserve one target and slot atomically before placement. Verify the actual worker's source, thread, turn, checkout and loaded revision. Require an actual execution brief and the worker's own recon, source-grounded preflight, independent code council, tested change and handoff in one session. A receipt-only launch intentionally performs none of these steps.

@@ -7,7 +7,7 @@
 
 ## Implementation guidance
 
-Follow the [shared workflow](../design.md#how-work-moves) from the main skill and aliases. Reuse prep, creation, session registration, cards and plan application. Trace the current caller first. Replace the pilot-only route for ordinary work and remove the redundant rules and tests it displaces. Keep disposable Git restrictions in test setup. Use real project permissions. Preserve existing file specs and explicit settings.
+The board records 6a.1–6a.3 as complete. Reuse the [planning exercise](../in-flight/phase-6.md#6a--local-branch-verification-december-14) and [fresh-session results](../research/phase-6b/2026-12-15-ordinary-work-results.md). For 6a.4, compare the user steps from prep through creation with the shared instructions, including genuine approvals and recovery when ownership is uncertain. Check [release evidence](../pr-opening.md#public-delivery) and record any remaining host-specific gaps. Keep live Claude testing deferred.
 
 ## Deliverables
 

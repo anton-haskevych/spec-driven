@@ -20,18 +20,18 @@ Use either host for the same daily workflow. Carry the spec, project rules, revi
 
 ## Start here
 
-**Next assignment: Phase 6.** [6b verification](research/phase-6b/2026-12-15-ordinary-work-results.md) completed the Codex continuation work. Anton selected Phase 6 next. Phase 6a remains independently open and may still appear first in automatic suggestions. Keep live Claude Code testing deferred.
+**Use the live board for tasks, claims and handoffs.** The spec joined on December 15. The [progress file](progress.md) and [earlier notes](in-flight/phase-6.md) preserve history. Check the [release record](pr-opening.md#spec-state) before choosing a package.
 
-**Start at [progress](progress.md#assignment-priority).** Version 2.90.0 introduced crew execution and handoff. Version 2.91.0 added planning in the project checkout. [2.92.0](research/phase-6/2026-12-14-release-2.92.0.md) recognized the calling Desktop chat for a crew lookup and isolated execution. Check the active installation before relying on that behavior. The [Phase 6 candidate](research/phase-6/2026-12-15-ordinary-start-results.md) reached the final review decision in a disposable project. Installed verification remains open.
+**Next recommended work is [6a.4](phases/phase-6a-plan-in-the-project.md).** Compare the ordinary Codex planning steps with the documented workflow. Check for extra user prompts and whether a blocked session can recover without losing work. Keep live Claude Code testing deferred.
 
-Use [one owner](design.md#one-session-worker-contract) for the whole active workflow. Remove obsolete paths and low-value tests in the change that replaces them. The [handoff](in-flight/phase-6.md) distinguishes installed behavior, local changes and pending proof. Preserve historical phase IDs, existing file specs and boards. This port joined the board on December 15. Read the live board for current tasks and handoffs.
+[6b](research/phase-6b/2026-12-15-ordinary-work-results.md) is complete for Codex. [Phase 6](phases/phase-6-compatibility-gates.md) remains independently ready. PR #89 merged the 2.93.3 changes, including phase-only selection and crew handoff. Verify the selected installation before repeating the named crew run on Desktop and CLI. Use [one implementation owner](design.md#one-session-worker-contract).
 
 Read the authored parent guide at `~/IdeaProjects/claude-plugins/CLAUDE.md`. In phase files, bare mode filenames and `tools/` are relative to `skills/spec/`. Paths starting with `skills/`, `agents/`, `hooks/`, a dot directory or `scripts/` are repository-relative.
 
 | Question | Source |
 |---|---|
 | What are we promising? | [Product brief](product-brief.md) and [design](design.md) |
-| What is ready? | [Progress](progress.md) and the phase entries, or the record once joined |
+| What is ready? | Live board and the [current pickup guidance](#start-here) |
 | How does it work? | [Contracts](technical.md), [code map](code-map.md) and [ledger](ledger/INDEX.md) |
 | What must pass? | [Workflow inventory](workflow-parity.md) and [PR checks](pr-opening.md) |
 

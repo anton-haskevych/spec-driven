@@ -13,7 +13,7 @@ Exercise the same dispatcher, writers and host adapters used in 6a and 6b. Reuse
 
 ## Start an existing spec from Desktop or CLI
 
-**Partial result, December 14.** [2.92.0](../research/phase-6/2026-12-14-release-2.92.0.md) recognized the calling Desktop chat at the overseer lookup. Continue with file enrollment and branch recovery. The acceptance run below still needs installed evidence through refill on both clients.
+**Verified on the candidate.** [PR #89](https://github.com/anton-haskevych/spec-driven/pull/89) merged the fixes in 2.93.3. The [Codex run](../research/phase-6/2026-12-15-ordinary-start-results.md) joined a file plan, closed two workers with one refill and stopped at the PR decision. Task 6.1 still needs the installed Desktop and CLI paths. Compare each with the [earlier Desktop lookup](../research/phase-6/2026-12-14-release-2.92.0.md).
 
 Use the installed plugin from an ordinary main checkout. Give it just `/spec oversee-crew fast-tests`. Reproduce the [December 14 starting state](../in-flight/phase-6.md#december-14-desktop-crew-failure) in a disposable project for writes. Keep the real crew and its claims intact.
 

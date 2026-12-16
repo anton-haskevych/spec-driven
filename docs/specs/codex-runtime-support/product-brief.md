@@ -24,7 +24,7 @@ A clear idea, direct execute, explicit update, handoff or valid session selectio
 | 4 | Launch follow-up sessions, babysit PRs and supervise workers while isolating decisions that need Anton | 3, 3a–3p, 3ga, 3gb and 3gc |
 | 5 | Catch compatibility drift as either host or the plugin evolves | 6 |
 
-These levels describe the original rollout. The [current priority](progress.md#assignment-priority) is to make the ordinary daily workflow usable, starting with planning. Each outcome includes refactoring and testing the shared path. Keep any unverified host, shared writes and unattended actions explicit.
+These levels describe the original rollout. The [current priorities](CLAUDE.md#start-here) cover ordinary planning and the installed crew workflow. Each outcome includes refactoring and testing the shared path. Keep any unverified host, shared writes and unattended actions explicit.
 
 ## Scope
 

@@ -2,13 +2,13 @@
 
 ## How work moves
 
-For [6b](phases/phase-6b-review-and-continue.md), verify normal Codex work across fresh sessions on file and board plans. Keep shared fixes available to both hosts. Live transfer between Claude Code and Codex remains a separate [compatibility check](pr-opening.md#installed-acceptance-by-group).
+[Phase 6b verification](research/phase-6b/2026-12-15-ordinary-work-results.md) covered fresh Codex sessions on file and board plans. Keep shared fixes available to both hosts. Live transfer between Claude Code and Codex remains a separate [compatibility check](pr-opening.md#installed-acceptance-by-group).
 
 A spec identifies the work. The chosen host supplies a session. A claim protects a phase, and a handoff records what the next session needs. A session registration announces activity without claiming work. A switch starts a fresh session against the same durable project state.
 
 ## Parallel implementation
 
-The product supports parallel work. For this refactor, keep one implementation owner on the shared path. Independent reviewers can inspect the result without editing it. Use the [current order](progress.md#assignment-priority) in place of the earlier parallel assignment queue.
+The product supports parallel work. For this refactor, keep one implementation owner on the shared path. Independent reviewers can inspect the result without editing it. Use the [current pickup guidance](CLAUDE.md#start-here) in place of the earlier parallel assignment queue.
 
 Both hosts invoke the same project operations. The host supplies verified identity, events, discovery, delegation and launch. Shared code owns board selection, Git destinations, approvals, phase selection and recovery. Follow the actual request from the skill through the write to the next session's read. When a rule would have to be copied for a third host, consolidate it at its existing shared owner.
 

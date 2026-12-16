@@ -6,6 +6,8 @@ Historical starting facts: `research/2026-11-08-runtime-seams.md` and `research/
 
 ### Ordinary review and continuation
 
+For phase-only execution, resolve the spec before placement. Carry the selected name and phase across checkouts. Scope handoff release to that phase when one was selected. See [selection across placement](ledger/gotcha-ordinary-selection.md).
+
 After syncing the default branch, the reviewer reads the current plan with `context review`. On the board, the task ID identifies the item and the reviewed phase and wording constrain edits and drops. The agent passes the original wording with `--if-text`. Reapplying an accepted edit leaves the task unchanged. A competing edit or move requires fresh review. The same condition travels with a queued change.
 
 Question actions check the selected phase and local claim after resolving a phase or question ID. During pickup, show pending spec paths separately from the shared plan. Use the named spec's claimed worktrees and any checkout hidden by the newer cached plan. Cached Git refs do not establish live publication. A release that cannot verify origin retains the local claim until a fresh read reconciles it. A project without an origin still releases locally.
@@ -386,6 +388,10 @@ The ready marker identifies the running execute or confirmed resume turn that ma
 File history binds each edit to the pickup receipt, selector, resolved text, evidence and active turn. A repeated selector in that turn cannot move to a different item. Joined progress compares the pickup plan and task definition, pins the write and reads the exact attributed transition. A matching published attempt can be reconciled without a send or another reply. A retry that sends again requires separate authority. An ambiguous result stays pending. Neither progress path grants publication of code or release of a claim.
 
 ### Phase 6 · Named crew command and lane evidence
+
+The [2.93.3 implementation](research/phase-6/2026-12-15-ordinary-start-results.md) preserves older branches that have already shipped. The board records the chosen delivery branch through its cut and isolation flag. Lane bases, merge-back and the final PR use that same destination. An open PR or unresolved work blocks reuse. If an acknowledged turn initially has no visible message, [read the original turn again](ledger/gotcha-crew-input-visibility.md). Verify the predecessor’s handoff in the next worker’s actual context.
+
+#### Earlier private implementation
 
 The [private caller](research/phase-6/2026-12-13-installed-crew-results.md) accepts the loaded skill, content revision and original named argument text without a legacy pilot path. Preserve the canonical skill for a reserved first execute turn. Require the installation, machine, project, controller and exact owned turn independently. Ordinary pilot requests retain their isolation argument and restrictions.
 

@@ -1,7 +1,6 @@
-# In-flight state
+# Phase 6 history before board enrollment
 
-**Last updated** 2026-12-15
-**Current work** Verify ordinary [6b](../phases/phase-6b-review-and-continue.md) commands on existing specs independently of [6a](../phases/phase-6a-plan-in-the-project.md) planning acceptance. Preserve end-to-end [6](../phases/phase-6-compatibility-gates.md) coverage.
+The live board holds the current handoff. See the [pickup guide](../CLAUDE.md#start-here) and [2.93.3 results](../research/phase-6/2026-12-15-ordinary-start-results.md). The entries below preserve earlier test conditions, decisions and recovery evidence.
 
 ## 2.93.0 candidate
 
