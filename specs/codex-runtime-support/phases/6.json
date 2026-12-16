@@ -104,9 +104,9 @@
     }
   ],
   "handoff": {
-    "at": "2026-12-15T22:07:15-08:00",
+    "at": "2026-12-15T22:24:53-08:00",
     "by": "01a27d4a-994a-72b2-9207-df97c2ef6e44",
-    "note": "# Phase 6 · December 15\n\n## Where things stand\n\nThe [Codex exercise](research/phase-6/2026-12-15-ordinary-start-results.md) passed through the final PR decision in a disposable project. Two real workers handed off, merged back and released. The final package also took the original phase-only request through claim, implementation, published note and release. The earlier four Phase 6b corrections are already in #88. Task 6.5 passed. Live Claude testing remains deferred.\n\n## Implicit context\n\nImplementation is on feat/codex-runtime-support-pr-u through 6f036aad. Keep all unrelated edits and the independent fast-tests project intact. This plan is joined. Candidate checks do not update the installed 2.93.1 skill. Standalone codex exec was invisible to the configured daemon. Use the daemon-backed session when verifying actual crew behavior. No fixture workers or machine enrollments remain active.\n\n## Pick up from here\n\nStart with the remaining installed scenario in 6.1 when the new package is available. Compare Desktop and CLI on the same disposable file-plan scenario. Keep the existing release process and the review hold. Board-wide recovery, hosted PR and upgrade checks and cross-host evidence remain open. Phase 6a is independent.\n",
+    "note": "# Phase 6 · Crew delivery\n\nPR #89 merged as c727f347 on main in 2.93.3. Task 6.5 passed. The installed package matched the merged revision and read the live board. A disposable candidate handled the original phase-only request, two real Codex workers, one refill, handoff, release and the final review hold. See research/phase-6/2026-12-15-ordinary-start-results.md for the runs and recovery details.\n\nResume at 6.1 with the installed named crew scenario on Desktop and CLI in a disposable project. Preserve the real fast-tests project. The earlier standalone CLI was absent from the configured daemon. Verify the caller and checkout before launching. Group U is merged. Keep the hosted PR, board-wide recovery, upgrade and compatibility checks open until exercised. Live Claude Code testing remains deferred.\n",
     "actor": {
       "ref": {
         "source": {
