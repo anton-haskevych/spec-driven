@@ -57,7 +57,8 @@ const REQUIRED = new Set([
   "skills/spec/tools/codex.ts", "skills/spec/tools/spec.ts", "skills/spec/tools/dispatch.ts", "skills/spec/tools/runtime/pilot-workspace.ts", "skills/spec/tools/runtime/writer-protection.ts",
   "skills/spec/tools/runtime/legacy-writer.ts", "skills/spec/tools/runtime/codex/record-status.ts",
   "skills/spec/tools/runtime/codex/page-summary.ts",
-  ...["invocation", "entry", "ordinary-planning", "ordinary-crew", "candidate", "probe", "probe-rpc", "transport", "scan", "decode", "pickup", "pickup-native", "pickup-state"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
+  ...["invocation", "entry", "ordinary-planning", "ordinary-crew", "ordinary-context", "ordinary-work",
+    "native-crew", "worker-start-native", "candidate", "probe", "probe-rpc", "transport", "scan", "decode", "pickup", "pickup-native", "pickup-state"].map((name) => `skills/spec/tools/runtime/codex/${name}.ts`),
 ]);
 
 export function requiredCandidateFiles() {
