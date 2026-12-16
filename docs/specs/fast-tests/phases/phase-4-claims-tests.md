@@ -19,9 +19,13 @@ Start with what remains after 3g. Check claims-rules, claims-remote-take, claims
 
 ## Deliverables
 
-- [ ] Remove duplicated decision cases and move remaining claim-command and board-command variants to typed inputs or contract-tested fakes.
-- [ ] Reconcile claims-live with 3g. Preserve the independent worktree, actual branch push, mirrored claims, ownership conflict and lost-reply behavior wherever uniquely proven.
-- [ ] Verify the wrong actor cannot release a claim and a failed take leaves refs and the local claim consistent. Reconcile inventory, checklist and timings.
+- [x] Remove duplicated decision cases and move remaining claim-command and board-command variants to typed inputs or contract-tested fakes.
+- [x] Reconcile claims-live with 3g. Preserve the independent worktree, actual branch push, mirrored claims, ownership conflict and lost-reply behavior wherever uniquely proven.
+- [x] Verify the wrong actor cannot release a claim and a failed take leaves refs and the local claim consistent. Reconcile inventory, checklist and timings.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · Board decisions use typed inputs. Real claims still cover a different actor, competing worktrees, remote publication and rollback. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

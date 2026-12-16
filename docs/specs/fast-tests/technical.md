@@ -1,10 +1,10 @@
 # Fast tests · implementation contracts
 
-Paths start at `skills/spec/tools/` unless marked as repo paths. The [December inventory](research/2026-12-14-test-costs.md) is a starting point. Rebuild it on the implementation base. Phases 1–3 shipped. Everything described below as a change is still planned.
+Paths start at `skills/spec/tools/` unless marked as repo paths. The [December inventory](research/2026-12-14-test-costs.md) is a starting point. Rebuild it on the implementation base. PRs #48 and #85 shipped the implementation batches. This document records their design contracts. For current behavior, limitations and outstanding measurement see the [phase 9 handoff](in-flight/phase-9.md).
 
 ## 1. Lock and checklist
 
-Extend `tests/real-git/` and the existing `tests/real-git-allowlist.test.ts`. Use the pinned development dependency `@ast-grep/napi` for syntax, the Bun import scanner for runtime dependencies and the existing PATH tripwire for actual Git. Keep the suffix, exact file inventory, nonempty reasons, helper checks and shrinking `REAL_GIT_CAP` in `allowlist.ts`. A file exemption currently hides a second setup inside the same file. Replace that exemption with per-site coverage only after verifying parity.
+Extend `tests/real-git/` and the existing `tests/real-git-allowlist.test.ts`. Use the pinned development dependency `@ast-grep/napi` for syntax, the Bun import scanner for runtime dependencies and the existing PATH tripwire for actual Git. Keep the suffix, exact file inventory, nonempty reasons, helper checks and shrinking `REAL_GIT_CAP` in `allowlist.ts`. The site lock now detects additional setup inside an exempt file. Keep the remaining file-level checks until equivalent coverage is demonstrated.
 
 ### What to scan
 

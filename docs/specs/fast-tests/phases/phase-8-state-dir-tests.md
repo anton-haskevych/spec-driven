@@ -21,10 +21,14 @@ Use `fastCrewDeps` for incidental crew setup. Keep an isolated real runner for g
 
 ## Deliverables
 
-- [ ] Check the remaining crew, Codex and stored-runtime cases for path-only setup. Preserve real restart, worktree identity, ownership and handoff checks assigned in 3g.
-- [ ] Move PR log, wait, validation and refusal decisions to stubs where equivalent. Retain actual branch publication and merge behavior at the owning boundary.
-- [ ] Move tree placement and pruning decisions to typed fixtures. Preserve cut, reuse, separate-clone versus linked-tree identity and applied pruning with unrelated work untouched.
-- [ ] Prove every remaining helper exception has a concrete reason. Lower the file cap when files leave, prune site entries and record timings.
+- [x] Check the remaining crew, Codex and stored-runtime cases for path-only setup. Preserve real restart, worktree identity, ownership and handoff checks assigned in 3g.
+- [x] Move PR log, wait, validation and refusal decisions to stubs where equivalent. Retain actual branch publication and merge behavior at the owning boundary.
+- [x] Move tree placement and pruning decisions to typed fixtures. Preserve cut, reuse, separate-clone versus linked-tree identity and applied pruning with unrelated work untouched.
+- [x] Prove every remaining helper exception has a concrete reason. Lower the file cap when files leave, prune site entries and record timings.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · PR waits and directory-only crew checks use controlled inputs. The Git file cap fell from 75 to 73. The last shared helper import exemption was removed. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

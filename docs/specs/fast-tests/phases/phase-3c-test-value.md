@@ -22,10 +22,14 @@ Compare the test-only numbered pair sequence with the active selection path. Tra
 
 ## Deliverables
 
-- [ ] Triage the first high-cost groups in the checklist using delete/combine, simplify production, rewrite setup or keep. Record a concrete regression and surviving caller for each decision.
-- [ ] Reproduce or isolate the second-receiver failure. Retain a deterministic regression through the supported path and resolve the observed discrepancy without retries that hide it.
-- [ ] Transfer distinct stale-target, altered-approval, occupied-tree and restart coverage before retiring redundant double-approval cases. Preserve required outstanding-request readers. Remove unreachable helpers after checking all callers.
-- [ ] Demonstrate a real deletion or consolidation, its protected behavior and measured effect. Route necessary product simplifications to 3f and oversized workflow cases to 3g. Prune the lock.
+- [x] Triage the first high-cost groups in the checklist using delete/combine, simplify production, rewrite setup or keep. Record a concrete regression and surviving caller for each decision.
+- [x] Reproduce or isolate the second-receiver failure. Retain a deterministic regression through the supported path and resolve the observed discrepancy without retries that hide it.
+- [x] Transfer distinct stale-target, altered-approval, occupied-tree and restart coverage before retiring redundant double-approval cases. Preserve required outstanding-request readers. Remove unreachable helpers after checking all callers.
+- [x] Demonstrate a real deletion or consolidation, its protected behavior and measured effect. Route necessary product simplifications to 3f and oversized workflow cases to 3g. Prune the lock.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · The receiver waits for observable proof and preserves both reservations on early reconciliation. The retired pair flow had only test callers. The lost-reply case passed on both hosted revisions. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

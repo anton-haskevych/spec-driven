@@ -19,9 +19,13 @@ Prioritize record-plan-changes and spec-field-commands by current cost. Seed one
 
 ## Deliverables
 
-- [ ] Check the card-load parse duplication against card-load.test.ts, preserve the single-commit outcome and cover card and question behavior.
-- [ ] Test plan changes and field writes on fake record or land inputs where adequate. Keep real interrupted publication and actor recovery when their effects depend on the boundary.
-- [ ] Cover session registration, stamping, plan changes, offline outcomes and races. Exercise `racerBeforeNextPush` and verify an unrelated edit survives. Update lock and timings.
+- [x] Check the card-load parse duplication against card-load.test.ts, preserve the single-commit outcome and cover card and question behavior.
+- [x] Test plan changes and field writes on fake record or land inputs where adequate. Keep real interrupted publication and actor recovery when their effects depend on the boundary.
+- [x] Cover session registration, stamping, plan changes, offline outcomes and races. Exercise `racerBeforeNextPush` and verify an unrelated edit survives. Update lock and timings.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · Joined records and explicit retry timing cover editing decisions. The race check preserves the competing edit. Interrupted publication still uses real Git. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

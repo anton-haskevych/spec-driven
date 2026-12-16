@@ -1,7 +1,7 @@
 ---
 created: 2026-11-13T15:05:10-08:00
-updated: 2026-12-14T20:04:38-08:00
-status: draft
+updated: 2026-12-15T20:40:46-08:00
+status: active
 area: [tools, tests]
 domain: [spec-workflow]
 scope: [improvement, refactor]
@@ -15,7 +15,7 @@ related:
 
 # Fast Tests Spec
 
-**Next: phase 3b.** Phases 1–3 shipped in PR #48. Keep their contracts and tripwire. Deliver the lock, value review and measured substitutions in 3b–3d first. The [progress index](progress.md) and phase dependencies define execution order. Phase 3a follows 3g.
+**Resume [phase 9](in-flight/phase-9.md).** PR #48 shipped phases 1–3. [PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) shipped the remaining implementation through phase 8 and the first phase 9 improvements. CI passed. Both speed targets and comparable local full-suite measurements remain open. Read [progress](progress.md) and [verification](pr-opening.md) before selecting the next batch.
 
 Start every cleanup batch by identifying a user-visible failure and checking for existing coverage. Apply the [decision table](design.md#start-with-the-failure). Only retained cases need faster setup. Preserve both hosts and the normal workflow.
 
@@ -32,7 +32,7 @@ Start every cleanup batch by identifying a user-visible failure and checking for
 | `code-map.md` | Load-bearing files inventory |
 | `phases/` | Per-phase detail — one entry per phase |
 | `ledger/INDEX.md` | Forward-propagating learnings — scan here first |
-| `in-flight/` | Ephemeral pending state, one file per phase (on-demand) |
+| `in-flight/` | [Current handoff and first measurement](in-flight/phase-9.md) |
 | `research/` | [December evidence](research/2026-12-14-test-costs.md) and November prep snapshots |
 | `reviews/` | November seam review, predating this replan |
 

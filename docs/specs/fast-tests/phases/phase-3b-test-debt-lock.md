@@ -22,11 +22,15 @@ Integrate the comparison with the normal checks. A source finding and a measured
 
 ## Deliverables
 
-- [ ] Capture comparable normal-command baselines for local fast, local full and CI full, including known failures, setup cost and any missing evidence. Start longer measurements alongside independent work.
-- [ ] Extend the existing ast-grep scan to cover setup inside exempt files, shared factories, package copies and inspections, process starts, delayed responses and disabled tests. Separate blocking and advisory findings.
-- [ ] Check the live multiset against the proposed lock and the trusted base. Prove a same-file addition, duplicate, equal-count swap, stale or missing entry, malformed lock and self-approved lock change fail. Prove movement, comments, harmless callback edits and legitimate pruning pass.
-- [ ] Generate a ranked agent checklist with stable identities, source anchors, caller, impact, evidence and decisions. Verify a rescan retains notes and checkmarks, drops resolved items and cannot authorize growth.
-- [ ] Show one indirect runtime regression behind an unchanged call site, keep the Git tripwire armed and verify changed-source checks against a full CI scan. Report the cost of the guard itself.
+- [x] Capture normal local fast and hosted full baselines, start the local full run and document failures and missing evidence. The unfinished local full comparison continues in phase 9.
+- [x] Extend the existing ast-grep scan to cover setup inside exempt files, shared factories, package copies and inspections, process starts, delayed responses and disabled tests. Separate blocking and advisory findings.
+- [x] Check the live multiset against the proposed lock and the trusted base. Prove a same-file addition, duplicate, equal-count swap, stale or missing entry, malformed lock and self-approved lock change fail. Prove movement, comments, harmless callback edits and legitimate pruning pass.
+- [x] Generate a ranked agent checklist with stable identities, source anchors, caller, impact, evidence and decisions. Verify a rescan retains notes and checkmarks, drops resolved items and cannot authorize growth.
+- [x] Show one indirect runtime regression behind an unchanged call site, keep the Git tripwire armed and verify changed-source checks against a full CI scan. Report the cost of the guard itself.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · The scanner, lock, CI comparison, checklist and tripwire shipped. The three local full runs lack final summaries. Phase 9 carries the missing matched local comparison. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

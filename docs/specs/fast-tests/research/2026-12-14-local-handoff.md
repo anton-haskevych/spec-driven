@@ -1,6 +1,6 @@
 # Fast tests · Local handoff, December 14, 2026
 
-**The 1.44 s local and 58 s hosted targets remain open.** The final code at `e738227` passed the fast gate in 112.25 s. Full-suite and CI acceptance are still pending.
+**The 1.44 s local and 58 s hosted targets remain open.** The final code at `e738227` passed the fast gate in 112.25 s. The [hosted suite passed](../pr-opening.md#group-results). Matched local full timings and speed acceptance remain open.
 
 ## December 15 follow-up
 
@@ -18,7 +18,7 @@ The combined snapshot also passed `scripts/version.py` and the full first-adopti
 - **Installed fixtures** (`3f2f5a6`). On macOS, children reuse Git selected during setup, with fixture commands first. Paired ownership passed in 72.57 s under the original 90 s deadline. The mixed lost-response case passed in 151.30 s versus 206.10 s in one comparison.
 - **Claim recovery** (`e738227`). The dedicated host restart passed in 31.25 s. Recovery after lost take and release replies passed in 135.46 s and 153.87 s respectively. The original deadlines and checks against duplicate pushes remain intact.
 
-The original base, B and C full runs remain active in isolated checkouts. Both base and B recorded timeouts in paired ownership and both lost-reply cases. None of these runs exercises the final code. The B and C measurements below are historical.
+The original base, B and C logs stopped without final summaries. Base and B recorded timeouts in paired ownership and both lost-reply cases. C recorded timeouts in paired ownership and release. None exercises the final code. The B and C measurements below are historical.
 
 ## Local measurements
 
@@ -71,6 +71,6 @@ Each column ranks its own ten files by the sum of printed case durations, in sec
 
 ## Resume verification
 
-1. Verify the final code with unfiltered `bun test`. Keep the overlapping runs on `c0d69da8`, `10f9799` and `8070d42` separate. Record exit status, times, counts, failures and slowest files by revision in [Group results](../pr-opening.md#group-results).
+1. Start with the [phase 9 handoff](../in-flight/phase-9.md). The overlapping runs on `c0d69da8`, `10f9799` and `8070d42` provide partial case evidence only. Never use them for full elapsed time.
 2. Follow the [project gates](../../_playbook/gates.md) and reuse the checklist outside the plugin. The fast check compares current code with the working lock. CI also caps it against the event target. The B scanner counted 2,308 occurrences in 1,874 keys. The final scanner additionally resolves scoped aliases and test helpers. The untouched base rescans at 2,360 occurrences. C has 2,273 in 1,839 keys, down 87, plus 402 advisory findings. Dynamic calls and tables still need review.
-3. Profile package inspection and worker archive setup next. The cold scan alone exceeds the fast target. Verify the 58 s CI goal with the unfiltered `bun test` step of [Plugin metadata](../../../../.github/workflows/plugin-metadata.yml), job `spec-tools`. Record step and total runner time. The [historical run](2026-12-14-test-costs.md#source-and-scope) failed after 5,799.86 s of tests.
+3. Use [the two hosted results](../pr-opening.md#group-results) to prioritize the current suite. The cold scan alone exceeded the fast target on the combined snapshot. The earlier [historical run](2026-12-14-test-costs.md#source-and-scope) failed after 5,799.86 s of tests.

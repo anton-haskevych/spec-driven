@@ -19,10 +19,14 @@ Start from the updated rankings. These four files used 60m 59s in PR #83. Distin
 
 ## Deliverables
 
-- [ ] Map each expensive family to a supported entry, intended outcome and cheapest adequate check. Reconcile 3c removals before rewriting.
-- [ ] Split stored-runtime handoff and claims pickup variants. Keep cross-host release, conflicting ownership and real unpublished versus already accepted recovery.
-- [ ] Move launch and tick permutations to decision tests. Protect ordinary two-row delivery, controller restart, no duplicate start, two verified completions and clean release before retiring trial-only replays.
-- [ ] Verify displaced owners, stale approvals and duplicate effects fail. Record the remaining real cases, measured costs and exact dependencies still forcing incidental Git. Assign those residuals to 3a and 4–8.
+- [x] Map each expensive family to a supported entry, intended outcome and cheapest adequate check. Reconcile 3c removals before rewriting.
+- [x] Split stored-runtime handoff and claims pickup variants. Keep cross-host release, conflicting ownership and real unpublished versus already accepted recovery.
+- [x] Move launch and tick permutations to decision tests. Protect ordinary two-row delivery, controller restart, no duplicate start, two verified completions and clean release before retiring trial-only replays.
+- [x] Verify displaced owners, stale approvals and duplicate effects fail. Record the remaining real cases, measured costs and exact dependencies still forcing incidental Git. Assign those residuals to 3a and 4–8.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · The repeated predecessor setup was reduced. Real mixed-host and SDK receivers remain. Five fault journeys retained their actual reconciliation steps while removing 26 repeated refusal calls. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

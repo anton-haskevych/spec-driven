@@ -3,6 +3,12 @@
 Load-bearing files this spec depends on or introduces. Only list files a new agent
 needs to know exist to navigate the code — not every file that's touched.
 
+## Phase 9 entry points
+
+- [Current handoff](in-flight/phase-9.md) and [measured results](pr-opening.md#group-results).
+- `scripts/test-feedback.ts` and `skills/spec/tools/tests/real-git/feedback.ts` select affected fast tests. `scripts/test-debt-review.ts` regenerates the worklist. `debt-check.ts`, `debt-scan.ts` and `test-debt.lock.json` in the same test directory enforce the site inventory.
+- `skills/spec/tools/tests/context-stored-runtime.git.test.ts` registers the largest remaining group. Follow `installed-file-proof-cases.ts` and `installed-later-phase.ts` for successor setup.
+
 ## Introduced by this spec
 
 | File | Role | Phase |

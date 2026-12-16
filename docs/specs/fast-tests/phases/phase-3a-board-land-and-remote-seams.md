@@ -21,10 +21,14 @@ Keep the default branch lookup at the command that needs it. A port lookup canno
 
 ## Deliverables
 
-- [ ] For each residual from 3g identify the live consumer, missing capability and existing coverage. Mark unnecessary seams explicitly and close this phase without speculative code if none remain.
-- [ ] For each needed board, remote, board-base or land dependency, cover a real caller and a fake caller, preserving branch lookup, fetch limits, order-sensitive refusals and production defaults.
-- [ ] Where a fake land adapter is necessary, contract-test landed, unchanged, refused, failed and offline outcomes against the real adapter. Prove different main and checkout contents remain distinct.
-- [ ] Verify the fast tier performs no real Git work. Record which remaining phase uses each new dependency.
+- [x] For each residual from 3g identify the live consumer, missing capability and existing coverage. Mark unnecessary seams explicitly and close this phase without speculative code if none remain.
+- [x] For each needed board, remote, board-base or land dependency, cover a real caller and a fake caller, preserving branch lookup, fetch limits, order-sensitive refusals and production defaults.
+- [x] Where a fake land adapter is necessary, contract-test landed, unchanged, refused, failed and offline outcomes against the real adapter. Prove different main and checkout contents remain distinct.
+- [x] Verify the fast tier performs no real Git work. Record which remaining phase uses each new dependency.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · Existing record ports, strict runners and published-base inputs covered the migrations. No additional board, remote, board-base or land adapter was needed. The deployment caller now forwards its runner. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

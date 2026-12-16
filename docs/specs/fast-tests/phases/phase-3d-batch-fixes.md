@@ -22,11 +22,15 @@ Preview ast-grep transformations on one uniform shape. Exclude tests that delibe
 
 ## Deliverables
 
-- [ ] Verify relocation still catches a changed owner or lost lease on the last observation. Retain a distinct real installation test for changed package bytes.
-- [ ] Prove a forbidden indirect import still fails both before and after optimizing the scan. Time both variants.
-- [ ] Replace the two eight-second fixture waits with controlled deadline progression. Catch a single incorrectly shared deadline and keep real launch and lost-response coverage. Fold only redundant CLI missing-asset permutations.
-- [ ] Migrate the incidental crew-launch directory cases with existing fake dependencies. Confirm a broken hold argument still fails. Batch proven package and directory substitutions and publish the excluded patterns in the checklist.
-- [ ] Run the B pre-PR checks in [PR readiness](../pr-opening.md). Compare like-for-like times, surviving coverage and guard cost. Report the remaining distance to each target.
+- [x] Verify relocation still catches a changed owner or lost lease on the last observation. Retain a distinct real installation test for changed package bytes.
+- [x] Prove a forbidden indirect import still fails both before and after optimizing the scan. Time both variants.
+- [x] Replace the two eight-second fixture waits with controlled deadline progression. Catch a single incorrectly shared deadline and keep real launch and lost-response coverage. Fold only redundant CLI missing-asset permutations.
+- [x] Migrate the incidental crew-launch directory cases with existing fake dependencies. Confirm a broken hold argument still fails. Batch proven package and directory substitutions and publish the excluded patterns in the checklist.
+- [x] Record the B pilot measurements, surviving coverage and guard cost in [PR readiness](../pr-opening.md). The separate pre-PR gate was superseded by the combined delivery. Phase 9 tracks full-suite acceptance.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · The relocation, import and launch pilots shipped. B and C merged together before a separate B pre-PR result was available. Phase 9 retains that validation gap. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

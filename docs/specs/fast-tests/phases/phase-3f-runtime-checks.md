@@ -21,9 +21,13 @@ Keep independent checks around changes of identity, ref, origin, package, permis
 
 ## Deliverables
 
-- [ ] Measure normal caller wall time, direct Git invocations and package scans. Identify the largest repeated operation and map its concrete failure modes.
-- [ ] Simplify proven duplication. Preserve checks with independent value and document any behavior change requiring a separate decision. Keep Claude and Codex entry behavior compatible.
-- [ ] Prove late origin replacement, same-version byte changes, stale owner, lost lease and uncertain publication still prevent unsafe writes or replay. Compare counts and wall time under the same inputs.
+- [x] Measure normal caller wall time, direct Git invocations and package scans. Identify the largest repeated operation and map its concrete failure modes.
+- [x] Simplify proven duplication. Preserve checks with independent value and document any behavior change requiring a separate decision. Keep Claude and Codex entry behavior compatible.
+- [x] Prove late origin replacement, same-version byte changes, stale owner, lost lease and uncertain publication still prevent unsafe writes or replay. Compare counts and wall time under the same inputs.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · Published status used 65 Git processes instead of 71 by combining path reads within each observation. Independent checks across effects remain. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

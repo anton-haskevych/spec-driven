@@ -19,9 +19,13 @@ Measure setup separately from the decision. Start with repeated approval and dis
 
 ## Deliverables
 
-- [ ] Prove each seeded state can be reached through the normal caller. Retain real coverage for materially different transitions, disconnects, persistence and recovery.
-- [ ] Move independent refusal variants onto typed inputs. Check unchanged reservations, no unexpected sends and correct ownership or capacity on rejection.
-- [ ] Show a duplicate dispatch and an early release fail. Run cases independently and together, measure savings and update the checklist.
+- [x] Prove each seeded state can be reached through the normal caller. Retain real coverage for materially different transitions, disconnects, persistence and recovery.
+- [x] Move independent refusal variants onto typed inputs. Check unchanged reservations, no unexpected sends and correct ownership or capacity on rejection.
+- [x] Show a duplicate dispatch and an early release fail. Run cases independently and together, measure savings and update the checklist.
+
+## Delivery
+
+[PR #85](https://github.com/anton-haskevych/spec-driven/pull/85) · The seeded pending and delivered states retain real dispatch and recovery controls. Duplicate archive and premature release mutations failed the retained cases. See [measurements](../research/2026-12-14-local-handoff.md) and [hosted results](../pr-opening.md#group-results).
 
 ## Phase-local notes
 

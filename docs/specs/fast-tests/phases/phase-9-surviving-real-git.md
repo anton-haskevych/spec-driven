@@ -13,6 +13,10 @@ pr: C
 - `tests/git-repo.ts`, `tests/real-git/`, remaining real adapter and subprocess tests, including pilot-workspace, record-mirror, page-process, codex-packaged-entry and runtime-legacy-readers
 - Repo paths `docs/specs/fast-tests/pr-opening.md` and the generated checklist from 3b
 
+## Current state
+
+[Resume here](../in-flight/phase-9.md). PR #85 shipped smaller review packages, the affected-test helper and recovery fixture fixes. The [hosted runs](../pr-opening.md#group-results) passed. Comparable local full timings, remaining cost review and both speed targets are open.
+
 ## Implementation guidance
 
 Re-rank survivors. Remove redundant setup before sharing anything. Use a per-file or per-describe repository only when restoration is demonstrated. Isolate origin, refs, config, worktrees, claims, locks, pending jobs and working files. Never reuse mutable state across files. Keep dedicated repos where independence is the behavior. Preserve frozen `fixtures/runtime-2.51.0/**` bytes.
