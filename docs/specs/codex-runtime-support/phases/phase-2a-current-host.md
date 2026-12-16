@@ -1,6 +1,4 @@
 ---
-needs: [2]
-pr: F
 ---
 
 # Phase 2a — Restore the installed Codex workflow
@@ -20,7 +18,4 @@ The installed 2.70.4 probe rejected 0.177.1 before connecting. The [source verif
 
 ## Deliverables
 
-- [x] Discover the loaded plugin root, content revision and configured source automatically. Confirm the requested spec, phase, initiating thread and canonical checkout without requiring shell setup.
-- [x] Replace the literal 0.167.0 discovery gate with bounded checks of the actual endpoint, pagination, status, identity and parentage. Test compatible version changes, incomplete scans, unknown replies, unrelated roots, forks and valid recon children.
-- [x] Enforce isolation before dispatch and on subsequent operations. Reject stored claims, linked or occupied checkouts and shared plan writes. Keep shared allocation, remote updates, publication, cleanup and worker control disabled even with a configured remote.
-- [x] Exercise the packaged local loop with explicit recall, invalid-edit correction, update, local commit and a second real session that stops at Stage A and loads Stage B only after confirmation. Record exact assets and host versions.
+The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
