@@ -9,7 +9,8 @@ Start recon here and follow the actual request to its result. File lists through
 | Related phases | Starting points under `T/` | Result consumed by other phases |
 |---|---|---|
 | 6a | `codex.ts`, `dispatch.ts`, `playbook/settings.ts`, `commands/plan.ts`, `plan/board-base.ts`, `runtime/codex/plan-apply.ts` | Ordinary idea and prep through a single board plan, recoverable after interruption |
-| 6b | `runtime/codex/personas.ts`, `commands/context.ts`, `sessions/board-writer.ts`, `claims/`, `publish/` | Independent review, active owner and a handoff both hosts can read |
+| 6b | `runtime/codex/ordinary-{context,work}.ts`, `commands/{claim,phase/park,question/answer,phase/task}.ts`, `plan/{ops/task,plan-intents}.ts` | Resolve pending work, preserve uncertain ownership, scope questions and compare reviewed wording through replay |
+| 6b | `tests/{ordinary-commands,ordinary-planning,phase-task.test,claim-command.git.test}.ts` | Fresh checkout pickup, review of the created plan, concurrent corrections and a lost release reply |
 | 6 · Desktop | `runtime/codex/{desktop-caller,probe,verify-session,entry}.ts`, `tests/desktop-caller.test.ts` | Match the calling app and original project. Validate the explicit clone separately for isolated execute. |
 | 6 · Crew | `runtime/codex/{ordinary-crew,native-crew}.ts`, `crew/{overseer,machine-participants}.ts`, `tests/{crew-overseer,crew-native-host}.test.ts` | Verify the controller before dispatch, preserve absent owners and account for empty legacy runs. |
 | 6 · Delivery | `commands/{join,crew/spec-branch,crew/tick}.ts`, `crew/spec-branch-start.ts`, `pr/`, `tests/crew-ordinary-git.ts` | [Remaining work](research/phase-6/2026-12-14-desktop-crew-recon.md) covers enrollment, placement, recovery and the permitted PR outcome. |

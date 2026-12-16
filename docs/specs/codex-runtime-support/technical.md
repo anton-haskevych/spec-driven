@@ -4,6 +4,14 @@ Historical starting facts: `research/2026-11-08-runtime-seams.md` and `research/
 
 ## Entry and permissions
 
+### Ordinary review and continuation
+
+After syncing the default branch, the reviewer reads the current plan with `context review`. On the board, the task ID identifies the item and the reviewed phase and wording constrain edits and drops. The agent passes the original wording with `--if-text`. Reapplying an accepted edit leaves the task unchanged. A competing edit or move requires fresh review. The same condition travels with a queued change.
+
+Question actions check the selected phase and local claim after resolving a phase or question ID. During pickup, show pending spec paths separately from the shared plan. Use the named spec's claimed worktrees and any checkout hidden by the newer cached plan. Cached Git refs do not establish live publication. A release that cannot verify origin retains the local claim until a fresh read reconciles it. A project without an origin still releases locally.
+
+### Shared entry
+
 **Ordinary use after 2.90.0.** Resolve the requested command before enforcing crew membership. Bind the installed host and original session to the appropriate shared handler. A planning request has no worker powers. Preserve the writer lease and recheck ownership at the effect. Prevent one host from impersonating the other, including the source app recorded on a card.
 
 For a fresh project with an origin, default to its own board with docs on the default branch. Keep explicit settings and existing plans stable as files appear. Without an origin, retain useful local work and report the actual publication limit. For a joined spec, use the board for structured state and keep prose in the project. Never create a competing plan on an uncertain read. The expected change from a published prep stub to a revised guide must be distinguishable from another author's edit.
