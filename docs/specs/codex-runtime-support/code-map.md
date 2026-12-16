@@ -8,7 +8,8 @@ Start recon here and follow the actual request to its result. File lists through
 
 | Related phases | Starting points under `T/` | Result consumed by other phases |
 |---|---|---|
-| 6a | `codex.ts`, `dispatch.ts`, `playbook/settings.ts`, `commands/plan.ts`, `plan/board-base.ts`, `runtime/codex/plan-apply.ts` | Ordinary idea and prep through a single board plan, recoverable after interruption |
+| 6a | `codex.ts`, `runtime/codex/ordinary-planning.ts`, `runtime/legacy-writer.ts`, `dispatch.ts`, `playbook/settings.ts`, `commands/plan.ts`, `plan/board-base.ts`, `tests/ordinary-planning.ts` | Ordinary prep through one board plan. Check [ownership refusal and retry](ledger/gotcha-ordinary-planning-recovery.md) separately from lost publication replies. |
+| 6a | `hooks/spec-file-check.ts`, `hooks/frozen-plan-edits.ts`, `commands/doctor-file.ts` | Validate the first guide after board creation while retaining feedback on conflicting status, owner, focus and ship edits. |
 | 6b | `runtime/codex/ordinary-{context,work}.ts`, `commands/{claim,phase/park,question/answer,phase/task}.ts`, `plan/{ops/task,plan-intents}.ts` | Resolve pending work, preserve uncertain ownership, scope questions and compare reviewed wording through replay |
 | 6b | `tests/{ordinary-commands,ordinary-planning,phase-task.test,claim-command.git.test}.ts` | Fresh checkout pickup, review of the created plan, concurrent corrections and a lost release reply |
 | 6 · Selection | `commands/context.ts`, `runtime/codex/ordinary-{context,work}.ts` | Resolve phase hints before placement and keep release scoped to the selected phase. |
