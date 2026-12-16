@@ -86,7 +86,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const repository = realpathSync.native(dir.value);
   if (assigned(repository, cwd, own)) return ordinaryCrew(input, cwd, deps);
   if (!scoped(input, spec)) throw Error(invalid);
-  if (!args.length) return ordinaryContext(input, cwd, deps.assets.root, deps.runner);
+  if (!args.length) return ordinaryContext(input, cwd, deps.assets.root, deps.runner, own);
   const workspaces = loadWorkspaces(git);
   const main = workspaces.ok && workspaces.value.find(t => t.isMain);
   if (!main) throw Error("Cannot verify the original checkout");
@@ -99,7 +99,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const host = { own, revision: input.revision, sessions: sessions.map(liveSession), checkPhase,
     ...(mode === "review" && { reviewSpec: spec }) };
   if (mode === "review" && args[0] === "context" && args[1] === "review")
-    return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner));
+    return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));
   const value = await withSessionHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
     if (assigned(repository, cwd, own)) throw Error("Crew assignment changed. Recheck the assigned work.");
     if (args[0] === "phase" && args[1] !== "park" && args[1] !== "unpark") checkPhase(spec, args[3]);

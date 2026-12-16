@@ -20,6 +20,7 @@ import { loadSettings } from "../../playbook/settings";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sessionLabel } from "../../sessions/label";
 import type { SessionRef } from "../sessions";
+import { sameSession } from "../identity";
 import type { parseOrdinary } from "./invocation";
 import { personaBindings } from "./personas";
 
@@ -93,7 +94,7 @@ export async function localReport(input: Request, cwd: string, runner: Runner, o
   return table.ok ? { ok: true as const, value: table.value + "\n\nBoard unavailable: " + report.reason } : table;
 }
 
-export async function ordinaryContext(input: Request, cwd: string, root: string, runner: Runner) {
+export async function ordinaryContext(input: Request, cwd: string, root: string, runner: Runner, own: SessionRef) {
   const { mode, words } = input;
   const request = parseContextRequest([mode, ...words], () => true);
   if (!request.name) throw Error("Specify the existing spec to " + mode);
@@ -114,11 +115,13 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   if (problem) throw Error(problem);
   const claims = localClaims(cwd, runner);
   if (!claims.ok && mode !== "resume") throw Error(claims.reason);
-  const held = new Map(claims.ok ? claims.value.map(({ claim }) =>
-    [claim.spec + "#" + claim.phase, sessionLabel(claim.sessionName, claim.ref.id)] as const) : []);
+  const otherClaims = claims.ok ? claims.value.filter(({ claim }) =>
+    claim.workspace !== cwd || !sameSession(claim.ref, own)) : [];
+  const held = new Map(otherClaims.map(({ claim }) =>
+    [claim.spec + "#" + claim.phase, sessionLabel(claim.sessionName, claim.ref.id)] as const));
   const orientation = base && mode === "execute" ? { ...request, mode: "resume" } : request;
   const text = await contextPack(project, orientation, {
-    runner, localPlans: plans, readClaimsHere: () => [], readHeld: () => held,
+    runner, observer: own, localPlans: plans, readClaimsHere: () => [], readHeld: () => held,
     ...(!claims.ok && { unavailableClaims: claims.reason }),
   });
   if (!text.startsWith("<spec-pack ")) {

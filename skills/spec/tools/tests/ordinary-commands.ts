@@ -66,6 +66,7 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   cwd = worker;
   actor = writer.env;
   expect(await execute("claim", "take", "checkout", "2")).toContain("claim: took");
+  expect(await call("spec-update", "checkout")).toContain("Next chunk: Phase 2");
   expect((await invoke("spec-execute", "checkout 2", "question", "ask", "checkout", "3", "Ship?")).code).toBe(1);
   expect(repo.git("-C", worker, "status", "--porcelain")).toBe("");
   expect(await execute("question", "ask", "checkout", "2", "Round totals?")).toContain("Round totals?");
@@ -77,7 +78,6 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   cwd = repo.dir;
   actor = env;
   const interrupted = await call("spec-resume", "checkout");
-  expect(interrupted).toContain(worker);
   expect(interrupted).toContain("Pending local work in " + worker);
   expect(interrupted).toContain(dir + "/in-flight/phase-2.md");
   expect(interrupted).not.toContain("Next chunk: Phase 2");
