@@ -13,7 +13,8 @@ import { gitAt } from "../../core/git";
 import { systemAsyncRunner, type Runner } from "../../core/run";
 import { resolveSpec } from "../../core/spec-folders";
 import { buildRuntimeBoard } from "../../board/runtime-board";
-import { readLocalPlans } from "../../plan/read-plans";
+import { readLocalPlans, readPlansAt } from "../../plan/read-plans";
+import { taskLine } from "../../plan/state-source";
 import { baseProject } from "../../mainline/load";
 import { loadSettings } from "../../playbook/settings";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
@@ -99,10 +100,17 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   const base = mode === "resume" || mode === "execute" ? await recentPlan(cwd, request.name, runner) : undefined;
   const project = base?.dir ?? cwd;
   const spec = resolveSpec(project, request.name);
-  if (typeof spec === "string") throw Error(spec);
   if (!existsSync(join(root, "skills/spec", mode + ".md"))) throw Error("Missing " + mode + " instructions");
-  const plans = readLocalPlans(cwd, { runner }, new Date());
+  const beforeSync = mode === "review" && !input.positionals.length;
+  const syncFirst = { ok: true as const, value: `Workflow: review · follow review.md\nRun sync-main, then context review ${request.name} before reviewing any files.` };
+  if (typeof spec === "string") {
+    if (beforeSync && spec.startsWith("no spec named ")) return syncFirst;
+    throw Error(spec);
+  }
+  const readPlans = mode === "review" && !beforeSync ? readPlansAt : readLocalPlans;
+  const plans = readPlans(cwd, { runner }, new Date());
   const problem = planProblem(plans, [spec]);
+  if (beforeSync && (problem || !plans.state(spec).hasProgress)) return syncFirst;
   if (problem) throw Error(problem);
   const claims = localClaims(cwd, runner);
   if (!claims.ok && mode !== "resume") throw Error(claims.reason);
@@ -120,12 +128,16 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   }
   const reviewers = mode === "review" ? personaBindings(cwd, root, true) : undefined;
   if (reviewers && !reviewers.ok) return reviewers;
+  const joined = mode === "review" && plans.joined(spec.name);
+  const tasks = joined && joined.phases.flatMap(phase => [
+    `#### Phase ${phase.id} · ${phase.title}`, ...phase.tasks.map(taskLine),
+  ]);
   return { ok: true as const, value: [
     "Workflow: " + mode + " · follow " + mode + ".md",
     base?.note, base && mode === "execute" ? "Orientation only. Load the requested execute context in the up-to-date worktree before claiming or editing." : "",
     "Local context. Live and remote ownership not checked. No work reserved.",
     ...(mode === "resume" || mode === "execute" ? pendingWork(cwd, spec.name, claims.ok ? claims.value : [], !!base, runner) : []),
     ...(mode === "resume" ? ["Stage A only. Wait for the user's selection."] : []),
-    text, reviewers?.value,
+    text, tasks && ["### Board tasks for review", ...tasks].join("\n"), reviewers?.value,
   ].filter(Boolean).join("\n\n") };
 }

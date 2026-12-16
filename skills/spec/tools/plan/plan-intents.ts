@@ -148,7 +148,8 @@ function fieldsOf(value: unknown): Read<PhaseFields> {
 
 function taskIntentOf(a: Fields): TaskIntent | undefined {
   if (a.action === "add") return withSpec(a, { phase: text(a.phase), action: "add" as const, texts: texts(a.texts) });
-  if (a.action === "edit") return withSpec(a, { phase: text(a.phase), action: "edit" as const, task: text(a.task), text: text(a.text) });
-  if (a.action === "drop") return withSpec(a, { phase: text(a.phase), action: "drop" as const, task: text(a.task) });
+  const target = { phase: text(a.phase), task: text(a.task), ifText: optional(a.ifText, text) } as const;
+  if (a.action === "edit") return withSpec(a, { ...target, action: "edit" as const, text: text(a.text) });
+  if (a.action === "drop") return withSpec(a, { ...target, action: "drop" as const });
   return undefined;
 }

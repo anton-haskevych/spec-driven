@@ -44,7 +44,7 @@ function scoped(input: OrdinaryRequest, spec: string) {
   if (!args.length) return true;
   switch (cmd) {
     case "context": return name === spec && (action === mode || action === "status" ||
-      (action === "execute" && ["handoff", "update"].includes(mode))) && (!target || !phase || phase === target);
+      (action === "execute" && ["handoff", "update", "review"].includes(mode))) && (!target || !phase || phase === target);
     case "settings": case "gates": case "graph": case "ready": case "playbooks": case "doctor":
     case "lessons": return true;
     case "claim": return action === "list" || (mode === "handoff" && action === "release" && name === spec && !key && args.length === 3) ||
@@ -96,7 +96,10 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const actor = sessions.find(s => sameSession(s.ref, own));
   if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
   const checkPhase = phaseGuard(repository, cwd, own, spec, words.slice(1));
-  const host = { own, revision: input.revision, sessions: sessions.map(liveSession), checkPhase };
+  const host = { own, revision: input.revision, sessions: sessions.map(liveSession), checkPhase,
+    ...(mode === "review" && { reviewSpec: spec }) };
+  if (mode === "review" && args[0] === "context" && args[1] === "review")
+    return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner));
   const value = await withSessionHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
     if (assigned(repository, cwd, own)) throw Error("Crew assignment changed. Recheck the assigned work.");
     if (args[0] === "phase" && args[1] !== "park" && args[1] !== "unpark") checkPhase(spec, args[3]);

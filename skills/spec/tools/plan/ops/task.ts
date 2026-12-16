@@ -4,9 +4,10 @@ import { findPhaseDoc, type Edit, type PlanChange } from "./change";
 import { listIds } from "./id-list";
 import { newTasks } from "./add";
 import { findTask } from "./tick";
+import type { TaskRequest } from "../../phases/task";
 
 // `phase` is only where to look first: a task keeps its id when it moves.
-export type TaskIntent = { spec: string; phase: string } & ({ action: "add"; texts: string[] } | { action: "edit"; task: string; text: string } | { action: "drop"; task: string });
+export type TaskIntent = { spec: string } & TaskRequest;
 
 export function taskEdit(intent: TaskIntent): (plan: JoinedPlan) => Edit<PlanChange> {
   return (plan) => {
@@ -16,6 +17,8 @@ export function taskEdit(intent: TaskIntent): (plan: JoinedPlan) => Edit<PlanCha
     const { phase, task } = found;
     if (task.done) return { refused: `${task.id} is done; a done task stays as the record of the work` };
     if (intent.action === "edit" && task.text === intent.text) return { unchanged: `task: ${task.id} already reads "${task.text}"` };
+    if (intent.ifText !== undefined && (phase.id !== intent.phase || task.text !== intent.ifText))
+      return { refused: `Task ${task.id} changed since review. Read phase ${phase.id} before correcting it.` };
     const tasks = intent.action === "edit" ? phase.tasks.map((each) => (each.id === task.id ? { ...each, text: intent.text } : each)) : phase.tasks.filter((each) => each.id !== task.id);
     const said = intent.action === "edit" ? `${task.id} reworded` : `dropped ${task.id}`;
     return { phases: withTasks(plan, phase, tasks), line: (version) => `task: phase ${phase.id} · ${said} (plan v${version})` };

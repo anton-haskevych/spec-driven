@@ -11,7 +11,11 @@ import { tickPhaseLine, untickPhaseLine } from "./progress-lines";
 import { issuesIntroducedBy } from "./validate";
 
 // A done task is never edited or dropped: it is the record of the work.
-export type TaskRequest = { phase: string } & ({ action: "add"; texts: string[] } | { action: "edit"; task: string; text: string } | { action: "drop"; task: string });
+export type TaskRequest = { phase: string } & (
+  | { action: "add"; texts: string[] }
+  | { action: "edit"; task: string; text: string; ifText?: string }
+  | { action: "drop"; task: string; ifText?: string }
+);
 
 export type TaskChange = { kind: "ok"; plan: Extract<EditPlan, { kind: "ok" }>; line: string } | { kind: "invalid"; reason: string };
 
@@ -38,6 +42,8 @@ function changeEntry(entry: string, request: TaskRequest): { entry: string; said
   if (request.action === "edit") {
     const location = locateOpenItem(entry, request.task);
     if (location.kind === "invalid") return location.reason;
+    if (request.ifText !== undefined && location.text !== request.ifText && location.text !== request.text)
+      return "Task changed since review. Read the current wording first.";
     const lines = entry.split("\n");
     lines[location.line] = (lines[location.line] ?? "").replace(CHECKBOX_PREFIX, `$1${request.text}`);
     return { entry: lines.join("\n"), said: `"${location.text}" → "${request.text}"` };
@@ -45,6 +51,8 @@ function changeEntry(entry: string, request: TaskRequest): { entry: string; said
   const found = openItemNumber(entry, request.task);
   if (found.kind === "invalid") return found.reason;
   const text = locateOpenItem(entry, `#${found.number}`);
+  if (request.ifText !== undefined && (text.kind !== "found" || text.text !== request.ifText))
+    return "Task changed since review. Read the current wording first.";
   const taken = takeOpenItems(entry, [found.number]);
   if (taken.kind === "invalid") return taken.reason;
   return { entry: taken.remaining, said: `dropped "${text.kind === "found" ? text.text : request.task}"` };

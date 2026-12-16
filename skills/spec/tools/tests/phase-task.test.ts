@@ -5,6 +5,7 @@ import { phaseCommand } from "../commands/phase";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { planChangePlan, type ChangeSeen } from "../plan/ops/change";
 import { taskEdit, type TaskIntent } from "../plan/ops/task";
+import { planIntentRunner } from "../plan/plan-intents";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { readJoinedPlan } from "../plan/state-source";
 import { planWrites } from "../record/plan-writes";
@@ -38,6 +39,9 @@ describe("phase task on a spec in files", () => {
 
   test("--edit rewords an open item selected as tick selects it", () => {
     const spec = checkout();
+    expect(phase(["task", "checkout", "3", "--edit", "#1", "replace", "--if-text", "old wording"])).toContain("changed");
+    expect(phase(["task", "checkout", "3", "--drop", "#1", "--if-text", "old wording"])).toContain("changed");
+    expect(read(spec.dir, "phases/phase-3-sync.md")).toBe(SYNC);
     expect(phase(["task", "checkout", "3", "--edit", "write", "write path with retries"])).toBe('task: phase 3 · "write path" → "write path with retries"');
     expect(read(spec.dir, "phases/phase-3-sync.md")).toContain("- [ ] write path with retries\n\n## Notes");
   });
@@ -85,6 +89,17 @@ function run(intent: TaskIntent) {
 }
 
 describe("phase task on the record", () => {
+  test("queued review edits protect newer wording and moved tasks but accept a completed retry", () => {
+    const replay = planIntentRunner("task");
+    const edit = { spec: SPEC, phase: "3", action: "edit", task: "3.2", text: "new wording", ifText: "old wording" };
+    const view = record(PHASES);
+    expect(replay(edit)(view)).toMatchObject({ refused: expect.stringContaining("changed") });
+    expect(replay({ ...edit, text: "read path" })(view)).toEqual({ unchanged: true });
+    expect(replay({ ...edit, ifText: "read path" })(view)).toHaveProperty("ops");
+    expect(replay({ spec: SPEC, phase: "3", action: "drop", task: "3.3", ifText: "moved here" })(view))
+      .toMatchObject({ refused: expect.stringContaining("changed") });
+  });
+
   test("add gives fresh ids past any used with the phase's prefix, and raises the plan version", () => {
     const { phases, seen } = run({ spec: SPEC, phase: "3", action: "add", texts: ["write path", "Gate: design agreed"] });
     expect(phases?.[0]?.tasks.map((each) => each.id)).toEqual(["3.1", "3.2", "3.4", "3.5"]);
