@@ -2,6 +2,8 @@
 
 ## How work moves
 
+For [6b](phases/phase-6b-review-and-continue.md), verify normal Codex work across fresh sessions on file and board plans. Keep shared fixes available to both hosts. Live transfer between Claude Code and Codex remains a separate [compatibility check](pr-opening.md#installed-acceptance-by-group).
+
 A spec identifies the work. The chosen host supplies a session. A claim protects a phase, and a handoff records what the next session needs. A session registration announces activity without claiming work. A switch starts a fresh session against the same durable project state.
 
 ## Parallel implementation

@@ -84,7 +84,7 @@ For each row, report the changed behavior, what was removed, the strongest test 
 - [x] Phase 4k — Review independently and ask only at real forks → `phases/phase-4k-review-real-forks.md`
 - [x] Phase 4l — Keep genuine planning decisions in one session → `phases/phase-4l-plan-with-real-decisions.md`
 - [ ] Phase 6a — Plan in the project checkout → `phases/phase-6a-plan-in-the-project.md`
-- [ ] Phase 6b — Review and continue in either host → `phases/phase-6b-review-and-continue.md`
+- [x] Phase 6b — Review and continue in either host → `phases/phase-6b-review-and-continue.md`
 - [ ] Phase 6 — Run and recover a crew through delivery → `phases/phase-6-compatibility-gates.md`
 
 Withdrawn: Phase 5 — native hosts own updates → `phases/phase-5-release-updates.md`

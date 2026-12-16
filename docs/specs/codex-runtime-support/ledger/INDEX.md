@@ -92,6 +92,8 @@
 
 ## Decisions
 
+- `decision-codex-continuation.md` — [phase 6b] — verify fresh Codex pickup and track live cross-host transfer separately
+
 - `decision-exclusive-crew-writers.md` — [phase 2j, phase 3ga, phase 3gc, phase 6] — verify exclusive Codex project participation for the disposable joined crew
 
 - `decision-confirmation-parity.md` — [general] — CP1 honors one scoped request through worker close and refill, preserving real decisions and existing gates
