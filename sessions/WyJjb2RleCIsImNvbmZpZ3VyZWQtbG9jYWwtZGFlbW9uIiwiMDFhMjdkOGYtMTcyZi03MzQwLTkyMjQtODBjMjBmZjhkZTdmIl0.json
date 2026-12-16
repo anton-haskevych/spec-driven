@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a27d8f-172f-7340-9224-80c20ff8de7f"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "codex-runtime-support-pr-x",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-15T23:01:13-08:00",
+  "spec": "codex-runtime-support",
+  "branch": "feat/codex-runtime-support-pr-x",
+  "planVersion": 1,
+  "ahead": 0,
+  "edited": 0
+}

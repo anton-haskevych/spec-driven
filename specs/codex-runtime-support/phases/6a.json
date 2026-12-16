@@ -33,7 +33,21 @@
     {
       "id": "6a.4",
       "text": "Compare the user steps with Claude. Verify no manual clone, test installer, crew assignment or extra confirmation. Preserve a real refusal for unknown ownership, leave recovery possible and check the [release evidence](../pr-opening.md#public-delivery).",
-      "done": false
+      "done": true,
+      "evidence": "bf26934c7834574dd1114d37e1bacb77a1fbc9a8 on origin/feat/codex-runtime-support-pr-x",
+      "doneAt": "2026-12-16T07:01:13.152Z",
+      "doneBy": "01a27d8f-172f-7340-9224-80c20ff8de7f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a27d8f-172f-7340-9224-80c20ff8de7f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "codex-runtime-support-pr-x"
     }
   ],
   "handoff": {
