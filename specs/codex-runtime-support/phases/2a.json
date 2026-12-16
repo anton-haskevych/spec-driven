@@ -1,0 +1,37 @@
+{
+  "id": "2a",
+  "title": "Restore the installed Codex workflow",
+  "outcome": "Finish a named chunk in Codex and resume it in a fresh session.",
+  "file": "phases/phase-2a-current-host.md",
+  "needs": [
+    "2"
+  ],
+  "pr": "F",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2a.1",
+      "text": "Discover the loaded plugin root, content revision and configured source automatically. Confirm the requested spec, phase, initiating thread and canonical checkout without requiring shell setup.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2a.2",
+      "text": "Replace the literal 0.167.0 discovery gate with bounded checks of the actual endpoint, pagination, status, identity and parentage. Test compatible version changes, incomplete scans, unknown replies, unrelated roots, forks and valid recon children.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2a.3",
+      "text": "Enforce isolation before dispatch and on subsequent operations. Reject stored claims, linked or occupied checkouts and shared plan writes. Keep shared allocation, remote updates, publication, cleanup and worker control disabled even with a configured remote.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2a.4",
+      "text": "Exercise the packaged local loop with explicit recall, invalid-edit correction, update, local commit and a second real session that stops at Stage A and loads Stage B only after confirmation. Record exact assets and host versions.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

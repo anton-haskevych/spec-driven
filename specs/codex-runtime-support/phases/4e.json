@@ -1,0 +1,25 @@
+{
+  "id": "4e",
+  "title": "Capture and promote an idea",
+  "outcome": "The same idea can become a scoped prep session without a duplicate card or file.",
+  "file": "phases/phase-4e-capture-and-promote-an-idea.md",
+  "needs": [
+    "4a"
+  ],
+  "pr": "I",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4e.1",
+      "text": "Preserve source wording through capture, closure, drop and promotion. Reject duplicate or stale decisions.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4e.2",
+      "text": "Hand the approved idea to prep in the same session and leave isolated repositories local.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

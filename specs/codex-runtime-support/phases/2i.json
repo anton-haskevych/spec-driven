@@ -1,0 +1,25 @@
+{
+  "id": "2i",
+  "title": "Resolve a board question by ID",
+  "outcome": "A task retains its source, answer and parking history as the plan changes.",
+  "file": "phases/phase-2i-resolve-a-board-question-by-id.md",
+  "needs": [
+    "2e"
+  ],
+  "pr": "O",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2i.1",
+      "text": "Bind card changes, sources, question listing and answers to the current ID, actor and version.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2i.2",
+      "text": "Park and unpark against the exact question. Reject stale answers or attempts to act for another editor.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

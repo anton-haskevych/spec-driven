@@ -1,0 +1,10 @@
+{
+  "group": "Y",
+  "branch": "feat/codex-runtime-support-pr-y",
+  "state": "merged",
+  "number": 88,
+  "headRefOid": "87f140ca8f018208ee9da49a0d99b3045caf8f8d",
+  "mergedAt": "2026-12-15",
+  "mergedSha": "e234e773eac8d487c1a990b6943c7039b91145f9",
+  "method": "squash"
+}

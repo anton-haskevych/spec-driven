@@ -1,0 +1,25 @@
+{
+  "id": "3i",
+  "title": "Recover concurrent crew reservations",
+  "outcome": "Two concurrent ticks cannot exceed caps or start the same phase twice.",
+  "file": "phases/phase-3i-recover-concurrent-crew-reservations.md",
+  "needs": [
+    "3h"
+  ],
+  "pr": "T",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3i.1",
+      "text": "Race two ticks against shared capacity and conflicting targets. Enforce worker and babysitter limits across runs.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3i.2",
+      "text": "Preserve run generations and unknown slots during pause, rotation and restart. Reconcile independent workers in separate checkouts.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

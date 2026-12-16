@@ -1,0 +1,23 @@
+{
+  "id": "4k",
+  "title": "Review independently and ask only at real forks",
+  "outcome": "The reviewer pauses for genuine product or scope decisions and completes the agreed review without additional approval codes.",
+  "file": "phases/phase-4k-review-real-forks.md",
+  "needs": [],
+  "pr": "J",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4k.1",
+      "text": "Test an unambiguous review and a genuine fork. Accept the actual decision, apply agreed spec and ledger corrections with findings and commit only scoped changes. No per-finding or mechanical approval.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4k.2",
+      "text": "Exercise authorized delivery once under the docs policy and lost-result readback. Keep local work local where required. Hold missing reviewers, unresolved forks, drift and conflicting destinations.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

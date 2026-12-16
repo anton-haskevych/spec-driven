@@ -1,0 +1,32 @@
+{
+  "id": "3gc",
+  "title": "Run a crew from one request",
+  "outcome": "The overseer fills eligible lanes and closes two successive workers with one refill and no routine user replies.",
+  "file": "phases/phase-3gc-run-one-crew-request.md",
+  "needs": [
+    "3l",
+    "3j"
+  ],
+  "pr": "T",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3gc.1",
+      "text": "From one request verify first launch, restart, two attributed handoffs, one refill and two closes. Assert separate launch keys, turns, release readbacks and archived handles. No second request, fabricated decision, prewritten task or substituted completion.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3gc.2",
+      "text": "Exercise another eligible lane and scoped board versus named runs. Race controllers, lose an acknowledgement and interrupt between reservation removal and close receipt. Reconcile once without duplicate dispatch, takeover, premature refill or orphaned work.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3gc.3",
+      "text": "Keep status and orientation passive. Honor pause, revocation, human parking, native refusals, uncertain sources and later unowned activity. Continue independent work where permitted. Recover a named held babysitter under its own cap without approving a merge or freeing its slot. Retain unsupported board PR and cleanup holds.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

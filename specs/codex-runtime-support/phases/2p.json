@@ -1,0 +1,25 @@
+{
+  "id": "2p",
+  "title": "Separate PR observation from board publication",
+  "outcome": "A board page shows current evidence without silently writing it.",
+  "file": "phases/phase-2p-separate-pr-observation-from-board-publication.md",
+  "needs": [
+    "2e"
+  ],
+  "pr": "O",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2p.1",
+      "text": "Distinguish local page, export and queue inspection from approved record maintenance. Keep automatic observation read-only.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2p.2",
+      "text": "Require the exact open PR and head before publishing a sync. Refuse a changed head and surface pending work.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

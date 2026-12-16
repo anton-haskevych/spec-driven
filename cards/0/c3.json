@@ -1,0 +1,11 @@
+{
+  "id": "c3",
+  "title": "Claude Code and Codex Runtime Support",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "codex-runtime-support"
+  ],
+  "createdAt": "2026-12-15T21:37:42-08:00"
+}

@@ -1,0 +1,37 @@
+{
+  "id": "2b",
+  "title": "Read shared project state without publishing",
+  "outcome": "Ask who is working on a spec and what looks ready.",
+  "file": "phases/phase-2b-shared-coordination.md",
+  "needs": [
+    "2a"
+  ],
+  "pr": "G",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2b.1",
+      "text": "Provide an observation-only path for named status, context, list and board in the normal checkout without granting the local pilot any shared write capability.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2b.2",
+      "text": "Compose qualified claim evidence and one snapshot per participating source. Verify remote holder, target and current origin ref name, SHA and message. Preserve displaced documents separately. Label unavailable, cached and pending data.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2b.3",
+      "text": "Separate PR display from synchronization. Test a changed PR that would trigger syncedPrDocs, plus offline and queued changes. Assert no shared writes, session registration, replay, claims, placement, publication or launch.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2b.4",
+      "text": "Compare file and joined plans, lanes, filters, owner and person views, focus, attention, tree hints and versioned JSON across both hosts. Display evidence cannot authorize a takeover.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

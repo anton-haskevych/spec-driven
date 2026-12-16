@@ -1,0 +1,26 @@
+{
+  "id": "3k",
+  "title": "Open a verified interactive PR babysitter",
+  "outcome": "An authorized reviewer reaches the exact PR in its existing checkout.",
+  "file": "phases/phase-3k-open-a-verified-interactive-pr-babysitter.md",
+  "needs": [
+    "3a",
+    "3"
+  ],
+  "pr": "T",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3k.1",
+      "text": "Reject missing or busy worktrees and stale checks. Preserve hold through review, fixes and a changed head.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3k.2",
+      "text": "Bind an authorized merge and close report to current approval, review and deployment evidence.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

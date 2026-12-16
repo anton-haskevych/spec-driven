@@ -1,0 +1,25 @@
+{
+  "id": "3e",
+  "title": "Reconnect to the assigned worker turn",
+  "outcome": "After a disconnect the overseer follows the same work without starting another session.",
+  "file": "phases/phase-3e-reconnect-to-the-assigned-worker-turn.md",
+  "needs": [
+    "3d"
+  ],
+  "pr": "S",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3e.1",
+      "text": "Reconnect after a lost response or restart. Reject duplicate or incomplete evidence and later human turns.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3e.2",
+      "text": "Route attention, approval and input to the exact worker. Do not infer a decision from another session.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

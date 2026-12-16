@@ -1,0 +1,28 @@
+{
+  "id": "4g",
+  "title": "Publish a managed plan",
+  "outcome": "A shared plan reaches its authoritative location after approval.",
+  "file": "phases/phase-4g-publish-a-managed-plan.md",
+  "needs": [
+    "4f",
+    "2g",
+    "2h",
+    "2m"
+  ],
+  "pr": "I",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4g.1",
+      "text": "Publish file or joined work through the appropriate existing writer. Never create a competing plan.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4g.2",
+      "text": "Recover a changed record or interrupted publication without overwriting another author.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

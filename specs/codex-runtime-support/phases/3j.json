@@ -1,0 +1,25 @@
+{
+  "id": "3j",
+  "title": "Schedule board-wide work and parked decisions",
+  "outcome": "The overseer can keep independent work moving while one worker needs a decision.",
+  "file": "phases/phase-3j-schedule-board-wide-work-and-parked-decisions.md",
+  "needs": [
+    "3i"
+  ],
+  "pr": "T",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3j.1",
+      "text": "Apply readiness and owner filters across specs. Surface only current questions and distinguish routine decisions from approvals.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3j.2",
+      "text": "Resume an answered phase once. Verify parking, pause, independent refill and restart without losing claims.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

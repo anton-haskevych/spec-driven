@@ -1,0 +1,26 @@
+{
+  "id": "3gb",
+  "title": "Autonomous decision-making and blocker isolation",
+  "outcome": "The overseer decides within its authority and keeps eligible work moving while the smallest dependent piece waits for Anton.",
+  "file": "phases/phase-3gb-autonomous-decision-making-and-blocker-isolation.md",
+  "needs": [
+    "2e",
+    "3e"
+  ],
+  "pr": "W",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3gb.1",
+      "text": "Route real worker decisions through the shared policy. Use a durable three-minute intervention window only for explicitly delegated choices. Verify immediate decisions, a timely reply, expiry, restart and a withdrawn delegation without duplicate action.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3gb.2",
+      "text": "Isolate the blocked work, preserve dependencies and keep independent work eligible through the actual scheduling path. Verify native attention, one notification, safe recovery from a changed prompt and exactly one continuation after a valid answer.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

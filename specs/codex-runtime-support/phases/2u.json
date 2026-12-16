@@ -1,0 +1,23 @@
+{
+  "id": "2u",
+  "title": "Ask, park and resolve a question once",
+  "outcome": "The right phase waits for its answer while independent work continues.",
+  "file": "phases/phase-2u-ask-and-park.md",
+  "needs": [],
+  "pr": "O",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2u.1",
+      "text": "Exercise an explicit ask and park without another permission turn. Apply a matching natural answer once, verify attribution and recover after interruption before unpark.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2u.2",
+      "text": "Reject stale or competing answers, ambiguity across identical IDs in different specs and an unauthorized respondent. Keep unanswered human gates and native prompts held.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

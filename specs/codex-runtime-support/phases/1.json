@@ -1,0 +1,43 @@
+{
+  "id": "1",
+  "title": "Runtime contracts and Claude compatibility baseline",
+  "outcome": "",
+  "file": "phases/phase-1-runtime-contracts.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "gate": "design",
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Gate: Anton approves the reviewed design before implementation begins.",
+      "done": true,
+      "evidence": "Anton approved the reviewed design and explicitly requested a new implementation session for Phase 1 in this conversation on 2026-11-08.",
+      "gate": true
+    },
+    {
+      "id": "1.2",
+      "text": "Add characterization fixtures for Claude normal/background launch, identity, parked sessions, claims, hook output and current CLI results; extract only the normalized value boundary needed by two adapters.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "1.3",
+      "text": "Build a read-only, dependency-reviewed Codex capability probe with transport fixtures: supported endpoint discovery/auth, pagination, identity correlation and complete environment coverage. Record supported versions and explicit unsupported hosts.",
+      "done": true,
+      "evidence": "read-only-probe.md: default configured Unix source on CLI/app-server 0.167.0 and Bun 1.4.4; other host modes explicitly unsupported"
+    },
+    {
+      "id": "1.4",
+      "text": "Add controlled scratch-worker probe coverage for client disconnect, reconnect, native attention states and subprocess-tree interruption; convert observations into executable lifecycle contract fixtures. If guarantees fail, park the design decision before enabling background work.",
+      "done": true,
+      "evidence": "owned-lifecycle-observations.md and runtime-codex-lifecycle fixtures: actual configured 0.167.0 disconnect/reconnect, blocking user input, foreground/yielded descendant cleanup and verified archive; approval-enabled environments remain unverified"
+    },
+    {
+      "id": "1.5",
+      "text": "Add typed capability outcomes and refusal-before-side-effects contract tests; no host feature is enabled by a mere method-name check.",
+      "done": true,
+      "evidence": "runtime-codex probe/transport/decode tests; all managed features remain unverified and production wiring stays Claude-only"
+    }
+  ]
+}

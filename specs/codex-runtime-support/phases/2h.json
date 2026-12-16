@@ -1,0 +1,25 @@
+{
+  "id": "2h",
+  "title": "Apply an approved board change once",
+  "outcome": "A user can change a task or field and recover an offline edit under its original author.",
+  "file": "phases/phase-2h-apply-an-approved-board-change-once.md",
+  "needs": [
+    "2e"
+  ],
+  "pr": "O",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2h.1",
+      "text": "Route versioned batch and field decisions atomically. Refuse stale authorization and partial changes.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2h.2",
+      "text": "Keep eligible offline work visible. Verify original-editor replay, explicit conflict decisions and no duplicate application.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

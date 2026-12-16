@@ -1,0 +1,29 @@
+{
+  "id": "2v",
+  "title": "Apply an explicit board plan change once",
+  "outcome": "The intended plan changes once without another mechanical approval and without a competing file plan.",
+  "file": "phases/phase-2v-apply-scoped-board-plans.md",
+  "needs": [],
+  "pr": "O",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2v.1",
+      "text": "Reproduce the refusal through the real observation caller in an isolated project. With one readable file-backed target and an unrelated frozen plan, verify the requested local status table without writes, registration, fetch or fallback. Keep missing or ambiguous targets, a frozen target without its snapshot, and unavailable or unsupported required data blocked. Preserve full checks for context, list, board and non-local requests. Retain the ordinary installed repeat as a separate group O check.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2v.2",
+      "text": "Exercise an explicit edit, join and agreed batch with one scoped instruction each. Verify attributed readback and recovery of interrupted registration or stub work without a second send.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2v.3",
+      "text": "Preserve destructive unjoin decisions and scope changes. Hold stale versions, competing edits, conflicting records, unavailable sources and uncertain prior delivery. Never repair by guessing authority.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

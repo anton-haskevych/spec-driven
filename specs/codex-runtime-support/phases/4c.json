@@ -1,0 +1,31 @@
+{
+  "id": "4c",
+  "title": "Deliver automatic feedback on edits",
+  "outcome": "Get relevant lessons before edits and actionable validation afterwards, without repeated warnings in unrelated chats.",
+  "file": "phases/phase-4c-native-hooks.md",
+  "needs": [
+    "4"
+  ],
+  "pr": "K",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4c.1",
+      "text": "Map native thread, parent and tool events to session state. Bound and deduplicate recall. Keep plan-change notices, context-budget guidance and unsaved-work detection, including ordinary edits to spec documents.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4c.2",
+      "text": "Handle add, edit, delete, rename, multi-file and malformed patches. Exercise recall before edits and model-visible validation and correction afterwards. Keep Stop distinct from handoff and session end.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4c.3",
+      "text": "Prove trust, re-review and actual invocation after install in a new session. Test untrusted and missing hooks, explicit fallback checks, duplicate prevention, scoped cleanup and unchanged Claude behavior.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

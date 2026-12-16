@@ -1,0 +1,23 @@
+{
+  "id": "2r",
+  "title": "Record supported progress in the current turn",
+  "outcome": "The authoritative file or joined task records the correct editor and evidence once.",
+  "file": "phases/phase-2r-record-authorized-progress.md",
+  "needs": [],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2r.1",
+      "text": "Exercise local and joined updates and a worker recording its own completed task in the same turn. Assert one attributed change and exact readback without a second update question.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2r.2",
+      "text": "Reject unsupported ticks, missing gate evidence and changed versions. Prove recovery reads without sending, preserves unresolved work and never repeats a completed write.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "id": "2",
+  "title": "First usable local Codex execute and handoff",
+  "outcome": "",
+  "file": "phases/phase-2-session-ownership.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Add explicit initiating-runtime resolution and qualified identity, preserving legacy Claude decoding and refusing conflicting or unavailable identity evidence.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.2",
+      "text": "Implement injected, paginated Codex loaded-session reading and per-source coverage composition.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.3",
+      "text": "Add an opt-in read-only context entry using qualified claim inputs, one resolved identity and one configured snapshot, preserving exact-source unknown coverage in phase selection.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.4",
+      "text": "Back the opt-in context command with versioned claim documents, explicit legacy Claude source binding and one disk read for both inference and held phases; refuse unknown versions/unreadable records and retain unknown fields.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.5",
+      "text": "Add SourceRef binding and a single source-qualified identity equality/key helper.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.6",
+      "text": "Extract narrow dependency objects for contextPack and placeTree before adding native ports; separate async context input loading from pure pack/phase rendering.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.7",
+      "text": "Bind a native Codex entry to createStoredRuntimeContextCommand and the existing dispatcher using one explicitly supported local source; verify actual initiating ID/cwd and candidate asset revision before work.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.8",
+      "text": "Enforce the pilot's allowed operations before command dispatch; update the shared mode capability contract so automatic execute/handoff actions cannot fall through to Claude defaults or report skipped ownership as success.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.9",
+      "text": "Package the minimum entry/assets in source using existing manifests/version tooling; add fixture coverage for entry, identity refusal and unsupported actions, keeping Claude dispatch behavior unchanged.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.10",
+      "text": "Validate exclusive separate-clone/common-directory isolation with existing Git primitives and an actual legacy prune-enumeration fixture. Refuse same-common-directory managed use until Phase 2b; disable remote claim mirroring and all unready automation.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.11",
+      "text": "Invoke existing lesson recall before edits and per-file/doctor validation after spec edits while native hooks are pending; prove invalid-edit feedback and correction without a new validator.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2.12",
+      "text": "Preserve authoritative native parentage and permit verified recon descendants while retaining independent-occupant refusal; prove actual concurrent child recall/doctor, independent-root refusal and recovery",
+      "done": true,
+      "evidence": "`research/phase-2/2026-11-09-subagent-parentage-native-results.md`, fix fc10395."
+    },
+    {
+      "id": "2.13",
+      "text": "Support local progress/ledger/in-flight updates and commits through shared workflow rules, then explicit fresh-session pickup. Report unavailable push/publication, ownership, launches and cleanup honestly; do not mark the full managed handoff complete.",
+      "done": true,
+      "evidence": "research/phase-2/2026-11-09-final-combined-acceptance.md"
+    },
+    {
+      "id": "2.14",
+      "text": "Add the installed-candidate/local-cycle acceptance driver and focused Claude regressions. Resolve obsolete automatic-update/retention capability wording only where touched; introduce no updater.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

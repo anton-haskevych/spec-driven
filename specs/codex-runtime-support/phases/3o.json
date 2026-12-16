@@ -1,0 +1,26 @@
+{
+  "id": "3o",
+  "title": "Route a fresh review request",
+  "outcome": "The author can request a review without becoming the reviewer.",
+  "file": "phases/phase-3o-route-a-fresh-review-request.md",
+  "needs": [
+    "3n",
+    "4h"
+  ],
+  "pr": "J",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3o.1",
+      "text": "Bind the selected host, exact approved plan and fresh independent receiver.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3o.2",
+      "text": "Recover a missing delivery response without relaunching or accepting the author's own session.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

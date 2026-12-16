@@ -1,0 +1,26 @@
+{
+  "id": "3l",
+  "title": "Own a background PR babysitter",
+  "outcome": "A held babysitter keeps its own slot and can be recovered after restart.",
+  "file": "phases/phase-3l-own-a-background-pr-babysitter.md",
+  "needs": [
+    "3i",
+    "3k"
+  ],
+  "pr": "T",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3l.1",
+      "text": "Bind the existing PR tree, group, exact head and hold to a separate babysitter reservation. Refuse substitutions.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3l.2",
+      "text": "Reconnect a held babysitter without freeing the slot. Require independent closure evidence.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

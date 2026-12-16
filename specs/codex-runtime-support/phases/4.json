@@ -1,0 +1,31 @@
+{
+  "id": "4",
+  "title": "Bind the shared skills to Codex",
+  "outcome": "Use familiar requests and project conventions without pasting setup instructions.",
+  "file": "phases/phase-4-native-workflow.md",
+  "needs": [
+    "2a"
+  ],
+  "pr": "H",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Bind aliases, actual arguments, phase hints, taxonomy, project guidance, playbooks and ledger references through the packaged entry, with existing override precedence.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4.2",
+      "text": "Support named resume, status, execute, update and handoff with existing stop and approval rules. Isolate host-specific instructions from workflow policy. Reject unsupported actions before side effects.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4.3",
+      "text": "Exercise installed aliases, missing assets, ambiguous requests and an ordinary session on both hosts. Verify no raw dispatcher fallback, default Claude identity, unsolicited project context or extra discovery in plain chats.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

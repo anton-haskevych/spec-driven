@@ -1,0 +1,23 @@
+{
+  "id": "2w",
+  "title": "Apply requested fields, cards and sync once",
+  "outcome": "Authorized edits and record or PR synchronization proceed once.",
+  "file": "phases/phase-2w-update-fields-cards-and-sync.md",
+  "needs": [],
+  "pr": "O",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2w.1",
+      "text": "Verify one attributed effect per explicit field or card edit and authorized sync. Check exact queue item, source, PR identity, head, base, lease and readback where applicable. No confirmation code or repetition.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2w.2",
+      "text": "Prove observational routes make no writes or outbox replay. Hold drift, uncertain sends and absent authority. Retain queued work, preserve real choices and reconcile once without publishing a different change.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

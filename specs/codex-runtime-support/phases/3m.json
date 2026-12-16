@@ -1,0 +1,34 @@
+{
+  "id": "3m",
+  "title": "Run unattended PR close-out",
+  "outcome": "The crew honors both hold and auto policies without losing an open review.",
+  "file": "phases/phase-3m-run-unattended-pr-close-out.md",
+  "needs": [
+    "3i",
+    "3l",
+    "2p",
+    "3gc"
+  ],
+  "pr": "T",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3m.1",
+      "text": "Under one continuing request test hold and auto after restart without added scheduling or worker replies. Require the applicable ship decision and independent review evidence. Never promote a hold based on a green check.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3m.2",
+      "text": "Keep unresolved reviews, changed heads, holds and deployment waits visible across restart.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3m.3",
+      "text": "Allow only an authorized exact-head merge. Verify the resulting branch, handoff and release once.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

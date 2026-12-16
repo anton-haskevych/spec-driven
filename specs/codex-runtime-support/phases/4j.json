@@ -1,0 +1,23 @@
+{
+  "id": "4j",
+  "title": "Capture a clear idea and start requested prep",
+  "outcome": "A local idea or authorized card is saved once.",
+  "file": "phases/phase-4j-capture-clear-ideas.md",
+  "needs": [],
+  "pr": "I",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4j.1",
+      "text": "Exercise clear local capture, authorized card capture and explicit saved-idea prep without a second turn. Recover a lost acknowledgement without another entry.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4j.2",
+      "text": "Ask about genuinely ambiguous text, target or intent. Preserve distinct edit, close, drop and archive choices. Reject stale content, conflicting duplicates and missing authority.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

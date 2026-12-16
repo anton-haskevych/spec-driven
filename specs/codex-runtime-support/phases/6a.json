@@ -1,0 +1,39 @@
+{
+  "id": "6a",
+  "title": "Plan in the project checkout",
+  "outcome": "A Codex user can start prep competition-directory-enrichment in the original project, correct the brief, approve the design and see the resulting plan on that project's board.",
+  "file": "phases/phase-6a-plan-in-the-project.md",
+  "needs": [
+    "4j",
+    "4l",
+    "2v",
+    "2w"
+  ],
+  "pr": "X",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6a.1",
+      "text": "Capture an idea once or start prep directly. Resolve the actual project and its board. Preserve existing seeds, research and quotes. Stop at the brief and respect corrections, research-only requests and genuine design choices.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "6a.2",
+      "text": "Create from the revised brief in the same conversation. Publish prose per project policy and one plan with one associated card, attributed to the right host. Reopen the approved revision in a fresh reader. Keep unrelated staged work intact.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "6a.3",
+      "text": "Exercise the installed skill and its aliases in two ordinary disposable projects with the same spec name, one existing board and one fresh project. Start before any draft exists. Include the real transition from published prep stub to edited guide, a competing edit and a lost acknowledgement. A retry must never publish twice or silently switch to files.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "6a.4",
+      "text": "Compare the user steps with Claude. Verify no manual clone, test installer, crew assignment or extra confirmation. Preserve a real refusal for unknown ownership, leave recovery possible and check the [release evidence](../pr-opening.md#public-delivery).",
+      "done": false
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "2l",
+  "title": "Resolve a managed sync conflict",
+  "outcome": "The next session sees which edits are still local after a conflict.",
+  "file": "phases/phase-2l-resolve-a-managed-sync-conflict.md",
+  "needs": [
+    "2j"
+  ],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2l.1",
+      "text": "Handle branch and main documentation policies without overwriting a late rewind, deletion or independent edit.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2l.2",
+      "text": "Leave unresolved work recoverable on refusal and permit only an explicitly approved resolution.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

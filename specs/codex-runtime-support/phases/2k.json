@@ -1,0 +1,26 @@
+{
+  "id": "2k",
+  "title": "Resume and update one shared phase",
+  "outcome": "A confirmed session can continue the intended task and record progress safely.",
+  "file": "phases/phase-2k-resume-and-update-one-shared-phase.md",
+  "needs": [
+    "2e",
+    "2j"
+  ],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2k.1",
+      "text": "Bind status and orientation to the selected checkout. Require separate confirmation for resume and preserve direct execute semantics.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2k.2",
+      "text": "Use the registered identity for an update. Refuse another turn’s approval and retain restricted local behavior.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

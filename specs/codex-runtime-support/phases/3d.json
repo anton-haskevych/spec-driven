@@ -1,0 +1,31 @@
+{
+  "id": "3d",
+  "title": "Launch a council-capable phase worker",
+  "outcome": "A worker receives one phase with enough authority and capacity to run the required review steps.",
+  "file": "phases/phase-3d-launch-a-council-capable-phase-worker.md",
+  "needs": [
+    "3b",
+    "3"
+  ],
+  "pr": "S",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3d.1",
+      "text": "Reserve the target and slot once. Confirm a fresh worker can run read-only recon and independent council reviewers without changing model or permissions.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3d.2",
+      "text": "If delegation is unavailable, return a specific hold before implementation. Preserve uncertain launches and never count a delivery echo as work.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ],
+  "handoff": {
+    "at": "2026-12-15T21:37:42-08:00",
+    "by": "unknown",
+    "note": "# Phase 3d · Private worker admission\n\n**Later decision.** The recorded per-root reviewer challenge below is historical. Apply [the current rule](../ledger/decision-execution-capacity.md) in 3g. Keep the independent inventory, owned-turn and decision recovery obligations.\n\n## 2026-12-12 · Rank 9/36 · Group S\n\nINT5 integrated [worker admission](../research/phase-3d/2026-12-12-worker-results.md) from c6dddd83ed4f346d259c800b0ffc7e6f594c7d2a into db6e94815e106a68832b6e18badc9fc65d3e488b on verify/int5-01a26bec. Common base 6276b23ec62529200ce4cfac0d5a9b8188918bf7. All 210 plan files and nine incoming receipts matched. See [recon](../research/phase-3d/2026-12-12-int5-recon.md), [owner preflight](../research/phase-3d/2026-12-12-int5-preflight.md) and [council decisions](../research/phase-3d/2026-12-12-int5-council-plan.md). Two independent recon readers and three concurrent reviewers finished on Codex root session-f0ba2ba6.\n\n### Private evidence\n\nThe original pass made zero qualification calls and returned generic uncertainty. Both filtered restart positives failed before a confirmed worker. The private host, lifecycle and scheduler now forward a supplied observation of the named empty root. Admission binds that root to the reservation and exact first input. It requires inherited settings, independent read-only delegation and room for three concurrent reviewers after recon. A fresh leased check still precedes the send.\n\nSix composition cases used the scoped registry and recording doubles. One challenged root received one execution brief with the selected skill and one acknowledged turn. Replay left it alone. Missing or insufficient evidence sent no task and retained one partial session with unchanged reservation bytes on replay. The lifecycle reports the delegation hold only when the reread matches the reservation and session. Caller loss, incomplete capacity and session replacement held without claiming verified delegation. Receipt-only and unscoped turns grant no phase authority. Handoff recognizes the verified first Codex brief.\n\n| INT5 check | Result |\n|---|---|\n| Focused, including six composition cases | 480 passed, 23 files, 3,140 assertions |\n| Seven filtered 3b Git cases | 7 passed, 148 assertions, including both restart regressions |\n| Filtered 3c read-only status | 1 passed, 242 assertions |\n| Unfiltered fast | 4,499 passed, 531 files, 20,029 assertions, Git tripwire armed and silent |\n| Typecheck, diff, file-only doctor and graph | Passed |\n\nBun 1.4.4, frozen cached dependencies with scripts off. Receipts in .git/int5 of the verification clone. The 15 tested source, guidance and test paths have source.sha256 digest 487d7e81f6317ea214e88232c060f25b4c730441ac63a463d59412d07ee23618.\n\n### Holds\n\n- Public entry stays off. Installed inventory and a trusted installed observation provider remain pending. Keep paired writer participation and board coverage separate. No live host or recursive crew trial. The separate process-proof fixture was adapted and typechecked only. Its QA wrapper still returns pending on failed proof.\n- Preserve unknown starts, older unbound generations and late lease-loss slots. Reconnect, cleanup, [installed group S](../pr-opening.md#installed-acceptance-by-group), full pre-PR checks and publication remain open. Controller review precedes any promotion. No shared activation or merge-back.\n"
+  }
+}

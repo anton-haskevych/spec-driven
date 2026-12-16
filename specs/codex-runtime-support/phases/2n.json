@@ -1,0 +1,25 @@
+{
+  "id": "2n",
+  "title": "Publish a reviewed lane merge",
+  "outcome": "An approved merge-back can publish only the exact tested changes.",
+  "file": "phases/phase-2n-publish-a-reviewed-lane-merge.md",
+  "needs": [
+    "2j"
+  ],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2n.1",
+      "text": "Bind the author, incoming tips and actual gate results to the approved merge. Refuse stale tips and untrusted receipts.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2n.2",
+      "text": "Recover an unconfirmed send by reading the accepted tip before considering another push.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

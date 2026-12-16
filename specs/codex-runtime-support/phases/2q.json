@@ -1,0 +1,23 @@
+{
+  "id": "2q",
+  "title": "Resume by intent and execute directly",
+  "outcome": "Direct execute starts the selected work.",
+  "file": "phases/phase-2q-resume-by-intent.md",
+  "needs": [],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2q.1",
+      "text": "Verify direct execute without a Stage A stop. On interactive resume show orientation first, then accept natural assent, a phase reference or a clear alternative and load the chosen chunk once.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2q.2",
+      "text": "Keep discussion, ambiguous replies, an obsolete offer, paused work and uncertain ownership from starting work. Do not infer sync, takeover or publication authority.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

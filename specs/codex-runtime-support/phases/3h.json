@@ -1,0 +1,28 @@
+{
+  "id": "3h",
+  "title": "Refill a slot after a verified handoff",
+  "outcome": "An overseer can close one phase and start the next eligible phase exactly once.",
+  "file": "phases/phase-3h-refill-a-slot-after-a-verified-handoff.md",
+  "needs": [
+    "3g",
+    "3f",
+    "2o",
+    "3gb"
+  ],
+  "pr": "T",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3h.1",
+      "text": "Require structured handoff, exact published Git result, clean checkout, resolved queue, released claim and verified worker shutdown. Hold any gap.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3h.2",
+      "text": "Recover after restarting between close and refill. Prove a single next assignment and no orphaned work.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

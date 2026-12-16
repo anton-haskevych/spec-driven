@@ -1,0 +1,27 @@
+{
+  "id": "2m",
+  "title": "Publish an interrupted handoff exactly once",
+  "outcome": "A fresh receiver finds the intended code and note after a failed or uncertain send.",
+  "file": "phases/phase-2m-publish-an-interrupted-handoff-exactly-once.md",
+  "needs": [
+    "2f",
+    "2k",
+    "2l"
+  ],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2m.1",
+      "text": "Differentiate rejected sends from lost replies. Verify remote tips and retry only the missing approved effect.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2m.2",
+      "text": "Confirm readback with no duplicate note or push. Retain the claim on uncertainty.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

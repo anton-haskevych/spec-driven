@@ -1,0 +1,23 @@
+{
+  "id": "3p",
+  "title": "Launch the selected sessions once",
+  "outcome": "One selection can start two distinct ready targets once each.",
+  "file": "phases/phase-3p-deliver-selected-launches.md",
+  "needs": [],
+  "pr": "R",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3p.1",
+      "text": "Deliver an explicit request and natural choices including “start 1 and 2”, a pasted row and default assent to row one. Check actual starts, host inheritance or override, distinct trees and one start with deferral for a shared tree.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3p.2",
+      "text": "Preserve the meaning of a later PR menu. With no valid menu redisplay and wait. Refuse changed targets and busy trees. Reconcile partial delivery by row without resending successful, refused or uncertain starts.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

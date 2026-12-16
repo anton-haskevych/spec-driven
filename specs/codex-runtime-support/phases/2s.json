@@ -1,0 +1,23 @@
+{
+  "id": "2s",
+  "title": "Complete a scoped file or joined handoff",
+  "outcome": "The worker saves the note, commits, sends where authorized and releases only after verified close checks, without separate replies.",
+  "file": "phases/phase-2s-complete-scoped-handoff.md",
+  "needs": [],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2s.1",
+      "text": "Verify the actual note, scoped commit, permitted publication, queue, close verdict and exact release including registration and mirror. Check actor and destination readback. A local-only pilot stops at local handoff.",
+      "done": true,
+      "evidence": "research/phase-2s/2026-12-13-handoff-results.md"
+    },
+    {
+      "id": "2s.2",
+      "text": "Keep conflicts and changed destinations for a real decision. Exercise rejection, lost note or send response, interrupted release and later recovery. Retain unresolved claims, read back first and never resend an uncertain effect.",
+      "done": true,
+      "evidence": "research/phase-2s/2026-12-13-handoff-results.md"
+    }
+  ]
+}

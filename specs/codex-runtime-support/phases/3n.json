@@ -1,0 +1,27 @@
+{
+  "id": "3n",
+  "title": "Route a spin-off into fresh prep",
+  "outcome": "A new spec preserves its seed, inherited research and dependency on launch.",
+  "file": "phases/phase-3n-route-a-spin-off-into-fresh-prep.md",
+  "needs": [
+    "3a",
+    "3",
+    "4f"
+  ],
+  "pr": "I",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3n.1",
+      "text": "Validate source, seed and dependencies before dispatch. Reject changed research or a busy checkout.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3n.2",
+      "text": "Open a fresh prep session once. Keep prep and creation together.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

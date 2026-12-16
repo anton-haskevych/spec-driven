@@ -1,0 +1,30 @@
+{
+  "id": "3ga",
+  "title": "Shared worker capacity",
+  "outcome": "Both hosts reserve from one six-worker limit across participating repositories, even after a restart.",
+  "file": "phases/phase-3ga-shared-worker-capacity.md",
+  "needs": [
+    "3b"
+  ],
+  "pr": "V",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3ga.1",
+      "text": "Enroll repositories and sources before reservation. Route managed execute, manual crew launch and relaunch through the same atomic admission path. At five occupied slots, racing launches in different repositories yield exactly one additional worker.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "3ga.2",
+      "text": "Reconcile existing reservations and legacy jobs without double counting. Verify restart, uncertain sends, membership changes and missing participants through the registry, status and admission callers.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ],
+  "handoff": {
+    "at": "2026-12-15T21:37:42-08:00",
+    "by": "unknown",
+    "note": "# In-flight state\n\n**Session ended** 2026-12-13\n**Active phase** 3ga · rank 12 · V · installed capacity correction\n\n## Where things stand\n\nPrivate implementation from base `80906d07e99e9410870f1926856d776a4e75bbec`. See [caller and evidence](../research/phase-3ga/2026-12-13-installed-results.md). The original shared admission result stands. This worker made no installation, machine change or live host trial.\n\n## Pick up from here\n\nO2 verifies the private evidence and serializes promotion. T composes the producer with P's actual writer, delegation and the native loop, and calls retirement at verified terminal close. Keep the one-spec request, controller identity and original generation. O2 must establish the full machine baseline and keep outside admissions frozen through restoration. Preserve the census on ambiguous enrollment or cleanup.\n\nInstalled one-request execution, two handoffs, restart, one refill, final drain, paired compatibility and release checks remain open with phase 6. Preserve every earlier claim and hold.\n"
+  }
+}

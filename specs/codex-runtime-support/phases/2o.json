@@ -1,0 +1,26 @@
+{
+  "id": "2o",
+  "title": "Release a completed handoff safely",
+  "outcome": "Only fully published work frees the original claim and checkout.",
+  "file": "phases/phase-2o-release-a-completed-handoff-safely.md",
+  "needs": [
+    "2m",
+    "2n"
+  ],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2o.1",
+      "text": "Recheck ownership, remote commits and the queue before releasing the matching claim and registration.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2o.2",
+      "text": "Recover interrupted cleanup without deleting a busy tree or touching the next owner.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

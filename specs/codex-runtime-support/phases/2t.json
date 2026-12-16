@@ -1,0 +1,23 @@
+{
+  "id": "2t",
+  "title": "Merge back a permitted lane once",
+  "outcome": "A worker prepares the merge, runs trusted checks and completes authorized merge-back and release without repeated permission turns.",
+  "file": "phases/phase-2t-merge-back-authorized-lanes.md",
+  "needs": [],
+  "pr": "P",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2t.1",
+      "text": "Through the caller verify prepare, gates, scoped leased send, actual commit ancestry and release once. On a proven lease rejection refresh the same destination, rebuild and rerun gates before retry.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2t.2",
+      "text": "Recognize already landed work without replay. Preserve unresolved conflicts, changed destination, failed or unavailable gates, ambiguous attempts and outstanding claims. Reconcile by exact readback.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

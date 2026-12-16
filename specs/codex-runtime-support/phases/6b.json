@@ -1,0 +1,41 @@
+{
+  "id": "6b",
+  "title": "Review and continue in either host",
+  "outcome": "Resume an existing spec by name.",
+  "file": "phases/phase-6b-review-and-continue.md",
+  "needs": [
+    "4k",
+    "2q",
+    "2r",
+    "2s",
+    "2t"
+  ],
+  "pr": "Y",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6b.1",
+      "text": "Review the approved revision in a fresh independent session. Run the council followed by all five specialists within available capacity. Apply project overrides, handle missing reports honestly, preserve genuine decisions and deliver agreed corrections once.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "6b.2",
+      "text": "Direct execute starts the selected work. Resume offers the next chunk and accepts a natural selection. Exercise lesson recall, scoped hooks, tests, progress, questions, parking, explicit synchronization and a verified handoff through the normal checkout.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "6b.3",
+      "text": "Continue across Codex sessions for an existing file spec and a joined plan. Check attribution, contention, unrelated edits and recovery after a lost reply. Preserve uncertain claims. Keep live Claude Code transfer in the compatibility checks.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "6b.4",
+      "text": "Verify fresh pickup reads the actual note, next task and any unpublished changes. Compare the installed main skill and aliases with the original inputs. Record unavailable cross-host checks separately and leave them open.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

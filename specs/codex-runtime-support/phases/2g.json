@@ -1,0 +1,25 @@
+{
+  "id": "2g",
+  "title": "Round-trip a joined plan",
+  "outcome": "An existing file plan can join the board and return without losing progress.",
+  "file": "phases/phase-2g-round-trip-a-joined-plan.md",
+  "needs": [
+    "2e"
+  ],
+  "pr": "O",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2g.1",
+      "text": "Route approved import and export using the current plan version. Reject stale requests and preserve unrelated cards.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2g.2",
+      "text": "Recover an interrupted unjoin without exposing a competing file plan or silently dropping local changes.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

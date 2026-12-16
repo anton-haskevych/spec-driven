@@ -1,0 +1,31 @@
+{
+  "id": "4d",
+  "title": "Continue an existing spec in a fresh local session",
+  "outcome": "Each fresh session starts in the right checkout with the verified plugin, the previous session’s lessons and the next unfinished task.",
+  "file": "phases/phase-4d-local-cycle.md",
+  "needs": [
+    "4c"
+  ],
+  "pr": "L",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4d.1",
+      "text": "Implement the local next-chunk transition without board allocation or concurrent writers. Refuse a busy checkout and reconcile uncertain launches before retrying.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4d.2",
+      "text": "Run an existing spec through execute with recon, preflight, the execution council, tests and progress, then update and hand off locally. Verify the independent successor loads the intended installed revision, stops at Stage A and recovers the exact phase after separate confirmation.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4d.3",
+      "text": "Verify local commits, durable learning, in-flight pickup, parked work and truthful close reporting after interruption. Check the original clone, remote board and claims remain unchanged.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

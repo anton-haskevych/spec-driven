@@ -1,0 +1,23 @@
+{
+  "id": "4l",
+  "title": "Keep genuine planning decisions in one session",
+  "outcome": "The user confirms the brief and settles material design choices once per proposal.",
+  "file": "phases/phase-4l-plan-with-real-decisions.md",
+  "needs": [],
+  "pr": "I",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4l.1",
+      "text": "Verify the brief stop before research, natural correction and assent, genuine design and flow decisions, then same-session creation. Preserve explicit changes and pause. Never ask for a copied digest.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4l.2",
+      "text": "Test permitted file and joined delivery, local limits, one review offer and one fresh independent launch when selected. Avoid an invitation, publication and reinvitation loop. Recover a lost acknowledgement and refuse drift.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "4f",
+  "title": "Create a valid plan from approved prep",
+  "outcome": "The author can finish prep and creation in one conversation.",
+  "file": "phases/phase-4f-create-a-valid-plan-from-approved-prep.md",
+  "needs": [
+    "4e"
+  ],
+  "pr": "I",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4f.1",
+      "text": "Build and validate the approved file plan in the original author session and reject changed inputs.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4f.2",
+      "text": "Verify an isolated commit records pending shared actions and never stamps, syncs or pushes.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

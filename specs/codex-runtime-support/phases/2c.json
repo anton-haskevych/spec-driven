@@ -1,0 +1,31 @@
+{
+  "id": "2c",
+  "title": "Recognize sessions across both hosts",
+  "outcome": "See who is working, where and whether the information is current.",
+  "file": "phases/phase-2c-session-identity.md",
+  "needs": [
+    "2b"
+  ],
+  "pr": "M",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2c.1",
+      "text": "Inject verified session identity into session facts, context, board attribution and self-exclusion. Bind legacy identities only to a known Claude source and preserve parked continuations and native descendant relationships.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2c.2",
+      "text": "Determine participating sources from configuration and persisted evidence. Keep healthy observations on partial failure. Distinguish verified absence, unavailable and unknown. Claude-only users need no Codex service.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "2c.3",
+      "text": "Test equal IDs across hosts and same-host sources, canonical paths, missing parents, ambiguous homes, partial pagination and remote sessions. Confirm no new authority to modify shared data.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

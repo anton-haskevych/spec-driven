@@ -1,0 +1,26 @@
+{
+  "id": "4i",
+  "title": "Deliver shared review findings",
+  "outcome": "An approved reviewer can publish findings once and a fresh session can pick them up.",
+  "file": "phases/phase-4i-deliver-shared-review-findings.md",
+  "needs": [
+    "4g",
+    "4h"
+  ],
+  "pr": "J",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4i.1",
+      "text": "Verify author, reviewer, plan revision, approval and delivery before publishing.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4i.2",
+      "text": "Recover an interrupted send without creating a second review or reusing expired authority.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}

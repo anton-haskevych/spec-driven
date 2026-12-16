@@ -1,0 +1,26 @@
+{
+  "id": "4h",
+  "title": "Run an independent review panel",
+  "outcome": "A fresh session can turn the approved local plan into a findings-only commit.",
+  "file": "phases/phase-4h-run-an-independent-review-panel.md",
+  "needs": [
+    "4b",
+    "4f"
+  ],
+  "pr": "J",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4h.1",
+      "text": "Verify fresh author separation, all reports and the actual decision before synthesis. Never count missing delegates as agreement.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    },
+    {
+      "id": "4h.2",
+      "text": "Commit immutable findings only. Reject replaced evidence before writing.",
+      "done": true,
+      "evidence": "e59b3fb1a2a46478956b3cf9791c38bf1882fd3c"
+    }
+  ]
+}
