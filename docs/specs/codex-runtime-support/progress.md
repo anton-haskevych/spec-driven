@@ -1,5 +1,7 @@
 # Claude Code and Codex — Progress
 
+> On the board since 2026-12-15. This list is frozen; the board is the source.
+
 ## Success metrics
 
 - One scoped request carries routine work through verified close and refill. Only genuine decisions interrupt the user.
