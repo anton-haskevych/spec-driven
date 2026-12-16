@@ -124,7 +124,14 @@ export async function nameWorker(ctx: NativeStart, threadId: string, name: strin
 }
 
 async function verifyInput(ctx: NativeStart, threadId: string, turnId: string, input: WorkerInput) {
-  const page = await call(ctx, { method: "thread/items/list", threadId, turnId, limit: 1, sortDirection: "asc" });
+  // The daemon can acknowledge a turn before its first item becomes visible.
+  // Poll that turn only. Never resend an acknowledged assignment.
+  const read = () => call(ctx, { method: "thread/items/list", threadId, turnId, limit: 1, sortDirection: "asc" });
+  let page = await read();
+  while (Array.isArray(page.data) && page.data.length === 0 && page.nextCursor === null) {
+    await Bun.sleep(200);
+    page = await read();
+  }
   check(Array.isArray(page.data) && page.data.length === 1 && (page.nextCursor === null || token(page.nextCursor)));
   const [row] = page.data;
   check(isRecord(row) && row.turnId === turnId && isRecord(row.item) && token(row.item.id) && row.item.type === "userMessage");

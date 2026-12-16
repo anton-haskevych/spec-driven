@@ -1,6 +1,6 @@
 import type { Result } from "../core/result";
 import type { PhaseState, SpecState } from "../core/spec-state";
-import { DEFAULT_PR_GROUP, prBranch } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP, deliveryBranch, prBranch } from "../plan/docs/pr-doc";
 import { shipsAloneIn } from "../plan/docs/spec-branch-rules";
 import type { SpecBranch } from "../plan/docs/spec-doc";
 
@@ -66,7 +66,7 @@ export function specLayout(state: SpecState, specBranch?: SpecBranch): SpecLayou
     const groups = new Map(prGroups(state).map((group) => [group.name ?? DEFAULT_PR_GROUP, layoutOf(spec, group.name ?? DEFAULT_PR_GROUP, DEFAULT_BASE, false, group.phases)]));
     return { spec, mode: "per-group", groups, ungrouped };
   }
-  const head = prBranch(spec, DEFAULT_PR_GROUP);
+  const head = deliveryBranch(spec, specBranch);
   const groups = new Map(
     named.map((group) => {
       const shipsAlone = shipsAloneIn(specBranch, group.name);
@@ -81,6 +81,7 @@ export function specLayout(state: SpecState, specBranch?: SpecBranch): SpecLayou
 
 // The one group-to-branch lookup: `default` is feat/<spec>, never treeName's feat/<spec>-pr-default.
 export function branchOf(layout: SpecLayout, group: string): string {
+  if (layout.finalPr && group.toLowerCase() === DEFAULT_PR_GROUP) return layout.finalPr.head;
   return layout.groups.get(group)?.branch ?? prBranch(layout.spec, group);
 }
 

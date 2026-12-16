@@ -3,6 +3,7 @@ import { readTextIfExists } from "../../core/files";
 import { findSpecs } from "../../core/spec-folders";
 import { NETWORK } from "../../core/remote-push";
 import { systemAsyncRunner } from "../../core/run";
+import { branchHistory, type BranchHistory } from "../../crew/branch-history";
 import { specBranchRefusal, type ExistingBranch } from "../../crew/spec-branch-start";
 import { hasBoardBanner } from "../../plan/banner";
 import { landBanner } from "../../plan/land-banner";
@@ -18,7 +19,7 @@ import { recordPortsOf } from "../../core/git-seams";
 import { defaultBranch } from "../../core/run";
 import { cutSpecBranch, existingSpecBranches, startPlan, type StartSeen } from "../../crew/spec-branch-start";
 import { boardBase } from "../../plan/board-base";
-import { DEFAULT_PR_GROUP, prBranch } from "../../plan/docs/pr-doc";
+import { deliveryBranch } from "../../plan/docs/pr-doc";
 import { validateRecordDoc } from "../../plan/kinds";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import { writeRecord, type StoreWrite } from "../../record/write";
@@ -40,10 +41,21 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
   if (!base.ok) return refused(base.reason);
   const existing = existingSpecBranches(git, spec);
   if (!existing.ok) return refused(existing.reason);
-  const prepared = await ensurePlan({ projectDir, git, branch, port, base: base.value }, { spec, shipAlone, existing: existing.value }, deps);
+  const current = port.fetchTip();
+  if ("reason" in current) return refused(current.reason);
+  const view = openRecordView(port, current);
+  if (!view.ok) return refused(view.reason);
+  const prior = readWritablePlan(view.value, spec);
+  const history = prior?.spec.specBranch ? undefined :
+    await branchHistory(git, projectDir, systemAsyncRunner, base.value.tip, spec, existing.value);
+  if (history && "reason" in history) return refused(history.reason);
+  const prepared = await ensurePlan({ projectDir, git, branch, port, base: base.value }, { spec, shipAlone, existing: existing.value, history, prior }, deps);
   if ("reason" in prepared) return refused(prepared.reason);
   let seen: StartSeen | undefined;
-  const plan = startPlan({ spec, cutFrom: prepared.tip, cutAt: deps.now().toISOString(), shipAlone }, existing.value, (each) => (seen = each));
+  const intent = { spec, cutFrom: prepared.tip, cutAt: deps.now().toISOString(), shipAlone, ...(history?.isolated && { isolated: history.isolated }) };
+  const start = startPlan(intent, existing.value, (each) => (seen = each));
+  const plan: typeof start = current => !history && !readWritablePlan(current, spec)?.spec.specBranch
+    ? { refused: "Spec branch changed during restart." } : start(current);
   const written = await writeRecord(port, stampedBy(git, deps.env, projectDir, deps.now())(plan), { validate: validateRecordDoc });
   if ((written.kind !== "landed" && written.kind !== "unchanged") || !seen) return refused(notWritten(written));
   const cut = cutLine(git, spec, branch, seen);
@@ -52,27 +64,23 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
 
 async function ensurePlan(
   project: { projectDir: string; git: Git; branch: string; port: RecordPort; base: { projectDir: string; tip: string } },
-  request: { spec: string; shipAlone: string[]; existing: ExistingBranch[] }, deps: PhaseDeps,
+  request: { spec: string; shipAlone: string[]; existing: ExistingBranch[]; history?: BranchHistory; prior: ReturnType<typeof readWritablePlan> }, deps: PhaseDeps,
 ): Promise<{ reason: string } | { tip: string; lines: string[] }> {
   const { projectDir, git, branch, port, base } = project;
-  const { spec, shipAlone, existing } = request;
+  const { spec, shipAlone, existing, history } = request;
   const folders = findSpecs(base.projectDir, spec);
   if (folders.length !== 1 || !folders[0]) return { reason: "Expected one published plan for " + spec };
   if (hasBoardBanner(readTextIfExists(join(folders[0].dir, "progress.md")) ?? "")) return { tip: base.tip, lines: [] };
-  const current = port.fetchTip();
-  if ("reason" in current) return { reason: current.reason };
-  const view = openRecordView(port, current);
-  if (!view.ok) return { reason: view.reason };
-  const prior = readWritablePlan(view.value, spec);
+  const { prior } = request;
   if (prior && prior.spec.joinedFrom !== base.tip) return { reason: "Board and file plan diverged. Preserve both copies." };
   let date = prior?.spec.joinedAt;
-  if (!prior) {
-    const preview = await previewJoin({ git, branch, spec, gh: ghClient(projectDir, deps.runner) }, { ...deps, asyncRunner: systemAsyncRunner });
+  if (!prior && history) {
+    const preview = await previewJoin({ git, branch, spec, gh: ghClient(projectDir, deps.runner), landed: history.landed }, { ...deps, asyncRunner: systemAsyncRunner });
     if (!preview.ok) return { reason: preview.reason };
     const { planned } = preview.value;
     if (planned.spec.joinedFrom !== base.tip || planned.left.length)
       return { reason: planned.left.join("; ") || "The default branch moved during enrollment." };
-    const reason = specBranchRefusal({ spec, plan: planned, existing, specBranch: { cutFrom: base.tip, shipAlone } });
+    const reason = specBranchRefusal({ spec, plan: planned, existing, specBranch: { cutFrom: base.tip, shipAlone, isolated: history.isolated } });
     if (reason) return { reason };
     const write = stampedBy(git, deps.env, projectDir, deps.now())(newSpecPlan(planned, "join", () => {}));
     const result = await writeRecord(port, write, { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, boardSession: deps.boardSession });
@@ -86,7 +94,7 @@ async function ensurePlan(
 }
 
 function cutLine(git: Git, spec: string, branch: string, seen: StartSeen) {
-  const head = prBranch(spec, DEFAULT_PR_GROUP);
+  const head = deliveryBranch(spec, seen);
   if (seen.kind === "taken-over") {
     const listed = git.run(["ls-remote", "--exit-code", "--heads", "origin", head], NETWORK);
     if (listed.code === 0) {
@@ -97,7 +105,7 @@ function cutLine(git: Git, spec: string, branch: string, seen: StartSeen) {
     }
     if (listed.code !== 2) return { ok: false, line: "Cannot verify the spec branch on origin." };
   }
-  const cut = cutSpecBranch(git, spec, seen.cutFrom);
+  const cut = cutSpecBranch(git, spec, seen.cutFrom, seen.isolated);
   const from = `${branch} ${seen.cutFrom.slice(0, 7)}`;
   if (cut.kind !== "pushed") return { ok: false, line: `Spec branch: cannot confirm ${head} from ${from}. No worker started. Recheck before retry.` };
   return { ok: true, line: seen.kind === "taken-over" ? `Spec branch: ${head} was missing; cut again from ${from}` : `Spec branch: ${head} cut from ${from}` };

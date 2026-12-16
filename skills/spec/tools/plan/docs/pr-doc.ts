@@ -60,6 +60,10 @@ export function prBranch(spec: string, group: string): string {
   return prTreeName(spec, group).branch;
 }
 
+export function deliveryBranch(spec: string, cut: { cutFrom: string; isolated?: true }): string {
+  return cut.isolated ? `crew/${spec}-${cut.cutFrom.slice(0, 12)}` : prBranch(spec, DEFAULT_PR_GROUP);
+}
+
 export function notOpenedPrDoc(spec: string, group: string): PrDoc {
   return { group, branch: prBranch(spec, group), state: "not-opened" };
 }

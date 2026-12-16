@@ -70,8 +70,9 @@ export async function placeTree(request: PlaceRequest, deps: PlacementDeps): Pro
   const { layout } = world.value;
   const group = groupPhases(views, spec, phase, layout);
   if (!group.ok) return group;
-  const name = prTreeName(spec, group.value.prGroup ?? DEFAULT_PR_GROUP);
   const finalPr = isFinalPrGroup(layout, group.value.prGroup);
+  const ordinary = prTreeName(spec, group.value.prGroup ?? DEFAULT_PR_GROUP);
+  const name = finalPr && layout?.finalPr ? { ...ordinary, branch: layout.finalPr.head } : ordinary;
   const existingOnly = request.existingOnly && !finalPr;
   const found = finalPr ? treeOnBranch(name, worktrees) : findTree(name, group.value, world.value);
   const refused = request.onlyFor === undefined ? undefined : ownerRefusal(spec, world.value.owner, request.onlyFor, found && { branch: found.branch ?? name.branch, path: found.path });

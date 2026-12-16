@@ -73,7 +73,7 @@ export function systemContextDeps(): ContextDeps {
 
 export async function contextPack(
   projectDir: string,
-  request: ContextRequest,
+  request: ContextRequest & { inferredFrom?: string },
   deps: ContextDeps = systemContextDeps(),
 ): Promise<string> {
   if (deps.workflow && request.name !== deps.workflow.spec) return "";
@@ -96,19 +96,23 @@ export async function contextPack(
     return packBlock(deps.workflow.spec, request.mode, undefined, planningBody(projectDir, deps.workflow));
   }
   if (!PACK_MODES.has(request.mode) && !(deps.localPlans && ["review", "update", "handoff"].includes(request.mode))) return "";
-  if (request.name) return specPack(projectDir, request, { name: request.name }, deps);
+  const target = request.name ? { name: request.name, hint: request.hint, inferredFrom: request.inferredFrom } : inferContextTarget(projectDir, request, deps);
+  if (typeof target === "string") return target;
+  return specPack(projectDir, { ...request, hint: target.hint }, target, deps);
+}
+
+export function inferContextTarget(projectDir: string, request: ContextRequest, deps: Pick<ContextDeps, "runner" | "readClaimsHere">) {
   if (!INFERRING_MODES.has(request.mode)) return "";
 
   const [claim, ...otherClaims] = deps.readClaimsHere(projectDir);
   if (claim && otherClaims.every(({ spec }) => spec === claim.spec)) {
-    const hinted = { ...request, hint: request.hint ?? claim.phase };
-    return specPack(projectDir, hinted, { name: claim.spec, inferredFrom: `this tree's claim on phase ${claim.phase}` }, deps);
+    return { name: claim.spec, hint: request.hint ?? claim.phase, inferredFrom: `this tree's claim on phase ${claim.phase}` };
   }
 
   const candidates = specsInPlay(projectDir, deps.runner);
   if (candidates === undefined) return "";
   const [only] = candidates;
-  if (only !== undefined && candidates.length === 1) return specPack(projectDir, request, { name: only, inferredFrom: "changed files" }, deps);
+  if (only !== undefined && candidates.length === 1) return { name: only, hint: request.hint, inferredFrom: "changed files" };
   if (candidates.length === 0) return request.mode === "execute" ? `${NOTHING_HERE} ${APPLY_TOP_READY}` : `${NOTHING_HERE} Infer it from the conversation.`;
   return `No spec named; the changed files belong to ${candidates.join(", ")}. Ask which one.`;
 }

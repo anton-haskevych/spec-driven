@@ -65,6 +65,8 @@ describe("specBranchPlan", () => {
     const shippedDoc = prDoc({ group: "default", branch: "feat/checkout", state: "merged", number: 1201, headRefOid: "ff65085", mergedAt: "2026-11-27", mergedSha: "a3ff7fb", method: "merge" });
     const phases = [phaseDoc({ id: "1", deployed: "2026-11-27" }), phaseDoc({ id: "2", pr: "A" })];
     const record = view({ phases, spec: { planVersion: 4 }, defaultDoc: shippedDoc });
+    const open = view({ phases, defaultDoc: { ...shippedDoc, state: "open" } });
+    expect(plan([])(open)).toHaveProperty("refused");
     const result = specBranchPlan({ spec: SPEC, cutFrom: CUT, cutAt: "2026-11-29T06:38:11Z", shipAlone: [] })(record);
     expect(result).toEqual({
       ops: [

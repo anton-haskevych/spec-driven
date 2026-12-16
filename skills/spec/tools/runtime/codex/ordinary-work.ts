@@ -19,7 +19,7 @@ import { dispatchLegacy } from "../legacy-writer";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import type { OrdinaryRequest } from "./invocation";
 import { liveSession } from "./native-crew";
-import { ordinaryContext } from "./ordinary-context";
+import { ordinaryContext, ordinarySelection } from "./ordinary-context";
 import { ordinaryCrew } from "./ordinary-crew";
 import { verifyCodexSession } from "./verify-session";
 
@@ -34,6 +34,13 @@ function assigned(common: string, cwd: string, own: SessionRef) {
     const session = "handle" in row ? row.handle.session : row.session;
     return (session && sameSession(session, own)) || reservationOf(row).cwd === cwd;
   });
+}
+
+function handoffArgs({ mode, positionals }: OrdinaryRequest, hint?: string) {
+  const [command, action] = positionals;
+  if (mode === "handoff" && command === "claim" && action === "release" && positionals.length === 3 && hint)
+    return [...positionals, normalizePhaseHint(hint)];
+  return positionals;
 }
 
 function scoped(input: OrdinaryRequest, spec: string) {
@@ -71,9 +78,9 @@ function scoped(input: OrdinaryRequest, spec: string) {
 }
 
 export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: CodexEntryDeps) {
-  const { words, mode, positionals: args } = input;
+  const { words, mode, positionals } = input;
   const spec = words[0];
-  if (!spec || !SPEC_NAME.test(spec) || !["execute", "review", "update", "handoff", "babysit"].includes(mode)) throw Error(invalid);
+  if (!["execute", "review", "update", "handoff", "babysit"].includes(mode)) throw Error(invalid);
   if (mode === "babysit" && (!words[1] || words.length > 3 || (words[2] && words[2] !== "hold"))) throw Error("Specify the PR group and optional hold");
   const identity = codexIdentity(input.revision, deps);
   if (!identity.ok) return identity;
@@ -85,8 +92,12 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   if (!dir.ok || !tree.ok || tree.value !== cwd || realpathSync.native(cwd) !== cwd) throw Error("Use the project checkout root");
   const repository = realpathSync.native(dir.value);
   if (assigned(repository, cwd, own)) return ordinaryCrew(input, cwd, deps);
-  if (!scoped(input, spec)) throw Error(invalid);
-  if (!args.length) return ordinaryContext(input, cwd, deps.assets.root, deps.runner, own);
+  const selected = ordinarySelection(input, cwd);
+  if ((selected.name && !SPEC_NAME.test(selected.name)) || (!selected.name && mode !== "execute")) throw Error(invalid);
+  if (!positionals.length) return ordinaryContext(input, cwd, deps.assets.root, deps.runner, own, selected);
+  if (!spec || !selected.name) throw Error(invalid);
+  const args = handoffArgs(input, selected.hint);
+  if (!scoped({ ...input, positionals: args }, spec)) throw Error(invalid);
   const workspaces = loadWorkspaces(git);
   const main = workspaces.ok && workspaces.value.find(t => t.isMain);
   if (!main) throw Error("Cannot verify the original checkout");
