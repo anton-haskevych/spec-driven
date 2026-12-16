@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { readTextIfExists } from "../core/files";
+import { gitAt } from "../core/git";
 import { isRecord } from "../core/frontmatter";
 import { findProjectDir, locateSpecFile, type SpecFileLocation } from "../core/spec-folders";
 import { allowedStatuses } from "../core/taxonomy";
@@ -13,6 +14,10 @@ import { linkIssues } from "../graph/checks";
 import { loadNodes } from "../graph/nodes";
 import { systemRunner, type Runner } from "../core/run";
 import { readLocalPlans, type PlanSource } from "../plan/read-plans";
+import { hasBoardBanner } from "../plan/banner";
+import type { SpecDoc } from "../plan/docs/spec-doc";
+import { specFieldsFromFiles } from "../plan/upgrade";
+import { FIELDS_LAYOUT } from "../record/layout";
 import { changedPlanParts, changedSpecFields, joinedEditProblem, movedFieldsProblem } from "./frozen-plan-edits";
 import { phaseEdgeIssues } from "../doctor/phase-edges";
 import { phaseGateIssues } from "../doctor/phase-gates";
@@ -60,8 +65,9 @@ function specFileIssues(location: SpecFileLocation, filePath: string, text: stri
   const { projectDir, runner } = check;
   if (location.pathInSpec === "CLAUDE.md") {
     const links = linkIssues(loadNodes(projectDir), location.spec.name, filePath);
-    const upgraded = readLocalPlans(projectDir, { runner }, new Date()).fields(location.spec.name) !== undefined;
-    return [...checkSpecMeta(filePath, text, allowedStatuses(projectDir)), ...links, ...(upgraded ? movedFieldIssues(location, filePath, text, check) : [])];
+    const plan = readLocalPlans(projectDir, { runner }, new Date()).joined(location.spec.name)?.spec;
+    const moved = plan && plan.layout >= FIELDS_LAYOUT ? movedFieldIssues(plan, filePath, text, check) : [];
+    return [...checkSpecMeta(filePath, text, allowedStatuses(projectDir)), ...links, ...moved];
   }
   if (location.pathInSpec.startsWith("phases/") || location.pathInSpec === "progress.md") {
     const plans = readLocalPlans(projectDir, { runner }, new Date());
@@ -84,11 +90,25 @@ function frozenPlanIssues(location: SpecFileLocation, filePath: string, text: st
   return parts.length === 0 ? [] : [error(filePath, joinedEditProblem(location.spec.name, parts, readOnlyBoard))];
 }
 
-function movedFieldIssues(location: SpecFileLocation, filePath: string, text: string, { runner, readOnlyBoard }: FileCheck): Issue[] {
-  const committed = runner.run(["git", "show", `HEAD:./${basename(filePath)}`], { cwd: dirname(filePath) });
+function movedFieldIssues(plan: SpecDoc, filePath: string, text: string, { runner, readOnlyBoard }: FileCheck): Issue[] {
+  const dir = dirname(filePath);
+  const committed = runner.run(["git", "show", `HEAD:./${basename(filePath)}`], { cwd: dir });
   if (committed.code !== 0) return [];
-  const fields = changedSpecFields(committed.stdout, text);
-  return fields.length === 0 ? [] : [error(filePath, movedFieldsProblem(location.spec.name, fields, readOnlyBoard))];
+  const fields = changedSpecFields(committed.stdout, text).filter(field =>
+    field !== "status" || !initialGuideStatus(plan, dir, text, runner));
+  return fields.length === 0 ? [] : [error(filePath, movedFieldsProblem(basename(dir), fields, readOnlyBoard))];
+}
+
+function initialGuideStatus(plan: SpecDoc, dir: string, text: string, runner: Runner): boolean {
+  if (plan.name !== basename(dir) || plan.planVersion !== 1) return false;
+  if (plan.status !== "draft" && plan.status !== "active") return false;
+  if (specFieldsFromFiles(text).status !== plan.status) return false;
+  if (!hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? "")) return false;
+  const git = gitAt(dir, runner);
+  const head = git.out(["rev-parse", "HEAD"]);
+  if (!head.ok || head.value !== plan.joinedFrom) return false;
+  const progress = git.out(["ls-tree", head.value, "--", "progress.md"]);
+  return progress.ok && !progress.value;
 }
 
 function phaseFileIssues(location: SpecFileLocation, projectDir: string, plans: PlanSource): Issue[] {

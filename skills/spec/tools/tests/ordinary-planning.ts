@@ -13,6 +13,13 @@ import { withSettings } from "./tree";
 
 const spec = "competition-directory-enrichment";
 const dir = "docs/specs/" + spec;
+const guide = (status: string) => `---
+created: 2026-12-14T09:00:00Z
+updated: 2026-12-14T10:00:00Z
+status: ${status}
+---
+# Directory
+`;
 
 async function checkUnknownOwner(repo: TestRepo, draft: string, phase: string,
   apply: () => Promise<{ code: number; out: string }>) {
@@ -81,7 +88,7 @@ export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy
     expect(await prep("session", "register", "prep", spec)).toContain("registered");
     repo.write("unrelated.txt", "Keep me staged");
     repo.git("add", "unrelated.txt");
-    repo.write(dir + "/CLAUDE.md", "# Directory stub\n");
+    repo.write(dir + "/CLAUDE.md", guide("prep"));
     if (fresh) {
       const add = ["card", "add", "Directory", "--quote", quote, "--app", "codex", "--cover", spec];
       expect(await prep(...add)).toContain("c1 added");
@@ -97,7 +104,7 @@ export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy
     await send(prep);
     expect(await create()).toContain("product-brief.md");
     expect(await create("session", "register", "create", spec)).toContain("registered");
-    repo.write(dir + "/CLAUDE.md", "# Directory plan\n");
+    repo.write(dir + "/CLAUDE.md", guide("draft"));
     const phase = "phases/phase-1-data.md";
     repo.write(dir + "/" + phase, "# Collect the data\n");
     const draft = join(home, "draft.json");
@@ -134,6 +141,17 @@ exec "${git}" "$@"
       expect(await create(...apply)).toContain("already has progress.md");
       expect(await create("settings")).toContain("board record on");
     }
+    const validate = () => create("doctor", spec, "--file", "CLAUDE.md");
+    expect(await validate()).toContain("clean (1 file)");
+    if (!fresh) {
+      repo.write(dir + "/CLAUDE.md", guide("draft").replace("status:", "owner: Sam\nstatus:"));
+      const issue = await validate();
+      expect(issue).toContain("owner");
+      expect(issue).not.toContain("status");
+      repo.write(dir + "/CLAUDE.md", guide("done"));
+      expect(await validate()).toContain("status");
+      repo.write(dir + "/CLAUDE.md", guide("draft"));
+    }
     await send(create);
     reader.git("fetch", "origin", "main:refs/remotes/origin/main", RECORD_REF + ":" + RECORD_TRACKING_REF);
     const record = (file: string) => JSON.parse(reader.git("show", RECORD_TRACKING_REF + ":" + file));
@@ -144,6 +162,7 @@ exec "${git}" "$@"
     const commits = reader.git("log", "--format=%s", RECORD_TRACKING_REF).split("\n");
     expect(commits.filter(x => x === "record: plan " + spec)).toHaveLength(1);
     expect(reader.git("show", "origin/main:" + dir + "/product-brief.md")).toBe(quote);
+    expect(reader.git("show", "origin/main:" + dir + "/CLAUDE.md")).toContain("status: draft");
     expect(reader.git("show", "origin/main:" + dir + "/progress.md")).toContain("On the board");
     expect(record("specs/" + spec + "/phases/1.json")).toMatchObject({ tasks: [{ text: quote }] });
     expect(reader.git("ls-tree", "origin/main", "unrelated.txt")).toBe("");
