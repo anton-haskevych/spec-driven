@@ -31,7 +31,7 @@
     },
     {
       "id": "2.5",
-      "text": "Apply checked changes together through the existing writers. Detect concurrent edits and recover an uncertain save without duplication. Keep the board and affected guidance consistent.",
+      "text": "Bind apply to the exact tasks, sources and document versions in the preview. Save the checked batch through the existing writers. Recover an uncertain save or interrupted guidance publication from a fresh session without repeating confirmed edits.",
       "done": false
     },
     {
