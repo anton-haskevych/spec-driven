@@ -1,20 +1,34 @@
 ---
 created: 2026-12-16T19:25:21-08:00
-updated: 2026-12-16T21:15:15-08:00
-status: prep
+updated: 2026-12-16T21:39:34-08:00
+status: draft
 area: [tools, sub-commands]
 domain: [spec-workflow]
-scope: [improvement, feature]
+scope: [bugfix, improvement]
+related:
+  - codex-runtime-support: Retain the shared worker limit, protected assignments and both ordinary host paths.
+  - oversee-one-spec: Reuse the named run, work selection and shipping rules.
+  - live-board: Keep the current board authoritative for joined plans.
+  - overseers-never-stall: Worker fairness and wakeups remain separate.
 ---
 
 # Overseer startup, replanning and execution readiness
 
-Start with [the brief](product-brief.md). Phase 1 unblocks the existing competition directory plan on a machine shared with Claude Code. It can ship independently of replanning and readiness.
+**Ship [Phase 1](phases/phase-1-start-the-overseer.md) first.** From CRM main, the existing competition directory request should get an eligible worker to its first claim while unrelated Claude Code work continues. No cleanup, migration command or change to the directory plan.
 
-## Phase 1 · Start the competition directory overseer
+Then [revise a plan](phases/phase-2-revise-the-plan.md) and [check it against the overseer](phases/phase-3-check-readiness.md). People describe priorities in their own words. Agents handle the mechanics.
 
-One ordinary request from CRM main should reach a worker that receives the first eligible assignment once and takes its claim. Existing Claude Code work must stay intact. A successful controller lookup or a run file alone leaves this phase open.
+## Files
 
-1. [Reproduce the startup failure](research/2026-12-16-wave-1-crew-startup.md)
-2. [Separate task ownership from worker capacity](research/2026-12-16-wave-2-ownership-and-slots.md)
-3. [Review the proposed removals, unresolved legacy evidence and acceptance cases](research/2026-12-16-wave-3-compatibility.md)
+| Read | For |
+|---|---|
+| [Brief](product-brief.md) and [design](design.md) | Intended experience, scope and decisions |
+| [Technical plan](technical.md) | What counts as live work, how edits land and how to predict launch |
+| [Progress](progress.md) and [phases](phases/) | Current board pointer and work instructions |
+| [PR opening](pr-opening.md) | Release order and checks |
+| [Code map](code-map.md) and [ledger](ledger/INDEX.md) | Implementation landmarks and lessons |
+| [Startup](research/2026-12-16-wave-1-crew-startup.md), [ownership](research/2026-12-16-wave-2-ownership-and-slots.md), [compatibility](research/2026-12-16-wave-3-compatibility.md) | Earlier evidence. The design below resolves the open legacy question in those snapshots. |
+
+## Relationship to code
+
+This is a proposal. Check the [ordinary entry](../../../skills/spec/native-entry.md), [overseer procedure](../../../skills/spec/oversee-crew.md), [repository checks](../_playbook/gates.md) and actual installed packages when executing. The board owns current tasks and status. Keep the brief and research as historical records.
