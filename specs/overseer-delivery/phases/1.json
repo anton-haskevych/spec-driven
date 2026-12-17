@@ -10,7 +10,21 @@
     {
       "id": "1.1",
       "text": "Read validated Codex reservations for discovery and recognize only operational records when reading crew history. Reproduce startup with unrelated folders and a boot note in the ordinary entry fixture.",
-      "done": false
+      "done": true,
+      "evidence": "ac6ac47991a04682ef24e18148180c438bb5387a on origin/feat/overseer-delivery-pr-a",
+      "doneAt": "2026-12-17T23:12:17.994Z",
+      "doneBy": "01a2862e-3491-78a2-bf92-8ff9924b43ea",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2862e-3491-78a2-bf92-8ff9924b43ea"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-a"
     },
     {
       "id": "1.2",
