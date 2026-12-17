@@ -86,7 +86,21 @@
     {
       "id": "1.5",
       "text": "Exercise the original named request through first assignment and worker claim with mixed history. Explain specific remaining holds, preserve existing Claude launch and close-out, and document the installed acceptance check.",
-      "done": false
+      "done": true,
+      "evidence": "ac6ac47991a04682ef24e18148180c438bb5387a on origin/feat/overseer-delivery-pr-a",
+      "doneAt": "2026-12-17T23:13:10.191Z",
+      "doneBy": "01a2862e-3491-78a2-bf92-8ff9924b43ea",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2862e-3491-78a2-bf92-8ff9924b43ea"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-a"
     }
   ]
 }
