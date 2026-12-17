@@ -1,5 +1,8 @@
 {
   "group": "A",
   "branch": "feat/overseer-delivery-pr-a",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 91,
+  "headRefOid": "117583f5bb4966bce8ee9842c857b8cfaa7bfdbb",
+  "mergedSha": "49438a99d689e63a37ddc16014ef229cd8f79414"
 }
