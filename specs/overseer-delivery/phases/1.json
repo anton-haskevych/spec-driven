@@ -29,7 +29,21 @@
     {
       "id": "1.2",
       "text": "Keep claim and controller protection on the affected work. Preserve an unseen or changing owner across selection, placement, relaunch, take and cleanup while unrelated valid claims allow either host to proceed.",
-      "done": false
+      "done": true,
+      "evidence": "ac6ac47991a04682ef24e18148180c438bb5387a on origin/feat/overseer-delivery-pr-a",
+      "doneAt": "2026-12-17T23:12:25.925Z",
+      "doneBy": "01a2862e-3491-78a2-bf92-8ff9924b43ea",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2862e-3491-78a2-bf92-8ff9924b43ea"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-a"
     },
     {
       "id": "1.3",
