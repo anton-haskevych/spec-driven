@@ -1,13 +1,15 @@
+import { jobInventory } from "../claude/job-inventory";
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { SessionRef } from "../sessions";
 import { normalizePhaseHint } from "../../context/request";
 import { samePhase } from "../../core/phase-title";
 import { gitAt, gitCommonDir, stateDirIn } from "../../core/git";
-import { readIfPresent } from "../../claims/atomic-file";
+import { independent } from "../../crew/independent";
+import { readReservations } from "../../crew/machine-participants";
 import { readClaimDocuments } from "../../claims/read-documents";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
-import { reservationDocument, reservationOf } from "../../crew/reservations-document";
+import { reservationOf } from "../../crew/reservations-document";
 import { run } from "../../dispatch";
 import { SPEC_NAME } from "../../launch/title";
 import { ghClient } from "../../pr/gh";
@@ -26,12 +28,15 @@ import { verifyCodexSession } from "./verify-session";
 const invalid = "Command outside the requested spec and operation";
 
 function assigned(common: string, cwd: string, own: SessionRef) {
-  const text = readIfPresent(stateDirIn(common, "crew", "reservations.json"));
-  if (text === undefined) return false;
-  const workers = reservationDocument(text, common);
+  const workers = readReservations(common);
   if (!workers) throw Error("Cannot verify existing work. Preserve assignments.");
   return workers.some(row => {
     const session = "handle" in row ? row.handle.session : row.session;
+    if (independent(row)) {
+      if (session && sameSession(session, own) && row.reservation.cwd === cwd) return false;
+      if (row.reservation.cwd === cwd || (session && sameSession(session, own))) throw Error(invalid);
+      return false;
+    }
     return (session && sameSession(session, own)) || reservationOf(row).cwd === cwd;
   });
 }
@@ -107,7 +112,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const actor = sessions.find(s => sameSession(s.ref, own));
   if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
   const checkPhase = phaseGuard(repository, cwd, own, spec, words.slice(1));
-  const host = { own, revision: input.revision, sessions: sessions.map(liveSession), checkPhase,
+  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision: input.revision, sessions: sessions.map(liveSession), checkPhase,
     ...(mode === "review" && { reviewSpec: spec }) };
   if (mode === "review" && args[0] === "context" && args[1] === "review")
     return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));

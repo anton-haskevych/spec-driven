@@ -20,6 +20,18 @@ describe("crew overseer / crew start", () => {
   const crewDeps = (overrides: Parameters<typeof fastCrewDeps>[1] = {}) =>
     fastCrewDeps(realpathSync(tree.root), { env, ...overrides });
 
+  test("a concurrent start during branch preparation retains the other controller", async () => {
+    const path = join(dirname(runPath()), "run-alpha.md");
+    const other = "overseer: peer";
+    const output = await crewStart(tree.root, ["--spec", "alpha"], crewDeps(), async () => {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, other);
+      return { ok: true, lines: [] };
+    });
+    expect(output).toContain("changed");
+    expect(readFileSync(path, "utf8")).toBe(other);
+  });
+
   test("with no run yet it is this session's; start writes the run with this id and the caps", async () => {
     expect(crewOverseer(tree.root, [], crewDeps())).toBe("Overseer: this session");
     expect(await crewStart(tree.root, ["--workers", "2", "--babysitters", "1"], crewDeps())).toBe("Crew: started for spec-tests · overseer " + OWN + " · 2 workers, 1 babysitters");

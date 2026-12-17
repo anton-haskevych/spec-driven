@@ -69,7 +69,7 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const head = host && gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]);
   if (head && !head.ok) return cancel("crew launch: missing worker commit");
   const checkout = head && { head: head.value, branch: placed.value.branch, hold: request.hold };
-  if (!await attempt.bind(tree, checkout)) return uncertain;
+  if (!await attempt.bind(tree, checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");
 
   const target = request.subCommand === "babysit" ? { group: request.target } : { phase: normalizePhaseHint(request.target) };
   const ship: BriefRequest["ship"] = request.hold ? { mode: "hold-for-review", from: "spec" } : shipOf(tree, request.spec, deps);
@@ -80,6 +80,7 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   writeFileSync(brief, message);
 
   if (store.read() !== runText) return uncertain;
+  if (!attempt.current()) return cancel("crew launch: claim changed before dispatch");
   const { title, start } = inTree.value;
   const session = await start(brief, message);
   const text = [placement, launchedLine(session, title)].join("\n");

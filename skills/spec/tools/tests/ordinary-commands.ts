@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { WorkingCopy } from "./git-repo";
 import type { packagedFixture } from "./packaged-entry-fixture";
@@ -72,6 +72,13 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   cwd = worker;
   actor = writer.env;
   expect(await execute("claim", "take", "checkout", "2")).toContain("claim: took");
+  const file = join(repo.dir, ".git/spec-board/crew/reservations.json");
+  const held = readFileSync(file, "utf8");
+  expect(JSON.parse(held).workers).toMatchObject([{ session: { id: writer.env.CODEX_THREAD_ID }, reservation: {
+    target: { spec: "checkout", id: "2" }, cwd: worker,
+  } }]);
+  expect(await execute("claim", "take", "checkout", "2")).toContain("already yours");
+  expect(readFileSync(file, "utf8")).toBe(held);
   expect(await call("spec-execute", "2")).toContain("Picked: Phase 2");
   expect(await call("spec-update", "checkout")).toContain("Next chunk: Phase 2");
   expect((await invoke("spec-execute", "checkout 2", "question", "ask", "checkout", "3", "Ship?")).code).toBe(1);
@@ -94,6 +101,7 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   repo.git("-C", worker, "commit", "-m", "Handoff");
   expect(await call("spec-handoff", "checkout", "publish-docs", "checkout")).toContain("published");
   expect(await call("spec-handoff", "checkout 2", "claim", "release", "checkout")).toContain("claim: released");
+  expect(existsSync(file)).toBeFalse();
   cwd = reader.dir;
   actor = env;
   reader.git("pull", "--ff-only", "origin", "main");

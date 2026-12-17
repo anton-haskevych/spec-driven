@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { acquireClaimLock } from "../claims/atomic-file";
 import type { Result } from "../core/result";
+import { prClaimId } from "../claims/pr-claim";
 import { sameSource } from "../runtime/identity";
 import { machineIndex, unavailable } from "./machine-index";
 import { participants } from "./machine-participants";
@@ -24,16 +25,22 @@ export async function reserveOnMachine(
       if (!index || index.machine !== request.machine || !index.repositories.includes(ctx.repository)
         || !index.configured.some(s => sameSource(s, request.source))) return unavailable;
       const current = () => lock.current() && machineIndex(directory)?.revision === index.revision;
-      let membership: ReturnType<typeof participants>;
+      const snapshot = () => {
+        const records = participants(index, ctx.ordinary ? "ordinary" : false);
+        if (!ctx.ordinary || !records) return records;
+        const { spec, kind, id } = request.target;
+        const phase = kind === "execute" ? id : prClaimId(id);
+        return { ...records, claims: records.claims.filter(({ claim, repository }) => repository === ctx.repository && claim.spec === spec && claim.phase === phase) };
+      };
+      const membership = snapshot();
+      if (!membership) return unavailable;
       const saved = await reserveWorker({
         ...ctx,
         machineCurrent: () => (!ctx.machineCurrent || ctx.machineCurrent()) && current()
-          && !!membership && isDeepStrictEqual(membership, participants(index, false)),
+          && isDeepStrictEqual(membership, snapshot()),
         async refresh(verify, candidate) {
           const refreshed = await ctx.refresh(() => current() ? verify() : BUSY, candidate);
           if (!refreshed.ok) return refreshed;
-          membership = participants(index, false);
-          if (!membership) return unavailable;
           const seen = refreshed.value.otherRepositoryReservations ?? [];
           const foreign = [...membership.workers].flatMap(([repository, workers]) =>
             repository === ctx.repository ? [] : workers.map(reservationOf));

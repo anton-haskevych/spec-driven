@@ -40,6 +40,12 @@ test("ps failure, inconsistent exit status, truncated rows, duplicates and unexp
     { stdout: row + "??" }, { stdout: row + row }, { stdout: row + `1002 ${procStart}\n` },
   ];
   for (const ps of bad) expect(check(ps)([parked]).ok).toBeFalse();
+  const home = createTree();
+  try {
+    home.write("sessions/1001.json", JSON.stringify(parked));
+    const broken = stubRunner([[["ps"], { code: 127 }]]);
+    expect(loadLiveSessions(home.root, psProcStarts(broken, null)).ok).toBeFalse();
+  } finally { home.cleanup(); }
 });
 
 test("only ESRCH establishes absence for a missing PID, alone or in a successful batch", () => {

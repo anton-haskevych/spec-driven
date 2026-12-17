@@ -101,6 +101,10 @@ bun <root>/skills/spec/tools/codex.ts --revision <revision> --skill <loaded-SKIL
 
 3. Use the same invocation followed by `--` and the command arguments wherever the shared procedure calls `spec.ts`. Keep the original request throughout the run. Never call the Claude dispatcher or invoke Claude for discovery, launch, cleanup or review.
 
+**Capacity and pickup.** Both hosts share six execution slots. A targeted launch reserves before placement. Independent execution reserves on the resolved phase claim and releases through ordinary handoff. Use the same checkout and session for release. An idle process or a missing directory cannot release a reservation.
+
+Codex checks the participating Claude home through read-only job metadata and verified session processes. Keep both hosts on compatible releases and finish older work before the first mixed start. If the recorded home changes, evidence is incomplete or the initial inventory cannot be tied to earlier launches, preserve the hold. Never use a second home, erase run history or invoke Claude to bypass it.
+
 **Controller.** Follow [the one-spec procedure](oversee-crew.md#7-one-spec) for a named spec and the board procedure otherwise. The initial status replaces the first overseer lookup. Continue through order, lane assignment, start and repeated ticks. Append `--spec <spec>` to the named start and tick commands. Read each tick's results, including questions and the final PR moment. Use `crew launch babysit <spec> default hold` for a final review hold. Omit `hold` only when the shared shipping policy calls for it. Scheduling never grants release approval.
 
 Use `crew roster` for native jobs. The adapter supplies the roster and performs the launch and verified archive on tick. Use `crew wait <id…>` with a yielded shell command. Resume that same command until it returns, then tick again. Keep waiting while assigned workers are running. On a pause or uncertain launch preserve the run, report the affected worker and avoid a second send. Track a blocked native thread by its returned ID and report any genuine user decision. Neither a blocked job nor an empty roster establishes completion.

@@ -1,10 +1,11 @@
+import { jobInventory } from "../claude/job-inventory";
 import { existsSync, realpathSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import type { OrdinaryRequest } from "./invocation";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { systemAsyncRunner } from "../../core/run";
-import { participant } from "../../crew/machine-participants";
+import { readReservations } from "../../crew/machine-participants";
 import { machineDirectory, machineIndex } from "../../crew/machine-index";
 import { runFileStore } from "../../crew/deps";
 import { parseRunFile } from "../../crew/run-state";
@@ -81,9 +82,9 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
 }
 
 function owned(common: string): WorkerHandle[] {
-  const record = participant(common, false);
+  const record = readReservations(common);
   if (!record) throw Error("Crew state unreadable. Preserve assignments.");
-  return record.workers.flatMap(row => row.state === "owned" && row.handle.reservation.checkout !== undefined ? [row.handle] : []);
+  return record.flatMap(row => row.state === "owned" && row.handle.reservation.checkout !== undefined ? [row.handle] : []);
 }
 
 export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: CodexEntryDeps) {
@@ -112,6 +113,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       return [...repos].flatMap(owned);
     };
     const host = nativeCrew({ own, cwd, root, rpc, workers, revision: request.revision, controller: request.controller });
+    host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
     const { args, spec, target, mode } = request;
     let worker: WorkerHandle | undefined;
     if (!request.controller) {

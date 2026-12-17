@@ -15,7 +15,8 @@ import { closeOutLaunched, finalDelivery } from "./tick-close";
 import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
 import { overseerLine, whoseRun } from "../../crew/overseer";
-import { pickRows, workKey, type Pick } from "../../crew/pick";
+import type { Pick } from "../../crew/pick";
+import { ordinaryPicks, pendingLaunches } from "../../crew/ordinary-picks";
 import { parseRunFile, withLaunched, withLog, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
 import { boardScope, boardSpecOffered, inScope, isRunOpen, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
 import { staleToolsLine } from "../../crew/stale-tools";
@@ -92,9 +93,16 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const stale = (ports.staleTools ?? (() => staleToolsLine(import.meta.dir)))();
   const report: Report = { done: [...(stale ? [stale] : []), ...(verdict.kind === "take-over" ? [overseerLine(verdict)] : []), ...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
   if (own && run.overseer !== own) text = withOverseer(text, own);
-  const passed = closeOutLaunched(run.launched, agents.value, world, ports, isoTimestamp(deps.now()), report);
+  const at = isoTimestamp(deps.now());
+  const pending = pendingLaunches(store.value, original, deps, run, agents.value, at);
+  if (!pending) return "crew tick: cannot verify outstanding assignments";
+  report.forYou.push(...pending.warnings);
+  run.launched.push(...pending.recovered);
+  const blocked = pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
+  const passed = closeOutLaunched(run.launched.filter(e => !pending.unsafe.has(e.id) && !pending.recovered.includes(e)),
+    agents.value, world, ports, at, report, blocked);
   const remaining = run.launched.filter((entry) => !passed.removed.has(entry.id));
-  const delivery = finalDelivery({ text, run, passed, report }, world);
+  const delivery = blocked ? { text, pending: true } : finalDelivery({ text, run, passed, report }, world);
   text = delivery.text;
   const finished = spec !== undefined && !delivery.pending && run.launched.length === 0 && hasNoOpenPhase(world.states.get(spec));
   if (finished) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
@@ -103,7 +111,12 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
     if (!passed.removed.has(entry.id)) continue;
     if (!await releaseBackground(store.value, deps, original, { entry, agents: agents.value }))
       return "crew tick: close-out changed. Preserve the reservation and reconcile.";
-    ports.stop(entry.id);
+    if (deps.machine?.automatic) {
+      const fresh = ports.agents();
+      const previous = agents.value.find(a => a.id === entry.id);
+      if (fresh.ok && previous && fresh.value.some(a => a.id === entry.id && a.name === entry.title && a.cwd === previous.cwd
+        && a.sessionId === previous.sessionId && (a.state === "done" || a.state === "stopped"))) ports.stop(entry.id);
+    } else ports.stop(entry.id);
     released.add(entry.id);
     // If the next archive fails, never ask for this worker's receipt twice.
     if (released.size < passed.removed.size) {
@@ -125,7 +138,7 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const held = flags.noLaunch || finished || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") report.forYou.push(NO_RUNNER);
   if (held) report.forYou.push(...relaunches.map((relaunch) => `Relaunch held (${held}): ${relaunch.spec} ${relaunch.phase}`));
-  const launched = held || runner === undefined ? 0 : await fillSlots({ remaining, agents: agents.value, machineBusy: machineWorkers(agents.value), relaunches, world: eligible, run: { ...run, runner }, ports, report });
+  const launched = held || runner === undefined ? 0 : await fillSlots({ pending, remaining, agents: agents.value, machineBusy: machineWorkers(agents.value), relaunches, world: eligible, run: { ...run, runner }, ports, report });
   const { questions } = eligible;
   // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
   const asked = questions.map((row) => row.kind === "gate"
@@ -182,6 +195,7 @@ function hasNoOpenPhase(state: SpecState | undefined): boolean {
 }
 
 interface FillContext {
+  pending: NonNullable<ReturnType<typeof pendingLaunches>>;
   remaining: readonly LaunchedEntry[];
   agents: readonly Agent[];
   // Execute workers on the whole machine, any repo: new picks stop at MACHINE_WORKERS, relaunches don't.
@@ -193,16 +207,15 @@ interface FillContext {
   report: Report;
 }
 
-async function fillSlots({ remaining, agents, machineBusy, relaunches, world, run, ports, report }: FillContext): Promise<number> {
+async function fillSlots({ pending, remaining, agents, machineBusy, relaunches: retries, world, run, ports, report }: FillContext): Promise<number> {
   const workers = remaining.flatMap((entry) => {
     const title = parseLaunchTitle(entry.title);
     return title?.sub === "execute" ? [{ entry, work: { spec: title.spec, phase: title.phase ?? "" } }] : [];
   });
   const occupied = workers.filter(({ entry }) => agents.some((agent) => agent.id === entry.id && agent.state !== "stopped")).length;
-  let slots = run.caps.workers - occupied;
-  const out: Pick[] = workers.map(({ work }) => work);
-  const busy = new Set([...out, ...relaunches].map((work) => workKey(work, world.states, world.layouts)));
-  const wanted = pickRows({ ready: world.ready, states: world.states, layouts: world.layouts, busy, launched: out, unanswered: run.unanswered, slots: Math.max(0, slots - relaunches.length), me: run.runner });
+  let slots = run.caps.workers - occupied - pending.occupied;
+  const out = [...pending.extra, ...workers.map(({ work }) => work)];
+  const { relaunches, fresh: wanted } = ordinaryPicks(world, run, out, retries, slots);
   const fresh = wanted.slice(0, machineFree(machineBusy + relaunches.length));
   if (fresh.length < wanted.length) report.done.push(`Machine full: ${machineBusy} of ${MACHINE_WORKERS}`);
   const picks = [...relaunches.map((relaunch) => ({ ...relaunch, relaunch: true as const })), ...fresh];
@@ -221,7 +234,7 @@ async function fillSlots({ remaining, agents, machineBusy, relaunches, world, ru
       slots -= 1;
       machine += 1;
       report.done.push(last);
-    } else report.forYou.push(`${pick.spec} ${pick.phase} not launched: ${last}`);
+    } else report.forYou.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
   }
   return launched;
 }

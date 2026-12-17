@@ -1,3 +1,4 @@
+import { canDispatch, ordinaryCapacity, workerTitle } from "./ordinary-capacity";
 import { localEnrollment } from "./background-enrollment";
 import { crewHost, crewId } from "../runtime/crew-host";
 import { lstatSync, realpathSync } from "node:fs";
@@ -5,6 +6,7 @@ import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { parseFrontmatter, stringField } from "../core/frontmatter";
+import { isoTimestamp } from "../core/schedule";
 import { launchTitle } from "../launch/title";
 import type { Agent } from "../sessions/agents";
 import { legacyClaudeRef, ownSessionId } from "../sessions/own";
@@ -20,7 +22,7 @@ import type { StartingWorker } from "./worker-ownership";
 
 const hash = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
 
-function runIdentity(store: RunFileStore, text: string, machine: string): WorkerRun | undefined {
+export function runIdentity(store: RunFileStore, text: string, machine: string): WorkerRun | undefined {
   const { runner, spec, overseer } = parseRunFile(text);
   const parsed = parseFrontmatter(text);
   const started = parsed.kind === "ok" && stringField(parsed.data, "started");
@@ -28,7 +30,7 @@ function runIdentity(store: RunFileStore, text: string, machine: string): Worker
   const repository = realpathSync.native(dirname(dirname(dirname(store.path))));
   return { repository, run: basename(store.path), runner, spec: spec ?? null,
     // A verified takeover changes the controller, not the run's outstanding jobs.
-    generation: hash([started, runner, spec, crewHost()?.own.source ?? overseer, machine]),
+    generation: hash([started, runner, spec, crewHost()?.own.source ?? (parsed.kind === "ok" && stringField(parsed.data, "generation-owner") || overseer), machine]),
     owner: { machine, user: runner, session: crewHost()?.own ?? legacyClaudeRef(overseer) } };
 }
 
@@ -48,15 +50,15 @@ function reservationContext(store: RunFileStore, deps: CrewDeps, current: Worker
 export async function admitBackground(store: RunFileStore, deps: CrewDeps, text: string, target: ReservationRequest["target"]) {
   const current = runIdentity(store, text, deps.machine?.host ?? hostname());
   const own = ownSessionId(deps.env);
-  if (!current || (crewHost() && parseRunFile(text).overseer !== own) || (own && own !== crewId(current.owner.session)) || parseRunFile(text).state !== "running") return unavailable;
+  if (!current || (deps.machine?.automatic && !own) || (crewHost() && parseRunFile(text).overseer !== own) || (own && own !== crewId(current.owner.session)) || parseRunFile(text).state !== "running") return unavailable;
   const { repository, owner } = current;
   const directory = deps.machine?.directory(repository) ?? machineDirectory();
   const enrollment = deps.machine?.automatic ? localEnrollment(directory, current, deps) : deps.machine?.enrollment;
   const index = prepareMachine(directory, repository, deps.runner, enrollment);
-  if (!index || !index.repositories.includes(repository)) return unavailable;
+  if (!index || !index.repositories.includes(repository)) return { ok: false, reason: enrollment?.problem ?? unavailable.reason } as const;
   const ctx = reservationContext(store, deps, current, text);
   const request: ReservationRequest = {
-    target, machine: owner.machine, user: owner.user, source: owner.session.source, cwd: repository,
+    target, ...(deps.machine?.automatic && { dispatchedAt: isoTimestamp(deps.now()) }), machine: owner.machine, user: owner.user, source: owner.session.source, cwd: repository,
     revision: crewHost()?.revision ?? "sha256:" + hash([current.generation, target, text]),
   };
   const refresh = workerAuthority(current, async (sample, verify) => {
@@ -72,12 +74,18 @@ export async function admitBackground(store: RunFileStore, deps: CrewDeps, text:
     return { ok: true, value: { sample, current, caller: owner, state: "running", caps: parseRunFile(text).caps,
       coverage: "complete", selection: { request, specOwner: null }, ...capacity.value } };
   });
-  const saved = await reserveOnMachine(directory, { ...ctx, refresh }, request);
+  const capacity: ReservationContext["refresh"] = verify => {
+    const live = machineIndex(directory);
+    if (!live || live.epoch !== index.epoch || !verify().ok || store.read() !== text) return Promise.resolve(unavailable);
+    return Promise.resolve(ordinaryCapacity(live, current, deps, parseRunFile(text).caps, target));
+  };
+  const automatic = deps.machine?.automatic && !deps.machine.observe;
+  const saved = await reserveOnMachine(directory, { ...ctx, ordinary: automatic, refresh: automatic ? capacity : refresh }, request);
   if (!saved.ok) return saved;
-  return { ok: true, value: backgroundAttempt(ctx, saved.value) } as const;
+  return { ok: true, value: backgroundAttempt(ctx, saved.value, deps) } as const;
 }
 
-function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker) {
+function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, deps: CrewDeps) {
   let saved = starting;
   async function replace(next: StartingWorker | undefined) {
     const result = await updateBackground(ctx, saved, next);
@@ -86,10 +94,18 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker) {
   }
   return {
     cancel: () => replace(undefined),
-    bind: (cwd: string, checkout?: ReservationRequest["checkout"]) =>
-      replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } }),
+    bind: (cwd: string, checkout?: ReservationRequest["checkout"]) => {
+      if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return Promise.resolve(false);
+      return replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } });
+    },
+    current: () => canDispatch(ctx.repository, saved.reservation.target, saved.reservation.cwd),
     async receipt(backgroundId: string, native?: { thread: string; turn: string }) {
-      if (!native) return replace({ ...saved, backgroundId });
+      if (!native) {
+        const roster = deps.machine?.automatic && deps.agents();
+        const job = roster && roster.ok && roster.value.find(a => a.id === backgroundId && a.sessionId.startsWith(backgroundId)
+          && a.cwd === saved.reservation.cwd && a.name === workerTitle(saved.reservation.target));
+        return replace({ ...saved, backgroundId, ...(job && { session: legacyClaudeRef(job.sessionId) }) });
+      }
       const session = { id: native.thread, source: saved.reservation.source };
       if (crewId(session) !== backgroundId) return false;
       return (await recordNativeJob(ctx, saved, { state: "owned", handle: {
@@ -103,9 +119,9 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
   const { entry, agents } = receipt;
   try {
     const file = join(dirname(store.path), "reservations.json");
-    if (!lstatSync(file, { throwIfNoEntry: false })) return !crewHost() && !entry.id.startsWith("codex-");
+    if (!lstatSync(file, { throwIfNoEntry: false })) return !deps.machine?.automatic && !crewHost() && !entry.id.startsWith("codex-");
     const current = runIdentity(store, text, deps.machine?.host ?? hostname());
-    if (!current) return false;
+    if (!current || (deps.machine?.automatic && parseRunFile(text).overseer !== ownSessionId(deps.env))) return false;
     const directory = deps.machine?.directory(current.repository) ?? machineDirectory();
     const index = machineIndex(directory);
     if (!index || index.machine !== current.owner.machine || !index.repositories.includes(current.repository)) return false;
@@ -115,12 +131,12 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     const matches = rows.workers.filter(row => "handle" in row
       ? crewId(row.handle.session) === entry.id : row.backgroundId === entry.id);
     const [worker] = matches;
-    if (!worker) return !host && !entry.id.startsWith("codex-");
+    if (!worker) return !deps.machine?.automatic && !host && !entry.id.startsWith("codex-");
     if ("handle" in worker && (!host || worker.state !== "owned")) return false;
     const { reservation: r, session } = "handle" in worker ? worker.handle : worker;
     const observed = agents.filter(a => a.id === entry.id);
     const agent = observed[0];
-    if (observed.length !== 1 || !agent || agent.kind !== "background" || !agent.sessionId
+    if (observed.length !== 1 || !agent || agent.identityUnverified || agent.kind !== "background" || !agent.sessionId
       || (agent.state !== "done" && agent.state !== "stopped") || agent.name !== entry.title || agent.cwd !== r.cwd
       || (session && session.id !== agent.sessionId)) return false;
     if (matches.length !== 1 || r.run !== current.run || r.generation !== current.generation
@@ -132,6 +148,11 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     if ("handle" in worker) {
       if (!host || store.read() !== text || !await host.archive(entry.id)) return false;
       return (await recordNativeJob(ctx, worker)).ok;
+    }
+    if (deps.machine?.automatic) {
+      const latest = deps.agents();
+      if (!session || !latest.ok || !latest.value.some(a => a.id === agent.id && a.sessionId === session.id
+        && a.cwd === r.cwd && a.name === entry.title && (a.state === "done" || a.state === "stopped"))) return false;
     }
     return (await updateBackground(ctx, worker, undefined)).ok;
   } catch { return false; }

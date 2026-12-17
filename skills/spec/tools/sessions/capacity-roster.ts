@@ -9,6 +9,14 @@ const rosterHold = (reason: string) => ({
 } as const);
 
 export function capacityRoster(text: string, agents = parseAgents(text)): Result<Agent[]> {
+  return checkedRoster(text, agents, true);
+}
+
+export function ordinaryRoster(text: string): Result<Agent[]> {
+  return checkedRoster(text, parseAgents(text), false);
+}
+
+function checkedRoster(text: string, agents: Result<Agent[]>, requireWorkspace: boolean): Result<Agent[]> {
   const raw = parseJson(text);
   // The display decoder skips unreadable rows. A capacity read must account for every row.
   if (!Array.isArray(raw) || !agents.ok) return rosterHold("Claude roster is not a JSON list.");
@@ -21,13 +29,13 @@ export function capacityRoster(text: string, agents = parseAgents(text)): Result
     return rosterHold("Missing or duplicate Claude background job identities.");
   const active = background.filter(a => a.state !== "done" && a.state !== "stopped");
   const unknown = active.filter(a => !a.state || a.state === "unknown").length;
-  const missing = active.filter(a => {
+  const missing = !requireWorkspace ? 0 : active.filter(a => {
     try { return !checkoutPath(a.cwd) || !lstatSync(realpathSync.native(a.cwd)).isDirectory(); }
     catch { return true; }
   }).length;
   const malformed = agents.value.some((a, i) => a.kind === "background"
     && (!a.state || (a.state === "unknown" && raw[i].state !== "unknown")));
-  if (missing || malformed) {
+  if (missing || (requireWorkspace && malformed)) {
     const blocked = active.filter(a => a.state === "blocked").length;
     const noPid = active.filter(a => a.pid === undefined).length;
     return rosterHold("Decoded " + count + " Claude roster rows. Unresolved background jobs " + active.length

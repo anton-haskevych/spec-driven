@@ -1,3 +1,6 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { changeIfUnchanged } from "../../claims/atomic-file";
 import { crewRuntime } from "./runtime";
 import { parseArgs } from "node:util";
 import { setFrontmatterLine } from "../../core/frontmatter-patch";
@@ -30,6 +33,7 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
   const { spec } = flags;
   const store = runFileStore(projectDir, deps.runner, spec);
   if (!store.ok) return `crew start: ${store.reason}`;
+  const existing = store.value.read();
   const boardHolds = spec === undefined ? undefined : boardCrewOn(projectDir, deps, spec);
   if (boardHolds) return boardHolds;
   const verdict = runVerdict(projectDir, deps, spec);
@@ -45,13 +49,13 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
   const branch = spec === undefined ? { ok: true, lines: [] } : await startSpecBranch(projectDir, spec, shipAlone);
   if (!branch.ok) return branch.lines.join("\n");
 
-  const existing = store.value.read();
   const previous = existing === undefined ? undefined : parseRunFile(existing).runner;
   const text =
     existing === undefined
       ? newRunFile({ ...(spec ? { spec } : {}), overseer: own, runner: runner.value, started: isoTimestamp(deps.now()), caps: { ...settingsCaps(projectDir), ...caps }, ...cliVersion(deps) })
       : merged(withRunner(existing, runner.value), own, caps);
-  store.value.write(text);
+  mkdirSync(dirname(store.value.path), { recursive: true });
+  if (!changeIfUnchanged(store.value.path, existing, text)) return "crew start: run changed. Check the current controller.";
   const run = parseRunFile(text);
   const was = previous !== undefined && previous !== runner.value ? ` (was ${previous})` : "";
   return [...branch.lines, `Crew: ${startedHow(verdict.value)} for ${runner.value}${was} · overseer ${own} · ${run.caps.workers} workers, ${run.caps.babysitters} babysitters`].join("\n");

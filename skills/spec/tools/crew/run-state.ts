@@ -6,6 +6,7 @@ import { childLines, sectionLines, withSection } from "../core/markdown-sections
 // `<git-common-dir>/spec-board/crew/run.md` (or `run-<spec>.md`), written only by the overseer (crew-brief.md → Run file).
 // Writers replace one section and leave the rest byte-identical, so nothing is hand-edited twice.
 
+export const SPEC_RUN_FILE = /^run-(.+)\.md$/;
 export const LOG_LINES = 30;
 export const DEFAULT_CAPS: Caps = { workers: DEFAULT_SETTINGS.crew.workers, babysitters: DEFAULT_SETTINGS.crew.babysitters };
 
@@ -89,6 +90,11 @@ function renderRun({ spec, overseer, runner, started, caps, cli }: Omit<NewRun, 
 }
 
 export function withOverseer(text: string, overseer: string): string {
+  const prior = parseRunFile(text).overseer;
+  if (prior && prior !== overseer && !prior.startsWith("codex-") && !/^generation-owner:/m.test(text)) {
+    const pinned = setFrontmatterLine(text, "generation-owner", prior);
+    if (pinned.kind === "ok") text = pinned.text;
+  }
   const patched = setFrontmatterLine(text, "overseer", overseer);
   return patched.kind === "ok" ? patched.text : text;
 }

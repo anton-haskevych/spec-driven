@@ -9,6 +9,7 @@ import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { withCrewLease, withWorkspaceLease, type VerifyLease } from "../workspaces/coordination";
 import type { CheckHeldPr } from "./worker-reconcile";
+import { sameHost } from "../sessions/session-doc";
 import { machineFree } from "./machine";
 import { reservationDocument, reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import type { Caps } from "./run-state";
@@ -34,6 +35,7 @@ export interface ReservationContext extends Run {
   beforeRemoval?(worker: ReservedWorker): boolean;
   machineCurrent?(): boolean;
   background?: true;
+  ordinary?: boolean;
   refresh(verifyLease: VerifyLease, request?: ReservationRequest): Promise<Result<RunCapacity>>;
 }
 
@@ -126,7 +128,7 @@ function nextSlot({ run, workers }: Snapshot, request: ReservationRequest): Resu
   if (target.kind === "execute") {
     const others = run.otherMachineWorkers;
     if (!Number.isSafeInteger(others) || others < 0) return UNSAFE;
-    const local = active.filter(r => r.machine === machine && r.target.kind === "execute");
+    const local = active.filter(r => sameHost(r.machine, machine) && r.target.kind === "execute");
     if (!machineFree(others + local.length)) return { ok: false, reason: "machine capacity reached" };
   }
   const used = new Set(active.filter(r => r.run === run.run && r.target.kind === target.kind).map(r => r.slot));
@@ -234,7 +236,7 @@ export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorke
 export function updateBackground(ctx: ReservationContext, expected: StartingWorker, next: StartingWorker | undefined) {
   return transaction(ctx, ({ workers }) => {
     const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
-    if (index < 0 || expected.reservation.run !== ctx.run || (expected.reservation.source.runtime !== "claude" && (!ctx.background || expected.state !== "starting" || next?.backgroundId))) return CHANGED;
+    if (index < 0 || expected.reservation.run !== ctx.run || (expected.reservation.source.runtime !== "claude" && !ctx.run.startsWith("independent/") && (!ctx.background || expected.state !== "starting" || next?.backgroundId))) return CHANGED;
     if (next) {
       const reservation = { ...expected.reservation, cwd: next.reservation.cwd };
       if (reservation.source.runtime === "codex" && next.reservation.checkout) reservation.checkout = next.reservation.checkout;
