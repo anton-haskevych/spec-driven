@@ -67,7 +67,21 @@
     {
       "id": "1.4",
       "text": "Use the same accounting at enrollment and admission. Protect outstanding targets without matching every historical row. Race independent and crew starts for slot six. Preserve the visible hold and prevent resend after a lost reply or interrupted receipt write.",
-      "done": false
+      "done": true,
+      "evidence": "ac6ac47991a04682ef24e18148180c438bb5387a on origin/feat/overseer-delivery-pr-a",
+      "doneAt": "2026-12-17T23:12:41.931Z",
+      "doneBy": "01a2862e-3491-78a2-bf92-8ff9924b43ea",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2862e-3491-78a2-bf92-8ff9924b43ea"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-a"
     },
     {
       "id": "1.5",
