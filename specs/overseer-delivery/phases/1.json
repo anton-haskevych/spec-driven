@@ -19,7 +19,7 @@
     },
     {
       "id": "1.3",
-      "text": "Count current execution jobs across both hosts at admission, including blocked and uncertain work. Reuse Claude’s roster on Claude and validate a bounded read-only local count for Codex against paired host evidence.",
+      "text": "Separate machine occupancy from run limits and target holds. Count reserved, blocked and possible executions once when identity is proven. Reuse Claude’s roster and prove coverage for unreserved work observed from Codex, including restart and removal.",
       "done": false
     },
     {
