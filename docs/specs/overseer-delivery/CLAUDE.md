@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16T19:25:21-08:00
-updated: 2026-12-16T21:39:34-08:00
+updated: 2026-12-16T22:18:37-08:00
 status: draft
 area: [tools, sub-commands]
 domain: [spec-workflow]
@@ -27,7 +27,11 @@ Then [revise a plan](phases/phase-2-revise-the-plan.md) and [check it against th
 | [Progress](progress.md) and [phases](phases/) | Current board pointer and work instructions |
 | [PR opening](pr-opening.md) | Release order and checks |
 | [Code map](code-map.md) and [ledger](ledger/INDEX.md) | Implementation landmarks and lessons |
-| [Startup](research/2026-12-16-wave-1-crew-startup.md), [ownership](research/2026-12-16-wave-2-ownership-and-slots.md), [compatibility](research/2026-12-16-wave-3-compatibility.md) | Earlier evidence. The design below resolves the open legacy question in those snapshots. |
+| [Startup](research/2026-12-16-wave-1-crew-startup.md), [ownership](research/2026-12-16-wave-2-ownership-and-slots.md), [compatibility](research/2026-12-16-wave-3-compatibility.md) | Earlier evidence. The technical plan separates verified reservations from older work that still needs evidence. |
+
+## Review
+
+[Ordinary crew startup](reviews/2026-12-16-ordinary-crew-startup.md) explains the mixed-host risks and the evidence still needed. Use the current technical plan and board tasks for execution.
 
 ## Relationship to code
 

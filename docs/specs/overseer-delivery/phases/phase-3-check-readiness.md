@@ -22,6 +22,8 @@ Start from the calendar case. The board says inventory and hosting are ready, bu
 
 Use short, conditional instructions for decisions that need reasoning. For shared files, inspect what each edit changes. For circular waits, identify the smallest misplaced prerequisite. For a skipped task, explain who must act. Keep the first useful outcome in view. Never silently change ownership or declare a deployment complete to clear a wait.
 
+Use the observational board reader in `board/load.ts` and pass observations to the Phase 1 selection decision. Avoid the live tick loader, which can sync PRs and consume `noticePlanChange`. Preserve the next real tick’s notice. Test Codex preview with the Claude invocation trap in place.
+
 ## Deliverables
 
 The tasks are on the board: `phase tick overseer-delivery 3 <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.

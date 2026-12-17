@@ -21,9 +21,10 @@ The same request works on both hosts. Keep existing reports. Typical messages wh
 |---|---|
 | Calendar work starts | “A worker has taken the calendar inventory. Hosting can proceed alongside it.” |
 | Another agent owns the work | “The calendar inventory is already assigned. I’ll leave that worker in place.” |
-| Full machine | “Six execution workers are busy. The calendar is waiting for a slot.” |
+| Sent | “The inventory assignment was sent. I’m waiting for the worker to claim it.” |
+| Full machine | “All six slots are accounted for. One assignment is still unconfirmed.” |
 | Capacity genuinely unknown | “I can’t read the current worker list. I kept existing assignments and started no new work.” |
-| Unclear dispatch result | “The assignment may already have arrived. I’ll check that worker before sending anything else.” |
+| Unclear dispatch result | “The assignment may already have arrived. I’ll check that worker before retrying this assignment.” |
 
 Do not claim success from a run file, a predicted choice or a sent message. Actual work and permissions stay with the existing host workflow.
 

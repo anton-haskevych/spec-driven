@@ -23,10 +23,12 @@ Recreate the directory incident with synthetic fixtures. Fold seven responsibili
 
 Exercise ties, a long preferred order and the existing no-preference behavior. With one slot, the calendar prerequisite should win. With spare capacity, independent hosting remains available. Identify real conflicts without turning a ranking into a chain of mandatory waits.
 
+Include two specs with the same local task number and an open gate. Verify the destination still asks for approval. Interrupt a mixed transfer between stores and prove a fresh session can finish it without losing or duplicating work. A queued local change cannot confirm a remote save. Exercise stale inputs on retry.
+
 ## Deliverables
 
 The tasks are on the board: `phase tick overseer-delivery 2 <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
 
 ## Phase-local notes
 
-Use agent-readable names such as `fromPhase` and `toPhase`. A normal request should require no custom script or manual board repair. Do not recreate an existing plan with `plan apply`, which allocates new task identities. Test a concurrent tick between preview and save.
+Use agent-readable names such as `fromPhase` and `toPhase`. A normal request should require no custom script or manual board repair. Do not recreate an existing plan with `plan apply`, which allocates new task identities. Test a concurrent tick or move between preview and save. Interrupt after board confirmation but before publishing guidance. A fresh session should describe the saved plan and finish only the outstanding publication.

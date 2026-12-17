@@ -7,7 +7,7 @@ Three code phases in two releases. Ship A (Phase 1, `feat/overseer-delivery-pr-a
 ## Pre-PR checks
 
 - [ ] gate: pre-pr
-- [ ] For A, repeat the original named flow on a disposable installed candidate with mixed history. Verify first assignment, pickup and claim, no duplicate send and no interference with Claude. Compare passive coverage with paired native roster evidence for each supported layout.
+- [ ] For A, repeat the original named flow on a disposable installed candidate with mixed history. Verify first assignment, pickup and claim, no duplicate send and no interference with Claude. Prove coverage of independent and earlier starts. Only if passive job storage is needed, compare each supported layout and lifecycle with the owning roster, including a wrong-home control.
 - [ ] For A, exercise both host orders, a contested sixth slot, an uncertain send and a live or unreadable owner. Check the affected state stays intact on refusal.
 - [ ] For B, confirm the bulk revision, fresh pickup, preserved approvals and readiness predictions on both hosts. Compare an interrupted revision with a clean one. Confirm existing plans without preferences keep their behavior.
 - [ ] Record the exact checks run and any unresolved limitations on the relevant release.
