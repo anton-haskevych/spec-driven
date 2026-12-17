@@ -1,6 +1,6 @@
 {
   "id": "c4",
-  "title": "Let agents replan a spec and check whether the overseer can run it",
+  "title": "Start the competition directory overseer alongside Claude Code, then simplify replanning and readiness",
   "status": "open",
   "commitment": "asked",
   "tags": [],
