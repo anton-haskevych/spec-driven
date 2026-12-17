@@ -1,0 +1,11 @@
+{
+  "id": "c4",
+  "title": "Let agents revise a plan and carry it through to verified delivery",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "overseer-delivery"
+  ],
+  "createdAt": "2026-12-16T19:25:36-08:00"
+}

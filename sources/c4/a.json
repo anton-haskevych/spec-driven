@@ -1,0 +1,8 @@
+{
+  "card": "c4",
+  "role": "origin",
+  "app": "codex",
+  "occurredAt": "2026-12-16T19:25:36-08:00",
+  "quote": "Ordering and prioritization of each of the phases is a problem.\nCreating the clean dependency graph of each of the phases and analyzing them if they are ready to be launched with the overseer also is a problem.\n\nAlso the agent had to do so many manual things, clicks, schmicks, rather than just having a convenient way to interact with it. It's insane. You can see the tool usage, the invocations, the CLI things that he was trying to do just to achieve a simple base result.\n\nAgents write those specs, review those specs, explain those to humans, write based on the human feedback, and execute those specs.",
+  "ref": "session codex-01a281f8-9f1b-7352-b492-f370016fc0ed"
+}
