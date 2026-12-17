@@ -323,7 +323,9 @@ lane's work until that lane's worker closed out, and stops at the machine limit.
 
 | Line | Do |
 |---|---|
-| `Machine full: <n> of 6` | nothing; a later tick fills the slot |
+| `Machine full: <n> of 6` | Wait for an execution slot. Independent work and uncertain sends count too. |
+| `Dispatch unconfirmed` | Preserve the assignment. Follow the original receipt on the next tick. Keep unrelated lanes moving when capacity allows. |
+| `Verify job identity before close-out` | Leave the job and reservation intact. Never use a short ID alone to read a report, stop or remove a job. |
 | `PR group ready: <spec> <group> → the PR moment` | only a ship-alone group prints it: §4, with this section's ship mode |
 | `PR moment: <spec> final PR` | `crew launch babysit <spec> default` (`hold` for hold-for-review). The babysitter opens the PR from its tree on `feat/<spec>`, merges main into it from then on, and in hold-for-review writes *How to review* one section per phase. Report its final line as §4 step 6 |
 | `Finished: <spec> has no open phase and no session out; run ended` | report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done |

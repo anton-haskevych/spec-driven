@@ -15,6 +15,7 @@ export interface NativeJob {
 // A single verified command may traverse many existing command handlers. Bind
 // its native evidence to that async call only, never to process.env or disk.
 export interface SessionHost {
+  inventory?(home: string, bound?: string): Result<Agent[]>;
   own: SessionRef;
   revision: string;
   sessions: LiveSession[];

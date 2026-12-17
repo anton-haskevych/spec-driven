@@ -22,6 +22,7 @@ export interface Agent {
   // Background sessions only. `blocked` with `waitingFor` waits in its UI; without it the turn ended on text.
   state?: AgentState;
   waitingFor?: string;
+  identityUnverified?: true;
 }
 
 export function loadAgents(runner: Runner, decode: (text: string) => Result<Agent[]> = parseAgents): Result<Agent[]> {

@@ -14,7 +14,7 @@ interface ClosedOut {
   relaunches: Array<{ spec: string; phase: string }>;
 }
 
-export function closeOutLaunched(launched: readonly LaunchedEntry[], agents: readonly Agent[], world: TickWorld, ports: TickPorts, at: string, report: Report): ClosedOut {
+export function closeOutLaunched(launched: readonly LaunchedEntry[], agents: readonly Agent[], world: TickWorld, ports: TickPorts, at: string, report: Report, blocked = false): ClosedOut {
   const { claims } = world;
   const passed: ClosedOut = { removed: new Set(), logs: [], relaunches: [] };
   const moments = new Map<string, string>();
@@ -45,7 +45,7 @@ export function closeOutLaunched(launched: readonly LaunchedEntry[], agents: rea
       return title?.spec === spec && title.sub === "execute" && !passed.removed.has(entry.id)
         && world.layouts.get(spec)?.finalPr?.phases.some(p => p.id === title.phase);
     });
-    if (!outstanding) {
+    if (!blocked && !outstanding) {
       passed.final = spec;
       report.forYou.push(moment);
     }

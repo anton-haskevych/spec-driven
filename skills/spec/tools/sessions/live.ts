@@ -34,7 +34,7 @@ export function defaultClaudeHome(env: Readonly<Record<string, string | undefine
 }
 
 // Each pid's start time in every form this platform records it in.
-export type ProcStarts = (pids: readonly number[]) => ReadonlyMap<number, string | readonly string[]>;
+export type ProcStarts = ((pids: readonly number[]) => ReadonlyMap<number, string | readonly string[]>) & { verify?: ProcessCheck };
 export type StartDirs = (pids: readonly number[]) => ReadonlyMap<number, string>;
 export interface ProcessSession extends LiveSession { pid: number; procStart: string }
 export type ProcessCheck = (sessions: readonly ProcessSession[]) => Result<ProcessSession[]>;
@@ -72,6 +72,10 @@ export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, sta
   const host = sessionHost();
   if (host && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [...host.sessions] };
   const observed = loadSessionProcesses(claudeHome, (sessions) => {
+    if (procStarts.verify) {
+      const verified = procStarts.verify(sessions);
+      return verified.ok ? { ok: true, value: newestPerSession(verified.value) } : verified;
+    }
     const starts = procStarts(sessions.map((session) => session.pid));
     const live = sessions.filter((session) => sameStart(starts.get(session.pid), session.procStart));
     return { ok: true, value: newestPerSession(live) };

@@ -1,13 +1,16 @@
 import { realpathSync } from "node:fs";
 import { expect, test } from "bun:test";
-import { releaseBackground } from "../crew/background-admission";
+import { releaseBackground, admitBackground } from "../crew/background-admission";
 import { crewStart } from "../commands/crew/overseer";
 import { crewLaunch } from "../commands/crew/launch";
 import { runFileStore } from "../crew/deps";
 import { parseRunFile, withLaunched } from "../crew/run-state";
 import { participant } from "../crew/machine-participants";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
-import { withCrewHost, type CrewHost } from "../runtime/crew-host";
+import { startIndependent, releaseIndependent } from "../crew/independent";
+import { agent, env as claudeEnv, OWN } from "./crew-tick-fast";
+import { newRunFile } from "../crew/run-state";
+import { withCrewHost, withSessionHost, type CrewHost } from "../runtime/crew-host";
 import { boardWriter } from "../sessions/board-writer";
 import { ownSessionId } from "../sessions/own";
 import { fastCrewDeps } from "./crew-fake-deps";
@@ -80,5 +83,37 @@ test("the same start and launch use the bound native identity, branch starter, p
     await crewStart(repo.dir, ["--spec", "beta"], claude, async () => ({ ok: true, lines: [] }));
     expect(await crewLaunch(repo.dir, ["execute", "beta", "1"], claude, async () =>
       ({ ok: true, value: { kind: "found", branch: "feat/beta-pr-a", path: lane } }))).toContain("Launched: background a12");
+  } finally { tree.cleanup(); }
+});
+
+test.each(["codex", "claude"])("the sixth slot admits only one competing ordinary execution, %s first", async first => {
+  const tree = createTree("mixed-start-");
+  try {
+    const cwd = realpathSync(tree.root);
+    const common = join(cwd, ".git");
+    mkdirSync(common);
+    const machine = { automatic: true, host: "mac", directory: () => join(cwd, "machine") };
+    const jobs = Array.from({ length: 5 }, (_, i) => agent(String(i), "blocked", "old execute " + (i + 1)));
+    const agents = () => ({ ok: true as const, value: jobs });
+    const own = { source: LOCAL_CODEX, id: crypto.randomUUID() };
+    const native = fastCrewDeps(cwd, { env: { CODEX_THREAD_ID: own.id }, machine, agents });
+    const claude = fastCrewDeps(cwd, { env: claudeEnv, machine, agents });
+    const file = runFileStore(cwd, claude.runner);
+    if (!file.ok) throw Error(file.reason);
+    const run = newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 3, babysitters: 1 } });
+    file.value.write(run);
+    const host = { own, sessions: [], revision: "sha256:" + "c".repeat(64) };
+    const direct = () => withSessionHost(host, () => startIndependent(cwd, native, "direct", "1", true));
+    const crew = () => admitBackground(file.value, claude, run, { kind: "execute", spec: "team", id: "1" });
+    const [winner, loser] = await Promise.all(first === "codex" ? [direct(), crew()] : [crew(), direct()]);
+    if (!winner.ok) throw Error(winner.reason);
+    expect(loser.ok).toBeFalse();
+    const retry = first === "codex" ? crew : direct;
+    expect(await retry()).toMatchObject({ ok: false, reason: "machine capacity reached" });
+    if (first === "codex") {
+      expect(await withSessionHost(host, () => releaseIndependent(cwd, native, "direct", ["1"]))).toBeTrue();
+    } else expect(await winner.value?.cancel()).toBeTrue();
+    expect((await retry()).ok).toBeTrue();
+    expect(participant(common)?.workers).toHaveLength(1);
   } finally { tree.cleanup(); }
 });

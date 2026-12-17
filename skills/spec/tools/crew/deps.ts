@@ -1,7 +1,8 @@
+import { SPEC_RUN_FILE } from "./run-state";
 import { hostname } from "node:os";
 import { machineDirectory } from "./machine-index";
-import { crewHost } from "../runtime/crew-host";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { crewHost, sessionHost } from "../runtime/crew-host";
+import { existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Env } from "../core/env";
 import { readTextIfExists } from "../core/files";
@@ -10,7 +11,7 @@ import type { Result } from "../core/result";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import type { PlaceFn } from "../launch/place-for-launch";
 import { loadAgents, type Agent } from "../sessions/agents";
-import { capacityRoster } from "../sessions/capacity-roster";
+import { ordinaryRoster } from "../sessions/capacity-roster";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
 import type { BackgroundObservation } from "./background-capacity";
@@ -20,6 +21,7 @@ export interface CrewDeps {
   machine?: {
     host: string;
     automatic?: boolean;
+    inventory?(home?: string): Result<Agent[]>;
     enrollment?: Enrollment;
     directory(repository: string): string;
     observe?(index: MachineIndex, sample: string): Promise<Result<BackgroundObservation>>;
@@ -38,14 +40,19 @@ export interface CrewDeps {
 export function systemCrewDeps(): CrewDeps {
   const claudeHome = defaultClaudeHome();
   return {
-    machine: { host: hostname(), directory: machineDirectory, automatic: true },
+    machine: { host: hostname(), directory: machineDirectory, automatic: true,
+      inventory(bound) {
+        const host = sessionHost();
+        if (!host) return loadAgents(systemRunner, ordinaryRoster);
+        return host.inventory?.(claudeHome, bound) ?? { ok: false, reason: "Worker inventory unavailable." };
+      } },
     runner: systemRunner,
     asyncRunner: systemAsyncRunner,
     claudeHome,
     env: process.env,
     now: () => new Date(),
     liveSessions: () => loadLiveSessions(claudeHome, psProcStarts(systemRunner)),
-    agents: () => crewHost()?.agents() ?? loadAgents(systemRunner, capacityRoster),
+    agents: () => sessionHost() ? crewHost()?.agents() ?? { ok: true, value: [] } : loadAgents(systemRunner, ordinaryRoster),
   };
 }
 
@@ -66,8 +73,6 @@ export interface ListedRun {
   spec?: string;
   store: RunFileStore;
 }
-
-const SPEC_RUN_FILE = /^run-(.+)\.md$/;
 
 // The whole-board run first, then each spec's in name order.
 export function listRunFiles(projectDir: string, runner: Runner): Result<ListedRun[]> {
@@ -95,7 +100,12 @@ function storeAt(dir: string, name: string): RunFileStore {
   const path = join(dir, name);
   return {
     path,
-    read: () => readTextIfExists(path),
+    read: () => {
+      const folder = lstatSync(dir, { throwIfNoEntry: false });
+      const file = lstatSync(path, { throwIfNoEntry: false });
+      if ((folder && !folder.isDirectory()) || (file && !file.isFile())) throw Error("Unsafe crew run path");
+      return readTextIfExists(path);
+    },
     write: (text) => {
       mkdirSync(dir, { recursive: true });
       writeFileSync(path, text);

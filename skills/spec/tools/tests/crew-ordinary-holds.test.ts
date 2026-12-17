@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { crewStart } from "../commands/crew/overseer";
+import { crewTick } from "../commands/crew/tick";
+import { admitBackground } from "../crew/background-admission";
+import { runFileStore } from "../crew/deps";
+import { readReservations } from "../crew/machine-participants";
+import { parseRunFile } from "../crew/run-state";
+import { fastCrewDeps } from "./crew-fake-deps";
+import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
+import { lanes, unwrap } from "./crew-tick-fixture";
+
+test.each([false, true])("a missing run row holds the lane before slicing, receipt %s", async receipt => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const path = tree.run({ spec: "alpha", workers: 2 });
+    const deps = fastCrewDeps(root, { env, machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
+    writeFileSync(path, readFileSync(path, "utf8").replace("runner: anton-haskevych", "runner: spec-tests"));
+    const store = unwrap(runFileStore(root, deps.runner, "alpha"));
+    const saved = unwrap(await admitBackground(store, deps, store.read()!, { kind: "execute", spec: "alpha", id: "1a" }));
+    const cwd = join(root, "lane");
+    expect(await saved.bind(cwd)).toBeTrue();
+    const job = { ...agent("job1", "working", "alpha execute 1a"), cwd };
+    deps.agents = () => ({ ok: true, value: [job] });
+    if (receipt) expect(await saved.receipt("job1")).toBeTrue();
+    writeFileSync(path, store.read()! + "\nchanged\n");
+    const world = lanes();
+    world.ready = [world.ready[0]!, world.ready[3]!, world.ready[1]!, world.ready[2]!];
+    const { fake, calls } = tickPorts({ ...world, ready: world.ready.filter(r => r.spec === "alpha") }, [job]);
+    const tick = () => crewTick(root, ["--spec", "alpha"], deps, fake);
+    const report = await tick();
+    expect(calls.launched).toEqual(["alpha 3"]);
+    expect(parseRunFile(readFileSync(path, "utf8")).launched.map(e => e.id)).toEqual(receipt ? ["job1"] : []);
+    if (!receipt) expect(report).toContain("unconfirmed");
+    expect(readReservations(join(root, ".git"))).toHaveLength(1);
+    if (receipt) {
+      deps.env = { CLAUDE_CODE_SESSION_ID: "next" };
+      expect(await crewStart(root, ["--spec", "alpha"], deps, async () => ({ ok: true, lines: [] }))).toContain("taken over");
+      job.state = "done";
+      fake.closeOut = () => ({ kind: "ok", report: "finished" });
+      expect(await tick()).toContain("1 closed out");
+      expect(calls.stopped).toEqual(["job1"]);
+      expect(readReservations(join(root, ".git"))).toEqual([]);
+    } else {
+      for (const state of world.states.values()) for (const phase of state.phases) phase.done = true;
+      const again = await tick();
+      expect(again).not.toContain("Finished:");
+      expect(again).not.toContain("PR moment");
+      expect(readReservations(join(root, ".git"))).toHaveLength(1);
+    }
+  } finally { tree.cleanup(); }
+});
+
+test("a reused short ID cannot authorize reading or stopping a different job", async () => {
+  const tree = crewTree();
+  try {
+    const path = tree.run({ launched: [{ id: "old", title: "alpha babysit A", at: "then" }] });
+    const root = realpathSync(tree.root);
+    const deps = fastCrewDeps(root, { env, machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
+    const { fake, calls } = tickPorts({}, [agent("old", "done", "different babysit A")]);
+    fake.closeOut = () => { throw Error("read someone else's report"); };
+    const result = await crewTick(root, [], deps, fake);
+    expect(result).toContain("identity");
+    expect(calls.stopped).toEqual([]);
+    expect(readFileSync(path, "utf8")).toContain("alpha babysit A");
+  } finally { tree.cleanup(); }
+});

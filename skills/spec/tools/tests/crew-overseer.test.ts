@@ -10,6 +10,9 @@ const OWN = "48777164-0d07-4950-a27e-f5187ba29739";
 const TAB = "4efef1e3-0f75-4623-beeb-95b1e6509824";
 
 describe("whoseRun", () => {
+  test("a native controller cannot displace an unseen Claude owner", () => {
+    expect(whoseRun(TAB, [], "codex-" + OWN)).toMatchObject({ kind: "other", id: TAB });
+  });
   test("a missing Codex controller may still be active in Desktop", () => {
     expect(whoseRun("codex-" + TAB, [], "codex-" + OWN)).toEqual({ kind: "other", id: "codex-" + TAB });
   });

@@ -25,6 +25,7 @@ type LegacyWorker = Pick<WorkerReservation, "repository" | "run" | "machine">
   & Pick<LaunchedEntry, "title"> & { state: AgentState };
 
 export interface CapacityScope {
+  claudeHome?: string;
   machine: string;
   epoch?: string;
   configured: readonly SourceRef[];

@@ -1,3 +1,6 @@
+import { systemCrewDeps, type CrewDeps } from "../crew/deps";
+import { startIndependent } from "../crew/independent";
+import { legacyClaudeRef } from "../sessions/own";
 import { lstatSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -25,13 +28,14 @@ interface LaunchArgs {
 
 interface LaunchDeps {
   place: PlaceFn;
+  crew?: CrewDeps;
   env: Env;
   runner: Runner;
 }
 
 function systemLaunchDeps(projectDir: string): LaunchDeps {
   const place: PlaceFn = (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps()));
-  return { place, env: process.env, runner: systemRunner };
+  return { place, env: process.env, runner: systemRunner, crew: systemCrewDeps() };
 }
 
 export async function launchCommand(projectDir: string, args: readonly string[], deps: LaunchDeps = systemLaunchDeps(projectDir)): Promise<string> {
@@ -47,15 +51,29 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   const { subCommand, spec, target } = request.value;
   if (target === undefined) return openTerminal(inCheckout(projectDir, launch.value), env, runner);
 
+  const reserved = deps.crew && subCommand === "execute"
+    ? await startIndependent(projectDir, deps.crew, spec, target, false) : undefined;
+  if (reserved && !reserved.ok) return "launch: " + reserved.reason;
+  const slot = reserved?.value;
   const placed = await placeForLaunch({ subCommand, spec, target }, place);
-  if (!placed.ok) return `launch: ${placed.reason}`;
-  if (!checkoutPath(placed.value.path)) return "launch: invalid placed checkout path";
+  if (!placed.ok || !checkoutPath(placed.value.path)) {
+    if (slot && !await slot.cancel()) return "launch: placement failed. Verify the reservation.";
+    return "launch: " + (placed.ok ? "invalid placed checkout path" : placed.reason);
+  }
   const placement = renderPlacement(placed);
-  const inTree = inCheckout(placed.value.path, launch.value);
-  const report = brief === undefined
-    ? openTerminal(inTree, env, runner)
-    : launchedLine(launchInBackground(inTree, brief, freshTreeNotes(placement), runner), inTree.title);
-  return [placement, report].join("\n");
+  const cwd = placed.value.path;
+  const session = slot && brief === undefined ? legacyClaudeRef(crypto.randomUUID()) : undefined;
+  const command = session ? launch.value.command.replace(/^claude /, "claude --session-id " + session.id + " ") : launch.value.command;
+  const inTree = inCheckout(cwd, { ...launch.value, command });
+  if (slot && !await slot.bind(cwd, session)) {
+    await slot.cancel();
+    return "launch: checkout already reserved or changed";
+  }
+  if (brief === undefined) return [placement, openTerminal(inTree, env, runner)].join("\n");
+  const result = launchInBackground(inTree, brief, freshTreeNotes(placement), runner);
+  if (slot && (!result.ok || !await slot.bind(cwd, undefined, result.value.id)))
+    return "launch: dispatch unconfirmed. Preserve the reservation.";
+  return [placement, launchedLine(result, inTree.title)].join("\n");
 }
 
 function parseLaunchArgs(projectDir: string, args: readonly string[]): Result<LaunchArgs> {

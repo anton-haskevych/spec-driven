@@ -3,6 +3,8 @@ import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
+import { crewDepsOn } from "./crew-fake-deps";
+import { readReservations } from "../crew/machine-participants";
 import { gitAt } from "../core/git";
 import type { RunOptions } from "../core/run";
 import { NOW } from "./board-factories";
@@ -54,9 +56,19 @@ describe("claim command (real git)", () => {
     const tree = repo.addWorktree("fresh", "feat/fresh");
     tree.write("src/work.ts", "work\n");
     tree.commitAll("work");
-    expect(await claimCommand(tree.dir, ["take", "a", "1"], deps("s9"))).toBe("claim: took a phase 1");
+    const actor = deps("s9");
+    actor.crew = crewDepsOn(runner, { env: actor.env, machine: {
+      host: "laptop", automatic: true, directory: () => join(main, ".git", "machine"),
+    } });
+    const reservations = () => readReservations(join(main, ".git"));
+    expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toBe("claim: took a phase 1");
+    expect(reservations()).toMatchObject([{ session: { id: "s9" } }]);
+    expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toContain("already yours");
+    expect(await claimCommand(repo.dir, ["release", "a"], actor)).toContain("original checkout");
+    expect(reservations()).toHaveLength(1);
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD"));
-    await claimCommand(tree.dir, ["release", "a"], deps("s9"));
+    expect(await claimCommand(tree.dir, ["release", "a"], actor)).toContain("released");
+    expect(reservations()).toEqual([]);
     repo.git("worktree", "remove", "--force", tree.dir);
   });
 

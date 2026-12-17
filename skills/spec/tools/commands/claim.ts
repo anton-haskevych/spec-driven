@@ -1,12 +1,16 @@
+import { isDeepStrictEqual } from "node:util";
+import { systemCrewDeps, type CrewDeps } from "../crew/deps";
+import { releaseIndependent, startIndependent } from "../crew/independent";
+import { prClaimGroup } from "../claims/pr-claim";
 import { hostname } from "node:os";
 import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { ago } from "../board/cells";
 import { loadBoardInputs } from "../board/load";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { claimStatus, holderName, isStale, takeRefusal, type ClaimContext } from "../claims/rules";
-import { attemptClaim, claimsDir, loadClaims, pruneClaims, releaseClaims, type Claim, type TakeOutcome } from "../claims/store";
+import { attemptClaim, claimsDir, loadClaims, releaseClaims, type Claim, type TakeOutcome } from "../claims/store";
 import { claimContext } from "../claims/held";
-import { readHolder, type RemoteClaim } from "../claims/remote";
+import { readHolder, remoteClaimOf, type RemoteClaim } from "../claims/remote";
 import { remoteHolderName, type Holder } from "../claims/remote-payload";
 import { gitRemotePort, mirrorRelease, mirrorTake, sameHolder, type RemotePort } from "../claims/remote-take";
 import { gitAt, type Git } from "../core/git";
@@ -27,10 +31,11 @@ export const CLAIM_USAGE = "claim take <spec> <phase> [--take-over] | claim rele
 
 export interface ClaimDeps extends BoardDeps {
   host: string;
+  crew?: CrewDeps;
 }
 
 export function systemClaimDeps(): ClaimDeps {
-  return { ...systemBoardDeps(), host: hostname() };
+  return { ...systemBoardDeps(), host: hostname(), crew: systemCrewDeps() };
 }
 
 interface ClaimWorld {
@@ -44,23 +49,40 @@ interface ClaimWorld {
   remote?: RemotePort;
   holder: Holder;
   now: Date;
+  previous: Claim[];
+  released?: string[];
+  refused?: boolean;
 }
 
 export async function claimCommand(projectDir: string, args: readonly string[], deps: ClaimDeps = systemClaimDeps()): Promise<string> {
   const takeOver = args.includes(TAKE_OVER_FLAG);
   const [action, spec, phase, ...extra] = args.filter((arg) => arg !== TAKE_OVER_FLAG);
   const sessionId = ownSessionId(deps.env);
-  if (action === "list" && !spec) return withWorld(projectDir, deps, listClaims);
-  if (action === "take" && spec && phase && extra.length === 0) {
-    return withWorld(projectDir, deps, (world) => take(world, spec, phase, sessionId, takeOver)).then((line) => pushAfterTake(projectDir, deps.runner, line));
+  const list = action === "list" && !spec;
+  const valid = spec && !extra.length && ((action === "take" && phase) || (action === "release" && !takeOver));
+  if (!list && !valid) return `usage: ${CLAIM_USAGE}`;
+  const loaded = await loadClaimWorld(projectDir, deps);
+  if (!loaded.ok) return "claim: " + loaded.reason;
+  const world = loaded.value;
+  if (!spec) return listClaims(world);
+  const crew = sessionId && (!phase || !prClaimGroup(phase)) ? deps.crew : undefined;
+  if (action === "release") {
+    if (crew && world.previous.some(c => c.spec === spec && (!phase || phase === c.phase)
+      && c.sessionId === sessionId && c.workspace !== world.currentPath)) return "claim refused: use the original checkout";
+    const line = release(world, spec, phase, sessionId);
+    if (crew && world.released?.length && !await releaseIndependent(projectDir, crew, spec, world.released))
+      return line + "\nReservation retained. Verify the original checkout before continuing.";
+    return line;
   }
-  if (action === "release" && spec && extra.length === 0 && !takeOver) return withWorld(projectDir, deps, (world) => release(world, spec, phase, sessionId));
-  return `usage: ${CLAIM_USAGE}`;
-}
-
-async function withWorld(projectDir: string, deps: ClaimDeps, act: (world: ClaimWorld) => string): Promise<string> {
-  const world = await loadClaimWorld(projectDir, deps);
-  return world.ok ? act(world.value) : `claim: ${world.reason}`;
+  if (!phase) return CLAIM_USAGE;
+  const refusal = phaseRefusal(world, spec, phase, takeOver);
+  if (refusal) return refusal;
+  const slot = crew && await startIndependent(projectDir, crew, spec, phase, true);
+  if (slot && !slot.ok) return "claim refused: " + slot.reason;
+  const line = take(world, spec, phase, sessionId, takeOver);
+  if (slot?.value && world.refused && !await slot.value.cancel())
+    return line + "\nReservation retained. Verify the original attempt.";
+  return pushAfterTake(projectDir, deps.runner, line);
 }
 
 async function loadClaimWorld(projectDir: string, deps: ClaimDeps): Promise<Result<ClaimWorld>> {
@@ -72,12 +94,13 @@ async function loadClaimWorld(projectDir: string, deps: ClaimDeps): Promise<Resu
   const inputs = await loadBoardInputs(projectDir, { local: true }, deps);
   if (!inputs.ok) return inputs;
   const { states, nodes, workspaces, currentPath, joinedActivity } = inputs.value;
+  const previous = loadClaims(dir.value).claims;
   const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
   return {
     ok: true,
     value: {
-      dir: dir.value,
-      context: claimContext(git, sessions, states, loadClaims(dir.value).claims),
+      dir: dir.value, previous,
+      context: claimContext(git, sessions, states, previous),
       activity: phaseActivity(states, workspaces, joinedActivity),
       currentPath,
       ownStates: workspaces.find((workspace) => workspace.path === currentPath)?.states,
@@ -95,22 +118,26 @@ function remoteOf(git: Git, host: string): { remote?: RemotePort; holder: Holder
 }
 
 function take(world: ClaimWorld, spec: string, phase: string, sessionId: string | undefined, takeOver: boolean): string {
-  const refusal = phaseRefusal(world, spec, phase, takeOver);
-  if (refusal) return refusal;
-  const stale = takeOver ? () => true : (existing: Claim) => isStale(claimStatus(existing, world.context));
+  const previous = world.previous.find(c => c.spec === spec && c.phase === phase);
+  const stale = (existing: Claim) => isDeepStrictEqual(previous, existing) && claimStatus(existing, world.context) !== "unknown"
+    && (takeOver || isStale(claimStatus(existing, world.context)));
   if (!sessionId) return heldWithoutSession(world, spec, phase, stale);
-  pruneClaims(world.dir, sessionId, (existing) => (existing.spec !== spec || existing.phase !== phase) && removable(existing, world.context), world.now);
+  const prior = takeOver && world.remote?.fetch();
+  const authorized = prior && prior.ok && remoteClaimOf(prior.value, spec, phase);
   const claim = newClaim(world, spec, phase, sessionId);
   const { outcome, undo } = attemptClaim(world.dir, claim, stale);
+  world.refused = outcome.kind === "held";
   if (outcome.kind === "held") return describeTake(outcome, spec, phase, world.context);
   if (!world.remote) return withTheirBranch(describeTake(outcome, spec, phase, world.context), outcome.kind === "took-over" ? outcome.from : undefined);
   const displaced = outcome.kind === "took-over" ? outcome.from : undefined;
   const payload = { claim: displaced ? { ...claim, takenFrom: displaced.sessionId } : claim, holder: world.holder };
-  const mirrored = mirrorTake(world.remote, payload, (existing, holder) => takeOver ||
+  const mirrored = mirrorTake(world.remote, payload, (existing, holder) =>
+    (!!authorized && sameHolder(authorized.holder, holder) && isDeepStrictEqual(authorized.claim, existing)) ||
     (existing.sessionId === displaced?.sessionId && sameHolder(holder, world.holder) &&
       existing.workspace === displaced.workspace && existing.claimedAt === displaced.claimedAt));
   if (mirrored.kind === "held") {
     if (undo && !undo()) return "claim refused: local claim changed during mirroring, recheck both copies";
+    world.refused = outcome.kind !== "already-yours";
     return remoteRefusal(mirrored.by, spec, phase, world.now);
   }
   if (mirrored.kind === "offline") return `${describeTake(outcome, spec, phase, world.context)}\n${OFFLINE_TAKE}`;
@@ -188,9 +215,9 @@ function release(world: ClaimWorld, spec: string, phase: string | undefined, ses
   if (mirrored?.kind === "offline")
     return `claim refused: origin did not confirm release (${mirrored.reason}). Local claims retained. Retry release when origin responds.`;
   const local = releaseClaims(world.dir, sessionId, spec, phase).map((claim) => claim.phase);
-  pruneClaims(world.dir, sessionId, (existing) => removable(existing, world.context), world.now);
   const takenOver = takenOverLines(world, spec, phase, sessionId, mirrored?.kind === "released" ? mirrored.takenOver : []);
   const released = [...new Set([...local, ...(mirrored?.kind === "released" ? mirrored.phases : [])])].filter((id) => !takenOver.has(id));
+  world.released = released;
   const lines = [
     ...(released.length > 0 ? [`claim: released ${spec} phase ${released.join(", ")}`] : []),
     ...takenOver.values(),
@@ -215,10 +242,4 @@ function listClaims(world: ClaimWorld): string {
     ...unreadable.map((name) => `${name}  unreadable`),
   ];
   return lines.length > 0 ? lines.join("\n") : "claim: no claims";
-}
-
-// Closed claims stay: the board lists them under needs you until someone resumes or releases them.
-function removable(claim: Claim, context: ClaimContext): boolean {
-  const status = claimStatus(claim, context);
-  return status === "done" || status === "gone";
 }

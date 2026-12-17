@@ -133,7 +133,7 @@ export function nativeCrew(context: Context): CrewHost {
         catch {
           const { target, cwd } = handle.reservation;
           rows.set(id, { agent: { id, cwd, sessionId: handle.session.id, kind: "background",
-            name: launchTitle(target.spec, target.kind, target.id), state: "blocked", waitingFor: "verify worker identity and turn" } });
+            name: launchTitle(target.spec, target.kind, target.id), state: "blocked", identityUnverified: true, waitingFor: "verify worker identity and turn" } });
         }
       }
     },

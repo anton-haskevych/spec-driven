@@ -9,16 +9,18 @@ import { sameSource } from "../runtime/identity";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { sameHost } from "../sessions/session-doc";
 import { reservationDocument, reservationOf, type ReservedWorker } from "./reservations-document";
-import { parseRunFile, type LaunchedEntry } from "./run-state";
+import { SPEC_RUN_FILE, parseRunFile, type LaunchedEntry } from "./run-state";
 import type { CapacityScope } from "./worker-authority";
 
 export type RecordedLaunch = LaunchedEntry & { repository: string; run: string };
 
-function files(path: string, briefs = false) {
+function files(path: string, kind: "records" | "crew" | "recovery" = "records") {
   if (!lstatSync(path, { throwIfNoEntry: false })) return [];
   if (realpathSync.native(path) !== path || !lstatSync(path).isDirectory()) throw Error("unsafe crew directory");
   return readdirSync(path, { withFileTypes: true }).flatMap(entry => {
-    if (briefs && entry.isDirectory() && entry.name === "briefs") return [];
+    if (entry.isSymbolicLink()) throw Error("unsafe crew link");
+    if (kind === "recovery" && entry.name === "briefs" && entry.isDirectory()) return [];
+    if (kind === "crew" && entry.name !== "reservations.json" && entry.name !== "run.md" && !SPEC_RUN_FILE.test(entry.name)) return [];
     if (!entry.isFile()) throw Error("unverified crew state");
     return [entry.name];
   });
@@ -39,36 +41,52 @@ function launched(path: string, repository: string) {
   });
 }
 
+export function readReservations(common: string) {
+  if (!checkoutPath(common) || realpathSync.native(common) !== common || !lstatSync(common).isDirectory()) return;
+  for (const dir of [stateDirIn(common), stateDirIn(common, "crew")]) {
+    const folder = lstatSync(dir, { throwIfNoEntry: false });
+    if (!folder) return [];
+    if (!folder.isDirectory() || realpathSync.native(dir) !== dir) return;
+  }
+  const path = stateDirIn(common, "crew", "reservations.json");
+  const file = lstatSync(path, { throwIfNoEntry: false });
+  if (!file) return [];
+  if (file.isFile()) return reservationDocument(readFileSync(path, "utf8"), common);
+}
+
 export function participant(common: string, strict = true, claimLock?: string) {
   if (!checkoutPath(common) || realpathSync.native(common) !== common || !lstatSync(common).isDirectory()) return;
   const state = stateDirIn(common);
   const folder = lstatSync(state, { throwIfNoEntry: false });
   if (folder && !folder.isDirectory()) return;
   const dir = join(state, "crew");
-  const names = files(dir, true);
+  const names = files(dir, strict ? "recovery" : "crew");
   const runs = names.filter(n => n !== "reservations.json");
-  if (runs.some(n => !/^run(-.+)?\.md$/.test(n))
-    || (strict && ["outbox", "interactive"].some(folder => files(join(state, folder)).length))) return;
+  if (strict && runs.some(name => name !== "run.md" && !SPEC_RUN_FILE.test(name))) return;
+  if (strict && ["outbox", "interactive"].some(folder => files(join(state, folder)).length)) return;
   const claimsDir = join(state, "claims");
   const namesOnDisk = files(claimsDir).filter(name => !name.endsWith(".json.lock") || join(claimsDir, name) !== claimLock);
   const claims = readClaimDocuments(claimsDir, CLAUDE_CODE_SOURCE);
   if (!claims.ok || claims.value.length !== namesOnDisk.length) return;
   const launches = runs.flatMap(name => launched(join(dir, name), common));
-  const workers = names.includes("reservations.json")
-    ? reservationDocument(readFileSync(join(dir, "reservations.json"), "utf8"), common) : [];
+  const workers = readReservations(common);
   if (workers) return { workers, launches, claims: claims.value };
 }
 
-export function participants(scope: CapacityScope, strict = true) {
+export function participants(scope: CapacityScope, strict: boolean | "ordinary" = true) {
   const workers = new Map<string, ReservedWorker[]>();
   const launches = new Map<string, RecordedLaunch>();
   const claims = [];
   for (const repository of scope.repositories) {
-    const record = participant(repository, strict);
+    const record = participant(repository, strict === true);
     if (!record) return;
-    if (record.claims.some(({ claim }) => !scope.configured.some(s => sameSource(s, claim.ref.source)))) return;
-    claims.push(...record.claims);
+    if (strict !== "ordinary" && record.claims.some(({ claim }) => !scope.configured.some(s => sameSource(s, claim.ref.source)))) return;
+    claims.push(...record.claims.map(row => ({ ...row, repository })));
     for (const entry of record.launches) {
+      if (strict === "ordinary") {
+        launches.set(JSON.stringify([repository, entry.run, launches.size]), entry);
+        continue;
+      }
       const native = record.workers.find(row => "handle" in row && "codex-" + row.handle.session.id === entry.id);
       const source = native ? reservationOf(native).source : CLAUDE_CODE_SOURCE;
       if (launches.has(entry.id) || !scope.configured.some(s => sameSource(s, source))) return;

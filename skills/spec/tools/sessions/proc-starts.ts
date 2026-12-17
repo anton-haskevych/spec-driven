@@ -13,7 +13,7 @@ function psArgs(pids: readonly number[]): string[] {
 // Session files record procStart in UTC, while ps prints lstart in the local zone. On Linux the
 // file holds clock ticks instead, so each pid answers in both forms.
 export function psProcStarts(runner: Runner, procfs: Procfs | null = systemProcfs()): ProcStarts {
-  return (pids) => {
+  const read: ProcStarts = (pids) => {
     if (pids.length === 0) return new Map();
     const listed = parseProcStarts(runner.run(psArgs(pids), { env: { TZ: "UTC" } }).stdout);
     const starts = new Map<number, string[]>();
@@ -24,6 +24,8 @@ export function psProcStarts(runner: Runner, procfs: Procfs | null = systemProcf
     }
     return starts;
   };
+  read.verify = verifySessionProcesses(runner, procfs);
+  return read;
 }
 
 export function parseProcStarts(stdout: string): Map<number, string> {

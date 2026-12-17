@@ -43,7 +43,8 @@ function encode(scope: CapacityScope, directory: string, epoch: string) {
   const repositories = [...scope.repositories].sort();
   if (!terminalWord(machine) || !terminalWord(epoch) || !repositories.length || new Set(repositories).size !== repositories.length)
     throw Error("invalid inventory");
-  const data = { schema: 1, directory: identity(directory), machine, epoch, configured: canonical(configured), repositories };
+  const data = { schema: 1, directory: identity(directory), machine, epoch, configured: canonical(configured), repositories,
+    ...(scope.claudeHome && { claudeHome: scope.claudeHome, homeIdentity: identity(scope.claudeHome) }) };
   const revision = Bun.CryptoHasher.hash("sha256", JSON.stringify(data), "hex");
   return { text: JSON.stringify({ ...data, revision }), revision };
 }
@@ -72,7 +73,8 @@ export function machineIndex(directory: string): MachineIndex | undefined {
       || !("machine" in data) || typeof data.machine !== "string"
       || !("revision" in data) || typeof data.revision !== "string") return;
     const { epoch, machine, configured, repositories, revision } = data;
-    const result = { directory, epoch, machine, configured, repositories, revision };
+    const result = { directory, epoch, machine, configured, repositories, revision,
+      ...("claudeHome" in data && typeof data.claudeHome === "string" && { claudeHome: data.claudeHome }) };
     const head = path + ".current";
     if (!lstatSync(head).isFile() || readIfPresent(head) !== revision) return;
     if (text === encode(result, directory, epoch).text && repositories.every(repo => bound(directory, epoch, repo))) return result;
@@ -80,6 +82,7 @@ export function machineIndex(directory: string): MachineIndex | undefined {
 }
 
 export interface MachineMigration {
+  ordinary?: true;
   scope: CapacityScope;
   runner: Runner;
   // The installer verifies earlier launchers cannot bypass this boundary and reconciles outstanding work.
@@ -99,6 +102,7 @@ export function registerMachine(directory: string, migration: MachineMigration):
       const previous = readIfPresent(path);
       const index = machineIndex(directory);
       if (!index && (previous !== undefined || lstatSync(path, { throwIfNoEntry: false }))) return unavailable;
+      if (index && index.claudeHome && index.claudeHome !== scope.claudeHome) return unavailable;
       if (index && (scope.machine !== index.machine || index.repositories.some(r => !scope.repositories.includes(r))
         || index.configured.some(s => !scope.configured.some(c => sourceKey(c) === sourceKey(s))))) return unavailable;
       const epoch = index?.epoch ?? crypto.randomUUID();
@@ -111,7 +115,7 @@ export function registerMachine(directory: string, migration: MachineMigration):
         if (!dir.ok || realpathSync.native(dir.value) !== repository) return unavailable;
       }
       if (text !== previous) {
-        const records = participants(scope, false);
+        const records = participants(scope, migration.ordinary ? "ordinary" : false);
         if (!records) return unavailable;
         const proof = migration.verify(structuredClone(scope), { epoch, revision });
         if (proof === "drained" && (records.launches.size || [...records.workers.values()].some(rows => rows.length))) return unavailable;
@@ -127,12 +131,12 @@ export function registerMachine(directory: string, migration: MachineMigration):
   } catch { return unavailable; }
 }
 
-export type Enrollment = Pick<MachineMigration, "scope" | "verify">;
+export type Enrollment = Pick<MachineMigration, "scope" | "verify" | "ordinary"> & { readonly problem?: string };
 
 export function prepareMachine(directory: string, repository: string, runner: Runner, enrollment?: Enrollment) {
   const current = machineIndex(directory);
   if (current?.repositories.includes(repository) && (!enrollment
-    || (enrollment.scope.machine === current.machine
+    || (enrollment.scope.claudeHome === current.claudeHome && enrollment.scope.machine === current.machine
       && enrollment.scope.configured.every(s => current.configured.some(c => sourceKey(c) === sourceKey(s)))
       && enrollment.scope.repositories.every(r => current.repositories.includes(r))))) return current;
   if (!enrollment || !enrollment.scope.repositories.includes(repository)) return;
