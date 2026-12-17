@@ -1,0 +1,36 @@
+{
+  "id": "1",
+  "title": "Start the competition directory overseer",
+  "outcome": "Start work on the competition calendar without cleaning up old runs or interrupting Claude Code. If another worker owns the work or all slots are occupied, explain what must wait.",
+  "file": "phases/phase-1-start-the-overseer.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Read validated Codex reservations for discovery and recognize only operational records when reading crew history. Reproduce startup with unrelated folders and a boot note in the ordinary entry fixture.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Keep claim and controller protection on the affected work. Preserve an unseen or changing owner across selection, placement, relaunch, take and cleanup while unrelated valid claims allow either host to proceed.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Count current execution jobs across both hosts at admission, including blocked and uncertain work. Reuse Claude’s roster on Claude and validate a bounded read-only local count for Codex against paired host evidence.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Use the same count for first enrollment and subsequent reservations. Retain target protection from old launches without requiring every historical row to match a current job. Prove one winner for the sixth slot and no resend after a lost reply.",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Exercise the original named request through first assignment and worker claim with mixed history. Explain specific remaining holds, preserve existing Claude launch and close-out, and document the installed acceptance check.",
+      "done": false
+    }
+  ]
+}

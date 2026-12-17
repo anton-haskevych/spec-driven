@@ -1,0 +1,43 @@
+{
+  "id": "2",
+  "title": "Revise the plan in one request",
+  "outcome": "Change priorities and reorganize work in one conversation. A fresh agent sees the agreed plan and any conflicting changes are explained before saving.",
+  "file": "phases/phase-2-revise-the-plan.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Return one concise plan view from the existing readers, including incoming dependencies, approval status and current assignments. Expand task details only for affected work and report conflicting sources.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Preview a readable batch of edits using the existing planning operations. Show the combined effect without making any changes.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Retire or transfer work explicitly and preserve history. Update authorized references, keep outstanding approvals attached and exclude retired work from assignments and new reviews.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Save preferred order including ties and use it in actual worker selection. Preserve prerequisite and shared edit constraints and the current default when no order is given.",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "Apply checked changes together through the existing writers. Detect concurrent edits and recover an uncertain save without duplication. Keep the board and affected guidance consistent.",
+      "done": false
+    },
+    {
+      "id": "2.6",
+      "text": "Use the same revision flow from Claude Code and Codex. Replay a multi-phase transfer and confirm a fresh session can continue from the new plan without manual reconstruction.",
+      "done": false
+    }
+  ]
+}
