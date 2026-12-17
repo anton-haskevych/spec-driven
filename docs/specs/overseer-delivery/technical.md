@@ -37,6 +37,12 @@ This is an upper bound. With three reservations, one of them also visible in the
 3. In Phase 1 extract the ordinary selection decision around `commands/crew/tick.ts`. Combine outstanding reservations and unresolved launch rows once. Adapt the held-target and busy-lane rules in `crew/managed-tick-picks.ts` before limiting picks, including relaunch and board versus named scope. Keep merge-back dependencies and final delivery held until close-out. Recheck at locked admission.
 4. If a reply or run write is lost, retain the target, checkout and slot. Report the hold through tick even when a diagnostic spans lines. Match the original launch key, receipt and exact native turn where applicable. Recover missing run bookkeeping only with proof, then use normal close-out. Never resend on absence. Keep unrelated work eligible within the bound.
 
+### Ordinary records in release A
+
+Ordinary admission uses `crew/ordinary-capacity.ts` at enrollment and in the locked refresh. The optional Claude home and its directory identity belong to the existing machine index. A changed binding invalidates admission. The crew adapter keeps its native roster for job control. Codex obtains read-only Claude job metadata through its session binding for capacity only. The managed recovery path retains its own stricter inventory checks.
+
+An independent assignment uses the `independent/` prefix in the reservation’s run key. It creates no overseer document. The reservation carries the target, checkout and full session identity once bound. An ordinary claim release removes that session’s assignment after release succeeds. Crew assignments stay reserved through verified close-out. Recovery uses the original recorded time when a proved send lacks its launch row.
+
 ### Preserve ownership
 
 Use verified process observation from `runtime/claude/managed.ts` and the source-aware decisions in `runtime/session-presence.ts` and `claims/snapshot-status.ts`. Represent incomplete coverage explicitly, including a missing process read, parked continuation or unseen Desktop controller. Preserve unknown ownership without changing ordinary claim formats. Recheck the affected target, tree and original owner before placement, explicit take, takeover, relaunch and cleanup. Preserve a late claim. Never prune unrelated work as a side effect.
