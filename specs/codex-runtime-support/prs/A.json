@@ -1,8 +1,9 @@
 {
   "group": "A",
   "branch": "feat/codex-runtime-support-pr-a",
-  "state": "merged",
   "number": 33,
+  "state": "merged",
   "headRefOid": "da106263c57e8eac70a9e9147bec11ed6438bbe4",
-  "mergedSha": "f55dfbd611adfe9e4480c74116dec26d77917ee3"
+  "mergedSha": "f55dfbd611adfe9e4480c74116dec26d77917ee3",
+  "mergedAt": "2026-11-10"
 }
