@@ -14,10 +14,13 @@ const call = { id, cwd, version, home: "/home/.codex", observedAt: "now" };
 test("only a live Desktop command can account for its own root outside the shared daemon", () => {
   const held = (file: string) => file === path;
   expect(desktopCaller(thread, call, held)).toMatchObject({ ref: { id }, cwd, status: "busy" });
-  expect(desktopCaller(thread, call, () => false)).toBeUndefined();
+  const reviewer = { ...thread, threadSource: "agent_created_thread" };
+  expect(desktopCaller(reviewer, call, held)).toMatchObject({ ref: { id }, cwd, status: "busy" });
+  expect(desktopCaller(reviewer, call, () => false)).toBeUndefined();
   for (const change of [{ cwd: "/other" }, { id: "another" }, { sessionId: "wrong" }, { parentThreadId: "parent" },
+    { threadSource: "subagent" }, { threadSource: {} }, { attachedToThreadId: "owner" }, { ephemeral: true },
     { source: "cli" }, { forkedFromId: "other" }, { status: { type: "idle" } }, { cliVersion: "different" },
     { path: "/tmp/rollout-" + id + ".jsonl" }, { path: path.replace(id, "other") }]) {
-    expect(desktopCaller({ ...thread, ...change }, call, () => true)).toBeUndefined();
+    expect(desktopCaller({ ...reviewer, ...change }, call, () => true)).toBeUndefined();
   }
 });
