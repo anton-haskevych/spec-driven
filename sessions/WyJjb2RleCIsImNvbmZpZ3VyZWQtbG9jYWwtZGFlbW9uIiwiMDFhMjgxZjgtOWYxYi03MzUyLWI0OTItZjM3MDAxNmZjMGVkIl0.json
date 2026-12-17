@@ -9,11 +9,11 @@
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
-  "mode": "prep",
-  "lastWriteAt": "2026-12-16T21:14:10-08:00",
+  "mode": "create",
+  "lastWriteAt": "2026-12-16T21:29:07-08:00",
   "spec": "overseer-delivery",
   "branch": "main",
-  "title": "prep overseer-delivery",
+  "title": "create overseer-delivery",
   "ahead": 0,
-  "edited": 50
+  "edited": 47
 }
