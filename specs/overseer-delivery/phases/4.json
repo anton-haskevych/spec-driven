@@ -26,5 +26,20 @@
       "done": false
     }
   ],
-  "gate": "design"
+  "gate": "design",
+  "handoff": {
+    "at": "2026-12-17T16:08:33-08:00",
+    "by": "01a281f8-9f1b-7352-b492-f370016fc0ed",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-17\n**Active phase:** 4 · Parallel worker startup\n\n## Where things stand\n\n- Phase 1 shipped in spec-driven 2.93.6, PR #91, main `49438a99`. Both original overseers resumed. The issue to discuss is in [Phase 4](phases/phase-4-parallel-worker-startup.md).\n- The CRM overseer `01a28251-70ff-7da1-9056-6ba2f19f6e3c` assigned calendar inventory 1a to `01a28673-b039-7e03-83ce-ac24e5999651`. Its only turn ended before claiming or coding, with `native entry: writer protection: workspace lease held; check the pending operation`. The workspace lock cleared, but the reservation remained. No duplicate assignment was sent.\n- Hosting 8b was claimed by `01a28674-5aa6-7cf1-8fdc-a34991d1b5b8`. The plugin overseer `01a282b5-1255-76f2-8ed0-ebed0df86ba1` has Phase 2 assigned to `01a28672-7c5b-76a0-b3b3-63909be20a3e`. These were separate, active claims at handoff.\n- The 2.93.6 release passed 5,074 fast tests and type checking. A one-time comparison matched all 35 roster entries. The long suites were still running. Seven setup timeouts passed on focused rerun. No follow-up patch has been made.\n\n## Pick up from here\n\nAnton will open a fresh session to decide the approach. Review the current state of both runs first. The decision is open on Phase 4. The intended result is a published and installed fix and a single working inventory assignment in the original CRM run, without disrupting other workers. Preserve their work, claims and reservations. No approach has been selected.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "codex",
+          "key": "configured-local-daemon"
+        },
+        "id": "01a281f8-9f1b-7352-b492-f370016fc0ed"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
