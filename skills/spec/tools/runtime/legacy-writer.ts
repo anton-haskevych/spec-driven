@@ -7,7 +7,7 @@ import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { gitRoot } from "../core/spec-folders";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
-import { withLegacyLease } from "../workspaces/coordination";
+import { withLegacyLease, type LeaseOverlap } from "../workspaces/coordination";
 import { writerFloorRefusal } from "./writer-protection";
 
 const UNSAFE = "unsafe or unreadable writer state; preserve work and restart with a compatible installation";
@@ -41,15 +41,22 @@ export function legacyWriterRefusal(cwd: string, runner: Runner, protectedClaim?
   return dir.ok ? stateRefusal(dir.value, protectedClaim) : dir.reason;
 }
 
-export async function legacyEffect<T>(cwd: string, runner: Runner, action: () => Promise<T>): Promise<Result<T>> {
+interface Pickup {
+  overlap: LeaseOverlap;
+  current(dir: string): boolean;
+}
+
+export async function legacyEffect<T>(cwd: string, runner: Runner, action: () => Promise<T>, pickup?: Pickup): Promise<Result<T>> {
   const dir = stateDir(gitAt(cwd, runner));
   if (!dir.ok) return dir;
   const floor = writerFloorRefusal(dir.value);
   if (floor) return { ok: false, reason: floor };
   return withLegacyLease<T>(cwd, runner, async (leased) => {
     const reason = stateRefusal(leased);
-    return reason ? { ok: false, reason } : { ok: true, value: await action() };
-  });
+    if (reason) return { ok: false, reason };
+    if (pickup && !pickup.current(leased)) return { ok: false, reason: "assignment changed" };
+    return { ok: true, value: await action() };
+  }, pickup?.overlap);
 }
 
 function observation(args: readonly string[]): boolean {
@@ -68,9 +75,16 @@ function standalone(cwd: string, runner: Runner): boolean {
   return !dir.ok && dir.reason.includes("not a git repository");
 }
 
-export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: () => Promise<string>): Promise<string> {
-  if (observation(args) || standalone(cwd, runner)) return dispatch();
-  const result = await legacyEffect(cwd, runner, dispatch);
-  if (!result.ok) throw Error("writer protection: " + result.reason);
+export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: (assigned?: string) => Promise<string>, pickup?: Pickup): Promise<string> {
+  if (!pickup && (observation(args) || standalone(cwd, runner))) return dispatch();
+  let entered = false;
+  const result = await legacyEffect(cwd, runner, () => {
+    entered = true;
+    return dispatch(pickup ? cwd : undefined);
+  }, pickup);
+  if (!result.ok) {
+    const stage = pickup && !entered ? "worker pickup refused before dispatch: " : "";
+    throw Error("writer protection: " + stage + result.reason);
+  }
   return result.value;
 }

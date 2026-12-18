@@ -7,7 +7,8 @@ import { gitAt, gitCommonDir } from "../../core/git";
 import { systemAsyncRunner } from "../../core/run";
 import { readReservations } from "../../crew/machine-participants";
 import { machineDirectory, machineIndex } from "../../crew/machine-index";
-import { runFileStore } from "../../crew/deps";
+import { pickupFor } from "../../crew/pickup";
+import { runFileStore, systemCrewDeps } from "../../crew/deps";
 import { parseRunFile } from "../../crew/run-state";
 import type { WorkerHandle } from "../../crew/worker-ownership";
 import { launchRequest } from "../../launch/request";
@@ -149,7 +150,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
     }
-    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
+    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, assigned => {
       if (worker) {
         const fresh = loadWorkspaces(git);
         const current = fresh.ok && fresh.value.find(t => t.path === cwd);
@@ -160,8 +161,8 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         return contextPack(cwd, parseContextRequest(args.slice(1), name => name === spec),
           { ...systemContextDeps(), inlineReferences: true });
       }
-      return run(args, cwd);
-    }));
+      return run(args, cwd, { assigned });
+    }, worker ? pickupFor(cwd, args, systemCrewDeps(), worker) : undefined));
     return { ok: true as const, value };
   } finally { rpc.close(); }
 }

@@ -35,6 +35,7 @@ test("world failure and existing-only requests never add a tree", async () => {
   };
   expect(await placeTree({ spec: "one", phase: "1" }, deps)).toEqual({ ok: false, reason: "cannot read placement inputs" });
   deps.loadWorld = async () => ({ ok: true, value: { ...world, worktrees: [] } });
+  expect(await placeTree({ spec: "one", phase: "1", assigned: "/assigned" }, deps)).toMatchObject({ ok: false });
   for (const phase of ["1", "pr-A"]) {
     expect(await placeTree({ spec: "one", phase, existingOnly: true }, deps)).toEqual({ ok: false, reason: "no tree for feat/one-pr-a" });
   }

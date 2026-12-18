@@ -11,6 +11,7 @@ import { placeTree, type PlaceDeps } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDoc, specDoc, task } from "./record-factories";
+import { checkClaudePickup } from "./crew-claude-pickup";
 import { createTree, type Tree } from "./tree";
 
 describe("trees place for a joined spec (real git)", () => {
@@ -25,6 +26,8 @@ describe("trees place for a joined spec (real git)", () => {
     repo = repoWithOrigin("spec-place-joined-");
     home = realpathSync(repo.root);
     claude = createTree("spec-place-joined-claude-");
+    repo.write("docs/specs/alpha/ledger/INDEX.md", "# Ledger\n");
+    repo.write("docs/specs/_playbook/settings.md", "---\ndocs: main\nboard:\n  record: on\n---\n");
     repo.write("docs/specs/alpha/CLAUDE.md", "---\nstatus: active\n---\n");
     repo.write("docs/specs/alpha/progress.md", "> On the board since 2026-11-11.\n");
     repo.write("docs/specs/alpha/phases/phase-1.md", "---\nneeds: []\npr: A\n---\n- [ ] frozen\n");
@@ -54,6 +57,8 @@ describe("trees place for a joined spec (real git)", () => {
   test("takes the PR group from the record, not the frozen phase file", async () => {
     const placed = await placeTree({ spec: "alpha", phase: "1" }, placeDepsFor(repo.dir, deps()));
     expect(placed).toMatchObject({ ok: true, value: { branch: "feat/alpha-pr-b" } });
+    if (!placed.ok) throw Error(placed.reason);
+    await checkClaudePickup(repo.dir, placed.value.path, deps());
   });
 
   test("a task done on another tree's branch: claim take refuses the phase and trees place returns that tree", async () => {

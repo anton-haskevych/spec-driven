@@ -14,13 +14,14 @@ import type { CapacityScope } from "./worker-authority";
 
 export type RecordedLaunch = LaunchedEntry & { repository: string; run: string };
 
-function files(path: string, kind: "records" | "crew" | "recovery" = "records") {
+function files(path: string, kind: "records" | "claims" | "crew" | "recovery" = "records") {
   if (!lstatSync(path, { throwIfNoEntry: false })) return [];
   if (realpathSync.native(path) !== path || !lstatSync(path).isDirectory()) throw Error("unsafe crew directory");
   return readdirSync(path, { withFileTypes: true }).flatMap(entry => {
     if (entry.isSymbolicLink()) throw Error("unsafe crew link");
     if (kind === "recovery" && entry.name === "briefs" && entry.isDirectory()) return [];
     if (kind === "crew" && entry.name !== "reservations.json" && entry.name !== "run.md" && !SPEC_RUN_FILE.test(entry.name)) return [];
+    if (kind === "claims" && entry.isDirectory() && entry.name.endsWith(".json.lock")) return [entry.name];
     if (!entry.isFile()) throw Error("unverified crew state");
     return [entry.name];
   });
@@ -54,6 +55,20 @@ export function readReservations(common: string) {
   if (file.isFile()) return reservationDocument(readFileSync(path, "utf8"), common);
 }
 
+function claimInventory(dir: string, claimLock?: string) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) Bun.sleepSync(2 ** (attempt - 1));
+    const names = files(dir, "claims").filter(name => !name.endsWith(".json.lock") || join(dir, name) !== claimLock);
+    if (names.some(name => /\.json\.(lock|tmp-[a-f0-9-]{36})$/.test(name))) continue;
+    if (names.some(name => !name.endsWith(".json"))) return;
+    const claims = readClaimDocuments(dir, CLAUDE_CODE_SOURCE);
+    if (!claims.ok) return;
+    const sorted = names.sort();
+    if (claims.value.length === sorted.length && claims.value.every(({ claim }, i) =>
+      sorted[i] === claim.spec + "#" + claim.phase + ".json")) return claims.value;
+  }
+}
+
 export function participant(common: string, strict = true, claimLock?: string) {
   if (!checkoutPath(common) || realpathSync.native(common) !== common || !lstatSync(common).isDirectory()) return;
   const state = stateDirIn(common);
@@ -64,13 +79,11 @@ export function participant(common: string, strict = true, claimLock?: string) {
   const runs = names.filter(n => n !== "reservations.json");
   if (strict && runs.some(name => name !== "run.md" && !SPEC_RUN_FILE.test(name))) return;
   if (strict && ["outbox", "interactive"].some(folder => files(join(state, folder)).length)) return;
-  const claimsDir = join(state, "claims");
-  const namesOnDisk = files(claimsDir).filter(name => !name.endsWith(".json.lock") || join(claimsDir, name) !== claimLock);
-  const claims = readClaimDocuments(claimsDir, CLAUDE_CODE_SOURCE);
-  if (!claims.ok || claims.value.length !== namesOnDisk.length) return;
+  const claims = claimInventory(join(state, "claims"), claimLock);
+  if (!claims) return;
   const launches = runs.flatMap(name => launched(join(dir, name), common));
   const workers = readReservations(common);
-  if (workers) return { workers, launches, claims: claims.value };
+  if (workers) return { workers, launches, claims };
 }
 
 export function participants(scope: CapacityScope, strict: boolean | "ordinary" = true) {
