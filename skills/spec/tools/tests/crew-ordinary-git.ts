@@ -1,3 +1,4 @@
+import { checkPrediction } from "./crew-prediction";
 import { duringReservation } from "./crew-pickup-hold";
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -11,14 +12,13 @@ import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { joinedSocket, refusedContext, heldPullRequest } from "./crew-joined-socket";
+import { joinedSocket, rotateWorker, refusedContext, heldPullRequest } from "./crew-joined-socket";
 import type { TestRepo } from "./git-repo";
 import { installedCommand } from "./installed-commands";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { joinedFiles } from "./tree";
 import { specFiles } from "./join-fixtures";
 import { unwrap } from "./crew-tick-fixture";
-
 export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRunner: Runner) {
   test.each([["serial", false], ["parallel", true]] as const)("ordinary crew creates the spec and lane, %s", async (_, parallel) => {
     const repo = create("ordinary-");
@@ -69,7 +69,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         const child = Bun.spawn([process.execPath, join(assets.root, "skills/spec/tools/codex.ts"),
           "--revision", assets.revision, "--skill", join(assets.root, "skills/spec/SKILL.md"), "--request", request,
           "--", ...args], { cwd: dir, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30000,
-          env: { PATH: bin + ":" + process.env.PATH, HOME: home, CODEX_THREAD_ID: id, TMPDIR: process.env.TMPDIR,
+          env: { PATH: bin + ":" + process.env.PATH, HOME: home, CODEX_THREAD_ID: id, TMPDIR: home,
             GIT_AUTHOR_NAME: "spec-tests", GIT_COMMITTER_NAME: "spec-tests", GIT_CONFIG_GLOBAL: "/dev/null",
             GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_EMAIL: "spec@example.com", GIT_COMMITTER_EMAIL: "spec@example.com" } });
         const [out, err, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
@@ -106,13 +106,11 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         socket.previous.delete(id);
         Object.assign(socket.state, next);
       }
-      const rotate = (id: string) => {
-        socket.previous.set(socket.state.workerId, { ...socket.state });
-        Object.assign(socket.state, { workerId: id, turn: id + "-turn", worker: "", input: undefined,
-          report: "", actions: [], unloaded: false, name: null, archived: false });
-      };
+      const rotate = (id: string) => rotateWorker(socket, id);
       if (!parallel) socket.state.workerId = "refused";
+      await checkPrediction(cwd, home, repo.git, socket.frames, invoke, parallel);
       const started = await controller("tick");
+      expect(started).toContain("Plan changed since this session loaded it");
       if (parallel) {
         expect(started).toContain("2 launched");
         expect(socket.frames).toHaveLength(2);

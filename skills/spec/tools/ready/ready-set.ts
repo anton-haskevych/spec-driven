@@ -46,7 +46,7 @@ function declaredReasons(state: SpecState, nodes: ReadonlyMap<string, SpecNode>,
   return [
     ...unmet(phaseNeeds(state, phase, index), state, nodes, (p) => p.done, "needs"),
     ...unmet(phase.edges.needsDeployed, state, nodes, (p) => p.done && p.deployed, "needs deployed"),
-    ...sameFilesWaits(state, phase, index),
+    ...sameFileBlockers(state, phase, index).map(id => `same files as ${id}; lands after it`),
   ];
 }
 
@@ -65,11 +65,19 @@ function unmet(
   });
 }
 
-function sameFilesWaits(state: SpecState, phase: PhaseState, index: number): string[] {
+export function sameFileBlockers(state: SpecState, phase: PhaseState, index: number): string[] {
   if (isWip(phase)) return [];
   return state.phases.flatMap((other, otherIndex) => {
     const shares = phase.edges.sameFilesAs.includes(other.id) || other.edges.sameFilesAs.includes(phase.id);
     if (!shares || other.done || other === phase) return [];
-    return isWip(other) || otherIndex < index ? [`same files as ${other.id}; lands after it`] : [];
+    return isWip(other) || otherIndex < index ? [other.id] : [];
   });
+}
+
+// readySet's rule, not phaseNeeds': a linear phase waits on the nearest earlier *open* phase.
+export function needsOf(state: SpecState, phase: PhaseState): string[] {
+  const index = state.phases.indexOf(phase);
+  if (state.phases.some((candidate) => candidate.edges.declared)) return phaseNeeds(state, phase, index);
+  const earlier = state.phases.slice(0, index).findLast((candidate) => !candidate.done);
+  return earlier ? [earlier.id] : [];
 }

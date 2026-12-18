@@ -1,3 +1,6 @@
+import { deliveryFinding } from "../ready/delivery";
+import { crewPreview } from "./crew/readiness";
+import { executionDeps } from "./crew/runtime";
 import { parseArgs } from "node:util";
 import { findSpecs } from "../core/spec-folders";
 import { systemRunner, type Runner } from "../core/run";
@@ -26,10 +29,13 @@ export function parseReadyArgs(args: readonly string[]): ReadyRequest | string {
   }
 }
 
-export function readyCommand(projectDir: string, args: readonly string[], workflow?: LocalPilot, runner: Runner = systemRunner): string {
+export async function readyCommand(projectDir: string, args: readonly string[], workflow?: LocalPilot, runner: Runner = systemRunner): Promise<string> {
   const request = parseReadyArgs(args);
   if (typeof request === "string") return request;
-  return request.order ? orderReport(projectDir, request.spec, runner) : readyFor(projectDir, request.spec, { runner, workflow }, new Date());
+  if (!request.order) return readyFor(projectDir, request.spec, { runner, workflow }, new Date());
+  const order = orderReport(projectDir, request.spec, runner);
+  if (workflow || order.startsWith("ready:")) return order;
+  return order + "\n" + await crewPreview(projectDir, request.spec, { ...executionDeps(), runner });
 }
 
 export function readyReport(projectDir: string, specName: string | undefined, runner: Runner = systemRunner, now: Date = new Date()): string {
@@ -51,5 +57,9 @@ export function orderReport(projectDir: string, specName: string, runner: Runner
   const plans = readPlansAt(projectDir, { runner }, now);
   const state = plans.state(spec);
   const nodes = loadNodes(projectDir, plans);
-  return renderBuildOrder(buildOrder(state, nodes), specLayout(state, nodes.get(spec.name)?.specBranch), shipAloneSuggestions(state, nodes));
+  const branch = nodes.get(spec.name)?.specBranch;
+  const layout = specLayout(state, branch ?? { cutFrom: "", shipAlone: [] });
+  const order = renderBuildOrder(buildOrder(state, nodes), layout, shipAloneSuggestions(state, nodes, plans.joined(spec.name)));
+  const issue = deliveryFinding(state, nodes, layout, plans.joined(spec.name));
+  return issue ? order + "\n" + issue : order;
 }

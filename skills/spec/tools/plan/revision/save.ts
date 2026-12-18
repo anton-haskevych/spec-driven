@@ -52,8 +52,11 @@ function confirmed(port: RecordPort, names: string[], key: string) {
   return names.every(name => readWritablePlan(view.value, name)?.spec.lastRevision === key) ? tip.sha : undefined;
 }
 
-export async function saveRevision(root: string, spec: string, preview: unknown, deps: PlanReadDeps, also: string[]) {
-  if (!isPlainObject(preview) || preview.spec !== spec || !isPlainObject(preview.draft)) throw Error("Apply requires the resolved preview");
+export async function saveRevision(root: string, spec: string, input: unknown, deps: PlanReadDeps, also: string[]) {
+  if (!isPlainObject(input)) throw Error("Apply requires the resolved preview");
+  // Live capacity is advice. Neither replay identity nor the checked change depends on it.
+  const { readiness: _advice, ...preview } = input;
+  if (preview.spec !== spec || !isPlainObject(preview.draft)) throw Error("Apply requires the resolved preview");
   const git = gitAt(root, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
   const key = createHash("sha256").update(JSON.stringify(preview)).digest("hex");

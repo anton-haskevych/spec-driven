@@ -146,6 +146,12 @@ export function refusedContext(state: State) {
   ];
 }
 
+export function rotateWorker(socket: ReturnType<typeof joinedSocket>, id: string) {
+  socket.previous.set(socket.state.workerId, { ...socket.state });
+  Object.assign(socket.state, { workerId: id, turn: id + "-turn", worker: "", input: undefined,
+    report: "", actions: [], unloaded: false, name: null, archived: false });
+}
+
 export function heldPullRequest(headRefName: string, headRefOid: string) {
   return JSON.stringify([{ number: 123, headRefName, headRefOid, isDraft: false,
     labels: [{ name: "hold-for-review" }], statusCheckRollup: [{ name: "test", conclusion: "SUCCESS", status: "COMPLETED" }] }]);

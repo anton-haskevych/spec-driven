@@ -1,8 +1,12 @@
+import { deliveryDependencies } from "./delivery";
+import { specLayout } from "../pr/groups";
+import { specBranchStartProblems } from "../plan/ops/spec-branch";
+import type { JoinedPlan } from "../plan/state-source";
 import { needsCycle } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
 import { resolvedPhaseKeys } from "../board/phase-keys";
-import { isWip, phaseNeeds, type Waiting } from "./ready-set";
+import { isWip, needsOf, type Waiting } from "./ready-set";
 import { resolvePhaseRef } from "./refs";
 
 // "Batch", never "wave": a wave is already a recon wave in this plugin.
@@ -40,14 +44,6 @@ function addOpenNeedsAndListWaits(state: SpecState, nodes: ReadonlyMap<string, S
     else if (need.kind === "wait") reasons.push(need.reason);
   }
   return reasons;
-}
-
-// readySet's rule, not phaseNeeds': a linear phase waits on the nearest earlier *open* phase.
-function needsOf(state: SpecState, phase: PhaseState): string[] {
-  const index = state.phases.indexOf(phase);
-  if (state.phases.some((candidate) => candidate.edges.declared)) return phaseNeeds(state, phase, index);
-  const earlier = state.phases.slice(0, index).findLast((candidate) => !candidate.done);
-  return earlier ? [earlier.id] : [];
 }
 
 type Need = { kind: "edge"; id: string } | { kind: "met" } | { kind: "wait"; reason: string };
@@ -132,7 +128,8 @@ export interface ShipAloneSuggestion {
 }
 
 // Only a suggestion for the overseer: a group another phase needs deployed may need to reach main first.
-export function shipAloneSuggestions(state: SpecState, nodes: ReadonlyMap<string, SpecNode>): ShipAloneSuggestion[] {
+export function shipAloneSuggestions(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, plan?: JoinedPlan): ShipAloneSuggestion[] {
+  if (nodes.get(state.spec.name)?.specBranch) return [];
   const own = `${state.spec.name}#`;
   const targetIds = new Set(
     state.phases
@@ -145,5 +142,11 @@ export function shipAloneSuggestions(state: SpecState, nodes: ReadonlyMap<string
   for (const phase of state.phases) {
     if (targetIds.has(phase.id) && phase.edges.pr !== undefined) byGroup.set(phase.edges.pr, [...(byGroup.get(phase.edges.pr) ?? []), phase.id]);
   }
-  return [...byGroup.entries()].map(([group, targets]) => ({ group, targets }));
+  return [...byGroup.entries()].flatMap(([group, targets]) => {
+    const branch = { cutFrom: "", shipAlone: [group] };
+    if (plan && specBranchStartProblems(plan, branch).length) return [];
+    const { edges } = deliveryDependencies(state, nodes, specLayout(state, branch));
+    if (needsCycle(id => edges.get(id), "PR " + group)) return [];
+    return [{ group, targets }];
+  });
 }

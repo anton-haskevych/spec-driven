@@ -103,16 +103,20 @@ test("transfer keeps original gate identity and redirects a deployment wait with
   }));
   expect(result.affected.find((row: { spec: string; phase: string }) => row.spec === "beta" && row.phase === "1").after.tasks)
     .toEqual([task(), { id: "1.2", origin: "alpha#1:1.1", text: "Gate: Publish", gate: true, done: false }]);
+  expect(result.readiness).toContain("beta · Dead end");
+  expect(result.readiness).toContain("deploy 1");
   expect(result.questions.beta).toEqual([expect.objectContaining({ about: "beta#1:1.2" })]);
   expect(record.tip).toBe(tip);
-  const receipt = tree.write("preview.json", JSON.stringify(result));
+  const receipt = tree.write("preview.json", JSON.stringify({ ...result, readiness: "capacity has changed" }));
   expect(await run("revise", "alpha", "--file", receipt, "--also", "beta", "--apply")).toContain("confirmed");
   const saved = record.tip;
   expect(record.commits.get(saved!)?.parent).toBe(tip);
   expect(await phaseCommand(tree.root, ["tick", "beta", "1", "1.2"], undefined, phaseDeps({ ...checkout, env: {} }))).toContain("approval");
   expect(record.tip).toBe(saved);
   expect(await run("show", "alpha")).toContain("retired");
-  expect(await run("show", "beta")).toContain("1.2 pending");
+  const savedView = await run("show", "beta");
+  expect(savedView).toContain("1.2 pending");
+  expect(savedView).toContain("Dead end");
 });
 
 test("a tick racing the checked batch survives even though the plan version is unchanged", async () => {
