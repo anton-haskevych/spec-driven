@@ -42,5 +42,13 @@
     ]
   ],
   "lastRevision": "a1df852ec4a658ac4e222b1ecf2aede89a67d62fbbc3d3dd49238c2eb7cea402",
-  "ship": "auto"
+  "ship": "auto",
+  "specBranch": {
+    "cutFrom": "9c604a0cc12d60629bd8809cc9d2b7bb7ea74f98",
+    "cutAt": "2026-12-18T23:28:22.018Z",
+    "shipAlone": [
+      "F",
+      "G"
+    ]
+  }
 }
