@@ -43,13 +43,13 @@ describe("crew tick --spec", () => {
     expect(existsSync(join(tree.root, ".git", "spec-board", "crew", "run.md"))).toBe(false);
   });
 
-  test("ends the run finished once the spec has no open phase and no session was out when the tick began", async () => {
+  test("a display without a published plan cannot end a run", async () => {
     tree = crewTree();
     tree.run({ spec: "alpha" });
     const { fake, calls } = tickPorts({ states: states("alpha", [true, true]) }, []);
     const lines = (await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake)).split("\n");
-    expect(lines).toContain("Finished: alpha has no open phase and no session out; run ended");
-    expect(parseRunFile(runText("run-alpha.md")).state).toBe("finished");
+    expect(lines.join("\n")).toContain("published plan unavailable");
+    expect(parseRunFile(runText("run-alpha.md")).state).toBe("running");
     expect(calls.launched).toEqual([]);
   });
 

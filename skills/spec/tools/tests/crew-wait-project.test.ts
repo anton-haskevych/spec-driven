@@ -1,0 +1,125 @@
+import { expect, test } from "bun:test";
+import { readFileSync, realpathSync } from "node:fs";
+import { crewTick } from "../commands/crew/tick";
+import { crewWait } from "../commands/crew/wait";
+import { crewTree, agent, env, tickPorts } from "./crew-tick-fast";
+import { fastCrewDeps } from "./crew-fake-deps";
+import { fakeClock } from "./fake-clock";
+import { sequencedRunner } from "./stub-runner";
+import { planSourceOf } from "../plan/read-plans";
+import { questionDocPath } from "../plan/kinds";
+import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
+import { blobVersion, serializeDoc } from "../record/document";
+import { viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
+
+test("wait never acknowledges a hold, tick does, and a changed reason wakes on restart", async () => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const title = "alpha execute 1";
+    const path = tree.run({ spec: "alpha", launched: [{ id: "w", title, at: "start" }] });
+    const job = { ...agent("w", "blocked", title), cwd: root, waitingFor: "permission" };
+    const deps = fastCrewDeps(root, { env });
+    const runner = sequencedRunner([
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]],
+      [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{}]],
+      [["git", "ls-remote"], [{}]],
+      [["claude", "agents"], [{ stdout: JSON.stringify([job]) }]],
+    ]);
+    const wait = () => crewWait(root, ["w", "--timeout", "1m"], { runner, clock: fakeClock(), env });
+    const original = readFileSync(path, "utf8");
+    expect(await wait()).toContain("permission");
+    expect(await wait()).toContain("permission");
+    expect(readFileSync(path, "utf8")).toBe(original);
+    const tick = () => crewTick(root, ["--spec", "alpha"], deps, tickPorts({}, [job]).fake);
+    await tick();
+    expect(await wait()).toBe("heartbeat");
+    job.waitingFor = "approval";
+    await tick();
+    expect(await wait()).toContain("permission");
+  } finally { tree.cleanup(); }
+});
+
+
+function snapshot(docs: Record<string, unknown>) {
+  const blobs = Object.entries(docs).map(([path, doc]) => {
+    const text = serializeDoc(doc);
+    return { path, text, sha: blobVersion(text) };
+  });
+  return {
+    tree: { stdout: blobs.map(b => "100644 blob " + b.sha + "\t" + b.path + "\0").join("") },
+    batch: { stdout: blobs.map(b => b.sha + " blob " + Buffer.byteLength(b.text) + "\n" + b.text + "\n").join("") },
+  };
+}
+
+test("partial task progress stays quiet, then a remote-only answer wakes once with the same plan version", async () => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const title = "alpha execute 1";
+    const path = tree.run({ spec: "alpha", launched: [{ id: "w", title, at: "start" }] });
+    const job = { ...agent("w", "working", title), cwd: root };
+    const question = questionDoc({ about: "alpha#1" });
+    const docs = (done: boolean, answered = false) => ({
+      ...joinedDocs("alpha", [phaseDoc({ code: false, tasks: [task({ done }), task({ id: "1.2" })] })]),
+      [questionDocPath("alpha", "q1")]: answered ? { ...question, answer: { by: "me", at: "now", text: "go" } } : question,
+    });
+    const plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) });
+    await crewTick(root, ["--spec", "alpha"], fastCrewDeps(root, { env }), tickPorts({ plans }, [job]).fake);
+    const original = readFileSync(path, "utf8");
+    const a = "a".repeat(40), b = "b".repeat(40);
+    const progress = snapshot(docs(true)), answer = snapshot(docs(true, true));
+    const runner = sequencedRunner([
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]],
+      [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{ stdout: RECORD_TRACKING_REF + "\t" + a + "\t\n" }]],
+      [["git", "ls-remote"], [a, b].map(sha => ({ stdout: sha + "\t" + RECORD_REF + "\n" }))],
+      [["git", "fetch"], [{}]], [["git", "remote"], [{}]],
+      [["git", "ls-tree"], [progress.tree, answer.tree]],
+      [["git", "cat-file"], [progress.batch, answer.batch]],
+      [["claude", "agents"], [{ stdout: JSON.stringify([job]) }]],
+    ]);
+    const clock = fakeClock();
+    const result = await crewWait(root, ["w"], { runner, clock, env });
+    expect(result).toContain("alpha q1");
+    expect(clock.now()).toBe(60_000);
+    const reads = (name: string) => runner.calls.filter(c => c[1] === name).length;
+    expect([reads("agents"), reads("ls-remote"), reads("fetch"), reads("cat-file")]).toEqual([4, 2, 1, 2]);
+    expect(readFileSync(path, "utf8")).toBe(original);
+  } finally { tree.cleanup(); }
+});
+
+test("a retained terminal hold stays quiet through restart and wakes on a local handoff", async () => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const title = "alpha execute 1";
+    tree.run({ spec: "alpha", launched: [{ id: "w", title, at: "start" }] });
+    tree.write("docs/specs/alpha/CLAUDE.md", "# Alpha");
+    tree.write("docs/specs/alpha/progress.md", "- [ ] Phase 1 — Work → `phases/phase-1.md`");
+    const job = { ...agent("w", "done", title), cwd: root };
+    const runner = sequencedRunner([
+      [["git", "rev-parse", "HEAD"], [{ stdout: "commit" }]],
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]],
+      [["git", "--no-optional-locks"], [{}]],
+      [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{}]],
+      [["git", "ls-remote"], [{}]],
+      [["claude", "agents"], [{ stdout: JSON.stringify([job]) }]],
+    ]);
+    const wait = () => crewWait(root, ["w", "--interval", "7s", "--remote-interval", "10s", "--timeout", "21s"],
+      { runner, clock: fakeClock(), env });
+    const { fake } = tickPorts({}, [job], { w: { kind: "missing", missing: ["handoff"] } });
+    const deps = fastCrewDeps(root, { env, gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "commit" }]] });
+    expect(await wait()).toBe("w done");
+    await crewTick(root, ["--spec", "alpha"], deps, fake);
+    const active = wait();
+    expect(await wait()).toContain("already waiting");
+    expect(await active).toBe("heartbeat");
+    expect(runner.calls.filter(c => c[1] === "ls-remote")).toHaveLength(3);
+    tree.write("docs/specs/alpha/in-flight/phase-1.md", "Ready for the next worker");
+    expect(await wait()).toContain("phase-1.md");
+  } finally { tree.cleanup(); }
+});

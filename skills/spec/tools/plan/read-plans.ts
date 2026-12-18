@@ -21,10 +21,13 @@ import { listOutbox, outboxDir, type OutboxEntry } from "../record/outbox";
 import { overlayIntents } from "../record/overlay";
 import { gitRecordReadPort, readRecord, recordViewOf, type RecordRead, type RecordReadOptions, type RecordReadPort } from "../record/read";
 import { INTENT_PLANNERS } from "./intents";
-import { specDocPath, validateRecordDoc } from "./kinds";
+import { aboutOf } from "../questions/question-doc";
+import { questionsFolder, specDocPath, validateRecordDoc } from "./kinds";
 import { completePlan, joinedPhaseMarks, readJoinedPlan, stateSourceFor, type JoinedPlan, type SpecSource } from "./state-source";
 
 export interface PlanSource {
+  // When local intents overlay the board, keep the original evidence for publication decisions.
+  published?: PlanSource;
   state: SpecSource;
   marks: MarksSource;
   fields: FieldsSource;
@@ -54,6 +57,23 @@ export function planWriteProblem(projectDir: string, plans: PlanSource, spec: st
   if (findSpecs(projectDir, spec).some(({ dir }) => hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? ""))) return `the board plan for ${spec} is unavailable`;
 }
 
+export function sourceProblem(root: string, plans: PlanSource, name: string) {
+  const problem = planWriteProblem(root, plans, name);
+  if (problem) return problem;
+  const joined = plans.joined(name);
+  if (!joined) return;
+  const paths = recordViewOf(plans.record)?.paths() ?? [];
+  const questions = joined.questions ?? [];
+  if (paths.filter(path => path.startsWith(questionsFolder(name))).length !== questions.length)
+    return "Unreadable questions for " + name;
+  for (const q of questions) {
+    const target = aboutOf(q.about);
+    const phase = joined.phases.find(p => p.id === target?.phase);
+    if (!target || target.spec !== name || !phase || (target.task && !phase.tasks.some(t => t.id === target.task)))
+      return "Conflicting question target " + q.about;
+  }
+}
+
 export const FILES_ONLY: PlanSource = planSourceOf({ kind: "none" });
 
 // What a plan read needs from its command: the runner, and the seams a test swaps for fakes.
@@ -67,7 +87,9 @@ export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutM
   const read: RecordRead = port ? readRecord(port, options) : { kind: "none" };
   if (read.kind !== "read") return planSourceOf(read);
   const queued = queuedIntents(git, options.sources);
-  return planSourceOf({ ...read, view: overlayIntents(read.view, queued, INTENT_PLANNERS, { validate: validateRecordDoc, sources: options.sources }) }, queued.length);
+  if (!queued.length) return planSourceOf(read);
+  const plans = planSourceOf({ ...read, view: overlayIntents(read.view, queued, INTENT_PLANNERS, { validate: validateRecordDoc, sources: options.sources }) }, queued.length);
+  return { ...plans, published: planSourceOf(read) };
 }
 
 function queuedIntents(git: Git, sources?: readonly SourceRef[]): OutboxEntry[] {

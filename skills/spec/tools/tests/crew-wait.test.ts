@@ -4,10 +4,18 @@ import { fakeClock } from "./fake-clock";
 import { sequencedRunner } from "./stub-runner";
 
 const roster = (...rows: Array<[string, string, string?]>) => ({
-  stdout: JSON.stringify(rows.map(([id, state, waitingFor]) => ({ id, sessionId: `${id}-full`, cwd: "/t", kind: "background", state, ...(waitingFor ? { waitingFor } : {}) }))),
+  stdout: JSON.stringify(rows.map(([id, state, waitingFor]) => ({ id, name: "alpha execute 1", sessionId: `${id}-full`, cwd: "/t", kind: "background", state, ...(waitingFor ? { waitingFor } : {}) }))),
 });
 
 describe("crew wait", () => {
+  test("an existing blocker needs attention on the first read", async () => {
+    const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "blocked", "permission prompt"])]]]);
+    const clock = fakeClock();
+    expect(await crewWait("/repo", ["a1"], { runner, clock })).toBe("a1 blocked (permission prompt)");
+    expect(runner.calls).toHaveLength(1);
+    expect(clock.sleeps).toEqual([]);
+  });
+
   test("exits on the first change with its line", async () => {
     const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"], ["b2", "working"]), roster(["a1", "working"], ["b2", "working"]), roster(["a1", "done"], ["b2", "working"])]]]);
     const clock = fakeClock();
@@ -45,4 +53,17 @@ describe("crew wait", () => {
     expect(await crewWait("/repo", [], { runner, clock: fakeClock() })).toStartWith("usage: crew wait");
     expect(await crewWait("/repo", ["a1", "--timeout", "soon"], { runner, clock: fakeClock() })).toBe("crew wait: --timeout and --interval take a duration like 30m, 20s or 1h");
   });
+});
+
+test("a sustained malformed observation is neither a missing id nor a heartbeat", async () => {
+  const runner = sequencedRunner([[["claude", "agents"], [{ stdout: '[{"id":"a1"}]' }]]]);
+  const clock = fakeClock();
+  expect(await crewWait("/repo", ["a1"], { runner, clock })).toContain("unavailable");
+  expect(clock.sleeps).toEqual([20_000]);
+});
+
+test("a quiet half hour uses one roster per interval, including both endpoints", async () => {
+  const runner = sequencedRunner([[["claude", "agents"], [roster(["a1", "working"])]]]);
+  expect(await crewWait("/repo", ["a1"], { runner, clock: fakeClock() })).toBe("heartbeat");
+  expect(runner.calls).toHaveLength(91);
 });

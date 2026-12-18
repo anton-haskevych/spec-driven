@@ -1,7 +1,8 @@
 import { parkedPhases } from "../../crew/managed-tick-picks";
 import { targetKey } from "../../crew/reservations-document";
 import { aboutOf } from "../../questions/question-doc";
-import { publicationProblem } from "../../crew/worker-progress";
+import { parseRef } from "../../graph/relations";
+import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
 import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
@@ -33,17 +34,10 @@ export async function refill({ pending, remaining, agents, ports, report, world,
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
   const { runner } = run;
   const eligible = eligibleWorld(world, run);
-  const available = (work: Pick) => {
-    if (!world.plans) return true;
-    const reason = publicationProblem(world.plans, gitAt(projectDir, deps.runner),
-      { cwd: projectDir, target: { kind: "execute", spec: work.spec, id: work.phase } });
-    if (reason) report.forYou.push(work.spec + " " + work.phase + " held · " + reason);
-    return !reason;
-  };
+  const available = publishedWork(world, projectDir, deps, report);
   const retries = continuations(next).filter(w => inScope(w.spec, scope));
-  const heldWork = retries.filter(w => !available(w));
-  eligible.ready = eligible.ready.filter(r => !heldWork.some(w => w.spec === r.spec && w.phase === r.phase));
-  const relaunches = retries.filter(relaunch => !heldWork.includes(relaunch)
+  if (!paused) eligible.ready = eligible.ready.filter(r => r.phase && available({ spec: r.spec, phase: r.phase }));
+  const relaunches = retries.filter(relaunch => available(relaunch)
     && eligible.available(relaunch) && (!world.nodes || (run.spec !== undefined && canContinue(world, relaunch)) || eligible.ready.some(row => row.spec === relaunch.spec
       && row.phase === relaunch.phase && row.next === "execute" && !row.treeBusy && !row.readyIn && !row.onlyOn)));
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
@@ -59,6 +53,28 @@ export async function refill({ pending, remaining, agents, ports, report, world,
   const toDecide = questions.length - gates;
   const open = `${toDecide === 0 ? "" : ` · ${toDecide} to decide`}${gates === 0 ? "" : ` · ${gates} ${gates === 1 ? "approval" : "approvals"} open`}`;
   return [...report.done, ...report.forYou, ...asked, `Tick: ${closed} closed out · ${launched} launched · ${report.forYou.length} for you${open}`].join("\n");
+}
+
+function publishedWork(world: TickWorld, root: string, deps: CrewDeps, report: Report) {
+  const plans = world.plans;
+  const git = gitAt(root, deps.runner);
+  const checked = new Map<string, string | undefined>();
+  const problem = (spec: string) => {
+    if (!plans) return;
+    if (!checked.has(spec)) checked.set(spec, unpublishedPlan(plans, git, root, spec));
+    return checked.get(spec);
+  };
+  return ({ spec, phase }: Pick) => {
+    if (!plans) return true;
+    const edges = world.states.get(spec)?.phases.find(p => p.id === phase)?.edges;
+    const dependencies = [...edges?.needs ?? [], ...edges?.needsDeployed ?? []]
+      .map(ref => parseRef(ref).target).filter(name => world.states.has(name));
+    const reason = problem(spec) ?? phasePublicationProblem(plans, spec, phase)
+      ?? dependencies.map(problem).find(Boolean);
+    const line = spec + " " + phase + " held · " + reason;
+    if (reason && !report.forYou.includes(line)) report.forYou.push(line);
+    return !reason;
+  };
 }
 
 interface FillContext {

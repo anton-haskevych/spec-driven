@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { rosterChange, rosterSnapshot } from "../crew/roster";
+import { workerChange, workerFacts, rosterSnapshot } from "../crew/roster";
 import type { Agent } from "../sessions/agents";
 
 const agent = (id: string, state: Agent["state"], waitingFor?: string): Agent => ({
@@ -21,23 +21,11 @@ describe("rosterSnapshot", () => {
   });
 });
 
-describe("rosterChange", () => {
+test("a retained terminal hold sleeps until the original job changes or disappears", () => {
+  const terminal = agent("a1", "done");
   const ids = ["a1", "b2"];
-  const before = rosterSnapshot([agent("a1", "working"), agent("b2", "working")], ids);
-
-  test("nothing changed: no lines", () => {
-    expect(rosterChange(before, rosterSnapshot([agent("a1", "working"), agent("b2", "working")], ids), ids)).toEqual([]);
-  });
-
-  test("a changed state prints the new line", () => {
-    expect(rosterChange(before, rosterSnapshot([agent("a1", "done"), agent("b2", "working")], ids), ids)).toEqual(["a1 done"]);
-  });
-
-  test("a launched id missing from the roster is gone, first", () => {
-    expect(rosterChange(before, rosterSnapshot([agent("a1", "done")], ids), ids)).toEqual(["b2 gone", "a1 done"]);
-  });
-
-  test("with no earlier snapshot only gone ids count", () => {
-    expect(rosterChange(undefined, rosterSnapshot([agent("a1", "done")], ids), ids)).toEqual(["b2 gone"]);
-  });
+  const before = workerFacts([terminal, agent("b2", "working")], ids).facts;
+  expect(workerChange(before, [terminal, agent("b2", "working")], ids)).toEqual([]);
+  expect(workerChange(before, [agent("b2", "done")], ids)).toEqual(["a1 gone", "b2 done"]);
+  expect(workerChange(before, [{ ...terminal, sessionId: "replacement" }, agent("b2", "working")], ids)).toEqual(["a1 done"]);
 });

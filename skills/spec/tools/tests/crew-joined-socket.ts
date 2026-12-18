@@ -145,3 +145,8 @@ export function refusedContext(state: State) {
     { ...attempt, id: "context", exitCode: 0, status: "completed" },
   ];
 }
+
+export function heldPullRequest(headRefName: string, headRefOid: string) {
+  return JSON.stringify([{ number: 123, headRefName, headRefOid, isDraft: false,
+    labels: [{ name: "hold-for-review" }], statusCheckRollup: [{ name: "test", conclusion: "SUCCESS", status: "COMPLETED" }] }]);
+}

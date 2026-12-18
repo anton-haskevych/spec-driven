@@ -29,10 +29,10 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
       const view = recordViewOf(inputs.value.plans.record);
       const questions = view ? questionRows(view) : [];
       const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);
-      const { states, nodes } = inputs.value;
+      const { states, nodes, prs } = inputs.value;
       const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
       const phaseTasks = (name: string, phase: string) => inputs.value.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
-      return { ok: true, value: { plans: inputs.value.plans, sessions, nodes, claims: inputs.value.claims, ready: buildBoard(inputs.value, deps.now()).lanes.ready, states, layouts, phaseTasks, questions, ...(planChange ? { planChange } : {}) } };
+      return { ok: true, value: { prs: prs !== "local" && prs.ok ? prs.value : [], plans: inputs.value.plans, sessions, nodes, claims: inputs.value.claims, ready: buildBoard(inputs.value, deps.now()).lanes.ready, states, layouts, phaseTasks, questions, ...(planChange ? { planChange } : {}) } };
     },
     overseen: () => openSpecRuns(projectDir, deps.runner),
     agents: () => deps.agents(),
