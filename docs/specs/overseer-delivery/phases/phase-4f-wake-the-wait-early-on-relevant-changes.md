@@ -1,6 +1,4 @@
 ---
-needs: [4e]
-pr: C
 ---
 
 # Phase 4f · Deferred event-assisted wakeups
