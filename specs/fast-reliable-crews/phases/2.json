@@ -29,7 +29,21 @@
     {
       "id": "2.2",
       "text": "Share safety checks across readiness, tick and direct launch while preserving targeted resume, answered parks and review fixes. Cancel the expected row while the unrelated writer is still paused.",
-      "done": false
+      "done": true,
+      "evidence": "4ff63ff40f066b9be14031cd025166590b751ad4 on origin/feat/fast-reliable-crews-pr-b",
+      "doneAt": "2026-12-18T23:54:56.722Z",
+      "doneBy": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-b"
     },
     {
       "id": "2.3",
