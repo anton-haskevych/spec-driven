@@ -12,7 +12,21 @@
     {
       "id": "2.1",
       "text": "Return one concise plan view from the existing readers, including incoming dependencies, approval status and current assignments. Expand task details only for affected work and report conflicting sources.",
-      "done": false
+      "done": true,
+      "evidence": "27cc7dd7100971d30217b87e98dadcb56c1789e9 on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T00:10:19.627Z",
+      "doneBy": "01a28672-7c5b-76a0-b3b3-63909be20a3e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28672-7c5b-76a0-b3b3-63909be20a3e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     },
     {
       "id": "2.2",

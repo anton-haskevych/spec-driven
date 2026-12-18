@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a28672-7c5b-76a0-b3b3-63909be20a3e"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "overseer-delivery-pr-b",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-17T16:10:19-08:00",
+  "spec": "overseer-delivery",
+  "branch": "feat/overseer-delivery-pr-b",
+  "planVersion": 7,
+  "ahead": 0,
+  "edited": 2
+}
