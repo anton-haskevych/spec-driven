@@ -14,6 +14,8 @@ The 2.93.6 wait missed an approval for over 23 minutes. In disposable runs both 
 
 Keep the handled state in the run's `Handled changes` section. Only tick can acknowledge an observation. Save it after successful retirement using a checked write. Recording it before release changed the run even when a mismatched checkout prevented release. A wait may return the same blocker twice before tick. After tick, its unchanged reason can sleep.
 
+When narrowing claim reads, keep the group layout and the distinction between a fresh mirrored take, a takeover, an offline claim and an existing claim. Only a fresh assigned non-lane take can combine a PR lookup and standard publication. A claim save skips hooks. A rejected standard push must leave the claim intact and the branch unpublished. See the [disposable replay](../research/phase-4c/2026-12-17-4.4-replay.md).
+
 Use the original published view when queued intents overlay a plan. A pending write for another spec can coexist with completion. Validate every declared phase and question target. For delivery, a babysitter report alone cannot prove that a PR is green and held for review. Match the published head, label and check result or verify the recorded merge.
 
 Accept a verified completed handoff with the original identity even after steering or unload. Leave the Codex chat intact. Do not make a failed pre-claim start manufacture a handoff. For interrupted work, preserve the checkout and progress. A missing terminal listing or dropped reply cannot alone prove that the old writer is gone. Keep recovery in the existing tick and protect a successor against late cleanup.

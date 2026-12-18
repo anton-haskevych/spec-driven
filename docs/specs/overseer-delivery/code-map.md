@@ -21,6 +21,8 @@ Paths below start at `skills/spec/tools/`.
 | `tests/crew-prediction.ts`, `tests/crew-readiness.test.ts` | Compare the preview with native and simulated launches, including plan notice preservation | 3 |
 | `crew/pickup.ts` | Verify the worker, command and current assignment before dispatch | 4a |
 | `crew/pickup-scope.ts` | Decide which launch and pickup markers may coexist | 4a |
+| `context/worker-startup.ts` | Check the current assignment, checkout, holders, published enrollment and project startup checks | 4c |
+| `context/worker-result.ts` | Save a private copy of the assignment and additional effective notes before display | 4c |
 | `crew/reservation-transaction.ts` | Protect reservation changes and compare the saved state before writing | 4a |
 | `runtime/codex/ordinary-history.ts`, `runtime/codex/worker-shutdown.ts` | Check the original assignment, terminal actions and helper ancestry across unload | 4b, 4g |
 | `crew/worker-progress.ts` | Verify checkout, claims and published progress before retirement | 4b |
@@ -41,6 +43,7 @@ Paths below start at `skills/spec/tools/`.
 | `context/packs.ts`, `context/references.ts`, `context/in-flight.ts`, `plan/phase-notes.ts` | Separate stable references from live tasks, answers and relevant handoffs | [Replay](research/phase-4/2026-12-17-worker-brief-and-recovery.md) |
 | `context/code-map.ts`, `context/phase-block.ts`, `lessons/recall.ts` | Retain critical constraints and recover long material without repeated startup | [Simplification](ledger/principle-simplify-the-worker-path.md) |
 | `commands/claim.ts`, `commands/claim-push.ts`, `board/joined-activity.ts` | Identify competing work and distinguish claim from branch publication | |
+| `dispatch.ts`, `commands/push.ts` | Pass the verified worker to shared context and apply normal PR and hook policy to initial publication | [Replay](research/phase-4c/2026-12-17-4.4-replay.md) |
 | `commands/crew/wait.ts`, `crew/roster.ts`, `runtime/crew-host.ts` | Shared wait lifecycle and host observations | [Progress](ledger/decision-verified-crew-progress.md) |
 | `runtime/codex/ordinary-crew.ts`, `runtime/codex/native-crew.ts`, `runtime/claude/crew.ts` | Verify assignments, read worker state and perform host operations | |
 | `runtime/codex/worker-start-native.ts`, `runtime/codex/worker-observe.ts` | Separate first-input verification and same-turn steering from session cleanup | [Progress](ledger/decision-verified-crew-progress.md) |
