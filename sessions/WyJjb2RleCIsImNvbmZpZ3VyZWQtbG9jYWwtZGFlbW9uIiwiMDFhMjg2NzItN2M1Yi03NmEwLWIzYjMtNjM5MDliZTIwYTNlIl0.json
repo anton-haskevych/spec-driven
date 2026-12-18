@@ -10,10 +10,10 @@
   "host": "Antons-Laptop.local",
   "tree": "overseer-delivery-pr-b",
   "mode": "execute",
-  "lastWriteAt": "2026-12-17T16:10:19-08:00",
+  "lastWriteAt": "2026-12-17T16:23:17-08:00",
   "spec": "overseer-delivery",
   "branch": "feat/overseer-delivery-pr-b",
   "planVersion": 7,
   "ahead": 0,
-  "edited": 2
+  "edited": 0
 }

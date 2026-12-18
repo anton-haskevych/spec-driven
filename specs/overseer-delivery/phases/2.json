@@ -31,7 +31,21 @@
     {
       "id": "2.2",
       "text": "Preview a readable batch of edits using the existing planning operations. Show the combined effect without making any changes.",
-      "done": false
+      "done": true,
+      "evidence": "30409745a0bc574f6e0ca244d9398e80c5fd4598 on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T00:23:17.249Z",
+      "doneBy": "01a28672-7c5b-76a0-b3b3-63909be20a3e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28672-7c5b-76a0-b3b3-63909be20a3e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     },
     {
       "id": "2.3",
