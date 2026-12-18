@@ -19,7 +19,7 @@ Paths below start at `skills/spec/tools/`.
 | `crew/pickup.ts` | Verify the worker, command and current assignment before dispatch | 4a |
 | `crew/pickup-scope.ts` | Decide which launch and pickup markers may coexist | 4a |
 | `crew/reservation-transaction.ts` | Protect reservation changes and compare the saved state before writing | 4a |
-| `runtime/codex/ordinary-history.ts`, `runtime/codex/worker-shutdown.ts` | Check the original assignment, terminal actions and completed helpers across unload | 4b |
+| `runtime/codex/ordinary-history.ts`, `runtime/codex/worker-shutdown.ts` | Check the original assignment, terminal actions and helper ancestry across unload | 4b, 4g |
 | `crew/worker-progress.ts` | Verify checkout, claims and published progress before retirement | 4b |
 | `crew/retirement.ts`, `commands/crew/tick-retire.ts` | Reconcile the exact retiring attempt across the run and reservation writes | 4b |
 | `commands/crew/tick-refill.ts` | Recheck a saved continuation and refill eligible slots | 4b |
