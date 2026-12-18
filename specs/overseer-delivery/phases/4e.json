@@ -11,7 +11,21 @@
     {
       "id": "4.6",
       "text": "Notice existing blockers, answers, handoffs and meaningful changes once, including at restart. Distinguish lost observation from healthy waiting, keep independent work moving and require complete published evidence before finishing.",
-      "done": false
+      "done": true,
+      "evidence": "df0a802174f4319ad8fbdd9a8f06f1ca079fbcb6 on origin/feat/overseer-delivery-pr-c",
+      "doneAt": "2026-12-18T05:29:38.224Z",
+      "doneBy": "01a2878c-48d6-7510-99ba-7464955c51fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2878c-48d6-7510-99ba-7464955c51fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-c"
     },
     {
       "id": "4.7",
