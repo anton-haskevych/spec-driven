@@ -10,7 +10,21 @@
     {
       "id": "4g.1",
       "text": "Recover the phase 2 and 4b shutdown cases through ordinary tick. Verify helper parentage and completed activity when list and detail session IDs differ for idle or unloaded helpers. Preserve the hold on contradictory, active or incomplete evidence. Test both outcomes and ensure a repeat tick cannot release a successor.",
-      "done": false
+      "done": true,
+      "evidence": "4d287e583d2551eb10d3c48aba5d2944113c6ce7 on origin/feat/overseer-delivery-pr-d",
+      "doneAt": "2026-12-18T05:17:07.322Z",
+      "doneBy": "01a2878c-2c16-7ed3-b8e9-fb14d782ac89",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2878c-2c16-7ed3-b8e9-fb14d782ac89"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-d"
     }
   ]
 }
