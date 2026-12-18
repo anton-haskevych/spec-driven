@@ -20,8 +20,14 @@
 - `skills/spec/tools/tests/crew-host.test.ts`
 - `skills/spec/tools/tests/crew-pickup.test.ts`
 - `skills/spec/tools/tests/crew-reservation-race.test.ts`
+- `skills/spec/tools/trees/place-system.ts`
+- `skills/spec/tools/trees/acquire.ts`
+- `skills/spec/tools/runtime/claude/crew.ts`
+- `skills/spec/tools/launch/background.ts`
 
 ## Implementation guidance
+
+Pause a controlled subprocess behind the actual Git placement and Claude send adapters and delay a native Codex reply separately. Observe the fast sibling’s durable receipt before resuming the slow operation. An asynchronous fake placement alone cannot show this. Preserve the standalone background caller in `commands/launch.ts` and independent timeouts.
 
 Build on the verified owner and preparation boundary. Use [parallel startup](../technical.md#parallel-startup). Keep one bounded set of independent jobs. Share no mutable report buffer between workers. Preserve stable selection order in output even when completion order differs.
 

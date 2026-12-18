@@ -22,8 +22,12 @@
 - `skills/spec/tools/tests/claims-remote.git.test.ts`
 - `skills/spec/tools/tests/core-merge-tree.test.ts`
 - `skills/spec/tools/tests/crew-ordinary-git.ts`
+- `skills/spec/tools/commands/claim.ts`
+- `skills/spec/tools/claims/remote-take.ts`
 
 ## Implementation guidance
+
+Exercise ordinary claim take through tick retirement on both hosts. Reuse A’s attempt identity. Keep a replacement with the same session but a different claim, or a changed origin, untouched. The managed release module is a reference for conditional effects. Its qualified records and original-owner requirement stay intact.
 
 Consume the ordinary outcome and current controller from phases 1 and 3. Reuse the existing close-out gathering and comparison primitives. Keep manual check observational. Run changes through authorized retirement, never by pretending to be the worker. Use [publication and release](../technical.md#publication-and-release).
 

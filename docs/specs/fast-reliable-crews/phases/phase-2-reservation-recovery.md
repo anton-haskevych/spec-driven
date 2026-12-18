@@ -23,8 +23,12 @@
 - `skills/spec/tools/tests/crew-ordinary-holds.test.ts`
 - `skills/spec/tools/tests/crew-ordinary-capacity.test.ts`
 - `skills/spec/tools/tests/legacy-writer.test.ts`
+- `skills/spec/tools/commands/crew/launch.ts`
+- `skills/spec/tools/tests/interrupted-pickup-lease.test.ts`
 
 ## Implementation guidance
+
+Exercise targeted eligibility with a saved resumption, a file park with an answer and a completed group with and without a current review request. For abrupt loss use a disposable launcher stopped outside normal cleanup. Leave its actual writer marker present. Prove the next tick can recover and readmit while a replaced marker, live child or possible send stays protected.
 
 Reproduce Lead Alerts phase 14 while Website Posts stays inside the actual phase edit. Use barriers, reverse the order and force failure before dispatch. Derive the change footprint from parsed targets. Keep unknown effects conservative. Compare the expected row even when no replacement row exists.
 

@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18T14:20:06-08:00
-updated: 2026-12-18T15:06:16-08:00
+updated: 2026-12-18T15:23:55-08:00
 status: draft
 area: [tools, sub-commands, hooks]
 domain: [spec-workflow, runtime-integration]
@@ -16,7 +16,9 @@ related:
 
 # Fast, reliable parallel crews
 
-**Start with 1, 2 and 3 in separate worktrees.** They remove ordinary formatting vetoes, recover stranded slots and transfer control. Pick within capacity. Never ask a worker to fix the shape of its final message to unlock a checkout.
+**For the first named start**, pass `--ship-alone F,G` to the existing start command before creating any worker trees. The installed order display only suggests deployment prerequisites and will omit these two. Read back the recorded layout before the first tick. Expect A–E on the integration branch, F and G on main and all three PRs held for review. Repeating start cannot change that choice. On resume use the actual record.
+
+**Prioritize 1, 2 and 3 in separate worktrees as slots open.** They remove ordinary formatting vetoes, recover stranded slots and transfer control. Pick within capacity. Never ask a worker to fix the shape of its final message to unlock a checkout.
 
 ## Work order
 
@@ -33,9 +35,17 @@ related:
 
 As soon as both inputs are available, prioritize 4 and 5 over unrelated optimizations. They can run together. Phases 6 and 7 may start immediately in spare slots. Phase 8 follows 6 in F. This is scheduling preference. The board owns the actual edges, priority, tasks, holds and assignments. No phase depends on a deployment.
 
-With one free slot, take the first eligible blocker in order 1, 2, 3, 4, 5. Use targeted launch if the automatic pick differs. Check the current hold before moving on. Do not reserve a slot in advance for a blocked phase.
+With one free slot, take the first eligible blocker in order 1, 2, 3, 4, 5. The board ranks fresh eligible picks in phase order. Honor existing continuation, assignment and readiness checks. Targeted resume, answered parks and review rework have their own eligibility evidence and share the same safety checks. Check the current hold before moving on. Do not reserve a slot in advance for a blocked phase.
 
 The file lists identify ownership boundaries, not a quota. Start with the smallest failing case in each lane. Delete an existing veto or reuse an existing fact before adding a field, file or check. Leave unaffected callers alone. If a lane needs another lane’s file, coordinate ownership before either edits it and record any resulting ordering constraint on the board.
+
+### Parallel edits and handoff
+
+For a named crew, use the [three-PR layout](pr-opening.md) at the initial start. A whole-board crew has different worktree selection and cannot assume seven concurrent lanes. Count live capacity before each pick. The default named crew has three execution slots within the machine limit of six.
+
+- A owns ordinary close-out and the delivery section of `commands/crew/tick.ts`. C owns controller checking and start in that command family. In `oversee-crew.md`, A owns handoff and PR notices, C owns control. In `SKILL.md`, A owns completion guidance, G owns invocation. Apply the same split to the assigned-member paragraph in `native-entry.md`. G removes only the version redirect in tick and the overseer guide. Preserve these changes when refreshing each branch.
+- A owns pickup evidence around dispatch in `runtime/legacy-writer.ts`, B owns lease scope. In `commands/crew/launch.ts`, B owns targeted eligibility and C verifies the selected run. B owns the preparation and send boundary in `launch-session.ts`. C owns controller authority at the caller and passes it to that boundary. Integrate the two changes before E changes scheduling. Keep single-file edits in separate functions where possible. If the same lines must change, have one owner land them and refresh the other branch before editing.
+- D inherits A’s readers and ordinary Git fixture. E inherits B’s launch and reservation code and C’s run state. Before either begins, verify its inputs reached the integration branch and the corresponding workers closed out. E owns the blocking Git and host calls. F owns shared runner internals and the published status read. C uses existing observational board reads. Coordinate any new shared path before editing.
 
 ## Files
 
@@ -58,4 +68,4 @@ The research records 2.95.0. Read the current caller before editing. Start with 
 
 > I would like to create lint rules and, additionally to all of that, probably hooks for the model agent not to repeat these issues again so it should be part of the spec
 
-Keep both hosts usable without manual setup. Leave the existing update process intact. Use narrow checks alongside each change. Independent review comes before execution.
+Keep both hosts usable without manual setup. Leave the existing update process intact. Use narrow checks alongside each change. See the [independent review](reviews/2026-12-18-crew-handoffs.md) for verified caller risks.

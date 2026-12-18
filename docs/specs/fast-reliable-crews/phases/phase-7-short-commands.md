@@ -19,8 +19,14 @@
 - `skills/spec/native-entry.md`
 - `skills/spec/capabilities.md`
 - `bin/spec` (only where supported)
+- `skills/spec/tools/commands/crew/tick.ts`
+- `skills/spec/tools/crew/stale-tools.ts`
+- `skills/spec/tools/tests/crew-stale-tools.test.ts`
+- `skills/spec/oversee-crew.md`
 
 ## Implementation guidance
+
+Remove the instruction to switch to the newest cached dispatcher from tick and the guide. Remove the obsolete path assertion and any unused lookup. Run a retained named tick and its next command after installing a newer neighbor and again after rollback. Verify the actual host and selected revision or a clear unavailable result. Preserve A and C’s handoff and controller changes when refreshing.
 
 Use [command resolution](../technical.md#command-resolution). Distinguish a normal skill request from a later command inside an active request. Parse words as arguments, not shell text. Delegate to the current host's existing handler. Never invoke Claude for Codex discovery or redirect a Codex worker through the legacy dispatcher.
 
