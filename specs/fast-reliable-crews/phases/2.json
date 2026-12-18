@@ -48,7 +48,21 @@
     {
       "id": "2.3",
       "text": "Prepare before dispatch intent. Recover the exact unsent attempt and any proven abandoned writer on throws, refused placement or process loss. Prove normal readmission without manual cleanup.",
-      "done": false
+      "done": true,
+      "evidence": "745bb4b3229776ead405e245b5b6e5d692bbb3f1 on origin/feat/fast-reliable-crews-pr-b",
+      "doneAt": "2026-12-18T23:57:44.028Z",
+      "doneBy": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-b"
     },
     {
       "id": "2.4",
