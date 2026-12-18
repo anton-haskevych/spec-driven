@@ -20,6 +20,7 @@ export type ReservationRequest = Omit<WorkerReservation, keyof Run | "slot" | "l
 export interface RunCapacity extends Run {
   capsAfterUnreservedWork: Caps;
   otherMachineWorkers: number;
+  ended?: ReadonlySet<string>;
   otherRepositoryReservations?: readonly WorkerReservation[];
 }
 

@@ -30,15 +30,12 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
-  // The tick counts the machine's workers once for all its picks; `crew launch` leaves it unset.
-  machineBusy?: number;
-  // A relaunch competes for a new slot.
-  relaunch?: true;
 }
 
 export interface CrewLaunchResult {
   text: string;
   launched?: LaunchedEntry;
+  full?: true;
 }
 
 // Brief, placement, worker launch and the `## Launched` entry in one step, so the overseer never
@@ -58,8 +55,11 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
     kind: request.subCommand, spec: request.spec,
     id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
   });
-  if (!admission.ok) return { text: admission.reason === "machine capacity reached"
-    ? machineFullLine(MACHINE_WORKERS) : "crew launch: " + admission.reason };
+  if (!admission.ok) {
+    if (admission.reason === "machine capacity reached")
+      return { full: true, text: `launch: ${MACHINE_WORKERS} of ${MACHINE_WORKERS} execution slots accounted for` };
+    return { text: "crew launch: " + admission.reason, ...(admission.reason === "crew capacity reached" && { full: true }) };
+  }
   const attempt = admission.value;
   const cancel = async (text: string) => !await attempt.cancel() ? uncertain : { text };
   const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: run.runner }, place);
@@ -83,7 +83,7 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), notes: [...request.notes, ...freshTreeNotes(placement)] });
   writeFileSync(brief, message);
 
-  if (store.read() !== runText) return uncertain;
+  if (store.read() !== runText) return cancel("crew launch: run changed before dispatch");
   if (!attempt.current()) return cancel("crew launch: claim changed before dispatch");
   const { title, start } = inTree.value;
   const session = await start(brief, message);
@@ -100,10 +100,6 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
 }
 
 const uncertain = { text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
-
-function machineFullLine(busy: number): string {
-  return `launch: ${busy} of ${MACHINE_WORKERS} machine workers busy; nothing launched`;
-}
 
 // The record as the overseer's tick last fetched it: a lane worker's brief names its spec branch.
 function laneOfLaunch(tree: string, spec: string, branch: string, deps: CrewDeps): string | undefined {

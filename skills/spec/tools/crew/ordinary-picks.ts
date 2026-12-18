@@ -22,8 +22,7 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
   const recovered: LaunchedEntry[] = [];
   const warnings: string[] = [];
   const unsafe = new Set<string>();
-  let occupied = 0;
-  if (!deps.machine?.automatic) return { extra, recovered, warnings, unsafe, occupied, verified };
+  if (!deps.machine?.automatic) return { extra, recovered, warnings, unsafe, verified };
   const current = runIdentity(store, text, deps.machine.host);
   if (!current) return;
   const records = participant(current.repository, false);
@@ -54,7 +53,6 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
     }
     if (r.target.kind === "execute") {
       extra.push({ spec: r.target.spec, phase: r.target.id });
-      if (r.run === current.run) occupied++;
     }
     if (r.run === current.run) warnings.push("Dispatch unconfirmed. Preserve slot and target for " + title);
   }
@@ -62,7 +60,7 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
     const t = parseLaunchTitle(entry.title);
     if (entry.run !== current.run && t?.sub === "execute" && t.phase) extra.push({ spec: t.spec, phase: t.phase });
   }
-  return { extra, recovered, warnings, unsafe, occupied, verified };
+  return { extra, recovered, warnings, unsafe, verified };
 }
 
 export function ordinaryPicks(world: { ready: PickInputs["ready"]; states: PickInputs["states"]; layouts: PickInputs["layouts"] }, run: RunFile & { runner: string }, out: Pick[], retry: readonly Pick[], slots: number) {

@@ -1,6 +1,7 @@
+import { executionDeps } from "./runtime";
 import { parseArgs } from "node:util";
 import type { Result } from "../../core/result";
-import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
+import { runFileStore, type CrewDeps } from "../../crew/deps";
 import { specRun } from "../../crew/scope";
 import { launchCrewSession, type CrewLaunchRequest } from "./launch-session";
 import type { PlaceFn } from "../../launch/place-for-launch";
@@ -10,7 +11,7 @@ import { systemPlaceDeps } from "../trees";
 
 export const CREW_LAUNCH_USAGE = "crew launch execute <spec> <phase> | crew launch babysit <spec> <group> [hold] [--note <text>]…";
 
-export async function crewLaunch(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(), place?: PlaceFn): Promise<string> {
+export async function crewLaunch(projectDir: string, args: readonly string[], deps: CrewDeps = executionDeps(), place?: PlaceFn): Promise<string> {
   const request = parseLaunch(args);
   if (!request.ok) return request.reason;
   // A forgotten --spec or a dead overseer can't misfile a worker: an open spec run always takes it.

@@ -9,9 +9,9 @@ import { localEnrollment } from "./background-enrollment";
 import type { CrewDeps } from "./deps";
 import { machineIndex, prepareMachine, unavailable } from "./machine-index";
 import { readReservations } from "./machine-participants";
-import { reserveOnMachine } from "./managed-run-capacity";
+import { reserveOrdinary } from "./ordinary-recovery";
 import { MACHINE_WORKERS } from "./machine";
-import { canDispatch, ordinaryCapacity, workerTitle } from "./ordinary-capacity";
+import { canDispatch, workerTitle } from "./ordinary-capacity";
 import { updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
 import { reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import type { StartingWorker } from "./worker-ownership";
@@ -23,17 +23,15 @@ export function independent(row: ReservedWorker): row is StartingWorker {
 const caps = { workers: MACHINE_WORKERS, babysitters: 0 };
 const held = { ok: false, reason: "Assignment held by another session or checkout." } as const;
 
-function context(projectDir: string, deps: CrewDeps, identity: Pick<ReservationContext, "repository" | "run" | "generation">,
-  target: ReservationRequest["target"], self?: SessionRef): ReservationContext {
+function context(projectDir: string, deps: CrewDeps, identity: Pick<ReservationContext, "repository" | "run" | "generation">): ReservationContext {
   const { repository, run, generation } = identity;
   const directory = deps.machine!.directory(repository);
   const index = machineIndex(directory);
   const live = () => index && machineIndex(directory)?.revision === index.revision;
   return { projectDir, runner: deps.runner, background: true, ordinary: true, repository, run, generation,
     machineCurrent: () => !!live(),
-    async refresh(verify, request) {
+    async refresh(verify) {
       if (!index || !index.repositories.includes(repository) || !live() || !verify().ok) return unavailable;
-      if (request) return ordinaryCapacity(index, identity, deps, caps, target, self);
       return { ok: true, value: { repository, run, generation, capsAfterUnreservedWork: caps, otherMachineWorkers: 0 } };
     } };
 }
@@ -74,7 +72,7 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
     const roster = deps.agents();
     if (!roster.ok || !roster.value.some(a => a.sessionId === own.id && a.cwd === projectDir
       && a.id === match.backgroundId && a.name === workerTitle(target))) return held;
-    const ctx = context(projectDir, deps, match.reservation, target);
+    const ctx = context(projectDir, deps, match.reservation);
     return await attempt(ctx, match).bind(projectDir, own, match.backgroundId) ? { ok: true, value: undefined } : held;
   }
   if (crewHost() || (taking && rows.some(row => reservationOf(row).cwd === projectDir))) return held;
@@ -90,12 +88,13 @@ async function reserveIndependent(projectDir: string, repository: string, deps: 
   const generation = crypto.randomUUID();
   const identity = { repository, run: "independent/" + generation, generation, owner: { session, machine } };
   const enrollment = localEnrollment(root, identity, deps);
-  if (!prepareMachine(root, repository, deps.runner, enrollment))
+  const index = prepareMachine(root, repository, deps.runner, enrollment);
+  if (!index)
     return { ok: false, reason: enrollment.problem ?? unavailable.reason };
-  const ctx = context(projectDir, deps, identity, target, taking ? session : undefined);
+  const ctx = context(projectDir, deps, identity);
   const revision = sessionHost()?.revision ?? "sha256:" + Bun.CryptoHasher.hash("sha256", generation, "hex");
-  const row = await reserveOnMachine(root, ctx, { target, machine, user: runner.value, source: session.source,
-    revision, cwd: taking ? projectDir : repository });
+  const row = await reserveOrdinary(index, ctx, { target, machine, user: runner.value, source: session.source,
+    revision, cwd: taking ? projectDir : repository }, deps, caps, taking ? session : undefined);
   if (!row.ok) return row;
   const value = attempt(ctx, row.value);
   if (taking && !await value.bind(projectDir, session)) {
@@ -114,7 +113,7 @@ export async function releaseIndependent(projectDir: string, deps: CrewDeps, spe
   for (const row of rows.filter(independent)) {
     const r = row.reservation;
     if (r.target.spec !== spec || !phases.includes(r.target.id) || !row.session || !sameSession(row.session, own)) continue;
-    const ctx = context(projectDir, deps, r, r.target);
+    const ctx = context(projectDir, deps, r);
     ctx.controlCurrent = () => canDispatch(r.repository, r.target, projectDir);
     if (r.cwd !== projectDir || !await attempt(ctx, row).cancel()) return false;
   }

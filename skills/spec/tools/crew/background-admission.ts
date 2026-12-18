@@ -1,4 +1,5 @@
-import { canDispatch, ordinaryCapacity, workerTitle } from "./ordinary-capacity";
+import { reserveOrdinary } from "./ordinary-recovery";
+import { canDispatch, workerTitle } from "./ordinary-capacity";
 import { localEnrollment } from "./background-enrollment";
 import { crewHost, crewId } from "../runtime/crew-host";
 import { lstatSync, realpathSync } from "node:fs";
@@ -76,13 +77,9 @@ export async function admitBackground(store: RunFileStore, deps: CrewDeps, text:
     return { ok: true, value: { sample, current, caller: owner, state: "running", caps: parseRunFile(text).caps,
       coverage: "complete", selection: { request, specOwner: null }, ...capacity.value } };
   });
-  const capacity: ReservationContext["refresh"] = verify => {
-    const live = machineIndex(directory);
-    if (!live || live.epoch !== index.epoch || !verify().ok || store.read() !== text) return Promise.resolve(unavailable);
-    return Promise.resolve(ordinaryCapacity(live, current, deps, parseRunFile(text).caps, target));
-  };
-  const automatic = deps.machine?.automatic && !deps.machine.observe;
-  const saved = await reserveOnMachine(directory, { ...ctx, ordinary: automatic, refresh: automatic ? capacity : refresh }, request);
+  const saved = ctx.ordinary
+    ? await reserveOrdinary(index, ctx, request, deps, parseRunFile(text).caps)
+    : await reserveOnMachine(directory, { ...ctx, refresh }, request);
   if (!saved.ok) return saved;
   return { ok: true, value: backgroundAttempt(ctx, saved.value, deps) } as const;
 }

@@ -4,7 +4,7 @@ import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { ownerOf } from "../workspaces/owner";
 
-const KNOWN_STATES = ["working", "done", "blocked", "stopped"] as const;
+const KNOWN_STATES = ["working", "done", "blocked", "stopped", "failed"] as const;
 export type AgentState = (typeof KNOWN_STATES)[number] | "unknown";
 
 // One row of `claude agents --json --all` (Claude Code 2.1.296), narrowed to what the overseer acts on.
@@ -24,6 +24,11 @@ export interface Agent {
   waitingFor?: string;
   identityUnverified?: true;
   preClaimRefusal?: true;
+}
+
+export function endedJob(job: Agent) {
+  return job.kind === "background" && !job.identityUnverified
+    && (job.state === "done" || job.state === "stopped" || job.state === "failed");
 }
 
 export function loadAgents(runner: Runner, decode: (text: string) => Result<Agent[]> = parseAgents): Result<Agent[]> {

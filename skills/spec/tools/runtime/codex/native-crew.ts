@@ -67,28 +67,30 @@ async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
     }
     return { agent, unloaded: false };
   }
-  if (state !== "completed" || page.data[0].error != null || !["idle", "notLoaded"].includes(String(thread.status.type))) {
+  const failed = state === "failed" || state === "interrupted";
+  if ((!failed && (state !== "completed" || page.data[0].error != null)) || !["idle", "notLoaded"].includes(String(thread.status.type))) {
     agent.state = "blocked";
     agent.waitingFor = "verify the original worker turn";
     return { agent, unloaded: false };
   }
-  agent.state = "done";
-  return { agent, unloaded: thread.status.type === "notLoaded" };
+  agent.state = failed ? "failed" : "done";
+  return { agent, terminal: state, unloaded: thread.status.type === "notLoaded" };
 }
 
 async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
-  const { agent, unloaded } = await workerStatus(rpc, handle);
-  if (agent.state !== "done") return { agent };
+  const { agent, unloaded, terminal } = await workerStatus(rpc, handle);
+  if (!terminal) return { agent };
   const { session: { id: threadId }, turn } = handle;
   const signal = AbortSignal.timeout(15000);
   const reads = { handle, read: reader(rpc) };
   const items = await turnItems({ handle, reads, signal }, content => checkAssignment(content, handle));
-  if (!items.final || !items.finalLatest) throw Error("missing or ambiguous final worker report");
   await verifyShutdown({ handle, read: reads.read, signal }, items.actions, unloaded);
   const fresh = await rpc.request("thread/turns/list", { threadId, limit: 2, sortDirection: "desc" });
   if (!fresh.ok || !isRecord(fresh.value) || fresh.value.nextCursor !== null || !Array.isArray(fresh.value.data)
-    || fresh.value.data.length !== 1 || fresh.value.data[0]?.id !== turn || fresh.value.data[0]?.status !== "completed"
-    || fresh.value.data[0]?.error != null) throw Error("original turn no longer confirmed");
+    || fresh.value.data.length !== 1 || fresh.value.data[0]?.id !== turn || fresh.value.data[0]?.status !== terminal
+    || (terminal === "completed" && fresh.value.data[0]?.error != null)) throw Error("original turn no longer confirmed");
+  if (terminal !== "completed" || !items.final || !items.finalLatest)
+    return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
   if (preClaimRefusal(handle, items.actions)) agent.preClaimRefusal = true;
   return { agent, text: items.final, handle };
 }
@@ -100,6 +102,20 @@ function unverified(handle: WorkerHandle, error: unknown): Agent {
     waitingFor: error instanceof Error ? error.message : "worker observation failed" };
 }
 
+export async function stoppedWorkers(rpc: ProbeRpc, handles: WorkerHandle[]) {
+  const ended: WorkerHandle[] = [];
+  for (const handle of handles) {
+    if (!sameSource(handle.session.source, LOCAL_CODEX)) continue;
+    try {
+      const result = await inspect(rpc, handle);
+      if (result.handle) ended.push(handle);
+    } catch {
+      // Incomplete evidence leaves just this attempt charged.
+    }
+  }
+  return ended;
+}
+
 export function nativeCrew(context: Context): CrewHost {
   const { rpc, own, root, cwd } = context;
   const sessions: LiveSession[] = [];
@@ -108,6 +124,7 @@ export function nativeCrew(context: Context): CrewHost {
   const pinned = new Map<string, WorkerHandle>();
   return {
     own, sessions, revision: context.revision,
+    stopped: handles => stoppedWorkers(rpc, handles),
     lastTurn: id => rows.get(id)?.text,
     agents: () => ({ ok: true, value: Array.from(rows.values(), row => row.agent) }),
     async refresh() {

@@ -46,9 +46,15 @@ export function jobInventory(home: string, bound: string | undefined, runner: Ru
     const live = directory(join(home, "sessions"))
       ? loadSessionProcesses(home, verifySessionProcesses(runner), () => new Map()) : undefined;
     if (live && !live.ok) return missing;
-    const rows = [...jobs.value];
+    const rows = structuredClone(jobs.value);
     for (const session of live?.value ?? []) {
-      if (session.parkedJobId || rows.some(a => a.sessionId === session.sessionId)) continue;
+      if (session.parkedJobId) continue;
+      const job = rows.find(a => a.sessionId === session.sessionId);
+      if (job) {
+        if (session.cwd !== job.cwd) return missing;
+        job.state = "working";
+        continue;
+      }
       rows.push({ sessionId: session.sessionId, name: session.name, cwd: session.cwd, kind: "interactive" });
     }
     return isDeepStrictEqual(jobs, background(root)) ? { ok: true, value: rows } : missing;

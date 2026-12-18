@@ -24,7 +24,7 @@ function helperFixture(lane: string) {
   const actions: Record<string, unknown>[] = [];
   const change: Record<"listed" | "detail", Record<string, unknown>> = { listed: {}, detail: {} };
   const history = { unloaded: false, wrong: false, changedRoot: false, active: false, terminal: false, missing: false,
-    omitted: false, extra: false };
+    omitted: false, extra: false, noReport: false };
   function read(method: string, params: Record<string, unknown>) {
     const helper = helpers.find(h => h.id === params.threadId);
     if (method === "thread/list") {
@@ -80,7 +80,7 @@ function nativeFixture() {
       case "thread/items/list": {
         if (status !== "completed" || params.cursor) return page(request);
         const items = [
-          { type: "agentMessage", phase: "final_answer", text: "handed off", id: "answer" },
+          { type: "agentMessage", phase: history.noReport ? "commentary" : "final_answer", text: "handed off", id: "answer" },
           ...helpers.map(h => ({ type: "subAgentActivity", kind: "completed", agentThreadId: h.id, id: h.id })),
           { type: "commandExecution", cwd: lane, source: "agent", command: "bun check", processId: null,
             status: "completed", exitCode: 0, id: "check" },
@@ -177,4 +177,19 @@ test("shutdown capture accepts an idle self-ID listing only with verified spawn 
   expect(await capture()).toBeDefined();
   f.change.listed = { source: null };
   expect(await capture()).toBeUndefined();
+});
+
+test("only verified shutdown frees a retained native attempt without a usable handoff", async () => {
+  const f = await completedWorker();
+  f.history.noReport = true;
+  const stopped = () => f.host.stopped?.([f.original]);
+  for (const key of ["active", "terminal", "missing", "wrong", "changedRoot"] as const) {
+    f.history[key] = true;
+    expect(await stopped(), key).toEqual([]);
+    f.history[key] = false;
+  }
+  expect(await stopped()).toEqual([f.original]);
+  expect(await f.host.confirm(f.original)).toBeFalse();
+  f.replace();
+  expect(await stopped()).toEqual([]);
 });

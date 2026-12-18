@@ -6,7 +6,6 @@ import type { OrdinaryRequest } from "./invocation";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { systemAsyncRunner } from "../../core/run";
 import { readReservations } from "../../crew/machine-participants";
-import { machineDirectory, machineIndex } from "../../crew/machine-index";
 import { pickupFor } from "../../crew/pickup";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
 import { parseRunFile } from "../../crew/run-state";
@@ -110,11 +109,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
   if (!connected.ok) return connected;
   const rpc = connected.value;
   try {
-    const workers = () => {
-      const index = machineIndex(machineDirectory());
-      const repos = new Set([repository, ...index?.repositories ?? []]);
-      return [...repos].flatMap(owned);
-    };
+    const workers = () => owned(repository);
     const host = nativeCrew({ own, cwd, root, rpc, workers, revision: request.revision, controller: request.controller });
     host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
     const { args, spec, target, mode } = request;

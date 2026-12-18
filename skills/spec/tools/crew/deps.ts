@@ -21,6 +21,7 @@ export interface CrewDeps {
   machine?: {
     host: string;
     automatic?: boolean;
+    stopped?: import("../runtime/crew-host").CrewHost["stopped"];
     inventory?(home?: string): Result<Agent[]>;
     enrollment?: Enrollment;
     directory(repository: string): string;
@@ -37,10 +38,11 @@ export interface CrewDeps {
   agents: () => Result<Agent[]>;
 }
 
-export function systemCrewDeps(): CrewDeps {
+export function systemCrewDeps(stopped?: NonNullable<CrewDeps["machine"]>["stopped"]): CrewDeps {
   const claudeHome = defaultClaudeHome();
   return {
     machine: { host: hostname(), directory: machineDirectory, automatic: true,
+      stopped,
       inventory(bound) {
         const host = sessionHost();
         if (!host) return loadAgents(systemRunner, ordinaryRoster);

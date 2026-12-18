@@ -87,7 +87,7 @@ test("Claude metadata retains processless jobs across restart and rejects a diff
       expect(inventory()).toEqual(owningRoster);
     }
     save({ ...job, state: "failed" });
-    expect(inventory()).toMatchObject({ value: [{ state: "unknown" }] });
+    expect(inventory()).toMatchObject({ value: [{ state: "failed" }] });
     expect(jobInventory(root, home, fastCrewDeps(root).runner).ok).toBeFalse();
     const file = save({ ...job, sessionId: crypto.randomUUID() });
     expect(inventory().ok).toBeFalse();
@@ -132,5 +132,38 @@ test("cold Codex cannot adopt a readable empty home as proof that earlier Claude
     expect(result.ok).toBeFalse();
     expect(machineIndex(directory)).toBeUndefined();
     expect(readReservations(join(root, ".git"))).toEqual([]);
+  } finally { tree.cleanup(); }
+});
+
+test("a stopped worker frees the last crew and machine slot but its target and receipt survive", async () => {
+  const tree = createTree("retained-job-");
+  try {
+    const root = realpathSync(tree.root);
+    const common = join(root, ".git");
+    const job = agent("old", "working", "held execute 1");
+    const jobs = Array.from({ length: 5 }, (_, i) => agent("busy" + i, "working", "elsewhere execute " + (i + 1)));
+    const deps = fastCrewDeps(root, { env, agents: () => ({ ok: true, value: jobs }),
+      machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
+    let text = newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } });
+    tree.write(".git/spec-board/crew/run.md", text);
+    const store = runFileStore(root, deps.runner);
+    if (!store.ok) throw Error(store.reason);
+    const reserve = (spec: string) => admitBackground(store.value, deps, text, { kind: "execute", spec, id: "1" });
+    const old = await reserve("held");
+    if (!old.ok) throw Error(old.reason);
+    expect(await old.value.bind(job.cwd)).toBeTrue();
+    jobs.push(job);
+    expect(await old.value.receipt("old")).toBeTrue();
+    text = withLaunched(text, [{ id: "old", title: "held execute 1", at: "then" }]);
+    store.value.write(text);
+    const before = readReservations(common);
+    job.state = "blocked";
+    expect((await reserve("next")).ok).toBeFalse();
+    job.state = "failed";
+    expect((await reserve("held")).ok).toBeFalse();
+    expect((await reserve("next")).ok).toBeTrue();
+    jobs.shift();
+    expect((await reserve("another")).ok).toBeFalse();
+    expect(readReservations(common)).toEqual([...(before ?? []), expect.objectContaining({ state: "starting" })]);
   } finally { tree.cleanup(); }
 });

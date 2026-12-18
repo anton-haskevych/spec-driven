@@ -1,5 +1,6 @@
+import { executionDeps } from "./crew/runtime";
 import { isDeepStrictEqual } from "node:util";
-import { systemCrewDeps, type CrewDeps } from "../crew/deps";
+import { type CrewDeps } from "../crew/deps";
 import { releaseIndependent, startIndependent } from "../crew/independent";
 import { prClaimGroup } from "../claims/pr-claim";
 import { hostname } from "node:os";
@@ -35,7 +36,7 @@ export interface ClaimDeps extends BoardDeps {
 }
 
 export function systemClaimDeps(): ClaimDeps {
-  return { ...systemBoardDeps(), host: hostname(), crew: systemCrewDeps() };
+  return { ...systemBoardDeps(), host: hostname(), crew: executionDeps() };
 }
 
 interface ClaimWorld {

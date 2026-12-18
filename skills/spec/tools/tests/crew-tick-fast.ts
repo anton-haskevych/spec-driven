@@ -26,7 +26,7 @@ export function crewTree(): Tree & { run(setup?: RunSetup): string } {
 }
 
 export function tickPorts(world: Partial<TickWorld>, agents: Agent[], verdicts: Record<string, CloseOut> = {}) {
-  const calls = { stopped: [] as string[], launched: [] as string[], requests: [] as Array<{ machineBusy?: number; relaunch?: true }> };
+  const calls = { stopped: [] as string[], launched: [] as string[] };
   const fake: Omit<TickPorts, "overseen"> = {
     world: async () => ({ ok: true, value: { sessions: { ok: true, value: [liveSession({ sessionId: OWN })] }, claims: [], ready: [], states: new Map(), layouts: new Map(), ...world } }),
     agents: () => ({ ok: true, value: agents }),
@@ -34,7 +34,6 @@ export function tickPorts(world: Partial<TickWorld>, agents: Agent[], verdicts: 
     stop: (id) => void calls.stopped.push(id),
     launch: async (request) => {
       calls.launched.push(`${request.spec} ${request.target}`);
-      calls.requests.push({ ...(request.machineBusy === undefined ? {} : { machineBusy: request.machineBusy }), ...(request.relaunch ? { relaunch: request.relaunch } : {}) });
       const id = `n${calls.launched.length}`;
       return { text: `Launched: background ${id} · ${request.spec} execute ${request.target}`, launched: { id, title: `${request.spec} execute ${request.target}`, at: "t" } };
     },
