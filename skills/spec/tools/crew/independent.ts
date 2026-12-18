@@ -65,7 +65,7 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
   const target = { kind: "execute", spec, id } as const;
   const match = rows.find(row => targetKey(reservationOf(row).target) === targetKey(target));
   if (match) {
-    if (!taking || reservationOf(match).cwd !== projectDir) return held;
+    if (!taking || reservationOf(match).endedLaunchKey || reservationOf(match).cwd !== projectDir) return held;
     if ("handle" in match) return crewHost() && sameSession(match.handle.session, own) ? { ok: true, value: undefined } : held;
     if (match.session) return sameSession(match.session, own) ? { ok: true, value: undefined } : held;
     if (!match.backgroundId || own.source.runtime !== "claude" || !own.id.startsWith(match.backgroundId)) return held;

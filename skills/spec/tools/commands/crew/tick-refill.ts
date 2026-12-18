@@ -40,7 +40,8 @@ export async function refill({ pending, remaining, agents, ports, report, world,
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
-    out: [...pending.extra, ...executions(remaining)], slots: run.caps.workers - occupied(remaining, agents) });
+    out: [...pending.extra, ...executions(remaining)],
+    slots: deps.machine?.automatic ? run.caps.workers : Math.max(0, run.caps.workers - occupied(remaining, agents)) });
   const { questions, picks } = result;
   report.forYou.push(...result.reasons);
   const launched = await fillSlots(picks, ports, report);

@@ -41,7 +41,9 @@ async function observeRoom(root: string, spec: string, run: RunFile, deps: CrewD
     throw Error("machine membership unverified");
   const records = participants(scope, "ordinary");
   const current = { repository, run: runFileName(spec), generation: "" };
-  const capacity = capacityFrom(previous?.claudeHome ? { ...scope, epoch: previous.epoch } : scope, current, deps, run.caps, records, undefined, undefined, await nativeStops(deps, records));
+  const stopped = await nativeStops(deps, records);
+  const enrolled = previous?.claudeHome ? { ...scope, epoch: previous.epoch } : scope;
+  const capacity = capacityFrom(enrolled, current, deps, run.caps, records, undefined, undefined, stopped);
   if (!capacity.ok) throw Error(capacity.reason);
   if (!records) throw Error("assignments unavailable");
   const workers = records.workers.get(repository);
@@ -52,7 +54,7 @@ async function observeRoom(root: string, spec: string, run: RunFile, deps: CrewD
     const { target } = reservationOf(row);
     if (target.kind === "execute") out.push({ spec: target.spec, phase: target.id });
   }
-  return { ...room, out };
+  return { ...room, out, sources: capacity.value.sources };
 }
 
 async function startProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps) {
@@ -141,6 +143,7 @@ function describeSelection({ root, spec, run, next, deps, world, room, inputs }:
   const question = result.questions[0];
   return ["Crew picks " + (picks.join(", ") || "none"),
     run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)",
+    !machineFree(room.machineBusy) ? room.sources?.join(" · ") : undefined,
     held.size ? "assigned " + [...held].join(", ") + " until close-out" : undefined, reason,
     question && (question.kind === "gate" ? "approval " : "decision ") + question.about,
     !inputs.plans.isJoined(spec) ? "conditional on board enrollment" : undefined].filter(Boolean).join(" · ");

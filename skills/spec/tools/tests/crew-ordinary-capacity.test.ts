@@ -37,7 +37,7 @@ test("cold admission counts current executions across projects independently of 
     file.value.write(text);
     const reserve = (id: string) => admitBackground(file.value, deps, text, { kind: "execute", spec: "new", id });
     for (const id of ["1", "2", "3"]) expect(await reserve(id)).toMatchObject({ ok: true });
-    expect(await reserve("4")).toMatchObject({ ok: false, reason: "machine capacity reached" });
+    expect(await reserve("4")).toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
     jobs.pop();
     deps.agents = () => ordinaryRoster("[{}]");
     expect((await reserve("4")).ok).toBeFalse();
@@ -140,7 +140,7 @@ test("a stopped worker frees the last crew and machine slot but its target and r
   try {
     const root = realpathSync(tree.root);
     const common = join(root, ".git");
-    const job = agent("old", "working", "held execute 1");
+    const job = { ...agent("old", "working", "held execute 1"), cwd: root };
     const jobs = Array.from({ length: 5 }, (_, i) => agent("busy" + i, "working", "elsewhere execute " + (i + 1)));
     const deps = fastCrewDeps(root, { env, agents: () => ({ ok: true, value: jobs }),
       machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
@@ -157,13 +157,19 @@ test("a stopped worker frees the last crew and machine slot but its target and r
     text = withLaunched(text, [{ id: "old", title: "held execute 1", at: "then" }]);
     store.value.write(text);
     const before = readReservations(common);
+    const returning = () => startIndependent(root, { ...deps, env: { CLAUDE_CODE_SESSION_ID: job.sessionId } }, "held", "1", true);
+    expect((await returning()).ok).toBeTrue();
     job.state = "blocked";
     expect((await reserve("next")).ok).toBeFalse();
     job.state = "failed";
     expect((await reserve("held")).ok).toBeFalse();
     expect((await reserve("next")).ok).toBeTrue();
+    job.state = "working";
+    expect((await returning()).ok).toBeFalse();
+    expect((await reserve("another")).ok).toBeFalse();
+    job.state = "failed";
     jobs.shift();
     expect((await reserve("another")).ok).toBeFalse();
-    expect(readReservations(common)).toEqual([...(before ?? []), expect.objectContaining({ state: "starting" })]);
+    expect(readReservations(common)).toMatchObject([...(before ?? []), { state: "starting" }]);
   } finally { tree.cleanup(); }
 });

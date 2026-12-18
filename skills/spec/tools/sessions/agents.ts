@@ -24,6 +24,8 @@ export interface Agent {
   waitingFor?: string;
   identityUnverified?: true;
   preClaimRefusal?: true;
+  emptyQueue?: true;
+  updatedAt?: string;
 }
 
 export function endedJob(job: Agent) {
@@ -59,6 +61,10 @@ function toAgent(row: FrontmatterData): Agent | undefined {
   const status = stringField(row, "status");
   const state = toState(stringField(row, "state"));
   const waitingFor = stringField(row, "waitingFor");
+  const updatedAt = stringField(row, "updatedAt");
+  const work = row.inFlight;
+  const emptyQueue = state === "blocked" && isRecord(work) && work.tasks === 0 && work.queued === 0
+    && work.drainableMonitors === 0 && Array.isArray(work.kinds) && !work.kinds.length;
   return {
     sessionId,
     cwd,
@@ -69,6 +75,8 @@ function toAgent(row: FrontmatterData): Agent | undefined {
     ...(status ? { status } : {}),
     ...(state ? { state } : {}),
     ...(waitingFor ? { waitingFor } : {}),
+    ...(emptyQueue && { emptyQueue: true as const }),
+    ...(updatedAt && Number.isFinite(Date.parse(updatedAt)) && { updatedAt }),
   };
 }
 

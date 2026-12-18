@@ -56,8 +56,10 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
     id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
   });
   if (!admission.ok) {
-    if (admission.reason === "machine capacity reached")
-      return { full: true, text: `launch: ${MACHINE_WORKERS} of ${MACHINE_WORKERS} execution slots accounted for` };
+    if (admission.reason.startsWith("machine capacity reached")) {
+      const full = `launch: ${MACHINE_WORKERS} of ${MACHINE_WORKERS} execution slots accounted for`;
+      return { full: true, text: admission.reason.replace("machine capacity reached", full) };
+    }
     return { text: "crew launch: " + admission.reason, ...(admission.reason === "crew capacity reached" && { full: true }) };
   }
   const attempt = admission.value;

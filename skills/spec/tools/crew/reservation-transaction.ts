@@ -12,7 +12,7 @@ import { withCrewLease, withWorkspaceLease, type VerifyLease } from "../workspac
 import type { CheckHeldPr } from "./worker-reconcile";
 import { reservationDocument, reservationOf, type ReservedWorker } from "./reservations-document";
 import type { Caps } from "./run-state";
-import type { WorkerReservation } from "./worker-ownership";
+import type { StartingWorker, WorkerReservation } from "./worker-ownership";
 
 type Run = Pick<WorkerReservation, "repository" | "run" | "generation">;
 export type ReservationRequest = Omit<WorkerReservation, keyof Run | "slot" | "launchKey">;
@@ -21,6 +21,8 @@ export interface RunCapacity extends Run {
   capsAfterUnreservedWork: Caps;
   otherMachineWorkers: number;
   ended?: ReadonlySet<string>;
+  sources?: string[];
+  terminal?: StartingWorker[];
   otherRepositoryReservations?: readonly WorkerReservation[];
 }
 
