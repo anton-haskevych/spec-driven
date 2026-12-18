@@ -11,7 +11,21 @@
     {
       "id": "4.2",
       "text": "Narrow exclusion to actual conflicts. Let a verified worker read and claim once during another checkout’s reservation, binding or receipt in either order on both hosts. Preserve writer transitions, same-target, checkout and capacity protections.",
-      "done": false
+      "done": true,
+      "evidence": "b734cdca616cc9e463f47bb53256da83cd96ca0a on origin/feat/overseer-delivery-pr-c",
+      "doneAt": "2026-12-18T03:38:13.112Z",
+      "doneBy": "01a28719-26bc-71b1-aaa4-045d19d0b015",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28719-26bc-71b1-aaa4-045d19d0b015"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-c"
     }
   ],
   "pr": "C"
