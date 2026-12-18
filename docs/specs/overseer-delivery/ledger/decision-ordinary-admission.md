@@ -6,6 +6,8 @@ created: 2026-12-16T22:17:54-08:00
 
 # Separate occupied slots from authority over work
 
+Use the verified caller for gate text and the live session inventory for competing owners. A partial roster cannot prove capacity. Pin the watched handles at wait entry and check terminal evidence during close-out. Reuse decoded plans only within one record view. Two reads at the same tip can have different queued ticks. See the [claim replay](../research/phase-4d/2026-12-17-4.5-replay.md).
+
 Count reservations and current uncovered assignments once. An old row can still hold a lane after its job stops costing machine capacity. Apply holds before limiting picks and keep them through final delivery. A lost reply never frees the slot.
 
 Keep a blocked job charged if it can still wake. The November 17 migration worker had zero tasks, queued items and drainable monitors, no matching process or claim and no checkout. Its published handoff, answered question and later completion still leave resumption unresolved. A terminal failure is different. Count it as ended once its identity and shutdown are established.
