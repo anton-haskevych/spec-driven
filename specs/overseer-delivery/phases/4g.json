@@ -1,0 +1,16 @@
+{
+  "id": "4g",
+  "title": "Verify Codex helper ancestry during crew close-out",
+  "outcome": "",
+  "file": "phases/phase-4g-verify-codex-helper-ancestry-during-crew-close-out.md",
+  "needs": [],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4g.1",
+      "text": "Recover the phase 2 and 4b shutdown cases through ordinary tick. Verify helper parentage and completed activity when list and detail session IDs differ for idle or unloaded helpers. Preserve the hold on contradictory, active or incomplete evidence. Test both outcomes and ensure a repeat tick cannot release a successor.",
+      "done": false
+    }
+  ]
+}
