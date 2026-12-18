@@ -14,12 +14,12 @@
     },
     {
       "id": "2.2",
-      "text": "Make readiness, tick and direct launch agree. Preserve the expected row during cancellation and show release even while the unrelated plan writer remains paused.",
+      "text": "Share safety checks across readiness, tick and direct launch while preserving targeted resume, answered parks and review fixes. Cancel the expected row while the unrelated writer is still paused.",
       "done": false
     },
     {
       "id": "2.3",
-      "text": "Finish preparation before committing dispatch intent. Cancel exact unsent attempts on throws and refused placement, including interrupted attempts whose launcher cannot resume.",
+      "text": "Prepare before dispatch intent. Recover the exact unsent attempt and any proven abandoned writer on throws, refused placement or process loss. Prove normal readmission without manual cleanup.",
       "done": false
     },
     {

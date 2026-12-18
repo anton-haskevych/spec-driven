@@ -9,7 +9,7 @@
   "tasks": [
     {
       "id": "1.1",
-      "text": "Separate simulated shutdown from report text and let a stopped ordinary worker reach close-out with zero, one or two final messages. Keep assignment and helper checks.",
+      "text": "Separate shutdown from report text. Reconcile completed, failed and interrupted execute workers with zero, one or two finals. Keep assignment and helper checks through final confirmation.",
       "done": false
     },
     {

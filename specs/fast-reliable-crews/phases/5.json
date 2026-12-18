@@ -27,7 +27,7 @@
     },
     {
       "id": "5.4",
-      "text": "Verify both host arrival orders, concurrent direct and automatic calls, takeover mid-batch and bounded refill. Record time to useful overlap on the same fixture as the serial baseline.",
+      "text": "Verify real Git placement and both host adapters with a paused subprocess, both arrival orders, direct and automatic calls, takeover and bounded refill. Compare useful overlap with the serial baseline.",
       "done": false
     }
   ]

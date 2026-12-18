@@ -24,7 +24,7 @@
     },
     {
       "id": "7.4",
-      "text": "Demonstrate clean installation, retained open session, upgrade and rollback using two disposable packages. A stale session cannot silently switch implementation or redirect an assignment.",
+      "text": "Exercise clean installation, retained sessions, upgrade and rollback with two disposable packages. Remove the tick instruction to switch to a newer cached dispatcher. Preserve host, revision and assignment.",
       "done": false
     }
   ]

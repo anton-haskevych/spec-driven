@@ -10,11 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
   "mode": "review",
-  "lastWriteAt": "2026-12-18T15:14:38-08:00",
+  "lastWriteAt": "2026-12-18T15:22:46-08:00",
   "spec": "fast-reliable-crews",
   "branch": "main",
   "title": "review fast-reliable-crews",
-  "planVersion": 2,
+  "planVersion": 3,
   "ahead": 0,
-  "edited": 47
+  "edited": 53
 }
