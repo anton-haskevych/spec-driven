@@ -7,7 +7,7 @@ import type { HeldClaim } from "../claims/rules";
 import { gitAt, type Git } from "../core/git";
 import type { Runner } from "../core/run";
 import { parseLaunchTitle, type LaunchTitle } from "../launch/title";
-import type { Agent } from "../sessions/agents";
+import { endedJob, type Agent } from "../sessions/agents";
 import { babysitterVerdict, closeOutVerdict, type CloseOut } from "./close-out";
 import { findCrewLine } from "./crew-line";
 import { laneFacts, laneTarget, type SpecBranchWorld } from "./lane-close-out";
@@ -55,7 +55,7 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
   const row = world.verified?.get(entry.id);
   if (row && agent) {
     const r = reservationOf(row);
-    if (agent.state !== "done" && agent.state !== "stopped") return { kind: "missing", missing: ["verified worker shutdown"] };
+    if (!endedJob(agent)) return { kind: "missing", missing: ["verified worker shutdown"] };
     if (world.sessions?.ok && world.sessions.value.some(s => s.cwd === tree && s.status !== "idle"))
       return { kind: "missing", missing: ["another active session in checkout"] };
     const reason = world.plans ? recoveryProblem(git, r, world.plans, agent) : "unverified progress";

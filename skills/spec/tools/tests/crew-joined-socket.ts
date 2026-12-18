@@ -77,7 +77,7 @@ type Skill = { type: string; name: string; path: string };
 
 function socketState(skill: Skill) {
   return { request: "oversee-crew alpha", skill, incomplete: false, ordinary: "",
-    unloaded: false, workerId: "worker", turn: "assigned", controllerTurn: "turn", report: "", actions: [] as object[], terminals: [] as object[],
+    unloaded: false, workerId: "worker", turn: "assigned", controllerTurn: "turn", status: "inProgress", report: "", actions: [] as object[], terminals: [] as object[],
     lose: false, loseArchive: false, archived: false, changed: false, waiting: false, worker: "", name: null as string | null, input: undefined as WorkerInput | undefined };
 }
 
@@ -115,8 +115,8 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
     if (!root) return;
     if (method === "thread/start") { root.worker = params.cwd; hooks.created?.(params.cwd); }
     else if (method !== "thread/list" && params.threadId !== root.workerId) return;
-    const turn = { id: root.turn, status: root.report ? "completed" : "inProgress" };
-    const status = root.archived || root.unloaded ? { type: "notLoaded" } : root.input && !root.report ? { type: "active", activeFlags: root.waiting ? ["waitingOnUserInput"] : [] } : { type: "idle" };
+    const turn = { id: root.turn, status: root.status };
+    const status = root.archived || root.unloaded ? { type: "notLoaded" } : root.input && root.status === "inProgress" ? { type: "active", activeFlags: root.waiting ? ["waitingOnUserInput"] : [] } : { type: "idle" };
     const thread = { ...nativeThread(root.workerId, root.worker).thread, ephemeral: false, status, name: root.name,
       createdAt: 1794225500, historyMode: "paginated", sessionId: root.workerId,
       turns: root.input ? [turn] : [] };
@@ -139,6 +139,7 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
 }
 
 export function refusedContext(state: State) {
+  state.status = "completed";
   state.report = "The context reread stopped at writer protection.";
   const command = 'bun /plugin/skills/spec/tools/codex.ts --request "execute alpha 1"';
   const attempt = { type: "commandExecution", source: "agent", command, processId: null, cwd: state.worker };
@@ -159,7 +160,7 @@ export function selectWorker(socket: ReturnType<typeof joinedSocket>, id: string
 export function rotateWorker(socket: ReturnType<typeof joinedSocket>, id: string) {
   socket.previous.set(socket.state.workerId, { ...socket.state });
   Object.assign(socket.state, { workerId: id, turn: id + "-turn", worker: "", input: undefined,
-    report: "", actions: [], unloaded: false, name: null, archived: false });
+    report: "", status: "inProgress", actions: [], unloaded: false, name: null, archived: false });
 }
 
 export function heldPullRequest(headRefName: string, headRefOid: string) {

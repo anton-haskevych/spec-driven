@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from "node:util";
 import { parseFrontmatter, stringField } from "../core/frontmatter";
 import { isoTimestamp } from "../core/schedule";
 import { launchTitle } from "../launch/title";
-import type { Agent } from "../sessions/agents";
+import { endedJob, type Agent } from "../sessions/agents";
 import { legacyClaudeRef, ownSessionId } from "../sessions/own";
 import { backgroundCapacity, rosterObservation } from "./background-capacity";
 import type { CrewDeps, RunFileStore } from "./deps";
@@ -137,7 +137,7 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     const observed = agents.filter(a => a.id === entry.id);
     const agent = observed[0];
     if (observed.length !== 1 || !agent || agent.identityUnverified || agent.kind !== "background" || !agent.sessionId
-      || (agent.state !== "done" && agent.state !== "stopped") || agent.name !== entry.title || agent.cwd !== r.cwd
+      || (!endedJob(agent)) || agent.name !== entry.title || agent.cwd !== r.cwd
       || (session && session.id !== agent.sessionId)) return false;
     if (matches.length !== 1 || r.run !== current.run || r.generation !== current.generation
       || !isDeepStrictEqual(r.source, current.owner.session.source) || !parseRunFile(text).launched.some(row => isDeepStrictEqual(row, entry))
@@ -154,7 +154,7 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     if (deps.machine?.automatic) {
       const latest = deps.agents();
       if (!session || !latest.ok || !latest.value.some(a => a.id === agent.id && a.sessionId === session.id
-        && a.cwd === r.cwd && a.name === entry.title && (a.state === "done" || a.state === "stopped"))) return false;
+        && a.cwd === r.cwd && a.name === entry.title && endedJob(a))) return false;
     }
     return (await updateBackground(ctx, worker, undefined)).ok;
   } catch { return false; }

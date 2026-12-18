@@ -1,6 +1,6 @@
 import type { LaunchTitle } from "../launch/title";
 import type { SpecLayout } from "../pr/groups";
-import type { Agent } from "../sessions/agents";
+import { endedJob, type Agent } from "../sessions/agents";
 import type { CloseOut } from "./close-out";
 import type { LaunchedEntry } from "./run-state";
 
@@ -17,7 +17,7 @@ export interface CloseOutOutcome {
 // whatever the roster says, and an unknown state is never acted on.
 export function nextAction(title: LaunchTitle, agent: Agent | undefined, claimLive: boolean): IdAction {
   if (title.sub === "babysit" && claimLive) return { kind: "wait" };
-  if (!agent || agent.state === "done" || agent.state === "stopped") return { kind: "close-out" };
+  if (!agent || endedJob(agent)) return { kind: "close-out" };
   if (agent.state === "blocked" && agent.waitingFor) return { kind: "attach", waitingFor: agent.waitingFor };
   if (agent.state === "blocked") return title.sub === "babysit" ? { kind: "close-out" } : { kind: "hand-off" };
   return { kind: "wait" };

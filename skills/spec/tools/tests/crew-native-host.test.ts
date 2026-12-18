@@ -24,7 +24,7 @@ function helperFixture(lane: string) {
   const actions: Record<string, unknown>[] = [];
   const change: Record<"listed" | "detail", Record<string, unknown>> = { listed: {}, detail: {} };
   const history = { unloaded: false, wrong: false, changedRoot: false, active: false, terminal: false, missing: false,
-    omitted: false, extra: false, noReport: false };
+    omitted: false, extra: false, finals: 1, helperFinals: 1 };
   function read(method: string, params: Record<string, unknown>) {
     const helper = helpers.find(h => h.id === params.threadId);
     if (method === "thread/list") {
@@ -43,7 +43,9 @@ function helperFixture(lane: string) {
     if (method === "thread/read") return ok({ thread: helper === idle ? { ...idle, ...change.detail } : helper });
     if (method === "thread/turns/list") return page({ id: "help", status: "completed" });
     if (method === "thread/items/list") return history.missing ? page() :
-      page({ turnId: "help", item: { type: "agentMessage", phase: "final_answer", id: "done", text: "finished" } },
+      page({ turnId: "help", item: { id: "start", type: "userMessage" } },
+        ...Array.from({ length: history.helperFinals }, (_, i) =>
+          ({ turnId: "help", item: { type: "agentMessage", phase: "final_answer", id: "done" + i, text: "finished" } })),
         ...(helper === idle ? actions.map(item => ({ turnId: "help", item })) : []));
     throw Error(method);
   }
@@ -67,7 +69,7 @@ function nativeFixture() {
     if (response) return response;
     const active = { type: "active", activeFlags: [] };
     const thread = { ...nativeThread(history.changedRoot ? "other" : "worker", lane).thread, name, turns: [],
-      status: history.unloaded ? { type: "notLoaded" } : !launched || status === "completed" ? { type: "idle" } : active };
+      status: history.unloaded ? { type: "notLoaded" } : !launched || status !== "inProgress" ? { type: "idle" } : active };
     const request = { turnId: turn, item: { type: "userMessage", content: history.wrong ? JSON.parse(JSON.stringify(input).replace("execute alpha 1", "execute beta 1")) : input, id: "request" } };
     switch (method) {
       case "thread/loaded/list": return launched && !history.unloaded ? page("controller", "worker") : page("controller");
@@ -78,9 +80,10 @@ function nativeFixture() {
       case "turn/start": input = params.input; launched = true; return ok({ turn: { id: turn, status } });
       case "thread/turns/list": return launched ? page({ id: turn, status }) : page();
       case "thread/items/list": {
-        if (status !== "completed" || params.cursor) return page(request);
+        if (status === "inProgress" || params.cursor) return page(request);
         const items = [
-          { type: "agentMessage", phase: history.noReport ? "commentary" : "final_answer", text: "handed off", id: "answer" },
+          ...Array.from({ length: history.finals }, (_, i) =>
+            ({ type: "agentMessage", phase: "final_answer", text: "handed off", id: "answer" + i })),
           ...helpers.map(h => ({ type: "subAgentActivity", kind: "completed", agentThreadId: h.id, id: h.id })),
           { type: "commandExecution", cwd: lane, source: "agent", command: "bun check", processId: null,
             status: "completed", exitCode: 0, id: "check" },
@@ -93,11 +96,11 @@ function nativeFixture() {
   }};
   const handles: WorkerHandle[] = [];
   const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "a".repeat(64), rpc, workers: () => handles });
-  return { history, change, host, lane, calls, handles, actions, complete() { status = "completed"; },
+  return { history, change, host, lane, calls, handles, actions, complete(next = "completed") { status = next; },
     replace() { turn = "new-turn"; }, input: () => JSON.stringify(input) };
 }
 
-async function completedWorker() {
+async function completedWorker(status = "completed", finals = 1, helperFinals = 1) {
   const f = nativeFixture();
   await f.host.refresh();
   const result = await f.host.launch({ cwd: f.lane, title: "alpha execute 1", brief: "You are a crew worker started by the overseer session codex-controller.\nSpec alpha · phase 1 · tree " + f.lane + "\nMerge back to feat/alpha.",
@@ -109,10 +112,13 @@ async function completedWorker() {
   f.handles.push(original);
   await f.host.refresh();
   expect(await f.host.confirm(original)).toBe(false);
-  f.complete();
+  Object.assign(f.history, { finals, helperFinals });
+  f.complete(status);
   f.history.unloaded = true;
   await f.host.refresh();
-  expect(f.host.lastTurn("codex-worker")).toBe("handed off");
+  const jobs = f.host.agents();
+  expect(jobs.ok && jobs.value[0]?.state).toBe(status === "completed" ? "done" : "failed");
+  if (finals) expect(f.host.lastTurn("codex-worker")).toBe("handed off");
   expect(await f.host.confirm(original)).toBe(true);
   return { ...f, original };
 }
@@ -181,7 +187,7 @@ test("shutdown capture accepts an idle self-ID listing only with verified spawn 
 
 test("only verified shutdown frees a retained native attempt without a usable handoff", async () => {
   const f = await completedWorker();
-  f.history.noReport = true;
+  f.history.finals = 0;
   const stopped = () => f.host.stopped?.([f.original]);
   for (const key of ["active", "terminal", "missing", "wrong", "changedRoot"] as const) {
     f.history[key] = true;
@@ -189,7 +195,22 @@ test("only verified shutdown frees a retained native attempt without a usable ha
     f.history[key] = false;
   }
   expect(await stopped()).toEqual([f.original]);
-  expect(await f.host.confirm(f.original)).toBeFalse();
+  expect(await f.host.confirm(f.original)).toBeTrue();
   f.replace();
   expect(await stopped()).toEqual([]);
+});
+
+test.each(["completed", "failed", "interrupted"])("%s execute shutdown is independent of reports", async status => {
+  for (const [root, helper] of [[0, 2], [1, 0], [2, 1]] as const) {
+    const f = await completedWorker(status, root, helper);
+    f.history.finals = 2 - root;
+    f.history.helperFinals = 2 - helper;
+    expect(await f.host.confirm(f.original)).toBeTrue();
+    f.history.terminal = true;
+    expect(await f.host.confirm(f.original)).toBeFalse();
+    f.history.terminal = false;
+    f.complete("inProgress");
+    f.history.unloaded = false;
+    expect(await f.host.confirm(f.original)).toBeFalse();
+  }
 });

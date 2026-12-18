@@ -6,7 +6,7 @@ import { releaseBackground, runIdentity } from "../../crew/background-admission"
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import type { ReservedWorker } from "../../crew/reservations-document";
 import { beginRetirement, finishRetirement, interruptedRetirement, type Retirement } from "../../crew/retirement";
-import type { Agent } from "../../sessions/agents";
+import { endedJob, type Agent } from "../../sessions/agents";
 import type { TickPorts } from "./tick";
 
 interface Context {
@@ -33,7 +33,7 @@ async function retire(ctx: Context, text: string, outcome: Retirement, expected?
   else if (previous && !entry.id.startsWith("codex-")) {
     const fresh = ports.agents();
     if (fresh.ok && fresh.value.some(a => a.id === entry.id && a.name === entry.title && a.cwd === previous.cwd
-      && a.sessionId === previous.sessionId && (a.state === "done" || a.state === "stopped"))) ports.stop(entry.id);
+      && a.sessionId === previous.sessionId && endedJob(a))) ports.stop(entry.id);
   }
   const next = finishRetirement(intent, outcome);
   if (changeIfUnchanged(store.path, intent, next)) return next;

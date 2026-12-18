@@ -169,6 +169,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         await worker("claim", "release", "alpha");
         await worker("session", "end");
         expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
+        socket.state.status = "completed";
         socket.state.report = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
         socket.state.actions = Array.from({ length: 4 }, (_, i) =>
           ({ type: "userMessage", id: "steer" + i, content: [{ type: "text", text: "Adjust the caller" }] }));
@@ -176,7 +177,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         let refill = false;
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
-          if (method === "thread/start" && socket.state.report && !refill) {
+          if (method === "thread/start" && !refill) {
             refill = true;
             rotateWorker(socket, "second");
           }
@@ -212,6 +213,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       await second("merge-back", "alpha", "--push");
       expect(repo.git("rev-parse", "origin/" + destination)).toBe(secondHead);
       await second("claim", "release", "alpha", "2");
+      socket.state.status = "completed";
       socket.state.report = socket.previous.get("worker")!.report;
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
       expect(socket.calls).not.toContain("thread/archive");
@@ -234,6 +236,7 @@ esac
       expect(repo.git("rev-parse", "feat/alpha")).toBe(prior);
       expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat/alpha")).toBe(prior);
       await babysit("claim", "release", "alpha", "pr-default");
+      socket.state.status = "completed";
       socket.state.report = "PR #123 held for review";
       expect(await controller("tick")).toContain("1 closed out");
       writeFileSync(join(home, "held"), heldPullRequest(destination, secondHead));

@@ -26,6 +26,10 @@ describe("nextAction", () => {
     expect(nextAction(worker, agent("unknown"), false)).toEqual({ kind: "wait" });
   });
 
+  test("a failed execute worker needs its work checked", () => {
+    expect(nextAction(worker, agent("failed"), false)).toEqual({ kind: "close-out" });
+  });
+
   test("a babysitter holding its PR claim waits, even done or gone", () => {
     expect(nextAction(babysitter, agent("done"), true)).toEqual({ kind: "wait" });
     expect(nextAction(babysitter, undefined, true)).toEqual({ kind: "wait" });

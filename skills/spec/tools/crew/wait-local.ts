@@ -12,7 +12,7 @@ import type { Runner } from "../core/run";
 import { parseLaunchTitle } from "../launch/title";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { isPlainObject } from "../record/document";
-import type { Agent } from "../sessions/agents";
+import { endedJob, type Agent } from "../sessions/agents";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { readReservations } from "./machine-participants";
 import { receiptId, workerTitle } from "./ordinary-capacity";
@@ -65,7 +65,7 @@ export function localFacts(project: Project, agents: readonly Agent[], text: str
     const spec = parseLaunchTitle(entry.title)?.spec;
     if (!job || !spec || !existsSync(job.cwd) || job.name !== entry.title) continue;
     fileFacts(facts, job.cwd, spec, entry.id);
-    if (job.state === "done" || job.state === "stopped") checkoutFacts(facts, job, project.runner);
+    if (endedJob(job)) checkoutFacts(facts, job, project.runner);
   }
   return facts;
 }
