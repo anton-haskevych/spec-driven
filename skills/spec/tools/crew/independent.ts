@@ -114,7 +114,9 @@ export async function releaseIndependent(projectDir: string, deps: CrewDeps, spe
   for (const row of rows.filter(independent)) {
     const r = row.reservation;
     if (r.target.spec !== spec || !phases.includes(r.target.id) || !row.session || !sameSession(row.session, own)) continue;
-    if (r.cwd !== projectDir || !await attempt(context(projectDir, deps, r, r.target), row).cancel()) return false;
+    const ctx = context(projectDir, deps, r, r.target);
+    ctx.controlCurrent = () => canDispatch(r.repository, r.target, projectDir);
+    if (r.cwd !== projectDir || !await attempt(ctx, row).cancel()) return false;
   }
   return true;
 }

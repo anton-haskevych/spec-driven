@@ -33,7 +33,7 @@ import { settingsReport } from "./commands/settings";
 import { SESSION_USAGE, sessionCommand } from "./commands/session";
 import { SHIP_USAGE, shipCommand } from "./commands/ship";
 import { SPEC_STATUS_USAGE, specStatusCommand } from "./commands/spec-status";
-import { TREES_USAGE, treesCommand } from "./commands/trees";
+import { TREES_USAGE, treesCommand, systemPlaceDeps } from "./commands/trees";
 import { findSpecs } from "./core/spec-folders";
 import { pilotCommandRefusal, type LocalPilot } from "./runtime/workflow-capabilities";
 import { systemRunner, type Runner } from "./core/run";
@@ -44,6 +44,7 @@ export interface Command {
 }
 
 export interface CommandDeps {
+  assigned?: string;
   context?: Pick<Command, "run">;
   workflow?: LocalPilot;
   runner?: Runner;
@@ -99,6 +100,7 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
   const refusal = deps.workflow && pilotCommandRefusal(argv, deps.workflow);
   if (refusal) return `spec: ${refusal}`;
   const [name, ...args] = argv;
+  if (name === "trees" && deps.assigned) return treesCommand(projectDir, args, { ...systemPlaceDeps(), assigned: deps.assigned });
   if (name === "context" && deps.workflow && !deps.context) return "spec: context binding unavailable in local-pilot; legacy context is disabled";
   if (name === "context" && deps.context) return deps.context.run(projectDir, args);
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;

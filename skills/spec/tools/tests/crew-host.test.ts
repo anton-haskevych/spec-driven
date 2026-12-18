@@ -5,6 +5,8 @@ import { crewStart } from "../commands/crew/overseer";
 import { crewLaunch } from "../commands/crew/launch";
 import { runFileStore } from "../crew/deps";
 import { parseRunFile, withLaunched } from "../crew/run-state";
+import { pickupFor } from "../crew/pickup";
+import { dispatchLegacy } from "../runtime/legacy-writer";
 import { participant } from "../crew/machine-participants";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { startIndependent, releaseIndependent } from "../crew/independent";
@@ -15,7 +17,7 @@ import { boardWriter } from "../sessions/board-writer";
 import { ownSessionId } from "../sessions/own";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { createTree } from "./tree";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, rmdirSync } from "node:fs";
 import { enrolled } from "./machine-fixture";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { machineIndex } from "../crew/machine-index";
@@ -68,6 +70,23 @@ test("the same start and launch use the bound native identity, branch starter, p
       if (!file.ok) throw Error(file.reason);
       const text = file.value.read()!;
       const entry = parseRunFile(text).launched[0]!;
+      mkdirSync(lane);
+      const worker = participant(common)?.workers[0];
+      if (worker?.state !== "owned") throw Error("missing worker");
+      const args = ["context", "execute", "alpha", "1"];
+      const resume = Promise.withResolvers<string>();
+      const picking = Promise.withResolvers<void>();
+      const pending = withCrewHost({ ...host, own: worker.handle.session }, () => {
+        const pickup = pickupFor(lane, args, { ...deps, env: { CODEX_THREAD_ID: id } }, worker.handle);
+        return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, pickup);
+      });
+      await Promise.race([picking.promise, pending]);
+      const sibling = await admitBackground(file.value, deps, text, { kind: "execute", spec: "alpha", id: "2" });
+      resume.resolve("complete");
+      expect(await pending).toBe("complete");
+      if (!sibling.ok) throw Error(sibling.reason);
+      expect(await sibling.value.cancel()).toBeTrue();
+      rmdirSync(lane);
       const close = () => releaseBackground(file.value, deps, text, { entry, agents: [{
         sessionId: id, cwd: lane, name: entry.title, id: entry.id, state: "done", kind: "background",
       }] });

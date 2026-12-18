@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { lstatSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import { acquireClaimLock, changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { fullCommit } from "../core/commit";
 import { gitAt, stateDir } from "../core/git";
@@ -13,8 +13,13 @@ const changed = { ok: false, reason: "workspace lease changed; reconcile the pen
 const held = { ok: false, reason: "workspace lease held; check the pending operation" } as const;
 const EXCLUSIVE = "workspace.lock";
 const LEGACY = "workspace.legacy-";
+export interface LeaseOverlap {
+  scope: string;
+  permits(other: string): boolean;
+}
+
 type Mode = "exclusive" | "legacy" | "crew";
-const enclosingWriter = new AsyncLocalStorage<{ file: string; verify: VerifyLease }>();
+const enclosingWriter = new AsyncLocalStorage<{ file: string; verify: VerifyLease; overlap?: LeaseOverlap }>();
 
 function leaseDirectory(projectDir: string, runner: Runner, create: boolean): Result<string> {
   try {
@@ -31,14 +36,37 @@ function leaseDirectory(projectDir: string, runner: Runner, create: boolean): Re
 
 // Each side publishes before looking for the other. Once admitted, it stays protected by its own
 // file while later contenders back out. Even interrupted writes require explicit reconciliation.
-function admit(dir: string, mode: Mode): Result<true> {
+function conflicts(file: string, overlap?: LeaseOverlap): boolean {
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return false;
+  if (!overlap || !stat.isFile()) return true;
+  const token = readIfPresent(file);
+  if (token === undefined) return false;
+  const nonce = token.slice(0, 36);
+  const name = basename(file);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(nonce)
+    || token[36] !== "|") return true;
+  if (name !== EXCLUSIVE && /^workspace\.legacy-[1-9][0-9]*-(.+)$/.exec(name)?.[1] !== nonce) return true;
+  return !overlap.permits(token.slice(37));
+}
+
+function pendingWriter(dir: string, own?: string, overlap?: LeaseOverlap) {
+  for (let attempt = 0; ; attempt++) {
+    const pending = readdirSync(dir).find(name => name.startsWith(LEGACY) && join(dir, name) !== own
+      && conflicts(join(dir, name), overlap));
+    if (!overlap || !pending || attempt === 3 || !/\.(lock|tmp-[a-f0-9-]{36})$/.test(pending)) return pending;
+    Bun.sleepSync(2 ** attempt);
+  }
+}
+
+function admit(dir: string, mode: Mode, overlap?: LeaseOverlap): Result<true> {
   try {
     if (mode !== "legacy") {
       const own = mode === "crew" ? enclosingWriter.getStore() : undefined;
       if (own && !own.verify().ok) return changed;
-      const pending = readdirSync(dir).find((name) => name.startsWith(LEGACY) && join(dir, name) !== own?.file);
+      const pending = pendingWriter(dir, own?.file, overlap);
       if (pending) return { ok: false, reason: "finish or reconcile pending legacy work in spec-board/" + pending };
-    } else if (lstatSync(join(dir, EXCLUSIVE), { throwIfNoEntry: false })) return held;
+    } else if (conflicts(join(dir, EXCLUSIVE), overlap)) return held;
     return { ok: true, value: true };
   } catch { return changed; }
 }
@@ -119,29 +147,39 @@ export async function withInterruptedPublication<T>(projectDir: string, runner: 
 
 // Claude commands can overlap, including a nested write that outlives its dispatcher.
 export function withLegacyLease<T>(
-  projectDir: string, runner: Runner, action: (dir: string) => Promise<Result<T>>,
+  projectDir: string, runner: Runner, action: (dir: string) => Promise<Result<T>>, overlap?: LeaseOverlap,
 ): Promise<Result<T>> {
-  return withLease(projectDir, runner, "legacy", (_, dir) => action(dir));
+  return withLease(projectDir, runner, "legacy", (_, dir) => action(dir), overlap);
 }
 
 // Only the dispatcher owning this exact legacy token can nest an exclusive crew transaction.
 export function withCrewLease<T>(
   projectDir: string, runner: Runner, action: (verifyLease: VerifyLease) => Promise<Result<T>>,
+  overlap?: LeaseOverlap,
 ) {
-  return withLease(projectDir, runner, "crew", action);
+  return withLease(projectDir, runner, "crew", action, overlap);
+}
+
+async function acquireCrewMarker(file: string, token: string, nonce: string, pickup: LeaseOverlap) {
+  for (let delay = 1; ; delay *= 2) {
+    if (createExclusive(file, token, nonce)) return true;
+    if (delay > 256 || conflicts(file, pickup)) return false;
+    await Bun.sleep(delay);
+  }
 }
 
 async function withLease<T>(
   projectDir: string, runner: Runner, mode: Mode,
-  action: (verifyLease: VerifyLease, dir: string, seal: SealPublication) => Promise<Result<T>>,
+  action: (verifyLease: VerifyLease, dir: string, seal: SealPublication) => Promise<Result<T>>, overlap?: LeaseOverlap,
 ): Promise<Result<T>> {
   const nonce = crypto.randomUUID();
-  let token: string = nonce;
+  let token: string = overlap ? nonce + "|" + overlap.scope : nonce;
   const dir = leaseDirectory(projectDir, runner, true);
   if (!dir.ok) return dir;
-  const file = join(dir.value, mode !== "legacy" ? EXCLUSIVE : LEGACY + process.pid + "-" + token);
+  const file = join(dir.value, mode !== "legacy" ? EXCLUSIVE : LEGACY + process.pid + "-" + nonce);
   try {
-    if (!createExclusive(file, token, token)) return held;
+    const pickup = mode === "crew" && overlap && enclosingWriter.getStore()?.overlap;
+    if (pickup ? !await acquireCrewMarker(file, token, nonce, pickup) : !createExclusive(file, token, nonce)) return held;
   } catch {
     return { ok: false, reason: "cannot acquire workspace lease" };
   }
@@ -168,10 +206,10 @@ async function withLease<T>(
   let result: Result<T>;
   let released = false;
   try {
-    const admitted = verifyLease().ok ? admit(dir.value, mode) : changed;
+    const admitted = verifyLease().ok ? admit(dir.value, mode, overlap) : changed;
     const execute = () => action(verifyLease, dir.value, seal);
     result = !admitted.ok ? admitted : mode === "legacy"
-      ? await enclosingWriter.run({ file, verify: verifyLease }, execute) : await execute();
+      ? await enclosingWriter.run({ file, verify: verifyLease, overlap }, execute) : await execute();
   } finally {
     const owned = verifyLease();
     active = false;

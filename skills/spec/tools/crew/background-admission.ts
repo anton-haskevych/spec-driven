@@ -38,7 +38,7 @@ function reservationContext(store: RunFileStore, deps: CrewDeps, current: Worker
   const { caps } = parseRunFile(text);
   const { repository, run, generation } = current;
   const { projectDir, path } = store;
-  return { background: true, repository, run, generation, projectDir: projectDir ?? dirname(repository), runner: deps.runner,
+  return { background: true, ordinary: deps.machine?.automatic && !deps.machine.observe, repository, run, generation, projectDir: projectDir ?? dirname(repository), runner: deps.runner,
     controlCurrent: () => store.read() === text && realpathSync.native(path) === join(repository, "spec-board", "crew", run),
     refresh: async verify => {
       const held = verify();

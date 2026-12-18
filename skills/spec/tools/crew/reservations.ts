@@ -127,7 +127,7 @@ export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorke
       workers.splice(index, 1);
     }
     return { ok: true, value: true };
-  });
+  }, undefined, next?.handle.reservation);
 }
 
 export function updateBackground(ctx: ReservationContext, expected: StartingWorker, next: StartingWorker | undefined) {
@@ -142,5 +142,5 @@ export function updateBackground(ctx: ReservationContext, expected: StartingWork
       workers[index] = next;
     } else workers.splice(index, 1);
     return { ok: true, value: true };
-  });
+  }, undefined, next?.reservation);
 }

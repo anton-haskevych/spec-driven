@@ -32,6 +32,7 @@ export type Placement = { branch: string; path: string; rootNotice?: string } & 
 // exception: nothing else puts a tree on feat/<spec>, so its babysitter cuts or takes one over.
 // onlyFor: the crew's runner; a spec owned by someone else is refused before any tree is cut.
 export interface PlaceOptions {
+  assigned?: string;
   existingOnly?: boolean;
   onlyFor?: string;
 }
@@ -75,6 +76,8 @@ export async function placeTree(request: PlaceRequest, deps: PlacementDeps): Pro
   const name = finalPr && layout?.finalPr ? { ...ordinary, branch: layout.finalPr.head } : ordinary;
   const existingOnly = request.existingOnly && !finalPr;
   const found = finalPr ? treeOnBranch(name, worktrees) : findTree(name, group.value, world.value);
+  if (request.assigned && found?.path !== request.assigned)
+    return { ok: false, reason: "assigned checkout changed before pickup" };
   const refused = request.onlyFor === undefined ? undefined : ownerRefusal(spec, world.value.owner, request.onlyFor, found && { branch: found.branch ?? name.branch, path: found.path });
   if (refused) return { ok: false, reason: refused };
   if (!found) return existingOnly ? { ok: false, reason: `no tree for ${name.branch}` } : deps.addTree(name, baseBranchOf(layout, group.value.prGroup, world.value.defaultBranch), world.value);

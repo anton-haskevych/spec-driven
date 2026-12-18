@@ -19,7 +19,7 @@ const AUTO_FLAG = "--auto";
 const WAIT_FLAG = "--wait";
 const PRUNE_FLAGS = new Set([APPLY_FLAG, AUTO_FLAG, WAIT_FLAG]);
 
-export type TreesDeps = PlaceDeps & { spawner?: Spawner };
+export type TreesDeps = PlaceDeps & { spawner?: Spawner; assigned?: string };
 
 export function systemPlaceDeps(): PlaceDeps {
   return { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir() };
@@ -30,7 +30,7 @@ export async function treesCommand(projectDir: string, args: readonly string[], 
   const json = args.includes(JSON_FLAG);
   const [action, spec, phase, ...extra] = args.filter((arg) => arg !== JSON_FLAG);
   if (action !== "place" || !spec || !phase || extra.length > 0) return `usage: ${TREES_USAGE}`;
-  const placed = await placeTree({ spec, phase }, placeDepsFor(projectDir, deps));
+  const placed = await placeTree({ spec, phase, assigned: deps.assigned }, placeDepsFor(projectDir, deps));
   if (json) return JSON.stringify(placed.ok ? { placement: placed.value } : { placement: null, error: placed.reason }, null, 2);
   return renderPlacement(placed);
 }
