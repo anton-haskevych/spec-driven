@@ -1,6 +1,6 @@
 {
   "name": "fast-reliable-crews",
-  "planVersion": 1,
+  "planVersion": 2,
   "phases": [
     "1",
     "2",
@@ -14,5 +14,32 @@
   "joinedAt": "2026-12-18T15:03:43-08:00",
   "joinedFrom": "b7d72de72f04d7b6944a16a9a1647d4fc72a6c0d",
   "layout": 4,
-  "status": "draft"
+  "status": "draft",
+  "preferredOrder": [
+    [
+      "1"
+    ],
+    [
+      "2"
+    ],
+    [
+      "3"
+    ],
+    [
+      "4"
+    ],
+    [
+      "5"
+    ],
+    [
+      "6"
+    ],
+    [
+      "7"
+    ],
+    [
+      "8"
+    ]
+  ],
+  "lastRevision": "8e7d7d6e1036c5485414dcd96b2bdff288cee916824205324f59e05713263440"
 }

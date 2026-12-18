@@ -19,7 +19,7 @@
     },
     {
       "id": "3.3",
-      "text": "Make normal start replace a verified idle owner. Accept explicit force against the observed owner and transfer only the selected run, preserving its generation, settings, holds and workers.",
+      "text": "Replace a verified idle owner or honor explicit force against the observed owner. Transfer only that run without restarting branch setup, including after the final PR merges. Preserve generation, settings, holds and workers.",
       "done": false
     },
     {

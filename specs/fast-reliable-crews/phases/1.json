@@ -19,7 +19,7 @@
     },
     {
       "id": "1.3",
-      "text": "Drive continuation, parked work and PR notices from current work and intent. Preserve human warnings without granting ship permission or asking for another footer.",
+      "text": "Drive continuation, parks and PR notices from current work and intent. Recover a missed final or independent notice across ticks with no duplicate babysitter. Verify checks on the actual PR head and preserve warnings and holds.",
       "done": false
     },
     {
@@ -29,7 +29,7 @@
     },
     {
       "id": "1.5",
-      "text": "Replay 1a through the ordinary entry. Refill once after verified release, preserve the explicit hold while claimed, and update both worker guides to remove formatting obligations.",
+      "text": "Replay 1a through the ordinary entry. Refill once after verified release, retain the claim hold, and remove footer obligations from worker, overseer and shared guidance.",
       "done": false
     }
   ]
