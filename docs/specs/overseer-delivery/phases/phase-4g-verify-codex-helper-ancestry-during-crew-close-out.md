@@ -1,6 +1,4 @@
 ---
-needs: []
-pr: D
 ---
 
 # Phase 4g · Verify Codex helper ancestry during crew close-out
