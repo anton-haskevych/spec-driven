@@ -1,0 +1,78 @@
+import { isDeepStrictEqual } from "node:util";
+import { isRecord } from "../core/frontmatter";
+import { parseJson } from "../core/json";
+import { sectionLines, withSection, withoutSection } from "../core/markdown-sections";
+import { parseLaunchTitle } from "../launch/title";
+import { readReservations } from "./machine-participants";
+import { receiptId, workerTitle } from "./ordinary-capacity";
+import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
+import type { WorkerRun } from "./worker-authority";
+
+const CLOSING = "Closing worker";
+const AGAIN = "Continue phase";
+const DELIVERY = "Pending final PR";
+
+export function continuations(text: string) {
+  return sectionLines(text, AGAIN).flatMap(line => {
+    const title = parseLaunchTitle(line);
+    return title?.sub === "execute" && title.phase ? [{ spec: title.spec, phase: title.phase }] : [];
+  });
+}
+
+export function consumeContinuation(text: string, entries: readonly LaunchedEntry[]) {
+  const rows = sectionLines(text, AGAIN);
+  const kept = rows.filter(line => !entries.some(entry => entry.title === line));
+  if (rows.length === kept.length) return text;
+  return kept.length ? withSection(text, AGAIN, kept) : withoutSection(text, AGAIN);
+}
+
+export interface Retirement {
+  entry: LaunchedEntry;
+  log: string;
+  repeat: boolean;
+  delivery?: "pending" | "delivered";
+}
+
+export function finishRetirement(text: string, outcome: Retirement) {
+  const { entry, log, repeat, delivery } = outcome;
+  const run = parseRunFile(text);
+  let next = withLog(withLaunched(withoutSection(text, CLOSING), run.launched.filter(e => e.id !== entry.id)), [log]);
+  if (repeat) next = withSection(next, AGAIN, [...new Set([...sectionLines(next, AGAIN), entry.title])]);
+  if (delivery === "pending" && run.spec) next = withSection(next, DELIVERY, [run.spec]);
+  if (delivery === "delivered") next = withoutSection(next, DELIVERY);
+  return next;
+}
+
+function fingerprint(worker: ReservedWorker) {
+  return Bun.CryptoHasher.hash("sha256", JSON.stringify(worker), "hex");
+}
+
+// Keep Launched in place across the reservation CAS. It still excludes the target during the gap.
+export function beginRetirement(text: string, worker: ReservedWorker, outcome: Retirement) {
+  const { generation, launchKey } = reservationOf(worker);
+  return withSection(text, CLOSING, [JSON.stringify({ generation, launchKey, receipt: fingerprint(worker), ...outcome })]);
+}
+
+export function interruptedRetirement(text: string, current: WorkerRun | undefined) {
+  const lines = sectionLines(text, CLOSING);
+  if (!lines.length) return text;
+  const row = parseJson(lines[0]!);
+  if (!current || lines.length !== 1 || !isRecord(row) || row.generation !== current.generation
+    || typeof row.launchKey !== "string" || typeof row.receipt !== "string" || typeof row.log !== "string"
+    || typeof row.repeat !== "boolean" || !isRecord(row.entry)) return;
+  const run = parseRunFile(text);
+  const entry = run.launched.find(e => isDeepStrictEqual(row.entry, e));
+  if (!entry || !/^[a-f0-9]{64}$/.test(row.receipt) || !row.launchKey || run.launched.filter(e => e.id === entry.id).length !== 1) return;
+  const workers = readReservations(current.repository);
+  if (!workers) return;
+  const matches = workers.filter(w => reservationOf(w).launchKey === row.launchKey || receiptId(w) === entry.id
+    || workerTitle(reservationOf(w).target) === entry.title);
+  if (matches.length) {
+    if (matches.length === 1 && fingerprint(matches[0]!) === row.receipt) return withoutSection(text, CLOSING);
+    return;
+  }
+  const delivery = row.delivery;
+  if (delivery !== undefined && delivery !== "pending" && delivery !== "delivered") return;
+  return finishRetirement(text, { entry, repeat: row.repeat, log: row.log, delivery });
+}

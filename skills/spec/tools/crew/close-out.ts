@@ -12,7 +12,7 @@ export interface CloseOutFacts {
 }
 
 // `lane`: the worker's PR group is a lane, whose work ships in the final PR, never a PR of its own.
-export type CloseOut = { kind: "ok"; report: string; crewLine?: CrewLine; lane?: true } | { kind: "missing"; missing: string[] }
+export type CloseOut = { kind: "ok"; report: string; failedStart?: true; crewLine?: CrewLine; lane?: true } | { kind: "missing"; missing: string[] }
   | { kind: "waiting"; claim: string } | { kind: "waiting"; deployment: string };
 
 export function closeOutVerdict(facts: CloseOutFacts): CloseOut {

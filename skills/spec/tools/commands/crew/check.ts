@@ -1,3 +1,7 @@
+import { readPlansAt } from "../../plan/read-plans";
+import { specLayout } from "../../pr/groups";
+import { parseLaunchTitle } from "../../launch/title";
+import { resolveSpec } from "../../core/spec-folders";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { crewRuntime } from "./runtime";
 import { crewHost } from "../../runtime/crew-host";
@@ -27,11 +31,22 @@ export function crewCheck(projectDir: string, args: readonly string[], deps: Cre
   if (!entry) return `crew check: ${id} is not in any run's ## Launched; the overseer closes out only its own sessions`;
   const agents = crewHost()?.agents() ?? loadAgents(deps.runner);
   if (!agents.ok) return `crew check: ${agents.reason}`;
+  const sessions = deps.liveSessions();
+  const claims = heldClaims(gitAt(projectDir, deps.runner), sessions, new Map());
   if (match && deps.machine?.automatic) {
     const verified = pendingLaunches(match.store, match.text, deps, match.run, agents.value, deps.now().toISOString());
     if (!verified || verified.unsafe.has(id)) return "crew check: cannot verify job identity";
+    const title = parseLaunchTitle(entry.title);
+    if (!sessions.ok || !title) return "crew check: worker sessions or target unavailable";
+    const plans = readPlansAt(projectDir, deps, deps.now());
+    const folder = resolveSpec(projectDir, title.spec);
+    if (typeof folder === "string") return "crew check: " + folder;
+    const layouts = new Map([[title.spec, specLayout(plans.state(folder), plans.joined(title.spec)?.spec.specBranch)]]);
+    const checked = closeOut(entry, { agents: agents.value, claims, sessions, plans, layouts, verified: verified.verified,
+      phaseTasks: (spec, phase) => plans.joined(spec)?.phases.find(p => p.id === phase)?.tasks,
+      report: crewRuntime(deps).report, runner: deps.runner });
+    return checked ? closeOutLine(checked) : "crew check: target unavailable";
   }
-  const claims = heldClaims(gitAt(projectDir, deps.runner), deps.liveSessions(), new Map());
   const verdict = closeOut(entry, { agents: agents.value, claims, report: crewRuntime(deps).report, runner: deps.runner });
   return verdict ? closeOutLine(verdict) : `crew check: ${entry.title} is not a launch title`;
 }

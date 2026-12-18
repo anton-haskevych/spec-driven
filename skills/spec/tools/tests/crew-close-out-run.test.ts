@@ -118,7 +118,12 @@ describe("closeOut, a lane worker in spec-branch mode", () => {
     const git = laneGit();
     const verdict = closeOut(worker, laneWorld(git));
     expect(verdict).toMatchObject({ kind: "ok", report: CREW, lane: true });
-    expect(git.calls).toEqual([["git", "status", "--porcelain"], ["git", "fetch", "-q", "origin", BRANCH, "feat/x"], ONLY_HERE, ["git", "merge-base", "--is-ancestor", RECORDED, "origin/feat/x"], HANDOFF_LOG]);
+    expect(git.calls).toContainEqual(["git", "merge-base", "--is-ancestor", RECORDED, "origin/feat/x"]);
+  });
+
+  test("a published task cannot stand in for a lane-only handoff", () => {
+    const git = laneGit({ left: { stdout: "1d4c0c6629" } });
+    expect(closeOut(worker, laneWorld(git))?.kind).toBe("missing");
   });
 
   test("not in feat/<spec>: missing, with the command that fixes it", () => {

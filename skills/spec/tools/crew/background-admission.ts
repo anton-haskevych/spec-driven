@@ -15,6 +15,8 @@ import type { CrewDeps, RunFileStore } from "./deps";
 import { machineDirectory, machineIndex, prepareMachine, unavailable } from "./machine-index";
 import { participant } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
+import { CHANGED, transaction } from "./reservation-transaction";
+import { sameWorker, type WorkerHandle } from "./worker-ownership";
 import { recordNativeJob, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
 import { parseRunFile, type LaunchedEntry } from "./run-state";
 import { workerAuthority, type WorkerRun } from "./worker-authority";
@@ -115,7 +117,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   };
 }
 
-export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { entry: LaunchedEntry; agents: readonly Agent[] }): Promise<boolean> {
+export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { entry: LaunchedEntry; agents: readonly Agent[]; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean> {
   const { entry, agents } = receipt;
   try {
     const file = join(dirname(store.path), "reservations.json");
@@ -131,6 +133,7 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     const matches = rows.workers.filter(row => "handle" in row
       ? crewId(row.handle.session) === entry.id : row.backgroundId === entry.id);
     const [worker] = matches;
+    if (receipt.expected && !isDeepStrictEqual(receipt.expected, worker)) return false;
     if (!worker) return !deps.machine?.automatic && !host && !entry.id.startsWith("codex-");
     if ("handle" in worker && (!host || worker.state !== "owned")) return false;
     const { reservation: r, session } = "handle" in worker ? worker.handle : worker;
@@ -145,8 +148,10 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
         : [r.target.spec, "babysit", r.target.id].join(" "))) return false;
     const ctx = reservationContext(store, deps, current, text);
     ctx.machineCurrent = () => machineIndex(directory)?.revision === index.revision;
+    const currentRun = ctx.controlCurrent;
+    ctx.controlCurrent = () => !!currentRun?.() && (!receipt.expected || canDispatch(r.repository, r.target, r.cwd));
     if ("handle" in worker) {
-      if (!host || store.read() !== text || !await host.archive(entry.id)) return false;
+      if (!host || store.read() !== text || !await host.confirm(worker.handle)) return false;
       return (await recordNativeJob(ctx, worker)).ok;
     }
     if (deps.machine?.automatic) {
@@ -156,4 +161,17 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     }
     return (await updateBackground(ctx, worker, undefined)).ok;
   } catch { return false; }
+}
+
+export async function recordShutdown(store: RunFileStore, deps: CrewDeps, worker: WorkerHandle, shutdown: string) {
+  const text = store.read();
+  const current = text && deps.machine && runIdentity(store, text, deps.machine.host);
+  if (!current || !worker.reservation.checkout || current.generation !== worker.reservation.generation
+    || current.run !== worker.reservation.run || current.repository !== worker.reservation.repository) return;
+  return transaction(reservationContext(store, deps, current, text), ({ workers }) => {
+    const row = workers.find(w => w.state === "owned" && sameWorker(worker, w.handle));
+    if (row?.state !== "owned" || !row.handle.reservation.checkout) return CHANGED;
+    row.handle.reservation.checkout.shutdown = shutdown;
+    return { ok: true, value: true };
+  });
 }

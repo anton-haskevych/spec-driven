@@ -1,3 +1,7 @@
+import { recoveryProblem } from "./worker-progress";
+import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { sameSession } from "../runtime/identity";
+import type { PlanSource } from "../plan/read-plans";
 import { prClaimId } from "../claims/pr-claim";
 import type { HeldClaim } from "../claims/rules";
 import { gitAt, type Git } from "../core/git";
@@ -10,6 +14,9 @@ import { laneFacts, laneTarget, type SpecBranchWorld } from "./lane-close-out";
 import type { LaunchedEntry } from "./run-state";
 
 export interface CloseOutWorld extends SpecBranchWorld {
+  plans?: PlanSource;
+  verified?: ReadonlyMap<string, ReservedWorker>;
+  sessions?: import("../core/result").Result<import("../sessions/live").LiveSession[]>;
   agents: readonly Agent[];
   claims: readonly HeldClaim[];
   report(id: string, session?: string): string | undefined;
@@ -45,9 +52,27 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
   const tree = agent?.cwd ?? held?.claim.workspace;
   if (tree === undefined) return closeOutVerdict({ dirty: false, pushed: false, handedOff: false, claimLive });
   const git = gitAt(tree, world.runner);
+  const row = world.verified?.get(entry.id);
+  if (row && agent) {
+    const r = reservationOf(row);
+    if (agent.state !== "done" && agent.state !== "stopped") return { kind: "missing", missing: ["verified worker shutdown"] };
+    if (world.sessions?.ok && world.sessions.value.some(s => s.cwd === tree && s.status !== "idle"))
+      return { kind: "missing", missing: ["another active session in checkout"] };
+    const reason = world.plans ? recoveryProblem(git, r, world.plans, agent) : "unverified progress";
+    if (reason) return { kind: "missing", missing: [reason] };
+    if (agent.preClaimRefusal && row.state === "owned" && !held && !isDirty(git))
+      return { kind: "ok", report: "stopped before claim", failedStart: true };
+    if (agent.preClaimRefusal) return { kind: "missing", missing: ["checkout or claim changed after refusal"] };
+  }
   const branch = held?.claim.branch ?? currentBranch(git);
+  if (row?.state === "owned") {
+    const phase = world.plans?.joined(title.spec)?.phases.find(p => p.id === title.phase);
+    const missing = reportProblem(lastTurn, row.handle, entry.at, phase);
+    if (missing) return { kind: "missing", missing: [missing] };
+  }
   const lane = branch === undefined ? undefined : laneTarget(title, branch, world);
   if (lane) {
+    if (row) lane.initialHead = reservationOf(row).checkout?.head;
     const dirty = isDirty(git);
     const { mergedBack, ...facts } = laneFacts(git, lane, entry.at, lastTurn);
     return closeOutVerdict({ tree, dirty, pushed: mergedBack, ...facts, claimLive, lane: { spec: lane.spec } });
@@ -61,6 +86,16 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
     ...(crewLine ? { crewLine } : {}),
     claimLive,
   });
+}
+
+function reportProblem(text: string, handle: import("./worker-ownership").WorkerHandle, at: string,
+  phase?: import("../plan/docs/phase-doc").PhaseDoc) {
+  const crew = findCrewLine(text);
+  if (!crew || !/^Crew: needs you \d+.* · say if wrong \d+ · PR group ready \S+ · next (?:same phase|phase [\w.-]+|nothing) · servers stopped .+/.test(crew.raw))
+    return "complete Crew: line in the completed turn";
+  const note = phase?.handoff;
+  if (crew.next === "same phase" && phase && (!note?.note.trim() || (note.actor && !sameSession(note.actor.ref, handle.session))
+    || !(Date.parse(note.at) >= Date.parse(at)))) return "published continuation from this worker";
 }
 
 function currentBranch(git: Git): string | undefined {

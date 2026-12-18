@@ -11,7 +11,7 @@ import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { joinedSocket } from "./crew-joined-socket";
+import { joinedSocket, refusedContext } from "./crew-joined-socket";
 import type { TestRepo } from "./git-repo";
 import { installedCommand } from "./installed-commands";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
@@ -106,6 +106,12 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         socket.previous.delete(id);
         Object.assign(socket.state, next);
       }
+      const rotate = (id: string) => {
+        socket.previous.set(socket.state.workerId, { ...socket.state });
+        Object.assign(socket.state, { workerId: id, turn: id + "-turn", worker: "", input: undefined,
+          report: "", actions: [], unloaded: false, name: null, archived: false });
+      };
+      if (!parallel) socket.state.workerId = "refused";
       const started = await controller("tick");
       if (parallel) {
         expect(started).toContain("2 launched");
@@ -121,8 +127,13 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(socket.state.name).toBe("alpha execute 2");
         select("worker");
       } else {
-        expect(started).toContain("Launched: background codex-worker");
-        expect(socket.frames).toHaveLength(1);
+        expect(started).toContain("Launched: background codex-refused");
+        refusedContext(socket.state);
+        socket.hooks.native = method => {
+          if (method === "initialize") return { codexHome: join(home, ".codex") };
+          if (method === "thread/start") rotate("worker");
+        };
+        expect(await controller("tick")).toContain("Launched: background codex-worker");
       }
       const note = join(home, "note.md");
       const published = (id: string) => repo.git("--git-dir", repo.origin, "show", RECORD_REF + ":" + phaseDocPath("alpha", id));
@@ -137,11 +148,6 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(await worker("join", "alpha")).toContain("already on the board");
         expect(await worker("claim", "take", "alpha", "1")).toContain("claim: took");
       } finally { await hold?.(); }
-      const rotate = (id: string) => {
-        socket.previous.set(socket.state.workerId, { ...socket.state });
-        Object.assign(socket.state, { workerId: id, turn: id + "-turn", worker: "", input: undefined,
-          report: "", name: null, archived: false });
-      };
       if (parallel) {
         expect(JSON.parse(readFileSync(join(cwd, ".git/spec-board/claims/alpha#1.json"), "utf8")))
           .toMatchObject({ sessionId: "codex-worker", workspace: lane });
@@ -168,10 +174,13 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         await worker("session", "end");
         expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
         socket.state.report = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
+        socket.state.actions = Array.from({ length: 4 }, (_, i) =>
+          ({ type: "userMessage", id: "steer" + i, content: [{ type: "text", text: "Adjust the caller" }] }));
+        socket.state.unloaded = true;
         let refill = false;
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
-          if (method === "thread/start" && socket.state.archived && !refill) {
+          if (method === "thread/start" && socket.state.report && !refill) {
             refill = true;
             rotate("second");
           }
@@ -180,9 +189,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
           .toContain("codex-worker done");
         const closed = await controller("tick");
         expect(closed).toContain("1 closed out");
-        if (!refill) expect(await controller("tick")).toContain("Launched: background codex-second");
+        expect(refill, closed).toBeTrue();
         expect(socket.state.worker).toBe(lane);
-        expect(socket.previous.get("worker")?.archived).toBeTrue();
+        expect(socket.previous.get("worker")?.archived).toBeFalse();
       }
       const secondLane = socket.state.worker;
       const second = (...args: string[]) => invoke(secondLane, "second", "execute alpha 2", args);
@@ -209,7 +218,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       await second("claim", "release", "alpha", "2");
       socket.state.report = socket.previous.get("worker")!.report;
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
-      expect(socket.state.archived).toBeTrue();
+      expect(socket.calls).not.toContain("thread/archive");
       rotate("sitter");
       const sitter = await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "babysit", "alpha", "default", "hold"]);
       expect(sitter).toContain("Launched: background codex-sitter");

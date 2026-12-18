@@ -17,6 +17,7 @@ export interface LaneTarget {
   specBranch: string;
   // The commit the phase's last code tick pushed, from the record.
   recorded?: string;
+  initialHead?: string;
 }
 
 export interface LaneFacts {
@@ -37,8 +38,9 @@ export function laneTarget(title: LaunchTitle, branch: string, world: SpecBranch
 // moves HEAD past the lane's pushed name (ledger: principle-close-out-reads-the-record).
 export function laneFacts(git: Git, target: LaneTarget, launchedAt: string, lastTurn: string): LaneFacts {
   const fetched = git.run(["fetch", "-q", "origin", target.lane, target.specBranch]).code === 0;
-  const mergedBack = fetched && nothingOnlyHere(git) && (target.recorded === undefined ? laneCommitsIn(git, target) : git.run(["merge-base", "--is-ancestor", target.recorded, `origin/${target.specBranch}`]).code === 0);
-  const handoff = git.out(["log", `origin/${target.lane}`, `--since=${launchedAt}`, `--grep=^\\[handoff\\] ${target.spec}`, "--format=%B", "-1"]);
+  const mergedBack = fetched && nothingOnlyHere(git) && (target.recorded === undefined || git.run(["merge-base", "--is-ancestor", target.recorded, `origin/${target.specBranch}`]).code === 0)
+    && laneCommitsIn(git, target);
+  const handoff = git.out(["log", ...(target.initialHead ? ["--first-parent", "^" + target.initialHead] : []), `origin/${target.lane}`, `--since=${launchedAt}`, `--grep=^\\[handoff\\] ${target.spec}`, "--format=%B", "-1"]);
   const body = handoff.ok ? handoff.value : "";
   const crewLine = findCrewLine(lastTurn) ?? findCrewLine(body);
   return { mergedBack, handedOff: body !== "", ...(crewLine ? { crewLine } : {}) };
@@ -51,7 +53,7 @@ function nothingOnlyHere(git: Git): boolean {
   return only.ok && only.value.trim() === "";
 }
 
-// No code tick to read (a phase parked before its first task): merged back when every commit the lane made itself
+// A handoff can follow the last tick. Check that every commit the lane made itself
 // is in feat/<spec>. First parent, no merges: the docs snapshot merge and main's commits it brings are not the lane's.
 function laneCommitsIn(git: Git, target: LaneTarget): boolean {
   const left = git.out(["rev-list", "--first-parent", "--no-merges", `origin/${target.lane}`, `^origin/${target.specBranch}`]);

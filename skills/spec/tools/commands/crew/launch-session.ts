@@ -1,3 +1,5 @@
+import { consumeContinuation } from "../../crew/retirement";
+import { phaseProgress } from "../../crew/worker-progress";
 import { crewRuntime } from "./runtime";
 import { crewHost } from "../../runtime/crew-host";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -68,7 +70,9 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   if (!inTree.ok) return cancel(`crew launch: ${inTree.reason}`);
   const head = host && gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]);
   if (head && !head.ok) return cancel("crew launch: missing worker commit");
-  const checkout = head && { head: head.value, branch: placed.value.branch, hold: request.hold };
+  const progress = host && request.subCommand === "execute" && existsSync(tree)
+    ? phaseProgress(readLocalPlans(tree, deps, deps.now()), request.spec, request.target) : undefined;
+  const checkout = head && { ...(progress && { progress }), head: head.value, branch: placed.value.branch, hold: request.hold };
   if (!await attempt.bind(tree, checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");
 
   const target = request.subCommand === "babysit" ? { group: request.target } : { phase: normalizePhaseHint(request.target) };
@@ -89,9 +93,9 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const launched = { id: session.value.id, title, at };
   const { thread, turn } = session.value;
   if (!await attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined)) return uncertain;
-  const current = runText;
+  const current = consumeContinuation(runText, [launched]);
   const next = withLog(withLaunched(current, [...parseRunFile(current).launched, launched]), [`${at} launched ${launched.id} · ${launched.title}`]);
-  if (!changeIfUnchanged(store.path, current, next)) return uncertain;
+  if (!changeIfUnchanged(store.path, runText, next)) return uncertain;
   return { text, launched };
 }
 

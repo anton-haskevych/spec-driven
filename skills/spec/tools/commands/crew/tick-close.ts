@@ -4,19 +4,29 @@ import { actionLines, afterCloseOut, finalPrMoment, nextAction } from "../../cre
 import { parseLaunchTitle } from "../../launch/title";
 import type { LaunchedEntry, RunFile } from "../../crew/run-state";
 import type { Agent } from "../../sessions/agents";
+import type { Retirement } from "../../crew/retirement";
 import type { Report, TickPorts, TickWorld } from "./tick";
 
 interface ClosedOut {
   removed: Set<string>;
-  logs: string[];
+  outcomes: Retirement[];
   final?: string;
   delivered?: string;
-  relaunches: Array<{ spec: string; phase: string }>;
 }
 
-export function closeOutLaunched(launched: readonly LaunchedEntry[], agents: readonly Agent[], world: TickWorld, ports: TickPorts, at: string, report: Report, blocked = false): ClosedOut {
+interface CloseContext {
+  launched: readonly LaunchedEntry[];
+  agents: readonly Agent[];
+  world: TickWorld;
+  ports: TickPorts;
+  at: string;
+  report: Report;
+  blocked: boolean;
+}
+
+export function closeOutLaunched({ launched, agents, world, ports, at, report, blocked }: CloseContext): ClosedOut {
   const { claims } = world;
-  const passed: ClosedOut = { removed: new Set(), logs: [], relaunches: [] };
+  const passed: ClosedOut = { removed: new Set(), outcomes: [] };
   const moments = new Map<string, string>();
   for (const entry of launched) {
     const title = parseLaunchTitle(entry.title);
@@ -36,8 +46,7 @@ export function closeOutLaunched(launched: readonly LaunchedEntry[], agents: rea
       report.done.push(outcome.lines[0] ?? `Closed out ${entry.title}`);
       report.forYou.push(...outcome.lines.slice(1));
     } else report.forYou.push(...outcome.lines);
-    if (outcome.log) passed.logs.push(outcome.log);
-    if (outcome.relaunch) passed.relaunches.push(outcome.relaunch);
+    if (outcome.remove && outcome.log) passed.outcomes.push({ entry, log: outcome.log, repeat: !!outcome.relaunch });
   }
   for (const [spec, moment] of moments) {
     const outstanding = launched.some(entry => {

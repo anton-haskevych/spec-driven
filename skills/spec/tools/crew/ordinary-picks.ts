@@ -17,12 +17,13 @@ function matchesJob(row: ReservedWorker, agent: Agent) {
 }
 
 export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDeps, run: RunFile, agents: Agent[], at: string) {
+  const verified = new Map<string, ReservedWorker>();
   const extra: Pick[] = [];
   const recovered: LaunchedEntry[] = [];
   const warnings: string[] = [];
   const unsafe = new Set<string>();
   let occupied = 0;
-  if (!deps.machine?.automatic) return { extra, recovered, warnings, unsafe, occupied };
+  if (!deps.machine?.automatic) return { extra, recovered, warnings, unsafe, occupied, verified };
   const current = runIdentity(store, text, deps.machine.host);
   if (!current) return;
   const records = participant(current.repository, false);
@@ -30,10 +31,15 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
   const local = records.workers.filter(row => reservationOf(row).run === current.run);
   for (const entry of run.launched) {
     const agent = agents.find(a => a.id === entry.id);
-    if (agent && agent.name === entry.title && local.filter(row => matchesJob(row, agent)
-      && reservationOf(row).generation === current.generation).length === 1) continue;
+    const matches = local.filter(row => agent && agent.name === entry.title && matchesJob(row, agent)
+      && reservationOf(row).generation === current.generation);
+    if (matches.length === 1 && run.launched.filter(e => e.id === entry.id).length === 1 && agents.filter(a => a.id === entry.id).length === 1) {
+      verified.set(entry.id, matches[0]!);
+      continue;
+    }
     unsafe.add(entry.id);
-    warnings.push("Verify job identity before close-out: " + entry.title);
+    warnings.push(agent?.identityUnverified && agent.waitingFor
+      ? entry.title + " held · " + agent.waitingFor : "Verify job identity before close-out: " + entry.title);
   }
   for (const row of records.workers) {
     const r = reservationOf(row);
@@ -56,7 +62,7 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
     const t = parseLaunchTitle(entry.title);
     if (entry.run !== current.run && t?.sub === "execute" && t.phase) extra.push({ spec: t.spec, phase: t.phase });
   }
-  return { extra, recovered, warnings, unsafe, occupied };
+  return { extra, recovered, warnings, unsafe, occupied, verified };
 }
 
 export function ordinaryPicks(world: { ready: PickInputs["ready"]; states: PickInputs["states"]; layouts: PickInputs["layouts"] }, run: RunFile & { runner: string }, out: Pick[], retry: readonly Pick[], slots: number) {

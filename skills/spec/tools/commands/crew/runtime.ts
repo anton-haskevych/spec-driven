@@ -17,7 +17,7 @@ export function crewRuntime({ runner, env, claudeHome }: Pick<CrewDeps, "runner"
       return { ok: true, value: { title, start: (_, brief) => host.launch({ cwd, title, brief, args }) } };
     },
     report: id => host.lastTurn(id),
-    // Native jobs have already been archived and read back before release.
+    // Completed native chats stay in history.
     stop() {},
   };
 }

@@ -121,7 +121,8 @@ async function newestTurn(ctx: Context): Promise<WorkerObservation> {
   return { handle, newestTurn, activity: newestTurn === handle.turn ? activity(data[0].status) : "unknown" };
 }
 
-export async function turnItems(ctx: ItemContext) {
+export async function turnItems(ctx: ItemContext, ordinaryInput?: (content: unknown) => void) {
+  let first: unknown, oldest: string | undefined;
   const { turn, session } = ctx.handle;
   const actions: Record<string, unknown>[] = [];
   const history = ctx.reads.assignment && new Bun.CryptoHasher("sha256");
@@ -137,6 +138,7 @@ export async function turnItems(ctx: ItemContext) {
     if (turnId !== turn || !isRecord(item) || !token(item.type) || !token(item.id)) throw Error("invalid worker item");
     history?.update(JSON.stringify(item));
     newest ??= item.id;
+    oldest = item.id;
     if (ctx.reads.assignment && inputId) throw Error("worker input was not first");
     if (item.type === "agentMessage") {
       if (item.phase == null || (item.phase === "final_answer" && finalId)) ambiguous = true;
@@ -147,12 +149,17 @@ export async function turnItems(ctx: ItemContext) {
       else if (item.phase == null) unphased ??= item.text;
       else if (item.phase !== "commentary") throw Error("unknown agent message phase");
     } else if (item.type === "userMessage") {
-      if (inputId || (ctx.reads.assignment && !matchesMessage(item.content, ctx.reads.assignment))) throw Error("unassigned input");
+      first = item.content;
+      if ((!ordinaryInput && inputId) || (ctx.reads.assignment && !matchesMessage(item.content, ctx.reads.assignment))) throw Error("unassigned input");
       if (!finalId) multiple = true;
       inputId = item.id;
     } else if (item.type !== "reasoning") actions.push(structuredClone(item));
     return item.id;
   });
+  if (ordinaryInput) {
+    if (!inputId || oldest !== inputId || ctx.reads.assignment) throw Error("missing original assignment");
+    ordinaryInput(first);
+  }
   if (ctx.reads.assignment && !inputId) throw Error("missing worker input");
   const singleReply = inputId && finalId && !multiple ? { inputId, finalId } : undefined;
   return { digest: history?.digest("hex"), finalLatest: !!finalId && newest === finalId, text: final ?? unphased, final: ambiguous ? undefined : final, actions, singleReply };

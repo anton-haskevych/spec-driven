@@ -1,0 +1,137 @@
+import { parkedPhases } from "../../crew/managed-tick-picks";
+import { targetKey } from "../../crew/reservations-document";
+import { aboutOf } from "../../questions/question-doc";
+import { publicationProblem } from "../../crew/worker-progress";
+import { gitAt } from "../../core/git";
+import { readySet } from "../../ready/ready-set";
+import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
+import type { Pick } from "../../crew/pick";
+import { parseLaunchTitle } from "../../launch/title";
+import { questionLine } from "../../questions/list";
+import { continuations } from "../../crew/retirement";
+import { ordinaryPicks, type pendingLaunches } from "../../crew/ordinary-picks";
+import { boardSpecOffered, inScope, isRunOpen, type CrewScope } from "../../crew/scope";
+import type { CrewDeps } from "../../crew/deps";
+import type { RunFile, LaunchedEntry } from "../../crew/run-state";
+import type { Agent } from "../../sessions/agents";
+import type { TickWorld, TickPorts, Report } from "./tick";
+
+const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
+
+interface Refill extends Omit<FillContext, "run" | "machineBusy" | "relaunches"> {
+  run: RunFile;
+  next: string;
+  projectDir: string;
+  deps: CrewDeps;
+  closed: number;
+  paused: boolean;
+  scope: CrewScope;
+}
+
+export async function refill({ pending, remaining, agents, ports, report, world, run, next, projectDir, deps, closed, paused, scope }: Refill) {
+  // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
+  // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
+  const { runner } = run;
+  const eligible = eligibleWorld(world, run);
+  const available = (work: Pick) => {
+    if (!world.plans) return true;
+    const reason = publicationProblem(world.plans, gitAt(projectDir, deps.runner),
+      { cwd: projectDir, target: { kind: "execute", spec: work.spec, id: work.phase } });
+    if (reason) report.forYou.push(work.spec + " " + work.phase + " held · " + reason);
+    return !reason;
+  };
+  const retries = continuations(next).filter(w => inScope(w.spec, scope));
+  const heldWork = retries.filter(w => !available(w));
+  eligible.ready = eligible.ready.filter(r => !heldWork.some(w => w.spec === r.spec && w.phase === r.phase));
+  const relaunches = retries.filter(relaunch => !heldWork.includes(relaunch)
+    && eligible.available(relaunch) && (!world.nodes || (run.spec !== undefined && canContinue(world, relaunch)) || eligible.ready.some(row => row.spec === relaunch.spec
+      && row.phase === relaunch.phase && row.next === "execute" && !row.treeBusy && !row.readyIn && !row.onlyOn)));
+  const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
+  if (held === "no runner") report.forYou.push(NO_RUNNER);
+  if (held) report.forYou.push(...relaunches.map((relaunch) => `Relaunch held (${held}): ${relaunch.spec} ${relaunch.phase}`));
+  const launched = held || runner === undefined ? 0 : await fillSlots({ pending, remaining, agents, machineBusy: machineWorkers(agents), relaunches, world: eligible, run: { ...run, runner }, ports, report });
+  const { questions } = eligible;
+  // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
+  const asked = questions.map((row) => row.kind === "gate"
+    ? `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`
+    : `Decide: ${questionLine(row)} · yours (oversee-crew §5): question answer ${row.spec} ${row.id} "<decision> (overseer: <why>)"`);
+  const gates = questions.filter((row) => row.kind === "gate").length;
+  const toDecide = questions.length - gates;
+  const open = `${toDecide === 0 ? "" : ` · ${toDecide} to decide`}${gates === 0 ? "" : ` · ${gates} ${gates === 1 ? "approval" : "approvals"} open`}`;
+  return [...report.done, ...report.forYou, ...asked, `Tick: ${closed} closed out · ${launched} launched · ${report.forYou.length} for you${open}`].join("\n");
+}
+
+interface FillContext {
+  pending: NonNullable<ReturnType<typeof pendingLaunches>>;
+  remaining: readonly LaunchedEntry[];
+  agents: readonly Agent[];
+  // Execute workers on the whole machine, any repo: new picks stop at MACHINE_WORKERS, relaunches don't.
+  machineBusy: number;
+  relaunches: ReadonlyArray<{ spec: string; phase: string }>;
+  world: TickWorld;
+  run: RunFile & { runner: string };
+  ports: TickPorts;
+  report: Report;
+}
+
+async function fillSlots({ pending, remaining, agents, machineBusy, relaunches: retries, world, run, ports, report }: FillContext): Promise<number> {
+  const workers = remaining.flatMap((entry) => {
+    const title = parseLaunchTitle(entry.title);
+    return title?.sub === "execute" ? [{ entry, work: { spec: title.spec, phase: title.phase ?? "" } }] : [];
+  });
+  const occupied = workers.filter(({ entry }) => agents.some((agent) => agent.id === entry.id && agent.state !== "stopped")).length;
+  let slots = run.caps.workers - occupied - pending.occupied;
+  const out = [...pending.extra, ...workers.map(({ work }) => work)];
+  const { relaunches, fresh: wanted } = ordinaryPicks(world, run, out, retries, slots);
+  const fresh = wanted.slice(0, machineFree(machineBusy + relaunches.length));
+  if (fresh.length < wanted.length) report.done.push(`Machine full: ${machineBusy} of ${MACHINE_WORKERS}`);
+  const picks = [...relaunches.map((relaunch) => ({ ...relaunch, relaunch: true as const })), ...fresh];
+  let launched = 0;
+  let machine = machineBusy;
+  for (const pick of picks) {
+    if (slots <= 0) {
+      report.forYou.push(`Relaunch waits for a slot: ${pick.spec} ${pick.phase}`);
+      continue;
+    }
+    const counted = "relaunch" in pick ? { relaunch: true as const } : { machineBusy: machine };
+    const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [], ...counted });
+    const last = result.text.split("\n").at(-1) ?? result.text;
+    if (result.launched) {
+      launched += 1;
+      slots -= 1;
+      machine += 1;
+      report.done.push(last);
+    } else report.forYou.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
+  }
+  return launched;
+}
+
+function eligibleWorld(world: TickWorld, run: RunFile) {
+  const { states, nodes } = world;
+  const open = (spec: string) => {
+    if (!nodes) return true;
+    const node = nodes.get(spec);
+    return node && run.runner && boardSpecOffered(node, run.runner);
+  };
+  const pending = (world.questions ?? []).filter(row => !row.answer && row.version && open(row.spec));
+  const questions = pending.filter(row => {
+    const target = aboutOf(row.about);
+    if (!target) return row.about.startsWith("card:");
+    if (target.spec !== row.spec) return false;
+    const phases = states.get(row.spec)?.phases;
+    if (phases && !phases.some(p => p.id === target.phase && !p.done && !p.deployed)) return false;
+    const tasks = world.phaseTasks?.(row.spec, target.phase);
+    return !target.task || !tasks || tasks.some(t => t.id === target.task && !t.done);
+  });
+  const parked = parkedPhases({ states, run, questions: world.questions ?? [] });
+  const available = ({ spec, phase }: Pick) => open(spec) && !parked.has(targetKey({ kind: "execute", spec, id: phase }));
+  const ready = world.ready.filter(r => r.safe && r.stale === undefined && r.phase && available({ spec: r.spec, phase: r.phase }));
+  return { ...world, available, ready, questions };
+}
+
+function canContinue(world: TickWorld, work: Pick) {
+  const state = world.states.get(work.spec);
+  if (!state || !world.nodes || world.claims.some(h => h.claim.spec === work.spec && h.claim.phase === work.phase)) return false;
+  return readySet(state, world.nodes).ready.some(p => p.id === work.phase && p.code)
+    && !world.ready.some(r => r.spec === work.spec && r.phase === work.phase && (!r.safe || r.stale || r.treeBusy || r.readyIn || r.onlyOn));
+}

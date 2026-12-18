@@ -4,6 +4,8 @@ import { releaseBackground, admitBackground } from "../crew/background-admission
 import { crewStart } from "../commands/crew/overseer";
 import { crewLaunch } from "../commands/crew/launch";
 import { runFileStore } from "../crew/deps";
+import { beginRetirement, interruptedRetirement } from "../crew/retirement";
+import { runIdentity } from "../crew/background-admission";
 import { parseRunFile, withLaunched } from "../crew/run-state";
 import { pickupFor } from "../crew/pickup";
 import { dispatchLegacy } from "../runtime/legacy-writer";
@@ -32,10 +34,10 @@ test("the same start and launch use the bound native identity, branch starter, p
   const ref = { source: LOCAL_CODEX, id: env.CODEX_THREAD_ID };
   const id = crypto.randomUUID();
   const calls: string[] = [];
-  let archived = false;
+  let confirmed = false;
   const host: CrewHost = {
     own: ref, revision: "sha256:" + "a".repeat(64), sessions: [], agents: () => ({ ok: true, value: [] }),
-    async refresh() {}, async archive() { return archived; },
+    async refresh() {}, async confirm() { return confirmed; },
     lastTurn: () => undefined,
     async launch({ cwd, title, brief }) {
       expect(cwd).toBe(lane);
@@ -91,7 +93,14 @@ test("the same start and launch use the bound native identity, branch starter, p
         sessionId: id, cwd: lane, name: entry.title, id: entry.id, state: "done", kind: "background",
       }] });
       expect(await close()).toBe(false);
-      archived = true;
+      const changed = structuredClone(worker);
+      changed.handle.reservation.launchKey = "replacement";
+      const intent = beginRetirement(text, changed, { entry, log: "late release", repeat: true });
+      expect(interruptedRetirement(intent, runIdentity(file.value, text, "mac"))).toBeUndefined();
+      expect(participant(common)?.workers).toEqual([worker]);
+      const current = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
+      expect(interruptedRetirement(current, runIdentity(file.value, text, "mac"))).toBe(text);
+      confirmed = true;
       expect(await close()).toBe(true);
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));

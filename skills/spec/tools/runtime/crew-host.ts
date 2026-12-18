@@ -29,7 +29,7 @@ export interface CrewHost extends SessionHost {
   refresh(): Promise<void>;
   lastTurn(id: string): string | undefined;
   launch(input: { cwd: string; title: string; brief: string; args: readonly string[] }): Promise<Result<NativeJob>>;
-  archive(id: string): Promise<boolean>;
+  confirm(handle: import("../crew/worker-ownership").WorkerHandle): Promise<boolean>;
 }
 
 const binding = new AsyncLocalStorage<SessionHost | CrewHost>();
