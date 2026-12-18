@@ -2,20 +2,19 @@
 
 ## Spec state
 
-- PR #91 · `feat/overseer-delivery-pr-a` · Phase 1 merged as `49438a99` and installed as 2.93.6.
-- B · `feat/overseer-delivery-pr-b` · Phases 2 and 3 keep their existing scope.
-- C · [Phase 4 and subphases 4a–4f](phases/phase-4-parallel-worker-startup.md#group-c-implementation) cover reliable parallel startup, recovery and active crew monitoring. Phase 4 holds the December 17 approval. Keep all six implementation tasks in the existing group C lane.
+- A · Phase 1 shipped in [#91](https://github.com/anton-haskevych/spec-driven/pull/91) at `49438a99` (2.93.6). The original CRM run started. Inventory failed before claim. Group C owns the recovery.
+- B · Phase 2 shipped separately in [#92](https://github.com/anton-haskevych/spec-driven/pull/92) at `6a69bda7` (2.94.0). Phase 3 can proceed alongside C when B is free. Preserve its existing branch and bring in released main through normal lane preparation.
+- C · [4a → 4b → 4e → 4c → 4d](phases/phase-4-parallel-worker-startup.md#group-c-implementation) is the preferred order. The original Phase 4 design gate is complete. [4f](phases/phase-4f-wake-the-wait-early-on-relevant-changes.md) is deferred. Its event work has no shipping requirement.
+- A ships alone. Preserve the existing spec branch, group B and C merge-back rules, final delivery and review hold. No new deployment or merge authority.
 
 ## Pre-PR checks
 
 - [ ] gate: pre-pr
-- [ ] For A, repeat the original named flow on a disposable installed candidate with mixed history. Verify first assignment, pickup and claim, no duplicate send and no interference with Claude. Prove coverage of independent and earlier starts. Only if passive job storage is needed, compare each supported layout and lifecycle with the owning roster, including a wrong-home control.
-- [ ] For A, exercise both host orders, a contested sixth slot, an uncertain send and a live or unreadable owner. Check the affected state stays intact on refusal.
-- [ ] For B, confirm the bulk revision, fresh pickup, preserved approvals and readiness predictions on both hosts. Compare an interrupted revision with a clean one. Confirm existing plans without preferences keep their behavior.
-- [ ] For C, exercise the ordinary installed paths on both hosts in disposable projects. Force both startup orders, two distinct claims, a stopped worker, interrupted recovery and a repeated tick. Compare ownership, capacity and unrelated work before and after.
-- [ ] For C, compare polling alone with events enabled and dropped. Include an already blocked worker, a remote question, pending progress and an unreadable final phase. Verify identical decisions and compare startup work and idle calls against the [baseline](research/phase-4/2026-12-17-startup-and-feedback-recon.md).
-- [ ] Record the exact checks run and any unresolved limitations on the relevant release.
+- [ ] B · Compare the preview with ordinary selection on identical inputs on both hosts. Exercise saved priorities, ties, independent lanes, held work, incomplete evidence, approval waits and a release cycle. Verify no changes from a preview. Preserve checked revision, recovery and no-preference behavior.
+- [ ] C · In disposable projects overlap ordinary worker starts in both orders on both hosts. Verify both claims, no duplicate send, independent execution, same-target and same-checkout exclusion, the contested sixth slot and ambiguous delivery. Preserve unrelated jobs and late owners.
+- [ ] C · Replay the [three incidents](research/phase-4/2026-12-17-worker-brief-and-recovery.md#what-stopped-the-next-worker) through the installed workflow. Check clean pre-claim retry, same-turn correction, unloaded completion without archival, preserved dirty work, changed identity, lost reply and restart during cleanup. Verify one eligible successor, publication and release separately.
+- [ ] C · Verify polling at entry, during quiet work and after restart. Include a remote-only answer, repeated hold, failed observation and recovery, a queued final task, a missing phase and unresolved PR delivery. Only a complete published control can finish.
+- [ ] C · Compare relevant context, subsequent reads, claim decisions and actual model actions against the [startup trace](research/phase-4/2026-12-17-startup-and-feedback-recon.md#worker-costs). Preserve complete required inputs, project gate order, CI hooks, review, handoff and both host paths. No extra routine recovery tools or prompts.
+- [ ] Report what was exercised, unresolved limits and any live result separately. Use the existing checks. No event comparison, token target or waiting period.
 
-**Live result for A, December 17.** The competition directory overseer started. Hosting claimed 8b. Calendar inventory 1a received its assignment but stopped before its claim. [Phase 4b](phases/phase-4b-recover-a-worker-stopped-before-claiming.md) owns recovery. Live acceptance for 1a remains open.
-
-**Live follow-through for C.** Keep fixture results separate from release and installed acceptance. Once the fix is released, verify the active package and both original runs. Under the original CRM run's authority, confirm 1a can proceed once, preserve 8b and all unrelated assignments, and report the actual claim or the specific hold. If 1a has already progressed, verify that work and prevent a second send. Leave calendar publication and deployments to CRM.
+**After release, under the original runs' authority only.** Recheck installed versions and current ownership. Confirm one inventory pickup or the specific hold. If already started, preserve that worker. Verify hosting continues from saved progress and the plugin's Phase 2 handoff can free its lane without touching another assignment. Do not replay an AWS rehearsal, spend money, publish listings, change routing or deploy anything. Keep live results separate from the disposable release checks.

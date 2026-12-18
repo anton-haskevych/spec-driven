@@ -4,30 +4,31 @@ gate: design
 
 # Phase 4 · Reliable parallel startup and crew monitoring
 
-**Goal:** Make ordinary parallel work reliable on Claude Code and Codex. Remove repeated startup work and let the overseer notice meaningful changes without continuously rebuilding the board.
+**Goal:** Simplify ordinary work on both hosts. One request should survive overlapping starts, mid-work corrections and interrupted handoffs without manual bookkeeping.
 
-**Outcome:** Claude Code and Codex workers claim once, avoid repeated startup work and surface blockers even when notifications fail. Inventory can resume once without disrupting hosting.
+**Outcome:** Independent workers claim once. A failed start or a completed session can give way to the right next worker. The overseer surfaces a real blocker once.
 
 ## Implementation guidance
 
 Anton approved this design on December 17, 2026. See the [implementation contract](../technical.md#4-reliable-parallel-startup-and-crew-monitoring), [investigation](../research/phase-4/2026-12-17-startup-and-feedback-recon.md) and [admission rules](../ledger/decision-ordinary-admission.md). The board holds the task IDs and approval. Preserve Phase 1's shared limit, independent work and both host paths.
 
-Start with the failing 2.93.6 sequence in `tests/crew-ordinary-git.ts`. The CRM inventory worker received a truncated context. Its second read failed with `writer protection: workspace lease held` while the controller bound hosting's checkout. Both appeared launched. Only hosting claimed. Pause the second reservation at a deterministic boundary and enter the first worker through its actual command path. Reverse the order too. Waiting for the entire tick before starting a worker misses the bug.
+The original release got both CRM assignments out. Only hosting claimed. Later, a correct instruction to stop one-off AWS work made the finished hosting worker look like a stranger. Our own Phase 2 handoff was published but its unloaded chat still held a slot. Read the [evidence and business decisions](../research/phase-4/2026-12-17-worker-brief-and-recovery.md) for the case you are fixing.
 
 ### Group C implementation
 
-Phase 4 retains the completed design gate 4.1 and its approval evidence. Each open task keeps its original ID on the shared board. Use the subphase ID to select the work and the task ID to record completion.
+Phase 4 retains design approval 4.1. Anton’s subsequent direction sets the priority below. Remove unnecessary actions from the ordinary path as part of each change. Keep one group C worker at a time. A second eligible worker can implement [Phase 3](phase-3-check-readiness.md) in B. Read the live board before assuming a slot or lane is available.
 
-| Phase | Task | Needs | What to implement |
-|---|---|---|---|
-| [4a](phase-4a-start-independent-workers-together.md) | 4.2 | 4 | Start independent workers together |
-| [4b](phase-4b-recover-a-worker-stopped-before-claiming.md) | 4.3 | 4a | Recover a worker stopped before claiming |
-| [4c](phase-4c-reuse-verified-startup-work.md) | 4.4 | 4a | Reuse verified startup work |
-| [4d](phase-4d-scope-claim-reads-to-the-assigned-work.md) | 4.5 | 4c | Scope claim reads to the assigned work |
-| [4e](phase-4e-detect-blockers-and-verify-completion-by-polling.md) | 4.6 | 4b | Detect blockers and verify completion by polling |
-| [4f](phase-4f-wake-the-wait-early-on-relevant-changes.md) | 4.7 | 4e | Wake the wait early on relevant changes |
+| Priority | Phase | Task | Needs | Simplification |
+|---|---|---|---|---|
+| 1 | [4a](phase-4a-start-independent-workers-together.md) | 4.2 | 4 | Let unrelated starts overlap without weakening ownership. |
+| 2 | [4b](phase-4b-recover-a-worker-stopped-before-claiming.md) | 4.3 | 4a | Recover inside the existing tick. Remove single-message and archive requirements. |
+| 3 | [4e](phase-4e-detect-blockers-and-verify-completion-by-polling.md) | 4.6, 4.7 | 4b | Wait once. Detect blockers and verify completion with polling alone. |
+| 4 | [4c](phase-4c-reuse-verified-startup-work.md) | 4.4 | 4a | Deliver the relevant context once and reuse verified setup. |
+| 5 | [4d](phase-4d-scope-claim-reads-to-the-assigned-work.md) | 4.5 | 4c | Avoid building the display or scanning other workers for a local decision. |
 
-Start with 4a. Recovery uses the verified assignment from admission, and reliable polling must recognize a recovered or held attempt before early wakeups are added. The startup and claim work can proceed independently of recovery. The shared group C lane still takes one worker at a time. Keep live inventory recovery separate from the disposable checks in 4b and follow the [release procedure](../pr-opening.md).
+The saved preference places 4e before 4c when both can run. If recovery is blocked and the lane is genuinely free, 4c can still proceed. The dependency graph expresses only required inputs. Keep 3 eligible independently of C and recheck shared selection and close-out behavior after merging the lanes.
+
+[4f](phase-4f-wake-the-wait-early-on-relevant-changes.md) is deferred. Its polling obligations moved to 4e under their existing task ID. No event subscriptions, timed approval or additional release condition. Exercise recovery in disposable projects. Live acceptance has its own [release boundary](../pr-opening.md).
 
 ### Where to start
 
@@ -42,4 +43,4 @@ Reuse the clock and host fixtures for policy. Spend real Git and process setup o
 
 ## Deliverables
 
-The tasks are on the board: `phase tick overseer-delivery 4 <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
+The board holds the completed approval. Record implementation against each subphase and its original task ID. Never tick the design gate again.

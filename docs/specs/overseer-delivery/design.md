@@ -2,7 +2,7 @@
 
 ## Start with the calendar
 
-Anton asked for the competition directory overseer to start while Claude Code continues other work. His [brief](product-brief.md) makes this the first release. Replanning and readiness can ship together later.
+Anton asked for the competition directory overseer to start while Claude Code continues other work. The [brief](product-brief.md) prioritizes getting reviewed ballroom dates to visitors. Inventory must be able to proceed independently of hosting. Replanning shipped separately in 2.94.0.
 
 The directory had passed review. The real launch stopped before it read that plan. An unrelated saved page was enough to break the first lookup. Fixing that alone would have allowed a run to start with no workers. See [the five startup cases](research/2026-12-16-wave-3-compatibility.md#verified-through-the-installed-entry).
 
@@ -40,7 +40,27 @@ Anton approved [Phase 4](phases/phase-4-parallel-worker-startup.md) on December 
 | A worker stops before claiming | Verify the original attempt and its checkout. If safe, retire it and schedule one replacement. Otherwise report the uncertainty and keep the slot. |
 | A poll fails or the final task is only local | Explain what could not be confirmed. Keep affected work open and allow independent work to continue. |
 
-Polling must work alone. Notifications can bring a check forward. The same evidence governs every decision. A quiet test run can be healthy, and a terminal worker can still owe a handoff. See the [monitoring decision](ledger/decision-verified-crew-progress.md).
+Polling is the delivery mechanism. Event subscriptions are [deferred](phases/phase-4f-wake-the-wait-early-on-relevant-changes.md). A quiet test run can be healthy, and a stopped worker can still owe a handoff. See the [monitoring decision](ledger/decision-verified-crew-progress.md).
+
+## Simplification is part of acceptance
+
+Anton wants “no need for intervention” in the normal case. Keep the existing request, fresh worker per chunk, independent reviews and project checks. Every routine decision with an answer in the system belongs in the plugin. Delete redundant instructions and checks where the remaining mechanism covers the failure. A rare exception should cost attention only when it happens.
+
+| Situation | Expected experience |
+|---|---|
+| A verified inventory attempt ends before claiming | “Inventory never started. I confirmed the checkout is untouched and assigned it once to a new worker.” No missing-handoff request. |
+| Anton changes direction while hosting runs | The same worker follows the correction. The original assignment remains valid. Approval gates still require their own evidence. |
+| Hosting hands off after four of seven tasks | A fresh worker continues the remaining caller work from the published checkpoint. The completed rehearsal stays complete. Production stays gated. The old chat may remain in history. |
+| A worker stops mid-edit | Keep its branch, local files and last good progress. Resume only where the next writer can be established safely. Name the specific uncertainty if it cannot. |
+| An unrelated worker needs attention | Continue independent tasks. Report a real decision once. No repeated prompt for the same hold. |
+
+The overseer normally waits and ticks. It never has to choose among lock repair, log editing, transcript inspection and archival. Internally the tick can repair its own interrupted bookkeeping from the original assignment, preserve the history and retry through normal scheduling. It cannot erase someone else's ownership. Keep the established approval and PR operations for their actual decisions.
+
+## A worker's first useful read
+
+For inventory, the opening should make the job immediately obvious. Count every organizer once, retain protected and missing-source rows, write evidence outside Git, verify hashes on resume and reconcile the report. The collector cannot publish listings. Include the actual tasks, applicable startup gate, shared CI rule with hosting, relevant operator contract and any prior handoff. A future AWS cutover and staff clock-in advice can stay out of this worker's first read.
+
+Keep complete sources accessible. If all of a large document matters, supply all of it in recoverable parts from the same result. A short first message that forces the agent to rebuild the plan fails this goal. See the [original and proposed openings](research/phase-4/2026-12-17-worker-brief-and-recovery.md#what-inventory-needed).
 
 ## Change what comes first
 

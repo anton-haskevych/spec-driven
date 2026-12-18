@@ -14,17 +14,25 @@ related:
 
 # Overseer startup, replanning and execution readiness
 
-[Phase 1](phases/phase-1-start-the-overseer.md) shipped in 2.93.6. Both overseers resumed. CRM assigned two workers, but inventory stopped before claiming its work. Anton approved [Phase 4 · Reliable parallel startup and crew monitoring](phases/phase-4-parallel-worker-startup.md) on December 17. Preserve ownership, remove repeated work and make polling correct even with every notification disabled.
+**Simplify the path from one request to useful work.** The plugin handles coordination. The model makes engineering decisions. Preserve the full Claude Code workflow and give Codex the same outcomes without teaching either agent new recovery commands. See the [decision](ledger/principle-simplify-the-worker-path.md).
 
-[Replanning](phases/phase-2-revise-the-plan.md) and [execution readiness](phases/phase-3-check-readiness.md) keep their order. Phase 4 holds the completed approval after Phase 1. Group C starts with [4a](phases/phase-4a-start-independent-workers-together.md). See the [six subphases and dependencies](phases/phase-4-parallel-worker-startup.md#group-c-implementation). Coordinate shared plan readers and scheduling decisions with group B.
+## Current direction
+
+1. **Reliability first, group C.** [4a](phases/phase-4a-start-independent-workers-together.md) starts independent work. [4b](phases/phase-4b-recover-a-worker-stopped-before-claiming.md) recovers and continues it. [4e](phases/phase-4e-detect-blockers-and-verify-completion-by-polling.md) notices when action is needed.
+2. **Then remove repeated work in C.** [4c](phases/phase-4c-reuse-verified-startup-work.md) gives the worker one useful brief. [4d](phases/phase-4d-scope-claim-reads-to-the-assigned-work.md) limits the reads behind it.
+3. **In parallel, group B.** [3](phases/phase-3-check-readiness.md) explains the real scheduling decision whenever its lane is available. [4f](phases/phase-4f-wake-the-wait-early-on-relevant-changes.md) is deferred and outside the release.
+
+The board owns tasks, approvals and priority. A dependency listing can show 3 first and 4c alongside 4b. Follow the [execution preference](phases/phase-4-parallel-worker-startup.md#group-c-implementation) among eligible tasks. Never take over a reserved lane.
+
+[Startup](phases/phase-1-start-the-overseer.md) shipped in 2.93.6 (#91) and [replanning](phases/phase-2-revise-the-plan.md) in 2.94.0 (#92). Phase 4 records design approval only. The [calendar incident](research/phase-4/2026-12-17-worker-brief-and-recovery.md) explains why both releases still left workers stuck.
 
 ## Files
 
 | Read | For |
 |---|---|
 | [Brief](product-brief.md) and [design](design.md) | Intended experience, scope and decisions |
-| [Technical plan](technical.md) | What counts as live work, how edits land and how to predict launch |
-| [Phase 4 evidence](research/phase-4/2026-12-17-startup-and-feedback-recon.md) | Incident timing, host comparisons, failed alternatives and integration risks |
+| [Technical overview](technical.md) and [reference by decision](implementation-reference.md) | Shared invariants and the relevant implementation detail for each phase |
+| [Startup evidence](research/phase-4/2026-12-17-startup-and-feedback-recon.md) and [worker replay](research/phase-4/2026-12-17-worker-brief-and-recovery.md) | Incident timing, handoff and context examples, failed alternatives and decisions |
 | [Progress](progress.md) and [phases](phases/) | Current board pointer and work instructions |
 | [PR opening](pr-opening.md) | Release order and checks |
 | [Code map](code-map.md) and [ledger](ledger/INDEX.md) | Implementation landmarks and lessons |
@@ -36,4 +44,4 @@ related:
 
 ## Relationship to code
 
-This is a proposal. Check the [ordinary entry](../../../skills/spec/native-entry.md), [overseer procedure](../../../skills/spec/oversee-crew.md), [repository checks](../_playbook/gates.md) and actual installed packages when executing. The board owns current tasks and status. Keep the brief and research as historical records.
+Check the [ordinary entry](../../../skills/spec/native-entry.md), [overseer procedure](../../../skills/spec/oversee-crew.md), [repository checks](../_playbook/gates.md) and actual installed packages when executing. Use the current board and guidance over earlier research proposals. Keep original evidence intact.

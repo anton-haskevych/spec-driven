@@ -23,19 +23,26 @@ Paths below start at `skills/spec/tools/`.
 |---|---|---|
 | `runtime/legacy-writer.ts`, `workspaces/coordination.ts` | Ordinary admission and exclusion across linked checkouts | [Admission](ledger/decision-ordinary-admission.md) |
 | `crew/reservations.ts`, `crew/background-admission.ts` | Bind a checkout, save a receipt and retire only the matching attempt | [Admission](ledger/decision-ordinary-admission.md) |
-| `commands/context.ts`, `commands/join.ts` | Deliver complete context and verify enrollment | |
+| `commands/context.ts`, `commands/join.ts`, `commands/doctor.ts` | Share current reads and reuse verified enrollment | [Simplification](ledger/principle-simplify-the-worker-path.md) |
+| `context/packs.ts`, `context/references.ts`, `context/in-flight.ts`, `plan/phase-notes.ts` | Separate stable references from live tasks, answers and relevant handoffs | [Replay](research/phase-4/2026-12-17-worker-brief-and-recovery.md) |
+| `context/code-map.ts`, `context/phase-block.ts`, `lessons/recall.ts` | Retain critical constraints and recover long material without repeated startup | [Simplification](ledger/principle-simplify-the-worker-path.md) |
 | `commands/claim.ts`, `commands/claim-push.ts`, `board/joined-activity.ts` | Identify competing work and distinguish claim from branch publication | |
 | `commands/crew/wait.ts`, `crew/roster.ts`, `runtime/crew-host.ts` | Shared wait lifecycle and host observations | [Progress](ledger/decision-verified-crew-progress.md) |
 | `runtime/codex/ordinary-crew.ts`, `runtime/codex/native-crew.ts`, `runtime/claude/crew.ts` | Verify assignments, read worker state and perform host operations | |
+| `runtime/codex/worker-start-native.ts`, `runtime/codex/worker-observe.ts` | Separate first-input verification and same-turn steering from session cleanup | [Progress](ledger/decision-verified-crew-progress.md) |
+| `crew/tick-step.ts`, `crew/close-out-run.ts`, `crew/lane-close-out.ts` | Distinguish a failed start, saved progress and verified completion | [Progress](ledger/decision-verified-crew-progress.md) |
 | `commands/crew/tick.ts`, `commands/crew/tick-ports.ts`, `crew/close-out.ts` | Reconcile a change, check delivery and refill eligible slots | [Progress](ledger/decision-verified-crew-progress.md) |
 | `crew/machine-participants.ts` | Discover handles independently of operational runs | [Admission](ledger/decision-ordinary-admission.md) |
 | `crew/managed-run-capacity.ts` | Verify membership under the machine lock before saving a reservation | [Admission](ledger/decision-ordinary-admission.md) |
 | `tests/crew-ordinary-git.ts` | Exercise entry, assignment, pickup and actual Git claims | [Admission](ledger/decision-ordinary-admission.md) |
 | `commands/plan.ts` | Shared show, preview, checked save and creation entry | [Recovery](ledger/decision-revision-recovery.md) |
 | `board/lanes.ts` | Apply the saved preference after normal ranking and before crew picks | |
+| `board/load.ts`, `crew/pick.ts`, `commands/ready.ts` | Run the ordinary selection decision on read-only inputs | [Admission](ledger/decision-ordinary-admission.md) |
 | `runtime/codex/ordinary-work.ts` | Check native revision scope against the original request | [Recovery](ledger/decision-revision-recovery.md) |
 
 ## External references
+
+- [Execution](../../../skills/spec/execute.md), [Stage B](../../../skills/spec/resume.md#b2-batch-outstanding-reads), [crew](../../../skills/spec/oversee-crew.md) and [handoff](../../../skills/spec/handoff.md) must describe the same ordering, limits and recovery decisions as the callers.
 
 - [Shared execution capacity](../codex-runtime-support/ledger/decision-execution-capacity.md)
 - [Ordinary crew on Codex](../../../skills/spec/native-entry.md#ordinary-crew)

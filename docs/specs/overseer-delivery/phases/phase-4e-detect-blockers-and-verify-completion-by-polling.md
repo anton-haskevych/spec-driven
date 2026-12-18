@@ -3,11 +3,11 @@ needs: [4b]
 pr: C
 ---
 
-# Phase 4e · Detect blockers and verify completion by polling
+# Phase 4e · Detect actionable changes with one reliable wait
 
-**Goal:** Catch a blocker even on the first poll and keep unfinished work visible through failure and restart.
+**Goal:** Let a single cheap wait notice a real change, including one that happened before it started. Keep routine progress out of the model's conversation.
 
-**Outcome:** Both hosts catch actionable changes without notifications and keep incomplete, unverified or unpublished work open.
+**Outcome:** The overseer sees a blocker once, even if it predates the wait. Ordinary progress stays quiet and incomplete evidence cannot end a run.
 
 **Files to touch:** Start under `skills/spec/tools/`.
 
@@ -19,17 +19,20 @@ pr: C
 - `close/board.ts`
 - `plan/state-source.ts`
 - `tests/crew-wait.test.ts`
+- `runtime/crew-host.ts`, `runtime/codex/{native-crew,ordinary-crew}.ts` and `runtime/claude/crew.ts`
+- `sessions/capacity-roster.ts`, `pr/babysit/poll.ts` and `tests/crew-roster.test.ts`
 
 ## Implementation guidance
 
-Start with notifications disabled. Reuse [4b](phase-4b-recover-a-worker-stopped-before-claiming.md)'s distinction between a terminal worker, recoverable startup and confirmed handoff. Compare the first sample with the last handled facts for this generation. Report new blockers once. A retained terminal hold must not trigger a tight loop. An observation error cannot advance the baseline or look like a healthy heartbeat.
+Use [4b](phase-4b-recover-a-worker-stopped-before-claiming.md)'s distinction between a terminal worker, a recoverable stop, a published handoff and a real hold. Keep one [polling wait](../implementation-reference.md#one-active-wait) per active overseer. Move the former 4f polling responsibilities here. Exclude events and subscriptions.
 
-Read relevant claim, run, phase and question changes, including answers and file-backed notes. Task ticks can leave the plan version unchanged. Queued changes can leave the board tip unchanged. Keep progress quiet unless action is possible. Check the complete published phase list, relevant queue entries, PR delivery and handoff evidence before finishing. Preserve unknowns and continue independent work.
+- Sample at entry and restart. Compare the actual state with the last action handled by tick. An existing blocker matters now. An unchanged hold must not wake every new wait. A changed reason, new approval, recoverable worker or observation failure matters again.
+- Use the normal 20-second local and 60-second remote intervals, explicit overrides and the longer heartbeat. Reuse the entry observation and watch only relevant workers during quiet waits. Bundle reads on the same project. Never count a failed read as a successful sample or a missing worker.
+- Include local notes, claims, tasks, questions and answers, reservations, the outbox and remote-only changes. A task tick may leave the plan version unchanged. Do not write the board or consume change notices in wait. Keep the actual decision in tick.
+- Confirm the declared phase set, authoritative publication, pending transfers, questions, PR delivery and required handoffs before ending a run. A queued final tick or a missing phase stays open. Reuse existing completion checks across the two hosts.
 
-Use the fake clock and both ordinary host adapters. Cover a blocker between tick and wait, a remote question while working, recovery after failed reads and restart. Repeat the [false-completion fixtures](../research/phase-4/2026-12-17-startup-and-feedback-recon.md#monitoring-and-completion) with a missing final phase and a queued final tick. Neither may finish. Include a successful published control.
-
-Use the [Phase 4 contract](../technical.md#one-active-wait) and [approved design](phase-4-parallel-worker-startup.md). Group C keeps the existing lane and handoff rules.
+Extend the existing fake-clock cases. Cover already blocked, change between tick and wait, remote-only answer while working, repeated terminal status, outage and recovery, restart, ordinary long tests and clean published completion. Contrast the [false-finish cases](../research/phase-4/2026-12-17-startup-and-feedback-recon.md#monitoring-and-completion). Count actual reads and model wakes in those cases. Avoid a new monitoring service or mandatory measurement period.
 
 ## Deliverables
 
-The board holds task `4.6` in phase `4e`. Record it through `phase tick overseer-delivery 4e 4.6` after verifying the work.
+Task `4.6` covers detection and completion. Task `4.7` covers one targeted wait and its cadence. Both live under phase `4e`. The [deferred event proposal](phase-4f-wake-the-wait-early-on-relevant-changes.md) has no release check.

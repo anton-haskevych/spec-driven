@@ -3,11 +3,11 @@ needs: [4a]
 pr: C
 ---
 
-# Phase 4c · Reuse verified startup work
+# Phase 4c · Give each worker the context it needs once
 
-**Goal:** Give the worker a complete, current brief and avoid repeating setup it can already verify.
+**Goal:** Reduce the decisions and repeated reads a worker must make before it can do useful work. Give it as much relevant context as it needs.
 
-**Outcome:** Each worker receives its full brief once and avoids repeated enrollment and publication while respecting project gates and Git hooks.
+**Outcome:** The worker gets its live assignment, relevant constraints and handoff once. Long output, routine refreshes and verified setup no longer force repeated initialization.
 
 **Files to touch:** Start under `skills/spec/tools/`.
 
@@ -19,17 +19,21 @@ pr: C
 - `commands/push.ts`
 - `runtime/codex/ordinary-crew.ts`
 - `launch/place-for-launch.ts`
+- `context/{references,phase-block,in-flight,ledger-block,code-map}.ts`, `lessons/recall.ts`
+- `tests/context-{limits,joined,rendering,startup}.test.ts`
+- In `skills/spec/`, align `native-entry.md`, `resume.md` Stage B, `execute.md` and the worker brief.
 
 ## Implementation guidance
 
-Build on [4a](phase-4a-start-independent-workers-together.md)'s verified pickup. Recover cut output from the original result. Link stable supporting documents when safe and read them in full. Keep effective board tasks, questions, pending changes and handoffs available. Refresh on changed inputs, including a merge, ownership change or new answer.
+Use the [inventory replay](../research/phase-4/2026-12-17-worker-brief-and-recovery.md#what-inventory-needed) and the [delivery contract](../implementation-reference.md#worker-context). Compare what a worker can actually recover before editing. Moving the same blanket reads to another step saves no attention.
 
-Recheck placement and project prerequisites before the claim where required. Reuse enrollment only when published settings, complete writable plan and default-branch banner agree. Exercise missing banner repair, stale or offline placement and board-wide startup. Separate local claim, remote mirror and branch publication. A best-effort save skips hooks. Skip a repeat only with the correct ref, unchanged commit, hooks and PR policy satisfied. Keep lane merge-back and draft versus ready PR behavior.
+- Put the goal, exact live tasks, approval and ownership constraints, project checks, applicable decisions, required handoffs and the next action first. Keep concrete conflict rules such as collector CI ownership versus hosting. Open the relevant reference sections, expanding to the complete source for broad or uncertain changes. Keep the full restricted-worker path where files cannot be read separately.
+- Separate local references from effective board notes. Include the worker's own, PR-group and legacy notes and relevant predecessor decisions with queued edits. Prove 8b's handoff stays available to its successor and to dependent Phase 11 without flooding independent 1a. Recover a long task, question or note intact even if a display limit cuts the middle. Both outer tags can survive a cut.
+- Use one result for the chosen phase. Reuse unchanged documents across refreshes, rediscover changed inputs and avoid rerunning initialization to retrieve omitted text. Test missing mandatory files, stale plan, changed checkout, new answer, queued edit and later expansion of file scope. Keep actual edit-time lesson recall and all review obligations.
+- Resolve project-required startup checks before claiming. Verify placement and enrollment once where current. Fall back to normal setup for stale or offline placement, missing banner, board-wide crews and file plans. Reuse publication only where the commit, destination, hooks and policy match. A claim's best-effort branch save skips hooks. Preserve normal PR and merge-back behavior.
 
-Align the agent instructions in `skills/spec/execute.md` and `skills/spec/native-entry.md` with the actual results. Compare both host paths against the [five-command trace](../research/phase-4/2026-12-17-startup-and-feedback-recon.md#worker-costs). Report command time, elapsed time and remote calls separately. Skipping a required check is a regression.
-
-Use the [Phase 4 contract](../technical.md#admission-and-pickup) and [approved design](phase-4-parallel-worker-startup.md). Group C keeps the existing lane and handoff rules.
+Compare the ordinary caller against the [five-command trace](../research/phase-4/2026-12-17-startup-and-feedback-recon.md#worker-costs). Distinguish relevant material delivered, later reads, redundant commands, remote calls and elapsed time. Remove obsolete checks and instructions in the same change. No hard token target, new model tool, mandatory summary file or persistent context cache.
 
 ## Deliverables
 
-The board holds task `4.4` in phase `4c`. Record it through `phase tick overseer-delivery 4c 4.4` after verifying the work.
+Task `4.4` belongs to 4c. The normal worker reaches its first useful test with the necessary context, reviews and authority, without manual repair.
