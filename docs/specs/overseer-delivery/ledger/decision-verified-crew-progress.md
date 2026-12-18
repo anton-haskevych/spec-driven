@@ -12,6 +12,10 @@ Use the same published plan, assignment and eligibility rules for preview and ac
 
 The 2.93.6 wait missed an approval for over 23 minutes. In disposable runs both hosts also finished from incomplete or unpublished progress. See [the evidence](../research/phase-4/2026-12-17-startup-and-feedback-recon.md) and [the implementation contract](../technical.md#4-reliable-parallel-startup-and-crew-monitoring).
 
+Keep the handled state in the run's `Handled changes` section. Only tick can acknowledge an observation. Save it after successful retirement using a checked write. Recording it before release changed the run even when a mismatched checkout prevented release. A wait may return the same blocker twice before tick. After tick, its unchanged reason can sleep.
+
+Use the original published view when queued intents overlay a plan. A pending write for another spec can coexist with completion. Validate every declared phase and question target. For delivery, a babysitter report alone cannot prove that a PR is green and held for review. Match the published head, label and check result or verify the recorded merge.
+
 Accept a verified completed handoff with the original identity even after steering or unload. Leave the Codex chat intact. Do not make a failed pre-claim start manufacture a handoff. For interrupted work, preserve the checkout and progress. A missing terminal listing or dropped reply cannot alone prove that the old writer is gone. Keep recovery in the existing tick and protect a successor against late cleanup.
 
 Keep the launch visible while retiring its reservation. The run's `Closing worker` section binds the checked outcome to one generation, entry and receipt. If the same receipt survives, check it again. If removal succeeded, finish the saved log and continuation. A different receipt stops that cleanup. A partial phase may already be in flight and absent from the ready lane. Keep `Continue phase` until the next receipt reaches the launch list, including recovery after an interrupted send.
