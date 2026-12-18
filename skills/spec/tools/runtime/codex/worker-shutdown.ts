@@ -12,14 +12,21 @@ function shutdownKey(handle: WorkerHandle, children: Map<string, Row>) {
   return Bun.CryptoHasher.hash("sha256", JSON.stringify([reservation.launchKey, session.id, turn, snapshot]), "hex");
 }
 
+// Codex listings and unloaded reads can report the helper's ID where a loaded read reports the root session.
+function helperParent(handle: WorkerHandle, id: string, row: Row) {
+  if (row.id !== id || row.cwd !== handle.reservation.cwd || !Number.isSafeInteger(row.updatedAt)
+    || (row.sessionId !== handle.session.id && row.sessionId !== id)) return;
+  const origin = spawnParent(row, id);
+  return origin.ok ? origin.value : undefined;
+}
+
 export async function captureShutdown(ctx: Inspection) {
   const { handle, read, signal } = ctx;
   const id = handle.session.id;
   await terminals(ctx, id, false);
   const children = await descendants(read, id, signal);
   for (const [child, row] of children) {
-    if (!isRecord(row.status) || row.status.type !== "idle" || row.sessionId !== id || row.cwd !== handle.reservation.cwd
-      || !Number.isSafeInteger(row.updatedAt)) return;
+    if (!isRecord(row.status) || row.status.type !== "idle" || !helperParent(handle, child, row)) return;
     await terminals(ctx, child, false);
   }
   signal.throwIfAborted();
@@ -38,22 +45,24 @@ async function terminals(ctx: Inspection, threadId: string, unloaded: boolean) {
   return true;
 }
 
+function interactionWithParent(item: Row, parent: string) {
+  return item.type === "subAgentActivity" && item.kind === "interacted" && item.agentThreadId === parent;
+}
+
 async function helper(ctx: Inspection, id: string, row: Row, parent: string) {
   const { read, signal, handle } = ctx;
   const { cwd } = handle.reservation;
-  const origin = spawnParent(row, id);
-  if (!origin.ok || origin.value !== parent || row.sessionId !== handle.session.id || row.cwd !== cwd)
-    throw Error("helper ancestry unverified for " + id);
-  if (!isRecord(row.status) || !["idle", "notLoaded"].includes(String(row.status.type)))
+  if (helperParent(handle, id, row) !== parent) throw Error("helper ancestry unverified for " + id);
+  if (!isRecord(row.status) || (row.status.type !== "idle" && row.status.type !== "notLoaded"))
     throw Error("helper still active or unknown: " + id);
   const listed = await terminals(ctx, id, row.status.type === "notLoaded");
   const items = await helperActions(read, id, signal);
-  const summary = items && workerActions({ id, cwd }, items);
+  const summary = items && workerActions({ id, cwd }, items.filter(item => !interactionWithParent(item, parent)));
   if (!summary) throw Error("incomplete helper history for " + id);
   const fresh = await read({ method: "thread/read", threadId: id, includeTurns: false }, signal);
   const thread = fresh.ok && isRecord(fresh.value) && fresh.value.thread;
-  if (!isRecord(thread) || thread.id !== id || thread.cwd !== cwd || thread.parentThreadId !== parent
-    || thread.sessionId !== row.sessionId || thread.updatedAt !== row.updatedAt || !isRecord(thread.status)
+  if (!isRecord(thread) || helperParent(handle, id, thread) !== parent
+    || thread.updatedAt !== row.updatedAt || !isRecord(thread.status)
     || thread.status.type !== row.status.type || (!listed && thread.status.type !== "notLoaded"))
     throw Error("helper changed during shutdown: " + id);
   return summary.helpers;
