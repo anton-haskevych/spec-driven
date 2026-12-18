@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a28b1f-e4a9-7ed3-874e-e9d520b9e8a0"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "create",
+  "lastWriteAt": "2026-12-18T14:56:23-08:00",
+  "spec": "fast-reliable-crews",
+  "branch": "main",
+  "title": "create fast-reliable-crews",
+  "ahead": 0,
+  "edited": 47
+}
