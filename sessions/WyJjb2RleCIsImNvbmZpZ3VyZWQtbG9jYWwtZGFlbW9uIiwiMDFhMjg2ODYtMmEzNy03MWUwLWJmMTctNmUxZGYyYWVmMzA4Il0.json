@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a28686-2a37-71e0-bf17-6e1df2aef308"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-17T17:01:39-08:00",
+  "spec": "overseer-delivery",
+  "branch": "main",
+  "planVersion": 8,
+  "ahead": 0,
+  "edited": 47
+}
