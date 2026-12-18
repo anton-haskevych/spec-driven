@@ -4,7 +4,7 @@
   "outcome": "Starting one worker no longer strands another before it can claim its work. The calendar inventory can proceed once without disturbing other assignments.",
   "file": "phases/phase-4-parallel-worker-startup.md",
   "needs": [
-    "2"
+    "1"
   ],
   "pr": "C",
   "code": true,
