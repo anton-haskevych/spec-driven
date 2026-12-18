@@ -89,7 +89,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       if (!sibling.ok) throw Error(sibling.reason);
       expect(await sibling.value.cancel()).toBeTrue();
       rmdirSync(lane);
-      const close = () => releaseBackground(file.value, deps, text, { entry, agents: [{
+      const close = (recheck?: () => boolean) => releaseBackground(file.value, deps, text, { entry, recheck, agents: [{
         sessionId: id, cwd: lane, name: entry.title, id: entry.id, state: "done", kind: "background",
       }] });
       expect(await close()).toBe(false);
@@ -101,6 +101,8 @@ test("the same start and launch use the bound native identity, branch starter, p
       const current = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
       expect(interruptedRetirement(current, runIdentity(file.value, text, "mac"))).toBe(text);
       confirmed = true;
+      expect(await close(() => false)).toBeFalse();
+      expect(participant(common)?.workers).toEqual([worker]);
       expect(await close()).toBe(true);
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));

@@ -1,6 +1,6 @@
-import { recoveryProblem } from "./worker-progress";
+import { checkoutProblem, recoveryProblem } from "./worker-progress";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
-import { sameSession } from "../runtime/identity";
+import { verifiedHandoff } from "./verified-handoff";
 import type { PlanSource } from "../plan/read-plans";
 import { prClaimId } from "../claims/pr-claim";
 import type { HeldClaim } from "../claims/rules";
@@ -58,6 +58,12 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
     if (!endedJob(agent)) return { kind: "missing", missing: ["verified worker shutdown"] };
     if (world.sessions?.ok && world.sessions.value.some(s => s.cwd === tree && s.status !== "idle"))
       return { kind: "missing", missing: ["another active session in checkout"] };
+    const changed = checkoutProblem(git, r, agent);
+    if (changed) return { kind: "missing", missing: [changed] };
+    if (!agent.preClaimRefusal && world.plans && r.checkout) {
+      const lane = laneTarget(title, r.checkout.branch, world);
+      return verifiedHandoff({ git, runner: world.runner, plans: world.plans, row, agent, lane, entry, lastTurn });
+    }
     const reason = world.plans ? recoveryProblem(git, r, world.plans, agent) : "unverified progress";
     if (reason) return { kind: "missing", missing: [reason] };
     if (agent.preClaimRefusal && row.state === "owned" && !held && !isDirty(git))
@@ -65,37 +71,23 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
     if (agent.preClaimRefusal) return { kind: "missing", missing: ["checkout or claim changed after refusal"] };
   }
   const branch = held?.claim.branch ?? currentBranch(git);
-  if (row?.state === "owned") {
-    const phase = world.plans?.joined(title.spec)?.phases.find(p => p.id === title.phase);
-    const missing = reportProblem(lastTurn, row.handle, entry.at, phase);
-    if (missing) return { kind: "missing", missing: [missing] };
-  }
   const lane = branch === undefined ? undefined : laneTarget(title, branch, world);
   if (lane) {
     if (row) lane.initialHead = reservationOf(row).checkout?.head;
     const dirty = isDirty(git);
     const { mergedBack, ...facts } = laneFacts(git, lane, entry.at, lastTurn);
-    return closeOutVerdict({ tree, dirty, pushed: mergedBack, ...facts, claimLive, lane: { spec: lane.spec } });
+    return closeOutVerdict({ tree, dirty, summary: lastTurn, pushed: mergedBack, ...facts, claimLive, lane: { spec: lane.spec } });
   }
   const crewLine = findCrewLine(lastTurn);
   return closeOutVerdict({
     tree,
     dirty: isDirty(git),
+    summary: lastTurn,
     pushed: branch !== undefined && isPushed(git, branch),
     handedOff: branch !== undefined && hasHandoffSince(git, branch, entry.at),
     ...(crewLine ? { crewLine } : {}),
     claimLive,
   });
-}
-
-function reportProblem(text: string, handle: import("./worker-ownership").WorkerHandle, at: string,
-  phase?: import("../plan/docs/phase-doc").PhaseDoc) {
-  const crew = findCrewLine(text);
-  if (!crew || !/^Crew: needs you \d+.* · say if wrong \d+ · PR group ready \S+ · next (?:same phase|phase [\w.-]+|nothing) · servers stopped .+/.test(crew.raw))
-    return "complete Crew: line in the completed turn";
-  const note = phase?.handoff;
-  if (crew.next === "same phase" && phase && (!note?.note.trim() || (note.actor && !sameSession(note.actor.ref, handle.session))
-    || !(Date.parse(note.at) >= Date.parse(at)))) return "published continuation from this worker";
 }
 
 function currentBranch(git: Git): string | undefined {

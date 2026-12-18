@@ -109,7 +109,7 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const last = passed.outcomes.at(-1);
   if (last && !blocked && (passed.delivered || passed.final)) last.delivery = passed.delivered ? "delivered" : "pending";
   const observation = !finished && run.runner ? { plans: world.plans, recovered: pending.recovered, warnings: report.forYou } : undefined;
-  const next = await saveRetirements({ store: store.value, ports, deps, agents: agents.value },
+  const next = await saveRetirements({ store: store.value, ports, deps, world, agents: agents.value },
     { original, updated, outcomes: passed.outcomes, verified: pending.verified, observation });
   if (!next) return "crew tick: close-out changed. Preserve the reservation and reconcile.";
   return refill({ pending, remaining: run.launched.filter(e => !passed.removed.has(e.id)), agents: agents.value, ports, report, world, run, next, projectDir, deps,

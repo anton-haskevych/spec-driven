@@ -58,11 +58,16 @@ function unchanged(git: Git, r: WorkerReservation, plans: PlanSource) {
     || plan?.questions?.some(q => aboutOf(q.about)?.phase === id)) return "original progress unverified";
 }
 
-export function recoveryProblem(git: Git, r: WorkerReservation, plans: PlanSource, agent: Agent) {
+export function checkoutProblem(git: Git, r: WorkerReservation, agent: Agent) {
   const paths = checkoutPaths(git);
   if (paths?.top !== r.cwd || paths.common !== r.repository) return "worker checkout changed";
   const branch = git.out(["branch", "--show-current"]);
   if (!branch.ok || (r.checkout && r.checkout.branch !== branch.value)) return "worker branch changed";
+  if (!agent.preClaimRefusal && r.checkout && git.run(["merge-base", "--is-ancestor", r.checkout.head, "HEAD"]).code !== 0)
+    return "worker checkout history changed";
+}
+
+export function recoveryProblem(git: Git, r: WorkerReservation, plans: PlanSource, agent: Agent) {
   if (!canDispatch(r.repository, r.target, r.cwd)) return "local claim still present or unreadable";
   const ref = claimRef(r.target.spec, r.target.id);
   const remote = git.out(["ls-remote", "origin", ref], NETWORK);
@@ -70,7 +75,4 @@ export function recoveryProblem(git: Git, r: WorkerReservation, plans: PlanSourc
   const problem = publicationProblem(plans, git, r);
   if (problem) return problem;
   if (agent.preClaimRefusal) return unchanged(git, r, plans);
-  if (!r.checkout) return;
-  if (git.run(["merge-base", "--is-ancestor", r.checkout.head, "HEAD"]).code !== 0)
-    return "worker checkout history changed";
 }

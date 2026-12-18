@@ -259,7 +259,6 @@
     {"key":"[\"helper\",\"skills/spec/tools/tests/coordination-request-remote.ts\",\"coordinationRequestChecks\",\"transition(\\\"rollback\\\",\\\"Yes, roll back\\\")\"]","count":1},
     {"key":"[\"helper\",\"skills/spec/tools/tests/creation-request.ts\",\"createApprovedPlan\",\"planningSession(repo,pilot)\"]","count":1},
     {"key":"[\"helper\",\"skills/spec/tools/tests/creation-request.ts\",\"replacedWave\",\"planningSession(repo,pilot)\"]","count":1},
-    {"key":"[\"helper\",\"skills/spec/tools/tests/crew-check.git.test.ts\",\"describe \\\"crew check\\\" / test \\\"a [handoff] commit older than the launch d…48a8a9f9d6aca861d0185255\",\"setUp(\\\"checkout execute 1\\\",\\\"Stopped mid-unit.\\\",new Date ( Date . now ( )…2f993b3d7730354ff3165a92\"]","count":1},
     {"key":"[\"helper\",\"skills/spec/tools/tests/crew-check.git.test.ts\",\"describe \\\"crew check\\\" / test \\\"a dirty tree, an unpushed commit and a live claim are each named\\\"\",\"setUp(\\\"checkout execute 1\\\",CREW)\"]","count":1},
     {"key":"[\"helper\",\"skills/spec/tools/tests/crew-check.git.test.ts\",\"describe \\\"crew check\\\" / test \\\"clean, pushed, handed off, claim released: ok with the Crew: line\\\"\",\"setUp(\\\"checkout execute 1\\\",` Done. \\\\n ${ CREW } \\\\n Handed off. `)\"]","count":1},
     {"key":"[\"helper\",\"skills/spec/tools/tests/crew-entry-git.ts\",\"crewEntryChecks / test \\\"fresh private crew status reports the registered…b5363c004b67a32bca83b763\",\"crewStatusCase(repo,runner)\"]","count":1},

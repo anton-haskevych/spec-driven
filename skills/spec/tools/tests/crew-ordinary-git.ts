@@ -170,7 +170,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         await worker("session", "end");
         expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
         socket.state.status = "completed";
-        socket.state.report = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
+        socket.state.report = "";
         socket.state.actions = Array.from({ length: 4 }, (_, i) =>
           ({ type: "userMessage", id: "steer" + i, content: [{ type: "text", text: "Adjust the caller" }] }));
         socket.state.unloaded = true;
@@ -214,7 +214,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(repo.git("rev-parse", "origin/" + destination)).toBe(secondHead);
       await second("claim", "release", "alpha", "2");
       socket.state.status = "completed";
-      socket.state.report = socket.previous.get("worker")!.report;
+      socket.state.report = "Delivered the second change.";
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
       expect(socket.calls).not.toContain("thread/archive");
       rotateWorker(socket, "sitter");

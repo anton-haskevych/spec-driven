@@ -1,19 +1,23 @@
 import { rememberTick } from "../../crew/wait-project";
-import type { PlanSource } from "../../plan/read-plans";
+import { readPlansAt, type PlanSource } from "../../plan/read-plans";
 import type { LaunchedEntry } from "../../crew/run-state";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { releaseBackground, runIdentity } from "../../crew/background-admission";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
-import type { ReservedWorker } from "../../crew/reservations-document";
+import { reservationOf, type ReservedWorker } from "../../crew/reservations-document";
 import { beginRetirement, finishRetirement, interruptedRetirement, type Retirement } from "../../crew/retirement";
 import { endedJob, type Agent } from "../../sessions/agents";
-import type { TickPorts } from "./tick";
+import { phaseProgress } from "../../crew/worker-progress";
+import { specLayout } from "../../pr/groups";
+import { resolveSpec } from "../../core/spec-folders";
+import type { TickWorld, TickPorts } from "./tick";
 
 interface Context {
   store: RunFileStore;
   deps: CrewDeps;
   agents: Agent[];
   ports: TickPorts;
+  world: TickWorld;
 }
 
 export function recoverRetirement(store: RunFileStore, deps: CrewDeps, text: string) {
@@ -22,12 +26,26 @@ export function recoverRetirement(store: RunFileStore, deps: CrewDeps, text: str
   if (next === text || (next && changeIfUnchanged(store.path, text, next))) return next;
 }
 
+function stillDelivered(ctx: Context, entry: LaunchedEntry, row: ReservedWorker) {
+  const { target: { spec, id, kind }, cwd } = reservationOf(row);
+  if (kind !== "execute") return true;
+  if (!reservationOf(row).checkout) return ctx.ports.closeOut(entry, ctx.agents, ctx.world)?.kind === "ok";
+  const folder = resolveSpec(cwd, spec);
+  if (typeof folder === "string" || !ctx.world.plans) return false;
+  const plans = readPlansAt(cwd, ctx.deps, ctx.deps.now());
+  if (phaseProgress(plans, spec, id) !== phaseProgress(ctx.world.plans, spec, id)) return false;
+  const layout = specLayout(plans.state(folder), plans.joined(spec)?.spec.specBranch);
+  const world = { ...ctx.world, plans, layouts: new Map([[spec, layout]]), verified: new Map([[entry.id, row]]) };
+  return ctx.ports.closeOut(entry, ctx.agents, world)?.kind === "ok";
+}
+
 async function retire(ctx: Context, text: string, outcome: Retirement, expected?: ReservedWorker) {
   const { store, deps, agents, ports } = ctx;
   const { entry } = outcome;
   const intent = expected ? beginRetirement(text, expected, outcome) : text;
   if (expected && !changeIfUnchanged(store.path, text, intent)) return;
-  if (!await releaseBackground(store, deps, intent, { entry, agents, expected })) return;
+  const recheck = expected && (() => stillDelivered(ctx, entry, expected));
+  if (!await releaseBackground(store, deps, intent, { entry, agents, expected, recheck })) return;
   const previous = agents.find(a => a.id === entry.id);
   if (!deps.machine?.automatic) ports.stop(entry.id);
   else if (previous && !entry.id.startsWith("codex-")) {

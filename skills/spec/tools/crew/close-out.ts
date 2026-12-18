@@ -6,6 +6,7 @@ export interface CloseOutFacts {
   pushed: boolean;
   handedOff: boolean;
   crewLine?: CrewLine;
+  summary?: string;
   claimLive: boolean;
   // A lane worker in spec-branch mode: `pushed` means its recorded commit is in feat/<spec>.
   lane?: { spec: string };
@@ -21,11 +22,10 @@ export function closeOutVerdict(facts: CloseOutFacts): CloseOut {
     facts.dirty ? `uncommitted changes in ${facts.tree}` : undefined,
     facts.pushed ? undefined : facts.lane ? `commits not merged back → merge-back ${facts.lane.spec} --push` : "commits not on origin",
     facts.handedOff ? undefined : "no [handoff] commit since launch",
-    facts.crewLine ? undefined : "no Crew: line",
     facts.claimLive ? "claim still live" : undefined,
   ].filter((item) => item !== undefined);
-  if (missing.length > 0 || !facts.crewLine) return { kind: "missing", missing };
-  return { kind: "ok", report: facts.crewLine.raw, crewLine: facts.crewLine, ...(facts.lane ? { lane: true as const } : {}) };
+  if (missing.length > 0) return { kind: "missing", missing };
+  return { kind: "ok", report: facts.crewLine?.raw ?? (facts.summary?.trim() || "handoff verified"), ...(facts.lane ? { lane: true as const } : {}) };
 }
 
 // A babysitter idle on `pr wait` reads done in the roster; its live PR claim says it is waiting.
