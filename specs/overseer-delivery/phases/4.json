@@ -22,7 +22,7 @@
     },
     {
       "id": "4.3",
-      "text": "The stranded competition directory inventory assignment (1a) can proceed once while hosting (8b), other workers and unrelated claims stay intact.",
+      "text": "Recover a verified pre-claim stop once through normal scheduling, including after interruption. Keep uncertain sends held. Prove inventory 1a can proceed without changing hosting 8b, other workers or unrelated claims.",
       "done": false
     },
     {
