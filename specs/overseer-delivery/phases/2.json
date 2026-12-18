@@ -50,7 +50,21 @@
     {
       "id": "2.3",
       "text": "Retire or transfer work explicitly and preserve history. Update authorized references, keep outstanding approvals attached and exclude retired work from assignments and new reviews.",
-      "done": false
+      "done": true,
+      "evidence": "d7353e38aea8d1b9ca8c2fd98583017a9a2805b4 on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T00:26:35.382Z",
+      "doneBy": "01a28672-7c5b-76a0-b3b3-63909be20a3e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28672-7c5b-76a0-b3b3-63909be20a3e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     },
     {
       "id": "2.4",
