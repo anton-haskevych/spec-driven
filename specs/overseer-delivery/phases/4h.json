@@ -15,7 +15,21 @@
     {
       "id": "4h.2",
       "text": "Make recovery automatic on normal entry, finish, restart and apparent exhaustion. Stop charging verified ended attempts across both hosts without surrendering work or approval protections. Reconcile stale background records, pre-claim refusals and late evidence without reactivating old attempts. Require fresh admission for resumed work or keep its slot.",
-      "done": false
+      "done": true,
+      "evidence": "325640ecabd020ebcf083fa81603c1ca22c8ac29 on origin/feat/overseer-delivery-pr-e",
+      "doneAt": "2026-12-18T05:51:21.581Z",
+      "doneBy": "01a287a6-1b50-7ac3-b02f-d3d730945636",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a287a6-1b50-7ac3-b02f-d3d730945636"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-e"
     },
     {
       "id": "4h.3",
