@@ -31,7 +31,21 @@
     {
       "id": "3.2",
       "text": "Trace dependencies and release waits until the first impossible step. Distinguish an approval, busy lane, missing evidence or unreleased worker from a dead end. Explain the smallest remedy.",
-      "done": false
+      "done": true,
+      "evidence": "59bfc26ef3e37234c7853e6a2725c1bd7b4801f5 on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T05:31:33.885Z",
+      "doneBy": "01a28797-078a-7112-bae3-3ad1ec40ad99",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28797-078a-7112-bae3-3ad1ec40ad99"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     },
     {
       "id": "3.3",
