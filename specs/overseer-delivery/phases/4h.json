@@ -10,7 +10,21 @@
     {
       "id": "4h.1",
       "text": "Keep six execution slots across the machine and existing crew caps. Remove duplicate counts and early truncation. Share one capacity decision between preview, ordinary launch, retries and independent work, with the final check atomic at reservation.",
-      "done": false
+      "done": true,
+      "evidence": "b455ca814e48976c274d829f46a303b80e46a4a2 on origin/feat/overseer-delivery-pr-e",
+      "doneAt": "2026-12-18T06:01:58.401Z",
+      "doneBy": "01a287a6-1b50-7ac3-b02f-d3d730945636",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a287a6-1b50-7ac3-b02f-d3d730945636"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-e"
     },
     {
       "id": "4h.2",
