@@ -1,0 +1,29 @@
+{
+  "id": "4",
+  "title": "Parallel worker startup",
+  "outcome": "",
+  "file": "phases/phase-4-parallel-worker-startup.md",
+  "needs": [
+    "2"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Gate: Anton and the next session agree on how to address the startup failure before implementation.",
+      "done": false,
+      "gate": true
+    },
+    {
+      "id": "4.2",
+      "text": "When two eligible workers start together, each reaches its own claim once even if their startup overlaps.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "The stranded competition directory inventory assignment (1a) can proceed once while hosting (8b), other workers and unrelated claims stay intact.",
+      "done": false
+    }
+  ]
+}
