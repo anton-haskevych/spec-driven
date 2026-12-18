@@ -1,6 +1,4 @@
 ---
-needs: [4c]
-pr: C
 ---
 
 # Phase 4d · Scope claim and worker reads to the decision

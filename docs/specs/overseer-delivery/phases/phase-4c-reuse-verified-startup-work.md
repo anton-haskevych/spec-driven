@@ -1,6 +1,4 @@
 ---
-needs: [4a]
-pr: C
 ---
 
 # Phase 4c · Give each worker the context it needs once

@@ -1,6 +1,4 @@
 ---
-needs: [4b]
-pr: C
 ---
 
 # Phase 4e · Detect actionable changes with one reliable wait

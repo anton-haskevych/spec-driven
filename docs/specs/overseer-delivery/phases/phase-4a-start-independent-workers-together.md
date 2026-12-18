@@ -1,6 +1,4 @@
 ---
-needs: [4]
-pr: C
 ---
 
 # Phase 4a · Start independent workers together

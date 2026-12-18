@@ -1,6 +1,4 @@
 ---
-needs: [4a]
-pr: C
 ---
 
 # Phase 4b · Recover failed starts and continue handed-off work
