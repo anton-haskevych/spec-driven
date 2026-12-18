@@ -1,7 +1,7 @@
 {
   "id": "4h",
   "title": "Free stopped workers automatically and count capacity once",
-  "outcome": "",
+  "outcome": "One request starts eligible work even after a crash or stale handoff. Only a worker that can still run, or a launch whose outcome is uncertain, costs a slot.",
   "file": "phases/phase-4h-free-stopped-workers-automatically-and-count-capacity-once.md",
   "needs": [],
   "pr": "E",
