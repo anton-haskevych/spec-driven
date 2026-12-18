@@ -26,9 +26,9 @@ export interface JoinedPlan {
 
 const RUN_LIMIT = 5;
 
-export function stateSourceFor(view: RecordView | undefined): SpecSource {
+export function stateSourceFor(view: RecordView | undefined, lookup = (name: string) => view && readJoinedPlan(view, name)): SpecSource {
   return (spec) => {
-    const plan = view ? readJoinedPlan(view, spec.name) : undefined;
+    const plan = lookup(spec.name);
     if (!plan) return loadSpecStateFromFiles(spec);
     return { ...joinedSpecState(spec, diskReader(spec.dir), plan), reviewed: existsSync(join(spec.dir, "reviews")) };
   };

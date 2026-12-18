@@ -1,0 +1,129 @@
+import { phaseActivity, type PhaseActivity } from "../board/activity";
+import { joinedActivity } from "../board/joined-activity";
+import { gitAt, type Git } from "../core/git";
+import type { Result } from "../core/result";
+import { defaultBranch, type AsyncRunner, type Runner } from "../core/run";
+import { listSpecs } from "../core/spec-folders";
+import type { SpecState } from "../core/spec-state";
+import { baseProject } from "../mainline/load";
+import { prDocsFolder } from "../plan/kinds";
+import { planWriteProblem, readPlans, sourceProblem, type PlanSource } from "../plan/read-plans";
+import { specLayout, type SpecLayout } from "../pr/groups";
+import { originTip } from "../publish/snapshot";
+import { loadLiveSessions } from "../sessions/live";
+import { psProcStarts } from "../sessions/proc-starts";
+import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
+import { scanListedWorkspaces } from "../workspaces/scan";
+import { workspaceStates } from "../workspaces/views";
+import { readHolder } from "./remote";
+import type { Holder } from "./remote-payload";
+import { gitRemotePort, type RemotePort } from "./remote-take";
+import type { ClaimContext } from "./rules";
+import { claimsDir, loadClaims, type Claim } from "./store";
+
+interface Readers {
+  runner: Runner;
+  asyncRunner: AsyncRunner;
+  claudeHome: string;
+  host: string;
+  now: Date;
+}
+
+interface ClaimInputs {
+  baseStates: Map<string, SpecState>;
+  activity: ReadonlyMap<string, PhaseActivity>;
+  ownState?: SpecState;
+  layout?: SpecLayout;
+}
+
+export interface ClaimWorld extends Omit<ClaimInputs, "baseStates"> {
+  dir: string;
+  context: ClaimContext;
+  currentPath: string;
+  branch?: string;
+  remote?: RemotePort;
+  holder: Holder;
+  now: Date;
+  previous: Claim[];
+  released?: string[];
+  refused?: boolean;
+}
+
+type Request = { action: string; spec?: string };
+
+export async function loadClaimWorld(projectDir: string, deps: Readers, request: Request): Promise<Result<ClaimWorld>> {
+  const git = gitAt(projectDir, deps.runner);
+  const dir = claimsDir(git);
+  if (!dir.ok) return dir;
+  const trees = loadWorkspaces(git);
+  if (!trees.ok) return trees;
+  const root = git.out(["rev-parse", "--show-toplevel"]);
+  const currentPath = canonicalPath(root.ok ? root.value : projectDir);
+  const previous = loadClaims(dir.value).claims;
+  const inputs = await claimInputs({ projectDir, git, currentPath, previous, trees: trees.value }, deps, request);
+  if (!inputs.ok) return inputs;
+  const { baseStates, ...view } = inputs.value;
+  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
+  return { ok: true, value: {
+    ...view, dir: dir.value, previous, currentPath,
+    context: { sessions, worktrees: new Set(trees.value.map(t => t.path)), baseStates },
+    branch: trees.value.find(t => t.path === currentPath)?.branch,
+    remote: gitRemotePort(git), holder: readHolder(git, deps.host), now: deps.now,
+  } };
+}
+
+interface Checkout {
+  projectDir: string;
+  git: Git;
+  currentPath: string;
+  previous: Claim[];
+  trees: Workspace[];
+}
+
+async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: Request): Promise<Result<ClaimInputs>> {
+  const { projectDir, git, currentPath, previous, trees } = checkout;
+  const baseStates = new Map<string, SpecState>();
+  const empty = { ok: true as const, value: { baseStates, activity: new Map<string, PhaseActivity>() } };
+  if (action === "release" || (!spec && !previous.length)) return empty;
+  const branch = defaultBranch(projectDir, deps.runner);
+  if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
+  const tip = originTip(git, branch);
+  if (!tip.ok || !tip.value) return { ok: false, reason: `no origin/${branch} ref` };
+  const base = await baseProject(git, tip.value);
+  if (!base.ok) return base;
+  const plans = readPlans(git, { fetch: false, now: deps.now });
+  if (spec) {
+    const problem = sourceProblem(base.value.dir, plans, spec)
+      ?? (!plans.isJoined(spec) && planWriteProblem(projectDir, plans, spec));
+    if (problem) return { ok: false, reason: problem };
+  }
+  const names = new Set(spec ? [spec] : previous.map(c => c.spec));
+  for (const folder of listSpecs(base.value.dir)) {
+    if (names.has(folder.name) && !baseStates.has(folder.name)) baseStates.set(folder.name, plans.state(folder));
+  }
+  if (!spec) return empty;
+  const state = baseStates.get(spec);
+  const layout = state && specLayout(state, plans.fields(spec)?.specBranch);
+  const joined = plans.joined(spec);
+  if (joined) {
+    if (!state) return { ok: false, reason: "missing base spec for " + spec };
+    const prs = checkedPrs(plans, spec);
+    if (!prs.ok) return prs;
+    return { ok: true, value: { baseStates, layout, activity: joinedActivity([joined], trees, () => prs.value) } };
+  }
+  const held = new Set(previous.map(c => c.workspace));
+  const scan = await scanListedWorkspaces(git, deps.asyncRunner, tip.value, held, trees);
+  if (!scan.ok) return scan;
+  const views = workspaceStates(scan.value.scans, name => name === spec);
+  const ownState = views.find(view => view.path === currentPath)?.states.get(spec);
+  return { ok: true, value: { baseStates, layout, ownState, activity: phaseActivity(baseStates, views) } };
+}
+
+function checkedPrs(plans: PlanSource, spec: string) {
+  const docs = plans.prs(spec);
+  if (docs && plans.record.kind === "read") {
+    const paths = plans.record.view.paths().filter(path => path.startsWith(prDocsFolder(spec)));
+    if (paths.length !== docs.length) return { ok: false as const, reason: "unreadable PR group for " + spec };
+  }
+  return { ok: true as const, value: docs };
+}

@@ -29,7 +29,7 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
   let first = true;
   const roster = async () => {
     if (!host) return loadAgents(deps.runner, ordinaryRoster);
-    if (!first && host.observe) return host.observe(request.value.ids);
+    if (host.observe) return host.observe(request.value.ids);
     if (!first) await host.refresh();
     first = false;
     return host.agents();

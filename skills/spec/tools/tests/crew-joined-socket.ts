@@ -23,6 +23,7 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
   const hooks: SocketHooks = {};
   const previous = new Map<string, typeof state>();
   const calls: string[] = [];
+  const historyReads: string[] = [];
   const unexpected: string[] = [];
   const frames: string[] = [];
   type Peer = { send(frame: string): unknown };
@@ -41,6 +42,8 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
     websocket: { close(ws) { connected.delete(ws); }, message(ws, frame) {
       const { method, id, params } = JSON.parse(String(frame));
       calls.push(method);
+      if (method === "thread/turns/list" || method === "thread/items/list" || (method === "thread/read" && params.includeTurns))
+        historyReads.push(params.threadId);
       if (method === "initialized") connected.add(ws);
       if (method === "thread/start") { creator = ws; launch = new Set([ws]); }
       if (method === "turn/start" && creator !== ws) throw Error("changed worker creator");
@@ -67,7 +70,7 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
       ws.send(JSON.stringify({ id, result: result ?? null }));
     } },
   });
-  return { hooks, event, previous, skills, runner, state, daemon, calls, frames, unexpected, retained, emptyReads, stop: () => server.stop(true) };
+  return { hooks, event, previous, skills, runner, state, daemon, calls, historyReads, frames, unexpected, retained, emptyReads, stop: () => server.stop(true) };
 }
 
 type Skill = { type: string; name: string; path: string };
@@ -144,6 +147,13 @@ export function refusedContext(state: State) {
       aggregatedOutput: "native entry: writer protection: workspace lease held; check the pending operation" },
     { ...attempt, id: "context", exitCode: 0, status: "completed" },
   ];
+}
+
+export function selectWorker(socket: ReturnType<typeof joinedSocket>, id: string) {
+  const next = socket.previous.get(id)!;
+  socket.previous.set(socket.state.workerId, { ...socket.state });
+  socket.previous.delete(id);
+  Object.assign(socket.state, next);
 }
 
 export function rotateWorker(socket: ReturnType<typeof joinedSocket>, id: string) {

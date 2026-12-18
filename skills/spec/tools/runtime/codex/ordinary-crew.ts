@@ -127,7 +127,10 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         || bound.cwd !== cwd || bound.target.kind !== mode || bound.target.spec !== spec
         || bound.target.id !== target || !turn.ok || soleWorkerTurn(turn.value) !== handle.turn) throw Error(invalid);
     }
-    await host.refresh();
+    const preview = args[0] === "ready" && args.includes("--order");
+    if (worker && !preview) await host.refresh(args[0] === "gates" ? "caller" : "sessions");
+    else if (args[0] === "crew" && args[1] === "wait") await host.refresh("wait");
+    else await host.refresh();
     if (!request.controller && args[0] === "pr" && args[2]) {
       const number = parsePrNumber(args[2]);
       if (number !== undefined) {

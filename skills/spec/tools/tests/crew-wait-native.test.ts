@@ -8,7 +8,7 @@ import { nativeThread } from "./codex-fixture";
 import { fakeClock } from "./fake-clock";
 import { strictRunner } from "./stub-runner";
 
-test("a quiet Codex wait reuses entry then reads just the watched thread and turn", async () => {
+test("a quiet Codex wait observes just the watched turn from its first sample", async () => {
   const own = { source: LOCAL_CODEX, id: "controller" };
   const workers: WorkerHandle[] = ["one", "two"].map(id => ({
     session: { source: LOCAL_CODEX, id }, turn: "original",
@@ -28,10 +28,14 @@ test("a quiet Codex wait reuses entry then reads just the watched thread and tur
       return { ok: true, value: method === "thread/read" ? { thread } : { nextCursor: null, data } };
     } },
   });
-  await host.refresh();
-  const entry = calls.length;
+  await host.refresh("caller");
+  expect(calls).toEqual(["thread/read controller"]);
+  expect(host.agents().ok).toBeFalse();
+  calls.length = 0;
+  await host.refresh("wait");
   const output = await withCrewHost(host, () => crewWait("/repo", ["codex-one"], { runner: strictRunner([]), clock }));
   expect(output).toContain("blocked");
   expect(clock.now()).toBe(40_000);
-  expect(calls.slice(entry)).toEqual(["thread/read one", "thread/turns/list one", "thread/read one", "thread/turns/list one"]);
+  expect(calls.filter(call => call.endsWith(" two"))).toEqual([]);
+  expect(calls.filter(call => call === "thread/turns/list one")).toHaveLength(3);
 });

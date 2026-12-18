@@ -99,10 +99,15 @@ function queuedIntents(git: Git, sources?: readonly SourceRef[]): OutboxEntry[] 
 
 export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
   const view = recordViewOf(record);
-  const plan = (spec: string) => (view ? readJoinedPlan(view, spec) : undefined);
+  const decoded = new Map<string, JoinedPlan | undefined>();
+  const plan = (spec: string) => {
+    if (!view) return;
+    if (!decoded.has(spec)) decoded.set(spec, readJoinedPlan(view, spec));
+    return decoded.get(spec);
+  };
   let schedules: Map<string, CardSchedule> | undefined;
   return {
-    state: stateSourceFor(view),
+    state: stateSourceFor(view, plan),
     marks: (spec) => {
       const joined = plan(spec);
       return joined ? joinedPhaseMarks(joined) : undefined;
