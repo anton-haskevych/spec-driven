@@ -48,7 +48,21 @@
     {
       "id": "4h.3",
       "text": "Replay the six recorded incidents through the ordinary workflow with disposable fixtures. Verify one request refills eligible work after restart, preview matches launch, an uncertain or surviving writer remains protected and concurrent controllers cannot oversubscribe the final slot. Verify the scoped release separately.",
-      "done": false
+      "done": true,
+      "evidence": "b455ca814e48976c274d829f46a303b80e46a4a2 on origin/feat/overseer-delivery-pr-e",
+      "doneAt": "2026-12-18T06:02:08.764Z",
+      "doneBy": "01a287a6-1b50-7ac3-b02f-d3d730945636",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a287a6-1b50-7ac3-b02f-d3d730945636"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-e"
     }
   ]
 }
