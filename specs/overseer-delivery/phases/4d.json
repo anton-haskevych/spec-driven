@@ -11,7 +11,21 @@
     {
       "id": "4.5",
       "text": "Scope joined claims, worker reads and graph assembly to the facts they need. Exclude unrelated histories and display work. Compare decisions with the full reader for file plans, queued changes, competing owners, remote claims and capacity.",
-      "done": false
+      "done": true,
+      "evidence": "5a9baa1962b6340df7ca049050cc630263866462 on origin/feat/overseer-delivery-pr-c",
+      "doneAt": "2026-12-18T07:20:38.707Z",
+      "doneBy": "01a287c7-532c-7d20-8e97-df2c2b3c58b9",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a287c7-532c-7d20-8e97-df2c2b3c58b9"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-c"
     }
   ],
   "pr": "C"
