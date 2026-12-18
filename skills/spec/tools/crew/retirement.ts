@@ -1,3 +1,5 @@
+import type { PlanSource } from "../plan/read-plans";
+import { phaseDocDone } from "../plan/state-source";
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
@@ -20,11 +22,21 @@ export function continuations(text: string) {
   });
 }
 
-export function consumeContinuation(text: string, entries: readonly LaunchedEntry[]) {
+export function consumeContinuation(text: string, entries: readonly Pick<LaunchedEntry, "title">[]) {
   const rows = sectionLines(text, AGAIN);
   const kept = rows.filter(line => !entries.some(entry => entry.title === line));
   if (rows.length === kept.length) return text;
   return kept.length ? withSection(text, AGAIN, kept) : withoutSection(text, AGAIN);
+}
+
+export function dropFinished(text: string, plans?: PlanSource) {
+  const source = plans?.published ?? plans;
+  if (source?.record.kind !== "read" || !source.record.live) return text;
+  const obsolete = continuations(text).filter(({ spec, phase }) => {
+    const current = source.joined(spec)?.phases.find(p => p.id === phase);
+    return current && (current.retired || phaseDocDone(current));
+  });
+  return consumeContinuation(text, obsolete.map(({ spec, phase }) => ({ title: workerTitle({ kind: "execute", spec, id: phase }) })));
 }
 
 export interface Retirement {

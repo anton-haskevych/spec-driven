@@ -65,7 +65,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       }
       mkdirSync(bin);
       installedCommand(bin, "codex", socket.daemon);
-      writeFileSync(join(bin, "gh"), '#!/bin/sh\n[ "$1 $2" = "pr list" ] || exit 1\necho "[]"\n', { mode: 0o755 });
+      writeFileSync(join(bin, "gh"), '#!/bin/sh\n[ "$1 $2" = "pr list" ] || { echo "no pull requests found" >&2; exit 1; }\necho "[]"\n', { mode: 0o755 });
       writeFileSync(join(bin, "claude"), '#!/bin/sh\ntouch "$HOME/claude-called"\nexit 98\n', { mode: 0o755 });
       socket.hooks.native = method => method === "initialize" ? { codexHome: join(home, ".codex") } : undefined;
       async function invoke(dir: string, id: string, request: string, args: string[]) {
@@ -166,7 +166,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
         expect(await worker()).toContain("Use normal placement and join");
         expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
-        await worker("claim", "release", "alpha");
+        expect(await worker("claim", "release", "alpha")).toContain("claim: released");
         await worker("session", "end");
         expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
         socket.state.status = "completed";
@@ -226,6 +226,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       writeFileSync(join(bin, "gh"), `#!/bin/sh
 case "$1 $2" in
   "pr list") if [ -f "$HOME/held" ]; then cat "$HOME/held"; else echo "[]"; fi ;;
+  "pr view") echo "no pull requests found" >&2; exit 1 ;;
   "pr create") [ "$3 $4 $5 $6" = "--base main --head ${destination}" ] || exit 2
     echo "https://github.com/example/project/pull/123" ;;
   *) exit 1 ;;

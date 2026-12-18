@@ -74,6 +74,10 @@ describe("pr open", () => {
 
   test("no PR yet: pushes the group branch, opens it ready with the Outcome body, logs opened", async () => {
     const tree = groupTree();
+    const unknown = gh([[["gh", "pr", "view"], [{ code: 1, stderr: "unreachable" }]]]);
+    expect(await open(tree.dir, ["billing", "a"], unknown.runner)).toContain("unreachable");
+    expect(unknown.stub.calls.some(call => call[2] === "create")).toBeFalse();
+    expect(repo.git("ls-remote", "origin", "feat/billing-pr-a")).toBe("");
     const { stub, runner } = gh([noPr(), created()]);
     expect(await open(tree.dir, ["billing", "a"], runner)).toBe(`PR: #921 opened ready · ${URL}`);
     expect(repo.git("ls-remote", "origin", "feat/billing-pr-a")).toContain(tree.git("rev-parse", "HEAD"));

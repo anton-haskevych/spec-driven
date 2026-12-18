@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { realpathSync } from "node:fs";
+import { check } from "./pr-factories";
+import { summarizeChecks } from "../pr/checks/checks";
+import { delivered } from "../crew/completion";
+import { prDoc } from "./record-factories";
 import { closeOut } from "../crew/close-out-run";
 import { phaseProgress } from "../crew/worker-progress";
 import type { WorkerHandle } from "../crew/worker-ownership";
@@ -15,7 +19,6 @@ import { crewTick } from "../commands/crew/tick";
 import { specFixture } from "./board-factories";
 import { phaseState } from "./factories";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { findCrewLine } from "../crew/crew-line";
 
 const request = 'bun /plugin/skills/spec/tools/codex.ts --request "execute alpha 1a"';
 const refusal = { type: "commandExecution", command: request, status: "failed",
@@ -78,7 +81,7 @@ test.each([3, 4])("8b after %i tasks resumes only published work with approval s
     const { node, state } = specFixture("alpha", { phases: [phaseState({ id: "8b" })] });
     const report = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
     const { fake, calls } = tickPorts({ plans, nodes: new Map([["alpha", node]]), states: new Map([["alpha", state]]) },
-      [agent("j1", "done", title)], { j1: { kind: "ok", report, crewLine: findCrewLine(report) } });
+      [agent("j1", "done", title)], { j1: { kind: "ok", report, repeat: true } });
     const tick = (...args: string[]) => crewTick(tree.root, ["--spec", "alpha", ...args], fastCrewDeps(tree.root, { env }), fake);
     await tick("--no-launch");
     const live = plans.record;
@@ -90,4 +93,15 @@ test.each([3, 4])("8b after %i tasks resumes only published work with approval s
     expect(calls.launched).toEqual(["alpha 8b"]);
     expect(plans.joined("alpha")?.phases[0]?.tasks).toEqual(tasks);
   } finally { tree.cleanup(); }
+});
+
+test("review delivery needs green checks on the recorded held head", () => {
+  const doc = prDoc({ state: "open", number: 5, branch: "feat/alpha", headRefOid: head });
+  const row = { number: 5, branch: doc.branch, url: "url", draft: false, state: "OPEN" as const, headRefOid: head,
+    labels: ["hold-for-review"], checks: summarizeChecks([check()], []) };
+  expect(delivered(doc, [row])).toBeTrue();
+  for (const change of [{ headRefOid: "b".repeat(40) }, { checks: undefined }, { labels: [] },
+    { checks: summarizeChecks([check({ bucket: "fail" })], []) }])
+    expect(delivered(doc, [{ ...row, ...change }])).toBeFalse();
+  expect(delivered(doc, [row], "auto")).toBeFalse();
 });

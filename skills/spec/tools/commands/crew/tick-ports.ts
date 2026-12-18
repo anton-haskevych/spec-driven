@@ -1,3 +1,4 @@
+import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
 import { crewRuntime } from "./runtime";
 import { buildBoard } from "../../board/lanes";
@@ -30,6 +31,7 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
       const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);
       return { ok: true, value: { ...world, ...(planChange ? { planChange } : {}) } };
     },
+    lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
     overseen: () => openSpecRuns(projectDir, deps.runner),
     agents: () => deps.agents(),
     closeOut: (entry, agents, world) => closeOut(entry, {

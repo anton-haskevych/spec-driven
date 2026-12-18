@@ -4,7 +4,6 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
 import type { CloseOut } from "../crew/close-out";
-import { findCrewLine } from "../crew/crew-line";
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
 import type { Agent } from "../sessions/agents";
 import { readyRow } from "./board-factories";
@@ -37,7 +36,7 @@ test("installed worker lab holds one receipt across process restart and archives
 test.each(["thread/start", "turn/start"] as const)("installed worker lab holds lost %s across restart", lost =>
   installedWorkerLab(isolatedRunner, lost), 90000);
 
-const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, crewLine: findCrewLine(line) });
+const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, repeat: line !== DONE });
 const DONE = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
 
 describe("crew tick", () => {
@@ -97,7 +96,7 @@ describe("crew tick", () => {
     expect(lines).toEqual([
       "Needs you: a execute 1 · p1 waits on permission prompt → claude attach p1",
       'Hand off now → SendMessage "b execute 1" (t1 ended its turn on text)',
-      'Close-out c execute 1 · d1: missing commits not on origin → SendMessage "c execute 1" naming it, every tick until it\'s done',
+      'c execute 1 · d1 held · commits not on origin',
       "Tick: 0 closed out · 0 launched · 3 for you",
     ]);
     expect(calls.stopped).toEqual([]);

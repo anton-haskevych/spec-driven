@@ -16,6 +16,7 @@ import type { CloseOut } from "./close-out";
 import type { LaneTarget } from "./lane-close-out";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { LaunchedEntry } from "./run-state";
+import { requestsContinuation } from "./pickup-evidence";
 import { phaseProgress, recoveryProblem } from "./worker-progress";
 
 interface Inspection {
@@ -109,5 +110,6 @@ export function verifiedHandoff(input: Inspection): CloseOut {
   if (missing.length) return { kind: "missing", missing };
   const report = [agent.state === "failed" && "worker failed or interrupted", partial ? "partial handoff" : "handoff verified",
     checks, lastTurn.trim().replace(/\s+/g, " ")].filter(Boolean).join(" · ");
-  return { kind: "ok", report, ...(lane && { lane: true }) };
+  const repeat = partial !== false && requestsContinuation(r, head.value);
+  return { kind: "ok", report, repeat, ...(lane && { lane: true }) };
 }
