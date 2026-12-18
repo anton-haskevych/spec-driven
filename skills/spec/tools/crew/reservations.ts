@@ -152,5 +152,5 @@ export function updateBackground(ctx: ReservationContext, expected: StartingWork
       workers[index] = next;
     } else workers.splice(index, 1);
     return { ok: true, value: true };
-  }, undefined, next?.reservation);
+  }, undefined, next?.reservation ?? expected.reservation);
 }

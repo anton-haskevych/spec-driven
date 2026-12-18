@@ -21,6 +21,10 @@ export interface LeaseOverlap {
 type Mode = "exclusive" | "legacy" | "crew";
 const enclosingWriter = new AsyncLocalStorage<{ file: string; verify: VerifyLease; overlap?: LeaseOverlap }>();
 
+export function scopedLegacyWriter() {
+  return enclosingWriter.getStore()?.overlap?.scope;
+}
+
 function leaseDirectory(projectDir: string, runner: Runner, create: boolean): Result<string> {
   try {
     const dir = stateDir(gitAt(projectDir, runner));

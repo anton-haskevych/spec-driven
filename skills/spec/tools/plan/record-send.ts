@@ -1,8 +1,9 @@
+import { scopedLegacyWriter } from "../workspaces/coordination";
 import { hostname } from "node:os";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { recordPortsOf } from "../core/git-seams";
 import { defaultBranch } from "../core/run";
-import { outboxDir, sendIntent, type IntentRunners, type RecordWrite } from "../record/outbox";
+import { listOutbox, outboxDir, sendIntent, type IntentRunners, type RecordWrite } from "../record/outbox";
 import type { RecordPort } from "../record/ref";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
@@ -66,6 +67,8 @@ export async function sendRecordIntent(world: RecordWorld, command: string, args
   const watched: RecordPlan = watch ? (view) => (watch(view), plan(view)) : plan;
   const stamped = withStamp(watched, world.sessionFacts, world.now);
   const intent = { session: world.actor?.ref.id, actor: world.actor, command, args };
+  if (scopedLegacyWriter()?.startsWith("edit:") && listOutbox(world.outbox).length)
+    return { kind: "refused", reason: "queued changes arrived before the scoped edit" };
   const written = await sendIntent(world.port, world.outbox, intent, world.runners, { validate: validateRecordDoc, boardSession: world.boardSession }, world.now, stamped);
   if (written.kind === "landed") world.onIntentLanded?.(written.tip);
   return written;

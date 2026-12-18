@@ -1,3 +1,4 @@
+import { allowsEdit } from "./edit-scope";
 import { realpathSync } from "node:fs";
 import { parseJson } from "../core/json";
 import { launchRequest } from "../launch/request";
@@ -39,6 +40,7 @@ export function launchScope(repository: string, target: Target, cwd?: string): L
   return {
     scope: JSON.stringify([repository, target.spec, target.id, cwd ?? null]),
     permits(other) {
+      if (other.startsWith("edit:")) return allowsEdit(other, repository, target, cwd);
       const row = readReservations(repository)?.find(candidate => fingerprint(candidate) === other);
       if (!row || (row.state !== "owned" && !(row.state === "outcome-unknown" && row.backgroundId))) return false;
       return independent(reservationOf(row), target, cwd);
