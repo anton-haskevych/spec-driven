@@ -9,6 +9,10 @@
 
 ## Pre-PR checks
 
+**December 18, 2026, combined lane at `5a9baa19`.** Waiting for remaining validation was waived for controller handoff. Bun 1.4.4 passed `bun check`, 5,125 fast tests and 177 focused Git tests. The full `bun test` was interrupted on request (SIGINT, exit 130) after 1,179 passes and no reported failures. The full gate remains incomplete. Local log `/tmp/overseer-4d.xYvPCD/pre-pr.log` has SHA-256 `12a0ceaaeeb726afd62c55a9823fb9b053b7e4f44dff6aedfa561fdd6bea1012`.
+
+The [4d replay](research/phase-4d/2026-12-17-4.5-replay.md) covers both claim orders, an unrelated worker and queued changes. Disposable checks also exercised read-only preview, capacity races, recovery before claim, same-turn steering, unloaded handoff, polling and incomplete delivery. All hosts were simulated. No live CRM or release checks ran.
+
 - [ ] gate: pre-pr
 - [ ] B · Compare the preview with ordinary selection on identical inputs on both hosts. Exercise saved priorities, ties, independent lanes, held work, incomplete evidence, approval waits and a release cycle. Verify no changes from a preview. Preserve checked revision, recovery and no-preference behavior.
 - [ ] C · In disposable projects overlap ordinary worker starts in both orders on both hosts. Verify both claims, no duplicate send, independent execution, same-target and same-checkout exclusion, the contested sixth slot and ambiguous delivery. Preserve unrelated jobs and late owners.
