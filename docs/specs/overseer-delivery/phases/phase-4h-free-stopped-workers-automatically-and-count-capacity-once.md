@@ -1,6 +1,4 @@
 ---
-needs: []
-pr: E
 ---
 
 # Phase 4h · Free stopped workers automatically and count capacity once
