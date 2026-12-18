@@ -1,3 +1,4 @@
+import { deliveryFinding } from "../ready/delivery";
 import { crewPreview } from "./crew/readiness";
 import { systemCrewDeps } from "../crew/deps";
 import { parseArgs } from "node:util";
@@ -56,5 +57,9 @@ export function orderReport(projectDir: string, specName: string, runner: Runner
   const plans = readPlansAt(projectDir, { runner }, now);
   const state = plans.state(spec);
   const nodes = loadNodes(projectDir, plans);
-  return renderBuildOrder(buildOrder(state, nodes), specLayout(state, nodes.get(spec.name)?.specBranch), shipAloneSuggestions(state, nodes));
+  const branch = nodes.get(spec.name)?.specBranch;
+  const layout = specLayout(state, branch ?? { cutFrom: "", shipAlone: [] });
+  const order = renderBuildOrder(buildOrder(state, nodes), layout, shipAloneSuggestions(state, nodes, plans.joined(spec.name)));
+  const issue = deliveryFinding(state, nodes, layout, plans.joined(spec.name));
+  return issue ? order + "\n" + issue : order;
 }

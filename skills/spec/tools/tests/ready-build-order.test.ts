@@ -1,3 +1,4 @@
+import { deliveryFinding } from "../ready/delivery";
 import { describe, expect, test } from "bun:test";
 import { parsePhaseEdges } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
@@ -190,4 +191,35 @@ describe("parseReadyArgs", () => {
     expect(parseReadyArgs([])).toBe(`usage: ${READY_USAGE}`);
     expect(parseReadyArgs(["x", "--waves"])).toBe(`usage: ${READY_USAGE}`);
   });
+});
+
+test("a group containing its own deployment consumer cannot solve the wait by shipping alone", () => {
+  const state = spec([phase("1", { pr: "A", needs: [] }), phase("2", { pr: "A", "needs-deployed": ["1"] })]);
+  expect(shipAloneSuggestions(state, noNodes)).toEqual([]);
+});
+
+test("delivery waits include finished producers and the unfinished members of their release", () => {
+  const state = spec([
+    phase("1", { pr: "A", needs: [] }, { done: true }),
+    phase("2", { pr: "B", needs: [] }),
+    phase("3", { pr: "B", "needs-deployed": ["1"] }),
+  ]);
+  const trace = (shipAlone: string[]) => deliveryFinding(state, noNodes, specLayout(state, { cutFrom: "base", shipAlone }));
+  expect(trace([])).toContain("3 → deploy 1 → final PR → 3");
+  expect(trace(["A"])).toContain("confirm deployment");
+  expect(state.phases[0]?.deployed).toBeFalse();
+});
+
+test("a same-file wait can close a loop even when the batch diagram reordered the pair", () => {
+  const state = spec([phase("1", { needs: ["2"] }), phase("2", { "same-files-as": ["1"] })]);
+  expect(deliveryFinding(state, noNodes, specLayout(state))).toContain("1 → 2 → 1");
+});
+
+test.each([
+  [phase("1", { needs: ["outside#5"] }), "outside#5"],
+  [phase("1", {}, { code: false }), "assign"],
+  [phase("1", {}, { pendingPush: true }), "publication"],
+])("a condition has a remedy without claiming progress %#", (item, remedy) => {
+  const state = spec([item]);
+  expect(deliveryFinding(state, noNodes, specLayout(state))).toContain(remedy);
 });
