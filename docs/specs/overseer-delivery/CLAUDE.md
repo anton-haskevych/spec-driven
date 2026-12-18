@@ -9,14 +9,14 @@ related:
   - codex-runtime-support: Retain the shared worker limit, protected assignments and both ordinary host paths.
   - oversee-one-spec: Reuse the named run, work selection and shipping rules.
   - live-board: Keep the current board authoritative for joined plans.
-  - overseers-never-stall: Worker fairness and wakeups remain separate.
+  - overseers-never-stall: Owns fairness, missing waits and controller survival. Phase 4 monitors an active run.
 ---
 
 # Overseer startup, replanning and execution readiness
 
-[Phase 1](phases/phase-1-start-the-overseer.md) shipped in 2.93.6. Both overseers resumed. CRM assigned two workers, but the calendar inventory worker stopped before claiming its work. [Phase 4 · Parallel worker startup](phases/phase-4-parallel-worker-startup.md) records the incident for Anton’s next design session.
+[Phase 1](phases/phase-1-start-the-overseer.md) shipped in 2.93.6. Both overseers resumed. CRM assigned two workers, but inventory stopped before claiming its work. Anton approved [Phase 4 · Reliable parallel startup and crew monitoring](phases/phase-4-parallel-worker-startup.md) on December 17. Preserve ownership, remove repeated work and make polling correct even with every notification disabled.
 
-[Replanning](phases/phase-2-revise-the-plan.md) and [execution readiness](phases/phase-3-check-readiness.md) retain their existing order. They can proceed while Phase 4 awaits discussion.
+[Replanning](phases/phase-2-revise-the-plan.md) and [execution readiness](phases/phase-3-check-readiness.md) keep their order. Phase 4 depends on Phase 1. Coordinate the shared plan readers and scheduling decisions with group B.
 
 ## Files
 
@@ -24,6 +24,7 @@ related:
 |---|---|
 | [Brief](product-brief.md) and [design](design.md) | Intended experience, scope and decisions |
 | [Technical plan](technical.md) | What counts as live work, how edits land and how to predict launch |
+| [Phase 4 evidence](research/phase-4/2026-12-17-startup-and-feedback-recon.md) | Incident timing, host comparisons, failed alternatives and integration risks |
 | [Progress](progress.md) and [phases](phases/) | Current board pointer and work instructions |
 | [PR opening](pr-opening.md) | Release order and checks |
 | [Code map](code-map.md) and [ledger](ledger/INDEX.md) | Implementation landmarks and lessons |

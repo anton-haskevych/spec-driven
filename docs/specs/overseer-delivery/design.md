@@ -28,6 +28,20 @@ The same request works on both hosts. Keep existing reports. Typical messages wh
 
 Do not claim success from a run file, a predicted choice or a sent message. Actual work and permissions stay with the existing host workflow.
 
+## Starting and monitoring parallel work
+
+Anton approved [Phase 4](phases/phase-4-parallel-worker-startup.md) on December 17, 2026. His priority was “I would prioritize reliability over speed.” Keep the same request on both hosts. The worker gets the brief once, reads the required material, runs the project's startup checks in order and claims its own phase. It can start the inventory query while the overseer prepares hosting. Neither the worker nor Anton should have to diagnose an unrelated lock or reconstruct a truncated brief.
+
+| What happens | What the overseer does |
+|---|---|
+| Inventory receives the assignment | Show “Inventory sent, awaiting claim.” Report pickup only after matching the claim to that worker. |
+| Inventory records progress while hosting runs tests | Update the observed task count quietly. Keep waiting unless an action becomes possible. |
+| A question opens or an approval arrives while the worker still says “working” | Recheck the question and its target. Surface the decision once to the right person or resume through the existing rules. |
+| A worker stops before claiming | Verify the original attempt and its checkout. If safe, retire it and schedule one replacement. Otherwise report the uncertainty and keep the slot. |
+| A poll fails or the final task is only local | Explain what could not be confirmed. Keep affected work open and allow independent work to continue. |
+
+Polling must work alone. Notifications can bring a check forward. The same evidence governs every decision. A quiet test run can be healthy, and a terminal worker can still owe a handoff. See the [monitoring decision](ledger/decision-verified-crew-progress.md).
+
 ## Change what comes first
 
 “Get the ballroom dates up first. Work on hosting alongside that if someone is free.”
@@ -60,4 +74,4 @@ For example, “Inventory can start. The first publication would wait forever be
 
 ## Limits
 
-No new user command, automatic mid-run reorganization, post-merge verification system, deployment coordination or approval policy. Keep normal humans-in-the-loop decisions. This plugin work does not authorize starting the CRM implementation, spending money or publishing calendar data.
+No new user command, automatic mid-run reorganization, post-merge verification system, deployment coordination or approval policy. Keep normal humans-in-the-loop decisions. This plugin work does not authorize starting the CRM implementation, spending money or publishing calendar data. [Overseers never stall](../overseers-never-stall/product-brief.md) owns machine fairness, arming an absent wait, crews with no jobs and surviving controller exit.

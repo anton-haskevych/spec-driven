@@ -15,6 +15,13 @@ Paths below start at `skills/spec/tools/`.
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `runtime/legacy-writer.ts`, `workspaces/coordination.ts` | Ordinary admission and exclusion across linked checkouts | [Admission](ledger/decision-ordinary-admission.md) |
+| `crew/reservations.ts`, `crew/background-admission.ts` | Bind a checkout, save a receipt and retire only the matching attempt | [Admission](ledger/decision-ordinary-admission.md) |
+| `commands/context.ts`, `commands/join.ts` | Deliver complete context and verify enrollment | |
+| `commands/claim.ts`, `commands/claim-push.ts`, `board/joined-activity.ts` | Identify competing work and distinguish claim from branch publication | |
+| `commands/crew/wait.ts`, `crew/roster.ts`, `runtime/crew-host.ts` | Shared wait lifecycle and host observations | [Progress](ledger/decision-verified-crew-progress.md) |
+| `runtime/codex/ordinary-crew.ts`, `runtime/codex/native-crew.ts`, `runtime/claude/crew.ts` | Verify assignments, read worker state and perform host operations | |
+| `commands/crew/tick.ts`, `commands/crew/tick-ports.ts`, `crew/close-out.ts` | Reconcile a change, check delivery and refill eligible slots | [Progress](ledger/decision-verified-crew-progress.md) |
 | `crew/machine-participants.ts` | Discover handles independently of operational runs | [Admission](ledger/decision-ordinary-admission.md) |
 | `crew/managed-run-capacity.ts` | Verify membership under the machine lock before saving a reservation | [Admission](ledger/decision-ordinary-admission.md) |
 | `tests/crew-ordinary-git.ts` | Exercise entry, assignment, pickup and actual Git claims | [Admission](ledger/decision-ordinary-admission.md) |
