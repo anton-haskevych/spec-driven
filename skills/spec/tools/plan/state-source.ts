@@ -58,12 +58,12 @@ export function readWritablePlan(view: RecordView, name: string): JoinedPlan | u
 }
 
 export function joinedSpecState(spec: SpecFolder, read: ReadSpecFile, plan: JoinedPlan): SpecState {
-  const phases = plan.phases.map((doc) => joinedPhase(read, doc, plan.spec.name));
+  const phases = plan.phases.filter(doc => !doc.retired).map((doc) => joinedPhase(read, doc, plan.spec.name));
   return { spec, hasProgress: true, phases, inFlight: joinedNotes(read, phases, plan) };
 }
 
 export function joinedPhaseMarks(plan: JoinedPlan): PhaseMark[] {
-  return plan.phases.map((doc) => ({ id: doc.id, done: phaseDocDone(doc), deployed: doc.deployed !== undefined }));
+  return plan.phases.map((doc) => ({ id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined }));
 }
 
 export function phaseDocDone(doc: PhaseDoc): boolean {

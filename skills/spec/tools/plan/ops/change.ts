@@ -65,7 +65,7 @@ export function phaseStatePlan(spec: string, action: string, phaseId: string, ed
 
 export function findPhaseDoc(plan: JoinedPlan, rawId: string): PhaseDoc | string {
   const id = normalizePhaseHint(rawId);
-  return plan.phases.find((phase) => samePhase(phase.id, id)) ?? `no Phase ${id} in ${plan.spec.name}; phases: ${plan.spec.phases.join(", ")}`;
+  return plan.phases.find(phase => !phase.retired && samePhase(phase.id, id)) ?? `no Phase ${id} in ${plan.spec.name}; phases: ${plan.spec.phases.join(", ")}`;
 }
 
 // Where a new phase goes: after the last phase of `base`'s family (3, 3a, 3b …), else at the end.

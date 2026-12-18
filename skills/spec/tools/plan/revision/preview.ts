@@ -12,7 +12,9 @@ import { planChanges, planShapeOf } from "../plan-diff";
 import { readPlansAt, type PlanReadDeps, type PlanSource } from "../read-plans";
 import type { JoinedPlan } from "../state-source";
 import { readAssignments } from "./assignments";
-import { applyEdit } from "./changes";
+import { revise } from "./transfer";
+import { loadNodes } from "../../graph/nodes";
+import { refsToPhase } from "../../phases/review-refs";
 import { sourceProblem } from "./view";
 
 function fromFiles(folder: SpecFolder, plans: PlanSource): JoinedPlan {
@@ -50,22 +52,43 @@ function impact(before: JoinedPlan, after: JoinedPlan) {
   return { affected, summary: summary.length ? summary : affected.map(row => "changed phase " + row.phase) };
 }
 
-export function previewRevision(root: string, spec: string, draft: unknown, deps: PlanReadDeps) {
-  if (!isPlainObject(draft) || !Array.isArray(draft.changes) || Object.keys(draft).some(k => !["changes", "planVersion"].includes(k)))
-    throw Error("Expected changes and planVersion");
+function readInput(root: string, plans: PlanSource, spec: string) {
   const folder = resolveSpec(root, spec);
   if (typeof folder === "string") throw Error(folder);
-  const plans = readPlansAt(root, deps, new Date());
   const problem = sourceProblem(root, plans, spec);
   if (problem) throw Error(problem);
-  const { plan, ...inputs } = snapshot(folder, plans);
-  if (draft.planVersion !== plan.spec.planVersion && (inputs.source === "board" || draft.planVersion !== undefined))
+  return { ...snapshot(folder, plans), folder };
+}
+
+export function previewRevision(root: string, spec: string, draft: unknown, deps: PlanReadDeps, also: string[] = []) {
+  if (!isPlainObject(draft) || !Array.isArray(draft.changes) || Object.keys(draft).some(k => !["changes", "planVersion"].includes(k)))
+    throw Error("Expected changes and planVersion");
+  const plans = readPlansAt(root, deps, new Date());
+  const inputs = [spec, ...also].map(name => readInput(root, plans, name));
+  const first = inputs[0]!;
+  if (draft.planVersion !== first.plan.spec.planVersion && (first.source === "board" || draft.planVersion !== undefined))
     throw Error("Plan version changed, read the current plan");
-  const after = draft.changes.reduce<JoinedPlan>(applyEdit, plan);
-  validate(plan, after);
-  const { affected, summary } = impact(plan, after);
+  const before = new Map(inputs.map(i => [i.folder.name, i.plan]));
+  const after = revise(before, spec, draft.changes);
+  const nodes = loadNodes(root, plans);
+  const effects = inputs.map(({ plan, folder }) => {
+    const next = after.get(folder.name)!;
+    validate(plan, next);
+    const effect = impact(plan, next);
+    for (const row of effect.affected) {
+      if (!row.after.retired || row.before?.retired) continue;
+      const incoming = refsToPhase(plans.state(folder), row.phase, nodes, plans.state);
+      const conflict = incoming.find(line => line.includes("CLAUDE.md") || (!line.startsWith("Phase ") && !before.has(line.split(" ")[0]!)));
+      if (conflict) throw Error("Unresolved reference outside revision: " + conflict);
+      effect.summary.push(folder.name + "#" + row.phase + " retired: " + row.after.retired.reason);
+    }
+    return effect;
+  });
+  const affected = effects.flatMap(e => e.affected);
   const { rows, warnings } = readAssignments(gitAt(root, deps.runner));
-  const assignments = rows.filter(r => r.spec === spec);
-  if (assignments.some(r => affected.some(a => a.phase === r.phase))) throw Error("Cannot change assigned work");
-  return { spec, draft, ...inputs, assignments, warnings, pending: plans.pending, summary, affected };
+  const assignments = rows.filter(r => before.has(r.spec));
+  if (assignments.some(r => affected.some(a => a.spec === r.spec && a.phase === r.phase))) throw Error("Cannot change assigned work");
+  const sources = inputs.map(({ plan, folder, ...fields }) => ({ name: folder.name, ...fields }));
+  const questions = Object.fromEntries([...after].map(([name, next]) => [name, next.questions ?? []]));
+  return { spec, draft, sources, assignments, warnings, pending: plans.pending, summary: effects.flatMap(e => e.summary), affected, questions };
 }

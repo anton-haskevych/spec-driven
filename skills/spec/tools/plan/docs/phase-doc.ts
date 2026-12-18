@@ -9,6 +9,7 @@ import { readParks } from "./parks";
 import { readObject, type DocRead } from "./read";
 
 export interface Task {
+  origin?: string;
   id: string;
   text: string;
   done: boolean;
@@ -25,6 +26,8 @@ export interface Task {
 
 // One phase on the record. Edges are always written out: `needs` is never implied.
 export interface PhaseDoc {
+  retired?: { reason: string; replacedBy?: string };
+  transferred?: string[];
   id: string;
   title: string;
   outcome: string;
@@ -59,6 +62,8 @@ export function readPhaseDoc(value: unknown): DocRead<PhaseDoc> {
 
 function readPhaseFields(fields: FrontmatterData, problems: string[]): PhaseDoc {
   return withoutUndefined({
+    retired: retirement(fields.retired, problems),
+    transferred: optionalList(fields.transferred, "transferred", problems),
     id: requiredText(fields.id, "id", problems) ?? "",
     title: requiredText(fields.title, "title", problems) ?? "",
     outcome: typeof fields.outcome === "string" ? fields.outcome : (problems.push("outcome must be a string"), ""),
@@ -82,6 +87,15 @@ function readPhaseFields(fields: FrontmatterData, problems: string[]): PhaseDoc 
 function requiredList(value: unknown, key: string, problems: string[]): string[] {
   if (value === undefined) problems.push(`${key} must be a list of strings, e.g. ${key}: ["Vercel*"]`);
   return stringArray(value, key, problems);
+}
+
+function retirement(value: unknown, problems: string[]) {
+  if (value === undefined) return;
+  if (!value || typeof value !== "object" || !("reason" in value) || typeof value.reason !== "string" || !value.reason.trim()) {
+    problems.push("Retirement requires a reason");
+    return;
+  }
+  return withoutUndefined({ reason: value.reason, replacedBy: optionalText("replacedBy" in value ? value.replacedBy : undefined, "replacedBy", problems) });
 }
 
 function optionalList(value: unknown, key: string, problems: string[]): string[] | undefined {

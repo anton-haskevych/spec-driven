@@ -16,6 +16,8 @@ export function specPlanProblems(spec: SpecDoc, phases: readonly PhaseDoc[]): st
     ...phases.filter((phase) => !listed.has(phase.id)).map((phase) => `phase ${phase.id} has a document but is not in spec.json's phases`),
     ...phases.flatMap((phase) => unresolvedEdges(phase, listed, spec.name)),
     ...repeatedTaskIds(phases),
+    ...phases.flatMap(p => p.retired && p.tasks.some(t => !t.done || t.unpushed) ? ["Retired phase " + p.id + " has outstanding work"] : []),
+    ...phases.flatMap(p => p.transferred?.filter(id => phases.some(other => other.tasks.some(t => t.id === id))).map(id => "Reused transferred task " + id) ?? []),
     ...needsCycles(phases),
     ...specBranchProblems(spec, phases),
   ];

@@ -80,3 +80,26 @@ test("one preview resolves the actual tasks and checks only the final graph with
   expect(await preview([{ moveTasks: { fromPhase: "1", toPhase: "2", tasks: ["2.1"] } }])).toContain("source");
   expect(record.tip).toBe(before);
 });
+
+test("transfer keeps original gate identity and redirects a deployment wait without granting approval", async () => {
+  const { run, record } = fixture();
+  const target = phaseDoc();
+  const consumer = phaseDoc({ id: "2", needsDeployed: ["alpha#1"] });
+  joinedFiles(tree, [target, consumer], "beta");
+  const tip = seedRecord(record, { ...joinedDocs("beta", [target, consumer], { layout: RECORD_LAYOUT }),
+    [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#1:1.1" }) });
+  const changes = [
+    { moveRemainingTasks: { fromPhase: "1", toSpec: "beta", toPhase: "1" } },
+    { retirePhase: { phase: "1", replacedBy: "beta#1", reason: "Calendar now owns publication" } },
+  ];
+  const file = tree.write("transfer.json", JSON.stringify({ planVersion: 1, changes }));
+  expect(await run("revise", "alpha", "--file", file)).toContain("outside");
+  const result = JSON.parse(await run("revise", "alpha", "--file", file, "--also", "beta"));
+  expect(result.affected).toContainEqual(expect.objectContaining({
+    spec: "beta", phase: "2", after: expect.objectContaining({ needsDeployed: ["1"] }),
+  }));
+  expect(result.affected.find((row: { spec: string; phase: string }) => row.spec === "beta" && row.phase === "1").after.tasks)
+    .toEqual([task(), { id: "1.2", origin: "alpha#1:1.1", text: "Gate: Publish", gate: true, done: false }]);
+  expect(result.questions.beta).toEqual([expect.objectContaining({ about: "beta#1:1.2" })]);
+  expect(record.tip).toBe(tip);
+});

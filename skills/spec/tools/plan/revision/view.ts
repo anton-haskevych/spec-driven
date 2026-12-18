@@ -31,7 +31,7 @@ export function showPlan(root: string, name: string, args: string[], deps: PlanR
   const problem = sourceProblem(root, plans, name);
   if (problem) return "plan: " + problem;
   const view = planView(root, folder, plans, deps, options.phase);
-  if (!view.phases.length) return "plan: no " + (options.phase ? "phase " + options.phase : "phases") + " in " + name;
+  if (!view.phases.length && !view.history.length) return "plan: no " + (options.phase ? "phase " + options.phase : "phases") + " in " + name;
   return options.json ? JSON.stringify(view) : render(view);
 }
 
@@ -104,11 +104,13 @@ function planView(root: string, folder: SpecFolder, plans: PlanSource, deps: Pla
       open: tasks.filter(t => !t.done).length, tasks: selected ? tasks : undefined,
     };
   });
-  return { name, source: boardLine(plans.record, plan, plans.pending) ?? "checkout files", planVersion: plan?.spec.planVersion, warnings, phases };
+  const history = plan?.phases.filter(p => p.retired && (!selected || selected === p.id))
+    .map(p => ({ id: p.id, ...p.retired, tasks: selected ? p.tasks : undefined })) ?? [];
+  return { name, source: boardLine(plans.record, plan, plans.pending) ?? "checkout files", planVersion: plan?.spec.planVersion, warnings, phases, history };
 }
 
 function render(view: ReturnType<typeof planView>) {
-  return [view.name + " · " + view.source, ...view.warnings, ...view.phases.map(p => [
+  return [view.name + " · " + view.source, ...view.warnings, ...view.history.map(h => h.id + " retired · " + h.reason), ...view.phases.map(p => [
     p.id + " " + p.title, p.done ? "done" : p.open + " open", ...p.blockers, ...p.assignments, ...p.approvals,
     p.question, ...p.incoming, ...p.tasks?.map(t => "\n  " + t.id + " " + (t.done ? "[x] " : "[ ] ") + t.text) ?? [],
   ].filter(Boolean).join(" · "))].join("\n");
