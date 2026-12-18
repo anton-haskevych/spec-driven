@@ -22,6 +22,8 @@ Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `
 
 ## 1. Identify the spec
 
+For several authorized corrections to the same plan, follow [the revision flow](SKILL.md#revise-existing-work-together) after synthesis. Preserve the exact original task wording in `ifText`. A new preview cannot authorize overwriting a concurrent correction. Leave cross-spec transfers to the explicitly scoped update.
+
 Determine which spec to review from conversation context. If ambiguous, ask the user to confirm. Then **register the session**, so the sessions executing the spec hear a review is about to change its plan (S192: "Did the phases 1 2 and others that already were doing the work knew that you had a review"): `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session register review <spec> --title "review <spec>"`. Report its line; `The board is off here` or an unreachable origin means nothing to do. The other sessions' packs list this one as `Session: review by …`. Read in parallel:
 
 - `design.md` — problem, decisions, UX flows

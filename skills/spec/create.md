@@ -4,6 +4,8 @@ You are guiding a full product spec session for `$ARGUMENTS`. The output is a st
 
 ## Process
 
+Use creation for a new plan only. An existing plan changes through [the revision flow](SKILL.md#revise-existing-work-together) in update. Keep the original authoring and approval steps for a new one.
+
 **Private isolated planning only.** When an authorized private planning request directs you here, keep prep and create in the same author conversation. Use the file templates below. Preserve the approved brief, research and decisions. Add findings in new snapshots. Keep all deliverables open. Present the design, flow and phase order together when the user can decide them together. Resolve material changes and use the exact agreed draft for creation. Stop if the user pauses or the inputs change. Skip sync, registration, board commands, root edits, manual staging and manual pushes. A joined plan needs its own verified board route.
 
 Offer independent review once. Keep a local invitation local. In an authorized managed file project, give the verified destination and distinguish delivery alone from delivery with fresh review. After selection, deliver only within that scope and verify the result before handing off. Never ask again to cover a missing acknowledgement. Preserve the original attempt and reconcile it. This exception grants no access through the [public entry](native-entry.md#local-planning).

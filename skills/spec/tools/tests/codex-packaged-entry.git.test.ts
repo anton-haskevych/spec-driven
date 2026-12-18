@@ -3,11 +3,12 @@ import { cpSync, existsSync, realpathSync, rmSync, symlinkSync, writeFileSync } 
 import { join } from "node:path";
 import { hookDir } from "../hooks/codex-scope";
 import { createContextFixture } from "./context-fixture";
-import { repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { isolatedRunner, isolatedAsyncRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { createTree, type Tree } from "./tree";
 import { checkOwnershipPair, checkWorkspaceEntry } from "./ownership-entry-fixture";
 import { packagedFixture } from "./packaged-entry-fixture";
 import { ordinaryCommands } from "./ordinary-commands";
+import { ordinaryRevision } from "./ordinary-revision";
 import { checkPairedOperations } from "./paired-operations-fixture";
 import { checkInstalledRestart } from "./installed-restart-fixture";
 
@@ -41,6 +42,10 @@ function installedPair() {
   const { bin } = fixtureDaemon("namesake", home);
   return { home, bin, cwd: realpathSync(pilot.dir), codexRoot: root, revision, git: pilot.git };
 }
+
+test("ordinary revision binds a second spec through save and independent pickup", () =>
+  ordinaryRevision(pilot, legacy, { root, revision, version, cli, options, fixtureDaemon, stop },
+    { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, now: () => new Date(), env: {} }), 60_000);
 
 test("private ownership entry verifies both packages and compares native claims across processes", async () => {
   await checkOwnershipPair(installedPair());

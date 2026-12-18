@@ -6,6 +6,8 @@ Resolve the plugin root from the actual loaded `skills/spec/SKILL.md` path (thre
 
 ## Ordinary daily work
 
+When an update includes other explicitly authorized plans, include each as `--also <spec>` after the primary spec in the original update request. Repeat that exact scope after the revision file and before `--apply`. This is agent-operated. The user need only describe the intended change. A phase hint does not grant whole-plan revision access.
+
 Use this path for `resume`, a bare spec name, `status`, `list`, `execute`, `review`, `update`, `handoff` and `babysit`. A worker assigned by the overseer uses [ordinary crew](#ordinary-crew). For explicit published status, board filters or JSON observation see [project observation](#project-observation-in-a-normal-checkout).
 
 Run this command yourself at the checkout root. Pass the loaded skill's actual absolute path. For an alias pass only its argument text, for example `checkout` for `spec-resume`. The main skill accepts `resume checkout`. Keep an empty list request as one empty argument.
