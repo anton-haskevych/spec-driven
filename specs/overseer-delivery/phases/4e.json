@@ -12,6 +12,11 @@
       "id": "4.6",
       "text": "Notice existing blockers, answers, handoffs and meaningful changes once, including at restart. Distinguish lost observation from healthy waiting, keep independent work moving and require complete published evidence before finishing.",
       "done": false
+    },
+    {
+      "id": "4.7",
+      "text": "Keep one polling wait per overseer. Check watched workers and local changes every 20 seconds and remote changes every 60 seconds by default. Respect overrides and heartbeat, avoid repeated full scans and wake the model only for action.",
+      "done": false
     }
   ],
   "pr": "C"

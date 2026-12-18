@@ -7,12 +7,10 @@
     "4e"
   ],
   "code": true,
-  "tasks": [
-    {
-      "id": "4.7",
-      "text": "Keep one polling wait per overseer. Check watched workers and local changes every 20 seconds and remote changes every 60 seconds by default. Respect overrides and heartbeat, avoid repeated full scans and wake the model only for action.",
-      "done": false
-    }
-  ],
-  "pr": "C"
+  "tasks": [],
+  "pr": "C",
+  "retired": {
+    "reason": "Event-assisted wakeups deferred by Anton. 4e owns polling and the original cadence. Preserve the 4f design for a measured gap after reliable polling. No event work or release gate now.",
+    "replacedBy": "4e"
+  }
 }
