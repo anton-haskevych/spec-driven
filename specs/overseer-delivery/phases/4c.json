@@ -1,0 +1,18 @@
+{
+  "id": "4c",
+  "title": "Reuse verified startup work",
+  "outcome": "Each worker receives its full brief once and avoids repeated enrollment and publication while respecting project gates and Git hooks.",
+  "file": "phases/phase-4c-reuse-verified-startup-work.md",
+  "needs": [
+    "4a"
+  ],
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.4",
+      "text": "Load the complete brief once and reuse verified placement and enrollment. Honor project checks before claiming. Consolidate redundant publication without bypassing PR policy, hooks or lane merge-back.",
+      "done": false
+    }
+  ],
+  "pr": "C"
+}

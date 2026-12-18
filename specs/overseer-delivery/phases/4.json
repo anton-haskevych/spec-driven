@@ -28,36 +28,6 @@
         "host": "Antons-Laptop.local"
       },
       "doneIn": "spec-driven"
-    },
-    {
-      "id": "4.2",
-      "text": "Allow a verified worker to load context and claim once while the overseer saves another assignment. Cover both arrival orders on Claude Code and Codex. Preserve same-target, checkout, writer and capacity protections.",
-      "done": false
-    },
-    {
-      "id": "4.3",
-      "text": "Recover a verified pre-claim stop once through normal scheduling, including after interruption. Keep uncertain sends held. Prove inventory 1a can proceed without changing hosting 8b, other workers or unrelated claims.",
-      "done": false
-    },
-    {
-      "id": "4.4",
-      "text": "Load the complete brief once and reuse verified placement and enrollment. Honor project checks before claiming. Consolidate redundant publication without bypassing PR policy, hooks or lane merge-back.",
-      "done": false
-    },
-    {
-      "id": "4.5",
-      "text": "Read only the joined spec and competing work needed for a claim. Keep file-backed plans, queued changes, remote ownership, stale holders and machine capacity correct. Compare both paths on the same inputs.",
-      "done": false
-    },
-    {
-      "id": "4.6",
-      "text": "Detect existing blockers and changed claims, tasks, questions and handoffs on both hosts. Fail visibly on lost observations. Never finish a run from incomplete, stale or unpublished evidence or repeatedly wake on the same hold.",
-      "done": false
-    },
-    {
-      "id": "4.7",
-      "text": "Keep one wait per overseer. Poll relevant workers and local state every 20 seconds and check the remote board every 60 seconds. Let events prompt earlier reads, coalesce changes and verify decisions even when notifications are lost.",
-      "done": false
     }
   ],
   "gate": "design",

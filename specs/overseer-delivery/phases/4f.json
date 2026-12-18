@@ -1,0 +1,18 @@
+{
+  "id": "4f",
+  "title": "Wake the wait early on relevant changes",
+  "outcome": "An event can bring a check forward. One targeted wait maintains the same decisions and polling deadlines when events are missing, duplicated or reordered.",
+  "file": "phases/phase-4f-wake-the-wait-early-on-relevant-changes.md",
+  "needs": [
+    "4e"
+  ],
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.7",
+      "text": "Keep one wait per overseer. Poll relevant workers and local state every 20 seconds and check the remote board every 60 seconds. Let events prompt earlier reads, coalesce changes and verify decisions even when notifications are lost.",
+      "done": false
+    }
+  ],
+  "pr": "C"
+}

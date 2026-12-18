@@ -1,0 +1,18 @@
+{
+  "id": "4d",
+  "title": "Scope claim reads to the assigned work",
+  "outcome": "Joined claims avoid building the whole board and reach the same ownership decisions as the full reader. File plans retain their existing checks.",
+  "file": "phases/phase-4d-scope-claim-reads-to-the-assigned-work.md",
+  "needs": [
+    "4c"
+  ],
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.5",
+      "text": "Read only the joined spec and competing work needed for a claim. Keep file-backed plans, queued changes, remote ownership, stale holders and machine capacity correct. Compare both paths on the same inputs.",
+      "done": false
+    }
+  ],
+  "pr": "C"
+}

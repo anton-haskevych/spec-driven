@@ -1,0 +1,18 @@
+{
+  "id": "4b",
+  "title": "Recover a worker stopped before claiming",
+  "outcome": "The overseer safely replaces a verified failed start once, even after interruption, and preserves ambiguous attempts and unrelated work.",
+  "file": "phases/phase-4b-recover-a-worker-stopped-before-claiming.md",
+  "needs": [
+    "4a"
+  ],
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.3",
+      "text": "Recover a verified pre-claim stop once through normal scheduling, including after interruption. Keep uncertain sends held. Prove inventory 1a can proceed without changing hosting 8b, other workers or unrelated claims.",
+      "done": false
+    }
+  ],
+  "pr": "C"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "4e",
+  "title": "Detect blockers and verify completion by polling",
+  "outcome": "Both hosts catch actionable changes without notifications and keep incomplete, unverified or unpublished work open.",
+  "file": "phases/phase-4e-detect-blockers-and-verify-completion-by-polling.md",
+  "needs": [
+    "4b"
+  ],
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.6",
+      "text": "Detect existing blockers and changed claims, tasks, questions and handoffs on both hosts. Fail visibly on lost observations. Never finish a run from incomplete, stale or unpublished evidence or repeatedly wake on the same hold.",
+      "done": false
+    }
+  ],
+  "pr": "C"
+}
