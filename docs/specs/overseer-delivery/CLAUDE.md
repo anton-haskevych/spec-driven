@@ -1,6 +1,6 @@
 ---
 created: 2026-12-16T19:25:21-08:00
-updated: 2026-12-16T22:18:37-08:00
+updated: 2026-12-17T16:07:44-08:00
 status: draft
 area: [tools, sub-commands]
 domain: [spec-workflow]
@@ -14,9 +14,9 @@ related:
 
 # Overseer startup, replanning and execution readiness
 
-**Ship [Phase 1](phases/phase-1-start-the-overseer.md) first.** From CRM main, the existing competition directory request should get an eligible worker to its first claim while unrelated Claude Code work continues. No cleanup, migration command or change to the directory plan.
+[Phase 1](phases/phase-1-start-the-overseer.md) shipped in 2.93.6. Both overseers resumed. CRM assigned two workers, but the calendar inventory worker stopped before claiming its work. [Phase 4 · Parallel worker startup](phases/phase-4-parallel-worker-startup.md) records the incident for Anton’s next design session.
 
-Then [revise a plan](phases/phase-2-revise-the-plan.md) and [check it against the overseer](phases/phase-3-check-readiness.md). People describe priorities in their own words. Agents handle the mechanics.
+[Replanning](phases/phase-2-revise-the-plan.md) and [execution readiness](phases/phase-3-check-readiness.md) retain their existing order. They can proceed while Phase 4 awaits discussion.
 
 ## Files
 
