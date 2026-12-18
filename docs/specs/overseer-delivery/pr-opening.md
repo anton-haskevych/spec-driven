@@ -2,7 +2,9 @@
 
 ## Spec state
 
-Three code phases in two releases. Ship A (Phase 1, `feat/overseer-delivery-pr-a`) directly from main. B (Phases 2 and 3, `feat/overseer-delivery-pr-b`) follows on the updated base. Keep A independent of B. Use ordinary phase execution for the startup repair so a broken overseer cannot block its own fix. If using a named crew, assign A to ship alone at start.
+- PR #91 · `feat/overseer-delivery-pr-a` · Phase 1 merged as `49438a99` and installed as 2.93.6.
+- B · `feat/overseer-delivery-pr-b` · Phases 2 and 3 keep their existing scope.
+- C · [Phase 4](phases/phase-4-parallel-worker-startup.md) records the parallel startup incident. Anton reserved the design decision for his next session.
 
 ## Pre-PR checks
 
@@ -12,4 +14,4 @@ Three code phases in two releases. Ship A (Phase 1, `feat/overseer-delivery-pr-a
 - [ ] For B, confirm the bulk revision, fresh pickup, preserved approvals and readiness predictions on both hosts. Compare an interrupted revision with a clean one. Confirm existing plans without preferences keep their behavior.
 - [ ] Record the exact checks run and any unresolved limitations on the relevant release.
 
-**After A is installed**, verify the normal competition directory request from CRM main when authorized. Confirm the first eligible assignment arrives once, the worker claims it and unrelated Claude work remains intact. Keep this result pending in the release report until observed. It is not a prerequisite for opening A.
+**Live result for A, December 17.** The competition directory overseer started. Hosting claimed 8b. Calendar inventory 1a received its assignment but stopped before its claim. Acceptance for 1a remains open in Phase 4.
