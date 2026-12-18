@@ -4,5 +4,10 @@
   "kind": "gate",
   "askedAt": "2026-12-17T16:06:39-08:00",
   "askedBy": "01a281f8-9f1b-7352-b492-f370016fc0ed",
-  "question": "Which approach does Anton want to use for the parallel startup failure? Leave this for the session Anton will start."
+  "question": "Which approach does Anton want to use for the parallel startup failure? Leave this for the session Anton will start.",
+  "answer": {
+    "text": "Anton approved on 2026-12-17 (“yep, I approve that”). Phase 4 design in 1f9819dc: reliable parallel startup and recovery, less repeated work, polling with optional event wakeups on both hosts.",
+    "by": "anton-haskevych",
+    "at": "2026-12-18T01:10:42.022Z"
+  }
 }

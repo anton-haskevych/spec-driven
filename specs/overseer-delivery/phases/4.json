@@ -12,8 +12,22 @@
     {
       "id": "4.1",
       "text": "Gate: Anton and the next session agree on how to address the startup failure before implementation.",
-      "done": false,
-      "gate": true
+      "done": true,
+      "gate": true,
+      "evidence": "Anton approved on 2026-12-17 (“yep, I approve that”). Phase 4 design in 1f9819dc: reliable parallel startup and recovery, less repeated work, polling with optional event wakeups on both hosts.",
+      "doneAt": "2026-12-18T01:10:42.022Z",
+      "doneBy": "01a28686-2a37-71e0-bf17-6e1df2aef308",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28686-2a37-71e0-bf17-6e1df2aef308"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "spec-driven"
     },
     {
       "id": "4.2",
