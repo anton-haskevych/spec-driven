@@ -39,12 +39,13 @@ interface Refill {
 export async function refill({ pending, remaining, agents, ports, report, world, run, next, projectDir, deps, closed, paused, scope }: Refill) {
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
+  const slots = deps.machine?.automatic ? run.caps.workers : Math.max(0, run.caps.workers - occupied(remaining, agents));
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
     out: [...pending.extra, ...executions(remaining)],
-    slots: deps.machine?.automatic ? run.caps.workers : Math.max(0, run.caps.workers - occupied(remaining, agents)) });
+    slots: slots && deps.machine?.automatic ? Number.MAX_SAFE_INTEGER : slots });
   const { questions, picks } = result;
   report.forYou.push(...result.reasons);
-  const launched = await fillSlots(picks, ports, report);
+  const launched = await fillSlots(picks, ports, report, slots, world);
   // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
   const asked = questions.map((row) => row.kind === "gate"
     ? `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`
@@ -70,10 +71,12 @@ export function executions(entries: readonly LaunchedEntry[]) {
 interface Selection extends Omit<Refill, "ports" | "report" | "remaining" | "pending" | "agents" | "closed"> {
   out: Pick[];
   slots: number;
+  target?: Pick;
+  exceptional?: boolean;
   source?: TickWorld["plans"];
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, out, slots, source }: Selection) {
+export function selectWork({ world, run, next, projectDir, deps, scope, paused, out, slots, source, target, exceptional }: Selection) {
   const reasons: string[] = [];
   const eligible = eligibleWorld(world, run);
   const { runner } = run;
@@ -84,10 +87,11 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
-  const retries = continuations(next).filter(w => inScope(w.spec, scope));
-  if (!paused) eligible.ready = eligible.ready.filter(r => r.phase && available({ spec: r.spec, phase: r.phase }));
+  const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
+  const retries = exceptional && target ? [target] : continuations(next).filter(w => wanted(w) && inScope(w.spec, scope));
+  if (!paused) eligible.ready = eligible.ready.filter(r => r.phase && wanted({ spec: r.spec, phase: r.phase }) && available({ spec: r.spec, phase: r.phase }));
   const relaunches = retries.filter(relaunch => available(relaunch)
-    && eligible.available(relaunch) && (!world.nodes || (run.spec !== undefined && canContinue(world, relaunch)) || eligible.ready.some(row => row.spec === relaunch.spec
+    && eligible.available(relaunch) && (!world.nodes || ((exceptional || run.spec !== undefined) && canContinue(world, relaunch)) || eligible.ready.some(row => row.spec === relaunch.spec
       && row.phase === relaunch.phase && row.next === "execute" && !row.treeBusy && !row.readyIn && !row.onlyOn)));
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") reasons.push(NO_RUNNER);
@@ -120,10 +124,13 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   };
 }
 
-async function fillSlots(picks: ReturnType<typeof selectWork>["picks"], ports: TickPorts, report: Report) {
+async function fillSlots(picks: ReturnType<typeof selectWork>["picks"], ports: TickPorts, report: Report, slots: number, world: TickWorld) {
   let launched = 0;
   for (const pick of picks) {
-    const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [] });
+    if (launched >= slots) break;
+    const edges = world.states.get(pick.spec)?.phases.find(p => p.id === pick.phase)?.edges;
+    const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false,
+      notes: [], picked: { edges } });
     if (result.full) {
       report.done.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
       break;

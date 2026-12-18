@@ -1,3 +1,5 @@
+import { boardInputs, specFixture } from "./board-factories";
+import { phaseEdges, phaseState } from "./factories";
 import { realpathSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { releaseBackground, admitBackground } from "../crew/background-admission";
@@ -33,6 +35,9 @@ test("the same start and launch use the bound native identity, branch starter, p
   const env = { CODEX_THREAD_ID: crypto.randomUUID() };
   const ref = { source: LOCAL_CODEX, id: env.CODEX_THREAD_ID };
   const id = crypto.randomUUID();
+  const observe = (name: string) => async () => ({ ok: true as const, value: boardInputs([
+    specFixture(name, { phases: [phaseState({ edges: phaseEdges({ pr: "A" }) })] }),
+  ], { sessions: { ok: true, value: [] } }) });
   const calls: string[] = [];
   let confirmed = false;
   const host: CrewHost = {
@@ -50,7 +55,7 @@ test("the same start and launch use the bound native identity, branch starter, p
   mkdirSync(directory);
   const common = join(repo.dir, ".git");
   enrolled(directory, [common], [CLAUDE_CODE_SOURCE]);
-  const deps = fastCrewDeps(repo.dir, { env, machine: { host: "mac", directory: () => directory, automatic: true } });
+  const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"), machine: { host: "mac", directory: () => directory, automatic: true } });
   try {
     await withCrewHost(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
@@ -106,7 +111,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       file.value.write(withLaunched(text, []));
     });
     expect(ownSessionId(env)).toBeUndefined();
-    const claude = fastCrewDeps(repo.dir, { env: { CLAUDE_CODE_SESSION_ID: "returned" }, machine: deps.machine,
+    const claude = fastCrewDeps(repo.dir, { observeBoard: observe("beta"), env: { CLAUDE_CODE_SESSION_ID: "returned" }, machine: deps.machine,
       claude: [[["claude", "--version"], { stdout: "2.0" }], [["claude", "--bg"], { stdout: "backgrounded · a12 · beta execute 1" }]] });
     await crewStart(repo.dir, ["--spec", "beta"], claude, async () => ({ ok: true, lines: [] }));
     expect(await crewLaunch(repo.dir, ["execute", "beta", "1"], claude, async () =>

@@ -92,6 +92,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
     return result.ok;
   }
   return {
+    launchKey: saved.reservation.launchKey,
     cancel: () => replace(undefined),
     bind: (cwd: string, checkout?: ReservationRequest["checkout"]) => {
       if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return Promise.resolve(false);

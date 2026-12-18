@@ -1,3 +1,8 @@
+import type { PhaseEdges } from "../../core/phase-edges";
+import { loadObservedBoardInputs } from "../../board/load";
+import { withSection, sectionLines } from "../../core/markdown-sections";
+import { ownSessionId } from "../../sessions/own";
+import { launchCheck } from "./targeted-launch";
 import { consumeContinuation } from "../../crew/retirement";
 import { phaseProgress } from "../../crew/worker-progress";
 import { crewRuntime } from "./runtime";
@@ -6,7 +11,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { prClaimId } from "../../claims/pr-claim";
-import { gitAt } from "../../core/git";
+import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
 import { findSpecs } from "../../core/spec-folders";
@@ -30,6 +35,7 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
+  picked?: { edges?: PhaseEdges };
 }
 
 export interface CrewLaunchResult {
@@ -51,6 +57,13 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const runtime = crewRuntime(deps);
   const valid = runtime.prepare(".", positionals);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
+  const root = store.projectDir ?? dirname(dirname(dirname(dirname(store.path))));
+  const check = request.subCommand === "execute" && deps.machine?.automatic && !deps.machine.observe
+    ? launchCheck(root, deps, request, deps.observeBoard ?? (() => loadObservedBoardInputs(root,
+      { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()))) : undefined;
+  const common = check && gitCommonDir(gitAt(root, deps.runner));
+  const repository = common && common.ok ? common.value : "";
+  if (check && (!repository || (!request.picked && !await check(runText, repository)))) return { text: "crew launch: target not eligible" };
   const admission = await admitBackground(store, deps, runText, {
     kind: request.subCommand, spec: request.spec,
     id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
@@ -76,6 +89,9 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const progress = capture && !(placed.value.kind === "added" && placed.value.offline) && request.subCommand === "execute" && existsSync(tree)
     ? phaseProgress(readLocalPlans(tree, deps, deps.now()), request.spec, request.target) : undefined;
   const checkout = head && { ...(progress && { progress }), head: head.value, branch: placed.value.branch, hold: request.hold };
+  const selected = await check?.(runText, repository, attempt.launchKey);
+  if (check && (!selected || selected.branch !== placed.value.branch || (selected.tree && selected.tree !== tree)))
+    return cancel("crew launch: target or checkout changed before dispatch");
   if (!await attempt.bind(tree, checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");
 
   const target = request.subCommand === "babysit" ? { group: request.target } : { phase: normalizePhaseHint(request.target) };
@@ -96,7 +112,9 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const launched = { id: session.value.id, title, at };
   const { thread, turn } = session.value;
   if (!await attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined)) return uncertain;
-  const current = consumeContinuation(runText, [launched]);
+  const recorded = selected?.review ? withSection(runText, "Review launches",
+    [...sectionLines(runText, "Review launches"), "- " + selected.review]) : runText;
+  const current = consumeContinuation(recorded, [launched]);
   const next = withLog(withLaunched(current, [...parseRunFile(current).launched, launched]), [`${at} launched ${launched.id} · ${launched.title}`]);
   if (!changeIfUnchanged(store.path, runText, next)) return uncertain;
   return { text, launched };
