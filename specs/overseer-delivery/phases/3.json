@@ -12,7 +12,21 @@
     {
       "id": "3.1",
       "text": "Use the ordinary crew’s selection rules for a read-only preview. Show first picks, capacity, ownership, outstanding assignments and decisive exclusions without registering, writing or launching.",
-      "done": false
+      "done": true,
+      "evidence": "4460ca80ec2ac379d5808ac2ed30032bb677d33f on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T05:28:44.560Z",
+      "doneBy": "01a28797-078a-7112-bae3-3ad1ec40ad99",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28797-078a-7112-bae3-3ad1ec40ad99"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     },
     {
       "id": "3.2",
