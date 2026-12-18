@@ -30,7 +30,21 @@
     {
       "id": "4.7",
       "text": "Keep one polling wait per overseer. Check watched workers and local changes every 20 seconds and remote changes every 60 seconds by default. Respect overrides and heartbeat, avoid repeated full scans and wake the model only for action.",
-      "done": false
+      "done": true,
+      "evidence": "df0a802174f4319ad8fbdd9a8f06f1ca079fbcb6 on origin/feat/overseer-delivery-pr-c",
+      "doneAt": "2026-12-18T05:29:49.790Z",
+      "doneBy": "01a2878c-48d6-7510-99ba-7464955c51fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2878c-48d6-7510-99ba-7464955c51fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-c"
     }
   ],
   "pr": "C"
