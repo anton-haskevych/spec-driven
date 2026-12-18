@@ -23,6 +23,9 @@ Paths below start at `skills/spec/tools/`.
 | `crew/worker-progress.ts` | Verify checkout, claims and published progress before retirement | 4b |
 | `crew/retirement.ts`, `commands/crew/tick-retire.ts` | Reconcile the exact retiring attempt across the run and reservation writes | 4b |
 | `commands/crew/tick-refill.ts` | Recheck a saved continuation and refill eligible slots | 4b |
+| `crew/wait-project.ts`, `crew/wait-state.ts` | Match the overseer and generation, compare with changes handled by tick | 4e |
+| `crew/wait-loop.ts`, `crew/wait-local.ts`, `crew/wait-board.ts` | Schedule serial reads of worker, checkout, board and origin evidence | 4e |
+| `crew/completion.ts` | Require published work, resolved ownership and verified PR delivery before finishing | 4e |
 
 ## Existing files touched
 
