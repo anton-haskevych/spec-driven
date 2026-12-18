@@ -10,6 +10,7 @@ import type { Relation } from "./relations";
 import { readSpecFields, type RecordFields } from "./spec-fields";
 
 export interface PhaseMark {
+  retired?: true;
   id: string;
   done: boolean;
   deployed: boolean;

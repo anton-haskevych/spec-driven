@@ -20,6 +20,7 @@ export function readySet(state: SpecState, nodes: ReadonlyMap<string, SpecNode>)
   state.phases.forEach((phase, index) => {
     if (phase.done) return;
     const reasons = edgesDeclared ? declaredReasons(state, nodes, phase, index) : linearReasons(state, index);
+    if (phase.pendingPush) reasons.push("Waiting for task publication");
     if (reasons.length > 0) waiting.push({ phase, reasons });
     else ready.push(phase);
   });

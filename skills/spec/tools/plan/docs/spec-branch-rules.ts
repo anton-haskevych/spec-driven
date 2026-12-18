@@ -9,7 +9,7 @@ import type { SpecBranch, SpecDoc } from "./spec-doc";
 export function specBranchProblems(spec: SpecDoc, phases: readonly PhaseDoc[]): string[] {
   if (!spec.specBranch) return [];
   const shipsAlone = shipAloneTest(spec);
-  const open = phases.filter((phase) => !phaseDocDone(phase));
+  const open = phases.filter((phase) => !phase.retired && !phaseDocDone(phase));
   return [
     ...open.filter((phase) => phase.code && phase.pr === undefined).map((phase) => `phase ${phase.id} has no pr: group; spec-branch mode needs one (phase set ${spec.name} ${phase.id} --pr <g>)`),
     ...phases.filter((phase) => phase.code && shipsAlone(phase)).flatMap((phase) => crossGroupNeeds(phase, open)),

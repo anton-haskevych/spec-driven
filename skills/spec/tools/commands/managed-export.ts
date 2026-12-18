@@ -58,19 +58,20 @@ const changed = { ok: false, reason: "export scope changed, reconcile files and 
 
 const taskFields: Record<keyof Task, true> = {
   id: true, text: true, done: true, evidence: true, gate: true, unpushed: true,
-  doneAt: true, doneBy: true, doneBySession: true, doneIn: true,
+  doneAt: true, doneBy: true, doneBySession: true, doneIn: true, origin: true,
 };
 
 function knownTask(task: Task): boolean {
-  return !task.unpushed && Object.keys(task).every((key) => Object.hasOwn(taskFields, key)) &&
+  return !task.origin && !task.unpushed && Object.keys(task).every((key) => Object.hasOwn(taskFields, key)) &&
     isDeepStrictEqual(task.doneBySession, readActor(task.doneBySession));
 }
 
 function knownDocuments(view: RecordView, plan: JoinedPlan): boolean {
+  if (plan.spec.preferredOrder?.length) return false;
   const spec = plan.spec.name;
   const docs = new Map<string, unknown>([[specDocPath(spec), plan.spec]]);
   for (const phase of plan.phases) {
-    if (phase.parks?.length || !phase.tasks.every(knownTask)) return false;
+    if (phase.retired || phase.transferred || phase.parks?.length || !phase.tasks.every(knownTask)) return false;
     docs.set(phaseDocPath(spec, phase.id), phase);
   }
   for (const pr of readSpecPrDocs(view, spec)) docs.set(prDocPath(spec, pr.group), pr);

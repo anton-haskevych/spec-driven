@@ -2,6 +2,7 @@ import { isRecord, type FrontmatterData } from "../../core/frontmatter";
 import { optionalText, requiredText, stringArray, wholeNumber, withoutUndefined } from "../../core/read-fields";
 import { readFocusFields, readLifecycleFields, readShipField, type FocusBand, type ShipMode } from "../../core/spec-meta";
 import { readObject, type DocRead } from "./read";
+import { preferredGroups } from "../revision/priority";
 
 // Crew state of a spec in spec-branch mode (oversee-one-spec): where feat/<spec> was cut from, and the
 // groups that ship alone from the default branch. Record only; never in CLAUDE.md.
@@ -16,6 +17,8 @@ export interface SpecBranch {
 // A spec on the record. Fields from `focus` on are read with the same readers as CLAUDE.md, so a value
 // reads the same from a file and from the record.
 export interface SpecDoc {
+  preferredOrder?: string[][];
+  lastRevision?: string;
   name: string;
   // +1 on every change to the phase list, edges, PR groups or tasks; a tick never raises it.
   planVersion: number;
@@ -43,10 +46,13 @@ function readSpecFields(fields: FrontmatterData, problems: string[]): SpecDoc {
   const ship = readShipField(fields);
   const { problems: lifecycleProblems, ...notes } = readLifecycleFields(fields);
   problems.push(...focus.problems, ...ship.problems, ...lifecycleProblems);
+  const phases = stringArray(fields.phases, "phases", problems);
   return withoutUndefined({
     name: requiredText(fields.name, "name", problems) ?? "",
     planVersion: wholeNumber(fields.planVersion, "planVersion", problems, 1) ?? 1,
-    phases: stringArray(fields.phases, "phases", problems),
+    phases,
+    preferredOrder: preferredGroups(fields.preferredOrder, phases, problems),
+    lastRevision: optionalText(fields.lastRevision, "lastRevision", problems),
     joinedAt: requiredText(fields.joinedAt, "joinedAt", problems) ?? "",
     joinedFrom: requiredText(fields.joinedFrom, "joinedFrom", problems) ?? "",
     layout: wholeNumber(fields.layout, "layout", problems) ?? 0,

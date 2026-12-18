@@ -37,7 +37,7 @@ export function planSplit(spec: SpecFolder, request: SplitRequest, nodes: Readon
   if (refusal) return invalid(refusal);
 
   const ids = state.phases.map((candidate) => candidate.id);
-  const newIds = nextLetterIds(phase.id, ids, request.titles.length);
+  const newIds = nextLetterIds(phase.id, [...ids, ...state.fileRevision?.phases.map(p => p.id) ?? []], request.titles.length);
   if (newIds.length < request.titles.length) return invalid(`Phase ${phase.id} has only ${newIds.length} free letters left`);
   const parts = request.titles.map((title, index) => {
     const id = newIds[index] ?? "";

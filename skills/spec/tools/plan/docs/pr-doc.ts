@@ -70,6 +70,6 @@ export function notOpenedPrDoc(spec: string, group: string): PrDoc {
 
 // Task phases open no PR.
 export function missingPrDocs(spec: string, phases: readonly PhaseDoc[], has: (group: string) => boolean): PrDoc[] {
-  const groups = [...new Set(phases.filter((phase) => phase.code).map(prGroupOf))];
+  const groups = [...new Set(phases.filter((phase) => phase.code && !phase.retired).map(prGroupOf))];
   return groups.filter((group) => !has(group)).map((group) => notOpenedPrDoc(spec, group));
 }

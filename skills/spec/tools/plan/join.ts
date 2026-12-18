@@ -9,6 +9,7 @@ import type { SpecDoc } from "./docs/spec-doc";
 import { specPlanProblems } from "./docs/spec-plan";
 import { entryTasks } from "./entry-tasks";
 import { matchPhaseTasks, type TaskCopy } from "./join-tasks";
+import { restoreIds } from "./revision/history";
 import type { CopiedFromFiles } from "./upgrade";
 import { notesStep } from "./upgrade-notes";
 import type { QuestionDoc } from "../questions/question-doc";
@@ -67,10 +68,21 @@ export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
     left.push(...matched.left);
     return phaseDocOf(copies, phaseNeeds(order, primary.phase, index), matched.tasks, input.joinedAt);
   });
+  const history = input.base.state.fileRevision;
+  if (history) {
+    try {
+      const restored = phases.map(phase => restoreIds(phase, history.phases));
+      phases.splice(0, phases.length, ...restored, ...history.phases.filter(p => p.retired));
+    } catch (error) { return { refused: String(error) }; }
+  }
   const copied = input.copy?.(phases);
   left.push(...(copied?.left ?? []));
   const fields = copied?.fields ?? {};
   const spec: SpecDoc = { name: input.spec, planVersion: 1, phases: phases.map((phase) => phase.id), joinedAt: input.joinedAt, joinedFrom: input.base.head, layout: RECORD_LAYOUT, ...fields };
+  if (history) {
+    spec.planVersion = history.version;
+    if (history.order) spec.preferredOrder = history.order;
+  }
   const problems = specPlanProblems(spec, phases);
   if (problems.length > 0) return { refused: `${input.spec}'s plan has problems: ${problems.join("; ")}` };
   const prs = copied?.prs ?? missingPrDocs(input.spec, phases, () => false);

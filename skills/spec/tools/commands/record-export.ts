@@ -28,6 +28,8 @@ export async function recordExport(projectDir: string, spec: string, unjoin: boo
   const plan = plans.joined(spec);
   if (!plan || plans.record.kind !== "read") return `export: ${spec} is not on the board; its files already hold its plan`;
   const { view } = plans.record;
+  if (plan.spec.preferredOrder?.length || plan.phases.some(p => p.retired || p.transferred || p.tasks.some(t => t.origin)))
+    return "export: refused, nothing written. A file export would lose revision history.";
   if (unjoin) {
     if (!plans.record.live || plans.pending) return "export: refused, nothing written. Sync the board and pending changes before unjoining.";
     const invalid = specPaths(view, spec).find((path) => deps.validate(path, view.doc(path)).length > 0);
