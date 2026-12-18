@@ -14,14 +14,20 @@ Anton approved this design on December 17, 2026. See the [implementation contrac
 
 Start with the failing 2.93.6 sequence in `tests/crew-ordinary-git.ts`. The CRM inventory worker received a truncated context. Its second read failed with `writer protection: workspace lease held` while the controller bound hosting's checkout. Both appeared launched. Only hosting claimed. Pause the second reservation at a deterministic boundary and enter the first worker through its actual command path. Reverse the order too. Waiting for the entire tick before starting a worker misses the bug.
 
-### Work in small steps
+### Group C implementation
 
-1. **4.2 · Admission.** Narrow only the conflict between verified, unrelated starts. Cover context, placement verification, join and take. Recheck the worker after admission. Assert two exact claims, no duplicate dispatch and no lost capacity. Exercise a contested sixth slot, same checkout, a late claim, writer transition and independent release racing retake.
-2. **4.3 · Recovery.** Replay the original pre-claim refusal in a disposable run. Interrupt retirement around archive, reservation removal and run update. Restart and prove only one replacement can claim. Hold ambiguous sends, unfinished cleanup, prior claims and work requiring a real handoff. Check live inventory separately at [release](../pr-opening.md).
-3. **4.4 · Startup.** Deliver the required context once. Reuse current enrollment and placement evidence. Exercise truncated delivery, a changed plan, missing banner, stale checkout, project checks before claim, PR policy, hooks and lane merge-back. Keep the ordinary user request unchanged.
-4. **4.5 · Claim.** Compare scoped and full reads on the same snapshots for a joined phase, competing work, stale ownership and an open PR. Keep file-backed and independent execution working. Measure total command time and Git traffic separately from local assembly.
-5. **4.6 · Reliable polling.** Start with events disabled. Cover blocked on entry, change between checks, answer while working, queue-only changes, remote-only progress, malformed or absent evidence, failure and recovery, retained terminal workers and restart. Prove pending work stays open.
-6. **4.7 · Faster feedback.** Exercise the same cases with duplicate, reordered and missing notifications. Preserve polling deadlines, one wait and one decision per actionable change. Count worker reads, process launches and model wakeups in the quiet case.
+Phase 4 retains the completed design gate 4.1 and its approval evidence. Each open task keeps its original ID on the shared board. Use the subphase ID to select the work and the task ID to record completion.
+
+| Phase | Task | Needs | What to implement |
+|---|---|---|---|
+| [4a](phase-4a-start-independent-workers-together.md) | 4.2 | 4 | Start independent workers together |
+| [4b](phase-4b-recover-a-worker-stopped-before-claiming.md) | 4.3 | 4a | Recover a worker stopped before claiming |
+| [4c](phase-4c-reuse-verified-startup-work.md) | 4.4 | 4a | Reuse verified startup work |
+| [4d](phase-4d-scope-claim-reads-to-the-assigned-work.md) | 4.5 | 4c | Scope claim reads to the assigned work |
+| [4e](phase-4e-detect-blockers-and-verify-completion-by-polling.md) | 4.6 | 4b | Detect blockers and verify completion by polling |
+| [4f](phase-4f-wake-the-wait-early-on-relevant-changes.md) | 4.7 | 4e | Wake the wait early on relevant changes |
+
+Start with 4a. Recovery uses the verified assignment from admission, and reliable polling must recognize a recovered or held attempt before early wakeups are added. The startup and claim work can proceed independently of recovery. The shared group C lane still takes one worker at a time. Keep live inventory recovery separate from the disposable checks in 4b and follow the [release procedure](../pr-opening.md).
 
 ### Where to start
 
