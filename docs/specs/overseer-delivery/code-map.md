@@ -6,7 +6,9 @@ Paths below start at `skills/spec/tools/`.
 
 | File | Role | Phase |
 |---|---|---|
-| `crew/ordinary-capacity.ts` | Count uncovered executions and reservations, separately from historical holds | 1 |
+| `crew/ordinary-capacity.ts` | Count uncovered executions and reservations, separately from historical holds | 1, 4h |
+| `crew/ordinary-recovery.ts`, `runtime/codex/worker-capacity.ts` | Check exact shutdown evidence on capacity refusal and retry locked admission | 4h |
+| `tests/crew-capacity-restart.test.ts` | Replay the six old assignments and guard replacements across projects | 4h |
 | `crew/independent.ts` | Reserve targeted starts and connect standalone claims to release | 1 |
 | `crew/ordinary-picks.ts` | Apply outstanding work before limiting lanes and recover proved receipts | 1 |
 | `runtime/claude/job-inventory.ts` | Read participating job metadata from Codex without starting Claude | 1 |
