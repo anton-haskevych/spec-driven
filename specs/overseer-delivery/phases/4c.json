@@ -11,7 +11,21 @@
     {
       "id": "4.4",
       "text": "Deliver the full relevant assignment once. Separate live tasks and necessary handoffs from stable references, recover long output from the same result and refresh only affected inputs. Honor startup checks before claiming and eliminate redundant placement, enrollment and publication without losing gates.",
-      "done": false
+      "done": true,
+      "evidence": "bf47cf40f8effbdbbdcb9f3f8b9dd1e56dcd5d75 on origin/feat/overseer-delivery-pr-c",
+      "doneAt": "2026-12-18T06:04:33.735Z",
+      "doneBy": "01a287af-7100-78e1-a817-c5de072e6bad",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a287af-7100-78e1-a817-c5de072e6bad"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-c"
     }
   ],
   "pr": "C"
