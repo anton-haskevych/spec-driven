@@ -69,7 +69,21 @@
     {
       "id": "2.4",
       "text": "Save preferred order including ties and use it in actual worker selection. Preserve prerequisite and shared edit constraints and the current default when no order is given.",
-      "done": false
+      "done": true,
+      "evidence": "adc2ff8e17aeeece54e0ea582aed38a7dce9c4d3 on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T00:44:15.735Z",
+      "doneBy": "01a28672-7c5b-76a0-b3b3-63909be20a3e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28672-7c5b-76a0-b3b3-63909be20a3e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     },
     {
       "id": "2.5",
