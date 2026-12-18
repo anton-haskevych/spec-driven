@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "fast-reliable-crews-pr-b",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-18T15:41:54-08:00",
+  "spec": "fast-reliable-crews",
+  "branch": "feat/fast-reliable-crews-pr-b",
+  "planVersion": 3,
+  "ahead": 0,
+  "edited": 0
+}

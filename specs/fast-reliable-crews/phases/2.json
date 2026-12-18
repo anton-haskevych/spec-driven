@@ -10,7 +10,21 @@
     {
       "id": "2.1",
       "text": "Use the resolved phase and touched resources to admit disjoint plan edits and launch transactions in either arrival order. Keep competing claims and incompatible writers excluded.",
-      "done": false
+      "done": true,
+      "evidence": "ec940d33d94b2115bfe194111c27eeb9383afe9f on origin/feat/fast-reliable-crews-pr-b",
+      "doneAt": "2026-12-18T23:41:54.734Z",
+      "doneBy": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-b"
     },
     {
       "id": "2.2",
