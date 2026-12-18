@@ -69,7 +69,21 @@
     {
       "id": "3.4",
       "text": "Compare preview and actual ordinary selection on identical calendar and split-plan inputs, including one or two slots, held targets, priority ties, shared paths, a blocked start and a release cycle. Assert no side effects.",
-      "done": false
+      "done": true,
+      "evidence": "b1eea71ff6e43820e41e8ea805314c59cf83f1d7 on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T05:39:01.852Z",
+      "doneBy": "01a28797-078a-7112-bae3-3ad1ec40ad99",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28797-078a-7112-bae3-3ad1ec40ad99"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     }
   ]
 }
