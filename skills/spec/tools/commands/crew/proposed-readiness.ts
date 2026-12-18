@@ -1,0 +1,72 @@
+import type { BoardInputs } from "../../board/inputs";
+import { loadObservedBoardInputs } from "../../board/load";
+import { joinedActivity } from "../../board/joined-activity";
+import { diskReader } from "../../core/spec-state";
+import { systemCrewDeps } from "../../crew/deps";
+import { loadNodes, type SpecNode } from "../../graph/nodes";
+import { readPlansAt, type PlanSource } from "../../plan/read-plans";
+import { joinedPhaseMarks, joinedSpecState, type JoinedPlan } from "../../plan/state-source";
+import { specLayout } from "../../pr/groups";
+import { deliveryFinding } from "../../ready/delivery";
+import { ownSessionId } from "../../sessions/own";
+import type { JoinDeps } from "../join";
+import { crewPreview } from "./readiness";
+
+type Changes = ReadonlyMap<string, JoinedPlan>;
+
+function projectedStates(nodes: Map<string, SpecNode>, after: Changes) {
+  const states = new Map<string, ReturnType<typeof joinedSpecState>>();
+  for (const [name, plan] of after) {
+    const node = nodes.get(name);
+    if (!node) throw Error("missing plan for " + name);
+    nodes.set(name, { ...node, phases: joinedPhaseMarks(plan), specBranch: plan.spec.specBranch });
+    states.set(name, joinedSpecState(node.spec, diskReader(node.spec.dir), plan));
+  }
+  return states;
+}
+
+function proposedBoard(inputs: BoardInputs, local: Map<string, SpecNode>, proposed: ReturnType<typeof projectedStates>, after: Changes): BoardInputs {
+  const nodes = new Map(inputs.nodes);
+  for (const name of after.keys()) nodes.set(name, local.get(name)!);
+  const states = new Map([...inputs.states, ...proposed]);
+  const stages = new Map(inputs.stages);
+  for (const name of after.keys()) stages.delete(name);
+  const joined = (name: string) => after.get(name) ?? inputs.plans.joined(name);
+  const activity = joinedActivity([...after.values()], inputs.workspaces, name => inputs.prDocs.get(name));
+  for (const [key, value] of inputs.joinedActivity) {
+    if (!after.has(key.split("#")[0]!)) activity.set(key, value);
+  }
+  const workspaces = inputs.workspaces.map(w => ({
+    ...w, branchOnly: new Map([...w.branchOnly].filter(([name]) => !after.has(name))),
+  }));
+  return { ...inputs, states, nodes, stages, workspaces, joinedActivity: activity, plans: { ...inputs.plans, joined } };
+}
+
+export async function planReadiness(root: string, spec: string, deps: JoinDeps, source: PlanSource | undefined, after: Changes = new Map()) {
+  const findings: string[] = [];
+  try {
+    const plans = source ?? readPlansAt(root, deps, deps.now());
+    const nodes = loadNodes(root, plans);
+    const states = projectedStates(nodes, after);
+    for (const name of after.size ? after.keys() : [spec]) {
+      const node = nodes.get(name);
+      if (!node) continue;
+      const state = states.get(name) ?? plans.state(node.spec);
+      const layout = specLayout(state, node.specBranch ?? { cutFrom: "", shipAlone: [] });
+      const issue = deliveryFinding(state, nodes, layout, after.get(name) ?? plans.joined(name));
+      if (issue) findings.push((after.size > 1 ? name + " · " : "") + issue);
+    }
+    const crew = { ...systemCrewDeps(), runner: deps.runner, asyncRunner: deps.asyncRunner, now: deps.now, env: deps.env ?? {} };
+    const own = ownSessionId(crew.env);
+    if (!own) return ["Crew conditional · session unavailable", ...findings].join(" · ");
+    const read = await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, crew, deps.now());
+    if (!read.ok) return ["Crew conditional · " + read.reason, ...findings].join(" · ");
+    const board = after.size ? proposedBoard(read.value, nodes, states, after) : read.value;
+    const picks = [];
+    for (const name of after.size ? after.keys() : [spec]) {
+      const result = await crewPreview(root, name, crew, board, after);
+      picks.push((after.size > 1 ? name + " · " : "") + result);
+    }
+    return [...picks, ...findings].join(" · ");
+  } catch (error) { return ["Crew conditional · " + String(error), ...findings].join(" · "); }
+}

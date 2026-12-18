@@ -46,10 +46,13 @@ function planChangeOf(spec: string, plans: PlanSource, deps: CrewDeps): string |
   return memory && joined ? noticePlanChange(memory, spec, planShapeOf(joined)) : undefined;
 }
 
-export function selectionWorld(inputs: BoardInputs, now: Date) {
+export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: ReadonlyMap<string, import("../../plan/state-source").JoinedPlan>) {
   const sessions: Result<LiveSession[]> = inputs.sessions === "local" ? { ok: false, reason: "sessions not read" } : inputs.sessions;
   const view = recordViewOf(inputs.plans.record);
-  const questions = view ? questionRows(view) : [];
+  const questions = (view ? questionRows(view) : []).filter(q => !proposed?.has(q.spec));
+  for (const [spec, plan] of proposed ?? []) {
+    for (const q of plan.questions ?? []) if (!q.answer) questions.push({ ...q, spec, version: "proposed" });
+  }
   const { states, nodes } = inputs;
   const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
   const phaseTasks = (name: string, phase: string) => inputs.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;

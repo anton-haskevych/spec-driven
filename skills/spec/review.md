@@ -14,6 +14,8 @@ For the [private review receiver](native-review.md#private-review-receiver), kee
 
 ## 0. Preconditions
 
+For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Use the revised prediction when applying a checked correction. Preserve ownership and approvals.
+
 **Sync first:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts sync-main` brings the default branch, when this checkout has it, up to origin's (a fast-forward, or a merge over spec-doc commits of its own), so you read today's spec, not one left behind on an old main; in a worktree it does nothing. Report its line. A `sync-main:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `sync-main:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. Without Bun, skip it.
 
 In ordinary Codex review, after sync use the bound `context review <spec>` command to refresh the review material and project overrides. Use the resulting board tasks with their IDs and evidence in the council and specialist briefs. Refresh them after council corrections. If the current plan cannot be verified, preserve the work and report the gap before editing.

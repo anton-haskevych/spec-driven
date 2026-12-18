@@ -103,7 +103,9 @@ describe("spec.ts plan apply (real git)", () => {
     })), 210_000);
 
   test("writes the new spec's plan in one record commit and a stub progress.md in the tree", async () => {
-    expect(await apply()).toBe("plan: beta is on the board (2 phases, 3 tasks) · progress.md written");
+    const answer = await apply();
+    expect(answer).toContain("plan: beta is on the board (2 phases, 3 tasks) · progress.md written");
+    expect(answer).toContain("Crew conditional");
     expect(onRecord("specs/beta/spec.json")).toMatchObject({ name: "beta", planVersion: 1, phases: ["1", "2"], joinedFrom: repo.git("rev-parse", "HEAD") });
     expect(onRecord("specs/beta/phases/1.json").tasks).toEqual([{ id: "1.1", text: "Write it", done: false }, { id: "1.2", text: "Test it", done: false }]);
     expect(repo.git("--git-dir", repo.origin, "log", "--format=%s", RECORD_REF)).toBe("record: plan beta");

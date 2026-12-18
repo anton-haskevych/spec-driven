@@ -22,7 +22,8 @@ import type { JoinedPlan } from "../state-source";
 import { readAssignments } from "./assignments";
 import { fileHistory, restoreIds } from "./history";
 
-export function showPlan(root: string, name: string, args: string[], deps: PlanReadDeps) {
+export async function showPlan(root: string, name: string, args: string[], deps: PlanReadDeps,
+  preview: (plans: PlanSource) => Promise<string>) {
   const usage = "usage: plan show <spec> [--phase <id>] [--json]";
   let options;
   try {
@@ -35,7 +36,8 @@ export function showPlan(root: string, name: string, args: string[], deps: PlanR
   if (problem) return "plan: " + problem;
   const view = planView(root, folder, plans, deps, options.phase);
   if (!view.phases.length && !view.history.length) return "plan: no " + (options.phase ? "phase " + options.phase : "phases") + " in " + name;
-  return options.json ? JSON.stringify(view) : render(view);
+  const readiness = await preview(plans);
+  return options.json ? JSON.stringify({ ...view, readiness }) : render(view) + "\n" + readiness;
 }
 
 export function sourceProblem(root: string, plans: PlanSource, name: string) {

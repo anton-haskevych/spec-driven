@@ -83,7 +83,7 @@ function firstConflict(world: ReturnType<typeof selectionWorld>, spec: string) {
 
 const unavailable = (reason: string) => "Crew conditional · " + reason;
 
-export async function crewPreview(root: string, spec: string, deps: CrewDeps, observed?: BoardInputs) {
+export async function crewPreview(root: string, spec: string, deps: CrewDeps, observed?: BoardInputs, proposed?: ReadonlyMap<string, import("../../plan/state-source").JoinedPlan>) {
   try {
     const own = ownSessionId(deps.env);
     const read = observed ? { ok: true as const, value: observed }
@@ -104,14 +104,17 @@ export async function crewPreview(root: string, spec: string, deps: CrewDeps, ob
       caps: loadSettings(root).crew, launched: [], unanswered: [] } : parseRunFile(next);
     if (!run.runner) return unavailable("verify the crew runner");
     if (!boardSpecOffered(node, run.runner)) return "Crew picks none · " + (node.meta.stale ?? "check owner or status") + " · " + (ownerOf(node.meta) ?? node.status);
+    const missing = !node.specBranch && inputs.states.get(spec)?.phases.find(p => p.code && !p.done && !p.edges.pr);
+    if (missing) return "Crew picks none · assign a lane to " + missing.id + " before starting";
     const issue = next === undefined ? await startProblem(root, spec, inputs, deps) : undefined;
     if (issue) return "Crew picks none · " + issue;
     const nodes = new Map(inputs.nodes);
     if (!node.specBranch) nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone: [] } });
-    const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now()), { spec });
+    const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed), { spec });
     if (!world.sessions.ok) return unavailable(world.sessions.reason);
     const owner = whoseRun(run.overseer, world.sessions.value, own);
-    if (owner.kind === "other") return "Crew picks none · " + overseerLine(owner);
+    if (owner.kind === "other") return "Crew picks none · " + overseerLine(owner)
+      + (run.launched.length ? " · assigned " + run.launched.map(r => r.title).join(", ") : "");
     const room = observeRoom(root, spec, run, deps);
     return describeSelection({ root, spec, run, next, deps, world, room, inputs });
   } catch (error) { return unavailable(String(error)); }
