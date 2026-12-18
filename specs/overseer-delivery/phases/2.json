@@ -88,7 +88,21 @@
     {
       "id": "2.5",
       "text": "Bind apply to the exact tasks, sources and document versions in the preview. Save the checked batch through the existing writers. Recover an uncertain save or interrupted guidance publication from a fresh session without repeating confirmed edits.",
-      "done": false
+      "done": true,
+      "evidence": "adc2ff8e17aeeece54e0ea582aed38a7dce9c4d3 on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T00:44:27.350Z",
+      "doneBy": "01a28672-7c5b-76a0-b3b3-63909be20a3e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28672-7c5b-76a0-b3b3-63909be20a3e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     },
     {
       "id": "2.6",
