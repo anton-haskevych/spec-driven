@@ -107,7 +107,21 @@
     {
       "id": "2.6",
       "text": "Use the same revision flow from Claude Code and Codex. Replay a multi-phase transfer and confirm a fresh session can continue from the new plan without manual reconstruction.",
-      "done": false
+      "done": true,
+      "evidence": "eeeee2ff07e56cf2e2f39ae0140ee1ea5480915b on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T00:55:31.736Z",
+      "doneBy": "01a28672-7c5b-76a0-b3b3-63909be20a3e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28672-7c5b-76a0-b3b3-63909be20a3e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     }
   ]
 }
