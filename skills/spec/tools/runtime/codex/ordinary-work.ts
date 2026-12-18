@@ -14,6 +14,7 @@ import { run } from "../../dispatch";
 import { SPEC_NAME } from "../../launch/title";
 import { ghClient } from "../../pr/gh";
 import { parsePrNumber } from "../../pr/resolve";
+import { revisionScope } from "../../plan/revision/scope";
 import { loadWorkspaces } from "../../workspaces/list";
 import { withSessionHost } from "../crew-host";
 import { sameSession } from "../identity";
@@ -55,6 +56,7 @@ function scoped(input: OrdinaryRequest, spec: string) {
   const key = mode === "babysit" ? "pr-" + words[1] : target;
   if (!args.length) return true;
   switch (cmd) {
+    case "plan": return revisionScope(mode, words, args);
     case "context": return name === spec && (action === mode || action === "status" ||
       (action === "execute" && ["handoff", "update", "review"].includes(mode))) && (!target || !phase || phase === target);
     case "settings": case "gates": case "graph": case "ready": case "playbooks": case "doctor":

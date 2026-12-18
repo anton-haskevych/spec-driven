@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { fileHistory } from "../plan/revision/history";
 import { join } from "node:path";
 import { readTextIfExists } from "./files";
 import { isGateKind, type GateKind } from "./gate";
@@ -12,6 +13,7 @@ import { parsePhaseLines, type PhaseLine } from "./progress";
 import type { SpecFolder } from "./spec-folders";
 
 export interface PhaseState {
+  pendingPush?: boolean;
   id: string;
   name: string;
   done: boolean;
@@ -30,6 +32,8 @@ export interface PhaseState {
 }
 
 export interface SpecState {
+  fileRevision?: NonNullable<ReturnType<typeof fileHistory>>;
+  preferredOrder?: string[][];
   spec: SpecFolder;
   hasProgress: boolean;
   phases: PhaseState[];
@@ -51,7 +55,9 @@ export function diskReader(specDir: string): ReadSpecFile {
 export function specStateFrom(spec: SpecFolder, read: ReadSpecFile): SpecState {
   const progress = read("progress.md");
   const phases = parsePhaseLines(progress ?? "").map((line, index) => loadPhase(read, line, index));
-  return { spec, hasProgress: progress !== undefined, phases, inFlight: readInFlight(read, phases) };
+  const fileRevision = fileHistory(read);
+  return { spec, hasProgress: progress !== undefined, phases, inFlight: readInFlight(read, phases),
+    ...(fileRevision && { fileRevision, preferredOrder: fileRevision.order }) };
 }
 
 function loadPhase(read: ReadSpecFile, line: PhaseLine, index: number): PhaseState {

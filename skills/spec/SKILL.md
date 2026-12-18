@@ -163,6 +163,32 @@ Without Bun, run `git push -u origin "HEAD:refs/heads/$(git branch --show-curren
 
 ## Plan changes
 
+### Revise existing work together
+
+For an agreed reorganization, use the agent's ordinary update workflow. During discussion only read or preview. Preserve every approval requirement. Leave individual phase commands for a single independent change. Never recreate an existing plan with `plan apply`.
+
+1. Read `plan show <spec> [--phase <id>] [--json]`. Request task wording only for affected phases. Look at incoming waits, claims, conflicting ticks and open questions. Use `planVersion` from this view.
+2. Put the agreed changes in one JSON file outside the package. Use `plan revise <spec> --file <changes.json>`. For each other plan the user authorized, append `--also <name>`. Include those same names in order in the original Codex update request. Keep single-spec reviews within their own spec.
+3. Save the exact JSON output to a separate preview file. Check its summary, resolved tasks, source and destination, required guidance and approvals. Explain the impact in plain words. Stop for a material unresolved choice. A pending local change needs reconciliation before apply.
+4. When authorized, use `plan revise <spec> --file <preview.json> [--also <name> …] --apply`. Use the normal protected entry on each host. Keep that file until publication is confirmed. A competing edit requires a fresh view and a new preview. A lost response or pending checkout uses the same preview and scope for reconciliation. Never recreate the transfer to recover. Read the affected plans again and report outstanding approvals.
+
+```json
+{
+  "planVersion": 21,
+  "changes": [
+    { "moveRemainingTasks": { "fromPhase": "2b", "toPhase": "4a" } },
+    { "retirePhase": { "phase": "2b", "replacedBy": "4a", "reason": "Calendar now owns publication" } }
+  ],
+  "preferredOrder": [{ "phases": ["1a"] }, { "phases": ["2a", "4a"] }]
+}
+```
+
+An earlier group wins among eligible phases. A group can tie several items. Omit the order to keep it, or pass an empty list to clear it. Do not invent dependencies for priority.
+
+Each change has one operation. Use `fromSpec` for another authorized plan, `toSpec` for transfers and `spec#phase` for a successor in another plan. The source and destination of `moveTasks` take the same fields as `moveRemainingTasks` plus a list of `tasks` by exact ID. Other operations are `addPhase` (title, tasks, optional after and edges), `setPhase` (phase and fields), `splitPhase` (id, titles and matching items lists of open positions starting at 1) and `changeTask` (phase, action and texts for add, or task, ifText and replacement text for edit, or task and ifText for drop). Include the reviewed wording for corrections.
+
+File plans retain identity and retirement history in `revision.json`. Keep it with the plan. A revision with file changes prepares a scoped commit on the current published branch and sends the documents and board together. Use the project's publication checkout. A refusal leaves the original scope in place. Never copy a pending plan into frozen files.
+
 A spec's plan and progress change only through `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts phase …` (*Tools* → Spec-file writers). Each command finds where the spec lives, its files or the board's record once it has joined (*Tools* → Join), and writes there. Mode files never ask which: they run the command.
 
 | Change | Command |

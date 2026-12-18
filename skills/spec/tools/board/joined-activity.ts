@@ -24,6 +24,7 @@ export function joinedActivity(plans: readonly JoinedPlan[], trees: readonly Bra
   for (const { spec, phases } of plans) {
     const docs = prDocs(spec.name);
     for (const phase of phases) {
+      if (phase.retired) continue;
       const group = prGroupOf(phase);
       const pr = docs?.find((doc) => doc.group === group);
       const stage = phaseStage(phase, pr, false);

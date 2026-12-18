@@ -15,6 +15,7 @@ import { observedFlights, type BoardView } from "./observed";
 import { BOARD_VERSION, type Board, type BlockedRow, type NextStep, type ReadyRow } from "./model";
 import { rowKey } from "./phase-keys";
 import { markSafe, rankReady, unblockCounts } from "./rank";
+import { applyPreferences } from "../plan/revision/priority";
 import { treeTarget, workspaceTarget, type TreeTarget } from "./tree-target";
 
 const FETCH_LOCK_FAILURE = /cannot lock ref/;
@@ -50,7 +51,8 @@ export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
   const placement: Placement = { inputs, today, unblocks: unblockCounts(inputs.states, inputs.nodes), activity, inFlight: new Set(inFlight.map(rowKey)), parked: new Set(parked.keys()) };
   const lanes = [...active.map((node) => specLanes(node, placement)), ...branchOnlyLanes(inputs.workspaces, placement)];
   const order = focusOrder(inputs, today);
-  const ready = rankReady(withFocusPositions(markSafe(lanes.flatMap((spec) => spec.ready), inFlight, withBranchOnlyNodes(inputs), inputs.states), order));
+  const ranked = rankReady(withFocusPositions(markSafe(lanes.flatMap((spec) => spec.ready), inFlight, withBranchOnlyNodes(inputs), inputs.states), order));
+  const ready = applyPreferences(ranked, inputs.states);
   const blocked = lanes.flatMap((spec) => spec.blocked);
   const focus = focusLane({ inFlight, ready, blocked }, order, inputs, me);
   const { duplicates, ...counts } = inputs.counts;

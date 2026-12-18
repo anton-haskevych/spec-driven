@@ -1,7 +1,7 @@
 import { landOnRef, type FileChange, type RefEdit, type Tip } from "../core/land-on-ref";
 import { mergePatch, serializeDoc } from "./document";
 import { boardRefusal, type BoardBinding } from "../sessions/board-writer";
-import { META_PATH, RECORD_LAYOUT } from "./layout";
+import { META_PATH, RECORD_LAYOUT, REVISION_LAYOUT } from "./layout";
 import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-writes";
 import type { RecordPort } from "./ref";
 import { openRecordView, recordLayout, type RecordView } from "./view";
@@ -16,6 +16,7 @@ type PreparedPlan = (view: RecordView) => ReturnType<RecordPlan> | Interrupted;
 export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped;
 
 export interface WriteOptions extends BoardBinding {
+  planRevision?: true;
   validate: Validate;
   // Above the usual op limit, for a write that must land whole.
   maxOps?: number;
@@ -35,7 +36,7 @@ export async function writeRecord(port: RecordPort, plan: PreparedPlan, options:
   return landing.kind === "stopped" ? landing.outcome : landing;
 }
 
-function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
+function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps, planRevision }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
   const view = openRecordView(port, tip);
   if (!view.ok) return stop({ kind: "failed", reason: view.reason });
   const layout = recordLayout(view.value);
@@ -49,7 +50,9 @@ function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, ma
   const planned = planWrites(view.value, intent.ops, validate, intent.alongside, maxOps);
   if (planned.kind !== "planned") return stop(planned);
   if (planned.changes.length === 0) return stop({ kind: "unchanged" });
-  return { kind: "commit", changes: withMeta(planned.changes, layout, view.value), message: intent.message ?? DEFAULT_MESSAGE, landed: planned.versions };
+  const changes = planRevision ? [{ path: META_PATH, text: serializeDoc(mergePatch(view.value.doc(META_PATH), { layout: REVISION_LAYOUT, planRevisions: 1 })) }, ...planned.changes]
+    : withMeta(planned.changes, layout, view.value);
+  return { kind: "commit", changes, message: intent.message ?? DEFAULT_MESSAGE, landed: planned.versions };
 }
 
 // Raising the layout is what makes an older plugin stop writing to homes this one no longer reads.

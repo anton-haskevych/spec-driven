@@ -12,6 +12,8 @@ Run SKILL.md → *Preconditions*. A legacy spec follows `legacy-layout.md` → `
 
 ## 2. Load current state
 
+For a requested reorganization, follow [Revise existing work together](SKILL.md#revise-existing-work-together) before individual progress edits. Use the existing source for each plan. A mixed transfer keeps its original file and board homes. Skip automatic joining for that revision. Continue ordinary progress updates separately.
+
 Read in parallel:
 
 - The phase state: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts context status <name>`, and for the current phase `context execute <name> <phase>` (its tasks with their ids). They read the spec wherever it lives (SKILL.md → *Plan changes*). Without Bun, `progress.md`.

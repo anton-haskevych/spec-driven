@@ -103,7 +103,7 @@ export function fetchRecordTip(git: Git, timeoutMs = REMOTE_TIMEOUT_MS): TipRead
   return moveTracking(git, before, { kind: "at", sha });
 }
 
-function commitChanges(git: Git, base: Tip, changes: readonly FileChange[], message: string): Result<string> {
+export function commitChanges(git: Git, base: Tip, changes: readonly FileChange[], message: string): Result<string> {
   const written = changes.flatMap((change) => (change.text === undefined ? [] : [change.text]));
   const blobs = writeBlobs(git, written);
   if (!blobs.ok) return blobs;

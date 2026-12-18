@@ -65,7 +65,7 @@ export function phaseStatePlan(spec: string, action: string, phaseId: string, ed
 
 export function findPhaseDoc(plan: JoinedPlan, rawId: string): PhaseDoc | string {
   const id = normalizePhaseHint(rawId);
-  return plan.phases.find((phase) => samePhase(phase.id, id)) ?? `no Phase ${id} in ${plan.spec.name}; phases: ${plan.spec.phases.join(", ")}`;
+  return plan.phases.find(phase => !phase.retired && samePhase(phase.id, id)) ?? `no Phase ${id} in ${plan.spec.name}; phases: ${plan.spec.phases.join(", ")}`;
 }
 
 // Where a new phase goes: after the last phase of `base`'s family (3, 3a, 3b …), else at the end.
@@ -98,13 +98,13 @@ function specOp(before: SpecDoc, after: SpecDoc): RecordOp {
 }
 
 // Only a group the plan didn't have: a spec joined before PR documents existed gets its others at upgrade.
-function newGroupOps(view: RecordView, plan: JoinedPlan, phases: readonly PhaseDoc[]): RecordOp[] {
+export function newGroupOps(view: RecordView, plan: JoinedPlan, phases: readonly PhaseDoc[]): RecordOp[] {
   const known = new Set(plan.phases.filter((phase) => phase.code).map(prGroupOf));
   const has = (group: string) => known.has(group) || view.doc(prDocPath(plan.spec.name, group)) !== undefined;
   return missingPrDocs(plan.spec.name, phases, has).map((doc) => ({ op: "create", path: prDocPath(plan.spec.name, doc.group), doc }));
 }
 
-function phaseOps(spec: string, before: readonly PhaseDoc[], after: readonly PhaseDoc[]): RecordOp[] {
+export function phaseOps(spec: string, before: readonly PhaseDoc[], after: readonly PhaseDoc[]): RecordOp[] {
   return after.flatMap((phase): RecordOp[] => {
     const old = before.find((candidate) => candidate.id === phase.id);
     if (!old) return [{ op: "create", path: phaseDocPath(spec, phase.id), doc: phase }];

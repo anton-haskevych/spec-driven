@@ -3,6 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { JoinDeps } from "../commands/join";
 import { planCommand } from "../commands/plan";
+import { loadSpecStateFromFiles } from "../core/spec-state";
+import { planJoin } from "../plan/join";
 import { manualReadLine } from "../plan/banner";
 import { RECORD_REF } from "../record/layout";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
@@ -39,6 +41,61 @@ describe("spec.ts plan apply (real git)", () => {
   });
 
   afterEach(() => repo.cleanup());
+
+  test("file-only moves preserve local identity, evidence and order after reload and a second edit", async () => {
+    repo.write(SETTINGS, "---\ndocs: branch\nboard:\n  record: off\n---\n");
+    repo.write("docs/specs/beta/progress.md", "## Phases\n- [ ] Phase 1 — First → `phases/one.md`\n- [ ] Phase 2 — Second → `phases/two.md`\n");
+    repo.write("docs/specs/beta/phases/one.md", "---\nneeds: []\n---\n# One\n## Deliverables\n- [x] Prior — 2026-12-02\n- [ ] Move me\n");
+    repo.write("docs/specs/beta/phases/two.md", "---\nneeds: []\n---\n# Two\n## Deliverables\n- [ ] Keep me\n");
+    repo.commitAll("plan on files");
+    repo.git("push", "-q", "origin", "main");
+    const args = ["revise", "beta", "--file", draftFile];
+    async function revise(draft: object) {
+      writeFileSync(draftFile, JSON.stringify(draft));
+      writeFileSync(draftFile, await planCommand(repo.dir, args, deps));
+      expect(await planCommand(repo.dir, [...args, "--apply"], deps)).toContain("confirmed");
+    }
+    await revise({ changes: [{ moveRemainingTasks: { fromPhase: "1", toPhase: "2" } }], preferredOrder: [{ phases: ["2"] }] });
+    await revise({ changes: [{ changeTask: { phase: "2", action: "edit", task: "1.2", text: "Moved" } }] });
+    expect(repo.git("show", "HEAD:docs/specs/beta/phases/one.md")).toContain("Prior — 2026-12-02");
+    const fresh = JSON.parse(await planCommand(repo.dir, ["show", "beta", "--phase", "2", "--json"], deps));
+    expect(fresh).toMatchObject({ planVersion: 3, preferredOrder: [["2"]], phases: [{ tasks: [
+      expect.objectContaining({ id: "2.1", text: "Keep me" }), expect.objectContaining({ id: "1.2", text: "Moved" }),
+    ] }] });
+    const state = loadSpecStateFromFiles({ name: "beta", dir: join(repo.dir, "docs/specs/beta") });
+    const base = { state, tree: "main", head: repo.git("rev-parse", "HEAD") };
+    const joined = planJoin({ spec: "beta", base, trees: [], onBase: () => true, joinedAt: NOW.toISOString() });
+    expect(joined).toMatchObject({ spec: { preferredOrder: [["2"]] },
+      phases: [expect.anything(), expect.objectContaining({ tasks: [expect.anything(), expect.objectContaining({ id: "1.2" })] })] });
+  }, 60_000);
+
+  test("a mixed transfer and guidance publish together and a fresh reader recovers a lost checkout update", async () => {
+    expect(await apply()).toContain("is on the board");
+    repo.write("docs/specs/source/CLAUDE.md", "# Source\n");
+    repo.write("docs/specs/source/progress.md", "## Phases\n- [ ] Phase 1 — Collect → `phases/one.md`\n");
+    repo.write("docs/specs/source/phases/one.md", "# Collect\n## Deliverables\n- [ ] Gate: Release\n- [ ] Verify\n- [ ] Host\n");
+    repo.commitAll("fixture");
+    repo.git("push", "-q", "origin", "main");
+    const args = ["revise", "source", "--file", draftFile, "--also", "beta"];
+    writeFileSync(draftFile, JSON.stringify({ changes: [
+      { moveRemainingTasks: { fromPhase: "1", toSpec: "beta", toPhase: "1" } },
+      { retirePhase: { phase: "1", replacedBy: "beta#1", reason: "Moved to beta" } },
+      { addPhase: { fromSpec: "beta", title: "Deploy", tasks: ["Serve"] } },
+    ] }));
+    const preview = await planCommand(repo.dir, args, deps);
+    expect(preview).toContain("Gate: Release");
+    writeFileSync(draftFile, preview);
+    const runner = { run: (argv: readonly string[], options?: Parameters<typeof isolatedRunner.run>[1]) =>
+      argv.includes("merge") ? { code: 1, stderr: "interrupted", stdout: "" } : isolatedRunner.run(argv, options) };
+    expect(await planCommand(repo.dir, [...args, "--apply"], { ...deps, runner })).toContain("checkout pending");
+    const board = repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
+    expect(await planCommand(repo.dir, [...args, "--apply"], deps)).toContain("confirmed");
+    expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF)).toBe(board);
+    expect(onRecord("specs/beta/phases/1.json").tasks).toHaveLength(5);
+    expect(await planCommand(repo.dir, ["show", "source"], deps)).toContain("retired");
+    expect(await planCommand(repo.dir, ["show", "beta"], deps)).toContain("1.3 pending");
+    expect(repo.git("show", "HEAD:docs/specs/beta/phases/phase-3-deploy.md")).toContain("Deploy");
+  }, 60_000);
 
   test.each([false, true])("private plan creation pins new inputs and preserves a concurrent progress file (race %s)",
     race => withBoardPilot(repo, isolatedRunner, host => installedPlan(repo, host, {
