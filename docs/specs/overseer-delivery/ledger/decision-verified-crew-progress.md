@@ -1,6 +1,6 @@
 ---
 kind: decision
-applies-to: [phase 3, 4, 4a, 4b, 4c, 4d, 4e]
+applies-to: [phase 3, 4, 4a, 4b, 4c, 4d, 4e, 4g]
 created: 2026-12-17T17:02:43-08:00
 ---
 
@@ -17,3 +17,7 @@ Accept a verified completed handoff with the original identity even after steeri
 Keep the launch visible while retiring its reservation. The run's `Closing worker` section binds the checked outcome to one generation, entry and receipt. If the same receipt survives, check it again. If removal succeeded, finish the saved log and continuation. A different receipt stops that cleanup. A partial phase may already be in flight and absent from the ready lane. Keep `Continue phase` until the next receipt reaches the launch list, including recovery after an interrupted send.
 
 The ordinary Codex history scan runs newest first. Match the oldest input and newest final answer in the original turn. At session end, save evidence of empty terminal lists for the root and its idle helpers when available. Check actual command exits and helper histories again at completion. Keep restricted readers strict. The [incident replay](../research/phase-4/2026-12-17-worker-brief-and-recovery.md) and the disposable tests cover different evidence from a live release.
+
+Codex can list a helper under its own session ID while an idle detail read reports the worker's session ID. During ordinary shutdown, accept either ID on each observation. Verify the helper ID, checkout and spawn parent independently against the recorded work. Require matching update times and states, complete descendant coverage and finished activity. A stale handoff cannot authorize cleanup after the launch key changes.
+
+A helper's `subAgentActivity` item with kind `interacted` can point back to its direct parent. Exclude only that interaction from child discovery once the parent is established. Keep independent spawn evidence and all other activity in the ancestry check.
