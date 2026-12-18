@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { readySet } from "../ready/ready-set";
+import { joinedPhaseMarks } from "../plan/state-source";
+import { specFixture } from "./board-factories";
 import { joinedActivity } from "../board/joined-activity";
 import { prGroups } from "../pr/groups";
 import { joinedSpecState } from "../plan/state-source";
@@ -26,4 +29,19 @@ test("seven folded responsibilities retain their approvals and evidence without 
   expect(joinedActivity([plan], [], () => [prDoc()]).size).toBe(0);
   expect(plan.phases[7]?.tasks.filter(t => !t.done && t.gate).map(t => t.id)).toEqual(["1.2","2.2","3.2","4.2","5.2","6.2","7.2"]);
   expect(plan.phases[0]?.tasks).toEqual([sources[0]!.tasks[0]!]);
+  const { node } = specFixture("checkout");
+  node.phases = joinedPhaseMarks(plan);
+  const consumer = joinedSpecState({ name: "site", dir: "." }, () => undefined, {
+    spec: specDoc({ name: "site" }), phases: [phaseDoc({ needs: ["checkout#1"] })],
+  });
+  expect(readySet(consumer, new Map([["checkout", node]])).ready).toHaveLength(0);
+});
+
+test("a moved task waiting for publication does not satisfy a downstream phase", () => {
+  const source = phaseDoc({ tasks: [task({ id: "2.1", done: true, unpushed: true })] });
+  const consumer = phaseDoc({ id: "3", needs: ["1"] });
+  const state = joinedSpecState({ name: "checkout", dir: "." }, () => undefined, {
+    spec: specDoc({ phases: ["1","3"] }), phases: [source, consumer],
+  });
+  expect(readySet(state, new Map()).ready.map(p => p.id)).not.toContain("3");
 });

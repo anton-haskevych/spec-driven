@@ -67,6 +67,7 @@ function knownTask(task: Task): boolean {
 }
 
 function knownDocuments(view: RecordView, plan: JoinedPlan): boolean {
+  if (plan.spec.preferredOrder?.length) return false;
   const spec = plan.spec.name;
   const docs = new Map<string, unknown>([[specDocPath(spec), plan.spec]]);
   for (const phase of plan.phases) {

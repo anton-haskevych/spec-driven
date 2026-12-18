@@ -71,7 +71,10 @@ export async function joinCommand(projectDir: string, args: readonly string[], d
   const { planned, treesRead } = preview.value;
   let existing: unknown;
   const stamp = boardStamp(git, deps, projectDir, deps.now());
-  const written = await writeRecord(port, stamp(newSpecPlan(planned, "join", (doc) => (existing = doc))), { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, boardSession: deps.boardSession });
+  const revised = planned.spec.preferredOrder || planned.phases.some(p => p.retired || p.transferred || p.tasks.some(t => t.origin));
+  const written = await writeRecord(port, stamp(newSpecPlan(planned, "join", (doc) => (existing = doc))), {
+    validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, boardSession: deps.boardSession, ...(revised && { planRevision: true }),
+  });
   const lines = [...planned.recorded, ...planned.left].map((line) => `join: ${line}`);
   return [...lines, await resultLine(joining, planned, written, existing, treesRead)].join("\n");
 }

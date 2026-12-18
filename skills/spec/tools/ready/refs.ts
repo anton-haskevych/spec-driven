@@ -20,6 +20,7 @@ export function resolvePhaseRef(rawRef: string, state: SpecState, nodes: Readonl
   if (!node) return { kind: "unknown", reason: `no spec named ${target}` };
   if (!phases && (node.phases.length === 0 || hasFinishedStatus(node))) return { kind: "ok", phases: [wholeSpecMark(node)] };
   const marks = phases ? node.phases.filter((mark) => phasesInRef(phases, node.phases.map((m) => m.id)).includes(mark.id)) : node.phases;
+  if (phases && marks.some(mark => mark.retired)) return { kind: "unknown", reason: "Retired phase, check the successor of " + ref };
   if (marks.length === 0) return { kind: "unknown", reason: `${target} has no phase ${phases ?? ""}`.trim() };
   return { kind: "ok", phases: marks.map((mark) => ({ label: `${target}#${mark.id}`, done: mark.done, deployed: mark.deployed })) };
 }

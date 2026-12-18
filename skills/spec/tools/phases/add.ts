@@ -30,7 +30,7 @@ interface Placement {
 
 export function planAdd(spec: SpecFolder, request: AddRequest, nodes: ReadonlyMap<string, SpecNode>): Added {
   const state = loadSpecStateFromFiles(spec);
-  const placement = request.after === undefined ? atEnd(state.phases) : afterFamily(state, request.after);
+  const placement = request.after === undefined ? atEnd(state) : afterFamily(state, request.after);
   if (typeof placement === "string") return invalid(placement);
 
   const pointer = phasePointer(placement.id, request.title);
@@ -47,14 +47,18 @@ export function planAdd(spec: SpecFolder, request: AddRequest, nodes: ReadonlyMa
   return { plan: { kind: "ok", edits }, phaseId: placement.id, pointer };
 }
 
-function atEnd(phases: readonly PhaseState[]): Placement {
-  return { id: nextIntegerId(phases.map((phase) => phase.id)), anchors: phases.map((phase) => phase.pointer) };
+function usedIds(state: SpecState) {
+  return [...new Set([...state.phases.map(p => p.id), ...state.fileRevision?.phases.map(p => p.id) ?? []])];
+}
+
+function atEnd(state: SpecState): Placement {
+  return { id: nextIntegerId(usedIds(state)), anchors: state.phases.map((phase) => phase.pointer) };
 }
 
 function afterFamily(state: SpecState, after: string): Placement | string {
   const base = findPhase(state, after);
   if (typeof base === "string") return base;
-  const ids = state.phases.map((phase) => phase.id);
+  const ids = usedIds(state);
   const [id] = nextLetterIds(base.id, ids, 1);
   if (!id) return `Phase ${base.id} has no free letter left`;
   const family = familyOf(base.id, ids);

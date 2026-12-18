@@ -71,9 +71,17 @@ function retire(plans: Plans, plan: JoinedPlan, body: Record<string, unknown>) {
     if (active(within(plans, name), id) === source) throw Error("Cannot replace a phase with itself");
   }
   source.retired = { reason, ...(replacedBy ? { replacedBy } : {}) };
+  if (plan.spec.preferredOrder) plan.spec.preferredOrder = plan.spec.preferredOrder.map(group => group.filter(id => id !== source.id)).filter(g => g.length);
 }
 
-function redirect(plans: Plans, plan: JoinedPlan, phase: PhaseDoc, key: "needs" | "needsDeployed" | "sameFilesAs", raw: string) {
+function redirect(plans: Plans, plan: JoinedPlan, phase: PhaseDoc, key: "needs" | "needsDeployed" | "sameFilesAs", raw: string): string[] {
+  const whole = plans.get(raw);
+  if (whole && whole !== plan) {
+    const moved = whole.phases.filter(p => p.retired?.replacedBy?.includes("#"));
+    if (!moved.length) return [raw];
+    const remaining = whole.phases.some(p => !p.retired) ? [raw] : [];
+    return [...remaining, ...moved.flatMap(p => redirect(plans, plan, phase, key, raw + "#" + p.id))];
+  }
   const [name, ref] = raw.includes("#") ? raw.split("#") : [plan.spec.name, raw];
   const origin = name && plans.get(name);
   if (!origin || !ref) return [raw];
@@ -87,7 +95,7 @@ function redirect(plans: Plans, plan: JoinedPlan, phase: PhaseDoc, key: "needs" 
     if (!id || !target) throw Error("Invalid replacement " + next);
     if (p.retired) active(within(plans, target), id);
     if (target === plan.spec.name && phase.id === id) {
-      if (key === "needsDeployed") throw Error("Cannot remove a deployment wait");
+      if (key === "needsDeployed" || !p.retired) throw Error("Cannot remove a self dependency");
       return [];
     }
     if (target !== plan.spec.name && key === "sameFilesAs") throw Error("Resolve shared files explicitly");
@@ -114,6 +122,27 @@ function finish(plans: Plans, plan: JoinedPlan) {
   }
 }
 
+function checkDisposition(before: Plans, next: Plans) {
+  for (const [name, plan] of before) {
+    const result = within(next, name);
+    for (const source of plan.phases.filter(p => !p.retired)) {
+      const retired = result.phases.find(p => p.id === source.id)?.retired;
+      if (!retired) continue;
+      const open = source.tasks.filter(t => !t.done);
+      if (open.length && !retired.replacedBy) throw Error("Missing disposition for " + source.id);
+      if (!retired.replacedBy) continue;
+      const [target, id] = retired.replacedBy.includes("#") ? retired.replacedBy.split("#") : [name, retired.replacedBy];
+      const destination = active(within(next, target), id);
+      for (const task of open) {
+        const origin = task.origin ?? aboutPhase(name, source.id, task.id);
+        const replacement = destination.tasks.find(t => target === name ? t.id === task.id : t.origin === origin);
+        if (!replacement || replacement.done || replacement.text !== task.text)
+          throw Error("Unresolved disposition for " + name + "#" + source.id + ":" + task.id);
+      }
+    }
+  }
+}
+
 export function revise(plans: Plans, spec: string, changes: unknown[]) {
   const next = structuredClone(plans);
   for (const change of changes) {
@@ -136,6 +165,7 @@ export function revise(plans: Plans, spec: string, changes: unknown[]) {
       next.set(from.spec.name, updated);
     }
   }
+  checkDisposition(plans, next);
   for (const plan of next.values()) finish(next, plan);
   return next;
 }

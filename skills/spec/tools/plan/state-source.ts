@@ -59,15 +59,16 @@ export function readWritablePlan(view: RecordView, name: string): JoinedPlan | u
 
 export function joinedSpecState(spec: SpecFolder, read: ReadSpecFile, plan: JoinedPlan): SpecState {
   const phases = plan.phases.filter(doc => !doc.retired).map((doc) => joinedPhase(read, doc, plan.spec.name));
-  return { spec, hasProgress: true, phases, inFlight: joinedNotes(read, phases, plan) };
+  return { spec, hasProgress: true, phases, inFlight: joinedNotes(read, phases, plan), ...(plan.spec.preferredOrder && { preferredOrder: plan.spec.preferredOrder }) };
 }
 
 export function joinedPhaseMarks(plan: JoinedPlan): PhaseMark[] {
-  return plan.phases.map((doc) => ({ id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined }));
+  return plan.phases.map((doc) => ({ id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
+    ...(doc.retired && { retired: true as const }) }));
 }
 
 export function phaseDocDone(doc: PhaseDoc): boolean {
-  return doc.deployed !== undefined || allTasksDone(countTasks(doc.tasks));
+  return doc.deployed !== undefined || (!doc.tasks.some(t => t.unpushed) && allTasksDone(countTasks(doc.tasks)));
 }
 
 function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseState {
@@ -80,6 +81,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     id: doc.id,
     name: doc.title,
     done: phaseDocDone(doc),
+    ...(allTasksDone(count) && doc.tasks.some(t => t.unpushed) && { pendingPush: true }),
     deployed: doc.deployed !== undefined,
     ...(doc.deployed ? { deployedOn: doc.deployed } : {}),
     pointer: doc.file,

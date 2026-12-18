@@ -20,7 +20,9 @@ import { writeRecord, type StoreWrite } from "../record/write";
 import { newSpecPlan, systemJoinDeps, type JoinDeps } from "./join";
 import { NO_DEFAULT_BRANCH } from "./push";
 import { showPlan } from "../plan/revision/view";
-import { previewRevision } from "../plan/revision/preview";
+import { prepareRevision } from "../plan/revision/preview";
+import { saveRevision } from "../plan/revision/save";
+import { extraSpecs } from "../plan/revision/scope";
 
 export const PLAN_USAGE = "plan apply <spec> --file <draft.json>";
 
@@ -29,11 +31,18 @@ const refused = (reason: string) => `plan: refused, nothing written. ${reason}`;
 export async function planCommand(projectDir: string, args: readonly string[], deps: JoinDeps = systemJoinDeps()): Promise<string> {
   const [action, spec, flag, file, ...extra] = args;
   if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps);
-  if (action === "revise" && spec && flag === "--file" && file && extra.length % 2 === 0 && extra.every((item,i) => i % 2 || item === "--also")) {
+  if (action === "revise" && spec && flag === "--file" && file) {
+    const apply = extra.at(-1) === "--apply";
+    if (apply) extra.pop();
+    const also = extraSpecs(extra);
+    if (!also) return refused("Invalid scope");
     const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
     if (!draft.ok) return refused(draft.reason);
-    try { return JSON.stringify(previewRevision(projectDir, spec, draft.value, deps, extra.filter((_,i) => i % 2))); }
-    catch (error) { return refused(String(error)); }
+    try {
+      if (apply) return await saveRevision(projectDir, spec, draft.value, deps, also);
+      return JSON.stringify(prepareRevision(projectDir, spec, draft.value, deps, also).preview);
+    }
+    catch (error) { return apply ? "plan: " + String(error) + ". Preserve the preview and check publication." : refused(String(error)); }
   }
   if (action !== "apply" || spec === undefined || flag !== "--file" || file === undefined || extra.length > 0) return `usage: ${PLAN_USAGE}`;
   const folder = resolveSpec(projectDir, spec);

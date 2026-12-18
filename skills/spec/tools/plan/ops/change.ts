@@ -98,13 +98,13 @@ function specOp(before: SpecDoc, after: SpecDoc): RecordOp {
 }
 
 // Only a group the plan didn't have: a spec joined before PR documents existed gets its others at upgrade.
-function newGroupOps(view: RecordView, plan: JoinedPlan, phases: readonly PhaseDoc[]): RecordOp[] {
+export function newGroupOps(view: RecordView, plan: JoinedPlan, phases: readonly PhaseDoc[]): RecordOp[] {
   const known = new Set(plan.phases.filter((phase) => phase.code).map(prGroupOf));
   const has = (group: string) => known.has(group) || view.doc(prDocPath(plan.spec.name, group)) !== undefined;
   return missingPrDocs(plan.spec.name, phases, has).map((doc) => ({ op: "create", path: prDocPath(plan.spec.name, doc.group), doc }));
 }
 
-function phaseOps(spec: string, before: readonly PhaseDoc[], after: readonly PhaseDoc[]): RecordOp[] {
+export function phaseOps(spec: string, before: readonly PhaseDoc[], after: readonly PhaseDoc[]): RecordOp[] {
   return after.flatMap((phase): RecordOp[] => {
     const old = before.find((candidate) => candidate.id === phase.id);
     if (!old) return [{ op: "create", path: phaseDocPath(spec, phase.id), doc: phase }];

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { planCommand } from "../commands/plan";
+import { phaseCommand } from "../commands/phase";
+import { phaseDeps } from "./command-deps";
 import { questionDocPath } from "../plan/kinds";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { fakeCheckout, joinDeps } from "./command-deps";
@@ -82,7 +84,8 @@ test("one preview resolves the actual tasks and checks only the final graph with
 });
 
 test("transfer keeps original gate identity and redirects a deployment wait without granting approval", async () => {
-  const { run, record } = fixture();
+  const checkout = fixture();
+  const { run, record } = checkout;
   const target = phaseDoc();
   const consumer = phaseDoc({ id: "2", needsDeployed: ["alpha#1"] });
   joinedFiles(tree, [target, consumer], "beta");
@@ -102,4 +105,91 @@ test("transfer keeps original gate identity and redirects a deployment wait with
     .toEqual([task(), { id: "1.2", origin: "alpha#1:1.1", text: "Gate: Publish", gate: true, done: false }]);
   expect(result.questions.beta).toEqual([expect.objectContaining({ about: "beta#1:1.2" })]);
   expect(record.tip).toBe(tip);
+  const receipt = tree.write("preview.json", JSON.stringify(result));
+  expect(await run("revise", "alpha", "--file", receipt, "--also", "beta", "--apply")).toContain("confirmed");
+  const saved = record.tip;
+  expect(record.commits.get(saved!)?.parent).toBe(tip);
+  expect(await phaseCommand(tree.root, ["tick", "beta", "1", "1.2"], undefined, phaseDeps({ ...checkout, env: {} }))).toContain("approval");
+  expect(record.tip).toBe(saved);
+  expect(await run("show", "alpha")).toContain("retired");
+  expect(await run("show", "beta")).toContain("1.2 pending");
+});
+
+test("a tick racing the checked batch survives even though the plan version is unchanged", async () => {
+  const { run, record } = fixture();
+  const changes = [{ moveRemainingTasks: { fromPhase: "2", toPhase: "1" } }];
+  const preview = await run("revise", "alpha", "--file", tree.write("change.json", JSON.stringify({ planVersion: 1, changes })));
+  const rival = phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Hidden implementation detail", done: true, evidence: "rival" })] });
+  record.racerBeforeNextPush = () => seedRecord(record, { "specs/alpha/phases/2.json": rival });
+  expect(await run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply")).toContain("changed");
+  expect(await run("show", "alpha", "--phase", "2", "--json")).toContain("rival");
+  expect(await run("show", "alpha", "--phase", "1", "--json")).not.toContain("2.1");
+});
+
+test("a lost reply followed by a fresh apply confirms the one batch without repeating it", async () => {
+  const { run, record } = fixture();
+  const draft = { planVersion: 1, preferredOrder: [{ phases: ["2"] }, { phases: ["1"] }],
+    changes: [{ changeTask: { phase: "2", action: "add", texts: ["Prepare hosting"] } }] };
+  const preview = await run("revise", "alpha", "--file", tree.write("change.json", JSON.stringify(draft)));
+  const apply = () => run("revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
+  const push = record.push;
+  record.push = (commit, lease) => {
+    push(commit, lease);
+    record.offline = true;
+    return { kind: "offline", reason: "reply lost" };
+  };
+  expect(await apply()).toContain("unconfirmed");
+  record.offline = false;
+  const tip = record.tip;
+  expect(await apply()).toContain("confirmed");
+  expect(record.tip).toBe(tip);
+  expect(JSON.parse(await run("show", "alpha", "--phase", "2", "--json"))).toMatchObject({
+    planVersion: 2, preferredOrder: [["2"], ["1"]], phases: [{ tasks: [expect.anything(), expect.objectContaining({ text: "Prepare hosting" })] }],
+  });
+});
+
+test("a late assignment blocks a reviewed edit and malformed priorities never change the plan", async () => {
+  const { run, record } = fixture();
+  const tip = record.tip;
+  const preview = (draft: object) => run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, ...draft })));
+  expect(await preview({ preferredOrder: [{ phases: ["2","2"] }] })).toContain("Duplicate");
+  expect(await preview({ preferredOrder: [{ phases: ["other"] }] })).toContain("known phase");
+  const reviewed = await preview({ changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] });
+  tree.write(".git/spec-board/claims/alpha#2.json", JSON.stringify(claim({ phase: "2" })));
+  expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
+  expect(record.tip).toBe(tip);
+});
+
+test("a frozen layout and unanswered questions cannot be bypassed through a batch", async () => {
+  const { run, phases, record } = fixture();
+  const tip = seedRecord(record, { ...joinedDocs("alpha", phases.map(p => ({ ...p, pr: "A" })), {
+    layout: RECORD_LAYOUT, specBranch: { cutFrom: "main", shipAlone: [] } }),
+    [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#1:1.1" }),
+    [questionDocPath("alpha", "q2")]: questionDoc({ id: "q2", about: "alpha#2" }) });
+  const preview = (changes: object[]) => run("revise", "alpha", "--file", tree.write("changes.json", JSON.stringify({ planVersion: 1, changes })));
+  expect(await preview([{ setPhase: { phase: "1", fields: { pr: "B" } } }])).toContain("frozen");
+  expect(await preview([{ moveRemainingTasks: { fromPhase: "1", toPhase: "2" } }])).toContain("Conflicting open");
+  expect(await preview([{ changeTask: { phase: "1", action: "drop", task: "1.1" } }])).toContain("protected approval");
+  expect(record.tip).toBe(tip);
+});
+
+test("cross-spec consumers outside scope hold a retirement and an empty transfer cannot be released", async () => {
+  const { run, record } = fixture();
+  const external = phaseDoc({ needs: ["alpha#2"] });
+  joinedFiles(tree, [external], "other");
+  const tip = seedRecord(record, joinedDocs("other", [external], { layout: RECORD_LAYOUT }));
+  const preview = (changes: object[]) => run("revise", "alpha", "--file", tree.write("revision.json", JSON.stringify({ planVersion: 1, changes })));
+  const retire = { retirePhase: { phase: "2", replacedBy: "1", reason: "Combined" } };
+  expect(await preview([retire])).toContain("remaining work");
+  expect(await preview([{ moveRemainingTasks: { fromPhase: "2", toPhase: "1" } }, retire])).toContain("other Phase 1");
+  expect(await preview([{ changeTask: { phase: "2", task: "2.1", action: "drop" } }, retire])).toContain("disposition");
+  expect(record.tip).toBe(tip);
+  seedRecord(record, joinedDocs("other", [phaseDoc({ needs: ["alpha"] })], { layout: RECORD_LAYOUT }));
+  const move = { moveRemainingTasks: { fromPhase: "2", toSpec: "beta", toPhase: "1" } };
+  joinedFiles(tree, [phaseDoc()], "beta");
+  seedRecord(record, joinedDocs("beta", [phaseDoc()], { layout: RECORD_LAYOUT }));
+  const path = tree.write("revision.json", JSON.stringify({ planVersion: 1, changes: [
+    move, { retirePhase: { ...retire.retirePhase, replacedBy: "beta#1" } },
+  ] }));
+  expect(await run("revise", "alpha", "--file", path, "--also", "beta")).toContain("other Phase 1");
 });

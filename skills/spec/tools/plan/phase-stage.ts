@@ -9,6 +9,7 @@ const PUSHED = /\bon origin\/\S+/;
 
 export function phaseStage(phase: PhaseDoc, pr: PrDoc | undefined, held: boolean): PhaseStage {
   if (phase.deployed !== undefined) return "deployed";
+  if (phase.tasks.some(t => t.unpushed)) return "doing";
   if (allTasksDone(countTasks(phase.tasks))) return finishedStage(phase, pr);
   return held || startedOnABranch(phase, phase.tasks) ? "doing" : "todo";
 }
