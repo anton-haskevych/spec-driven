@@ -16,12 +16,16 @@ Paths below start at `skills/spec/tools/`.
 | `plan/revision/priority.ts` | Advance eligible prerequisites within a spec's existing board positions | 2 |
 | `plan/revision/save.ts` | Recheck the proposal at each attempt and confirm the exact revision on origin | 2 |
 | `plan/revision/publication.ts` | Publish file and board changes atomically and recover checkout updates | 2 |
+| `crew/pickup.ts` | Verify the worker, command and current assignment before dispatch | 4a |
+| `crew/pickup-scope.ts` | Decide which launch and pickup markers may coexist | 4a |
+| `crew/reservation-transaction.ts` | Protect reservation changes and compare the saved state before writing | 4a |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |---|---|---|
 | `runtime/legacy-writer.ts`, `workspaces/coordination.ts` | Ordinary admission and exclusion across linked checkouts | [Admission](ledger/decision-ordinary-admission.md) |
+| `commands/trees.ts`, `trees/place.ts` | Verify an assigned worker's existing checkout before claiming | [Admission](ledger/decision-ordinary-admission.md) |
 | `crew/reservations.ts`, `crew/background-admission.ts` | Bind a checkout, save a receipt and retire only the matching attempt | [Admission](ledger/decision-ordinary-admission.md) |
 | `commands/context.ts`, `commands/join.ts`, `commands/doctor.ts` | Share current reads and reuse verified enrollment | [Simplification](ledger/principle-simplify-the-worker-path.md) |
 | `context/packs.ts`, `context/references.ts`, `context/in-flight.ts`, `plan/phase-notes.ts` | Separate stable references from live tasks, answers and relevant handoffs | [Replay](research/phase-4/2026-12-17-worker-brief-and-recovery.md) |
