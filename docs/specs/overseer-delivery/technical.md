@@ -10,6 +10,8 @@ Count covered executions once. A reservation holds a target and slot before disp
 
 Use the native roster for its own host and verified metadata for cross-host capacity. Codex must never invoke Claude for discovery or control. Preserve run identity, current holders, checkout scope, independent execution and remote arbitration. [Evidence and authority](implementation-reference.md#1-count-current-work-preserve-history) define the mixed-host cases.
 
+A full machine report names the charged assignments with their observed states and available timestamps. An empty queue alone leaves resumption unresolved. A retained terminal Claude receipt can carry `endedLaunchKey` equal to its own launch key. It keeps the target protected and cannot authorize pickup or claim. The [admission decision](ledger/decision-ordinary-admission.md) covers the separation from delivery.
+
 ## 2. One view and one revision
 
 Use the shipped `plan show` and `plan revise` path for authorized changes. The shared record owns joined tasks, assignment status, evidence, gates and priority. Preserve file-backed plans. Check the exact preview against current inputs, including ticks that leave the plan version unchanged. Confirm publication independently of the local queue. Recover a lost reply without recreating tasks. Keep historical IDs, questions, incoming waits and approval requirements. See [revision semantics and recovery](implementation-reference.md#2-one-view-and-one-revision).
