@@ -10,6 +10,7 @@ Paths below start at `skills/spec/tools/`.
 | `crew/ordinary-recovery.ts`, `runtime/codex/worker-capacity.ts` | Check exact shutdown evidence on capacity refusal and retry locked admission | 4h |
 | `tests/crew-capacity-restart.test.ts` | Replay the six old assignments and guard replacements across projects | 4h |
 | `crew/independent.ts` | Reserve targeted starts and connect standalone claims to release | 1 |
+| `claims/world.ts` | Load the target plan, competing work, holder evidence and remote for a claim | 4d |
 | `crew/ordinary-picks.ts` | Apply outstanding work before limiting lanes and recover proved receipts | 1 |
 | `runtime/claude/job-inventory.ts` | Read participating job metadata from Codex without starting Claude | 1 |
 | `plan/revision/view.ts` | Read assignments, waiting approvals and incoming references | 2 |
@@ -45,6 +46,7 @@ Paths below start at `skills/spec/tools/`.
 | `context/packs.ts`, `context/references.ts`, `context/in-flight.ts`, `plan/phase-notes.ts` | Separate stable references from live tasks, answers and relevant handoffs | [Replay](research/phase-4/2026-12-17-worker-brief-and-recovery.md) |
 | `context/code-map.ts`, `context/phase-block.ts`, `lessons/recall.ts` | Retain critical constraints and recover long material without repeated startup | [Simplification](ledger/principle-simplify-the-worker-path.md) |
 | `commands/claim.ts`, `commands/claim-push.ts`, `board/joined-activity.ts` | Identify competing work and distinguish claim from branch publication | |
+| `plan/read-plans.ts`, `plan/state-source.ts`, `workspaces/views.ts` | Share decoded plans within a single record view and compare changed file plans | [Claim replay](research/phase-4d/2026-12-17-4.5-replay.md) |
 | `dispatch.ts`, `commands/push.ts` | Pass the verified worker to shared context and apply normal PR and hook policy to initial publication | [Replay](research/phase-4c/2026-12-17-4.4-replay.md) |
 | `commands/crew/wait.ts`, `crew/roster.ts`, `runtime/crew-host.ts` | Shared wait lifecycle and host observations | [Progress](ledger/decision-verified-crew-progress.md) |
 | `runtime/codex/ordinary-crew.ts`, `runtime/codex/native-crew.ts`, `runtime/claude/crew.ts` | Verify assignments, read worker state and perform host operations | |
