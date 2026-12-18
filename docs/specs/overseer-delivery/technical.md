@@ -18,6 +18,8 @@ Use the shipped `plan show` and `plan revise` path for authorized changes. The s
 
 Preview uses the same eligibility, preference, lane, capacity and ownership decisions as ordinary execution on read-only inputs. Keep launch-time revalidation. Report first picks and the first real obstacle with the smallest correction. Separate a normal wait from a release cycle or genuinely unknown evidence. The preview must leave claims, reservations, worktrees, plan notices and PR records untouched. See [selection and dependency cases](implementation-reference.md#3-one-readiness-calculation).
 
+The existing order report includes the named crew prediction. Plan creation returns it alongside the saved draft. Plan views and revision previews expose `readiness` as advice. Save and recovery use only the checked proposal. Preview projects all affected plans together, while the real tick refreshes publication and assignment evidence. Live results can change after observation.
+
 ## 4. Reliable parallel startup and crew monitoring
 
 [Group C order](phases/phase-4-parallel-worker-startup.md#group-c-implementation) is **4a → 4b → 4e → 4c → 4d**. Group B can run 3 independently when free. Keep [4f](phases/phase-4f-wake-the-wait-early-on-relevant-changes.md) out of execution and release. Host adapters report facts. Shared policy decides. The existing wait observes and tick acts. Integrate B and C through the real callers. See [responsibilities](implementation-reference.md#responsibilities).

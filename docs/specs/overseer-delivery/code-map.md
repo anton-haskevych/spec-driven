@@ -16,6 +16,9 @@ Paths below start at `skills/spec/tools/`.
 | `plan/revision/priority.ts` | Advance eligible prerequisites within a spec's existing board positions | 2 |
 | `plan/revision/save.ts` | Recheck the proposal at each attempt and confirm the exact revision on origin | 2 |
 | `plan/revision/publication.ts` | Publish file and board changes atomically and recover checkout updates | 2 |
+| `commands/crew/readiness.ts`, `commands/crew/proposed-readiness.ts` | Observe capacity and holds and evaluate saved or projected work through ordinary refill | 3 |
+| `ready/delivery.ts` | Follow prerequisites, shared files and deployment waits through their release groups | 3 |
+| `tests/crew-prediction.ts`, `tests/crew-readiness.test.ts` | Compare the preview with native and simulated launches, including plan notice preservation | 3 |
 | `crew/pickup.ts` | Verify the worker, command and current assignment before dispatch | 4a |
 | `crew/pickup-scope.ts` | Decide which launch and pickup markers may coexist | 4a |
 | `crew/reservation-transaction.ts` | Protect reservation changes and compare the saved state before writing | 4a |
