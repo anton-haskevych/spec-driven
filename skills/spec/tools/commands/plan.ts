@@ -19,6 +19,7 @@ import { sessionHost } from "../runtime/crew-host";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { newSpecPlan, systemJoinDeps, type JoinDeps } from "./join";
 import { NO_DEFAULT_BRANCH } from "./push";
+import { showPlan } from "../plan/revision/view";
 
 export const PLAN_USAGE = "plan apply <spec> --file <draft.json>";
 
@@ -26,6 +27,7 @@ const refused = (reason: string) => `plan: refused, nothing written. ${reason}`;
 
 export async function planCommand(projectDir: string, args: readonly string[], deps: JoinDeps = systemJoinDeps()): Promise<string> {
   const [action, spec, flag, file, ...extra] = args;
+  if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps);
   if (action !== "apply" || spec === undefined || flag !== "--file" || file === undefined || extra.length > 0) return `usage: ${PLAN_USAGE}`;
   const folder = resolveSpec(projectDir, spec);
   if (typeof folder === "string") return `plan: ${folder}`;

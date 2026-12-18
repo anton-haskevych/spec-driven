@@ -1,0 +1,59 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { planCommand } from "../commands/plan";
+import { questionDocPath } from "../plan/kinds";
+import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { fakeCheckout, joinDeps } from "./command-deps";
+import { claim } from "./factories";
+import { seedRecord } from "./fake-record";
+import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
+import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
+
+let tree: Tree;
+beforeEach(() => { tree = createTree(); });
+afterEach(() => tree.cleanup());
+
+function fixture() {
+  withSettings(tree);
+  tree.write(".git/HEAD", "");
+  const checkout = fakeCheckout({ commonDir: join(realpathSync(tree.root), ".git"),
+    answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}]] });
+  const phases = [
+    phaseDoc({ gate: "outward", tasks: [task({ gate: true, text: "Gate: Publish" })] }),
+    phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Hidden implementation detail" })] }),
+  ];
+  joinedFiles(tree, phases);
+  seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
+  const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
+  return { ...checkout, run, phases };
+}
+
+test("show distinguishes answered and pending gates and finds incoming deployment waits without expanding unrelated work", async () => {
+  const { run, record } = fixture();
+  const consumer = phaseDoc({ needsDeployed: ["alpha#1"], tasks: [task({ gate: true, text: "Gate: Other" })] });
+  joinedFiles(tree, [consumer], "beta");
+  const question = questionDoc({ about: "alpha#1:1.1", kind: "gate", question: "Publish?" });
+  const tip = seedRecord(record, {
+    ...joinedDocs("beta", [consumer], { layout: RECORD_LAYOUT }),
+    [questionDocPath("alpha", "q1")]: question,
+    [questionDocPath("beta", "q1")]: { ...question, about: "beta#1:1.1", answer: { text: "Yes", by: "Editor", at: question.askedAt } },
+  });
+  tree.write("docs/specs/alpha/phases/phase-1.md", "- [x] Gate: Publish\n");
+  tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify(claim()));
+  const result = await run("show", "alpha", "--phase", "1", "--json");
+  expect(result).toContain("beta Phase 1 needs-deployed alpha#1");
+  expect(result).not.toContain("Hidden implementation detail");
+  expect(JSON.parse(result)).toMatchObject({ warnings: [expect.stringContaining("ahead")], phases: [
+    { assignments: [expect.stringContaining("session-1")], tasks: [{ id: "1.1", done: false, approval: "pending" }] },
+  ] });
+  expect(await run("show", "beta")).toContain("1.1 approved");
+  expect(record.tip).toBe(tip);
+});
+
+test("an unavailable joined source never offers the frozen list", async () => {
+  const { run } = fixture();
+  const result = await planCommand(tree.root, ["show", "alpha"], joinDeps({ seams: { recordPorts: () => undefined } }));
+  expect(result).toContain("board plan for alpha is unavailable");
+  expect(await run("show", "alpha")).toContain("1.1 pending");
+});
