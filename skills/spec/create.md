@@ -338,6 +338,8 @@ For phases that chose folder shape in *Plan — the phasing gate*, create the fo
 
 #### With the board on
 
+Use the crew prediction returned with the draft result. Explain the first useful outcome, any release loop and who must handle skipped tasks. A new plan still needs its review. Keep preferred order separate from prerequisites.
+
 When `spec.ts settings` says `board record on`, the plan is written in one batch with `plan apply` (SKILL.md → *Plan changes*):
 
 1. **Phase files hold the prose.** Write each from the template above, but leave `needs`, `needs-deployed`, `same-files-as` and `pr` out of the frontmatter (`gate`, `code`, `due`, `shape` and `playbook` stay), and put this sentence where the Deliverables list was: ``The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.``

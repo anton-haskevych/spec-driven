@@ -1,26 +1,17 @@
+import { loadClaimWorld, type ClaimWorld } from "../claims/world";
 import { executionDeps } from "./crew/runtime";
 import { isDeepStrictEqual } from "node:util";
 import { type CrewDeps } from "../crew/deps";
 import { releaseIndependent, startIndependent } from "../crew/independent";
 import { prClaimGroup } from "../claims/pr-claim";
 import { hostname } from "node:os";
-import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { ago } from "../board/cells";
-import { loadBoardInputs } from "../board/load";
-import { specLayout, type SpecLayout } from "../pr/groups";
 import { claimStatus, holderName, isStale, takeRefusal, type ClaimContext } from "../claims/rules";
-import { attemptClaim, claimsDir, loadClaims, releaseClaims, type Claim, type TakeOutcome } from "../claims/store";
-import { claimContext } from "../claims/held";
-import { readHolder, remoteClaimOf, type RemoteClaim } from "../claims/remote";
-import { remoteHolderName, type Holder } from "../claims/remote-payload";
-import { gitRemotePort, mirrorRelease, mirrorTake, sameHolder, type RemotePort } from "../claims/remote-take";
-import { gitAt, type Git } from "../core/git";
-import type { Result } from "../core/result";
-import type { SpecState } from "../core/spec-state";
-import { loadLiveSessions } from "../sessions/live";
+import { attemptClaim, loadClaims, releaseClaims, type Claim, type TakeOutcome } from "../claims/store";
+import { remoteClaimOf, type RemoteClaim } from "../claims/remote";
+import { remoteHolderName } from "../claims/remote-payload";
+import { mirrorRelease, mirrorTake, sameHolder } from "../claims/remote-take";
 import { ownSessionId } from "../sessions/own";
-import { psProcStarts } from "../sessions/proc-starts";
-import { loadWorkspaces } from "../workspaces/list";
 import { systemBoardDeps, type BoardDeps } from "./board";
 import { pushAfterTake } from "./claim-push";
 
@@ -33,26 +24,11 @@ export const CLAIM_USAGE = "claim take <spec> <phase> [--take-over] | claim rele
 export interface ClaimDeps extends BoardDeps {
   host: string;
   crew?: CrewDeps;
+  assigned?: boolean;
 }
 
 export function systemClaimDeps(): ClaimDeps {
   return { ...systemBoardDeps(), host: hostname(), crew: executionDeps() };
-}
-
-interface ClaimWorld {
-  dir: string;
-  context: ClaimContext;
-  activity: ReadonlyMap<string, PhaseActivity>;
-  currentPath: string;
-  ownStates?: ReadonlyMap<string, SpecState>;
-  layouts: ReadonlyMap<string, SpecLayout>;
-  branch?: string;
-  remote?: RemotePort;
-  holder: Holder;
-  now: Date;
-  previous: Claim[];
-  released?: string[];
-  refused?: boolean;
 }
 
 export async function claimCommand(projectDir: string, args: readonly string[], deps: ClaimDeps = systemClaimDeps()): Promise<string> {
@@ -61,9 +37,9 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
   const sessionId = ownSessionId(deps.env);
   const list = action === "list" && !spec;
   const valid = spec && !extra.length && ((action === "take" && phase) || (action === "release" && !takeOver));
-  if (!list && !valid) return `usage: ${CLAIM_USAGE}`;
-  const loaded = await loadClaimWorld(projectDir, deps);
-  if (!loaded.ok) return "claim: " + loaded.reason;
+  if (!action || (!list && !valid)) return `usage: ${CLAIM_USAGE}`;
+  const loaded = await loadClaimWorld(projectDir, deps, { action, spec });
+  if (!loaded.ok) return (action === "take" ? "claim refused: " : "claim: ") + loaded.reason;
   const world = loaded.value;
   if (!spec) return listClaims(world);
   const crew = sessionId && (!phase || !prClaimGroup(phase)) ? deps.crew : undefined;
@@ -80,83 +56,53 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
   if (refusal) return refusal;
   const slot = crew && await startIndependent(projectDir, crew, spec, phase, true);
   if (slot && !slot.ok) return "claim refused: " + slot.reason;
-  const line = take(world, spec, phase, sessionId, takeOver);
+  const { line, publication } = take(world, spec, phase, sessionId, takeOver);
   if (slot?.value && world.refused && !await slot.value.cancel())
     return line + "\nReservation retained. Verify the original attempt.";
-  return pushAfterTake(projectDir, deps.runner, line);
+  return publication ? pushAfterTake(projectDir, deps.runner, line,
+    deps.assigned && publication === "initial" ? world.layout : undefined) : line;
 }
 
-async function loadClaimWorld(projectDir: string, deps: ClaimDeps): Promise<Result<ClaimWorld>> {
-  const git = gitAt(projectDir, deps.runner);
-  const dir = claimsDir(git);
-  if (!dir.ok) return dir;
-  const worktrees = loadWorkspaces(git);
-  if (!worktrees.ok) return worktrees;
-  const inputs = await loadBoardInputs(projectDir, { local: true }, deps);
-  if (!inputs.ok) return inputs;
-  const { states, nodes, workspaces, currentPath, joinedActivity } = inputs.value;
-  const previous = loadClaims(dir.value).claims;
-  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
-  return {
-    ok: true,
-    value: {
-      dir: dir.value, previous,
-      context: claimContext(git, sessions, states, previous),
-      activity: phaseActivity(states, workspaces, joinedActivity),
-      currentPath,
-      ownStates: workspaces.find((workspace) => workspace.path === currentPath)?.states,
-      layouts: new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)])),
-      branch: worktrees.value.find((worktree) => worktree.path === currentPath)?.branch,
-      ...remoteOf(git, deps.host),
-      now: deps.now,
-    },
-  };
-}
-
-function remoteOf(git: Git, host: string): { remote?: RemotePort; holder: Holder } {
-  const remote = gitRemotePort(git);
-  return { ...(remote ? { remote } : {}), holder: readHolder(git, host) };
-}
-
-function take(world: ClaimWorld, spec: string, phase: string, sessionId: string | undefined, takeOver: boolean): string {
+function take(world: ClaimWorld, spec: string, phase: string, sessionId: string | undefined, takeOver: boolean): { line: string; publication?: "save" | "initial" } {
   const previous = world.previous.find(c => c.spec === spec && c.phase === phase);
   const stale = (existing: Claim) => isDeepStrictEqual(previous, existing) && claimStatus(existing, world.context) !== "unknown"
     && (takeOver || isStale(claimStatus(existing, world.context)));
-  if (!sessionId) return heldWithoutSession(world, spec, phase, stale);
+  if (!sessionId) return { line: heldWithoutSession(world, spec, phase, stale) };
   const prior = takeOver && world.remote?.fetch();
   const authorized = prior && prior.ok && remoteClaimOf(prior.value, spec, phase);
   const claim = newClaim(world, spec, phase, sessionId);
   const { outcome, undo } = attemptClaim(world.dir, claim, stale);
   world.refused = outcome.kind === "held";
-  if (outcome.kind === "held") return describeTake(outcome, spec, phase, world.context);
-  if (!world.remote) return withTheirBranch(describeTake(outcome, spec, phase, world.context), outcome.kind === "took-over" ? outcome.from : undefined);
+  const line = describeTake(outcome, spec, phase, world.context);
+  if (outcome.kind === "held") return { line };
   const displaced = outcome.kind === "took-over" ? outcome.from : undefined;
+  if (!world.remote) return { line: withTheirBranch(line, displaced), publication: "save" };
   const payload = { claim: displaced ? { ...claim, takenFrom: displaced.sessionId } : claim, holder: world.holder };
   const mirrored = mirrorTake(world.remote, payload, (existing, holder) =>
     (!!authorized && sameHolder(authorized.holder, holder) && isDeepStrictEqual(authorized.claim, existing)) ||
     (existing.sessionId === displaced?.sessionId && sameHolder(holder, world.holder) &&
       existing.workspace === displaced.workspace && existing.claimedAt === displaced.claimedAt));
   if (mirrored.kind === "held") {
-    if (undo && !undo()) return "claim refused: local claim changed during mirroring, recheck both copies";
+    if (undo && !undo()) return { line: "claim refused: local claim changed during mirroring, recheck both copies" };
     world.refused = outcome.kind !== "already-yours";
-    return remoteRefusal(mirrored.by, spec, phase, world.now);
+    return { line: remoteRefusal(mirrored.by, spec, phase, world.now) };
   }
-  if (mirrored.kind === "offline") return `${describeTake(outcome, spec, phase, world.context)}\n${OFFLINE_TAKE}`;
+  if (mirrored.kind === "offline") return { line: line + "\n" + OFFLINE_TAKE, publication: "save" };
+  const fresh = outcome.kind === "taken" && mirrored.kind === "mirrored" && !takeOver;
   const remoteFrom = mirrored.kind === "took-over" ? mirrored.from : undefined;
-  const taken = displaced || !remoteFrom ? describeTake(outcome, spec, phase, world.context) : `claim: took over ${spec} phase ${phase} from ${remoteHolderName(remoteFrom)}`;
-  return withTheirBranch(taken, remoteFrom?.claim ?? displaced, world.remote);
+  const taken = displaced || !remoteFrom ? line : `claim: took over ${spec} phase ${phase} from ${remoteHolderName(remoteFrom)}`;
+  return { line: withTheirBranch(taken, remoteFrom?.claim ?? displaced, world.remote), publication: fresh ? "initial" : "save" };
 }
 
-// A missing phase always refuses; work in progress elsewhere refuses unless the user said to take it over.
 function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: boolean): string | undefined {
-  const view = { activity: world.activity, currentPath: world.currentPath, baseState: world.context.baseStates.get(spec), ownState: world.ownStates?.get(spec), layout: world.layouts.get(spec) };
+  const view = { activity: world.activity, currentPath: world.currentPath, baseState: world.context.baseStates.get(spec), ownState: world.ownState, layout: world.layout };
   const missing = takeRefusal(spec, phase, { ...view, activity: new Map() });
   if (missing) return `claim refused: ${missing}`;
   const busy = takeOver ? undefined : takeRefusal(spec, phase, view);
   return busy ? `claim refused: ${busy}; ${TAKE_OVER_HINT}` : undefined;
 }
 
-function withTheirBranch(taken: string, previous: Claim | undefined, remote?: RemotePort): string {
+function withTheirBranch(taken: string, previous: Claim | undefined, remote?: ClaimWorld["remote"]): string {
   if (!previous?.branch) return taken;
   const onOrigin = remote?.hasBranch(previous.branch);
   const where = onOrigin === undefined ? "" : onOrigin ? " (on origin)" : " (not on origin)";

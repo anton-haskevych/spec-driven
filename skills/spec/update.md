@@ -12,6 +12,8 @@ Run SKILL.md → *Preconditions*. A legacy spec follows `legacy-layout.md` → `
 
 ## 2. Load current state
 
+Read the readiness field alongside the proposed changes. Explain which choice would change and the first remaining obstacle. Keep the exact preview for apply. Capacity can change and launch checks it again.
+
 For a requested reorganization, follow [Revise existing work together](SKILL.md#revise-existing-work-together) before individual progress edits. Use the existing source for each plan. A mixed transfer keeps its original file and board homes. Skip automatic joining for that revision. Continue ordinary progress updates separately.
 
 Read in parallel:

@@ -146,7 +146,7 @@ export function updateBackground(ctx: ReservationContext, expected: StartingWork
     if (index < 0 || expected.reservation.run !== ctx.run || (expected.reservation.source.runtime !== "claude" && !ctx.run.startsWith("independent/") && (!ctx.background || expected.state !== "starting" || next?.backgroundId))) return CHANGED;
     if (next) {
       const reservation = { ...expected.reservation, cwd: next.reservation.cwd };
-      if (reservation.source.runtime === "codex" && next.reservation.checkout) reservation.checkout = next.reservation.checkout;
+      if (expected.state === "starting" && next.reservation.checkout) reservation.checkout = next.reservation.checkout;
       if (!isDeepStrictEqual(next.reservation, reservation)) return CHANGED;
       if (workers.some((row, i) => i !== index && reservationOf(row).cwd === reservation.cwd)) return CHANGED;
       workers[index] = next;

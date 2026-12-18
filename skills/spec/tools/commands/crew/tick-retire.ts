@@ -1,3 +1,6 @@
+import { rememberTick } from "../../crew/wait-project";
+import type { PlanSource } from "../../plan/read-plans";
+import type { LaunchedEntry } from "../../crew/run-state";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { releaseBackground, runIdentity } from "../../crew/background-admission";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
@@ -41,9 +44,11 @@ interface Changes {
   updated: string;
   outcomes: Retirement[];
   verified: ReadonlyMap<string, ReservedWorker>;
+  observation?: { plans?: PlanSource; recovered: readonly LaunchedEntry[]; warnings: string[] };
 }
 
-export async function saveRetirements(ctx: Context, { original, updated, outcomes, verified }: Changes) {
+export async function saveRetirements(ctx: Context, { original, updated, outcomes, verified, observation }: Changes) {
+  if (observation && !outcomes.length) updated = observed(ctx, updated, observation);
   if (!changeIfUnchanged(ctx.store.path, original, updated)) return;
   let text = updated;
   for (const outcome of outcomes) {
@@ -51,5 +56,17 @@ export async function saveRetirements(ctx: Context, { original, updated, outcome
     if (!saved) return;
     text = saved;
   }
-  return text;
+  if (!observation || !outcomes.length) return text;
+  // Failed retirement must leave its receipt actionable, even across a process restart.
+  const saved = observed(ctx, text, observation);
+  if (saved === text || changeIfUnchanged(ctx.store.path, text, saved)) return saved;
+}
+
+function observed(ctx: Context, text: string, { plans, recovered, warnings }: NonNullable<Changes["observation"]>) {
+  try {
+    return rememberTick(ctx.store, ctx.deps, text, ctx.agents, plans, recovered);
+  } catch (error) {
+    warnings.push("Observation unavailable · " + (error instanceof Error ? error.message : "crew state"));
+    return text;
+  }
 }

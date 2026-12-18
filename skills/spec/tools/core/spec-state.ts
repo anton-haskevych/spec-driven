@@ -22,7 +22,7 @@ export interface PhaseState {
   pointer: string;
   edges: PhaseEdges;
   entry?: string;
-  liveTasks?: { record: string; end?: number };
+  liveTasks?: { record: string; end?: number; lines?: string[]; prose?: string };
   summary?: PhaseEntrySummary;
   schedule: Schedule;
   code: boolean;

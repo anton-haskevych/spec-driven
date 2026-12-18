@@ -39,7 +39,7 @@ Status and orientation remain read-only. Scheduling grants no permission to ship
 |---|---|---|
 | `crew overseer`, `crew start`, `crew check <id>`, `board --for me --json`, `claim list`, `pr status`, `ready` | foreground | under 60 s |
 | `crew tick`, `crew launch …` | foreground, `timeout: 300000` | reads the board, places trees, launches |
-| `crew wait <id…>` (the roster wait) | **`run_in_background: true`** | up to 30 min, exits once |
+| `crew wait <id…>` (worker and project changes) | **`run_in_background: true`** | up to 30 min, exits once |
 
 - **The last stdout line is the result.** spec.ts exits 0 even when it refuses: read the line, and
   never chain commands with `&&` on its exit code.
@@ -111,9 +111,11 @@ address, a babysitter): `crew launch execute <spec> <phase> [--note <text>]…` 
 
 ## 3. Wait and act
 
-Start `crew wait <every ## Launched id>` in background Bash. When it exits (`<id> <state>`, `<id> gone`
-or `heartbeat`), run `crew tick`, act on each line it prints, then start the next wait. On `heartbeat`
-also re-read `board --for me --json` and act on review rows (§4, *After review*).
+Start one `crew wait <every ## Launched id>` in background Bash. It checks immediately, then polls
+workers and local changes every 20 seconds and origin every 60 seconds. On a worker or project change,
+run `crew tick`, act on its lines and start the next wait. Tick remembers handled changes. If observation
+is unavailable, preserve the affected assignments and use tick to recheck and continue independent work.
+On the 30-minute `heartbeat`, also re-read `board --for me --json` and act on review rows (§4, *After review*).
 
 `crew tick` acts only on ids in `## Launched`. It closes out each finished worker (`crew check`: tree
 clean, pushed, a `[handoff]` commit since the launch with a `Crew:` line, claim released), stops and
@@ -289,6 +291,7 @@ Every rule above holds, with these differences:
    `crew start --spec` again sees the mode already on and skips its checks. `stood-down`: §6's resume.
 4. **Read the order**: `ready <spec> --order` prints `Order:` (batches that run side by side), `Longest:`, `Lanes:`,
    and when they apply `Ships alone?`, `No lane:`, `Same files:` and `Waiting:`.
+   Use its crew prediction for immediate choices. Batches describe dependencies. Check a release loop before freezing groups and inspect the actual edits on shared paths. A held worker keeps its lane until close-out. Tick refreshes the evidence. Never reorganize a running plan from a prediction.
 5. **Plan the lanes yourself.** These are your calls, never questions:
    - Every open code phase needs a lane: give each `No lane:` phase one (all of them on `Lanes: none`) with
      `phase set <spec> <phase> --pr <group>`.

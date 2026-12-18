@@ -8,7 +8,7 @@ import type { LiveSession } from "../../sessions/live";
 import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
 import type { RuntimeSession, SessionRef } from "../sessions";
-import { nativeRoot } from "./decode";
+import { codexSession, nativeRoot } from "./decode";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
@@ -116,35 +116,75 @@ export async function stoppedWorkers(rpc: ProbeRpc, handles: WorkerHandle[]) {
   return ended;
 }
 
-export function nativeCrew(context: Context): CrewHost {
+type Scope = "caller" | "sessions" | "wait" | "full";
+
+async function liveInventory({ rpc, own, cwd, controller }: Context, scope: Scope) {
+  const now = new Date().toISOString();
+  if (scope === "caller") {
+    const read = await rpc.request("thread/read", { threadId: own.id, includeTurns: false });
+    if (!read.ok) throw Error(read.reason);
+    const caller = codexSession(read.value, own.id, LOCAL_CODEX, now);
+    if (!caller.ok) throw Error(caller.reason);
+    return { me: caller.value, sessions: [liveSession(caller.value)] };
+  }
+  const scan = await scanLoaded(rpc, LOCAL_CODEX, now);
+  if (scan.reason) throw Error(scan.reason);
+  const sessions = scan.snapshot.sessions.map(liveSession);
+  let me = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
+  if (!me && controller) {
+    me = await callingDesktop(rpc, own.id, cwd, now);
+    if (me) sessions.push(liveSession(me));
+  }
+  if (!me) throw Error("The daemon cannot see this Codex session and no live Desktop controller matched this checkout");
+  return { me, sessions };
+}
+
+export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
   const { rpc, own, root, cwd } = context;
   const sessions: LiveSession[] = [];
   const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
+  let complete = false;
+  const pinned = new Map<string, WorkerHandle>();
   return {
     own, sessions, revision: context.revision,
     stopped: handles => stoppedWorkers(rpc, handles),
     lastTurn: id => rows.get(id)?.text,
-    agents: () => ({ ok: true, value: Array.from(rows.values(), row => row.agent) }),
-    async refresh() {
-      const scan = await scanLoaded(rpc, LOCAL_CODEX, new Date().toISOString());
-      if (scan.reason) throw Error(scan.reason);
-      const loaded = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
-      const me = loaded ?? (context.controller && await callingDesktop(rpc, own.id, cwd, new Date().toISOString()));
-      if (!me) throw Error("The daemon cannot see this Codex session and no live Desktop controller matched this checkout");
+    agents: () => complete ? { ok: true, value: Array.from(rows.values(), row => row.agent) }
+      : { ok: false, reason: "Full crew inventory required" },
+    async refresh(scope: Scope = "full") {
+      complete = false;
+      const { me, sessions: current } = await liveInventory(context, scope);
       if (me.parent || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
         throw Error("Crew requires the active root Codex session in this checkout");
-      sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(liveSession));
-      if (!loaded) sessions.push(liveSession(me));
+      sessions.splice(0, sessions.length, ...current);
       rows.clear();
+      pinned.clear();
+      if (scope === "sessions" || scope === "caller") return;
       for (const handle of workers()) {
         if (sameSession(own, handle.session)) continue;
         const id = crewId(handle.session);
+        pinned.set(id, handle);
+        if (scope === "wait") continue;
         try { rows.set(id, await inspect(rpc, handle)); }
         catch (error) {
           rows.set(id, { agent: unverified(handle, error) });
         }
       }
+      complete = scope === "full";
+    },
+    async observe(ids) {
+      const agents: Agent[] = [];
+      for (const id of ids) {
+        const handle = pinned.get(id);
+        if (!handle) continue;
+        try {
+          agents.push((await workerStatus(rpc, handle)).agent);
+        } catch (error) {
+          agents.push(unverified(handle, error));
+        }
+      }
+      return { ok: true, value: agents };
     },
     async launch(input) {
       const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, input.cwd, true);

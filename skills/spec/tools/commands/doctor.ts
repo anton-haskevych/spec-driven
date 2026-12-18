@@ -26,7 +26,7 @@ export function doctorCommand(projectDir: string, args: readonly string[], runne
   return `usage: ${DOCTOR_USAGE}`;
 }
 
-export function doctorReport(projectDir: string, specName?: string, runner: Runner = systemRunner, options: { plans?: PlanSource; readOnlyBoard?: boolean } = {}): string {
+export function doctorReport(projectDir: string, specName?: string, runner: Runner = systemRunner, options: { nodes?: ReturnType<typeof loadNodes>; plans?: PlanSource; readOnlyBoard?: boolean } = {}): string {
   const plans = options.plans ?? readLocalPlans(projectDir, { runner }, new Date());
   const specs = specName ? findSpecs(projectDir, specName) : listSpecs(projectDir);
   if (specName && specs.length === 0) {
@@ -34,13 +34,13 @@ export function doctorReport(projectDir: string, specName?: string, runner: Runn
   }
 
   const statuses = allowedStatuses(projectDir);
-  const nodes = loadNodes(projectDir, plans);
+  const nodes = options.nodes ?? loadNodes(projectDir, plans);
   const gates = loadGates(projectDir);
   const playbooks = new Set(loadPlaybooks(projectDir).map((playbook) => playbook.name));
   const context = { projectDir, statuses, nodes, gates, today: isoDay(new Date()), playbooks, plans, readOnlyBoard: options.readOnlyBoard };
   const specIssues = specs.flatMap((spec) => runDoctor(spec, context));
   const repo = repoIssues(projectDir, gates, runner);
-  const projectIssues = [...projectLedgerIssues(projectDir), ...backlogIssues(projectDir), ...playbookIssues(projectDir), ...cardIssues(projectDir, recordViewOf(plans.record), nodes)];
+  const projectIssues = specName ? [] : [...projectLedgerIssues(projectDir), ...backlogIssues(projectDir), ...playbookIssues(projectDir), ...cardIssues(projectDir, recordViewOf(plans.record), nodes)];
   const issues = specName ? [...specIssues, ...repo] : [...projectIssues, ...repo, ...specIssues];
   if (issues.length === 0) return `doctor: clean (${specs.length} spec${specs.length === 1 ? "" : "s"})`;
 

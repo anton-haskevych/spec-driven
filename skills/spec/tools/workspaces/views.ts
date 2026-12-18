@@ -9,18 +9,23 @@ import type { WorkspaceScan } from "./scan";
 // that lost it (deleted or renamed on the branch) is skipped. A joined spec has one copy, on the record,
 // so a worktree's frozen boxes never overlay it.
 export function loadWorkspaceViews(scans: readonly WorkspaceScan[], baseNodes: ReadonlyMap<string, SpecNode>, isJoined: (spec: string) => boolean = () => false): WorkspaceView[] {
+  return workspaceStates(scans, spec => !isJoined(spec)).map(view => {
+    const missing = [...view.states.keys()].filter(name => !baseNodes.has(name));
+    return { ...view, branchOnly: branchOnlyNodes(view.path, missing) };
+  });
+}
+
+export function workspaceStates(scans: readonly WorkspaceScan[], include: (spec: string) => boolean) {
   return scans.map(({ workspace, specs }) => {
-    const changed = new Set(specs.filter((spec) => !isJoined(spec)));
-    const folders = existsSync(workspace.path) ? listSpecs(workspace.path).filter((folder) => changed.has(folder.name)) : [];
+    const changed = new Set(specs.filter(include));
+    const folders = changed.size && existsSync(workspace.path) ? listSpecs(workspace.path).filter((folder) => changed.has(folder.name)) : [];
     const states = new Map<string, SpecState>();
     for (const folder of folders) if (!states.has(folder.name)) states.set(folder.name, loadSpecStateFromFiles(folder));
-    const missingFromBase = [...states.keys()].filter((name) => !baseNodes.has(name));
     return {
       path: workspace.path,
       ...(workspace.branch ? { branch: workspace.branch } : {}),
       isMain: workspace.isMain,
       states,
-      branchOnly: branchOnlyNodes(workspace.path, missingFromBase),
     };
   });
 }

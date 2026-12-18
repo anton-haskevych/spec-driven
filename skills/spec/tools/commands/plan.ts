@@ -19,6 +19,8 @@ import { sessionHost } from "../runtime/crew-host";
 import { writeRecord, type StoreWrite } from "../record/write";
 import { newSpecPlan, systemJoinDeps, type JoinDeps } from "./join";
 import { NO_DEFAULT_BRANCH } from "./push";
+import { planReadiness } from "./crew/proposed-readiness";
+import { readPlansAt } from "../plan/read-plans";
 import { showPlan } from "../plan/revision/view";
 import { prepareRevision } from "../plan/revision/preview";
 import { saveRevision } from "../plan/revision/save";
@@ -30,7 +32,7 @@ const refused = (reason: string) => `plan: refused, nothing written. ${reason}`;
 
 export async function planCommand(projectDir: string, args: readonly string[], deps: JoinDeps = systemJoinDeps()): Promise<string> {
   const [action, spec, flag, file, ...extra] = args;
-  if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps);
+  if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps, plans => planReadiness(projectDir, spec, deps, plans));
   if (action === "revise" && spec && flag === "--file" && file) {
     const apply = extra.at(-1) === "--apply";
     if (apply) extra.pop();
@@ -40,7 +42,10 @@ export async function planCommand(projectDir: string, args: readonly string[], d
     if (!draft.ok) return refused(draft.reason);
     try {
       if (apply) return await saveRevision(projectDir, spec, draft.value, deps, also);
-      return JSON.stringify(prepareRevision(projectDir, spec, draft.value, deps, also).preview);
+      const plans = readPlansAt(projectDir, deps, deps.now());
+      const { after, preview } = prepareRevision(projectDir, spec, draft.value, deps, also, plans);
+      const readiness = await planReadiness(projectDir, spec, deps, plans, after);
+      return JSON.stringify({ ...preview, readiness });
     }
     catch (error) { return apply ? "plan: " + String(error) + ". Preserve the preview and check publication." : refused(String(error)); }
   }
@@ -86,7 +91,10 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   } catch (cause) {
     return `plan: ${folder.name} landed on the board at ${written.tip}, but progress.md could not be created. Preserve local edits and reconcile before publishing. ${cause}`;
   }
-  return `plan: ${folder.name} is on the board (${countsOf(planned.phases)}) · progress.md written`;
+  const created = `plan: ${folder.name} is on the board (${countsOf(planned.phases)}) · progress.md written`;
+  const after = new Map([[folder.name, { spec, phases: planned.phases }]]);
+  const readiness = await planReadiness(projectDir, folder.name, deps, undefined, after);
+  return created + "\n" + readiness;
 }
 
 // A new plan is never queued. Only write its progress stub after Git
