@@ -1,5 +1,9 @@
 {
   "group": "E",
   "branch": "feat/overseer-delivery-pr-e",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 93,
+  "mergedAt": "2026-12-18",
+  "mergedSha": "3eefbc21cede77dae5c7813193c074f167691237",
+  "method": "squash"
 }

@@ -1,7 +1,10 @@
 {
   "group": "default",
   "branch": "feat/overseer-delivery",
-  "state": "open",
   "number": 93,
-  "headRefOid": "f5c08f901615ec96b4bbcfb36b900952c4227be6"
+  "state": "merged",
+  "headRefOid": "f5c08f901615ec96b4bbcfb36b900952c4227be6",
+  "mergedAt": "2026-12-18",
+  "mergedSha": "3eefbc21cede77dae5c7813193c074f167691237",
+  "method": "squash"
 }
