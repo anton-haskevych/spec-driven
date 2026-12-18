@@ -4,7 +4,7 @@
 
 - PR #91 · `feat/overseer-delivery-pr-a` · Phase 1 merged as `49438a99` and installed as 2.93.6.
 - B · `feat/overseer-delivery-pr-b` · Phases 2 and 3 keep their existing scope.
-- C · [Phase 4](phases/phase-4-parallel-worker-startup.md) covers reliable parallel startup, recovery and active crew monitoring. Design approved December 17. Keep group C in the existing spec branch workflow.
+- C · [Phase 4 and subphases 4a–4f](phases/phase-4-parallel-worker-startup.md#group-c-implementation) cover reliable parallel startup, recovery and active crew monitoring. Phase 4 holds the December 17 approval. Keep all six implementation tasks in the existing group C lane.
 
 ## Pre-PR checks
 
@@ -16,6 +16,6 @@
 - [ ] For C, compare polling alone with events enabled and dropped. Include an already blocked worker, a remote question, pending progress and an unreadable final phase. Verify identical decisions and compare startup work and idle calls against the [baseline](research/phase-4/2026-12-17-startup-and-feedback-recon.md).
 - [ ] Record the exact checks run and any unresolved limitations on the relevant release.
 
-**Live result for A, December 17.** The competition directory overseer started. Hosting claimed 8b. Calendar inventory 1a received its assignment but stopped before its claim. Acceptance for 1a remains open in Phase 4.
+**Live result for A, December 17.** The competition directory overseer started. Hosting claimed 8b. Calendar inventory 1a received its assignment but stopped before its claim. [Phase 4b](phases/phase-4b-recover-a-worker-stopped-before-claiming.md) owns recovery. Live acceptance for 1a remains open.
 
 **Live follow-through for C.** Keep fixture results separate from release and installed acceptance. Once the fix is released, verify the active package and both original runs. Under the original CRM run's authority, confirm 1a can proceed once, preserve 8b and all unrelated assignments, and report the actual claim or the specific hold. If 1a has already progressed, verify that work and prevent a second send. Leave calendar publication and deployments to CRM.
