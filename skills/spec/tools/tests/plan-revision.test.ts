@@ -57,3 +57,26 @@ test("an unavailable joined source never offers the frozen list", async () => {
   expect(result).toContain("board plan for alpha is unavailable");
   expect(await run("show", "alpha")).toContain("1.1 pending");
 });
+
+test("one preview resolves the actual tasks and checks only the final graph without writing it", async () => {
+  const { run, record } = fixture();
+  const before = record.tip;
+  const changes = [
+    { setPhase: { phase: "1", fields: { needs: ["2"] } } },
+    { setPhase: { phase: "2", fields: { needs: ["1"] } } },
+    { setPhase: { phase: "1", fields: { needs: [] } } },
+    { moveRemainingTasks: { fromPhase: "2", toPhase: "1" } },
+    { addPhase: { title: "Host", tasks: ["Deploy"], edges: { needs: ["1"] } } },
+  ];
+  const preview = (edits: object[]) => run("revise", "alpha", "--file",
+    tree.write("changes.json", JSON.stringify({ planVersion: 1, changes: edits })));
+  const result = await preview(changes);
+  expect(result).toContain("2.1 moved to phase 1");
+  expect(JSON.parse(result).affected).toContainEqual(expect.objectContaining({
+    spec: "alpha", phase: "2", before: expect.objectContaining({ tasks: [expect.objectContaining({ id: "2.1", text: "Hidden implementation detail" })] }),
+    after: expect.objectContaining({ needs: ["1"], tasks: [] }),
+  }));
+  expect(await preview(changes.slice(0, 2))).toContain("cycle");
+  expect(await preview([{ moveTasks: { fromPhase: "1", toPhase: "2", tasks: ["2.1"] } }])).toContain("source");
+  expect(record.tip).toBe(before);
+});
