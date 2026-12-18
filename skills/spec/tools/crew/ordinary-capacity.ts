@@ -45,7 +45,11 @@ function covered(job: Agent, workers: ReservedWorker[]) {
 
 export function ordinaryCapacity(scope: CapacityScope, current: Assignment, deps: CrewDeps,
   caps: Caps, target?: Target, self?: SessionRef): Result<RunCapacity> {
-  const records = participants(scope, "ordinary");
+  return capacityFrom(scope, current, deps, caps, participants(scope, "ordinary"), target, self);
+}
+
+export function capacityFrom(scope: CapacityScope, current: Assignment, deps: CrewDeps, caps: Caps,
+  records: ReturnType<typeof participants>, target?: Target, self?: SessionRef): Result<RunCapacity> {
   if (!records) return { ok: false, reason: "Unable to verify crew records. Preserve assignments." };
   const jobs = deps.machine?.inventory?.(scope.claudeHome) ?? deps.agents();
   if (!jobs.ok) return jobs;

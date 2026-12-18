@@ -1,3 +1,5 @@
+import { crewPreview } from "./crew/readiness";
+import { systemCrewDeps } from "../crew/deps";
 import { parseArgs } from "node:util";
 import { findSpecs } from "../core/spec-folders";
 import { systemRunner, type Runner } from "../core/run";
@@ -26,10 +28,13 @@ export function parseReadyArgs(args: readonly string[]): ReadyRequest | string {
   }
 }
 
-export function readyCommand(projectDir: string, args: readonly string[], workflow?: LocalPilot, runner: Runner = systemRunner): string {
+export async function readyCommand(projectDir: string, args: readonly string[], workflow?: LocalPilot, runner: Runner = systemRunner): Promise<string> {
   const request = parseReadyArgs(args);
   if (typeof request === "string") return request;
-  return request.order ? orderReport(projectDir, request.spec, runner) : readyFor(projectDir, request.spec, { runner, workflow }, new Date());
+  if (!request.order) return readyFor(projectDir, request.spec, { runner, workflow }, new Date());
+  const order = orderReport(projectDir, request.spec, runner);
+  if (workflow || order.startsWith("ready:")) return order;
+  return order + "\n" + await crewPreview(projectDir, request.spec, { ...systemCrewDeps(), runner });
 }
 
 export function readyReport(projectDir: string, specName: string | undefined, runner: Runner = systemRunner, now: Date = new Date()): string {

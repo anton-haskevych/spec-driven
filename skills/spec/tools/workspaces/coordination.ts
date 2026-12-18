@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 import { acquireClaimLock, changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { fullCommit } from "../core/commit";
-import { gitAt, stateDir } from "../core/git";
+import { gitAt, stateDir, stateDirIn } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 
@@ -69,6 +69,16 @@ function admit(dir: string, mode: Mode, overlap?: LeaseOverlap): Result<true> {
     } else if (conflicts(join(dir, EXCLUSIVE), overlap)) return held;
     return { ok: true, value: true };
   } catch { return changed; }
+}
+
+export function crewLeaseProblem(common: string, overlap?: LeaseOverlap) {
+  const dir = stateDirIn(common);
+  try {
+    if (!lstatSync(dir, { throwIfNoEntry: false })) return;
+    if (conflicts(join(dir, EXCLUSIVE))) return held.reason;
+    const result = admit(dir, "crew", overlap);
+    if (!result.ok) return result.reason;
+  } catch { return changed.reason; }
 }
 
 export function withWorkspaceLease<T>(

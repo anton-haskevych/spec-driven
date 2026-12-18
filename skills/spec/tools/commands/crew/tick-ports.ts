@@ -1,3 +1,4 @@
+import type { BoardInputs } from "../../board/inputs";
 import { crewRuntime } from "./runtime";
 import { buildBoard } from "../../board/lanes";
 import { loadBoardInputs } from "../../board/load";
@@ -25,14 +26,9 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
       const own = ownSessionId(deps.env);
       const inputs = await loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps);
       if (!inputs.ok) return inputs;
-      const sessions: Result<LiveSession[]> = inputs.value.sessions === "local" ? { ok: false, reason: "sessions not read" } : inputs.value.sessions;
-      const view = recordViewOf(inputs.value.plans.record);
-      const questions = view ? questionRows(view) : [];
+      const world = selectionWorld(inputs.value, deps.now());
       const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);
-      const { states, nodes } = inputs.value;
-      const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
-      const phaseTasks = (name: string, phase: string) => inputs.value.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
-      return { ok: true, value: { plans: inputs.value.plans, sessions, nodes, claims: inputs.value.claims, ready: buildBoard(inputs.value, deps.now()).lanes.ready, states, layouts, phaseTasks, questions, ...(planChange ? { planChange } : {}) } };
+      return { ok: true, value: { ...world, ...(planChange ? { planChange } : {}) } };
     },
     overseen: () => openSpecRuns(projectDir, deps.runner),
     agents: () => deps.agents(),
@@ -48,4 +44,14 @@ function planChangeOf(spec: string, plans: PlanSource, deps: CrewDeps): string |
   const memory = planMemoryFor(deps.env);
   const joined = plans.joined(spec);
   return memory && joined ? noticePlanChange(memory, spec, planShapeOf(joined)) : undefined;
+}
+
+export function selectionWorld(inputs: BoardInputs, now: Date) {
+  const sessions: Result<LiveSession[]> = inputs.sessions === "local" ? { ok: false, reason: "sessions not read" } : inputs.sessions;
+  const view = recordViewOf(inputs.plans.record);
+  const questions = view ? questionRows(view) : [];
+  const { states, nodes } = inputs;
+  const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
+  const phaseTasks = (name: string, phase: string) => inputs.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
+  return { plans: inputs.plans, sessions, nodes, claims: inputs.claims, ready: buildBoard(inputs, now).lanes.ready, states, layouts, phaseTasks, questions };
 }

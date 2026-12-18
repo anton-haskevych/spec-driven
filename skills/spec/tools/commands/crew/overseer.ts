@@ -76,7 +76,7 @@ function settingsCaps(projectDir: string): Caps {
 }
 
 // A worker the board crew launched on the spec, live or not: a dead one would be relaunched under both crews.
-function boardCrewOn(projectDir: string, deps: CrewDeps, spec: string): string | undefined {
+export function boardCrewOn(projectDir: string, deps: CrewDeps, spec: string): string | undefined {
   const board = runFileStore(projectDir, deps.runner);
   const text = board.ok ? board.value.read() : undefined;
   const held = text === undefined ? [] : parseRunFile(text).launched.filter((entry) => parseLaunchTitle(entry.title)?.spec === spec);

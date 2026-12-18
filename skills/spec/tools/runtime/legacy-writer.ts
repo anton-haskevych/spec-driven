@@ -62,6 +62,7 @@ export async function legacyEffect<T>(cwd: string, runner: Runner, action: () =>
 function observation(args: readonly string[]): boolean {
   const [name, action] = args;
   if (!name || ["doctor", "graph", "ready", "gates", "settings", "playbooks", "board", "list", "close-check"].includes(name)) return true;
+  if (name === "plan" && (action === "show" || (action === "revise" && !args.includes("--apply")))) return true;
   if (name === "page") return args.includes("--json") && !args.includes("--serve");
   if (name === "card" && (action === "list" || action === "check")) return true;
   if (name === "question" && action === "list") return true;
