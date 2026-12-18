@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18T14:20:06-08:00
-updated: 2026-12-18T14:41:49-08:00
+updated: 2026-12-18T14:53:35-08:00
 status: prep
 area: [tools, sub-commands, hooks]
 domain: [spec-workflow, runtime-integration]
@@ -15,7 +15,13 @@ related:
 
 # Fast, reliable parallel crews
 
-Anton approved the [brief](product-brief.md) with removal of unnecessary handoff rules first. The implementation and craft findings belong in `research/`. Design and phases are still open.
+Anton approved the [brief](product-brief.md) with removal of unnecessary handoff rules first. Recon is complete. Design and phases are still open.
+
+Start with the [worker decision matrix](research/2026-12-18-worker-evidence.md). It uses the 1a handoff to separate task completion, shutdown, publication, release and permission to proceed.
+
+1. [Incident evidence and affected callers](research/2026-12-18-wave-1-crew-evidence.md) covers the two hosts and neighboring specs.
+2. [Recovery boundaries and performance baselines](research/2026-12-18-wave-2-recovery-boundaries.md) distinguishes facts we can reuse from facts the plugin does not record.
+3. [Placement, test fixtures and decisions for design](research/2026-12-18-craft-reuse.md) maps the changes and their checks.
 
 ## Priorities for research
 
