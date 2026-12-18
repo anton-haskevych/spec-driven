@@ -1,3 +1,4 @@
+import type { Launcher } from "../workspaces/interrupted-launch";
 import { isDeepStrictEqual } from "node:util";
 import { fullCommit } from "../core/commit";
 import { isRecord } from "../core/frontmatter";
@@ -11,6 +12,7 @@ export interface WorkerReservation {
   generation: string;
   launchKey: string;
   dispatchedAt?: string;
+  launcher?: Launcher;
   endedLaunchKey?: string;
   target: { kind: "execute" | "babysit"; spec: string; id: string };
   // An absent auto method always preserves the original review hold.

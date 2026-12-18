@@ -21,6 +21,11 @@ export interface LeaseOverlap {
 type Mode = "exclusive" | "legacy" | "crew";
 const enclosingWriter = new AsyncLocalStorage<{ file: string; verify: VerifyLease; overlap?: LeaseOverlap }>();
 
+export function activeLegacyFile() {
+  const owner = enclosingWriter.getStore();
+  return owner?.verify().ok && !owner.overlap ? owner.file : undefined;
+}
+
 export function scopedLegacyWriter() {
   return enclosingWriter.getStore()?.overlap?.scope;
 }
@@ -187,7 +192,8 @@ async function withLease<T>(
   action: (verifyLease: VerifyLease, dir: string, seal: SealPublication) => Promise<Result<T>>, overlap?: LeaseOverlap,
 ): Promise<Result<T>> {
   const nonce = crypto.randomUUID();
-  let token: string = overlap ? nonce + "|" + overlap.scope : nonce;
+  const issuer = mode === "crew" && overlap ? activeLegacyFile()?.slice(-36) : undefined;
+  let token: string = overlap ? (issuer ?? nonce) + "|" + overlap.scope : nonce;
   const dir = leaseDirectory(projectDir, runner, true);
   if (!dir.ok) return dir;
   const file = join(dir.value, mode !== "legacy" ? EXCLUSIVE : LEGACY + process.pid + "-" + nonce);

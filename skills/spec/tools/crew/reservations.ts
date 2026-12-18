@@ -1,3 +1,4 @@
+import { identifyLauncher } from "../workspaces/interrupted-launch";
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../core/result";
 import type { VerifyLease } from "../workspaces/coordination";
@@ -54,7 +55,9 @@ export function reserveWorker(ctx: ReservationContext, input: ReservationRequest
     const slot = nextSlot(snapshot, request);
     if (!slot.ok) return slot;
     const { repository, run, generation } = snapshot.run;
-    const reservation = { ...request, repository, run, generation, slot: slot.value, launchKey: crypto.randomUUID() };
+    const launchKey = crypto.randomUUID();
+    const launcher = ctx.ordinary && !run.startsWith("independent/") && identifyLauncher(repository, launchKey, ctx.runner);
+    const reservation = { ...request, repository, run, generation, slot: slot.value, launchKey, ...(launcher && { launcher }) };
     const worker: StartingWorker = { state: "starting", reservation };
     snapshot.workers.push(worker);
     return { ok: true, value: worker };

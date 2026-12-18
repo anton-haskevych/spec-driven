@@ -1,3 +1,5 @@
+import { recoverLaunches } from "../../crew/launch-recovery";
+import { workerTitle } from "../../crew/ordinary-capacity";
 import { crewLeaseProblem } from "../../workspaces/coordination";
 import { launchScope } from "../../crew/pickup-scope";
 import { parkedPhases } from "../../crew/managed-tick-picks";
@@ -39,9 +41,15 @@ interface Refill {
 export async function refill({ pending, remaining, agents, ports, report, world, run, next, projectDir, deps, closed, paused, scope }: Refill) {
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
+  const released = await recoverLaunches(projectDir, deps, next);
+  for (const title of released) {
+    report.forYou = report.forYou.filter(line => line !== "Dispatch unconfirmed. Preserve slot and target for " + title);
+    report.done.push("Released interrupted preparation: " + title);
+  }
+  const held = pending.extra.filter(p => !released.has(workerTitle({ kind: "execute", spec: p.spec, id: p.phase })));
   const slots = deps.machine?.automatic ? run.caps.workers : Math.max(0, run.caps.workers - occupied(remaining, agents));
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
-    out: [...pending.extra, ...executions(remaining)],
+    out: [...held, ...executions(remaining)],
     slots: slots && deps.machine?.automatic ? Number.MAX_SAFE_INTEGER : slots });
   const { questions, picks } = result;
   report.forYou.push(...result.reasons);

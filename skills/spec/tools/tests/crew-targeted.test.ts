@@ -1,6 +1,6 @@
 import { crewTick } from "../commands/crew/tick";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
+import { realpathSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
 import { phaseInFlightFile } from "../core/in-flight";
@@ -100,4 +100,38 @@ test("a newly blocked candidate does not consume the last slot", async () => {
     return request.spec === "alpha" ? { text: "changed before dispatch" } : fake.launch(request);
   } });
   expect(picks).toEqual(["alpha", "other"]);
+});
+
+test("a throw in placement releases only the unsent attempt for the next normal launch", async () => {
+  const f = target();
+  expect(await f.launch("go", () => { throw Error("setup failed"); })).toContain("setup failed");
+  expect(f.rows()).toEqual([]);
+  expect(await f.launch()).toContain("Launched:");
+  expect(f.deps.runner.calls.filter(c => c[1] === "--bg")).toHaveLength(1);
+});
+
+test("a transport exception after intent cannot be treated as a failed preparation", async () => {
+  const f = target();
+  const run = f.deps.runner.run;
+  let sends = 0;
+  f.deps.runner.run = (argv, options) => {
+    if (argv[1] === "--bg") { sends++; throw Error("lost"); }
+    return run(argv, options);
+  };
+  expect(await f.launch()).toContain("unconfirmed");
+  const unknown = f.rows();
+  expect(unknown).toMatchObject([{ state: "outcome-unknown" }]);
+  expect(await f.launch()).not.toContain("Launched:");
+  expect(f.rows()).toEqual(unknown);
+  expect(sends).toBe(1);
+});
+
+test("a brief write failure is still unsent", async () => {
+  const f = target();
+  const briefs = join(f.root, ".git/spec-board/crew/briefs");
+  writeFileSync(briefs, "existing");
+  expect(await f.launch()).toContain("preparation failed");
+  expect(f.rows()).toEqual([]);
+  unlinkSync(briefs);
+  expect(await f.launch()).toContain("Launched:");
 });
