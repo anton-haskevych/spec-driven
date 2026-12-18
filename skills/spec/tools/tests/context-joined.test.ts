@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { readySet } from "../ready/ready-set";
 import { executePack, resumePack, type PackInput } from "../context/packs";
 import { loadPackReferences } from "../context/references";
 import { INTENT_PLANNERS } from "../plan/intents";
@@ -49,6 +50,11 @@ test("a joined phase cut before queued work or missing prose stops for effective
     expect(pack).toContain("specs/checkout/phases/1.json");
     expect(pack).toContain("including queued edits");
     expect(pack).not.toMatch(/tracking task|local task|git show/);
+    const { input } = joined(prose);
+    const assigned = executePack({ ...input, startup: "Assigned" }, phase, "assigned", references);
+    expect(assigned.split("1.1 queued change")).toHaveLength(2);
+    expect(assigned).not.toMatch(/local task|tracking task/);
+    if (!prose) expect(assigned).toContain("Missing — check phases/phase-1.md");
   }
 });
 
@@ -109,6 +115,42 @@ test("a bounded dependent worker gets the whole effective predecessor note once 
       expect(pack.split(note)).toHaveLength(2);
       expect(pack).toContain("approved by team");
       expect(pack).not.toContain("Missing effective content");
+    }
+  }
+});
+
+test("inventory gets the CI boundary, hosting and its consumer get the complete effective handoff", () => {
+  const outstanding = "Review " + "t".repeat(8500) + " after approval";
+  const hosting = phaseDoc({ id: "8b", pr: "H", tasks: [task({ id: "8b.1", text: "ship hosting", done: true, evidence: "signed" }), task({ id: "8b.2", text: outstanding })] });
+  const phases = [phaseDoc({ id: "1a" }), hosting, phaseDoc({ id: "11", needs: ["8b"] })];
+  const view = viewOf(joinedDocs(spec.name, phases, { layout: 4 }));
+  const note = "Rehearsal " + "n".repeat(9000) + " pending review";
+  const question = "Can we proceed? " + "q".repeat(8100);
+  const queued = [
+    { ...replacement, args: { ...replacement.args, phase: "8b", note } },
+    { ...ask, args: { ...ask.args, phase: "8b", question } },
+    { ...answer, args: { ...answer.args, phase: "8b" } },
+  ];
+  const plan = readJoinedPlan(overlayIntents(view, queued, INTENT_PLANNERS, validateRecordDoc), spec.name)!;
+  const state = joinedSpecState(spec, file => file === "in-flight/pr-H.md" ? "group details" : file === "in-flight.md" ? "legacy details"
+    : file.startsWith("phases/") ? "**Goal:** Change `collector.ts`." : undefined, plan);
+  const refs = loadPackReferences(file => file === "code-map.md" ? "| File | Why |\n| `collector.ts` | inventory |\n| `ci.yml` | 1a owns collector CI with 8b |" : undefined);
+  const input = { state, ready: readySet(state, new Map()), startup: "Verified", held: new Map(), doctor: "", lessons: [], relations: "", playbooks: [] };
+  for (const phase of state.phases) {
+    const pack = executePack(input, phase, "assigned", refs);
+    expect(pack).toContain("legacy details");
+    if (phase.id === "1a") {
+      expect(pack).toContain("1a owns collector CI");
+      expect(pack).not.toMatch(/Rehearsal|approved by team|group details/);
+    } else {
+      expect(pack.split(note)).toHaveLength(2);
+      expect(pack).toContain(question);
+      expect(pack).toContain("approved by team");
+      if (phase.id === "8b") {
+        expect(pack).toContain("group details");
+        expect(pack.split(outstanding)).toHaveLength(2);
+        expect(pack).toContain("8b.1 ship hosting — signed");
+      }
     }
   }
 });

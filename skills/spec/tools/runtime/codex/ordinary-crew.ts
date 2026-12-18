@@ -16,8 +16,6 @@ import { SPEC_NAME } from "../../launch/title";
 import { ghClient } from "../../pr/gh";
 import { parsePrNumber } from "../../pr/resolve";
 import { run } from "../../dispatch";
-import { contextPack, systemContextDeps } from "../../commands/context";
-import { parseContextRequest } from "../../context/request";
 import { loadWorkspaces } from "../../workspaces/list";
 import { crewId, withCrewHost } from "../crew-host";
 import { sameSession } from "../identity";
@@ -152,18 +150,14 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
     }
-    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, async assigned => {
+    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
       if (worker) {
         const fresh = loadWorkspaces(git);
         const current = fresh.ok && fresh.value.find(t => t.path === cwd);
         if (!current || current.branch !== tree.branch || current.head !== tree.head
           || !isDeepStrictEqual(owned(repository).find(w => sameSession(w.session, own)), worker)) throw Error(invalid);
       }
-      if (worker && args[0] === "context" && mode === "execute") {
-        return contextPack(cwd, parseContextRequest(args.slice(1), name => name === spec),
-          { ...systemContextDeps(), inlineReferences: true });
-      }
-      const result = await run(args, cwd, { assigned });
+      const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);
         const shutdown = await captureShutdown({ handle: worker, signal: AbortSignal.timeout(10000),

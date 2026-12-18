@@ -1,6 +1,7 @@
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
-import { contextPack } from "./commands/context";
+import type { WorkerReservation } from "./crew/worker-ownership";
+import { contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
 import { doctorCommand, DOCTOR_USAGE } from "./commands/doctor";
 import { GATES_USAGE, gatesReport } from "./commands/gates";
@@ -9,7 +10,7 @@ import { graphCommand } from "./commands/graph";
 import { LAUNCH_USAGE, launchCommand } from "./commands/launch";
 import { lessonsCommand } from "./commands/lessons";
 import { BOARD_USAGE, boardCommand, systemBoardDeps } from "./commands/board";
-import { CLAIM_USAGE, claimCommand } from "./commands/claim";
+import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand, portfolioTable } from "./commands/list";
@@ -45,6 +46,7 @@ export interface Command {
 
 export interface CommandDeps {
   assigned?: string;
+  worker?: WorkerReservation;
   context?: Pick<Command, "run">;
   workflow?: LocalPilot;
   runner?: Runner;
@@ -103,6 +105,11 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
   if (name === "trees" && deps.assigned) return treesCommand(projectDir, args, { ...systemPlaceDeps(), assigned: deps.assigned });
   if (name === "context" && deps.workflow && !deps.context) return "spec: context binding unavailable in local-pilot; legacy context is disabled";
   if (name === "context" && deps.context) return deps.context.run(projectDir, args);
+  if (deps.worker && name === "context") {
+    const request = parseContextRequest(args, candidate => candidate === deps.worker?.target.spec);
+    return contextPack(projectDir, request, { ...systemContextDeps(), runner: deps.runner ?? systemRunner, worker: deps.worker });
+  }
+  if (deps.worker && name === "claim") return claimCommand(projectDir, args, { ...systemClaimDeps(), assigned: true });
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   return command ? command.run(projectDir, args, deps.workflow, deps.runner) : USAGE;
 }

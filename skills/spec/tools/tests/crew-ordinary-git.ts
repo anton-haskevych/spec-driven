@@ -43,6 +43,8 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         const plan = specFiles([{ id: "1", edges: "pr: A", tasks: ["First"] }, { id: "2", edges: "pr: B", tasks: ["Second"] }]);
         for (const [file, text] of plan) repo.write("docs/specs/alpha/" + file, text);
       }
+      repo.write("docs/specs/alpha/design.md", "## Goal\nCollect once.");
+      repo.write("docs/specs/alpha/technical.md", "## Rules\nKeep every row.");
       repo.write("docs/specs/alpha/reviews/review.md", "# Reviewed\n");
       repo.write("src/lib/value.js", "export const value = 0;\n");
       repo.write("package.json", '{"private":true}\n');
@@ -141,9 +143,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       const worker = (...args: string[]) => invoke(lane, "worker", "execute alpha 1", args);
       const hold = parallel ? await duringReservation(join(cwd, ".git"), isolatedRunner) : undefined;
       try {
-        expect(await worker()).toContain(parallel ? "Phase 1" : "Start with value.js");
-        expect(await worker("trees", "place", "alpha", "1")).toContain("existing");
-        expect(await worker("join", "alpha")).toContain("already on the board");
+        const opening = await worker();
+        expect(opening).toContain(parallel ? "Phase 1" : "Start with value.js");
+        expect(opening).toMatch(/^Saved result: .*Verified placement and enrollment/s);
         expect(await worker("claim", "take", "alpha", "1")).toContain("claim: took");
       } finally { await hold?.(); }
       if (parallel) {
@@ -166,7 +168,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(JSON.parse(published("1")).tasks[0].doneBySession.ref.source.runtime).toBe("codex");
         await worker("merge-back", "alpha", "--push");
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
-        expect(await worker()).toContain("alpha");
+        expect(await worker()).toContain("Use normal placement and join");
         expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
         await worker("claim", "release", "alpha");
         await worker("session", "end");

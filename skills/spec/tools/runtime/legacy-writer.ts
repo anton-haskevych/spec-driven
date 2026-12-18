@@ -1,3 +1,4 @@
+import type { WorkerReservation } from "../crew/worker-ownership";
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { StoredSessionClaim } from "../claims/document";
@@ -42,6 +43,7 @@ export function legacyWriterRefusal(cwd: string, runner: Runner, protectedClaim?
 }
 
 interface Pickup {
+  reservation?: WorkerReservation;
   overlap: LeaseOverlap;
   current(dir: string): boolean;
 }
@@ -76,12 +78,12 @@ function standalone(cwd: string, runner: Runner): boolean {
   return !dir.ok && dir.reason.includes("not a git repository");
 }
 
-export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: (assigned?: string) => Promise<string>, pickup?: Pickup): Promise<string> {
+export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: (assigned?: string, worker?: WorkerReservation) => Promise<string>, pickup?: Pickup): Promise<string> {
   if (!pickup && (observation(args) || standalone(cwd, runner))) return dispatch();
   let entered = false;
   const result = await legacyEffect(cwd, runner, () => {
     entered = true;
-    return dispatch(pickup ? cwd : undefined);
+    return dispatch(pickup ? cwd : undefined, pickup?.reservation);
   }, pickup);
   if (!result.ok) {
     const stage = pickup && !entered ? "worker pickup refused before dispatch: " : "";

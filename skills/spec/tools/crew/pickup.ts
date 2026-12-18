@@ -70,6 +70,7 @@ export function pickupFor(cwd: string, args: readonly string[], deps: CrewDeps, 
     return;
   }
   return {
+    reservation: r,
     overlap: pickupScope(row),
     current: (dir: string) => dirname(dir) === repository && valid() && isDeepStrictEqual(read(), [row]),
   };

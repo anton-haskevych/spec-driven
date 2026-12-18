@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { checkInitialPublication } from "./claim-startup";
 import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pushClaim } from "../claims/remote";
@@ -69,6 +70,7 @@ describe("claim command (real git)", () => {
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD"));
     expect(await claimCommand(tree.dir, ["release", "a"], actor)).toContain("released");
     expect(reservations()).toEqual([]);
+    await checkInitialPublication(repo, tree, deps("s9"));
     repo.git("worktree", "remove", "--force", tree.dir);
   });
 

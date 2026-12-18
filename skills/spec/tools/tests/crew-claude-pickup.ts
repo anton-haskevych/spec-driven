@@ -2,7 +2,8 @@ import { expect } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { claimCommand } from "../commands/claim";
-import { contextPack } from "../commands/context";
+import { run as dispatch } from "../dispatch";
+import { unlinkSync } from "node:fs";
 import { joinCommand } from "../commands/join";
 import { treesCommand } from "../commands/trees";
 import { admitBackground } from "../crew/background-admission";
@@ -32,9 +33,12 @@ export async function checkClaudePickup(root: string, cwd: string, deps: PlaceDe
     dispatchLegacy(cwd, args, runner, execute, pickupFor(cwd, args, worker));
   const finish = await duringReservation(realpathSync(join(root, ".git")), runner);
   try {
-    expect(await command(["context", "execute alpha 1"], () => contextPack(cwd,
-      { mode: "execute", name: "alpha", hint: "1" }, { ...worker, readHeld: () => new Map(), readClaimsHere: () => [] })))
-      .toContain("1.1 item");
+    const args = ["context", "execute alpha 1"];
+    const brief = await dispatchLegacy(cwd, args, runner, (assigned, worker) =>
+      dispatch(args, cwd, { assigned, worker, runner }), pickupFor(cwd, args, worker));
+    expect(brief).toContain("1.1 item");
+    expect(brief).toContain("Use normal placement and join");
+    unlinkSync(brief.split("\n")[0]!.slice("Saved result: ".length));
     const place = ["place", "alpha", "1"];
     expect(await command(["trees", ...place], assigned => treesCommand(cwd, place, { ...deps, env: worker.env, assigned })))
       .toContain("existing");

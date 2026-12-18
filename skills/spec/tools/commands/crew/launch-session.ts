@@ -68,9 +68,10 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const tree = placed.value.path;
   const inTree = runtime.prepare(tree, positionals);
   if (!inTree.ok) return cancel(`crew launch: ${inTree.reason}`);
-  const head = host && gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]);
+  const capture = host || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
+  const head = capture ? gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]) : undefined;
   if (head && !head.ok) return cancel("crew launch: missing worker commit");
-  const progress = host && request.subCommand === "execute" && existsSync(tree)
+  const progress = capture && !(placed.value.kind === "added" && placed.value.offline) && request.subCommand === "execute" && existsSync(tree)
     ? phaseProgress(readLocalPlans(tree, deps, deps.now()), request.spec, request.target) : undefined;
   const checkout = head && { ...(progress && { progress }), head: head.value, branch: placed.value.branch, hold: request.hold };
   if (!await attempt.bind(tree, checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");

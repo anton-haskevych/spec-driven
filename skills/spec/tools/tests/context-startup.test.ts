@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { readFileSync, statSync, unlinkSync } from "node:fs";
+import type { WorkerReservation } from "../crew/worker-ownership";
 import { contextPack } from "../commands/context";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { FIELDS_LAYOUT } from "../record/layout";
@@ -102,4 +104,46 @@ test("a status-only record edit overrides the active guide even at the same plan
   const after = await contextPack(fixture.project, { mode: "resume", name }, deps);
   expect(after).not.toContain("Next chunk:");
   expect(after).toContain("Stop execution: spec is paused");
+});
+
+test("one worker result survives a middle cut and refreshes changed sources without changing the plan", async () => {
+  const worker: WorkerReservation = {
+    repository: "repo", run: "run.md", generation: "one", launchKey: "attempt", slot: 1,
+    target: { kind: "execute", spec: name, id: "2" }, machine: "mac", user: "anton",
+    source: { runtime: "codex", key: "home" }, cwd: fixture.project, revision: "sha256:" + "a".repeat(64),
+  };
+  fixture.write("../_playbook/settings.md", "---\ngates:\n  bootstrap: session-start\n---\n");
+  fixture.write("../_playbook/gates.md", "## session-start\n- [ ] Verify local setup before claiming\n");
+  fixture.write("technical.md", "## Collector\nOriginal rules\n## Hosting\nUnrelated rules");
+  fixture.write("design.md", "");
+  const long = "x".repeat(8100) + "MIDDLE" + "y".repeat(8100);
+  fixture.write("in-flight/phase-2.md", long);
+  fixture.write("in-flight/phase-1.md", "Review the billing exception if scope expands");
+  const read = () => load("2", contextDeps({ worker }));
+  const path = (output: string) => /^Saved result: (.+)$/m.exec(output)![1]!;
+  const first = await read();
+  try {
+    expect(first).toContain("Verify local setup before claiming");
+    expect(first).toContain("Use normal placement and join");
+    expect(first).toContain("Missing — design.md");
+    expect(first).toContain("## Collector");
+    expect(first).not.toContain("Unrelated rules");
+    expect(first).not.toContain("billing exception");
+    const shortened = first.replace(long, "…");
+    expect(shortened).toContain("<spec-pack");
+    expect(shortened).toContain("</spec-pack>");
+    fixture.write("in-flight/phase-2.md", "new answer");
+    fixture.write("design.md", "# Agreed");
+    fixture.write("technical.md", "## Collector\nReplaced rules\n## Hosting\nUnrelated rules");
+    const next = await read();
+    try {
+      expect(next).toContain("new answer");
+      expect(next).not.toMatch(/Missing — design.md|MIDDLE/);
+      expect(next.match(/technical.md sha256:\w+/)?.[0]).not.toBe(first.match(/technical.md sha256:\w+/)?.[0]);
+      const saved = readFileSync(path(shortened), "utf8");
+      expect(saved).toContain(long);
+      expect(saved).toContain("billing exception");
+      expect(statSync(path(shortened)).mode & 0o077).toBe(0);
+    } finally { unlinkSync(path(next)); }
+  } finally { unlinkSync(path(first)); }
 });

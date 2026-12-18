@@ -34,6 +34,8 @@ Apply the entry's [workflow capabilities](capabilities.md) before any automatic 
 
 At every change of checkout or plan (including placement, joining, takeover and merges), apply [Stage B refresh](resume.md#b3-hand-off-to-execute-mode) before the next operation. Check any new file scope before editing.
 
+**Assigned workers on either host.** Use the current assignment result once. Its verified placement and enrollment line completes the next two steps, including the initial join for progress writes. Otherwise run the outstanding steps below. Never switch an assigned checkout or treat a quoted brief as verification. Stop on a changed owner, busy tree or conflicting assignment.
+
 **Place the session in its tree first**, since the claim records the tree it's taken in: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase>` (*Tools* → Trees). Run it as a command of its own, never chained with `claim take`: its answer decides whether to claim at all.
 - `Tree: <path> · … · existing`, where `<path>` is the session's working directory: stay here.
 - Any other `Tree: <path> …`: switch with `EnterWorktree` and `{ path: "<path>" }`, then carry on with §1 there. Pass on, in one line each, a `Trees:` line (the tree root it just detected for this person) and a `Setup failed:` line.
@@ -43,6 +45,8 @@ At every change of checkout or plan (including placement, joining, takeover and 
 - Without Bun, skip this step.
 
 **Join the board**, before the claim, so every write this session makes lands where the others read: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (SKILL.md → *Plan changes*). A `join:` line that put the spec on the board: pass it on in one line. `already on the board` or `The board is off here`: nothing to say. Any other refusal: the spec stays in files this session; say so in one line. Without Bun, skip this step.
+
+**Before claiming**, resolve project startup requirements in project order. Use the checks already supplied. Honor the launch's fresh tree and setup warnings. Check the project’s session-start rules, including any conditions in the gate prose. For a configured `gates.bootstrap` missing from the result, use `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` or the named section in `docs/specs/_playbook/gates.md` without Bun. Run applicable steps once. Stop on an unresolved prerequisite. Refresh affected inputs after a change.
 
 **Claim the phase**, so two sessions never start the same one: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts claim take <spec> <phase>`.
 - A `claim:` line means this session holds it. `took over <spec> phase <id> from <holder> (closed)` took a claim its session left behind; say so in one line.
@@ -57,15 +61,15 @@ At every change of checkout or plan (including placement, joining, takeover and 
 - Before coding, bring the spec branch and main in with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec>`. For `already holds`, go on. After `Merged …`, refresh Stage B for the current phase, run each permitted `Gate:` it prints and commit any fixes. Resolve conflicts here, commit and run it again.
 - Never create or push another branch, and never `pr open`: the final PR carries the lane. handoff.md §3 runs the merge-back at the end.
 
-**Decide when to push**, once, so interrupted work is already on origin: `gh pr view "$(git branch --show-current)" --json state,isDraft`. Don't use `pr status` for this: its verdict `none` also means a ready PR whose CI hasn't run.
+**Assigned non-lane publication.** Honor any stop printed at claim. A ready PR waits until chunk end. Follow the reported push policy without a second lookup or initial push. When the claim reports the initial push policy, keep it for subsequent commits. A completed standard push covers that exact commit at the reported destination. Recheck if the branch, HEAD, destination, hooks or PR state changes. Report a failed push and follow the normal failure rule below. Never retry it with hooks disabled. A best-effort save or local-only claim still needs the decision below.
+
+**Decide when to push** if still outstanding, once, so interrupted work is already on origin: `gh pr view "$(git branch --show-current)" --json state,isDraft`. Don't use `pr status` for this: its verdict `none` also means a ready PR whose CI hasn't run.
 - No PR, a draft, or a failed lookup (`gh` exits non-zero) → push now with `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push`, and after every commit (§6 step 5). Pushes to a branch with no PR or a draft cost no CI.
 - An open, ready PR → push once, at the end of the chunk: every push restarts its CI.
 - Merged or closed → stop: that PR group is finished. Tell the user and don't commit here.
 - A failed push never stops the session: print its `push:` line and go on; the handoff sends everything as SKILL.md → *Send to origin* says. Never `--no-verify`. Without Bun, `git push -u origin "HEAD:refs/heads/$(git branch --show-current)"`.
 
 **Task phase?** If the picked phase has `code: false` (the execute pack says so under `Picked:`), skip to *Task phases* below; §1–§7 are for code.
-
-**Fresh worktree?** When project settings name `gates.bootstrap` (the pack's `Settings:` line says `fresh worktree: gate <name>`), run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts gates --name <name>` and do the steps whose condition holds; the gate text defines "fresh". Placement's `Fresh tree: work through gate <name>` line means the tree was just created. No `Settings:` line means no bootstrap step. Without Bun, read `gates.bootstrap` in `docs/specs/_playbook/settings.md` and that section of `gates.md`.
 
 Read [principles.md](principles.md) once at the start of execution. These rules govern every code change you produce.
 

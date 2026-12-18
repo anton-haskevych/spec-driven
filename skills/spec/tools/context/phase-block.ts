@@ -4,11 +4,17 @@ import { fileBlock } from "./text";
 
 const PHASE_ENTRY_LIMIT = 8000;
 
-export function phaseBlock(phase: PhaseState): string {
+export function phaseBlock(phase: PhaseState, worker = false): string {
   const { id, pointer, entry, liveTasks, code, gate, playbook } = phase;
   const metadata = [`Phase ${id}`, code ? "code" : "task", gate && `gate ${gate}`, playbook && `playbook ${playbook}`];
   const location = liveTasks ? `${pointer} (prose only)` : pointer;
   const lines = ["### Phase entry", metadata.filter(Boolean).join(" · ")];
+  if (worker && liveTasks?.lines) {
+    lines.push("Complete live tasks — " + liveTasks.record, ...liveTasks.lines);
+    if (entry && pointer.endsWith("/plan.md")) lines.push(...supplements(pointer, entry));
+    lines.push(fileBlock(liveTasks.prose, Infinity, location));
+    return lines.join("\n");
+  }
   if (liveTasks) {
     const delivered = liveTasks.end !== undefined && liveTasks.end <= PHASE_ENTRY_LIMIT;
     lines.push(delivered
@@ -16,7 +22,7 @@ export function phaseBlock(phase: PhaseState): string {
       : `Stop until you obtain the effective tasks for ${liveTasks.record}, including queued edits.`);
   }
   if (entry && pointer.endsWith("/plan.md")) lines.push(...supplements(pointer, entry));
-  lines.push(fileBlock(entry, PHASE_ENTRY_LIMIT, location));
+  lines.push(fileBlock(entry, worker ? Infinity : PHASE_ENTRY_LIMIT, location));
   return lines.join("\n");
 }
 

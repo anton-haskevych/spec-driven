@@ -1,5 +1,24 @@
+import { phaseInFlightFile, notesForPhase } from "../core/in-flight";
+import type { PhaseState, SpecState } from "../core/spec-state";
+import { phaseNeeds } from "../ready/ready-set";
+import { phasesInRef } from "../graph/relations";
 import { join } from "node:path";
 import type { InFlightNote } from "../core/in-flight";
+
+export function workerNotes(state: SpecState, phase: PhaseState) {
+  const notes = state.inFlight ?? [];
+  const selected = new Set(notesForPhase(notes, phase.id, phase.edges.pr));
+  const ids = state.phases.map(p => p.id);
+  const index = ids.indexOf(phase.id);
+  const dependencies = [...phaseNeeds(state, phase, index), ...phase.edges.needsDeployed, ...phase.edges.sameFilesAs];
+  const files = new Set(dependencies.flatMap(ref => phasesInRef(ref.replace(/^phase\s+/i, ""), ids)).map(phaseInFlightFile));
+  for (const note of notes) if (files.has(note.file)) selected.add(note);
+  return { selected: [...selected], other: notes.filter(note => !selected.has(note)) };
+}
+
+export function wholeNotes(notes: readonly InFlightNote[]): string {
+  return notes.filter(hasText).map(note => "#### " + (note.record?.path ?? note.file) + "\n" + note.text).join("\n\n");
+}
 
 // Never clip() a note: "Pick up from here" is its last section, the part the next session needs most.
 const INLINE_LIMIT = 8000;

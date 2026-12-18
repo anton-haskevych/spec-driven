@@ -15,10 +15,10 @@ import { fileBlock, kilobytes, splitAtBudget } from "./text";
 import type { HeldPhases } from "../claims/live";
 import { exactPhase } from "./select-phase";
 import { firstUnheld } from "./held-phases";
-import { locationOf, type PackReferences } from "./references";
+import { workerReferences, locationOf, type PackReferences } from "./references";
 import { pilotAllows, type LocalPilot } from "../runtime/workflow-capabilities";
 import { phaseBlock } from "./phase-block";
-import { inFlightBlock } from "./in-flight";
+import { inFlightBlock, workerNotes, wholeNotes } from "./in-flight";
 
 export interface PackInput {
   unavailableClaims?: string;
@@ -36,6 +36,7 @@ export interface PackInput {
   workflow?: LocalPilot;
   managedPhase?: string;
   inlineReferences?: true;
+  startup?: string;
 }
 
 const SMALL_FILE_LIMIT = 3000;
@@ -99,26 +100,34 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
   const notes = state.inFlight ?? [];
   const own = notesForPhase(notes, phase.id, phase.edges.pr);
   const status = phaseStatus(phase, input.ready);
+  const worker = input.startup !== undefined;
+  const waiting = input.ready.waiting.find(w => w.phase.id === phase.id);
+  const holder = input.held.get(state.spec.name + "#" + phase.id);
   return [
     `${DELIVERY_CHECK} Resolve required gaps before acting.`,
     ...lifecycleLine(input),
     `Picked: Phase ${phase.id} — ${phase.name} (${pickNote})`,
     ...optionalLine(status === "ready" ? undefined : `Stop execution: Phase ${phase.id} is ${status}. Inspection only.`),
-    ...parkLine(state, phase.id, input.workflow),
+    ...parkLine(state, phase.id, input.workflow, worker),
     ...staleLine(input.stale, input.workflow),
     ...optionalLine(input.settings),
     ...(phase.code ? [] : [TASK_PHASE_NOTE]),
-    `### Ready set\n${renderReadySet(input.ready)}`,
-    phaseBlock(phase),
+    ...(worker ? [
+      [phase.edges.pr && "Group " + phase.edges.pr, status, ...waiting?.reasons ?? [], holder && "Held by " + holder].filter(Boolean).join(" · "),
+      input.startup,
+      ...(phase.summary?.goal ? ["Goal: " + phase.summary.goal] : []),
+      phaseBlock(phase, true),
+      "### Required handoffs\n" + (wholeNotes(workerNotes(state, phase).selected) || "(none)"),
+    ] : ["### Ready set\n" + renderReadySet(input.ready), phaseBlock(phase)]),
     ledgerBlock(references.ledgerIndex, phase.id),
     input.inlineReferences && references.codeMap.text !== undefined
-      ? "### Code map\n" + references.codeMap.text : codeMapBlock(references.codeMap, phase.entry),
+      ? "### Code map\n" + references.codeMap.text : codeMapBlock(references.codeMap, phase.entry, worker ? phase.id : undefined),
     projectLessonsBlock(input, phase.entry),
-    `### CLAUDE.md\n${fileBlock(references.instructions.text, input.inlineReferences ? Infinity : SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
+    `### CLAUDE.md\n${fileBlock(references.instructions.text, input.inlineReferences || worker ? Infinity : SMALL_FILE_LIMIT, locationOf(references.instructions))}`,
     renderExecutePlaybooks(input.playbooks, phase.playbook, input.unresolvedMatches),
-    stableReferencesBlock(references.stable, input.inlineReferences),
+    worker ? workerReferences(references.stable) : stableReferencesBlock(references.stable, input.inlineReferences),
     `### Related specs\n${relations}`,
-    inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note)), input.inlineReferences),
+    worker ? "Other handoffs are available in the saved result if scope expands." : inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note)), input.inlineReferences),
     `### Doctor\n${doctor}`,
   ].join("\n\n");
 }
@@ -128,9 +137,10 @@ function nextChunkAbsent(ready: ReadySet, skipped: readonly string[]): string {
   return ready.waiting.length > 0 ? "No phase is ready; see the ready set." : "All phases complete — see pr-opening.md for the PR gate.";
 }
 
-function parkLine(state: SpecState, phaseId: string, workflow?: LocalPilot): string[] {
+function parkLine(state: SpecState, phaseId: string, workflow?: LocalPilot, worker = false): string[] {
   const park = lastPark(state.inFlight ?? [], phaseId);
   if (!park) return [];
+  if (worker) return [park.answer ? "Answered: see required handoffs below." : "Parked: stop and check the full question below."];
   if (park.question.length + (park.recommend?.length ?? 0) + (park.answer?.text.length ?? 0) > 500) {
     return [`${park.answer ? "Answered" : "Parked"}: Phase ${phaseId} — stop and read the full in-flight question and any answer.`];
   }
@@ -158,17 +168,17 @@ function stableReferencesBlock(references: PackReferences["stable"], inline = fa
   return ["### Read now (not inlined)", ...lines].join("\n");
 }
 
-function projectLessonsBlock({ lessons, workflow, managedPhase }: PackInput, phaseEntry: string | undefined): string {
+function projectLessonsBlock({ lessons, workflow, managedPhase, startup }: PackInput, phaseEntry: string | undefined): string {
   const paths = outlineMarkdown(phaseEntry ?? "").codeSpans.map((span) => span.code).filter((code) => PATH_LIKE.test(code));
   const matching = lessonsForFiles(lessons, paths);
   const { shown } = splitAtBudget(matching.map(pointToLesson), PROJECT_LESSONS_LIMIT, String);
   const recall = managedPhase !== undefined
     ? "read the applicable project lessons before editing matching files"
-    : workflow
+    : workflow || startup
     ? "run `lessons recall <file…>` through the verified entry before edits, including when native feedback is unavailable"
     : "the edit hook shows its rule before you change a matching file";
   const hiddenNote = shown.length < matching.length
-    ? `\n${matching.length - shown.length} more lessons match; ${workflow || managedPhase !== undefined ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`
+    ? `\n${matching.length - shown.length} more lessons match; ${workflow || startup || managedPhase !== undefined ? recall : "the edit hook shows each before its file changes, or run `spec.ts lessons recall <file…>`"}.`
     : "";
   const coverage = phaseEntry === undefined || shown.length < matching.length ? "Partial" : "Complete";
   const heading = `### Project lessons for this phase's files (${matching.length} match, most-seen first)`;
