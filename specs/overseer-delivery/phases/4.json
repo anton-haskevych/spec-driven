@@ -1,7 +1,7 @@
 {
   "id": "4",
-  "title": "Parallel worker startup",
-  "outcome": "Starting one worker no longer strands another before it can claim its work. The calendar inventory can proceed once without disturbing other assignments.",
+  "title": "Reliable parallel startup and crew monitoring",
+  "outcome": "Claude Code and Codex workers claim once, avoid repeated startup work and surface blockers even when notifications fail. Inventory can resume once without disrupting hosting.",
   "file": "phases/phase-4-parallel-worker-startup.md",
   "needs": [
     "1"
