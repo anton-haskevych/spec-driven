@@ -52,12 +52,14 @@ export async function ordinaryRevision(repo: WorkingCopy, reader: TestRepo, f: R
     { retirePhase: { phase: "1", replacedBy: "site#1", reason: "Combined" } },
   ] }));
   const args = ["plan", "revise", "calendar", "--file", file, "--also", "site"];
-  const preview = await invoke(request, ...args);
-  expect(preview.code, preview.stdout + preview.stderr).toBe(0);
-  expect(JSON.parse(preview.stdout).affected).toHaveLength(3);
-  writeFileSync(file, preview.stdout);
   const snapshot = () => [reader.git("--git-dir", reader.origin, "show-ref"), repo.git("status", "--porcelain"), readFileSync(join(repo.dir, source, "progress.md"))];
   const before = snapshot();
+  const preview = await invoke(request, ...args);
+  expect(snapshot()).toEqual(before);
+  expect(preview.code, preview.stdout + preview.stderr).toBe(0);
+  expect(JSON.parse(preview.stdout).readiness).toContain("site · Dead end");
+  expect(JSON.parse(preview.stdout).affected).toHaveLength(3);
+  writeFileSync(file, preview.stdout);
   for (const narrower of ["calendar", "calendar 1"]) {
     expect((await invoke(narrower, ...args, "--apply")).code).toBe(1);
     expect(snapshot()).toEqual(before);
