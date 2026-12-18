@@ -1,7 +1,7 @@
 {
   "id": "4",
   "title": "Parallel worker startup",
-  "outcome": "",
+  "outcome": "Starting one worker no longer strands another before it can claim its work. The calendar inventory can proceed once without disturbing other assignments.",
   "file": "phases/phase-4-parallel-worker-startup.md",
   "needs": [
     "2"
@@ -25,5 +25,6 @@
       "text": "The stranded competition directory inventory assignment (1a) can proceed once while hosting (8b), other workers and unrelated claims stay intact.",
       "done": false
     }
-  ]
+  ],
+  "gate": "design"
 }
