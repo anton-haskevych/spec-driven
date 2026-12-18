@@ -50,7 +50,21 @@
     {
       "id": "3.3",
       "text": "Reuse that decision for proposed and saved plans in creation, review and replanning. Show one short answer on either host, expand only relevant conflicts and refresh at launch. Keep ordering separate from prerequisites.",
-      "done": false
+      "done": true,
+      "evidence": "9dabbae1cee8275b397c308c5bd65fa4c552792b on origin/feat/overseer-delivery-pr-b",
+      "doneAt": "2026-12-18T05:34:36.245Z",
+      "doneBy": "01a28797-078a-7112-bae3-3ad1ec40ad99",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28797-078a-7112-bae3-3ad1ec40ad99"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-b"
     },
     {
       "id": "3.4",
