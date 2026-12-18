@@ -1,7 +1,7 @@
 {
   "id": "4g",
   "title": "Verify Codex helper ancestry during crew close-out",
-  "outcome": "",
+  "outcome": "A published handoff frees its lane once shutdown is verified, even after helpers unload. A genuinely uncertain assignment stays protected.",
   "file": "phases/phase-4g-verify-codex-helper-ancestry-during-crew-close-out.md",
   "needs": [],
   "pr": "D",
