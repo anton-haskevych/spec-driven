@@ -15,7 +15,7 @@ Use the same workflow on both hosts. In Claude, every command is `bun ${CLAUDE_S
 One request covers the run within its original scope. Recheck the controller, current work,
 capacity and project policy before each action. Fill eligible slots and recover owned turns
 without asking again. A worker records its own supported progress and handoff under its
-assignment. Verify publication, release and archive independently before reusing a slot.
+assignment. Verify publication, claim release and worker shutdown before reusing a slot. Leave completed Codex chats in history. Tick replaces a verified failed pickup and continues published work through ordinary selection.
 A pause stops new starts. Preserve unresolved dispatches, claims and genuine human decisions.
 Status and orientation remain read-only. Scheduling grants no permission to ship.
 

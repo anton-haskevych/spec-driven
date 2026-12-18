@@ -6,7 +6,7 @@ import { crewTick } from "../commands/crew/tick";
 import { admitBackground } from "../crew/background-admission";
 import { runFileStore } from "../crew/deps";
 import { readReservations } from "../crew/machine-participants";
-import { parseRunFile } from "../crew/run-state";
+import { parseRunFile, withLaunched } from "../crew/run-state";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
 import { lanes, unwrap } from "./crew-tick-fixture";
@@ -65,5 +65,44 @@ test("a reused short ID cannot authorize reading or stopping a different job", a
     expect(result).toContain("identity");
     expect(calls.stopped).toEqual([]);
     expect(readFileSync(path, "utf8")).toContain("alpha babysit A");
+  } finally { tree.cleanup(); }
+});
+
+test("a released partial phase survives restart, pause and a lost replacement receipt", async () => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const path = tree.run({ spec: "alpha" });
+    const deps = fastCrewDeps(root, { env, machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
+    writeFileSync(path, readFileSync(path, "utf8").replace("runner: anton-haskevych", "runner: spec-tests"));
+    const store = unwrap(runFileStore(root, deps.runner, "alpha"));
+    const target = { kind: "execute", spec: "alpha", id: "8b" } as const;
+    const job = { ...agent("j1", "done", "alpha execute 8b"), cwd: join(root, "lane") };
+    deps.agents = () => ({ ok: true, value: [job] });
+    const first = unwrap(await admitBackground(store, deps, store.read()!, target));
+    expect(await first.bind(job.cwd)).toBeTrue();
+    expect(await first.receipt("j1")).toBeTrue();
+    store.write(withLaunched(store.read()!, [{ id: "j1", title: job.name!, at: "then" }]));
+    const raw = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
+    const ports = () => tickPorts({}, [job], { j1: { kind: "ok", report: raw,
+      crewLine: { raw, next: "same phase", needsYou: 0, sayIfWrong: 0 } } }).fake;
+    const tick = (extra = {}, args: string[] = []) => crewTick(root, ["--spec", "alpha", ...args], deps, { ...ports(), ...extra });
+    await expect(tick({ stop() { throw Error("crash"); } })).rejects.toThrow("crash");
+    expect(readReservations(join(root, ".git"))).toEqual([]);
+    await tick({}, ["--no-launch"]);
+    let sends = 0;
+    const launch = async () => {
+      const next = unwrap(await admitBackground(store, deps, store.read()!, target));
+      expect(await next.bind(job.cwd)).toBeTrue();
+      sends++;
+      return { text: "lost reply" };
+    };
+    await tick({ launch });
+    const retained = readReservations(join(root, ".git"));
+    await tick({ launch });
+    expect(sends).toBe(1);
+    expect(retained).toHaveLength(1);
+    expect(readReservations(join(root, ".git"))).toEqual(retained);
+    expect(store.read()!.match(/stopped j1/g)).toHaveLength(1);
   } finally { tree.cleanup(); }
 });

@@ -12,7 +12,10 @@ import { nativeRoot } from "./decode";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
-import { descendants, workerSources, type WorkerHistory } from "./worker-activity";
+import type { WorkerHistory } from "./worker-activity";
+import { sameWorker } from "../../crew/worker-ownership";
+import { checkAssignment, preClaimRefusal } from "./ordinary-history";
+import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
 import { checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
 
@@ -38,34 +41,6 @@ function reader(rpc: ProbeRpc): WorkerHistory {
   };
 }
 
-function emptyPage(value: unknown) {
-  return isRecord(value) && value.nextCursor === null && Array.isArray(value.data) && value.data.length === 0;
-}
-
-async function isArchived(rpc: ProbeRpc, handle: WorkerHandle) {
-  const threadId = handle.session.id;
-  const result = await rpc.request("thread/list", { includedThreadIds: [threadId], archived: true,
-    sourceKinds: workerSources, modelProviders: [], limit: 2 });
-  const list = result.ok && result.value;
-  if (emptyPage(list)) return false;
-  if (!isRecord(list) || list.nextCursor !== null || !Array.isArray(list.data) || list.data.length !== 1
-    || !isRecord(list.data[0]) || list.data[0].id !== threadId || list.data[0].cwd !== handle.reservation.cwd)
-    throw Error("Cannot verify worker archive");
-  return true;
-}
-
-async function settled(rpc: ProbeRpc, threadId: string) {
-  const terminals = await rpc.request("thread/backgroundTerminals/list", { threadId, limit: 1 });
-  if (!terminals.ok || !emptyPage(terminals.value)) return false;
-  const children = await descendants(reader(rpc), threadId, AbortSignal.timeout(10000));
-  for (const child of children.values()) {
-    if (!isRecord(child.status) || !["idle", "notLoaded"].includes(String(child.status.type))) return false;
-    const jobs = await rpc.request("thread/backgroundTerminals/list", { threadId: child.id, limit: 1 });
-    if (!jobs.ok || !emptyPage(jobs.value)) return false;
-  }
-  return true;
-}
-
 // A daemon can unload an idle thread. Only a matching terminal turn and its
 // history establish completion, never the absence of a live process.
 async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
@@ -74,11 +49,13 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   const name = launchTitle(target.spec, target.kind, target.id);
   const agent: Agent = { name, cwd, id: crewId(session), kind: "background", sessionId: threadId, state: "working" };
   const read = await rpc.request("thread/read", { threadId, includeTurns: false });
-  const thread = read.ok && isRecord(read.value) && read.value.thread;
+  if (!read.ok) throw Error("worker thread unavailable");
+  const thread = isRecord(read.value) && read.value.thread;
   if (!isRecord(thread) || !nativeRoot(thread) || thread.id !== threadId || thread.name !== name || thread.cwd !== cwd
     || !isRecord(thread.status)) throw Error("Crew worker identity changed. Preserve its reservation.");
   const list = await rpc.request("thread/turns/list", { threadId, limit: 2, sortDirection: "desc" });
-  const page = list.ok && list.value;
+  if (!list.ok) throw Error("worker turn unavailable");
+  const page = list.value;
   if (!isRecord(page) || page.nextCursor !== null || !Array.isArray(page.data) || page.data.length !== 1
     || !isRecord(page.data[0]) || page.data[0].id !== turn) throw Error("Worker turn changed. Preserve the original assignment.");
   const state = page.data[0].status;
@@ -95,21 +72,24 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
     agent.waitingFor = "verify the original worker turn";
     return { agent };
   }
-  const items = await turnItems({ handle, reads: { handle, read: reader(rpc) }, signal: AbortSignal.timeout(15000) });
-  const archived = thread.status.type === "notLoaded" && await isArchived(rpc, handle);
-  if (items.final && (archived || await settled(rpc, threadId))) {
-    agent.state = "done";
-    return { agent, text: items.final };
-  }
-  agent.state = "blocked";
-  agent.waitingFor = "worker completion and terminal cleanup";
-  return { agent };
+  const signal = AbortSignal.timeout(15000);
+  const reads = { handle, read: reader(rpc) };
+  const items = await turnItems({ handle, reads, signal }, content => checkAssignment(content, handle));
+  if (!items.final || !items.finalLatest) throw Error("missing or ambiguous final worker report");
+  await verifyShutdown({ handle, read: reads.read, signal }, items.actions, thread.status.type === "notLoaded");
+  const fresh = await rpc.request("thread/turns/list", { threadId, limit: 2, sortDirection: "desc" });
+  if (!fresh.ok || !isRecord(fresh.value) || fresh.value.nextCursor !== null || !Array.isArray(fresh.value.data)
+    || fresh.value.data.length !== 1 || fresh.value.data[0]?.id !== turn || fresh.value.data[0]?.status !== "completed"
+    || fresh.value.data[0]?.error != null) throw Error("original turn no longer confirmed");
+  if (preClaimRefusal(handle, items.actions)) agent.preClaimRefusal = true;
+  agent.state = "done";
+  return { agent, text: items.final, handle };
 }
 
 export function nativeCrew(context: Context): CrewHost {
   const { rpc, own, root, cwd } = context;
   const sessions: LiveSession[] = [];
-  const rows = new Map<string, { agent: Agent; text?: string }>();
+  const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
   return {
     own, sessions, revision: context.revision,
@@ -130,10 +110,10 @@ export function nativeCrew(context: Context): CrewHost {
         if (sameSession(own, handle.session)) continue;
         const id = crewId(handle.session);
         try { rows.set(id, await inspect(rpc, handle)); }
-        catch {
+        catch (error) {
           const { target, cwd } = handle.reservation;
           rows.set(id, { agent: { id, cwd, sessionId: handle.session.id, kind: "background",
-            name: launchTitle(target.spec, target.kind, target.id), state: "blocked", identityUnverified: true, waitingFor: "verify worker identity and turn" } });
+            name: launchTitle(target.spec, target.kind, target.id), state: "blocked", identityUnverified: true, waitingFor: error instanceof Error ? error.message : "worker observation failed" } });
         }
       }
     },
@@ -159,22 +139,14 @@ export function nativeCrew(context: Context): CrewHost {
         return { ok: false, reason: window.held().reason };
       } finally { window.close(); }
     },
-    async archive(id) {
+    async confirm(handle) {
+      const id = crewId(handle.session);
+      const prior = rows.get(id);
+      if (!prior?.handle || !sameWorker(prior.handle, handle) || sameSession(own, handle.session)) return false;
       try {
-        const handle = workers().find(h => crewId(h.session) === id);
-        if (!handle || sameSession(own, handle.session) || !rows.get(id)?.text) return false;
         const final = await inspect(rpc, handle);
-        if (!final.text || rows.get(id)?.text !== final.text) return false;
-        const threadId = handle.session.id;
-        if (!await isArchived(rpc, handle)) {
-          const ack = await rpc.request("thread/archive", { threadId });
-          if (!ack.ok || !await isArchived(rpc, handle)) return false;
-        }
-        const remaining = await rpc.request("thread/list", { ancestorThreadId: threadId,
-          archived: false, sourceKinds: workerSources, modelProviders: [], limit: 1 });
-        if (!remaining.ok || !emptyPage(remaining.value)) return false;
-        rows.delete(id);
-        return true;
+        return !!final.text && final.text === prior.text && final.agent.preClaimRefusal === prior.agent.preClaimRefusal
+          && workers().some(h => sameWorker(handle, h));
       } catch { return false; }
     },
   };

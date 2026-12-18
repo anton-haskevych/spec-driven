@@ -67,7 +67,7 @@ export async function descendants(read: WorkerHistory, id: string, signal: Abort
   return rows;
 }
 
-async function helperActions(read: WorkerHistory, threadId: string, signal: AbortSignal) {
+export async function helperActions(read: WorkerHistory, threadId: string, signal: AbortSignal) {
   const turns = await scanWorkerPages(async cursor => {
     const result = await read({ method: "thread/turns/list", threadId, sortDirection: "desc", limit: PAGE_SIZE, cursor }, signal);
     if (result.ok) return result.value;

@@ -24,6 +24,7 @@ export function nextAction(title: LaunchTitle, agent: Agent | undefined, claimLi
 }
 
 export function actionLines(entry: LaunchedEntry, action: IdAction): string[] {
+  if (action.kind === "attach" && entry.id.startsWith("codex-")) return [entry.title + " held · " + action.waitingFor];
   if (action.kind === "attach") return [`Needs you: ${entry.title} · ${entry.id} waits on ${action.waitingFor} → claude attach ${entry.id}`];
   if (action.kind === "hand-off") return [`Hand off now → SendMessage "${entry.title}" (${entry.id} ended its turn on text)`];
   return [];
@@ -34,8 +35,11 @@ export function afterCloseOut(entry: LaunchedEntry, title: LaunchTitle, verdict:
   if (verdict.kind === "waiting") return { remove: false, lines: [] };
   if (verdict.kind === "missing") {
     const missing = verdict.missing.join(", ");
+    if (entry.id.startsWith("codex-")) return { remove: false, lines: [who + " held · " + missing] };
     return { remove: false, lines: [gone ? `Needs you: ${who} is gone; close-out missing ${missing}` : `Close-out ${who}: missing ${missing} → SendMessage "${entry.title}" naming it, every tick until it's done`] };
   }
+  if (verdict.failedStart) return { remove: true, lines: ["Retired " + who + " · stopped before claim"],
+    log: at + " retired " + entry.id + " · " + entry.title + " · stopped before claim" };
   if (title.sub === "babysit") return { remove: true, lines: [`Babysitter ${who}: ${verdict.report}`], log: `${at} ${entry.title} finished · ${verdict.report} · stopped ${entry.id}` };
   const crew = verdict.crewLine;
   const lines = [`Closed out ${who} · ${verdict.report}`];

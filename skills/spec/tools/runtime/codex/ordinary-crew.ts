@@ -23,6 +23,8 @@ import { crewId, withCrewHost } from "../crew-host";
 import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
+import { captureShutdown } from "./worker-shutdown";
+import { recordShutdown } from "../../crew/background-admission";
 import { nativeCrew } from "./native-crew";
 import { localDaemon } from "./probe";
 import { connectPickup } from "./pickup-native";
@@ -150,7 +152,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
     }
-    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, assigned => {
+    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, async assigned => {
       if (worker) {
         const fresh = loadWorkspaces(git);
         const current = fresh.ok && fresh.value.find(t => t.path === cwd);
@@ -161,7 +163,15 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         return contextPack(cwd, parseContextRequest(args.slice(1), name => name === spec),
           { ...systemContextDeps(), inlineReferences: true });
       }
-      return run(args, cwd, { assigned });
+      const result = await run(args, cwd, { assigned });
+      if (worker && args[0] === "session" && args[1] === "end") {
+        const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);
+        const shutdown = await captureShutdown({ handle: worker, signal: AbortSignal.timeout(10000),
+          read: ({ method, ...params }) => rpc.request(method, params) }).catch(() => undefined);
+        // Older and interrupted handoffs still have the full terminal turn to inspect.
+        if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(), worker, shutdown);
+      }
+      return result;
     }, worker ? pickupFor(cwd, args, systemCrewDeps(), worker) : undefined));
     return { ok: true as const, value };
   } finally { rpc.close(); }

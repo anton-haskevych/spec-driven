@@ -23,6 +23,7 @@ export interface Agent {
   state?: AgentState;
   waitingFor?: string;
   identityUnverified?: true;
+  preClaimRefusal?: true;
 }
 
 export function loadAgents(runner: Runner, decode: (text: string) => Result<Agent[]> = parseAgents): Result<Agent[]> {

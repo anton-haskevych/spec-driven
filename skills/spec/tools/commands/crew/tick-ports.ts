@@ -32,11 +32,13 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
       const { states, nodes } = inputs.value;
       const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
       const phaseTasks = (name: string, phase: string) => inputs.value.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
-      return { ok: true, value: { sessions, nodes, claims: inputs.value.claims, ready: buildBoard(inputs.value, deps.now()).lanes.ready, states, layouts, phaseTasks, questions, ...(planChange ? { planChange } : {}) } };
+      return { ok: true, value: { plans: inputs.value.plans, sessions, nodes, claims: inputs.value.claims, ready: buildBoard(inputs.value, deps.now()).lanes.ready, states, layouts, phaseTasks, questions, ...(planChange ? { planChange } : {}) } };
     },
     overseen: () => openSpecRuns(projectDir, deps.runner),
     agents: () => deps.agents(),
-    closeOut: (entry, agents, { claims, layouts, phaseTasks }) => closeOut(entry, { agents, claims, layouts, ...(phaseTasks ? { phaseTasks } : {}), report: crewRuntime(deps).report, runner: deps.runner }),
+    closeOut: (entry, agents, world) => closeOut(entry, {
+      ...world, agents, report: crewRuntime(deps).report, runner: deps.runner,
+    }),
     stop: crewRuntime(deps).stop,
     launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),
   };

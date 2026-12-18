@@ -53,6 +53,10 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
         }
       }
       if (method === "turn/start") frames.push(String(frame));
+      if (method === "thread/backgroundTerminals/list" && state.unloaded && params.threadId === state.workerId) {
+        ws.send(JSON.stringify({ id, error: { code: -32600, message: "thread not found" } }));
+        return;
+      }
       const extra = method === "thread/read" ? hooks.outside?.get(params.threadId) : undefined;
       const result = extra ?? hooks.native?.(method, params ?? {}) ?? reply(method, params);
       if (hooks.outside && method === "thread/loaded/list" && result && "data" in result && Array.isArray(result.data))
@@ -70,7 +74,7 @@ type Skill = { type: string; name: string; path: string };
 
 function socketState(skill: Skill) {
   return { request: "oversee-crew alpha", skill, incomplete: false, ordinary: "",
-    workerId: "worker", turn: "assigned", controllerTurn: "turn", report: "", actions: [] as object[], terminals: [] as object[],
+    unloaded: false, workerId: "worker", turn: "assigned", controllerTurn: "turn", report: "", actions: [] as object[], terminals: [] as object[],
     lose: false, loseArchive: false, archived: false, changed: false, waiting: false, worker: "", name: null as string | null, input: undefined as WorkerInput | undefined };
 }
 
@@ -91,7 +95,7 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
     const id = "spec-driven@trial";
     if (method === "initialize") return { codexHome: join(homedir(), ".codex") };
     if (method === "initialized") return null;
-    if (method === "thread/loaded/list") return { data: ["controller", ...(state.worker && !state.archived ? [state.workerId] : [])],
+    if (method === "thread/loaded/list") return { data: ["controller", ...(state.worker && !state.archived && !state.unloaded ? [state.workerId] : [])],
       nextCursor: state.incomplete ? "" : null };
     if (method === "plugin/installed" || method === "skills/list") {
       const roots = [{ name: "trial", id, root: assets.root }];
@@ -109,7 +113,7 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
     if (method === "thread/start") { root.worker = params.cwd; hooks.created?.(params.cwd); }
     else if (method !== "thread/list" && params.threadId !== root.workerId) return;
     const turn = { id: root.turn, status: root.report ? "completed" : "inProgress" };
-    const status = root.archived ? { type: "notLoaded" } : root.input && !root.report ? { type: "active", activeFlags: root.waiting ? ["waitingOnUserInput"] : [] } : { type: "idle" };
+    const status = root.archived || root.unloaded ? { type: "notLoaded" } : root.input && !root.report ? { type: "active", activeFlags: root.waiting ? ["waitingOnUserInput"] : [] } : { type: "idle" };
     const thread = { ...nativeThread(root.workerId, root.worker).thread, ephemeral: false, status, name: root.name,
       createdAt: 1794225500, historyMode: "paginated", sessionId: root.workerId,
       turns: root.input ? [turn] : [] };
@@ -129,4 +133,15 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
       case "thread/backgroundTerminals/list": return root.archived ? undefined : { data: root.terminals, nextCursor: null };
     }
   }
+}
+
+export function refusedContext(state: State) {
+  state.report = "The context reread stopped at writer protection.";
+  const command = 'bun /plugin/skills/spec/tools/codex.ts --request "execute alpha 1"';
+  const attempt = { type: "commandExecution", source: "agent", command, processId: null, cwd: state.worker };
+  state.actions = [
+    { ...attempt, id: "reread", exitCode: 1, status: "failed",
+      aggregatedOutput: "native entry: writer protection: workspace lease held; check the pending operation" },
+    { ...attempt, id: "context", exitCode: 0, status: "completed" },
+  ];
 }
