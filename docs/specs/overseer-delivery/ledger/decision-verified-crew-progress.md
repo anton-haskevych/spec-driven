@@ -1,6 +1,6 @@
 ---
 kind: decision
-applies-to: [phase 3, 4]
+applies-to: [phase 3, 4, 4a, 4b, 4c, 4d, 4e, 4f]
 created: 2026-12-17T17:02:43-08:00
 ---
 

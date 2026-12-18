@@ -16,7 +16,7 @@ related:
 
 [Phase 1](phases/phase-1-start-the-overseer.md) shipped in 2.93.6. Both overseers resumed. CRM assigned two workers, but inventory stopped before claiming its work. Anton approved [Phase 4 · Reliable parallel startup and crew monitoring](phases/phase-4-parallel-worker-startup.md) on December 17. Preserve ownership, remove repeated work and make polling correct even with every notification disabled.
 
-[Replanning](phases/phase-2-revise-the-plan.md) and [execution readiness](phases/phase-3-check-readiness.md) keep their order. Phase 4 depends on Phase 1. Coordinate the shared plan readers and scheduling decisions with group B.
+[Replanning](phases/phase-2-revise-the-plan.md) and [execution readiness](phases/phase-3-check-readiness.md) keep their order. Phase 4 holds the completed approval after Phase 1. Group C starts with [4a](phases/phase-4a-start-independent-workers-together.md). See the [six subphases and dependencies](phases/phase-4-parallel-worker-startup.md#group-c-implementation). Coordinate shared plan readers and scheduling decisions with group B.
 
 ## Files
 
