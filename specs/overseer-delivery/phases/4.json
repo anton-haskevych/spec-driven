@@ -17,7 +17,7 @@
     },
     {
       "id": "4.2",
-      "text": "When two eligible workers start together, each reaches its own claim once even if their startup overlaps.",
+      "text": "Allow a verified worker to load context and claim once while the overseer saves another assignment. Cover both arrival orders on Claude Code and Codex. Preserve same-target, checkout, writer and capacity protections.",
       "done": false
     },
     {
