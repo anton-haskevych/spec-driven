@@ -1,3 +1,4 @@
+import { executionDeps } from "./runtime";
 import { refill } from "./tick-refill";
 import type { QuestionRow } from "../../questions/list";
 import { parseArgs } from "node:util";
@@ -11,7 +12,7 @@ import { consumeContinuation } from "../../crew/retirement";
 import { recoverRetirement, saveRetirements } from "./tick-retire";
 import type { CloseOut } from "../../crew/close-out";
 import { closeOutLaunched, finalDelivery } from "./tick-close";
-import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
+import { runFileStore, type CrewDeps } from "../../crew/deps";
 import { overseerLine, whoseRun } from "../../crew/overseer";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { parseRunFile, withLaunched, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
@@ -63,7 +64,7 @@ export interface Report {
   forYou: string[];
 }
 
-export async function crewTick(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(), overrides: Partial<TickPorts> = {}): Promise<string> {
+export async function crewTick(projectDir: string, args: readonly string[], deps: CrewDeps = executionDeps(), overrides: Partial<TickPorts> = {}): Promise<string> {
   const flags = parseTickArgs(args);
   if (!flags) return `usage: ${CREW_TICK_USAGE}`;
   const { spec } = flags;

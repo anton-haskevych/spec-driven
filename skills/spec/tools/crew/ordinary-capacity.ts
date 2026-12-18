@@ -6,13 +6,14 @@ import { launchTitle, parseLaunchTitle } from "../launch/title";
 import { crewId, sessionHost } from "../runtime/crew-host";
 import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
-import type { Agent } from "../sessions/agents";
+import { endedJob, type Agent } from "../sessions/agents";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
 import { participants, type RecordedLaunch } from "./machine-participants";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { ReservationContext, ReservationRequest, RunCapacity } from "./reservations";
 import type { Caps } from "./run-state";
+import { sameWorker, type StartingWorker, type WorkerHandle } from "./worker-ownership";
 import type { CapacityScope } from "./worker-authority";
 
 type Assignment = Pick<ReservationContext, "repository" | "run" | "generation">;
@@ -44,8 +45,12 @@ function covered(job: Agent, workers: ReservedWorker[]) {
 }
 
 export function ordinaryCapacity(scope: CapacityScope, current: Assignment, deps: CrewDeps,
-  caps: Caps, target?: Target, self?: SessionRef): Result<RunCapacity> {
-  const records = participants(scope, "ordinary");
+  caps: Caps, target?: Target, self?: SessionRef, stopped: WorkerHandle[] = []): Result<RunCapacity> {
+  return capacityFrom(scope, current, deps, caps, participants(scope, "ordinary"), target, self, stopped);
+}
+
+export function capacityFrom(scope: CapacityScope, current: Assignment, deps: CrewDeps, caps: Caps,
+  records: ReturnType<typeof participants>, target?: Target, self?: SessionRef, stopped: WorkerHandle[] = []): Result<RunCapacity> {
   if (!records) return { ok: false, reason: "Unable to verify crew records. Preserve assignments." };
   const jobs = deps.machine?.inventory?.(scope.claudeHome) ?? deps.agents();
   if (!jobs.ok) return jobs;
@@ -69,22 +74,70 @@ export function ordinaryCapacity(scope: CapacityScope, current: Assignment, deps
   for (const entry of history) {
     if (entry.run !== run || local.some(row => receiptId(row) === entry.id && reservationOf(row).run === run
       && workerTitle(reservationOf(row).target) === entry.title)) continue;
-    available[parseLaunchTitle(entry.title)?.sub === "execute" ? "workers" : "babysitters"]--;
+    if (parseLaunchTitle(entry.title)?.sub === "execute") {
+      if (jobs.value.some(job => job.id === entry.id && !endedJob(job))) available.workers--;
+    } else available.babysitters--;
   }
-  let otherMachineWorkers = foreign.filter(r => r.target.kind === "execute").length;
-  for (const job of jobs.value) {
-    if (job.state === "done" || job.state === "stopped") continue;
-    if (self?.source.runtime === "claude" && job.sessionId === self.id) continue;
-    if (covered(job, rows)) continue;
+  const tally = executions(rows, launches, jobs.value, repository, stopped, self, target);
+  if (!tally.ok) return tally;
+  return { ok: true, value: { repository, run, generation, capsAfterUnreservedWork: { ...available, workers: Math.max(0, available.workers) },
+    ...tally.value, otherRepositoryReservations: foreign } };
+}
+
+function jobState(job: Agent) {
+  if (job.state === "blocked" && job.emptyQueue) return "blocked, empty queue, resumption unresolved";
+  return job.state ?? "unknown";
+}
+
+function reservationState(row: ReservedWorker, job?: Agent) {
+  if (reservationOf(row).run.startsWith("independent/")) return "independent";
+  if (job && !endedJob(job)) return jobState(job);
+  if (row.state === "starting") return "starting";
+  if (row.state === "outcome-unknown" && !row.session) return "dispatch unconfirmed";
+  return "shutdown unverified";
+}
+
+function executions(rows: ReservedWorker[], launches: RecordedLaunch[], jobs: Agent[], repository: string,
+  stopped: WorkerHandle[], self?: SessionRef, target?: Target) {
+  const sources: string[] = [];
+  const terminal: StartingWorker[] = [];
+  const ended = new Set<string>();
+  let otherMachineWorkers = 0;
+  for (const row of rows) {
+    const r = reservationOf(row);
+    if (r.target.kind !== "execute") continue;
+    const job = jobs.find(j => covered(j, [row]));
+    const finished = "reservation" in row && job && terminalReceipt(row, job);
+    if (finished && !r.endedLaunchKey) terminal.push(row);
+    const verified = row.state === "owned" && stopped.some(handle => sameWorker(handle, row.handle));
+    if (verified || (r.endedLaunchKey && job?.state !== "working") || (!target && finished)) {
+      if (r.repository === repository) ended.add(r.launchKey);
+      continue;
+    }
+    if (r.repository !== repository) otherMachineWorkers++;
+    const state = reservationState(row, job);
+    const at = job?.updatedAt ?? r.dispatchedAt;
+    sources.push(`${r.source.runtime} ${workerTitle(r.target)} (${state}${at ? ", " + at : ""})`);
+  }
+  for (const job of jobs) {
+    if (endedJob(job) || covered(job, rows) || (self?.source.runtime === "claude" && job.sessionId === self.id)) continue;
+    const prior = launches.find(entry => entry.id === job.id && parseLaunchTitle(entry.title)?.sub === "execute");
     const parsed = parseLaunchTitle(job.name ?? "");
-    const priorExecution = job.id && launches.some(entry => entry.id === job.id
-      && parseLaunchTitle(entry.title)?.sub === "execute");
-    if (parsed?.sub === "execute" || priorExecution) otherMachineWorkers++;
-    else if ((!parsed && /\bexecute\b/.test(job.name ?? "")) || (!job.name && job.kind === "background"))
-      return { ok: false, reason: "Cannot identify a possible execution. Preserve reservations." };
+    const name = parsed?.sub === "execute" ? job.name : prior?.title;
+    if (name) {
+      otherMachineWorkers++;
+      const at = job.updatedAt ?? prior?.at;
+      sources.push(`claude ${name} (${jobState(job)}${at ? ", " + at : ""})`);
+    } else if ((!parsed && /\bexecute\b/.test(job.name ?? "")) || (!job.name && job.kind === "background"))
+      return { ok: false, reason: "Cannot identify a possible execution. Preserve reservations." } as const;
   }
-  return { ok: true, value: { repository, run, generation, capsAfterUnreservedWork: available,
-    otherMachineWorkers, otherRepositoryReservations: foreign } };
+  return { ok: true, value: { sources, ended, terminal, otherMachineWorkers } } as const;
+}
+
+export function terminalReceipt(row: StartingWorker, job: Agent) {
+  const r = row.reservation;
+  return !r.run.startsWith("independent/") && !!row.backgroundId && !!row.session
+    && endedJob(job) && job.name === workerTitle(r.target) && covered(job, [row]);
 }
 
 function corroborated(launches: RecordedLaunch[], rows: ReservedWorker[], jobs: Agent[]) {

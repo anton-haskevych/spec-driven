@@ -137,7 +137,7 @@ test.each(["codex", "claude"])("the sixth slot admits only one competing ordinar
     if (!winner.ok) throw Error(winner.reason);
     expect(loser.ok).toBeFalse();
     const retry = first === "codex" ? crew : direct;
-    expect(await retry()).toMatchObject({ ok: false, reason: "machine capacity reached" });
+    expect(await retry()).toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
     if (first === "codex") {
       expect(await withSessionHost(host, () => releaseIndependent(cwd, native, "direct", ["1"]))).toBeTrue();
     } else expect(await winner.value?.cancel()).toBeTrue();

@@ -15,6 +15,16 @@ export function readWorkerReservations(ctx: ReservationContext): Promise<Result<
   return transaction(ctx, ({ run, workers }) => ({ ok: true, value: workers.filter(w => reservationOf(w).run === run.run) }));
 }
 
+export function executionRoom({ run, workers }: Snapshot, machine: string) {
+  const local = workers.map(reservationOf).filter(r => r.target.kind === "execute");
+  const active = local.filter(r => !run.ended?.has(r.launchKey));
+  const machineBusy = run.otherMachineWorkers + active.filter(r => sameHost(r.machine, machine)).length;
+  const occupied = active.filter(r => r.run === run.run).length;
+  // A stopped attempt can retain its target and slot ID until close-out.
+  const used = new Set(local.filter(r => r.run === run.run).map(r => r.slot));
+  return { machineBusy, slots: Math.max(0, run.capsAfterUnreservedWork.workers - occupied), used };
+}
+
 function nextSlot({ run, workers }: Snapshot, request: ReservationRequest): Result<number> {
   const active = workers.map(reservationOf);
   const { target, machine } = request;
@@ -22,14 +32,14 @@ function nextSlot({ run, workers }: Snapshot, request: ReservationRequest): Resu
   const caps = run.capsAfterUnreservedWork;
   const cap = target.kind === "execute" ? caps.workers : caps.babysitters;
   if (!Number.isSafeInteger(cap) || cap < 0) return UNSAFE;
-  if (target.kind === "execute") {
+  const room = target.kind === "execute" ? executionRoom({ run, workers }, machine) : undefined;
+  if (room) {
     const others = run.otherMachineWorkers;
     if (!Number.isSafeInteger(others) || others < 0) return UNSAFE;
-    const local = active.filter(r => sameHost(r.machine, machine) && r.target.kind === "execute");
-    if (!machineFree(others + local.length)) return { ok: false, reason: "machine capacity reached" };
+    if (!machineFree(room.machineBusy)) return { ok: false, reason: "machine capacity reached" };
   }
-  const used = new Set(active.filter(r => r.run === run.run && r.target.kind === target.kind).map(r => r.slot));
-  if (used.size >= cap) return { ok: false, reason: "crew capacity reached" };
+  const used = room?.used ?? new Set(active.filter(r => r.run === run.run && r.target.kind === target.kind).map(r => r.slot));
+  if (room ? !room.slots : used.size >= cap) return { ok: false, reason: "crew capacity reached" };
   let slot = 1;
   while (used.has(slot)) slot++;
   return { ok: true, value: slot };

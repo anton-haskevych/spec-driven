@@ -1,8 +1,13 @@
-import type { CrewDeps } from "../../crew/deps";
+import { readStoppedWorkers } from "../../runtime/codex/worker-capacity";
+import { systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { launchRequest } from "../../launch/request";
 import { launchTitle } from "../../launch/title";
 import { claudeCrew } from "../../runtime/claude/crew";
 import { crewHost, type CrewRuntime } from "../../runtime/crew-host";
+
+export function executionDeps() {
+  return systemCrewDeps(readStoppedWorkers);
+}
 
 export function crewRuntime({ runner, env, claudeHome }: Pick<CrewDeps, "runner" | "env" | "claudeHome">): CrewRuntime {
   const host = crewHost();

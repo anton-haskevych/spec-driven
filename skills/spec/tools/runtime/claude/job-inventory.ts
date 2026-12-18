@@ -28,10 +28,10 @@ function background(root: string): Result<Agent[]> {
     const stat = lstatSync(file, { throwIfNoEntry: false });
     if (!stat && readdirSync(dir).every(name => name === "tmp")) continue;
     if (!stat?.isFile() || !/^[0-9a-f]{8}$/.test(id)) return missing;
-    const { sessionId, name, cwd, state } = JSON.parse(readFileSync(file, "utf8"));
+    const { sessionId, name, cwd, state, inFlight, updatedAt } = JSON.parse(readFileSync(file, "utf8"));
     if (typeof sessionId !== "string" || !sessionId.startsWith(id + "-")
       || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(sessionId)) return missing;
-    jobs.push({ id, sessionId, name, cwd, state, kind: "background" });
+    jobs.push({ id, sessionId, name, cwd, state, inFlight, updatedAt, kind: "background" });
   }
   return ordinaryRoster(JSON.stringify(jobs));
 }
@@ -46,9 +46,15 @@ export function jobInventory(home: string, bound: string | undefined, runner: Ru
     const live = directory(join(home, "sessions"))
       ? loadSessionProcesses(home, verifySessionProcesses(runner), () => new Map()) : undefined;
     if (live && !live.ok) return missing;
-    const rows = [...jobs.value];
+    const rows = structuredClone(jobs.value);
     for (const session of live?.value ?? []) {
-      if (session.parkedJobId || rows.some(a => a.sessionId === session.sessionId)) continue;
+      if (session.parkedJobId) continue;
+      const job = rows.find(a => a.sessionId === session.sessionId);
+      if (job) {
+        if (session.cwd !== job.cwd) return missing;
+        job.state = "working";
+        continue;
+      }
       rows.push({ sessionId: session.sessionId, name: session.name, cwd: session.cwd, kind: "interactive" });
     }
     return isDeepStrictEqual(jobs, background(root)) ? { ok: true, value: rows } : missing;

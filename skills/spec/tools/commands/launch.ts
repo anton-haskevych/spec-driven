@@ -1,4 +1,5 @@
-import { systemCrewDeps, type CrewDeps } from "../crew/deps";
+import { executionDeps } from "./crew/runtime";
+import { type CrewDeps } from "../crew/deps";
 import { startIndependent } from "../crew/independent";
 import { legacyClaudeRef } from "../sessions/own";
 import { lstatSync } from "node:fs";
@@ -35,7 +36,7 @@ interface LaunchDeps {
 
 function systemLaunchDeps(projectDir: string): LaunchDeps {
   const place: PlaceFn = (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps()));
-  return { place, env: process.env, runner: systemRunner, crew: systemCrewDeps() };
+  return { place, env: process.env, runner: systemRunner, crew: executionDeps() };
 }
 
 export async function launchCommand(projectDir: string, args: readonly string[], deps: LaunchDeps = systemLaunchDeps(projectDir)): Promise<string> {

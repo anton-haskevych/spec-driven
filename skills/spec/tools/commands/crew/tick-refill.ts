@@ -4,7 +4,6 @@ import { aboutOf } from "../../questions/question-doc";
 import { publicationProblem } from "../../crew/worker-progress";
 import { gitAt } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
-import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
 import type { Pick } from "../../crew/pick";
 import { parseLaunchTitle } from "../../launch/title";
 import { questionLine } from "../../questions/list";
@@ -18,7 +17,7 @@ import type { TickWorld, TickPorts, Report } from "./tick";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
 
-interface Refill extends Omit<FillContext, "run" | "machineBusy" | "relaunches"> {
+interface Refill extends Omit<FillContext, "run" | "relaunches"> {
   run: RunFile;
   next: string;
   projectDir: string;
@@ -49,7 +48,7 @@ export async function refill({ pending, remaining, agents, ports, report, world,
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") report.forYou.push(NO_RUNNER);
   if (held) report.forYou.push(...relaunches.map((relaunch) => `Relaunch held (${held}): ${relaunch.spec} ${relaunch.phase}`));
-  const launched = held || runner === undefined ? 0 : await fillSlots({ pending, remaining, agents, machineBusy: machineWorkers(agents), relaunches, world: eligible, run: { ...run, runner }, ports, report });
+  const launched = held || runner === undefined ? 0 : await fillSlots({ pending, remaining, agents, relaunches, world: eligible, run: { ...run, runner }, ports, report }, deps.machine?.automatic);
   const { questions } = eligible;
   // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
   const asked = questions.map((row) => row.kind === "gate"
@@ -65,8 +64,6 @@ interface FillContext {
   pending: NonNullable<ReturnType<typeof pendingLaunches>>;
   remaining: readonly LaunchedEntry[];
   agents: readonly Agent[];
-  // Execute workers on the whole machine, any repo: new picks stop at MACHINE_WORKERS, relaunches don't.
-  machineBusy: number;
   relaunches: ReadonlyArray<{ spec: string; phase: string }>;
   world: TickWorld;
   run: RunFile & { runner: string };
@@ -74,32 +71,30 @@ interface FillContext {
   report: Report;
 }
 
-async function fillSlots({ pending, remaining, agents, machineBusy, relaunches: retries, world, run, ports, report }: FillContext): Promise<number> {
+async function fillSlots({ pending, remaining, agents, relaunches: retries, world, run, ports, report }: FillContext, automatic = false): Promise<number> {
   const workers = remaining.flatMap((entry) => {
     const title = parseLaunchTitle(entry.title);
     return title?.sub === "execute" ? [{ entry, work: { spec: title.spec, phase: title.phase ?? "" } }] : [];
   });
-  const occupied = workers.filter(({ entry }) => agents.some((agent) => agent.id === entry.id && agent.state !== "stopped")).length;
-  let slots = run.caps.workers - occupied - pending.occupied;
+  const occupied = automatic ? 0 : workers.filter(({ entry }) => agents.some((agent) => agent.id === entry.id && agent.state === "working")).length;
+  let slots = Math.max(0, run.caps.workers - occupied);
   const out = [...pending.extra, ...workers.map(({ work }) => work)];
-  const { relaunches, fresh: wanted } = ordinaryPicks(world, run, out, retries, slots);
-  const fresh = wanted.slice(0, machineFree(machineBusy + relaunches.length));
-  if (fresh.length < wanted.length) report.done.push(`Machine full: ${machineBusy} of ${MACHINE_WORKERS}`);
-  const picks = [...relaunches.map((relaunch) => ({ ...relaunch, relaunch: true as const })), ...fresh];
+  const { relaunches, fresh } = ordinaryPicks(world, run, out, retries, slots);
   let launched = 0;
-  let machine = machineBusy;
-  for (const pick of picks) {
+  for (const pick of [...relaunches, ...fresh]) {
     if (slots <= 0) {
       report.forYou.push(`Relaunch waits for a slot: ${pick.spec} ${pick.phase}`);
       continue;
     }
-    const counted = "relaunch" in pick ? { relaunch: true as const } : { machineBusy: machine };
-    const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [], ...counted });
+    const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [] });
+    if (result.full) {
+      report.done.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
+      break;
+    }
     const last = result.text.split("\n").at(-1) ?? result.text;
     if (result.launched) {
       launched += 1;
       slots -= 1;
-      machine += 1;
       report.done.push(last);
     } else report.forYou.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
   }
