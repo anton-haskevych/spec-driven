@@ -1,0 +1,34 @@
+{
+  "id": "5",
+  "title": "Prepare independent workers together",
+  "outcome": "Independent work starts together without losing a sibling or exceeding capacity. Large effort and high risk around simultaneous starts.",
+  "file": "phases/phase-5-parallel-starts.md",
+  "needs": [
+    "2",
+    "3"
+  ],
+  "pr": "E",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Reuse admission records for capacity calculation while keeping final comparison, fresh jobs, foreign reservations and the single sixth-slot winner.",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Select distinct eligible lanes in priority order and reserve only available capacity. Show overlapping independent preparation and no overlap on one checkout.",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Dispatch prepared work under the current owner and incorporate sibling receipts without whole-file invalidation. A slow host, lost reply or failed sibling must not drop another launch.",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Verify both host arrival orders, concurrent direct and automatic calls, takeover mid-batch and bounded refill. Record time to useful overlap on the same fixture as the serial baseline.",
+      "done": false
+    }
+  ]
+}

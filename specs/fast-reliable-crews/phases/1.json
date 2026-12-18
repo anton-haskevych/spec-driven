@@ -1,0 +1,36 @@
+{
+  "id": "1",
+  "title": "Decide handoffs from verified work",
+  "outcome": "Finished work can move on even when its report is missing, reworded or marked final twice. Medium effort and high risk if incomplete work is mistaken for success.",
+  "file": "phases/phase-1-verified-handoffs.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Separate simulated shutdown from report text and let a stopped ordinary worker reach close-out with zero, one or two final messages. Keep assignment and helper checks.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Remove mandatory Crew wording from both ordinary paths. Make check and tick agree on real evidence, including failed required checks and changed ownership.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Drive continuation, parked work and PR notices from current work and intent. Preserve human warnings without granting ship permission or asking for another footer.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Replace shell-string inference with attempt-bound pickup evidence. Show a stopped unchanged refusal recovers once, while a prior take and release, local changes or a new claim cannot masquerade as failed pickup.",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Replay 1a through the ordinary entry. Refill once after verified release, preserve the explicit hold while claimed, and update both worker guides to remove formatting obligations.",
+      "done": false
+    }
+  ]
+}

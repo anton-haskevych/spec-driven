@@ -1,0 +1,36 @@
+{
+  "id": "6",
+  "title": "Cut repeated status and startup work",
+  "outcome": "Status, planning and lookups do less redundant work without showing stale results. Medium effort and moderate risk on large projects.",
+  "file": "phases/phase-6-faster-reads.md",
+  "needs": [],
+  "pr": "F",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "Skip the two unused PR listings on published status only. Keep origin, board, session and claim freshness and identical visible status under GitHub failure.",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "Reuse one worktree list and successful local checkout counts within a refresh. Observe edits on the next read and preserve degraded results for missing or failed reads.",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "Use literal validated named lookup or an already loaded spec inventory. Cover duplicate, nested, case-sensitive and unusual names and compare exact ordered results on a large fixture.",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "Use checkoutPaths, direct stream readers, well-formed text checks and shared JSON helpers in the measured callers. Preserve timeout, Unicode, malformed input and canonical path behavior.",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "Limit transcript parsing to the needed turn without losing malformed-line recovery, multi-block replies or tool results. Report before and after command counts and representative end-to-end timings.",
+      "done": false
+    }
+  ]
+}

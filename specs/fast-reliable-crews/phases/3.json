@@ -1,0 +1,36 @@
+{
+  "id": "3",
+  "title": "Transfer control with the unfinished work",
+  "outcome": "A fresh chat can resume an idle crew or take over on explicit instruction, with decisions and limits intact. Medium effort and high risk if two chats can still act.",
+  "file": "phases/phase-3-overseer-transfer.md",
+  "needs": [],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Distinguish this owner, active, idle, closed, parked and unknown on both hosts. Show which fact is missing and keep status and preview read-only.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Gather saved work and available conversation decisions before transfer. Preserve history and report gaps without requiring a response or new authority from a predecessor.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Make normal start replace a verified idle owner. Accept explicit force against the observed owner and transfer only the selected run, preserving its generation, settings, holds and workers.",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Fence stale starts, waits, ticks, launches and controller-directed writes through their effects. Race two successors and a waking predecessor, including a forced transfer and an unchanged failed transfer.",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "Exercise named and whole-board resumption through the ordinary entries and update overseer guidance for unavailable, parked and older hosts.",
+      "done": false
+    }
+  ]
+}

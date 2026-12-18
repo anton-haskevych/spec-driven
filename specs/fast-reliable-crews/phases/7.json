@@ -1,0 +1,31 @@
+{
+  "id": "7",
+  "title": "Shorten the agent's commands on both hosts",
+  "outcome": "Teammates can use the installed plugin without copying paths, tracking versions or configuring their shell. Small to medium effort and moderate packaging risk.",
+  "file": "phases/phase-7-short-commands.md",
+  "needs": [],
+  "pr": "G",
+  "code": true,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "Accept short structured operations through the current host entry with the same target, assignment, hold and refusal semantics. Return selected package evidence on first use without a separate discovery call where safe.",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "Expose the shortest packaged invocation each host supports with no PATH edits. Include any launcher in package, revision and import checks. Verify both ordinary and alias paths.",
+      "done": false
+    },
+    {
+      "id": "7.3",
+      "text": "Remove repeated command-building instructions and unrelated startup reading. Measure the actual request size and round trips for status and a named tick.",
+      "done": false
+    },
+    {
+      "id": "7.4",
+      "text": "Demonstrate clean installation, retained open session, upgrade and rollback using two disposable packages. A stale session cannot silently switch implementation or redirect an assignment.",
+      "done": false
+    }
+  ]
+}

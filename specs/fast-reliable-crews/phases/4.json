@@ -1,0 +1,34 @@
+{
+  "id": "4",
+  "title": "Recover a completed worker's checkout",
+  "outcome": "A successor can recognize work already delivered by someone else and release only the matching assignment. Medium effort and high risk if newer work is removed.",
+  "file": "phases/phase-4-successor-release.md",
+  "needs": [
+    "1",
+    "3"
+  ],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Recognize already published scoped documentation using exact matches or a clean no-change replay. Cover extra edits, removals, incorrect base and conflicts without changing main.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Bind recovery to the current controller and stopped assignment. Keep moved branches, failed required checks, unverified ownership and real publication holds visible and unchanged.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Release the original remote and local claim conditionally under the authorized crew path. Reconcile a lost reply, a replacement owner and interruption between removals.",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Retire only the verified assignment and let normal scheduling select the next work once. Reproduce 1a to 2a in an isolated origin while 8b keeps its claim.",
+      "done": false
+    }
+  ]
+}

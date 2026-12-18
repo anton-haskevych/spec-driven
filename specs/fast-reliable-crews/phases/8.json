@@ -1,0 +1,38 @@
+{
+  "id": "8",
+  "title": "Catch repeat mistakes while editing",
+  "outcome": "Contributors get a specific fix when they repeat a known mistake, with no extra work in customer projects. Medium effort and moderate risk from false positives.",
+  "file": "phases/phase-8-prevent-repeat-work.md",
+  "needs": [
+    "6"
+  ],
+  "pr": "F",
+  "code": true,
+  "tasks": [
+    {
+      "id": "8.1",
+      "text": "Use the development parser for proven redundant stream wrappers, Unicode round trips and duplicate JSON helpers. Report the replacement and cover legitimate counterexamples.",
+      "done": false
+    },
+    {
+      "id": "8.2",
+      "text": "Check paired checkout queries where the same operation is provable. Cover repeated walks and independent jobs with behavioral counts and overlap cases instead of banning loops.",
+      "done": false
+    },
+    {
+      "id": "8.3",
+      "text": "Show bounded changed-file feedback through both hosts only in the plugin development project. Verify silent unrelated edits and full enforcement without hooks or local Git configuration.",
+      "done": false
+    },
+    {
+      "id": "8.4",
+      "text": "Reuse completed negative graph walks only for identical targets. Verify cycles and target changes. Narrow CI extraction for targets with a lock while preserving earlier baselines and the full candidate scan.",
+      "done": false
+    },
+    {
+      "id": "8.5",
+      "text": "Measure post-tool overhead with and without a scope. Keep unrelated events cheap and record skipped optimizations where safety or performance evidence does not justify them.",
+      "done": false
+    }
+  ]
+}

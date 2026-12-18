@@ -1,0 +1,31 @@
+{
+  "id": "2",
+  "title": "Release failed starts and let unrelated edits proceed",
+  "outcome": "A plan edit no longer strands an unrelated worker slot. Medium effort and high risk if a lost reply causes a duplicate.",
+  "file": "phases/phase-2-reservation-recovery.md",
+  "needs": [],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Use the resolved phase and touched resources to admit disjoint plan edits and launch transactions in either arrival order. Keep competing claims and incompatible writers excluded.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Make readiness, tick and direct launch agree. Preserve the expected row during cancellation and show release even while the unrelated plan writer remains paused.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Finish preparation before committing dispatch intent. Cancel exact unsent attempts on throws and refused placement, including interrupted attempts whose launcher cannot resume.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Reconcile confirmed receipts after reply loss without repeating a send. Preserve unknown outcomes, newly assigned checkout contents, sibling reservations and the last-slot limit.",
+      "done": false
+    }
+  ]
+}
