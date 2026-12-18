@@ -10,14 +10,11 @@ import type { SpecNode } from "../../graph/nodes";
 import type { SpecState } from "../../core/spec-state";
 import { refsToPhase } from "../../phases/review-refs";
 import { approvalOf } from "../../questions/gate";
-import { aboutOf } from "../../questions/question-doc";
 import { phaseNeeds, readySet } from "../../ready/ready-set";
 import { hasBoardBanner } from "../banner";
-import { recordViewOf } from "../../record/read";
 import type { Task } from "../docs/phase-doc";
 import { entryTasks } from "../entry-tasks";
-import { questionsFolder } from "../kinds";
-import { planWriteProblem, readPlansAt, type PlanReadDeps, type PlanSource } from "../read-plans";
+import { sourceProblem, readPlansAt, type PlanReadDeps, type PlanSource } from "../read-plans";
 import type { JoinedPlan } from "../state-source";
 import { readAssignments } from "./assignments";
 import { fileHistory, restoreIds } from "./history";
@@ -38,23 +35,6 @@ export async function showPlan(root: string, name: string, args: string[], deps:
   if (!view.phases.length && !view.history.length) return "plan: no " + (options.phase ? "phase " + options.phase : "phases") + " in " + name;
   const readiness = await preview(plans);
   return options.json ? JSON.stringify({ ...view, readiness }) : render(view) + "\n" + readiness;
-}
-
-export function sourceProblem(root: string, plans: PlanSource, name: string) {
-  const problem = planWriteProblem(root, plans, name);
-  if (problem) return problem;
-  const joined = plans.joined(name);
-  if (!joined) return;
-  const paths = recordViewOf(plans.record)?.paths() ?? [];
-  const questions = joined.questions ?? [];
-  if (paths.filter(path => path.startsWith(questionsFolder(name))).length !== questions.length)
-    return "Unreadable questions for " + name;
-  for (const q of questions) {
-    const target = aboutOf(q.about);
-    const phase = joined.phases.find(p => p.id === target?.phase);
-    if (!target || target.spec !== name || !phase || (target.task && !phase.tasks.some(t => t.id === target.task)))
-      return "Conflicting question target " + q.about;
-  }
 }
 
 function phaseTasks(phase: PhaseState, plan?: JoinedPlan, history?: JoinedPlan["phases"]) {

@@ -12,7 +12,7 @@ import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { joinedSocket, rotateWorker, refusedContext } from "./crew-joined-socket";
+import { joinedSocket, rotateWorker, refusedContext, heldPullRequest } from "./crew-joined-socket";
 import type { TestRepo } from "./git-repo";
 import { installedCommand } from "./installed-commands";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
@@ -218,15 +218,14 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
       expect(socket.calls).not.toContain("thread/archive");
       rotate("sitter");
-      const sitter = await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "babysit", "alpha", "default", "hold"]);
-      expect(sitter).toContain("Launched: background codex-sitter");
+      expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "babysit", "alpha", "default", "hold"])).toContain("Launched: background codex-sitter");
       expect(socket.state.input?.[0].text).toContain("babysit alpha default hold");
       expect(repo.git("-C", socket.state.worker, "branch", "--show-current")).toBe(destination);
       const babysit = (...args: string[]) => invoke(socket.state.worker, "sitter", "babysit alpha default hold", args);
       expect(await babysit("claim", "take", "alpha", "pr-default")).toContain("claim: took");
       writeFileSync(join(bin, "gh"), `#!/bin/sh
 case "$1 $2" in
-  "pr list") echo "[]" ;;
+  "pr list") if [ -f "$HOME/held" ]; then cat "$HOME/held"; else echo "[]"; fi ;;
   "pr create") [ "$3 $4 $5 $6" = "--base main --head ${destination}" ] || exit 2
     echo "https://github.com/example/project/pull/123" ;;
   *) exit 1 ;;
@@ -239,6 +238,7 @@ esac
       await babysit("claim", "release", "alpha", "pr-default");
       socket.state.report = "PR #123 held for review";
       expect(await controller("tick")).toContain("1 closed out");
+      writeFileSync(join(home, "held"), heldPullRequest(destination, secondHead));
       expect(await controller("tick")).toContain("Finished: alpha");
       expect(repo.git("rev-parse", "HEAD")).toBe(base);
       expect(existsSync(join(home, "claude-called"))).toBeFalse();

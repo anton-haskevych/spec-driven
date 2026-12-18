@@ -27,6 +27,7 @@ export interface SessionHost {
 export interface CrewHost extends SessionHost {
   agents(): Result<Agent[]>;
   refresh(): Promise<void>;
+  observe?(ids: readonly string[]): Promise<Result<Agent[]>>;
   lastTurn(id: string): string | undefined;
   launch(input: { cwd: string; title: string; brief: string; args: readonly string[] }): Promise<Result<NativeJob>>;
   confirm(handle: import("../crew/worker-ownership").WorkerHandle): Promise<boolean>;

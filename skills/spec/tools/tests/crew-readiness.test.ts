@@ -4,12 +4,10 @@ import { selectionWorld } from "../commands/crew/tick-ports";
 import { expect, test } from "bun:test";
 import { appendFileSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { buildBoard } from "../board/lanes";
 import { crewPreview } from "../commands/crew/readiness";
 import { crewTick } from "../commands/crew/tick";
 import { admitBackground } from "../crew/background-admission";
 import { runFileStore } from "../crew/deps";
-import { specLayout } from "../pr/groups";
 import { boardInputs, NOW, specFixture } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
@@ -22,9 +20,7 @@ function calendar() {
   fixture.state.preferredOrder = [["1a"]];
   fixture.node.specBranch = { cutFrom: "main", shipAlone: [] };
   const inputs = boardInputs([fixture], { sessions: { ok: true, value: [] } });
-  const layouts = new Map([["calendar", specLayout(fixture.state, fixture.node.specBranch)]]);
-  const ready = buildBoard(inputs, NOW).lanes.ready;
-  return { inputs, world: { ...inputs, layouts, ready, sessions: { ok: true as const, value: [] } } };
+  return { inputs, world: selectionWorld(inputs, NOW) };
 }
 
 test("calendar shows a conflicting transfer before launch and respects available workers after it clears", async () => {

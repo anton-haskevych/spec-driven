@@ -1,3 +1,4 @@
+import { completionProblem } from "../../crew/completion";
 import { refill } from "./tick-refill";
 import type { QuestionRow } from "../../questions/list";
 import { parseArgs } from "node:util";
@@ -29,6 +30,7 @@ export const CREW_TICK_USAGE = "crew tick [--spec <spec>] [--no-launch]";
 
 
 export interface TickWorld {
+  prs?: readonly import("../../pr/checks/rollup").PrRow[];
   plans?: import("../../plan/read-plans").PlanSource;
   verified?: ReadonlyMap<string, import("../../crew/reservations-document").ReservedWorker>;
   sessions: Result<LiveSession[]>;
@@ -70,19 +72,18 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const store = runFileStore(projectDir, deps.runner, spec);
   if (!store.ok) return `crew tick: ${store.reason}`;
   const ports = { ...systemTickPorts(projectDir, store.value, deps), ...overrides };
-  let text = store.value.read();
-  if (text === undefined) return spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first";
+  const initial = store.value.read();
+  if (initial === undefined) return spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first";
   const loaded = await ports.world(spec);
   if (!loaded.ok) return `crew tick: ${loaded.reason}`;
   if (!loaded.value.sessions.ok) return `crew tick: can't read sessions (${loaded.value.sessions.reason}); acting on nothing`;
   const sessions = loaded.value.sessions.value;
   const own = ownSessionId(deps.env);
-  const verdict = whoseRun(parseRunFile(text).overseer, sessions, own);
+  const verdict = whoseRun(parseRunFile(initial).overseer, sessions, own);
   if (verdict.kind === "other") return overseerLine(verdict);
-  text = recoverRetirement(store.value, deps, text);
-  if (!text) return "crew tick: interrupted retirement no longer matches the original assignment";
-  const original = text;
-  const run = parseRunFile(text);
+  const original = recoverRetirement(store.value, deps, initial);
+  if (!original) return "crew tick: interrupted retirement no longer matches the original assignment";
+  const run = parseRunFile(original);
   const scope = tickScope(spec, ports, loaded.value.layouts);
   if (!scope.ok) return `crew tick: ${scope.reason}`;
   const agents = ports.agents();
@@ -90,24 +91,25 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const world = scopeWorld(loaded.value, scope.value.scope);
   const stale = (ports.staleTools ?? (() => staleToolsLine(import.meta.dir)))();
   const report: Report = { done: [...(stale ? [stale] : []), ...(verdict.kind === "take-over" ? [overseerLine(verdict)] : []), ...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
-  if (own && run.overseer !== own) text = withOverseer(text, own);
+  let text = own && run.overseer !== own ? withOverseer(original, own) : original;
   const at = isoTimestamp(deps.now());
   const pending = pendingLaunches(store.value, original, deps, run, agents.value, at);
   if (!pending) return "crew tick: cannot verify outstanding assignments";
   report.forYou.push(...pending.warnings);
   run.launched.push(...pending.recovered);
-  const blocked = pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
+  const blocked = pending.warnings.length > 0 || pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
   const launched = run.launched.filter(e => !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
   const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, verified: pending.verified }, ports, at, report, blocked });
   const delivery = blocked ? { text, pending: true } : finalDelivery({ text, run, passed, report }, world);
   if (!passed.outcomes.length) text = delivery.text;
-  const finished = spec !== undefined && !delivery.pending && run.launched.length === 0 && hasNoOpenPhase(world.states.get(spec));
-  if (finished) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
+  const finished = !!spec && !delivery.pending && !run.launched.length && !run.unanswered.length
+    && finishRun(spec, text, world, projectDir, deps, report);
   const updated = consumeContinuation(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
   const last = passed.outcomes.at(-1);
   if (last && !blocked && (passed.delivered || passed.final)) last.delivery = passed.delivered ? "delivered" : "pending";
+  const observation = !finished && run.runner ? { plans: world.plans, recovered: pending.recovered, warnings: report.forYou } : undefined;
   const next = await saveRetirements({ store: store.value, ports, deps, agents: agents.value },
-    { original, updated, outcomes: passed.outcomes, verified: pending.verified });
+    { original, updated, outcomes: passed.outcomes, verified: pending.verified, observation });
   if (!next) return "crew tick: close-out changed. Preserve the reservation and reconcile.";
   return refill({ pending, remaining: run.launched.filter(e => !passed.removed.has(e.id)), agents: agents.value, ports, report, world, run, next, projectDir, deps,
     closed: passed.removed.size, paused: flags.noLaunch || finished, scope: scope.value.scope });
@@ -130,6 +132,9 @@ function tickScope(spec: string | undefined, ports: TickPorts, layouts: Readonly
   return { ok: true, value: { scope: boardScope(overseen.value, layouts), overseen: overseen.value } };
 }
 
-function hasNoOpenPhase(state: SpecState | undefined): boolean {
-  return state !== undefined && state.phases.length > 0 && state.phases.every((phase) => phase.done);
+function finishRun(spec: string, text: string, world: TickWorld, projectDir: string, deps: CrewDeps, report: Report) {
+  const problem = completionProblem(spec, text, world, projectDir, deps);
+  if (problem && problem !== "unfinished phase") report.forYou.push(spec + " held · " + problem);
+  if (!problem) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
+  return !problem;
 }

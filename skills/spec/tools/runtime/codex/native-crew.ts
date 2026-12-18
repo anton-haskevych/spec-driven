@@ -43,7 +43,7 @@ function reader(rpc: ProbeRpc): WorkerHistory {
 
 // A daemon can unload an idle thread. Only a matching terminal turn and its
 // history establish completion, never the absence of a live process.
-async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
+async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
   const { session, turn, reservation: { target, cwd } } = handle;
   const { id: threadId } = session;
   const name = launchTitle(target.spec, target.kind, target.id);
@@ -65,25 +65,39 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
       agent.state = "blocked";
       agent.waitingFor = flags.join(", ");
     }
-    return { agent };
+    return { agent, unloaded: false };
   }
   if (state !== "completed" || page.data[0].error != null || !["idle", "notLoaded"].includes(String(thread.status.type))) {
     agent.state = "blocked";
     agent.waitingFor = "verify the original worker turn";
-    return { agent };
+    return { agent, unloaded: false };
   }
+  agent.state = "done";
+  return { agent, unloaded: thread.status.type === "notLoaded" };
+}
+
+async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
+  const { agent, unloaded } = await workerStatus(rpc, handle);
+  if (agent.state !== "done") return { agent };
+  const { session: { id: threadId }, turn } = handle;
   const signal = AbortSignal.timeout(15000);
   const reads = { handle, read: reader(rpc) };
   const items = await turnItems({ handle, reads, signal }, content => checkAssignment(content, handle));
   if (!items.final || !items.finalLatest) throw Error("missing or ambiguous final worker report");
-  await verifyShutdown({ handle, read: reads.read, signal }, items.actions, thread.status.type === "notLoaded");
+  await verifyShutdown({ handle, read: reads.read, signal }, items.actions, unloaded);
   const fresh = await rpc.request("thread/turns/list", { threadId, limit: 2, sortDirection: "desc" });
   if (!fresh.ok || !isRecord(fresh.value) || fresh.value.nextCursor !== null || !Array.isArray(fresh.value.data)
     || fresh.value.data.length !== 1 || fresh.value.data[0]?.id !== turn || fresh.value.data[0]?.status !== "completed"
     || fresh.value.data[0]?.error != null) throw Error("original turn no longer confirmed");
   if (preClaimRefusal(handle, items.actions)) agent.preClaimRefusal = true;
-  agent.state = "done";
   return { agent, text: items.final, handle };
+}
+
+function unverified(handle: WorkerHandle, error: unknown): Agent {
+  const { target, cwd } = handle.reservation;
+  return { id: crewId(handle.session), cwd, sessionId: handle.session.id, kind: "background",
+    name: launchTitle(target.spec, target.kind, target.id), state: "blocked", identityUnverified: true,
+    waitingFor: error instanceof Error ? error.message : "worker observation failed" };
 }
 
 export function nativeCrew(context: Context): CrewHost {
@@ -91,6 +105,7 @@ export function nativeCrew(context: Context): CrewHost {
   const sessions: LiveSession[] = [];
   const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
+  const pinned = new Map<string, WorkerHandle>();
   return {
     own, sessions, revision: context.revision,
     lastTurn: id => rows.get(id)?.text,
@@ -106,16 +121,29 @@ export function nativeCrew(context: Context): CrewHost {
       sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(liveSession));
       if (!loaded) sessions.push(liveSession(me));
       rows.clear();
+      pinned.clear();
       for (const handle of workers()) {
         if (sameSession(own, handle.session)) continue;
         const id = crewId(handle.session);
+        pinned.set(id, handle);
         try { rows.set(id, await inspect(rpc, handle)); }
         catch (error) {
-          const { target, cwd } = handle.reservation;
-          rows.set(id, { agent: { id, cwd, sessionId: handle.session.id, kind: "background",
-            name: launchTitle(target.spec, target.kind, target.id), state: "blocked", identityUnverified: true, waitingFor: error instanceof Error ? error.message : "worker observation failed" } });
+          rows.set(id, { agent: unverified(handle, error) });
         }
       }
+    },
+    async observe(ids) {
+      const agents: Agent[] = [];
+      for (const id of ids) {
+        const handle = pinned.get(id);
+        if (!handle) continue;
+        try {
+          agents.push((await workerStatus(rpc, handle)).agent);
+        } catch (error) {
+          agents.push(unverified(handle, error));
+        }
+      }
+      return { ok: true, value: agents };
     },
     async launch(input) {
       const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, input.cwd, true);

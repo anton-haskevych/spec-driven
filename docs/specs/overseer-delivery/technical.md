@@ -40,6 +40,8 @@ See [outcomes and restart cases](implementation-reference.md#completion-and-reco
 
 Use one polling wait. Sample on entry and restart, then check local changes every 20 seconds and remote changes every 60 seconds by default. Wake once for a new actionable fact. Treat sustained observation loss explicitly. Check every expected phase, outstanding PR and unpublished change before finishing. [Polling and completion](implementation-reference.md#one-active-wait) covers timing, overrides and failure cases.
 
+The wait accepts `--interval`, `--remote-interval` and `--timeout`. A failed read gets a retry at the local interval within the deadline. A sustained failure returns `Observation unavailable`. Tick records the changes it handled in the run after successful close-out. See the [decision](ledger/decision-verified-crew-progress.md).
+
 ### Worker context
 
 Deliver the full relevant assignment once. Preserve live obligations, safety constraints and handoffs independently of stable references. Include every required source, expanding to full text when needed. If a tool shortens a result, recover the missing part from that same result. Refresh only affected inputs. Keep full inline access for restricted workers. See [delivery requirements](implementation-reference.md#worker-context) and the [inventory example](research/phase-4/2026-12-17-worker-brief-and-recovery.md#what-inventory-needed).

@@ -2,7 +2,7 @@ import { claimRef } from "../claims/remote-payload";
 import { pendingBoardChange } from "../close/board";
 import { checkoutPaths, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
-import { planWriteProblem, type PlanSource } from "../plan/read-plans";
+import { sourceProblem, type PlanSource } from "../plan/read-plans";
 import { aboutOf } from "../questions/question-doc";
 import type { Agent } from "../sessions/agents";
 import { canDispatch } from "./ordinary-capacity";
@@ -16,9 +16,8 @@ export function phaseProgress(plans: PlanSource, spec: string, id: string) {
   return Bun.CryptoHasher.hash("sha256", JSON.stringify([phase, questions]), "hex");
 }
 
-export function publicationProblem(plans: PlanSource, git: Git, r: Pick<WorkerReservation, "cwd" | "target">) {
-  const { spec, id } = r.target;
-  const problem = planWriteProblem(r.cwd, plans, spec);
+export function unpublishedPlan(plans: PlanSource, git: Git, cwd: string, spec: string) {
+  const problem = sourceProblem(cwd, plans, spec);
   if (problem) return problem;
   const plan = plans.joined(spec);
   if (!plan) return;
@@ -26,6 +25,16 @@ export function publicationProblem(plans: PlanSource, git: Git, r: Pick<WorkerRe
   const pending = pendingBoardChange(git, spec, plans.record.view);
   if (!pending.ok) return pending.reason;
   if (pending.value) return "unpublished board change #" + pending.value.n;
+}
+
+export function publicationProblem(plans: PlanSource, git: Git, r: Pick<WorkerReservation, "cwd" | "target">) {
+  const { spec, id } = r.target;
+  return unpublishedPlan(plans, git, r.cwd, spec) ?? phasePublicationProblem(plans, spec, id);
+}
+
+export function phasePublicationProblem(plans: PlanSource, spec: string, id: string) {
+  const plan = plans.joined(spec);
+  if (!plan) return;
   const phase = plan.phases.find(p => p.id === id);
   if (!phase || phase.retired || phase.tasks.some(t => t.unpushed)) return "phase publication unverified";
 }

@@ -39,7 +39,7 @@ function proposedBoard(inputs: BoardInputs, local: Map<string, SpecNode>, propos
   const workspaces = inputs.workspaces.map(w => ({
     ...w, branchOnly: new Map([...w.branchOnly].filter(([name]) => !after.has(name))),
   }));
-  return { ...inputs, states, nodes, stages, workspaces, joinedActivity: activity, plans: { ...inputs.plans, joined } };
+  return { ...inputs, states, nodes, stages, workspaces, joinedActivity: activity, plans: { ...inputs.plans, joined, published: inputs.plans.published ?? inputs.plans } };
 }
 
 export async function planReadiness(root: string, spec: string, deps: JoinDeps, source: PlanSource | undefined, after: Changes = new Map()) {

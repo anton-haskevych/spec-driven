@@ -53,8 +53,8 @@ export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: Readon
   for (const [spec, plan] of proposed ?? []) {
     for (const q of plan.questions ?? []) if (!q.answer) questions.push({ ...q, spec, version: "proposed" });
   }
-  const { states, nodes } = inputs;
+  const { states, nodes, prs } = inputs;
   const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
   const phaseTasks = (name: string, phase: string) => inputs.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
-  return { plans: inputs.plans, sessions, nodes, claims: inputs.claims, ready: buildBoard(inputs, now).lanes.ready, states, layouts, phaseTasks, questions };
+  return { prs: prs !== "local" && prs.ok ? prs.value : [], plans: inputs.plans, sessions, nodes, claims: inputs.claims, ready: buildBoard(inputs, now).lanes.ready, states, layouts, phaseTasks, questions };
 }

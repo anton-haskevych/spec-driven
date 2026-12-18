@@ -1,0 +1,112 @@
+import { workerFacts } from "./roster";
+import { hostname } from "node:os";
+import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
+import { gitAt, stateDirIn } from "../core/git";
+import { isAlive } from "../core/pid-file";
+import type { Runner } from "../core/run";
+import type { PlanSource } from "../plan/read-plans";
+import type { Agent } from "../sessions/agents";
+import { runIdentity } from "./background-admission";
+import { listRunFiles, type CrewDeps, type RunFileStore } from "./deps";
+import { parseRunFile, type LaunchedEntry } from "./run-state";
+import { boardFacts, boardReader, originSample } from "./wait-board";
+import { localFacts, watchedSpecs, type Project } from "./wait-local";
+import type { Watch } from "./wait-loop";
+import { changeReason, digest, handledChanges, withHandledChanges, type Facts } from "./wait-state";
+
+function projectOf(store: RunFileStore, runner: Runner, text: string): Project {
+  const identity = runIdentity(store, text, hostname());
+  if (!identity) throw Error("unverified crew generation");
+  const run = parseRunFile(text);
+  return { identity, run, runner, specs: watchedSpecs(run) };
+}
+
+function put(saved: Facts, prefix: string, facts: Facts) {
+  for (const [key, value] of facts) saved.set(prefix + key, value);
+}
+
+function group(saved: Facts, prefix: string) {
+  const facts: Facts = new Map();
+  for (const [key, value] of saved) if (key.startsWith(prefix)) facts.set(key.slice(prefix.length), value);
+  return facts;
+}
+
+export function rememberTick(store: RunFileStore, deps: CrewDeps, text: string, agents: Agent[], plans: PlanSource | undefined,
+  recovered: readonly LaunchedEntry[]) {
+  const project = projectOf(store, deps.runner, text);
+  const { run, specs, identity } = project;
+  if (!specs.size) return text;
+  const ids = run.launched.map(e => e.id).filter(id => !recovered.some(e => e.id === id));
+  const saved = workerFacts(agents, ids).facts;
+  for (const entry of run.launched) if (ids.includes(entry.id)) saved.set("launch " + entry.id, digest(entry));
+  put(saved, "local ", localFacts(project, agents, text));
+  if (plans) put(saved, "board ", boardFacts(plans.published ?? plans, specs));
+  if (plans && deps.machine?.automatic && store.projectDir) {
+    const { claims } = originSample(gitAt(store.projectDir, deps.runner), specs);
+    put(saved, "remote ", claims);
+  }
+  return withHandledChanges(text, identity.generation, saved);
+}
+
+function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[]): Watch {
+  const project = projectOf(store, runner, text);
+  const { identity, specs, run } = project;
+  if (!store.projectDir) throw Error("missing crew checkout");
+  const git = gitAt(store.projectDir, runner);
+  const board = boardReader(git, specs);
+  const handled = handledChanges(text, identity.generation);
+  const previous = group(handled, "local ");
+  const published = group(handled, "board ");
+  const remoteClaims = group(handled, "remote ");
+  const entries = run.launched.filter(e => ids.includes(e.id));
+  let first = true;
+  for (const entry of entries) if (handled.get("launch " + entry.id) !== digest(entry)) handled.delete(entry.id);
+  return {
+    handled,
+    local(agents) {
+      if (store.read() !== text) return "Crew run changed";
+      const facts = localFacts(project, agents, text);
+      if (facts.has("Closing worker")) return "Interrupted worker close-out";
+      // Refill appends new launches after the checked tick. Their initial receipts are expected.
+      if (first) for (const entry of entries) {
+        const key = entry.id + " assignment";
+        const assignment = facts.get(key);
+        if (assignment && !handled.has("launch " + entry.id)) previous.set(key, assignment);
+      }
+      first = false;
+      const reason = changeReason(previous, facts);
+      if (reason) return reason;
+      const snapshot = board.local();
+      return snapshot && changeReason(published, snapshot);
+    },
+    remote() {
+      const { tip, claims } = originSample(git, specs);
+      const snapshot = board.remote(tip);
+      return changeReason(published, snapshot) ?? changeReason(remoteClaims, claims);
+    },
+  };
+}
+
+export async function withProjectWait(root: string, runner: Runner, own: string | undefined, ids: string[],
+  wait: (watch: Watch) => Promise<string>) {
+  const list = listRunFiles(root, runner);
+  if (!list.ok) return "Observation unavailable · " + list.reason;
+  const matches = list.value.flatMap(({ store }) => {
+    const text = store.read();
+    if (!text) return [];
+    const run = parseRunFile(text);
+    return own && run.overseer === own && ids.every(id => run.launched.some(e => e.id === id)) ? [{ store, text }] : [];
+  });
+  const match = matches[0];
+  if (!match || matches.length !== 1) return "Observation unavailable · verify the overseer and watched assignments";
+  const store = { ...match.store, projectDir: root };
+  const identity = runIdentity(store, match.text, hostname());
+  if (!identity) return "Observation unavailable · unverified run";
+  const path = stateDirIn(identity.repository, "wait-" + digest(own));
+  const prior = readIfPresent(path);
+  const token = String(process.pid);
+  if ((prior && (!/^[1-9]\d*$/.test(prior) || isAlive(Number(prior)))) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
+  try {
+    return await wait(watchProject(store, runner, match.text, ids));
+  } finally { removeIfUnchanged(path, token); }
+}
