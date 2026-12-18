@@ -1,0 +1,8 @@
+{
+  "id": "q1",
+  "about": "overseer-delivery#4:4.1",
+  "kind": "gate",
+  "askedAt": "2026-12-17T16:06:39-08:00",
+  "askedBy": "01a281f8-9f1b-7352-b492-f370016fc0ed",
+  "question": "Which approach does Anton want to use for the parallel startup failure? Leave this for the session Anton will start."
+}
