@@ -32,13 +32,15 @@ function validWorker(value: unknown): value is ReservedWorker {
   const { state, reservation, session, handle, pending } = value;
   if (state === "starting" || state === "outcome-unknown") {
     return knownKeys(value, ["state", "reservation", "session", "backgroundId"]) && validReservation(reservation)
+      && (!reservation.endedLaunchKey || (state === "outcome-unknown" && !!session && !!value.backgroundId
+        && reservation.target.kind === "execute" && !reservation.run.startsWith("independent/")))
       && (value.backgroundId === undefined || (state === "outcome-unknown" && token(value.backgroundId)
         && reservation.source.runtime === "claude"))
       && (session === undefined || (state === "outcome-unknown" && validSession(session, reservation)));
   }
   if (!knownKeys(value, ["state", "handle", "pending"]) || !isRecord(handle)
     || !knownKeys(handle, ["reservation", "turn", "session"]) || !validReservation(handle.reservation)
-    || !validSession(handle.session, handle.reservation) || !token(handle.turn)) return false;
+    || handle.reservation.endedLaunchKey || !validSession(handle.session, handle.reservation) || !token(handle.turn)) return false;
   if (pending === undefined) return state === "owned" || state === "superseded";
   if (!isRecord(pending) || !knownKeys(pending, ["id", "action"]) || !token(pending.id)
     || (pending.action !== "interrupt" && pending.action !== "archive")) return false;

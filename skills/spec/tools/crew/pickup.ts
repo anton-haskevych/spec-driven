@@ -60,7 +60,7 @@ export function pickupFor(cwd: string, args: readonly string[], deps: CrewDeps, 
       || runFileName(run.spec ?? undefined) !== r.run || realpathSync.native(cwd) !== cwd) return false;
     if (native) return row.state === "owned" && sameSession(own, native.session) && crewHost()?.revision === r.revision
       && isDeepStrictEqual(row.handle, native);
-    return r.source.runtime === "claude" && "reservation" in row && (!row.session || sameSession(own, row.session))
+    return !r.endedLaunchKey && r.source.runtime === "claude" && "reservation" in row && (!row.session || sameSession(own, row.session))
       && currentJob(row, deps, own.id);
   };
   if (!valid()) {

@@ -1,12 +1,16 @@
 ---
 kind: decision
-applies-to: [phase 1, 3, 4a, 4b, 4d]
+applies-to: [phase 1, 3, 4a, 4b, 4d, 4h]
 created: 2026-12-16T22:17:54-08:00
 ---
 
 # Separate occupied slots from authority over work
 
 Count reservations and current uncovered assignments once. An old row can still hold a lane after its job stops costing machine capacity. Apply holds before limiting picks and keep them through final delivery. A lost reply never frees the slot.
+
+Keep a blocked job charged if it can still wake. The November 17 migration worker had zero tasks, queued items and drainable monitors, no matching process or claim and no checkout. Its published handoff, answered question and later completion still leave resumption unresolved. A terminal failure is different. Count it as ended once its identity and shutdown are established.
+
+Before crediting a retained Claude crew receipt, mark the exact ended launch under the reservation transaction. A matching session cannot use that old receipt to reclaim a slot. Keep the target and slot identifier through close-out. Independent reservations keep their normal release path. Codex shutdown requires the original turn, commands and helper ancestry even if the report is unusable. Check foreign histories on capacity pressure outside the machine lock, then compare the handles again under the lock.
 
 Use passive storage only where a verified transition and reservation coverage leave a real gap. An old membership, a missing file or a paired capture alone cannot prove drain. Keep standalone execution on ordinary handoff. See [findings 2–4](../reviews/2026-12-16-ordinary-crew-startup.md).
 

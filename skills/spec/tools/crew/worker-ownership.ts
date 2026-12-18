@@ -11,6 +11,7 @@ export interface WorkerReservation {
   generation: string;
   launchKey: string;
   dispatchedAt?: string;
+  endedLaunchKey?: string;
   target: { kind: "execute" | "babysit"; spec: string; id: string };
   // An absent auto method always preserves the original review hold.
   checkout?: { shutdown?: string; progress?: string; branch: string; head: string; hold: boolean };
@@ -70,6 +71,7 @@ export function validReservation(r: unknown): r is WorkerReservation {
     || (r.checkout.shutdown !== undefined && (typeof r.checkout.shutdown !== "string" || !/^[a-f0-9]{64}$/.test(r.checkout.shutdown)))
     || (r.checkout.progress !== undefined && (typeof r.checkout.progress !== "string" || !/^[a-f0-9]{64}$/.test(r.checkout.progress)))
     || !fullCommit(r.checkout.head) || typeof r.checkout.hold !== "boolean")) return false;
+  if (r.endedLaunchKey !== undefined && (r.source.runtime !== "claude" || r.endedLaunchKey !== r.launchKey)) return false;
   if (r.dispatchedAt !== undefined && (!token(r.dispatchedAt) || !Number.isFinite(Date.parse(r.dispatchedAt)))) return false;
   const pin = r.heldPr;
   if (pin !== undefined && (kind !== "babysit" || !isRecord(pin) || typeof pin.number !== "number"

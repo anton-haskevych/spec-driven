@@ -17,9 +17,12 @@ export function readWorkerReservations(ctx: ReservationContext): Promise<Result<
 
 export function executionRoom({ run, workers }: Snapshot, machine: string) {
   const local = workers.map(reservationOf).filter(r => r.target.kind === "execute");
-  const machineBusy = run.otherMachineWorkers + local.filter(r => sameHost(r.machine, machine)).length;
+  const active = local.filter(r => !run.ended?.has(r.launchKey));
+  const machineBusy = run.otherMachineWorkers + active.filter(r => sameHost(r.machine, machine)).length;
+  const occupied = active.filter(r => r.run === run.run).length;
+  // A stopped attempt can retain its target and slot ID until close-out.
   const used = new Set(local.filter(r => r.run === run.run).map(r => r.slot));
-  return { machineBusy, slots: Math.max(0, run.capsAfterUnreservedWork.workers - used.size), used };
+  return { machineBusy, slots: Math.max(0, run.capsAfterUnreservedWork.workers - occupied), used };
 }
 
 function nextSlot({ run, workers }: Snapshot, request: ReservationRequest): Result<number> {
@@ -36,7 +39,7 @@ function nextSlot({ run, workers }: Snapshot, request: ReservationRequest): Resu
     if (!machineFree(room.machineBusy)) return { ok: false, reason: "machine capacity reached" };
   }
   const used = room?.used ?? new Set(active.filter(r => r.run === run.run && r.target.kind === target.kind).map(r => r.slot));
-  if (used.size >= cap) return { ok: false, reason: "crew capacity reached" };
+  if (room ? !room.slots : used.size >= cap) return { ok: false, reason: "crew capacity reached" };
   let slot = 1;
   while (used.has(slot)) slot++;
   return { ok: true, value: slot };

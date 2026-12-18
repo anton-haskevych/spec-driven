@@ -9,6 +9,7 @@ import { branchHistory } from "../../crew/branch-history";
 import { type CrewDeps, runFileName, runFileStore } from "../../crew/deps";
 import { machineFree } from "../../crew/machine";
 import { participants } from "../../crew/machine-participants";
+import { nativeStops } from "../../crew/ordinary-recovery";
 import { capacityFrom } from "../../crew/ordinary-capacity";
 import { overseerLine, whoseRun } from "../../crew/overseer";
 import { executionRoom } from "../../crew/reservations";
@@ -25,7 +26,7 @@ import { boardCrewOn } from "./overseer";
 import { selectionWorld } from "./tick-ports";
 import { executions, selectWork } from "./tick-refill";
 
-function observeRoom(root: string, spec: string, run: RunFile, deps: CrewDeps) {
+async function observeRoom(root: string, spec: string, run: RunFile, deps: CrewDeps) {
   const common = gitCommonDir(gitAt(root, deps.runner));
   if (!common.ok) throw Error(common.reason);
   const repository = common.value;
@@ -40,7 +41,9 @@ function observeRoom(root: string, spec: string, run: RunFile, deps: CrewDeps) {
     throw Error("machine membership unverified");
   const records = participants(scope, "ordinary");
   const current = { repository, run: runFileName(spec), generation: "" };
-  const capacity = capacityFrom(previous?.claudeHome ? { ...scope, epoch: previous.epoch } : scope, current, deps, run.caps, records);
+  const stopped = await nativeStops(deps, records);
+  const enrolled = previous?.claudeHome ? { ...scope, epoch: previous.epoch } : scope;
+  const capacity = capacityFrom(enrolled, current, deps, run.caps, records, undefined, undefined, stopped);
   if (!capacity.ok) throw Error(capacity.reason);
   if (!records) throw Error("assignments unavailable");
   const workers = records.workers.get(repository);
@@ -51,7 +54,7 @@ function observeRoom(root: string, spec: string, run: RunFile, deps: CrewDeps) {
     const { target } = reservationOf(row);
     if (target.kind === "execute") out.push({ spec: target.spec, phase: target.id });
   }
-  return { ...room, out };
+  return { ...room, out, sources: capacity.value.sources };
 }
 
 async function startProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps) {
@@ -114,7 +117,7 @@ export async function crewPreview(root: string, spec: string, deps: CrewDeps, ob
     const owner = whoseRun(run.overseer, world.sessions.value, own);
     if (owner.kind === "other") return "Crew picks none · " + overseerLine(owner)
       + (run.launched.length ? " · assigned " + run.launched.map(r => r.title).join(", ") : "");
-    const room = observeRoom(root, spec, run, deps);
+    const room = await observeRoom(root, spec, run, deps);
     return describeSelection({ root, spec, run, next, deps, world, room, inputs });
   } catch (error) { return unavailable(String(error)); }
 }
@@ -126,20 +129,21 @@ interface Preview {
   next?: string;
   deps: CrewDeps;
   world: ReturnType<typeof selectionWorld>;
-  room: ReturnType<typeof observeRoom>;
+  room: Awaited<ReturnType<typeof observeRoom>>;
   inputs: BoardInputs;
 }
 
 function describeSelection({ root, spec, run, next, deps, world, room, inputs }: Preview) {
   const slots = Math.min(room.slots, machineFree(room.machineBusy));
-  const result = selectWork({ world, run, next: next ?? "", projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published, ...room });
-  const picks = result.picks.slice(0, slots).map(p => p.phase + ("relaunch" in p ? " (resume)" : ""));
+  const result = selectWork({ world, run, next: next ?? "", projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published, out: room.out, slots });
+  const picks = result.picks.map(p => p.phase + ("relaunch" in p ? " (resume)" : ""));
   const held = new Set([...room.out.filter(p => p.spec === spec).map(p => p.phase),
     ...world.claims.flatMap(h => h.claim.spec === spec ? [h.claim.phase] : [])]);
   const reason = result.reasons[0] ?? firstConflict(world, spec) ?? (!slots ? "wait for a slot" : undefined);
   const question = result.questions[0];
   return ["Crew picks " + (picks.join(", ") || "none"),
     run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)",
+    !machineFree(room.machineBusy) ? room.sources?.join(" · ") : undefined,
     held.size ? "assigned " + [...held].join(", ") + " until close-out" : undefined, reason,
     question && (question.kind === "gate" ? "approval " : "decision ") + question.about,
     !inputs.plans.isJoined(spec) ? "conditional on board enrollment" : undefined].filter(Boolean).join(" · ");

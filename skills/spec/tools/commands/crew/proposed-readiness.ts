@@ -2,7 +2,7 @@ import type { BoardInputs } from "../../board/inputs";
 import { loadObservedBoardInputs } from "../../board/load";
 import { joinedActivity } from "../../board/joined-activity";
 import { diskReader } from "../../core/spec-state";
-import { systemCrewDeps } from "../../crew/deps";
+import { executionDeps } from "./runtime";
 import { loadNodes, type SpecNode } from "../../graph/nodes";
 import { readPlansAt, type PlanSource } from "../../plan/read-plans";
 import { joinedPhaseMarks, joinedSpecState, type JoinedPlan } from "../../plan/state-source";
@@ -56,7 +56,7 @@ export async function planReadiness(root: string, spec: string, deps: JoinDeps, 
       const issue = deliveryFinding(state, nodes, layout, after.get(name) ?? plans.joined(name));
       if (issue) findings.push((after.size > 1 ? name + " · " : "") + issue);
     }
-    const crew = { ...systemCrewDeps(), runner: deps.runner, asyncRunner: deps.asyncRunner, now: deps.now, env: deps.env ?? {} };
+    const crew = { ...executionDeps(), runner: deps.runner, asyncRunner: deps.asyncRunner, now: deps.now, env: deps.env ?? {} };
     const own = ownSessionId(crew.env);
     if (!own) return ["Crew conditional · session unavailable", ...findings].join(" · ");
     const read = await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, crew, deps.now());

@@ -4,7 +4,7 @@ import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { ownerOf } from "../workspaces/owner";
 
-const KNOWN_STATES = ["working", "done", "blocked", "stopped"] as const;
+const KNOWN_STATES = ["working", "done", "blocked", "stopped", "failed"] as const;
 export type AgentState = (typeof KNOWN_STATES)[number] | "unknown";
 
 // One row of `claude agents --json --all` (Claude Code 2.1.296), narrowed to what the overseer acts on.
@@ -24,6 +24,13 @@ export interface Agent {
   waitingFor?: string;
   identityUnverified?: true;
   preClaimRefusal?: true;
+  emptyQueue?: true;
+  updatedAt?: string;
+}
+
+export function endedJob(job: Agent) {
+  return job.kind === "background" && !job.identityUnverified
+    && (job.state === "done" || job.state === "stopped" || job.state === "failed");
 }
 
 export function loadAgents(runner: Runner, decode: (text: string) => Result<Agent[]> = parseAgents): Result<Agent[]> {
@@ -54,6 +61,10 @@ function toAgent(row: FrontmatterData): Agent | undefined {
   const status = stringField(row, "status");
   const state = toState(stringField(row, "state"));
   const waitingFor = stringField(row, "waitingFor");
+  const updatedAt = stringField(row, "updatedAt");
+  const work = row.inFlight;
+  const emptyQueue = state === "blocked" && isRecord(work) && work.tasks === 0 && work.queued === 0
+    && work.drainableMonitors === 0 && Array.isArray(work.kinds) && !work.kinds.length;
   return {
     sessionId,
     cwd,
@@ -64,6 +75,8 @@ function toAgent(row: FrontmatterData): Agent | undefined {
     ...(status ? { status } : {}),
     ...(state ? { state } : {}),
     ...(waitingFor ? { waitingFor } : {}),
+    ...(emptyQueue && { emptyQueue: true as const }),
+    ...(updatedAt && Number.isFinite(Date.parse(updatedAt)) && { updatedAt }),
   };
 }
 

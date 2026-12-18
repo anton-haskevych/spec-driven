@@ -7,7 +7,6 @@ import { parseRef } from "../../graph/relations";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
-import { MACHINE_WORKERS, machineFree, machineWorkers } from "../../crew/machine";
 import type { Pick } from "../../crew/pick";
 import { parseLaunchTitle } from "../../launch/title";
 import { questionLine } from "../../questions/list";
@@ -41,12 +40,11 @@ export async function refill({ pending, remaining, agents, ports, report, world,
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
-    out: [...pending.extra, ...executions(remaining)], slots: run.caps.workers - pending.occupied - occupied(remaining, agents),
-    machineBusy: machineWorkers(agents) });
-  const { questions, picks, machineBusy } = result;
+    out: [...pending.extra, ...executions(remaining)],
+    slots: deps.machine?.automatic ? run.caps.workers : Math.max(0, run.caps.workers - occupied(remaining, agents)) });
+  const { questions, picks } = result;
   report.forYou.push(...result.reasons);
-  if (result.machineFull) report.done.push(`Machine full: ${machineBusy} of ${MACHINE_WORKERS}`);
-  const launched = await fillSlots(picks, result.slots, machineBusy, ports, report);
+  const launched = await fillSlots(picks, ports, report);
   // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
   const asked = questions.map((row) => row.kind === "gate"
     ? `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`
@@ -59,7 +57,7 @@ export async function refill({ pending, remaining, agents, ports, report, world,
 
 function occupied(entries: readonly LaunchedEntry[], agents: readonly Agent[]) {
   return entries.filter(entry => parseLaunchTitle(entry.title)?.sub === "execute"
-    && agents.some(agent => agent.id === entry.id && agent.state !== "stopped")).length;
+    && agents.some(agent => agent.id === entry.id && agent.state === "working")).length;
 }
 
 export function executions(entries: readonly LaunchedEntry[]) {
@@ -72,15 +70,20 @@ export function executions(entries: readonly LaunchedEntry[]) {
 interface Selection extends Omit<Refill, "ports" | "report" | "remaining" | "pending" | "agents" | "closed"> {
   out: Pick[];
   slots: number;
-  machineBusy: number;
   source?: TickWorld["plans"];
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, out, slots, machineBusy, source }: Selection) {
+export function selectWork({ world, run, next, projectDir, deps, scope, paused, out, slots, source }: Selection) {
   const reasons: string[] = [];
   const eligible = eligibleWorld(world, run);
   const { runner } = run;
-  const available = publishedWork(world, projectDir, deps, reasons, source);
+  const published = publishedWork(world, projectDir, deps, reasons, source);
+  const available = (work: Pick) => {
+    if (!published(work)) return false;
+    const issue = deps.machine?.automatic && workspaceProblem(projectDir, deps, work);
+    if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
+    return !issue;
+  };
   const retries = continuations(next).filter(w => inScope(w.spec, scope));
   if (!paused) eligible.ready = eligible.ready.filter(r => r.phase && available({ spec: r.spec, phase: r.phase }));
   const relaunches = retries.filter(relaunch => available(relaunch)
@@ -91,14 +94,8 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   if (held) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
   const selection = held || runner === undefined ? { relaunches: [], fresh: [] }
     : ordinaryPicks(eligible, { ...run, runner }, out, relaunches, slots);
-  const fresh = selection.fresh.slice(0, machineFree(machineBusy + selection.relaunches.length));
-  const picks = [...selection.relaunches.map(r => ({ ...r, relaunch: true as const })), ...fresh];
-  const admitted = deps.machine?.automatic ? picks.filter(p => {
-    const issue = workspaceProblem(projectDir, deps, p);
-    if (issue) reasons.push(p.spec + " " + p.phase + " held · " + issue);
-    return !issue;
-  }) : picks;
-  return { picks: admitted, questions: eligible.questions, reasons, slots, machineBusy, machineFull: fresh.length < selection.fresh.length };
+  const picks = [...selection.relaunches.map(r => ({ ...r, relaunch: true as const })), ...selection.fresh];
+  return { picks: picks.slice(0, slots), questions: eligible.questions, reasons };
 }
 
 function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: string[], source = world.plans) {
@@ -123,21 +120,17 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   };
 }
 
-async function fillSlots(picks: ReturnType<typeof selectWork>["picks"], slots: number, machineBusy: number, ports: TickPorts, report: Report) {
+async function fillSlots(picks: ReturnType<typeof selectWork>["picks"], ports: TickPorts, report: Report) {
   let launched = 0;
-  let machine = machineBusy;
   for (const pick of picks) {
-    if (slots <= 0) {
-      report.forYou.push(`Relaunch waits for a slot: ${pick.spec} ${pick.phase}`);
-      continue;
+    const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [] });
+    if (result.full) {
+      report.done.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
+      break;
     }
-    const counted = "relaunch" in pick ? { relaunch: true as const } : { machineBusy: machine };
-    const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [], ...counted });
     const last = result.text.split("\n").at(-1) ?? result.text;
     if (result.launched) {
       launched += 1;
-      slots -= 1;
-      machine += 1;
       report.done.push(last);
     } else report.forYou.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
   }

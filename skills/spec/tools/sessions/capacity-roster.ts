@@ -2,7 +2,7 @@ import { lstatSync, realpathSync } from "node:fs";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import { checkoutPath } from "../launch/request";
-import { parseAgents, type Agent } from "./agents";
+import { endedJob, parseAgents, type Agent } from "./agents";
 
 const rosterHold = (reason: string) => ({
   ok: false, reason: reason + " Check claude agents --json --all locally and verify unresolved jobs. Preserve any reservations.",
@@ -27,7 +27,7 @@ function checkedRoster(text: string, agents: Result<Agent[]>, requireWorkspace: 
   const background = agents.value.filter(a => a.kind === "background");
   if (background.some(a => !a.id) || new Set(background.map(a => a.id)).size !== background.length)
     return rosterHold("Missing or duplicate Claude background job identities.");
-  const active = background.filter(a => a.state !== "done" && a.state !== "stopped");
+  const active = background.filter(a => !endedJob(a));
   const unknown = active.filter(a => !a.state || a.state === "unknown").length;
   const missing = !requireWorkspace ? 0 : active.filter(a => {
     try { return !checkoutPath(a.cwd) || !lstatSync(realpathSync.native(a.cwd)).isDirectory(); }

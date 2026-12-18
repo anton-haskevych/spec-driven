@@ -1,6 +1,6 @@
 import { deliveryFinding } from "../ready/delivery";
 import { crewPreview } from "./crew/readiness";
-import { systemCrewDeps } from "../crew/deps";
+import { executionDeps } from "./crew/runtime";
 import { parseArgs } from "node:util";
 import { findSpecs } from "../core/spec-folders";
 import { systemRunner, type Runner } from "../core/run";
@@ -35,7 +35,7 @@ export async function readyCommand(projectDir: string, args: readonly string[], 
   if (!request.order) return readyFor(projectDir, request.spec, { runner, workflow }, new Date());
   const order = orderReport(projectDir, request.spec, runner);
   if (workflow || order.startsWith("ready:")) return order;
-  return order + "\n" + await crewPreview(projectDir, request.spec, { ...systemCrewDeps(), runner });
+  return order + "\n" + await crewPreview(projectDir, request.spec, { ...executionDeps(), runner });
 }
 
 export function readyReport(projectDir: string, specName: string | undefined, runner: Runner = systemRunner, now: Date = new Date()): string {
