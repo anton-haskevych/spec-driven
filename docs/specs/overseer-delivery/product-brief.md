@@ -1,14 +1,13 @@
 # Overseer startup, replanning and execution readiness
 
 ## Who and what
-Anton describes what matters first in his own words. The agent revises the plan and checks whether the overseer can run it. Anton can ask for details without having to learn how agents organize work.
+Anton describes what matters first in his own words. The agent revises the plan and checks whether the overseer can run it. Anton can ask for details without having to learn how agents organize work. Simplification is a product goal. One request should carry useful work through interruptions. Agents should spend their attention on the product, engineering and review. The plugin handles routine coordination and recovery.
 
 ## Why
-A reviewed calendar plan passed the usual checks while no worker could start. Revising it took dozens of edits. Even after the plan was fixed, unrelated files from older runs prevented Codex from starting the overseer.
+A reviewed calendar plan passed the usual checks while no worker could start. Revising it took dozens of edits. Even after the plan was fixed, unrelated files from older runs prevented Codex from starting the overseer. After startup was repaired, one worker stopped before it claimed anything. Another delivered working code but a follow-up instruction prevented the next worker from starting. The calendar stayed blocked even though the operator had already made the decisions that mattered.
 
 ## 1. Start the competition directory overseer
-From the existing CRM checkout, one ordinary Codex request starts the first available worker on the competition calendar. No manual cleanup, extra setup or change to how Claude Code works.
-Keep unrelated Claude work running. Protect work already taken, respect the shared worker limit and explain any genuine blocker in plain language.
+From the existing CRM checkout, one ordinary Codex request starts the first available worker on the competition calendar. No manual cleanup, extra setup or change to how Claude Code works. Keep unrelated Claude work running. Protect work already taken, respect the shared worker limit and explain any genuine blocker in plain language.
 
 ## 2. Effortless replanning
 “Get the ballroom dates up first. Work on hosting alongside that if someone is free.”
@@ -23,8 +22,8 @@ Keep unrelated Claude work running. Protect work already taken, respect the shar
 - For the calendar, one available worker starts on ballroom dates. A second can prepare hosting. Flag any required work the overseer would skip.
 - Explain the first real blocker and the smallest correction. Look for circular waits, missing prerequisites, duplicate ownership and conflicting changes across plans. Sharing a file alone does not prove a conflict.
 
-## What success looks like
-In Claude Code and Codex, one ordinary request produces a coherent plan and a clear answer about readiness without custom scripts, extra commands from Anton or a trial launch.
+## 4. Keep work moving
+Start independent work together. Give each worker its current task, the decisions it needs and access to complete supporting material. Allow corrections during work. Recover a failed start once, continue a verified handoff and preserve unfinished work. Ask Anton only for a real decision or missing authority. In Claude Code and Codex, one ordinary request produces a coherent plan and a clear readiness answer. The crew continues through routine failures without custom scripts, manual cleanup or extra model instructions. Useful reviews, publication checks and approvals still happen. Reliable polling is sufficient. Earlier notification is deferred.
 
 ## Out of scope
 Coordinating deployments or checks after merge, changing approval rules and automatically reorganizing work during a run. The directory itself stays in CRM.

@@ -1,0 +1,15 @@
+---
+kind: decision
+applies-to: [phase 3, 4, 4a, 4b, 4c, 4d, 4e]
+created: 2026-12-17T17:02:43-08:00
+---
+
+# Verify crew progress before acting
+
+The original approval allowed event hints. Anton subsequently deferred 4f. First make starts, continuation and polling reliable, then remove repeated setup and broad reads. One wait checks relevant workers and local state every 20 seconds and remote state every 60 seconds by default. Revisit events only for a demonstrated gap. No subscription or event check is required to ship.
+
+Use the same published plan, assignment and eligibility rules for preview and action. Keep local pending changes visible separately. Recheck consequential decisions with current evidence. Preserve a hold on the affected work when a read fails. A clean tree without a claim can also follow a completed claim and release.
+
+The 2.93.6 wait missed an approval for over 23 minutes. In disposable runs both hosts also finished from incomplete or unpublished progress. See [the evidence](../research/phase-4/2026-12-17-startup-and-feedback-recon.md) and [the implementation contract](../technical.md#4-reliable-parallel-startup-and-crew-monitoring).
+
+Accept a verified completed handoff with the original identity even after steering or unload. Leave the Codex chat intact. Do not make a failed pre-claim start manufacture a handoff. For interrupted work, preserve the checkout and progress. A missing terminal listing or dropped reply cannot alone prove that the old writer is gone. Keep recovery in the existing tick and protect a successor against late cleanup.
