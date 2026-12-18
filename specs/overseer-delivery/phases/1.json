@@ -104,16 +104,16 @@
     }
   ],
   "handoff": {
-    "at": "2026-12-17T15:13:44-08:00",
-    "by": "01a2862e-3491-78a2-bf92-8ff9924b43ea",
-    "note": "# In-flight state\n\n**Session ended** 2026-12-17\n**Active phase** 1, Start the competition directory overseer\n\n## Where things stand\n\nImplementation ac6ac479 is on feat/overseer-delivery-pr-a. Bun 1.4.4 passed bun check and 5,074 fast tests. The focused run passed 95 cases, including the mixed 38-row fixture through first claim, repeated tick, lost reply, recovered receipt, both sixth-slot orders and verified controller replacement. Packaged independent execution passed separately through release. The full pre-PR run was started separately. Confirm its final result before release.\n\n## Pick up from here\n\nThe release owner handles the version, merge, installation and original overseers. Compare the installed Claude roster and passive evidence for blocked work, restart, removal, alternate homes and unknown states. This session used synthetic paired metadata and did not invoke Claude. After installation verify the original competition directory request through first pickup and claim, preserving unrelated work. Keep the existing overseer run 01a282b5-1255-76f2-8ed0-ebed0df86ba1 and feat/overseer-delivery.\n",
+    "at": "2026-12-17T16:09:02-08:00",
+    "by": "01a281f8-9f1b-7352-b492-f370016fc0ed",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-17\n**Active phase:** 1 · Start the competition directory overseer\n\n## Where things stand\n\nImplementation `ac6ac479` shipped in PR #91 as `49438a99`. Version 2.93.6 is installed. Both overseers resumed. The one-time Claude roster comparison matched 35 entries. Calendar inventory 1a stopped before its claim while hosting 8b and plugin Phase 2 took theirs.\n\n## Pick up from here\n\nThe remaining calendar startup issue and the original worker identities are recorded under Phase 4. Anton will discuss it in a fresh session. Do not repeat the Phase 1 release.\n",
     "actor": {
       "ref": {
         "source": {
           "runtime": "codex",
           "key": "configured-local-daemon"
         },
-        "id": "01a2862e-3491-78a2-bf92-8ff9924b43ea"
+        "id": "01a281f8-9f1b-7352-b492-f370016fc0ed"
       },
       "host": "Antons-Laptop.local"
     }
