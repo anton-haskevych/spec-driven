@@ -11,7 +11,21 @@
     {
       "id": "4.3",
       "text": "Recover through crew tick without extra model commands. Replace a verified pre-claim failure once, accept legitimate same-turn steering, continue a published handoff after unload without mandatory archive, and protect interrupted or uncertain work. Replay 1a, both 8b workers and the Phase 2 handoff.",
-      "done": false
+      "done": true,
+      "evidence": "d41450b2a1663dd5d79fe01db101d053e7db283b on origin/feat/overseer-delivery-pr-c",
+      "doneAt": "2026-12-18T04:55:59.045Z",
+      "doneBy": "01a28747-13c8-7371-a559-941e23fbba67",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28747-13c8-7371-a559-941e23fbba67"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseer-delivery-pr-c"
     }
   ],
   "pr": "C"
