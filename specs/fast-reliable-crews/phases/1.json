@@ -48,7 +48,21 @@
     {
       "id": "1.3",
       "text": "Drive continuation, parks and PR notices from current work and intent. Recover a missed final or independent notice across ticks with no duplicate babysitter. Verify checks on the actual PR head and preserve warnings and holds.",
-      "done": false
+      "done": true,
+      "evidence": "4d029a96e34851ff9b380e237b2a3bbf8dfcf1ea on origin/feat/fast-reliable-crews-pr-a",
+      "doneAt": "2026-12-18T23:56:19.845Z",
+      "doneBy": "01a28b7c-ba61-7d13-aabe-28047679cc54",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b7c-ba61-7d13-aabe-28047679cc54"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-a"
     },
     {
       "id": "1.4",
