@@ -1,7 +1,7 @@
 {
   "id": "3",
   "title": "Check whether the overseer can run the plan",
-  "outcome": "See what can start now and the first place the plan could get stuck before launching anyone. The agent explains the smallest useful correction.",
+  "outcome": "The agent can explain the crew’s first choices, the first real obstacle and the smallest fix without starting work or maintaining a second scheduler.",
   "file": "phases/phase-3-check-readiness.md",
   "needs": [
     "2"
@@ -11,22 +11,22 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "Share the actual startup, safety, ownership, capacity and worker selection decisions with a read-only readiness check. Show first choices and decisive reasons for exclusions without reserving, writing or launching.",
+      "text": "Use the ordinary crew’s selection rules for a read-only preview. Show first picks, capacity, ownership, outstanding assignments and decisive exclusions without registering, writing or launching.",
       "done": false
     },
     {
       "id": "3.2",
-      "text": "Trace later prerequisites, cross-spec waits, shipping constraints and skipped tasks. Separate an impossible order from an expected approval, unavailable evidence or a temporary wait.",
+      "text": "Trace dependencies and release waits until the first impossible step. Distinguish an approval, busy lane, missing evidence or unreleased worker from a dead end. Explain the smallest remedy.",
       "done": false
     },
     {
       "id": "3.3",
-      "text": "Check proposed changes with the same logic in creation, review and replanning. Load only the relevant conflict guidance, recheck on launch and keep healthy responses short on both hosts.",
+      "text": "Reuse that decision for proposed and saved plans in creation, review and replanning. Show one short answer on either host, expand only relevant conflicts and refresh at launch. Keep ordering separate from prerequisites.",
       "done": false
     },
     {
       "id": "3.4",
-      "text": "Replay the calendar plan before and after revision. Compare predicted first choices with the ordinary crew on the same inputs, including zero safe picks, a shared-file warning and a blocked launch.",
+      "text": "Compare preview and actual ordinary selection on identical calendar and split-plan inputs, including one or two slots, held targets, priority ties, shared paths, a blocked start and a release cycle. Assert no side effects.",
       "done": false
     }
   ]

@@ -1,7 +1,7 @@
 {
   "id": "4b",
-  "title": "Recover a worker stopped before claiming",
-  "outcome": "The overseer safely replaces a verified failed start once, even after interruption, and preserves ambiguous attempts and unrelated work.",
+  "title": "Recover failed starts and continue handed-off work",
+  "outcome": "The crew can replace a failed start and continue a completed worker’s remaining tasks once, even after steering or unloading, without manual cleanup or mandatory archival.",
   "file": "phases/phase-4b-recover-a-worker-stopped-before-claiming.md",
   "needs": [
     "4a"
@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "4.3",
-      "text": "Recover a verified pre-claim stop once through normal scheduling, including after interruption. Keep uncertain sends held. Prove inventory 1a can proceed without changing hosting 8b, other workers or unrelated claims.",
+      "text": "Recover through crew tick without extra model commands. Replace a verified pre-claim failure once, accept legitimate same-turn steering, continue a published handoff after unload without mandatory archive, and protect interrupted or uncertain work. Replay 1a, both 8b workers and the Phase 2 handoff.",
       "done": false
     }
   ],

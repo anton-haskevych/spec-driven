@@ -1,7 +1,7 @@
 {
   "id": "4c",
-  "title": "Reuse verified startup work",
-  "outcome": "Each worker receives its full brief once and avoids repeated enrollment and publication while respecting project gates and Git hooks.",
+  "title": "Give each worker the context it needs once",
+  "outcome": "The worker gets its live assignment, relevant constraints and handoff once. Long output, routine refreshes and verified setup no longer force repeated initialization.",
   "file": "phases/phase-4c-reuse-verified-startup-work.md",
   "needs": [
     "4a"
@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "4.4",
-      "text": "Load the complete brief once and reuse verified placement and enrollment. Honor project checks before claiming. Consolidate redundant publication without bypassing PR policy, hooks or lane merge-back.",
+      "text": "Deliver the full relevant assignment once. Separate live tasks and necessary handoffs from stable references, recover long output from the same result and refresh only affected inputs. Honor startup checks before claiming and eliminate redundant placement, enrollment and publication without losing gates.",
       "done": false
     }
   ],

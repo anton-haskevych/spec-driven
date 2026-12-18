@@ -1,7 +1,7 @@
 {
   "id": "4a",
   "title": "Start independent workers together",
-  "outcome": "Two workers can claim different assignments once in either startup order while competing claims and writer transitions stay protected.",
+  "outcome": "Independent workers can read their assignments and claim once in either startup order. Only competing work waits.",
   "file": "phases/phase-4a-start-independent-workers-together.md",
   "needs": [
     "4"
@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "4.2",
-      "text": "Allow a verified worker to load context and claim once while the overseer saves another assignment. Cover both arrival orders on Claude Code and Codex. Preserve same-target, checkout, writer and capacity protections.",
+      "text": "Narrow exclusion to actual conflicts. Let a verified worker read and claim once during another checkout’s reservation, binding or receipt in either order on both hosts. Preserve writer transitions, same-target, checkout and capacity protections.",
       "done": false
     }
   ],

@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "4.7",
-      "text": "Keep one wait per overseer. Poll relevant workers and local state every 20 seconds and check the remote board every 60 seconds. Let events prompt earlier reads, coalesce changes and verify decisions even when notifications are lost.",
+      "text": "Keep one polling wait per overseer. Check watched workers and local changes every 20 seconds and remote changes every 60 seconds by default. Respect overrides and heartbeat, avoid repeated full scans and wake the model only for action.",
       "done": false
     }
   ],

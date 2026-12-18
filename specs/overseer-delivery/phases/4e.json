@@ -1,7 +1,7 @@
 {
   "id": "4e",
-  "title": "Detect blockers and verify completion by polling",
-  "outcome": "Both hosts catch actionable changes without notifications and keep incomplete, unverified or unpublished work open.",
+  "title": "Detect actionable changes with one reliable wait",
+  "outcome": "The overseer sees a blocker once, even if it predates the wait. Ordinary progress stays quiet and incomplete evidence cannot end a run.",
   "file": "phases/phase-4e-detect-blockers-and-verify-completion-by-polling.md",
   "needs": [
     "4b"
@@ -10,7 +10,7 @@
   "tasks": [
     {
       "id": "4.6",
-      "text": "Detect existing blockers and changed claims, tasks, questions and handoffs on both hosts. Fail visibly on lost observations. Never finish a run from incomplete, stale or unpublished evidence or repeatedly wake on the same hold.",
+      "text": "Notice existing blockers, answers, handoffs and meaningful changes once, including at restart. Distinguish lost observation from healthy waiting, keep independent work moving and require complete published evidence before finishing.",
       "done": false
     }
   ],

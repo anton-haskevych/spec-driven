@@ -1,6 +1,6 @@
 {
   "name": "overseer-delivery",
-  "planVersion": 12,
+  "planVersion": 13,
   "phases": [
     "1",
     "2",
@@ -24,5 +24,25 @@
       "A"
     ]
   },
-  "lastRevision": "4212bbf1a07eabc80afc242507c2eedd5e9eaaea5858bb80f6b153f7fb13f7c0"
+  "lastRevision": "8124ab43e43cacee709c75277f84e7f0d1165096d62a3e479e65147eeb5fde94",
+  "preferredOrder": [
+    [
+      "4a"
+    ],
+    [
+      "4b"
+    ],
+    [
+      "4e"
+    ],
+    [
+      "4c"
+    ],
+    [
+      "4d"
+    ],
+    [
+      "3"
+    ]
+  ]
 }
