@@ -2,6 +2,7 @@
   "group": "G",
   "branch": "feat/fast-reliable-crews-pr-g",
   "number": 95,
-  "state": "open",
-  "headRefOid": "65008f0dc49bc459d8a0eb2a5a394b356cdb8bc0"
+  "state": "merged",
+  "headRefOid": "65008f0dc49bc459d8a0eb2a5a394b356cdb8bc0",
+  "mergedSha": "f3527bd638afba2a50a5a0214a49d630d62d97d1"
 }
