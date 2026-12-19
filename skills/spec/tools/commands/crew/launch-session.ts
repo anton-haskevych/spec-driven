@@ -1,3 +1,4 @@
+import { betweenWrites } from "../../workspaces/admission";
 import { preparationScope } from "../../crew/pickup-scope";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import type { PhaseEdges } from "../../core/phase-edges";
@@ -52,12 +53,12 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   if (runText === undefined) return { text: "crew launch: no run.md yet; run crew start first" };
   const root = store.projectDir ?? dirname(dirname(dirname(dirname(store.path))));
   const start = () => launchSelected(request, store, deps, place, runText, root);
-  if (!request.picked || !deps.machine?.automatic) return start();
+  if (!deps.machine?.automatic || request.subCommand !== "execute") return start();
   const common = gitCommonDir(gitAt(root, deps.runner));
   if (!common.ok) return { text: common.reason };
   const target = { kind: request.subCommand, spec: request.spec, id: normalizePhaseHint(request.target) };
-  const result = await legacyEffect(root, deps.runner, start, undefined,
-    () => preparationScope(common.value, target), "prepare " + request.spec + " " + request.target);
+  const result = await betweenWrites(() => legacyEffect(root, deps.runner, start, undefined,
+    () => preparationScope(common.value, target), "prepare " + request.spec + " " + request.target));
   return result.ok ? result.value : { text: result.reason };
 }
 
@@ -161,7 +162,7 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     const launched = { id: session.value.id, title, at };
     const { thread, turn } = session.value;
     if (!await serializeLaunch(store, () => attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined))) return uncertain;
-    if (!await control(async current => appendReceipt(store, current, launched, review))) return uncertain;
+    if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review))) return uncertain;
     return { text, launched };
   } catch (error) {
     return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };

@@ -1,3 +1,4 @@
+import { preparationScope } from "../crew/pickup-scope";
 import { expect } from "bun:test";
 import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -6,7 +7,7 @@ import { admitBackground } from "../crew/background-admission";
 import { runFileStore } from "../crew/deps";
 import { readReservations } from "../crew/machine-participants";
 import { newRunFile } from "../crew/run-state";
-import { dispatchLegacy } from "../runtime/legacy-writer";
+import { dispatchLegacy, legacyEffect } from "../runtime/legacy-writer";
 import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { env, OWN, tickPorts } from "./crew-tick-fast";
@@ -24,23 +25,29 @@ function fixture(root: string) {
   deps.runner.run = (argv, options) => argv[0] === "ps" ? { code: 0, stderr: "",
     stdout: process.pid + " 100 1 " + stamp + (sample.child ? "\n123 100 1 " + stamp : "") } : run(argv, options);
   const store = unwrap(runFileStore(cwd, deps.runner));
-  const reserve = () => admitBackground(store, deps, store.read()!, { kind: "execute", spec: "alpha", id: "1" });
+  const reserve = (spec = "alpha") => admitBackground(store, deps, store.read()!, { kind: "execute", spec, id: "1" });
+  const preparing = (spec: string, act: () => Promise<never>) => legacyEffect(cwd, deps.runner, act, undefined,
+    () => preparationScope(common, { kind: "execute", spec, id: "1" }));
   const command = (act: () => Promise<string>) => dispatchLegacy(cwd, ["crew", "tick"], deps.runner, act);
-  return { cwd, common, deps, store, reserve, command, sample };
+  return { cwd, common, deps, store, reserve, preparing, command, sample };
 }
 
 export async function interruptPreparation(root: string) {
   const replaced = fixture(join(root, "replaced"));
   const f = fixture(root);
   replaced.store.write(newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
-  f.store.write(newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  f.store.write(newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 2, babysitters: 1 } }));
   await replaced.command(async () => {
     unwrap(await replaced.reserve());
-    return f.command(async () => {
-      unwrap(await f.reserve());
-      writeFileSync(join(f.cwd, "new-owner"), "keep");
-      process.exit(0);
-    });
+    await Promise.all(["alpha", "beta"].map(spec => f.preparing(spec, async () => {
+      unwrap(await f.reserve(spec));
+      if (readReservations(f.common)?.length === 2) {
+        writeFileSync(join(f.cwd, "new-owner"), "keep");
+        process.exit(0);
+      }
+      return new Promise<never>(() => {});
+    })));
+    throw Error("missing sibling preparations");
   });
 }
 
@@ -55,9 +62,9 @@ export async function verifyReadmission(root: string) {
   expect(readReservations(other.common)).toEqual(before);
   const f = fixture(root);
   const prior = readReservations(f.common);
-  expect(prior).toMatchObject([{ state: "starting" }]);
+  expect(prior).toMatchObject([{ state: "starting" }, { state: "starting" }]);
   const markers = () => readdirSync(join(f.common, "spec-board")).filter(name => name.startsWith("workspace.legacy-"));
-  expect(markers()).toHaveLength(1);
+  expect(markers()).toHaveLength(2);
   const { fake } = tickPorts({ ready: [readyRow()] }, []);
   const tick = () => f.command(() => crewTick(f.cwd, [], f.deps, { ...fake, launch: async () => {
     const saved = unwrap(await f.reserve());
@@ -66,7 +73,7 @@ export async function verifyReadmission(root: string) {
   } }));
   f.sample.child = true;
   await tick();
-  expect(markers()).toHaveLength(1);
+  expect(markers()).toHaveLength(2);
   expect(readReservations(f.common)).toEqual(prior);
   f.sample.child = false;
   await tick();

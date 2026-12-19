@@ -1,14 +1,22 @@
+import { isDeepStrictEqual } from "node:util";
+import { readReservations } from "./machine-participants";
+import { reservationOf } from "./reservations-document";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { checkoutPaths, gitAt } from "../core/git";
 import { sectionLines, withSection } from "../core/markdown-sections";
 import { isoTimestamp } from "../core/schedule";
 import { crewHost, crewId } from "../runtime/crew-host";
 import type { CrewDeps, RunFileStore } from "./deps";
-import { canDispatch, workerTitle } from "./ordinary-capacity";
+import { canDispatch, receiptId, workerTitle } from "./ordinary-capacity";
 import { recordNativeJob, type ReservationContext } from "./reservations";
 import { consumePickup } from "./retirement";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
 import type { StartingWorker, WorkerReservation } from "./worker-ownership";
+
+export function recordedLaunch(reservation: WorkerReservation, id: string) {
+  return readReservations(reservation.repository)?.some(row =>
+    receiptId(row) === id && isDeepStrictEqual(reservationOf(row), reservation));
+}
 
 export function appendReceipt(store: RunFileStore, text: string, entry: LaunchedEntry, review?: string) {
   const prior = parseRunFile(text).launched;

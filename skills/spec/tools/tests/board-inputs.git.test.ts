@@ -259,6 +259,14 @@ describe("board load on a joined spec (real git)", () => {
       expect(listOutbox(outbox)).toEqual(queued);
       expect(recordTip()).toBe(tip);
 
+      const lease = join(repo.dir, ".git/spec-board/workspace.lock");
+      writeFileSync(lease, "publish-interrupted", { flag: "wx" });
+      try {
+        const held = await loadBoardInputs(repo.dir, { local: false }, { ...runners, asyncRunner });
+        expect(held.ok && held.value.prDocs.get("alpha")).toEqual([expected]);
+        expect(recordTip()).toBe(tip);
+        expect(listOutbox(outbox)).toEqual(queued);
+      } finally { rmSync(lease); }
       const inputs = await loadBoardInputs(repo.dir, { local: false }, { ...runners, asyncRunner });
       if (!inputs.ok) throw new Error(inputs.reason);
       expect(inputs.value.prDocs.get("alpha")).toEqual([expected]);

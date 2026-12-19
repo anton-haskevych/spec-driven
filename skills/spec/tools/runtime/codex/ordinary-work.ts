@@ -131,6 +131,8 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
       }
     }
     return run(args, cwd);
+  }, undefined, undefined, () => {
+    if (assigned(repository, cwd, own)) throw Error("Crew assignment changed. Recheck the assigned work.");
   }));
   return { ok: true as const, value };
 }

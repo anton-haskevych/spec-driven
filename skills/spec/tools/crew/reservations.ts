@@ -154,7 +154,7 @@ export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorke
       workers.splice(index, 1);
     }
     return { ok: true, value: true };
-  }, undefined, next?.handle.reservation);
+  }, undefined, next?.handle.reservation ?? reservationOf(expected));
 }
 
 export function updateBackground(ctx: ReservationContext, expected: StartingWorker, next: StartingWorker | undefined) {

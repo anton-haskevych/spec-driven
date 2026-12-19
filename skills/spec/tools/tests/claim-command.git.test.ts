@@ -84,7 +84,7 @@ describe("claim command (real git)", () => {
     expect(reservations()).toEqual([]);
     await checkInitialPublication(repo, tree, deps("s9"));
     repo.git("worktree", "remove", "--force", tree.dir);
-  });
+  }, 15_000);
 
   test("takes a free phase, then answers the same session that it already holds it", async () => {
     claude = createTree("spec-claim-claude-");

@@ -1,3 +1,5 @@
+import { awaitAdmission, contention, enclosingWriter } from "../../workspaces/admission";
+import type { Result } from "../../core/result";
 import { parseFrontmatter } from "../../core/frontmatter";
 import { isDeepStrictEqual } from "node:util";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
@@ -22,12 +24,17 @@ export async function serializeLaunch<T>(store: RunFileStore, action: () => Prom
 
 export function launchControl(store: RunFileStore, deps: CrewDeps, root: string, spec: string, original: string) {
   const header = parseFrontmatter(original);
-  return <T>(action: (current: string) => Promise<T>) => serializeLaunch(store, async () => {
-    const current = store.read();
-    if (!current || header.kind !== "ok") return;
-    const latest = parseFrontmatter(current);
-    if (latest.kind !== "ok" || !isDeepStrictEqual(header.data, latest.data)) return;
-    return withControl<T | undefined>(store, current, undefined, () =>
-      inRunScope<T | undefined>(root, deps, current, spec, undefined, () => action(current)));
-  });
+  return async <T>(action: (current: string) => Promise<T>) => {
+    const result = await awaitAdmission<T | undefined>("launch " + spec, () => serializeLaunch(store, async () => {
+      const current = store.read();
+      const latest = current && parseFrontmatter(current);
+      if (!current || !latest || header.kind !== "ok" || latest.kind !== "ok" || !isDeepStrictEqual(header.data, latest.data)
+        || enclosingWriter.getStore()?.verify().ok === false) return { ok: false, reason: "launch authority changed" };
+      return withControl<Result<T | undefined>>(store, current, contention("controller busy"), async () => ({
+        ok: true,
+        value: await inRunScope<T | undefined>(root, deps, current, spec, undefined, () => action(current)),
+      }));
+    }));
+    return result.ok ? result.value : undefined;
+  };
 }

@@ -1,3 +1,4 @@
+import { betweenWrites } from "../../workspaces/admission";
 import { readReservations } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
 import { existsSync, realpathSync, mkdirSync } from "node:fs";
@@ -34,7 +35,7 @@ export async function crewOverseer(projectDir: string, args: readonly string[], 
   if (!text) return line;
   if (verdict.value.kind === "own") return "Controller: " + controllerToken(text) + "\n" + line;
   const owner = verdict.value.kind === "other" ? verdict.value.id : verdict.value.from;
-  const context = await transferContext(projectDir, deps, text, owner);
+  const context = await betweenWrites(() => transferContext(projectDir, deps, text, owner));
   if (store.value.read() !== text) return "crew overseer: run changed during observation";
   return [context, "Observed controller: " + controllerToken(text, owner), line].join("\n");
 }
