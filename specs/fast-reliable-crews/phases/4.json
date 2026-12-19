@@ -13,7 +13,21 @@
     {
       "id": "4.1",
       "text": "Recognize already published scoped documentation using exact matches or a clean no-change replay. Cover extra edits, removals, incorrect base and conflicts without changing main.",
-      "done": false
+      "done": true,
+      "evidence": "20a7bafad3896567a94125995f9ad5f7e5086015 on origin/feat/fast-reliable-crews-pr-d",
+      "doneAt": "2026-12-19T01:53:22.026Z",
+      "doneBy": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-d"
     },
     {
       "id": "4.2",
