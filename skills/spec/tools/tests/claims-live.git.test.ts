@@ -102,6 +102,8 @@ describe("heldByOthers", () => {
     expect(first.value.snapshot.sessions.map((s) => s.ref.source.runtime)).toEqual(["codex", "claude"]);
     expect(first.value.startDirs).toEqual(new Map([[sessionKey(own), deps.claudeHome]]));
     expect(first.value.remoteDocuments).toEqual([]);
+    expect(state.prLists).toEqual(new Set(["open", "all"]));
+    expect(first.value.prs).toMatchObject({ ok: false, reason: "GitHub unavailable" });
     state.threads = [];
     takeClaim(dir, claim("a", "1", "another"), () => false);
     const next = await read();

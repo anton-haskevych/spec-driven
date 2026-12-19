@@ -14,7 +14,7 @@ import { nativeThread } from "./codex-fixture";
 
 export function nativeHosts(cwd: string, claudeHome: string, isolatedRunner: Runner, isolatedAsyncRunner: AsyncRunner) {
   const state = {
-    reads: 0, closed: 0, processes: true, newHolder: false, socketPath: "/fixture/control.sock",
+    prLists: new Set<string>(), reads: 0, closed: 0, processes: true, newHolder: false, socketPath: "/fixture/control.sock",
     threads: ["same"], cwd, common: "", env: {} as Record<string, string>,
   };
   const runner: Runner = { run(argv, options) {
@@ -32,7 +32,10 @@ export function nativeHosts(cwd: string, claudeHome: string, isolatedRunner: Run
     if (argv.join(" ") === "codex app-server daemon version") return { code: 0, stderr: "", stdout: JSON.stringify({
       status: "running", appServerVersion: "0.177.1", cliVersion: "0.177.1", socketPath: state.socketPath,
     }) };
-    if (argv[0] === "gh") return { code: 0, stdout: "[]", stderr: "" };
+    if (argv[0] === "gh") {
+      if (argv[1] === "pr" && argv[2] === "list") state.prLists.add(argv[argv.indexOf("--state") + 1]!);
+      return { code: 1, stdout: "", stderr: "GitHub unavailable" };
+    }
     return isolatedAsyncRunner.run(argv, options);
   } };
   const rpc: ReadOnlyRpc = {
@@ -79,6 +82,7 @@ export async function codexPublished(repo: TestRepo, author: WorkingCopy, progre
   expect(result.value).toContain("origin/main at " + head.slice(0, 12));
   expect(result.value).toContain("1 — Published");
   expect(result.value).not.toContain("Unsent");
+  expect(state.prLists.size).toBe(0);
   expect(await observe(["status", "alpha", "--local"])).toMatchObject({ ok: true, value: expect.stringContaining("Unsent") });
   expect((await observe(request.command, () => { state.common = join(author.dir, ".git"); })).ok).toBeFalse();
   state.common = "";
@@ -102,6 +106,7 @@ export async function claudePublished(repo: TestRepo, progress: string, host: Ho
   expect(result).toContain("Read only · origin/main at " + repo.git("rev-parse", "HEAD").slice(0, 12));
   expect(result).toContain("1 — Published");
   expect(result).not.toContain("Unsent");
+  expect(state.prLists.size).toBe(0);
   state.processes = false;
   await expect(observe()).rejects.toThrow("published status refused");
   expect(snapshot()).toEqual(before);

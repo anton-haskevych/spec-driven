@@ -88,10 +88,15 @@ export function loadObservedBoardInputs(projectDir: string, request: BoardReques
   return readBoardInputs(projectDir, request, runners, now);
 }
 
+interface RuntimeBoardRequest {
+  local: boolean;
+  purpose?: "published-status";
+}
+
 export async function loadRuntimeBoardInputs(
-  projectDir: string, request: Pick<BoardRequest, "local">, runners: RuntimeBoardRunners, now: Date = new Date(),
+  projectDir: string, request: RuntimeBoardRequest, runners: RuntimeBoardRunners, now: Date = new Date(),
 ): Promise<Result<RuntimeBoardInputs>> {
-  const start = await loadBoardBase(projectDir, request.local, runners, now);
+  const start = await loadBoardBase(projectDir, request, runners, now);
   return start.ok ? runtimeInputs(start.value, request.local, runners) : start;
 }
 
@@ -99,7 +104,7 @@ export async function loadRuntimeBoardInputs(
 export async function loadClaudeDisplayInputs(
   projectDir: string, request: Pick<BoardRequest, "local">, runners: RuntimeBoardRunners, now: Date,
 ): Promise<Result<RuntimeBoardInputs>> {
-  const start = await loadBoardBase(projectDir, request.local, runners, now);
+  const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
   const { fetch } = start.value.mainline.base;
   const available = fetch !== "local" && fetch.ok;
@@ -136,17 +141,17 @@ async function runtimeInputs(
   return { ok: true, value: { ...project, ...observed.value } };
 }
 
-async function loadBoardBase(projectDir: string, local: boolean, runners: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
+async function loadBoardBase(projectDir: string, { local, purpose }: RuntimeBoardRequest, runners: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
   const branch = defaultBranch(projectDir, runners.runner);
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
-  const prLists = local ? undefined : fetchPrLists(projectDir, runners.asyncRunner);
+  const prLists = local || purpose === "published-status" ? undefined : fetchPrLists(projectDir, runners.asyncRunner);
   const git = gitAt(projectDir, runners.runner);
   const mainline = await loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, local, now });
   return mainline.ok ? { ok: true, value: { projectDir, git, runner: runners.runner, now, mainline: mainline.value, prLists } } : mainline;
 }
 
 async function readBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date, sync?: typeof syncPrDocs): Promise<Result<BoardInputs>> {
-  const start = await loadBoardBase(projectDir, request.local, runners, now);
+  const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
   const { git, mainline: { base, states } } = start.value;
   const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner));
