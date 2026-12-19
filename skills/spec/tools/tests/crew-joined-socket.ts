@@ -104,7 +104,7 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
     if (method === "thread/read") return { thread: { ...nativeThread("controller", cwd).thread, ephemeral: false,
       status: { type: "active", activeFlags: [] }, turns } };
   }
-  return function reply(method: string, params: { threadId: string; name: string; cwd: string; cwds: string[]; input: WorkerInput }) {
+  return function reply(method: string, params: { threadId: string; name: string; cwd: string; cwds: string[]; cursor?: string; limit?: number; input: WorkerInput }) {
     const id = "spec-driven@trial";
     if (method === "initialize") return { codexHome: join(homedir(), ".codex") };
     if (method === "initialized") return null;
@@ -139,10 +139,16 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
       case "thread/read": return { thread };
       case "turn/start": root.input = params.input; return { turn };
       case "thread/turns/list": return { data: thread.turns, nextCursor: null };
-      case "thread/items/list": return { data: [
-        ...(root.report ? [{ id: "report", type: "agentMessage", phase: "final_answer", text: root.report }] : []),
-        ...root.actions, { id: "input", type: "userMessage", content: root.changed ? [] : root.input },
-      ].map(item => ({ turnId: turn.id, item })), nextCursor: null };
+      case "thread/items/list": {
+        const items = [
+          ...(root.report ? [{ id: "report", type: "agentMessage", phase: "final_answer", text: root.report }] : []),
+          ...root.actions, { id: "input", type: "userMessage", content: root.changed ? [] : root.input },
+        ];
+        const offset = Number(params.cursor ?? 0);
+        const end = offset + (params.limit ?? items.length);
+        return { data: items.slice(offset, end).map(item => ({ turnId: turn.id, item })),
+          nextCursor: end < items.length ? String(end) : null };
+      }
       case "thread/backgroundTerminals/list": return root.archived ? undefined : { data: root.terminals, nextCursor: null };
     }
   }

@@ -30,6 +30,8 @@ Use typed results carrying the evidence source and missing fact, rather than one
 
 Use the existing continuation queue. A repeated note from a new attempt can carry different intent. If stored with the note, preserve attribution and intent through `plan/ops/phase-state.ts` equality and `plan/docs/phase-doc.ts` readback. Keep file handoffs and deliberate note clearing usable. Reconcile before picking and checking completion. Consume on confirmed dispatch or retire a proven obsolete request, including completion elsewhere. Keep temporary holds and failed reads pending.
 
+An assigned worker can request priority for its unfinished phase with `claim release <spec> <phase> --continue`. This is an option on the existing agent step. The local attempt record in the crew’s briefs directory ties intent to the assignment and checkout head. A normal release leaves selection to the board. A retained claim, unresolved question or changed head takes precedence.
+
 ## PR delivery
 
 Derive outstanding delivery for each group from the current layout, published tasks, required handoffs, PR records, active claims and outstanding launches. Reuse the existing pending final PR marker and retirement recovery where helpful. An event on the last lane is insufficient. On every relevant tick, including after restart, recover a missed notice. When E closes while a receipt for F or G is uncertain or recovered, keep the independent assignment intact and preserve A–E delivery. An unresolved launch that could affect the same PR still holds it. Reconcile an existing or uncertain babysitter before requesting another. After the final merge use the recorded delivery of the lanes and continue the remaining groups. Do not reopen a delivered PR.

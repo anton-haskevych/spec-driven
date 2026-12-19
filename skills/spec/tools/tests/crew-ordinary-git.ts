@@ -1,3 +1,4 @@
+import { checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { nativeThread } from "./codex-fixture";
 import { checkPrediction } from "./crew-prediction";
 import { duringReservation } from "./crew-pickup-hold";
@@ -56,6 +57,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       const prior = repo.git("rev-parse", "HEAD^");
       const destination = parallel ? "feat/alpha" : "crew/alpha-" + base.slice(0, 12);
       const port = gitRecordPort(gitAt(cwd, isolatedRunner))!;
+      if (!parallel) priorProgress(phases[1]!, base);
       const docs = { [META_PATH]: { layout: RECORD_LAYOUT },
         ...joinedDocs("alpha", phases, { owner: "spec-tests", status: "active", layout: RECORD_LAYOUT }) };
       if (!parallel) {
@@ -159,10 +161,11 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(tick).not.toContain("refused");
         writeFileSync(note, "Value implemented");
         const saved = await worker("phase", "note", "alpha", "1", "--file", note);
-        expect(saved).not.toContain("refused");
         expect(published("1"), saved).toContain("Value implemented");
-        expect(JSON.parse(published("1")).tasks[0].doneBySession.ref.source.runtime).toBe("codex");
+        checkProgress(published("1"));
+        retainedClaim(cwd, isolatedRunner, "worker", false);
         await worker("merge-back", "alpha", "--push");
+        retainedClaim(cwd, isolatedRunner, "worker", true);
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
         expect(await worker()).toContain("Use normal placement and join");
         expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
@@ -170,23 +173,18 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         await worker("session", "end");
         expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
         socket.state.status = "completed";
-        socket.state.report = "";
-        socket.state.actions = Array.from({ length: 4 }, (_, i) =>
-          ({ type: "userMessage", id: "steer" + i, content: [{ type: "text", text: "Adjust the caller" }] }));
+        socket.state.report = "All work finished";
+        socket.state.actions = incidentHistory();
         socket.state.unloaded = true;
-        let refill = false;
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
-          if (method === "thread/start" && !refill) {
-            refill = true;
-            rotateWorker(socket, "second");
-          }
+          if (method === "thread/start" && socket.state.workerId === "worker") rotateWorker(socket, "second");
         };
         expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "wait", "codex-worker", "--timeout", "1s"]))
           .toContain("codex-worker done");
         const closed = await controller("tick");
         expect(closed).toContain("1 closed out");
-        expect(refill, closed).toBeTrue();
+        expect(socket.frames, closed).toHaveLength(3);
         expect(socket.state.worker).toBe(lane);
         expect(socket.previous.get("worker")?.archived).toBeFalse();
       }
@@ -214,8 +212,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(repo.git("rev-parse", "origin/" + destination)).toBe(secondHead);
       await second("claim", "release", "alpha", "2");
       socket.state.status = "completed";
-      socket.state.report = "Delivered the second change.";
+      socket.state.report = "";
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
+      expect(socket.frames).toHaveLength(3);
       expect(socket.calls).not.toContain("thread/archive");
       rotateWorker(socket, "sitter");
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "babysit", "alpha", "default", "hold"])).toContain("Launched: background codex-sitter");
