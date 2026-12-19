@@ -1,4 +1,5 @@
 import { recoverLaunches } from "../../crew/launch-recovery";
+import { sharedLaneProblem } from "../../crew/lane-close-out";
 import { workerTitle } from "../../crew/ordinary-capacity";
 import { crewLeaseProblem } from "../../workspaces/coordination";
 import { launchScope } from "../../crew/pickup-scope";
@@ -95,7 +96,9 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const published = publishedWork(world, projectDir, deps, reasons, source);
   const available = (work: Pick) => {
     if (!published(work)) return false;
-    const issue = deps.machine?.automatic && workspaceProblem(projectDir, deps, work);
+    const row = world.ready.find(r => r.safe && r.spec === work.spec && r.phase === work.phase);
+    const issue = deps.machine?.automatic && (workspaceProblem(projectDir, deps, work)
+      ?? (row && sharedLaneProblem(row, world, deps.runner)));
     if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };

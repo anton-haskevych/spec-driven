@@ -10,7 +10,8 @@ import type { Runner } from "../core/run";
 import { mixedHistory } from "./crew-mixed-history";
 import { gitAt } from "../core/git";
 import { SETTINGS_FILE } from "../playbook/settings";
-import { phaseDocPath } from "../plan/kinds";
+import { phaseDocPath, prDocPath } from "../plan/kinds";
+import { notOpenedPrDoc } from "../plan/docs/pr-doc";
 import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
@@ -33,7 +34,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
     try {
       const phases = [
         phaseDoc({ pr: "A", needs: parallel ? [] : ["0"] }),
-        phaseDoc({ id: "2", pr: parallel ? "B" : "A", needs: parallel ? [] : ["1"] }),
+        phaseDoc({ id: "2", pr: parallel ? "B" : "A", needs: parallel ? [] : ["1"], sameFilesAs: parallel ? [] : ["1"] }),
       ];
       if (!parallel) {
         phases.unshift(phaseDoc({ id: "0", code: false, tasks: [task({ id: "0.1", done: true })],
@@ -61,6 +62,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       const port = gitRecordPort(gitAt(cwd, isolatedRunner))!;
       if (!parallel) priorProgress(phases[1]!, base);
       const docs = { [META_PATH]: { layout: RECORD_LAYOUT },
+        [prDocPath("alpha", "A")]: notOpenedPrDoc("alpha", "A"),
         ...joinedDocs("alpha", phases, { owner: "spec-tests", status: "active", layout: RECORD_LAYOUT }) };
       if (!parallel) {
         const tip = unwrap(port.commit({ kind: "absent" }, Object.entries(docs).map(([path, doc]) =>

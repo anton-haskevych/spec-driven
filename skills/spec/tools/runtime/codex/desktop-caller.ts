@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { isRecord } from "../../core/frontmatter";
-import { systemRunner } from "../../core/run";
+import { systemRunner, type Runner } from "../../core/run";
 import { LOCAL_CODEX, type RuntimeSession } from "../sessions";
 import { nativeRoot } from "./decode";
 import type { ReadOnlyRpc } from "./transport";
@@ -32,12 +32,12 @@ export function desktopCaller(thread: unknown, call: Call, open: (path: string) 
     changedAt: changed.toISOString(), changedFrom: "updatedAt" };
 }
 
-// Inspect only our direct caller and (for a shell command) its parent.
-// No history contents, process arguments or unrelated descriptors are read.
-function appServer() {
-  let pid = process.ppid;
-  for (let depth = 0; depth < 2 && pid > 1; depth++) {
-    const row = systemRunner.run(["/bin/ps", "-p", String(pid), "-o", "ppid=,comm="], { timeoutMs: 1000 });
+// A pipeline can add subshells. Stop at the first non-shell parent.
+export function appServer(pid = process.ppid, runner: Runner = systemRunner) {
+  const seen = new Set<number>();
+  while (pid > 1 && !seen.has(pid)) {
+    seen.add(pid);
+    const row = runner.run(["/bin/ps", "-p", String(pid), "-o", "ppid=,comm="], { timeoutMs: 1000 });
     const match = /^(\d+)\s+(.+)$/.exec(row.stdout.trim());
     if (row.code || row.stderr || !match) return;
     const command = match[2];

@@ -65,11 +65,14 @@ function unmet(
   });
 }
 
+export function shareFiles(phase: PhaseState, other: PhaseState): boolean {
+  return phase.edges.sameFilesAs.includes(other.id) || other.edges.sameFilesAs.includes(phase.id);
+}
+
 export function sameFileBlockers(state: SpecState, phase: PhaseState, index: number): string[] {
   if (isWip(phase)) return [];
   return state.phases.flatMap((other, otherIndex) => {
-    const shares = phase.edges.sameFilesAs.includes(other.id) || other.edges.sameFilesAs.includes(phase.id);
-    if (!shares || other.done || other === phase) return [];
+    if (!shareFiles(phase, other) || other.done || other === phase) return [];
     return isWip(other) || otherIndex < index ? [other.id] : [];
   });
 }
