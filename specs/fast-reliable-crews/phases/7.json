@@ -67,7 +67,21 @@
     {
       "id": "7.4",
       "text": "Exercise clean installation, retained sessions, upgrade and rollback with two disposable packages. Remove the tick instruction to switch to a newer cached dispatcher. Preserve host, revision and assignment.",
-      "done": false
+      "done": true,
+      "evidence": "3d124ef823d9290b2aca131308ba57c05269fba7 on origin/feat/fast-reliable-crews-pr-g",
+      "doneAt": "2026-12-19T01:19:41.173Z",
+      "doneBy": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-g"
     }
   ]
 }
