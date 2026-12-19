@@ -14,8 +14,11 @@ import { runFileStore } from "../crew/deps";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { ordinaryRoster } from "../sessions/capacity-roster";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { agent, env, OWN } from "./crew-tick-fast";
+import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
 import { createTree } from "./tree";
+import { withLegacyLease } from "../workspaces/coordination";
+import { dispatchLegacy } from "../runtime/legacy-writer";
+import { crewTick } from "../commands/crew/tick";
 
 test("cold admission counts current executions across projects independently of historical rows", async () => {
   const tree = createTree("ordinary-machine-");
@@ -74,6 +77,104 @@ test("targeted terminal launch reserves before placement and binds the new sessi
     expect((await startIndependent(root, crew, "work", "2", true)).ok).toBeFalse();
     expect(await releaseIndependent(root, worker, "work", ["2"])).toBeTrue();
     expect(file()).toEqual([]);
+  } finally { tree.cleanup(); }
+});
+
+test("a failed design tab placement can retry after another writer blocked its cleanup", async () => {
+  const tree = createTree("independent-retry-");
+  const release = Promise.withResolvers<void>();
+  try {
+    const root = realpathSync(tree.root);
+    const common = join(root, ".git");
+    mkdirSync(common);
+    const crew = fastCrewDeps(root, { env, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
+    const args = ["execute", "design", "12"];
+    const entered = Promise.withResolvers<void>();
+    const placing = Promise.withResolvers<void>();
+    const writer = placing.promise.then(() => withLegacyLease(root, crew.runner, async () => {
+      entered.resolve();
+      await release.promise;
+      return { ok: true, value: true };
+    }, { scope: "edit:overlapping", permits: () => false }));
+    const launch = (busy: boolean) => dispatchLegacy(root, ["launch", ...args], crew.runner, () =>
+      launchCommand(root, args, { env, crew, runner: crew.runner, place: async () => {
+        if (!busy) return { ok: true, value: { kind: "found", path: root, branch: "feat/design-pr-g" } };
+        placing.resolve();
+        await Promise.race([entered.promise, writer]);
+        return { ok: true, value: { kind: "busy", path: root, branch: "feat/design", holder: "phase 10" } };
+      } }));
+    const failure = await launch(true);
+    release.resolve();
+    expect((await writer).ok).toBeTrue();
+    expect(readReservations(common)).toMatchObject([{ state: "starting", reservation: { cwd: common } }]);
+    const retry = await launch(false);
+    expect(retry).toContain("--session-id");
+    expect(failure).toContain("phase 10");
+    expect(failure).toContain("pending legacy work");
+    const session = retry.match(/--session-id ([a-f0-9-]+)/)?.[1];
+    const bound = readReservations(common);
+    expect(bound).toMatchObject([{ state: "outcome-unknown", session: { id: session } }]);
+    expect(await launch(false)).toContain("Assignment held");
+    expect(readReservations(common)).toEqual(bound);
+  } finally { release.resolve(); tree.cleanup(); }
+});
+
+test("named reconciliation releases only its unsent tab and fences the delayed launcher", async () => {
+  const tree = createTree("tab-recovery-");
+  try {
+    const root = realpathSync(tree.root);
+    const common = join(root, ".git");
+    const crew = fastCrewDeps(root, { env, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
+    const spec = "design";
+    tree.write(".git/spec-board/crew/run-design.md", newRunFile({ spec, overseer: OWN, runner: "spec-tests", started: "then",
+      caps: { workers: 3, babysitters: 2 } }));
+    const start = async (name: string, phase: string) => {
+      const result = await startIndependent(root, crew, name, phase, false);
+      if (!result.ok || !result.value) throw Error("missing preparation");
+      return result.value;
+    };
+    const other = await start("other", "12");
+    const sent = await start(spec, "10");
+    expect(await sent.bind(root)).toBeTrue();
+    const before = readReservations(common);
+    const old = await start(spec, "12");
+    const { fake, calls } = tickPorts({}, []);
+    const tick = () => crewTick(root, ["--spec", spec, "--no-launch"], crew, fake);
+    const claim = tree.write(".git/spec-board/claims/design#12.json", JSON.stringify({
+      spec, phase: "12", sessionId: "other", workspace: root, claimedAt: "now",
+    }));
+    const held = readReservations(common);
+    await tick();
+    expect(readReservations(common)).toEqual(held);
+    unlinkSync(claim);
+    expect(await tick()).toContain("Released interrupted preparation: design execute 12");
+    expect(readReservations(common)).toEqual(before);
+    expect(calls.launched).toBeEmpty();
+    const replacement = await start(spec, "12");
+    const lane = join(root, "G");
+    expect(await old.bind(lane)).toBeFalse();
+    expect(await replacement.bind(lane, { id: "replacement", source: { runtime: "claude", key: "claude-code" } })).toBeTrue();
+    const bound = readReservations(common);
+    await old.cancel();
+    await tick();
+    expect(readReservations(common)).toEqual(bound);
+    expect(calls.launched).toBeEmpty();
+    expect(await other.cancel()).toBeTrue();
+  } finally { tree.cleanup(); }
+});
+
+test("a thrown placement error leaves the independent target available", async () => {
+  const tree = createTree("unplaced-tab-");
+  try {
+    const root = realpathSync(tree.root);
+    const common = join(root, ".git");
+    mkdirSync(common);
+    const crew = fastCrewDeps(root, { env, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
+    const text = await launchCommand(root, ["execute", "design", "12"], {
+      env, crew, runner: crew.runner, place: async () => { throw Error("setup interrupted"); },
+    });
+    expect(text).toContain("setup interrupted");
+    expect(readReservations(common)).toEqual([]);
   } finally { tree.cleanup(); }
 });
 

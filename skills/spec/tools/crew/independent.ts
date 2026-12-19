@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { gitAt, gitCommonDir, runnerName } from "../core/git";
 import type { Result } from "../core/result";
 import { crewHost, sessionHost } from "../runtime/crew-host";
-import { sameSession } from "../runtime/identity";
+import { sameSession, sameSource } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { claudeSessionRef } from "../sessions/session-doc";
 import { localEnrollment } from "./background-enrollment";
@@ -38,8 +38,13 @@ function context(projectDir: string, deps: CrewDeps, identity: Pick<ReservationC
 
 function attempt(ctx: ReservationContext, row: StartingWorker) {
   let current = row;
+  const cancel = () => updateBackground(ctx, current, undefined);
   return {
-    cancel: async () => (await updateBackground(ctx, current, undefined)).ok,
+    cancel: async () => (await cancel()).ok,
+    async failedPlacement(reason: string) {
+      const result = await cancel();
+      return result.ok ? reason : reason + " · could not release the unstarted reservation: " + result.reason;
+    },
     async bind(cwd: string, session?: SessionRef, backgroundId?: string) {
       if (current.state === "starting" && current.reservation.cwd === ctx.repository
         && !canDispatch(ctx.repository, current.reservation.target, cwd)) return false;
@@ -53,6 +58,20 @@ function attempt(ctx: ReservationContext, row: StartingWorker) {
 
 type Attempt = ReturnType<typeof attempt>;
 
+export function unplacedTab(row: ReservedWorker): row is StartingWorker {
+  if (!independent(row) || row.state !== "starting" || row.session || row.backgroundId || row.inputDigest) return false;
+  const r = row.reservation;
+  return r.source.runtime === "claude" && r.target.kind === "execute" && r.run === "independent/" + r.generation
+    && r.cwd === r.repository && !r.checkout && !r.launcher && !r.dispatchedAt;
+}
+
+export function releaseUnplacedTab(root: string, deps: CrewDeps, row: StartingWorker, current?: () => boolean) {
+  const r = row.reservation;
+  const ctx = context(root, deps, r);
+  ctx.controlCurrent = () => (!current || current()) && canDispatch(r.repository, r.target, r.cwd);
+  return updateBackground(ctx, row, undefined);
+}
+
 export async function startIndependent(projectDir: string, deps: CrewDeps, spec: string, id: string,
   taking: boolean): Promise<Result<Attempt | undefined>> {
   const own = claudeSessionRef(deps.env);
@@ -64,7 +83,13 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
   if (!rows) return unavailable;
   const target = { kind: "execute", spec, id } as const;
   const match = rows.find(row => targetKey(reservationOf(row).target) === targetKey(target));
-  if (match) {
+  if (match && !taking && !crewHost() && unplacedTab(match)) {
+    const runner = runnerName(git);
+    const r = match.reservation;
+    if (!runner.ok || r.user !== runner.value || r.machine !== deps.machine.host || !sameSource(own.source, r.source)) return held;
+    const released = await releaseUnplacedTab(projectDir, deps, match);
+    if (!released.ok) return released;
+  } else if (match) {
     if (!taking || reservationOf(match).endedLaunchKey || reservationOf(match).cwd !== projectDir) return held;
     if ("handle" in match) return crewHost() && sameSession(match.handle.session, own) ? { ok: true, value: undefined } : held;
     if (match.session) return sameSession(match.session, own) ? { ok: true, value: undefined } : held;

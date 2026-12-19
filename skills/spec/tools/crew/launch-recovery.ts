@@ -1,4 +1,5 @@
 import { recoverReceipt } from "./launch-receipt";
+import { releaseUnplacedTab, unplacedTab } from "./independent";
 import { launchScope } from "./pickup-scope";
 import { isDeepStrictEqual } from "node:util";
 import { ownSessionId } from "../sessions/own";
@@ -26,8 +27,12 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
   for (const row of saved.toReversed()) {
     const r = reservationOf(row);
     const { launcher } = r;
-    if (r.run !== current.run || r.generation !== current.generation || r.user !== current.runner
-      || r.machine !== current.owner.machine || !isDeepStrictEqual(r.source, current.owner.session.source)) continue;
+    if (r.user !== current.runner || r.machine !== current.owner.machine || !isDeepStrictEqual(r.source, current.owner.session.source)) continue;
+    if (r.target.spec === current.spec && unplacedTab(row)) {
+      if ((await releaseUnplacedTab(root, deps, row, ctx.controlCurrent)).ok) released.add(workerTitle(r.target));
+      continue;
+    }
+    if (r.run !== current.run || r.generation !== current.generation) continue;
     const unchanged = () => !!ctx.controlCurrent?.() && !!rows()?.some(w => isDeepStrictEqual(w, row));
     const scopes = [undefined, r.cwd].flatMap(cwd => launchScope(r.repository, r.target, cwd)?.scope ?? []);
     const retired = launcher && launcher.launchKey === r.launchKey

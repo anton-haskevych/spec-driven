@@ -56,10 +56,11 @@ export async function launchCommand(projectDir: string, args: readonly string[],
     ? await startIndependent(projectDir, deps.crew, spec, target, false) : undefined;
   if (reserved && !reserved.ok) return "launch: " + reserved.reason;
   const slot = reserved?.value;
-  const placed = await placeForLaunch({ subCommand, spec, target }, place);
+  const placed = await placeForLaunch({ subCommand, spec, target }, place)
+    .catch((error: unknown) => ({ ok: false as const, reason: "placement failed: " + String(error) }));
   if (!placed.ok || !checkoutPath(placed.value.path)) {
-    if (slot && !await slot.cancel()) return "launch: placement failed. Verify the reservation.";
-    return "launch: " + (placed.ok ? "invalid placed checkout path" : placed.reason);
+    const reason = "launch: " + (placed.ok ? "invalid placed checkout path" : placed.reason);
+    return slot ? slot.failedPlacement(reason) : reason;
   }
   const placement = renderPlacement(placed);
   const cwd = placed.value.path;
@@ -67,8 +68,7 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   const command = session ? launch.value.command.replace(/^claude /, "claude --session-id " + session.id + " ") : launch.value.command;
   const inTree = inCheckout(cwd, { ...launch.value, command });
   if (slot && !await slot.bind(cwd, session)) {
-    await slot.cancel();
-    return "launch: checkout already reserved or changed";
+    return slot.failedPlacement("launch: checkout already reserved or changed");
   }
   if (brief === undefined) return [placement, openTerminal(inTree, env, runner)].join("\n");
   const result = launchInBackground(inTree, brief, freshTreeNotes(placement), runner);
