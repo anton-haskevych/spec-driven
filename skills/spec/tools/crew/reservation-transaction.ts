@@ -1,3 +1,4 @@
+import type { participants } from "./machine-participants";
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -35,7 +36,7 @@ export interface ReservationContext extends Run {
   machineCurrent?(): boolean;
   background?: true;
   ordinary?: boolean;
-  refresh(verifyLease: VerifyLease, request?: ReservationRequest): Promise<Result<RunCapacity>>;
+  refresh(verifyLease: VerifyLease, request?: ReservationRequest, records?: ReturnType<typeof participants>): Promise<Result<RunCapacity>>;
 }
 
 export interface Snapshot {
