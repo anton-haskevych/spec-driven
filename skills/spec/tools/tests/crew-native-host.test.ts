@@ -57,6 +57,7 @@ function nativeFixture() {
   const lane = "/work/trees/alpha-pr-a";
   const own = { source: LOCAL_CODEX, id: "controller" };
   const { history, change, helpers, read, actions } = helperFixture(lane);
+  const rootActions: Record<string, unknown>[] = [];
   let launched = false;
   let name: string | undefined;
   let input: unknown;
@@ -84,6 +85,7 @@ function nativeFixture() {
         const items = [
           ...Array.from({ length: history.finals }, (_, i) =>
             ({ type: "agentMessage", phase: "final_answer", text: "handed off", id: "answer" + i })),
+          ...rootActions,
           ...helpers.map(h => ({ type: "subAgentActivity", kind: "completed", agentThreadId: h.id, id: h.id })),
           { type: "commandExecution", cwd: lane, source: "agent", command: "bun check", processId: null,
             status: "completed", exitCode: 0, id: "check" },
@@ -96,7 +98,7 @@ function nativeFixture() {
   }};
   const handles: WorkerHandle[] = [];
   const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "a".repeat(64), rpc, workers: () => handles });
-  return { history, change, host, lane, calls, handles, actions, complete(next = "completed") { status = next; },
+  return { history, change, host, lane, calls, handles, actions, rootActions, complete(next = "completed") { status = next; },
     replace() { turn = "new-turn"; }, input: () => JSON.stringify(input) };
 }
 
@@ -122,6 +124,19 @@ async function completedWorker(status = "completed", finals = 1, helperFinals = 
   expect(await f.host.confirm(original)).toBe(true);
   return { ...f, original };
 }
+
+test("completed native sleeps let the worker and its helper close without hiding unfinished activity", async () => {
+  const f = await completedWorker();
+  const sleep = { type: "sleep", id: "pause", durationMs: 900000, startedAtMs: 1000, completedAtMs: 901012 };
+  f.rootActions.push(sleep);
+  f.actions.push({ ...sleep, id: "helper-pause", completedAtMs: 5000 });
+  expect(await f.host.confirm(f.original)).toBeTrue();
+  for (const fault of [{ completedAtMs: null }, { completedAtMs: 999 }, { durationMs: -1 }, { type: "unknown" }]) {
+    f.actions.push({ ...sleep, ...fault, id: "next" });
+    expect(await f.host.confirm(f.original)).toBeFalse();
+    f.actions.pop();
+  }
+});
 
 test("a helper may interact with its direct parent without claiming it as a child", async () => {
   const f = await completedWorker();

@@ -25,6 +25,10 @@ function exited(item: Row, cwd: string) {
     && (item.status === "completed" ? item.exitCode === 0 : item.status === "failed" && item.exitCode !== 0);
 }
 
+function milliseconds(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 export function workerActions(thread: Thread, actions: readonly Row[]) {
   const helpers = new Set<string>();
   let commands = 0;
@@ -32,6 +36,9 @@ export function workerActions(thread: Thread, actions: readonly Row[]) {
     if (item.type === "commandExecution") {
       if (!exited(item, thread.cwd)) return;
       commands++;
+    } else if (item.type === "sleep") {
+      if (!milliseconds(item.durationMs) || !milliseconds(item.startedAtMs)
+        || !milliseconds(item.completedAtMs) || item.completedAtMs < item.startedAtMs) return;
     } else if (item.type === "collabAgentToolCall") {
       const targets = item.receiverThreadIds;
       if (typeof item.tool !== "string" || !["spawnAgent", "wait", "sendMessage", "sendInput", "listAgents",
