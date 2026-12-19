@@ -4,7 +4,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import type { OrdinaryRequest } from "./invocation";
-import { gitAt, gitCommonDir } from "../../core/git";
+import { gitAt, gitCommonDir, type Git } from "../../core/git";
 import { systemAsyncRunner } from "../../core/run";
 import { readReservations } from "../../crew/machine-participants";
 import { pickupFor } from "../../crew/pickup";
@@ -14,9 +14,12 @@ import type { WorkerHandle } from "../../crew/worker-ownership";
 import { launchRequest } from "../../launch/request";
 import { SPEC_NAME } from "../../launch/title";
 import { ghClient } from "../../pr/gh";
+import type { PrView } from "../../pr/checks/types";
 import { parsePrNumber } from "../../pr/resolve";
+import { localLogOnly } from "../../commands/pr/log";
+import { fullCommit } from "../../core/commit";
 import { run } from "../../dispatch";
-import { loadWorkspaces } from "../../workspaces/list";
+import { loadWorkspaces, type Workspace } from "../../workspaces/list";
 import { crewId, withCrewHost } from "../crew-host";
 import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
@@ -27,9 +30,9 @@ import { nativeCrew } from "./native-crew";
 import { localDaemon } from "./probe";
 import { connectPickup } from "./pickup-native";
 import { assignmentTurns } from "./ordinary-history";
-import { handoffCaller, handoffOperation } from "./worker-handoff";
-import { messageWorker } from "./worker-message";
-import { recoverableClaim } from "../../crew/claim-recovery";
+import { assignedThread, handoffCaller, handoffOperation } from "./worker-handoff";
+import { checkBabysitterUpdate, messageWorker } from "./worker-message";
+import { ownsPrClaim, recoverableClaim } from "../../crew/claim-recovery";
 import { canDispatch } from "../../crew/ordinary-capacity";
 
 const invalid = "Crew command does not match the selected skill and assignment";
@@ -91,6 +94,13 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   return { spec, target, mode, args, hold, revision, controller };
 }
 
+export function matchesWorkerPr(git: Git, tree: Pick<Workspace, "branch" | "head">, args: string[], pr: PrView) {
+  if (pr.number !== parsePrNumber(args[2] ?? "") || pr.headRefName !== tree.branch) return false;
+  if (pr.headRefOid === tree.head) return true;
+  return args[1] === "log" && localLogOnly(args.slice(2)) && pr.state === "OPEN" && fullCommit(pr.headRefOid)
+    && git.out(["--no-replace-objects", "merge-base", "--is-ancestor", pr.headRefOid, tree.head]).ok;
+}
+
 function owned(common: string): WorkerHandle[] {
   const record = readReservations(common);
   if (!record) throw Error("Crew state unreadable. Preserve assignments.");
@@ -140,7 +150,8 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     const bound = worker?.reservation;
     const saved = bound?.checkout;
     if (!worker || !bound || !saved || saved.branch !== tree.branch || saved.hold !== request.hold
-      || (!handoff && bound.revision !== request.revision) || (saved.head !== tree.head && !git.out(["merge-base", "--is-ancestor", saved.head, tree.head]).ok)
+      || (!handoff && mode !== "babysit" && bound.revision !== request.revision)
+      || (saved.head !== tree.head && !git.out(["merge-base", "--is-ancestor", saved.head, tree.head]).ok)
       || bound.cwd !== cwd || bound.target.kind !== mode || bound.target.spec !== spec
       || bound.target.id !== target) throw Error(invalid);
     if (mode === "execute" && ["gates", "settings", "playbooks"].includes(args[0] ?? ""))
@@ -153,6 +164,15 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     const workers = () => owned(repository);
     const turns = worker ? await assignmentTurns(rpc, worker) : [];
     const currentTurn = turns[0];
+    const resumedPr = mode === "babysit" && turns.length > 1;
+    if (worker && currentTurn && mode === "babysit") {
+      if (resumedPr && (currentTurn.status !== "inProgress" || await assignedThread(rpc, worker) !== "active"))
+        throw Error("Continue the original babysitter on its configured server");
+      if (worker.reservation.revision !== request.revision) {
+        if (!resumedPr) throw Error(invalid);
+        await checkBabysitterUpdate(rpc, worker, currentTurn.id, root, request.revision);
+      }
+    }
     const desktopWorker = worker && handoff ? await handoffCaller(rpc, worker, turns) : undefined;
     const revision = worker?.reservation.revision ?? request.revision;
     const host = nativeCrew({ own, cwd, root, rpc, workers, revision, controller: request.controller, desktopWorker });
@@ -166,7 +186,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const number = parsePrNumber(args[2]);
       if (number !== undefined) {
         const pr = ghClient(cwd, deps.runner).prView(number);
-        if (!pr.ok || pr.value.number !== number || pr.value.headRefName !== tree.branch || pr.value.headRefOid !== tree.head)
+        if (!pr.ok || !matchesWorkerPr(git, tree, args, pr.value))
           throw Error("PR does not match the assigned branch and commit");
       }
     }
@@ -197,15 +217,16 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
     };
     const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
-      if (handoff && worker) {
-        if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, worker))) throw Error("Handoff turn changed");
-        const current = args[0] === "session" ? canDispatch(repository, worker.reservation.target, cwd)
-          : recoverableClaim(git, { state: "owned", handle: worker }, tree.head);
-        if (!current) throw Error("Handoff ownership changed or could not be verified");
+      if (worker && (handoff || resumedPr)) {
+        if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, worker))) throw Error("Worker turn changed before dispatch");
+        const ending = (args[0] === "session" && args[1] === "end") || (resumedPr && args[0] === "close-check");
+        const current = ending ? canDispatch(repository, worker.reservation.target, cwd)
+          : resumedPr ? ownsPrClaim(git, worker) : recoverableClaim(git, { state: "owned", handle: worker }, tree.head);
+        if (!current) throw Error("Worker ownership changed or could not be verified");
       }
       validate();
       if (request.controller && args[0] === "crew" && args[1] === "message")
-        return messageWorker(rpc, cwd, spec, args.slice(2), host);
+        return messageWorker(rpc, cwd, spec, args.slice(2), host, root);
       const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);

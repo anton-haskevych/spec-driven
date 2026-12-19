@@ -1,7 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
+import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
-import { recoverableClaim } from "../../crew/claim-recovery";
+import { ownsPrClaim, recoverableClaim } from "../../crew/claim-recovery";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { parseRunFile } from "../../crew/run-state";
@@ -9,10 +10,36 @@ import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
 import { crewId, type CrewHost } from "../crew-host";
 import { assignmentTurns } from "./ordinary-history";
 import type { ProbeRpc } from "./probe-rpc";
-import { assignedThread } from "./worker-handoff";
+import { assignedThread, firstInput } from "./worker-handoff";
+import { matchesMessage } from "./interactive-message";
 import { workerToken } from "./worker-pages";
 
-export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost) {
+function babysitterPrefix(handle: WorkerHandle, root: string, revision: string) {
+  const { target, checkout } = handle.reservation;
+  const request = ["babysit", target.spec, target.id, ...(checkout?.hold ? ["hold"] : [])].join(" ");
+  return 'bun "' + root + '/skills/spec/tools/codex.ts" spec "' + request + '" ' + revision + " --";
+}
+
+function babysitterContinuation(handle: WorkerHandle, root: string, revision: string) {
+  return [
+    "Resume your existing PR assignment and claim in the same checkout. Preserve all local work and the original CI timeline.",
+    "Use the controller's installed plugin for this continuation. Keep your original assignment and shipping mode.",
+    "Read " + root + "/skills/spec/native-entry.md and babysit.md. Use this command prefix for each operation.",
+    babysitterPrefix(handle, root, revision),
+    ...(handle.reservation.checkout?.hold ? ["Hold for review remains mandatory. Never merge this PR."] : []),
+  ].join("\n");
+}
+
+export async function checkBabysitterUpdate(rpc: ProbeRpc, handle: WorkerHandle, turn: string, root: string, revision: string) {
+  const first = await firstInput(rpc, handle.session.id, turn);
+  const text = Array.isArray(first.content) && first.content[0]?.text;
+  if (first.type !== "userMessage" || typeof text !== "string"
+    || !text.split("\n").includes(babysitterPrefix(handle, root, revision))
+    || !matchesMessage(first.content, [{ type: "text", text }, { type: "skill", name: "spec", path: join(root, "skills/spec/SKILL.md") }]))
+    throw Error("Use the package selected by the overseer for this babysitter continuation");
+}
+
+export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string) {
   const [id, text, option] = args;
   const resume = option === "--resume";
   if (!id || !text?.trim() || args.length !== (resume ? 3 : 2)) throw Error("crew message <job-id> <text> [--resume]");
@@ -27,23 +54,26 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
     if (!run || run.overseer !== crewId(host.own) || run.spec !== spec || (resume && run.state !== "running"))
       throw Error("Check the current overseer and run before messaging");
     const row = pendingLaunches(store.value, saved, deps, run, jobs.value, deps.now().toISOString())?.verified.get(id);
-    if (row?.state !== "owned" || row.handle.session.source.runtime !== "codex" || row.handle.reservation.target.kind !== "execute")
-      throw Error("No matching execution worker in this run");
+    if (row?.state !== "owned" || row.handle.session.source.runtime !== "codex")
+      throw Error("No matching Codex worker in this run");
     return row;
   };
   const row = current();
+  const sitter = row.handle.reservation.target.kind === "babysit";
+  const git = gitAt(row.handle.reservation.cwd, deps.runner);
   const check = () => {
     if (!sameWorker(current().handle, row.handle)) throw Error("Worker assignment changed before delivery");
+    if (resume && sitter && !ownsPrClaim(git, row.handle)) throw Error("Cannot resume without the original PR claim and checkout");
   };
-  if (resume) {
-    const git = gitAt(row.handle.reservation.cwd, deps.runner);
+  if (resume && !sitter) {
     const head = git.out(["rev-parse", "HEAD"]);
     if (!head.ok || !recoverableClaim(git, row, head.value)) throw Error("Cannot resume without the original worker claim");
   }
-  return deliverWorkerMessage(rpc, row.handle, text, resume, check);
+  const message = resume && sitter ? babysitterContinuation(row.handle, root, host.revision) + "\n" + text : text;
+  return deliverWorkerMessage(rpc, row.handle, message, resume, check, resume && sitter ? root : undefined);
 }
 
-export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, text: string, resume: boolean, check: () => void) {
+export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, text: string, resume: boolean, check: () => void, root?: string) {
   const threadId = handle.session.id;
   const turns = await assignmentTurns(rpc, handle);
   const latest = turns[0]!;
@@ -62,7 +92,8 @@ export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, 
   }
   if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, handle))) throw Error("Worker turn changed before delivery");
   check();
-  const input = [{ type: "text", text: "Your crew overseer sent this message within the existing assignment and approvals.\n" + text }];
+  const input = [{ type: "text", text: "Your crew overseer sent this message within the existing assignment and approvals.\n" + text },
+    ...(root ? [{ type: "skill", name: "spec", path: join(root, "skills/spec/SKILL.md") }] : [])];
   const sent = resume ? await rpc.request("turn/start", { threadId, input })
     : await rpc.request("turn/steer", { threadId, input, expectedTurnId: latest.id });
   const ack = sent.ok && isRecord(sent.value) && sent.value;

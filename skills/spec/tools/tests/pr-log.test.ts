@@ -7,9 +7,27 @@ import { gitAt, stateDir } from "../core/git";
 import { appendEvent, babysitLogger, parseEvents, readEvents, renderTimeline, type BabysitEvent } from "../pr/babysit/log";
 import { createTree, type Tree } from "./tree";
 import { prView } from "./pr-factories";
+import { matchesWorkerPr } from "../runtime/codex/ordinary-crew";
 import { gitStub, routeGh, strictRunner, stubRunner, type CannedRuns } from "./stub-runner";
 
 const ZONE = "America/Los_Angeles";
+
+test("a babysitter ahead of its PR can inspect and annotate the timeline without certifying a push", () => {
+  const tree = { branch: "feat/alpha-pr-a", head: "b".repeat(40) };
+  const pr = prView({ number: 123, headRefName: tree.branch, headRefOid: "a".repeat(40) });
+  const git = gitAt("/repo", stubRunner([
+    [["git", "--no-replace-objects", "merge-base", "--is-ancestor", pr.headRefOid, tree.head], {}],
+  ]));
+  const note = ["pr", "log", "123", "--add", "Tests fixed locally"];
+  expect(matchesWorkerPr(git, tree, note, pr)).toBeTrue();
+  expect(matchesWorkerPr(git, tree, ["pr", "log", "#123"], pr)).toBeTrue();
+  for (const change of [{ number: 456 }, { state: "CLOSED" }, { headRefName: "feat/other" }, { headRefOid: "c".repeat(40) }])
+    expect(matchesWorkerPr(git, tree, note, { ...pr, ...change })).toBeFalse();
+  for (const args of [["log", "123", "--pushed"], ["log", "123", "--start", "alpha", "--group", "A"],
+    ["log", "123", "--add", "x", "--pushed"], ["rerun", "123"], ["hold", "123"], ["merge", "123"]])
+    expect(matchesWorkerPr(git, tree, ["pr", ...args], pr)).toBeFalse();
+  expect(matchesWorkerPr(git, tree, ["pr", "log", "123", "--pushed"], { ...pr, headRefOid: tree.head })).toBeTrue();
+});
 
 const start: BabysitEvent = { at: "2026-10-11T04:06:00Z", event: "babysit-start", spec: "fast-parallel-backend-tests", group: "B" };
 const timeline: BabysitEvent[] = [

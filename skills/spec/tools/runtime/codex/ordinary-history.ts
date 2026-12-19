@@ -22,7 +22,7 @@ export async function assignmentTurns(rpc: ProbeRpc, handle: WorkerHandle) {
     turns.push({ id, status, unfinished: status === "interrupted" && row.completedAt === null });
     return id;
   });
-  if (turns.at(-1)?.id !== handle.turn || (turns.length > 1 && handle.reservation.target.kind !== "execute"))
+  if (turns.at(-1)?.id !== handle.turn)
     throw Error("Worker turn changed. Preserve the original assignment.");
   return turns;
 }
