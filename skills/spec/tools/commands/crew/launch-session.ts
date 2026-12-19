@@ -1,3 +1,5 @@
+import { preparationScope } from "../../crew/pickup-scope";
+import { legacyEffect } from "../../runtime/legacy-writer";
 import type { PhaseEdges } from "../../core/phase-edges";
 import { loadObservedBoardInputs } from "../../board/load";
 import { appendReceipt } from "../../crew/launch-receipt";
@@ -49,6 +51,18 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   runText = request.picked?.original ?? store.read()): Promise<CrewLaunchResult> {
   if (runText === undefined) return { text: "crew launch: no run.md yet; run crew start first" };
   const root = store.projectDir ?? dirname(dirname(dirname(dirname(store.path))));
+  const start = () => launchSelected(request, store, deps, place, runText, root);
+  if (!request.picked || !deps.machine?.automatic) return start();
+  const common = gitCommonDir(gitAt(root, deps.runner));
+  if (!common.ok) return { text: common.reason };
+  const target = { kind: request.subCommand, spec: request.spec, id: normalizePhaseHint(request.target) };
+  const result = await legacyEffect(root, deps.runner, start, undefined,
+    () => preparationScope(common.value, target), "prepare " + request.spec + " " + request.target);
+  return result.ok ? result.value : { text: result.reason };
+}
+
+async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, deps: CrewDeps, place: PlaceFn,
+  runText: string, root: string): Promise<CrewLaunchResult> {
   const control = launchControl(store, deps, root, request.spec, runText);
   const run = parseRunFile(runText);
   if (run.state !== "running") return { text: "crew launch: resume the selected run first" };

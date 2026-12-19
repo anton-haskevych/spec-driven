@@ -1,3 +1,4 @@
+import { betweenWrites } from "../../workspaces/admission";
 import { executionDeps } from "./runtime";
 import { completionProblem } from "../../crew/completion";
 import { refill } from "./tick-refill";
@@ -85,7 +86,7 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   if (problem) return problem;
   const plan = await withControl<string | (() => Promise<string>)>(store.value, initial, changed, () =>
     ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }));
-  return typeof plan === "string" ? plan : plan();
+  return typeof plan === "string" ? plan : betweenWrites(plan);
 }
 
 interface TickContext {

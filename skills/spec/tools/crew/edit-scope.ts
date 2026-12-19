@@ -1,4 +1,6 @@
 import { realpathSync } from "node:fs";
+import { readCards } from "../cards/read";
+import { recordViewOf } from "../record/read";
 import { parsePhaseSet } from "../commands/phase/args";
 import { gitAt, gitCommonDir } from "../core/git";
 import { parseJson } from "../core/json";
@@ -24,24 +26,46 @@ export function allowsEdit(scope: string, repository: string, target: Target, cw
     && Array.isArray(allowed) && allowed.includes(target.spec + "#" + target.id);
 }
 
+function targetOf(args: readonly string[], plans: ReturnType<typeof readLocalPlans>) {
+  const [verb, action, spec, phase] = args;
+  if (verb === "phase" && action === "set") {
+    const edit = parsePhaseSet(args.slice(2));
+    if (typeof edit !== "string") return edit;
+  }
+  if (verb === "spec-status" && action && spec && args.length === 3) return { specName: action };
+  if (verb === "card" && action === "close" && args.length === 4) {
+    const board = recordViewOf(plans.record);
+    const covers = board && readCards(board).find(c => c.id === spec)?.coveredBy;
+    if (covers?.length === 1) return { specName: parseRef(covers[0]!).target };
+  }
+  if (spec && phase && !spec.startsWith("-") && !phase.startsWith("-")) {
+    if (verb === "phase" && ((action === "tick" && (args.length === 5 || (args.length === 7 && args[5] === "--evidence"))) ||
+      (action === "note" && (args[4] === "--file" || args[4] === "--clear")))) return { specName: spec, phase };
+    if (verb === "claim" && args.length === 4 && (action === "release" || action === "take")) return { specName: spec, phase };
+  }
+}
+
 export function editScope(cwd: string, args: readonly string[], deps: PlanReadDeps): LeaseOverlap | undefined {
-  if (args[0] !== "phase" || args[1] !== "set") return;
-  const edit = parsePhaseSet(args.slice(2));
-  if (typeof edit === "string") return;
+  if (!["phase", "claim", "spec-status", "card"].includes(args[0] ?? "")) return;
   try {
     const common = gitCommonDir(gitAt(cwd, deps.runner));
     if (!common.ok || listOutbox(outboxDir(common.value)).length) return;
     const repository = realpathSync.native(common.value);
+    const plans = readLocalPlans(cwd, deps, new Date());
+    const edit = targetOf(args, plans);
+    if (!edit) return;
     const folder = resolveSpec(cwd, edit.specName);
     if (typeof folder === "string") return;
-    const plans = readLocalPlans(cwd, deps, new Date());
     const plan = plans.joined(folder.name);
+    if (!plan && !("fields" in edit)) return;
     if (plans.pending || sourceProblem(cwd, plans, folder.name) || (plan && plan.spec.layout !== RECORD_LAYOUT)) return;
-    const phase = findPhase(plans.state(folder), edit.phase);
+    const state = plans.state(folder);
+    const phase = edit.phase && findPhase(state, edit.phase);
     if (typeof phase === "string") return;
-    const refs = [phase.edges, edit.fields].flatMap(e => [...e.needs ?? [], ...e.needsDeployed ?? [], ...e.sameFilesAs ?? []]);
+    const edges = phase ? [phase.edges] : state.phases.map(p => p.edges);
+    const refs = [...edges, "fields" in edit ? edit.fields : {}].flatMap(e => [...e.needs ?? [], ...e.needsDeployed ?? [], ...e.sameFilesAs ?? []]);
     const allowed = independentPhases(cwd, plans, folder.name, refs);
-    const scope = "edit:" + JSON.stringify([repository, realpathSync.native(cwd), folder.name, phase.id, allowed]);
+    const scope = "edit:" + JSON.stringify([repository, realpathSync.native(cwd), folder.name, phase?.id ?? "*", allowed]);
     return { scope, permits(other) {
       const tuple = parseJson(other);
       if (!Array.isArray(tuple) || tuple.length !== 4 || JSON.stringify(tuple) !== other) return false;
@@ -66,7 +90,7 @@ function independentPhases(root: string, plans: ReturnType<typeof readLocalPlans
     const phases = plans.joined(name)?.phases ?? plans.state(node.spec).phases;
     for (const phase of phases) {
       const edges = "edges" in phase ? phase.edges : phase;
-      const needs = [...edges.needs, ...edges.needsDeployed ?? []];
+      const needs = [...edges.needs, ...edges.needsDeployed ?? [], ...edges.sameFilesAs ?? []];
       if (!needs.some(ref => parseRef(ref.replace(/^phase\s+/i, "")).target === spec)) allowed.push(name + "#" + phase.id);
     }
   }

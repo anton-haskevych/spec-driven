@@ -34,7 +34,7 @@ function processes(runner: Runner) {
 export function identifyLauncher(repository: string, launchKey: string, runner: Runner): Launcher | undefined {
   const file = activeLegacyFile();
   if (!file || dirname(file) !== stateDirIn(repository)) return;
-  const nonce = readIfPresent(file);
+  const nonce = readIfPresent(file)?.split("|")[0];
   if (!nonce || basename(file) !== "workspace.legacy-" + process.pid + "-" + nonce) return;
   let rows;
   try { rows = processes(runner); }
@@ -62,10 +62,12 @@ export function retireLauncher(repository: string, launcher: Launcher, runner: R
     || !Number.isSafeInteger(launcher.group) || launcher.group <= 0 || !Number.isFinite(Date.parse(launcher.started))
     || !Array.isArray(launcher.peers) || !/^[a-f0-9-]{36}$/.test(nonce)) return false;
   const file = stateDirIn(repository, "workspace.legacy-" + pid + "-" + nonce);
-  const matches = () => readIfPresent(file) === nonce && lstatSync(file).nlink === 1 && isDeepStrictEqual(instance, writerInstance(file));
+  const token = readIfPresent(file);
+  if (token !== nonce && !scopes.some(scope => token === nonce + "|prepare:" + scope)) return false;
+  const matches = () => readIfPresent(file) === token && lstatSync(file).nlink === 1 && isDeepStrictEqual(instance, writerInstance(file));
   try {
     if (!matches() || !abandoned(launcher, runner)) return false;
-    const lock = acquireClaimLock(file, nonce);
+    const lock = acquireClaimLock(file, token);
     if (!lock) return false;
     try {
       if (!current() || !matches() || !abandoned(launcher, runner)) return false;
