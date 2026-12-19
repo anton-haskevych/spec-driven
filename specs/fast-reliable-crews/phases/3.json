@@ -86,7 +86,21 @@
     {
       "id": "3.5",
       "text": "Exercise named and whole-board scope races and resume on both hosts. Reactivate only the requested paused run before relaunch. Update guidance for unavailable, parked and older hosts.",
-      "done": false
+      "done": true,
+      "evidence": "186ca307d69994d4299f47a7817f9814afe8a992 on origin/feat/fast-reliable-crews-pr-c",
+      "doneAt": "2026-12-19T00:50:14.048Z",
+      "doneBy": "01a28b9f-0a90-7440-a3db-86e448131930",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b9f-0a90-7440-a3db-86e448131930"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-c"
     }
   ]
 }
