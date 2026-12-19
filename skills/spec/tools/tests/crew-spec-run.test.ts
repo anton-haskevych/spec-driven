@@ -41,7 +41,7 @@ describe("a crew on one spec", () => {
     expect(calls).toEqual([{ spec: "alpha", shipAlone: ["D", "E"] }]);
     expect(parseRunFile(readFileSync(crewFile("run-alpha.md"), "utf8"))).toMatchObject({ spec: "alpha", overseer: OWN, state: "running" });
     expect(existsSync(crewFile("run.md"))).toBe(false);
-    const other = fastCrewDeps(tree.root, { env: { CLAUDE_CODE_SESSION_ID: OTHER }, sessions: [liveSession({ sessionId: OWN, name: "alpha oversee-crew" })] });
+    const other = fastCrewDeps(tree.root, { env: { CLAUDE_CODE_SESSION_ID: OTHER }, sessions: [liveSession({ sessionId: OWN, status: "busy", cwd: tree.root, name: "alpha oversee-crew" })] });
     expect(crewOverseer(tree.root, ["--spec", "alpha"], other)).toBe(`Overseer: another live overseer ${OWN} · alpha oversee-crew`);
     expect(crewOverseer(tree.root, [], other)).toBe("Overseer: this session");
   });

@@ -30,7 +30,8 @@ interface Context {
 }
 
 export function liveSession(session: RuntimeSession): LiveSession {
-  return { sessionId: crewId(session.ref), cwd: session.cwd, name: session.name,
+  const problem = session.parent || session.nonRoot ? "not a root thread" : session.attention === "error" ? "thread error" : undefined;
+  return { ...(problem && { controllerProblem: problem }), sessionId: crewId(session.ref), cwd: session.cwd, name: session.name,
     status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
 }
 
@@ -155,7 +156,7 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
     async refresh(scope: Scope = "full") {
       complete = false;
       const { me, sessions: current } = await liveInventory(context, scope);
-      if (me.parent || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
+      if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
         throw Error("Crew requires the active root Codex session in this checkout");
       sessions.splice(0, sessions.length, ...current);
       rows.clear();

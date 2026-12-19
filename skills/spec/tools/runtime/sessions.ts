@@ -22,6 +22,7 @@ export type SourceCoverage =
   | { source: SourceRef; state: "unavailable"; reason: string };
 
 export interface RuntimeSession {
+  nonRoot?: true;
   ref: SessionRef;
   cwd: string;
   status: SessionStatus;

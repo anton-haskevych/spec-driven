@@ -91,7 +91,7 @@ function runVerdict(projectDir: string, deps: CrewDeps, spec: string | undefined
   if (recorded === undefined) return { ok: true, value: { kind: "own" } };
   const sessions = deps.liveSessions();
   if (!sessions.ok) return { ok: false, reason: `can't read sessions (${sessions.reason}); not taking over` };
-  return { ok: true, value: whoseRun(recorded, sessions.value, ownSessionId(deps.env)) };
+  return { ok: true, value: whoseRun(recorded, sessions.value, ownSessionId(deps.env), projectDir) };
 }
 
 function merged(text: string, overseer: string, caps: Partial<Caps>): string {

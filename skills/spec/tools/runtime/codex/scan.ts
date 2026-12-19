@@ -1,5 +1,6 @@
 import type { CodexSource, RuntimeSession, SessionSnapshot } from "../sessions";
-import { codexSession, loadedPage, PAGE_SIZE } from "./decode";
+import { isRecord } from "../../core/frontmatter";
+import { codexSession, nativeRoot, loadedPage, PAGE_SIZE } from "./decode";
 import type { ReadOnlyRpc } from "./transport";
 
 const MAX_PAGES = 20;
@@ -35,6 +36,7 @@ export async function scanLoaded(rpc: ReadOnlyRpc, source: CodexSource, observed
       if (!read.ok) return failed(read.reason);
       const session = codexSession(read.value, id, source, observedAt);
       if (!session.ok) return failed(session.reason);
+      if (!isRecord(read.value) || !isRecord(read.value.thread) || !nativeRoot(read.value.thread)) session.value.nonRoot = true;
       sessions.push(session.value);
     }
     cursor = page.value.next;

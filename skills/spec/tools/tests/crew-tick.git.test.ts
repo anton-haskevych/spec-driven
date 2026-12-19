@@ -155,7 +155,7 @@ describe("crew tick", () => {
   test("taking over writes this session's id", async () => {
     const runPath = tree.run({ overseer: "4efef1e3-closed" });
     const { fake } = tickPorts({}, []);
-    expect(await crewTick(tree.root, [], deps, fake)).toStartWith("Overseer: taking over from 4efef1e3-closed (closed)");
+    expect(await crewTick(tree.root, [], deps, fake)).toStartWith("Overseer: 4efef1e3-closed (closed)");
     expect(parseRunFile(readFileSync(runPath, "utf8")).overseer).toBe(OWN);
   });
 
