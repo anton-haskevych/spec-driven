@@ -69,7 +69,21 @@
     {
       "id": "8.4",
       "text": "Reuse completed negative graph walks only for identical targets. Verify cycles and target changes. Narrow CI extraction for targets with a lock while preserving earlier baselines and the full candidate scan.",
-      "done": false
+      "done": true,
+      "evidence": "a9f1bfcf1754fe8eb1e754da5d8862833eecff27 on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T02:26:31.042Z",
+      "doneBy": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     },
     {
       "id": "8.5",
