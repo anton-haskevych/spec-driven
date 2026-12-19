@@ -88,7 +88,21 @@
     {
       "id": "8.5",
       "text": "Measure post-tool overhead with and without a scope. Keep unrelated events cheap and record skipped optimizations where safety or performance evidence does not justify them.",
-      "done": false
+      "done": true,
+      "evidence": "a93f98c11fa660e618b86222c492da96dd061f5d on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T02:29:08.402Z",
+      "doneBy": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     }
   ]
 }
