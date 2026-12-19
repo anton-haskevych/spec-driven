@@ -6,9 +6,10 @@ import { crewTick } from "../commands/crew/tick";
 import { admitBackground } from "../crew/background-admission";
 import { runFileStore } from "../crew/deps";
 import { readReservations } from "../crew/machine-participants";
-import { parseRunFile, withLaunched } from "../crew/run-state";
+import { controllerToken, parseRunFile, withLaunched } from "../crew/run-state";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
+import { liveSession } from "./factories";
 import { lanes, unwrap } from "./crew-tick-fixture";
 
 test.each([false, true])("a missing run row holds the lane before slicing, receipt %s", async receipt => {
@@ -45,7 +46,8 @@ test.each([false, true])("a missing run row holds the lane before slicing, recei
     expect(readReservations(join(root, ".git"))).toHaveLength(1);
     if (receipt) {
       deps.env = { CLAUDE_CODE_SESSION_ID: "next" };
-      expect(await crewStart(root, ["--spec", "alpha"], deps, async () => ({ ok: true, lines: [] }))).toContain("taken over");
+      deps.liveSessions = () => ({ ok: true, value: [liveSession({ sessionId: "next", cwd: root, status: "busy" })] });
+      expect(await crewStart(root, ["--spec", "alpha", "--from", controllerToken(store.read()!)], deps, async () => ({ ok: true, lines: [] }))).toContain("taken over");
       job.state = "done";
       fake.closeOut = () => ({ kind: "ok", report: "finished" });
       expect(await tick()).toContain("1 closed out");

@@ -3,17 +3,17 @@ import type { LiveSession } from "../sessions/live";
 export type OverseerVerdict =
   | { kind: "own" }
   | { kind: "take-over"; from: string; why: "closed" | "parked into this session" }
-  | { kind: "other"; id: string; name?: string; idle?: true; problem?: string; parkedFrom?: string };
+  | { kind: "other"; id: string; name?: string; idle?: true; problem?: string; unseen?: true; parkedFrom?: string };
 
 export function whoseRun(recorded: string | undefined, sessions: readonly LiveSession[], ownId: string | undefined,
   checkout?: string): OverseerVerdict {
   if (!recorded) return { kind: "own" };
-  const unknown = (problem: string): OverseerVerdict => ({ kind: "other", id: recorded, problem });
+  const unknown = (problem: string, unseen?: true): OverseerVerdict => ({ kind: "other", id: recorded, problem, unseen });
   const native = recorded.startsWith("codex-");
   if (ownId && native !== ownId.startsWith("codex-")) return unknown("different controller host");
   let holder = sessions.find(s => s.sessionId === recorded);
   if (!holder && recorded === ownId) return { kind: "own" };
-  if (!holder && native) return unknown("Codex did not report this controller. Desktop activity is unknown");
+  if (!holder && native) return unknown("Codex did not report this controller. Desktop activity is unknown", true);
   if (!holder) return { kind: "take-over", from: recorded, why: "closed" };
   const seen = new Set<string>();
   while (holder.parkedJobId) {

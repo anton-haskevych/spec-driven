@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join } from "node:path";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { crewOverseer, crewStart } from "../commands/crew/overseer";
-import { parseRunFile, withRunner } from "../crew/run-state";
+import { controllerToken, parseRunFile, withState, withRunner } from "../crew/run-state";
 import { boardInputs, specFixture } from "./board-factories";
 import { phaseState, heldClaim, liveSession } from "./factories";
 import { fastCrewDeps } from "./crew-fake-deps";
@@ -50,7 +50,7 @@ describe("crew overseer / crew start", () => {
     await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
     const sessions = [liveSession({ sessionId: TAB, parkedJobId: "48777164" }), liveSession({ sessionId: OWN, cwd: tree.root, status: "busy" })];
     expect(await crewOverseer(tree.root, [], crewDeps({ sessions }))).toEndWith(`Overseer: ${TAB} (parked into this session)`);
-    expect(await crewStart(tree.root, [], crewDeps({ sessions }))).toBe(`Crew: taken over from ${TAB} for spec-tests · overseer ${OWN} · 3 workers, 2 babysitters`);
+    expect(await crewStart(tree.root, ["--from", controllerToken(readFileSync(runPath(), "utf8"))], crewDeps({ sessions }))).toBe(`Crew: taken over from ${TAB} for spec-tests · overseer ${OWN} · 3 workers, 2 babysitters`);
     expect(parseRunFile(readFileSync(runPath(), "utf8")).overseer).toBe(OWN);
   });
 
@@ -61,12 +61,12 @@ describe("crew overseer / crew start", () => {
     expect(existsSync(runPath())).toBe(false);
   });
 
-  test("a takeover rewrites the runner from the new session's git name and says when it changed", async () => {
+  test("a parked takeover preserves the original runner", async () => {
     await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
     writeFileSync(runPath(), withRunner(readFileSync(runPath(), "utf8"), "taras-korpach"));
     const sessions = [liveSession({ sessionId: TAB, parkedJobId: "48777164" }), liveSession({ sessionId: OWN, cwd: tree.root, status: "busy" })];
-    expect(await crewStart(tree.root, [], crewDeps({ sessions }))).toBe(`Crew: taken over from ${TAB} for spec-tests (was taras-korpach) · overseer ${OWN} · 3 workers, 2 babysitters`);
-    expect(parseRunFile(readFileSync(runPath(), "utf8")).runner).toBe("spec-tests");
+    expect(await crewStart(tree.root, ["--from", controllerToken(readFileSync(runPath(), "utf8"))], crewDeps({ sessions }))).toBe(`Crew: taken over from ${TAB} for taras-korpach · overseer ${OWN} · 3 workers, 2 babysitters`);
+    expect(parseRunFile(readFileSync(runPath(), "utf8")).runner).toBe("taras-korpach");
   });
 
   test("the successor sees saved work and earlier decisions even when the prior chat cannot reply", async () => {
@@ -103,12 +103,39 @@ describe("crew overseer / crew start", () => {
     expect(readFileSync(runPath())).toEqual(before);
   });
 
+  test("taking over a paused named run after final merge never recreates the branch", async () => {
+    const args = ["--spec", "alpha"];
+    const path = join(dirname(runPath()), "run-alpha.md");
+    const start = async () => ({ ok: true, lines: [] });
+    await crewStart(tree.root, [...args, "--workers", "5"], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }), start);
+    const prior = withState(readFileSync(path, "utf8"), "stood-down") + "- F held for review\n";
+    writeFileSync(path, prior);
+    const sessions = [liveSession({ cwd: tree.root, sessionId: OWN, status: "busy" }),
+      liveSession({ cwd: tree.root, sessionId: TAB, status: "idle" })];
+    const deps = crewDeps({ sessions });
+    const observed = (await crewOverseer(tree.root, args, deps)).match(/Observed controller: (\S+)/)?.[1] ?? "";
+    const transfer = (...flags: string[]) => crewStart(tree.root, [...args, ...flags], deps,
+      async () => { throw Error("branch setup called"); });
+    expect(await transfer("--from", observed)).toContain("taken over");
+    const after = readFileSync(path, "utf8");
+    expect(parseRunFile(after)).toMatchObject({ state: "stood-down", overseer: OWN, caps: { workers: 5 } });
+    expect(after).toContain("- F held for review");
+    expect(await transfer("--replace", observed)).toContain("changed");
+    expect(readFileSync(path, "utf8")).toBe(after);
+  });
+
   test("another live overseer: start refuses and writes nothing", async () => {
     await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
     const before = readFileSync(runPath(), "utf8");
-    const sessions = [liveSession({ sessionId: TAB, status: "busy", cwd: tree.root, name: "repo oversee-crew" })];
-    expect(await crewStart(tree.root, [], crewDeps({ sessions }))).toBe(`crew start: another live overseer ${TAB} · repo oversee-crew`);
+    const sessions = [liveSession({ sessionId: TAB, status: "busy", cwd: tree.root, name: "repo oversee-crew" }),
+      liveSession({ sessionId: OWN, status: "busy", cwd: tree.root })];
+    expect(await crewStart(tree.root, ["--from", controllerToken(readFileSync(runPath(), "utf8"))], crewDeps({ sessions }))).toBe(`crew start: another live overseer ${TAB} · repo oversee-crew`);
+    const seen = controllerToken(before);
+    const move = (flag: string) => crewStart(tree.root, [flag, seen], crewDeps({ sessions }));
+    expect(await move("--from")).toContain("live overseer");
     expect(readFileSync(runPath(), "utf8")).toBe(before);
+    expect(await move("--replace")).toContain("taken over");
+    expect(parseRunFile(readFileSync(runPath(), "utf8")).overseer).toBe(OWN);
   });
 
   test("unreadable sessions: no take-over", async () => {
