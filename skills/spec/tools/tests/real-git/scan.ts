@@ -54,7 +54,10 @@ export function importScanner(projectRoot: string): ImportScanner {
       for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
         for (const imported of importsOf(next)) {
           if (targets.has(imported)) return true;
-          if (!seen.has(imported)) seen.add(imported), queue.push(imported);
+          if (!seen.has(imported)) {
+            seen.add(imported);
+            queue.push(imported);
+          }
         }
       }
       return false;

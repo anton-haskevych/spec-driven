@@ -4,7 +4,7 @@ import type { Result } from "../../core/result";
 import { connectProbeRpc, type ConnectionOptions, type ProbeRpc } from "./probe-rpc";
 
 export type { ConnectionOptions } from "./probe-rpc";
-export interface ReadOnlyRpc extends ProbeRpc {}
+export type ReadOnlyRpc = ProbeRpc;
 
 const READ_METHODS = new Set(["thread/loaded/list", "thread/read"]);
 

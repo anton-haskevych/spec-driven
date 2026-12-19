@@ -35,8 +35,7 @@ async function heldFile(spec: string, phase: string, stage: "question" | "reply"
   const bound = await bindNativeStep(spec, phase, stage, "handoff", catalogs);
   if (!bound.ok) return;
   const { base, git, file, selection, holder, common, input, unchanged, native, installations, captured } = bound.value;
-  const { cwd, generation, target: live } = base;
-  const { own } = selection;
+  const { cwd, target: live } = base;
   const entry = retry ? preSendEntry(bound.value) : nativeEntry(bound.value);
   if (!entry || entry.plan.kind !== "files") return;
   const { target, plan, op: operation } = entry;

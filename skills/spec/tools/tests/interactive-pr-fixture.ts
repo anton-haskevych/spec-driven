@@ -71,7 +71,7 @@ function simulatedMerge(repo: Repo) {
 }
 
 export function interactivePrFixture(repo: Repo, git: Runner, approved = false, hold = false) {
-  const { project, root, path, base, branch, head } = repo;
+  const { project, root, path } = repo;
   const records = recordings(repo, git, approved);
   const { runner, asyncRunner } = records;
   const codex = interactivePortFixture(path);

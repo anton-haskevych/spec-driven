@@ -130,7 +130,9 @@ export async function serializePilotWrite<T>(file: string, run: () => Promise<Re
   const lock = file + ".writer";
   if (!createExclusive(lock, token, token)) return { ok: false, reason: "another local pilot operation is pending; verify it before retrying" };
   try { return await run(); }
-  finally {
-    if (!removeIfUnchanged(lock, token)) throw Error("local pilot operation changed; reconcile before further writes");
-  }
+  finally { releaseWriter(lock, token); }
+}
+
+function releaseWriter(lock: string, token: string) {
+  if (!removeIfUnchanged(lock, token)) throw Error("local pilot operation changed; reconcile before further writes");
 }

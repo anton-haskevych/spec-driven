@@ -19,7 +19,7 @@ interface Session {
   invoke(...args: string[]): ReturnType<typeof runCoordinationRequest>;
 }
 
-export async function joinedTickChecks(repo: TestRepo, { sessionId, start, reply, invoke }: Session) {
+export async function joinedTickChecks(repo: TestRepo, { sessionId, start, invoke }: Session) {
   const remote = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
   const actor = { source: LOCAL_CODEX, id: sessionId };
   const claim = claimRef("alpha", "1");

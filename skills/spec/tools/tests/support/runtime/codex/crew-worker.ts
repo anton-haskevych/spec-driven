@@ -202,7 +202,7 @@ export async function proveCrewWorker({ request, authority, controller, runner, 
     if (!opened.ok) return pending;
     const connection = opened.value;
     try {
-      let processReceipt: WorkerTrialConnection["processReceipt"];
+      let processReceipt: WorkerTrialConnection["processReceipt"] = undefined;
       const result = await crewWorkerPass(request, authority, {
         runner, world: connection.world, observe: connection.observe, ask: (input, ports) => controlCrew(input, ports, controller, runner),
         controller: { ...controller, current: async () => proof.current() && await controller.current() && proof.current() },

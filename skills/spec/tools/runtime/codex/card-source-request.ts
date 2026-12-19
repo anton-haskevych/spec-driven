@@ -36,7 +36,7 @@ export function cardRoute(argv: readonly string[]) {
 async function preview(bound: BoardBinding, args: readonly string[]) {
   const source = parseCardSource(args);
   const update = parseCardUpdate(args);
-  const { active, common, git, cwd, input, pin, holder } = bound;
+  const { active, common, git, input, pin, holder } = bound;
   if ((!source && !update) || active.selectionId !== pin.originalTurn || !bound.current() || !clearQueue(common)) return;
   const writer = await boardWriterSelection(bound);
   if (!writer || input.executionPath !== join(writer.selection.codexRoot, "skills/spec/SKILL.md")) return;

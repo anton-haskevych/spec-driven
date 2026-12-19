@@ -36,7 +36,7 @@ beforeEach(() => {
   tree = createTree("spec-record-writes-");
   withSettings(tree);
   joinedFiles(tree, [phaseDoc()]);
-  tree.write("docs/specs/alpha/progress.md", "# Alpha\n\n- [ ] Phase 1 — Phase 1 → \`phases/phase-1.md\`\n");
+  tree.write("docs/specs/alpha/progress.md", "# Alpha\n\n- [ ] Phase 1 — Phase 1 → `phases/phase-1.md`\n");
 });
 afterEach(() => tree.cleanup());
 

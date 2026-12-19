@@ -18,7 +18,7 @@ const moved = { ok: false, reason: "The board changed since the source was appro
 const digest = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
 
 async function preview(bound: BoardBinding, queue: Queue) {
-  const { cwd, common, git, holder, input, pin } = bound;
+  const { common, git, holder, input, pin } = bound;
   const actor = { ref: input.expectedOwn, host: holder.host };
   const sources = queue.filter(({ entry }) => entry.command === MANAGED_SOURCE && entry.actor && sameActor(entry.actor, actor));
   const [item] = sources;

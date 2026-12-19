@@ -170,7 +170,7 @@ export async function phaseFixture(repo: TestRepo, runners: PhaseRunners, policy
   const published = await publish(repo, git.runner, policy);
   const setup = writers(repo, published.origin);
   const native = readers(setup, git);
-  const { f, input, generation, executionPath, pair } = setup;
+  const { f, input, generation, pair } = setup;
   const loaded = await native.read();
   if (!loaded.ok) throw Error(loaded.reason);
   const inputs = loaded.value;

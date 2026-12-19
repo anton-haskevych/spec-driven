@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { syncVersions } from "../../../../scripts/version";
 import { SUB_COMMANDS } from "../context/request";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { PERSONAS } from "../runtime/codex/personas";
@@ -28,9 +29,7 @@ test("copied source identifies actual bytes without Git or installed runtime dep
   });
   const native = JSON.parse(readFileSync(join(tree.root, ".codex-plugin/plugin.json"), "utf8"));
   expect(native.skills).toBe("./skills/");
-  const versions = Bun.spawnSync(["python3", join(tree.root, "scripts/version.py")]);
-  expect(versions.exitCode).toBe(0);
-  expect(versions.stdout.toString()).toContain(`All version declarations match: ${sourceVersion}`);
+  expect(syncVersions(tree.root)).toBe(sourceVersion);
 });
 
 test("same catalog version cannot hide changed candidate code or canonical workflow", () => {
@@ -55,7 +54,12 @@ test("missing assets refuse and packaging metadata stays in the existing version
   const manifestPath = join(tree.root, ".codex-plugin/plugin.json");
   const native = JSON.parse(readFileSync(manifestPath, "utf8"));
   writeFileSync(manifestPath, JSON.stringify({ ...native, version: "different" }));
-  expect(Bun.spawnSync(["python3", join(tree.root, "scripts/version.py")]).exitCode).not.toBe(0);
+  expect(() => syncVersions(tree.root)).toThrow("Version declarations disagree");
+  expect(syncVersions(tree.root, "1.2.3")).toBe("1.2.3");
+  for (const path of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"])
+    expect(JSON.parse(readFileSync(join(tree.root, path), "utf8")).version).toBe("1.2.3");
+  const marketplace = JSON.parse(readFileSync(join(tree.root, ".claude-plugin/marketplace.json"), "utf8"));
+  expect(marketplace.plugins).toContainEqual(expect.objectContaining({ name: "spec-driven", version: "1.2.3" }));
 });
 
 test("candidate rejects invalid manifests and skill roots instead of guessing another package", () => {

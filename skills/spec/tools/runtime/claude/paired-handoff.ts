@@ -74,7 +74,7 @@ async function bind(input: Input, sender: Sender, deps?: ClaudePairedDeps) {
   const validate = sender.kind === "active" ? validActiveHandoff : validClaudeHandoff;
   const held = await bindClaudeStep(input, "handoff", sender.authority, validate, deps, sender.kind, retryMode);
   if (!held || joined !== (held.plan.kind === "joined")) return;
-  const { selection, holder, common, target, head, plan, baseRequest, proof, op, git, file, marker, before,
+  const { selection, holder, common, target, head, plan, baseRequest, proof, op, git, file, before,
     commonScope, ports, approve, roots } = held;
   const { spec, phase } = target;
   const { caller } = commonScope;
