@@ -26,7 +26,8 @@ test("only owned command exits and corroborated helper references inform a clean
     cwd: worker.cwd, status: "completed", exitCode: 0, processId: null };
   const spawn = { type: "collabAgentToolCall", status: "completed", senderThreadId: worker.id,
     tool: "spawnAgent", receiverThreadIds: ["helper"], agentsStates: {} };
-  expect(workerActions(worker, [command, { ...command, id: "build", exitCode: 1, status: "failed" }, spawn]))
+  const sleep = { type: "sleep", id: "pause", durationMs: 500, startedAtMs: 1000, completedAtMs: 1500 };
+  expect(workerActions(worker, [command, sleep, { ...command, id: "build", exitCode: 1, status: "failed" }, spawn]))
     .toEqual({ commands: 2, helpers: new Set(["helper"]) });
   for (const action of [
     { ...command, cwd: "/other" }, { ...command, exitCode: null }, { ...command, status: "inProgress" },
