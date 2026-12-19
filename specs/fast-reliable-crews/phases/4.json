@@ -29,6 +29,11 @@
       "id": "4.4",
       "text": "Retire only the verified assignment and let normal scheduling select the next work once. Reproduce 1a to 2a in an isolated origin while 8b keeps its claim.",
       "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "Handle verified bootstrap stops before an execute worker can claim. Reconcile one exact stopped assignment after a retained package upgrade, including a lost start receipt where native proof is complete. Compare the original input, repository, launch, owner, worker, branch, phase and claims. Never resend, retire or release on ambiguous evidence. Reproduce the two 2.95.0 to 2.95.1 incidents with ordinary Codex fixtures and preserve other workers.",
+      "done": false
     }
   ]
 }
