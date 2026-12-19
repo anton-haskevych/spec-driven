@@ -36,7 +36,8 @@ export function afterCloseOut(entry: LaunchedEntry, title: LaunchTitle, verdict:
     const missing = verdict.missing.join(", ");
     return { remove: false, lines: [gone ? `Needs you: ${who} is gone; close-out missing ${missing}` : who + " held · " + missing] };
   }
-  if (verdict.failedStart) return { remove: true, lines: ["Retired " + who + " · stopped before claim"],
+  if (verdict.failedStart && title.sub === "execute" && title.phase) return {
+    remove: true, relaunch: { spec: title.spec, phase: title.phase }, lines: ["Retired " + who + " · stopped before claim"],
     log: at + " retired " + entry.id + " · " + entry.title + " · stopped before claim" };
   if (title.sub === "babysit") return { remove: true, lines: [`Babysitter ${who}: ${verdict.report}`], log: `${at} ${entry.title} finished · ${verdict.report} · stopped ${entry.id}` };
   const lines = [`Closed out ${who} · ${verdict.report}`];

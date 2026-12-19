@@ -88,6 +88,10 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const { world, selection, exceptional } = result;
     if (request.picked && !isDeepStrictEqual(request.picked.edges, selection.edges)) return;
     const run = parseRunFile(text);
+    const published = world.plans?.published ?? world.plans;
+    const resume = !request.picked && run.spec === work.spec && !!read.value.joinedActivity.get(rowKey(work))?.wipIn.length
+      && published?.joined(work.spec)?.phases.some(p => p.id === work.phase && !p.retired && p.handoff
+        && p.tasks.some(t => t.done) && p.tasks.some(t => !t.done));
     const runs = openSpecRuns(root, deps.runner);
     const records = participant(repository, false);
     if (!runs.ok || !records || (key && !records.workers.some(row =>
@@ -102,7 +106,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const busy = new Set([...out.map(p => p.spec), ...world.claims.map(h => h.claim.spec)]);
     if (inFlightOverlaps(world.nodes, work.spec, busy).length) return;
     const resultSet = selectWork({ world, run, next: text, projectDir: root, deps, scope, paused: false, out, slots: 1,
-      target: work, exceptional });
+      target: work, exceptional: exceptional || resume });
     if (!resultSet.picks.some(p => rowKey(p) === rowKey(work))) return;
     prior = structuredClone(selection);
     return selection;

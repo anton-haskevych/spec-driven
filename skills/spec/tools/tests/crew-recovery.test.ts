@@ -144,7 +144,8 @@ test.each([3, 4])("8b after %i tasks resumes only published work with approval s
     const { node, state } = specFixture("alpha", { phases: [phaseState({ id: "8b" })] });
     const report = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
     const { fake, calls } = tickPorts({ plans, nodes: new Map([["alpha", node]]), states: new Map([["alpha", state]]) },
-      [agent("j1", "done", title)], { j1: { kind: "ok", report, repeat: true } });
+      [agent("j1", "done", title)], { j1: count === 3 ? { kind: "ok", report, repeat: true }
+        : { kind: "ok", report: "stopped before claim", failedStart: true } });
     const tick = (...args: string[]) => crewTick(tree.root, ["--spec", "alpha", ...args], fastCrewDeps(tree.root, { env }), fake);
     await tick("--no-launch");
     const live = plans.record;
