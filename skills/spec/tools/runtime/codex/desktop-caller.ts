@@ -11,16 +11,17 @@ interface Call {
   id: string;
   cwd: string;
   home: string;
-  version: string;
   observedAt: string;
 }
 
 // Desktop runs its own app server. The daemon can identify the thread in
 // the same local catalog, but only the calling app can establish liveness.
 export function desktopCaller(thread: unknown, call: Call, open: (path: string) => boolean): RuntimeSession | undefined {
-  const { id, cwd, home, version, observedAt } = call;
+  const { id, cwd, home, observedAt } = call;
+  // cliVersion records the creator. A resumed thread can have a different live writer.
   if (!isRecord(thread) || thread.id !== id || thread.sessionId !== id || thread.source !== "vscode"
-    || !nativeRoot(thread) || thread.ephemeral !== false || thread.cliVersion !== version || thread.cwd !== cwd
+    || !nativeRoot(thread) || thread.ephemeral !== false || thread.cwd !== cwd
+    || typeof thread.cliVersion !== "string" || !/^\d+\.\d+\.\d+\b/.test(thread.cliVersion)
     || !isRecord(thread.status) || thread.status.type !== "notLoaded" || typeof thread.path !== "string"
     || typeof thread.updatedAt !== "number" || !Number.isSafeInteger(thread.updatedAt)) return;
   const changed = new Date(thread.updatedAt * 1000);
@@ -65,6 +66,6 @@ export async function callingDesktop(rpc: ReadOnlyRpc, id: string, project: stri
   if (!result.ok || !isRecord(result.value) || !isRecord(result.value.thread)) return;
   const thread = result.value.thread;
   const cwd = thread.cwd === process.cwd() ? process.cwd() : project;
-  const call = { id, cwd, home: join(homedir(), ".codex"), version: env.CODEX_VERSION, observedAt };
+  const call = { id, cwd, home: join(homedir(), ".codex"), observedAt };
   return desktopCaller(thread, call, path => openInCaller(pid, path));
 }

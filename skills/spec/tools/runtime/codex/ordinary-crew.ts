@@ -27,6 +27,10 @@ import { nativeCrew } from "./native-crew";
 import { localDaemon } from "./probe";
 import { connectPickup } from "./pickup-native";
 import { assignmentTurns } from "./ordinary-history";
+import { handoffCaller, handoffOperation } from "./worker-handoff";
+import { messageWorker } from "./worker-message";
+import { recoverableClaim } from "../../crew/claim-recovery";
+import { canDispatch } from "../../crew/ordinary-capacity";
 
 const invalid = "Crew command does not match the selected skill and assignment";
 const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "playbooks", "ready", "context",
@@ -41,7 +45,9 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   if (controller) {
     if (words.length > 1) throw Error(invalid);
   } else if ((mode !== "execute" && mode !== "babysit") || !target || !launchRequest([mode, ...words]).ok) throw Error(invalid);
-  const args = positionals.length ? positionals : controller ?
+  const status = mode === "execute" && positionals.length === 3 && positionals[0] === "context"
+    && positionals[1] === "status" && positionals[2] === spec;
+  const args = positionals.length && !status ? positionals : controller ?
     ["crew", "overseer", ...(spec ? ["--spec", spec] : [])] : ["context", mode, spec!, target!];
   const [command, action, name, phase] = args;
   if (!command || (!common.has(command) && !(controller ? command === "crew" || command === "ship" : worker.has(command)))) throw Error(invalid);
@@ -108,7 +114,9 @@ async function connectCrew() {
 
 export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: CodexEntryDeps) {
   const { root } = deps.assets;
-  const request = crewRequest(input);
+  const handoff = input.mode === "handoff";
+  if (handoff && (input.words.length !== 2 || (input.alias && input.alias !== "handoff"))) throw Error(invalid);
+  const request = crewRequest(handoff ? { ...input, mode: "execute", alias: undefined } : input);
   const identity = codexIdentity(request.revision, deps);
   if (!identity.ok) return identity;
   const own = identity.value;
@@ -121,6 +129,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     throw Error("Start the overseer in the main checkout and workers in their assigned worktrees");
   const repository = realpathSync.native(dir.value);
   const { args, spec, target, mode } = request;
+  if (handoff && (!spec || !target || !handoffOperation(args, spec, target))) throw Error("Outside the assigned handoff");
   let worker: WorkerHandle | undefined;
   if (!request.controller) {
     // The first worker command may race the controller's durable receipt.
@@ -131,7 +140,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     const bound = worker?.reservation;
     const saved = bound?.checkout;
     if (!worker || !bound || !saved || saved.branch !== tree.branch || saved.hold !== request.hold
-      || bound.revision !== request.revision || (saved.head !== tree.head && !git.out(["merge-base", "--is-ancestor", saved.head, tree.head]).ok)
+      || (!handoff && bound.revision !== request.revision) || (saved.head !== tree.head && !git.out(["merge-base", "--is-ancestor", saved.head, tree.head]).ok)
       || bound.cwd !== cwd || bound.target.kind !== mode || bound.target.spec !== spec
       || bound.target.id !== target) throw Error(invalid);
     if (mode === "execute" && ["gates", "settings", "playbooks"].includes(args[0] ?? ""))
@@ -142,10 +151,13 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
   const rpc = connected.value;
   try {
     const workers = () => owned(repository);
-    const host = nativeCrew({ own, cwd, root, rpc, workers, revision: request.revision, controller: request.controller });
+    const turns = worker ? await assignmentTurns(rpc, worker) : [];
+    const currentTurn = turns[0];
+    const desktopWorker = worker && handoff ? await handoffCaller(rpc, worker, turns) : undefined;
+    const revision = worker?.reservation.revision ?? request.revision;
+    const host = nativeCrew({ own, cwd, root, rpc, workers, revision, controller: request.controller, desktopWorker });
     host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
-    const currentTurn = worker && (await assignmentTurns(rpc, worker))[0];
-    if (worker && currentTurn?.status !== "inProgress") throw Error(invalid);
+    if (worker && !desktopWorker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
     if (worker && !preview) await host.refresh("sessions");
     else if (args[0] === "crew" && args[1] === "wait") await host.refresh("wait");
@@ -167,8 +179,15 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
     }
-    const pickup = () => worker && (pickupFor(cwd, args, systemCrewDeps(), worker)
-      ?? (worker.reservation.target.kind === "execute" ? { effect: worker.reservation } : undefined));
+    const pickup = () => {
+      if (handoff && worker) {
+        const bound = pickupFor(cwd, ["context", "execute", spec!, target!], systemCrewDeps(), worker);
+        if (!bound || !("overlap" in bound)) throw Error("Handoff assignment changed");
+        return bound;
+      }
+      return worker && (pickupFor(cwd, args, systemCrewDeps(), worker)
+        ?? (worker.reservation.target.kind === "execute" ? { effect: worker.reservation } : undefined));
+    };
     const validate = () => {
       if (worker) {
         const fresh = loadWorkspaces(git);
@@ -178,7 +197,15 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
     };
     const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
+      if (handoff && worker) {
+        if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, worker))) throw Error("Handoff turn changed");
+        const current = args[0] === "session" ? canDispatch(repository, worker.reservation.target, cwd)
+          : recoverableClaim(git, { state: "owned", handle: worker }, tree.head);
+        if (!current) throw Error("Handoff ownership changed or could not be verified");
+      }
       validate();
+      if (request.controller && args[0] === "crew" && args[1] === "message")
+        return messageWorker(rpc, cwd, spec, args.slice(2), host);
       const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);

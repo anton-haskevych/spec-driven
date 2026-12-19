@@ -121,7 +121,15 @@ async function newestTurn(ctx: Context): Promise<WorkerObservation> {
   return { handle, newestTurn, activity: newestTurn === handle.turn ? activity(data[0].status) : "unknown" };
 }
 
-export async function turnItems(ctx: ItemContext, ordinaryInput?: (content: unknown) => void) {
+export function desktopDelivery(item: Record<string, unknown>) {
+  return item.type === "functionCallOutput" && item.namespace === "codex_app" && item.name === "send_message_to_thread"
+    && typeof item.output === "string" && item.output.trim().startsWith("<codex_delegation>")
+    && item.output.trim().endsWith("</codex_delegation>")
+    && typeof item.startedAtMs === "number" && Number.isSafeInteger(item.startedAtMs) && item.startedAtMs >= 0
+    && typeof item.completedAtMs === "number" && Number.isSafeInteger(item.completedAtMs) && item.completedAtMs >= item.startedAtMs;
+}
+
+export async function turnItems(ctx: ItemContext, ordinaryInput?: "continuation" | ((content: unknown) => void)) {
   let inputs = 0;
   let first: unknown, oldest: string | undefined;
   const { turn, session } = ctx.handle;
@@ -149,9 +157,9 @@ export async function turnItems(ctx: ItemContext, ordinaryInput?: (content: unkn
       if (item.phase === "final_answer") final ??= item.text;
       else if (item.phase == null) unphased ??= item.text;
       else if (item.phase !== "commentary") throw Error("unknown agent message phase");
-    } else if (item.type === "userMessage") {
+    } else if (item.type === "userMessage" || (ordinaryInput && desktopDelivery(item))) {
       inputs++;
-      first = item.content;
+      first = item.type === "userMessage" ? item.content : undefined;
       if ((!ordinaryInput && inputId) || (ctx.reads.assignment && !matchesMessage(item.content, ctx.reads.assignment))) throw Error("unassigned input");
       if (!finalId) multiple = true;
       inputId = item.id;
@@ -160,7 +168,7 @@ export async function turnItems(ctx: ItemContext, ordinaryInput?: (content: unkn
   });
   if (ordinaryInput) {
     if (!inputId || oldest !== inputId || ctx.reads.assignment) throw Error("missing original assignment");
-    ordinaryInput(first);
+    if (ordinaryInput !== "continuation") ordinaryInput(first);
   }
   if (ctx.reads.assignment && !inputId) throw Error("missing worker input");
   const singleReply = inputId && finalId && !multiple ? { inputId, finalId } : undefined;

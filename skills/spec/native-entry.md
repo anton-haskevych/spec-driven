@@ -111,6 +111,16 @@ An assigned execute worker reads project gates, settings and playbooks locally. 
 
 For a resumed execution, keep the same thread, original assignment and checkout. Read any follow-up instructions first, including an explicit stop. Never infer new approval. The overseer waits for active work and verifies shutdown across all turns. A later message alone cannot prove delivery. Preserve partial work for handoff. If the worker cannot resume, reassign only after the previous owner is clear. Pause on a repeated plugin failure instead of launching more workers.
 
+**Worker messages.** The overseer uses its bound `crew message <job-id> "<message>"` for an authorized correction to a running execution. Use the exact `codex-…` job from the run. This steers the current turn on the configured server. For a stopped worker that still owns its claim, check its last instructions and add `--resume` to continue that thread on the same server. Verify the turn and result before considering any retry. An acknowledgement confirms acceptance only. Never open a second writer, force a restart or repeat an uncertain send.
+
+**Finish a stranded handoff.** If Desktop already owns a stopped execution, leave it there. For an authorized handoff, the overseer sends the existing worker the current installed skill path and revision. In that same worker's next turn, from the assigned checkout, use the current installation for this operation only, including when the original assignment used an older version. The entry checks the original assignment, live caller and retained claim.
+
+```sh
+bun "<plugin-root>/skills/spec/tools/codex.ts" spec "handoff <spec> <phase>" <revision> -- context execute <spec> <phase>
+```
+
+Keep this handoff prefix for the shared handoff steps. The shared `context status <spec>` read also selects the assigned execution. Skip startup and claiming. Verify recorded work, publish the phase note and permitted changes, check the destination, then release the same phase and end the session. Preserve the claim on unresolved publication. Leave pruning and new launches to the overseer. This route grants no implementation, transfer, PR or deployment authority. After the worker stops, the overseer checks the job and reconciles it with its normal tick.
+
 **Capacity and pickup.** Both hosts share six execution slots. A targeted launch reserves before placement. Independent execution reserves on the resolved phase claim and releases through ordinary handoff. Use the same checkout and session for release. An idle process or a missing directory cannot release a reservation.
 
 Codex checks the participating Claude home through read-only job metadata and verified session processes. Keep both hosts on compatible releases and finish older work before the first mixed start. If the recorded home changes, evidence is incomplete or the initial inventory cannot be tied to earlier launches, preserve the hold. Never use a second home, erase run history or invoke Claude to bypass it.

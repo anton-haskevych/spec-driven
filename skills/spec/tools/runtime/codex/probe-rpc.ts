@@ -112,6 +112,9 @@ function rpcClient(socket: WebSocket, timeoutMs: number, observe: (frame: Record
 }
 
 function rpcResult(frame: Record<string, unknown>): Result<unknown> {
+  if (isRecord(frame.error) && frame.error.code === -32600 && typeof frame.error.message === "string"
+    && frame.error.message.includes("already has an active writer"))
+    return { ok: false, reason: "This thread already has an active writer. Continue in the client that owns it." };
   if (isRecord(frame.error)) return { ok: false, reason: `Codex RPC error ${typeof frame.error.code === "number" ? frame.error.code : "unknown"}` };
   return "result" in frame ? { ok: true, value: frame.result } : { ok: false, reason: "invalid Codex RPC response" };
 }

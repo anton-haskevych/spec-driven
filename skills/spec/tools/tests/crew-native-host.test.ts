@@ -2,7 +2,13 @@ import { test, expect } from "bun:test";
 import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import { captureShutdown } from "../runtime/codex/worker-shutdown";
-import type { WorkerHandle } from "../crew/worker-ownership";
+import { bootstrapPin, type WorkerHandle } from "../crew/worker-ownership";
+import { assignmentDigest } from "../runtime/codex/worker-start-native";
+import { assignmentTurns } from "../runtime/codex/ordinary-history";
+import { handoffCaller, handoffOperation } from "../runtime/codex/worker-handoff";
+import { deliverWorkerMessage } from "../runtime/codex/worker-message";
+import { crewRequest } from "../runtime/codex/ordinary-crew";
+import { ordinaryRequest } from "../runtime/codex/invocation";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { nativeThread } from "./codex-fixture";
 
@@ -58,7 +64,7 @@ function nativeFixture() {
   const own = { source: LOCAL_CODEX, id: "controller" };
   const { history, change, helpers, read, actions } = helperFixture(lane);
   const rootActions: Record<string, unknown>[] = [];
-  const followups: { id: string; status: string; actions?: object[] }[] = [];
+  const followups: { id: string; status: string; actions?: object[]; input?: object; completedAt?: number | null }[] = [];
   let launched = false;
   let name: string | undefined;
   let input: unknown;
@@ -71,7 +77,7 @@ function nativeFixture() {
     if (response) return response;
     const active = { type: "active", activeFlags: [] };
     const thread = { ...nativeThread(history.changedRoot ? "other" : "worker", lane).thread, name, turns: [],
-      status: history.unloaded ? { type: "notLoaded" } : !launched || status !== "inProgress" ? { type: "idle" } : active };
+      status: history.unloaded ? { type: "notLoaded" } : !launched || (followups[0]?.status ?? status) !== "inProgress" ? { type: "idle" } : active };
     const request = { turnId: turn, item: { type: "userMessage", content: history.wrong ? JSON.parse(JSON.stringify(input).replace("execute alpha 1", "execute beta 1")) : input, id: "request" } };
     switch (method) {
       case "thread/loaded/list": return launched && !history.unloaded ? page("controller", "worker") : page("controller");
@@ -83,9 +89,9 @@ function nativeFixture() {
       case "thread/turns/list": return launched ? page(...followups, { id: turn, status }) : page();
       case "thread/items/list": {
         const later = followups.find(item => item.id === params.turnId);
-        if (later) return page(...[...later.actions ?? [], { type: "userMessage", id: "followup", content: [{ type: "text", text: "Continue this work" }] }]
+        if (later) return page(...[...later.actions ?? [], later.input ?? { type: "userMessage", id: "followup", content: [{ type: "text", text: "Continue this work" }] }]
           .map(item => ({ turnId: later.id, item })));
-        if (status === "inProgress" || params.cursor) return page(request);
+        if (status === "inProgress" || params.cursor || params.sortDirection === "asc") return page(request);
         const items = [
           ...Array.from({ length: history.finals }, (_, i) =>
             ({ type: "agentMessage", phase: "final_answer", text: "handed off", id: "answer" + i })),
@@ -102,7 +108,7 @@ function nativeFixture() {
   }};
   const handles: WorkerHandle[] = [];
   const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "a".repeat(64), rpc, workers: () => handles });
-  return { history, change, host, lane, calls, handles, actions, rootActions, followups, complete(next = "completed") { status = next; },
+  return { history, change, host, lane, calls, handles, actions, rootActions, followups, rpc, complete(next = "completed") { status = next; },
     replace() { turn = "new-turn"; }, input: () => JSON.stringify(input) };
 }
 
@@ -191,6 +197,118 @@ test("a resumed execution retains the original assignment and checks shutdown ac
   expect(await f.host.confirm(f.original)).toBeFalse();
   f.followups[1]!.actions = [];
   f.followups[0]!.status = "inProgress";
+  expect(await f.host.confirm(f.original)).toBeFalse();
+});
+
+async function assignedWorker() {
+  const f = await completedWorker();
+  const { reservation: r, session } = f.original;
+  r.checkout = { branch: "feat/alpha-pr-a", head: "c".repeat(40), hold: false };
+  r.checkout.bootstrap = bootstrapPin(r, session, assignmentDigest(JSON.parse(f.input())));
+  return f;
+}
+
+const desktopInput = { type: "functionCallOutput", id: "fco_delegate", namespace: "codex_app", name: "send_message_to_thread",
+  startedAtMs: 2000, completedAtMs: 2000,
+  output: "<codex_delegation>\n  <source_thread_id>controller</source_thread_id>\n  <input>Finish handoff</input>\n</codex_delegation>" };
+
+test("a Desktop handoff requires the retained assignment and active caller in the original worktree", async () => {
+  const f = await assignedWorker();
+  f.followups.push({ id: "desktop", status: "interrupted", completedAt: null, input: desktopInput });
+  const caller = { ref: f.original.session, cwd: f.lane, status: "busy", observedAt: "now",
+    changedAt: "now", changedFrom: "updatedAt" } as const;
+  const verify = async (open: boolean) => handoffCaller(f.rpc, f.original, await assignmentTurns(f.rpc, f.original),
+    async (_, id, cwd) => {
+      expect([id, cwd]).toEqual(["worker", f.lane]);
+      if (open) return caller;
+    });
+  expect(await verify(true)).toEqual(caller);
+  const host = nativeCrew({ own: f.original.session, cwd: f.lane, root: "/updated", revision: f.original.reservation.revision,
+    desktopWorker: caller, rpc: f.rpc, workers: () => [f.original] });
+  await host.refresh("sessions");
+  expect(host.sessions.find(s => s.sessionId === "codex-worker")?.status).toBe("busy");
+  await expect(verify(false)).rejects.toThrow("client that owns");
+  f.followups[0]!.completedAt = 5;
+  await expect(verify(true)).rejects.toThrow("client that owns");
+  f.followups[0]!.completedAt = null;
+  f.original.reservation.checkout!.bootstrap = "0".repeat(64);
+  await expect(verify(true)).rejects.toThrow("original worker input changed");
+});
+
+test("shared handoff reads stay on the assigned phase and recovery cannot start work or take over", () => {
+  const request = (...args: string[]) => crewRequest(ordinaryRequest(["spec", "execute alpha 1",
+    "sha256:" + "a".repeat(64), "--", ...args], "/plugin"));
+  expect(request("context", "status", "alpha").args).toEqual(["context", "execute", "alpha", "1"]);
+  expect(() => request("context", "status", "other")).toThrow("assignment");
+  const allowed = (...args: string[]) => handoffOperation(args, "alpha", "1");
+  expect(allowed("phase", "note", "alpha", "1", "--file", "note.md")).toBeTrue();
+  expect(allowed("claim", "release", "alpha", "1", "--continue")).toBeTrue();
+  expect(allowed("session", "end")).toBeTrue();
+  for (const args of [["phase", "tick", "alpha", "1"], ["claim", "take", "alpha", "1"],
+    ["claim", "release", "alpha", "2"], ["phase", "note", "alpha", "1", "--clear"],
+    ["merge-back", "beta"], ["pr", "merge", "alpha"], ["trees", "prune", "--auto"]])
+    expect(allowed(...args)).toBeFalse();
+});
+
+test("messages target the current turn or resume the same idle worker once, preserving other writers", async () => {
+  const f = await assignedWorker();
+  const writes: string[] = [];
+  let conflict = true;
+  let lost = false;
+  const rpc: ProbeRpc = { close() {}, async request(method, params) {
+    if (!["thread/resume", "turn/steer", "turn/start"].includes(method)) return f.rpc.request(method, params);
+    writes.push(method);
+    expect(params.threadId).toBe("worker");
+    if (method === "thread/resume") {
+      if (conflict) return { ok: false, reason: "already has an active writer" };
+      f.history.unloaded = false;
+      return ok({});
+    }
+    if (method === "turn/start") {
+      f.followups.push({ id: "continued", status: "inProgress" });
+      return ok({ turn: { id: "continued" } });
+    }
+    expect(params.expectedTurnId).toBe("continued");
+    return lost ? { ok: false, reason: "disconnected" } : ok({ turnId: "continued" });
+  }};
+  const send = (resume: boolean) => deliverWorkerMessage(rpc, f.original, "Keep the edits", resume, () => {});
+  await expect(send(false)).rejects.toThrow("No active turn");
+  await expect(send(true)).rejects.toThrow("active writer");
+  expect(writes).toEqual(["thread/resume"]);
+  conflict = false;
+  expect(await send(true)).toContain("resumed turn continued");
+  await expect(send(true)).rejects.toThrow("current turn");
+  expect(await send(false)).toContain("steered turn continued");
+  lost = true;
+  await expect(send(false)).rejects.toThrow("Delivery unconfirmed");
+  f.history.wrong = true;
+  await expect(send(false)).rejects.toThrow("assignment changed");
+  expect(writes).toEqual(["thread/resume", "thread/resume", "turn/start", "turn/steer", "turn/steer"]);
+});
+
+test("an idle daemon can verify a settled Desktop follow-up but cannot claim a running turn has stopped", async () => {
+  const f = await completedWorker();
+  const input = desktopInput;
+  f.followups.push({ id: "desktop", status: "completed", input });
+  await f.host.refresh();
+  expect(await f.host.confirm(f.original)).toBeTrue();
+  const latest = f.followups[0]!;
+  for (const change of [{ completedAtMs: null }, { name: "other" }, { namespace: "other" }, { output: "some tool output" }]) {
+    latest.input = { ...input, ...change };
+    expect(await f.host.confirm(f.original)).toBeFalse();
+  }
+  latest.input = input;
+  latest.status = "interrupted";
+  latest.completedAt = null;
+  await f.host.refresh();
+  expect(await f.host.confirm(f.original)).toBeFalse();
+  expect(await f.host.stopped?.([f.original])).toEqual([]);
+  latest.status = "completed";
+  latest.completedAt = 3;
+  f.followups.unshift({ id: "daemon-resume", status: "completed" });
+  await f.host.refresh();
+  expect(await f.host.confirm(f.original)).toBeTrue();
+  f.history.wrong = true;
   expect(await f.host.confirm(f.original)).toBeFalse();
 });
 
