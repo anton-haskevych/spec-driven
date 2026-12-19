@@ -8,7 +8,8 @@ import { phaseDocDone } from "../plan/state-source";
 import { loadSettings } from "../playbook/settings";
 import { summarizeChecks } from "../pr/checks/checks";
 import { ghClient, prLookup } from "../pr/gh";
-import { pendingSpecDocs, pinDefault } from "../publish/snapshot";
+import { handoffDocsProblem } from "../publish/handoff-docs";
+import { pinDefault } from "../publish/snapshot";
 import { aboutOf } from "../questions/question-doc";
 import { sameSession } from "../runtime/identity";
 import type { Agent } from "../sessions/agents";
@@ -53,17 +54,13 @@ function workSinceLaunch({ git, row, entry, plans }: Inspection, head: string) {
     && sameSession(t.doneBySession.ref, session) && (t.gate || !phase.code || !!recordedCommit([t])));
 }
 
-function docsProblem({ git, runner, row }: Inspection) {
-  const { cwd, target } = reservationOf(row);
+function docsProblem({ git, runner, row }: Inspection, head: string) {
+  const { cwd, target, checkout } = reservationOf(row);
   if (loadSettings(cwd, runner).docs !== "main") return;
   const branch = defaultBranch(cwd, runner);
   const main = branch && pinDefault(git, branch, NETWORK);
   if (!main || !main.ok) return "cannot verify documentation on the default branch";
-  const pending = pendingSpecDocs(git, main.value);
-  if (!pending.ok) return pending.reason;
-  const missing = [...pending.value.publish, ...pending.value.deleted]
-    .filter(path => locateSpecFile("/" + path)?.spec.name === target.spec);
-  if (missing.length) return "documentation pending on " + branch + ": " + missing.join(", ");
+  return checkout ? handoffDocsProblem(git, target.spec, checkout.head, head, main.value) : "missing initial checkout";
 }
 
 function publishedHead({ git, lane, row, plans }: Inspection, head: string) {
@@ -105,7 +102,7 @@ export function verifiedHandoff(input: Inspection): CloseOut {
   const partial = phase && !phaseDocDone(phase);
   const checks = checkProblem(input, head.value);
   const missing = [problem, !status.ok || status.value ? "uncommitted changes in " + r.cwd : undefined,
-    publishedHead(input, head.value), docsProblem(input), partial ? undefined : checks,
+    publishedHead(input, head.value), docsProblem(input, head.value), partial ? undefined : checks,
     workSinceLaunch(input, head.value) ? undefined : "no published work for this assignment"].filter(s => s !== undefined);
   if (missing.length) return { kind: "missing", missing };
   const report = [agent.state === "failed" && "worker failed or interrupted", partial ? "partial handoff" : "handoff verified",
