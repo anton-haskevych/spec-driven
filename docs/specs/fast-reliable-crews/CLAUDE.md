@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18T14:20:06-08:00
-updated: 2026-12-18T16:01:29-08:00
+updated: 2026-12-18T18:30:14-08:00
 status: draft
 area: [tools, sub-commands, hooks]
 domain: [spec-workflow, runtime-integration]
@@ -10,6 +10,7 @@ related:
   - codex-runtime-support: Carry crew ownership and handoff across installed versions while preserving Claude Code behavior.
   - overseers-never-stall: Coordinate takeover with existing work on waiting, fairness and overseer survival.
   - fast-tests: Reuse fast checks and keep feedback inexpensive.
+  - spec-loop-automation: Keep named lookups consistent with shared spec directory discovery.
   - faster-execute-context: Avoid repeating worker setup and instructions.
   - safe-to-close: Reuse publication evidence for a stopped assignment.
 ---

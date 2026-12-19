@@ -4,7 +4,7 @@ import { findCrewLine } from "../crew/crew-line";
 import { INVALID_OWNER } from "../core/people";
 import { groupKey, pickRows, workKey } from "../crew/pick";
 import { specLayout, type SpecLayout } from "../pr/groups";
-import { actionLines, afterCloseOut, finalPrMoment, nextAction } from "../crew/tick-step";
+import { actionLines, afterCloseOut, nextAction } from "../crew/tick-step";
 import type { SpecState } from "../core/spec-state";
 import type { Agent } from "../sessions/agents";
 import { readyRow } from "./board-factories";
@@ -26,6 +26,10 @@ describe("nextAction", () => {
     expect(nextAction(worker, agent("unknown"), false)).toEqual({ kind: "wait" });
   });
 
+  test("a failed execute worker needs its work checked", () => {
+    expect(nextAction(worker, agent("failed"), false)).toEqual({ kind: "close-out" });
+  });
+
   test("a babysitter holding its PR claim waits, even done or gone", () => {
     expect(nextAction(babysitter, agent("done"), true)).toEqual({ kind: "wait" });
     expect(nextAction(babysitter, undefined, true)).toEqual({ kind: "wait" });
@@ -40,18 +44,15 @@ describe("nextAction", () => {
 });
 
 describe("afterCloseOut", () => {
-  const ok = (crew: string): CloseOut => ({ kind: "ok", report: crew, crewLine: findCrewLine(crew) });
-
-  test("ok: removed and logged; PR group, questions and say-if-wrong printed; next same phase relaunches", () => {
-    const outcome = afterCloseOut(entry, worker, ok("Crew: needs you 2 (in-flight.md) · say if wrong 1 · PR group ready A · next same phase · servers stopped none"), false, "T");
-    expect(outcome.remove).toBe(true);
-    expect(outcome.relaunch).toEqual({ spec: "checkout", phase: "3" });
-    expect(outcome.log).toBe("T checkout 3 done · close-out ok · stopped a1");
-    expect(outcome.lines.slice(1)).toEqual([
-      "PR group ready: checkout A → the PR moment",
-      "Parked: checkout 3 asks 2 → yours to decide unless it's a Gate approval (oversee-crew §5; question list, or its in-flight note on its branch for a spec in files)",
-      "Say if wrong: checkout 3 lists 1 in its handoff",
-    ]);
+  test("only structured continuation requests a repeat, even when the report asks to ship", () => {
+    const report = "Crew: needs you 2 · say if wrong 1 · PR group ready A · next same phase · servers stopped none";
+    const verdict = { kind: "ok", report, crewLine: findCrewLine(report) } as const;
+    const outcome = afterCloseOut(entry, worker, verdict, false, "T");
+    expect(outcome.remove).toBeTrue();
+    expect(outcome.lines).toEqual(["Closed out checkout execute 3 · a1 · " + report]);
+    expect(outcome.relaunch).toBeUndefined();
+    expect(afterCloseOut(entry, worker, { kind: "ok", report: "", repeat: true }, false, "T").relaunch)
+      .toEqual({ spec: "checkout", phase: "3" });
   });
 
   test("a lane's PR group ready starts no PR moment: its work ships in the final PR", () => {
@@ -60,9 +61,9 @@ describe("afterCloseOut", () => {
     expect(afterCloseOut(entry, worker, lane, false, "T").lines.slice(1)).toEqual([]);
   });
 
-  test("missing on a live session: message it; on a gone one: needs you; neither is removed", () => {
+  test("missing on a live session: report the hold; on a gone one: needs you; neither is removed", () => {
     const missing: CloseOut = { kind: "missing", missing: ["claim still live"] };
-    expect(afterCloseOut(entry, worker, missing, false, "T")).toEqual({ remove: false, lines: ['Close-out checkout execute 3 · a1: missing claim still live → SendMessage "checkout execute 3" naming it, every tick until it\'s done'] });
+    expect(afterCloseOut(entry, worker, missing, false, "T")).toEqual({ remove: false, lines: ['checkout execute 3 · a1 held · claim still live'] });
     expect(afterCloseOut(entry, worker, missing, true, "T").lines).toEqual(["Needs you: checkout execute 3 · a1 is gone; close-out missing claim still live"]);
   });
 
@@ -139,34 +140,5 @@ describe("lanes in spec-branch mode", () => {
   test("a row needing a phase whose lane worker hasn't closed out waits; once it has, it goes", () => {
     expect(pick(on, ["checkout#A"], [{ spec: "checkout", phase: "1" }])).toEqual(["4"]);
     expect(pick(on, [], [])).toContain("3");
-  });
-});
-
-describe("finalPrMoment", () => {
-  const crew = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready A · next nothing · servers stopped none";
-  const lane: CloseOut = { kind: "ok", report: crew, crewLine: findCrewLine(crew), lane: true };
-  const phases = (doneB: boolean): SpecState => ({
-    spec: { name: "checkout", dir: "/specs/checkout" },
-    hasProgress: true,
-    phases: [
-      phaseState({ id: "3", done: true, edges: { ...phaseState().edges, pr: "A" } }),
-      phaseState({ id: "4", done: doneB, edges: { ...phaseState().edges, pr: "B" } }),
-      phaseState({ id: "5", done: false, edges: { ...phaseState().edges, pr: "D" } }),
-    ],
-  });
-  const layout = (doneB: boolean) => specLayout(phases(doneB), { cutFrom: "c0ffee", shipAlone: ["D"] });
-
-  test("the lane close-out that leaves every phase outside the ship-alone groups done prints the final PR's moment", () => {
-    expect(finalPrMoment(worker, lane, layout(true))).toBe("PR moment: checkout final PR");
-  });
-
-  test("an open lane phase, an open ship-alone phase aside, prints nothing", () => {
-    expect(finalPrMoment(worker, lane, layout(false))).toBeUndefined();
-  });
-
-  test("a close-out that isn't a lane's, or outside the mode, prints nothing", () => {
-    expect(finalPrMoment(worker, { ...lane, lane: undefined }, layout(true))).toBeUndefined();
-    expect(finalPrMoment(worker, lane, specLayout(phases(true)))).toBeUndefined();
-    expect(finalPrMoment(worker, { kind: "waiting", claim: "x" }, layout(true))).toBeUndefined();
   });
 });

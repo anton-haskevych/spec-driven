@@ -15,7 +15,7 @@ import { questionDoc } from "./record-factories";
 
 const AGAIN = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
 const DONE = AGAIN.replace("next same phase", "next nothing");
-const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, crewLine: findCrewLine(line) });
+const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, repeat: line === AGAIN });
 const question = (spec: string) => ({ ...questionDoc({ id: `q-${spec}`, about: `${spec}#1` }), spec, version: "v1" });
 const OTHER = "9a8b7c6d-0000-4000-8000-000000000000";
 const sessions = (...ids: string[]) => ({ ok: true as const, value: ids.map((sessionId) => liveSession({ sessionId })) });
@@ -74,6 +74,28 @@ describe("crew tick --spec", () => {
       expect(resumed).toContain("PR moment: alpha final PR");
       expect(resumed).not.toContain("Finished:");
     }
+  });
+
+  test("restart reconstructs independent and integration notices without a closing event", async () => {
+    tree = crewTree();
+    const state = { spec: { name: "alpha", dir: "/alpha" }, hasProgress: true,
+      phases: ["A", "F"].map((group, i) => ({ ...lanePhase(String(i + 1), group), done: true })) };
+    const layout = specLayout(state, { cutFrom: "c0ffee", shipAlone: ["F"] });
+    const world = { states: new Map([["alpha", state]]), layouts: new Map([["alpha", layout]]) };
+    const { fake } = tickPorts(world, [agent("s", "working")]);
+    const tick = (lookup = fake.lookup) => crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), { ...fake, lookup });
+    tree.run({ spec: "alpha" });
+    const first = await tick();
+    expect(first).toContain("PR moment: alpha final PR");
+    expect(first).toContain("PR group ready: alpha F");
+    const held = await tick(() => ({ kind: "failed", reason: "PR lookup unavailable" }));
+    expect(held).toContain("PR lookup unavailable");
+    expect(held).not.toContain("PR moment");
+    expect(held).not.toContain("PR group ready");
+    tree.run({ spec: "alpha", launched: [{ id: "s", title: "alpha babysit F", at: "then" }] });
+    const second = await tick();
+    expect(second).toContain("PR moment: alpha final PR");
+    expect(second).not.toContain("PR group ready: alpha F");
   });
 
   test("a spec with an open phase keeps running", async () => {

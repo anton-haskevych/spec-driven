@@ -19,7 +19,7 @@ export function crewRuntime({ runner, env, claudeHome }: Pick<CrewDeps, "runner"
       if (!request.ok) return request;
       const { spec, subCommand, target } = request.value;
       const title = launchTitle(spec, subCommand, target);
-      return { ok: true, value: { title, start: (_, brief) => host.launch({ cwd, title, brief, args }) } };
+      return { ok: true, value: { title, start: (_, brief, saveRoot) => host.launch({ cwd, title, brief, args, saveRoot }) } };
     },
     report: id => host.lastTurn(id),
     // Completed native chats stay in history.

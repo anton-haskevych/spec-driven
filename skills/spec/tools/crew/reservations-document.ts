@@ -31,7 +31,9 @@ function validWorker(value: unknown): value is ReservedWorker {
   if (!isRecord(value)) return false;
   const { state, reservation, session, handle, pending } = value;
   if (state === "starting" || state === "outcome-unknown") {
-    return knownKeys(value, ["state", "reservation", "session", "backgroundId"]) && validReservation(reservation)
+    return knownKeys(value, ["state", "reservation", "session", "backgroundId", "inputDigest"]) && validReservation(reservation)
+      && (value.inputDigest === undefined || (state === "outcome-unknown" && session !== undefined
+        && reservation.source.runtime === "codex" && typeof value.inputDigest === "string" && /^[a-f0-9]{64}$/.test(value.inputDigest)))
       && (!reservation.endedLaunchKey || (state === "outcome-unknown" && !!session && !!value.backgroundId
         && reservation.target.kind === "execute" && !reservation.run.startsWith("independent/")))
       && (value.backgroundId === undefined || (state === "outcome-unknown" && token(value.backgroundId)

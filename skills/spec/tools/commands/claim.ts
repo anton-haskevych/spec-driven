@@ -1,3 +1,4 @@
+import { requestContinuation } from "../crew/pickup-evidence";
 import { loadClaimWorld, type ClaimWorld } from "../claims/world";
 import { executionDeps } from "./crew/runtime";
 import { isDeepStrictEqual } from "node:util";
@@ -32,6 +33,8 @@ export function systemClaimDeps(): ClaimDeps {
 }
 
 export async function claimCommand(projectDir: string, args: readonly string[], deps: ClaimDeps = systemClaimDeps()): Promise<string> {
+  const repeat = args[0] === "release" && args.length === 4 && args[3] === "--continue";
+  if (repeat) args = args.slice(0, 3);
   const takeOver = args.includes(TAKE_OVER_FLAG);
   const [action, spec, phase, ...extra] = args.filter((arg) => arg !== TAKE_OVER_FLAG);
   const sessionId = ownSessionId(deps.env);
@@ -46,6 +49,9 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
   if (action === "release") {
     if (crew && world.previous.some(c => c.spec === spec && (!phase || phase === c.phase)
       && c.sessionId === sessionId && c.workspace !== world.currentPath)) return "claim refused: use the original checkout";
+    if (repeat && (!crew || !phase || !world.previous.some(c => c.spec === spec && c.phase === phase
+      && c.sessionId === sessionId && c.workspace === world.currentPath)
+      || !requestContinuation(world.currentPath, spec, phase, crew))) return "claim refused: continuation assignment changed";
     const line = release(world, spec, phase, sessionId);
     if (crew && world.released?.length && !await releaseIndependent(projectDir, crew, spec, world.released))
       return line + "\nReservation retained. Verify the original checkout before continuing.";

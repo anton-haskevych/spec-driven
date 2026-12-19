@@ -1,3 +1,4 @@
+import { phaseState } from "./factories";
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +9,7 @@ import { readReservations } from "../crew/machine-participants";
 import { reservationOf } from "../crew/reservations-document";
 import type { WorkerHandle } from "../crew/worker-ownership";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { readyRow } from "./board-factories";
+import { boardInputs, readyRow, specFixture } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
 import { enrolled } from "./machine-fixture";
@@ -55,8 +56,10 @@ test("after restart five workers fit beside a processless blocked job, six only 
     const ready = ["first", "second", "third", "fourth", "fifth", "sixth"].map(spec => readyRow({ spec, phase: "1" }));
     const stale = [agent("failed", "unknown", "no-empty-value-gets-past execute 5"), parked,
       ...handles.map(h => agent(h.session.id, "blocked", h.reservation.target.spec + " execute " + h.reservation.target.id))];
-    const { fake } = tickPorts({ ready }, stale);
-    const deps = fastCrewDeps(root, { env, agents: inventory,
+    const inputs = boardInputs(ready.map(r => specFixture(r.spec, { phases: [phaseState()] })),
+      { sessions: { ok: true, value: [] } });
+    const { fake } = tickPorts({ ready, states: inputs.states }, stale);
+    const deps = fastCrewDeps(root, { env, agents: inventory, observeBoard: async () => ({ ok: true, value: inputs }),
       machine: { host: "mac", automatic: true, directory: () => directory,
         stopped: async () => handles },
       claude: ready.map(({ spec }, i) => [["claude", "--bg", "-n", spec + " execute 1"],

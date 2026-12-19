@@ -9,14 +9,19 @@ import type { SpecNode } from "../../graph/nodes";
 import type { Result } from "../../core/result";
 import { isoTimestamp } from "../../core/schedule";
 import type { SpecState } from "../../core/spec-state";
-import { consumeContinuation } from "../../crew/retirement";
+import { consumePickup, dropFinished } from "../../crew/retirement";
 import { recoverRetirement, saveRetirements } from "./tick-retire";
 import type { CloseOut } from "../../crew/close-out";
-import { closeOutLaunched, finalDelivery } from "./tick-close";
-import { runFileStore, type CrewDeps } from "../../crew/deps";
-import { overseerLine, whoseRun } from "../../crew/overseer";
+import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
+import { controllerProblem, withControl, changed } from "./controller";
+import { runIdentity } from "../../crew/background-admission";
+import { receiptId } from "../../crew/ordinary-capacity";
+import { readReservations } from "../../crew/machine-participants";
+import { reservationOf } from "../../crew/reservations-document";
+import { deliveryNotices } from "./delivery";
+import { closeOutLaunched } from "./tick-close";
 import { pendingLaunches } from "../../crew/ordinary-picks";
-import { parseRunFile, withLaunched, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
+import { parseRunFile, withLaunched, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
 import { boardScope, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
 import type { Task } from "../../plan/docs/phase-doc";
 import type { SpecLayout } from "../../pr/groups";
@@ -56,6 +61,7 @@ export interface TickPorts {
   // `claude rm` keeps the transcript and the worktree: tick never removes a tree.
   stop(id: string): void;
   launch(request: CrewLaunchRequest): Promise<CrewLaunchResult>;
+  lookup?(branch: string): import("../../pr/gh").PrLookup;
 }
 
 export interface Report {
@@ -72,14 +78,30 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const ports = { ...systemTickPorts(projectDir, store.value, deps), ...overrides };
   const initial = store.value.read();
   if (initial === undefined) return spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first";
+  const problem = controllerProblem(initial, deps, flags.controller);
+  if (problem) return problem;
+  return withControl(store.value, initial, changed, () =>
+    ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }));
+}
+
+interface TickContext {
+  initial: string;
+  store: RunFileStore;
+  flags: NonNullable<ReturnType<typeof parseTickArgs>>;
+  deps: CrewDeps;
+  ports: TickPorts;
+  projectDir: string;
+}
+
+async function ownedTick({ initial, store, flags, deps, ports, projectDir }: TickContext) {
+  const { spec } = flags;
   const loaded = await ports.world(spec);
+  if (store.read() !== initial) return changed;
   if (!loaded.ok) return `crew tick: ${loaded.reason}`;
   if (!loaded.value.sessions.ok) return `crew tick: can't read sessions (${loaded.value.sessions.reason}); acting on nothing`;
   const sessions = loaded.value.sessions.value;
   const own = ownSessionId(deps.env);
-  const verdict = whoseRun(parseRunFile(initial).overseer, sessions, own);
-  if (verdict.kind === "other") return overseerLine(verdict);
-  const original = recoverRetirement(store.value, deps, initial);
+  const original = recoverRetirement(store, deps, initial);
   if (!original) return "crew tick: interrupted retirement no longer matches the original assignment";
   const run = parseRunFile(original);
   const scope = tickScope(spec, ports, loaded.value.layouts);
@@ -87,35 +109,40 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const agents = ports.agents();
   if (!agents.ok) return `crew tick: ${agents.reason}`;
   const world = scopeWorld(loaded.value, scope.value.scope);
-  const report: Report = { done: [...(verdict.kind === "take-over" ? [overseerLine(verdict)] : []), ...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
-  let text = own && run.overseer !== own ? withOverseer(original, own) : original;
+  const report: Report = { done: [...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
+  let text = original;
   const at = isoTimestamp(deps.now());
-  const pending = pendingLaunches(store.value, original, deps, run, agents.value, at);
+  const pending = pendingLaunches(store, original, deps, run, agents.value, at);
   if (!pending) return "crew tick: cannot verify outstanding assignments";
   report.forYou.push(...pending.warnings);
   run.launched.push(...pending.recovered);
   const blocked = pending.warnings.length > 0 || pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
   const launched = run.launched.filter(e => !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
-  const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, verified: pending.verified }, ports, at, report, blocked });
-  const delivery = blocked ? { text, pending: true } : finalDelivery({ text, run, passed, report }, world);
-  if (!passed.outcomes.length) text = delivery.text;
-  const finished = !!spec && !delivery.pending && !run.launched.length && !run.unanswered.length
+  const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, verified: pending.verified }, ports, at, report });
+  const remaining = run.launched.filter(e => !passed.removed.has(e.id));
+  text = dropFinished(text, world.plans);
+  const identity = deps.machine?.automatic && runIdentity(store, original, deps.machine.host);
+  const waiting = blocked && identity ? readReservations(identity.repository) : [];
+  if (waiting && run.state === "running") report.forYou.push(...deliveryNotices({
+    world, run, scope: scope.value.scope, remaining,
+    pending: waiting.filter(row => !passed.removed.has(receiptId(row) ?? "")).map(row => reservationOf(row).target),
+    lookup: ports.lookup,
+  }));
+  const finished = run.state === "running" && !!spec && !blocked && !run.launched.length && !run.unanswered.length
     && finishRun(spec, text, world, projectDir, deps, report);
-  const updated = consumeContinuation(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
-  const last = passed.outcomes.at(-1);
-  if (last && !blocked && (passed.delivered || passed.final)) last.delivery = passed.delivered ? "delivered" : "pending";
+  const updated = consumePickup(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
   const observation = !finished && run.runner ? { plans: world.plans, recovered: pending.recovered, warnings: report.forYou } : undefined;
-  const next = await saveRetirements({ store: store.value, ports, deps, agents: agents.value },
+  const next = await saveRetirements({ store, ports, deps, world, agents: agents.value },
     { original, updated, outcomes: passed.outcomes, verified: pending.verified, observation });
   if (!next) return "crew tick: close-out changed. Preserve the reservation and reconcile.";
-  return refill({ pending, remaining: run.launched.filter(e => !passed.removed.has(e.id)), agents: agents.value, ports, report, world, run, next, projectDir, deps,
-    closed: passed.removed.size, paused: flags.noLaunch || finished, scope: scope.value.scope });
+  return refill({ pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
+    closed: passed.removed.size, paused: flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
 }
 
-function parseTickArgs(args: readonly string[]): { spec?: string; noLaunch: boolean } | undefined {
+function parseTickArgs(args: readonly string[]): { spec?: string; controller?: string; noLaunch: boolean } | undefined {
   try {
-    const { values } = parseArgs({ args: [...args], options: { spec: { type: "string" }, "no-launch": { type: "boolean" } }, strict: true });
-    return { ...(values.spec ? { spec: values.spec } : {}), noLaunch: values["no-launch"] === true };
+    const { values } = parseArgs({ args: [...args], options: { controller: { type: "string" }, spec: { type: "string" }, "no-launch": { type: "boolean" } }, strict: true });
+    return { controller: values.controller, ...(values.spec ? { spec: values.spec } : {}), noLaunch: values["no-launch"] === true };
   } catch {
     return undefined;
   }

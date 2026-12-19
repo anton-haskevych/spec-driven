@@ -5,12 +5,13 @@ them as `gate: <name>`.
 
 ## Optional feedback between edits
 
-Agents can run `bun scripts/test-feedback.ts` from the root after a passing unfiltered fast run. It follows static runtime imports from changed files, selects up to eight fast test files and runs them under the normal debt check and Git tripwire. A partial selection or unknown scope leaves the passing baseline unchanged and exits 2. The local Git impact list is cumulative and does not prove which checks ran. Use the regular gates below for coverage, including dynamic and installed paths.
+Run `bun test --changed=HEAD` for tests affected by local edits or `bun test --changed=origin/main` for the branch. Use `bun lint --changed=HEAD` for local diagnostics. Changed-file selection can miss dynamic imports and installed paths. Keep the regular gates below.
 
 ## per-commit
 
 Runs after every green unit, before the commit. Seconds, no real git: the full suite belongs to `pre-pr` and CI.
 
+- [ ] `bun check` and `bun lint` pass
 - [ ] `bun run test:fast` passes with the test debt lock and Git tripwire armed (every test except `*.git.test.ts`)
 - [ ] Changed `record/`, `claims/`, `core/land-*`, `publish/`, `trees/` or `mainline/`? Also run the `*.git.test.ts` files that cover them (`bun test <name>.git`)
 
@@ -18,6 +19,7 @@ Runs after every green unit, before the commit. Seconds, no real git: the full s
 
 - [ ] `bun test` passes (every file, real git included)
 - [ ] `bun check` is clean
+- [ ] `bun lint` is clean
 
 ## Test cleanup
 

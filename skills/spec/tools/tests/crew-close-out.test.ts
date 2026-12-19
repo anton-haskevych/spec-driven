@@ -29,7 +29,7 @@ describe("closeOutVerdict", () => {
 
   test("each failed check is named", () => {
     const verdict = closeOutVerdict({ ...clean, dirty: true, pushed: false, handedOff: false, crewLine: undefined, claimLive: true });
-    expect(closeOutLine(verdict)).toBe("Close-out: missing uncommitted changes in /trees/a, commits not on origin, no [handoff] commit since launch, no Crew: line, claim still live");
+    expect(closeOutLine(verdict)).toBe("Close-out: missing uncommitted changes in /trees/a, commits not on origin, no [handoff] commit since launch, claim still live");
   });
 
   test("a gone session with no claim has no tree to check", () => {

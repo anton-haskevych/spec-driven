@@ -67,7 +67,7 @@ export async function descendants(read: WorkerHistory, id: string, signal: Abort
   return rows;
 }
 
-export async function helperActions(read: WorkerHistory, threadId: string, signal: AbortSignal) {
+export async function helperActions(read: WorkerHistory, threadId: string, signal: AbortSignal, purpose: "shutdown" | "result") {
   const turns = await scanWorkerPages(async cursor => {
     const result = await read({ method: "thread/turns/list", threadId, sortDirection: "desc", limit: PAGE_SIZE, cursor }, signal);
     if (result.ok) return result.value;
@@ -88,7 +88,7 @@ export async function helperActions(read: WorkerHistory, threadId: string, signa
       } else if (type !== "userMessage" && type !== "agentMessage" && type !== "reasoning") items.push(row.item);
       return row.item.id;
     });
-    if (!seen.size || !final || invalid) return;
+    if (!seen.size || (purpose === "result" && (!final || invalid))) return;
   }
   return items;
 }
@@ -108,7 +108,7 @@ async function helper(read: WorkerHistory, listed: Row, parent: Thread, signal: 
     return origin.ok && origin.value === parent.id;
   };
   if (!await metadata()) return;
-  const items = await helperActions(read, id, signal);
+  const items = await helperActions(read, id, signal, "result");
   const terminals = await scanWorkerPages(async cursor => {
     const result = await read({ method: "thread/backgroundTerminals/list", threadId: id, cursor, limit: PAGE_SIZE }, signal);
     if (result.ok) return result.value;

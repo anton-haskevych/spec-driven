@@ -42,3 +42,12 @@ The tasks are on the board: `phase tick fast-reliable-crews 4 <task-id>` closes 
 ## Phase-local notes
 
 The handoff commit and main commit may have different identities. Matching phrases, commit subjects and patch subsets are insufficient. Do not merge, deploy or edit the destination to prove publication.
+
+## Plan v5 and implementation evidence
+
+Task 4.5 covers the D and E bootstrap stops during the 2.95.0 to 2.95.1 upgrade. The original controller still used the retained package when the worker saw a newer alias. Group G owns the startup wording. This phase owns recovery.
+
+- The original reservation now binds the worker and full input, including its skill path, before sending. A missing start receipt can be repaired only from matching native evidence. Preserve older uncertain rows without the binding. Do not infer a thread from its title, a matching checkout or an assistant message.
+- The first 4.5 implementation required one bare assets command. [Phase 5](phase-5-parallel-starts.md) replaced that assumption after the four- and five-command incidents. Recovery now requires the original completed turn, verified shutdown, the intact admission receipt, unchanged checkout and published phase, and no claim. Additional user input, native edits or ambiguous evidence hold the assignment. Ordinary retirement verifies the original worker again before reuse.
+- The publication fixture replays six files including a deletion, rejects a missing removal, conflict or wrong ancestry and checks unchanged refs. The ordinary serial fixture uses phases 1 and 2 in lane A for the 1a to 2a transition. It preserves both copies of 8b through a changed origin, replacement, lost reply and interrupted release.
+- The packaged Codex entry runs against an isolated daemon fixture and bare origin. The installed 2.95.0 entry handled the real assigned lane. Claude coverage is fixture-only. The combined integration head and real mixed-host acceptance remain separate checks.

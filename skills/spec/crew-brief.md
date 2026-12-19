@@ -42,8 +42,8 @@ you pass one on.
 
 `<crew>/run.md` (a one-spec run: `run-<spec>.md`, with `--spec <spec>`). `crew start [--workers <n>] [--babysitters <n>]` writes it at the start, with caps from
 the flags, else settings `crew:`, else 3 and 2, or takes an existing one over with this session's id,
-keeping its caps unless a flag changes one; never overwrite it by hand. `runner:` is who the crew works
-for, from `crew start`'s git `user.name` (a takeover rewrites it): the tick picks and `crew launch`
+preserving the existing caps; never overwrite it by hand. `runner:` is who the crew works
+for, from `crew start`'s git `user.name` at creation: the tick picks and `crew launch`
 places only that person's specs and specs nobody owns, and a run without it launches nothing. Keep the last 30 `## Log` lines.
 
 ```markdown
@@ -78,10 +78,7 @@ always comes from the roster and the claims, never from this file.
 
 ## Is another overseer live?
 
-`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts crew overseer` prints one line: `Overseer: this session`,
-`Overseer: taking over from <id> (closed | parked into this session)`, or `Overseer: another live
-overseer <id> · <name>`. A tab sent to the background goes on under a new session id; the command
-follows it, so a resumed overseer takes its own run over.
+Use [Controller changes](oversee-crew.md#controller-changes-on-either-host). `crew overseer` observes the effective session, including a parked successor. Only `crew start` changes control. Keep the returned controller revision with subsequent commands. A missing Desktop session leaves activity unknown. Preserve older deployments and foreign assignments until exclusive control is verified.
 
 ## Roster wait
 

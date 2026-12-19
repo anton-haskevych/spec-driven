@@ -1,3 +1,4 @@
+import { identifyLauncher } from "../workspaces/interrupted-launch";
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../core/result";
 import type { VerifyLease } from "../workspaces/coordination";
@@ -54,7 +55,9 @@ export function reserveWorker(ctx: ReservationContext, input: ReservationRequest
     const slot = nextSlot(snapshot, request);
     if (!slot.ok) return slot;
     const { repository, run, generation } = snapshot.run;
-    const reservation = { ...request, repository, run, generation, slot: slot.value, launchKey: crypto.randomUUID() };
+    const launchKey = crypto.randomUUID();
+    const launcher = ctx.ordinary && !run.startsWith("independent/") && identifyLauncher(repository, launchKey, ctx.runner);
+    const reservation = { ...request, repository, run, generation, slot: slot.value, launchKey, ...(launcher && { launcher }) };
     const worker: StartingWorker = { state: "starting", reservation };
     snapshot.workers.push(worker);
     return { ok: true, value: worker };
@@ -123,6 +126,19 @@ export function sampleReservedWorker(
   });
 }
 
+export function recordNativeRoot(ctx: ReservationContext, expected: StartingWorker, session: NonNullable<StartingWorker["session"]>, inputDigest: string) {
+  return transaction(ctx, ({ workers }) => {
+    const r = expected.reservation;
+    const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
+    if (index < 0 || !ctx.background || expected.state !== "outcome-unknown" || expected.session
+      || r.run !== ctx.run || r.generation !== ctx.generation || r.source.runtime !== "codex"
+      || !isDeepStrictEqual(session.source, r.source)) return CHANGED;
+    const next = { ...expected, session, inputDigest };
+    workers[index] = next;
+    return { ok: true, value: next };
+  }, undefined, expected.reservation);
+}
+
 export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorker, next?: OwnedWorker) {
   return transaction(ctx, ({ workers }) => {
     const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
@@ -130,7 +146,8 @@ export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorke
     if (index < 0 || !ctx.background || reservation.run !== ctx.run || reservation.generation !== ctx.generation
       || reservation.source.runtime !== "codex") return CHANGED;
     if (next) {
-      if (expected.state !== "outcome-unknown" || !isDeepStrictEqual(next.handle.reservation, reservation)) return CHANGED;
+      if (expected.state !== "outcome-unknown" || (expected.session && !isDeepStrictEqual(expected.session, next.handle.session))
+        || !isDeepStrictEqual(next.handle.reservation, reservation)) return CHANGED;
       workers[index] = next;
     } else {
       if (expected.state !== "owned") return CHANGED;
@@ -152,5 +169,5 @@ export function updateBackground(ctx: ReservationContext, expected: StartingWork
       workers[index] = next;
     } else workers.splice(index, 1);
     return { ok: true, value: true };
-  }, undefined, next?.reservation);
+  }, undefined, next?.reservation ?? expected.reservation);
 }

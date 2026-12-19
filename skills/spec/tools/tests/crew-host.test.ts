@@ -1,3 +1,5 @@
+import { boardInputs, specFixture } from "./board-factories";
+import { phaseEdges, phaseState } from "./factories";
 import { realpathSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { releaseBackground, admitBackground } from "../crew/background-admission";
@@ -7,6 +9,7 @@ import { runFileStore } from "../crew/deps";
 import { beginRetirement, interruptedRetirement } from "../crew/retirement";
 import { runIdentity } from "../crew/background-admission";
 import { parseRunFile, withLaunched } from "../crew/run-state";
+import { requestContinuation, requestsContinuation } from "../crew/pickup-evidence";
 import { pickupFor } from "../crew/pickup";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { participant } from "../crew/machine-participants";
@@ -33,6 +36,9 @@ test("the same start and launch use the bound native identity, branch starter, p
   const env = { CODEX_THREAD_ID: crypto.randomUUID() };
   const ref = { source: LOCAL_CODEX, id: env.CODEX_THREAD_ID };
   const id = crypto.randomUUID();
+  const observe = (name: string) => async () => ({ ok: true as const, value: boardInputs([
+    specFixture(name, { phases: [phaseState({ edges: phaseEdges({ pr: "A" }) })] }),
+  ], { sessions: { ok: true, value: [] } }) });
   const calls: string[] = [];
   let confirmed = false;
   const host: CrewHost = {
@@ -50,7 +56,7 @@ test("the same start and launch use the bound native identity, branch starter, p
   mkdirSync(directory);
   const common = join(repo.dir, ".git");
   enrolled(directory, [common], [CLAUDE_CODE_SOURCE]);
-  const deps = fastCrewDeps(repo.dir, { env, machine: { host: "mac", directory: () => directory, automatic: true } });
+  const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"), machine: { host: "mac", directory: () => directory, automatic: true } });
   try {
     await withCrewHost(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
@@ -76,6 +82,16 @@ test("the same start and launch use the bound native identity, branch starter, p
       const worker = participant(common)?.workers[0];
       if (worker?.state !== "owned") throw Error("missing worker");
       const args = ["context", "execute", "alpha", "1"];
+      const r = worker.handle.reservation;
+      const head = deps.runner.run(["git", "rev-parse", "HEAD"], { cwd: lane }).stdout.trim();
+      await withCrewHost({ ...host, own: worker.handle.session }, async () => {
+        const caller = { ...deps, env: { CODEX_THREAD_ID: id } };
+        expect(requestContinuation(lane, "alpha", "2", caller)).toBeFalse();
+        expect(requestContinuation(lane, "alpha", "1", caller)).toBeTrue();
+        expect(requestsContinuation(r, head)).toBeTrue();
+        expect(requestsContinuation(r, "other")).toBeFalse();
+        expect(requestsContinuation({ ...r, launchKey: "later" }, head)).toBeFalse();
+      });
       const resume = Promise.withResolvers<string>();
       const picking = Promise.withResolvers<void>();
       const pending = withCrewHost({ ...host, own: worker.handle.session }, () => {
@@ -89,7 +105,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       if (!sibling.ok) throw Error(sibling.reason);
       expect(await sibling.value.cancel()).toBeTrue();
       rmdirSync(lane);
-      const close = () => releaseBackground(file.value, deps, text, { entry, agents: [{
+      const close = (recheck?: () => boolean) => releaseBackground(file.value, deps, text, { entry, recheck, agents: [{
         sessionId: id, cwd: lane, name: entry.title, id: entry.id, state: "done", kind: "background",
       }] });
       expect(await close()).toBe(false);
@@ -101,12 +117,14 @@ test("the same start and launch use the bound native identity, branch starter, p
       const current = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
       expect(interruptedRetirement(current, runIdentity(file.value, text, "mac"))).toBe(text);
       confirmed = true;
+      expect(await close(() => false)).toBeFalse();
+      expect(participant(common)?.workers).toEqual([worker]);
       expect(await close()).toBe(true);
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));
     });
     expect(ownSessionId(env)).toBeUndefined();
-    const claude = fastCrewDeps(repo.dir, { env: { CLAUDE_CODE_SESSION_ID: "returned" }, machine: deps.machine,
+    const claude = fastCrewDeps(repo.dir, { observeBoard: observe("beta"), env: { CLAUDE_CODE_SESSION_ID: "returned" }, machine: deps.machine,
       claude: [[["claude", "--version"], { stdout: "2.0" }], [["claude", "--bg"], { stdout: "backgrounded · a12 · beta execute 1" }]] });
     await crewStart(repo.dir, ["--spec", "beta"], claude, async () => ({ ok: true, lines: [] }));
     expect(await crewLaunch(repo.dir, ["execute", "beta", "1"], claude, async () =>

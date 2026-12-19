@@ -1,7 +1,7 @@
 import { allTasksDone, countTasks } from "../../core/phase-entry";
 import { noteBody } from "../../core/handoff-note";
 import type { ParkEntry } from "../../core/park";
-import type { SessionActor } from "../../sessions/session-doc";
+import { sameActor, type SessionActor } from "../../sessions/session-doc";
 import type { PhaseDoc } from "../docs/phase-doc";
 import type { Edit, PhaseStateChange } from "./change";
 
@@ -75,7 +75,9 @@ export function noteEdit(intent: NoteIntent, actor?: SessionActor): (phase: Phas
       const { handoff: _cleared, ...rest } = phase;
       return { phase: rest, line: `note: phase ${phase.id} · hand-off note cleared` };
     }
-    if (phase.handoff?.note === note) return { unchanged: `note: phase ${phase.id} · the board already has this note` };
+    const previous = phase.handoff;
+    if (previous?.note === note && (!actor || (previous.actor && sameActor(previous.actor, actor))))
+      return { unchanged: `note: phase ${phase.id} · the board already has this note` };
     const lines = note.trimEnd().split("\n").length;
     const handoff = { at: intent.at, by: intent.by, note, ...(actor && { actor }) };
     return { phase: { ...phase, handoff }, line: `note: phase ${phase.id} · hand-off note on the board (${lines} ${lines === 1 ? "line" : "lines"})` };

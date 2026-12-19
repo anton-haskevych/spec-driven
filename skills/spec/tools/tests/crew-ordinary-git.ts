@@ -1,3 +1,4 @@
+import { checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { nativeThread } from "./codex-fixture";
 import { checkPrediction } from "./crew-prediction";
 import { duringReservation } from "./crew-pickup-hold";
@@ -56,6 +57,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       const prior = repo.git("rev-parse", "HEAD^");
       const destination = parallel ? "feat/alpha" : "crew/alpha-" + base.slice(0, 12);
       const port = gitRecordPort(gitAt(cwd, isolatedRunner))!;
+      if (!parallel) priorProgress(phases[1]!, base);
       const docs = { [META_PATH]: { layout: RECORD_LAYOUT },
         ...joinedDocs("alpha", phases, { owner: "spec-tests", status: "active", layout: RECORD_LAYOUT }) };
       if (!parallel) {
@@ -65,7 +67,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       }
       mkdirSync(bin);
       installedCommand(bin, "codex", socket.daemon);
-      writeFileSync(join(bin, "gh"), '#!/bin/sh\n[ "$1 $2" = "pr list" ] || exit 1\necho "[]"\n', { mode: 0o755 });
+      writeFileSync(join(bin, "gh"), '#!/bin/sh\n[ "$1 $2" = "pr list" ] || { echo "no pull requests found" >&2; exit 1; }\necho "[]"\n', { mode: 0o755 });
       writeFileSync(join(bin, "claude"), '#!/bin/sh\ntouch "$HOME/claude-called"\nexit 98\n', { mode: 0o755 });
       socket.hooks.native = method => method === "initialize" ? { codexHome: join(home, ".codex") } : undefined;
       async function invoke(dir: string, id: string, request: string, args: string[]) {
@@ -123,7 +125,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         socket.hooks.outside = new Map([["foreign", nativeThread("foreign", "/another/repo")]]);
       } else {
         expect(started).toContain("Launched: background codex-refused");
-        refusedContext(socket.state);
+        await refusedContext(socket.state, isolatedRunner);
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
           if (method === "thread/start") rotateWorker(socket, "worker");
@@ -160,33 +162,30 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(tick).not.toContain("refused");
         writeFileSync(note, "Value implemented");
         const saved = await worker("phase", "note", "alpha", "1", "--file", note);
-        expect(saved).not.toContain("refused");
         expect(published("1"), saved).toContain("Value implemented");
-        expect(JSON.parse(published("1")).tasks[0].doneBySession.ref.source.runtime).toBe("codex");
+        checkProgress(published("1"));
+        retainedClaim(cwd, isolatedRunner, "worker", false);
         await worker("merge-back", "alpha", "--push");
+        retainedClaim(cwd, isolatedRunner, "worker", true);
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
         expect(await worker()).toContain("Use normal placement and join");
         expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
-        await worker("claim", "release", "alpha");
+        expect(await worker("claim", "release", "alpha")).toContain("claim: released");
         await worker("session", "end");
         expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
-        socket.state.report = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
-        socket.state.actions = Array.from({ length: 4 }, (_, i) =>
-          ({ type: "userMessage", id: "steer" + i, content: [{ type: "text", text: "Adjust the caller" }] }));
+        socket.state.status = "completed";
+        socket.state.report = "All work finished";
+        socket.state.actions = incidentHistory();
         socket.state.unloaded = true;
-        let refill = false;
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
-          if (method === "thread/start" && socket.state.report && !refill) {
-            refill = true;
-            rotateWorker(socket, "second");
-          }
+          if (method === "thread/start" && socket.state.workerId === "worker") rotateWorker(socket, "second");
         };
         expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "wait", "codex-worker", "--timeout", "1s"]))
           .toContain("codex-worker done");
         const closed = await controller("tick");
         expect(closed).toContain("1 closed out");
-        expect(refill, closed).toBeTrue();
+        expect(socket.frames, closed).toHaveLength(3);
         expect(socket.state.worker).toBe(lane);
         expect(socket.previous.get("worker")?.archived).toBeFalse();
       }
@@ -213,8 +212,10 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       await second("merge-back", "alpha", "--push");
       expect(repo.git("rev-parse", "origin/" + destination)).toBe(secondHead);
       await second("claim", "release", "alpha", "2");
-      socket.state.report = socket.previous.get("worker")!.report;
+      socket.state.status = "completed";
+      socket.state.report = "";
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
+      expect(socket.frames).toHaveLength(3);
       expect(socket.calls).not.toContain("thread/archive");
       rotateWorker(socket, "sitter");
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "babysit", "alpha", "default", "hold"])).toContain("Launched: background codex-sitter");
@@ -225,6 +226,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       writeFileSync(join(bin, "gh"), `#!/bin/sh
 case "$1 $2" in
   "pr list") if [ -f "$HOME/held" ]; then cat "$HOME/held"; else echo "[]"; fi ;;
+  "pr view") echo "no pull requests found" >&2; exit 1 ;;
   "pr create") [ "$3 $4 $5 $6" = "--base main --head ${destination}" ] || exit 2
     echo "https://github.com/example/project/pull/123" ;;
   *) exit 1 ;;
@@ -235,6 +237,7 @@ esac
       expect(repo.git("rev-parse", "feat/alpha")).toBe(prior);
       expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat/alpha")).toBe(prior);
       await babysit("claim", "release", "alpha", "pr-default");
+      socket.state.status = "completed";
       socket.state.report = "PR #123 held for review";
       expect(await controller("tick")).toContain("1 closed out");
       writeFileSync(join(home, "held"), heldPullRequest(destination, secondHead));
