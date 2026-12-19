@@ -6,6 +6,8 @@ Record load-bearing files here as each change ships. See the [technical contract
 
 | File | Role | Phase |
 |---|---|---|
+| `bunfig.fast.toml` | Selects Git-free tests and loads the test debt check | 6 |
+| `scripts/version.ts` | Checks or updates all three version declarations in a plugin copy | 6 |
 | `skills/spec/tools/crew/verified-handoff.ts` | Checks the worker’s published changes, required checks and ownership | 1 |
 | `skills/spec/tools/crew/pickup-evidence.ts` | Records whether dispatch could have acted and whether the worker requested continuation | 1 |
 | `skills/spec/tools/commands/crew/delivery.ts` | Reconstructs outstanding PR notices from current assignments and published groups | 1 |
@@ -18,11 +20,15 @@ Record load-bearing files here as each change ships. See the [technical contract
 | `skills/spec/tools/commands/crew/controller.ts` | Serializes controller effects and protects named scope during board dispatch | 3 |
 | `skills/spec/tools/commands/crew/transfer-context.ts` | Reads run, board and available predecessor history before transfer | 3 |
 | `skills/spec/tools/commands/crew/pause.ts` | Pauses or reactivates only the selected run | 3 |
+| `skills/spec/tools/crew/short-command.ts` | Expands a named tick before either host dispatches it | 7 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `skills/spec/tools/board/load.ts` | Separates published status from PR discovery and shares one worktree observation | [Measurements](research/phase-6/2026-12-18-reads-report.md) |
+| `skills/spec/tools/core/spec-folders.ts` | Matches exact directory entries while preserving duplicate order | [Measurements](research/phase-6/2026-12-18-reads-report.md) |
+| `skills/spec/tools/tests/real-git/fast-tier.ts` | Checks the Git log even when a test exits early | `ledger/decision-bun-gates.md` |
 | `skills/spec/tools/runtime/codex/native-crew.ts` | Confirms the same terminal execute turn and shutdown twice | `ledger/decision-ordinary-attempt.md` |
 | `skills/spec/tools/runtime/legacy-writer.ts` | Records the first possible effect before dispatch | `ledger/decision-ordinary-attempt.md` |
 | `skills/spec/tools/commands/crew/tick-retire.ts` | Rechecks evidence after host confirmation, before removing an assignment | `ledger/decision-ordinary-attempt.md` |
