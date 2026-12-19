@@ -8,6 +8,8 @@ Record load-bearing files here as each change ships. See the [technical contract
 |---|---|---|
 | `bunfig.fast.toml` | Selects Git-free tests and loads the test debt check | 6 |
 | `scripts/version.ts` | Checks or updates all three version declarations in a plugin copy | 6 |
+| `skills/spec/tools/tests/contributor-checks.ts` | Checks runtime syntax in the fast suite and on changed files | 8 |
+| `scripts/contributor-checks.ts` | Adapts project hooks from .codex/hooks.json and .claude/settings.json to bounded suggestions | 8 |
 | `skills/spec/tools/crew/verified-handoff.ts` | Checks the worker’s published changes, required checks and ownership | 1 |
 | `skills/spec/tools/crew/pickup-evidence.ts` | Records whether dispatch could have acted and whether the worker requested continuation | 1 |
 | `skills/spec/tools/commands/crew/delivery.ts` | Reconstructs outstanding PR notices from current assignments and published groups | 1 |
@@ -25,6 +27,7 @@ Record load-bearing files here as each change ships. See the [technical contract
 | `skills/spec/tools/board/load.ts` | Separates published status from PR discovery and shares one worktree observation | [Measurements](research/phase-6/2026-12-18-reads-report.md) |
 | `skills/spec/tools/core/spec-folders.ts` | Matches exact directory entries while preserving duplicate order | [Measurements](research/phase-6/2026-12-18-reads-report.md) |
 | `skills/spec/tools/tests/real-git/fast-tier.ts` | Checks the Git log even when a test exits early | `ledger/decision-bun-gates.md` |
+| `skills/spec/tools/tests/real-git/scan.ts` | Follows lazy imports and reuses completed misses for matching targets | [Checks](research/phase-8/2026-12-18-8.5-measurements.md) |
 | `skills/spec/tools/runtime/codex/native-crew.ts` | Confirms the same terminal execute turn and shutdown twice | `ledger/decision-ordinary-attempt.md` |
 | `skills/spec/tools/runtime/legacy-writer.ts` | Records the first possible effect before dispatch | `ledger/decision-ordinary-attempt.md` |
 | `skills/spec/tools/commands/crew/tick-retire.ts` | Rechecks evidence after host confirmation, before removing an assignment | `ledger/decision-ordinary-attempt.md` |

@@ -10,13 +10,13 @@
 **Files to touch:**
 - `skills/spec/tools/tests/contributor-checks.ts`
 - `skills/spec/tools/tests/contributor-checks.test.ts`
-- `skills/spec/tools/tests/runtime-boundaries.test.ts`
+- `skills/spec/tools/tests/workspaces-changes.test.ts`
 - `skills/spec/tools/tests/real-git/scan.ts`
 - `skills/spec/tools/tests/real-git/scan.test.ts`
-- `skills/spec/tools/tests/plugin-hooks-wiring.test.ts`
-- `skills/spec/tools/tests/codex-hooks.test.ts`
-- `skills/spec/tools/hooks/codex.ts`
-- `skills/spec/tools/hooks/spec-file-check.ts`
+- `skills/spec/tools/tests/contributor-hooks.test.ts`
+- `.codex/hooks.json` and `.claude/settings.json`
+- `skills/spec/tools/sessions/session-doc.ts` and `skills/spec/tools/trees/managed-effects.ts`
+- Checkout readers in `skills/spec/tools/runtime/codex/` (card-source-read, managed-review-result-git, paired-page, peer-selection-proof and phase-pickup)
 - `scripts/contributor-checks.ts`
 - `.github/workflows/plugin-metadata.yml`
 
@@ -33,5 +33,7 @@ Read the [brief](../product-brief.md), [incident evidence](../research/2026-12-1
 The tasks are on the board: `phase tick fast-reliable-crews 8 <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
 
 ## Phase-local notes
+
+The [measurements](../research/phase-8/2026-12-18-8.5-measurements.md) cover project commands and unchanged packaged hooks. Existing boundary tests exercise the updated scanner. Keep project checks in the development checkout so unregistered edits can receive feedback without changing customer behavior.
 
 This is contributor feedback plus tooling improvements in the performance group. No recurring ledger candidate required a separate enforcement PR. Do not enforce style by text search or use a user's local hooks as a dependency.
