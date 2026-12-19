@@ -142,6 +142,20 @@ test("completed native sleeps let the worker and its helper close without hiding
   }
 });
 
+test("settled browser calls in a worker and its helpers allow close-out, outstanding calls do not", async () => {
+  const f = await completedWorker();
+  const call = { type: "mcpToolCall", server: "chrome-devtools", tool: "take_snapshot", id: "snapshot",
+    status: "completed", result: { content: [] }, error: null };
+  f.rootActions.push(call);
+  f.actions.push({ ...call, id: "helper-call", tool: "close_page" });
+  expect(await f.host.confirm(f.original)).toBeTrue();
+  for (const history of [f.rootActions, f.actions]) {
+    history.push({ ...call, id: "working", status: "inProgress", result: null });
+    expect(await f.host.confirm(f.original)).toBeFalse();
+    history.pop();
+  }
+});
+
 test("a helper may interact with its direct parent without claiming it as a child", async () => {
   const f = await completedWorker();
   const interaction = { id: "message", type: "subAgentActivity", kind: "interacted", agentThreadId: "worker" };

@@ -27,10 +27,12 @@ test("only owned command exits and corroborated helper references inform a clean
   const spawn = { type: "collabAgentToolCall", status: "completed", senderThreadId: worker.id,
     tool: "spawnAgent", receiverThreadIds: ["helper"], agentsStates: {} };
   const sleep = { type: "sleep", id: "pause", durationMs: 500, startedAtMs: 1000, completedAtMs: 1500 };
-  expect(workerActions(worker, [command, sleep, { ...command, id: "build", exitCode: 1, status: "failed" }, spawn]))
+  const tool = { type: "mcpToolCall", server: "chrome-devtools", tool: "click", status: "failed" };
+  expect(workerActions(worker, [command, sleep, tool, { ...command, id: "build", exitCode: 1, status: "failed" }, spawn]))
     .toEqual({ commands: 2, helpers: new Set(["helper"]) });
   for (const action of [
     { ...command, cwd: "/other" }, { ...command, exitCode: null }, { ...command, status: "inProgress" },
+    { ...tool, status: "unknown" }, { ...tool, tool: "" }, { ...tool, server: null },
     { ...command, source: "userShell" }, { ...command, processId: 42 }, { ...command, type: "other" },
     { ...spawn, senderThreadId: "other" }, { ...spawn, receiverThreadIds: [worker.id] }, { ...spawn, status: "failed" },
   ]) expect(workerActions(worker, [action])).toBeUndefined();
