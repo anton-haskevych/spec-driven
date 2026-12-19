@@ -48,7 +48,21 @@
     {
       "id": "6.3",
       "text": "Use literal validated named lookup or an already loaded spec inventory. Cover duplicate, nested, case-sensitive and unusual names and compare exact ordered results on a large fixture.",
-      "done": false
+      "done": true,
+      "evidence": "02791b1fcc0e49a975253514647c09a61919923c on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T00:48:46.112Z",
+      "doneBy": "01a28bb1-c737-7a72-99ef-7b01073f9c5e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bb1-c737-7a72-99ef-7b01073f9c5e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     },
     {
       "id": "6.4",
