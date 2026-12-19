@@ -15,6 +15,9 @@ Record load-bearing files here as each change ships. See the [technical contract
 | `skills/spec/tools/workspaces/interrupted-launch.ts` | Verifies the original process group and writer marker | 2 |
 | `skills/spec/tools/crew/launch-recovery.ts` | Handles interrupted attempts during ordinary refill | 2 |
 | `skills/spec/tools/crew/launch-receipt.ts` | Checks the checkout and reconciles the original native turn | 2 |
+| `skills/spec/tools/commands/crew/controller.ts` | Serializes controller effects and protects named scope during board dispatch | 3 |
+| `skills/spec/tools/commands/crew/transfer-context.ts` | Reads run, board and available predecessor history before transfer | 3 |
+| `skills/spec/tools/commands/crew/pause.ts` | Pauses or reactivates only the selected run | 3 |
 
 ## Existing files touched
 
