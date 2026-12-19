@@ -33,6 +33,7 @@ export interface RunFile {
   spec?: string;
   overseer?: string;
   transferred?: true;
+  handedOff?: true;
   controllerRevision?: string;
   controllerMachine?: string;
   // Who the crew works for (`runnerName` at crew start): it picks and launches only their work and shared work.
@@ -63,11 +64,13 @@ export function parseRunFile(text: string): RunFile {
   const overseer = stringField(data, "overseer");
   const runner = stringField(data, "runner");
   const state = stringField(data, "state");
+  const revision = stringField(data, "controller-revision");
   return {
     ...(spec ? { spec } : {}),
     ...(overseer ? { overseer } : {}),
-    ...(stringField(data, "controller-revision")?.startsWith("moved-") && { transferred: true as const }),
-    ...(stringField(data, "controller-revision") && { controllerRevision: stringField(data, "controller-revision") }),
+    ...(revision?.startsWith("moved-") && { transferred: true as const }),
+    ...(revision?.startsWith("handoff-") && { handedOff: true as const }),
+    ...(revision && { controllerRevision: revision }),
     ...(stringField(data, "controller-machine") && { controllerMachine: stringField(data, "controller-machine") }),
     ...(runner ? { runner } : {}),
     ...(state ? { state } : {}),
@@ -105,7 +108,15 @@ export function controllerToken(text: string, effective?: string) {
 
 export function transferOwner(text: string, owner: string, machine: string) {
   const moved = withOverseer(text, owner);
-  const revision = setFrontmatterLine(moved, "controller-revision", (moved === text ? "initial-" : "moved-") + crypto.randomUUID());
+  return stampController(moved, owner, machine, moved === text ? "initial" : "moved");
+}
+
+export function handOffController(text: string, owner: string, machine: string) {
+  return stampController(withState(text, "stood-down"), owner, machine, "handoff");
+}
+
+function stampController(text: string, owner: string, machine: string, action: "initial" | "moved" | "handoff") {
+  const revision = setFrontmatterLine(text, "controller-revision", action + "-" + crypto.randomUUID());
   if (revision.kind !== "ok") return;
   const updated = setFrontmatterLine(revision.text, "controller-machine", machine);
   if (updated.kind === "ok" && parseRunFile(updated.text).overseer === owner) return updated.text;

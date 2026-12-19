@@ -34,6 +34,7 @@ export async function withControl<T>(store: RunFileStore, before: string | undef
 export function controllerProblem(text: string, deps: CrewDeps, token?: string) {
   const run = parseRunFile(text);
   const own = ownSessionId(deps.env);
+  if (run.handedOff) return changed;
   if (!own || own !== run.overseer) return "Overseer: " + (run.overseer ?? "unknown") + " · " + changed;
   if (run.controllerMachine && run.controllerMachine !== deps.machine?.host) return "Crew belongs to another machine";
   if ((token !== undefined || run.transferred) && token !== controllerToken(text)) return changed;
