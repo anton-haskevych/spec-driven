@@ -31,7 +31,21 @@
     {
       "id": "8.2",
       "text": "Check paired checkout queries where the same operation is provable. Cover repeated walks and independent jobs with behavioral counts and overlap cases instead of banning loops.",
-      "done": false
+      "done": true,
+      "evidence": "bb46bc880e9c3e4053eb3d4c9381ab10b71d5ef6 on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T02:19:37.541Z",
+      "doneBy": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     },
     {
       "id": "8.3",
