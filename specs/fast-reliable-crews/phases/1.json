@@ -67,7 +67,21 @@
     {
       "id": "1.4",
       "text": "Replace shell-string inference with attempt-bound pickup evidence. Show a stopped unchanged refusal recovers once, while a prior take and release, local changes or a new claim cannot masquerade as failed pickup.",
-      "done": false
+      "done": true,
+      "evidence": "2f3b4f76bfe728c9bff3d135ea1347197f70b2e2 on origin/feat/fast-reliable-crews-pr-a",
+      "doneAt": "2026-12-19T00:00:16.350Z",
+      "doneBy": "01a28b7c-ba61-7d13-aabe-28047679cc54",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b7c-ba61-7d13-aabe-28047679cc54"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-a"
     },
     {
       "id": "1.5",
