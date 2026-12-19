@@ -50,7 +50,7 @@ function ordinaryFields(argv: readonly string[], root: string) {
   const { skill, request, revision } = values;
   if (!skill || request === undefined || seen.size !== (revision ? 3 : 2))
     throw Error("expected the loaded --skill and --request");
-  return { alias: aliasMode(root, skill), request, revision, positionals };
+  return { alias: aliasMode(root, skill), request, revision, positionals: expandNamedTick(positionals) };
 }
 
 export function parseOrdinary(argv: readonly string[], root: string) {

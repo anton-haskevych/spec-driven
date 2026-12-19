@@ -15,7 +15,7 @@ bun "<plugin-root>/skills/spec/tools/codex.ts" <skill-name> "<request>" <revisio
 
 For each shared `spec.ts` example use the second form with the original skill and request. The first inspected request returns root, version and revision as JSON on stderr. Local status, list and resume skip inspection. Keep the selected root and revision for subsequent commands. If already assigned a revision, supply it on the first call too. Never derive a new pin for ongoing work. A missing or mismatched package stops the operation. Read the result even on exit zero. Do not search PATH, switch to another installation or dispatch through Claude.
 
-A named controller can use `crew tick checkout` for `crew tick --spec checkout` with the original request and pin. Both accept `--no-launch`. A board tick omits the name.
+A named controller can use `crew tick checkout` for `crew tick --spec checkout` with the original request and pin. Append `--controller <value>` from the current run to either form. Both accept `--no-launch`. A board tick omits the name.
 
 ## Ordinary daily work
 

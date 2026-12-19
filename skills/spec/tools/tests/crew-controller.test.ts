@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { directCrew } from "../commands/crew/controller";
 import { crewStart } from "../commands/crew/overseer";
+import { ordinaryRequest } from "../runtime/codex/invocation";
+import { crewRequest } from "../runtime/codex/ordinary-crew";
 import { crewTick } from "../commands/crew/tick";
 import { controllerToken, parseRunFile } from "../crew/run-state";
 import { fastCrewDeps } from "./crew-fake-deps";
@@ -32,13 +34,21 @@ test("one successor wins and a returning owner cannot use the previous decision 
     const before = read();
     expect(await answer(OWN, initial)).toContain("changed");
     const { fake, calls: effects } = tickPorts({}, []);
+    const observe = fake.world;
     fake.world = async () => { throw Error("reached board sync"); };
-    expect(await crewTick(root, [...args, "--controller", initial], actor(OWN), fake)).toContain("changed");
+    const tick = (id: string, token: string) => {
+      const argv = ["spec", "oversee alpha", "sha256:" + "a".repeat(64), "--", "crew", "tick", "alpha", "--controller", token, "--no-launch"];
+      return crewTick(root, crewRequest(ordinaryRequest(argv, root)).args.slice(2), actor(id), fake);
+    };
+    expect(await tick(OWN, initial)).toContain("changed");
+    expect(await tick(successor, controllerToken(before))).toContain("changed");
     expect(effects).toEqual({ stopped: [], launched: [] });
     expect(read()).toBe(before);
     expect(calls).toEqual([]);
     expect(await answer(OWN, controllerToken(before))).toBe("answered");
     expect(calls).toHaveLength(1);
+    fake.world = observe;
+    expect(await tick(OWN, controllerToken(before))).toContain("0 launched");
   } finally { tree.cleanup(); }
 });
 

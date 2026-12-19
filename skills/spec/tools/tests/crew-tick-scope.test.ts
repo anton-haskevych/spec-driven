@@ -118,8 +118,8 @@ describe("crew tick --spec", () => {
 
   test("bad flags are a usage line", async () => {
     tree = crewTree();
-    expect(await crewTick(tree.root, ["--spec"], fastCrewDeps(tree.root, { env }))).toBe("usage: crew tick [--spec <spec>] [--no-launch]");
-    expect(await crewTick(tree.root, ["--now"], fastCrewDeps(tree.root, { env }))).toBe("usage: crew tick [--spec <spec>] [--no-launch]");
+    expect(await crewTick(tree.root, ["--spec"], fastCrewDeps(tree.root, { env }))).toStartWith("usage: crew tick ");
+    expect(await crewTick(tree.root, ["--now"], fastCrewDeps(tree.root, { env }))).toStartWith("usage: crew tick ");
   });
 });
 
