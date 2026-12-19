@@ -83,5 +83,20 @@
       },
       "doneIn": "fast-reliable-crews-pr-g"
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-18T19:55:05-08:00",
+    "by": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a",
+    "note": "# Group G verification for the PR opener\n\nVerified origin/feat/fast-reliable-crews-pr-g at 6a4568b957d2ad7d81e83cc9b3f6a547c9293800, tree 8e39300bc8cbc4246deda6bee83f4d8097b24ebd. Publication preserved the entire tree of [handoff] 3d124ef8.\n\nBun 1.5.0 discovered 6,449 tests in 692 files. The combined runs cover all 6,449 with zero missing, skipped or unresolved cases. This was a split run with five successful retries.\n\n| Evidence | Passing |\n|---|---:|\n| Mac fast gate, debt lock and Git tripwire, 619 files | 5,124 |\n| Mac serial Git results, 11 complete files plus 38 cases of context-stored-runtime | 295 |\n| Mac retries of the two pilot-workspace timeouts | 2 |\n| Pinned Linux tree, 61 remaining Git files | 949 |\n| Mac retries of three claims-live process ancestry failures under Linux | 3 |\n| Pinned Linux context-stored-runtime complement, 38 excluded, 76 distinct cases | 76 |\n\nMac stopped after its 38th case passed. The Linux jobs used the same slot serially, no network and frozen dependencies. Matched paths against git ls-tree, matched each failure to an exact passing file and case, and checked the disjoint 38 + 76 against independent discovery of 114. Counted earlier fast repeats only once. The per-file coverage.tsv SHA-256 is 1cff0b90f612cfad19f3c53554e63d7a1128ad7612b67194aeccd8b0a2081764.\n\nBun check passed on 2,178 files. All 12 changed TypeScript files passed Bun lint. Full lint on the G base reports the existing no-unsafe-finally error at runtime/codex/pickup-state.ts:134 and 43 warnings. F owns that fix. The G checkout's pre-PR gate requires bun test and bun check. Recheck lint on the combined target.\n\nSee research/phase-7/2026-12-18-7.1-acceptance.md on main for installed discovery, worker pickup and rollback evidence. Real Codex catalog, isolated Git and simulated daemon worker turns. Claude Code was never run. Claude coverage is fixture-only. The overseer owns the PR.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "codex",
+          "key": "configured-local-daemon"
+        },
+        "id": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
