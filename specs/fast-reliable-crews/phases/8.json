@@ -50,7 +50,21 @@
     {
       "id": "8.3",
       "text": "Show bounded changed-file feedback through both hosts only in the plugin development project. Verify silent unrelated edits and full enforcement without hooks or local Git configuration.",
-      "done": false
+      "done": true,
+      "evidence": "4415eb04f4259bc82a3f9047a64421c66823c113 on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T02:23:39.726Z",
+      "doneBy": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     },
     {
       "id": "8.4",
