@@ -32,7 +32,21 @@
     {
       "id": "4.2",
       "text": "Bind recovery to the current controller and stopped assignment. Keep moved branches, failed required checks, unverified ownership and real publication holds visible and unchanged.",
-      "done": false
+      "done": true,
+      "evidence": "642353fce8e227f43c32dae84b952ab20cbf290f on origin/feat/fast-reliable-crews-pr-d",
+      "doneAt": "2026-12-19T01:53:31.323Z",
+      "doneBy": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-d"
     },
     {
       "id": "4.3",
