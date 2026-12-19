@@ -6,6 +6,10 @@ Record load-bearing files here as each change ships. See the [technical contract
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/crew/verified-handoff.ts` | Checks the worker’s published changes, required checks and ownership | 1 |
+| `skills/spec/tools/crew/pickup-evidence.ts` | Records whether dispatch could have acted and whether the worker requested continuation | 1 |
+| `skills/spec/tools/commands/crew/delivery.ts` | Reconstructs outstanding PR notices from current assignments and published groups | 1 |
+| `skills/spec/tools/tests/crew-incident.ts` | Replays the two-final history and checks retained ownership before and after publication | 1 |
 | `skills/spec/tools/crew/edit-scope.ts` | Resolves phase set targets and compares independent launches in both orders | 2 |
 | `skills/spec/tools/commands/crew/targeted-launch.ts` | Checks the selected phase, saved tree, answer or review before dispatch | 2 |
 | `skills/spec/tools/workspaces/interrupted-launch.ts` | Verifies the original process group and writer marker | 2 |
@@ -16,6 +20,10 @@ Record load-bearing files here as each change ships. See the [technical contract
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `skills/spec/tools/runtime/codex/native-crew.ts` | Confirms the same terminal execute turn and shutdown twice | `ledger/decision-ordinary-attempt.md` |
+| `skills/spec/tools/runtime/legacy-writer.ts` | Records the first possible effect before dispatch | `ledger/decision-ordinary-attempt.md` |
+| `skills/spec/tools/commands/crew/tick-retire.ts` | Rechecks evidence after host confirmation, before removing an assignment | `ledger/decision-ordinary-attempt.md` |
+| `skills/spec/tools/crew/completion.ts` | Matches delivery to each group’s recorded PR head and hold | `ledger/decision-delivery-per-head.md` |
 | `skills/spec/tools/commands/crew/launch-session.ts` | Completes placement and brief preparation before recording dispatch intent | `decision-ordinary-attempt.md` |
 | `skills/spec/tools/commands/crew/tick-refill.ts` | Shares selection with preview and direct launch | `decision-resume-scope.md` |
 | `skills/spec/tools/crew/reservations.ts` | Compares the exact attempt during cancellation and receipt changes | `decision-ordinary-attempt.md` |
