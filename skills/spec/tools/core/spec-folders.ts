@@ -13,22 +13,27 @@ export interface SpecFileLocation {
 
 const TOP_SPEC_ROOT = "docs/specs";
 const NESTED_SPEC_ROOT = "*/docs/specs";
-const SPEC_ROOT_PATTERNS = [`${TOP_SPEC_ROOT}/*/CLAUDE.md`, `${NESTED_SPEC_ROOT}/*/CLAUDE.md`];
+export const SPEC_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const SPEC_FILE_PATTERN = /^(.*\/docs\/specs\/)([^/]+)\/(.+)$/;
-// Same two roots as SPEC_ROOT_PATTERNS, for repo-relative paths as git prints them.
+// Same two roots as scanSpecs, for repo-relative paths as git prints them.
 const SPEC_DOC_PATH = /^(?:[^/]+\/)?docs\/specs\/./;
 const RESERVED_PREFIX = "_";
 
-export function listSpecs(projectDir: string): SpecFolder[] {
+function scanSpecs(projectDir: string, folder: string): SpecFolder[] {
   const found: SpecFolder[] = [];
-  for (const pattern of SPEC_ROOT_PATTERNS) {
+  for (const root of [TOP_SPEC_ROOT, NESTED_SPEC_ROOT]) {
+    const pattern = `${root}/${folder}/CLAUDE.md`;
     for (const match of new Bun.Glob(pattern).scanSync({ cwd: projectDir })) {
       const dir = join(projectDir, dirname(match));
       const name = basename(dir);
       if (!name.startsWith(RESERVED_PREFIX)) found.push({ name, dir });
     }
   }
-  return found.sort((a, b) => a.name.localeCompare(b.name));
+  return found;
+}
+
+export function listSpecs(projectDir: string): SpecFolder[] {
+  return scanSpecs(projectDir, "*").sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // The spec roots present on disk, repo-relative. Literal pathspecs keep `git status` from walking every
@@ -61,7 +66,9 @@ export function gitRoot(start: string, exists: (path: string) => boolean = exist
 }
 
 export function findSpecs(projectDir: string, name: string): SpecFolder[] {
-  return listSpecs(projectDir).filter((spec) => spec.name === name);
+  if (!SPEC_NAME.test(name)) return listSpecs(projectDir).filter(spec => spec.name === name);
+  // Match a directory entry. A fully literal path would also follow symlinked spec folders.
+  return scanSpecs(projectDir, `[${name[0]}]${name.slice(1)}`);
 }
 
 export function resolveSpec(projectDir: string, name: string): SpecFolder | string {
