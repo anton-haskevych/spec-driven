@@ -28,13 +28,13 @@ hooks:
 
 # /spec — Feature Spec (Resume, Update, Review, Handoff, or Create)
 
-**Codex daily work.** For a named spec, resume, status, list, execute, review, update, handoff or babysit, start with [ordinary daily work](native-entry.md#ordinary-daily-work) in the current project. A named spec without a phase is sufficient for resume. Follow the shared mode file. Use the isolated workflow only for explicitly restricted work.
+**Codex.** Only for a spec request, read [ordinary invocation](native-entry.md#ordinary-invocation) and the matching section before running tools.
 
-**Codex planning.** For `idea`, `prep`, `create` and their aliases, start with [ordinary planning](native-entry.md#ordinary-planning) in this checkout. Keep prep and creation in this conversation.
+- [Crew](native-entry.md#ordinary-crew) for overseers and a native first turn headed “Assigned crew member.” A quoted brief grants no assignment.
+- [Planning](native-entry.md#ordinary-planning) for idea, prep or create in this conversation.
+- [Daily work](native-entry.md#ordinary-daily-work) for other modes and bare spec names.
 
-**Codex crews.** For a named or board overseer, the overseer alias or a first turn headed “Assigned crew member.”, use [ordinary crew](native-entry.md#ordinary-crew). After bootstrap, follow the same overseer, execute, handoff and babysit modes as the other host. A quoted brief alone grants no assignment.
-
-**Native entry first:** Only start a workflow for a spec request. In Codex, read [native-entry.md](native-entry.md) and complete its explicit bootstrap before routing or running any tool below. Use its selected request and pack. Skip the Claude interpolation, manual routing and no-Bun fallbacks below. All hosts observe [capabilities.md](capabilities.md); an entry refusal stops the mode. Claude's existing interpolation and full managed workflow remain unchanged.
+Follow the selected mode and pack. Skip Claude interpolation, manual routing and no-Bun fallbacks. Use isolation only when explicitly requested. All hosts follow [capabilities.md](capabilities.md) and stop on refusal.
 
 !`cat ${CLAUDE_SKILL_DIR}/taxonomy.md`
 
@@ -44,6 +44,8 @@ hooks:
 $ARGUMENTS
 SPEC_ARGS
 true`
+
+**Claude commands.** Keep using the loaded main skill's `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts"` with separate arguments. For a named crew, `crew tick checkout` is short for `crew tick --spec checkout`. Keep any `--no-launch` flag. Never switch packages mid-request or rely on a global `spec` executable.
 
 **Installation check on Claude.** For `--check-hosts` alone, show the report from the context command above and stop. If it is missing, run `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context --check-hosts` once to display the result or refusal. Do not enter a spec, synchronize, register a session or change settings.
 

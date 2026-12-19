@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { expandNamedTick } from "./crew/short-command";
 import { systemCrewDeps } from "./crew/deps";
 import { pickupFor } from "./crew/pickup";
 import { dispatchLegacy } from "./runtime/legacy-writer";
@@ -12,7 +13,7 @@ import { run } from "./dispatch";
 export * from "./dispatch";
 
 async function withStdinArgs(argv: readonly string[]): Promise<readonly string[]> {
-  if (argv[0] !== "context" || argv[1] !== "-") return argv;
+  if (argv[0] !== "context" || argv[1] !== "-") return expandNamedTick([...argv]);
   return ["context", await Bun.stdin.text()];
 }
 

@@ -16,9 +16,9 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   const block = join(bin, "unexpected-claude");
   writeFileSync(join(bin, "claude"), '#!/bin/sh\ntouch "' + block + '"\nexit 99\n', { mode: 0o755 });
   const before = repo.git("status", "--porcelain");
+  let pin = "";
   const invoke = (name: string, text: string, ...args: string[]) => cli([
-    "--skill", join(root, "skills", name, "SKILL.md"), "--request", text,
-    ...(args.length ? ["--revision", revision, "--", ...args] : []),
+    name, text, ...(args.length ? [pin, "--", ...args] : []),
   ], { ...identity, ...actor }, cwd);
   async function call(name: string, text: string, ...tail: string[]) {
     const result = await invoke(name, text, ...tail);
@@ -35,11 +35,16 @@ export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f
   expect(await call("spec-list", "")).toContain("checkout");
   expect(methods).toEqual([]);
   expect(repo.git("status", "--porcelain")).toBe(before);
+  const start = await invoke("spec-execute", "checkout");
+  expect(start.code, start.stdout).toBe(0);
+  expect(start.stdout).toContain("Picked: Phase 2");
+  const selectedPackage = JSON.parse(start.stderr);
+  expect(selectedPackage).toEqual({ root, revision, version: f.version });
+  pin = selectedPackage.revision;
   expect((await invoke("spec-resume", "checkout", "claim", "take", "checkout", "2")).code).toBe(1);
   expect((await invoke("spec-resume", "checkout", "context", "execute", "checkout", "2")).code).toBe(1);
   expect(existsSync(join(repo.dir, ".git/spec-board/claims"))).toBeFalse();
 
-  expect(await call("spec-execute", "checkout")).toContain("Picked: Phase 2");
   expect(await call("spec", "execute checkout 2")).toContain("Picked: Phase 2");
   const selected = await call("spec-execute", "phase 2");
   expect(selected).toContain('spec="checkout"');

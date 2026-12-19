@@ -79,7 +79,7 @@ test("both hosts have one matching alias per public mode", () => {
     const claude = routes.find(route => route.includes("Claude"));
     const native = routes.find(route => route.includes("Codex"));
     expect(claude, file).toContain("`spec-driven:spec` with args `" + mode + " $ARGUMENTS`");
-    for (const token of ["(../spec/SKILL.md)", "`--skill`", "`--request`"]) expect(native, file).toContain(token);
+    for (const token of ["(../spec/SKILL.md)", "`spec-" + mode + "`", "argument text"]) expect(native, file).toContain(token);
     expect(native, file).not.toContain("$ARGUMENTS");
   }
 });

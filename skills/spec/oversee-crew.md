@@ -141,7 +141,6 @@ A stopped Codex worker can be retired before pickup when the original pending re
 | `PR group ready: <spec> <group> → the PR moment` | §4 |
 | `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions*. Check authority, keep independent work moving and resume only after verified close-out |
 | `Question: <q-id> · … (approval) …` | a `Gate:` approval: §5 *Needs you*, once |
-| `Stale tools: this crew calls spec-driven <old>, <new> is installed → call bun <path> …` | use that path for every `spec.ts` call from now on |
 | `Babysitter <title> · <id>: <final line>` | report it as one line (§4 step 6) |
 | `<spec> <phase> not launched: …` | as `crew launch`'s refusals above |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |

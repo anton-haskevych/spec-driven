@@ -196,3 +196,16 @@ export function heldPullRequest(headRefName: string, headRefOid: string) {
   return JSON.stringify([{ number: 123, headRefName, headRefOid, isDraft: false,
     labels: [{ name: "hold-for-review" }], statusCheckRollup: [{ name: "test", conclusion: "SUCCESS", status: "COMPLETED" }] }]);
 }
+
+export function assignedPackage(input: WorkerInput | undefined, selected: CandidateAssets, request: string) {
+  if (!input) throw Error("Missing first worker turn");
+  const [message, skill] = input;
+  const path = /^Assigned skill: (.+)$/m.exec(message.text)?.[1];
+  const revision = /^Expected package revision: (.+)$/m.exec(message.text)?.[1];
+  if (!path || !revision) throw Error("Missing assigned package in worker text");
+  expect(path).toBe(join(selected.root, "skills/spec/SKILL.md"));
+  expect(skill).toEqual({ type: "skill", name: "spec", path });
+  expect(revision).toBe(selected.revision);
+  expect(message.text).toContain("\nRequest: " + request + "\n");
+  return { root: join(path, "../../.."), revision };
+}

@@ -8,7 +8,7 @@ import { resolveIdentity } from "./runtime/resolve-identity";
 import { LOCAL_CODEX } from "./runtime/sessions";
 import { isPlanningMode } from "./runtime/workflow-capabilities";
 import { ordinaryPlanning } from "./runtime/codex/ordinary-planning";
-import { parseOrdinary, parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
+import { shortInvocation, parseOrdinary, parseInvocation, parseObservationInvocation } from "./runtime/codex/invocation";
 import { systemAsyncRunner, systemRunner } from "./core/run";
 import { findSpecs } from "./core/spec-folders";
 import { inspectCandidate } from "./runtime/codex/candidate";
@@ -41,7 +41,7 @@ function ordinary(input: Parsed, cwd: string, deps: CodexEntryDeps) {
 }
 
 function standard(args: string[]) {
-  return !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project");
+  return shortInvocation(args) || !args.slice(0, args.indexOf("--") < 0 ? args.length : args.indexOf("--")).includes("--legacy-project");
 }
 
 export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDeps) {
@@ -53,7 +53,7 @@ export function runCodexCommand(args: string[], cwd: string, deps: CodexEntryDep
 async function main(): Promise<void> {
   const args = Bun.argv.slice(2);
   const root = join(import.meta.dir, "../../..");
-  const input = (args[0] === "--skill" || args[0] === "--request" || args[0] === "--revision") && standard(args)
+  const input = (shortInvocation(args) || args[0] === "--skill" || args[0] === "--request" || args[0] === "--revision") && standard(args)
     ? parseOrdinary(args, root) : undefined;
   if (input && !input.revision && simpleRead(input)) {
     const result = await read(input, process.cwd(), root, { runner: systemRunner, env: process.env });
@@ -95,6 +95,7 @@ async function main(): Promise<void> {
     ? await runCodexObservation({ cwd, ...parseObservationInvocation(args.slice(1), assets.value.root) }, { ...deps, asyncRunner: systemAsyncRunner, buildRuntimeBoard })
     : await (input ? ordinary(input, cwd, deps) : runCodexCommand(args, cwd, deps));
   if (!result.ok) throw new Error(result.reason);
+  if (input && !input.revision && shortInvocation(args)) console.error(JSON.stringify(assets.value));
   console.log(result.value);
 }
 

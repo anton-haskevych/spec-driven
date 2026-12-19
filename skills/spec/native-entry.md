@@ -2,7 +2,20 @@
 
 Follow the same mode files as Claude Code. Read the selected spec in the project checkout. Keep permission decisions, claims, board policy, handoff and PR handling in the shared workflow. Use the configured Codex daemon for live actions. Local orientation works without it.
 
-Resolve the plugin root from the actual loaded `skills/spec/SKILL.md` path (three directories above that file). On explicit skill invocation, keep the actual loaded absolute SKILL.md path. For an alias, the canonical skill is its sibling at `../spec/SKILL.md` in the same candidate. Use the exact canonical paths under the reported root. Ordinary chats run no bootstrap, discovery or project reads.
+Use the root containing the loaded `skills/spec/SKILL.md` or its sibling alias. An assigned worker starts at the first turn's **Assigned skill** path, even if discovery shows another version. Ordinary chats run no bootstrap, discovery or project reads.
+
+## Ordinary invocation
+
+Use the loaded skill directory name and one exact request argument. Aliases supply the mode. Pass just their arguments, even when empty. For example, `spec "status checkout"` and `spec-status checkout` select the same report.
+
+```sh
+bun "<plugin-root>/skills/spec/tools/codex.ts" <skill-name> "<request>"
+bun "<plugin-root>/skills/spec/tools/codex.ts" <skill-name> "<request>" <revision> -- <command> [args…]
+```
+
+For each shared `spec.ts` example use the second form with the original skill and request. The first inspected request returns root, version and revision as JSON on stderr. Local status, list and resume skip inspection. Keep the selected root and revision for subsequent commands. If already assigned a revision, supply it on the first call too. Never derive a new pin for ongoing work. A missing or mismatched package stops the operation. Read the result even on exit zero. Do not search PATH, switch to another installation or dispatch through Claude.
+
+A named controller can use `crew tick checkout` for `crew tick --spec checkout` with the original request and pin. Both accept `--no-launch`. A board tick omits the name.
 
 ## Ordinary daily work
 
@@ -10,16 +23,12 @@ When an update includes other explicitly authorized plans, include each as `--al
 
 Use this path for `resume`, a bare spec name, `status`, `list`, `execute`, `review`, `update`, `handoff` and `babysit`. A worker assigned by the overseer uses [ordinary crew](#ordinary-crew). For explicit published status, board filters or JSON observation see [project observation](#project-observation-in-a-normal-checkout).
 
-Run this command yourself at the checkout root. Pass the loaded skill's actual absolute path. For an alias pass only its argument text, for example `checkout` for `spec-resume`. The main skill accepts `resume checkout`. Keep an empty list request as one empty argument.
-
-```sh
-bun <plugin-root>/skills/spec/tools/codex.ts --skill <loaded-SKILL.md> --request "<request>"
-```
+Use the [ordinary invocation](#ordinary-invocation) from the project root.
 
 - **Read.** Render status, list or [resume Stage A](resume.md#stage-a--orientation) directly. Keep source and freshness warnings visible. A local suggestion checks local claims only. Preserve work when a holder cannot be verified. Stop after orientation and wait for the user's natural selection.
 - **Phase-only execute.** For a phase hint, `next` or an empty execute request, use the spec already resumed or executed in this conversation when the request names none. Otherwise follow the inferred pack, ask which spec only on ambiguity, or follow the shared ready-row guidance using [board observation](#project-observation-in-a-normal-checkout) with the canonical skill. Preserve an explicit phase hint. Once selected, use the named `execute <spec> <phase>` request for placement and all later commands, including in the new tree. Never ask the user to repeat a resolved name.
 - **Continue.** For an approved selection use the main skill with `execute <spec> <phase>`. Read [Stage B](resume.md#stage-b--deep-context-load). Direct execute starts here without asking again. A request for context alone ends before placement or claims. Honor blocked phases, held work and stale checkout notices. Re-read the current plan in the selected tree.
-- **Work.** Follow the corresponding shared mode file. For each example using `spec.ts`, repeat the native invocation with the original skill and request, followed by `--` and the command arguments. Run placement in the original checkout, then commands in the selected tree. Take the phase claim before editing implementation files. Use the existing review, approval and publication rules. Run lesson recall and doctor explicitly where hooks are unavailable. A read never grants a write.
+- **Work.** Follow the corresponding shared mode file. Run placement in the original checkout, then commands in the selected tree. Take the phase claim before editing implementation files. Use the existing review, approval and publication rules. Run lesson recall and doctor explicitly where hooks are unavailable. A read never grants a write.
 - **Review.** Use [review.md](review.md) with native read-only delegates and the returned persona paths. If this conversation authored the plan, use a fresh independent Codex reviewer with the named spec and ordinary review skill. Never substitute a self-review or invoke Claude. Run the council before the five specialists. Report any missing result.
 - **Finish.** Follow [handoff.md](handoff.md). Verify the note, commit, authorized publication and release separately. Do not use detached Claude launch or cleanup commands. Use native Codex for requested follow-up sessions. Preserve unresolved work and report any pending cleanup.
 
@@ -78,14 +87,8 @@ When the user asks what is published or explicitly requests `--published`, use t
 
 Use the current checkout and the loaded `spec`, `spec-idea`, `spec-prep` or `spec-create` skill. Keep the user's exact words for the idea or brief. If the spec name is missing, agree on a slug during framing.
 
-1. Run `bun <plugin-root>/skills/spec/tools/codex.ts --assets`. Check the root and use its revision. Run the following from the project root with structured arguments.
-
-   ```sh
-   bun <plugin-root>/skills/spec/tools/codex.ts --revision <revision> --skill <loaded-SKILL.md> --request "<request>"
-   ```
-
-   The main skill takes `idea <text>`, `prep <spec>` or `create <spec>`. An alias takes just the text or spec name. On `Workflow: planning`, follow the selected [idea](idea.md), [prep](prep.md) or [create](create.md) procedure with [native tools](#native-tool-binding). Stop on a bootstrap or writer refusal.
-2. For every `spec.ts` example, repeat this invocation with `--` followed by the command arguments. Resolve the timestamp script from this package. Use the project's settings and the shared **Send to origin** procedure. Stage and commit only this work. If a send is uncertain, preserve the original files, check the board and origin, and report what remains unresolved. Never switch to a file plan after a board write failed or use another dispatcher.
+1. Use the [ordinary invocation](#ordinary-invocation) at the project root. On `Workflow: planning`, follow the selected [idea](idea.md), [prep](prep.md) or [create](create.md) procedure with [native tools](#native-tool-binding). Stop on a bootstrap or writer refusal.
+2. Resolve the timestamp script from this package. Use the project's settings and the shared **Send to origin** procedure. Stage and commit only this work. If a send is uncertain, preserve the original files, check the board and origin, and report what remains unresolved. Never switch to a file plan after a board write failed or use another dispatcher.
 3. Show the saved brief. Accept corrections and wait for approval of the revised brief before research. Honor research-only requests. When proceeding to creation, use the same thread, revision and spec. Repeat step 1 with the main skill and `create <spec>`. Get agreement on design and phases before writing the plan. Keep review, implementation and spin-off launches separate. At the end of planning, run `session end` for a registered session and report any pending review. Never invoke Claude.
 
 ## Ordinary crew
@@ -94,20 +97,21 @@ For a controller in macOS Desktop, the configured daemon can report the calling 
 
 Use this section for `oversee-crew [<spec>]`, the short form `oversee <spec>`, the overseer alias and a native first turn headed “Assigned crew member.” It uses the shared [overseer](oversee-crew.md), [execution](execute.md), [handoff](handoff.md) and [babysitting](babysit.md) procedures. Keep the current installation and the project's normal Git remote. For a named run, crew start joins eligible file plans automatically. Preserve conflicting branches or worktrees and report the specific conflict.
 
-1. Work from the main checkout as controller or the assigned checkout as a worker. Run `bun <root>/skills/spec/tools/codex.ts --assets` and check the root and revision. Keep the loaded skill path. Preserve the original request, including the spec name and any hold. The alias supplies its own mode, so pass only its arguments or an empty string. Workers use the exact Request line from the first turn and must match its expected revision.
-2. Run the following with structured arguments. The controller gets the current overseer status. A worker gets its assigned context. A refusal stops that operation. Keep claims and reservations intact.
+Use the [ordinary invocation](#ordinary-invocation) in the main checkout for a controller. The first response gives overseer status and package evidence. Keep both through the run.
+
+**Worker pickup.** Open the exact Assigned skill path from the launch text. Use its sibling `native-entry.md` and `tools/codex.ts`. If the original skill item is visible, the paths must agree. Older briefs may supply only that item. Never substitute a discovery alias. In the assigned checkout pass the original path, Request (including any hold) and Expected package revision together. Stop and retain the assignment on missing or conflicting evidence.
 
 ```sh
-bun <root>/skills/spec/tools/codex.ts --revision <revision> --skill <loaded-SKILL.md> --request "<request>"
+bun "<plugin-root>/skills/spec/tools/codex.ts" --revision <revision> --skill "<assigned-SKILL.md>" --request "<request>"
 ```
 
-3. Use the same invocation followed by `--` and the command arguments wherever the shared procedure calls `spec.ts`. Keep the original request throughout the run. Never call the Claude dispatcher or invoke Claude for discovery, launch, cleanup or review.
+Continue with the pinned ordinary invocation. On refusal keep claims and reservations intact. Never invoke Claude for discovery, launch, cleanup or review.
 
 **Capacity and pickup.** Both hosts share six execution slots. A targeted launch reserves before placement. Independent execution reserves on the resolved phase claim and releases through ordinary handoff. Use the same checkout and session for release. An idle process or a missing directory cannot release a reservation.
 
 Codex checks the participating Claude home through read-only job metadata and verified session processes. Keep both hosts on compatible releases and finish older work before the first mixed start. If the recorded home changes, evidence is incomplete or the initial inventory cannot be tied to earlier launches, preserve the hold. Never use a second home, erase run history or invoke Claude to bypass it.
 
-**Controller.** Follow [the one-spec procedure](oversee-crew.md#7-one-spec) for a named spec and the board procedure otherwise. The initial status replaces the first overseer lookup. Continue through order, lane assignment, start and repeated ticks. Append `--spec <spec>` to the named start and tick commands. Read each tick's results, including questions and the final PR moment. Use `crew launch babysit <spec> default hold` for a final review hold. Omit `hold` only when the shared shipping policy calls for it. Scheduling never grants release approval.
+**Controller.** Follow [the one-spec procedure](oversee-crew.md#7-one-spec) for a named spec and the board procedure otherwise. The initial status replaces the first overseer lookup. Continue through order, lane assignment, start and repeated ticks. Use `crew start --spec <spec>` and `crew tick <spec>` for a named run. Read each tick's results, including questions and the final PR moment. Use `crew launch babysit <spec> default hold` for a final review hold. Omit `hold` only when the shared shipping policy calls for it. Scheduling never grants release approval.
 
 Use `crew roster` for native jobs. The adapter supplies the roster and verifies the original assignment, shutdown and publication on tick. Completed chats stay in history. A correction in the assigned turn preserves the assignment and grants no approval. Keep one `crew wait <id…>` in a yielded shell command. Resume that same command until it returns, then tick again for worker or project changes, observation failures and the heartbeat. Keep waiting while assigned workers are running. On a pause or uncertain launch preserve the run, report the affected worker and avoid a second send. Track a blocked native thread by its returned ID and report any genuine user decision. Neither a blocked job nor an empty roster establishes completion.
 
