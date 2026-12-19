@@ -86,7 +86,21 @@
     {
       "id": "6.5",
       "text": "Limit transcript parsing to the needed turn without losing malformed-line recovery, multi-block replies or tool results. Report before and after command counts and representative end-to-end timings.",
-      "done": false
+      "done": true,
+      "evidence": "00328a80b4ae24dd19269a815b139cc97329bed5 on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T00:56:11.453Z",
+      "doneBy": "01a28bb1-c737-7a72-99ef-7b01073f9c5e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bb1-c737-7a72-99ef-7b01073f9c5e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     }
   ]
 }
