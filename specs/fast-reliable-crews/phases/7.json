@@ -29,7 +29,21 @@
     {
       "id": "7.2",
       "text": "Expose the shortest packaged invocation each host supports with no PATH edits. Include any launcher in package, revision and import checks. Verify both ordinary and alias paths.",
-      "done": false
+      "done": true,
+      "evidence": "446ad400e8a8886c5fd914b9339570bc2029e80c on origin/feat/fast-reliable-crews-pr-g",
+      "doneAt": "2026-12-19T01:10:43.520Z",
+      "doneBy": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-g"
     },
     {
       "id": "7.3",
