@@ -12,6 +12,9 @@ import { fastCrewDeps } from "./crew-fake-deps";
 import { env, OWN, tickPorts } from "./crew-tick-fast";
 import { phaseState } from "./factories";
 import { createTree, type Tree } from "./tree";
+import { planSourceOf } from "../plan/read-plans";
+import { viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree("targets-"); });
@@ -94,6 +97,30 @@ test("a completed group requires an unconsumed changes request on its held head"
   expect(f.rows()).toEqual([]);
   f.seed();
   expect(await f.launch()).toContain("Launched:");
+});
+
+test("a named crew can resume a published partial handoff left in flight after the launch row was retired", async () => {
+  const f = target();
+  tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", runner: "anton", started: "then",
+    overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  f.board.joinedActivity = new Map([["alpha#1", { wipIn: [f.path], tickedIn: [] }]]);
+  const tasks = [task({ done: true }), task({ id: "1.2" })];
+  const handoff = { by: "previous", at: "2026-12-17T20:00:00Z", note: "Continue at 1.2" };
+  const publish = (live: boolean, saved: boolean) => {
+    const docs = joinedDocs("alpha", [phaseDoc({ tasks, ...(saved && { handoff }) })]);
+    f.board.plans = planSourceOf({ kind: "read", live, view: viewOf(docs) });
+  };
+  publish(true, false);
+  expect(await f.launch()).not.toContain("Launched:");
+  publish(false, true);
+  expect(await f.launch()).not.toContain("Launched:");
+  publish(true, true);
+  f.phase.edges.needs = ["missing"];
+  expect(await f.launch()).not.toContain("Launched:");
+  f.phase.edges.needs = [];
+  expect(await f.launch()).toContain("Launched:");
+  expect(await f.launch()).not.toContain("Launched:");
+  expect(f.calls.placed).toBe(1);
 });
 
 test("a newly blocked candidate does not consume the last slot", async () => {
