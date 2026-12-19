@@ -3,7 +3,7 @@ import { executionDeps } from "./runtime";
 import { completionProblem } from "../../crew/completion";
 import { refill } from "./tick-refill";
 import type { QuestionRow } from "../../questions/list";
-import { parseArgs } from "node:util";
+import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
 import type { ReadyRow } from "../../board/model";
 import type { HeldClaim } from "../../claims/rules";
 import type { SpecNode } from "../../graph/nodes";
@@ -32,7 +32,7 @@ import { ownSessionId } from "../../sessions/own";
 import type { CrewLaunchRequest, CrewLaunchResult } from "./launch-session";
 import { systemTickPorts } from "./tick-ports";
 
-export const CREW_TICK_USAGE = "crew tick [--spec <spec>] [--no-launch]";
+export { CREW_TICK_USAGE };
 
 
 export interface TickWorld {
@@ -148,16 +148,6 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
     closed: passed.removed.size, paused: flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
 }
 
-function parseTickArgs(args: readonly string[]): { spec?: string; controller?: string; noLaunch: boolean } | undefined {
-  try {
-    const { values } = parseArgs({ args: [...args], options: { controller: { type: "string" }, spec: { type: "string" }, "no-launch": { type: "boolean" } }, strict: true });
-    return { controller: values.controller, ...(values.spec ? { spec: values.spec } : {}), noLaunch: values["no-launch"] === true };
-  } catch {
-    return undefined;
-  }
-}
-
-// A spec crew sees its spec; the whole-board crew everything but the specs with an open run of their own.
 function tickScope(spec: string | undefined, ports: TickPorts, layouts: ReadonlyMap<string, SpecLayout>): Result<{ scope: CrewScope; overseen: readonly RunFile[] }> {
   if (spec !== undefined) return { ok: true, value: { scope: { spec }, overseen: [] } };
   const overseen = ports.overseen();

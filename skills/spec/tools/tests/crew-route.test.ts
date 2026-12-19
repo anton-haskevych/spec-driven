@@ -46,9 +46,17 @@ test("short named ticks retain controller scope and pause flags", () => {
   expect(command("spec-oversee-crew", "xyz", ...tick).args).toEqual(["crew", "tick", "--spec", "xyz"]);
   expect(command("spec", "oversee xyz", ...tick, "--no-launch").args)
     .toEqual(["crew", "tick", "--spec", "xyz", "--no-launch"]);
+  const flags = ["--no-launch", "--controller", "current"];
+  const expanded = ["crew", "tick", "--spec", "xyz", ...flags];
+  expect(command("spec", "oversee xyz", ...tick, ...flags).args).toEqual(expanded);
+  expect(invoke("spec", "oversee xyz", ...tick, ...flags).args).toEqual(expanded);
+  expect(command("spec-oversee-crew", "xyz", ...tick, "--controller", "current").args)
+    .toEqual(["crew", "tick", "--spec", "xyz", "--controller", "current"]);
+  for (const bad of [["--controller"], ["--controller", "stale", "--controller=current"], ["--spec=other"], ["--extra"]])
+    expect(() => command("spec", "oversee xyz", ...tick, ...bad)).toThrow();
   expect(command("spec", "oversee", "crew", "tick", "--no-launch").args).toEqual(["crew", "tick", "--no-launch"]);
   for (const request of ["oversee", "oversee other", "execute xyz 1"])
-    expect(() => command("spec", request, ...tick)).toThrow();
+    expect(() => command("spec", request, ...tick, ...flags)).toThrow();
   expect(() => command("spec", "babysit xyz default hold", "pr", "merge", "82")).toThrow();
 });
 
