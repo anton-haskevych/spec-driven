@@ -22,6 +22,16 @@ export function continuations(text: string) {
   });
 }
 
+export function consumePickup(text: string, entries: readonly LaunchedEntry[]) {
+  const next = consumeContinuation(text, entries);
+  const saved = sectionLines(next, "Stood down");
+  if (!saved.length) return next;
+  const titles = entries.map(e => parseLaunchTitle(e.title));
+  const kept = saved.filter(line => !titles.some(t => t?.sub === "execute" && t.phase &&
+    line.startsWith("- " + t.spec + " " + t.phase + " · tree ")));
+  return kept.length === saved.length ? next : withSection(next, "Stood down", kept);
+}
+
 export function consumeContinuation(text: string, entries: readonly Pick<LaunchedEntry, "title">[]) {
   const rows = sectionLines(text, AGAIN);
   const kept = rows.filter(line => !entries.some(entry => entry.title === line));

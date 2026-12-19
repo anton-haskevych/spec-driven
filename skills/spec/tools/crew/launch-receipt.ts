@@ -6,7 +6,7 @@ import { crewHost, crewId } from "../runtime/crew-host";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { canDispatch, workerTitle } from "./ordinary-capacity";
 import { recordNativeJob, type ReservationContext } from "./reservations";
-import { consumeContinuation } from "./retirement";
+import { consumePickup } from "./retirement";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
 import type { StartingWorker, WorkerReservation } from "./worker-ownership";
 
@@ -14,7 +14,7 @@ export function appendReceipt(store: RunFileStore, text: string, entry: Launched
   const prior = parseRunFile(text).launched;
   if (prior.some(e => e.id === entry.id || e.title === entry.title)) return false;
   const recorded = review ? withSection(text, "Review launches", [...sectionLines(text, "Review launches"), "- " + review]) : text;
-  const current = consumeContinuation(recorded, [entry]);
+  const current = consumePickup(recorded, [entry]);
   const next = withLog(withLaunched(current, [...prior, entry]), [entry.at + " launched " + entry.id + " · " + entry.title]);
   return changeIfUnchanged(store.path, text, next);
 }

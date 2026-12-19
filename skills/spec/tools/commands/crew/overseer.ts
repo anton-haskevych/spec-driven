@@ -1,5 +1,7 @@
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { readReservations } from "../../crew/machine-participants";
+import { reservationOf } from "../../crew/reservations-document";
+import { existsSync, realpathSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { withControl, changed } from "./controller";
 import { transferContext } from "./transfer-context";
@@ -12,7 +14,7 @@ import { isoTimestamp } from "../../core/schedule";
 import { type RunFileStore, runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { overseerLine, whoseRun, type OverseerVerdict } from "../../crew/overseer";
 import { controllerToken, newRunFile, parseRunFile, transferOwner, type Caps } from "../../crew/run-state";
-import { parseLaunchTitle } from "../../launch/title";
+import { SPEC_NAME, parseLaunchTitle } from "../../launch/title";
 import { loadSettings } from "../../playbook/settings";
 import { ownSessionId } from "../../sessions/own";
 import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
@@ -58,7 +60,7 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
     const runner = runnerName(gitAt(projectDir, deps.runner));
     if (!runner.ok) return `crew start: ${runner.reason}, then start again`;
 
-    // Turned on before the run file exists, so a refused start leaves nothing behind; a re-run is a takeover.
+    // Only a new run may establish the branch layout.
     const branch = spec === undefined ? { ok: true, lines: [] } : await startSpecBranch(projectDir, spec, shipAlone);
     if (!branch.ok) return branch.lines.join("\n");
 
@@ -89,7 +91,7 @@ function transfer(root: string, store: RunFileStore, text: string, deps: CrewDep
   const observed = flags.replace ?? flags.from;
   if (observed !== undefined && observed !== controllerToken(text, effective))
     return "crew start: controller changed. Observe again.";
-  if (verdict.kind === "own") return crewLine("already running", run);
+  if (verdict.kind === "own") return "Controller: " + controllerToken(text) + "\n" + crewLine("already owned", run);
   if (flags.replace && !run.controllerRevision && verdict.kind === "other" && !verdict.idle)
     return "crew start: older controller may still act. Retire it before forcing transfer.";
   if (verdict.kind === "other") {
@@ -123,7 +125,15 @@ function settingsCaps(projectDir: string): Caps {
 // A worker the board crew launched on the spec, live or not: a dead one would be relaunched under both crews.
 export function boardCrewOn(projectDir: string, deps: CrewDeps, spec: string): string | undefined {
   const board = runFileStore(projectDir, deps.runner);
-  const text = board.ok ? board.value.read() : undefined;
+  if (!board.ok) return "crew start: " + board.reason;
+  const folder = dirname(board.value.path);
+  if (existsSync(join(folder, "reservations.json"))) {
+    const rows = readReservations(realpathSync.native(dirname(dirname(folder))));
+    if (!rows) return "crew start: cannot verify board crew reservations";
+    const held = rows.map(reservationOf).find(r => r.run === "run.md" && r.target.spec === spec);
+    if (held) return "crew start: board crew still has " + spec + " " + held.target.id + " reserved";
+  }
+  const text = board.value.read();
   const held = text === undefined ? [] : parseRunFile(text).launched.filter((entry) => parseLaunchTitle(entry.title)?.spec === spec);
   return held.length === 0 ? undefined : `crew start: the board crew has ${held.map((entry) => `${entry.title} · ${entry.id}`).join(", ")} on ${spec}; pause it first`;
 }
@@ -147,6 +157,7 @@ function parseFlags(args: readonly string[], options: FlagOptions): { spec?: str
   try {
     const { values } = parseArgs({ args: [...args], options: { spec: { type: "string" }, ...options }, strict: true });
     const { spec, ...rest } = values as Record<string, string | undefined>;
+    if (spec !== undefined && !SPEC_NAME.test(spec)) return;
     return { ...(spec ? { spec } : {}), values: rest };
   } catch {
     return undefined;

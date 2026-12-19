@@ -12,6 +12,7 @@ test("one controller request selects the canonical crew from either skill", () =
   expect(normal).toMatchObject({ spec: "xyz", mode: "oversee-crew", args: ["crew", "overseer", "--spec", "xyz"] });
   expect(invoke("spec-oversee-crew", "xyz")).toEqual(normal);
   expect(invoke("spec", "oversee xyz")).toEqual(normal);
+  expect(invoke("spec", "oversee xyz", "board", "--json").args).toEqual(["crew", "board", "--json"]);
   expect(invoke("spec", "oversee-crew").args).toEqual(["crew", "overseer"]);
 });
 

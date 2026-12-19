@@ -9,7 +9,7 @@ import type { SpecNode } from "../../graph/nodes";
 import type { Result } from "../../core/result";
 import { isoTimestamp } from "../../core/schedule";
 import type { SpecState } from "../../core/spec-state";
-import { consumeContinuation, dropFinished } from "../../crew/retirement";
+import { consumePickup, dropFinished } from "../../crew/retirement";
 import { recoverRetirement, saveRetirements } from "./tick-retire";
 import type { CloseOut } from "../../crew/close-out";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
@@ -132,15 +132,15 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
     pending: waiting.filter(row => !passed.removed.has(receiptId(row) ?? "")).map(row => reservationOf(row).target),
     lookup: ports.lookup,
   }));
-  const finished = !!spec && !blocked && !run.launched.length && !run.unanswered.length
+  const finished = run.state === "running" && !!spec && !blocked && !run.launched.length && !run.unanswered.length
     && finishRun(spec, text, world, projectDir, deps, report);
-  const updated = consumeContinuation(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
+  const updated = consumePickup(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
   const observation = !finished && run.runner ? { plans: world.plans, recovered: pending.recovered, warnings: report.forYou } : undefined;
   const next = await saveRetirements({ store, ports, deps, world, agents: agents.value },
     { original, updated, outcomes: passed.outcomes, verified: pending.verified, observation });
   if (!next) return "crew tick: close-out changed. Preserve the reservation and reconcile.";
   return refill({ pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
-    closed: passed.removed.size, paused: flags.noLaunch || finished, scope: scope.value.scope });
+    closed: passed.removed.size, paused: flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
 }
 
 function parseTickArgs(args: readonly string[]): { spec?: string; controller?: string; noLaunch: boolean } | undefined {

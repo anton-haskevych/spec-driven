@@ -1,3 +1,7 @@
+import { boardOutput, parseBoardArgs } from "./board";
+import { boardMe, loadObservedBoardInputs } from "../board/load";
+import { buildBoard } from "../board/lanes";
+import { setPaused } from "./crew/pause";
 import { directCrew } from "./crew/controller";
 import { systemCrewDeps } from "../crew/deps";
 import { ownSessionId } from "../sessions/own";
@@ -35,7 +39,18 @@ export function crewCommand(projectDir: string, args: readonly string[], execute
     if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== projectDir)
       return "crew: active root in the selected checkout required";
   }
+  if (name === "board") return observeBoard(projectDir, rest);
+  if (name === "pause" || name === "resume") return setPaused(projectDir, name, rest);
   if (name === "direct" && execute) return directCrew(projectDir, rest, systemCrewDeps(), execute);
   const action = name !== undefined && Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
   return action ? action.run(projectDir, rest) : `usage: ${CREW_USAGE}`;
+}
+
+async function observeBoard(root: string, args: string[]) {
+  const parsed = parseBoardArgs(args, true);
+  if (typeof parsed === "string") return parsed;
+  const deps = systemCrewDeps();
+  const now = deps.now();
+  const read = await loadObservedBoardInputs(root, { local: parsed.local, ownSessionId: ownSessionId(deps.env) }, deps, now);
+  return boardOutput(read.ok ? { ok: true, value: buildBoard(read.value, now, boardMe(root, deps.runner)) } : read, parsed, true);
 }

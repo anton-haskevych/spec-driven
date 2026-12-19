@@ -1,10 +1,11 @@
 import { crewTick } from "../commands/crew/tick";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { realpathSync, writeFileSync, unlinkSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
 import { phaseInFlightFile } from "../core/in-flight";
 import { readReservations } from "../crew/machine-participants";
+import { crewStart } from "../commands/crew/overseer";
 import { newRunFile } from "../crew/run-state";
 import { boardInputs, readyRow, specFixture } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
@@ -16,7 +17,7 @@ let tree: Tree;
 beforeEach(() => { tree = createTree("targets-"); });
 afterEach(() => tree.cleanup());
 
-function target() {
+function target(dispatch = { stdout: "backgrounded · abc · alpha execute 1", code: 0 }) {
   const root = realpathSync(tree.root);
   const branch = "feat/alpha";
   const path = join(root, "lane");
@@ -29,7 +30,7 @@ function target() {
   seed();
   const deps = fastCrewDeps(root, { env, observeBoard: async () => ({ ok: true, value: board }),
     machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
-    claude: [[["claude", "--bg"], { stdout: "backgrounded · abc · alpha execute 1" }]] });
+    claude: [[["claude", "--bg"], dispatch]] });
   const calls = { placed: 0 };
   const launch = (note = "resume", place = () => {}) => crewLaunch(root, ["execute", "alpha", "1", "--note", note], deps,
     async () => {
@@ -69,8 +70,12 @@ test("saved work keeps its assigned checkout even when missing from fresh picks"
   f.spec.state.reviewed = false;
   f.seed("## Stood down\n- alpha 1 · tree /wrong · 1 of 2 done\n");
   expect(await f.launch()).not.toContain("Launched:");
-  f.seed("## Stood down\n- alpha 1 · tree " + f.path + " · 1 of 2 done\n");
+  const file = f.seed("## Stood down\n- alpha 1 · tree " + f.path + " · 1 of 2 done\n- beta 3 · tree /later · pending\n");
   expect(await f.launch()).toContain("Launched:");
+  const next = readFileSync(file, "utf8");
+  expect(next).not.toContain("- alpha 1 · tree ");
+  expect(next).toContain("- beta 3 · tree /later");
+
 });
 
 test("a completed group requires an unconsumed changes request on its held head", async () => {
@@ -134,4 +139,32 @@ test("a brief write failure is still unsent", async () => {
   expect(f.rows()).toEqual([]);
   unlinkSync(briefs);
   expect(await f.launch()).toContain("Launched:");
+});
+
+test("named setup and board placement exclude each other for the same spec only", async () => {
+  const f = target();
+  const gate = Promise.withResolvers<void>();
+  const started = Promise.withResolvers<void>();
+  const pending = crewStart(f.root, ["--spec", "alpha"], f.deps, async () => {
+    started.resolve();
+    await gate.promise;
+    return { ok: true, lines: [] };
+  });
+  try {
+    await Promise.race([started.promise, pending.then(reason => { throw Error(reason); })]);
+    expect(await f.launch()).not.toContain("Launched:");
+    expect(f.calls.placed).toBe(0);
+    expect(f.rows()).toEqual([]);
+  } finally { gate.resolve(); await pending; }
+});
+
+test("an uncertain board dispatch holds named setup before a run entry exists", async () => {
+  const f = target({ code: 1, stdout: "" });
+  expect(await f.launch()).toContain("unconfirmed");
+  const before = f.rows();
+  expect(before).toMatchObject([{ state: "outcome-unknown" }]);
+  const start = (spec: string) => crewStart(f.root, ["--spec", spec], f.deps, async () => ({ ok: true, lines: ["cut " + spec] }));
+  expect(await start("alpha")).toContain("board crew");
+  expect(await start("beta")).toContain("cut beta");
+  expect(f.rows()).toEqual(before);
 });

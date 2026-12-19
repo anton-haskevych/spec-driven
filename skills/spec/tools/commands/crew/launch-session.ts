@@ -2,6 +2,7 @@ import type { PhaseEdges } from "../../core/phase-edges";
 import { loadObservedBoardInputs } from "../../board/load";
 import { appendReceipt } from "../../crew/launch-receipt";
 import { ownSessionId } from "../../sessions/own";
+import { inRunScope } from "./controller";
 import { launchCheck } from "./targeted-launch";
 import { phaseProgress } from "../../crew/worker-progress";
 import { crewRuntime } from "./runtime";
@@ -47,7 +48,15 @@ export interface CrewLaunchResult {
 export async function launchCrewSession(request: CrewLaunchRequest, store: RunFileStore, deps: CrewDeps, place: PlaceFn): Promise<CrewLaunchResult> {
   const runText = store.read();
   if (runText === undefined) return { text: "crew launch: no run.md yet; run crew start first" };
+  const root = store.projectDir ?? dirname(dirname(dirname(dirname(store.path))));
+  return inRunScope<CrewLaunchResult>(root, deps, runText, request.spec,
+    { text: "crew launch: selected run changed or named setup in progress" },
+    () => launchSelected(request, store, deps, place, runText));
+}
+
+async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, deps: CrewDeps, place: PlaceFn, runText: string): Promise<CrewLaunchResult> {
   const run = parseRunFile(runText);
+  if (run.state !== "running") return { text: "crew launch: resume the selected run first" };
   if (run.runner === undefined) return { text: "crew launch: can't tell who runs this crew; run crew start again" };
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
   const valid = crewRuntime(deps).prepare(".", positionals);

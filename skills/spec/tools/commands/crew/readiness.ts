@@ -104,6 +104,7 @@ export async function crewPreview(root: string, spec: string, deps: CrewDeps, ob
     const next = store.value.read();
     const run: RunFile = next === undefined ? { spec, runner: boardMe(root, deps.runner), state: "running",
       caps: loadSettings(root).crew, launched: [], unanswered: [] } : parseRunFile(next);
+    if (run.state !== "running") return "Crew picks none · run " + run.state;
     if (!run.runner) return unavailable("verify the crew runner");
     if (!boardSpecOffered(node, run.runner)) return "Crew picks none · " + (node.meta.stale ?? "check owner or status") + " · " + (ownerOf(node.meta) ?? node.status);
     const missing = !node.specBranch && inputs.states.get(spec)?.phases.find(p => p.code && !p.done && !p.edges.pr);

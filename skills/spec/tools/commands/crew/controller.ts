@@ -57,5 +57,20 @@ export function directCrew(root: string, args: readonly string[], deps: CrewDeps
   if (!text) return changed;
   const problem = controllerProblem(text, deps, token);
   if (problem) return problem;
-  return withControl(store.value, text, changed, () => withControllerWrite(token, () => execute(command)));
+  return withControl(store.value, text, changed, () => inRunScope(root, deps, text, target,
+    "crew direct: target belongs to another run", () => withControllerWrite(token, () => execute(command))));
+}
+
+// Named setup and board admission contend only for this target. The board
+// keeps its own run guard and never borrows the named controller's authority.
+export async function inRunScope<T>(root: string, deps: CrewDeps, text: string, target: string,
+  refused: T, act: () => Promise<T>): Promise<T> {
+  const run = parseRunFile(text);
+  if (!SPEC_NAME.test(target)) return refused;
+  if (run.spec) return run.spec === target ? act() : refused;
+  const named = runFileStore(root, deps.runner, target);
+  if (!named.ok) return refused;
+  const saved = named.value.read();
+  if (saved !== undefined && parseRunFile(saved).state !== "finished") return refused;
+  return withControl(named.value, saved, refused, act);
 }
