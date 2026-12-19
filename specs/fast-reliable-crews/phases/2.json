@@ -67,7 +67,21 @@
     {
       "id": "2.4",
       "text": "Reconcile confirmed receipts after reply loss without repeating a send. Preserve unknown outcomes, newly assigned checkout contents, sibling reservations and the last-slot limit.",
-      "done": false
+      "done": true,
+      "evidence": "4ba2a92f655203040fcc4339aee5647e3627386a on origin/feat/fast-reliable-crews-pr-b",
+      "doneAt": "2026-12-19T00:03:11.287Z",
+      "doneBy": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b7e-4133-7fd2-bb9f-f1916f6914fc"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-b"
     }
   ]
 }
