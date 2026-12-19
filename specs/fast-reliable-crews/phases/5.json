@@ -29,6 +29,16 @@
       "id": "5.4",
       "text": "Verify real Git placement and both host adapters with a paused subprocess, both arrival orders, direct and automatic calls, takeover and bounded refill. Compare useful overlap with the serial baseline.",
       "done": false
+    },
+    {
+      "id": "5.5",
+      "text": "Remove the shared admission failure behind the CRM spec-status done incident. Treat transient contention separately from changed ownership or interrupted publication. Handle both orders of ordinary writes and launches, including competing ticks, without waiting on a marker or machine lock the other needs. Recheck scope and authority, never replay an entered action. Cover status, card, claim and progress updates through normal callers and preserve six-slot accounting.",
+      "done": false
+    },
+    {
+      "id": "5.6",
+      "text": "Keep PR polling and long observation outside the protected writes. Guard actual effects, including implicit board synchronization and receipt publication. Show that a waiting babysitter cannot block unrelated launches, that a lost reply cannot dispatch twice, and that a persistent conflict identifies the affected operation without clearing another owner. Verify both hosts with guarded fixtures and update gate and recovery guidance.",
+      "done": false
     }
   ]
 }
