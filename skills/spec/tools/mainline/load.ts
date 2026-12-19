@@ -6,7 +6,7 @@ import { gitCommonDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { listSpecs, type SpecFolder } from "../core/spec-folders";
 import type { SpecState } from "../core/spec-state";
-import { loadNodes, type SpecNode } from "../graph/nodes";
+import { nodesFromSpecs, type SpecNode } from "../graph/nodes";
 import { readPlans, type PlanSource } from "../plan/read-plans";
 import { loadSettings, type ProjectSettings } from "../playbook/settings";
 import { originTip, pinDefault } from "../publish/snapshot";
@@ -76,7 +76,7 @@ function loadSpecDocs(projectDir: string, plans: PlanSource): Omit<Mainline, "ba
   const stages = new Map<string, SpecStage>();
   for (const [name, state] of states) if (!state.hasProgress) stages.set(name, stageOf(state.spec));
   return {
-    nodes: loadNodes(projectDir, plans),
+    nodes: nodesFromSpecs(specs, plans),
     states,
     stages,
     backlog: loadBacklog(projectDir),

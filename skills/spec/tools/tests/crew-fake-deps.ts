@@ -12,10 +12,11 @@ export type CrewDepsOverrides = Partial<CrewDeps> & { sessions?: LiveSession[] }
 
 export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): CrewDeps {
   const { sessions = [], ...rest } = overrides;
+  const other = asyncStubRunner([]);
   return {
     runner,
     machine: { host: "mac", directory: common => enrolled(common, [common], [CLAUDE_CODE_SOURCE]).directory },
-    asyncRunner: asyncStubRunner([]),
+    asyncRunner: { run: async (argv, options) => argv[0] === "claude" ? runner.run(argv, options) : other.run(argv, options) },
     claudeHome: "/nonexistent-claude-home",
     env: {},
     now: () => CREW_NOW,

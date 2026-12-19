@@ -19,7 +19,7 @@ import { pendingInteractiveLaunches, type PendingInteractiveLaunch } from "./man
 import { nextSessions, routeContinuations, singleDelivery, type NextSessions } from "./routing";
 import { selectedRow } from "./selected-attempt";
 import type { Choice } from "./selected-choice";
-import { blocked, changed, digest, matches, readMenu, rowPin, showMenu, type Host, type Intent } from "./selected-menu";
+import { changed, digest, matches, readMenu, rowPin, showMenu, type Host, type Intent } from "./selected-menu";
 
 type Direct = { spec: string; phase: string; text: string; host?: "codex" | "claude" };
 type Ports = { reconcile: boolean; terminal: Runner; catalogs?: RestartCatalogs;

@@ -85,15 +85,17 @@ describe("trees place (real git)", () => {
 
   test("a writer floor arriving during fetch prevents checkout creation", async () => {
     const marker = ".git/spec-board/writer-floor.json";
-    const late: PlaceDeps["runner"] = { run(argv, options) {
-      const result = runner.run(argv, options);
-      if (argv[1] === "fetch" && argv.includes("--refmap=")) repo.write(marker, "{}");
+    const late: PlaceDeps["asyncRunner"] = { async run(argv, options) {
+      const result = await isolatedAsyncRunner.run(argv, options);
+      if (argv[1] === "fetch" && result.code === 0) repo.write(marker, "{}");
       return result;
     } };
     try {
-      const output = await treesCommand(repo.dir, ["place", "a", "3"], { ...deps(), runner: late });
-      expect(repo.git("branch", "--list", "feat/a-pr-b")).toBe("");
+      const output = await treesCommand(repo.dir, ["place", "a", "3"], { ...deps(), asyncRunner: late });
+      expect(existsSync(join(repo.dir, marker))).toBeTrue();
       expect(output).toContain("writer protection");
+      expect(repo.git("branch", "--list", "feat/a-pr-b")).toBe("");
+      expect(existsSync(join(home, "claude-worktrees", "work", "a-pr-b"))).toBeFalse();
     } finally { rmSync(join(repo.dir, marker), { force: true }); }
   });
 

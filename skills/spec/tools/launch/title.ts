@@ -1,3 +1,4 @@
+import { SPEC_NAME } from "../core/spec-folders";
 import { isPrGroup } from "../claims/pr-claim";
 import { isPhaseId, normalizePhaseHint, SUB_COMMANDS } from "../context/request";
 
@@ -9,7 +10,7 @@ export interface LaunchTitle {
   group?: string;
 }
 
-export const SPEC_NAME = /^[a-z0-9][a-z0-9-]*$/;
+export { SPEC_NAME };
 
 // The phase keeps `claude -n` names distinct; they become the claims' session names.
 export function launchTitle(spec: string, sub: string, phase?: string): string {

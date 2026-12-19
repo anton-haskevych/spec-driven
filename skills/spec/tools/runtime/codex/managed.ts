@@ -56,7 +56,7 @@ interface ManagedReaders {
   common: string;
   refreshWorkspace(): Promise<Result<NativeWorkspace>>;
   refreshSessions(): Promise<Result<SessionSnapshot>>;
-  read(): Promise<Result<RuntimeBoardInputs & NativeWorkspace>>;
+  read(purpose?: "published-status"): Promise<Result<RuntimeBoardInputs & NativeWorkspace>>;
 }
 
 const sources = [LOCAL_CODEX, CLAUDE_CODE_SOURCE];
@@ -116,14 +116,14 @@ function claudeReader(deps: ManagedReaderDeps, own: SessionRef) {
   return { reader, startDirs, claudeProcesses };
 }
 
-async function readBoard(project: Project, own: SessionRef, daemon: SessionReader, deps: ManagedReaderDeps) {
+async function readBoard(project: Project, own: SessionRef, daemon: SessionReader, deps: ManagedReaderDeps, purpose?: "published-status") {
   try {
     const { cwd, holder } = project;
     const { runner, asyncRunner } = deps;
     const current = projectAt(cwd, deps);
     if (!current.ok || !isDeepStrictEqual(current.value, project)) return changedProject();
     const { reader, startDirs, claudeProcesses } = claudeReader(deps, own);
-    const board = await loadRuntimeBoardInputs(cwd, { local: false }, {
+    const board = await loadRuntimeBoardInputs(cwd, { local: false, purpose }, {
       runner, asyncRunner, legacySource: CLAUDE_CODE_SOURCE, readers: [daemon, reader],
       remote: { holder, legacySource: () => CLAUDE_CODE_SOURCE, read: readOriginClaims(runner) },
     });
@@ -174,7 +174,7 @@ export async function managedReaders(cwd: string, runtime: RuntimeId, deps: Mana
     return { ok: true, value: {
       own: own.value, holder: project.value.holder, initial: initial.value,
       common: project.value.common, initialStartDirs: claude.value.startDirs, initialClaudeProcesses: claude.value.processes,
-      read: () => readBoard(project.value, own.value, daemon, deps),
+      read: purpose => readBoard(project.value, own.value, daemon, deps, purpose),
       refreshWorkspace: refresh,
       async refreshSessions() {
         const result = await refresh();

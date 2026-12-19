@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util";
 import { toPrCell } from "../board/flight-pr";
 import { BOARD_VERSION, type Board, type FlightRow, type PrCell } from "../board/model";
 import { rowKey } from "../board/phase-keys";

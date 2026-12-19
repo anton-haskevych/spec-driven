@@ -49,8 +49,12 @@ export interface JoinedReads {
 const FILES_ONLY: JoinedReads = { marks: () => undefined };
 
 export function loadNodes(projectDir: string, joined: JoinedReads = FILES_ONLY): Map<string, SpecNode> {
+  return nodesFromSpecs(listSpecs(projectDir), joined);
+}
+
+export function nodesFromSpecs(specs: readonly SpecFolder[], joined: JoinedReads): Map<string, SpecNode> {
   const nodes = new Map<string, SpecNode>();
-  for (const spec of listSpecs(projectDir)) {
+  for (const spec of specs) {
     if (!nodes.has(spec.name)) nodes.set(spec.name, loadNode(spec, joined));
   }
   return nodes;

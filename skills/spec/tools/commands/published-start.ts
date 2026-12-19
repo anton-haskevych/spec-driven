@@ -7,7 +7,7 @@ import type { Git } from "../core/git";
 import { phaseInFlightFile } from "../core/in-flight";
 import { allTasksDone, entryTaskCount } from "../core/phase-entry";
 import { isSpecDocPath } from "../core/spec-folders";
-import type { PhaseState, SpecState } from "../core/spec-state";
+import type { SpecState } from "../core/spec-state";
 import { tickPhaseLine } from "../phases/progress-lines";
 import { SETTINGS_FILE } from "../playbook/settings";
 import type { SyncRequest } from "../publish/managed-sync";

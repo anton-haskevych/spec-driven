@@ -1,3 +1,4 @@
+import { claimRaces } from "./crew-claim-release";
 import { task } from "./record-factories";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { expect } from "bun:test";
@@ -29,6 +30,7 @@ export function retainedClaim(cwd: string, runner: Runner, worker: string, merge
   expect(line).toContain("local claim still present");
   expect(line.includes("not merged back"), line).toBe(!merged);
   expect(readReservations(common.value)).toEqual(rows);
+  return merged ? claimRaces(row, runner) : undefined;
 }
 
 export function checkProgress(text: string) {

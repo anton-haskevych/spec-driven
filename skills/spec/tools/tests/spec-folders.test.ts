@@ -1,10 +1,23 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { findProjectDir, gitRoot, isSpecDocPath, resolveSpec, specRoots } from "../core/spec-folders";
+import { findProjectDir, findSpecs, listSpecs, gitRoot, isSpecDocPath, resolveSpec, specRoots } from "../core/spec-folders";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
 afterEach(() => tree.cleanup());
+
+test("named discovery keeps exact spelling, duplicate order and inventory exclusions", () => {
+  tree = createTree();
+  const first = tree.spec("alpha", {});
+  for (const prefix of ["second", "third"]) tree.write(prefix + "/docs/specs/alpha/CLAUDE.md", "# Duplicate");
+  for (const name of ["OnlyCaps", "a[b]", "a*", "café", "_private"]) tree.spec(name, {});
+  symlinkSync(first.dir, join(tree.root, "docs/specs/alias"));
+  const inventory = listSpecs(tree.root);
+  for (const name of ["alpha", "onlycaps", "OnlyCaps", "a[b]", "a*", "café", "_private", "alias", "absent"]) {
+    expect(findSpecs(tree.root, name), name).toEqual(inventory.filter(spec => spec.name === name));
+  }
+});
 
 describe("resolveSpec", () => {
   test("finds the one spec with that name", () => {

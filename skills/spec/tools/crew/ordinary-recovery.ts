@@ -8,7 +8,7 @@ import { crewHost } from "../runtime/crew-host";
 import { machineIndex, unavailable, type MachineIndex } from "./machine-index";
 import { participants } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
-import { ordinaryCapacity, terminalReceipt } from "./ordinary-capacity";
+import { capacityFrom, terminalReceipt } from "./ordinary-capacity";
 import type { ReservationContext, ReservationRequest } from "./reservations";
 import type { Caps } from "./run-state";
 import type { StartingWorker, WorkerHandle } from "./worker-ownership";
@@ -29,10 +29,10 @@ export async function reserveOrdinary(index: MachineIndex, ctx: ReservationConte
   let terminal: StartingWorker[] = [];
   const attempt = (stopped: WorkerHandle[]) => reserveOnMachine(index.directory, {
     ...ctx,
-    async refresh(verify) {
+    async refresh(verify, _, records) {
       const live = machineIndex(index.directory);
       if (!live || live.epoch !== index.epoch || !verify().ok || (ctx.controlCurrent && !ctx.controlCurrent())) return unavailable;
-      const result = ordinaryCapacity(live, ctx, deps, caps, request.target, self, stopped);
+      const result = capacityFrom(live, ctx, deps, caps, records ?? participants(live, "ordinary"), request.target, self, stopped);
       if (result.ok) {
         sources = result.value.sources ?? [];
         terminal = result.value.terminal ?? [];

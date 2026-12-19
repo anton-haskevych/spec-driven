@@ -64,7 +64,7 @@ function resolveOrigin(git: Git, url: string): Result<Origin> {
   }
 }
 
-function claimOrigin(git: Git): Result<Origin | undefined> {
+export function claimOrigin(git: Git): Result<Origin | undefined> {
   const names = git.run(["remote"]);
   if (names.code !== 0) return uncertain;
   if (!names.stdout) return { ok: true, value: undefined };

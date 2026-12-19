@@ -1,0 +1,4 @@
+[test]
+root = "skills"
+preload = ["./skills/spec/tools/tests/real-git/debt-local.ts"]
+pathIgnorePatterns = ["**/*.git.test.ts", "**/fixtures/**"]

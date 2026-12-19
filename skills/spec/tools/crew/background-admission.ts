@@ -1,3 +1,6 @@
+import { gitAt } from "../core/git";
+import { releaseStoppedClaim } from "./claim-recovery";
+import type { Publication } from "./close-out";
 import { reserveOrdinary } from "./ordinary-recovery";
 import { canDispatch, workerTitle } from "./ordinary-capacity";
 import { localEnrollment } from "./background-enrollment";
@@ -14,7 +17,9 @@ import { legacyClaudeRef, ownSessionId } from "../sessions/own";
 import { backgroundCapacity, rosterObservation } from "./background-capacity";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { machineDirectory, machineIndex, prepareMachine, unavailable } from "./machine-index";
-import { participant } from "./machine-participants";
+import { betweenWrites } from "../workspaces/admission";
+import { recordedLaunch } from "./launch-receipt";
+import { participant, readReservations } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
 import { CHANGED, transaction } from "./reservation-transaction";
 import { sameWorker, type WorkerHandle } from "./worker-ownership";
@@ -81,7 +86,17 @@ export async function admitBackground(store: RunFileStore, deps: CrewDeps, text:
     ? await reserveOrdinary(index, ctx, request, deps, parseRunFile(text).caps)
     : await reserveOnMachine(directory, { ...ctx, refresh }, request);
   if (!saved.ok) return saved;
-  return { ok: true, value: backgroundAttempt(ctx, saved.value, deps) } as const;
+  // A late response belongs to this exact row even after controller transfer.
+  // Sending still requires the original controller at the host boundary.
+  return { ok: true, value: backgroundAttempt(attemptContext(ctx, store, owner.machine), saved.value, deps) } as const;
+}
+
+function attemptContext(ctx: ReservationContext, store: RunFileStore, machine: string): ReservationContext {
+  return { ...ctx, controlCurrent() {
+    const text = store.read();
+    return !!text && realpathSync.native(store.path) === join(ctx.repository, "spec-board", "crew", ctx.run)
+      && runIdentity(store, text, machine)?.generation === ctx.generation;
+  } };
 }
 
 function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, deps: CrewDeps) {
@@ -103,7 +118,9 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
       if (result.ok) saved = result.value;
       return result.ok;
     },
-    current: () => canDispatch(ctx.repository, saved.reservation.target, saved.reservation.cwd),
+    current: () => ctx.controlCurrent?.() && readReservations(ctx.repository)?.some(row => isDeepStrictEqual(row, saved))
+      && canDispatch(ctx.repository, saved.reservation.target, saved.reservation.cwd),
+    recorded: (id: string) => recordedLaunch(saved.reservation, id),
     async receipt(backgroundId: string, native?: { thread: string; turn: string }) {
       if (!native) {
         const roster = deps.machine?.automatic && deps.agents();
@@ -120,7 +137,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   };
 }
 
-export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean> {
+export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { publication?: Publication; entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean> {
   const { entry, agents } = receipt;
   try {
     const file = join(dirname(store.path), "reservations.json");
@@ -144,16 +161,26 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     const agent = observed[0];
     if (observed.length !== 1 || !agent || !endedJob(agent) || !agent.sessionId || agent.name !== entry.title || agent.cwd !== r.cwd
       || (session && session.id !== agent.sessionId)) return false;
+    if (r.repository !== current.repository || r.machine !== current.owner.machine || r.user !== current.runner) return false;
     if (matches.length !== 1 || r.run !== current.run || r.generation !== current.generation
       || !isDeepStrictEqual(r.source, current.owner.session.source) || !parseRunFile(text).launched.some(row => isDeepStrictEqual(row, entry))
       || entry.title !== (r.target.kind === "execute" ? launchTitle(r.target.spec, "execute", r.target.id)
         : [r.target.spec, "babysit", r.target.id].join(" "))) return false;
     const ctx = reservationContext(store, deps, current, text);
     ctx.machineCurrent = () => machineIndex(directory)?.revision === index.revision;
-    const currentRun = ctx.controlCurrent;
-    ctx.controlCurrent = () => !!currentRun?.() && (!receipt.expected || canDispatch(r.repository, r.target, r.cwd));
+    const publication = receipt.publication;
+    const claim = publication?.claim;
+    const clear = () => canDispatch(r.repository, r.target, r.cwd);
+    if (claim && publication && receipt.expected && deps.machine?.automatic && receipt.recheck) {
+      const recheck = receipt.recheck;
+      ctx.retireClaim = current => releaseStoppedClaim(gitAt(r.cwd, deps.runner), worker, publication.head,
+        claim, () => current() && recheck() && current()) && clear();
+    } else {
+      const currentRun = ctx.controlCurrent;
+      ctx.controlCurrent = () => !!currentRun?.() && (!receipt.expected || clear());
+    }
     if ("handle" in worker) {
-      if (!host || store.read() !== text || !await host.confirm(worker.handle)) return false;
+      if (!host || store.read() !== text || !await betweenWrites(() => host.confirm(worker.handle))) return false;
       if (receipt.recheck && !receipt.recheck()) return false;
       return (await recordNativeJob(ctx, worker)).ok;
     }
@@ -172,10 +199,11 @@ export async function recordShutdown(store: RunFileStore, deps: CrewDeps, worker
   const current = text && deps.machine && runIdentity(store, text, deps.machine.host);
   if (!current || !worker.reservation.checkout || current.generation !== worker.reservation.generation
     || current.run !== worker.reservation.run || current.repository !== worker.reservation.repository) return;
-  return transaction(reservationContext(store, deps, current, text), ({ workers }) => {
+  const ctx = reservationContext(store, deps, current, text);
+  return transaction(attemptContext(ctx, store, current.owner.machine), ({ workers }) => {
     const row = workers.find(w => w.state === "owned" && sameWorker(worker, w.handle));
     if (row?.state !== "owned" || !row.handle.reservation.checkout) return CHANGED;
     row.handle.reservation.checkout.shutdown = shutdown;
     return { ok: true, value: true };
-  });
+  }, undefined, worker.reservation);
 }

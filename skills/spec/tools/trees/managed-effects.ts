@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { RemoteClaimDocument } from "../claims/remote-documents";
 import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
 import { fullCommit } from "../core/commit";
-import { gitAt, gitCommonDir, stateDir, type Git } from "../core/git";
+import { checkoutPaths, gitAt, gitCommonDir, stateDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { verifyNoPendingLaunch } from "../launch/managed-terminal-state";
@@ -53,9 +53,8 @@ const IN_PROGRESS = ["rebase-apply", "rebase-merge", "BISECT_START", "BISECT_LOG
 export function stableCheckout(tree: Workspace, common: string, runner: Runner): boolean {
   const git = gitAt(tree.path, runner);
   const dir = git.out(["rev-parse", "--absolute-git-dir"]);
-  const root = git.out(["rev-parse", "--show-toplevel"]);
-  const repo = gitCommonDir(git);
-  return !tree.detached && dir.ok && root.ok && root.value === tree.path && repo.ok && realpathSync(repo.value) === common
+  const paths = checkoutPaths(git);
+  return !tree.detached && dir.ok && paths?.top === tree.path && realpathSync(paths.common) === common
     && !IN_PROGRESS.some((name) => lstatSync(join(dir.value, name), { throwIfNoEntry: false }));
 }
 

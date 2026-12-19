@@ -76,7 +76,7 @@ export function checkLocal(root: string) {
   const cache = join(root, "node_modules/.cache/test-debt.json");
   const current = snapshot(root);
   const paths = changedPaths(cache, current);
-  if (paths?.length === 0) return { paths, errors: [], inputs: current };
+  if (paths?.length === 0) return { paths, errors: [] };
   const proposed = readLock(root);
   const scope = paths ? scanAffected(root, paths, proposed.entries.map(row => lockPath(row.key))) : { paths: undefined, findings: scanDebt(root) };
   const errors = checkCurrent(scope.findings, proposed, scope.paths);
@@ -84,7 +84,7 @@ export function checkLocal(root: string) {
     mkdirSync(dirname(cache), { recursive: true });
     writeFileSync(cache, JSON.stringify(current));
   }
-  return { paths: scope.paths, errors, inputs: current };
+  return { paths: scope.paths, errors };
 }
 
 if (import.meta.main) {

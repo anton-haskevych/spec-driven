@@ -67,8 +67,8 @@ export const systemAsyncRunner: AsyncRunner = {
         signal: deadline,
       });
       const [stdout, stderr, exit] = await Promise.all([
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
+        child.stdout.text(),
+        child.stderr.text(),
         child.exited.then((code) => ({ code, expired: deadline?.aborted })),
       ]);
       return { code: exit.code, stdout, stderr: exit.expired ? timedOutAfter(options.timeoutMs) : stderr };

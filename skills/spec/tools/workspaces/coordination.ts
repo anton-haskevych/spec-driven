@@ -1,4 +1,5 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { deadPublisher, publicationToken } from "./publication-token";
+import { awaitAdmission, contention, contended, enclosingWriter, entered } from "./admission";
 import { lstatSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
 import { acquireClaimLock, changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
@@ -10,7 +11,7 @@ import type { Runner } from "../core/run";
 export type VerifyLease = () => Result<true>;
 
 const changed = { ok: false, reason: "workspace lease changed; reconcile the pending operation before retrying" } as const;
-const held = { ok: false, reason: "workspace lease held; check the pending operation" } as const;
+const held = contention("workspace lease held; check the pending operation");
 const EXCLUSIVE = "workspace.lock";
 const LEGACY = "workspace.legacy-";
 export interface LeaseOverlap {
@@ -19,11 +20,11 @@ export interface LeaseOverlap {
 }
 
 type Mode = "exclusive" | "legacy" | "crew";
-const enclosingWriter = new AsyncLocalStorage<{ file: string; verify: VerifyLease; overlap?: LeaseOverlap }>();
+
 
 export function activeLegacyFile() {
   const owner = enclosingWriter.getStore();
-  return owner?.verify().ok && !owner.overlap ? owner.file : undefined;
+  return owner?.verify().ok && (!owner.overlap || owner.overlap.scope.startsWith("prepare:")) ? owner.file : undefined;
 }
 
 export function scopedLegacyWriter() {
@@ -60,12 +61,8 @@ function conflicts(file: string, overlap?: LeaseOverlap): boolean {
 }
 
 function pendingWriter(dir: string, own?: string, overlap?: LeaseOverlap) {
-  for (let attempt = 0; ; attempt++) {
-    const pending = readdirSync(dir).find(name => name.startsWith(LEGACY) && join(dir, name) !== own
-      && conflicts(join(dir, name), overlap));
-    if (!overlap || !pending || attempt === 3 || !/\.(lock|tmp-[a-f0-9-]{36})$/.test(pending)) return pending;
-    Bun.sleepSync(2 ** attempt);
-  }
+  return readdirSync(dir).find(name => name.startsWith(LEGACY) && join(dir, name) !== own
+    && conflicts(join(dir, name), overlap));
 }
 
 function admit(dir: string, mode: Mode, overlap?: LeaseOverlap): Result<true> {
@@ -74,8 +71,20 @@ function admit(dir: string, mode: Mode, overlap?: LeaseOverlap): Result<true> {
       const own = mode === "crew" ? enclosingWriter.getStore() : undefined;
       if (own && !own.verify().ok) return changed;
       const pending = pendingWriter(dir, own?.file, overlap);
-      if (pending) return { ok: false, reason: "finish or reconcile pending legacy work in spec-board/" + pending };
-    } else if (conflicts(join(dir, EXCLUSIVE), overlap)) return held;
+      if (pending) {
+        const reason = "finish or reconcile pending legacy work in spec-board/" + pending;
+        const nonce = /^workspace\.legacy-[1-9]\d*-([a-f0-9-]{36})$/.exec(pending)?.[1];
+        const token = nonce && readIfPresent(join(dir, pending));
+        return (nonce && (token === nonce || token === undefined || (!overlap && token.startsWith(nonce + "|"))))
+          || /\.(lock|tmp-[a-f0-9-]{36})$/.test(pending) ? contention(reason) : { ok: false, reason };
+      }
+    } else if (conflicts(join(dir, EXCLUSIVE), overlap)) {
+      const token = readIfPresent(join(dir, EXCLUSIVE));
+      if (token === undefined) return held;
+      if (!ordinaryMarker(join(dir, EXCLUSIVE))) return { ok: false, reason: "workspace lease held by interrupted or unknown publication" };
+      return !overlap || overlap.scope.startsWith("prepare:") || !token.includes("|") && overlap.scope.startsWith("edit:")
+        ? held : { ok: false, reason: held.reason };
+    }
     return { ok: true, value: true };
   } catch { return changed; }
 }
@@ -84,9 +93,9 @@ export function crewLeaseProblem(common: string, overlap?: LeaseOverlap) {
   const dir = stateDirIn(common);
   try {
     if (!lstatSync(dir, { throwIfNoEntry: false })) return;
-    if (conflicts(join(dir, EXCLUSIVE))) return held.reason;
+    if (!ordinaryMarker(join(dir, EXCLUSIVE))) return held.reason;
     const result = admit(dir, "crew", overlap);
-    if (!result.ok) return result.reason;
+    if (!result.ok && !contended(result)) return result.reason;
   } catch { return changed.reason; }
 }
 
@@ -101,39 +110,14 @@ export function withWorkspaceLease<T>(
 export async function withWorkspaceReadLease<T>(
   projectDir: string, runner: Runner, action: (verify: VerifyLease) => Promise<Result<T>>,
 ): Promise<Result<T>> {
-  let entered = false;
-  const deadline = Date.now() + 10000;
-  for (;;) {
-    const result = await withWorkspaceLease(projectDir, runner, verify => {
-      entered = true;
-      return action(verify);
-    });
-    if (entered || result !== held || Date.now() >= deadline) return result;
-    await Bun.sleep(100);
-  }
+  return awaitAdmission("read workspace", () => withWorkspaceLease(projectDir, runner, action), undefined, 10000);
 }
 
 export type SealPublication = (publish: string, evidence: string) => boolean;
 
-function publicationToken(owner: string, publish: string, evidence: string) {
-  const digest = Bun.CryptoHasher.hash("sha256", JSON.stringify([owner, publish, evidence]), "hex");
-  return [owner, publish, digest].join(":");
-}
-
 export function withPublicationLease<T>(projectDir: string, runner: Runner,
   action: (verify: VerifyLease, seal: SealPublication) => Promise<Result<T>>) {
   return withLease(projectDir, runner, "exclusive", (verify, _, seal) => action(verify, seal));
-}
-
-function deadPublisher(token: string, runner: Runner) {
-  const match = /^publish-([1-9]\d*)-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.exec(token);
-  if (!match) return false;
-  const pid = Number(match[1]);
-  if (!Number.isInteger(pid) || pid <= 1 || pid > 0x7fffffff) return false;
-  const listed = runner.run(["ps", "-o", "pid=,lstart=", "-p", String(pid)], { timeoutMs: 5000 });
-  if (listed.code !== 1 || listed.stdout.trim() || listed.stderr.trim()) return false;
-  try { process.kill(pid, 0); return false; }
-  catch (error) { return error instanceof Error && "code" in error && error.code === "ESRCH"; }
 }
 
 export async function withInterruptedPublication<T>(projectDir: string, runner: Runner, evidence: string,
@@ -166,9 +150,9 @@ export async function withInterruptedPublication<T>(projectDir: string, runner: 
 
 // Claude commands can overlap, including a nested write that outlives its dispatcher.
 export function withLegacyLease<T>(
-  projectDir: string, runner: Runner, action: (dir: string) => Promise<Result<T>>, overlap?: LeaseOverlap,
+  projectDir: string, runner: Runner, action: (dir: string) => Promise<Result<T>>, overlap?: LeaseOverlap, recheck?: () => void,
 ): Promise<Result<T>> {
-  return withLease(projectDir, runner, "legacy", (_, dir) => action(dir), overlap);
+  return withLease(projectDir, runner, "legacy", (_, dir) => action(dir), overlap, recheck);
 }
 
 // Only the dispatcher owning this exact legacy token can nest an exclusive crew transaction.
@@ -179,17 +163,17 @@ export function withCrewLease<T>(
   return withLease(projectDir, runner, "crew", action, overlap);
 }
 
-async function acquireCrewMarker(file: string, token: string, nonce: string, pickup: LeaseOverlap) {
-  for (let delay = 1; ; delay *= 2) {
-    if (createExclusive(file, token, nonce)) return true;
-    if (delay > 256 || conflicts(file, pickup)) return false;
-    await Bun.sleep(delay);
-  }
+function ordinaryMarker(file: string) {
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return true;
+  if (!stat.isFile()) return false;
+  const value = readIfPresent(file);
+  return value === undefined || /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?:\||$)/.test(value);
 }
 
 async function withLease<T>(
   projectDir: string, runner: Runner, mode: Mode,
-  action: (verifyLease: VerifyLease, dir: string, seal: SealPublication) => Promise<Result<T>>, overlap?: LeaseOverlap,
+  action: (verifyLease: VerifyLease, dir: string, seal: SealPublication) => Promise<Result<T>>, overlap?: LeaseOverlap, recheck?: () => void,
 ): Promise<Result<T>> {
   const nonce = crypto.randomUUID();
   const issuer = mode === "crew" && overlap ? activeLegacyFile()?.slice(-36) : undefined;
@@ -198,8 +182,8 @@ async function withLease<T>(
   if (!dir.ok) return dir;
   const file = join(dir.value, mode !== "legacy" ? EXCLUSIVE : LEGACY + process.pid + "-" + nonce);
   try {
-    const pickup = mode === "crew" && overlap && enclosingWriter.getStore()?.overlap;
-    if (pickup ? !await acquireCrewMarker(file, token, nonce, pickup) : !createExclusive(file, token, nonce)) return held;
+    if (!createExclusive(file, token, nonce))
+      return ordinaryMarker(file) ? held : { ok: false, reason: "workspace lease held by interrupted or unknown publication" };
   } catch {
     return { ok: false, reason: "cannot acquire workspace lease" };
   }
@@ -223,13 +207,30 @@ async function withLease<T>(
     token = next;
     return verifyLease().ok;
   };
+  async function suspend<R>(observe: () => Promise<R>) {
+    if (!verifyLease().ok || !removeIfUnchanged(file, token)) throw Error(changed.reason);
+    active = false;
+    const value = await enclosingWriter.exit(observe);
+    const resumed = await awaitAdmission("resume writer", async () => {
+      if (!createExclusive(file, token, nonce)) return changed;
+      active = true;
+      const valid = verifyLease().ok ? admit(dirPath, "legacy", overlap) : changed;
+      if (valid.ok || !removeIfUnchanged(file, token)) return valid.ok ? valid : changed;
+      active = false;
+      return valid;
+    });
+    if (!resumed.ok) throw Error(resumed.reason);
+    recheck?.();
+    return value;
+  }
+  const dirPath = dir.value;
   let result: Result<T>;
-  let released = false;
+  let released: boolean;
   try {
     const admitted = verifyLease().ok ? admit(dir.value, mode, overlap) : changed;
-    const execute = () => action(verifyLease, dir.value, seal);
+    const execute = async () => entered(await action(verifyLease, dir.value, seal));
     result = !admitted.ok ? admitted : mode === "legacy"
-      ? await enclosingWriter.run({ file, verify: verifyLease, overlap }, execute) : await execute();
+      ? await enclosingWriter.run({ file, verify: verifyLease, overlap, suspend }, execute) : await execute();
   } finally {
     const owned = verifyLease();
     active = false;

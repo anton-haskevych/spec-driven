@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { createTree, type Tree } from "../tree";
-import { importScanner, testFilesUnder, TEST_SUFFIX } from "./scan";
+import { importGraph, importScanner, testFilesUnder, TEST_SUFFIX } from "./scan";
 
 let tree: Tree;
-afterEach(() => tree.cleanup());
+afterEach(() => tree?.cleanup());
 
 function project(files: Record<string, string>): string {
   tree = createTree("real-git-scan-");
@@ -14,6 +14,26 @@ function project(files: Record<string, string>): string {
 }
 
 describe("importScanner", () => {
+  test("only completed misses save a shared walk, and only for the same targets", () => {
+    const edges = new Map([
+      ["first", ["loop"]], ["second", ["loop"]], ["loop", ["tail"]], ["tail", ["loop", "exit"]],
+    ]);
+    let visits = 0;
+    const graph = importGraph(file => {
+      if (file === "tail") visits++;
+      return edges.get(file) ?? [];
+    });
+    const targets = ["missing", "other"];
+    expect(graph.reaches("first", targets)).toBeFalse();
+    expect(graph.reaches("second", targets.reverse())).toBeFalse();
+    expect(visits).toBe(1);
+    targets[0] = "exit";
+    expect(graph.reaches("first", targets)).toBeTrue();
+    expect(graph.reaches("tail", targets)).toBeTrue();
+    expect(graph.reaches("exit", targets)).toBeFalse();
+    expect(graph.reaches("loop", targets)).toBeTrue();
+  });
+
   test("follows helpers to a linked target without leaking it into another boundary", () => {
     const root = project({
       "a.test.ts": 'import { joined } from "./joined";\n',
@@ -37,11 +57,14 @@ describe("importScanner", () => {
     const root = project({
       "a.test.ts": 'import data from "./data.json";\nimport { b } from "./b";\nimport { expect } from "bun:test";\n',
       "b.ts": '#!/usr/bin/env bun\nimport { a } from "./c";\nexport const b = a;\n',
-      "c.ts": 'import { b } from "./b";\nexport const a = 1;\n',
+      "c.ts": 'import { b } from "./b";\nexport const a = () => import("./la" + "zy");\n',
+      "lazy.ts": "export const lazy = 1;",
       "data.json": '{ "key": "value" }\n',
       "repo.ts": "export const repo = 1;\n",
     });
-    expect(importScanner(root).reaches(join(root, "a.test.ts"), [join(root, "repo.ts")])).toBe(false);
+    const scanner = importScanner(root);
+    expect(scanner.reaches(join(root, "a.test.ts"), [join(root, "repo.ts")])).toBe(false);
+    expect(scanner.reaches(join(root, "a.test.ts"), [join(root, "lazy.ts")])).toBe(true);
   });
 });
 

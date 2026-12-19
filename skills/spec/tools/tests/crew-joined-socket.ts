@@ -16,6 +16,7 @@ import { nativeThread } from "./codex-fixture";
 import { asyncStubRunner } from "./stub-runner";
 
 interface SocketHooks {
+  beforeReply?(method: string, params: Record<string, unknown>): Promise<void> | undefined;
   created?(cwd: string): void;
   outside?: Map<string, ReturnType<typeof nativeThread>>;
   native?(method: string, params: Record<string, unknown>): object | undefined;
@@ -49,7 +50,7 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
   const reply = responses(cwd, { skills, state, previous, hooks }, assets);
   const server = Bun.serve({ unix: socketPath,
     fetch(req, server) { return server.upgrade(req) ? undefined : new Response(null, { status: 400 }); },
-    websocket: { close(ws) { connected.delete(ws); }, message(ws, frame) {
+    websocket: { close(ws) { connected.delete(ws); }, async message(ws, frame) {
       const { method, id, params } = JSON.parse(String(frame));
       calls.push(method);
       if (method === "thread/turns/list" || method === "thread/items/list" || (method === "thread/read" && params.includeTurns))
@@ -77,6 +78,7 @@ export function joinedSocket(path: string, cwd: string, assets: CandidateAssets)
       if (result === undefined) unexpected.push(method);
       if ((method === "thread/archive" && state.loseArchive) || (method === "turn/start" && state.lose)) { ws.close(); return; }
       if (id === undefined) return;
+      await hooks.beforeReply?.(method, params ?? {});
       ws.send(JSON.stringify({ id, result: result ?? null }));
     } },
   });

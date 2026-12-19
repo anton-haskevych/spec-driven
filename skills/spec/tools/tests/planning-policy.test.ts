@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { join } from "node:path";
 import { run } from "../spec";
 import { createTree } from "./tree";
 import { contextPack } from "../commands/context";

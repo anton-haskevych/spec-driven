@@ -6,7 +6,7 @@ import { CLAIM_REFS } from "../claims/remote-payload";
 import { claimsDir } from "../claims/store";
 import { markdownFilesIn, readTextIfExists } from "../core/files";
 import { parseFrontmatter } from "../core/frontmatter";
-import { gitAt, gitCommonDir, stateDirIn, type Git } from "../core/git";
+import { checkoutPaths, gitAt, stateDirIn, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
 import { findSpecs } from "../core/spec-folders";
@@ -72,14 +72,13 @@ export function publishedFileReviewRefusal(cwd: string, spec: string, runner: Ru
 }
 
 function projectRefusal(root: string, git: Git, target: FilePilot, pilot: boolean): string | undefined {
-  const top = git.out(["rev-parse", "--show-toplevel"]);
-  const common = gitCommonDir(git);
-  if (!top.ok || realpathSync(top.value) !== root || !common.ok) return UNKNOWN;
-  const floor = writerFloorRefusal(stateDirIn(common.value));
+  const paths = checkoutPaths(git);
+  if (!paths || realpathSync(paths.top) !== root) return UNKNOWN;
+  const floor = writerFloorRefusal(stateDirIn(paths.common));
   if (floor) return floor;
   const refs = git.run(["for-each-ref", "--format=%(refname)", RECORD_REF, RECORD_TRACKING_REF]);
   if (refs.code || refs.stderr) return UNKNOWN;
-  if (refs.stdout || lstatSync(outboxDir(common.value), { throwIfNoEntry: false })) return BOARD;
+  if (refs.stdout || lstatSync(outboxDir(paths.common), { throwIfNoEntry: false })) return BOARD;
   if (!pilot) {
     const dir = claimsDir(git);
     if (!dir.ok) return UNKNOWN;

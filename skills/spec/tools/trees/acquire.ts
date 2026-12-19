@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import type { Git } from "../core/git";
+import type { AsyncRunner } from "../core/run";
+import { gitFailureReason, type Git } from "../core/git";
 import type { Result } from "../core/result";
-import { originTip, pinDefault } from "../publish/snapshot";
+import { originTip, pinBranch } from "../publish/snapshot";
 import type { TreeName } from "./naming";
 
 export interface AddedTree {
@@ -14,24 +15,29 @@ export interface AddedTree {
 
 // No tree has the branch yet: cut it from origin/<base>, freshly fetched. Never from local HEAD, never through the
 // WorktreeCreate hook. `base` is the group's layout base: the default branch, or feat/<spec> for a lane.
-export function addTree(git: Git, name: TreeName, root: string, options: {
-  base: string; fetchTimeoutMs: number; beforeAdd: () => string | undefined;
-}): Result<AddedTree> {
+export async function addTree(git: Git, name: TreeName, root: string, options: {
+  cwd: string; runner: AsyncRunner; base: string; fetchTimeoutMs: number; beforeAdd: () => string | undefined;
+}): Promise<Result<AddedTree>> {
   const { base, fetchTimeoutMs, beforeAdd } = options;
-  function add(args: string[], tree: AddedTree): Result<AddedTree> {
+  const run = async (args: string[], timeoutMs = fetchTimeoutMs): Promise<Result<string>> => {
+    const result = await options.runner.run(["git", ...args], { cwd: options.cwd, timeoutMs });
+    return result.code === 0 ? { ok: true, value: result.stdout.trim() }
+      : { ok: false, reason: "git " + args[0] + " failed: " + (gitFailureReason(result.stderr) || "exit " + result.code) };
+  };
+  async function add(args: string[], tree: AddedTree): Promise<Result<AddedTree>> {
     const reason = beforeAdd();
     if (reason) return { ok: false, reason };
-    const result = git.out(["worktree", "add", "-q", ...args]);
+    const result = await run(["worktree", "add", "-q", ...args], 120_000);
     return result.ok ? { ok: true, value: tree } : result;
   }
   const path = freeFolder(root, name.folder);
   if (git.run(["show-ref", "--verify", "--quiet", `refs/heads/${name.branch}`]).code === 0) {
     return add([path, name.branch], { kind: "reused-branch", path });
   }
-  if (git.out(["fetch", "-q", "origin", name.branch], { timeoutMs: fetchTimeoutMs }).ok) {
+  if ((await run(["fetch", "-q", "--no-write-fetch-head", "origin", name.branch])).ok) {
     return add(["--track", "-b", name.branch, path, `origin/${name.branch}`], { kind: "took-over", path });
   }
-  const pinned = pinDefault(git, base, { timeoutMs: fetchTimeoutMs });
+  const pinned = await pinBranch(git, base, run);
   const tip = pinned.ok ? pinned : originTip(git, base);
   if (!tip.ok || !tip.value) return { ok: false, reason: `no origin/${base} to branch from` };
   const created: AddedTree = { kind: "created", path, ...(pinned.ok ? {} : { offline: pinned.reason }) };

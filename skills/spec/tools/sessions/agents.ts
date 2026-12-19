@@ -22,6 +22,7 @@ export interface Agent {
   // Background sessions only. `blocked` with `waitingFor` waits in its UI; without it the turn ended on text.
   state?: AgentState;
   waitingFor?: string;
+  bootstrapStop?: string;
   identityUnverified?: true;
   emptyQueue?: true;
   updatedAt?: string;

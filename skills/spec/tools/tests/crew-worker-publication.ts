@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { readClaimDocuments } from "../claims/read-documents";
 import { readOriginClaims, readRemoteClaimDocuments } from "../claims/remote-read";
 import { managedOwnership, previewOwnership, type OwnershipDeps } from "../commands/managed-ownership";

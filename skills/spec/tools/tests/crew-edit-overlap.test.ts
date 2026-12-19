@@ -1,5 +1,10 @@
+import { withCrewLease } from "../workspaces/coordination";
+import { launchScope } from "../crew/pickup-scope";
+import { startIndependent } from "../crew/independent";
+import { specStatusCommand } from "../commands/spec-status";
+import { cardCommand } from "../commands/card";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, realpathSync } from "node:fs";
+import { mkdirSync, realpathSync, readFileSync, readdirSync, existsSync, unlinkSync, watch } from "node:fs";
 import { join } from "node:path";
 import { phaseCommand } from "../commands/phase";
 import { admitBackground, runIdentity } from "../crew/background-admission";
@@ -9,12 +14,12 @@ import { updateBackground } from "../crew/reservations";
 import { newRunFile } from "../crew/run-state";
 import { RECORD_LAYOUT } from "../record/layout";
 import { dispatchLegacy } from "../runtime/legacy-writer";
-import { joinedCheckout, phaseDeps } from "./command-deps";
+import { fieldWriteDeps, joinedCheckout, phaseDeps } from "./command-deps";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { env, OWN } from "./crew-tick-fast";
 import { unwrap } from "./crew-tick-fixture";
 import { recordPhaseOf, seedRecord } from "./fake-record";
-import { joinedDocs, phaseDoc } from "./record-factories";
+import { cardDoc, joinedDocs, phaseDoc } from "./record-factories";
 import { createTree, joinedFiles, type Tree } from "./tree";
 
 let tree: Tree;
@@ -23,10 +28,14 @@ afterEach(() => tree.cleanup());
 
 function fixture() {
   const root = realpathSync(tree.root);
-  const checkout = joinedCheckout(tree, [phaseDoc(), phaseDoc({ id: "2" })]);
+  const checkout = joinedCheckout(tree, [phaseDoc({ code: false }), phaseDoc({ id: "2" })]);
   const leads = [phaseDoc({ id: "14" }), phaseDoc({ id: "15", needs: ["alpha#1"] })];
   joinedFiles(tree, leads, "leads");
   seedRecord(checkout.record, joinedDocs("leads", leads, { layout: RECORD_LAYOUT }));
+  const crm = "dependency-currency";
+  joinedFiles(tree, [phaseDoc()], crm);
+  seedRecord(checkout.record, { ...joinedDocs(crm, [phaseDoc()], { layout: RECORD_LAYOUT }),
+    "cards/4/c420.json": cardDoc({ id: "c420", coveredBy: [crm] }) });
   checkout.record.fetchTip();
   const deps = fastCrewDeps(root, { env, machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
   const store = unwrap(runFileStore(root, deps.runner));
@@ -41,7 +50,17 @@ function fixture() {
   const rows = () => readReservations(identity.repository);
   const lane = join(root, "lane");
   mkdirSync(lane);
-  return { root, deps, caps, identity, reserve, edit, rows, lane, record: checkout.record };
+  const write = (kind: string) => {
+    const args = kind === "status" ? ["spec-status", crm, "done"]
+      : kind === "progress" ? ["phase", "tick", "alpha", "1", "1.1", "--evidence", "2026-12-18 published board status"] : ["card", "close", "c420", "shipped"];
+    const opts = { ...checkout, env: {}, runner: deps.runner };
+    return dispatchLegacy(root, args, deps.runner, async () => {
+      if (kind === "status") return specStatusCommand(root, args.slice(1), deps.runner, fieldWriteDeps(opts));
+      if (kind === "progress") return phaseCommand(root, args.slice(1), undefined, phaseDeps(opts));
+      return cardCommand(root, args.slice(1), phaseDeps(opts));
+    }, undefined, checkout);
+  };
+  return { root, deps, caps, identity, reserve, edit, write, rows, lane, record: checkout.record };
 }
 
 test("a paused dependency edit allows unrelated admission, cancellation, bind and receipt", async () => {
@@ -85,4 +104,103 @@ test("a dependency edit lands while the unrelated launch holds the reservation t
     expect(recordPhaseOf(f.record, "alpha", "2")).toMatchObject({ needs: ["1"] });
   } finally { release.resolve(); await binding; }
   expect((await binding).ok).toBeTrue();
+});
+
+test.each(["status", "progress", "card"])("an unrelated %s writer can finish before a launch transaction resumes", async kind => {
+  const f = fixture();
+  const paused = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  const pending = withCrewLease(f.root, f.deps.runner, async verify => {
+    paused.resolve();
+    await resume.promise;
+    return verify();
+  }, launchScope(f.identity.repository, { kind: "execute", spec: "leads", id: "14" }, f.lane));
+  try {
+    await paused.promise;
+    const result = await f.write(kind);
+    expect(result).not.toContain("refused");
+    if (kind === "progress") expect(recordPhaseOf(f.record, "alpha", "1")).toMatchObject({ tasks: [{ done: true }] });
+    else expect(result).toContain(kind === "status" ? "dependency-currency is done" : "c420");
+  } finally { resume.resolve(); await pending; }
+  expect((await pending).ok).toBeTrue();
+});
+
+test("a paused CRM status publication permits another spec to reserve independently", async () => {
+  const f = fixture();
+  const paused = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  f.record.racerBeforeNextPush = () => { f.record.landFromAnotherMachine([]); };
+  f.record.retryPause = async () => { paused.resolve(); await resume.promise; };
+  const writing = f.write("status");
+  try {
+    await Promise.race([paused.promise, writing.then(text => { throw Error(text); })]);
+    const started = await startIndependent(f.root, f.deps, "leads", "14", false);
+    expect(started.ok).toBeTrue();
+    expect(await unwrap(started)?.cancel()).toBeTrue();
+    expect(f.rows()).toEqual([]);
+  } finally { resume.resolve(); await writing; }
+  expect(await writing).toContain("dependency-currency is done");
+});
+
+test("two controller dispatchers yield competing markers before bounded admission", async () => {
+  const f = fixture();
+  const both = Promise.withResolvers<void>();
+  let arrivals = 0;
+  const enter = (id: string) => dispatchLegacy(f.root, ["crew", "tick", "--spec", id], f.deps.runner, async () => {
+    if (++arrivals === 2) both.resolve();
+    await both.promise;
+    const result = await f.reserve(id);
+    return result.ok ? "reserved" : result.reason;
+  });
+  expect(await Promise.all([enter("10"), enter("11")])).toEqual(["reserved", "reserved"]);
+  expect(arrivals).toBe(2);
+  expect(f.rows()).toHaveLength(2);
+});
+
+test("a waiting reservation releases both locks before another project needs capacity", async () => {
+  const f = fixture();
+  const held = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<string>();
+  const writer = dispatchLegacy(f.root, ["record", "sync"], f.deps.runner, () => {
+    held.resolve();
+    return resume.promise;
+  });
+  await held.promise;
+  const waiting = Promise.withResolvers<void>();
+  mkdirSync(join(f.root, "machine"), { recursive: true });
+  const event = watch(join(f.root, "machine"), () => {
+    if (!existsSync(join(f.root, "machine/crew-capacity.lock"))) waiting.resolve();
+  });
+  let calls = 0;
+  const launch = dispatchLegacy(f.root, ["crew", "tick"], f.deps.runner, async () => {
+    calls++;
+    return (await f.reserve()).ok ? "reserved" : "refused";
+  });
+  try {
+    await Promise.race([waiting.promise, launch]);
+    expect(existsSync(join(f.root, "machine/crew-capacity.lock"))).toBeFalse();
+    expect(readdirSync(join(f.root, ".git/spec-board")).filter(n => n.startsWith("workspace.legacy-"))).toHaveLength(1);
+  } finally {
+    event.close();
+    resume.resolve("written");
+    await Promise.all([launch, writer]);
+  }
+  expect(await launch).toBe("reserved");
+  expect(calls).toBe(1);
+});
+
+test("an unknown publisher stays intact and a failure after entry cannot replay a write", async () => {
+  const f = fixture();
+  const path = tree.write(".git/spec-board/workspace.lock", "publish-uncertain");
+  let calls = 0;
+  const run = () => dispatchLegacy(f.root, ["spec-status", "dependency-currency", "done"], f.deps.runner, async () => {
+    calls++;
+    throw Error("workspace lease held after remote write");
+  });
+  await expect(run()).rejects.toThrow("spec-status dependency-currency");
+  expect(calls).toBe(0);
+  expect(readFileSync(path, "utf8")).toBe("publish-uncertain");
+  unlinkSync(path);
+  await expect(run()).rejects.toThrow("after remote write");
+  expect(calls).toBe(1);
 });

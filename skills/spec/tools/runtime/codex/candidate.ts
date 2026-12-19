@@ -50,7 +50,7 @@ const REQUIRED = new Set([
     "codex", "codex-scope", "codex-patch"].map((name) => `skills/spec/tools/hooks/${name}.ts`),
   "skills/spec/principles.md", "skills/phase-preflight/SKILL.md", "skills/persona-council/SKILL.md", "skills/persona-council/references/code.md",
   "skills/explore-waves/SKILL.md", "skills/explore-waves/agents/openai.yaml",
-  ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "scripts/version.py",
+  ".codex-plugin/plugin.json", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json", "scripts/version.ts",
   "skills/spec/SKILL.md", "skills/spec/native-entry.md", "skills/spec/installed-local-cycle.md", "skills/spec/capabilities.md", "skills/spec/taxonomy.md",
   "skills/spec/scripts/spec-bump.sh", "skills/spec/archetypes.md",
   "skills/spec/tools/runtime/planning.ts", "skills/spec/tools/context/planning.ts",

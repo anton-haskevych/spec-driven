@@ -99,7 +99,7 @@ function authorizedRunners(writer: Writer, queue: Queue, generation: string): In
 }
 
 async function maintain(writer: Writer, operation: Maintenance, queue: Queue, selected?: () => boolean): Promise<Outcome> {
-  const { git, bound, scope: { cwd, own, common, holder } } = writer;
+  const { git, bound, scope: { cwd, own, holder } } = writer;
   const { runner, env, installations, inspectCandidate } = bound;
   const { generation, action, tip } = operation;
   const actor = { ref: own, host: holder.host };

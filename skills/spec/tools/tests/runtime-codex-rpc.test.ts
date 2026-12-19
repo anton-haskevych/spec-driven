@@ -39,6 +39,8 @@ test("probe RPC distinguishes server requests and notifications from responses s
   expect(await result.value.request("thread/read", { threadId: "owned" })).toEqual({ ok: true, value: { thread: { id: "owned" } } });
   expect(frames.map((f) => f.method)).toEqual(["item/tool/requestUserInput", "thread/status/changed"]);
   expect(frames[0]?.id).toBe(2);
+  expect(await result.value.request("slow", {})).toMatchObject({ ok: false, reason: "Codex RPC timed out" });
+  expect((await result.value.request("thread/read", { threadId: "sibling" })).ok).toBeTrue();
 });
 
 test("probe RPC refuses public endpoints before any native request", async () => {

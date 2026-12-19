@@ -212,7 +212,7 @@ function verifyGates(context: Context, prepared: PreparedLane): Result<true> {
 const uncertain = { ok: false, reason: "lane publication unconfirmed, keep the claim and verify the original attempt" } as const;
 
 async function send(context: Context, prepared: PreparedLane, deps: LaneDeps): Promise<Result<LanePublication | LaneQuestion>> {
-  const { dir, git, scope, request } = context;
+  const { dir, git, scope } = context;
   const attempt = laneAttempt(git, scope.branch, prepared, deps.decision);
   if (!attempt) return uncertain;
   if (attempt.pending) {

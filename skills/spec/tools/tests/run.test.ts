@@ -46,6 +46,11 @@ describe("systemAsyncRunner", () => {
     expect(result).toEqual({ code: 3, stdout: "$HOME", stderr: "err" });
   });
 
+  test("decodes both pipes as UTF-8, including a BOM and malformed bytes", async () => {
+    const command = String.raw`printf '\357\273\277💃'; printf 'β\377' >&2`;
+    expect(await systemAsyncRunner.run(["sh", "-c", command])).toEqual({ code: 0, stdout: "💃", stderr: "β�" });
+  });
+
   test("runs in cwd", async () => {
     const result = await systemAsyncRunner.run(["pwd"], { cwd: "/" });
     expect(result.stdout.trim()).toBe("/");

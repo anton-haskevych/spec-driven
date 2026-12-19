@@ -1,14 +1,24 @@
+import { isDeepStrictEqual } from "node:util";
+import { readReservations } from "./machine-participants";
+import { reservationOf } from "./reservations-document";
+import { readPlansAt } from "../plan/read-plans";
+import { recoveryProblem } from "./worker-progress";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { checkoutPaths, gitAt } from "../core/git";
 import { sectionLines, withSection } from "../core/markdown-sections";
 import { isoTimestamp } from "../core/schedule";
 import { crewHost, crewId } from "../runtime/crew-host";
 import type { CrewDeps, RunFileStore } from "./deps";
-import { canDispatch, workerTitle } from "./ordinary-capacity";
+import { canDispatch, receiptId, workerTitle } from "./ordinary-capacity";
 import { recordNativeJob, type ReservationContext } from "./reservations";
 import { consumePickup } from "./retirement";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
 import type { StartingWorker, WorkerReservation } from "./worker-ownership";
+
+export function recordedLaunch(reservation: WorkerReservation, id: string) {
+  return readReservations(reservation.repository)?.some(row =>
+    receiptId(row) === id && isDeepStrictEqual(reservationOf(row), reservation));
+}
 
 export function appendReceipt(store: RunFileStore, text: string, entry: LaunchedEntry, review?: string) {
   const prior = parseRunFile(text).launched;
@@ -31,13 +41,28 @@ function sameCheckout(r: WorkerReservation, deps: CrewDeps) {
 
 export async function recoverReceipt(ctx: ReservationContext, row: StartingWorker, deps: CrewDeps, store: RunFileStore, text: string) {
   const host = crewHost();
-  const { session, reservation, inputDigest } = row;
-  if (!host?.recoverTurn || !session || !inputDigest || session.source.runtime !== "codex"
+  const { reservation, inputDigest } = row;
+  let session = row.session;
+  let stoppedTurn: string | undefined;
+  if (!session && !inputDigest && host?.stoppedBootstrap && host.revision === reservation.revision) {
+    const unchanged = () => {
+      const git = gitAt(reservation.cwd, deps.runner);
+      const status = git.out(["status", "--porcelain"]);
+      return ctx.controlCurrent?.() && sameCheckout(reservation, deps) && status.ok && !status.value
+        && !recoveryProblem(git, reservation, readPlansAt(reservation.cwd, deps, deps.now()), true);
+    };
+    if (!unchanged()) return false;
+    const stopped = await host.stoppedBootstrap(reservation);
+    if (!stopped || !isDeepStrictEqual(stopped.reservation, reservation) || !unchanged()) return false;
+    session = stopped.session;
+    stoppedTurn = stopped.turn;
+  }
+  if (!host || !session || session.source.runtime !== "codex"
     || host.revision !== reservation.revision || !sameCheckout(reservation, deps)) return false;
   const id = crewId(session);
   const title = workerTitle(reservation.target);
   if (parseRunFile(text).launched.some(e => e.id === id || e.title === title)) return false;
-  const turn = await host.recoverTurn(session, reservation.cwd, title, inputDigest);
+  const turn = inputDigest ? await host.recoverTurn?.(session, reservation.cwd, title, inputDigest) : stoppedTurn;
   if (!turn || !sameCheckout(reservation, deps)) return false;
   const saved = await recordNativeJob(ctx, row, { state: "owned", handle: { reservation, session, turn } });
   if (!saved.ok) return false;

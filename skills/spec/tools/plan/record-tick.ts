@@ -5,7 +5,7 @@ import { pushBranch, SAVE, unsavedCodePaths } from "../publish/push";
 import { listOutbox, queueIntent, type RecordWrite } from "../record/outbox";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { closedBySameSession, closedLine, findTask, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
-import type { PhaseDeps, PhaseOutcome } from "./phase-writer";
+import type { PhaseOutcome } from "./phase-writer";
 import { NO_ORIGIN, sendRecordIntent, storeRefusal, type RecordWorld } from "./record-send";
 import type { JoinedPlan } from "./state-source";
 import { approvalEvidence, approvalOf } from "../questions/gate";

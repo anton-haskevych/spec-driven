@@ -198,7 +198,6 @@ export function numberedMenuCases(create: (prefix: string) => TestRepo, runner: 
         const spec = /^2\. (\w+) /m.exec(menu)?.[1];
         if (!spec || !paths.has(spec)) throw Error(menu);
         const target = paths.get(spec)!;
-        let previous = menu;
         if (multiple) {
           const args = ["next", "2", "1"];
           const group = override ? ["next", "start", "2", "and", "1", "--host", "claude"] : args;
@@ -223,7 +222,7 @@ export function numberedMenuCases(create: (prefix: string) => TestRepo, runner: 
           rmSync(conflict);
           const batch = await launch(...group);
           if (!batch.ok || batch.value.kind !== "preview") throw Error(JSON.stringify(batch));
-          previous = batch.value.finalAnswer;
+          const previous = batch.value.finalAnswer;
           expect(previous).toContain("No sessions started");
           expect(previous).not.toContain("Yes, launch");
           expect(previous).toContain("foundation#1");

@@ -118,7 +118,7 @@ export interface DocsConflict {
 }
 
 export function validResolution(text: string) {
-  return typeof text === "string" && Buffer.byteLength(text) <= 65536 && !!text.trim() && !text.includes("\0") && Buffer.from(text).toString() === text
+  return typeof text === "string" && Buffer.byteLength(text) <= 65536 && !!text.trim() && !text.includes("\0") && text.isWellFormed()
     && !/^(?:<{7}|={7}|>{7}|\|{7})/m.test(text);
 }
 
@@ -145,7 +145,7 @@ function conflictText(git: Git, id: string) {
 export function inspectConflict(git: Git, request: DocsConflict, specDir: string) {
   const { head, main, target, path, text } = request;
   if (typeof path !== "string" || !validResolution(text) || !validClaimSha(head) || !validClaimSha(main) || !validClaimSha(target.head)
-    || !isSpecDocPath(specDir) || !path.startsWith(specDir) || !path.endsWith(".md") || /[\0-\x1f]/.test(path)
+    || !isSpecDocPath(specDir) || !path.startsWith(specDir) || !path.endsWith(".md") || Array.from(path).some(c => c < " ")
     || !scopedHistory(git, request, specDir)) return;
   const base = git.out(["--no-replace-objects", "merge-base", "--all", head, main]);
   if (!base.ok || !validClaimSha(base.value) || changes(git, base.value, main) !== path + "\0"

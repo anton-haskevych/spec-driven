@@ -4,7 +4,7 @@ import { claimOriginKey } from "../../claims/managed-store";
 import { CLAIM_REFS } from "../../claims/remote-payload";
 import { committedDocuments } from "../../commands/managed-pickup";
 import { fullCommit } from "../../core/commit";
-import { gitAt, gitCommonDir, type Git } from "../../core/git";
+import { checkoutPaths, gitAt, type Git } from "../../core/git";
 import { NETWORK } from "../../core/remote-push";
 import type { Runner } from "../../core/run";
 import { resolveSpec } from "../../core/spec-folders";
@@ -47,13 +47,12 @@ function policy(git: Git, p: ReviewPublication) {
 function project(p: ReviewPublication, plans: PlanSource, runner: Runner) {
   const { cwd, common, branch, defaultBranch, recordHead } = p;
   const git = gitAt(cwd, runner);
-  const dir = gitCommonDir(git);
-  const root = git.out(["rev-parse", "--show-toplevel"]);
+  const paths = checkoutPaths(git);
   const origin = claimOriginKey(git);
   const local = git.out(["symbolic-ref", "-q", "HEAD"]);
   const ref = "refs/heads/" + branch;
   const main = "refs/heads/" + defaultBranch;
-  if (!dir.ok || dir.value !== common || !root.ok || root.value !== cwd || realpathSync(cwd) !== cwd
+  if (!paths || paths.common !== common || paths.top !== cwd || realpathSync(cwd) !== cwd
     || !local.ok || local.value !== ref || !origin.ok || !origin.value || origin.value !== p.originKey
     || ![p.main, p.head].every(fullCommit) || (recordHead !== null && !fullCommit(recordHead))
     || ![main, ref].every(name => git.out(["check-ref-format", name]).ok)

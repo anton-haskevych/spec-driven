@@ -1,3 +1,4 @@
+import { betweenWrites } from "../../workspaces/admission";
 import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
 import { crewRuntime } from "./runtime";
@@ -25,7 +26,7 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
   return {
     async world(spec) {
       const own = ownSessionId(deps.env);
-      const inputs = await loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps);
+      const inputs = await betweenWrites(() => loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps));
       if (!inputs.ok) return inputs;
       const world = selectionWorld(inputs.value, deps.now());
       const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);

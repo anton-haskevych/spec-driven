@@ -6,7 +6,6 @@ import type { Result } from "../../core/result";
 import { reviewAnswers } from "../codex/review-entry-decisions";
 import type { SessionRef } from "../sessions";
 import type { ReadClaudeSynthesis } from "./review-findings";
-import type { ClaudePanel } from "./review-panel";
 import type { ReadReviewWitness } from "./review-witness";
 
 export interface ClaudeFindingsInput {

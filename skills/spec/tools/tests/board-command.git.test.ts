@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadObservedBoardInputs, loadRuntimeBoardInputs } from "../board/load";
+import type { Runner } from "../core/run";
+import { claim } from "./factories";
 import { boardCommand, type BoardDeps } from "../commands/board";
 import { listCommand } from "../commands/list";
 import { NOW } from "./board-factories";
@@ -29,6 +32,35 @@ describe("board and list commands (real git)", () => {
   afterAll(() => {
     repo.cleanup();
     rmSync(claudeHome, { recursive: true, force: true });
+  });
+
+  test("a refresh uses one worktree list and an unreadable list never abandons a claim", async () => {
+    const file = ".git/spec-board/claims/a#1.json";
+    const held = claim({ spec: "a", workspace: repo.dir });
+    let lists = 0;
+    let broken = false;
+    const runner: Runner = { run(argv, options) {
+      if (argv.includes("worktree") && argv.includes("list")) {
+        lists++;
+        if (broken) return { code: 1, stdout: "", stderr: "unreadable" };
+      }
+      return isolatedRunner.run(argv, options);
+    } };
+    const runtime = () => loadRuntimeBoardInputs(repo.dir, { local: true }, { runner, asyncRunner, readers: [] }, NOW);
+    const legacy = () => loadObservedBoardInputs(repo.dir, { local: true }, { ...deps, runner }, NOW);
+    expect((await runtime()).ok).toBeTrue();
+    expect(lists).toBe(1);
+    repo.write(file, JSON.stringify(held));
+    try {
+      const claims = [{ claim: held, status: "unknown" }];
+      expect(await legacy()).toMatchObject({ ok: true, value: { claims } });
+      expect(lists).toBe(2);
+      broken = true;
+      expect(await legacy()).toMatchObject({ ok: true, value: { claims, workspaces: [] } });
+      expect(lists).toBe(3);
+    } finally { rmSync(join(repo.dir, file)); }
+    expect(await runtime()).toMatchObject({ ok: false, reason: expect.stringContaining("unreadable") });
+    expect(lists).toBe(4);
   });
 
   test("board --json prints the versioned model for agents", async () => {

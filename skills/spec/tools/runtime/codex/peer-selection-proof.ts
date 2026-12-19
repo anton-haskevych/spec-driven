@@ -10,7 +10,7 @@ import type { RemoteClaimDocument } from "../../claims/remote-documents";
 import { sameHolder, type Holder } from "../../claims/remote-payload";
 import type { PickupTarget } from "../../commands/managed-pickup-plan";
 import { isRecord } from "../../core/frontmatter";
-import { gitAt, gitCommonDir, stateDirIn } from "../../core/git";
+import { checkoutPaths, gitAt, gitCommonDir, stateDirIn } from "../../core/git";
 import { parseJson } from "../../core/json";
 import { systemRunner } from "../../core/run";
 import { terminalWord } from "../../launch/request";
@@ -83,14 +83,13 @@ export function peerEntry(caller: string, peer: RuntimeSession, holder: Holder, 
     || !sameSession(remote.document.claim.ref, ref) || remote.document.claim.workspace !== cwd || !sameHolder(holder, remote.holder)) return;
   const git = gitAt(cwd, systemRunner);
   const main = gitAt(caller, systemRunner);
-  const top = git.out(["rev-parse", "--show-toplevel"]);
-  const common = gitCommonDir(git);
+  const paths = checkoutPaths(git);
   const current = git.out(["branch", "--show-current"]);
   const origin = claimOriginKey(git);
   const file = entryFile(git, ref, { spec, phase });
-  if (!file.ok || !top.ok || top.value !== cwd || !current.ok || !current.value || current.value !== branch
-    || !common.ok || !origin.ok || !origin.value || !isDeepStrictEqual(origin, claimOriginKey(main))) return;
-  const pin = readEntry(location(common.value, ref, { spec, phase }));
+  if (!file.ok || !paths || paths.top !== cwd || !current.ok || !current.value || current.value !== branch
+    || !origin.ok || !origin.value || !isDeepStrictEqual(origin, claimOriginKey(main))) return;
+  const pin = readEntry(location(paths.common, ref, { spec, phase }));
   const saved = parseJson(pin ?? "");
   const intent = parseJson(readEntry(file.value) ?? "");
   if (!isRecord(saved) || typeof saved.selectionId !== "string" || !isRecord(intent) || !isRecord(intent.target)
@@ -110,7 +109,7 @@ export function peerEntry(caller: string, peer: RuntimeSession, holder: Holder, 
   const { generation } = intent;
   const check = () => stamp({ cwd, ref, target, installations, instance, receipt: proof.receipt, generation }, selectionId);
   if (check()?.text !== pin) return;
-  const docs = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);
+  const docs = readClaimDocuments(stateDirIn(paths.common, "claims"), CLAUDE_CODE_SOURCE);
   if (!docs.ok) return;
   const mine = docs.value.filter(d => sameSession(d.claim.ref, ref) || d.claim.workspace === cwd);
   const [local] = mine;

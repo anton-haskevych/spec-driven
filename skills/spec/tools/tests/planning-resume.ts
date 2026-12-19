@@ -92,7 +92,6 @@ export async function resumeLocalPrep(repo: TestRepo, pilot: WorkingCopy) {
   const { pkg, sessions, invoke, pending, next, answer, restart, head, refs } = planningSession(repo, pilot);
   const { cwd, catalog } = pkg;
   const before = refs();
-  const start = head();
   const prep = { action: "prep" } as const;
   const recon = { action: "research" } as const;
   const files = completePlan("propose").files;

@@ -50,7 +50,7 @@ export function assistantText(row: Row) {
 }
 
 export function readSdkLog(home: string, caller: ClaudeEntryReceipt) {
-  const { cwd, ref: { id } } = caller;
+  const { ref: { id } } = caller;
   if (!uuid(id)) return;
   const projects = join(home, "projects");
   if (realpathSync.native(projects) !== projects) return;

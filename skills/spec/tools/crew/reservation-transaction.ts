@@ -1,3 +1,5 @@
+import { awaitAdmission, yieldWriter } from "../workspaces/admission";
+import type { participants } from "./machine-participants";
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -32,10 +34,11 @@ export interface ReservationContext extends Run {
   checkPr?: CheckHeldPr;
   controlCurrent?(): boolean;
   beforeRemoval?(worker: ReservedWorker): boolean;
+  retireClaim?(current: () => boolean): boolean;
   machineCurrent?(): boolean;
   background?: true;
   ordinary?: boolean;
-  refresh(verifyLease: VerifyLease, request?: ReservationRequest): Promise<Result<RunCapacity>>;
+  refresh(verifyLease: VerifyLease, request?: ReservationRequest, records?: ReturnType<typeof participants>): Promise<Result<RunCapacity>>;
 }
 
 export interface Snapshot {
@@ -73,10 +76,10 @@ function commit(file: string, text: string | undefined, workers: ReservedWorker[
 export async function transaction<T>(ctx: ReservationContext, operation: Operation<T>, request?: ReservationRequest, bound?: WorkerReservation): Promise<Result<T>> {
   const { projectDir, runner, repository, run, generation } = ctx;
   const target = request?.target ?? bound?.target;
-  const scope = ctx.background && ctx.ordinary && !run.startsWith("independent/") && target
+  const scope = ctx.background && ctx.ordinary && target
     ? launchScope(repository, target, bound?.cwd) : undefined;
   const lease = ctx.background ? withCrewLease : withWorkspaceLease;
-  return lease(projectDir, runner, async (verifyLease) => {
+  const attempt = () => lease<T>(projectDir, runner, async (verifyLease) => {
     try {
       const common = gitCommonDir(gitAt(projectDir, runner));
       if (!common.ok || realpathSync(common.value) !== repository) return CHANGED;
@@ -99,6 +102,10 @@ export async function transaction<T>(ctx: ReservationContext, operation: Operati
       };
       const result = await operation({ run: current.value, workers }, verify);
       if (!result.ok) return result;
+      if (ctx.retireClaim) {
+        const current = () => verify().ok && !!ctx.controlCurrent?.() && !!ctx.machineCurrent?.();
+        if (!current() || !ctx.retireClaim(current)) return CHANGED;
+      }
       if (ctx.controlCurrent && !ctx.controlCurrent()) return CHANGED;
       const held = verify();
       if (!held.ok) return held;
@@ -114,4 +121,7 @@ export async function transaction<T>(ctx: ReservationContext, operation: Operati
       return UNSAFE;
     }
   }, scope);
+  if (!ctx.ordinary || request) return attempt();
+  const label = target ? target.spec + " " + target.id : run;
+  return awaitAdmission("reservation update " + label, attempt, yieldWriter);
 }

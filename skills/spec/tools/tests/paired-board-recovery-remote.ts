@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
-import { RECORD_LAYOUT, RECORD_REF } from "../record/layout";
+import { RECORD_LAYOUT } from "../record/layout";
 import { flushOutbox, listOutbox, outboxDir, queueIntent } from "../record/outbox";
 import { gitRecordPort } from "../record/ref";
 import { openRecordView } from "../record/view";

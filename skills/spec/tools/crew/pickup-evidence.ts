@@ -1,5 +1,6 @@
+import { writerInstance } from "../core/writer-instance";
 import { mkdirSync, realpathSync } from "node:fs";
-import { changeIfUnchanged } from "../claims/atomic-file";
+import { changeIfUnchanged, createExclusive } from "../claims/atomic-file";
 import { readTextIfExists } from "../core/files";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { sameSession } from "../runtime/identity";
@@ -9,7 +10,7 @@ import { readReservations } from "./machine-participants";
 import { reservationOf } from "./reservations-document";
 import type { WorkerReservation } from "./worker-ownership";
 
-function attemptFile(r: WorkerReservation) {
+export function attemptFile(r: WorkerReservation) {
   const { repository, run, generation, launchKey, source, target, cwd, checkout } = r;
   const key = [repository, run, generation, launchKey, source, target, cwd, checkout?.branch, checkout?.head, checkout?.progress];
   return stateDirIn(repository, "crew", "briefs", "pickup-" + Bun.CryptoHasher.hash("sha256", JSON.stringify(key), "hex"));
@@ -38,6 +39,30 @@ export function requestContinuation(cwd: string, spec: string, phase: string, de
   return changeIfUnchanged(file, previous, "continue " + head.value);
 }
 
+// The native root and original input are bound before the host receives its
+// first task. A missing or recreated pickup file cannot prove non-entry.
+function admission(file: string, bootstrap: string) {
+  return Bun.SHA256.hash(JSON.stringify([bootstrap, writerInstance(file)]), "hex");
+}
+
+export function armPickup(r: WorkerReservation) {
+  const pin = r.checkout?.bootstrap;
+  if (!pin || !r.checkout?.progress) return;
+  mkdirSync(stateDirIn(r.repository, "crew", "briefs"), { recursive: true });
+  const file = attemptFile(r);
+  if (!createExclusive(file, "pending " + pin, crypto.randomUUID())) throw Error("pickup already exists");
+  return admission(file, pin);
+}
+
+export function beforePickup(r: WorkerReservation) {
+  const pin = r.checkout?.bootstrap;
+  if (!pin || !r.checkout?.progress || !r.checkout.admission) return false;
+  const file = attemptFile(r);
+  try {
+    return readTextIfExists(file) === "pending " + pin && admission(file, pin) === r.checkout.admission;
+  } catch { return false; }
+}
+
 export function refusedPickup(r: WorkerReservation) {
   return !!r.checkout?.progress && readTextIfExists(attemptFile(r)) === "refused";
 }
@@ -48,8 +73,9 @@ export function recordPickup(r: WorkerReservation, state: "refused" | "entered")
   mkdirSync(stateDirIn(r.repository, "crew", "briefs"), { recursive: true });
   const file = attemptFile(r);
   const previous = readTextIfExists(file);
-  if (previous === state || (previous !== undefined && (state === "refused" || previous.startsWith("continue ")))) return;
-  if (previous !== undefined && previous !== "refused") throw Error("unknown pickup evidence");
+  if (previous === state || previous?.startsWith("continue ")) return;
+  if (state === "refused" && (previous === "entered" || (r.checkout.admission && previous === undefined))) return;
+  if (previous !== undefined && previous !== "refused" && !beforePickup(r)) throw Error("unknown pickup evidence");
   if (!changeIfUnchanged(file, previous, state) && readTextIfExists(file) !== "entered")
     throw Error("pickup evidence changed before dispatch");
 }
