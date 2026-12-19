@@ -71,7 +71,7 @@ test("after restart five workers fit beside a processless blocked job, six only 
     expect(report).toContain("5 launched");
     expect(report).toContain(parked.name);
     expect(report).toContain("first execute 1");
-    expect(report).toContain("dispatch unconfirmed");
+    expect(report).toContain("starting");
     expect(report).toContain("blocked");
     expect(report).toContain("empty queue");
     expect(report).toContain("2026-11-17");

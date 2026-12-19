@@ -14,7 +14,7 @@ const never = () => false;
 describe("mirrorTake", () => {
   test("a free phase is mirrored to origin", () => {
     const origin = fakeRemote();
-    expect(mirrorTake(origin, { claim: claim("s1"), holder: LAPTOP }, never)).toEqual({ kind: "mirrored" });
+    expect(mirrorTake(origin, { claim: claim("s1"), holder: LAPTOP }, never)).toEqual({ kind: "mirrored", sha: origin.refs.get("alpha/4")!.sha });
     expect(origin.refs.get("alpha/4")?.claim.sessionId).toBe("s1");
   });
 
@@ -31,7 +31,7 @@ describe("mirrorTake", () => {
   test("a replaceable ref is leased on its sha and replaced, marking who it was taken from", () => {
     const theirs = { claim: claim("s2"), holder: DESKTOP, sha: "sha0" };
     const origin = fakeRemote([theirs]);
-    expect(mirrorTake(origin, { claim: claim("s1"), holder: LAPTOP }, (existing) => existing.sessionId === "s2")).toEqual({ kind: "took-over", from: theirs });
+    expect(mirrorTake(origin, { claim: claim("s1"), holder: LAPTOP }, (existing) => existing.sessionId === "s2")).toEqual({ kind: "took-over", from: theirs, sha: origin.refs.get("alpha/4")!.sha });
     expect(origin.refs.get("alpha/4")?.claim).toEqual(claim("s1", { takenFrom: "s2" }));
   });
 

@@ -23,11 +23,12 @@ export function workerTitle({ kind, spec, id }: Target) {
   return kind === "execute" ? launchTitle(spec, kind, id) : [spec, kind, id].join(" ");
 }
 
-export function canDispatch(repository: string, target: Target, cwd: string) {
+export function canDispatch(repository: string, target: Target, cwd: string, except?: string) {
   const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
   const phase = target.kind === "execute" ? target.id : prClaimId(target.id);
-  return claims.ok && !claims.value.some(({ claim }) => claim.workspace === cwd
-    || (claim.spec === target.spec && claim.phase.toLowerCase() === phase.toLowerCase()));
+  return claims.ok && !claims.value.some(({ claim, record }) =>
+    (claim.workspace === cwd || (claim.spec === target.spec && claim.phase.toLowerCase() === phase.toLowerCase()))
+    && (!except || JSON.stringify(record) !== except));
 }
 
 export function receiptId(row: ReservedWorker) {

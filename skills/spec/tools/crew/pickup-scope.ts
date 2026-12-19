@@ -35,11 +35,27 @@ export function pickupScope(row: ReservedWorker): LeaseOverlap {
   };
 }
 
+function otherPreparation(other: string, repository: string, target: Target) {
+  const tuple = parseJson(other);
+  if (!Array.isArray(tuple) || tuple.length !== 4 || JSON.stringify(tuple) !== other) return false;
+  const [common, spec, id, tree] = tuple;
+  if (common !== repository || tree !== null || typeof spec !== "string" || typeof id !== "string") return false;
+  const request = launchRequest(["execute", spec, id]);
+  return request.ok && request.value.target === id && targetKey({ kind: "execute", spec, id }) !== targetKey(target);
+}
+
+export function preparationScope(repository: string, target: Target): LeaseOverlap | undefined {
+  const launch = launchScope(repository, target);
+  if (!launch) return;
+  return { scope: "prepare:" + launch.scope, permits: other => otherPreparation(other, repository, target) };
+}
+
 export function launchScope(repository: string, target: Target, cwd?: string): LeaseOverlap | undefined {
   if (target.kind !== "execute" || (cwd !== undefined && !cwd)) return;
   return {
     scope: JSON.stringify([repository, target.spec, target.id, cwd ?? null]),
     permits(other) {
+      if (other.startsWith("prepare:")) return otherPreparation(other.slice(8), repository, target);
       if (other.startsWith("edit:")) return allowsEdit(other, repository, target, cwd);
       const row = readReservations(repository)?.find(candidate => fingerprint(candidate) === other);
       if (!row || (row.state !== "owned" && !(row.state === "outcome-unknown" && row.backgroundId))) return false;

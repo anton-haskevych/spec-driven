@@ -1,3 +1,4 @@
+import { armPickup } from "./pickup-evidence";
 import { identifyLauncher } from "../workspaces/interrupted-launch";
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../core/result";
@@ -8,7 +9,7 @@ import { sameHost } from "../sessions/session-doc";
 import { machineFree } from "./machine";
 import { reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import {
-  reconcileLaunch, type LaunchProof, type OwnedWorker, type StartingWorker, type WorkerControl,
+  bootstrapPin, reconcileLaunch, type LaunchProof, type OwnedWorker, type StartingWorker, type WorkerControl,
 } from "./worker-ownership";
 import { reconcileWorker, type WorkerObservation } from "./worker-reconcile";
 
@@ -133,7 +134,11 @@ export function recordNativeRoot(ctx: ReservationContext, expected: StartingWork
     if (index < 0 || !ctx.background || expected.state !== "outcome-unknown" || expected.session
       || r.run !== ctx.run || r.generation !== ctx.generation || r.source.runtime !== "codex"
       || !isDeepStrictEqual(session.source, r.source)) return CHANGED;
-    const next = { ...expected, session, inputDigest };
+    const reservation = r.checkout && r.target.kind === "execute"
+      ? { ...r, checkout: { ...r.checkout, bootstrap: bootstrapPin(r, session, inputDigest) } } : r;
+    if (reservation.checkout?.bootstrap && reservation.checkout.progress)
+      reservation.checkout.admission = armPickup(reservation);
+    const next = { ...expected, reservation, session, inputDigest };
     workers[index] = next;
     return { ok: true, value: next };
   }, undefined, expected.reservation);
@@ -154,7 +159,7 @@ export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorke
       workers.splice(index, 1);
     }
     return { ok: true, value: true };
-  }, undefined, next?.handle.reservation);
+  }, undefined, next?.handle.reservation ?? reservationOf(expected));
 }
 
 export function updateBackground(ctx: ReservationContext, expected: StartingWorker, next: StartingWorker | undefined) {

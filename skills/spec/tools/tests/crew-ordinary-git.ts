@@ -1,6 +1,7 @@
+import { bootstrapStops } from "./crew-bootstrap";
 import { checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { nativeThread } from "./codex-fixture";
-import { checkPrediction } from "./crew-prediction";
+import { checkPrediction, parallelTick } from "./crew-prediction";
 import { duringReservation } from "./crew-pickup-hold";
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -88,13 +89,6 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(await controller("start")).toContain("Spec branch: " + destination + " cut from main");
       if (parallel) {
         expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/alpha/progress.md")).toContain("On the board");
-        socket.hooks.native = method => {
-          if (method === "initialize") return { codexHome: join(home, ".codex") };
-          if (method === "thread/start" && socket.state.input) {
-            socket.previous.set("worker", { ...socket.state });
-            Object.assign(socket.state, { workerId: "second", turn: "parallel-turn", name: null, input: undefined });
-          }
-        };
       } else {
         let awaitingInput = true;
         socket.hooks.native = method => {
@@ -107,11 +101,12 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       }
       if (!parallel) socket.state.workerId = "refused";
       await checkPrediction(cwd, home, repo.git, socket.frames, invoke, parallel);
-      const started = await controller("tick");
+      const started = parallel ? await parallelTick(cwd, home, socket, controller) : await controller("tick");
       expect(started).toContain("Plan changed since this session loaded it");
       if (parallel) {
         expect(started).toContain("2 launched");
         expect(socket.frames).toHaveLength(2);
+        if (socket.state.workerId !== "second") selectWorker(socket, "second");
         expect(new Set([socket.previous.get("worker")?.worker, socket.state.worker]).size).toBe(2);
         expect(repo.git("branch", "--list", "feat/alpha-pr-*")).toContain("feat/alpha-pr-b");
         socket.hooks.native = method => {
@@ -125,6 +120,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       } else {
         expect(started).toContain("Launched: background codex-refused");
         await refusedContext(socket.state, isolatedRunner);
+        await bootstrapStops(socket, cwd, invoke);
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
           if (method === "thread/start") rotateWorker(socket, "worker");
@@ -165,11 +161,10 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         checkProgress(published("1"));
         retainedClaim(cwd, isolatedRunner, "worker", false);
         await worker("merge-back", "alpha", "--push");
-        retainedClaim(cwd, isolatedRunner, "worker", true);
+        const preserved = retainedClaim(cwd, isolatedRunner, "worker", true)!;
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
         expect(await worker()).toContain("Use normal placement and join");
         expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
-        expect(await worker("claim", "release", "alpha")).toContain("claim: released");
         await worker("session", "end");
         expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
         socket.state.status = "completed";
@@ -182,9 +177,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         };
         expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "wait", "codex-worker", "--timeout", "1s"]))
           .toContain("codex-worker done");
-        const closed = await controller("tick");
-        expect(closed).toContain("1 closed out");
-        expect(socket.frames, closed).toHaveLength(3);
+        expect(await controller("tick")).toContain("1 closed out");
+        preserved();
+        expect(socket.frames).toHaveLength(5);
         expect(socket.state.worker).toBe(lane);
         expect(socket.previous.get("worker")?.archived).toBeFalse();
       }
@@ -214,7 +209,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       socket.state.status = "completed";
       socket.state.report = "";
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
-      expect(socket.frames).toHaveLength(3);
+      expect(socket.frames).toHaveLength(5);
       expect(socket.calls).not.toContain("thread/archive");
       rotateWorker(socket, "sitter");
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "babysit", "alpha", "default", "hold"])).toContain("Launched: background codex-sitter");
@@ -244,5 +239,5 @@ esac
       expect(repo.git("rev-parse", "HEAD")).toBe(base);
       expect(existsSync(join(home, "claude-called"))).toBeFalse();
     } finally { socket.stop(); repo.cleanup(); }
-  }, 120000);
+  }, 180000);
 }

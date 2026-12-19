@@ -1,8 +1,11 @@
+import { betweenWrites } from "../../workspaces/admission";
+import { preparationScope } from "../../crew/pickup-scope";
+import { legacyEffect } from "../../runtime/legacy-writer";
 import type { PhaseEdges } from "../../core/phase-edges";
 import { loadObservedBoardInputs } from "../../board/load";
 import { appendReceipt } from "../../crew/launch-receipt";
 import { ownSessionId } from "../../sessions/own";
-import { inRunScope } from "./controller";
+import { launchControl, serializeLaunch } from "./launch-control";
 import { launchCheck } from "./targeted-launch";
 import { phaseProgress } from "../../crew/worker-progress";
 import { crewRuntime } from "./runtime";
@@ -34,7 +37,7 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
-  picked?: { edges?: PhaseEdges };
+  picked?: { edges?: PhaseEdges; original?: string };
 }
 
 export interface CrewLaunchResult {
@@ -45,33 +48,40 @@ export interface CrewLaunchResult {
 
 // Brief, placement, worker launch and the `## Launched` entry in one step, so the overseer never
 // hand-writes a brief or edits run.md.
-export async function launchCrewSession(request: CrewLaunchRequest, store: RunFileStore, deps: CrewDeps, place: PlaceFn): Promise<CrewLaunchResult> {
-  const runText = store.read();
+export async function launchCrewSession(request: CrewLaunchRequest, store: RunFileStore, deps: CrewDeps, place: PlaceFn,
+  runText = request.picked?.original ?? store.read()): Promise<CrewLaunchResult> {
   if (runText === undefined) return { text: "crew launch: no run.md yet; run crew start first" };
   const root = store.projectDir ?? dirname(dirname(dirname(dirname(store.path))));
-  return inRunScope<CrewLaunchResult>(root, deps, runText, request.spec,
-    { text: "crew launch: selected run changed or named setup in progress" },
-    () => launchSelected(request, store, deps, place, runText));
+  const start = () => launchSelected(request, store, deps, place, runText, root);
+  if (!deps.machine?.automatic || request.subCommand !== "execute") return start();
+  const common = gitCommonDir(gitAt(root, deps.runner));
+  if (!common.ok) return { text: common.reason };
+  const target = { kind: request.subCommand, spec: request.spec, id: normalizePhaseHint(request.target) };
+  const result = await betweenWrites(() => legacyEffect(root, deps.runner, start, undefined,
+    () => preparationScope(common.value, target), "prepare " + request.spec + " " + request.target));
+  return result.ok ? result.value : { text: result.reason };
 }
 
-async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, deps: CrewDeps, place: PlaceFn, runText: string): Promise<CrewLaunchResult> {
+async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, deps: CrewDeps, place: PlaceFn,
+  runText: string, root: string): Promise<CrewLaunchResult> {
+  const control = launchControl(store, deps, root, request.spec, runText);
   const run = parseRunFile(runText);
   if (run.state !== "running") return { text: "crew launch: resume the selected run first" };
   if (run.runner === undefined) return { text: "crew launch: can't tell who runs this crew; run crew start again" };
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
   const valid = crewRuntime(deps).prepare(".", positionals);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
-  const root = store.projectDir ?? dirname(dirname(dirname(dirname(store.path))));
   const check = request.subCommand === "execute" && deps.machine?.automatic && !deps.machine.observe
     ? launchCheck(root, deps, request, deps.observeBoard ?? (() => loadObservedBoardInputs(root,
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()))) : undefined;
   const common = check && gitCommonDir(gitAt(root, deps.runner));
   const repository = common && common.ok ? common.value : "";
   if (check && (!repository || (!request.picked && !await check(runText, repository)))) return { text: "crew launch: target not eligible" };
-  const admission = await admitBackground(store, deps, runText, {
+  const admission = await control(current => admitBackground(store, deps, current, {
     kind: request.subCommand, spec: request.spec,
     id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
-  });
+  }));
+  if (!admission) return { text: "crew launch: selected run changed or named setup in progress" };
   if (!admission.ok) {
     if (admission.reason.startsWith("machine capacity reached")) {
       const full = `launch: ${MACHINE_WORKERS} of ${MACHINE_WORKERS} execution slots accounted for`;
@@ -80,17 +90,17 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     return { text: "crew launch: " + admission.reason, ...(admission.reason === "crew capacity reached" && { full: true }) };
   }
   const attempt = admission.value;
-  const cancel = async (text: string) => await attempt.cancel() ? { text } : uncertain;
+  const cancel = async (text: string) => await serializeLaunch(store, attempt.cancel) ? { text } : uncertain;
   try {
     const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals });
     if (!prepared.ok) return cancel(prepared.reason);
     const { tree, branch, checkout } = prepared;
-    const selected = await check?.(runText, repository, attempt.launchKey);
+    const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey);
     if (check && (!selected || selected.branch !== branch || (selected.tree && selected.tree !== tree)))
       return cancel("crew launch: target or checkout changed before dispatch");
-    if (store.read() !== runText) return cancel("crew launch: run changed before dispatch");
-    if (!await attempt.bind(tree, selected?.review && checkout ? { ...checkout, review: selected.review } : checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");
-    return dispatchPrepared(prepared, attempt, store, deps, runText, selected?.review);
+    const bound = await control(() => attempt.bind(tree, selected?.review && checkout ? { ...checkout, review: selected.review } : checkout));
+    if (!bound) return cancel("crew launch: checkout or assignment changed before dispatch");
+    return dispatchPrepared(prepared, attempt, store, deps, control, selected?.review);
   } catch (error) {
     return cancel("crew launch: preparation failed: " + String(error));
   }
@@ -136,18 +146,23 @@ type Prepared = Extract<Awaited<ReturnType<typeof prepareLaunch>>, { ok: true }>
 type Attempt = Extract<Awaited<ReturnType<typeof admitBackground>>, { ok: true }>["value"];
 
 async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: RunFileStore, deps: CrewDeps,
-  runText: string, review?: string): Promise<CrewLaunchResult> {
+  control: ReturnType<typeof launchControl>, review?: string): Promise<CrewLaunchResult> {
   const { title, start, brief, message, placement } = prepared;
   try {
-    if (!attempt.current() || store.read() !== runText) return uncertain;
-    const session = await start(brief, message, attempt.saveRoot);
+    const send = async <T>(issue: () => Promise<T>) => {
+      const pending = await control(async () => attempt.current() ? { reply: issue() } : undefined);
+      if (!pending) throw Error("crew launch: controller or assignment changed");
+      return pending.reply;
+    };
+    const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));
+    const session = await send(() => start(brief, message, save, send));
     const text = [placement, launchedLine(session, title)].join("\n");
     if (!session.ok) return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
     const at = isoTimestamp(deps.now());
     const launched = { id: session.value.id, title, at };
     const { thread, turn } = session.value;
-    if (!await attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined)) return uncertain;
-    if (!appendReceipt(store, runText, launched, review)) return uncertain;
+    if (!await serializeLaunch(store, () => attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined))) return uncertain;
+    if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review))) return uncertain;
     return { text, launched };
   } catch (error) {
     return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };

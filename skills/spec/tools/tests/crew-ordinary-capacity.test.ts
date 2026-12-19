@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import * as records from "../crew/machine-participants";
+import { expect, spyOn, test } from "bun:test";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { withSessionHost } from "../runtime/crew-host";
 import { machineIndex } from "../crew/machine-index";
@@ -36,7 +37,13 @@ test("cold admission counts current executions across projects independently of 
     const text = newRunFile({ runner: "anton", started: "now", overseer: OWN, caps, spec: "new" });
     file.value.write(text);
     const reserve = (id: string) => admitBackground(file.value, deps, text, { kind: "execute", spec: "new", id });
-    for (const id of ["1", "2", "3"]) expect(await reserve(id)).toMatchObject({ ok: true });
+    expect((await reserve("1")).ok).toBeTrue();
+    const reads = spyOn(records, "participants");
+    try {
+      expect((await reserve("2")).ok).toBeTrue();
+      expect(reads).toHaveBeenCalledTimes(2);
+    } finally { reads.mockRestore(); }
+    expect((await reserve("3")).ok).toBeTrue();
     expect(await reserve("4")).toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
     jobs.pop();
     deps.agents = () => ordinaryRoster("[{}]");

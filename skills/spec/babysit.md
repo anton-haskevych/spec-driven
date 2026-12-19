@@ -70,6 +70,8 @@ required gate is live, the claim is released and the close check succeeds for th
 
 ## 2. Act on the wait's verdict
 
+Polling leaves unrelated crew writes available. On a writer or assignment refusal after a wait, check the original checkout, PR head, recorded events and board state. Keep the claim until ownership and publication are clear. A lost reply or a missing log entry cannot authorize repeating a GitHub action.
+
 | Last line | Do |
 |---|---|
 | `PR #<n>: green · …` | auto: §3 Merge · hold-for-review: §3b Hold |

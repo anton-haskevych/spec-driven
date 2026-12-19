@@ -1,24 +1,23 @@
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
-import type { WorkerHandle } from "../../crew/worker-ownership";
-import { LOCAL_CODEX } from "../sessions";
 import { launchTitle } from "../../launch/title";
 import type { Agent } from "../../sessions/agents";
 import type { LiveSession } from "../../sessions/live";
 import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
-import type { RuntimeSession, SessionRef } from "../sessions";
+import { LOCAL_CODEX, type RuntimeSession, type SessionRef } from "../sessions";
 import { codexSession, nativeRoot } from "./decode";
 import { codexHistory } from "./controller-history";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
 import type { WorkerHistory } from "./worker-activity";
-import { sameWorker } from "../../crew/worker-ownership";
+import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
+import { bootstrapStop, missingRoot } from "./bootstrap-stop";
 import { checkAssignment } from "./ordinary-history";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
-import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
+import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput, type WorkerStartRpc } from "./worker-start-native";
 
 interface Context {
   own: SessionRef;
@@ -36,8 +35,9 @@ export function liveSession(session: RuntimeSession): LiveSession {
     status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
 }
 
-function reader(rpc: ProbeRpc): WorkerHistory {
-  return ({ method, ...params }, signal) => {
+function reader(rpc: ProbeRpc) {
+  type Request = Parameters<WorkerHistory>[0] | Parameters<WorkerStartRpc["request"]>[0];
+  return ({ method, ...params }: Request, signal: AbortSignal) => {
     signal.throwIfAborted();
     return rpc.request(method, params);
   };
@@ -93,6 +93,7 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
     || (terminal === "completed" && fresh.value.data[0]?.error != null)) throw Error("original turn no longer confirmed");
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
+  if (terminal === "completed") agent.bootstrapStop = bootstrapStop(handle, items.inputs, items.actions);
   return { agent, text: items.text, handle, terminal };
 }
 
@@ -142,6 +143,7 @@ async function liveInventory({ rpc, own, cwd, controller }: Context, scope: Scop
 
 export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
   const { rpc, own, root, cwd } = context;
+  const readerForStart = reader(rpc);
   const sessions: LiveSession[] = [];
   const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle; terminal?: string }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
@@ -188,6 +190,13 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       }
       return { ok: true, value: agents };
     },
+    async stoppedBootstrap(r) {
+      try {
+        const handle = await missingRoot(rpc, r);
+        if (!handle || sameSession(own, handle.session) || workers().some(w => sameSession(w.session, handle.session))) return;
+        if ((await inspect(rpc, handle)).agent.bootstrapStop) return handle;
+      } catch { return; }
+    },
     async recoverTurn(session, cwd, title, digest) {
       if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return;
       const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
@@ -196,7 +205,11 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       finally { window.close(); }
     },
     async launch(input) {
-      const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, input.cwd, true);
+      const window = launchWindow({ source: LOCAL_CODEX, request: (request, signal) => {
+        const issue = () => readerForStart(request, signal);
+        return input.send && (request.method === "thread/name/set" || request.method === "turn/start")
+          ? input.send(issue) : issue();
+      } }, LOCAL_CODEX, input.cwd, true);
       try {
         const native = window.native;
         const session = await createWorkerRoot(native, sessions.map(s => s.sessionId.replace(/^codex-/, "")));
@@ -227,15 +240,10 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       if (!prior?.handle || !sameWorker(prior.handle, handle) || sameSession(own, handle.session)) return false;
       try {
         const final = await inspect(rpc, handle);
-        return !!final.terminal && final.terminal === prior.terminal
+        return !!final.terminal && final.terminal === prior.terminal && final.agent.bootstrapStop === prior.agent.bootstrapStop
           && (handle.reservation.target.kind === "execute" || final.text === prior.text)
           && workers().some(h => sameWorker(handle, h));
       } catch { return false; }
     },
   };
-
-  function readerForStart({ method, ...params }: Parameters<import("./worker-start-native").WorkerStartRpc["request"]>[0], signal: AbortSignal) {
-    signal.throwIfAborted();
-    return rpc.request(method, params);
-  }
 }

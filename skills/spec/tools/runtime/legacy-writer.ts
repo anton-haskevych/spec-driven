@@ -1,3 +1,4 @@
+import { awaitAdmission } from "../workspaces/admission";
 import { recordPickup } from "../crew/pickup-evidence";
 import type { Seamed } from "../core/git-seams";
 import { editScope } from "../crew/edit-scope";
@@ -51,17 +52,26 @@ interface Pickup {
   current(dir: string): boolean;
 }
 
-export async function legacyEffect<T>(cwd: string, runner: Runner, action: () => Promise<T>, pickup?: Pickup, overlap = pickup?.overlap): Promise<Result<T>> {
+export async function legacyEffect<T>(cwd: string, runner: Runner, action: () => Promise<T>, pickup?: Pickup, scope: () => LeaseOverlap | undefined = () => pickup?.overlap, operation = "board write", validate?: () => void): Promise<Result<T>> {
   const dir = stateDir(gitAt(cwd, runner));
   if (!dir.ok) return dir;
   const floor = writerFloorRefusal(dir.value);
   if (floor) return { ok: false, reason: floor };
-  return withLegacyLease<T>(cwd, runner, async (leased) => {
-    const reason = stateRefusal(leased);
-    if (reason) return { ok: false, reason };
-    if (pickup && !pickup.current(leased)) return { ok: false, reason: "assignment changed" };
-    return { ok: true, value: await action() };
-  }, overlap);
+  return awaitAdmission(operation, () => {
+    const overlap = scope();
+    const recheck = () => {
+      const refusal = stateRefusal(dir.value);
+      if (refusal || (pickup && !pickup.current(dir.value)) || overlap?.scope !== scope()?.scope)
+        throw Error(refusal ?? "assignment or writer scope changed");
+      validate?.();
+    };
+    return withLegacyLease<T>(cwd, runner, async (leased) => {
+      const reason = stateRefusal(leased);
+      if (reason) return { ok: false, reason };
+      if (pickup && !pickup.current(leased)) return { ok: false, reason: "assignment changed" };
+      return { ok: true, value: await action() };
+    }, overlap, recheck);
+  });
 }
 
 function observation(args: readonly string[]): boolean {
@@ -81,20 +91,20 @@ function standalone(cwd: string, runner: Runner): boolean {
   return !dir.ok && dir.reason.includes("not a git repository");
 }
 
-export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: (assigned?: string, worker?: WorkerReservation) => Promise<string>, binding?: Pickup | { effect: WorkerReservation }, ports?: Seamed): Promise<string> {
+export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: (assigned?: string, worker?: WorkerReservation) => Promise<string>, binding?: Pickup | { effect: WorkerReservation }, ports?: Seamed, validate?: () => void): Promise<string> {
   const pickup = binding && "overlap" in binding ? binding : undefined;
   const attempt = binding && ("effect" in binding ? binding.effect : binding.reservation);
-  if (!pickup && (observation(args) || standalone(cwd, runner))) return dispatch();
+  if (!pickup && !attempt && (observation(args) || standalone(cwd, runner))) return dispatch();
   let entered = false;
   const result = await legacyEffect(cwd, runner, () => {
     if (attempt) recordPickup(attempt, "entered");
     entered = true;
     return dispatch(pickup ? cwd : undefined, pickup?.reservation);
-  }, pickup, pickup?.overlap ?? editScope(cwd, args, { ...ports, runner }));
+  }, pickup, () => pickup?.overlap ?? editScope(cwd, args, { ...ports, runner }), args.slice(0, 2).join(" "), validate);
   if (!result.ok) {
-    if (!entered && pickup?.reservation && result.reason.startsWith("workspace lease held")) recordPickup(pickup.reservation, "refused");
+    if (!entered && pickup?.reservation && result.reason.includes("workspace lease held")) recordPickup(pickup.reservation, "refused");
     const stage = pickup && !entered ? "worker pickup refused before dispatch: " : "";
-    throw Error("writer protection: " + stage + result.reason);
+    throw Error("writer protection: " + stage + args.slice(0, 2).join(" ") + " · " + result.reason);
   }
   return result.value;
 }

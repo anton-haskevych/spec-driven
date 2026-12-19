@@ -1,3 +1,4 @@
+import { awaitAdmission, contention, yieldWriter } from "../workspaces/admission";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { acquireClaimLock } from "../claims/atomic-file";
@@ -15,18 +16,23 @@ const BUSY = { ok: false, reason: "machine capacity lease unavailable; reconcile
 export async function reserveOnMachine(
   directory: string, ctx: ReservationContext, request: ReservationRequest,
 ): Promise<Result<StartingWorker>> {
+  const reserve = () => reserveOnce(directory, ctx, request);
+  return ctx.ordinary ? awaitAdmission("reserve " + request.target.spec + " " + request.target.id, reserve, yieldWriter) : reserve();
+}
+
+async function reserveOnce(directory: string, ctx: ReservationContext, request: ReservationRequest) {
   if (request.target.kind === "babysit") return reserveWorker(ctx, request);
   try {
     if (!machineIndex(directory)) return unavailable;
     const lock = acquireClaimLock(join(directory, "crew-capacity"));
-    if (!lock) return BUSY;
+    if (!lock) return contention(BUSY.reason);
     try {
       const index = machineIndex(directory);
       if (!index || index.machine !== request.machine || !index.repositories.includes(ctx.repository)
         || !index.configured.some(s => sameSource(s, request.source))) return unavailable;
       const current = () => lock.current() && machineIndex(directory)?.revision === index.revision;
-      const snapshot = () => {
-        const records = participants(index, ctx.ordinary ? "ordinary" : false);
+      const snapshot = () => participants(index, ctx.ordinary ? "ordinary" : false);
+      const comparable = (records: ReturnType<typeof participants>) => {
         if (!ctx.ordinary || !records) return records;
         const { spec, kind, id } = request.target;
         const phase = kind === "execute" ? id : prClaimId(id);
@@ -37,9 +43,9 @@ export async function reserveOnMachine(
       const saved = await reserveWorker({
         ...ctx,
         machineCurrent: () => (!ctx.machineCurrent || ctx.machineCurrent()) && current()
-          && isDeepStrictEqual(membership, snapshot()),
+          && isDeepStrictEqual(comparable(membership), comparable(snapshot())),
         async refresh(verify, candidate) {
-          const refreshed = await ctx.refresh(() => current() ? verify() : BUSY, candidate);
+          const refreshed = await ctx.refresh(() => current() ? verify() : BUSY, candidate, membership);
           if (!refreshed.ok) return refreshed;
           const seen = refreshed.value.otherRepositoryReservations ?? [];
           const foreign = [...membership.workers].flatMap(([repository, workers]) =>

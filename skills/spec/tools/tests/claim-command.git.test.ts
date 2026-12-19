@@ -1,3 +1,5 @@
+import { dispatchLegacy } from "../runtime/legacy-writer";
+import { duringReservation } from "./crew-pickup-hold";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { checkInitialPublication } from "./claim-startup";
 import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
@@ -62,17 +64,27 @@ describe("claim command (real git)", () => {
       host: "laptop", automatic: true, directory: () => join(main, ".git", "machine"),
     } });
     const reservations = () => readReservations(join(main, ".git"));
-    expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toBe("claim: took a phase 1");
+    const finish = await duringReservation(join(main, ".git"), runner);
+    let entries = 0;
+    const taking = dispatchLegacy(tree.dir, ["claim", "take", "a", "1"], runner, () => {
+      entries++;
+      return claimCommand(tree.dir, ["take", "a", "1"], actor);
+    });
+    expect(entries).toBe(0);
+    await finish();
+    expect(await taking).toBe("claim: took a phase 1");
+    expect(entries).toBe(1);
     expect(reservations()).toMatchObject([{ session: { id: "s9" } }]);
     expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toContain("already yours");
     expect(await claimCommand(repo.dir, ["release", "a"], actor)).toContain("original checkout");
     expect(reservations()).toHaveLength(1);
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD"));
-    expect(await claimCommand(tree.dir, ["release", "a"], actor)).toContain("released");
+    expect(await dispatchLegacy(tree.dir, ["claim", "release", "a"], runner,
+      () => claimCommand(tree.dir, ["release", "a"], actor))).toContain("released");
     expect(reservations()).toEqual([]);
     await checkInitialPublication(repo, tree, deps("s9"));
     repo.git("worktree", "remove", "--force", tree.dir);
-  });
+  }, 15_000);
 
   test("takes a free phase, then answers the same session that it already holds it", async () => {
     claude = createTree("spec-claim-claude-");

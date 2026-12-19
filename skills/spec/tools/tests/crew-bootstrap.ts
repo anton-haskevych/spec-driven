@@ -1,0 +1,84 @@
+import { reservationOf } from "../crew/reservations-document";
+import { expect } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseRunFile, withLaunched } from "../crew/run-state";
+import { readReservations } from "../crew/machine-participants";
+import { rotateWorker, type joinedSocket } from "./crew-joined-socket";
+
+type Socket = ReturnType<typeof joinedSocket>;
+
+export async function bootstrapStops(socket: Socket, cwd: string,
+  invoke: (dir: string, id: string, request: string, args: string[]) => Promise<string>) {
+  const common = join(cwd, ".git");
+  const dir = join(common, "spec-board", "crew");
+  const file = join(dir, "run-alpha.md");
+  const tick = (launch = false) => invoke(cwd, "controller", "oversee-crew alpha",
+    ["crew", "tick", "--spec", "alpha", ...(!launch ? ["--no-launch"] : [])]);
+  const { state, frames } = socket;
+
+  for (const [name, missing] of [["D", false], ["E", true]] as const) {
+    socket.hooks.native = method => {
+      if (method === "initialize") return { codexHome: join(cwd, "..", ".codex") };
+      if (method === "thread/start") rotateWorker(socket, name);
+    };
+    expect(await tick(true)).toContain("Launched: background codex-" + name);
+    const sent = frames.length;
+    const row = readReservations(common)?.find(r => r.state === "owned" && r.handle.session.id === name);
+    if (row?.state !== "owned") throw Error("missing original worker");
+    const reservation = row.handle.reservation;
+    state.status = "completed";
+    state.report = "Package mismatch before claim";
+    const reads = ["pwd; git status --short", "cat ~/.claude/CLAUDE.md",
+      "S=/cache/spec-driven/2.95.1/skills/spec; cat $S/native-entry.md",
+      "P=/cache/spec-driven/2.95.1; bun $P/skills/spec/tools/codex.ts --assets; git rev-parse HEAD",
+      ...(missing ? ["cat docs/specs/alpha/CLAUDE.md"] : [])].map((command, index) => ({
+        type: "commandExecution", source: "agent", processId: null, cwd: state.worker,
+        id: name + index, status: "completed", exitCode: 0, command: "/bin/zsh -lc '" + command + "'",
+        aggregatedOutput: "combined output with unrelated reads",
+      }));
+    state.actions = reads;
+    if (missing) {
+      const run = readFileSync(file, "utf8");
+      expect(parseRunFile(run).launched).toHaveLength(1);
+      writeFileSync(file, withLaunched(run, []));
+      const records = join(dir, "reservations.json");
+      const save = (value: typeof reservation) => writeFileSync(records, JSON.stringify({ schemaVersion: 1,
+        workers: [{ state: "outcome-unknown", reservation: value }] }));
+      const legacy = structuredClone(reservation);
+      delete legacy.checkout!.bootstrap;
+      save(legacy);
+      const before = readFileSync(records, "utf8");
+      await tick();
+      expect(readFileSync(records, "utf8")).toBe(before);
+      expect(parseRunFile(readFileSync(file, "utf8")).launched).toBeEmpty();
+      expect(frames).toHaveLength(sent);
+      save(reservation);
+    }
+    const held = readReservations(common);
+    const records = join(dir, "reservations.json");
+    const bytes = readFileSync(records, "utf8");
+    const legacy = structuredClone(held);
+    if (!legacy?.[0]) throw Error("missing original reservation");
+    delete reservationOf(legacy[0]).checkout!.admission;
+    writeFileSync(records, JSON.stringify({ schemaVersion: 1, workers: legacy }));
+    await tick();
+    expect(readReservations(common)).toEqual(legacy);
+    expect(frames).toHaveLength(sent);
+    writeFileSync(records, bytes);
+    state.actions = [...reads, { type: "fileChange", id: "edit", status: "completed" }];
+    await tick();
+    expect(readReservations(common)).toEqual(held);
+    state.actions = reads;
+    const original = state.input![0].text;
+    state.input![0].text += "\nDifferent instruction";
+    await tick();
+    expect(readReservations(common)).toEqual(held);
+    state.input![0].text = original;
+    if (missing) expect(await tick()).toContain("Confirmed original launch");
+    expect(await tick()).toContain("stopped before claim");
+    expect(readReservations(common)).toEqual([]);
+    expect(parseRunFile(readFileSync(file, "utf8")).launched).toBeEmpty();
+    expect(frames).toHaveLength(sent);
+  }
+}
