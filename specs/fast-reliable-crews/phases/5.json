@@ -32,7 +32,21 @@
     {
       "id": "5.2",
       "text": "Select distinct eligible lanes in priority order and reserve only available capacity. Show overlapping independent preparation and no overlap on one checkout.",
-      "done": false
+      "done": true,
+      "evidence": "b527c4a0c960ed387d5d3371bd1f967b1e64453b on origin/feat/fast-reliable-crews-pr-e",
+      "doneAt": "2026-12-19T01:46:53.477Z",
+      "doneBy": "01a28bef-3ec0-7312-99ba-80484d6ad32b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bef-3ec0-7312-99ba-80484d6ad32b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-e"
     },
     {
       "id": "5.3",
