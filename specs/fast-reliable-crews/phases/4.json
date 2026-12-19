@@ -89,7 +89,21 @@
     {
       "id": "4.5",
       "text": "Handle verified bootstrap stops before an execute worker can claim. Reconcile one exact stopped assignment after a retained package upgrade, including a lost start receipt where native proof is complete. Compare the original input, repository, launch, owner, worker, branch, phase and claims. Never resend, retire or release on ambiguous evidence. Reproduce the two 2.95.0 to 2.95.1 incidents with ordinary Codex fixtures and preserve other workers.",
-      "done": false
+      "done": true,
+      "evidence": "75dfb8b0e15d14ff785327c99a20834cca795777 on origin/feat/fast-reliable-crews-pr-d",
+      "doneAt": "2026-12-19T02:05:10.924Z",
+      "doneBy": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-d"
     }
   ]
 }
