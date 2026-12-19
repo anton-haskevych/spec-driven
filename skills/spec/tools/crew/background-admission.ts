@@ -144,6 +144,7 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     const agent = observed[0];
     if (observed.length !== 1 || !agent || !endedJob(agent) || !agent.sessionId || agent.name !== entry.title || agent.cwd !== r.cwd
       || (session && session.id !== agent.sessionId)) return false;
+    if (r.repository !== current.repository || r.machine !== current.owner.machine || r.user !== current.runner) return false;
     if (matches.length !== 1 || r.run !== current.run || r.generation !== current.generation
       || !isDeepStrictEqual(r.source, current.owner.session.source) || !parseRunFile(text).launched.some(row => isDeepStrictEqual(row, entry))
       || entry.title !== (r.target.kind === "execute" ? launchTitle(r.target.spec, "execute", r.target.id)

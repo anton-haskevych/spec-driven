@@ -76,7 +76,7 @@ test("1a needs an untouched checkout, unchanged published phase and clear owners
     const entry = { title: "alpha execute 1a", id: "codex-worker", at: "then" };
     const job = { ...agent(entry.id, "done", entry.title), sessionId: "worker", cwd };
     const docs = (done: boolean) => joinedDocs("alpha", [phaseDoc({ id: "1a", tasks: [task({ id: "1a.1", done })] })]);
-    function inspect({ dirty = "", remote = "", done = false, live = true, tip = head } = {}) {
+    function inspect({ dirty = "", remote = "", done = false, live = true, tip = head, sessionId = "worker" } = {}) {
       const plans = planSourceOf({ kind: "read", live, view: viewOf(docs(done)) });
       const runner = gitStub({ commonDir: common, branch: "lane", head: tip, answers: [
         [["git", "ls-remote", "origin", "refs/spec-claims/alpha/1a"], { stdout: remote }],
@@ -84,13 +84,13 @@ test("1a needs an untouched checkout, unchanged published phase and clear owners
         [["git", "rev-list", "--no-merges", "HEAD", "--not", "--remotes=origin"], { stdout: "" }],
         [["git", "status", "--porcelain"], { stdout: dirty }],
       ] });
-      return closeOut(entry, { plans, runner, agents: [job], claims: [], report: () => "pickup refused",
+      return closeOut(entry, { plans, runner, agents: [{ ...job, sessionId }], claims: [], report: () => "pickup refused",
         verified: new Map([[entry.id, { state: "owned", handle }]]) });
     }
     handle.reservation.checkout!.progress = phaseProgress(planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) }), "alpha", "1a");
     recordPickup(handle.reservation, "refused");
     expect(inspect()).toMatchObject({ kind: "ok", failedStart: true });
-    for (const change of [{ dirty: "?? work" }, { remote: "taken" }, { live: false }, { done: true }, { tip: "b".repeat(40) }])
+    for (const change of [{ sessionId: "replacement" }, { dirty: "?? work" }, { remote: "taken" }, { live: false }, { done: true }, { tip: "b".repeat(40) }])
       expect(inspect(change)?.kind).toBe("missing");
     const claims = join(common, "spec-board", "claims");
     const replacement = { spec: "alpha", phase: "1a", sessionId: "other", workspace: cwd, claimedAt: new Date().toISOString() };

@@ -13,7 +13,7 @@ import { pinDefault } from "../publish/snapshot";
 import { aboutOf } from "../questions/question-doc";
 import { sameSession } from "../runtime/identity";
 import type { Agent } from "../sessions/agents";
-import type { CloseOut } from "./close-out";
+import type { CloseOut, Publication } from "./close-out";
 import type { LaneTarget } from "./lane-close-out";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { LaunchedEntry } from "./run-state";
@@ -54,16 +54,18 @@ function workSinceLaunch({ git, row, entry, plans }: Inspection, head: string) {
     && sameSession(t.doneBySession.ref, session) && (t.gate || !phase.code || !!recordedCommit([t])));
 }
 
-function docsProblem({ git, runner, row }: Inspection, head: string) {
+function docsProblem({ git, runner, row }: Inspection, pin: Publication) {
   const { cwd, target, checkout } = reservationOf(row);
   if (loadSettings(cwd, runner).docs !== "main") return;
   const branch = defaultBranch(cwd, runner);
   const main = branch && pinDefault(git, branch, NETWORK);
   if (!main || !main.ok) return "cannot verify documentation on the default branch";
-  return checkout ? handoffDocsProblem(git, target.spec, checkout.head, head, main.value) : "missing initial checkout";
+  pin.main = main.value;
+  return checkout ? handoffDocsProblem(git, target.spec, checkout.head, pin.head, main.value) : "missing initial checkout";
 }
 
-function publishedHead({ git, lane, row, plans }: Inspection, head: string) {
+function publishedHead({ git, lane, row, plans }: Inspection, pin: Publication) {
+  const { head } = pin;
   const { checkout, target } = reservationOf(row);
   if (!checkout) return "missing initial checkout";
   const branch = pinDefault(git, checkout.branch, NETWORK);
@@ -76,6 +78,7 @@ function publishedHead({ git, lane, row, plans }: Inspection, head: string) {
   const destination = pinDefault(git, lane.specBranch, NETWORK);
   if (!destination.ok || git.run(["merge-base", "--is-ancestor", head, destination.value]).code !== 0)
     return "commits not merged back → merge-back " + target.spec + " --push";
+  pin.integration = destination.value;
 }
 
 function checkProblem({ plans, runner, row, lane }: Inspection, head: string) {
@@ -89,6 +92,7 @@ function checkProblem({ plans, runner, row, lane }: Inspection, head: string) {
   const checks = summarizeChecks(lookup.view.checks, loadSettings(cwd, runner).checks.external);
   if (checks.verdict.kind === "red") return "failed required checks: " + checks.failing.map(c => c.name).join(", ");
   if (checks.verdict.kind === "cancelled") return "cancelled required checks on " + head;
+  if (checks.verdict.kind !== "green") return "required checks unverified on " + head;
 }
 
 export function verifiedHandoff(input: Inspection): CloseOut {
@@ -100,13 +104,14 @@ export function verifiedHandoff(input: Inspection): CloseOut {
   const status = git.out(["status", "--porcelain"]);
   const phase = plans.joined(r.target.spec)?.phases.find(p => p.id === r.target.id);
   const partial = phase && !phaseDocDone(phase);
+  const publication: Publication = { head: head.value };
   const checks = checkProblem(input, head.value);
   const missing = [problem, !status.ok || status.value ? "uncommitted changes in " + r.cwd : undefined,
-    publishedHead(input, head.value), docsProblem(input, head.value), partial ? undefined : checks,
+    publishedHead(input, publication), docsProblem(input, publication), checks,
     workSinceLaunch(input, head.value) ? undefined : "no published work for this assignment"].filter(s => s !== undefined);
   if (missing.length) return { kind: "missing", missing };
   const report = [agent.state === "failed" && "worker failed or interrupted", partial ? "partial handoff" : "handoff verified",
-    checks, lastTurn.trim().replace(/\s+/g, " ")].filter(Boolean).join(" · ");
+    lastTurn.trim().replace(/\s+/g, " ")].filter(Boolean).join(" · ");
   const repeat = partial !== false && requestsContinuation(r, head.value);
-  return { kind: "ok", report, repeat, ...(lane && { lane: true }) };
+  return { kind: "ok", report, repeat, publication, ...(lane && { lane: true }) };
 }
