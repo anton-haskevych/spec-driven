@@ -45,6 +45,8 @@ $ARGUMENTS
 SPEC_ARGS
 true`
 
+**Claude commands.** Keep using the loaded main skill's `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts"` with separate arguments. For a named crew, `crew tick checkout` is short for `crew tick --spec checkout`. Keep any `--no-launch` flag. Never switch packages mid-request or rely on a global `spec` executable.
+
 **Installation check on Claude.** For `--check-hosts` alone, show the report from the context command above and stop. If it is missing, run `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context --check-hosts` once to display the result or refusal. Do not enter a spec, synchronize, register a session or change settings.
 
 **Published status on Claude.** For `status <spec> [phase] --published`, return the published table above with its origin branch, commit and warnings, then stop. If the table is absent, run `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context status <spec> [phase] --published` with the requested name and optional phase so the user can see any refusal. Stop after that result. Skip ordinary context, local prerequisites, registration and synchronization for this read.

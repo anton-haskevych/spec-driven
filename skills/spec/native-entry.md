@@ -4,17 +4,26 @@ Follow the same mode files as Claude Code. Read the selected spec in the project
 
 Resolve the plugin root from the actual loaded `skills/spec/SKILL.md` path (three directories above that file). On explicit skill invocation, keep the actual loaded absolute SKILL.md path. For an alias, the canonical skill is its sibling at `../spec/SKILL.md` in the same candidate. Use the exact canonical paths under the reported root. Ordinary chats run no bootstrap, discovery or project reads.
 
+## Ordinary invocation
+
+Run Bun directly on the selected package's entry. Keep the directory name of the loaded skill (`spec` or its alias), the exact request as one argument and any command words as separate arguments. An alias supplies the mode, so pass just its argument text, even when empty. For example, `spec "status checkout"` and `spec-status checkout` select the same report.
+
+```sh
+bun "<plugin-root>/skills/spec/tools/codex.ts" <skill-name> "<request>"
+bun "<plugin-root>/skills/spec/tools/codex.ts" <skill-name> "<request>" <revision> -- <command> [args…]
+```
+
+The first inspected request returns root, version and revision as JSON on stderr. Local status, list and resume skip inspection. Keep the selected root and revision for subsequent commands. If already assigned a revision, supply it on the first call too. Never derive a new pin for ongoing work. A missing or mismatched package stops the operation. Read the result even on exit zero. Do not search PATH, switch to another installation or dispatch through Claude.
+
+A named controller can use `crew tick checkout` for `crew tick --spec checkout` with the original request and pin. Both accept `--no-launch`. A board tick omits the name.
+
 ## Ordinary daily work
 
 When an update includes other explicitly authorized plans, include each as `--also <spec>` after the primary spec in the original update request. Repeat that exact scope after the revision file and before `--apply`. This is agent-operated. The user need only describe the intended change. A phase hint does not grant whole-plan revision access.
 
 Use this path for `resume`, a bare spec name, `status`, `list`, `execute`, `review`, `update`, `handoff` and `babysit`. A worker assigned by the overseer uses [ordinary crew](#ordinary-crew). For explicit published status, board filters or JSON observation see [project observation](#project-observation-in-a-normal-checkout).
 
-Run this command yourself at the checkout root. Pass the loaded skill's actual absolute path. For an alias pass only its argument text, for example `checkout` for `spec-resume`. The main skill accepts `resume checkout`. Keep an empty list request as one empty argument.
-
-```sh
-bun <plugin-root>/skills/spec/tools/codex.ts --skill <loaded-SKILL.md> --request "<request>"
-```
+Use the [ordinary invocation](#ordinary-invocation) from the project root.
 
 - **Read.** Render status, list or [resume Stage A](resume.md#stage-a--orientation) directly. Keep source and freshness warnings visible. A local suggestion checks local claims only. Preserve work when a holder cannot be verified. Stop after orientation and wait for the user's natural selection.
 - **Phase-only execute.** For a phase hint, `next` or an empty execute request, use the spec already resumed or executed in this conversation when the request names none. Otherwise follow the inferred pack, ask which spec only on ambiguity, or follow the shared ready-row guidance using [board observation](#project-observation-in-a-normal-checkout) with the canonical skill. Preserve an explicit phase hint. Once selected, use the named `execute <spec> <phase>` request for placement and all later commands, including in the new tree. Never ask the user to repeat a resolved name.
