@@ -51,7 +51,21 @@
     {
       "id": "4.3",
       "text": "Bind the ordinary claim at acquisition. Release only its exact remote and local copies during authorized retirement. Reconcile changed origin, replacement, lost reply and interruption between removals.",
-      "done": false
+      "done": true,
+      "evidence": "508f1b1b680fe3c7ee86fe310079fc4c4353324d on origin/feat/fast-reliable-crews-pr-d",
+      "doneAt": "2026-12-19T01:59:50.688Z",
+      "doneBy": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-d"
     },
     {
       "id": "4.4",
