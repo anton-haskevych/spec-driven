@@ -47,7 +47,7 @@ async function retire(ctx: Context, text: string, outcome: Retirement, expected?
   const intent = expected ? beginRetirement(text, expected, outcome) : text;
   if (expected && !changeIfUnchanged(store.path, text, intent)) return;
   const recheck = expected && (() => stillDelivered(ctx, outcome, expected));
-  if (!await releaseBackground(store, deps, intent, { entry, agents, expected, recheck })) return;
+  if (!await releaseBackground(store, deps, intent, { entry, agents, expected, recheck, publication: outcome.publication })) return;
   const previous = agents.find(a => a.id === entry.id);
   if (!deps.machine?.automatic) ports.stop(entry.id);
   else if (previous && !entry.id.startsWith("codex-")) {

@@ -17,6 +17,7 @@ export interface Publication {
   head: string;
   main?: string;
   integration?: string;
+  claim?: string;
 }
 
 export type CloseOut = { kind: "ok"; publication?: Publication; report: string; failedStart?: true; repeat?: boolean; crewLine?: CrewLine; lane?: true } | { kind: "missing"; missing: string[] }

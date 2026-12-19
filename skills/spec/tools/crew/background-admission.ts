@@ -1,3 +1,6 @@
+import { gitAt } from "../core/git";
+import { releaseStoppedClaim } from "./claim-recovery";
+import type { Publication } from "./close-out";
 import { reserveOrdinary } from "./ordinary-recovery";
 import { canDispatch, workerTitle } from "./ordinary-capacity";
 import { localEnrollment } from "./background-enrollment";
@@ -120,7 +123,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   };
 }
 
-export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean> {
+export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { publication?: Publication; entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean> {
   const { entry, agents } = receipt;
   try {
     const file = join(dirname(store.path), "reservations.json");
@@ -151,8 +154,17 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
         : [r.target.spec, "babysit", r.target.id].join(" "))) return false;
     const ctx = reservationContext(store, deps, current, text);
     ctx.machineCurrent = () => machineIndex(directory)?.revision === index.revision;
-    const currentRun = ctx.controlCurrent;
-    ctx.controlCurrent = () => !!currentRun?.() && (!receipt.expected || canDispatch(r.repository, r.target, r.cwd));
+    const publication = receipt.publication;
+    const claim = publication?.claim;
+    const clear = () => canDispatch(r.repository, r.target, r.cwd);
+    if (claim && publication && receipt.expected && deps.machine?.automatic && receipt.recheck) {
+      const recheck = receipt.recheck;
+      ctx.retireClaim = current => releaseStoppedClaim(gitAt(r.cwd, deps.runner), worker, publication.head,
+        claim, () => current() && recheck() && current()) && clear();
+    } else {
+      const currentRun = ctx.controlCurrent;
+      ctx.controlCurrent = () => !!currentRun?.() && (!receipt.expected || clear());
+    }
     if ("handle" in worker) {
       if (!host || store.read() !== text || !await host.confirm(worker.handle)) return false;
       if (receipt.recheck && !receipt.recheck()) return false;

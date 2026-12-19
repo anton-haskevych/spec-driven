@@ -36,6 +36,7 @@ export const CREW_TICK_USAGE = "crew tick [--spec <spec>] [--no-launch]";
 
 
 export interface TickWorld {
+  recoverClaims?: boolean;
   prs?: readonly import("../../pr/checks/rollup").PrRow[];
   plans?: import("../../plan/read-plans").PlanSource;
   verified?: ReadonlyMap<string, import("../../crew/reservations-document").ReservedWorker>;
@@ -111,7 +112,7 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   if (!scope.ok) return `crew tick: ${scope.reason}`;
   const agents = ports.agents();
   if (!agents.ok) return `crew tick: ${agents.reason}`;
-  const world = scopeWorld(loaded.value, scope.value.scope);
+  let world = { ...scopeWorld(loaded.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
   const stale = (ports.staleTools ?? (() => staleToolsLine(import.meta.dir)))();
   const report: Report = { done: [...(stale ? [stale] : []), ...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
   let text = original;
@@ -139,6 +140,12 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   const next = await saveRetirements({ store, ports, deps, world, agents: agents.value },
     { original, updated, outcomes: passed.outcomes, verified: pending.verified, observation });
   if (!next) return "crew tick: close-out changed. Preserve the reservation and reconcile.";
+  if (passed.outcomes.some(o => o.publication?.claim)) {
+    const fresh = await ports.world(spec);
+    if (!fresh.ok || !fresh.value.sessions.ok || store.read() !== next)
+      return [...report.done, "Claim released. Refresh readiness before launching."].join("\n");
+    world = { ...scopeWorld(fresh.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
+  }
   return refill({ pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
     closed: passed.removed.size, paused: flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
 }

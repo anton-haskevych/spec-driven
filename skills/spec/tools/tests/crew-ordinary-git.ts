@@ -165,11 +165,10 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         checkProgress(published("1"));
         retainedClaim(cwd, isolatedRunner, "worker", false);
         await worker("merge-back", "alpha", "--push");
-        retainedClaim(cwd, isolatedRunner, "worker", true);
+        const preserved = retainedClaim(cwd, isolatedRunner, "worker", true)!;
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
         expect(await worker()).toContain("Use normal placement and join");
         expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
-        expect(await worker("claim", "release", "alpha")).toContain("claim: released");
         await worker("session", "end");
         expect(await worker("trees", "prune", "--auto")).toContain("Pruned");
         socket.state.status = "completed";
@@ -184,6 +183,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
           .toContain("codex-worker done");
         const closed = await controller("tick");
         expect(closed).toContain("1 closed out");
+        preserved();
         expect(socket.frames, closed).toHaveLength(3);
         expect(socket.state.worker).toBe(lane);
         expect(socket.previous.get("worker")?.archived).toBeFalse();

@@ -9,7 +9,7 @@ import { readReservations } from "./machine-participants";
 import { reservationOf } from "./reservations-document";
 import type { WorkerReservation } from "./worker-ownership";
 
-function attemptFile(r: WorkerReservation) {
+export function attemptFile(r: WorkerReservation) {
   const { repository, run, generation, launchKey, source, target, cwd, checkout } = r;
   const key = [repository, run, generation, launchKey, source, target, cwd, checkout?.branch, checkout?.head, checkout?.progress];
   return stateDirIn(repository, "crew", "briefs", "pickup-" + Bun.CryptoHasher.hash("sha256", JSON.stringify(key), "hex"));

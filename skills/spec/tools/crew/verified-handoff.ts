@@ -18,7 +18,8 @@ import type { LaneTarget } from "./lane-close-out";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { LaunchedEntry } from "./run-state";
 import { requestsContinuation } from "./pickup-evidence";
-import { phaseProgress, recoveryProblem } from "./worker-progress";
+import { recoverableClaim } from "./claim-recovery";
+import { phaseProgress, publicationProblem, recoveryProblem } from "./worker-progress";
 
 interface Inspection {
   git: Git;
@@ -29,6 +30,7 @@ interface Inspection {
   lane?: LaneTarget;
   entry: LaunchedEntry;
   lastTurn: string;
+  recoverClaims?: boolean;
 }
 
 function workSinceLaunch({ git, row, entry, plans }: Inspection, head: string) {
@@ -98,13 +100,18 @@ function checkProblem({ plans, runner, row, lane }: Inspection, head: string) {
 export function verifiedHandoff(input: Inspection): CloseOut {
   const { git, row, agent, plans, lane, lastTurn } = input;
   const r = reservationOf(row);
-  const problem = recoveryProblem(git, r, plans, false);
+  const ownership = recoveryProblem(git, r, plans, false);
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return { kind: "missing", missing: [head.reason] };
   const status = git.out(["status", "--porcelain"]);
   const phase = plans.joined(r.target.spec)?.phases.find(p => p.id === r.target.id);
   const partial = phase && !phaseDocDone(phase);
   const publication: Publication = { head: head.value };
+  const plan = plans.joined(r.target.spec);
+  const open = plan?.questions?.some(q => aboutOf(q.about)?.phase === r.target.id && !q.answer);
+  if (ownership && input.recoverClaims && phase && !partial && !open)
+    publication.claim = recoverableClaim(git, row, head.value);
+  const problem = publication.claim ? publicationProblem(plans, git, r) : ownership;
   const checks = checkProblem(input, head.value);
   const missing = [problem, !status.ok || status.value ? "uncommitted changes in " + r.cwd : undefined,
     publishedHead(input, publication), docsProblem(input, publication), checks,

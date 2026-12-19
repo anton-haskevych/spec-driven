@@ -17,6 +17,7 @@ import type { LaunchedEntry } from "./run-state";
 
 export interface CloseOutWorld extends SpecBranchWorld {
   plans?: PlanSource;
+  recoverClaims?: boolean;
   verified?: ReadonlyMap<string, ReservedWorker>;
   sessions?: import("../core/result").Result<import("../sessions/live").LiveSession[]>;
   agents: readonly Agent[];
@@ -69,7 +70,7 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
     if (changed) return { kind: "missing", missing: [changed] };
     if (!refused && world.plans && r.checkout) {
       const lane = laneTarget(title, r.checkout.branch, world);
-      return verifiedHandoff({ git, runner: world.runner, plans: world.plans, row, agent, lane, entry, lastTurn });
+      return verifiedHandoff({ git, runner: world.runner, plans: world.plans, row, agent, lane, entry, lastTurn, recoverClaims: world.recoverClaims });
     }
     const reason = world.plans ? recoveryProblem(git, r, world.plans, refused) : "unverified progress";
     if (reason) return { kind: "missing", missing: [reason] };

@@ -12,8 +12,8 @@ export interface RemotePort {
 }
 
 export type MirrorTake =
-  | { kind: "mirrored" }
-  | { kind: "took-over"; from: RemoteClaim }
+  | { kind: "mirrored"; sha?: string }
+  | { kind: "took-over"; from: RemoteClaim; sha: string }
   | { kind: "held"; by?: RemoteClaim }
   | { kind: "offline"; reason: string };
 
@@ -44,7 +44,7 @@ export function mirrorTake(port: RemotePort, payload: RemotePayload, replaceable
   let replaced: RemoteClaim | undefined;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     const pushed = port.push(current, lease);
-    if (pushed.kind === "pushed") return replaced ? { kind: "took-over", from: replaced } : { kind: "mirrored" };
+    if (pushed.kind === "pushed") return replaced ? { kind: "took-over", from: replaced, sha: pushed.sha } : { kind: "mirrored", sha: pushed.sha };
     if (pushed.kind === "offline") return replaced ? { kind: "held" } : pushed;
     const claims = port.fetch();
     if (!claims.ok) return { kind: "held" };
