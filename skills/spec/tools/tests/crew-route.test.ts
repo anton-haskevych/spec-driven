@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ordinaryRequest } from "../runtime/codex/invocation";
+import { ordinaryRequest, parseOrdinary } from "../runtime/codex/invocation";
 import { crewRequest } from "../runtime/codex/ordinary-crew";
 
 const root = "/installed";
@@ -31,4 +31,30 @@ test("crew scope cannot be changed by a command suffix or another skill", () => 
   expect(invoke("spec", "execute xyz 1", "push").args).toEqual(["push"]);
   expect(invoke("spec", "execute xyz 1").args).toEqual(["context", "execute", "xyz", "1"]);
   expect(invoke("spec", "babysit xyz default hold").args).toEqual(["context", "babysit", "xyz", "default"]);
+});
+
+const pin = "sha256:" + "a".repeat(64);
+const command = (skill: string, request: string, ...args: string[]) =>
+  crewRequest(ordinaryRequest([skill, request, pin, "--", ...args], root));
+
+test("short named ticks retain controller scope and pause flags", () => {
+  const tick = ["crew", "tick", "xyz"];
+  expect(command("spec-oversee-crew", "xyz", ...tick).args).toEqual(["crew", "tick", "--spec", "xyz"]);
+  expect(command("spec", "oversee xyz", ...tick, "--no-launch").args)
+    .toEqual(["crew", "tick", "--spec", "xyz", "--no-launch"]);
+  expect(command("spec", "oversee", "crew", "tick", "--no-launch").args).toEqual(["crew", "tick", "--no-launch"]);
+  for (const request of ["oversee", "oversee other", "execute xyz 1"])
+    expect(() => command("spec", request, ...tick)).toThrow();
+  expect(() => command("spec", "babysit xyz default hold", "pr", "merge", "82")).toThrow();
+});
+
+test("short operations require a pin and preserve each argument", () => {
+  expect(parseOrdinary(["spec-idea", "--legacy-project"], root)).toMatchObject({ mode: "idea", request: "--legacy-project" });
+  const note = "spaces; $(literal) --";
+  expect(command("spec", "execute xyz 1", "phase", "note", "xyz", "1", note).args.at(-1)).toBe(note);
+  for (const args of [
+    ["spec", "oversee xyz", "--", "crew", "tick", "xyz"], ["spec", "execute xyz 1", "", "--", "push"],
+    ["spec-status/../spec", "execute xyz 1"], ["spec", "oversee xyz", pin, "crew", "tick"],
+    ["spec", "oversee xyz", pin, "--"], ["spec", "oversee xyz", pin, "--", "crew", "tick", "xyz", "--spec", "other"],
+  ]) expect(() => parseOrdinary(args, root)).toThrow();
 });

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { parseArgs } from "node:util";
+import { expandNamedTick } from "../../crew/short-command";
 import { fullCommit } from "../../core/commit";
 import { contextCommand, isPhaseId, parseContextRequest, SUB_COMMANDS, type IsSpecName } from "../../context/request";
 
@@ -28,12 +29,32 @@ function parseOptions(args: string[]) {
   return { values, positionals, seen };
 }
 
-export function parseOrdinary(argv: readonly string[], root: string) {
+export function shortInvocation(argv: readonly string[]) {
+  return argv[0] === "spec" || argv[0]?.startsWith("spec-") === true;
+}
+
+function shortFields([name, request, revision, separator, ...args]: readonly string[]) {
+  const alias = name === "spec" ? undefined : ALIASES.get(`skills/${name}/SKILL.md`);
+  if (name !== "spec" && !alias) throw Error("unknown spec skill");
+  if (request === undefined) throw Error("expected the original request as one argument");
+  if (revision !== undefined && !/^sha256:[a-f0-9]{64}$/.test(revision))
+    throw Error("expected the selected package revision before --");
+  if (separator !== undefined && (separator !== "--" || !args.length))
+    throw Error("put the command after --");
+  return { alias, request, revision, positionals: expandNamedTick(args) };
+}
+
+function ordinaryFields(argv: readonly string[], root: string) {
+  if (shortInvocation(argv)) return shortFields(argv);
   const { values, positionals, seen } = parseOptions([...argv]);
   const { skill, request, revision } = values;
   if (!skill || request === undefined || seen.size !== (revision ? 3 : 2))
     throw Error("expected the loaded --skill and --request");
-  const alias = aliasMode(root, skill);
+  return { alias: aliasMode(root, skill), request, revision, positionals };
+}
+
+export function parseOrdinary(argv: readonly string[], root: string) {
+  const { alias, request, revision, positionals } = ordinaryFields(argv, root);
   const parsed = contextCommand(alias ? [alias, request] : [request]);
   const [first, ...rest] = parsed.args;
   const short = parsed.mode === "route" && first === "oversee";
