@@ -126,6 +126,19 @@ export function sampleReservedWorker(
   });
 }
 
+export function recordNativeRoot(ctx: ReservationContext, expected: StartingWorker, session: NonNullable<StartingWorker["session"]>, inputDigest: string) {
+  return transaction(ctx, ({ workers }) => {
+    const r = expected.reservation;
+    const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
+    if (index < 0 || !ctx.background || expected.state !== "outcome-unknown" || expected.session
+      || r.run !== ctx.run || r.generation !== ctx.generation || r.source.runtime !== "codex"
+      || !isDeepStrictEqual(session.source, r.source)) return CHANGED;
+    const next = { ...expected, session, inputDigest };
+    workers[index] = next;
+    return { ok: true, value: next };
+  }, undefined, expected.reservation);
+}
+
 export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorker, next?: OwnedWorker) {
   return transaction(ctx, ({ workers }) => {
     const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
@@ -133,7 +146,8 @@ export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorke
     if (index < 0 || !ctx.background || reservation.run !== ctx.run || reservation.generation !== ctx.generation
       || reservation.source.runtime !== "codex") return CHANGED;
     if (next) {
-      if (expected.state !== "outcome-unknown" || !isDeepStrictEqual(next.handle.reservation, reservation)) return CHANGED;
+      if (expected.state !== "outcome-unknown" || (expected.session && !isDeepStrictEqual(expected.session, next.handle.session))
+        || !isDeepStrictEqual(next.handle.reservation, reservation)) return CHANGED;
       workers[index] = next;
     } else {
       if (expected.state !== "owned") return CHANGED;

@@ -1,15 +1,13 @@
 import type { PhaseEdges } from "../../core/phase-edges";
 import { loadObservedBoardInputs } from "../../board/load";
-import { withSection, sectionLines } from "../../core/markdown-sections";
+import { appendReceipt } from "../../crew/launch-receipt";
 import { ownSessionId } from "../../sessions/own";
 import { launchCheck } from "./targeted-launch";
-import { consumeContinuation } from "../../crew/retirement";
 import { phaseProgress } from "../../crew/worker-progress";
 import { crewRuntime } from "./runtime";
 import { crewHost } from "../../runtime/crew-host";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { changeIfUnchanged } from "../../claims/atomic-file";
 import { prClaimId } from "../../claims/pr-claim";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
@@ -19,7 +17,7 @@ import { admitBackground } from "../../crew/background-admission";
 import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
-import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "../../crew/run-state";
+import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
 import { readSpecFields } from "../../graph/spec-fields";
 import { launchedLine } from "../../launch/background";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
@@ -82,7 +80,7 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
     if (check && (!selected || selected.branch !== branch || (selected.tree && selected.tree !== tree)))
       return cancel("crew launch: target or checkout changed before dispatch");
     if (store.read() !== runText) return cancel("crew launch: run changed before dispatch");
-    if (!await attempt.bind(tree, checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");
+    if (!await attempt.bind(tree, selected?.review && checkout ? { ...checkout, review: selected.review } : checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");
     return dispatchPrepared(prepared, attempt, store, deps, runText, selected?.review);
   } catch (error) {
     return cancel("crew launch: preparation failed: " + String(error));
@@ -133,18 +131,14 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
   const { title, start, brief, message, placement } = prepared;
   try {
     if (!attempt.current() || store.read() !== runText) return uncertain;
-    const session = await start(brief, message);
+    const session = await start(brief, message, attempt.saveRoot);
     const text = [placement, launchedLine(session, title)].join("\n");
     if (!session.ok) return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
     const at = isoTimestamp(deps.now());
     const launched = { id: session.value.id, title, at };
     const { thread, turn } = session.value;
     if (!await attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined)) return uncertain;
-    const recorded = review ? withSection(runText, "Review launches",
-      [...sectionLines(runText, "Review launches"), "- " + review]) : runText;
-    const current = consumeContinuation(recorded, [launched]);
-    const next = withLog(withLaunched(current, [...parseRunFile(current).launched, launched]), [`${at} launched ${launched.id} · ${launched.title}`]);
-    if (!changeIfUnchanged(store.path, runText, next)) return uncertain;
+    if (!appendReceipt(store, runText, launched, review)) return uncertain;
     return { text, launched };
   } catch (error) {
     return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };

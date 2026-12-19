@@ -18,7 +18,7 @@ import { participant } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
 import { CHANGED, transaction } from "./reservation-transaction";
 import { sameWorker, type WorkerHandle } from "./worker-ownership";
-import { recordNativeJob, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
+import { recordNativeRoot, recordNativeJob, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
 import { parseRunFile, type LaunchedEntry } from "./run-state";
 import { workerAuthority, type WorkerRun } from "./worker-authority";
 import type { StartingWorker } from "./worker-ownership";
@@ -97,6 +97,11 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
     bind: (cwd: string, checkout?: ReservationRequest["checkout"]) => {
       if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return Promise.resolve(false);
       return replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } });
+    },
+    async saveRoot(session: NonNullable<StartingWorker["session"]>, digest: string) {
+      const result = await recordNativeRoot(ctx, saved, session, digest);
+      if (result.ok) saved = result.value;
+      return result.ok;
     },
     current: () => canDispatch(ctx.repository, saved.reservation.target, saved.reservation.cwd),
     async receipt(backgroundId: string, native?: { thread: string; turn: string }) {

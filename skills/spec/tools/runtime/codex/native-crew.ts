@@ -17,7 +17,7 @@ import { sameWorker } from "../../crew/worker-ownership";
 import { checkAssignment, preClaimRefusal } from "./ordinary-history";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
-import { checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
+import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
 
 interface Context {
   own: SessionRef;
@@ -186,21 +186,32 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       }
       return { ok: true, value: agents };
     },
+    async recoverTurn(session, cwd, title, digest) {
+      if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return;
+      const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
+      try { return await recoverTask(window.native, session.id, title, digest); }
+      catch { return; }
+      finally { window.close(); }
+    },
     async launch(input) {
       const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, input.cwd, true);
       try {
         const native = window.native;
         const session = await createWorkerRoot(native, sessions.map(s => s.sessionId.replace(/^codex-/, "")));
         const id = session.id;
-        await checkEmptyRoot(native, id);
-        await nameWorker(native, id, input.title);
-        await checkEmptyRoot(native, id, input.title);
         const skill = join(root, "skills/spec/SKILL.md");
         const assignment: WorkerInput = [{ type: "text", text: [
           "Assigned crew member. Use the ordinary crew section in native-entry.md.",
           "Request: " + input.args.join(" "), "Expected package revision: " + context.revision, input.brief,
         ].join("\n") }, { type: "skill", name: "spec", path: skill }];
-        const turn = await sendWorkerTask(native, id, input.title, assignment);
+        if (input.saveRoot && !await input.saveRoot(session, assignmentDigest(assignment))) throw Error("root changed");
+        await checkEmptyRoot(native, id);
+        await nameWorker(native, id, input.title);
+        await checkEmptyRoot(native, id, input.title);
+        const turn = await sendWorkerTask(native, id, input.title, assignment).catch(error => {
+          if (!input.saveRoot || native.stage !== "turn/start and acknowledgement") throw error;
+          return recoverTask(native, id, input.title, assignmentDigest(assignment));
+        });
         rows.set(crewId(session), { agent: { id: crewId(session), name: input.title, cwd: input.cwd,
           sessionId: id, kind: "background", state: "working" } });
         return { ok: true, value: { id: crewId(session), name: input.title, thread: id, turn } };

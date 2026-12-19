@@ -1,3 +1,4 @@
+import { listOutbox } from "../record/outbox";
 import { scopedLegacyWriter } from "../workspaces/coordination";
 import { RECORD_LAYOUT } from "../record/layout";
 import { readRecordSnapshot, type RecordView } from "../record/view";
@@ -24,6 +25,8 @@ export async function withPlanNotice(
   if (joined.spec.layout < RECORD_LAYOUT && scopedLegacyWriter()?.startsWith("edit:"))
     return { kind: "refused", reason: "plan layout changed before edit" };
   const upgraded = await upgradeIfBehind(world, projectDir, joined, deps.runner);
+  if (world.outbox && scopedLegacyWriter()?.startsWith("edit:") && listOutbox(world.outbox).length)
+    return { kind: "refused", reason: "queued changes arrived before the scoped edit" };
   if (!memory) return withLines(await write(world), upgraded);
   let tip: RecordView | undefined;
   let landedSha: string | undefined;

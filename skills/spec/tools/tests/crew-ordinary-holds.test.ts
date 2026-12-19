@@ -30,6 +30,14 @@ test.each([false, true])("a missing run row holds the lane before slicing, recei
     world.ready = [world.ready[0]!, world.ready[3]!, world.ready[1]!, world.ready[2]!];
     const { fake, calls } = tickPorts({ ...world, ready: world.ready.filter(r => r.spec === "alpha") }, [job]);
     const tick = () => crewTick(root, ["--spec", "alpha"], deps, fake);
+    if (receipt) {
+      const duplicate = { ...job, sessionId: "someone-else" };
+      for (const jobs of [[job, duplicate], [duplicate, job]]) {
+        const { fake: ambiguous } = tickPorts(world, jobs);
+        await crewTick(root, ["--spec", "alpha", "--no-launch"], deps, ambiguous);
+        expect(parseRunFile(store.read()!).launched).toEqual([]);
+      }
+    }
     const report = await tick();
     expect(calls.launched).toEqual(["alpha 3"]);
     expect(parseRunFile(readFileSync(path, "utf8")).launched.map(e => e.id)).toEqual(receipt ? ["job1"] : []);
