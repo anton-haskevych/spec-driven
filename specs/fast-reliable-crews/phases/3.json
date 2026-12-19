@@ -67,7 +67,21 @@
     {
       "id": "3.4",
       "text": "Fence stale starts, waits, ticks, launches and controller-directed writes through their effects. Race two successors and a waking predecessor, including a forced transfer and an unchanged failed transfer.",
-      "done": false
+      "done": true,
+      "evidence": "6a9dedcf10eae7d94f5c28e2bd25cc3382d3a1a7 on origin/feat/fast-reliable-crews-pr-c",
+      "doneAt": "2026-12-19T00:41:29.302Z",
+      "doneBy": "01a28b9f-0a90-7440-a3db-86e448131930",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b9f-0a90-7440-a3db-86e448131930"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-c"
     },
     {
       "id": "3.5",
