@@ -1,3 +1,4 @@
+import { setPaused } from "../commands/crew/pause";
 import { expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { directCrew } from "../commands/crew/controller";
@@ -59,8 +60,7 @@ test("a transfer cannot cross an in-flight controller effect, even with explicit
     const root = realpathSync(tree.root);
     const deps = (id: string) => fastCrewDeps(root, { env: { CLAUDE_CODE_SESSION_ID: id },
       sessions: [OWN, "next"].map(sessionId => liveSession({ sessionId, status: "busy", cwd: root })) });
-    await crewStart(root, [], deps(OWN));
-    const path = root + "/.git/spec-board/crew/run.md";
+    const path = tree.run();
     const before = readFileSync(path, "utf8");
     const take = () => crewStart(root, ["--replace", controllerToken(before)], deps("next"));
     const { fake } = tickPorts({}, []);
@@ -72,5 +72,38 @@ test("a transfer cannot cross an in-flight controller effect, even with explicit
       expect(readFileSync(path, "utf8")).toBe(before);
     } finally { gate.resolve(); await pending; }
     expect(await take()).toContain("taken over");
+  } finally { tree.cleanup(); }
+});
+
+test("an active legacy board owner can hand off once without restarting or granting a new decision", async () => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const path = tree.run({ workers: 4, launched: [{ id: "busy", title: "alpha execute 1", at: "then" }] });
+    const read = () => readFileSync(path, "utf8");
+    const before = read();
+    const sessions = [OWN, "next"].map(sessionId => liveSession({ sessionId, status: "busy", cwd: root }));
+    const actor = (id: string) => fastCrewDeps(root, { env: { CLAUDE_CODE_SESSION_ID: id }, sessions });
+    const owner = actor(OWN);
+    const next = actor("next");
+    const initial = controllerToken(before);
+    expect(await setPaused(root, "pause", ["--controller", initial], owner)).toContain("stood-down");
+    expect(await crewStart(root, ["--from", initial], next)).toContain("live overseer");
+    expect(await setPaused(root, "handoff", ["--controller", initial], owner)).toContain("handed off");
+    const offered = read();
+    const observed = controllerToken(offered);
+    expect(observed).not.toBe(initial);
+    expect(await crewStart(root, ["--from", initial], next)).toContain("changed");
+    expect(await crewStart(root, ["--replace", observed], owner)).not.toContain("Controller:");
+    expect(await setPaused(root, "resume", ["--controller", observed], owner)).toContain("changed");
+    expect(await directCrew(root, [observed, "ship", "alpha", "auto"], owner, async () => "issued")).toContain("changed");
+    expect(await crewTick(root, ["--controller", observed], owner)).toContain("changed");
+    expect(read()).toBe(offered);
+    expect(await crewStart(root, ["--from", observed], next)).toContain("taken over");
+    const moved = read();
+    expect(parseRunFile(moved)).toMatchObject({ overseer: "next", state: "stood-down", caps: { workers: 4 },
+      launched: parseRunFile(before).launched });
+    expect(await crewStart(root, ["--from", observed], owner)).toContain("changed");
+    expect(read()).toBe(moved);
   } finally { tree.cleanup(); }
 });

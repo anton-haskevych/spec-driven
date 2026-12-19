@@ -33,11 +33,14 @@ export async function crewOverseer(projectDir: string, args: readonly string[], 
   if (!verdict.ok) return "crew overseer: " + verdict.reason;
   const line = overseerLine(verdict.value);
   if (!text) return line;
-  if (verdict.value.kind === "own") return "Controller: " + controllerToken(text) + "\n" + line;
+  const released = parseRunFile(text).handedOff;
+  if (verdict.value.kind === "own") return released ? "Overseer: this session handed off control" : "Controller: " + controllerToken(text) + "\n" + line;
   const owner = verdict.value.kind === "other" ? verdict.value.id : verdict.value.from;
   const context = await betweenWrites(() => transferContext(projectDir, deps, text, owner));
   if (store.value.read() !== text) return "crew overseer: run changed during observation";
-  return [context, "Observed controller: " + controllerToken(text, owner), line].join("\n");
+  const status = released && (verdict.value.kind !== "other" || !verdict.value.problem || verdict.value.unseen)
+    ? "Overseer: " + owner + " handed off control" : line;
+  return [context, "Observed controller: " + controllerToken(text, owner), status].join("\n");
 }
 
 export async function crewStart(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(), startSpecBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
@@ -54,7 +57,7 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
     if (from !== undefined && replace !== undefined) return "crew start: choose one transfer";
     const own = ownSessionId(deps.env);
     if (!own) return "crew start: cannot identify the calling overseer";
-    if (existing !== undefined) return transfer(projectDir, store.value, existing, deps, own, flags.values);
+    if (existing !== undefined) return transfer(projectDir, store.value, existing, deps, own, { ...flags.values, spec });
     if (from !== undefined || replace !== undefined) return "crew start: run changed. Observe again.";
     const boardHolds = spec === undefined ? undefined : boardCrewOn(projectDir, deps, spec);
     if (boardHolds) return boardHolds;
@@ -83,7 +86,7 @@ function crewLine(action: string, run: ReturnType<typeof parseRunFile>) {
 function transfer(root: string, store: RunFileStore, text: string, deps: CrewDeps, own: string, flags: Record<string, string | undefined>) {
   const run = parseRunFile(text);
   const machine = deps.machine?.host ?? hostname();
-  if (!run.runner || !run.overseer || (run.controllerMachine && run.controllerMachine !== machine))
+  if (!run.runner || !run.overseer || run.spec !== flags.spec || (run.controllerMachine && run.controllerMachine !== machine))
     return "crew start: cannot verify the existing run on this machine";
   const sessions = deps.liveSessions();
   if (!sessions.ok) return "crew start: " + sessions.reason;
@@ -92,12 +95,10 @@ function transfer(root: string, store: RunFileStore, text: string, deps: CrewDep
   const observed = flags.replace ?? flags.from;
   if (observed !== undefined && observed !== controllerToken(text, effective))
     return "crew start: controller changed. Observe again.";
-  if (verdict.kind === "own") return "Controller: " + controllerToken(text) + "\n" + crewLine("already owned", run);
-  if (flags.replace && !run.controllerRevision && verdict.kind === "other" && !verdict.idle)
-    return "crew start: older controller may still act. Retire it before forcing transfer.";
+  if (verdict.kind === "own") return run.handedOff ? "crew start: this session handed off control"
+    : "Controller: " + controllerToken(text) + "\n" + crewLine("already owned", run);
   if (verdict.kind === "other") {
-    const hidden = verdict.unseen && run.controllerMachine === machine;
-    if ((verdict.problem && !hidden) || (!flags.replace && !verdict.idle))
+    if ((verdict.problem && !verdict.unseen) || (!flags.replace && !run.handedOff && !verdict.idle))
       return "crew start: " + overseerLine(verdict).slice("Overseer: ".length);
   }
   if (!observed) return "crew start: observe the current controller before transfer";

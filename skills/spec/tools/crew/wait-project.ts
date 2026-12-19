@@ -95,7 +95,7 @@ export async function withProjectWait(root: string, runner: Runner, own: string 
     const text = store.read();
     if (!text) return [];
     const run = parseRunFile(text);
-    if ((tokenSeen !== undefined || run.transferred) && controllerToken(text) !== tokenSeen) return [];
+    if (run.handedOff || ((tokenSeen !== undefined || run.transferred) && controllerToken(text) !== tokenSeen)) return [];
     return own && run.overseer === own && ids.every(id => run.launched.some(e => e.id === id)) ? [{ store, text }] : [];
   });
   const match = matches[0];
