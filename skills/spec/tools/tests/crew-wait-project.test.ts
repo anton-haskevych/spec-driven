@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { readFileSync, realpathSync } from "node:fs";
+import { transferOwner } from "../crew/run-state";
+import { writeFileSync, readFileSync, realpathSync } from "node:fs";
 import { crewTick } from "../commands/crew/tick";
 import { crewWait } from "../commands/crew/wait";
 import { crewTree, agent, env, tickPorts } from "./crew-tick-fast";
@@ -39,6 +40,12 @@ test("wait never acknowledges a hold, tick does, and a changed reason wakes on r
     job.waitingFor = "approval";
     await tick();
     expect(await wait()).toContain("permission");
+    const pending = wait();
+    const prior = readFileSync(path, "utf8");
+    const successor = transferOwner(prior, "other", "mac")!;
+    writeFileSync(path, successor);
+    expect(await pending).toContain("controller changed");
+    expect(readFileSync(path, "utf8")).toBe(successor);
   } finally { tree.cleanup(); }
 });
 

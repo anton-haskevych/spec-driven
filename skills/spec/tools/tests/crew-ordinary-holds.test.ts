@@ -30,7 +30,7 @@ test.each([false, true])("a missing run row holds the lane before slicing, recei
     const world = lanes();
     world.ready = [world.ready[0]!, world.ready[3]!, world.ready[1]!, world.ready[2]!];
     const { fake, calls } = tickPorts({ ...world, ready: world.ready.filter(r => r.spec === "alpha") }, [job]);
-    const tick = () => crewTick(root, ["--spec", "alpha"], deps, fake);
+    const tick = () => crewTick(root, ["--spec", "alpha", "--controller", controllerToken(store.read()!)], deps, fake);
     if (receipt) {
       const duplicate = { ...job, sessionId: "someone-else" };
       for (const jobs of [[job, duplicate], [duplicate, job]]) {

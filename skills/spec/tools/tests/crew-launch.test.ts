@@ -21,7 +21,8 @@ describe("crew launch", () => {
     if (withRun) writeFileSync(join(crew(), "run.md"), newRunFile({ overseer: "48777164-0d07", runner: "anton-haskevych", started: "2026-10-12T20:00:00-07:00", caps: { workers: 2, babysitters: 1 } }));
   }
 
-  const launchDeps = () => fastCrewDeps(realpathSync(repo.root), {
+  const env = { CLAUDE_CODE_SESSION_ID: "48777164-0d07" };
+  const launchDeps = () => fastCrewDeps(realpathSync(repo.root), { env,
     claude: [[["claude", "--bg"], { stdout: BACKGROUNDED }]],
     gitAnswers: [[["git", "remote", "get-url", "origin"], { code: 2, stderr: "No such remote" }]],
   });
@@ -83,8 +84,8 @@ describe("crew launch", () => {
     setUp();
     const before = readFileSync(join(crew(), "run.md"), "utf8");
     const busy: Placement = { kind: "busy", path: "/trees/x", branch: "b", holder: "after checkout 2 (s1)" };
-    expect(await crewLaunch(repo.root, ["execute", "checkout", "3"], fastCrewDeps(repo.root), placeAt(busy))).toBe("launch: /trees/x is busy, after checkout 2 (s1); not launched");
-    const failing = fastCrewDeps(repo.root, { claude: [[["claude", "--bg"], { code: 1, stderr: "Workspace not trusted" }]] });
+    expect(await crewLaunch(repo.root, ["execute", "checkout", "3"], fastCrewDeps(repo.root, { env }), placeAt(busy))).toBe("launch: /trees/x is busy, after checkout 2 (s1); not launched");
+    const failing = fastCrewDeps(repo.root, { env, claude: [[["claude", "--bg"], { code: 1, stderr: "Workspace not trusted" }]] });
     const result = await crewLaunch(repo.root, ["execute", "checkout", "3"], failing, placeAt(fresh("/trees/y")));
     expect(result.split("\n").at(-1)).toBe("launch: claude --bg failed: Workspace not trusted");
     expect(readFileSync(join(crew(), "run.md"), "utf8")).toBe(before);
@@ -92,10 +93,10 @@ describe("crew launch", () => {
 
   test("no run.md: crew start comes first; bad arguments are a usage line", async () => {
     setUp(false);
-    expect(await crewLaunch(repo.root, ["execute", "checkout", "3"], fastCrewDeps(repo.root), placeAt(fresh("/t")))).toBe("crew launch: no run.md yet; run crew start first");
+    expect(await crewLaunch(repo.root, ["execute", "checkout", "3"], fastCrewDeps(repo.root, { env }), placeAt(fresh("/t")))).toBe("crew launch: no run.md yet; run crew start first");
     expect(existsSync(join(crew(), "briefs"))).toBe(false);
-    expect(await crewLaunch(repo.root, ["prep", "checkout"], fastCrewDeps(repo.root))).toStartWith("usage: crew launch");
-    expect(await crewLaunch(repo.root, ["execute", "checkout", "3", "hold"], fastCrewDeps(repo.root))).toStartWith("usage: crew launch");
+    expect(await crewLaunch(repo.root, ["prep", "checkout"], fastCrewDeps(repo.root, { env }))).toStartWith("usage: crew launch");
+    expect(await crewLaunch(repo.root, ["execute", "checkout", "3", "hold"], fastCrewDeps(repo.root, { env }))).toStartWith("usage: crew launch");
   });
 
   test("a worker's placement is gated to the crew's runner; a babysitter's is not", async () => {
@@ -118,7 +119,7 @@ describe("crew launch", () => {
     setUp();
     const run = join(crew(), "run.md");
     writeFileSync(run, readFileSync(run, "utf8").replace("runner: anton-haskevych\n", ""));
-    expect(await crewLaunch(repo.root, ["execute", "checkout", "3"], fastCrewDeps(repo.root), placeAt(fresh("/t")))).toBe("crew launch: can't tell who runs this crew; run crew start again");
+    expect(await crewLaunch(repo.root, ["execute", "checkout", "3"], fastCrewDeps(repo.root, { env }), placeAt(fresh("/t")))).toBe("crew launch: can't tell who runs this crew; run crew start again");
     expect(existsSync(join(crew(), "briefs"))).toBe(false);
   });
 });

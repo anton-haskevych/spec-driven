@@ -32,6 +32,7 @@ export interface RunFile {
   // Set on a crew that runs one spec (`run-<spec>.md`); the whole-board run has none.
   spec?: string;
   overseer?: string;
+  transferred?: true;
   controllerRevision?: string;
   controllerMachine?: string;
   // Who the crew works for (`runnerName` at crew start): it picks and launches only their work and shared work.
@@ -65,6 +66,7 @@ export function parseRunFile(text: string): RunFile {
   return {
     ...(spec ? { spec } : {}),
     ...(overseer ? { overseer } : {}),
+    ...(stringField(data, "controller-revision")?.startsWith("moved-") && { transferred: true as const }),
     ...(stringField(data, "controller-revision") && { controllerRevision: stringField(data, "controller-revision") }),
     ...(stringField(data, "controller-machine") && { controllerMachine: stringField(data, "controller-machine") }),
     ...(runner ? { runner } : {}),
@@ -103,7 +105,7 @@ export function controllerToken(text: string, effective?: string) {
 
 export function transferOwner(text: string, owner: string, machine: string) {
   const moved = withOverseer(text, owner);
-  const revision = setFrontmatterLine(moved, "controller-revision", crypto.randomUUID());
+  const revision = setFrontmatterLine(moved, "controller-revision", (moved === text ? "initial-" : "moved-") + crypto.randomUUID());
   if (revision.kind !== "ok") return;
   const updated = setFrontmatterLine(revision.text, "controller-machine", machine);
   if (updated.kind === "ok" && parseRunFile(updated.text).overseer === owner) return updated.text;

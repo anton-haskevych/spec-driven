@@ -35,8 +35,8 @@ describe("a crew on one spec", () => {
     tree = crewTree();
     const deps = fastCrewDeps(tree.root, { env, claude });
     const { start, calls } = starter();
-    expect(await crewStart(tree.root, ["--spec", "alpha", "--workers", "2", "--ship-alone", "D,E"], deps, start)).toBe(
-      `Spec branch: feat/alpha cut from main c0ffee1\nCrew: started for spec-tests · overseer ${OWN} · 2 workers, 2 babysitters`,
+    expect(await crewStart(tree.root, ["--spec", "alpha", "--workers", "2", "--ship-alone", "D,E"], deps, start)).toEndWith(
+      `Crew: started for spec-tests · overseer ${OWN} · 2 workers, 2 babysitters`,
     );
     expect(calls).toEqual([{ spec: "alpha", shipAlone: ["D", "E"] }]);
     expect(parseRunFile(readFileSync(crewFile("run-alpha.md"), "utf8"))).toMatchObject({ spec: "alpha", overseer: OWN, state: "running" });

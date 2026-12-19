@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { withControllerWrite } from "../record/controller-write";
 import { parseDoc } from "../record/document";
 import { dropEntry, flushOutbox, listOutbox, OUTBOX_LOCK, queueIntent, refusedFor, sendIntent, type IntentRunners } from "../record/outbox";
 import type { RecordView } from "../record/view";
@@ -33,6 +34,17 @@ describe("the outbox of intents", () => {
     record.offline = true;
     expect(await sendIntent(record, dir, { session: "s1", command: "add", args: "a" }, runners, options, NOW)).toEqual({ kind: "queued", pending: 1 });
     expect(listOutbox(dir)).toEqual([{ n: 1, session: "s1", command: "add", args: "a", queuedAt: NOW.toISOString() }]);
+  });
+
+  test("an offline crew decision remains visible without replaying behind an independent writer", async () => {
+    record.offline = true;
+    const send = (args: string) => sendIntent(record, dir, { session: "s1", command: "add", args }, runners, options, NOW);
+    expect((await withControllerWrite("previous", () => send("held"))).kind).toBe("refused");
+    await send("ordinary");
+    record.offline = false;
+    await send("new");
+    expect(listAtTip(record)).toEqual({ items: ["ordinary", "new"] });
+    expect(listOutbox(dir)).toMatchObject([{ args: "held", refused: expect.stringContaining("previous") }]);
   });
 
   test("a runner that can't reach origin before it plans leaves its entry queued, unmarked", async () => {

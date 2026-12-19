@@ -1,3 +1,7 @@
+import { directCrew } from "./crew/controller";
+import { systemCrewDeps } from "../crew/deps";
+import { ownSessionId } from "../sessions/own";
+import { crewHost } from "../runtime/crew-host";
 import { CREW_TICK_USAGE, crewTick } from "./crew/tick";
 import { CREW_LAUNCH_USAGE, crewLaunch } from "./crew/launch";
 import { CREW_CHECK_USAGE, crewCheck } from "./crew/check";
@@ -22,8 +26,16 @@ export const CREW_USAGE = Object.values(ACTIONS)
   .map((action) => action.usage)
   .join(" | ");
 
-export function crewCommand(projectDir: string, args: readonly string[]): string | Promise<string> {
+export function crewCommand(projectDir: string, args: readonly string[], execute?: (command: string[]) => Promise<string>): string | Promise<string> {
   const [name, ...rest] = args;
+  if (name && ["start", "tick", "launch", "direct", "pause", "resume"].includes(name) && !crewHost()) {
+    const deps = systemCrewDeps();
+    const sessions = deps.liveSessions();
+    const actor = sessions.ok && sessions.value.find(s => s.sessionId === ownSessionId(deps.env));
+    if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== projectDir)
+      return "crew: active root in the selected checkout required";
+  }
+  if (name === "direct" && execute) return directCrew(projectDir, rest, systemCrewDeps(), execute);
   const action = name !== undefined && Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
   return action ? action.run(projectDir, rest) : `usage: ${CREW_USAGE}`;
 }

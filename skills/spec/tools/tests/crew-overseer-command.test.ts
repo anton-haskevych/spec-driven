@@ -35,7 +35,7 @@ describe("crew overseer / crew start", () => {
 
   test("with no run yet it is this session's; start writes the run with this id and the caps", async () => {
     expect(await crewOverseer(tree.root, [], crewDeps())).toBe("Overseer: this session");
-    expect(await crewStart(tree.root, ["--workers", "2", "--babysitters", "1"], crewDeps())).toBe("Crew: started for spec-tests · overseer " + OWN + " · 2 workers, 1 babysitters");
+    expect(await crewStart(tree.root, ["--workers", "2", "--babysitters", "1"], crewDeps())).toEndWith("Crew: started for spec-tests · overseer " + OWN + " · 2 workers, 1 babysitters");
     expect(parseRunFile(readFileSync(runPath(), "utf8"))).toMatchObject({ overseer: OWN, runner: "spec-tests", state: "running", caps: { workers: 2, babysitters: 1 } });
   });
 
@@ -43,14 +43,14 @@ describe("crew overseer / crew start", () => {
     const settings = join(tree.root, SETTINGS_FILE);
     mkdirSync(dirname(settings), { recursive: true });
     writeFileSync(settings, "---\ncrew:\n  workers: 5\n  babysitters: 1\n---\n");
-    expect(await crewStart(tree.root, ["--babysitters", "0"], crewDeps())).toBe(`Crew: started for spec-tests · overseer ${OWN} · 5 workers, 0 babysitters`);
+    expect(await crewStart(tree.root, ["--babysitters", "0"], crewDeps())).toEndWith(`Crew: started for spec-tests · overseer ${OWN} · 5 workers, 0 babysitters`);
   });
 
   test("a resumed overseer whose old tab parked into it takes its own run over", async () => {
     await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
     const sessions = [liveSession({ sessionId: TAB, parkedJobId: "48777164" }), liveSession({ sessionId: OWN, cwd: tree.root, status: "busy" })];
     expect(await crewOverseer(tree.root, [], crewDeps({ sessions }))).toEndWith(`Overseer: ${TAB} (parked into this session)`);
-    expect(await crewStart(tree.root, ["--from", controllerToken(readFileSync(runPath(), "utf8"))], crewDeps({ sessions }))).toBe(`Crew: taken over from ${TAB} for spec-tests · overseer ${OWN} · 3 workers, 2 babysitters`);
+    expect(await crewStart(tree.root, ["--from", controllerToken(readFileSync(runPath(), "utf8"))], crewDeps({ sessions }))).toEndWith(`Crew: taken over from ${TAB} for spec-tests · overseer ${OWN} · 3 workers, 2 babysitters`);
     expect(parseRunFile(readFileSync(runPath(), "utf8")).overseer).toBe(OWN);
   });
 
@@ -65,7 +65,7 @@ describe("crew overseer / crew start", () => {
     await crewStart(tree.root, [], crewDeps({ env: { CLAUDE_CODE_SESSION_ID: TAB } }));
     writeFileSync(runPath(), withRunner(readFileSync(runPath(), "utf8"), "taras-korpach"));
     const sessions = [liveSession({ sessionId: TAB, parkedJobId: "48777164" }), liveSession({ sessionId: OWN, cwd: tree.root, status: "busy" })];
-    expect(await crewStart(tree.root, ["--from", controllerToken(readFileSync(runPath(), "utf8"))], crewDeps({ sessions }))).toBe(`Crew: taken over from ${TAB} for taras-korpach · overseer ${OWN} · 3 workers, 2 babysitters`);
+    expect(await crewStart(tree.root, ["--from", controllerToken(readFileSync(runPath(), "utf8"))], crewDeps({ sessions }))).toEndWith(`Crew: taken over from ${TAB} for taras-korpach · overseer ${OWN} · 3 workers, 2 babysitters`);
     expect(parseRunFile(readFileSync(runPath(), "utf8")).runner).toBe("taras-korpach");
   });
 

@@ -78,7 +78,7 @@ export const COMMANDS: Record<string, Command> = {
   "merge-back": { usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
   "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckReport(dir, args) },
   claim: { usage: CLAIM_USAGE, run: (dir, args) => claimCommand(dir, args) },
-  crew: { usage: CREW_USAGE, run: (dir, args) => crewCommand(dir, args) },
+  crew: { usage: CREW_USAGE, run: (dir, args) => crewCommand(dir, args, command => run(command, dir)) },
   focus: { usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
   ship: { usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
   session: { usage: SESSION_USAGE, run: (dir, args) => sessionCommand(dir, args) },

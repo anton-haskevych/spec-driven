@@ -8,7 +8,7 @@ import type { PlanSource } from "../plan/read-plans";
 import type { Agent } from "../sessions/agents";
 import { runIdentity } from "./background-admission";
 import { listRunFiles, type CrewDeps, type RunFileStore } from "./deps";
-import { parseRunFile, type LaunchedEntry } from "./run-state";
+import { controllerToken, parseRunFile, type LaunchedEntry } from "./run-state";
 import { boardFacts, boardReader, originSample } from "./wait-board";
 import { localFacts, watchedSpecs, type Project } from "./wait-local";
 import type { Watch } from "./wait-loop";
@@ -88,13 +88,14 @@ function watchProject(store: RunFileStore, runner: Runner, text: string, ids: st
 }
 
 export async function withProjectWait(root: string, runner: Runner, own: string | undefined, ids: string[],
-  wait: (watch: Watch) => Promise<string>) {
+  wait: (watch: Watch) => Promise<string>, tokenSeen?: string) {
   const list = listRunFiles(root, runner);
   if (!list.ok) return "Observation unavailable · " + list.reason;
   const matches = list.value.flatMap(({ store }) => {
     const text = store.read();
     if (!text) return [];
     const run = parseRunFile(text);
+    if ((tokenSeen !== undefined || run.transferred) && controllerToken(text) !== tokenSeen) return [];
     return own && run.overseer === own && ids.every(id => run.launched.some(e => e.id === id)) ? [{ store, text }] : [];
   });
   const match = matches[0];
@@ -107,6 +108,8 @@ export async function withProjectWait(root: string, runner: Runner, own: string 
   const token = String(process.pid);
   if ((prior && (!/^[1-9]\d*$/.test(prior) || isAlive(Number(prior)))) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
   try {
-    return await wait(watchProject(store, runner, match.text, ids));
+    const result = await wait(watchProject(store, runner, match.text, ids));
+    const latest = store.read();
+    return !latest || controllerToken(latest) !== controllerToken(match.text) ? "Crew controller changed. Observe again." : result;
   } finally { removeIfUnchanged(path, token); }
 }

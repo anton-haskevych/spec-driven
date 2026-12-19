@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
+import { withControl, changed } from "./controller";
 import { transferContext } from "./transfer-context";
 import { crewRuntime } from "./runtime";
 import { parseArgs } from "node:util";
@@ -28,7 +29,8 @@ export async function crewOverseer(projectDir: string, args: readonly string[], 
   const verdict = runVerdict(projectDir, deps, text);
   if (!verdict.ok) return "crew overseer: " + verdict.reason;
   const line = overseerLine(verdict.value);
-  if (!text || verdict.value.kind === "own") return line;
+  if (!text) return line;
+  if (verdict.value.kind === "own") return "Controller: " + controllerToken(text) + "\n" + line;
   const owner = verdict.value.kind === "other" ? verdict.value.id : verdict.value.from;
   const context = await transferContext(projectDir, deps, text, owner);
   if (store.value.read() !== text) return "crew overseer: run changed during observation";
@@ -44,29 +46,31 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
   const store = runFileStore(projectDir, deps.runner, spec);
   if (!store.ok) return `crew start: ${store.reason}`;
   const existing = store.value.read();
-  const { from, replace } = flags.values;
-  if (from !== undefined && replace !== undefined) return "crew start: choose one transfer";
-  const own = ownSessionId(deps.env);
-  if (!own) return "crew start: cannot identify the calling overseer";
-  if (existing !== undefined) return transfer(projectDir, store.value, existing, deps, own, flags.values);
-  if (from !== undefined || replace !== undefined) return "crew start: run changed. Observe again.";
-  const boardHolds = spec === undefined ? undefined : boardCrewOn(projectDir, deps, spec);
-  if (boardHolds) return boardHolds;
-  const runner = runnerName(gitAt(projectDir, deps.runner));
-  if (!runner.ok) return `crew start: ${runner.reason}, then start again`;
+  return withControl(store.value, existing, changed, async () => {
+    const { from, replace } = flags.values;
+    if (from !== undefined && replace !== undefined) return "crew start: choose one transfer";
+    const own = ownSessionId(deps.env);
+    if (!own) return "crew start: cannot identify the calling overseer";
+    if (existing !== undefined) return transfer(projectDir, store.value, existing, deps, own, flags.values);
+    if (from !== undefined || replace !== undefined) return "crew start: run changed. Observe again.";
+    const boardHolds = spec === undefined ? undefined : boardCrewOn(projectDir, deps, spec);
+    if (boardHolds) return boardHolds;
+    const runner = runnerName(gitAt(projectDir, deps.runner));
+    if (!runner.ok) return `crew start: ${runner.reason}, then start again`;
 
-  // Turned on before the run file exists, so a refused start leaves nothing behind; a re-run is a takeover.
-  const branch = spec === undefined ? { ok: true, lines: [] } : await startSpecBranch(projectDir, spec, shipAlone);
-  if (!branch.ok) return branch.lines.join("\n");
+    // Turned on before the run file exists, so a refused start leaves nothing behind; a re-run is a takeover.
+    const branch = spec === undefined ? { ok: true, lines: [] } : await startSpecBranch(projectDir, spec, shipAlone);
+    if (!branch.ok) return branch.lines.join("\n");
 
-  const created = newRunFile({ ...(spec ? { spec } : {}), overseer: own, runner: runner.value,
-    started: isoTimestamp(deps.now()), caps: { ...settingsCaps(projectDir), ...caps }, ...cliVersion(deps) });
-  const text = transferOwner(created, own, deps.machine?.host ?? hostname());
-  if (!text) return "crew start: cannot record controller";
-  mkdirSync(dirname(store.value.path), { recursive: true });
-  if (!changeIfUnchanged(store.value.path, existing, text)) return "crew start: run changed. Check the current controller.";
-  const run = parseRunFile(text);
-  return [...branch.lines, crewLine("started", run)].join("\n");
+    const created = newRunFile({ ...(spec ? { spec } : {}), overseer: own, runner: runner.value,
+      started: isoTimestamp(deps.now()), caps: { ...settingsCaps(projectDir), ...caps }, ...cliVersion(deps) });
+    const text = transferOwner(created, own, deps.machine?.host ?? hostname());
+    if (!text) return "crew start: cannot record controller";
+    mkdirSync(dirname(store.value.path), { recursive: true });
+    if (!changeIfUnchanged(store.value.path, existing, text)) return "crew start: run changed. Check the current controller.";
+    const run = parseRunFile(text);
+    return [...branch.lines, "Controller: " + controllerToken(text), crewLine("started", run)].join("\n");
+  });
 }
 
 function crewLine(action: string, run: ReturnType<typeof parseRunFile>) {
@@ -99,7 +103,7 @@ function transfer(root: string, store: RunFileStore, text: string, deps: CrewDep
     return "crew start: active root in the selected checkout required";
   const next = transferOwner(text, own, machine);
   if (!next || !changeIfUnchanged(store.path, text, next)) return "crew start: run changed. Check the current controller.";
-  return crewLine("taken over from " + effective, parseRunFile(next));
+  return "Controller: " + controllerToken(next) + "\n" + crewLine("taken over from " + effective, parseRunFile(next));
 }
 
 // Ship-alone is chosen when the spec branch is cut, so it means nothing without --spec.

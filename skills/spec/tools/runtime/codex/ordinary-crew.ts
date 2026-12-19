@@ -47,11 +47,13 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   const hold = mode === "babysit" && words[2] === "hold";
   if (command === "crew") {
     const i = args.indexOf("--spec");
-    if (["start", "overseer", "tick"].includes(action ?? "")
+    if (["start", "overseer", "tick", "direct", "pause", "resume"].includes(action ?? "")
       && ((i === -1 ? undefined : args[i + 1]) !== spec || i !== args.lastIndexOf("--spec")
         || args.some(a => a.startsWith("--spec=")))) throw Error(invalid);
     if (action === "launch" && spec && phase !== spec) throw Error(invalid);
   }
+  if (controller && (command === "phase" || command === "ship" || command === "spec-status"
+    || (command === "question" && action !== "list"))) throw Error("Use crew direct with the observed controller for crew decisions");
   if (command === "claim" && action !== "list") {
     const key = mode === "execute" ? target! : "pr-" + target;
     if (controller || name !== spec || args.includes("--take-over")) throw Error(invalid);

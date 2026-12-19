@@ -152,11 +152,13 @@ describe("crew tick", () => {
     expect(calls).toMatchObject({ stopped: [], launched: [] });
   });
 
-  test("taking over writes this session's id", async () => {
+  test("a waking predecessor cannot retake even a closed successor or sync PRs", async () => {
     const runPath = tree.run({ overseer: "4efef1e3-closed" });
     const { fake } = tickPorts({}, []);
-    expect(await crewTick(tree.root, [], deps, fake)).toStartWith("Overseer: 4efef1e3-closed (closed)");
-    expect(parseRunFile(readFileSync(runPath, "utf8")).overseer).toBe(OWN);
+    const before = readFileSync(runPath);
+    fake.world = async () => { throw Error("stale tick reached PR sync"); };
+    expect(await crewTick(tree.root, [], deps, fake)).toContain("4efef1e3-closed");
+    expect(readFileSync(runPath)).toEqual(before);
   });
 
   test("an unreadable roster acts on nothing and writes nothing", async () => {
