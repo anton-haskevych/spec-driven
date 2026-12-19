@@ -36,6 +36,7 @@ export { CREW_TICK_USAGE };
 
 
 export interface TickWorld {
+  joinedActivity?: import("../../board/inputs").BoardInputs["joinedActivity"];
   recoverClaims?: boolean;
   prs?: readonly import("../../pr/checks/rollup").PrRow[];
   plans?: import("../../plan/read-plans").PlanSource;

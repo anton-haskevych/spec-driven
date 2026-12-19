@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { buildBoard } from "../board/lanes";
-import { rankReady, unblockCounts } from "../board/rank";
+import { markSafe, rankReady, unblockCounts } from "../board/rank";
+import type { FlightRow } from "../board/model";
 import { phaseEdges, phaseState } from "./factories";
-import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
+import { boardInputs, flightRow, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
 
 const phase = (id: string, needs?: string[], overrides = {}) =>
   phaseState({ id, edges: needs ? phaseEdges({ declared: true, needs }) : phaseEdges(), ...overrides });
@@ -90,5 +91,37 @@ describe("★ (shares no files with anything in flight)", () => {
       ["1", false],
       ["3", true],
     ]);
+  });
+
+  test("the next phase can reuse its own completed lane before the common PR opens", () => {
+    const first = phaseState({ done: true, edges: phaseEdges({ declared: true, pr: "A" }) });
+    const next = phaseState({ id: "2", edges: phaseEdges({ declared: true, pr: "A", sameFilesAs: ["1"] }) });
+    const spec = specFixture("alpha", { phases: [first, next] });
+    spec.node.specBranch = { cutFrom: "c".repeat(40), shipAlone: [] };
+    const workspace = "/wt/a";
+    const inputs = boardInputs([spec], {
+      workspaces: [workspaceView(workspace, [], { branch: "feat/alpha-pr-a" })],
+      joinedActivity: new Map([["alpha#1", { tickedIn: [workspace], wipIn: [], built: { prGroup: "A", prNotOpened: false } }]]),
+      sessions: { ok: true, value: [] }, prs: { ok: true, value: [] },
+    });
+    const { inFlight, ready } = buildBoard(inputs, NOW).lanes;
+    expect(inFlight).toMatchObject([{ phase: "1", next: "ticked on branch, not merged" }]);
+    expect(ready).toMatchObject([{ phase: "2", safe: true, target: { workspace } }]);
+    const allowed = (extra: Partial<FlightRow>) => markSafe([readyRow({ phase: "2", prGroup: "A", target: { workspace } })],
+      [flightRow({ phase: "1", workspace, prGroup: "A", next: "ticked on branch, not merged", ...extra })],
+      inputs.nodes, inputs.states)[0]?.safe;
+    expect(allowed({ session: { status: "idle", since: "earlier" } })).toBeTrue();
+    for (const change of [{ holder: "other" }, { session: { status: "busy", since: "now" } },
+      { session: { status: "unknown" } }, { session: { status: "remote", since: "now" } },
+      { workspace: "/other" }, { alsoIn: ["/other"] }, { prGroup: "B" }, { next: "executing" }] satisfies Partial<FlightRow>[])
+      expect(allowed(change)).toBeFalse();
+    next.edges.sameFilesAs = [];
+    first.edges.sameFilesAs = ["2"];
+    expect(allowed({})).toBeTrue();
+    first.pendingPush = true;
+    expect(allowed({})).toBeFalse();
+    first.pendingPush = false;
+    first.edges.pr = "B";
+    expect(allowed({})).toBeFalse();
   });
 });

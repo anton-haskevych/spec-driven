@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
+import { sharedLaneProblem } from "../crew/lane-close-out";
 import type { CloseOut } from "../crew/close-out";
 import { findCrewLine } from "../crew/crew-line";
 import { parseRunFile } from "../crew/run-state";
@@ -10,8 +11,9 @@ import { specLayout } from "../pr/groups";
 import { readyRow, specFixture } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
-import { liveSession, phaseState } from "./factories";
-import { questionDoc } from "./record-factories";
+import { heldClaim, liveSession, phaseState } from "./factories";
+import { questionDoc, task } from "./record-factories";
+import { stubRunner } from "./stub-runner";
 
 const AGAIN = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
 const DONE = AGAIN.replace("next same phase", "next nothing");
@@ -24,6 +26,35 @@ function lanes(spec: string, phases: ReturnType<typeof lanePhase>[]) {
   const state: SpecState = { spec: { name: spec, dir: `/specs/${spec}` }, hasProgress: true, phases };
   return { states: new Map([[spec, state]]), layouts: new Map([[spec, specLayout(state, { cutFrom: "c0ffee", shipAlone: [] })]]) };
 }
+test("a completed shared-file phase needs a clean published lane containing the recorded work", () => {
+  const first = { ...lanePhase("1", "A"), done: true };
+  const second = lanePhase("2", "A");
+  second.edges.sameFilesAs = ["1"];
+  const row = readyRow({ phase: "2", prGroup: "A", target: { workspace: "/wt" } });
+  const head = "b".repeat(40), base = "c".repeat(40), recorded = "a".repeat(40);
+  const world = {
+    ...lanes("alpha", [first, second]), claims: [],
+    joinedActivity: new Map([["alpha#1", { tickedIn: ["/wt"], wipIn: [], built: { prGroup: "A", prNotOpened: false } }]]),
+    phaseTasks: () => [task({ done: true, evidence: recorded + " on origin/feat/alpha-pr-a" })],
+  };
+  const refs = head + "\trefs/heads/feat/alpha-pr-a\n" + base + "\trefs/heads/feat/alpha";
+  const git = (output = refs, dirty = "", missing = "") => stubRunner([
+    [["git", "--no-optional-locks", "status"], { stdout: dirty }],
+    [["git", "branch"], { stdout: "feat/alpha-pr-a" }],
+    [["git", "rev-parse"], { stdout: head }],
+    [["git", "ls-remote"], { stdout: output }],
+    [["git", "--no-replace-objects", "merge-base", "--is-ancestor", head, base], { code: missing === head ? 1 : 0 }],
+    [["git", "--no-replace-objects", "merge-base", "--is-ancestor", recorded, head], { code: missing === recorded ? 1 : 0 }],
+  ]);
+  expect(sharedLaneProblem(row, world, git())).toBeUndefined();
+  for (const runner of [git(""), git(refs, "?? notes"), git(refs.replace(head, base)), git(refs, "", head),
+    git(refs, "", recorded), git(refs + "\n" + base + "\trefs/spec-claims/alpha/1")])
+    expect(sharedLaneProblem(row, world, runner)).toBeTruthy();
+  const claims = [heldClaim("unknown", { spec: "alpha", phase: "1", workspace: "/wt" })];
+  expect(sharedLaneProblem(row, { ...world, claims }, git())).toBeTruthy();
+  expect(sharedLaneProblem(row, { ...world, joinedActivity: new Map() }, git(""))).toBeUndefined();
+});
+
 const states = (spec: string, done: boolean[]): Map<string, SpecState> =>
   new Map([[spec, { spec: { name: spec, dir: `/specs/${spec}` }, hasProgress: true, phases: done.map((isDone, index) => phaseState({ id: String(index + 1), done: isDone })) }]]);
 

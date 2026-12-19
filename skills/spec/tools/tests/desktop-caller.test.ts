@@ -5,7 +5,8 @@ import { scanLoaded } from "../runtime/codex/scan";
 import { liveSession } from "../runtime/codex/native-crew";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { whoseRun } from "../crew/overseer";
-import { desktopCaller } from "../runtime/codex/desktop-caller";
+import { appServer, desktopCaller } from "../runtime/codex/desktop-caller";
+import { stubRunner } from "./stub-runner";
 import { nativeThread } from "./codex-fixture";
 
 const id = "01a277eb-ddda-7122-a46a-f4bcee51ec58";
@@ -15,6 +16,17 @@ const path = join("/home/.codex/sessions/2026/12/14", "rollout-2026-12-14T20-17-
 const thread = { ...nativeThread(id, cwd).thread, sessionId: id, status: { type: "notLoaded" }, path,
   cliVersion: version, ephemeral: false, attachedToThreadId: null };
 const call = { id, cwd, home: "/home/.codex", observedAt: "now" };
+
+test("a piped shell function retains its Desktop parent without crossing another program", () => {
+  const chain = (middle: string) => stubRunner([
+    [["/bin/ps", "-p", "30"], { stdout: "20 /bin/zsh" }],
+    [["/bin/ps", "-p", "20"], { stdout: middle }],
+    [["/bin/ps", "-p", "10"], { stdout: "1 /Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex" }],
+  ]);
+  expect(appServer(30, chain("10 /bin/zsh"))).toBe(10);
+  expect(appServer(30, chain("10 /usr/bin/other"))).toBeUndefined();
+  expect(appServer(30, chain("30 /bin/zsh"))).toBeUndefined();
+});
 
 test("only a live Desktop command can account for its own root outside the shared daemon", () => {
   const held = (file: string) => file === path;
