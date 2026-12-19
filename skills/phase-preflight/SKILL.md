@@ -7,7 +7,7 @@ allowed-tools: Read, Glob, Grep, Bash, Write, Edit
 
 # /phase-preflight
 
-Review a unit of work **before** it is built, against named canon and the house rules, grounded in the code it will actually touch. The deliverable is a short list of things that change the plan. A review that changes nothing was not grounded enough.
+Review a unit of work **before** it is built, against named canon and the house rules, grounded in the code it will actually touch. Show why the design fits the goal and what needs to change. A sound plan can stand unchanged.
 
 ## The one rule
 
@@ -17,7 +17,7 @@ Corollary: do not review from the phase file alone. The phase file is a claim ab
 
 ## Scope
 
-Reviews a **planned** unit of work: a spec phase entry, a chunk about to be decomposed, or an informal plan in conversation. Not existing code (that is `/code-review`), not the spec's overall shape (that is `/spec review`, the collegium).
+Review the planned change, including existing decisions it relies on, extends or makes permanent. Leave unrelated code and the rest of the spec alone.
 
 If there is no plan in scope, ask what is about to be built. One question, then proceed.
 
@@ -33,18 +33,22 @@ Execute mode (`execute.md` → *Preflight the plan — the gate before decomposi
 - **Stage 4** starts from the recon's testing-issue estimate and reports only deltas: obstacles recon missed, or estimates it got wrong. Do not restate its list.
 - **Stage 5** output goes back to execute mode, which applies the amendments and the defaults before decomposing and stops on the forks. Persist the note and ledger entries yourself as usual.
 
-Self-scale honestly. A one-file chunk whose seam recon already read in full yields a short Stage 0 and mostly `Inert` rows — produce that quickly rather than inventing findings to justify the pass.
+Scale the explanation to the decision. A local change that follows a proven path may need just one sentence.
 
 ## Stage 0 — Ground
 
 Read, in this order. Do not skip to the canon.
 
-1. **The plan.** A spec phase file (`docs/specs/<name>/phases/...`), or the plan in conversation.
-2. **Every file the plan names.** All of them. The plan's own `file:line` references are the highest-value reads in the session, and they are the ones most likely to be stale.
+1. **The goal.** From the phase or conversation, separate the required outcome, explicit decisions and compatibility constraints from proposed mechanisms. When direction changed, identify what the new decision supersedes.
+2. **Every file the current change relies on.** Check the plan's `file:line` references against the source. Leave future work inventories alone unless they constrain this change. If evidence is missing, identify what must be verified before relying on it.
 3. **The surrounding package,** structurally. Use `ast-grep outline <dir> --items exports --view digest` before reading any full file. That is what surfaces sibling patterns cheaply.
 4. **The tests that guard the code in scope.** Specifically the architecture or lint rules the plan claims it will satisfy. See Stage 4.
 
 Record anything the plan asserts that turned out to be false. Those are findings before you have opened a single principle.
+
+Trace a real caller to the observable result. Follow another path when a required outcome crosses a different boundary. Inspect the imports and branches. Which decisions change for different reasons? Who should own them? Do the names still fit? Sketch the simplest design that meets today's constraints and compare it with the plan.
+
+Ask what would disappear if a temporary assumption went away. Preserve work and required behavior while reconsidering how they are implemented. A test or migration path that dictates normal behavior needs a concrete reason.
 
 ## Stage 1 — House idioms outrank the canon
 
@@ -62,20 +66,18 @@ Then read the project's own rules, nearest first:
 
 ## Stage 2 — The canon passes
 
-Four passes, each its own table. Walk every rule in the pass. Do not batch, do not skip to a summary.
+Check every applicable rule in the four passes against the trace. Report the rules that affect a decision, grouping those with the same consequence. When crossing a boundary, explain who owns the policy and which way the dependency points, even if unchanged.
 
 **Verdicts:**
 
 | Verdict | Meaning |
 |---|---|
 | **Violated, fix here** | The plan breaks it, and fixing it is inside this unit's blast radius |
-| **Violated, out of scope** | The code already breaks it, the plan does not make it worse. Record as a ledger or backlog candidate, do not expand scope |
+| **Violated, out of scope** | Unrelated to the change. Record as a ledger or backlog candidate, do not expand scope |
 | **Bites** | Not violated, but it constrains *how* this must be built. The most useful verdict; most rows land here |
-| **Inert** | Genuinely does not apply. Say so in one word and move on |
+| **Inert** | Genuinely does not apply. Omit it |
 
 Every non-inert row names a file, function, or type in its consequence. "Consider separation of concerns" is not a consequence. "`validate()` at `:196-203` answers to two actors; extract `MessageSenderPolicy` beside the existing `MessageStatusTransitionPolicy`" is.
-
-Being honest about `Inert` is what makes the other rows credible. A review where everything bites is a review nobody trusts.
 
 ### Pass A — Clean Code
 
@@ -122,16 +124,17 @@ In this order. Findings first, always.
 ```
 ## Findings that change the plan
 
-1-5 numbered items. Each: what is wrong, the file:line, and the consequence.
-Anything the plan asserted that is false goes here first.
+Lead with false assumptions. Give each finding a file:line and consequence.
+If none, say why the plan holds.
 
 ## <Canon> against <unit>
 
-One table per pass: | Rule | Verdict | Concrete consequence |
+Show the caller, owners and dependencies, then the decisions the passes informed.
+Explain any inherited choice the new goal puts in doubt and what to keep, change or retire.
 
 ## Amendments
 
-Numbered, concrete edits to the plan. "Staff(null) throws from Staff's own
+Numbered, concrete edits to the plan, including changes of ownership identified above. "Staff(null) throws from Staff's own
 compact constructor, not from validate()." Not "consider stronger validation."
 
 ## Defaults applied
@@ -156,6 +159,6 @@ Then, when the work belongs to a spec, persist the review as an immutable dated 
 - **Do not rewrite the plan.** Propose numbered amendments the human can accept or reject one at a time.
 - **Do not grade.** "14 PASS / 3 WARN" tells nobody what to do next. The amendments are the deliverable.
 - **Do not ask taste questions.** Naming, layout, and formatting are yours to decide. Escalate only forks where the answer changes the work.
-- **Do not review code that already exists.** That is `/code-review`. This runs before anything is written.
+- **Keep the review focused.** Existing code is in scope where the plan depends on it. A general audit belongs in `/code-review`.
 - **Do not treat anything as throwaway** unless the user says it is.
 - **Do not skip Stage 1.** A canon-correct design that ignores the local idiom is still wrong, and it is the most common way this review fails.

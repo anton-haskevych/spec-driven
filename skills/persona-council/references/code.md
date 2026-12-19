@@ -4,8 +4,8 @@
 right after preflight (`../../spec/execute.md` → *Then the persona council*). Anyone can run it on a plan in
 conversation.
 
-Preflight walks the canon one rule at a time. The council asks the questions a rule table misses, from the experts
-this particular chunk needs.
+Each reviewer first decides what they would build from the goal and the code, then challenges the plan through
+their specialty. The implementer owns the resulting design.
 
 ## 1. Pick the council from the chunk's scope
 
@@ -31,45 +31,67 @@ There is no fixed roster. A council chosen for the work beats a standing one.
 4. **Size it to the chunk.** Three for one or two files with no new type, module or boundary. Up to five when the
    chunk adds a boundary or spans several scopes.
 
-**Always covered, whoever sits on the council.** These are the user's standing questions for any implementation:
-long-term maintainability, proper layers, no code smells, clean architecture, clean code. Each must have an owner on
-the council. Give one to a reviewer whose lens is close to it rather than adding a persona just to tick it.
+**Every reviewer challenges the whole design.** Choose one of these reviewers for their ability to trace the
+complete use case across components. Give them explicit responsibility for architectural coherence. Distribute
+the standing questions across the same seats: long-term maintainability, proper layers, code smells, clean
+architecture and clean code. A specialty adds a perspective without limiting what the reviewer can challenge.
 
 Write down the scope line and one line per persona saying why they're on this council. The note opens with both.
 
 ## 2. The brief
 
-Write one brief that the whole council shares, 300 words at most:
+Send the same brief to every seat (300 words at most). Give the outcome in the user's terms, binding decisions,
+changed constraints, project rules and source entry points. Keep proposed mechanisms, preferred answers and
+other reviewers' opinions out of the brief. Supply paths to the phase, recon and preflight for the second read.
+Ensure the notes capture any amendments still only in conversation before launch.
 
-- **The chunk goal** in one sentence, and the plan *as preflight amended it*: files, new types and their names,
-  where each rule lives, dependency direction, the nearest precedent (`file:line`).
-- **What preflight already decided or rejected, and why**, so they push back on it instead of proposing it again.
-- **Paths to read**: the recon note, the preflight note, the files at the seam. They edit nothing.
-- **The same three questions for everyone:**
-  1. Through your lens, what in this plan will hurt us? Cite `file:line` or the plan item.
-  2. What would you change in the plan? Be concrete: the name, the file, the layer.
-  3. What is the one thing that will bite us?
-- **Their answer:** 400 words at most, every point anchored to code or to a plan item.
+Ask each reviewer to work in this order in one read-only assignment:
 
-Don't present the plan as settled, and don't hint at the answer you want.
+1. **Read the source first.** Trace one caller to the result. Follow the imports and branches in the component
+   the plan will change. Which decisions change for different reasons? If a previous requirement disappeared,
+   what would you have to edit in the remaining path? Sketch the simplest design you would maintain before
+   opening the proposal.
+2. **Now read the phase, recon and preflight.** Compare the amended plan with your design. What should change
+   or stay and why? Challenge names, boundaries and complexity, then apply your specialty. What failure could
+   survive the proposed first test? Give the smallest useful correction or explain why existing coverage suffices.
+
+Return at most 400 words. First give a whole-design verdict. Compare the main component’s callers. What can
+each select, and what else changes with that selection? Show the branch or dependency, who should own each
+decision, and what stays or moves. Then give specialist findings. Check names against all callers. Anchor
+each recommendation to file:line or plan item. If the design fits, say why.
 
 ## 3. Launch and relay
 
-As in `SKILL.md` §3–§4: all in one message, `subagent_type: general-purpose`, `run_in_background: true`, each prompt
-opening with the persona's voice and lens, then the brief. Relay each one's gist as it lands.
+Launch together as in `SKILL.md` §3–§4, each with its lens and the shared brief. Use fresh context for each
+reviewer (Codex `fork_turns="none"`, same model and permissions). Include the checkout path and relevant
+instructions explicitly. If a standalone conversational proposal has no file, send it to the same reviewers
+after their initial design replies. Relay each reviewer's gist as it lands.
 
 ## 4. Synthesize
 
-`SKILL.md` §5 applies, plus:
+Compare the raw replies with the proposed decisions before summarizing. Account for every recommendation
+that could change the design, behavior, scope or verification, including minority findings inside an approval.
+Merge duplicates only when the same change resolves them. A test for a failure and a proposal to move the
+responsibility that causes it are separate decisions. Resolve disagreements on evidence, regardless of votes.
+
+Decide the underlying concern separately from the suggested fix. When keeping inherited behavior, identify
+the current user, contract or failure it serves. An internal reference alone cannot establish current demand.
+Preserve compatibility when unsure. Where the change would couple independent policies, keep each with its
+owner. If you choose a different fix, put that change under *Adopted* and only the declined remedy under
+*Not adopted*. The implementer must be able to follow *Adopted* without rereading the objections.
+For disputed ownership, name both the code that will take responsibility and the import, option or branch
+that will leave the old owner. If nothing moves, justify keeping the current coupling.
 
 - **Verify against the code before adopting.** A reviewer's claim about behaviour ("this row can arrive null") is
-  checked against the code or a test. If it's wrong, it goes under *Not adopted* with the evidence.
+  checked against the code or a test. If it's wrong, it goes under *Not adopted* with the evidence. When
+  evidence is missing, mark the claim unverified there. Adopt the check that will settle it before dependent
+  work, leaving the choice open until then.
 - **House rules win.** A point that contradicts `principles.md`, the project's `CLAUDE.md` or its rules loses unless
   it says why the rule is wrong here. Then it's a fork, not an adoption.
-- **Don't widen the chunk.** A smell that exists already and that the plan doesn't make worse goes under
-  *Not adopted* as a backlog candidate.
-- **A fork** is only a call that reverses the user's decision or adds scope. Names, where a rule lives, and the shape
-  of a type are yours to decide.
+- **Keep scope tight.** Reassess existing choices the plan extends or relies on. Defer unrelated issues with
+  the reason and where they belong. Never silently defer something required for the stated outcome.
+- **A fork** is a decision needed to proceed that reverses the user's decision or adds scope. A declined
+  suggestion alone needs no escalation. Names, where a rule lives, and the shape of a type are yours to decide.
 
 ## 5. Output
 
@@ -87,13 +109,14 @@ Inputs: the recon and preflight notes beside this file, <other files>. Opinions 
 | Question | <persona> | <persona> | … |
 
 ## Adopted
-| What changes in the plan | Why (lens or persona) |
+| What changes in the plan and where | Why (reviewer and evidence) |
 
 ## Not adopted, and why
-- **<point>** (<persona>): <reason or evidence>.
+- **<point>** (<reviewer>) — rejected with evidence, or deferred with reason and destination.
 
 ## Forks for you
 - <question> · options · recommend <answer>     (omit the section when there are none)
 ```
 
-Hand back to the caller: *Adopted* (the amendments it must apply to the plan) and *Forks for you*.
+Check the note against each reply for omissions. Hand back *Adopted* (the amendments to apply) and
+*Forks for you*. Keep decisions in this one note.
