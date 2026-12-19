@@ -83,8 +83,9 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   if (initial === undefined) return spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first";
   const problem = controllerProblem(initial, deps, flags.controller);
   if (problem) return problem;
-  return withControl(store.value, initial, changed, () =>
+  const plan = await withControl<string | (() => Promise<string>)>(store.value, initial, changed, () =>
     ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }));
+  return typeof plan === "string" ? plan : plan();
 }
 
 interface TickContext {

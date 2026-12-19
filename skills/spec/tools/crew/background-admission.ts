@@ -14,7 +14,7 @@ import { legacyClaudeRef, ownSessionId } from "../sessions/own";
 import { backgroundCapacity, rosterObservation } from "./background-capacity";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { machineDirectory, machineIndex, prepareMachine, unavailable } from "./machine-index";
-import { participant } from "./machine-participants";
+import { participant, readReservations } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
 import { CHANGED, transaction } from "./reservation-transaction";
 import { sameWorker, type WorkerHandle } from "./worker-ownership";
@@ -81,7 +81,14 @@ export async function admitBackground(store: RunFileStore, deps: CrewDeps, text:
     ? await reserveOrdinary(index, ctx, request, deps, parseRunFile(text).caps)
     : await reserveOnMachine(directory, { ...ctx, refresh }, request);
   if (!saved.ok) return saved;
-  return { ok: true, value: backgroundAttempt(ctx, saved.value, deps) } as const;
+  // A late response belongs to this exact row even after controller transfer.
+  // Sending still requires the original controller at the host boundary.
+  const sameRun = () => {
+    const latest = store.read();
+    return !!latest && realpathSync.native(store.path) === join(repository, "spec-board", "crew", current.run)
+      && runIdentity(store, latest, owner.machine)?.generation === current.generation;
+  };
+  return { ok: true, value: backgroundAttempt({ ...ctx, controlCurrent: sameRun }, saved.value, deps) } as const;
 }
 
 function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, deps: CrewDeps) {
@@ -103,7 +110,8 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
       if (result.ok) saved = result.value;
       return result.ok;
     },
-    current: () => canDispatch(ctx.repository, saved.reservation.target, saved.reservation.cwd),
+    current: () => ctx.controlCurrent?.() && readReservations(ctx.repository)?.some(row => isDeepStrictEqual(row, saved))
+      && canDispatch(ctx.repository, saved.reservation.target, saved.reservation.cwd),
     async receipt(backgroundId: string, native?: { thread: string; turn: string }) {
       if (!native) {
         const roster = deps.machine?.automatic && deps.agents();

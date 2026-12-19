@@ -99,7 +99,9 @@ function rpcClient(socket: WebSocket, timeoutMs: number, observe: (frame: Record
     const id = ++nextId;
     const reply = Promise.withResolvers<Result<unknown>>();
     const deadline = AbortSignal.timeout(timeoutMs);
-    const timedOut = () => fail("Codex RPC timed out");
+    const timedOut = () => {
+      if (pending.delete(id)) reply.resolve({ ok: false, reason: "Codex RPC timed out" });
+    };
     deadline.addEventListener("abort", timedOut, { once: true });
     pending.set(id, reply.resolve);
     try { sendRpcFrame(socket, { id, method, params }, accepted); }

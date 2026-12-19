@@ -196,7 +196,11 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       finally { window.close(); }
     },
     async launch(input) {
-      const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, input.cwd, true);
+      const window = launchWindow({ source: LOCAL_CODEX, request: (request, signal) => {
+        const issue = () => readerForStart(request, signal);
+        return input.send && (request.method === "thread/name/set" || request.method === "turn/start")
+          ? input.send(issue) : issue();
+      } }, LOCAL_CODEX, input.cwd, true);
       try {
         const native = window.native;
         const session = await createWorkerRoot(native, sessions.map(s => s.sessionId.replace(/^codex-/, "")));

@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
-import { realpathSync, readFileSync } from "node:fs";
+import { realpathSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
 import { crewTick } from "../commands/crew/tick";
 import { readReservations } from "../crew/machine-participants";
-import { parseRunFile } from "../crew/run-state";
+import { parseRunFile, transferOwner } from "../crew/run-state";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { withCrewHost } from "../runtime/crew-host";
@@ -19,7 +19,7 @@ function lostTurn(cwd: string, lane: string) {
   const calls: string[] = [];
   let input: unknown;
   let name: string | undefined;
-  const state = { wrong: true };
+  const state = { wrong: true, afterName: () => {} };
   const ok = (value: unknown) => ({ ok: true as const, value });
   const page = (...data: unknown[]) => ok({ data, nextCursor: null });
   const rpc: ProbeRpc = { close() {}, async request(method, params) {
@@ -29,7 +29,7 @@ function lostTurn(cwd: string, lane: string) {
     switch (method) {
       case "thread/start": return ok({ cwd: lane, thread });
       case "thread/read": return ok({ thread });
-      case "thread/name/set": name = String(params.name); return ok({});
+      case "thread/name/set": name = String(params.name); state.afterName(); return ok({});
       case "turn/start": input = params.input; throw Error("lost response");
       case "thread/turns/list": return input ? page({ id: "first", status: "inProgress" }) : page();
       case "thread/items/list": return page({ turnId: "first", item: { type: "userMessage", id: "item",
@@ -42,7 +42,7 @@ function lostTurn(cwd: string, lane: string) {
   return { state, calls, host };
 }
 
-test("a missing native reply is recovered only against the original first input, with no second send", async () => {
+test.each([true, false])("native dispatch retains the original root through lost replies and takeover (transfer %s)", async transfer => {
   const tree = crewTree();
   try {
     const cwd = realpathSync(tree.root);
@@ -65,9 +65,19 @@ test("a missing native reply is recovered only against the original first input,
     const launches = () => parseRunFile(readFileSync(path, "utf8")).launched;
     const launch = () => withCrewHost(f.host(), () => crewLaunch(cwd, ["execute", "alpha", "1"], deps));
     const tick = () => withCrewHost(f.host(), () => crewTick(cwd, [], deps, tickPorts({}, []).fake));
+    if (transfer) f.state.afterName = () => {
+      const moved = transferOwner(readFileSync(path, "utf8"), "codex-new", "mac")!;
+      writeFileSync(path, transferOwner(moved, "codex-controller", "mac")!);
+    };
     expect(await launch()).toContain("unconfirmed");
     const held = rows();
     expect(held).toMatchObject([{ state: "outcome-unknown", session: { id: "worker" } }]);
+    if (transfer) {
+      expect(f.calls).toContain("thread/name/set");
+      expect(f.calls).not.toContain("turn/start");
+      expect(launches()).toEqual([]);
+      return;
+    }
     await tick();
     expect(rows()).toEqual(held);
     expect(launches()).toEqual([]);

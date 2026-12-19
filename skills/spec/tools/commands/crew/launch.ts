@@ -1,4 +1,4 @@
-import { changed, controllerProblem, withControl } from "./controller";
+import { controllerProblem } from "./controller";
 import { executionDeps } from "./runtime";
 import { parseArgs } from "node:util";
 import type { Result } from "../../core/result";
@@ -25,7 +25,7 @@ export async function crewLaunch(projectDir: string, args: readonly string[], de
   if (text === undefined) return "crew launch: no run.md yet; run crew start first";
   const problem = controllerProblem(text, deps, request.controller);
   if (problem) return problem;
-  return withControl(store.value, text, changed, async () => (await launchCrewSession(request.value, store.value, deps, placeIt)).text);
+  return (await launchCrewSession(request.value, store.value, deps, placeIt, text)).text;
 }
 
 function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> & { controller?: string } {

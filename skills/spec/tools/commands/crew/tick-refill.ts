@@ -18,6 +18,8 @@ import { boardSpecOffered, inScope, isRunOpen, type CrewScope } from "../../crew
 import type { CrewDeps } from "../../crew/deps";
 import type { RunFile, LaunchedEntry } from "../../crew/run-state";
 import type { Agent } from "../../sessions/agents";
+import { MACHINE_WORKERS } from "../../crew/machine";
+import type { CrewLaunchResult } from "./launch-session";
 import type { TickWorld, TickPorts, Report } from "./tick";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
@@ -53,15 +55,17 @@ export async function refill({ pending, remaining, agents, ports, report, world,
     slots: slots && deps.machine?.automatic ? Number.MAX_SAFE_INTEGER : slots });
   const { questions, picks } = result;
   report.forYou.push(...result.reasons);
-  const launched = await fillSlots(picks, ports, report, slots, world);
-  // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
-  const asked = questions.map((row) => row.kind === "gate"
-    ? `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`
-    : `Decide: ${questionLine(row)} · yours (oversee-crew §5): question answer ${row.spec} ${row.id} "<decision> (overseer: <why>)"`);
-  const gates = questions.filter((row) => row.kind === "gate").length;
-  const toDecide = questions.length - gates;
-  const open = `${toDecide === 0 ? "" : ` · ${toDecide} to decide`}${gates === 0 ? "" : ` · ${gates} ${gates === 1 ? "approval" : "approvals"} open`}`;
-  return [...report.done, ...report.forYou, ...asked, `Tick: ${closed} closed out · ${launched} launched · ${report.forYou.length} for you${open}`].join("\n");
+  return async () => {
+    const launched = await fillSlots(picks, ports, report, slots, world, next);
+    // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
+    const asked = questions.map((row) => row.kind === "gate"
+      ? `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`
+      : `Decide: ${questionLine(row)} · yours (oversee-crew §5): question answer ${row.spec} ${row.id} "<decision> (overseer: <why>)"`);
+    const gates = questions.filter((row) => row.kind === "gate").length;
+    const toDecide = questions.length - gates;
+    const open = `${toDecide === 0 ? "" : ` · ${toDecide} to decide`}${gates === 0 ? "" : ` · ${gates} ${gates === 1 ? "approval" : "approvals"} open`}`;
+    return [...report.done, ...report.forYou, ...asked, `Tick: ${closed} closed out · ${launched} launched · ${report.forYou.length} for you${open}`].join("\n");
+  };
 }
 
 function occupied(entries: readonly LaunchedEntry[], agents: readonly Agent[]) {
@@ -132,22 +136,34 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   };
 }
 
-async function fillSlots(picks: ReturnType<typeof selectWork>["picks"], ports: TickPorts, report: Report, slots: number, world: TickWorld) {
-  let launched = 0;
-  for (const pick of picks) {
-    if (launched >= slots) break;
-    const edges = world.states.get(pick.spec)?.phases.find(p => p.id === pick.phase)?.edges;
-    const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false,
-      notes: [], picked: { edges } });
-    if (result.full) {
-      report.done.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
-      break;
+async function fillSlots(picks: ReturnType<typeof selectWork>["picks"], ports: TickPorts, report: Report,
+  slots: number, world: TickWorld, original: string) {
+  const results: CrewLaunchResult[] = [];
+  let index = 0;
+  let full = false;
+  async function fill() {
+    while (!full && index < picks.length) {
+      const i = index++;
+      const pick = picks[i]!;
+      const edges = world.states.get(pick.spec)?.phases.find(p => p.id === pick.phase)?.edges;
+      const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false,
+        notes: [], picked: { edges, original } }).catch((error): CrewLaunchResult => ({ text: String(error) }));
+      results[i] = result;
+      if (result.full) full = true;
+      if (result.launched) return;
     }
-    const last = result.text.split("\n").at(-1) ?? result.text;
+  }
+  await Promise.all(Array.from({ length: Math.min(slots, picks.length, MACHINE_WORKERS) }, fill));
+  let launched = 0;
+  for (const [i, result] of results.entries()) {
+    const pick = picks[i]!;
     if (result.launched) {
-      launched += 1;
-      report.done.push(last);
-    } else report.forYou.push(`${pick.spec} ${pick.phase} not launched: ${result.text}`);
+      launched++;
+      report.done.push(result.text.split("\n").at(-1) ?? result.text);
+    } else {
+      const lines = result.full ? report.done : report.forYou;
+      lines.push(pick.spec + " " + pick.phase + " not launched: " + result.text);
+    }
   }
   return launched;
 }
