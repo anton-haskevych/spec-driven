@@ -10,7 +10,21 @@
     {
       "id": "3.1",
       "text": "Distinguish this owner, active, idle, closed, parked and unknown on both hosts. Show which fact is missing and keep status and preview read-only.",
-      "done": false
+      "done": true,
+      "evidence": "6e8895b48f768f2f2d324110970eaf245327c695 on origin/feat/fast-reliable-crews-pr-c",
+      "doneAt": "2026-12-19T00:20:15.689Z",
+      "doneBy": "01a28b9f-0a90-7440-a3db-86e448131930",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b9f-0a90-7440-a3db-86e448131930"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-c"
     },
     {
       "id": "3.2",
