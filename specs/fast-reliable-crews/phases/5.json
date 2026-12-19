@@ -13,7 +13,21 @@
     {
       "id": "5.1",
       "text": "Reuse admission records for capacity calculation while keeping final comparison, fresh jobs, foreign reservations and the single sixth-slot winner.",
-      "done": false
+      "done": true,
+      "evidence": "022d592380b1b3aa51aecb48bf40d3442ab03c35 on origin/feat/fast-reliable-crews-pr-e",
+      "doneAt": "2026-12-19T01:43:03.438Z",
+      "doneBy": "01a28bef-3ec0-7312-99ba-80484d6ad32b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bef-3ec0-7312-99ba-80484d6ad32b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-e"
     },
     {
       "id": "5.2",
