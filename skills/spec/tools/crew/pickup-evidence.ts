@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { mkdirSync, realpathSync } from "node:fs";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { readTextIfExists } from "../core/files";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
@@ -36,4 +36,20 @@ export function requestContinuation(cwd: string, spec: string, phase: string, de
   const file = attemptFile(reservationOf(worker));
   const previous = readTextIfExists(file);
   return changeIfUnchanged(file, previous, "continue " + head.value);
+}
+
+export function refusedPickup(r: WorkerReservation) {
+  return !!r.checkout?.progress && readTextIfExists(attemptFile(r)) === "refused";
+}
+
+// A concurrent refusal can create the initial fact but can never replace a possible effect.
+export function recordPickup(r: WorkerReservation, state: "refused" | "entered") {
+  if (!r.checkout || r.target.kind !== "execute") return;
+  mkdirSync(stateDirIn(r.repository, "crew", "briefs"), { recursive: true });
+  const file = attemptFile(r);
+  const previous = readTextIfExists(file);
+  if (previous === state || (previous !== undefined && (state === "refused" || previous.startsWith("continue ")))) return;
+  if (previous !== undefined && previous !== "refused") throw Error("unknown pickup evidence");
+  if (!changeIfUnchanged(file, previous, state) && readTextIfExists(file) !== "entered")
+    throw Error("pickup evidence changed before dispatch");
 }

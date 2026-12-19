@@ -1,3 +1,4 @@
+import { recordPickup } from "../crew/pickup-evidence";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -78,14 +79,18 @@ function standalone(cwd: string, runner: Runner): boolean {
   return !dir.ok && dir.reason.includes("not a git repository");
 }
 
-export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: (assigned?: string, worker?: WorkerReservation) => Promise<string>, pickup?: Pickup): Promise<string> {
+export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: (assigned?: string, worker?: WorkerReservation) => Promise<string>, binding?: Pickup | { effect: WorkerReservation }): Promise<string> {
+  const pickup = binding && "overlap" in binding ? binding : undefined;
+  const attempt = binding && ("effect" in binding ? binding.effect : binding.reservation);
   if (!pickup && (observation(args) || standalone(cwd, runner))) return dispatch();
   let entered = false;
   const result = await legacyEffect(cwd, runner, () => {
+    if (attempt) recordPickup(attempt, "entered");
     entered = true;
     return dispatch(pickup ? cwd : undefined, pickup?.reservation);
   }, pickup);
   if (!result.ok) {
+    if (!entered && pickup?.reservation && result.reason.startsWith("workspace lease held")) recordPickup(pickup.reservation, "refused");
     const stage = pickup && !entered ? "worker pickup refused before dispatch: " : "";
     throw Error("writer protection: " + stage + result.reason);
   }

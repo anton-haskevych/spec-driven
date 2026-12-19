@@ -23,7 +23,6 @@ export interface Agent {
   state?: AgentState;
   waitingFor?: string;
   identityUnverified?: true;
-  preClaimRefusal?: true;
   emptyQueue?: true;
   updatedAt?: string;
 }

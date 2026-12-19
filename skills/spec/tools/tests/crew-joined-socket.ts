@@ -1,3 +1,13 @@
+import { expect } from "bun:test";
+import { gitAt, gitCommonDir } from "../core/git";
+import type { Runner } from "../core/run";
+import { readReservations } from "../crew/machine-participants";
+import { pickupFor } from "../crew/pickup";
+import { nativeCrew } from "../runtime/codex/native-crew";
+import { withCrewHost } from "../runtime/crew-host";
+import { dispatchLegacy } from "../runtime/legacy-writer";
+import { withWorkspaceLease } from "../workspaces/coordination";
+import { crewDepsOn } from "./crew-fake-deps";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CandidateAssets } from "../runtime/codex/candidate";
@@ -138,16 +148,27 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
   }
 }
 
-export function refusedContext(state: State) {
+export async function refusedContext(state: State, runner: Runner) {
+  const cwd = state.worker;
+  const common = gitCommonDir(gitAt(cwd, runner));
+  const row = common.ok && readReservations(common.value)?.find(r => r.state === "owned" && r.handle.session.id === state.workerId);
+  if (!row || row.state !== "owned") throw Error("missing assignment");
+  const { handle } = row;
+  const { revision, machine } = handle.reservation;
+  const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: state.workerId },
+    machine: { automatic: true, host: machine, directory: () => { throw Error("unexpected capacity read"); } } });
+  const host = nativeCrew({ own: handle.session, cwd, root: "/plugin", revision, workers: () => [handle],
+    rpc: { close() {}, async request() { throw Error("unexpected RPC"); } } });
+  const args = ["context", "execute", "alpha", "1"];
+  const held = await withWorkspaceLease(cwd, runner, async () => {
+    const run = () => dispatchLegacy(cwd, args, runner, async () => { throw Error("dispatched"); }, pickupFor(cwd, args, deps, handle));
+    await expect(withCrewHost(host, run)).rejects.toThrow("worker pickup refused before dispatch");
+    return { ok: true, value: true };
+  });
+  expect(held.ok).toBeTrue();
   state.status = "completed";
-  state.report = "The context reread stopped at writer protection.";
-  const command = 'bun /plugin/skills/spec/tools/codex.ts --request "execute alpha 1"';
-  const attempt = { type: "commandExecution", source: "agent", command, processId: null, cwd: state.worker };
-  state.actions = [
-    { ...attempt, id: "reread", exitCode: 1, status: "failed",
-      aggregatedOutput: "native entry: writer protection: workspace lease held; check the pending operation" },
-    { ...attempt, id: "context", exitCode: 0, status: "completed" },
-  ];
+  state.actions = [{ type: "commandExecution", source: "agent", command: "pwd && bun ./codex.ts ...",
+    processId: null, cwd, id: "refused", exitCode: 1, status: "failed" }];
 }
 
 export function selectWorker(socket: ReturnType<typeof joinedSocket>, id: string) {

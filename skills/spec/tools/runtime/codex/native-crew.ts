@@ -14,7 +14,7 @@ import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
 import type { WorkerHistory } from "./worker-activity";
 import { sameWorker } from "../../crew/worker-ownership";
-import { checkAssignment, preClaimRefusal } from "./ordinary-history";
+import { checkAssignment } from "./ordinary-history";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
 import { checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
@@ -91,7 +91,6 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
     || (terminal === "completed" && fresh.value.data[0]?.error != null)) throw Error("original turn no longer confirmed");
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
-  if (preClaimRefusal(handle, items.actions)) agent.preClaimRefusal = true;
   return { agent, text: items.text, handle, terminal };
 }
 
@@ -216,7 +215,6 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
         const final = await inspect(rpc, handle);
         return !!final.terminal && final.terminal === prior.terminal
           && (handle.reservation.target.kind === "execute" || final.text === prior.text)
-          && final.agent.preClaimRefusal === prior.agent.preClaimRefusal
           && workers().some(h => sameWorker(handle, h));
       } catch { return false; }
     },

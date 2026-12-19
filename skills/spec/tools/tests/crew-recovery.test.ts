@@ -4,14 +4,16 @@ import { realpathSync } from "node:fs";
 import { check } from "./pr-factories";
 import { summarizeChecks } from "../pr/checks/checks";
 import { delivered } from "../crew/completion";
-import { prDoc } from "./record-factories";
+import { attemptClaim, loadClaims, releaseClaims } from "../claims/store";
 import { closeOut } from "../crew/close-out-run";
 import { phaseProgress } from "../crew/worker-progress";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { preClaimRefusal } from "../runtime/codex/ordinary-history";
+import { recordPickup, refusedPickup } from "../crew/pickup-evidence";
+import { dispatchLegacy } from "../runtime/legacy-writer";
+import { withWorkspaceLease } from "../workspaces/coordination";
 import { planSourceOf } from "../plan/read-plans";
 import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, task } from "./record-factories";
+import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { crewTree, agent, env, tickPorts } from "./crew-tick-fast";
 import { gitStub } from "./stub-runner";
@@ -20,9 +22,6 @@ import { specFixture } from "./board-factories";
 import { phaseState } from "./factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 
-const request = 'bun /plugin/skills/spec/tools/codex.ts --request "execute alpha 1a"';
-const refusal = { type: "commandExecution", command: request, status: "failed",
-  aggregatedOutput: "native entry: writer protection: workspace lease held; check the pending operation" };
 const head = "a".repeat(40);
 
 function assignment(repository: string, cwd: string): WorkerHandle {
@@ -33,12 +32,38 @@ function assignment(repository: string, cwd: string): WorkerHandle {
   } };
 }
 
-test("a late context refusal after claim then release is not a failed start", () => {
-  const handle = assignment("/repo", "/lane");
-  const command = (args: string) => ({ type: "commandExecution", command: request + args });
-  expect(preClaimRefusal(handle, [refusal, command(""), { type: "commandExecution", command: "bun /plugin/skills/spec/tools/codex.ts --assets" }])).toBeTrue();
-  for (const effect of [" -- claim take alpha 1a", " -- phase tick alpha 1a 1a.1", " --claim", " -- claim release alpha 1a"])
-    expect(preClaimRefusal(handle, [refusal, command(effect)])).toBeFalse();
+test("a later pickup refusal cannot erase an earlier claim attempt and release", async () => {
+  const tree = crewTree();
+  try {
+    tree.run({ spec: "alpha" });
+    const cwd = realpathSync(tree.root);
+    const { runner } = fastCrewDeps(cwd);
+    const r = assignment(join(cwd, ".git"), cwd).reservation;
+    r.checkout!.progress = "e".repeat(64);
+    const pickup = { reservation: r, overlap: { scope: "test", permits: () => false }, current: () => true };
+    const command = (args: string[], run = async () => "ok") => dispatchLegacy(cwd, args, runner, run, pickup);
+    const refused = () => withWorkspaceLease(cwd, runner, async () => {
+      await expect(command(["context", "execute", "alpha", "1a"])).rejects.toThrow("before dispatch");
+      return { ok: true, value: true };
+    });
+    expect((await refused()).ok).toBeTrue();
+    expect(refusedPickup(r)).toBeTrue();
+    expect(refusedPickup({ ...r, launchKey: "replacement" })).toBeFalse();
+    const claims = join(r.repository, "spec-board", "claims");
+    const claim = { spec: "alpha", phase: "1a", sessionId: "worker", workspace: cwd, claimedAt: new Date().toISOString() };
+    await command(["claim", "take", "alpha", "1a"], async () => {
+      expect(refusedPickup(r)).toBeFalse();
+      expect(attemptClaim(claims, claim, () => false).outcome.kind).toBe("taken");
+      return "taken";
+    });
+    await command(["claim", "release", "alpha", "1a"], async () => {
+      expect(releaseClaims(claims, "worker", "alpha", "1a")).toEqual([claim]);
+      return "released";
+    });
+    expect(loadClaims(claims).claims).toBeEmpty();
+    expect((await refused()).ok).toBeTrue();
+    expect(refusedPickup(r)).toBeFalse();
+  } finally { tree.cleanup(); }
 });
 
 test("1a needs an untouched checkout, unchanged published phase and clear ownership", () => {
@@ -49,7 +74,7 @@ test("1a needs an untouched checkout, unchanged published phase and clear owners
     tree.run({ spec: "alpha" });
     const handle = assignment(common, cwd);
     const entry = { title: "alpha execute 1a", id: "codex-worker", at: "then" };
-    const job = { ...agent(entry.id, "done", entry.title), sessionId: "worker", cwd, preClaimRefusal: true as const };
+    const job = { ...agent(entry.id, "done", entry.title), sessionId: "worker", cwd };
     const docs = (done: boolean) => joinedDocs("alpha", [phaseDoc({ id: "1a", tasks: [task({ id: "1a.1", done })] })]);
     function inspect({ dirty = "", remote = "", done = false, live = true, tip = head } = {}) {
       const plans = planSourceOf({ kind: "read", live, view: viewOf(docs(done)) });
@@ -62,10 +87,16 @@ test("1a needs an untouched checkout, unchanged published phase and clear owners
       return closeOut(entry, { plans, runner, agents: [job], claims: [], report: () => "pickup refused",
         verified: new Map([[entry.id, { state: "owned", handle }]]) });
     }
-    expect(inspect()).toMatchObject({ kind: "ok", failedStart: true });
     handle.reservation.checkout!.progress = phaseProgress(planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) }), "alpha", "1a");
+    recordPickup(handle.reservation, "refused");
+    expect(inspect()).toMatchObject({ kind: "ok", failedStart: true });
     for (const change of [{ dirty: "?? work" }, { remote: "taken" }, { live: false }, { done: true }, { tip: "b".repeat(40) }])
       expect(inspect(change)?.kind).toBe("missing");
+    const claims = join(common, "spec-board", "claims");
+    const replacement = { spec: "alpha", phase: "1a", sessionId: "other", workspace: cwd, claimedAt: new Date().toISOString() };
+    expect(attemptClaim(claims, replacement, () => false).outcome.kind).toBe("taken");
+    expect(inspect()?.kind).toBe("missing");
+    expect(loadClaims(claims).claims).toEqual([replacement]);
   } finally { tree.cleanup(); }
 });
 

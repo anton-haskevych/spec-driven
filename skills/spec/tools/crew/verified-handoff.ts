@@ -97,7 +97,7 @@ function checkProblem({ plans, runner, row, lane }: Inspection, head: string) {
 export function verifiedHandoff(input: Inspection): CloseOut {
   const { git, row, agent, plans, lane, lastTurn } = input;
   const r = reservationOf(row);
-  const problem = recoveryProblem(git, r, plans, agent);
+  const problem = recoveryProblem(git, r, plans, false);
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return { kind: "missing", missing: [head.reason] };
   const status = git.out(["status", "--porcelain"]);

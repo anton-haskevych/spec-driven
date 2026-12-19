@@ -1,3 +1,4 @@
+import { refusedPickup } from "./pickup-evidence";
 import { checkoutProblem, recoveryProblem } from "./worker-progress";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import { verifiedHandoff } from "./verified-handoff";
@@ -58,17 +59,18 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
     if (!endedJob(agent)) return { kind: "missing", missing: ["verified worker shutdown"] };
     if (world.sessions?.ok && world.sessions.value.some(s => s.cwd === tree && s.status !== "idle"))
       return { kind: "missing", missing: ["another active session in checkout"] };
-    const changed = checkoutProblem(git, r, agent);
+    const refused = refusedPickup(r);
+    const changed = checkoutProblem(git, r, refused);
     if (changed) return { kind: "missing", missing: [changed] };
-    if (!agent.preClaimRefusal && world.plans && r.checkout) {
+    if (!refused && world.plans && r.checkout) {
       const lane = laneTarget(title, r.checkout.branch, world);
       return verifiedHandoff({ git, runner: world.runner, plans: world.plans, row, agent, lane, entry, lastTurn });
     }
-    const reason = world.plans ? recoveryProblem(git, r, world.plans, agent) : "unverified progress";
+    const reason = world.plans ? recoveryProblem(git, r, world.plans, refused) : "unverified progress";
     if (reason) return { kind: "missing", missing: [reason] };
-    if (agent.preClaimRefusal && row.state === "owned" && !held && !isDirty(git))
+    if (refused && !held && !isDirty(git))
       return { kind: "ok", report: "stopped before claim", failedStart: true };
-    if (agent.preClaimRefusal) return { kind: "missing", missing: ["checkout or claim changed after refusal"] };
+    if (refused) return { kind: "missing", missing: ["checkout or claim changed after refusal"] };
   }
   const branch = held?.claim.branch ?? currentBranch(git);
   const lane = branch === undefined ? undefined : laneTarget(title, branch, world);

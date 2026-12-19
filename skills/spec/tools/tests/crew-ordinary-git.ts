@@ -122,7 +122,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         socket.hooks.outside = new Map([["foreign", nativeThread("foreign", "/another/repo")]]);
       } else {
         expect(started).toContain("Launched: background codex-refused");
-        refusedContext(socket.state);
+        await refusedContext(socket.state, isolatedRunner);
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
           if (method === "thread/start") rotateWorker(socket, "worker");
