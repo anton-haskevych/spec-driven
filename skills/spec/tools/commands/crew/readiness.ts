@@ -104,6 +104,7 @@ export async function crewPreview(root: string, spec: string, deps: CrewDeps, ob
     const next = store.value.read();
     const run: RunFile = next === undefined ? { spec, runner: boardMe(root, deps.runner), state: "running",
       caps: loadSettings(root).crew, launched: [], unanswered: [] } : parseRunFile(next);
+    if (run.state !== "running") return "Crew picks none · run " + run.state;
     if (!run.runner) return unavailable("verify the crew runner");
     if (!boardSpecOffered(node, run.runner)) return "Crew picks none · " + (node.meta.stale ?? "check owner or status") + " · " + (ownerOf(node.meta) ?? node.status);
     const missing = !node.specBranch && inputs.states.get(spec)?.phases.find(p => p.code && !p.done && !p.edges.pr);
@@ -111,10 +112,10 @@ export async function crewPreview(root: string, spec: string, deps: CrewDeps, ob
     const issue = next === undefined ? await startProblem(root, spec, inputs, deps) : undefined;
     if (issue) return "Crew picks none · " + issue;
     const nodes = new Map(inputs.nodes);
-    if (!node.specBranch) nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone: [] } });
+    if (next === undefined && !node.specBranch) nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone: [] } });
     const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed), { spec });
     if (!world.sessions.ok) return unavailable(world.sessions.reason);
-    const owner = whoseRun(run.overseer, world.sessions.value, own);
+    const owner = whoseRun(run.overseer, world.sessions.value, own, root);
     if (owner.kind === "other") return "Crew picks none · " + overseerLine(owner)
       + (run.launched.length ? " · assigned " + run.launched.map(r => r.title).join(", ") : "");
     const room = await observeRoom(root, spec, run, deps);

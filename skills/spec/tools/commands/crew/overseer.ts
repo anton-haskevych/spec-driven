@@ -1,32 +1,46 @@
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { readReservations } from "../../crew/machine-participants";
+import { reservationOf } from "../../crew/reservations-document";
+import { existsSync, realpathSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
+import { withControl, changed } from "./controller";
+import { transferContext } from "./transfer-context";
 import { crewRuntime } from "./runtime";
 import { parseArgs } from "node:util";
-import { setFrontmatterLine } from "../../core/frontmatter-patch";
+import { hostname } from "node:os";
 import { gitAt, runnerName } from "../../core/git";
 import type { Result } from "../../core/result";
 import { isoTimestamp } from "../../core/schedule";
-import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
+import { type RunFileStore, runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { overseerLine, whoseRun, type OverseerVerdict } from "../../crew/overseer";
-import { newRunFile, parseRunFile, withOverseer, withRunner, type Caps } from "../../crew/run-state";
-import { parseLaunchTitle } from "../../launch/title";
+import { controllerToken, newRunFile, parseRunFile, transferOwner, type Caps } from "../../crew/run-state";
+import { SPEC_NAME, parseLaunchTitle } from "../../launch/title";
 import { loadSettings } from "../../playbook/settings";
 import { ownSessionId } from "../../sessions/own";
 import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
 
 export const CREW_OVERSEER_USAGE = "crew overseer [--spec <spec>]";
-export const CREW_START_USAGE = "crew start [--spec <spec> [--ship-alone <group,…>]] [--workers <n>] [--babysitters <n>]";
+export const CREW_START_USAGE = "crew start [--spec <spec> [--ship-alone <group,…>]] [--from <observation> | --replace <observation>] [--workers <n>] [--babysitters <n>]";
 
-export function crewOverseer(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps()): string {
+export async function crewOverseer(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps()): Promise<string> {
   const flags = parseFlags(args, {});
   if (!flags) return `usage: ${CREW_OVERSEER_USAGE}`;
-  const verdict = runVerdict(projectDir, deps, flags.spec);
-  return verdict.ok ? overseerLine(verdict.value) : `crew overseer: ${verdict.reason}`;
+  const store = runFileStore(projectDir, deps.runner, flags.spec);
+  if (!store.ok) return "crew overseer: " + store.reason;
+  const text = store.value.read();
+  const verdict = runVerdict(projectDir, deps, text);
+  if (!verdict.ok) return "crew overseer: " + verdict.reason;
+  const line = overseerLine(verdict.value);
+  if (!text) return line;
+  if (verdict.value.kind === "own") return "Controller: " + controllerToken(text) + "\n" + line;
+  const owner = verdict.value.kind === "other" ? verdict.value.id : verdict.value.from;
+  const context = await transferContext(projectDir, deps, text, owner);
+  if (store.value.read() !== text) return "crew overseer: run changed during observation";
+  return [context, "Observed controller: " + controllerToken(text, owner), line].join("\n");
 }
 
 export async function crewStart(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(), startSpecBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
-  const flags = parseFlags(args, { workers: { type: "string" }, babysitters: { type: "string" }, "ship-alone": { type: "string" } });
+  const flags = parseFlags(args, { from: { type: "string" }, replace: { type: "string" }, workers: { type: "string" }, babysitters: { type: "string" }, "ship-alone": { type: "string" } });
   const caps = flags ? parseCaps(flags.values) : undefined;
   const shipAlone = flags ? shipAloneGroups(flags) : undefined;
   if (!flags || !caps || !shipAlone) return `usage: ${CREW_START_USAGE}`;
@@ -34,31 +48,64 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
   const store = runFileStore(projectDir, deps.runner, spec);
   if (!store.ok) return `crew start: ${store.reason}`;
   const existing = store.value.read();
-  const boardHolds = spec === undefined ? undefined : boardCrewOn(projectDir, deps, spec);
-  if (boardHolds) return boardHolds;
-  const verdict = runVerdict(projectDir, deps, spec);
-  if (!verdict.ok) return `crew start: ${verdict.reason}`;
-  if (verdict.value.kind === "other") return `crew start: ${overseerLine(verdict.value).replace("Overseer: ", "")}`;
-  const own = ownSessionId(deps.env);
-  if (!own) return "crew start: CLAUDE_CODE_SESSION_ID is unset; run it from the overseer session";
-  // The crew's one "me" for the whole run: the tick and every launch read it back from run.md.
-  const runner = runnerName(gitAt(projectDir, deps.runner));
-  if (!runner.ok) return `crew start: ${runner.reason}, then start again`;
+  return withControl(store.value, existing, changed, async () => {
+    const { from, replace } = flags.values;
+    if (from !== undefined && replace !== undefined) return "crew start: choose one transfer";
+    const own = ownSessionId(deps.env);
+    if (!own) return "crew start: cannot identify the calling overseer";
+    if (existing !== undefined) return transfer(projectDir, store.value, existing, deps, own, flags.values);
+    if (from !== undefined || replace !== undefined) return "crew start: run changed. Observe again.";
+    const boardHolds = spec === undefined ? undefined : boardCrewOn(projectDir, deps, spec);
+    if (boardHolds) return boardHolds;
+    const runner = runnerName(gitAt(projectDir, deps.runner));
+    if (!runner.ok) return `crew start: ${runner.reason}, then start again`;
 
-  // Turned on before the run file exists, so a refused start leaves nothing behind; a re-run is a takeover.
-  const branch = spec === undefined ? { ok: true, lines: [] } : await startSpecBranch(projectDir, spec, shipAlone);
-  if (!branch.ok) return branch.lines.join("\n");
+    // Only a new run may establish the branch layout.
+    const branch = spec === undefined ? { ok: true, lines: [] } : await startSpecBranch(projectDir, spec, shipAlone);
+    if (!branch.ok) return branch.lines.join("\n");
 
-  const previous = existing === undefined ? undefined : parseRunFile(existing).runner;
-  const text =
-    existing === undefined
-      ? newRunFile({ ...(spec ? { spec } : {}), overseer: own, runner: runner.value, started: isoTimestamp(deps.now()), caps: { ...settingsCaps(projectDir), ...caps }, ...cliVersion(deps) })
-      : merged(withRunner(existing, runner.value), own, caps);
-  mkdirSync(dirname(store.value.path), { recursive: true });
-  if (!changeIfUnchanged(store.value.path, existing, text)) return "crew start: run changed. Check the current controller.";
+    const created = newRunFile({ ...(spec ? { spec } : {}), overseer: own, runner: runner.value,
+      started: isoTimestamp(deps.now()), caps: { ...settingsCaps(projectDir), ...caps }, ...cliVersion(deps) });
+    const text = transferOwner(created, own, deps.machine?.host ?? hostname());
+    if (!text) return "crew start: cannot record controller";
+    mkdirSync(dirname(store.value.path), { recursive: true });
+    if (!changeIfUnchanged(store.value.path, existing, text)) return "crew start: run changed. Check the current controller.";
+    const run = parseRunFile(text);
+    return [...branch.lines, "Controller: " + controllerToken(text), crewLine("started", run)].join("\n");
+  });
+}
+
+function crewLine(action: string, run: ReturnType<typeof parseRunFile>) {
+  return `Crew: ${action} for ${run.runner} · overseer ${run.overseer} · ${run.caps.workers} workers, ${run.caps.babysitters} babysitters`;
+}
+
+function transfer(root: string, store: RunFileStore, text: string, deps: CrewDeps, own: string, flags: Record<string, string | undefined>) {
   const run = parseRunFile(text);
-  const was = previous !== undefined && previous !== runner.value ? ` (was ${previous})` : "";
-  return [...branch.lines, `Crew: ${startedHow(verdict.value)} for ${runner.value}${was} · overseer ${own} · ${run.caps.workers} workers, ${run.caps.babysitters} babysitters`].join("\n");
+  const machine = deps.machine?.host ?? hostname();
+  if (!run.runner || !run.overseer || (run.controllerMachine && run.controllerMachine !== machine))
+    return "crew start: cannot verify the existing run on this machine";
+  const sessions = deps.liveSessions();
+  if (!sessions.ok) return "crew start: " + sessions.reason;
+  const verdict = whoseRun(run.overseer, sessions.value, own, root);
+  const effective = verdict.kind === "other" ? verdict.id : run.overseer;
+  const observed = flags.replace ?? flags.from;
+  if (observed !== undefined && observed !== controllerToken(text, effective))
+    return "crew start: controller changed. Observe again.";
+  if (verdict.kind === "own") return "Controller: " + controllerToken(text) + "\n" + crewLine("already owned", run);
+  if (flags.replace && !run.controllerRevision && verdict.kind === "other" && !verdict.idle)
+    return "crew start: older controller may still act. Retire it before forcing transfer.";
+  if (verdict.kind === "other") {
+    const hidden = verdict.unseen && run.controllerMachine === machine;
+    if ((verdict.problem && !hidden) || (!flags.replace && !verdict.idle))
+      return "crew start: " + overseerLine(verdict).slice("Overseer: ".length);
+  }
+  if (!observed) return "crew start: observe the current controller before transfer";
+  const caller = sessions.value.find(s => s.sessionId === own);
+  if (!caller || caller.cwd !== root || caller.status !== "busy" || caller.controllerProblem || caller.parkedJobId)
+    return "crew start: active root in the selected checkout required";
+  const next = transferOwner(text, own, machine);
+  if (!next || !changeIfUnchanged(store.path, text, next)) return "crew start: run changed. Check the current controller.";
+  return "Controller: " + controllerToken(next) + "\n" + crewLine("taken over from " + effective, parseRunFile(next));
 }
 
 // Ship-alone is chosen when the spec branch is cut, so it means nothing without --spec.
@@ -78,32 +125,25 @@ function settingsCaps(projectDir: string): Caps {
 // A worker the board crew launched on the spec, live or not: a dead one would be relaunched under both crews.
 export function boardCrewOn(projectDir: string, deps: CrewDeps, spec: string): string | undefined {
   const board = runFileStore(projectDir, deps.runner);
-  const text = board.ok ? board.value.read() : undefined;
+  if (!board.ok) return "crew start: " + board.reason;
+  const folder = dirname(board.value.path);
+  if (existsSync(join(folder, "reservations.json"))) {
+    const rows = readReservations(realpathSync.native(dirname(dirname(folder))));
+    if (!rows) return "crew start: cannot verify board crew reservations";
+    const held = rows.map(reservationOf).find(r => r.run === "run.md" && r.target.spec === spec);
+    if (held) return "crew start: board crew still has " + spec + " " + held.target.id + " reserved";
+  }
+  const text = board.value.read();
   const held = text === undefined ? [] : parseRunFile(text).launched.filter((entry) => parseLaunchTitle(entry.title)?.spec === spec);
   return held.length === 0 ? undefined : `crew start: the board crew has ${held.map((entry) => `${entry.title} · ${entry.id}`).join(", ")} on ${spec}; pause it first`;
 }
 
-function runVerdict(projectDir: string, deps: CrewDeps, spec: string | undefined): Result<OverseerVerdict> {
-  const store = runFileStore(projectDir, deps.runner, spec);
-  if (!store.ok) return store;
-  const text = store.value.read();
+function runVerdict(projectDir: string, deps: CrewDeps, text: string | undefined): Result<OverseerVerdict> {
   const recorded = text === undefined ? undefined : parseRunFile(text).overseer;
   if (recorded === undefined) return { ok: true, value: { kind: "own" } };
   const sessions = deps.liveSessions();
   if (!sessions.ok) return { ok: false, reason: `can't read sessions (${sessions.reason}); not taking over` };
-  return { ok: true, value: whoseRun(recorded, sessions.value, ownSessionId(deps.env)) };
-}
-
-function merged(text: string, overseer: string, caps: Partial<Caps>): string {
-  const lines: Array<[string, string]> = [["state", "running"], ...Object.entries(caps).map(([key, value]): [string, string] => [key, String(value)])];
-  return lines.reduce((current, [key, value]) => {
-    const patched = setFrontmatterLine(current, key, value);
-    return patched.kind === "ok" ? patched.text : current;
-  }, withOverseer(text, overseer));
-}
-
-function startedHow(verdict: OverseerVerdict): string {
-  return verdict.kind === "take-over" ? `taken over from ${verdict.from}` : "started";
+  return { ok: true, value: whoseRun(recorded, sessions.value, ownSessionId(deps.env), projectDir) };
 }
 
 function cliVersion(deps: CrewDeps): { cli?: string } {
@@ -117,6 +157,7 @@ function parseFlags(args: readonly string[], options: FlagOptions): { spec?: str
   try {
     const { values } = parseArgs({ args: [...args], options: { spec: { type: "string" }, ...options }, strict: true });
     const { spec, ...rest } = values as Record<string, string | undefined>;
+    if (spec !== undefined && !SPEC_NAME.test(spec)) return;
     return { ...(spec ? { spec } : {}), values: rest };
   } catch {
     return undefined;

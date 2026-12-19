@@ -6,13 +6,13 @@ import { sectionLines } from "../core/markdown-sections";
 import { openPark } from "../core/park";
 import { NETWORK } from "../core/remote-push";
 import type { SpecState } from "../core/spec-state";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP, type PrDoc } from "../plan/docs/pr-doc";
 import { specPlanProblems } from "../plan/docs/spec-plan";
 import type { PlanSource } from "../plan/read-plans";
 import { phaseDocDone } from "../plan/state-source";
 import { HOLD_LABEL } from "../pr/actions/hold";
 import type { PrRow } from "../pr/checks/rollup";
-import { specLayout } from "../pr/groups";
+import { specLayout, type SpecLayout } from "../pr/groups";
 import { RECORD_REF } from "../record/layout";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
@@ -26,20 +26,29 @@ interface Evidence {
   questions?: readonly { spec: string; answer?: unknown }[];
 }
 
+export function deliveryGroups(layout: SpecLayout) {
+  const groups = [...layout.groups].flatMap(([group, g]) => g.base.kind !== "default" ? [] :
+    [{ group, branch: g.branch, phases: g.phases, final: false }]);
+  if (layout.finalPr?.phases.length) groups.push({ group: DEFAULT_PR_GROUP,
+    branch: layout.finalPr.head, phases: layout.finalPr.phases, final: true });
+  return groups;
+}
+
+export function delivered(doc: PrDoc | undefined, rows: readonly PrRow[], ship?: string) {
+  if (!doc) return false;
+  if (doc.state === "merged") return true;
+  const row = rows.find(p => p.branch === doc.branch && p.number === doc.number);
+  return ship !== "auto" && row?.state === "OPEN" && !row.draft && row.headRefOid === doc.headRefOid
+    && !!row.headRefOid && !!row.labels?.includes(HOLD_LABEL) && row.checks?.verdict.kind === "green";
+}
+
 function deliveryProblem(state: SpecState, plans: PlanSource, rows: readonly PrRow[]) {
   const spec = state.spec.name;
   const plan = plans.joined(spec);
   const layout = specLayout(state, plan?.spec.specBranch);
-  const expected = new Map([...layout.groups].filter(([, group]) => group.base.kind === "default")
-    .map(([key, group]) => [key, group.branch]));
-  if (layout.finalPr?.phases.length) expected.set(DEFAULT_PR_GROUP, layout.finalPr.head);
-  for (const [group, branch] of expected) {
+  for (const { group, branch } of deliveryGroups(layout)) {
     const doc = plans.prs(spec)?.find(p => p.group === group && p.branch === branch);
-    if (doc?.state === "merged") continue;
-    const row = rows.find(p => p.branch === branch && p.number === doc?.number);
-    if (plan?.spec.ship !== "auto" && row?.state === "OPEN" && !row.draft && row.headRefOid && row.headRefOid === doc?.headRefOid
-      && row.labels?.includes(HOLD_LABEL) && row.checks?.verdict.kind === "green") continue;
-    return "PR delivery unverified for " + branch;
+    if (!delivered(doc, rows, plan?.spec.ship)) return "PR delivery unverified for " + branch;
   }
 }
 

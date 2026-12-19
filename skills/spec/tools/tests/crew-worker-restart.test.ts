@@ -1,3 +1,4 @@
+import { verifyReadmission } from "./crew-preparation";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -142,6 +143,7 @@ test("a fresh controller process can observe the original worker without the lau
   const first = Bun.spawnSync([process.execPath, join(import.meta.dir, "crew-worker-restart-process.ts"), tree.root]);
   expect(first.stderr.toString()).toBe("");
   expect(first.exitCode).toBe(0);
+  await verifyReadmission(tree.root);
   const f = await restart(first.stdout.toString());
   const original = readIfPresent(f.marker);
   expect((await f.pass()).ok).toBeFalse();

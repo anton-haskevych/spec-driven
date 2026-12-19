@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
+import { codexHistory } from "../runtime/codex/controller-history";
+import { scanLoaded } from "../runtime/codex/scan";
+import { liveSession } from "../runtime/codex/native-crew";
+import { LOCAL_CODEX } from "../runtime/sessions";
+import { whoseRun } from "../crew/overseer";
 import { desktopCaller } from "../runtime/codex/desktop-caller";
 import { nativeThread } from "./codex-fixture";
 
@@ -23,4 +28,32 @@ test("only a live Desktop command can account for its own root outside the share
     { path: "/tmp/rollout-" + id + ".jsonl" }, { path: path.replace(id, "other") }]) {
     expect(desktopCaller({ ...reviewer, ...change }, call, () => true)).toBeUndefined();
   }
+});
+
+test("only a verified idle root in this checkout can yield control", async () => {
+  const observe = async (fields: object) => {
+    const result = await scanLoaded({
+      close() {},
+      async request(method) {
+        return { ok: true, value: method === "thread/loaded/list" ? { data: [id], nextCursor: null }
+          : { thread: { ...thread, status: { type: "idle" }, ...fields } } };
+      },
+    }, LOCAL_CODEX, "now");
+    expect(result.reason).toBeUndefined();
+    return whoseRun("codex-" + id, result.snapshot.sessions.map(liveSession), "codex-new", cwd);
+  };
+  expect(await observe({})).toMatchObject({ idle: true });
+  for (const change of [{ forkedFromId: "fork" }, { cwd: "/other" }, { attachedToThreadId: "attached" }])
+    expect(await observe(change)).toMatchObject({ problem: expect.any(String) });
+});
+
+test("conversation evidence stays scoped to the predecessor and excludes tool output", async () => {
+  const turns = [{ items: [{ type: "userMessage", content: [{ type: "text", text: "Keep the hold" }] },
+    { type: "commandExecution", text: "unrelated" }] }, { items: [{ type: "agentMessage", text: "Waiting" }] }];
+  const read = (fields: object) => codexHistory({ close() {}, async request() {
+    return { ok: true, value: { thread: { ...thread, turns, ...fields } } };
+  } }, "codex-" + id, cwd);
+  expect(await read({})).toEqual(["user · Keep the hold", "assistant · Waiting"]);
+  expect(await read({ cwd: "/foreign" })).toBeUndefined();
+  expect(await read({ id: "other" })).toBeUndefined();
 });

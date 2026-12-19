@@ -8,7 +8,7 @@ import { legacyWriterRefusal } from "../../runtime/legacy-writer";
 import { babysitLogger, type BabysitLogger } from "../babysit/log";
 import type { PollClock } from "../babysit/poll";
 import type { PrView } from "../checks/types";
-import { ghClient } from "../gh";
+import { ghClient, prLookup } from "../gh";
 import { groupBranch, pickGroup, specLayout, type PrGroup } from "../groups";
 import { laneHeadRefusal } from "./lane-head";
 import { ghWrites } from "./gh-writes";
@@ -50,9 +50,15 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   if (laneHead) return laneHead;
   const git = gitAt(projectDir, deps.runner);
   const log = babysitLogger(git, deps.now);
-  const existing = ghClient(projectDir, deps.runner).prView(branch);
+  const existing = prLookup(ghClient(projectDir, deps.runner), branch);
+  if (existing.kind === "failed") return "pr open: " + existing.reason;
+  if (existing.kind === "found" && existing.view.state !== "OPEN")
+    return "pr open: reconcile " + existing.view.state + " PR #" + existing.view.number + " before opening";
+  const prior = plans.prs(spec.name)?.find(p => p.branch === branch && p.number);
+  if (prior && (existing.kind !== "found" || prior.number !== existing.view.number))
+    return "pr open: reconcile recorded PR #" + prior.number + " before opening";
   const recorded = async (line: string, seen: PrObserved) => (joined ? [...(await recordPr(projectDir, joined, seen, "pr open", recordDeps(deps))), line].join("\n") : line);
-  if (existing.ok && existing.value.state === "OPEN") return reportOrMarkReady(existing.value, request.draft, projectDir, deps, log, recorded);
+  if (existing.kind === "found" && existing.view.state === "OPEN") return reportOrMarkReady(existing.view, request.draft, projectDir, deps, log, recorded);
 
   const opened = createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: group.value }, request.draft, deps.runner);
   if (!opened.ok) return `pr open: ${opened.reason}`;

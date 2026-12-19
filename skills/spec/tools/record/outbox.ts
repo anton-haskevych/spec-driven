@@ -1,3 +1,4 @@
+import { controllerHold } from "./controller-write";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -78,6 +79,11 @@ export async function sendIntent(port: RecordPort, dir: string, intent: Intent, 
   }
   const reason = boardRefusal(options);
   if (reason) return { kind: "refused", reason };
+  const held = controllerHold();
+  if (held) {
+    const saved = reserveEntry(dir, { ...original, refused: held }, now);
+    return { kind: "refused", reason: held + " Saved as #" + saved.n };
+  }
   queueIntent(dir, original, now);
   return { kind: "queued", pending: listOutbox(dir).length };
 }
@@ -86,7 +92,7 @@ export function queueIntent(dir: string, intent: Intent, now: Date): number {
   return reserveEntry(dir, intent, now).n;
 }
 
-function reserveEntry(dir: string, intent: Intent & { attempt?: Attempt }, now: Date) {
+function reserveEntry(dir: string, intent: Intent & { attempt?: Attempt; refused?: string }, now: Date) {
   mkdirSync(dir, { recursive: true });
   for (let n = nextNumber(dir); Number.isSafeInteger(n); n += 1) {
     const file = entryFile(dir, n);

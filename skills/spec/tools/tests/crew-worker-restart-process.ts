@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { interruptPreparation } from "./crew-preparation";
 import { realpathSync } from "node:fs";
 import { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import { gitStub } from "./stub-runner";
@@ -9,4 +11,5 @@ const f = workerPassFixture({ root, write: unused, spec: unused, cleanup: unused
 await f.approve();
 const result = await f.pass();
 if (!result.ok || result.value.kind !== "wait") throw Error("missing confirmed worker");
-process.stdout.write(f.state.question);
+writeFileSync(1, f.state.question);
+await interruptPreparation(root);

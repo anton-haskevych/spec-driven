@@ -12,6 +12,7 @@ export type { SessionStatus, NameSource } from "../runtime/sessions";
 
 // The only reader of `<claudeHome>/sessions/*.json`, an undocumented Claude Code internal (ledger).
 export interface LiveSession {
+  controllerProblem?: string;
   pid?: number;
   sessionId: string;
   cwd: string;

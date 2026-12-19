@@ -37,17 +37,17 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
   if (!deps.env) return waitLoop(request.value, deps.clock, roster);
   try {
     return await withProjectWait(projectDir, deps.runner, ownSessionId(deps.env), request.value.ids,
-      watch => waitLoop(request.value, deps.clock, roster, watch));
+      watch => waitLoop(request.value, deps.clock, roster, watch), request.value.controller);
   } catch (error) {
     return "Observation unavailable · " + (error instanceof Error ? error.message : "crew state");
   }
 }
 
-function parseWaitArgs(args: readonly string[]): Result<WaitRequest> {
+function parseWaitArgs(args: readonly string[]): Result<WaitRequest & { controller?: string }> {
   const usage = { ok: false as const, reason: `usage: ${CREW_WAIT_USAGE}` };
   let parsed;
   try {
-    parsed = parseArgs({ args: [...args], options: { timeout: { type: "string" }, interval: { type: "string" }, "remote-interval": { type: "string" } }, allowPositionals: true, strict: true });
+    parsed = parseArgs({ args: [...args], options: { controller: { type: "string" }, timeout: { type: "string" }, interval: { type: "string" }, "remote-interval": { type: "string" } }, allowPositionals: true, strict: true });
   } catch {
     return usage;
   }
@@ -60,5 +60,5 @@ function parseWaitArgs(args: readonly string[]): Result<WaitRequest> {
   const remoteMs = durationMs(parsed.values["remote-interval"] ?? "60s");
   if (!remoteMs || !Number.isSafeInteger(remoteMs)) return { ok: false, reason: "crew wait: invalid remote interval" };
   if (timeoutMs === undefined || intervalMs === undefined || !Number.isSafeInteger(timeoutMs) || !Number.isSafeInteger(intervalMs) || intervalMs === 0) return { ok: false, reason: "crew wait: --timeout and --interval take a duration like 30m, 20s or 1h" };
-  return { ok: true, value: { ids: [...new Set(ids)], timeoutMs, intervalMs, remoteMs } };
+  return { ok: true, value: { controller: parsed.values.controller, ids: [...new Set(ids)], timeoutMs, intervalMs, remoteMs } };
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claimFile } from "../claims/store";
@@ -56,6 +56,14 @@ describe("crew check", () => {
   test("clean, pushed, handed off, claim released: ok with the Crew: line", () => {
     setUp("checkout execute 1", `Done.\n${CREW}\nHanded off.`);
     expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toBe(`Close-out: ok · ${CREW}`);
+    writeFileSync(join(home, "projects", "-tree-a", "f1a579ba-0000.jsonl"), turn(""));
+    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toStartWith("Close-out: ok");
+    tree.write("next.ts", "local");
+    tree.commitAll("local");
+    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toContain("commits not on origin");
+    const run = join(repo.dir, ".git/spec-board/crew/run.md");
+    writeFileSync(run, readFileSync(run, "utf8").replace("2000-01-01T00:00:00Z", new Date(Date.now() + 3600000).toISOString()));
+    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toContain("no [handoff] commit since launch");
   });
 
   test("a dirty tree, an unpushed commit and a live claim are each named", () => {
@@ -66,10 +74,5 @@ describe("crew check", () => {
     claim("1", "f1a579ba-0000");
     const result = crewCheck(repo.dir, ["f1a579ba"], deps({ sessions: [liveSession({ sessionId: "f1a579ba-0000" })] }));
     expect(result).toBe(`Close-out: missing uncommitted changes in ${tree.dir}, commits not on origin, claim still live`);
-  });
-
-  test("a [handoff] commit older than the launch doesn't count, nor does a last turn without the Crew: line", () => {
-    setUp("checkout execute 1", "Stopped mid-unit.", new Date(Date.now() + 3_600_000).toISOString());
-    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toBe("Close-out: missing no [handoff] commit since launch, no Crew: line");
   });
 });

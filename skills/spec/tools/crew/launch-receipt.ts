@@ -1,0 +1,45 @@
+import { changeIfUnchanged } from "../claims/atomic-file";
+import { checkoutPaths, gitAt } from "../core/git";
+import { sectionLines, withSection } from "../core/markdown-sections";
+import { isoTimestamp } from "../core/schedule";
+import { crewHost, crewId } from "../runtime/crew-host";
+import type { CrewDeps, RunFileStore } from "./deps";
+import { canDispatch, workerTitle } from "./ordinary-capacity";
+import { recordNativeJob, type ReservationContext } from "./reservations";
+import { consumePickup } from "./retirement";
+import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
+import type { StartingWorker, WorkerReservation } from "./worker-ownership";
+
+export function appendReceipt(store: RunFileStore, text: string, entry: LaunchedEntry, review?: string) {
+  const prior = parseRunFile(text).launched;
+  if (prior.some(e => e.id === entry.id || e.title === entry.title)) return false;
+  const recorded = review ? withSection(text, "Review launches", [...sectionLines(text, "Review launches"), "- " + review]) : text;
+  const current = consumePickup(recorded, [entry]);
+  const next = withLog(withLaunched(current, [...prior, entry]), [entry.at + " launched " + entry.id + " · " + entry.title]);
+  return changeIfUnchanged(store.path, text, next);
+}
+
+function sameCheckout(r: WorkerReservation, deps: CrewDeps) {
+  if (!r.checkout || !canDispatch(r.repository, r.target, r.cwd)) return false;
+  const git = gitAt(r.cwd, deps.runner);
+  const paths = checkoutPaths(git);
+  if (paths?.top !== r.cwd || paths.common !== r.repository) return false;
+  const branch = git.out(["branch", "--show-current"]);
+  const head = git.out(["rev-parse", "HEAD"]);
+  return branch.ok && branch.value === r.checkout.branch && head.ok && head.value === r.checkout.head;
+}
+
+export async function recoverReceipt(ctx: ReservationContext, row: StartingWorker, deps: CrewDeps, store: RunFileStore, text: string) {
+  const host = crewHost();
+  const { session, reservation, inputDigest } = row;
+  if (!host?.recoverTurn || !session || !inputDigest || session.source.runtime !== "codex"
+    || host.revision !== reservation.revision || !sameCheckout(reservation, deps)) return false;
+  const id = crewId(session);
+  const title = workerTitle(reservation.target);
+  if (parseRunFile(text).launched.some(e => e.id === id || e.title === title)) return false;
+  const turn = await host.recoverTurn(session, reservation.cwd, title, inputDigest);
+  if (!turn || !sameCheckout(reservation, deps)) return false;
+  const saved = await recordNativeJob(ctx, row, { state: "owned", handle: { reservation, session, turn } });
+  if (!saved.ok) return false;
+  return appendReceipt(store, text, { id, title, at: reservation.dispatchedAt ?? isoTimestamp(deps.now()) }, reservation.checkout?.review);
+}
