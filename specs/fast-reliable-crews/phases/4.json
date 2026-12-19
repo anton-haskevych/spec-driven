@@ -70,7 +70,21 @@
     {
       "id": "4.4",
       "text": "Retire only the verified assignment and let normal scheduling select the next work once. Reproduce 1a to 2a in an isolated origin while 8b keeps its claim.",
-      "done": false
+      "done": true,
+      "evidence": "508f1b1b680fe3c7ee86fe310079fc4c4353324d on origin/feat/fast-reliable-crews-pr-d",
+      "doneAt": "2026-12-19T02:00:00.136Z",
+      "doneBy": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bf7-bf65-7a90-ac8e-c513cdf2a20e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-d"
     },
     {
       "id": "4.5",
