@@ -1,6 +1,6 @@
 ---
 created: 2026-12-18T14:20:06-08:00
-updated: 2026-12-18T15:23:55-08:00
+updated: 2026-12-18T16:01:29-08:00
 status: draft
 area: [tools, sub-commands, hooks]
 domain: [spec-workflow, runtime-integration]

@@ -1,12 +1,15 @@
-import { consumeContinuation } from "../../crew/retirement";
+import type { PhaseEdges } from "../../core/phase-edges";
+import { loadObservedBoardInputs } from "../../board/load";
+import { appendReceipt } from "../../crew/launch-receipt";
+import { ownSessionId } from "../../sessions/own";
+import { launchCheck } from "./targeted-launch";
 import { phaseProgress } from "../../crew/worker-progress";
 import { crewRuntime } from "./runtime";
 import { crewHost } from "../../runtime/crew-host";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { changeIfUnchanged } from "../../claims/atomic-file";
 import { prClaimId } from "../../claims/pr-claim";
-import { gitAt } from "../../core/git";
+import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
 import { findSpecs } from "../../core/spec-folders";
@@ -14,7 +17,7 @@ import { admitBackground } from "../../crew/background-admission";
 import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
-import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "../../crew/run-state";
+import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
 import { readSpecFields } from "../../graph/spec-fields";
 import { launchedLine } from "../../launch/background";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
@@ -30,6 +33,7 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
+  picked?: { edges?: PhaseEdges };
 }
 
 export interface CrewLaunchResult {
@@ -45,12 +49,16 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   if (runText === undefined) return { text: "crew launch: no run.md yet; run crew start first" };
   const run = parseRunFile(runText);
   if (run.runner === undefined) return { text: "crew launch: can't tell who runs this crew; run crew start again" };
-  const overseer = run.overseer ?? "unknown";
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
-  const host = crewHost();
-  const runtime = crewRuntime(deps);
-  const valid = runtime.prepare(".", positionals);
+  const valid = crewRuntime(deps).prepare(".", positionals);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
+  const root = store.projectDir ?? dirname(dirname(dirname(dirname(store.path))));
+  const check = request.subCommand === "execute" && deps.machine?.automatic && !deps.machine.observe
+    ? launchCheck(root, deps, request, deps.observeBoard ?? (() => loadObservedBoardInputs(root,
+      { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()))) : undefined;
+  const common = check && gitCommonDir(gitAt(root, deps.runner));
+  const repository = common && common.ok ? common.value : "";
+  if (check && (!repository || (!request.picked && !await check(runText, repository)))) return { text: "crew launch: target not eligible" };
   const admission = await admitBackground(store, deps, runText, {
     kind: request.subCommand, spec: request.spec,
     id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
@@ -63,21 +71,47 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
     return { text: "crew launch: " + admission.reason, ...(admission.reason === "crew capacity reached" && { full: true }) };
   }
   const attempt = admission.value;
-  const cancel = async (text: string) => !await attempt.cancel() ? uncertain : { text };
-  const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: run.runner }, place);
-  if (!placed.ok) return cancel(`launch: ${placed.reason}`);
+  const cancel = async (text: string) => await attempt.cancel() ? { text } : uncertain;
+  try {
+    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals });
+    if (!prepared.ok) return cancel(prepared.reason);
+    const { tree, branch, checkout } = prepared;
+    const selected = await check?.(runText, repository, attempt.launchKey);
+    if (check && (!selected || selected.branch !== branch || (selected.tree && selected.tree !== tree)))
+      return cancel("crew launch: target or checkout changed before dispatch");
+    if (store.read() !== runText) return cancel("crew launch: run changed before dispatch");
+    if (!await attempt.bind(tree, selected?.review && checkout ? { ...checkout, review: selected.review } : checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");
+    return dispatchPrepared(prepared, attempt, store, deps, runText, selected?.review);
+  } catch (error) {
+    return cancel("crew launch: preparation failed: " + String(error));
+  }
+}
+
+interface Preparation {
+  request: CrewLaunchRequest;
+  store: RunFileStore;
+  deps: CrewDeps;
+  place: PlaceFn;
+  overseer: string;
+  runner: string;
+  positionals: string[];
+}
+
+async function prepareLaunch({ request, store, deps, place, overseer, runner, positionals }: Preparation) {
+  const runtime = crewRuntime(deps);
+  const failure = (reason: string) => ({ ok: false as const, reason });
+  const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: runner }, place);
+  if (!placed.ok) return failure(`launch: ${placed.reason}`);
   const placement = renderPlacement(placed);
   const tree = placed.value.path;
   const inTree = runtime.prepare(tree, positionals);
-  if (!inTree.ok) return cancel(`crew launch: ${inTree.reason}`);
-  const capture = host || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
+  if (!inTree.ok) return failure(`crew launch: ${inTree.reason}`);
+  const capture = crewHost() || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
   const head = capture ? gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]) : undefined;
-  if (head && !head.ok) return cancel("crew launch: missing worker commit");
+  if (head && !head.ok) return failure("crew launch: missing worker commit");
   const progress = capture && !(placed.value.kind === "added" && placed.value.offline) && request.subCommand === "execute" && existsSync(tree)
     ? phaseProgress(readLocalPlans(tree, deps, deps.now()), request.spec, request.target) : undefined;
   const checkout = head && { ...(progress && { progress }), head: head.value, branch: placed.value.branch, hold: request.hold };
-  if (!await attempt.bind(tree, checkout)) return cancel("crew launch: checkout or assignment changed before dispatch");
-
   const target = request.subCommand === "babysit" ? { group: request.target } : { phase: normalizePhaseHint(request.target) };
   const ship: BriefRequest["ship"] = request.hold ? { mode: "hold-for-review", from: "spec" } : shipOf(tree, request.spec, deps);
   const specBranch = request.subCommand === "execute" ? laneOfLaunch(tree, request.spec, placed.value.branch, deps) : undefined;
@@ -86,20 +120,29 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), notes: [...request.notes, ...freshTreeNotes(placement)] });
   writeFileSync(brief, message);
 
-  if (store.read() !== runText) return cancel("crew launch: run changed before dispatch");
-  if (!attempt.current()) return cancel("crew launch: claim changed before dispatch");
-  const { title, start } = inTree.value;
-  const session = await start(brief, message);
-  const text = [placement, launchedLine(session, title)].join("\n");
-  if (!session.ok) return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
-  const at = isoTimestamp(deps.now());
-  const launched = { id: session.value.id, title, at };
-  const { thread, turn } = session.value;
-  if (!await attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined)) return uncertain;
-  const current = consumeContinuation(runText, [launched]);
-  const next = withLog(withLaunched(current, [...parseRunFile(current).launched, launched]), [`${at} launched ${launched.id} · ${launched.title}`]);
-  if (!changeIfUnchanged(store.path, runText, next)) return uncertain;
-  return { text, launched };
+  return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, ...inTree.value };
+}
+
+type Prepared = Extract<Awaited<ReturnType<typeof prepareLaunch>>, { ok: true }>;
+type Attempt = Extract<Awaited<ReturnType<typeof admitBackground>>, { ok: true }>["value"];
+
+async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: RunFileStore, deps: CrewDeps,
+  runText: string, review?: string): Promise<CrewLaunchResult> {
+  const { title, start, brief, message, placement } = prepared;
+  try {
+    if (!attempt.current() || store.read() !== runText) return uncertain;
+    const session = await start(brief, message, attempt.saveRoot);
+    const text = [placement, launchedLine(session, title)].join("\n");
+    if (!session.ok) return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
+    const at = isoTimestamp(deps.now());
+    const launched = { id: session.value.id, title, at };
+    const { thread, turn } = session.value;
+    if (!await attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined)) return uncertain;
+    if (!appendReceipt(store, runText, launched, review)) return uncertain;
+    return { text, launched };
+  } catch (error) {
+    return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
+  }
 }
 
 const uncertain = { text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };

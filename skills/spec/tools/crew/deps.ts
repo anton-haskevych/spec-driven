@@ -1,3 +1,4 @@
+import type { BoardInputs } from "../board/inputs";
 import { SPEC_RUN_FILE } from "./run-state";
 import { hostname } from "node:os";
 import { machineDirectory } from "./machine-index";
@@ -28,6 +29,7 @@ export interface CrewDeps {
     observe?(index: MachineIndex, sample: string): Promise<Result<BackgroundObservation>>;
   };
   place?: PlaceFn;
+  observeBoard?(): Promise<Result<BoardInputs>>;
   runner: Runner;
   asyncRunner: AsyncRunner;
   claudeHome: string;
