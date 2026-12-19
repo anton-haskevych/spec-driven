@@ -7,7 +7,7 @@ import type { ProbeRpc } from "./probe-rpc";
 import { scanWorkerPages, workerToken } from "./worker-pages";
 
 export async function assignmentTurns(rpc: ProbeRpc, handle: WorkerHandle) {
-  const turns: { id: string; status: string }[] = [];
+  const turns: { id: string; status: string; unfinished: boolean }[] = [];
   await scanWorkerPages(async cursor => {
     const reply = await rpc.request("thread/turns/list", { threadId: handle.session.id, limit: PAGE_SIZE,
       sortDirection: "desc", ...(cursor && { cursor }) });
@@ -19,7 +19,7 @@ export async function assignmentTurns(rpc: ProbeRpc, handle: WorkerHandle) {
     const running = !turns.length && status === "inProgress" && row.error == null;
     if (!workerToken(id) || (!ended && !running))
       throw Error("Worker turn unverified. Preserve the original assignment.");
-    turns.push({ id, status });
+    turns.push({ id, status, unfinished: status === "interrupted" && row.completedAt === null });
     return id;
   });
   if (turns.at(-1)?.id !== handle.turn || (turns.length > 1 && handle.reservation.target.kind !== "execute"))

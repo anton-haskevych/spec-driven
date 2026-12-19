@@ -14,7 +14,7 @@ const version = "0.178.0-alpha.5";
 const path = join("/home/.codex/sessions/2026/12/14", "rollout-2026-12-14T20-17-56-" + id + ".jsonl");
 const thread = { ...nativeThread(id, cwd).thread, sessionId: id, status: { type: "notLoaded" }, path,
   cliVersion: version, ephemeral: false, attachedToThreadId: null };
-const call = { id, cwd, version, home: "/home/.codex", observedAt: "now" };
+const call = { id, cwd, home: "/home/.codex", observedAt: "now" };
 
 test("only a live Desktop command can account for its own root outside the shared daemon", () => {
   const held = (file: string) => file === path;
@@ -22,6 +22,11 @@ test("only a live Desktop command can account for its own root outside the share
   const reviewer = { ...thread, threadSource: "agent_created_thread" };
   expect(desktopCaller(reviewer, call, held)).toMatchObject({ ref: { id }, cwd, status: "busy" });
   expect(desktopCaller(reviewer, call, () => false)).toBeUndefined();
+  for (const cliVersion of ["0.179.0", "0.179.0-alpha.5.1"]) {
+    const resumed = { ...thread, cliVersion };
+    expect(desktopCaller(resumed, call, held)?.ref.id).toBe(id);
+    expect(desktopCaller(resumed, call, () => false)).toBeUndefined();
+  }
   for (const change of [{ cwd: "/other" }, { id: "another" }, { sessionId: "wrong" }, { parentThreadId: "parent" },
     { threadSource: "subagent" }, { threadSource: {} }, { attachedToThreadId: "owner" }, { ephemeral: true },
     { source: "cli" }, { forkedFromId: "other" }, { status: { type: "idle" } }, { cliVersion: "different" },

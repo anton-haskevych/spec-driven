@@ -26,6 +26,7 @@ interface Context {
   root: string;
   revision: string;
   controller?: boolean;
+  desktopWorker?: RuntimeSession;
   rpc: ProbeRpc;
   workers(): WorkerHandle[];
 }
@@ -58,6 +59,8 @@ async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
     || !isRecord(thread.status)) throw Error("Crew worker identity changed. Preserve its reservation.");
   const turns = await assignmentTurns(rpc, handle);
   const state = turns[0]!.status;
+  if (thread.status.type === "notLoaded" && turns[0]!.unfinished)
+    throw Error("Worker may still be active in another Codex client. Verify its turn there.");
   if (state === "inProgress" && thread.status.type === "active") {
     const flags = thread.status.activeFlags;
     if (Array.isArray(flags) && flags.length) {
@@ -85,9 +88,8 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   let items: Awaited<ReturnType<typeof turnItems>> | undefined;
   for (const { id } of turns) {
     const current = { ...handle, turn: id };
-    const history = await turnItems({ handle: current, reads: { handle: current, read }, signal }, content => {
-      if (id === handle.turn) checkAssignment(content, handle);
-    });
+    const history = await turnItems({ handle: current, reads: { handle: current, read }, signal },
+      id === handle.turn ? content => checkAssignment(content, handle) : "continuation");
     items ??= history;
     actions.push(...history.actions);
   }
@@ -123,12 +125,17 @@ export async function stoppedWorkers(rpc: ProbeRpc, handles: WorkerHandle[]) {
 
 type Scope = "sessions" | "wait" | "full";
 
-async function liveInventory({ rpc, own, cwd, controller }: Context) {
+async function liveInventory({ rpc, own, cwd, controller, desktopWorker }: Context) {
   const now = new Date().toISOString();
   const scan = await scanLoaded(rpc, LOCAL_CODEX, now);
   if (scan.reason) throw Error(scan.reason);
   const sessions = scan.snapshot.sessions.map(liveSession);
   let me = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
+  if (desktopWorker) {
+    if (me) throw Error("Worker moved between Codex servers. Check its current turn.");
+    me = desktopWorker;
+    sessions.push(liveSession(me));
+  }
   if (!me && controller) {
     me = await callingDesktop(rpc, own.id, cwd, now);
     if (me) sessions.push(liveSession(me));
