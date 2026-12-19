@@ -118,7 +118,7 @@ export interface DocsConflict {
 }
 
 export function validResolution(text: string) {
-  return typeof text === "string" && Buffer.byteLength(text) <= 65536 && !!text.trim() && !text.includes("\0") && Buffer.from(text).toString() === text
+  return typeof text === "string" && Buffer.byteLength(text) <= 65536 && !!text.trim() && !text.includes("\0") && text.isWellFormed()
     && !/^(?:<{7}|={7}|>{7}|\|{7})/m.test(text);
 }
 
