@@ -51,7 +51,21 @@
     {
       "id": "5.3",
       "text": "Dispatch prepared work under the current owner and incorporate sibling receipts without whole-file invalidation. A slow host, lost reply or failed sibling must not drop another launch.",
-      "done": false
+      "done": true,
+      "evidence": "b527c4a0c960ed387d5d3371bd1f967b1e64453b on origin/feat/fast-reliable-crews-pr-e",
+      "doneAt": "2026-12-19T01:47:05.391Z",
+      "doneBy": "01a28bef-3ec0-7312-99ba-80484d6ad32b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bef-3ec0-7312-99ba-80484d6ad32b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-e"
     },
     {
       "id": "5.4",
