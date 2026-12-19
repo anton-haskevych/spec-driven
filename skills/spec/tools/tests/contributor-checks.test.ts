@@ -39,6 +39,17 @@ test("only complete duplicate JSON helpers have the shared contract", () => {
   `)).toEqual([file + ":2 Use parseJson from core/json", file + ":3 Use isRecord from core/frontmatter"]);
 });
 
+test("only adjacent, unqualified checkout reads on one Git instance can be combined", () => {
+  const top = 'const root = git.out(["rev-parse", "--show-toplevel"]);';
+  const common = 'const common = gitCommonDir(git);';
+  const reads = (body: string) => contributorChecks(file, 'import {gitCommonDir} from "../core/git";\n' + body);
+  for (const pair of [top + common, common + top])
+    expect(reads(pair)).toEqual([file + ":2 Use checkoutPaths(git) from core/git"]);
+  expect(reads(top + "if (!root.ok) return;" + common)).toEqual([]);
+  expect(reads(top + "const other = gitCommonDir(main);")).toEqual([]);
+  expect(reads(top.replace("]);", "], {timeoutMs: 10});") + common)).toEqual([]);
+});
+
 test("plugin runtime sources follow the contributor checks even without editor hooks", () => {
   const root = join(import.meta.dir, "../../../..");
   const paths = runtime.scanSync({ cwd: root });

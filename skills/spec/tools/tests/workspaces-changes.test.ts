@@ -57,9 +57,11 @@ describe("workspaceSpecChanges", () => {
     expect(changes?.specs).toEqual({ ok: true, value: [] });
   });
 
-  test("reports a failed query for that worktree only", async () => {
+  test("starts independent worktrees together and isolates a failed query", async () => {
     const runner = asyncStubRunner([[DIFF, { code: 128, stderr: "fatal: no merge base\n" }], [STATUS, {}]]);
-    const results = await workspaceSpecChanges(runner, [live(workspace("a"), true), live(workspace("b"), false)], BASE);
+    const pending = workspaceSpecChanges(runner, [live(workspace("a"), true), live(workspace("b"), false)], BASE);
+    expect(runner.calls.map(call => call.cwd).sort()).toEqual([at("a"), at("a"), at("b")]);
+    const results = await pending;
     expect(results.map((result) => [result.workspace.path, result.specs])).toEqual([
       [at("a"), { ok: false, reason: "git diff failed: fatal: no merge base" }],
       [at("b"), { ok: true, value: [] }],

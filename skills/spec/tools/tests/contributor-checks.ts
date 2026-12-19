@@ -1,4 +1,5 @@
 import { Lang, parse, type SgNode } from "@ast-grep/napi";
+import { dirname, join } from "node:path";
 import { literal, tokens } from "./real-git/debt-scan-syntax";
 
 export const runtime = new Bun.Glob("skills/**/tools/**/*.ts");
@@ -74,8 +75,25 @@ function duplicateHelper(path: string, fn: SgNode) {
     && body === `return typeof ${name} === "object" && ${name} !== null && ! Array . isArray ( ${name} )`) return "isRecord from core/frontmatter";
 }
 
+function checkoutPairs(root: SgNode, path: string, report: (node: SgNode, fix: string) => void) {
+  const imported = root.findAll({ rule: { kind: "import_statement" } }).some(statement =>
+    join(dirname(path), literal(statement.field("source")) ?? "") === "skills/spec/tools/core/git"
+    && statement.findAll({ rule: { kind: "import_specifier" } }).some(spec => spec.text() === "gitCommonDir"));
+  if (!imported) return;
+  for (const common of root.findAll({ rule: { pattern: "const $DIR = gitCommonDir($GIT)" } })) {
+    const git = common.getMatch("GIT");
+    if (!git?.is("identifier")) continue;
+    const top = git.text() + ' . out ( [ "rev-parse" , "--show-toplevel" ] )';
+    for (const next of [common.prev(), common.next()]) {
+      if (!next?.is("lexical_declaration") || next.namedChildren().length !== 1) continue;
+      if (tokens(next.namedChildren()[0]?.field("value")) === top)
+        report(common, "checkoutPaths(" + git.text() + ") from core/git");
+    }
+  }
+}
+
 export function contributorChecks(path: string, source: string): string[] {
-  if (!runtimeSource(path) || !["Response", "Buffer", "JSON", "isArray"].some(name => source.includes(name))) return [];
+  if (!runtimeSource(path) || !["Response", "Buffer", "JSON", "isArray", "gitCommonDir"].some(name => source.includes(name))) return [];
   const root = parse(Lang.TypeScript, source).root();
   const findings = new Set<string>();
   function report(node: SgNode, fix?: string) {
@@ -90,5 +108,6 @@ export function contributorChecks(path: string, source: string): string[] {
   if (source.includes("JSON") || source.includes("isArray")) {
     for (const fn of root.findAll({ rule: { kind: "function_declaration" } })) report(fn, duplicateHelper(path, fn));
   }
+  if (source.includes("gitCommonDir")) checkoutPairs(root, path, report);
   return [...findings];
 }

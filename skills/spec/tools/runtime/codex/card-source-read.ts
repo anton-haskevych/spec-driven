@@ -5,7 +5,7 @@ import { pinnedCardProblem } from "../../cards/intents";
 import { cardDocPath, isCardId, sourceDocPath } from "../../cards/paths";
 import { readSourceEntries } from "../../cards/read";
 import { isRecord } from "../../core/frontmatter";
-import { gitAt, gitCommonDir, type Git } from "../../core/git";
+import { checkoutPaths, gitAt, type Git } from "../../core/git";
 import { systemAsyncRunner, systemRunner } from "../../core/run";
 import { loadSettings } from "../../playbook/settings";
 import { gitRecordReadPort, readRecord } from "../../record/read";
@@ -19,12 +19,11 @@ import { connectReadOnly } from "./transport";
 const unavailable = { ok: false, reason: "Cannot verify this Codex reader or card sources. Refresh the board before continuing." } as const;
 
 function project(git: Git, cwd: string) {
-  const top = git.out(["rev-parse", "--show-toplevel"]);
-  const common = gitCommonDir(git);
+  const paths = checkoutPaths(git);
   const origin = git.out(["remote", "get-url", "origin"]);
   const head = git.out(["rev-parse", "--verify", "HEAD"]);
-  if (!top.ok || !common.ok || !head.ok || !origin.ok || !loadSettings(cwd).board.record || realpathSync(top.value) !== cwd) return;
-  return { common: realpathSync(common.value), head: head.value, origin: origin.value };
+  if (!paths || !head.ok || !origin.ok || !loadSettings(cwd).board.record || realpathSync(paths.top) !== cwd) return;
+  return { common: realpathSync(paths.common), head: head.value, origin: origin.value };
 }
 
 export async function readCardSources(card: string, revision: string) {
