@@ -70,7 +70,21 @@
     {
       "id": "5.4",
       "text": "Verify real Git placement and both host adapters with a paused subprocess, both arrival orders, direct and automatic calls, takeover and bounded refill. Compare useful overlap with the serial baseline.",
-      "done": false
+      "done": true,
+      "evidence": "c71060496e51f67c1922ee75520e0d7446098980 on origin/feat/fast-reliable-crews-pr-e",
+      "doneAt": "2026-12-19T01:50:23.864Z",
+      "doneBy": "01a28bef-3ec0-7312-99ba-80484d6ad32b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bef-3ec0-7312-99ba-80484d6ad32b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-e"
     },
     {
       "id": "5.5",
