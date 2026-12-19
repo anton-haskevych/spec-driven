@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
+import { transferContext } from "./transfer-context";
 import { crewRuntime } from "./runtime";
 import { parseArgs } from "node:util";
 import { setFrontmatterLine } from "../../core/frontmatter-patch";
@@ -18,11 +19,20 @@ import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
 export const CREW_OVERSEER_USAGE = "crew overseer [--spec <spec>]";
 export const CREW_START_USAGE = "crew start [--spec <spec> [--ship-alone <group,…>]] [--workers <n>] [--babysitters <n>]";
 
-export function crewOverseer(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps()): string {
+export async function crewOverseer(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps()): Promise<string> {
   const flags = parseFlags(args, {});
   if (!flags) return `usage: ${CREW_OVERSEER_USAGE}`;
-  const verdict = runVerdict(projectDir, deps, flags.spec);
-  return verdict.ok ? overseerLine(verdict.value) : `crew overseer: ${verdict.reason}`;
+  const store = runFileStore(projectDir, deps.runner, flags.spec);
+  if (!store.ok) return "crew overseer: " + store.reason;
+  const text = store.value.read();
+  const verdict = runVerdict(projectDir, deps, text);
+  if (!verdict.ok) return "crew overseer: " + verdict.reason;
+  const line = overseerLine(verdict.value);
+  if (!text || verdict.value.kind === "own") return line;
+  const owner = verdict.value.kind === "other" ? verdict.value.id : verdict.value.from;
+  const context = await transferContext(projectDir, deps, text, owner);
+  if (store.value.read() !== text) return "crew overseer: run changed during observation";
+  return context + "\n" + line;
 }
 
 export async function crewStart(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(), startSpecBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
@@ -36,7 +46,7 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
   const existing = store.value.read();
   const boardHolds = spec === undefined ? undefined : boardCrewOn(projectDir, deps, spec);
   if (boardHolds) return boardHolds;
-  const verdict = runVerdict(projectDir, deps, spec);
+  const verdict = runVerdict(projectDir, deps, existing);
   if (!verdict.ok) return `crew start: ${verdict.reason}`;
   if (verdict.value.kind === "other") return `crew start: ${overseerLine(verdict.value).replace("Overseer: ", "")}`;
   const own = ownSessionId(deps.env);
@@ -83,10 +93,7 @@ export function boardCrewOn(projectDir: string, deps: CrewDeps, spec: string): s
   return held.length === 0 ? undefined : `crew start: the board crew has ${held.map((entry) => `${entry.title} · ${entry.id}`).join(", ")} on ${spec}; pause it first`;
 }
 
-function runVerdict(projectDir: string, deps: CrewDeps, spec: string | undefined): Result<OverseerVerdict> {
-  const store = runFileStore(projectDir, deps.runner, spec);
-  if (!store.ok) return store;
-  const text = store.value.read();
+function runVerdict(projectDir: string, deps: CrewDeps, text: string | undefined): Result<OverseerVerdict> {
   const recorded = text === undefined ? undefined : parseRunFile(text).overseer;
   if (recorded === undefined) return { ok: true, value: { kind: "own" } };
   const sessions = deps.liveSessions();

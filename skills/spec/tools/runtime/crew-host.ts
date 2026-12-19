@@ -32,6 +32,7 @@ export interface CrewHost extends SessionHost {
   refresh(): Promise<void>;
   stopped?(handles: WorkerHandle[]): Promise<WorkerHandle[]>;
   observe?(ids: readonly string[]): Promise<Result<Agent[]>>;
+  history?(owner: string, root: string): Promise<string[] | undefined>;
   lastTurn(id: string): string | undefined;
   launch(input: { cwd: string; title: string; brief: string; args: readonly string[]; saveRoot?: SaveRoot }): Promise<Result<NativeJob>>;
   recoverTurn?(session: SessionRef, cwd: string, title: string, digest: string): Promise<string | undefined>;

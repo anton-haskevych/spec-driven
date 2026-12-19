@@ -9,6 +9,7 @@ import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
 import type { RuntimeSession, SessionRef } from "../sessions";
 import { codexSession, nativeRoot } from "./decode";
+import { codexHistory } from "./controller-history";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
@@ -150,6 +151,7 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
   return {
     own, sessions, revision: context.revision,
     stopped: handles => stoppedWorkers(rpc, handles),
+    history: (owner, root) => codexHistory(rpc, owner, root),
     lastTurn: id => rows.get(id)?.text,
     agents: () => complete ? { ok: true, value: Array.from(rows.values(), row => row.agent) }
       : { ok: false, reason: "Full crew inventory required" },
