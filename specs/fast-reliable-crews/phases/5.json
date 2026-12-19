@@ -89,7 +89,21 @@
     {
       "id": "5.5",
       "text": "Remove the shared admission failure behind the CRM spec-status done incident. Treat transient contention separately from changed ownership or interrupted publication. Handle both orders of ordinary writes and launches, including competing ticks, without waiting on a marker or machine lock the other needs. Recheck scope and authority, never replay an entered action. Cover status, card, claim and progress updates through normal callers and preserve six-slot accounting.",
-      "done": false
+      "done": true,
+      "evidence": "ddc8cc0738d20667a75800b22f4f352d31fa96ac on origin/feat/fast-reliable-crews-pr-e",
+      "doneAt": "2026-12-19T01:55:56.990Z",
+      "doneBy": "01a28bef-3ec0-7312-99ba-80484d6ad32b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bef-3ec0-7312-99ba-80484d6ad32b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-e"
     },
     {
       "id": "5.6",
