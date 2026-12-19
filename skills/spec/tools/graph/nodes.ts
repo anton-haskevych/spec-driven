@@ -95,7 +95,7 @@ function codeMapPaths(codeMap: string): string[] {
   });
 }
 
-export function hasFinishedStatus(node: SpecNode): boolean {
+export function hasFinishedStatus(node: Pick<SpecNode, "status">): boolean {
   return node.status === "done" || node.status === "good-enough" || node.status === "abandoned";
 }
 

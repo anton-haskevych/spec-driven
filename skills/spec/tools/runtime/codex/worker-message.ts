@@ -3,6 +3,13 @@ import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
 import { ownsPrClaim, recoverableClaim } from "../../crew/claim-recovery";
+import { machineFree } from "../../crew/machine";
+import { readReservations } from "../../crew/machine-participants";
+import { reservationOf } from "../../crew/reservations-document";
+import { startupReceipt } from "../../crew/pickup-evidence";
+import { startupResumeProblem } from "../../crew/worker-progress";
+import { observeRoom } from "../../commands/crew/readiness";
+import { readPlansAt } from "../../plan/read-plans";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { parseRunFile } from "../../crew/run-state";
@@ -59,17 +66,37 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
     return row;
   };
   const row = current();
-  const sitter = row.handle.reservation.target.kind === "babysit";
-  const git = gitAt(row.handle.reservation.cwd, deps.runner);
+  const r = row.handle.reservation;
+  const sitter = r.target.kind === "babysit";
+  const git = gitAt(r.cwd, deps.runner);
+  const startup = resume && !sitter && startupReceipt(r);
+  let startupHead: string | undefined;
+  if (startup) {
+    const head = git.out(["rev-parse", "HEAD"]);
+    if (!head.ok || !await host.confirm(row.handle)) throw Error("Cannot verify the stopped worker and checkout");
+    startupHead = head.value;
+    const room = await observeRoom(cwd, spec, parseRunFile(store.value.read() ?? ""), deps);
+    if (!room.slots || !machineFree(room.machineBusy)) throw Error("No capacity to resume this worker");
+  }
   const check = () => {
-    if (!sameWorker(current().handle, row.handle)) throw Error("Worker assignment changed before delivery");
     if (resume && sitter && !ownsPrClaim(git, row.handle)) throw Error("Cannot resume without the original PR claim and checkout");
+    if (startup && startupHead) {
+      const problem = startupResumeProblem(git, r, readPlansAt(r.cwd, deps, deps.now()), startupHead);
+      if (problem) throw Error("Startup resume held · " + problem);
+      if (startupReceipt(r) !== startup) throw Error("Startup ownership changed");
+      if (readReservations(r.repository)?.filter(w => reservationOf(w).cwd === r.cwd).length !== 1
+        || host.sessions.some(s => s.cwd === r.cwd && s.sessionId !== id && s.status !== "idle"))
+        throw Error("Another worker may be using the startup checkout");
+    }
+    if (!sameWorker(current().handle, row.handle)) throw Error("Worker assignment changed before delivery");
   };
-  if (resume && !sitter) {
+  if (resume && !sitter && !startup) {
     const head = git.out(["rev-parse", "HEAD"]);
     if (!head.ok || !recoverableClaim(git, row, head.value)) throw Error("Cannot resume without the original worker claim");
   }
-  const message = resume && sitter ? babysitterContinuation(row.handle, root, host.revision) + "\n" + text : text;
+  const message = startup
+    ? "Continue startup in your assigned checkout using the original skill, request and revision. Preserve the existing merge. Refresh context, resolve the failed checks and take the normal phase claim before implementation. Stop on competing ownership.\n" + text
+    : resume && sitter ? babysitterContinuation(row.handle, root, host.revision) + "\n" + text : text;
   return deliverWorkerMessage(rpc, row.handle, message, resume, check, resume && sitter ? root : undefined);
 }
 

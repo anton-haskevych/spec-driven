@@ -26,7 +26,7 @@ import { boardCrewOn } from "./overseer";
 import { selectionWorld } from "./tick-ports";
 import { executions, selectWork } from "./tick-refill";
 
-async function observeRoom(root: string, spec: string, run: RunFile, deps: CrewDeps) {
+export async function observeRoom(root: string, spec: string | undefined, run: RunFile, deps: CrewDeps) {
   const common = gitCommonDir(gitAt(root, deps.runner));
   if (!common.ok) throw Error(common.reason);
   const repository = common.value;

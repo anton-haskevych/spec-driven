@@ -92,7 +92,7 @@ function offered(state: SpecState, inputs: RuntimeBoardInputs, user: string): bo
   const parsed = parseFrontmatter(readFileSync(join(spec.dir, "CLAUDE.md"), "utf8"));
   if (parsed.kind === "invalid") return false;
   const fields = readSpecFields(spec.dir, inputs.plans.fields(spec.name));
-  return !hasFinishedStatus({ ...fields, spec, phases: [], codeMapPaths: [] }) && eligible(fields, inputs, user);
+  return !hasFinishedStatus(fields) && eligible(fields, inputs, user);
 }
 
 function claimed(inputs: RuntimeBoardInputs, request: PickupTarget, phase: PhaseState): boolean {
