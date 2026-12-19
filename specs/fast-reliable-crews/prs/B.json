@@ -1,5 +1,7 @@
 {
   "group": "B",
   "branch": "feat/fast-reliable-crews-pr-b",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 96,
+  "mergedSha": "4d4e6cbfa9b0e2b4b6a99ada8b5bece5960950b4"
 }

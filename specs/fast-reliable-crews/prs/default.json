@@ -2,6 +2,7 @@
   "group": "default",
   "branch": "feat/fast-reliable-crews",
   "number": 96,
-  "state": "open",
-  "headRefOid": "d3e4820e8ab05ec8616c4a1c27e2ba31c79d2246"
+  "state": "merged",
+  "headRefOid": "d3e4820e8ab05ec8616c4a1c27e2ba31c79d2246",
+  "mergedSha": "4d4e6cbfa9b0e2b4b6a99ada8b5bece5960950b4"
 }
