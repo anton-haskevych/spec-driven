@@ -9,12 +9,12 @@ export const REMOTE_TIMEOUT_MS = 10_000;
 export const NETWORK: Omit<RunOptions, "cwd"> = { timeoutMs: REMOTE_TIMEOUT_MS, env: { GIT_TERMINAL_PROMPT: "0" } };
 
 // `expected` "" is a create-only lease. --no-verify: some repos' pre-push hooks run the test suite.
-export function leasePush(git: Git, ref: string, expected: string, refspec: string): PushOutcome {
-  return pushOutcome(leasePushRun(git, ref, expected, refspec), ref);
+export function leasePush(git: Git, ref: string, expected: string, refspec: string, destination?: string): PushOutcome {
+  return pushOutcome(leasePushRun(git, ref, expected, refspec, destination), ref);
 }
 
-export function leasePushRun(git: Git, ref: string, expected: string, refspec: string): RunResult {
-  return git.run(["push", "--porcelain", "--no-verify", `--force-with-lease=${ref}:${expected}`, "origin", refspec], NETWORK);
+export function leasePushRun(git: Git, ref: string, expected: string, refspec: string, destination?: string): RunResult {
+  return git.run(["push", "--porcelain", "--no-verify", `--force-with-lease=${ref}:${expected}`, ...(destination ? ["--", destination] : ["origin"]), refspec], NETWORK);
 }
 
 // `git push --porcelain` prints one `<flag>\t<from>:<to>\t<summary>` line per ref it got an answer for;

@@ -1,3 +1,4 @@
+import { replayDocs } from "./handoff-docs";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -104,6 +105,8 @@ describe("buildSnapshot (real git)", () => {
   const git = () => gitAt(repo.dir, isolatedRunner);
   const fileAt = (commit: string, path: string) => repo.git("show", `${commit}:${path}`);
   const filesIn = (commit: string) => repo.git("ls-tree", "-r", "--name-only", commit).split("\n");
+
+  test("replay includes all scoped changes without moving refs", () => replayDocs(repo, git()));
 
   test("pinDefault fetches and returns origin's tip", () => {
     expect(pinDefault(git(), "main")).toEqual({ ok: true, value: main });

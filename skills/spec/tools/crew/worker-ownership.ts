@@ -16,7 +16,7 @@ export interface WorkerReservation {
   endedLaunchKey?: string;
   target: { kind: "execute" | "babysit"; spec: string; id: string };
   // An absent auto method always preserves the original review hold.
-  checkout?: { review?: string; shutdown?: string; progress?: string; branch: string; head: string; hold: boolean };
+  checkout?: { bootstrap?: string; review?: string; shutdown?: string; progress?: string; branch: string; head: string; hold: boolean };
   heldPr?: { number: number; head: string; origin: string; base: string; baseHead?: string; auto?: "merge" | "squash"; deployGate?: string | null };
   slot: number;
   machine: string;
@@ -24,6 +24,12 @@ export interface WorkerReservation {
   source: SourceRef;
   cwd: string;
   revision: string;
+}
+
+export function bootstrapPin(r: WorkerReservation, session: SessionRef, inputDigest: string) {
+  const { repository, run, generation, launchKey, target, cwd, checkout, machine, user, revision, source, slot } = r;
+  return Bun.SHA256.hash(JSON.stringify([repository, run, generation, launchKey, target.kind, target.spec, target.id, cwd, checkout?.branch,
+    checkout?.head, checkout?.progress, machine, user, revision, source.runtime, source.key, slot, session.id, inputDigest]), "hex");
 }
 
 export interface WorkerHandle {
@@ -72,6 +78,7 @@ export function validReservation(r: unknown): r is WorkerReservation {
   if ((kind !== "execute" && kind !== "babysit") || !token(spec) || !token(id)) return false;
   if (r.checkout !== undefined && (!isRecord(r.checkout) || !token(r.checkout.branch) || !token(r.checkout.head)
     || (r.checkout.review !== undefined && (!token(r.checkout.review) || !r.checkout.review.startsWith("relaunched for review ")))
+    || (r.checkout.bootstrap !== undefined && (typeof r.checkout.bootstrap !== "string" || !/^[a-f0-9]{64}$/.test(r.checkout.bootstrap)))
     || (r.checkout.shutdown !== undefined && (typeof r.checkout.shutdown !== "string" || !/^[a-f0-9]{64}$/.test(r.checkout.shutdown)))
     || (r.checkout.progress !== undefined && (typeof r.checkout.progress !== "string" || !/^[a-f0-9]{64}$/.test(r.checkout.progress)))
     || !fullCommit(r.checkout.head) || typeof r.checkout.hold !== "boolean")) return false;

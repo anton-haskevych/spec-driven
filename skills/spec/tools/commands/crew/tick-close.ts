@@ -37,7 +37,8 @@ export function closeOutLaunched({ launched, agents, world, ports, at, report }:
       report.done.push(outcome.lines[0] ?? `Closed out ${entry.title}`);
       report.forYou.push(...outcome.lines.slice(1));
     } else report.forYou.push(...outcome.lines);
-    if (outcome.remove && outcome.log) passed.outcomes.push({ entry, log: outcome.log, repeat: !!outcome.relaunch });
+    if (outcome.remove && outcome.log && checked.kind === "ok")
+      passed.outcomes.push({ entry, log: outcome.log, repeat: !!outcome.relaunch, publication: checked.publication });
   }
   return passed;
 }

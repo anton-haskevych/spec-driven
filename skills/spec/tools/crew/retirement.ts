@@ -50,6 +50,7 @@ export function dropFinished(text: string, plans?: PlanSource) {
 }
 
 export interface Retirement {
+  publication?: import("./close-out").Publication;
   entry: LaunchedEntry;
   log: string;
   repeat: boolean;

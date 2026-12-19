@@ -34,6 +34,7 @@ export interface ReservationContext extends Run {
   checkPr?: CheckHeldPr;
   controlCurrent?(): boolean;
   beforeRemoval?(worker: ReservedWorker): boolean;
+  retireClaim?(current: () => boolean): boolean;
   machineCurrent?(): boolean;
   background?: true;
   ordinary?: boolean;
@@ -101,6 +102,10 @@ export async function transaction<T>(ctx: ReservationContext, operation: Operati
       };
       const result = await operation({ run: current.value, workers }, verify);
       if (!result.ok) return result;
+      if (ctx.retireClaim) {
+        const current = () => verify().ok && !!ctx.controlCurrent?.() && !!ctx.machineCurrent?.();
+        if (!current() || !ctx.retireClaim(current)) return CHANGED;
+      }
       if (ctx.controlCurrent && !ctx.controlCurrent()) return CHANGED;
       const held = verify();
       if (!held.ok) return held;

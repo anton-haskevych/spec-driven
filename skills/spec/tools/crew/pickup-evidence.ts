@@ -9,7 +9,7 @@ import { readReservations } from "./machine-participants";
 import { reservationOf } from "./reservations-document";
 import type { WorkerReservation } from "./worker-ownership";
 
-function attemptFile(r: WorkerReservation) {
+export function attemptFile(r: WorkerReservation) {
   const { repository, run, generation, launchKey, source, target, cwd, checkout } = r;
   const key = [repository, run, generation, launchKey, source, target, cwd, checkout?.branch, checkout?.head, checkout?.progress];
   return stateDirIn(repository, "crew", "briefs", "pickup-" + Bun.CryptoHasher.hash("sha256", JSON.stringify(key), "hex"));
@@ -36,6 +36,10 @@ export function requestContinuation(cwd: string, spec: string, phase: string, de
   const file = attemptFile(reservationOf(worker));
   const previous = readTextIfExists(file);
   return changeIfUnchanged(file, previous, "continue " + head.value);
+}
+
+export function beforePickup(r: WorkerReservation) {
+  return !!r.checkout?.bootstrap && !!r.checkout.progress && readTextIfExists(attemptFile(r)) === undefined;
 }
 
 export function refusedPickup(r: WorkerReservation) {

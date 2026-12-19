@@ -26,13 +26,13 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
   for (const row of saved.toReversed()) {
     const r = reservationOf(row);
     const { launcher } = r;
-    if (r.run !== current.run || r.generation !== current.generation
+    if (r.run !== current.run || r.generation !== current.generation || r.user !== current.runner
       || r.machine !== current.owner.machine || !isDeepStrictEqual(r.source, current.owner.session.source)) continue;
     const unchanged = () => !!ctx.controlCurrent?.() && !!rows()?.some(w => isDeepStrictEqual(w, row));
     const scopes = [undefined, r.cwd].flatMap(cwd => launchScope(r.repository, r.target, cwd)?.scope ?? []);
     const retired = launcher && launcher.launchKey === r.launchKey
       && retireLauncher(r.repository, launcher, deps.runner, unchanged, scopes);
-    if (row.state === "outcome-unknown" && row.inputDigest && await recoverReceipt(ctx, row, deps, store.value, text)) {
+    if (row.state === "outcome-unknown" && (row.inputDigest || r.checkout?.bootstrap) && await recoverReceipt(ctx, row, deps, store.value, text)) {
       confirmed.add(workerTitle(r.target));
       continue;
     }

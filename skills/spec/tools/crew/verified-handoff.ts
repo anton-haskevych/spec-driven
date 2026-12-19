@@ -8,16 +8,18 @@ import { phaseDocDone } from "../plan/state-source";
 import { loadSettings } from "../playbook/settings";
 import { summarizeChecks } from "../pr/checks/checks";
 import { ghClient, prLookup } from "../pr/gh";
-import { pendingSpecDocs, pinDefault } from "../publish/snapshot";
+import { handoffDocsProblem } from "../publish/handoff-docs";
+import { pinDefault } from "../publish/snapshot";
 import { aboutOf } from "../questions/question-doc";
 import { sameSession } from "../runtime/identity";
 import type { Agent } from "../sessions/agents";
-import type { CloseOut } from "./close-out";
+import type { CloseOut, Publication } from "./close-out";
 import type { LaneTarget } from "./lane-close-out";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { LaunchedEntry } from "./run-state";
 import { requestsContinuation } from "./pickup-evidence";
-import { phaseProgress, recoveryProblem } from "./worker-progress";
+import { recoverableClaim } from "./claim-recovery";
+import { phaseProgress, publicationProblem, recoveryProblem } from "./worker-progress";
 
 interface Inspection {
   git: Git;
@@ -28,6 +30,7 @@ interface Inspection {
   lane?: LaneTarget;
   entry: LaunchedEntry;
   lastTurn: string;
+  recoverClaims?: boolean;
 }
 
 function workSinceLaunch({ git, row, entry, plans }: Inspection, head: string) {
@@ -53,20 +56,18 @@ function workSinceLaunch({ git, row, entry, plans }: Inspection, head: string) {
     && sameSession(t.doneBySession.ref, session) && (t.gate || !phase.code || !!recordedCommit([t])));
 }
 
-function docsProblem({ git, runner, row }: Inspection) {
-  const { cwd, target } = reservationOf(row);
+function docsProblem({ git, runner, row }: Inspection, pin: Publication) {
+  const { cwd, target, checkout } = reservationOf(row);
   if (loadSettings(cwd, runner).docs !== "main") return;
   const branch = defaultBranch(cwd, runner);
   const main = branch && pinDefault(git, branch, NETWORK);
   if (!main || !main.ok) return "cannot verify documentation on the default branch";
-  const pending = pendingSpecDocs(git, main.value);
-  if (!pending.ok) return pending.reason;
-  const missing = [...pending.value.publish, ...pending.value.deleted]
-    .filter(path => locateSpecFile("/" + path)?.spec.name === target.spec);
-  if (missing.length) return "documentation pending on " + branch + ": " + missing.join(", ");
+  pin.main = main.value;
+  return checkout ? handoffDocsProblem(git, target.spec, checkout.head, pin.head, main.value) : "missing initial checkout";
 }
 
-function publishedHead({ git, lane, row, plans }: Inspection, head: string) {
+function publishedHead({ git, lane, row, plans }: Inspection, pin: Publication) {
+  const { head } = pin;
   const { checkout, target } = reservationOf(row);
   if (!checkout) return "missing initial checkout";
   const branch = pinDefault(git, checkout.branch, NETWORK);
@@ -79,6 +80,7 @@ function publishedHead({ git, lane, row, plans }: Inspection, head: string) {
   const destination = pinDefault(git, lane.specBranch, NETWORK);
   if (!destination.ok || git.run(["merge-base", "--is-ancestor", head, destination.value]).code !== 0)
     return "commits not merged back → merge-back " + target.spec + " --push";
+  pin.integration = destination.value;
 }
 
 function checkProblem({ plans, runner, row, lane }: Inspection, head: string) {
@@ -92,24 +94,31 @@ function checkProblem({ plans, runner, row, lane }: Inspection, head: string) {
   const checks = summarizeChecks(lookup.view.checks, loadSettings(cwd, runner).checks.external);
   if (checks.verdict.kind === "red") return "failed required checks: " + checks.failing.map(c => c.name).join(", ");
   if (checks.verdict.kind === "cancelled") return "cancelled required checks on " + head;
+  if (checks.verdict.kind !== "green") return "required checks unverified on " + head;
 }
 
 export function verifiedHandoff(input: Inspection): CloseOut {
   const { git, row, agent, plans, lane, lastTurn } = input;
   const r = reservationOf(row);
-  const problem = recoveryProblem(git, r, plans, false);
+  const ownership = recoveryProblem(git, r, plans, false);
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return { kind: "missing", missing: [head.reason] };
   const status = git.out(["status", "--porcelain"]);
   const phase = plans.joined(r.target.spec)?.phases.find(p => p.id === r.target.id);
   const partial = phase && !phaseDocDone(phase);
+  const publication: Publication = { head: head.value };
+  const plan = plans.joined(r.target.spec);
+  const open = plan?.questions?.some(q => aboutOf(q.about)?.phase === r.target.id && !q.answer);
+  if (ownership && input.recoverClaims && phase && !partial && !open)
+    publication.claim = recoverableClaim(git, row, head.value);
+  const problem = publication.claim ? publicationProblem(plans, git, r) : ownership;
   const checks = checkProblem(input, head.value);
   const missing = [problem, !status.ok || status.value ? "uncommitted changes in " + r.cwd : undefined,
-    publishedHead(input, head.value), docsProblem(input), partial ? undefined : checks,
+    publishedHead(input, publication), docsProblem(input, publication), checks,
     workSinceLaunch(input, head.value) ? undefined : "no published work for this assignment"].filter(s => s !== undefined);
   if (missing.length) return { kind: "missing", missing };
   const report = [agent.state === "failed" && "worker failed or interrupted", partial ? "partial handoff" : "handoff verified",
-    checks, lastTurn.trim().replace(/\s+/g, " ")].filter(Boolean).join(" · ");
+    lastTurn.trim().replace(/\s+/g, " ")].filter(Boolean).join(" · ");
   const repeat = partial !== false && requestsContinuation(r, head.value);
-  return { kind: "ok", report, repeat, ...(lane && { lane: true }) };
+  return { kind: "ok", report, repeat, publication, ...(lane && { lane: true }) };
 }

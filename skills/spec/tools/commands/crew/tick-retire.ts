@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { rememberTick } from "../../crew/wait-project";
 import { readPlansAt, type PlanSource } from "../../plan/read-plans";
 import type { LaunchedEntry } from "../../crew/run-state";
@@ -26,7 +27,7 @@ export function recoverRetirement(store: RunFileStore, deps: CrewDeps, text: str
   if (next === text || (next && changeIfUnchanged(store.path, text, next))) return next;
 }
 
-function stillDelivered(ctx: Context, entry: LaunchedEntry, row: ReservedWorker) {
+function stillDelivered(ctx: Context, { entry, publication }: Retirement, row: ReservedWorker) {
   const { target: { spec, id, kind }, cwd } = reservationOf(row);
   if (kind !== "execute") return true;
   if (!reservationOf(row).checkout) return ctx.ports.closeOut(entry, ctx.agents, ctx.world)?.kind === "ok";
@@ -36,7 +37,8 @@ function stillDelivered(ctx: Context, entry: LaunchedEntry, row: ReservedWorker)
   if (phaseProgress(plans, spec, id) !== phaseProgress(ctx.world.plans, spec, id)) return false;
   const layout = specLayout(plans.state(folder), plans.joined(spec)?.spec.specBranch);
   const world = { ...ctx.world, plans, layouts: new Map([[spec, layout]]), verified: new Map([[entry.id, row]]) };
-  return ctx.ports.closeOut(entry, ctx.agents, world)?.kind === "ok";
+  const fresh = ctx.ports.closeOut(entry, ctx.agents, world);
+  return fresh?.kind === "ok" && isDeepStrictEqual(fresh.publication, publication);
 }
 
 async function retire(ctx: Context, text: string, outcome: Retirement, expected?: ReservedWorker) {
@@ -44,8 +46,8 @@ async function retire(ctx: Context, text: string, outcome: Retirement, expected?
   const { entry } = outcome;
   const intent = expected ? beginRetirement(text, expected, outcome) : text;
   if (expected && !changeIfUnchanged(store.path, text, intent)) return;
-  const recheck = expected && (() => stillDelivered(ctx, entry, expected));
-  if (!await releaseBackground(store, deps, intent, { entry, agents, expected, recheck })) return;
+  const recheck = expected && (() => stillDelivered(ctx, outcome, expected));
+  if (!await releaseBackground(store, deps, intent, { entry, agents, expected, recheck, publication: outcome.publication })) return;
   const previous = agents.find(a => a.id === entry.id);
   if (!deps.machine?.automatic) ports.stop(entry.id);
   else if (previous && !entry.id.startsWith("codex-")) {

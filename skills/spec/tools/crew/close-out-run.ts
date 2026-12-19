@@ -1,4 +1,5 @@
-import { refusedPickup } from "./pickup-evidence";
+import { workerTitle, receiptId } from "./ordinary-capacity";
+import { beforePickup, refusedPickup } from "./pickup-evidence";
 import { checkoutProblem, recoveryProblem } from "./worker-progress";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import { verifiedHandoff } from "./verified-handoff";
@@ -16,6 +17,7 @@ import type { LaunchedEntry } from "./run-state";
 
 export interface CloseOutWorld extends SpecBranchWorld {
   plans?: PlanSource;
+  recoverClaims?: boolean;
   verified?: ReadonlyMap<string, ReservedWorker>;
   sessions?: import("../core/result").Result<import("../sessions/live").LiveSession[]>;
   agents: readonly Agent[];
@@ -56,15 +58,19 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
   const row = world.verified?.get(entry.id);
   if (row && agent) {
     const r = reservationOf(row);
+    const session = "handle" in row ? row.handle.session : row.session;
+    if (!session || session.id !== agent.sessionId || receiptId(row) !== entry.id || workerTitle(r.target) !== entry.title
+      || agent.name !== entry.title || agent.cwd !== r.cwd || agent.identityUnverified)
+      return { kind: "missing", missing: ["worker assignment changed"] };
     if (!endedJob(agent)) return { kind: "missing", missing: ["verified worker shutdown"] };
     if (world.sessions?.ok && world.sessions.value.some(s => s.cwd === tree && s.status !== "idle"))
       return { kind: "missing", missing: ["another active session in checkout"] };
-    const refused = refusedPickup(r);
+    const refused = refusedPickup(r) || (!!agent.bootstrapStop && beforePickup(r));
     const changed = checkoutProblem(git, r, refused);
     if (changed) return { kind: "missing", missing: [changed] };
     if (!refused && world.plans && r.checkout) {
       const lane = laneTarget(title, r.checkout.branch, world);
-      return verifiedHandoff({ git, runner: world.runner, plans: world.plans, row, agent, lane, entry, lastTurn });
+      return verifiedHandoff({ git, runner: world.runner, plans: world.plans, row, agent, lane, entry, lastTurn, recoverClaims: world.recoverClaims });
     }
     const reason = world.plans ? recoveryProblem(git, r, world.plans, refused) : "unverified progress";
     if (reason) return { kind: "missing", missing: [reason] };

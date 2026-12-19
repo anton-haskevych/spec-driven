@@ -30,9 +30,9 @@ export function pushClaim(git: Git, payload: RemotePayload, lease: Lease): Pushe
   return outcome.kind === "pushed" ? { kind: "pushed", sha: commit.value } : outcome;
 }
 
-export function deleteClaim(git: Git, spec: string, phase: string, ownSha: string): PushOutcome {
+export function deleteClaim(git: Git, spec: string, phase: string, ownSha: string, destination?: string): PushOutcome {
   const ref = claimRef(spec, phase);
-  return leasePush(git, ref, ownSha, `:${ref}`);
+  return leasePush(git, ref, ownSha, `:${ref}`, destination);
 }
 
 export type ClaimRead = Result<RemoteClaim[]> & { invalid?: true };

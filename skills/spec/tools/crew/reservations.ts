@@ -8,7 +8,7 @@ import { sameHost } from "../sessions/session-doc";
 import { machineFree } from "./machine";
 import { reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import {
-  reconcileLaunch, type LaunchProof, type OwnedWorker, type StartingWorker, type WorkerControl,
+  bootstrapPin, reconcileLaunch, type LaunchProof, type OwnedWorker, type StartingWorker, type WorkerControl,
 } from "./worker-ownership";
 import { reconcileWorker, type WorkerObservation } from "./worker-reconcile";
 
@@ -133,7 +133,9 @@ export function recordNativeRoot(ctx: ReservationContext, expected: StartingWork
     if (index < 0 || !ctx.background || expected.state !== "outcome-unknown" || expected.session
       || r.run !== ctx.run || r.generation !== ctx.generation || r.source.runtime !== "codex"
       || !isDeepStrictEqual(session.source, r.source)) return CHANGED;
-    const next = { ...expected, session, inputDigest };
+    const reservation = r.checkout && r.target.kind === "execute"
+      ? { ...r, checkout: { ...r.checkout, bootstrap: bootstrapPin(r, session, inputDigest) } } : r;
+    const next = { ...expected, reservation, session, inputDigest };
     workers[index] = next;
     return { ok: true, value: next };
   }, undefined, expected.reservation);
