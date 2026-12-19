@@ -67,7 +67,21 @@
     {
       "id": "6.4",
       "text": "Use checkoutPaths, direct stream readers, well-formed text checks and shared JSON helpers in the measured callers. Preserve timeout, Unicode, malformed input and canonical path behavior.",
-      "done": false
+      "done": true,
+      "evidence": "570d8a6c59770fd5cc791841e2498a71d48df242 on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T00:53:06.233Z",
+      "doneBy": "01a28bb1-c737-7a72-99ef-7b01073f9c5e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bb1-c737-7a72-99ef-7b01073f9c5e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     },
     {
       "id": "6.5",
