@@ -9,9 +9,9 @@ export function executionDeps() {
   return systemCrewDeps(readStoppedWorkers);
 }
 
-export function crewRuntime({ runner, env, claudeHome }: Pick<CrewDeps, "runner" | "env" | "claudeHome">): CrewRuntime {
+export function crewRuntime({ runner, env, claudeHome, asyncRunner }: Pick<CrewDeps, "runner" | "asyncRunner" | "env" | "claudeHome">): CrewRuntime {
   const host = crewHost();
-  if (!host) return claudeCrew(runner, env, claudeHome);
+  if (!host) return claudeCrew(runner, env, claudeHome, asyncRunner);
   return {
     version: () => undefined,
     prepare(cwd, args) {

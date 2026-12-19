@@ -42,8 +42,8 @@ async function addPlacedTree(projectDir: string, name: TreeName, base: string, w
   const defaultRoot = join(deps.home, "claude-worktrees", repoName(commonDir.value));
   const root = treeRoot(commonDir.value, world.worktrees, { defaultRoot, home: deps.home });
   if (!root.ok) return root;
-  const added = addTree(git, name, root.value.root, {
-    base, fetchTimeoutMs: PLACE_FETCH_TIMEOUT_MS, beforeAdd: () => treeWriterRefusal(projectDir, deps.runner),
+  const added = await addTree(git, name, root.value.root, {
+    cwd: projectDir, runner: deps.asyncRunner, base, fetchTimeoutMs: PLACE_FETCH_TIMEOUT_MS, beforeAdd: () => treeWriterRefusal(projectDir, deps.runner),
   });
   if (!added.ok) return added;
   const { kind: how, path, offline } = added.value;

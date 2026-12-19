@@ -1,6 +1,6 @@
 import { checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { nativeThread } from "./codex-fixture";
-import { checkPrediction } from "./crew-prediction";
+import { checkPrediction, parallelTick } from "./crew-prediction";
 import { duringReservation } from "./crew-pickup-hold";
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -88,12 +88,12 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(await controller("start")).toContain("Spec branch: " + destination + " cut from main");
       if (parallel) {
         expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/alpha/progress.md")).toContain("On the board");
-        socket.hooks.native = method => {
+        socket.previous.set("second", { ...socket.state, workerId: "second", turn: "parallel-turn" });
+        socket.hooks.native = (method, params) => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
-          if (method === "thread/start" && socket.state.input) {
-            socket.previous.set("worker", { ...socket.state });
-            Object.assign(socket.state, { workerId: "second", turn: "parallel-turn", name: null, input: undefined });
-          }
+          if (method !== "thread/start") return;
+          const id = String(params.cwd).endsWith("-pr-b") ? "second" : "worker";
+          if (socket.state.workerId !== id) selectWorker(socket, id);
         };
       } else {
         let awaitingInput = true;
@@ -107,11 +107,12 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       }
       if (!parallel) socket.state.workerId = "refused";
       await checkPrediction(cwd, home, repo.git, socket.frames, invoke, parallel);
-      const started = await controller("tick");
+      const started = parallel ? await parallelTick(cwd, socket, controller) : await controller("tick");
       expect(started).toContain("Plan changed since this session loaded it");
       if (parallel) {
         expect(started).toContain("2 launched");
         expect(socket.frames).toHaveLength(2);
+        if (socket.state.workerId !== "second") selectWorker(socket, "second");
         expect(new Set([socket.previous.get("worker")?.worker, socket.state.worker]).size).toBe(2);
         expect(repo.git("branch", "--list", "feat/alpha-pr-*")).toContain("feat/alpha-pr-b");
         socket.hooks.native = method => {

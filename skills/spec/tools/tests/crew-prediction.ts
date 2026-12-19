@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { watch, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { planMemoryForSession } from "../plan/plan-version";
 import { LOCAL_CODEX } from "../runtime/sessions";
@@ -26,4 +26,30 @@ export async function checkPrediction(cwd: string, home: string, git: (...args: 
   const answer = await command("ready", "alpha", "--order");
   expect(snapshot()).toEqual(before);
   expect(answer).toContain("Crew picks " + (parallel ? "1, 2" : "1") + " ·");
+}
+
+export async function parallelTick(cwd: string, socket: ReturnType<typeof import("./crew-joined-socket").joinedSocket>,
+  controller: (action: string) => Promise<string>) {
+  const dir = join(cwd, ".git/spec-board/crew");
+  const run = () => readFileSync(join(dir, "run-alpha.md"), "utf8");
+  const fast = Promise.withResolvers<void>();
+  const watcher = watch(dir, () => {
+    if (run().includes("codex-second")) fast.resolve();
+  });
+  let delayed = false;
+  socket.hooks.beforeReply = (method, params) => {
+    if (method !== "thread/start" || !String(params.cwd).endsWith("-pr-a")) return;
+    delayed = true;
+    return fast.promise;
+  };
+  try {
+    const report = await controller("tick");
+    expect(delayed, report).toBeTrue();
+    expect(run(), report).toContain("codex-second");
+    return report;
+  } finally {
+    delete socket.hooks.beforeReply;
+    fast.resolve();
+    watcher.close();
+  }
 }

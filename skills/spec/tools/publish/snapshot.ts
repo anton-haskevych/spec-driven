@@ -22,6 +22,21 @@ export interface SnapshotRequest {
 }
 
 export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "cwd"> = {}): Result<string> {
+  const steps = pinSteps(git, branch);
+  let step = steps.next();
+  while (!step.done) step = steps.next(git.out(step.value, options));
+  return step.value;
+}
+
+export async function pinBranch(git: Git, branch: string, fetch: (args: string[]) => Promise<Result<string>>) {
+  const steps = pinSteps(git, branch);
+  let step = steps.next();
+  while (!step.done) step = steps.next(await fetch(step.value));
+  return step.value;
+}
+
+// Share the exact advertised-commit and direct-ref checks across both runners.
+function* pinSteps(git: Git, branch: string): Generator<string[], Result<string>, Result<string>> {
   const source = "refs/heads/" + branch;
   const tracking = "refs/remotes/origin/" + branch;
   if (!git.out(["check-ref-format", source]).ok) return { ok: false, reason: "invalid branch to fetch" };
@@ -29,7 +44,7 @@ export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "
   const unsafe = { ok: false, reason: "cannot verify a direct tracking ref for origin/" + branch } as const;
   if (!isDirect()) return unsafe;
   const previous = originTip(git, branch);
-  const fetched = fetchAdvertisedCommit(git, source, options);
+  const fetched = yield* fetchAdvertisedCommit(source);
   if (!fetched.ok) return fetched;
   if (!isDirect()) return unsafe;
   // A fetch destination could become symbolic during the network call and redirect the write into a local branch.
@@ -39,14 +54,14 @@ export function pinDefault(git: Git, branch: string, options: Omit<RunOptions, "
   return pinned.ok && pinned.value === fetched.value ? pinned : unsafe;
 }
 
-function fetchAdvertisedCommit(git: Git, source: string, options: Omit<RunOptions, "cwd">): Result<string> {
-  const listed = git.out(["ls-remote", "--refs", "origin", source], options);
+function* fetchAdvertisedCommit(source: string): Generator<string[], Result<string>, Result<string>> {
+  const listed = yield ["ls-remote", "--refs", "origin", source];
   if (!listed.ok) return { ok: false, reason: "git fetch failed: " + listed.reason };
   const [tip] = listed.value.split("\t");
   if (!tip || !validClaimSha(tip) || listed.value !== tip + "\t" + source)
     return { ok: false, reason: "cannot verify " + source + " on origin" };
-  const fetched = git.out(["fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune",
-    "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin", tip], options);
+  const fetched = yield ["fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune",
+    "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin", tip];
   return fetched.ok ? { ok: true, value: tip } : fetched;
 }
 
