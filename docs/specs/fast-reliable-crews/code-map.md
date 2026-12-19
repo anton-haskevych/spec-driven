@@ -23,7 +23,12 @@ Record load-bearing files here as each change ships. See the [technical contract
 | `skills/spec/tools/crew/short-command.ts` | Expands a named tick before either host dispatches it | 7 |
 | `skills/spec/tools/publish/handoff-docs.ts` | Verifies scoped publication by replay at a unique merge base | 4 |
 | `skills/spec/tools/crew/claim-recovery.ts` | Binds ordinary claim bytes and the original mirror to the stopped attempt | 4 |
-| `skills/spec/tools/runtime/codex/bootstrap-stop.ts` | Confirms a stopped package mismatch and resolves a missing native receipt | 4 |
+| `skills/spec/tools/runtime/codex/bootstrap-stop.ts` | Confirms a native stop before entry and resolves a missing native receipt | 4, 5 |
+| `skills/spec/tools/commands/crew/launch-control.ts` | Rechecks controller and run scope for individual sends and receipt updates | 5 |
+| `skills/spec/tools/workspaces/admission.ts` | Distinguishes transient contention and releases markers for observation | 5 |
+| `skills/spec/tools/workspaces/publication-token.ts` | Preserves the interrupted publication identity checks | 5 |
+| `skills/spec/tools/tests/crew-parallel.test.ts` | Exercises overlap, shutdown and retirement during another launch | 5 |
+| `skills/spec/tools/tests/crew-parallel-git.ts` | Pauses Git and background subprocesses until a sibling receipt lands | 5 |
 
 ## Existing files touched
 
@@ -37,7 +42,7 @@ Record load-bearing files here as each change ships. See the [technical contract
 | `skills/spec/tools/commands/crew/tick-retire.ts` | Rechecks evidence after host confirmation, before removing an assignment | `ledger/decision-ordinary-attempt.md` |
 | `skills/spec/tools/crew/completion.ts` | Matches delivery to each group’s recorded PR head and hold | `ledger/decision-delivery-per-head.md` |
 | `skills/spec/tools/commands/crew/launch-session.ts` | Completes placement and brief preparation before recording dispatch intent | `decision-ordinary-attempt.md` |
-| `skills/spec/tools/commands/crew/tick-refill.ts` | Shares selection with preview and direct launch | `decision-resume-scope.md` |
+| `skills/spec/tools/commands/crew/tick-refill.ts` | Fills independent lanes in priority order using shared selection | `decision-resume-scope.md` |
 | `skills/spec/tools/crew/reservations.ts` | Compares the exact attempt during cancellation and receipt changes | `decision-ordinary-attempt.md` |
 | `skills/spec/tools/runtime/codex/worker-start-native.ts` | Checks the first input and sole turn after a lost acknowledgement | `decision-ordinary-attempt.md` |
 
