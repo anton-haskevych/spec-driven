@@ -1,5 +1,7 @@
 {
   "group": "default",
   "branch": "feat/fast-reliable-crews",
-  "state": "not-opened"
+  "state": "open",
+  "number": 96,
+  "headRefOid": "d9ed02cf550396c9b293fa331eef0b7c133ab92a"
 }
