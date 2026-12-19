@@ -54,7 +54,7 @@ test("a same-byte replacement during admission cannot authorize a sibling", asyn
 test("a lost babysitter dispatch occupies its own cap across manual retries", async () => {
   tree.write(".git/spec-board/crew/run.md", newRunFile({ overseer: "o1", runner: "anton", started: "then",
     caps: { workers: 2, babysitters: 1 } }));
-  const deps = fastCrewDeps(tree.root, { claude: [[["claude", "--bg"], { code: 1, stderr: "lost" }]] });
+  const deps = fastCrewDeps(tree.root, { env: { CLAUDE_CODE_SESSION_ID: "o1" }, claude: [[["claude", "--bg"], { code: 1, stderr: "lost" }]] });
   const placed: string[] = [];
   const launch = (group: string) => crewLaunch(tree.root, ["babysit", "alpha", group, "hold"], deps, async () => {
     placed.push(group);

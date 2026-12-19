@@ -30,6 +30,7 @@ export function tickPorts(world: Partial<TickWorld>, agents: Agent[], verdicts: 
   const fake: Omit<TickPorts, "overseen"> = {
     world: async () => ({ ok: true, value: { sessions: { ok: true, value: [liveSession({ sessionId: OWN })] }, claims: [], ready: [], states: new Map(), layouts: new Map(), ...world } }),
     agents: () => ({ ok: true, value: agents }),
+    lookup: () => ({ kind: "none" }),
     closeOut: (entry) => verdicts[entry.id],
     stop: (id) => void calls.stopped.push(id),
     launch: async (request) => {

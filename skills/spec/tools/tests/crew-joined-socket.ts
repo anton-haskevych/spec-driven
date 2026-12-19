@@ -1,3 +1,13 @@
+import { expect } from "bun:test";
+import { gitAt, gitCommonDir } from "../core/git";
+import type { Runner } from "../core/run";
+import { readReservations } from "../crew/machine-participants";
+import { pickupFor } from "../crew/pickup";
+import { nativeCrew } from "../runtime/codex/native-crew";
+import { withCrewHost } from "../runtime/crew-host";
+import { dispatchLegacy } from "../runtime/legacy-writer";
+import { withWorkspaceLease } from "../workspaces/coordination";
+import { crewDepsOn } from "./crew-fake-deps";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { CandidateAssets } from "../runtime/codex/candidate";
@@ -77,7 +87,7 @@ type Skill = { type: string; name: string; path: string };
 
 function socketState(skill: Skill) {
   return { request: "oversee-crew alpha", skill, incomplete: false, ordinary: "",
-    unloaded: false, workerId: "worker", turn: "assigned", controllerTurn: "turn", report: "", actions: [] as object[], terminals: [] as object[],
+    unloaded: false, workerId: "worker", turn: "assigned", controllerTurn: "turn", status: "inProgress", report: "", actions: [] as object[], terminals: [] as object[],
     lose: false, loseArchive: false, archived: false, changed: false, waiting: false, worker: "", name: null as string | null, input: undefined as WorkerInput | undefined };
 }
 
@@ -94,7 +104,7 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
     if (method === "thread/read") return { thread: { ...nativeThread("controller", cwd).thread, ephemeral: false,
       status: { type: "active", activeFlags: [] }, turns } };
   }
-  return function reply(method: string, params: { threadId: string; name: string; cwd: string; cwds: string[]; input: WorkerInput }) {
+  return function reply(method: string, params: { threadId: string; name: string; cwd: string; cwds: string[]; cursor?: string; limit?: number; input: WorkerInput }) {
     const id = "spec-driven@trial";
     if (method === "initialize") return { codexHome: join(homedir(), ".codex") };
     if (method === "initialized") return null;
@@ -115,8 +125,8 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
     if (!root) return;
     if (method === "thread/start") { root.worker = params.cwd; hooks.created?.(params.cwd); }
     else if (method !== "thread/list" && params.threadId !== root.workerId) return;
-    const turn = { id: root.turn, status: root.report ? "completed" : "inProgress" };
-    const status = root.archived || root.unloaded ? { type: "notLoaded" } : root.input && !root.report ? { type: "active", activeFlags: root.waiting ? ["waitingOnUserInput"] : [] } : { type: "idle" };
+    const turn = { id: root.turn, status: root.status };
+    const status = root.archived || root.unloaded ? { type: "notLoaded" } : root.input && root.status === "inProgress" ? { type: "active", activeFlags: root.waiting ? ["waitingOnUserInput"] : [] } : { type: "idle" };
     const thread = { ...nativeThread(root.workerId, root.worker).thread, ephemeral: false, status, name: root.name,
       createdAt: 1794225500, historyMode: "paginated", sessionId: root.workerId,
       turns: root.input ? [turn] : [] };
@@ -129,24 +139,42 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
       case "thread/read": return { thread };
       case "turn/start": root.input = params.input; return { turn };
       case "thread/turns/list": return { data: thread.turns, nextCursor: null };
-      case "thread/items/list": return { data: [
-        ...(root.report ? [{ id: "report", type: "agentMessage", phase: "final_answer", text: root.report }] : []),
-        ...root.actions, { id: "input", type: "userMessage", content: root.changed ? [] : root.input },
-      ].map(item => ({ turnId: turn.id, item })), nextCursor: null };
+      case "thread/items/list": {
+        const items = [
+          ...(root.report ? [{ id: "report", type: "agentMessage", phase: "final_answer", text: root.report }] : []),
+          ...root.actions, { id: "input", type: "userMessage", content: root.changed ? [] : root.input },
+        ];
+        const offset = Number(params.cursor ?? 0);
+        const end = offset + (params.limit ?? items.length);
+        return { data: items.slice(offset, end).map(item => ({ turnId: turn.id, item })),
+          nextCursor: end < items.length ? String(end) : null };
+      }
       case "thread/backgroundTerminals/list": return root.archived ? undefined : { data: root.terminals, nextCursor: null };
     }
   }
 }
 
-export function refusedContext(state: State) {
-  state.report = "The context reread stopped at writer protection.";
-  const command = 'bun /plugin/skills/spec/tools/codex.ts --request "execute alpha 1"';
-  const attempt = { type: "commandExecution", source: "agent", command, processId: null, cwd: state.worker };
-  state.actions = [
-    { ...attempt, id: "reread", exitCode: 1, status: "failed",
-      aggregatedOutput: "native entry: writer protection: workspace lease held; check the pending operation" },
-    { ...attempt, id: "context", exitCode: 0, status: "completed" },
-  ];
+export async function refusedContext(state: State, runner: Runner) {
+  const cwd = state.worker;
+  const common = gitCommonDir(gitAt(cwd, runner));
+  const row = common.ok && readReservations(common.value)?.find(r => r.state === "owned" && r.handle.session.id === state.workerId);
+  if (!row || row.state !== "owned") throw Error("missing assignment");
+  const { handle } = row;
+  const { revision, machine } = handle.reservation;
+  const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: state.workerId },
+    machine: { automatic: true, host: machine, directory: () => { throw Error("unexpected capacity read"); } } });
+  const host = nativeCrew({ own: handle.session, cwd, root: "/plugin", revision, workers: () => [handle],
+    rpc: { close() {}, async request() { throw Error("unexpected RPC"); } } });
+  const args = ["context", "execute", "alpha", "1"];
+  const held = await withWorkspaceLease(cwd, runner, async () => {
+    const run = () => dispatchLegacy(cwd, args, runner, async () => { throw Error("dispatched"); }, pickupFor(cwd, args, deps, handle));
+    await expect(withCrewHost(host, run)).rejects.toThrow("worker pickup refused before dispatch");
+    return { ok: true, value: true };
+  });
+  expect(held.ok).toBeTrue();
+  state.status = "completed";
+  state.actions = [{ type: "commandExecution", source: "agent", command: "pwd && bun ./codex.ts ...",
+    processId: null, cwd, id: "refused", exitCode: 1, status: "failed" }];
 }
 
 export function selectWorker(socket: ReturnType<typeof joinedSocket>, id: string) {
@@ -159,7 +187,7 @@ export function selectWorker(socket: ReturnType<typeof joinedSocket>, id: string
 export function rotateWorker(socket: ReturnType<typeof joinedSocket>, id: string) {
   socket.previous.set(socket.state.workerId, { ...socket.state });
   Object.assign(socket.state, { workerId: id, turn: id + "-turn", worker: "", input: undefined,
-    report: "", actions: [], unloaded: false, name: null, archived: false });
+    report: "", status: "inProgress", actions: [], unloaded: false, name: null, archived: false });
 }
 
 export function heldPullRequest(headRefName: string, headRefOid: string) {

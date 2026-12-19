@@ -1,3 +1,4 @@
+import { digest } from "./wait-state";
 import { numberField, parseFrontmatter, stringField } from "../core/frontmatter";
 import { setFrontmatterLine } from "../core/frontmatter-patch";
 import { DEFAULT_SETTINGS } from "../playbook/settings";
@@ -31,6 +32,9 @@ export interface RunFile {
   // Set on a crew that runs one spec (`run-<spec>.md`); the whole-board run has none.
   spec?: string;
   overseer?: string;
+  transferred?: true;
+  controllerRevision?: string;
+  controllerMachine?: string;
   // Who the crew works for (`runnerName` at crew start): it picks and launches only their work and shared work.
   runner?: string;
   state?: string;
@@ -62,6 +66,9 @@ export function parseRunFile(text: string): RunFile {
   return {
     ...(spec ? { spec } : {}),
     ...(overseer ? { overseer } : {}),
+    ...(stringField(data, "controller-revision")?.startsWith("moved-") && { transferred: true as const }),
+    ...(stringField(data, "controller-revision") && { controllerRevision: stringField(data, "controller-revision") }),
+    ...(stringField(data, "controller-machine") && { controllerMachine: stringField(data, "controller-machine") }),
     ...(runner ? { runner } : {}),
     ...(state ? { state } : {}),
     caps: { workers: numberField(data, "workers") ?? DEFAULT_CAPS.workers, babysitters: numberField(data, "babysitters") ?? DEFAULT_CAPS.babysitters },
@@ -87,6 +94,21 @@ function renderRun({ spec, overseer, runner, started, caps, cli }: Omit<NewRun, 
     ...(cli ? [`cli: ${cli}`] : []),
   ];
   return ["---", ...frontmatter, "---", "", "## Launched", "", "## Questions", "", "## Stood down", "", "## Log", ""].join("\n");
+}
+
+export function controllerToken(text: string, effective?: string) {
+  const { spec, overseer, controllerRevision, controllerMachine } = parseRunFile(text);
+  const parsed = parseFrontmatter(text);
+  const started = parsed.kind === "ok" && stringField(parsed.data, "started");
+  return digest([spec, started, overseer, effective ?? overseer, controllerMachine, controllerRevision]);
+}
+
+export function transferOwner(text: string, owner: string, machine: string) {
+  const moved = withOverseer(text, owner);
+  const revision = setFrontmatterLine(moved, "controller-revision", (moved === text ? "initial-" : "moved-") + crypto.randomUUID());
+  if (revision.kind !== "ok") return;
+  const updated = setFrontmatterLine(revision.text, "controller-machine", machine);
+  if (updated.kind === "ok" && parseRunFile(updated.text).overseer === owner) return updated.text;
 }
 
 export function withOverseer(text: string, overseer: string): string {

@@ -47,7 +47,7 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
     if (r.run === current.run && id && run.launched.some(e => e.id === id && e.title === title)) continue;
     const agent = id && agents.find(a => a.id === id);
     if (r.run === current.run && r.generation === current.generation && id && agent && matchesJob(row, agent)
-      && !run.launched.some(e => e.id === id)) {
+      && agents.filter(a => a.id === id).length === 1 && !run.launched.some(e => e.id === id || e.title === title)) {
       recovered.push({ id, title, at: r.dispatchedAt ?? at });
       continue;
     }

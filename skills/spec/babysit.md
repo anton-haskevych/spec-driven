@@ -56,7 +56,13 @@ required gate is live, the claim is released and the close check succeeds for th
 
 1. **Claim the PR**: `claim take <spec> pr-<group>`. `claim refused:` → print who holds it, where and
    since when, and end. Never `--take-over` unless the user says so.
-2. **Open it**: `pr open <spec> <group>` (ready, never draft). Pin `<n>` from `PR: #<n> …`.
+2. **Verify this PR head before opening.** Read the group's pre-PR checks in `pr-opening.md`, including named gates.
+   Compare the actual branch and full HEAD with the preparing worker's or CI's passing evidence. Run missing checks
+   here, including checks on the combined integration head. A checked box or task commit alone cannot certify a pass.
+   Keep a failed or unknown required check visible and stop before opening. Recheck HEAD after checks and repeat
+   for a changed commit. Preserve existing approval and review holds.
+
+   **Open it**: `pr open <spec> <group>` (ready, never draft). Pin `<n>` from `PR: #<n> …`.
    - `marked ready · CI skipped on <sha> — push a new commit` → *Retrigger* (§2) once.
    - A `pr open:` refusal → *Stop and ask* (§4).
 3. **Start the clock**: `pr log <n> --start <spec> --group <group>`. The limits count from here.

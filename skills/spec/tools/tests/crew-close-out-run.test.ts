@@ -70,12 +70,12 @@ describe("closeOut, per-group (today's checks)", () => {
     expect(closeOutLine(closeOut(worker, world(git)) ?? { kind: "missing", missing: [] })).toBe("Close-out: missing commits not on origin");
   });
 
-  test("no Crew line in the last turn: missing, never read from a commit outside spec-branch mode", () => {
+  test("a quiet worker can deliver without a footer", () => {
     const quiet: LaunchedEntry = { ...worker, id: "w2" };
     transcript("sess-w2", "Handed off.");
     const git = perGroupGit();
     const verdict = closeOut(quiet, world(git, { agents: [{ ...agent, id: "w2", sessionId: "sess-w2" }] }));
-    expect(closeOutLine(verdict ?? { kind: "missing", missing: [] })).toBe("Close-out: missing no Crew: line");
+    expect(closeOutLine(verdict ?? { kind: "missing", missing: [] })).toBe("Close-out: ok · Handed off.");
   });
 
   test("a gone session with no claim has no tree: nothing is run", () => {
@@ -161,11 +161,11 @@ describe("closeOut, a lane worker in spec-branch mode", () => {
     expect(verdict).toMatchObject({ kind: "ok", report: CREW });
   });
 
-  test("no [handoff] commit since launch and none in the last turn: both named", () => {
+  test("missing handoff stays visible without a report", () => {
     const quiet: LaunchedEntry = { ...worker, id: "w4" };
     transcript("sess-w4", "Stopped.");
     const verdict = closeOut(quiet, laneWorld(laneGit({ handoff: { stdout: "" } }), undefined, { agents: [{ ...agent, id: "w4", sessionId: "sess-w4" }] }));
-    expect(closeOutLine(verdict ?? { kind: "missing", missing: [] })).toBe("Close-out: missing no [handoff] commit since launch, no Crew: line");
+    expect(closeOutLine(verdict ?? { kind: "missing", missing: [] })).toBe("Close-out: missing no [handoff] commit since launch");
   });
 
   test("a ship-alone group is no lane: today's checks", () => {

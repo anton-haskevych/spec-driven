@@ -6,6 +6,8 @@ import type { Agent } from "../sessions/agents";
 import type { LiveSession } from "../sessions/live";
 import type { SessionRef } from "./sessions";
 
+export type SaveRoot = (session: SessionRef, digest: string) => Promise<boolean>;
+
 export interface NativeJob {
   id: string;
   name: string;
@@ -30,8 +32,10 @@ export interface CrewHost extends SessionHost {
   refresh(): Promise<void>;
   stopped?(handles: WorkerHandle[]): Promise<WorkerHandle[]>;
   observe?(ids: readonly string[]): Promise<Result<Agent[]>>;
+  history?(owner: string, root: string): Promise<string[] | undefined>;
   lastTurn(id: string): string | undefined;
-  launch(input: { cwd: string; title: string; brief: string; args: readonly string[] }): Promise<Result<NativeJob>>;
+  launch(input: { cwd: string; title: string; brief: string; args: readonly string[]; saveRoot?: SaveRoot }): Promise<Result<NativeJob>>;
+  recoverTurn?(session: SessionRef, cwd: string, title: string, digest: string): Promise<string | undefined>;
   confirm(handle: import("../crew/worker-ownership").WorkerHandle): Promise<boolean>;
 }
 
@@ -56,7 +60,7 @@ export function crewId(ref: SessionRef) {
 
 interface Prepared {
   title: string;
-  start(file: string, brief: string): Promise<Result<BackgroundSession & Partial<Pick<NativeJob, "thread" | "turn">>>>;
+  start(file: string, brief: string, saveRoot?: SaveRoot): Promise<Result<BackgroundSession & Partial<Pick<NativeJob, "thread" | "turn">>>>;
 }
 
 export interface CrewRuntime {

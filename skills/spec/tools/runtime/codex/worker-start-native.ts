@@ -123,7 +123,11 @@ export async function nameWorker(ctx: NativeStart, threadId: string, name: strin
   check(!Object.keys(ack).length);
 }
 
-async function verifyInput(ctx: NativeStart, threadId: string, turnId: string, input: WorkerInput) {
+export function assignmentDigest(input: WorkerInput) {
+  return Bun.SHA256.hash(JSON.stringify([input[0].text, input[1].path]), "hex");
+}
+
+async function verifyInput(ctx: NativeStart, threadId: string, turnId: string, digest: string) {
   // The daemon can acknowledge a turn before its first item becomes visible.
   // Poll that turn only. Never resend an acknowledged assignment.
   const read = () => call(ctx, { method: "thread/items/list", threadId, turnId, limit: 1, sortDirection: "asc" });
@@ -136,9 +140,11 @@ async function verifyInput(ctx: NativeStart, threadId: string, turnId: string, i
   const [row] = page.data;
   check(isRecord(row) && row.turnId === turnId && isRecord(row.item) && token(row.item.id) && row.item.type === "userMessage");
   const { content } = row.item;
-  check(Array.isArray(content) && content.length === 2 && isRecord(content[0]) && isDeepStrictEqual(content[1], input[1]));
+  check(Array.isArray(content) && content.length === 2 && isRecord(content[0]) && isRecord(content[1]));
   const { text_elements, textElements, ...message } = content[0];
-  check(isDeepStrictEqual(message, input[0]));
+  check(typeof message.text === "string" && typeof content[1].path === "string");
+  const input: WorkerInput = [{ type: "text", text: message.text }, { type: "skill", name: "spec", path: content[1].path }];
+  check(isDeepStrictEqual([message, content[1]], input) && assignmentDigest(input) === digest);
   for (const spans of [text_elements, textElements]) check(spans === undefined || (Array.isArray(spans) && !spans.length));
 }
 
@@ -147,9 +153,18 @@ export async function sendWorkerTask(ctx: NativeStart, threadId: string, name: s
   const reply = await call(ctx, { method: "turn/start", threadId, input });
   const { turn } = reply;
   check(isRecord(turn) && token(turn.id) && turn.status === "inProgress");
-  const id = turn.id;
+  return confirmTask(ctx, threadId, name, turn.id, assignmentDigest(input));
+}
+
+export async function recoverTask(ctx: NativeStart, threadId: string, name: string, digest: string) {
+  const rows = await turns(ctx, threadId);
+  check(rows.length === 1 && isRecord(rows[0]) && token(rows[0].id));
+  return confirmTask(ctx, threadId, name, rows[0].id, digest);
+}
+
+async function confirmTask(ctx: NativeStart, threadId: string, name: string, id: string, digest: string) {
   ctx.stage = "first input readback";
-  await verifyInput(ctx, threadId, id, input);
+  await verifyInput(ctx, threadId, id, digest);
   ctx.stage = "first turn readback";
   const read = await call(ctx, { method: "thread/read", threadId, includeTurns: false });
   const active = root(ctx, read, threadId);

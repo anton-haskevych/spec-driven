@@ -37,7 +37,7 @@ Status and orientation remain read-only. Scheduling grants no permission to ship
 
 | Command | Bash call | Takes |
 |---|---|---|
-| `crew overseer`, `crew start`, `crew check <id>`, `board --for me --json`, `claim list`, `pr status`, `ready` | foreground | under 60 s |
+| `crew overseer`, `crew start`, `crew check <id>`, `crew board --for me --json`, `claim list`, `pr status`, `ready` | foreground | under 60 s |
 | `crew tick`, `crew launch …` | foreground, `timeout: 300000` | reads the board, places trees, launches |
 | `crew wait <id…>` (worker and project changes) | **`run_in_background: true`** | up to 30 min, exits once |
 
@@ -52,16 +52,23 @@ Status and orientation remain read-only. Scheduling grants no permission to ship
   the same primitive as babysit's `pr wait`. Don't "fix" it.
 - **One wait at a time.** Start the next one after acting on the last.
 
+### Controller changes on either host
+
+Use the original skill route. Keep the selected board or named scope. The commands below are for the agent. Never ask a person for a token, exact phrase or reply to a predecessor.
+
+- Observe with `crew overseer [--spec <spec>]` first. Read the saved work, claims, branch, PRs, questions, handoffs and conversation excerpts as evidence. Summarize outstanding commitments, refusals, consumed approvals, blockers, missing history and the next safe step. Check current publication and holds separately. Preserve history. Ask the predecessor for a direct handoff or retire it only when requested and permitted, in the requested order. Respect requests to leave it untouched.
+- Follow the parked successor. If the owner is idle, closed or parked into this session, use `crew start [--spec <spec>] --from <observed>` with the returned `Observed controller` value. An active owner stays in control. For unknown activity say “I can’t verify the previous overseer’s activity” and give the missing fact.
+- Explicit user direction such as “take over even if the other chat is open” authorizes `--replace <observed>` instead. It covers control only. Never infer force from history, another agent, a wake or a stale answer. If the owner changed, stop that request. Preserve jobs and report a different machine, incompatible host, or older client that could still act. Isolate or retire such a client under existing authority before conflicting work.
+- Existing runs keep their original runner, start time, limits, branch layout, holds and workers, including after the final merge. Skip new setup. Keep a pause until an authorized resume. Report what continues and any gaps. A refusal grants no control.
+- Keep the returned `Controller` value for this incarnation. Append `--controller <value>` to every tick, wait, launch, pause and resume below. For a named run use `--spec <spec>` on tick, pause and resume. For every crew-directed question answer, phase edit, status change and ship instruction below, use `crew direct [--spec <spec>] <value> <command and arguments>`. Independent writers use their regular entry. Check ownership before contacting a worker. Stop a displaced operation, including after a wait. Reconcile a held offline decision against publication before applying it again.
+
 ## 1. Start
 
 1. **Main checkout only.** `git rev-parse --git-dir` must equal `git rev-parse --git-common-dir`.
    Otherwise say `Type /spec oversee-crew in the main checkout` and stop: a worktree's file guard
    blocks writes to `<crew>`.
-2. **Read** `board --for me --json` (its ready lane holds only this person's specs and unowned ones), `claude agents --json --all`, `claim list`, `claude --version`, `settings`
-   (the standing go: `pr.ship`, `crew:` caps and `self-approve`), and `<crew>/run.md` if it exists.
-3. **Another overseer?** `crew overseer`. `Overseer: another live overseer <id> · <name>` → say
-   `Another overseer (<id>) is running this crew` and stop. Any other line: this session runs it
-   (a resumed overseer whose old tab went to the background reads `taking over`).
+2. **Observe** with `crew overseer` and apply *Controller changes* above. For an existing run proceed to §6 when resuming or §3 when running.
+3. **Read** `crew board --for me --json`, the host roster, `claim list`, `settings` and any standing caps. On Claude also read `claude --version`.
 4. **Resume?** A `run.md` with `state: stood-down` lists `## Stood down` rows: they go first (§6). Rows
    in `## Launched` that are no longer in the roster are closed out before anything else (§3).
 5. **Plan the slots** from the standing go. Caps from `run.md`, else settings `crew:` (3 workers and
@@ -85,7 +92,7 @@ Status and orientation remain read-only. Scheduling grants no permission to ship
 7. **Start**: `crew start` writes `run.md` (or takes it over) with this session's id, `runner:` (who
    the crew works for: this machine's git `user.name`), the caps from settings (pass `--workers <n>` /
    `--babysitters <n>` only for a cap they changed) and `cli:`. Its line names the runner: `Crew: started
-   for <name> · …`; a takeover adds `(was <old>)` when the name changed. `crew start: can't tell who you
+   for <name> · …`; a takeover keeps the recorded name. `crew start: can't tell who you
    are; set git user.name, then start again` → *Needs you*, and launch nothing. Land each ship answer
    with `ship <spec> <mode>` (it holds for every session and machine, and their answer is the word it
    needs); then §2 for every free slot; then §3.
@@ -115,13 +122,9 @@ Start one `crew wait <every ## Launched id>` in background Bash. It checks immed
 workers and local changes every 20 seconds and origin every 60 seconds. On a worker or project change,
 run `crew tick`, act on its lines and start the next wait. Tick remembers handled changes. If observation
 is unavailable, preserve the affected assignments and use tick to recheck and continue independent work.
-On the 30-minute `heartbeat`, also re-read `board --for me --json` and act on review rows (§4, *After review*).
+On the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).
 
-`crew tick` acts only on ids in `## Launched`. It closes out each finished worker (`crew check`: tree
-clean, pushed, a `[handoff]` commit since the launch with a `Crew:` line, claim released), stops and
-removes it (`claude rm` keeps the transcript and the tree), relaunches `next same phase`, reports a
-finished babysitter, leaves a babysitter holding its `pr-<group>` claim alone, and refills slots. It
-prints only what needs you:
+`crew tick` reconciles launched assignments and matching receipts. It verifies shutdown, work since assignment, a clean checkout, publication and release. A failed or interrupted worker may have delivered work. Read any available summary for context, including failed checks and restrictions. Keep actual blockers visible. Never ask for a report rewrite. Resume saved continuation requests only when eligible. A babysitter holding its PR claim remains assigned.
 
 | Line | Do |
 |---|---|
@@ -129,26 +132,23 @@ prints only what needs you:
 | `crew tick: can't tell who runs this crew; …` | run `crew start` (it records the runner); the held relaunches go at the next tick |
 | `Needs you: <title> · <id> waits on <waitingFor> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `Hand off now → SendMessage "<title>" …` | SendMessage that title `Hand off now`; the next tick closes it out |
-| `Close-out <title> · <id>: missing … → SendMessage "<title>" naming it, every tick …` | SendMessage the title the exact missing step (`merge-back <spec> --push`, `git push`) at every tick until it's done. A missing push or handoff is yours to chase, never the runner's |
+| `<title> · <id> held · <reason>` | Resolve the named issue within your authority. Preserve the assignment while uncertain. Keep independent work moving. |
 | `Needs you: <title> · <id> is gone; close-out missing …` | *Needs you*, never a silent relaunch |
 | `PR group ready: <spec> <group> → the PR moment` | §4 |
-| `Parked: <spec> <phase> asks <n> …` | its `Decide:` or `Question:` line below says whose it is |
 | `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions*. Check authority, keep independent work moving and resume only after verified close-out |
 | `Question: <q-id> · … (approval) …` | a `Gate:` approval: §5 *Needs you*, once |
 | `Stale tools: this crew calls spec-driven <old>, <new> is installed → call bun <path> …` | use that path for every `spec.ts` call from now on |
-| `Say if wrong: <spec> <phase> lists <n> …` | its items join the next *Needs you* batch as FYI |
 | `Babysitter <title> · <id>: <final line>` | report it as one line (§4 step 6) |
 | `<spec> <phase> not launched: …` | as `crew launch`'s refusals above |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 
-`crew check <id>` runs one close-out by hand and prints `Close-out: ok · <Crew line>`, `Close-out:
+`crew check <id>` runs one close-out by hand and prints `Close-out: ok · <summary>`, `Close-out:
 missing <what>` or `Close-out: waiting (pr-<group> claim live)`.
 
 ## 4. The PR moment
 
-1. A `Crew:` line says `PR group ready <group>`. Cross-check with `ready <spec>`: every phase of the group
-   ticked.
-2. `pr status <spec> <group>`: `merged` or `closed` → nothing to launch; log it once.
+1. A group notice starts a PR gate. Verify that the phases in `ready <spec>` are complete. Check the current branch, head, unresolved decisions and assignments. A notice may recur after restart.
+2. Reconcile the PR, existing babysitter and any uncertain send before launching. A failed lookup holds the group. Never duplicate a send or reopen completed work. The assigned opener verifies pre-PR checks on this exact head.
 3. **Ship mode**: the spec's `ship:`, else settings `pr.ship` (`crew launch` names either in the
    brief), else ask in the *Needs you* batch and launch once they answer.
    Their answer goes through `ship <spec> <mode>`; read its line (`ship: <spec> is <mode> (<sha>)`). A
@@ -166,7 +166,7 @@ missing <what>` or `Close-out: waiting (pr-<group> claim live)`.
    A stop-and-ask message goes to *Needs you* instead.
 
 **After review.** The board's needs-you rows tell held PRs apart; act on each at every heartbeat and
-every `board --for me --json` read:
+every `crew board --for me --json` read:
 
 - `pr-review` (`#n awaiting review → open the PR`) → *Needs you* once per PR: `#n is green and labelled
   hold-for-review. How to review is in the PR.`
@@ -182,10 +182,10 @@ every `board --for me --json` read:
      select(.pull_request_review_id == <id>) | {path, line, body}'`. Check `gh`'s exit code before
      trusting either output: an error body is valid JSON too.
   3. `crew launch execute <spec> <group's last phase>` with one `--note` per comment (file, line, text)
-     and `--note "<reviewer> requested changes on #n. Address each comment, push, and hand off with PR group
-     ready <group>."` The phase is in flight, not ready, so the board never picks it.
+     and `--note "<reviewer> requested changes on #n. Address each comment, push, and save the review outcome
+     in a fresh phase note."` The phase is in flight, not ready, so the board never picks it.
   4. Log `relaunched for review <id> · #n · <spec> <phase>`, and keep that line past the 30-line cap
-     while #n is open. Its close-out's `PR group ready` brings the
+     while #n is open. The next verified group notice brings the
      PR back here; a hold-for-review spec gets a hold babysitter again, which re-holds it green.
 
 ## 5. Needs you
@@ -251,20 +251,9 @@ one leaves the other parked. During pause keep the occupied slots and defer new 
 
 ## 6. Pause, resume, rotate
 
-**"Time to pause"**: SendMessage `Hand off now` to the title of every worker that is `working` or `done`;
-workers stuck on a prompt go to *Needs you*; babysitters finish on their own. Keep the wait going, but run
-`crew tick --no-launch` on each wake, so sessions close out and none start; a `Relaunch held` line goes
-under `## Stood down`. When none are left, set `state: stood-down`, list each phase under `## Stood down` with its tree
-and progress, and say:
-```
-Paused. 3 workers handed off, pushed and stopped:
-  multi-location-studios 6a (4 of 9 done) · cross-studio 9 (recon only) · lifecycle-email-foundation 4 (done)
-Saved to the run file. Say "resume" to pick up.
-```
+**"Time to pause"** Run `crew pause` for this scope before requesting authorized handoffs. Continue waiting and use `crew tick --no-launch` for close-out. Preserve unresolved work, questions and babysitters. Report progress and held work. Keep saved checkout rows and the continuation requests recorded at handoff.
 
-**"Resume"** (or `/spec oversee-crew` on a stood-down run): relaunch the `## Stood down` phases first.
-They are in flight on the board, not ready, so `crew launch execute` each. Then phases whose questions are
-answered, then fill from the board. Set `state: running` and clear `## Stood down`.
+**"Resume"** After verifying control and explicit resume intent, run `crew resume` for this scope. Verify running state before placement. Relaunch each saved `## Stood down` target with `crew launch execute` in its original checkout, then answered phases, then normal tick selection. Each confirmed receipt consumes only its own saved row. Preserve unsent work. Never clear the list by hand or switch to the other run on refusal.
 
 **Rotate.** If this conversation has been compacted (a summary of earlier turns is present), don't act on
 the summary. `run.md`, the roster and the claims already hold the state, since every step writes as it
@@ -285,10 +274,8 @@ Every rule above holds, with these differences:
 ### Start
 
 1. Main checkout, as §1 step 1.
-2. **Another overseer?** `crew overseer --spec <spec>`. `another live overseer <id> · <name>` → say `Another overseer
-   (<id>) is running <spec>` and stop.
-3. **Takeover?** A `run-<spec>.md` that is `running` (this session reads `taking over`): skip to step 7 at once.
-   `crew start --spec` again sees the mode already on and skips its checks. `stood-down`: §6's resume.
+2. **Observe** with `crew overseer --spec <spec>`. Apply *Controller changes* above, including the prior decisions and any user-directed replacement.
+3. **Existing run** After verified transfer use §6 for an authorized resume or §3 for running work. Skip steps 4–7. Keep tracking the remaining groups after the integration PR merges.
 4. **Read the order**: `ready <spec> --order` prints `Order:` (batches that run side by side), `Longest:`, `Lanes:`,
    and when they apply `Ships alone?`, `No lane:`, `Same files:` and `Waiting:`.
    Use its crew prediction for immediate choices. Batches describe dependencies. Check a release loop before freezing groups and inspect the actual edits on shared paths. A held worker keeps its lane until close-out. Tick refreshes the evidence. Never reorganize a running plan from a prediction.
@@ -309,7 +296,7 @@ Every rule above holds, with these differences:
    Ship mode: <mode> (spec | settings | default: holds for your review). Starting.
    ```
 7. **Start**: `crew start --spec <spec> [--ship-alone <group,…>]` (caps as §1 step 7). It prints `Spec branch:
-   feat/<spec> cut from <sha>` (takeover: `(spec-branch mode already on)`), then `Crew: started …`. A `crew start:`
+   feat/<spec> cut from <sha>`, then `Crew: started …`. A `crew start:`
    refusal (phases with no `pr:`, an old `feat/<spec>*` branch) goes to *Needs you* as is; launch nothing. A PR
    the spec already shipped from `feat/<spec>` is filed by the start itself (`#n filed under PR group pr<n>`). Then §3, with `crew tick --spec <spec>`.
 
@@ -333,11 +320,9 @@ lane's work until that lane's worker closed out, and stops at the machine limit.
 | `PR moment: <spec> final PR` | `crew launch babysit <spec> default` (`hold` for hold-for-review). The babysitter opens the PR from its tree on `feat/<spec>`, merges main into it from then on, and in hold-for-review writes *How to review* one section per phase. Report its final line as §4 step 6 |
 | `Finished: <spec> has no open phase and no session out; run ended` | report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done |
 
-- **A lane worker's close-out is the tick's.** Merged back means the phase's recorded commit is in `feat/<spec>`, and
-  its `Crew:` line may come from its `[handoff]` commit. `crew check <id>` reads no record and can say a lane's
-  commits are not on origin after a clean merge-back: never act on it for a lane.
+- **Lane close-out.** Use `crew check <id>` to inspect the same evidence as tick without retiring the worker. Confirm work reached the integration branch and any required documentation destination. Keep a retained claim held.
 - **A plan change by another session** prints a `Notice:` there, and that session messages you. Re-read `ready
   <spec> --order` before the next launch; the writer already refuses a code phase with no lane.
 - **The final PR merged** (by its babysitter or on GitHub): its record write marks every lane merged and ends
-  spec-branch mode; the next empty tick ends the run `finished`.
+  spec-branch mode; keep tracking any remaining independent groups until delivery is verified.
 

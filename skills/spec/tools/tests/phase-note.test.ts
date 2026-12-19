@@ -18,9 +18,14 @@ describe("noteEdit", () => {
     });
   });
 
-  test("the same note again, or clearing none, changes nothing; clearing removes it", () => {
+  test("a repeated note preserves a new writer, the same writer is idempotent, and clearing removes it", () => {
     const noted = phaseDoc({ handoff: { at: "T0", by: "s0", note: "same\n" } });
     expect(edit(noted, "same\n")).toEqual({ unchanged: "note: phase 1 · the board already has this note" });
+    const actor = { ref: { source: { runtime: "codex", key: "local" } as const, id: "s1" }, host: "laptop" };
+    const write = noteEdit({ spec: "checkout", phase: "1", by: "s1", at: "T1", note: "same\n" }, actor);
+    const saved = write(noted);
+    expect(saved).toMatchObject({ phase: { handoff: { actor, by: "s1", at: "T1" } } });
+    if ("phase" in saved) expect(write(saved.phase)).toHaveProperty("unchanged");
     expect(edit()).toEqual({ unchanged: "note: phase 1 has no hand-off note" });
     const cleared = edit(noted);
     expect("phase" in cleared && cleared.phase.handoff).toBeUndefined();

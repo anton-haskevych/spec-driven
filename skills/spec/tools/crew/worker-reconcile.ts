@@ -44,7 +44,10 @@ function closeOut(handle: WorkerHandle, completion?: Completion, checkPr?: Check
   }
   if (facts.kind !== "execute" || target.kind !== "execute" || facts.tree !== cwd
     || typeof facts.dirty !== "boolean" || (facts.lane && facts.lane.spec !== target.spec)) return;
-  return closeOutVerdict({ ...facts, crewLine: findCrewLine(text) });
+  const crewLine = findCrewLine(text);
+  if (!crewLine) return { kind: "missing", missing: ["no Crew: line"] };
+  const verdict = closeOutVerdict({ ...facts, crewLine });
+  return verdict.kind === "ok" ? { ...verdict, crewLine } : verdict;
 }
 
 function planControl(worker: OwnedWorker, request: WorkerControl): WorkerDecision {

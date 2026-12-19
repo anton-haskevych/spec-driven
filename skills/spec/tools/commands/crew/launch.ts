@@ -1,3 +1,4 @@
+import { changed, controllerProblem, withControl } from "./controller";
 import { executionDeps } from "./runtime";
 import { parseArgs } from "node:util";
 import type { Result } from "../../core/result";
@@ -20,14 +21,18 @@ export async function crewLaunch(projectDir: string, args: readonly string[], de
   const store = runFileStore(projectDir, deps.runner, run.value ? request.value.spec : undefined);
   if (!store.ok) return `crew launch: ${store.reason}`;
   const placeIt = place ?? deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())));
-  return (await launchCrewSession(request.value, store.value, deps, placeIt)).text;
+  const text = store.value.read();
+  if (text === undefined) return "crew launch: no run.md yet; run crew start first";
+  const problem = controllerProblem(text, deps, request.controller);
+  if (problem) return problem;
+  return withControl(store.value, text, changed, async () => (await launchCrewSession(request.value, store.value, deps, placeIt)).text);
 }
 
-function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> {
+function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> & { controller?: string } {
   const usage = { ok: false as const, reason: `usage: ${CREW_LAUNCH_USAGE}` };
   let parsed;
   try {
-    parsed = parseArgs({ args: [...args], options: { note: { type: "string", multiple: true } }, allowPositionals: true, strict: true });
+    parsed = parseArgs({ args: [...args], options: { controller: { type: "string" }, note: { type: "string", multiple: true } }, allowPositionals: true, strict: true });
   } catch {
     return usage;
   }
@@ -35,5 +40,5 @@ function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> {
   if ((subCommand !== "execute" && subCommand !== "babysit") || !spec || !target) return usage;
   const hold = subCommand === "babysit" && extra.length === 1 && extra[0] === "hold";
   if (extra.length > 0 && !hold) return usage;
-  return { ok: true, value: { subCommand, spec, target, hold, notes: parsed.values.note ?? [] } };
+  return { ok: true, controller: parsed.values.controller, value: { subCommand, spec, target, hold, notes: parsed.values.note ?? [] } };
 }

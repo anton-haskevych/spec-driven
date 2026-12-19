@@ -46,7 +46,7 @@ export function specRun(projectDir: string, runner: Runner, spec: string): Resul
   if (!store.ok) return store;
   const text = store.value.read();
   const run = text === undefined ? undefined : parseRunFile(text);
-  return { ok: true, value: run && isRunOpen(run) ? run : undefined };
+  return { ok: true, value: run && run.state !== "finished" ? run : undefined };
 }
 
 export function openSpecRuns(projectDir: string, runner: Runner): Result<RunFile[]> {
@@ -55,7 +55,7 @@ export function openSpecRuns(projectDir: string, runner: Runner): Result<RunFile
   const runs = listed.value.flatMap(({ spec, store }) => {
     const text = spec === undefined ? undefined : store.read();
     const run = text === undefined ? undefined : parseRunFile(text);
-    return run && isRunOpen(run) ? [{ ...run, spec }] : [];
+    return run && run.state !== "finished" ? [{ ...run, spec }] : [];
   });
   return { ok: true, value: runs };
 }

@@ -12,12 +12,16 @@ test("one controller request selects the canonical crew from either skill", () =
   expect(normal).toMatchObject({ spec: "xyz", mode: "oversee-crew", args: ["crew", "overseer", "--spec", "xyz"] });
   expect(invoke("spec-oversee-crew", "xyz")).toEqual(normal);
   expect(invoke("spec", "oversee xyz")).toEqual(normal);
+  expect(invoke("spec", "oversee xyz", "board", "--json").args).toEqual(["crew", "board", "--json"]);
   expect(invoke("spec", "oversee-crew").args).toEqual(["crew", "overseer"]);
 });
 
 test("crew scope cannot be changed by a command suffix or another skill", () => {
   expect(() => invoke("spec", "oversee-crew xyz", "crew", "tick", "--spec", "other")).toThrow();
   expect(() => invoke("spec", "oversee-crew xyz", "crew", "tick")).toThrow();
+  expect(() => invoke("spec", "oversee xyz", "crew", "direct", "--spec", "other", "rev", "ship", "other", "auto")).toThrow();
+  expect(() => invoke("spec", "oversee xyz", "ship", "xyz", "auto")).toThrow();
+  expect(invoke("spec", "oversee xyz", "crew", "direct", "--spec", "xyz", "rev", "ship", "xyz", "auto").controller).toBeTrue();
   expect(() => invoke("spec", "execute xyz 1", "crew", "start")).toThrow();
   expect(() => invoke("spec", "execute xyz 1", "claim", "take", "xyz", "2")).toThrow();
   expect(() => invoke("spec-execute", "xyz 1")).toThrow();

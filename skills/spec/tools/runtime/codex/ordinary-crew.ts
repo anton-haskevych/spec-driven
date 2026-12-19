@@ -47,11 +47,14 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   const hold = mode === "babysit" && words[2] === "hold";
   if (command === "crew") {
     const i = args.indexOf("--spec");
-    if (["start", "overseer", "tick"].includes(action ?? "")
+    if (["start", "overseer", "tick", "direct", "pause", "resume"].includes(action ?? "")
       && ((i === -1 ? undefined : args[i + 1]) !== spec || i !== args.lastIndexOf("--spec")
         || args.some(a => a.startsWith("--spec=")))) throw Error(invalid);
     if (action === "launch" && spec && phase !== spec) throw Error(invalid);
   }
+  if (controller && command === "board") return { spec, target, mode, args: ["crew", ...args], hold, revision, controller };
+  if (controller && (command === "phase" || command === "ship" || command === "spec-status"
+    || (command === "question" && action !== "list"))) throw Error("Use crew direct with the observed controller for crew decisions");
   if (command === "claim" && action !== "list") {
     const key = mode === "execute" ? target! : "pr-" + target;
     if (controller || name !== spec || args.includes("--take-over")) throw Error(invalid);
@@ -143,7 +146,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const jobs = host.agents();
       return jobs.ok ? { ok: true as const, value: JSON.stringify(jobs.value) } : jobs;
     }
-    if (request.controller && args[0] === "crew" && !["start", "overseer"].includes(args[1] ?? "")) {
+    if (request.controller && args[0] === "crew" && !["start", "overseer", "board"].includes(args[1] ?? "")) {
       const store = runFileStore(cwd, deps.runner, spec);
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");

@@ -4,13 +4,12 @@ import { readReservations } from "../crew/machine-participants";
 import { afterEach, describe, expect, test } from "bun:test";
 import { crewTick } from "../commands/crew/tick";
 import type { CloseOut } from "../crew/close-out";
-import { findCrewLine } from "../crew/crew-line";
 import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
 
 const AGAIN = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
-const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, crewLine: findCrewLine(line) });
+const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, repeat: line === AGAIN });
 const others = (count: number) => Array.from({ length: count }, (_, index) => agent(`o${index}`, "working", `other execute ${index + 1}`));
 
 describe("crew tick under the machine limit", () => {

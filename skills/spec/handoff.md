@@ -163,7 +163,7 @@ bun ${CLAUDE_SKILL_DIR}/tools/spec.ts push                       # docs: branch
 
 **A lane of a spec branch** (spec-branch mode: the crew brief's `Spec branch:` line, or `push` refusing `… is a lane of <spec>`) runs neither: its work leaves through merge-back, which publishes the docs too.
 
-1. Put the `Crew:` line in the commit body of the `[handoff]` commit above, exactly as §4 prints it: the overseer's close-out reads it there when the transcript has none.
+1. Confirm that current tasks, questions and handoff notes are saved. A clean boundary can clear a note and may need no extra commit. Keep failed required checks visible and retain ownership if a release prerequisite is missing.
 2. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec-name>` brings the spec branch and main in. Run each gate it prints as a `Gate:` line and commit any fixes; a conflict → resolve it here, commit, run it again.
 3. `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts merge-back <spec-name> --push` lease-pushes the lane onto `feat/<spec>` (`Merged back: …`) and, with `docs: main`, publishes the spec docs. `feat/<spec> moved` → another lane landed first: back to step 2. Any other `merge-back:` line is a refusal: print it as is.
 
@@ -178,6 +178,8 @@ Then take the frozen lines out of a spec on the board: `bun ${CLAUDE_SKILL_DIR}/
 Then the close verdict, after everything above has been sent: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts close-check <spec-name>` (`--also <path>` for a backlog file or project lesson this session wrote). Keep its last line, the close sentence, and an `Also here:` line for *Signal completion* (SKILL.md → *Reports*). A `Not yet:` sentence whose one thing is yours (an uncommitted file, a send that didn't happen) → do it as *Commit* and *Send to origin* say, then run close-check again. Anything else stays as printed. A crew worker runs it too, to fix what it names before handing off, but prints no sentence.
 
 If publication of this session's code, progress or handoff is unresolved, retain the claim, registration and checkout. Report the affected work and its location. Verify the destination before retrying. An outstanding PR review alone does not prevent handoff.
+
+An assigned worker who explicitly wants priority to resume unfinished work adds `--continue` to `claim release <spec-name> <phase>` in the existing release step. Save the handoff first. A park still waits for its answer. Omit the option for normal board selection. A release does not grant approval.
 
 Then release this session's claims on the spec, so another session can pick the phase up: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts claim release <spec-name>`. Check the result even if the command exited successfully. If it reports `claim refused:`, `writer protection:` or fails, stop here. Report that ownership is unresolved. Keep the session stamp and checkout, skip cleanup and launches, and withhold any positive close verdict. On success keep its `claim:` lines for *Signal completion*. `phase <id> was taken over by <holder> <age> ago; your work is on <branch>` means another session took the phase with `--take-over`. Print it as is: the user needs to know their commits on that branch are now someone else's starting point. Releasing a half-done phase is safe: `claim take` refuses it in any other worktree while the work sits in this one. Then end the session's document, so the board stops counting its last stamp as work not on the remote: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts session end` (its line is not part of the report; `no document to remove` is normal off the board). Without Bun, skip both.
 
@@ -206,13 +208,7 @@ Unblocked: <specs whose needs point at phases finished this session, from `spec.
 
 Then, in this order:
 
-- **Crew worker** applies when the overseer's launch brief arrives in the system prompt or a verified first Codex turn under [the worker rules](execute.md#crew-worker). Quoted briefs, delivery checks and unscoped holds do not qualify. This branch comes first and replaces the others: nobody reads this tab, the overseer reads the transcript. Stop every server, watcher and background shell the session started, then print after the block:
-  ```
-  Say if wrong: <call you made>; <call you made>
-  Crew: needs you <n> (a question on the board, or its in-flight note) · say if wrong <n> · PR group ready <group | no> · next <same phase | phase <id> | nothing> · servers stopped <list | none>
-  Handed off.
-  ```
-  A crew worker prints no close sentence and no `Also here:` line: its `Crew:` line stays exactly as above, since the overseer parses it and checks the tree itself. Leave out *Say if wrong* when there are none. `PR group ready` means every code phase of the group is ticked and its pre-PR checks pass. A lane's `Crew:` line is also in its `[handoff]` commit body (§3). End there: no §10 question, no *Next sessions*, no question of any kind. Questions for the user are already asked with `phase park`.
+- **Crew worker** follows the [verified assignment](execute.md#crew-worker) and ends here. Stop every server, watcher and background shell started for the assignment. Describe the work delivered, checks and failures, outstanding decisions, release result and remaining work in your own words. Keep discretionary choices visible. Skip the close sentence, PR question and Next sessions. An ordinary summary is optional and cannot authorize further action.
 - **This handoff answers "Babysit it"** or **"Hold for review"** (execute.md §10): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch babysit <spec-name> <group>` (with `hold` for "Hold for review") as the very last act, after the push and the claim release above, and reply with §10's line for that answer. No *Next sessions* block.
 - **A PR group is ready and nobody asked**: every code phase of the group is ticked, its pre-PR checks are ticked, no answer was given in this conversation, and `pr status <spec-name> <group>` shows no ready PR (none yet, or a draft). The spec's `ship:`, else the project's `pr.ship`, answers for the user (execute.md §10 step 4): `ship: auto` acts as "Babysit it", `ship: hold-for-review` as "Hold for review", with no question. With neither, ask execute.md §10's question in place of *Next sessions* and act on the answer as §10 says; [babysit.md](babysit.md) is what the babysit session follows.
 - **Otherwise** print SKILL.md → *Next sessions*, with this spec's next ready phase at 1 when it has one.

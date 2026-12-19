@@ -9,15 +9,16 @@ import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
 import type { RuntimeSession, SessionRef } from "../sessions";
 import { codexSession, nativeRoot } from "./decode";
+import { codexHistory } from "./controller-history";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
 import type { WorkerHistory } from "./worker-activity";
 import { sameWorker } from "../../crew/worker-ownership";
-import { checkAssignment, preClaimRefusal } from "./ordinary-history";
+import { checkAssignment } from "./ordinary-history";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
-import { checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
+import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
 
 interface Context {
   own: SessionRef;
@@ -30,7 +31,8 @@ interface Context {
 }
 
 export function liveSession(session: RuntimeSession): LiveSession {
-  return { sessionId: crewId(session.ref), cwd: session.cwd, name: session.name,
+  const problem = session.parent || session.nonRoot ? "not a root thread" : session.attention === "error" ? "thread error" : undefined;
+  return { ...(problem && { controllerProblem: problem }), sessionId: crewId(session.ref), cwd: session.cwd, name: session.name,
     status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
 }
 
@@ -89,10 +91,9 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   if (!fresh.ok || !isRecord(fresh.value) || fresh.value.nextCursor !== null || !Array.isArray(fresh.value.data)
     || fresh.value.data.length !== 1 || fresh.value.data[0]?.id !== turn || fresh.value.data[0]?.status !== terminal
     || (terminal === "completed" && fresh.value.data[0]?.error != null)) throw Error("original turn no longer confirmed");
-  if (terminal !== "completed" || !items.final || !items.finalLatest)
+  if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
-  if (preClaimRefusal(handle, items.actions)) agent.preClaimRefusal = true;
-  return { agent, text: items.final, handle };
+  return { agent, text: items.text, handle, terminal };
 }
 
 function unverified(handle: WorkerHandle, error: unknown): Agent {
@@ -142,20 +143,21 @@ async function liveInventory({ rpc, own, cwd, controller }: Context, scope: Scop
 export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
   const { rpc, own, root, cwd } = context;
   const sessions: LiveSession[] = [];
-  const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle }>();
+  const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle; terminal?: string }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
   let complete = false;
   const pinned = new Map<string, WorkerHandle>();
   return {
     own, sessions, revision: context.revision,
     stopped: handles => stoppedWorkers(rpc, handles),
+    history: (owner, root) => codexHistory(rpc, owner, root),
     lastTurn: id => rows.get(id)?.text,
     agents: () => complete ? { ok: true, value: Array.from(rows.values(), row => row.agent) }
       : { ok: false, reason: "Full crew inventory required" },
     async refresh(scope: Scope = "full") {
       complete = false;
       const { me, sessions: current } = await liveInventory(context, scope);
-      if (me.parent || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
+      if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
         throw Error("Crew requires the active root Codex session in this checkout");
       sessions.splice(0, sessions.length, ...current);
       rows.clear();
@@ -186,21 +188,32 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       }
       return { ok: true, value: agents };
     },
+    async recoverTurn(session, cwd, title, digest) {
+      if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return;
+      const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
+      try { return await recoverTask(window.native, session.id, title, digest); }
+      catch { return; }
+      finally { window.close(); }
+    },
     async launch(input) {
       const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, input.cwd, true);
       try {
         const native = window.native;
         const session = await createWorkerRoot(native, sessions.map(s => s.sessionId.replace(/^codex-/, "")));
         const id = session.id;
-        await checkEmptyRoot(native, id);
-        await nameWorker(native, id, input.title);
-        await checkEmptyRoot(native, id, input.title);
         const skill = join(root, "skills/spec/SKILL.md");
         const assignment: WorkerInput = [{ type: "text", text: [
           "Assigned crew member. Use the ordinary crew section in native-entry.md.",
           "Request: " + input.args.join(" "), "Expected package revision: " + context.revision, input.brief,
         ].join("\n") }, { type: "skill", name: "spec", path: skill }];
-        const turn = await sendWorkerTask(native, id, input.title, assignment);
+        if (input.saveRoot && !await input.saveRoot(session, assignmentDigest(assignment))) throw Error("root changed");
+        await checkEmptyRoot(native, id);
+        await nameWorker(native, id, input.title);
+        await checkEmptyRoot(native, id, input.title);
+        const turn = await sendWorkerTask(native, id, input.title, assignment).catch(error => {
+          if (!input.saveRoot || native.stage !== "turn/start and acknowledgement") throw error;
+          return recoverTask(native, id, input.title, assignmentDigest(assignment));
+        });
         rows.set(crewId(session), { agent: { id: crewId(session), name: input.title, cwd: input.cwd,
           sessionId: id, kind: "background", state: "working" } });
         return { ok: true, value: { id: crewId(session), name: input.title, thread: id, turn } };
@@ -214,7 +227,8 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       if (!prior?.handle || !sameWorker(prior.handle, handle) || sameSession(own, handle.session)) return false;
       try {
         const final = await inspect(rpc, handle);
-        return !!final.text && final.text === prior.text && final.agent.preClaimRefusal === prior.agent.preClaimRefusal
+        return !!final.terminal && final.terminal === prior.terminal
+          && (handle.reservation.target.kind === "execute" || final.text === prior.text)
           && workers().some(h => sameWorker(handle, h));
       } catch { return false; }
     },

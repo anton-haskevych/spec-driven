@@ -14,7 +14,7 @@ describe("whoseRun", () => {
     expect(whoseRun(TAB, [], "codex-" + OWN)).toMatchObject({ kind: "other", id: TAB });
   });
   test("a missing Codex controller may still be active in Desktop", () => {
-    expect(whoseRun("codex-" + TAB, [], "codex-" + OWN)).toEqual({ kind: "other", id: "codex-" + TAB });
+    expect(whoseRun("codex-" + TAB, [], "codex-" + OWN)).toMatchObject({ kind: "other", id: "codex-" + TAB, problem: expect.stringContaining("Desktop") });
   });
   test("no run yet, or the recorded id is this session: it is this session's", () => {
     expect(whoseRun(undefined, [], OWN)).toEqual({ kind: "own" });
@@ -26,7 +26,7 @@ describe("whoseRun", () => {
   });
 
   test("a live recorded overseer is another overseer", () => {
-    expect(whoseRun(TAB, [liveSession({ sessionId: TAB, name: "repo oversee-crew" })], OWN)).toEqual({ kind: "other", id: TAB, name: "repo oversee-crew" });
+    expect(whoseRun(TAB, [liveSession({ sessionId: TAB, status: "busy", name: "repo oversee-crew" })], OWN)).toEqual({ kind: "other", id: TAB, name: "repo oversee-crew" });
   });
 
   test("the recorded tab parked into this session's job: this session takes its own run over (first crew run)", () => {
@@ -36,19 +36,19 @@ describe("whoseRun", () => {
 
   test("the recorded tab parked into another live job: that job is the overseer", () => {
     const job = "9a8b7c6d-0000-4000-8000-000000000000";
-    const sessions = [liveSession({ sessionId: TAB, parkedJobId: "9a8b7c6d" }), liveSession({ sessionId: job, name: "repo oversee-crew" })];
-    expect(whoseRun(TAB, sessions, OWN)).toEqual({ kind: "other", id: job, name: "repo oversee-crew" });
+    const sessions = [liveSession({ sessionId: TAB, parkedJobId: "9a8b7c6d" }), liveSession({ sessionId: job, status: "busy", name: "repo oversee-crew" })];
+    expect(whoseRun(TAB, sessions, OWN)).toEqual({ kind: "other", id: job, parkedFrom: TAB, name: "repo oversee-crew" });
   });
 
-  test("the recorded tab parked into a job that has ended: taken over", () => {
-    expect(whoseRun(TAB, [liveSession({ sessionId: TAB, parkedJobId: "9a8b7c6d" })], OWN)).toEqual({ kind: "take-over", from: TAB, why: "closed" });
+  test("an unobserved parked successor remains unknown", () => {
+    expect(whoseRun(TAB, [liveSession({ sessionId: TAB, parkedJobId: "9a8b7c6d" })], OWN)).toMatchObject({ kind: "other", problem: expect.stringContaining("parked") });
   });
 });
 
 describe("overseerLine", () => {
   test("one line per verdict", () => {
     expect(overseerLine({ kind: "own" })).toBe("Overseer: this session");
-    expect(overseerLine({ kind: "take-over", from: TAB, why: "closed" })).toBe(`Overseer: taking over from ${TAB} (closed)`);
+    expect(overseerLine({ kind: "take-over", from: TAB, why: "closed" })).toBe(`Overseer: ${TAB} (closed)`);
     expect(overseerLine({ kind: "other", id: TAB, name: "x" })).toBe(`Overseer: another live overseer ${TAB} · x`);
   });
 });
