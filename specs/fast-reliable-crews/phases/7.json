@@ -10,7 +10,21 @@
     {
       "id": "7.1",
       "text": "Accept short structured operations through the current host entry with the same target, assignment, hold and refusal semantics. Return selected package evidence on first use without a separate discovery call where safe.",
-      "done": false
+      "done": true,
+      "evidence": "cf70af6ce7903165abf0d21a9bf5152734ccf883 on origin/feat/fast-reliable-crews-pr-g",
+      "doneAt": "2026-12-19T01:07:42.352Z",
+      "doneBy": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-g"
     },
     {
       "id": "7.2",
