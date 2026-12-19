@@ -10,7 +10,21 @@
     {
       "id": "6.1",
       "text": "Skip the two unused PR listings on published status only. Keep origin, board, session and claim freshness and identical visible status under GitHub failure.",
-      "done": false
+      "done": true,
+      "evidence": "bc7099c9ab8d8bb098548c759168cfa6dbfb0283 on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T00:42:30.680Z",
+      "doneBy": "01a28bb1-c737-7a72-99ef-7b01073f9c5e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bb1-c737-7a72-99ef-7b01073f9c5e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     },
     {
       "id": "6.2",
