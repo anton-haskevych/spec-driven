@@ -108,7 +108,21 @@
     {
       "id": "5.6",
       "text": "Keep PR polling and long observation outside the protected writes. Guard actual effects, including implicit board synchronization and receipt publication. Show that a waiting babysitter cannot block unrelated launches, that a lost reply cannot dispatch twice, and that a persistent conflict identifies the affected operation without clearing another owner. Verify both hosts with guarded fixtures and update gate and recovery guidance.",
-      "done": false
+      "done": true,
+      "evidence": "4b6e7f92ef41cedb21a664ee7ae4e51a729c1a0b on origin/feat/fast-reliable-crews-pr-e",
+      "doneAt": "2026-12-19T02:17:26.532Z",
+      "doneBy": "01a28bef-3ec0-7312-99ba-80484d6ad32b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bef-3ec0-7312-99ba-80484d6ad32b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-e"
     }
   ]
 }
