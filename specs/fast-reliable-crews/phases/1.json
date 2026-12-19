@@ -86,7 +86,21 @@
     {
       "id": "1.5",
       "text": "Replay 1a through the ordinary entry. Refill once after verified release, retain the claim hold, and remove footer obligations from worker, overseer and shared guidance.",
-      "done": false
+      "done": true,
+      "evidence": "d524668608e9b258032f606e2fc5e65318224778 on origin/feat/fast-reliable-crews-pr-a",
+      "doneAt": "2026-12-19T00:11:28.323Z",
+      "doneBy": "01a28b7c-ba61-7d13-aabe-28047679cc54",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28b7c-ba61-7d13-aabe-28047679cc54"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-a"
     }
   ]
 }
