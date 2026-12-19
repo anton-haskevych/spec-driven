@@ -141,7 +141,7 @@ export function recordNativeRoot(ctx: ReservationContext, expected: StartingWork
     const next = { ...expected, reservation, session, inputDigest };
     workers[index] = next;
     return { ok: true, value: next };
-  }, undefined, expected.reservation);
+  }, undefined, expected.reservation, "receipt");
 }
 
 export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorker, next?: OwnedWorker) {
@@ -159,10 +159,18 @@ export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorke
       workers.splice(index, 1);
     }
     return { ok: true, value: true };
-  }, undefined, next?.handle.reservation ?? reservationOf(expected));
+  }, undefined, next?.handle.reservation ?? reservationOf(expected), next ? "receipt" : "launch");
+}
+
+export function unboundStart(row: ReservedWorker): row is StartingWorker {
+  return row.state === "starting" && !row.session && !row.backgroundId && !row.inputDigest
+    && !row.reservation.checkout && row.reservation.cwd === row.reservation.repository && !row.reservation.run.startsWith("independent/");
 }
 
 export function updateBackground(ctx: ReservationContext, expected: StartingWorker, next: StartingWorker | undefined) {
+  const withdraw = !next && unboundStart(expected);
+  const receipt = expected.state === "outcome-unknown" && next?.state === "outcome-unknown"
+    && next.backgroundId && isDeepStrictEqual(next.reservation, expected.reservation);
   return transaction(ctx, ({ workers }) => {
     const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
     if (index < 0 || expected.reservation.run !== ctx.run || (expected.reservation.source.runtime !== "claude" && !ctx.run.startsWith("independent/") && (!ctx.background || expected.state !== "starting" || next?.backgroundId))) return CHANGED;
@@ -174,5 +182,5 @@ export function updateBackground(ctx: ReservationContext, expected: StartingWork
       workers[index] = next;
     } else workers.splice(index, 1);
     return { ok: true, value: true };
-  }, undefined, next?.reservation ?? expected.reservation);
+  }, undefined, next?.reservation ?? expected.reservation, withdraw ? "withdraw" : receipt ? "receipt" : "launch");
 }

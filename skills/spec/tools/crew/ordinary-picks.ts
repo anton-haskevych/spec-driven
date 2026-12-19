@@ -6,7 +6,7 @@ import { participant } from "./machine-participants";
 import { receiptId, workerTitle } from "./ordinary-capacity";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { LaunchedEntry, RunFile } from "./run-state";
-import { workKey, pickRows, type Pick, type PickInputs } from "./pick";
+import type { Pick } from "./pick";
 
 function matchesJob(row: ReservedWorker, agent: Agent) {
   const r = reservationOf(row);
@@ -61,19 +61,4 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
     if (entry.run !== current.run && t?.sub === "execute" && t.phase) extra.push({ spec: t.spec, phase: t.phase });
   }
   return { extra, recovered, warnings, unsafe, verified };
-}
-
-export function ordinaryPicks(world: { ready: PickInputs["ready"]; states: PickInputs["states"]; layouts: PickInputs["layouts"] }, run: RunFile & { runner: string }, out: Pick[], retry: readonly Pick[], slots: number) {
-  const key = (work: Pick) => workKey(work, world.states, world.layouts);
-  const busy = new Set(out.map(key));
-  const relaunches = retry.filter(work => {
-    const phase = world.states.get(work.spec)?.phases.find(p => p.id === work.phase);
-    if (phase?.edges.needs?.some(id => out.some(p => p.spec === work.spec && p.phase === id))) return false;
-    if (busy.has(key(work))) return false;
-    busy.add(key(work));
-    return true;
-  });
-  const fresh = pickRows({ ready: world.ready, states: world.states, layouts: world.layouts, busy, launched: out,
-    unanswered: run.unanswered, slots: Math.max(0, slots - relaunches.length), me: run.runner });
-  return { relaunches, fresh };
 }

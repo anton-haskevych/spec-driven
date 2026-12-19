@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
-import { rememberTick } from "../../crew/wait-project";
-import { readPlansAt, type PlanSource } from "../../plan/read-plans";
-import type { LaunchedEntry } from "../../crew/run-state";
+import { readPlansAt } from "../../plan/read-plans";
 import { changeIfUnchanged } from "../../claims/atomic-file";
+import { EditInProgress } from "../../workspaces/edit-marker";
+import type { ProposedClose } from "./tick-close";
 import { releaseBackground, runIdentity } from "../../crew/background-admission";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { reservationOf, type ReservedWorker } from "../../crew/reservations-document";
@@ -47,7 +47,12 @@ async function retire(ctx: Context, text: string, outcome: Retirement, expected?
   const intent = expected ? beginRetirement(text, expected, outcome) : text;
   if (expected && !changeIfUnchanged(store.path, text, intent)) return;
   const recheck = expected && (() => stillDelivered(ctx, outcome, expected));
-  if (!await releaseBackground(store, deps, intent, { entry, agents, expected, recheck, publication: outcome.publication })) return;
+  const release = await releaseBackground(store, deps, intent, { entry, agents, expected, recheck, publication: outcome.publication });
+  if (release instanceof EditInProgress) {
+    if (intent === text || changeIfUnchanged(store.path, intent, text)) return release;
+    return;
+  }
+  if (!release) return;
   const previous = agents.find(a => a.id === entry.id);
   if (!deps.machine?.automatic) ports.stop(entry.id);
   else if (previous && !entry.id.startsWith("codex-")) {
@@ -62,31 +67,24 @@ async function retire(ctx: Context, text: string, outcome: Retirement, expected?
 interface Changes {
   original: string;
   updated: string;
-  outcomes: Retirement[];
+  outcomes: ProposedClose[];
   verified: ReadonlyMap<string, ReservedWorker>;
-  observation?: { plans?: PlanSource; recovered: readonly LaunchedEntry[]; warnings: string[] };
 }
 
-export async function saveRetirements(ctx: Context, { original, updated, outcomes, verified, observation }: Changes) {
-  if (observation && !outcomes.length) updated = observed(ctx, updated, observation);
-  if (!changeIfUnchanged(ctx.store.path, original, updated)) return;
+export async function saveRetirements(ctx: Context, { original, updated, outcomes, verified }: Changes) {
+  if (original === updated ? ctx.store.read() !== original : !changeIfUnchanged(ctx.store.path, original, updated)) return;
   let text = updated;
-  for (const outcome of outcomes) {
+  const edits = new Map<string, string>();
+  const completed: ProposedClose[] = [];
+  for (const proposal of outcomes) {
+    const { outcome } = proposal;
     const saved = await retire(ctx, text, outcome, verified.get(outcome.entry.id));
     if (!saved) return;
-    text = saved;
+    if (saved instanceof EditInProgress) edits.set(saved.name, saved.fingerprint);
+    else {
+      completed.push(proposal);
+      text = saved;
+    }
   }
-  if (!observation || !outcomes.length) return text;
-  // Failed retirement must leave its receipt actionable, even across a process restart.
-  const saved = observed(ctx, text, observation);
-  if (saved === text || changeIfUnchanged(ctx.store.path, text, saved)) return saved;
-}
-
-function observed(ctx: Context, text: string, { plans, recovered, warnings }: NonNullable<Changes["observation"]>) {
-  try {
-    return rememberTick(ctx.store, ctx.deps, text, ctx.agents, plans, recovered);
-  } catch (error) {
-    warnings.push("Observation unavailable · " + (error instanceof Error ? error.message : "crew state"));
-    return text;
-  }
+  return { text, edits, completed };
 }

@@ -26,7 +26,7 @@ export function appendReceipt(store: RunFileStore, text: string, entry: Launched
   const recorded = review ? withSection(text, "Review launches", [...sectionLines(text, "Review launches"), "- " + review]) : text;
   const current = consumePickup(recorded, [entry]);
   const next = withLog(withLaunched(current, [...prior, entry]), [entry.at + " launched " + entry.id + " · " + entry.title]);
-  return changeIfUnchanged(store.path, text, next);
+  return changeIfUnchanged(store.path, text, next) && next;
 }
 
 function sameCheckout(r: WorkerReservation, deps: CrewDeps) {

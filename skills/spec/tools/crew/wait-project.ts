@@ -6,6 +6,7 @@ import { isAlive } from "../core/pid-file";
 import type { Runner } from "../core/run";
 import type { PlanSource } from "../plan/read-plans";
 import type { Agent } from "../sessions/agents";
+import { activeEdit } from "../workspaces/edit-marker";
 import { runIdentity } from "./background-admission";
 import { listRunFiles, type CrewDeps, type RunFileStore } from "./deps";
 import { controllerToken, parseRunFile, type LaunchedEntry } from "./run-state";
@@ -31,13 +32,24 @@ function group(saved: Facts, prefix: string) {
   return facts;
 }
 
-export function rememberTick(store: RunFileStore, deps: CrewDeps, text: string, agents: Agent[], plans: PlanSource | undefined,
-  recovered: readonly LaunchedEntry[]) {
+const EDIT = "edit ";
+
+export function withPendingEdits(store: RunFileStore, text: string, edits: Facts) {
+  const identity = runIdentity(store, text, hostname());
+  if (!identity) return;
+  const saved = handledChanges(text, identity.generation);
+  put(saved, EDIT, edits);
+  return withHandledChanges(text, identity.generation, saved);
+}
+
+export function rememberTick(store: RunFileStore, deps: CrewDeps, text: string, agents: readonly Agent[], plans: PlanSource | undefined,
+  recovered: readonly LaunchedEntry[], edits: Facts) {
   const project = projectOf(store, deps.runner, text);
   const { run, specs, identity } = project;
-  if (!specs.size) return text;
+  if (!specs.size && !edits.size && !group(handledChanges(text, identity.generation), EDIT).size) return text;
   const ids = run.launched.map(e => e.id).filter(id => !recovered.some(e => e.id === id));
   const saved = workerFacts(agents, ids).facts;
+  put(saved, EDIT, edits);
   for (const entry of run.launched) if (ids.includes(entry.id)) saved.set("launch " + entry.id, digest(entry));
   put(saved, "local ", localFacts(project, agents, text));
   if (plans) put(saved, "board ", boardFacts(plans.published ?? plans, specs));
@@ -55,6 +67,7 @@ function watchProject(store: RunFileStore, runner: Runner, text: string, ids: st
   const git = gitAt(store.projectDir, runner);
   const board = boardReader(git, specs);
   const handled = handledChanges(text, identity.generation);
+  const edits = group(handled, EDIT);
   const previous = group(handled, "local ");
   const published = group(handled, "board ");
   const remoteClaims = group(handled, "remote ");
@@ -65,6 +78,9 @@ function watchProject(store: RunFileStore, runner: Runner, text: string, ids: st
     handled,
     local(agents) {
       if (store.read() !== text) return "Crew run changed";
+      for (const [name, fingerprint] of edits) {
+        if (activeEdit(stateDirIn(identity.repository), name)?.fingerprint !== fingerprint) return "Board edit changed";
+      }
       const facts = localFacts(project, agents, text);
       if (facts.has("Closing worker")) return "Interrupted worker close-out";
       // Refill appends new launches after the checked tick. Their initial receipts are expected.
@@ -88,10 +104,11 @@ function watchProject(store: RunFileStore, runner: Runner, text: string, ids: st
 }
 
 export async function withProjectWait(root: string, runner: Runner, own: string | undefined, ids: string[],
-  wait: (watch: Watch) => Promise<string>, tokenSeen?: string) {
+  wait: (watch: Watch) => Promise<string>, tokenSeen?: string, scope?: { spec?: string }) {
   const list = listRunFiles(root, runner);
   if (!list.ok) return "Observation unavailable · " + list.reason;
-  const matches = list.value.flatMap(({ store }) => {
+  const matches = list.value.flatMap(({ store, spec }) => {
+    if (scope && scope.spec !== spec) return [];
     const text = store.read();
     if (!text) return [];
     const run = parseRunFile(text);
@@ -103,6 +120,11 @@ export async function withProjectWait(root: string, runner: Runner, own: string 
   const store = { ...match.store, projectDir: root };
   const identity = runIdentity(store, match.text, hostname());
   if (!identity) return "Observation unavailable · unverified run";
+  if (!ids.length) {
+    const run = parseRunFile(match.text);
+    if (!tokenSeen || run.state !== "running" || run.launched.length || !group(handledChanges(match.text, identity.generation), EDIT).size)
+      return "Observation unavailable · no pending board edit for an empty crew";
+  }
   const path = stateDirIn(identity.repository, "wait-" + digest(own));
   const prior = readIfPresent(path);
   const token = String(process.pid);

@@ -17,6 +17,8 @@ For each shared `spec.ts` example use the second form with the original skill an
 
 A named controller can use `crew tick checkout` for `crew tick --spec checkout` with the original request and pin. Append `--controller <value>` from the current run to either form. Both accept `--no-launch`. A board tick omits the name.
 
+When tick reports `Waiting for a board edit`, run the usual wait with every launched ID and the current controller. With no launched IDs, use `crew wait --controller <value>` for this run. On `Board edit changed`, run tick again to recheck the work and ownership.
+
 ## Ordinary daily work
 
 When an update includes other explicitly authorized plans, include each as `--also <spec>` after the primary spec in the original update request. Repeat that exact scope after the revision file and before `--apply`. This is agent-operated. The user need only describe the intended change. A phase hint does not grant whole-plan revision access.

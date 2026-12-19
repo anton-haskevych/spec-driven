@@ -56,16 +56,31 @@ function abandoned(launcher: Launcher, runner: Runner) {
   catch (error) { return error instanceof Error && "code" in error && error.code === "ESRCH"; }
 }
 
-export function retireLauncher(repository: string, launcher: Launcher, runner: Runner, current: () => boolean, scopes: string[]) {
+function launcherFile(repository: string, launcher: Launcher) {
   const { pid, nonce, instance } = launcher;
   if (launcher.host !== hostname() || !Number.isSafeInteger(pid) || pid <= 1 || pid === process.pid
     || !Number.isSafeInteger(launcher.group) || launcher.group <= 0 || !Number.isFinite(Date.parse(launcher.started))
-    || !Array.isArray(launcher.peers) || !/^[a-f0-9-]{36}$/.test(nonce)) return false;
-  const file = stateDirIn(repository, "workspace.legacy-" + pid + "-" + nonce);
-  const token = readIfPresent(file);
-  if (token !== nonce && !scopes.some(scope => token === nonce + "|prepare:" + scope)) return false;
-  const matches = () => readIfPresent(file) === token && lstatSync(file).nlink === 1 && isDeepStrictEqual(instance, writerInstance(file));
+    || !Array.isArray(launcher.peers) || !/^[a-f0-9-]{36}$/.test(nonce)
+    || !Array.isArray(instance) || instance.length !== 4 || !instance.every(id => typeof id === "string" && /^\d+$/.test(id))) return;
+  return stateDirIn(repository, "workspace.legacy-" + pid + "-" + nonce);
+}
+
+export function exitedPreparation(repository: string, launcher: Launcher, runner: Runner) {
+  const file = launcherFile(repository, launcher);
+  if (!file) return false;
   try {
+    return abandoned(launcher, runner) && !lstatSync(file, { throwIfNoEntry: false }) && !lstatSync(file + ".lock", { throwIfNoEntry: false });
+  } catch { return false; }
+}
+
+export function retireLauncher(repository: string, launcher: Launcher, runner: Runner, current: () => boolean, scopes: string[]) {
+  const file = launcherFile(repository, launcher);
+  if (!file) return false;
+  const { nonce, instance } = launcher;
+  try {
+    const token = readIfPresent(file);
+    if (token !== nonce && !scopes.some(scope => token === nonce + "|prepare:" + scope)) return false;
+    const matches = () => readIfPresent(file) === token && lstatSync(file).nlink === 1 && isDeepStrictEqual(instance, writerInstance(file));
     if (!matches() || !abandoned(launcher, runner)) return false;
     const lock = acquireClaimLock(file, token);
     if (!lock) return false;

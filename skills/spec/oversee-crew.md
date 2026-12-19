@@ -118,11 +118,15 @@ address, a babysitter): `crew launch execute <spec> <phase> [--note <text>]…` 
 
 ## 3. Wait and act
 
-Start one `crew wait <every ## Launched id>` in background Bash. It checks immediately, then polls
+Start one `crew wait <every ## Launched id> --controller <value>` in background Bash. It checks immediately, then polls
 workers and local changes every 20 seconds and origin every 60 seconds. On a worker or project change,
 run `crew tick`, act on its lines and start the next wait. Tick remembers handled changes. If observation
 is unavailable, preserve the affected assignments and use tick to recheck and continue independent work.
 On the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).
+
+When tick reports `Waiting for a board edit`, keep using that wait. With no launched IDs, use
+`crew wait --controller <value>` for this run. On `Board edit changed`, tick again to verify the
+current work and ownership. Leave reservations and workspace files in place.
 
 `crew tick` reconciles launched assignments and matching receipts. It verifies shutdown, work since assignment, a clean checkout, publication and release. A failed or interrupted worker may have delivered work. Read any available summary for context, including failed checks and restrictions. Keep actual blockers visible. Never ask for a report rewrite. Resume saved continuation requests only when eligible. A babysitter holding its PR claim remains assigned.
 

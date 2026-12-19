@@ -1,4 +1,5 @@
 import { allowsEdit } from "./edit-scope";
+import { editDetails } from "../workspaces/edit-marker";
 import { realpathSync } from "node:fs";
 import { parseJson } from "../core/json";
 import { launchRequest } from "../launch/request";
@@ -50,13 +51,15 @@ export function preparationScope(repository: string, target: Target): LeaseOverl
   return { scope: "prepare:" + launch.scope, permits: other => otherPreparation(other, repository, target) };
 }
 
-export function launchScope(repository: string, target: Target, cwd?: string): LeaseOverlap | undefined {
+export type ReservationAccess = "launch" | "withdraw" | "receipt";
+
+export function launchScope(repository: string, target: Target, cwd?: string, access: ReservationAccess = "launch"): LeaseOverlap | undefined {
   if (target.kind !== "execute" || (cwd !== undefined && !cwd)) return;
   return {
     scope: JSON.stringify([repository, target.spec, target.id, cwd ?? null]),
     permits(other) {
       if (other.startsWith("prepare:")) return otherPreparation(other.slice(8), repository, target);
-      if (other.startsWith("edit:")) return allowsEdit(other, repository, target, cwd);
+      if (other.startsWith("edit:")) return access === "launch" ? allowsEdit(other, repository, target, cwd) : !!editDetails(other, repository);
       const row = readReservations(repository)?.find(candidate => fingerprint(candidate) === other);
       if (!row || (row.state !== "owned" && !(row.state === "outcome-unknown" && row.backgroundId))) return false;
       return independent(reservationOf(row), target, cwd);

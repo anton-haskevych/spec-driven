@@ -140,7 +140,8 @@ function describeSelection({ root, spec, run, next, deps, world, room, inputs }:
   const picks = result.picks.map(p => p.phase + ("relaunch" in p ? " (resume)" : ""));
   const held = new Set([...room.out.filter(p => p.spec === spec).map(p => p.phase),
     ...world.claims.flatMap(h => h.claim.spec === spec ? [h.claim.phase] : [])]);
-  const reason = result.reasons[0] ?? firstConflict(world, spec) ?? (!slots ? "wait for a slot" : undefined);
+  const reason = result.reasons[0] ?? (result.edits.size ? "waiting for a board edit" : undefined)
+    ?? firstConflict(world, spec) ?? (!slots ? "wait for a slot" : undefined);
   const question = result.questions[0];
   return ["Crew picks " + (picks.join(", ") || "none"),
     run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)",

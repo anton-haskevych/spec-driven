@@ -1,4 +1,5 @@
 import { deadPublisher, publicationToken } from "./publication-token";
+import { activeEdit, EditInProgress } from "./edit-marker";
 import { awaitAdmission, contention, contended, enclosingWriter, entered } from "./admission";
 import { lstatSync, mkdirSync, readdirSync, realpathSync } from "node:fs";
 import { basename, isAbsolute, join } from "node:path";
@@ -60,24 +61,30 @@ function conflicts(file: string, overlap?: LeaseOverlap): boolean {
   return !overlap.permits(token.slice(37));
 }
 
-function pendingWriter(dir: string, own?: string, overlap?: LeaseOverlap) {
-  return readdirSync(dir).find(name => name.startsWith(LEGACY) && join(dir, name) !== own
-    && conflicts(join(dir, name), overlap));
-}
-
 function admit(dir: string, mode: Mode, overlap?: LeaseOverlap): Result<true> {
   try {
     if (mode !== "legacy") {
       const own = mode === "crew" ? enclosingWriter.getStore() : undefined;
       if (own && !own.verify().ok) return changed;
-      const pending = pendingWriter(dir, own?.file, overlap);
-      if (pending) {
+      let waiting: EditInProgress | ReturnType<typeof contention> | undefined;
+      for (const pending of readdirSync(dir)) {
+        const file = join(dir, pending);
+        if (!pending.startsWith(LEGACY) || file === own?.file || !conflicts(file, overlap)) continue;
         const reason = "finish or reconcile pending legacy work in spec-board/" + pending;
         const nonce = /^workspace\.legacy-[1-9]\d*-([a-f0-9-]{36})$/.exec(pending)?.[1];
-        const token = nonce && readIfPresent(join(dir, pending));
-        return (nonce && (token === nonce || token === undefined || (!overlap && token.startsWith(nonce + "|"))))
-          || /\.(lock|tmp-[a-f0-9-]{36})$/.test(pending) ? contention(reason) : { ok: false, reason };
+        const token = nonce && readIfPresent(file);
+        if (mode === "crew" && overlap && token?.startsWith(nonce + "|edit:")) {
+          const edit = activeEdit(dir, pending, token);
+          if (edit) {
+            waiting = edit;
+            continue;
+          }
+        }
+        if ((nonce && (token === nonce || token === undefined || (!overlap && token.startsWith(nonce + "|"))))
+          || /\.(lock|tmp-[a-f0-9-]{36})$/.test(pending)) waiting ??= contention(reason);
+        else return { ok: false, reason };
       }
+      if (waiting) return waiting;
     } else if (conflicts(join(dir, EXCLUSIVE), overlap)) {
       const token = readIfPresent(join(dir, EXCLUSIVE));
       if (token === undefined) return held;
@@ -95,6 +102,7 @@ export function crewLeaseProblem(common: string, overlap?: LeaseOverlap) {
     if (!lstatSync(dir, { throwIfNoEntry: false })) return;
     if (!ordinaryMarker(join(dir, EXCLUSIVE))) return held.reason;
     const result = admit(dir, "crew", overlap);
+    if (result instanceof EditInProgress) return result;
     if (!result.ok && !contended(result)) return result.reason;
   } catch { return changed.reason; }
 }

@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { changeIfUnchanged, readIfPresent } from "../claims/atomic-file";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { writerInstance } from "../core/writer-instance";
-import { launchScope } from "./pickup-scope";
+import { launchScope, type ReservationAccess } from "./pickup-scope";
 import { carryReservations } from "./reservation-instance";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
@@ -73,11 +73,12 @@ function commit(file: string, text: string | undefined, workers: ReservedWorker[
   return changeIfUnchanged(file, text, next) && (!carry || carry(next));
 }
 
-export async function transaction<T>(ctx: ReservationContext, operation: Operation<T>, request?: ReservationRequest, bound?: WorkerReservation): Promise<Result<T>> {
+export async function transaction<T>(ctx: ReservationContext, operation: Operation<T>, request?: ReservationRequest,
+  bound?: WorkerReservation, access: ReservationAccess = "launch"): Promise<Result<T>> {
   const { projectDir, runner, repository, run, generation } = ctx;
   const target = request?.target ?? bound?.target;
   const scope = ctx.background && ctx.ordinary && target
-    ? launchScope(repository, target, bound?.cwd) : undefined;
+    ? launchScope(repository, target, bound?.cwd, access) : undefined;
   const lease = ctx.background ? withCrewLease : withWorkspaceLease;
   const attempt = () => lease<T>(projectDir, runner, async (verifyLease) => {
     try {

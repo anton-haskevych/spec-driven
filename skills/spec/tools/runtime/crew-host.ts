@@ -29,6 +29,7 @@ export interface SessionHost {
 }
 
 export interface CrewHost extends SessionHost {
+  waitScope?: { spec?: string };
   agents(): Result<Agent[]>;
   refresh(): Promise<void>;
   stopped?(handles: WorkerHandle[]): Promise<WorkerHandle[]>;

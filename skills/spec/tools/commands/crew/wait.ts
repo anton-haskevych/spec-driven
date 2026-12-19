@@ -11,7 +11,7 @@ import { ordinaryRoster } from "../../sessions/capacity-roster";
 import { systemClock, type PollClock } from "../../pr/babysit/poll";
 import { loadAgents } from "../../sessions/agents";
 
-export const CREW_WAIT_USAGE = "crew wait <id…> [--timeout 30m] [--interval 20s] [--remote-interval 60s]";
+export const CREW_WAIT_USAGE = "crew wait [<id…>] [--controller <value>] [--timeout 30m] [--interval 20s] [--remote-interval 60s]";
 
 export interface CrewWaitDeps {
   env?: Env;
@@ -25,9 +25,11 @@ const SESSION_ID = /^[0-9a-z-]+$/i;
 export async function crewWait(projectDir: string, args: readonly string[], deps: CrewWaitDeps = { runner: systemRunner, clock: systemClock, env: process.env }): Promise<string> {
   const request = parseWaitArgs(args);
   if (!request.ok) return request.reason;
+  if (!request.value.ids.length && !deps.env) return `usage: ${CREW_WAIT_USAGE}`;
   const host = crewHost();
   let first = true;
   const roster = async () => {
+    if (!request.value.ids.length) return { ok: true as const, value: [] };
     if (!host) return loadAgents(deps.runner, ordinaryRoster);
     if (host.observe) return host.observe(request.value.ids);
     if (!first) await host.refresh();
@@ -37,7 +39,7 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
   if (!deps.env) return waitLoop(request.value, deps.clock, roster);
   try {
     return await withProjectWait(projectDir, deps.runner, ownSessionId(deps.env), request.value.ids,
-      watch => waitLoop(request.value, deps.clock, roster, watch), request.value.controller);
+      watch => waitLoop(request.value, deps.clock, roster, watch), request.value.controller, host?.waitScope);
   } catch (error) {
     return "Observation unavailable · " + (error instanceof Error ? error.message : "crew state");
   }
@@ -52,7 +54,7 @@ function parseWaitArgs(args: readonly string[]): Result<WaitRequest & { controll
     return usage;
   }
   const ids = parsed.positionals;
-  if (ids.length === 0) return usage;
+  if (ids.length === 0 && !parsed.values.controller) return usage;
   const bad = ids.find((id) => !SESSION_ID.test(id));
   if (bad !== undefined) return { ok: false, reason: `crew wait: not a session id: ${bad}` };
   const timeoutMs = durationMs(parsed.values.timeout ?? "30m");

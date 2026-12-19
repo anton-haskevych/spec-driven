@@ -33,6 +33,12 @@ function fixture(root: string) {
 }
 
 export async function interruptPreparation(root: string) {
+  const stranded = fixture(join(root, "exited"));
+  stranded.store.write(newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  await stranded.command(async () => {
+    unwrap(await stranded.reserve());
+    return "placement ended before bind";
+  });
   const replaced = fixture(join(root, "replaced"));
   const f = fixture(root);
   replaced.store.write(newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
@@ -52,6 +58,18 @@ export async function interruptPreparation(root: string) {
 }
 
 export async function verifyReadmission(root: string) {
+  const stranded = fixture(join(root, "exited"));
+  const unused = readReservations(stranded.common);
+  expect(unused).toMatchObject([{ state: "starting" }]);
+  expect(readdirSync(join(stranded.common, "spec-board")).filter(name => name.startsWith("workspace.legacy-"))).toEqual([]);
+  const reconcile = () => stranded.command(() => crewTick(stranded.cwd, ["--no-launch"], stranded.deps, tickPorts({}, []).fake));
+  stranded.sample.child = true;
+  expect(await reconcile()).toContain("Dispatch unconfirmed");
+  expect(readReservations(stranded.common)).toEqual(unused);
+  stranded.sample.child = false;
+  expect(await reconcile()).toContain("Released interrupted preparation: alpha execute 1");
+  expect(readReservations(stranded.common)).toEqual([]);
+  expect(await reconcile()).not.toContain("Released interrupted preparation");
   const other = fixture(join(root, "replaced"));
   const folder = join(other.common, "spec-board");
   const marker = join(folder, readdirSync(folder).find(name => name.startsWith("workspace.legacy-"))!);
