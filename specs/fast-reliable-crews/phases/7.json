@@ -48,7 +48,21 @@
     {
       "id": "7.3",
       "text": "Remove repeated command-building instructions and unrelated startup reading. Measure the actual request size and round trips for status and a named tick.",
-      "done": false
+      "done": true,
+      "evidence": "70f4ccc37fa78c134868aac1da7ee2590024053e on origin/feat/fast-reliable-crews-pr-g",
+      "doneAt": "2026-12-19T01:14:17.985Z",
+      "doneBy": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bcb-e582-70f3-9d6f-2ba49f36ad7a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-g"
     },
     {
       "id": "7.4",
