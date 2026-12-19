@@ -134,9 +134,9 @@ export function recordNativeRoot(ctx: ReservationContext, expected: StartingWork
     if (index < 0 || !ctx.background || expected.state !== "outcome-unknown" || expected.session
       || r.run !== ctx.run || r.generation !== ctx.generation || r.source.runtime !== "codex"
       || !isDeepStrictEqual(session.source, r.source)) return CHANGED;
-    const reservation = r.checkout && r.target.kind === "execute"
+    const reservation = r.checkout
       ? { ...r, checkout: { ...r.checkout, bootstrap: bootstrapPin(r, session, inputDigest) } } : r;
-    if (reservation.checkout?.bootstrap && reservation.checkout.progress)
+    if (r.target.kind === "execute" && reservation.checkout?.bootstrap && reservation.checkout.progress)
       reservation.checkout.admission = armPickup(reservation);
     const next = { ...expected, reservation, session, inputDigest };
     workers[index] = next;

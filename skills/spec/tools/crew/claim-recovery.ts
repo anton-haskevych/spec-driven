@@ -3,7 +3,8 @@ import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/a
 import { claimOrigin, claimOriginKey } from "../claims/managed-store";
 import { deleteClaim } from "../claims/remote";
 import { validClaimSha } from "../claims/remote-documents";
-import { claimRef } from "../claims/remote-payload";
+import { claimRef, decodeRemotePayload, sameHolder } from "../claims/remote-payload";
+import { prClaimId } from "../claims/pr-claim";
 import { claimFile, claimFromRecord, type Claim } from "../claims/store";
 import { stateDirIn, type Git } from "../core/git";
 import { parseJson } from "../core/json";
@@ -13,7 +14,8 @@ import { readReservations } from "./machine-participants";
 import { canDispatch } from "./ordinary-capacity";
 import { attemptFile } from "./pickup-evidence";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
-import type { WorkerReservation } from "./worker-ownership";
+import type { WorkerHandle, WorkerReservation } from "./worker-ownership";
+import { checkoutProblem } from "./worker-progress";
 
 function localFile(r: WorkerReservation) {
   return claimFile(stateDirIn(r.repository, "claims"), r.target.spec, r.target.id);
@@ -44,13 +46,32 @@ export function bindClaim(git: Git, r: WorkerReservation) {
   };
 }
 
-function remoteClaim(git: Git, destination: string, r: WorkerReservation) {
-  const ref = claimRef(r.target.spec, r.target.id);
+function remoteClaim(git: Git, destination: string, r: WorkerReservation, phase = r.target.id) {
+  const ref = claimRef(r.target.spec, phase);
   const result = git.out(["ls-remote", "--refs", "--", destination, ref], NETWORK);
   if (!result.ok) return;
   if (!result.value) return null;
   const [sha] = result.value.split("\t");
   if (sha && validClaimSha(sha) && result.value === sha + "\t" + ref) return sha;
+}
+
+// Older babysitters have a mirrored pr-<group> claim but no execution pickup receipt.
+export function ownsPrClaim(git: Git, { reservation: r, session }: WorkerHandle) {
+  if (!r.checkout || r.target.kind !== "babysit" || checkoutProblem(git, r, false)) return false;
+  const phase = prClaimId(r.target.id);
+  const file = claimFile(stateDirIn(r.repository, "claims"), r.target.spec, phase);
+  const bytes = readIfPresent(file);
+  const claim = bytes && claimFromRecord(parseJson(bytes));
+  if (!claim || claim.spec !== r.target.spec || claim.phase !== phase || claim.sessionId !== crewId(session)
+    || claim.workspace !== r.cwd || claim.branch !== r.checkout.branch) return false;
+  const origin = claimOrigin(git);
+  const sha = origin.ok && origin.value && remoteClaim(git, origin.value.destination, r, phase);
+  if (!sha) return false;
+  const message = git.out(["--no-replace-objects", "show", "--no-patch", "--format=%B", sha]);
+  const remote = message.ok && decodeRemotePayload(message.value);
+  return !!remote && isDeepStrictEqual(remote.claim, claim)
+    && sameHolder(remote.holder, { user: r.user, host: r.machine })
+    && readIfPresent(file) === bytes && canDispatch(r.repository, r.target, r.cwd, bytes);
 }
 
 function held(git: Git, row: ReservedWorker, head: string) {

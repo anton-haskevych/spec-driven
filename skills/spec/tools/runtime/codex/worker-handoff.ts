@@ -24,7 +24,7 @@ export function handoffOperation(args: string[], spec: string, phase: string) {
   }
 }
 
-async function firstInput(rpc: ProbeRpc, threadId: string, turnId: string) {
+export async function firstInput(rpc: ProbeRpc, threadId: string, turnId: string) {
   const page = await rpc.request("thread/items/list", { threadId, turnId, limit: 1, sortDirection: "asc" });
   const data = page.ok && isRecord(page.value) && page.value.data;
   const row = Array.isArray(data) && data.length === 1 && data[0];
@@ -34,7 +34,7 @@ async function firstInput(rpc: ProbeRpc, threadId: string, turnId: string) {
 
 export async function assignedThread(rpc: ProbeRpc, handle: WorkerHandle) {
   const { session: { id }, reservation: r } = handle;
-  if (!r.checkout?.bootstrap || r.target.kind !== "execute") throw Error("Missing original execution binding");
+  if (!r.checkout || (r.target.kind === "execute" && !r.checkout.bootstrap)) throw Error("Missing original execution binding");
   const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
   const thread = read.ok && isRecord(read.value) && read.value.thread;
   const name = workerTitle(r.target);
@@ -42,8 +42,6 @@ export async function assignedThread(rpc: ProbeRpc, handle: WorkerHandle) {
     throw Error("Original worker identity changed");
   const original = await firstInput(rpc, id, handle.turn);
   if (original.type !== "userMessage") throw Error("Missing original worker assignment");
-  // The stored bootstrap binds the exact request, original package and skill
-  // path to this thread. Recovery runs only code from the current installation.
   checkAssignment(original.content, handle);
   return thread.status.type;
 }
@@ -52,7 +50,8 @@ export async function handoffCaller(rpc: ProbeRpc, handle: WorkerHandle, turns: 
   desktop = callingDesktop) {
   const { session: { id }, reservation: r } = handle;
   const latest = turns[0];
-  if (!latest || latest.id === handle.turn) throw Error("Handoff recovery requires a continuation of the original execution");
+  if (r.target.kind !== "execute" || !latest || latest.id === handle.turn)
+    throw Error("Handoff recovery requires a continuation of the original execution");
   const status = await assignedThread(rpc, handle);
   const input = await firstInput(rpc, id, latest.id);
   if (input.type !== "userMessage" && !desktopDelivery(input)) throw Error("Unverified worker continuation");
