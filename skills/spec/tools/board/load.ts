@@ -23,7 +23,7 @@ import type { PlanSource } from "../plan/read-plans";
 import { recordViewOf } from "../record/read";
 import { loadLiveSessions, type LiveSession } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
-import { scanListedWorkspaces, scanWorkspaces, type WorkspaceScanResult } from "../workspaces/scan";
+import { scanListedWorkspaces, type WorkspaceScanResult } from "../workspaces/scan";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { loadWorkspaceViews } from "../workspaces/views";
 import type { BoardInputs, WorkspaceView } from "./inputs";
@@ -155,13 +155,13 @@ async function readBoardInputs(projectDir: string, request: BoardRequest, runner
   if (!start.ok) return start;
   const { git, mainline: { base, states } } = start.value;
   const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner));
-  const ownFiles = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states);
+  const trees = loadWorkspaces(git);
+  const ownFiles = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees);
   const remote = request.local ? { ok: true as const, value: [] } : remoteHeldClaims(git, ownFiles);
   if (!remote.ok) return remote;
   const local = withoutTakenOver(ownFiles, remote.value);
-  const scanned = await scanWorkspaces(git, runners.asyncRunner, base.sha, new Set(local.map((held) => held.claim.workspace)));
-  // An unreadable worktree list falls back to the live ones, as claimContext falls back to claimed ones.
-  const trees = loadWorkspaces(git);
+  const forceLive = new Set(local.map((held) => held.claim.workspace));
+  const scanned = trees.ok ? await scanListedWorkspaces(git, runners.asyncRunner, base.sha, forceLive, trees.value) : trees;
   const project = await projectInputs(start.value, scanned.ok ? scanned.value : NO_SCAN, trees.ok ? trees.value : undefined, sync);
   return { ok: true, value: {
     ...project,
