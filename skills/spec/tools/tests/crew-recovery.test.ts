@@ -6,7 +6,8 @@ import { summarizeChecks } from "../pr/checks/checks";
 import { delivered } from "../crew/completion";
 import { attemptClaim, loadClaims, releaseClaims } from "../claims/store";
 import { closeOut } from "../crew/close-out-run";
-import { phaseProgress } from "../crew/worker-progress";
+import { phaseProgress, recoveryProblem, startupResumeProblem } from "../crew/worker-progress";
+import { gitAt } from "../core/git";
 import type { WorkerHandle } from "../crew/worker-ownership";
 import { armPickup, attemptFile, beforePickup, recordPickup, refusedPickup } from "../crew/pickup-evidence";
 import { dispatchLegacy } from "../runtime/legacy-writer";
@@ -95,6 +96,54 @@ test("a later pickup refusal cannot erase an earlier claim attempt and release",
     expect(loadClaims(claims).claims).toBeEmpty();
     expect((await refused()).ok).toBeTrue();
     expect(refusedPickup(r)).toBeFalse();
+  } finally { tree.cleanup(); }
+});
+
+test("a local startup merge can resume in place but cannot authorize retiring the worker", () => {
+  const tree = crewTree();
+  try {
+    tree.run({ spec: "alpha" });
+    const cwd = realpathSync(tree.root);
+    const common = join(cwd, ".git");
+    const r = assignment(common, cwd).reservation;
+    r.user = "spec-tests";
+    const merged = "b".repeat(40);
+    const plan = (status = "active", owner = r.user, live = true, text = "startup") => planSourceOf({
+      kind: "read", live, view: viewOf(joinedDocs("alpha", [phaseDoc({ id: "1a", tasks: [task({ id: "1a.1", text })] })], { status, owner })),
+    });
+    const original = plan();
+    r.checkout!.progress = phaseProgress(original, "alpha", "1a");
+    const branch = "refs/heads/lane";
+    const main = "d".repeat(40), result = "e".repeat(40);
+    const git = ({ dirty = "", remote = "", tip = head, local = merged + " " + head + " " + main,
+      name = "lane", ancestry = 0, delta = "resolved.ts\0" } = {}) =>
+      gitAt(cwd, gitStub({ commonDir: common, branch: name, head: merged, answers: [
+        [["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"], { stdout: dirty }],
+        [["git", "merge-base", "--is-ancestor", head, "HEAD"], { code: ancestry }],
+        [["git", "ls-remote", "origin", branch], { stdout: tip ? tip + "\t" + branch : "" }],
+        [["git", "--no-replace-objects", "merge-base", "--is-ancestor", tip, merged], { code: tip === head ? 0 : 1 }],
+        [["git", "--no-replace-objects", "rev-list", "--parents", merged, "--not", "--remotes=origin"], { stdout: local }],
+        [["git", "--no-replace-objects", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", head, main],
+          { code: 1, stdout: result + "\0resolved.ts\0" }],
+        [["git", "--no-replace-objects", "diff", "--no-ext-diff", "--no-renames", "--ignore-submodules=none", "--name-only", "-z", result, merged],
+          { stdout: delta }],
+        [["git", "ls-remote", "origin", "refs/spec-claims/alpha/1a"], { stdout: remote }],
+      ] }));
+    expect(startupResumeProblem(git(), r, original, merged)).toBeUndefined();
+    expect(startupResumeProblem(git({ tip: "" }), r, original, merged)).toBeUndefined();
+    expect(recoveryProblem(git(), r, original, true)).toBe("checkout HEAD changed");
+    expect(startupResumeProblem(git(), r, original, head)).toBeTruthy();
+    for (const change of [{ dirty: "?? other" }, { remote: "claimed" }, { name: "other" }, { ancestry: 1 },
+      { tip: "c".repeat(40) }, { local: merged + " " + head }, { delta: "resolved.ts\0unrelated.ts\0" }])
+      expect(startupResumeProblem(git(change), r, original, merged)).toBeTruthy();
+    for (const changed of [plan("paused"), plan("active", "another"), plan("active", r.user, false),
+      plan("active", r.user, true, "revised")])
+      expect(startupResumeProblem(git(), r, changed, merged)).toBeTruthy();
+    const claims = join(common, "spec-board", "claims");
+    const other = { spec: "alpha", phase: "1a", workspace: cwd, sessionId: "other", claimedAt: new Date().toISOString() };
+    expect(attemptClaim(claims, other, () => false).outcome.kind).toBe("taken");
+    expect(startupResumeProblem(git(), r, original, merged)).toBeTruthy();
+    expect(loadClaims(claims).claims).toEqual([other]);
   } finally { tree.cleanup(); }
 });
 
