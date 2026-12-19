@@ -19,5 +19,4 @@ export function checkAssignment(content: unknown, { reservation: r, session }: W
   const digest = assignmentDigest([{ type: "text", text }, { type: "skill", name: "spec", path: skill.path }]);
   if (r.checkout?.bootstrap && r.checkout.bootstrap !== bootstrapPin(r, session, digest))
     throw Error("original worker input changed");
-  return skill.path;
 }

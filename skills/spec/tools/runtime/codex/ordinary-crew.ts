@@ -152,6 +152,8 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");
     }
+    const pickup = () => worker && (pickupFor(cwd, args, systemCrewDeps(), worker)
+      ?? (worker.reservation.target.kind === "execute" ? { effect: worker.reservation } : undefined));
     const validate = () => {
       if (worker) {
         const fresh = loadWorkspaces(git);
@@ -172,7 +174,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(), worker, shutdown);
       }
       return result;
-    }, worker ? pickupFor(cwd, args, systemCrewDeps(), worker) : undefined, undefined, validate));
+    }, pickup(), undefined, validate));
     return { ok: true as const, value };
   } finally { rpc.close(); }
 }

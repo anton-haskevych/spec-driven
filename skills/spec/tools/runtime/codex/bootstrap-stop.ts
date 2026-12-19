@@ -1,6 +1,4 @@
-import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
-import { parseJson } from "../../core/json";
 import { beforePickup } from "../../crew/pickup-evidence";
 import type { WorkerHandle, WorkerReservation } from "../../crew/worker-ownership";
 import { launchTitle } from "../../launch/title";
@@ -10,21 +8,13 @@ import type { ProbeRpc } from "./probe-rpc";
 import { workerSources } from "./worker-activity";
 import { scanWorkerPages, workerToken } from "./worker-pages";
 
-// The native command result must be the sole action in the bound turn.
-// A worker report, including a quoted assets response, is never evidence.
-export function bootstrapStop(handle: WorkerHandle, skill: string | undefined, inputs: number, actions: Record<string, unknown>[]) {
+// Assignment and shutdown have already been verified. Only the original
+// unspent admission proves the assigned worker never entered the workflow.
+export function bootstrapStop(handle: WorkerHandle, inputs: number, actions: Record<string, unknown>[]) {
   const { reservation: r } = handle;
-  if (!skill || r.target.kind !== "execute" || inputs !== 1 || actions.length !== 1 || !beforePickup(r)) return;
-  const action = actions[0];
-  if (action?.type !== "commandExecution" || action.status !== "completed" || action.exitCode !== 0
-    || action.cwd !== r.cwd || typeof action.aggregatedOutput !== "string") return;
-  const assets = parseJson(action.aggregatedOutput);
-  if (!isRecord(assets) || typeof assets.root !== "string" || !/^\/[a-zA-Z0-9_./-]+$/.test(assets.root)
-    || typeof assets.version !== "string" || !assets.version || typeof assets.revision !== "string"
-    || !/^sha256:[a-f0-9]{64}$/.test(assets.revision) || assets.revision === r.revision
-    || join(assets.root, "skills/spec/SKILL.md") === skill
-    || action.command !== "bun " + join(assets.root, "skills/spec/tools/codex.ts") + " --assets") return;
-  return Bun.SHA256.hash(JSON.stringify([r.checkout?.bootstrap, handle.turn, action]), "hex");
+  if (r.target.kind !== "execute" || inputs !== 1 || !beforePickup(r)) return;
+  if (actions.some(action => action.type !== "commandExecution")) return;
+  return r.checkout?.admission;
 }
 
 export async function missingRoot(rpc: ProbeRpc, r: WorkerReservation) {

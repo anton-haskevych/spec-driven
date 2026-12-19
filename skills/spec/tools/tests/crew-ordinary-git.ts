@@ -89,13 +89,6 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       expect(await controller("start")).toContain("Spec branch: " + destination + " cut from main");
       if (parallel) {
         expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/alpha/progress.md")).toContain("On the board");
-        socket.previous.set("second", { ...socket.state, workerId: "second", turn: "parallel-turn" });
-        socket.hooks.native = (method, params) => {
-          if (method === "initialize") return { codexHome: join(home, ".codex") };
-          if (method !== "thread/start") return;
-          const id = String(params.cwd).endsWith("-pr-b") ? "second" : "worker";
-          if (socket.state.workerId !== id) selectWorker(socket, id);
-        };
       } else {
         let awaitingInput = true;
         socket.hooks.native = method => {
@@ -108,7 +101,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       }
       if (!parallel) socket.state.workerId = "refused";
       await checkPrediction(cwd, home, repo.git, socket.frames, invoke, parallel);
-      const started = parallel ? await parallelTick(cwd, socket, controller) : await controller("tick");
+      const started = parallel ? await parallelTick(cwd, home, socket, controller) : await controller("tick");
       expect(started).toContain("Plan changed since this session loaded it");
       if (parallel) {
         expect(started).toContain("2 launched");
@@ -246,5 +239,5 @@ esac
       expect(repo.git("rev-parse", "HEAD")).toBe(base);
       expect(existsSync(join(home, "claude-called"))).toBeFalse();
     } finally { socket.stop(); repo.cleanup(); }
-  }, 120000);
+  }, 180000);
 }

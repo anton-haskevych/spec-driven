@@ -94,7 +94,7 @@ function standalone(cwd: string, runner: Runner): boolean {
 export async function dispatchLegacy(cwd: string, args: readonly string[], runner: Runner, dispatch: (assigned?: string, worker?: WorkerReservation) => Promise<string>, binding?: Pickup | { effect: WorkerReservation }, ports?: Seamed, validate?: () => void): Promise<string> {
   const pickup = binding && "overlap" in binding ? binding : undefined;
   const attempt = binding && ("effect" in binding ? binding.effect : binding.reservation);
-  if (!pickup && (observation(args) || standalone(cwd, runner))) return dispatch();
+  if (!pickup && !attempt && (observation(args) || standalone(cwd, runner))) return dispatch();
   let entered = false;
   const result = await legacyEffect(cwd, runner, () => {
     if (attempt) recordPickup(attempt, "entered");

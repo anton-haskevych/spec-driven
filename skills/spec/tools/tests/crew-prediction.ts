@@ -1,3 +1,4 @@
+import { selectWorker } from "./crew-joined-socket";
 import { expect } from "bun:test";
 import { watch, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -28,8 +29,15 @@ export async function checkPrediction(cwd: string, home: string, git: (...args: 
   expect(answer).toContain("Crew picks " + (parallel ? "1, 2" : "1") + " ·");
 }
 
-export async function parallelTick(cwd: string, socket: ReturnType<typeof import("./crew-joined-socket").joinedSocket>,
+export async function parallelTick(cwd: string, home: string, socket: ReturnType<typeof import("./crew-joined-socket").joinedSocket>,
   controller: (action: string) => Promise<string>) {
+  socket.previous.set("second", { ...socket.state, workerId: "second", turn: "parallel-turn" });
+  socket.hooks.native = (method, params) => {
+    if (method === "initialize") return { codexHome: join(home, ".codex") };
+    if (method !== "thread/start") return;
+    const id = String(params.cwd).endsWith("-pr-b") ? "second" : "worker";
+    if (socket.state.workerId !== id) selectWorker(socket, id);
+  };
   const dir = join(cwd, ".git/spec-board/crew");
   const run = () => readFileSync(join(dir, "run-alpha.md"), "utf8");
   const fast = Promise.withResolvers<void>();

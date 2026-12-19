@@ -128,6 +128,8 @@ On the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act 
 
 A tick can prepare several independent lanes at once. Read the result for each lane, even after another launch fails. Admission waits briefly for competing writers before any effect. If contention persists, check the named operation and its owner. Keep pending markers, claims and slots intact. A changed controller requires fresh observation. If dispatch or publication is uncertain, reconcile the original request and receipt before any further action. Elapsed time cannot prove a worker stopped.
 
+A stopped Codex worker can be retired before pickup when the original pending receipt, assignment, shutdown, checkout, published phase and claim checks agree. If an older launch has no receipt or the evidence changed, preserve the hold. An assets read or copied command output cannot establish that the worker never entered.
+
 | Line | Do |
 |---|---|
 | `Overseer: another live overseer …` | stop: say `Another overseer (<id>) is running this crew` |

@@ -1,3 +1,4 @@
+import { reservationOf } from "../crew/reservations-document";
 import { expect } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,7 +16,7 @@ export async function bootstrapStops(socket: Socket, cwd: string,
   const tick = (launch = false) => invoke(cwd, "controller", "oversee-crew alpha",
     ["crew", "tick", "--spec", "alpha", ...(!launch ? ["--no-launch"] : [])]);
   const { state, frames } = socket;
-  const root = "/cache/spec-driven/2.95.1";
+
   for (const [name, missing] of [["D", false], ["E", true]] as const) {
     socket.hooks.native = method => {
       if (method === "initialize") return { codexHome: join(cwd, "..", ".codex") };
@@ -28,9 +29,15 @@ export async function bootstrapStops(socket: Socket, cwd: string,
     const reservation = row.handle.reservation;
     state.status = "completed";
     state.report = "Package mismatch before claim";
-    const audit = { type: "commandExecution", source: "agent", processId: null, cwd: state.worker,
-      id: "assets", status: "completed", exitCode: 0, command: "bun " + root + "/skills/spec/tools/codex.ts --assets",
-      aggregatedOutput: JSON.stringify({ root, version: "2.95.1", revision: "sha256:" + "f".repeat(64) }) };
+    const reads = ["pwd; git status --short", "cat ~/.claude/CLAUDE.md",
+      "S=/cache/spec-driven/2.95.1/skills/spec; cat $S/native-entry.md",
+      "P=/cache/spec-driven/2.95.1; bun $P/skills/spec/tools/codex.ts --assets; git rev-parse HEAD",
+      ...(missing ? ["cat docs/specs/alpha/CLAUDE.md"] : [])].map((command, index) => ({
+        type: "commandExecution", source: "agent", processId: null, cwd: state.worker,
+        id: name + index, status: "completed", exitCode: 0, command: "/bin/zsh -lc '" + command + "'",
+        aggregatedOutput: "combined output with unrelated reads",
+      }));
+    state.actions = reads;
     if (missing) {
       const run = readFileSync(file, "utf8");
       expect(parseRunFile(run).launched).toHaveLength(1);
@@ -42,7 +49,6 @@ export async function bootstrapStops(socket: Socket, cwd: string,
       delete legacy.checkout!.bootstrap;
       save(legacy);
       const before = readFileSync(records, "utf8");
-      state.actions = [audit];
       await tick();
       expect(readFileSync(records, "utf8")).toBe(before);
       expect(parseRunFile(readFileSync(file, "utf8")).launched).toBeEmpty();
@@ -50,14 +56,20 @@ export async function bootstrapStops(socket: Socket, cwd: string,
       save(reservation);
     }
     const held = readReservations(common);
-    state.actions = [];
+    const records = join(dir, "reservations.json");
+    const bytes = readFileSync(records, "utf8");
+    const legacy = structuredClone(held);
+    if (!legacy?.[0]) throw Error("missing original reservation");
+    delete reservationOf(legacy[0]).checkout!.admission;
+    writeFileSync(records, JSON.stringify({ schemaVersion: 1, workers: legacy }));
     await tick();
-    expect(readReservations(common)).toEqual(held);
+    expect(readReservations(common)).toEqual(legacy);
     expect(frames).toHaveLength(sent);
-    state.actions = [audit, { type: "fileChange", id: "edit", status: "completed" }];
+    writeFileSync(records, bytes);
+    state.actions = [...reads, { type: "fileChange", id: "edit", status: "completed" }];
     await tick();
     expect(readReservations(common)).toEqual(held);
-    state.actions = [audit];
+    state.actions = reads;
     const original = state.input![0].text;
     state.input![0].text += "\nDifferent instruction";
     await tick();

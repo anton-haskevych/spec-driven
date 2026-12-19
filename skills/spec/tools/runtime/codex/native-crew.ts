@@ -17,7 +17,7 @@ import { bootstrapStop, missingRoot } from "./bootstrap-stop";
 import { checkAssignment } from "./ordinary-history";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
-import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
+import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput, type WorkerStartRpc } from "./worker-start-native";
 
 interface Context {
   own: SessionRef;
@@ -35,8 +35,9 @@ export function liveSession(session: RuntimeSession): LiveSession {
     status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
 }
 
-function reader(rpc: ProbeRpc): WorkerHistory {
-  return ({ method, ...params }, signal) => {
+function reader(rpc: ProbeRpc) {
+  type Request = Parameters<WorkerHistory>[0] | Parameters<WorkerStartRpc["request"]>[0];
+  return ({ method, ...params }: Request, signal: AbortSignal) => {
     signal.throwIfAborted();
     return rpc.request(method, params);
   };
@@ -84,8 +85,7 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   const { session: { id: threadId }, turn } = handle;
   const signal = AbortSignal.timeout(15000);
   const reads = { handle, read: reader(rpc) };
-  let skill: string | undefined;
-  const items = await turnItems({ handle, reads, signal }, content => { skill = checkAssignment(content, handle); });
+  const items = await turnItems({ handle, reads, signal }, content => checkAssignment(content, handle));
   await verifyShutdown({ handle, read: reads.read, signal }, items.actions, unloaded);
   const fresh = await rpc.request("thread/turns/list", { threadId, limit: 2, sortDirection: "desc" });
   if (!fresh.ok || !isRecord(fresh.value) || fresh.value.nextCursor !== null || !Array.isArray(fresh.value.data)
@@ -93,7 +93,7 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
     || (terminal === "completed" && fresh.value.data[0]?.error != null)) throw Error("original turn no longer confirmed");
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
-  if (terminal === "completed") agent.bootstrapStop = bootstrapStop(handle, skill, items.inputs, items.actions);
+  if (terminal === "completed") agent.bootstrapStop = bootstrapStop(handle, items.inputs, items.actions);
   return { agent, text: items.text, handle, terminal };
 }
 
@@ -143,6 +143,7 @@ async function liveInventory({ rpc, own, cwd, controller }: Context, scope: Scop
 
 export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
   const { rpc, own, root, cwd } = context;
+  const readerForStart = reader(rpc);
   const sessions: LiveSession[] = [];
   const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle; terminal?: string }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
@@ -245,9 +246,4 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       } catch { return false; }
     },
   };
-
-  function readerForStart({ method, ...params }: Parameters<import("./worker-start-native").WorkerStartRpc["request"]>[0], signal: AbortSignal) {
-    signal.throwIfAborted();
-    return rpc.request(method, params);
-  }
 }

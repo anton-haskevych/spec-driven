@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { check } from "./pr-factories";
 import { summarizeChecks } from "../pr/checks/checks";
 import { delivered } from "../crew/completion";
@@ -8,7 +8,7 @@ import { attemptClaim, loadClaims, releaseClaims } from "../claims/store";
 import { closeOut } from "../crew/close-out-run";
 import { phaseProgress } from "../crew/worker-progress";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { recordPickup, refusedPickup } from "../crew/pickup-evidence";
+import { armPickup, attemptFile, beforePickup, recordPickup, refusedPickup } from "../crew/pickup-evidence";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { planSourceOf } from "../plan/read-plans";
@@ -31,6 +31,38 @@ function assignment(repository: string, cwd: string): WorkerHandle {
     checkout: { branch: "lane", head, hold: false }, target: { kind: "execute", spec: "alpha", id: "1a" },
   } };
 }
+
+test("native admission is consumed before dispatch and a copied receipt cannot restore it", async () => {
+  const tree = crewTree();
+  try {
+    tree.run({ spec: "alpha" });
+    const cwd = realpathSync(tree.root);
+    const { runner } = fastCrewDeps(cwd);
+    const r = assignment(join(cwd, ".git"), cwd).reservation;
+    const checkout = r.checkout!;
+    checkout.progress = "e".repeat(64);
+    checkout.bootstrap = "b".repeat(64);
+    expect(beforePickup(r)).toBeFalse();
+    checkout.admission = armPickup(r);
+    const file = attemptFile(r);
+    const pending = readFileSync(file);
+    expect(beforePickup(r)).toBeTrue();
+    expect(beforePickup({ ...r, launchKey: "replacement" })).toBeFalse();
+    const dispatch = () => dispatchLegacy(cwd, ["claim", "take", "alpha", "1a"], runner, async () => {
+      expect(beforePickup(r)).toBeFalse();
+      throw Error("lost claim response");
+    }, { effect: r });
+    await expect(dispatch()).rejects.toThrow("lost claim response");
+    recordPickup(r, "refused");
+    expect(refusedPickup(r)).toBeFalse();
+    unlinkSync(file);
+    expect(beforePickup(r)).toBeFalse();
+    recordPickup(r, "refused");
+    expect(refusedPickup(r)).toBeFalse();
+    writeFileSync(file, pending);
+    expect(beforePickup(r)).toBeFalse();
+  } finally { tree.cleanup(); }
+});
 
 test("a later pickup refusal cannot erase an earlier claim attempt and release", async () => {
   const tree = crewTree();

@@ -1,3 +1,4 @@
+import { armPickup } from "./pickup-evidence";
 import { identifyLauncher } from "../workspaces/interrupted-launch";
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../core/result";
@@ -135,6 +136,8 @@ export function recordNativeRoot(ctx: ReservationContext, expected: StartingWork
       || !isDeepStrictEqual(session.source, r.source)) return CHANGED;
     const reservation = r.checkout && r.target.kind === "execute"
       ? { ...r, checkout: { ...r.checkout, bootstrap: bootstrapPin(r, session, inputDigest) } } : r;
+    if (reservation.checkout?.bootstrap && reservation.checkout.progress)
+      reservation.checkout.admission = armPickup(reservation);
     const next = { ...expected, reservation, session, inputDigest };
     workers[index] = next;
     return { ok: true, value: next };
