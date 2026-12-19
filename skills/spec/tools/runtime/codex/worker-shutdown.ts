@@ -73,7 +73,10 @@ export async function verifyShutdown(ctx: Inspection, actions: readonly Row[], u
   const root = { id: handle.session.id, cwd: handle.reservation.cwd };
   const listed = await terminals(ctx, root.id, unloaded);
   const summary = workerActions(root, actions);
-  if (!summary) throw Error("worker command exits unverified");
+  if (!summary) {
+    const invalid = actions.find(item => !workerActions(root, [item]));
+    throw Error("worker action unverified: " + (invalid?.type ?? "unknown"));
+  }
   const children = await descendants(read, root.id, signal);
   if (!listed && !summary.commands && handle.reservation.checkout?.shutdown !== shutdownKey(handle, children))
     throw Error("worker terminal shutdown unverified");

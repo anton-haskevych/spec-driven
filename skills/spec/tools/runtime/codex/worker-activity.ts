@@ -36,6 +36,9 @@ export function workerActions(thread: Thread, actions: readonly Row[]) {
     if (item.type === "commandExecution") {
       if (!exited(item, thread.cwd)) return;
       commands++;
+    } else if (item.type === "mcpToolCall") {
+      if (!workerToken(item.server) || !workerToken(item.tool)) return;
+      if (item.status !== "completed" && item.status !== "failed") return;
     } else if (item.type === "sleep") {
       if (!milliseconds(item.durationMs) || !milliseconds(item.startedAtMs)
         || !milliseconds(item.completedAtMs) || item.completedAtMs < item.startedAtMs) return;
