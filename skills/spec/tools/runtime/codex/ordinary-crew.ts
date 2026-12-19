@@ -26,7 +26,7 @@ import { recordShutdown } from "../../crew/background-admission";
 import { nativeCrew } from "./native-crew";
 import { localDaemon } from "./probe";
 import { connectPickup } from "./pickup-native";
-import { soleWorkerTurn } from "./worker-observe";
+import { assignmentTurns } from "./ordinary-history";
 
 const invalid = "Crew command does not match the selected skill and assignment";
 const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "playbooks", "ready", "context",
@@ -91,6 +91,21 @@ function owned(common: string): WorkerHandle[] {
   return record.flatMap(row => row.state === "owned" && row.handle.reservation.checkout !== undefined ? [row.handle] : []);
 }
 
+async function openCrewConnection() {
+  const daemon = await localDaemon(systemAsyncRunner);
+  return daemon.ok ? connectPickup(daemon.value.socketPath) : daemon;
+}
+
+async function connectCrew() {
+  const first = await openCrewConnection();
+  if (first.ok) return first;
+  await Bun.sleep(200);
+  const second = await openCrewConnection();
+  if (second.ok) return second;
+  return { ok: false as const, reason: "Codex connection unavailable after retry · " + second.reason
+    + (first.reason === second.reason ? "" : " (first attempt: " + first.reason + ")") };
+}
+
 export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: CodexEntryDeps) {
   const { root } = deps.assets;
   const request = crewRequest(input);
@@ -105,34 +120,34 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
   if (!dir.ok || !tree || tree.isMain !== request.controller || realpathSync.native(cwd) !== cwd)
     throw Error("Start the overseer in the main checkout and workers in their assigned worktrees");
   const repository = realpathSync.native(dir.value);
-  const daemon = await localDaemon(systemAsyncRunner);
-  if (!daemon.ok) return daemon;
-  const connected = await connectPickup(daemon.value.socketPath);
+  const { args, spec, target, mode } = request;
+  let worker: WorkerHandle | undefined;
+  if (!request.controller) {
+    // The first worker command may race the controller's durable receipt.
+    const find = () => owned(repository).find(w => sameSession(w.session, own));
+    const deadline = Date.now() + 10000;
+    while (!find() && Date.now() < deadline) await Bun.sleep(100);
+    worker = find();
+    const bound = worker?.reservation;
+    const saved = bound?.checkout;
+    if (!worker || !bound || !saved || saved.branch !== tree.branch || saved.hold !== request.hold
+      || bound.revision !== request.revision || (saved.head !== tree.head && !git.out(["merge-base", "--is-ancestor", saved.head, tree.head]).ok)
+      || bound.cwd !== cwd || bound.target.kind !== mode || bound.target.spec !== spec
+      || bound.target.id !== target) throw Error(invalid);
+    if (mode === "execute" && ["gates", "settings", "playbooks"].includes(args[0] ?? ""))
+      return { ok: true as const, value: await run(args, cwd) };
+  }
+  const connected = await connectCrew();
   if (!connected.ok) return connected;
   const rpc = connected.value;
   try {
     const workers = () => owned(repository);
     const host = nativeCrew({ own, cwd, root, rpc, workers, revision: request.revision, controller: request.controller });
     host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
-    const { args, spec, target, mode } = request;
-    let worker: WorkerHandle | undefined;
-    if (!request.controller) {
-      // The first worker command may race the controller's durable receipt.
-      const find = () => owned(repository).find(w => sameSession(w.session, own));
-      const deadline = Date.now() + 10000;
-      while (!find() && Date.now() < deadline) await Bun.sleep(100);
-      const handle = find();
-      worker = handle;
-      const turn = await rpc.request("thread/turns/list", { threadId: own.id, limit: 2, sortDirection: "desc" });
-      const bound = handle?.reservation;
-      const saved = bound?.checkout;
-      if (!handle || !bound || !saved || saved.branch !== tree.branch || saved.hold !== request.hold
-        || bound.revision !== request.revision || (saved.head !== tree.head && !git.out(["merge-base", "--is-ancestor", saved.head, tree.head]).ok)
-        || bound.cwd !== cwd || bound.target.kind !== mode || bound.target.spec !== spec
-        || bound.target.id !== target || !turn.ok || soleWorkerTurn(turn.value) !== handle.turn) throw Error(invalid);
-    }
+    const currentTurn = worker && (await assignmentTurns(rpc, worker))[0];
+    if (worker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
-    if (worker && !preview) await host.refresh(args[0] === "gates" ? "caller" : "sessions");
+    if (worker && !preview) await host.refresh("sessions");
     else if (args[0] === "crew" && args[1] === "wait") await host.refresh("wait");
     else await host.refresh();
     if (!request.controller && args[0] === "pr" && args[2]) {
@@ -165,10 +180,10 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
       validate();
       const result = await run(args, cwd, { assigned, worker: reservation });
-      if (worker && args[0] === "session" && args[1] === "end") {
+      if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);
         const handle = worker;
-        const shutdown = await betweenWrites(() => captureShutdown({ handle, signal: AbortSignal.timeout(10000),
+        const shutdown = await betweenWrites(() => captureShutdown({ handle: { ...handle, turn: currentTurn.id }, signal: AbortSignal.timeout(10000),
           read: ({ method, ...params }) => rpc.request(method, params) }).catch(() => undefined));
         // Older and interrupted handoffs still have the full terminal turn to inspect.
         if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(), worker, shutdown);

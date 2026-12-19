@@ -50,6 +50,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       repo.write("docs/specs/alpha/technical.md", "## Rules\nKeep every row.");
       repo.write("docs/specs/alpha/reviews/review.md", "# Reviewed\n");
       repo.write("src/lib/value.js", "export const value = 0;\n");
+      repo.write("docs/specs/_playbook/gates.md", "## after-merge-main\n- [ ] Check merged work\n## per-commit\n- [ ] Run project tests\n");
       repo.write("package.json", '{"private":true}\n');
       repo.write(SETTINGS_FILE, "---\ndocs: main\nboard:\n  record: on\n---\n");
       repo.commitAll("project");
@@ -140,6 +141,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         const opening = await worker();
         expect(opening).toContain(parallel ? "Phase 1" : "Start with value.js");
         expect(opening).toMatch(/^Saved result: .*Verified placement and enrollment/s);
+        if (!parallel) socket.state.resumed = true;
         expect(await worker("claim", "take", "alpha", "1")).toContain("claim: took");
         expect(new Set(socket.historyReads)).toEqual(new Set(["worker"]));
       } finally { await hold?.(); }

@@ -58,6 +58,7 @@ function nativeFixture() {
   const own = { source: LOCAL_CODEX, id: "controller" };
   const { history, change, helpers, read, actions } = helperFixture(lane);
   const rootActions: Record<string, unknown>[] = [];
+  const followups: { id: string; status: string; actions?: object[] }[] = [];
   let launched = false;
   let name: string | undefined;
   let input: unknown;
@@ -79,8 +80,11 @@ function nativeFixture() {
         ok({ thread: { ...nativeThread("controller", cwd).thread, status: active } });
       case "thread/name/set": name = String(params.name); return ok({});
       case "turn/start": input = params.input; launched = true; return ok({ turn: { id: turn, status } });
-      case "thread/turns/list": return launched ? page({ id: turn, status }) : page();
+      case "thread/turns/list": return launched ? page(...followups, { id: turn, status }) : page();
       case "thread/items/list": {
+        const later = followups.find(item => item.id === params.turnId);
+        if (later) return page(...[...later.actions ?? [], { type: "userMessage", id: "followup", content: [{ type: "text", text: "Continue this work" }] }]
+          .map(item => ({ turnId: later.id, item })));
         if (status === "inProgress" || params.cursor) return page(request);
         const items = [
           ...Array.from({ length: history.finals }, (_, i) =>
@@ -98,7 +102,7 @@ function nativeFixture() {
   }};
   const handles: WorkerHandle[] = [];
   const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "a".repeat(64), rpc, workers: () => handles });
-  return { history, change, host, lane, calls, handles, actions, rootActions, complete(next = "completed") { status = next; },
+  return { history, change, host, lane, calls, handles, actions, rootActions, followups, complete(next = "completed") { status = next; },
     replace() { turn = "new-turn"; }, input: () => JSON.stringify(input) };
 }
 
@@ -156,7 +160,27 @@ test("a helper may interact with its direct parent without claiming it as a chil
   }
 });
 
-test("a normal native worker receives the same project brief and only its recorded turn may close", async () => {
+test("a resumed execution retains the original assignment and checks shutdown across turns", async () => {
+  const f = await completedWorker("interrupted");
+  f.followups.push({ id: "continued", status: "completed" });
+  expect(await f.host.confirm(f.original)).toBeFalse();
+  await f.host.refresh();
+  expect(await f.host.confirm(f.original)).toBeTrue();
+  f.history.wrong = true;
+  expect(await f.host.confirm(f.original)).toBeFalse();
+  f.history.wrong = false;
+  f.followups.unshift({ id: "again", status: "completed" });
+  expect(await f.host.confirm(f.original)).toBeFalse();
+  await f.host.refresh();
+  expect(await f.host.confirm(f.original)).toBeTrue();
+  f.followups[1]!.actions = [{ type: "commandExecution", id: "still-running", status: "inProgress" }];
+  expect(await f.host.confirm(f.original)).toBeFalse();
+  f.followups[1]!.actions = [];
+  f.followups[0]!.status = "inProgress";
+  expect(await f.host.confirm(f.original)).toBeFalse();
+});
+
+test("a normal native worker receives the same project brief and only its recorded assignment may close", async () => {
   const f = await completedWorker();
   const { original } = f;
   for (const key of ["active", "terminal", "missing", "wrong", "changedRoot", "omitted", "extra"] as const) {

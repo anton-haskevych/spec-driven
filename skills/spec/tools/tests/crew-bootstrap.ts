@@ -1,6 +1,7 @@
 import { reservationOf } from "../crew/reservations-document";
+import { attemptFile, recordPickup } from "../crew/pickup-evidence";
 import { expect } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseRunFile, withLaunched } from "../crew/run-state";
 import { readReservations } from "../crew/machine-participants";
@@ -27,6 +28,23 @@ export async function bootstrapStops(socket: Socket, cwd: string,
     const row = readReservations(common)?.find(r => r.state === "owned" && r.handle.session.id === name);
     if (row?.state !== "owned") throw Error("missing original worker");
     const reservation = row.handle.reservation;
+    const worker = (...args: string[]) => invoke(state.worker, name, "execute alpha 1", args);
+    const opening = missing ? undefined : await worker();
+    if (opening) {
+      expect(opening).toContain("Verified placement and enrollment.");
+      const cli = join(cwd, "..", "bin", "codex");
+      const saved = readFileSync(cli, "utf8");
+      const count = socket.calls.length;
+      writeFileSync(cli, "#!/bin/sh\necho discovery-failed >&2\nexit 7\n");
+      const checks = await worker("gates", "--name", "after-merge-main", "per-commit");
+      expect(checks).toContain("Check merged work");
+      expect(checks).toContain("Run project tests");
+      expect(await worker("settings")).toContain("Settings");
+      expect(await worker("playbooks", "alpha")).toContain("playbook");
+      expect(socket.calls).toHaveLength(count);
+      await expect(worker("claim", "take", "alpha", "1")).rejects.toThrow("exited 7 · discovery-failed");
+      writeFileSync(cli, saved.replace("#!/bin/sh", '#!/bin/sh\nif [ ! -f "$HOME/retried" ]; then touch "$HOME/retried"; exit 7; fi'));
+    }
     state.status = "completed";
     state.report = "Package mismatch before claim";
     const reads = ["pwd; git status --short", "cat ~/.claude/CLAUDE.md",
@@ -75,6 +93,20 @@ export async function bootstrapStops(socket: Socket, cwd: string,
     await tick();
     expect(readReservations(common)).toEqual(held);
     state.input![0].text = original;
+    if (opening) {
+      const check = () => invoke(cwd, "controller", "oversee-crew alpha", ["crew", "check", "codex-" + name]);
+      expect(await check()).toContain("stopped before claim");
+      recordPickup(reservation, "entered");
+      expect(await check()).toContain("no published work");
+      state.actions = [
+        { ...reads[0], exitCode: 1, status: "failed", aggregatedOutput: "native entry: configured Codex daemon endpoint unavailable\n" },
+        { ...reads[1], aggregatedOutput: opening },
+      ];
+      const claim = attemptFile(reservation) + ".claim";
+      writeFileSync(claim, "prior claim");
+      expect(await check()).toContain("no published work");
+      unlinkSync(claim);
+    }
     if (missing) expect(await tick()).toContain("Confirmed original launch");
     expect(await tick()).toContain("stopped before claim");
     expect(readReservations(common)).toEqual([]);

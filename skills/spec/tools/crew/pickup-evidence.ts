@@ -1,5 +1,5 @@
 import { writerInstance } from "../core/writer-instance";
-import { mkdirSync, realpathSync } from "node:fs";
+import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { changeIfUnchanged, createExclusive } from "../claims/atomic-file";
 import { readTextIfExists } from "../core/files";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
@@ -65,6 +65,17 @@ export function beforePickup(r: WorkerReservation) {
 
 export function refusedPickup(r: WorkerReservation) {
   return !!r.checkout?.progress && readTextIfExists(attemptFile(r)) === "refused";
+}
+
+export function startupReceipt(r: WorkerReservation) {
+  const checkout = r.checkout;
+  if (!checkout?.admission || !checkout.bootstrap || !checkout.progress) return;
+  const file = attemptFile(r);
+  try {
+    if (lstatSync(file + ".claim", { throwIfNoEntry: false })) return;
+    if (beforePickup(r)) return checkout.admission;
+    if (readTextIfExists(file) === "entered") return "entered " + admission(file, checkout.bootstrap);
+  } catch { return; }
 }
 
 // A concurrent refusal can create the initial fact but can never replace a possible effect.

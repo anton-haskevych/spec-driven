@@ -107,6 +107,10 @@ bun "<plugin-root>/skills/spec/tools/codex.ts" --revision <revision> --skill "<a
 
 Continue with the pinned ordinary invocation. On refusal keep claims and reservations intact. Never invoke Claude for discovery, launch, cleanup or review.
 
+An assigned execute worker reads project gates, settings and playbooks locally. Reading the assignment does not start implementation. Apply the checks before claiming. If discovery remains unavailable, report the diagnostic and preserve the checkout. The overseer reconciles a stopped attempt through the ordinary tick once service returns.
+
+For a resumed execution, keep the same thread, original assignment and checkout. Read any follow-up instructions first, including an explicit stop. Never infer new approval. The overseer waits for active work and verifies shutdown across all turns. A later message alone cannot prove delivery. Preserve partial work for handoff. If the worker cannot resume, reassign only after the previous owner is clear. Pause on a repeated plugin failure instead of launching more workers.
+
 **Capacity and pickup.** Both hosts share six execution slots. A targeted launch reserves before placement. Independent execution reserves on the resolved phase claim and releases through ordinary handoff. Use the same checkout and session for release. An idle process or a missing directory cannot release a reservation.
 
 Codex checks the participating Claude home through read-only job metadata and verified session processes. Keep both hosts on compatible releases and finish older work before the first mixed start. If the recorded home changes, evidence is incomplete or the initial inventory cannot be tied to earlier launches, preserve the hold. Never use a second home, erase run history or invoke Claude to bypass it.
