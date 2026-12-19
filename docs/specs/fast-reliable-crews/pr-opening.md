@@ -17,6 +17,6 @@ The pre-PR gate applies separately to the integration head (A–E, group `defaul
 - [ ] gate: pre-pr
 - [ ] Check the affected ordinary host paths using the [fixture map](research/2026-12-18-craft-reuse.md). Verify scoped diffs, existing approvals, clean handoff and all task evidence for this PR.
 - [ ] For A–E, replay 1a, the stopped pickup, both orders of the unrelated edit, slot six, simultaneous appends and stale takeover. Verify unchanged refusals, single release and no duplicate dispatch. Keep unresolved cases visible.
-- [ ] For F, compare equivalent before/after reads, invocation counts, hook overhead, true violations and legitimate exceptions. Verify CI still rejects a raised lock and no dev package is imported by a shipped tool.
+- [x] For F, compare equivalent before/after reads, invocation counts, hook overhead, true violations and legitimate exceptions. Verify CI still rejects a raised lock and no dev package is imported by a shipped tool. [Evidence and host limits](research/phase-8/2026-12-18-8.5-measurements.md)
 - [ ] For G, verify the installed Claude Code and Codex commands, fresh and retained sessions, alias scope, upgrade and rollback without extra setup. Record any host limitation. A simulated PATH switch alone does not meet this check.
 - [ ] Confirm the target branch includes all required inputs. Report tests actually run, missing evidence, and any hold. Do not check off unrelated groups.
