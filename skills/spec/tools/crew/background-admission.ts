@@ -19,6 +19,7 @@ import type { CrewDeps, RunFileStore } from "./deps";
 import { machineDirectory, machineIndex, prepareMachine, unavailable } from "./machine-index";
 import { betweenWrites } from "../workspaces/admission";
 import { recordedLaunch } from "./launch-receipt";
+import { EditInProgress } from "../workspaces/edit-marker";
 import { participant, readReservations } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
 import { CHANGED, transaction } from "./reservation-transaction";
@@ -101,17 +102,18 @@ function attemptContext(ctx: ReservationContext, store: RunFileStore, machine: s
 
 function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, deps: CrewDeps) {
   let saved = starting;
-  async function replace(next: StartingWorker | undefined) {
+  async function replace(next: StartingWorker | undefined, onEdit?: (edit: EditInProgress) => void) {
     const result = await updateBackground(ctx, saved, next);
+    if (result instanceof EditInProgress) onEdit?.(result);
     if (result.ok && next) saved = next;
     return result.ok;
   }
   return {
     launchKey: saved.reservation.launchKey,
     cancel: async () => saved.state === "starting" && replace(undefined),
-    bind: (cwd: string, checkout?: ReservationRequest["checkout"]) => {
+    bind: (cwd: string, checkout?: ReservationRequest["checkout"], onEdit?: (edit: EditInProgress) => void) => {
       if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return Promise.resolve(false);
-      return replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } });
+      return replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } }, onEdit);
     },
     async saveRoot(session: NonNullable<StartingWorker["session"]>, digest: string) {
       const result = await recordNativeRoot(ctx, saved, session, digest);
@@ -137,7 +139,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   };
 }
 
-export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { publication?: Publication; entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean> {
+export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { publication?: Publication; entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean | EditInProgress> {
   const { entry, agents } = receipt;
   try {
     const file = join(dirname(store.path), "reservations.json");
@@ -182,7 +184,8 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     if ("handle" in worker) {
       if (!host || store.read() !== text || !await betweenWrites(() => host.confirm(worker.handle))) return false;
       if (receipt.recheck && !receipt.recheck()) return false;
-      return (await recordNativeJob(ctx, worker)).ok;
+      const result = await recordNativeJob(ctx, worker);
+      return result instanceof EditInProgress ? result : result.ok;
     }
     if (deps.machine?.automatic) {
       const latest = deps.agents();
@@ -190,7 +193,8 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
         && a.cwd === r.cwd && a.name === entry.title && endedJob(a))) return false;
     }
     if (receipt.recheck && !receipt.recheck()) return false;
-    return (await updateBackground(ctx, worker, undefined)).ok;
+    const result = await updateBackground(ctx, worker, undefined);
+    return result instanceof EditInProgress ? result : result.ok;
   } catch { return false; }
 }
 

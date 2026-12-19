@@ -6,9 +6,9 @@ import type { Agent } from "../../sessions/agents";
 import type { Retirement } from "../../crew/retirement";
 import type { Report, TickPorts, TickWorld } from "./tick";
 
-interface ClosedOut {
-  removed: Set<string>;
-  outcomes: Retirement[];
+export interface ProposedClose {
+  outcome: Retirement;
+  lines: string[];
 }
 
 interface CloseContext {
@@ -20,9 +20,9 @@ interface CloseContext {
   report: Report;
 }
 
-export function closeOutLaunched({ launched, agents, world, ports, at, report }: CloseContext): ClosedOut {
+export function closeOutLaunched({ launched, agents, world, ports, at, report }: CloseContext) {
   const { claims } = world;
-  const passed: ClosedOut = { removed: new Set(), outcomes: [] };
+  const passed: ProposedClose[] = [];
   for (const entry of launched) {
     const title = parseLaunchTitle(entry.title);
     if (!title) continue;
@@ -32,13 +32,9 @@ export function closeOutLaunched({ launched, agents, world, ports, at, report }:
     const checked = action.kind === "close-out" ? ports.closeOut(entry, agents, world) : undefined;
     if (!checked) continue;
     const outcome = afterCloseOut(entry, title, checked, agent === undefined, at);
-    if (outcome.remove) {
-      passed.removed.add(entry.id);
-      report.done.push(outcome.lines[0] ?? `Closed out ${entry.title}`);
-      report.forYou.push(...outcome.lines.slice(1));
+    if (outcome.remove && outcome.log && checked.kind === "ok") {
+      passed.push({ lines: outcome.lines, outcome: { entry, log: outcome.log, repeat: !!outcome.relaunch, publication: checked.publication } });
     } else report.forYou.push(...outcome.lines);
-    if (outcome.remove && outcome.log && checked.kind === "ok")
-      passed.outcomes.push({ entry, log: outcome.log, repeat: !!outcome.relaunch, publication: checked.publication });
   }
   return passed;
 }

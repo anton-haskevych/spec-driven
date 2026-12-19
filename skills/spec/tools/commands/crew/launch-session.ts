@@ -1,4 +1,5 @@
 import { betweenWrites } from "../../workspaces/admission";
+import { EditInProgress } from "../../workspaces/edit-marker";
 import { preparationScope } from "../../crew/pickup-scope";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import type { PhaseEdges } from "../../core/phase-edges";
@@ -44,6 +45,11 @@ export interface CrewLaunchResult {
   text: string;
   launched?: LaunchedEntry;
   full?: true;
+  edit?: EditInProgress;
+}
+
+function waiting(edit: EditInProgress): CrewLaunchResult {
+  return { text: edit.reason + " · run crew tick to reassess", edit };
 }
 
 // Brief, placement, worker launch and the `## Launched` entry in one step, so the overseer never
@@ -76,12 +82,18 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()))) : undefined;
   const common = check && gitCommonDir(gitAt(root, deps.runner));
   const repository = common && common.ok ? common.value : "";
-  if (check && (!repository || (!request.picked && !await check(runText, repository)))) return { text: "crew launch: target not eligible" };
+  if (check && !repository) return { text: "crew launch: target not eligible" };
+  if (check && !request.picked) {
+    const candidate = await check(runText, repository);
+    if (candidate instanceof EditInProgress) return waiting(candidate);
+    if (!candidate) return { text: "crew launch: target not eligible" };
+  }
   const admission = await control(current => admitBackground(store, deps, current, {
     kind: request.subCommand, spec: request.spec,
     id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
   }));
   if (!admission) return { text: "crew launch: selected run changed or named setup in progress" };
+  if (admission instanceof EditInProgress) return waiting(admission);
   if (!admission.ok) {
     if (admission.reason.startsWith("machine capacity reached")) {
       const full = `launch: ${MACHINE_WORKERS} of ${MACHINE_WORKERS} execution slots accounted for`;
@@ -90,16 +102,22 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     return { text: "crew launch: " + admission.reason, ...(admission.reason === "crew capacity reached" && { full: true }) };
   }
   const attempt = admission.value;
-  const cancel = async (text: string) => await serializeLaunch(store, attempt.cancel) ? { text } : uncertain;
+  const cancel = async (issue: string | EditInProgress) => {
+    if (!await serializeLaunch(store, attempt.cancel)) return uncertain;
+    return typeof issue === "string" ? { text: issue } : waiting(issue);
+  };
   try {
     const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals });
     if (!prepared.ok) return cancel(prepared.reason);
     const { tree, branch, checkout } = prepared;
     const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey);
+    if (selected instanceof EditInProgress) return cancel(selected);
     if (check && (!selected || selected.branch !== branch || (selected.tree && selected.tree !== tree)))
       return cancel("crew launch: target or checkout changed before dispatch");
-    const bound = await control(() => attempt.bind(tree, selected?.review && checkout ? { ...checkout, review: selected.review } : checkout));
-    if (!bound) return cancel("crew launch: checkout or assignment changed before dispatch");
+    let blocked: EditInProgress | undefined;
+    const pin = selected?.review && checkout ? { ...checkout, review: selected.review } : checkout;
+    const bound = await control(() => attempt.bind(tree, pin, edit => { blocked = edit; }));
+    if (!bound) return cancel(blocked ?? "crew launch: checkout or assignment changed before dispatch");
     return dispatchPrepared(prepared, attempt, store, deps, control, selected?.review);
   } catch (error) {
     return cancel("crew launch: preparation failed: " + String(error));

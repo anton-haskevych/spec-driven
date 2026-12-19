@@ -180,7 +180,10 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     if (worker && !desktopWorker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
     if (worker && !preview) await host.refresh("sessions");
-    else if (args[0] === "crew" && args[1] === "wait") await host.refresh("wait");
+    else if (args[0] === "crew" && args[1] === "wait") {
+      host.waitScope = { spec };
+      await host.refresh("wait");
+    }
     else await host.refresh();
     if (!request.controller && args[0] === "pr" && args[2]) {
       const number = parsePrNumber(args[2]);

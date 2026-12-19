@@ -12,18 +12,15 @@ import { readLocalPlans, sourceProblem, type PlanReadDeps } from "../plan/read-p
 import { RECORD_LAYOUT } from "../record/layout";
 import { listOutbox, outboxDir } from "../record/outbox";
 import type { LeaseOverlap } from "../workspaces/coordination";
+import { editDetails } from "../workspaces/edit-marker";
 import type { WorkerReservation } from "./worker-ownership";
 
 type Target = WorkerReservation["target"];
 
 export function allowsEdit(scope: string, repository: string, target: Target, cwd?: string) {
-  const tuple = parseJson(scope.slice(5));
-  if (!Array.isArray(tuple) || tuple.length !== 5 || JSON.stringify(tuple) !== scope.slice(5)) return false;
-  const [common, root, spec, phase, allowed] = tuple;
-  return common === repository && typeof root === "string" && realpathSync.native(root) === root
-    && (!cwd || (cwd !== root && realpathSync.native(cwd) === cwd))
-    && typeof spec === "string" && !!spec && typeof phase === "string" && !!phase && target.spec !== spec
-    && Array.isArray(allowed) && allowed.includes(target.spec + "#" + target.id);
+  const edit = editDetails(scope, repository);
+  return !!edit && (!cwd || (cwd !== edit.root && realpathSync.native(cwd) === cwd))
+    && target.spec !== edit.spec && edit.allowed.includes(target.spec + "#" + target.id);
 }
 
 function targetOf(args: readonly string[], plans: ReturnType<typeof readLocalPlans>) {

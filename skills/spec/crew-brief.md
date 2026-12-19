@@ -82,8 +82,8 @@ Use [Controller changes](oversee-crew.md#controller-changes-on-either-host). `cr
 
 ## Roster wait
 
-`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts crew wait <id> <id> …` in **background Bash**
-(`run_in_background: true`), with every `## Launched` id as its own argument. It exits once: a line
-per changed session (`<id> <state>[ (<waitingFor>)]`), `<id> gone`, or `heartbeat` after 30 minutes.
-A failed poll is skipped, never acted on. A killed worker briefly reads `working` with no pid, and the
-background service restarts it, so the wait sees no change.
+`bun ${CLAUDE_SKILL_DIR}/tools/spec.ts crew wait <id> <id> … --controller <value>` in **background Bash**
+(`run_in_background: true`), with every `## Launched` id as its own argument. If tick reports
+`Waiting for a board edit` and there are no workers, omit the IDs and keep the current controller.
+Run tick again on worker or project changes, including `Board edit changed`, observation failures
+and the 30-minute heartbeat. A wake-up alone cannot confirm a handoff.

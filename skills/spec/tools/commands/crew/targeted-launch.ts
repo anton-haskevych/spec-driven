@@ -18,6 +18,7 @@ import { inFlightOverlaps } from "../../graph/overlap";
 import { HOLD_LABEL } from "../../pr/actions/hold";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
 import type { CrewLaunchRequest } from "./launch-session";
+import { EditInProgress } from "../../workspaces/edit-marker";
 import { executions, selectWork } from "./tick-refill";
 import { selectionWorld } from "./tick-ports";
 
@@ -107,6 +108,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     if (inFlightOverlaps(world.nodes, work.spec, busy).length) return;
     const resultSet = selectWork({ world, run, next: text, projectDir: root, deps, scope, paused: false, out, slots: 1,
       target: work, exceptional: exceptional || resume });
+    for (const [name, fingerprint] of resultSet.edits) return new EditInProgress(name, fingerprint);
     if (!resultSet.picks.some(p => rowKey(p) === rowKey(work))) return;
     prior = structuredClone(selection);
     return selection;
