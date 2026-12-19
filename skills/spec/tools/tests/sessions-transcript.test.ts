@@ -8,8 +8,13 @@ import { line, prompt, said, toolResult, toolUse } from "./transcript-lines";
 
 describe("parseLastTurn", () => {
   test("joins the assistant text after the last prompt, across tool rounds", () => {
-    const jsonl = [prompt("go"), said("old turn"), prompt("hand off now"), said("Committing."), toolUse(), toolResult(), said("Crew: needs you 0\nHanded off.")].join("\n");
-    expect(parseLastTurn(jsonl)).toBe("Committing.\nCrew: needs you 0\nHanded off.");
+    const reply = line({ type: "assistant", message: { content: [
+      { type: "text", text: "First" }, { type: "tool_use" }, { type: "text", text: "Second" },
+    ] } });
+    const turns = [said("old turn"), prompt("go"), reply, toolUse(), toolResult(), "{broken", said("Last")];
+    expect(parseLastTurn(turns.join("\n") + "\n")).toBe("First\nSecond\nLast");
+    expect(parseLastTurn([...turns, prompt("next"), toolResult()].join("\n"))).toBe("");
+    expect(parseLastTurn([reply, said("Last")].join("\n"))).toBe("First\nSecond\nLast");
   });
 
   test("system, attachment and unreadable lines are skipped", () => {

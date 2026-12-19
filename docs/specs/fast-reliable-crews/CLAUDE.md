@@ -10,6 +10,7 @@ related:
   - codex-runtime-support: Carry crew ownership and handoff across installed versions while preserving Claude Code behavior.
   - overseers-never-stall: Coordinate takeover with existing work on waiting, fairness and overseer survival.
   - fast-tests: Reuse fast checks and keep feedback inexpensive.
+  - spec-loop-automation: Keep named lookups consistent with shared spec directory discovery.
   - faster-execute-context: Avoid repeating worker setup and instructions.
   - safe-to-close: Reuse publication evidence for a stopped assignment.
 ---
