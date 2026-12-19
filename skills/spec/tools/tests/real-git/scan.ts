@@ -23,7 +23,6 @@ export interface ImportScanner {
   reaches(file: string, targets: readonly string[]): boolean;
 }
 
-// scanImports drops type-only imports, so a test that only borrows a type stays fast.
 export function importScanner(projectRoot: string): ImportScanner {
   const root = realpathSync(projectRoot);
   const importsCache = new Map<string, string[]>();
@@ -40,26 +39,42 @@ export function importScanner(projectRoot: string): ImportScanner {
     const cached = importsCache.get(file);
     if (cached) return cached;
     const source = readFileSync(file, "utf8").replace(SHEBANG, "");
-    const resolved = importLoader(file).scanImports(source).flatMap(({ path }) => resolveInside(root, path, dirname(file)));
+    const loader = importLoader(file);
+    const paths = new Set([...loader.scanImports(source), ...loader.scan(source).imports].map(edge => edge.path));
+    const resolved = [...paths].flatMap(path => resolveInside(root, path, dirname(file)));
     importsCache.set(file, resolved);
     return resolved;
   };
 
+  const graph = importGraph(importsOf);
   return {
-    reaches(entry, targetPaths) {
-      const file = realpathSync(entry);
-      const targets = new Set(targetPaths.map(targetPath));
+    reaches: (entry, paths) => graph.reaches(realpathSync(entry), paths.map(targetPath)),
+  };
+}
+
+export function importGraph(importsOf: (file: string) => readonly string[]): ImportScanner {
+  let targets = new Set<string>();
+  const misses = new Set<string>();
+  return {
+    reaches(file, paths) {
+      const requested = new Set(paths);
+      if (requested.size !== targets.size || !requested.isSubsetOf(targets)) {
+        targets = requested;
+        misses.clear();
+      }
+      if (misses.has(file)) return false;
       const seen = new Set<string>([file]);
       const queue = [file];
       for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
         for (const imported of importsOf(next)) {
           if (targets.has(imported)) return true;
-          if (!seen.has(imported)) {
+          if (!seen.has(imported) && !misses.has(imported)) {
             seen.add(imported);
             queue.push(imported);
           }
         }
       }
+      for (const visited of seen) misses.add(visited);
       return false;
     },
   };
