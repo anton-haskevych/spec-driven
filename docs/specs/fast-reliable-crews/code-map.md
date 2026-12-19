@@ -21,6 +21,9 @@ Record load-bearing files here as each change ships. See the [technical contract
 | `skills/spec/tools/commands/crew/transfer-context.ts` | Reads run, board and available predecessor history before transfer | 3 |
 | `skills/spec/tools/commands/crew/pause.ts` | Pauses or reactivates only the selected run | 3 |
 | `skills/spec/tools/crew/short-command.ts` | Expands a named tick before either host dispatches it | 7 |
+| `skills/spec/tools/publish/handoff-docs.ts` | Verifies scoped publication by replay at a unique merge base | 4 |
+| `skills/spec/tools/crew/claim-recovery.ts` | Binds ordinary claim bytes and the original mirror to the stopped attempt | 4 |
+| `skills/spec/tools/runtime/codex/bootstrap-stop.ts` | Confirms a stopped package mismatch and resolves a missing native receipt | 4 |
 
 ## Existing files touched
 

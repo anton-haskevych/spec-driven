@@ -1,5 +1,5 @@
 import { workerTitle, receiptId } from "./ordinary-capacity";
-import { refusedPickup } from "./pickup-evidence";
+import { beforePickup, refusedPickup } from "./pickup-evidence";
 import { checkoutProblem, recoveryProblem } from "./worker-progress";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import { verifiedHandoff } from "./verified-handoff";
@@ -65,7 +65,7 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
     if (!endedJob(agent)) return { kind: "missing", missing: ["verified worker shutdown"] };
     if (world.sessions?.ok && world.sessions.value.some(s => s.cwd === tree && s.status !== "idle"))
       return { kind: "missing", missing: ["another active session in checkout"] };
-    const refused = refusedPickup(r);
+    const refused = refusedPickup(r) || (!!agent.bootstrapStop && beforePickup(r));
     const changed = checkoutProblem(git, r, refused);
     if (changed) return { kind: "missing", missing: [changed] };
     if (!refused && world.plans && r.checkout) {

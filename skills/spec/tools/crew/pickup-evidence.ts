@@ -38,6 +38,10 @@ export function requestContinuation(cwd: string, spec: string, phase: string, de
   return changeIfUnchanged(file, previous, "continue " + head.value);
 }
 
+export function beforePickup(r: WorkerReservation) {
+  return !!r.checkout?.bootstrap && !!r.checkout.progress && readTextIfExists(attemptFile(r)) === undefined;
+}
+
 export function refusedPickup(r: WorkerReservation) {
   return !!r.checkout?.progress && readTextIfExists(attemptFile(r)) === "refused";
 }

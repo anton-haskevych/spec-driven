@@ -122,6 +122,7 @@ async function newestTurn(ctx: Context): Promise<WorkerObservation> {
 }
 
 export async function turnItems(ctx: ItemContext, ordinaryInput?: (content: unknown) => void) {
+  let inputs = 0;
   let first: unknown, oldest: string | undefined;
   const { turn, session } = ctx.handle;
   const actions: Record<string, unknown>[] = [];
@@ -149,6 +150,7 @@ export async function turnItems(ctx: ItemContext, ordinaryInput?: (content: unkn
       else if (item.phase == null) unphased ??= item.text;
       else if (item.phase !== "commentary") throw Error("unknown agent message phase");
     } else if (item.type === "userMessage") {
+      inputs++;
       first = item.content;
       if ((!ordinaryInput && inputId) || (ctx.reads.assignment && !matchesMessage(item.content, ctx.reads.assignment))) throw Error("unassigned input");
       if (!finalId) multiple = true;
@@ -162,7 +164,7 @@ export async function turnItems(ctx: ItemContext, ordinaryInput?: (content: unkn
   }
   if (ctx.reads.assignment && !inputId) throw Error("missing worker input");
   const singleReply = inputId && finalId && !multiple ? { inputId, finalId } : undefined;
-  return { digest: history?.digest("hex"), finalLatest: !!finalId && newest === finalId, text: final ?? unphased, final: ambiguous ? undefined : final, actions, singleReply };
+  return { inputs, digest: history?.digest("hex"), finalLatest: !!finalId && newest === finalId, text: final ?? unphased, final: ambiguous ? undefined : final, actions, singleReply };
 }
 
 async function cleanup(ctx: Context, activity: WorkerObservation["activity"],

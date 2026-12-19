@@ -1,8 +1,9 @@
 import { isRecord } from "../../core/frontmatter";
-import type { WorkerHandle } from "../../crew/worker-ownership";
+import { assignmentDigest } from "./worker-start-native";
+import { bootstrapPin, type WorkerHandle } from "../../crew/worker-ownership";
 import { matchesMessage } from "./interactive-message";
 
-export function checkAssignment(content: unknown, { reservation: r }: WorkerHandle) {
+export function checkAssignment(content: unknown, { reservation: r, session }: WorkerHandle) {
   const [message, skill] = Array.isArray(content) ? content : [];
   const { spec, kind, id } = r.target;
   const request = [kind, spec, id, ...(r.checkout?.hold ? ["hold"] : [])].join(" ");
@@ -15,4 +16,8 @@ export function checkAssignment(content: unknown, { reservation: r }: WorkerHand
       + "\nExpected package revision: " + r.revision + "\n")
     || text.split("\n")[4] !== "Spec " + spec + " · " + what + " " + id + " · tree " + r.cwd)
     throw Error("original worker assignment changed");
+  const digest = assignmentDigest([{ type: "text", text }, { type: "skill", name: "spec", path: skill.path }]);
+  if (r.checkout?.bootstrap && r.checkout.bootstrap !== bootstrapPin(r, session, digest))
+    throw Error("original worker input changed");
+  return skill.path;
 }

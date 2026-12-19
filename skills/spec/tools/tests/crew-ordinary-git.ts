@@ -1,3 +1,4 @@
+import { bootstrapStops } from "./crew-bootstrap";
 import { checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { nativeThread } from "./codex-fixture";
 import { checkPrediction } from "./crew-prediction";
@@ -125,6 +126,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       } else {
         expect(started).toContain("Launched: background codex-refused");
         await refusedContext(socket.state, isolatedRunner);
+        await bootstrapStops(socket, cwd, invoke);
         socket.hooks.native = method => {
           if (method === "initialize") return { codexHome: join(home, ".codex") };
           if (method === "thread/start") rotateWorker(socket, "worker");
@@ -181,10 +183,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         };
         expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "wait", "codex-worker", "--timeout", "1s"]))
           .toContain("codex-worker done");
-        const closed = await controller("tick");
-        expect(closed).toContain("1 closed out");
+        expect(await controller("tick")).toContain("1 closed out");
         preserved();
-        expect(socket.frames, closed).toHaveLength(3);
+        expect(socket.frames).toHaveLength(5);
         expect(socket.state.worker).toBe(lane);
         expect(socket.previous.get("worker")?.archived).toBeFalse();
       }
@@ -214,7 +215,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       socket.state.status = "completed";
       socket.state.report = "";
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
-      expect(socket.frames).toHaveLength(3);
+      expect(socket.frames).toHaveLength(5);
       expect(socket.calls).not.toContain("thread/archive");
       rotateWorker(socket, "sitter");
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "babysit", "alpha", "default", "hold"])).toContain("Launched: background codex-sitter");

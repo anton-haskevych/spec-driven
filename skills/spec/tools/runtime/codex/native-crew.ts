@@ -1,20 +1,19 @@
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
-import type { WorkerHandle } from "../../crew/worker-ownership";
-import { LOCAL_CODEX } from "../sessions";
 import { launchTitle } from "../../launch/title";
 import type { Agent } from "../../sessions/agents";
 import type { LiveSession } from "../../sessions/live";
 import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
-import type { RuntimeSession, SessionRef } from "../sessions";
+import { LOCAL_CODEX, type RuntimeSession, type SessionRef } from "../sessions";
 import { codexSession, nativeRoot } from "./decode";
 import { codexHistory } from "./controller-history";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
 import type { WorkerHistory } from "./worker-activity";
-import { sameWorker } from "../../crew/worker-ownership";
+import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
+import { bootstrapStop, missingRoot } from "./bootstrap-stop";
 import { checkAssignment } from "./ordinary-history";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
@@ -85,7 +84,8 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   const { session: { id: threadId }, turn } = handle;
   const signal = AbortSignal.timeout(15000);
   const reads = { handle, read: reader(rpc) };
-  const items = await turnItems({ handle, reads, signal }, content => checkAssignment(content, handle));
+  let skill: string | undefined;
+  const items = await turnItems({ handle, reads, signal }, content => { skill = checkAssignment(content, handle); });
   await verifyShutdown({ handle, read: reads.read, signal }, items.actions, unloaded);
   const fresh = await rpc.request("thread/turns/list", { threadId, limit: 2, sortDirection: "desc" });
   if (!fresh.ok || !isRecord(fresh.value) || fresh.value.nextCursor !== null || !Array.isArray(fresh.value.data)
@@ -93,6 +93,7 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
     || (terminal === "completed" && fresh.value.data[0]?.error != null)) throw Error("original turn no longer confirmed");
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
+  if (terminal === "completed") agent.bootstrapStop = bootstrapStop(handle, skill, items.inputs, items.actions);
   return { agent, text: items.text, handle, terminal };
 }
 
@@ -188,6 +189,13 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       }
       return { ok: true, value: agents };
     },
+    async stoppedBootstrap(r) {
+      try {
+        const handle = await missingRoot(rpc, r);
+        if (!handle || sameSession(own, handle.session) || workers().some(w => sameSession(w.session, handle.session))) return;
+        if ((await inspect(rpc, handle)).agent.bootstrapStop) return handle;
+      } catch { return; }
+    },
     async recoverTurn(session, cwd, title, digest) {
       if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return;
       const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
@@ -227,7 +235,7 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       if (!prior?.handle || !sameWorker(prior.handle, handle) || sameSession(own, handle.session)) return false;
       try {
         const final = await inspect(rpc, handle);
-        return !!final.terminal && final.terminal === prior.terminal
+        return !!final.terminal && final.terminal === prior.terminal && final.agent.bootstrapStop === prior.agent.bootstrapStop
           && (handle.reservation.target.kind === "execute" || final.text === prior.text)
           && workers().some(h => sameWorker(handle, h));
       } catch { return false; }
