@@ -38,7 +38,8 @@ function currentJob(row: ReservedWorker, deps: CrewDeps, id: string) {
 
 export function pickupFor(cwd: string, args: readonly string[], deps: CrewDeps, native?: WorkerHandle) {
   const command = request(args);
-  if (!command || (sessionHost() && !native)) return;
+  if (!command) return native?.reservation.target.kind === "execute" ? { effect: native.reservation } : undefined;
+  if (sessionHost() && !native) return;
   const own = claudeSessionRef(deps.env);
   if (!own) return;
   const common = gitCommonDir(gitAt(cwd, deps.runner));

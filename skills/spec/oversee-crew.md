@@ -117,11 +117,7 @@ run `crew tick`, act on its lines and start the next wait. Tick remembers handle
 is unavailable, preserve the affected assignments and use tick to recheck and continue independent work.
 On the 30-minute `heartbeat`, also re-read `board --for me --json` and act on review rows (§4, *After review*).
 
-`crew tick` acts only on ids in `## Launched`. It closes out each finished worker (`crew check`: tree
-clean, pushed, a `[handoff]` commit since the launch with a `Crew:` line, claim released), stops and
-removes it (`claude rm` keeps the transcript and the tree), relaunches `next same phase`, reports a
-finished babysitter, leaves a babysitter holding its `pr-<group>` claim alone, and refills slots. It
-prints only what needs you:
+`crew tick` reconciles launched assignments and matching receipts. It verifies shutdown, work since assignment, a clean checkout, publication and release. A failed or interrupted worker may have delivered work. Read any available summary for context, including failed checks and restrictions. Keep actual blockers visible. Never ask for a report rewrite. Resume saved continuation requests only when eligible. A babysitter holding its PR claim remains assigned.
 
 | Line | Do |
 |---|---|
@@ -129,26 +125,23 @@ prints only what needs you:
 | `crew tick: can't tell who runs this crew; …` | run `crew start` (it records the runner); the held relaunches go at the next tick |
 | `Needs you: <title> · <id> waits on <waitingFor> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `Hand off now → SendMessage "<title>" …` | SendMessage that title `Hand off now`; the next tick closes it out |
-| `Close-out <title> · <id>: missing … → SendMessage "<title>" naming it, every tick …` | SendMessage the title the exact missing step (`merge-back <spec> --push`, `git push`) at every tick until it's done. A missing push or handoff is yours to chase, never the runner's |
+| `<title> · <id> held · <reason>` | Resolve the named issue within your authority. Preserve the assignment while uncertain. Keep independent work moving. |
 | `Needs you: <title> · <id> is gone; close-out missing …` | *Needs you*, never a silent relaunch |
 | `PR group ready: <spec> <group> → the PR moment` | §4 |
-| `Parked: <spec> <phase> asks <n> …` | its `Decide:` or `Question:` line below says whose it is |
 | `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions*. Check authority, keep independent work moving and resume only after verified close-out |
 | `Question: <q-id> · … (approval) …` | a `Gate:` approval: §5 *Needs you*, once |
 | `Stale tools: this crew calls spec-driven <old>, <new> is installed → call bun <path> …` | use that path for every `spec.ts` call from now on |
-| `Say if wrong: <spec> <phase> lists <n> …` | its items join the next *Needs you* batch as FYI |
 | `Babysitter <title> · <id>: <final line>` | report it as one line (§4 step 6) |
 | `<spec> <phase> not launched: …` | as `crew launch`'s refusals above |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 
-`crew check <id>` runs one close-out by hand and prints `Close-out: ok · <Crew line>`, `Close-out:
+`crew check <id>` runs one close-out by hand and prints `Close-out: ok · <summary>`, `Close-out:
 missing <what>` or `Close-out: waiting (pr-<group> claim live)`.
 
 ## 4. The PR moment
 
-1. A `Crew:` line says `PR group ready <group>`. Cross-check with `ready <spec>`: every phase of the group
-   ticked.
-2. `pr status <spec> <group>`: `merged` or `closed` → nothing to launch; log it once.
+1. A group notice starts a PR gate. Verify that the phases in `ready <spec>` are complete. Check the current branch, head, unresolved decisions and assignments. A notice may recur after restart.
+2. Reconcile the PR, existing babysitter and any uncertain send before launching. A failed lookup holds the group. Never duplicate a send or reopen completed work. The assigned opener verifies pre-PR checks on this exact head.
 3. **Ship mode**: the spec's `ship:`, else settings `pr.ship` (`crew launch` names either in the
    brief), else ask in the *Needs you* batch and launch once they answer.
    Their answer goes through `ship <spec> <mode>`; read its line (`ship: <spec> is <mode> (<sha>)`). A
@@ -182,10 +175,10 @@ every `board --for me --json` read:
      select(.pull_request_review_id == <id>) | {path, line, body}'`. Check `gh`'s exit code before
      trusting either output: an error body is valid JSON too.
   3. `crew launch execute <spec> <group's last phase>` with one `--note` per comment (file, line, text)
-     and `--note "<reviewer> requested changes on #n. Address each comment, push, and hand off with PR group
-     ready <group>."` The phase is in flight, not ready, so the board never picks it.
+     and `--note "<reviewer> requested changes on #n. Address each comment, push, and save the review outcome
+     in a fresh phase note."` The phase is in flight, not ready, so the board never picks it.
   4. Log `relaunched for review <id> · #n · <spec> <phase>`, and keep that line past the 30-line cap
-     while #n is open. Its close-out's `PR group ready` brings the
+     while #n is open. The next verified group notice brings the
      PR back here; a hold-for-review spec gets a hold babysitter again, which re-holds it green.
 
 ## 5. Needs you
@@ -333,11 +326,9 @@ lane's work until that lane's worker closed out, and stops at the machine limit.
 | `PR moment: <spec> final PR` | `crew launch babysit <spec> default` (`hold` for hold-for-review). The babysitter opens the PR from its tree on `feat/<spec>`, merges main into it from then on, and in hold-for-review writes *How to review* one section per phase. Report its final line as §4 step 6 |
 | `Finished: <spec> has no open phase and no session out; run ended` | report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done |
 
-- **A lane worker's close-out is the tick's.** Merged back means the phase's recorded commit is in `feat/<spec>`, and
-  its `Crew:` line may come from its `[handoff]` commit. `crew check <id>` reads no record and can say a lane's
-  commits are not on origin after a clean merge-back: never act on it for a lane.
+- **Lane close-out.** Use `crew check <id>` to inspect the same evidence as tick without retiring the worker. Confirm work reached the integration branch and any required documentation destination. Keep a retained claim held.
 - **A plan change by another session** prints a `Notice:` there, and that session messages you. Re-read `ready
   <spec> --order` before the next launch; the writer already refuses a code phase with no lane.
 - **The final PR merged** (by its babysitter or on GitHub): its record write marks every lane merged and ends
-  spec-branch mode; the next empty tick ends the run `finished`.
+  spec-branch mode; keep tracking any remaining independent groups until delivery is verified.
 

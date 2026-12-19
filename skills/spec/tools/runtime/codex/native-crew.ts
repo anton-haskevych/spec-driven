@@ -15,7 +15,7 @@ import type { ProbeRpc } from "./probe-rpc";
 import { scanLoaded } from "./scan";
 import type { WorkerHistory } from "./worker-activity";
 import { sameWorker } from "../../crew/worker-ownership";
-import { checkAssignment, preClaimRefusal } from "./ordinary-history";
+import { checkAssignment } from "./ordinary-history";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
 import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
@@ -91,10 +91,9 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   if (!fresh.ok || !isRecord(fresh.value) || fresh.value.nextCursor !== null || !Array.isArray(fresh.value.data)
     || fresh.value.data.length !== 1 || fresh.value.data[0]?.id !== turn || fresh.value.data[0]?.status !== terminal
     || (terminal === "completed" && fresh.value.data[0]?.error != null)) throw Error("original turn no longer confirmed");
-  if (terminal !== "completed" || !items.final || !items.finalLatest)
+  if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
-  if (preClaimRefusal(handle, items.actions)) agent.preClaimRefusal = true;
-  return { agent, text: items.final, handle };
+  return { agent, text: items.text, handle, terminal };
 }
 
 function unverified(handle: WorkerHandle, error: unknown): Agent {
@@ -144,7 +143,7 @@ async function liveInventory({ rpc, own, cwd, controller }: Context, scope: Scop
 export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
   const { rpc, own, root, cwd } = context;
   const sessions: LiveSession[] = [];
-  const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle }>();
+  const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle; terminal?: string }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
   let complete = false;
   const pinned = new Map<string, WorkerHandle>();
@@ -228,7 +227,8 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       if (!prior?.handle || !sameWorker(prior.handle, handle) || sameSession(own, handle.session)) return false;
       try {
         const final = await inspect(rpc, handle);
-        return !!final.text && final.text === prior.text && final.agent.preClaimRefusal === prior.agent.preClaimRefusal
+        return !!final.terminal && final.terminal === prior.terminal
+          && (handle.reservation.target.kind === "execute" || final.text === prior.text)
           && workers().some(h => sameWorker(handle, h));
       } catch { return false; }
     },

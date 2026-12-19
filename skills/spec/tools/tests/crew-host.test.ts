@@ -9,6 +9,7 @@ import { runFileStore } from "../crew/deps";
 import { beginRetirement, interruptedRetirement } from "../crew/retirement";
 import { runIdentity } from "../crew/background-admission";
 import { parseRunFile, withLaunched } from "../crew/run-state";
+import { requestContinuation, requestsContinuation } from "../crew/pickup-evidence";
 import { pickupFor } from "../crew/pickup";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { participant } from "../crew/machine-participants";
@@ -81,6 +82,16 @@ test("the same start and launch use the bound native identity, branch starter, p
       const worker = participant(common)?.workers[0];
       if (worker?.state !== "owned") throw Error("missing worker");
       const args = ["context", "execute", "alpha", "1"];
+      const r = worker.handle.reservation;
+      const head = deps.runner.run(["git", "rev-parse", "HEAD"], { cwd: lane }).stdout.trim();
+      await withCrewHost({ ...host, own: worker.handle.session }, async () => {
+        const caller = { ...deps, env: { CODEX_THREAD_ID: id } };
+        expect(requestContinuation(lane, "alpha", "2", caller)).toBeFalse();
+        expect(requestContinuation(lane, "alpha", "1", caller)).toBeTrue();
+        expect(requestsContinuation(r, head)).toBeTrue();
+        expect(requestsContinuation(r, "other")).toBeFalse();
+        expect(requestsContinuation({ ...r, launchKey: "later" }, head)).toBeFalse();
+      });
       const resume = Promise.withResolvers<string>();
       const picking = Promise.withResolvers<void>();
       const pending = withCrewHost({ ...host, own: worker.handle.session }, () => {
@@ -94,7 +105,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       if (!sibling.ok) throw Error(sibling.reason);
       expect(await sibling.value.cancel()).toBeTrue();
       rmdirSync(lane);
-      const close = () => releaseBackground(file.value, deps, text, { entry, agents: [{
+      const close = (recheck?: () => boolean) => releaseBackground(file.value, deps, text, { entry, recheck, agents: [{
         sessionId: id, cwd: lane, name: entry.title, id: entry.id, state: "done", kind: "background",
       }] });
       expect(await close()).toBe(false);
@@ -106,6 +117,8 @@ test("the same start and launch use the bound native identity, branch starter, p
       const current = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
       expect(interruptedRetirement(current, runIdentity(file.value, text, "mac"))).toBe(text);
       confirmed = true;
+      expect(await close(() => false)).toBeFalse();
+      expect(participant(common)?.workers).toEqual([worker]);
       expect(await close()).toBe(true);
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));

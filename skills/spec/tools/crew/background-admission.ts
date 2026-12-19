@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from "node:util";
 import { parseFrontmatter, stringField } from "../core/frontmatter";
 import { isoTimestamp } from "../core/schedule";
 import { launchTitle } from "../launch/title";
-import type { Agent } from "../sessions/agents";
+import { endedJob, type Agent } from "../sessions/agents";
 import { legacyClaudeRef, ownSessionId } from "../sessions/own";
 import { backgroundCapacity, rosterObservation } from "./background-capacity";
 import type { CrewDeps, RunFileStore } from "./deps";
@@ -120,7 +120,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   };
 }
 
-export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { entry: LaunchedEntry; agents: readonly Agent[]; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean> {
+export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean> {
   const { entry, agents } = receipt;
   try {
     const file = join(dirname(store.path), "reservations.json");
@@ -142,8 +142,7 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     const { reservation: r, session } = "handle" in worker ? worker.handle : worker;
     const observed = agents.filter(a => a.id === entry.id);
     const agent = observed[0];
-    if (observed.length !== 1 || !agent || agent.identityUnverified || agent.kind !== "background" || !agent.sessionId
-      || (agent.state !== "done" && agent.state !== "stopped") || agent.name !== entry.title || agent.cwd !== r.cwd
+    if (observed.length !== 1 || !agent || !endedJob(agent) || !agent.sessionId || agent.name !== entry.title || agent.cwd !== r.cwd
       || (session && session.id !== agent.sessionId)) return false;
     if (matches.length !== 1 || r.run !== current.run || r.generation !== current.generation
       || !isDeepStrictEqual(r.source, current.owner.session.source) || !parseRunFile(text).launched.some(row => isDeepStrictEqual(row, entry))
@@ -155,13 +154,15 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     ctx.controlCurrent = () => !!currentRun?.() && (!receipt.expected || canDispatch(r.repository, r.target, r.cwd));
     if ("handle" in worker) {
       if (!host || store.read() !== text || !await host.confirm(worker.handle)) return false;
+      if (receipt.recheck && !receipt.recheck()) return false;
       return (await recordNativeJob(ctx, worker)).ok;
     }
     if (deps.machine?.automatic) {
       const latest = deps.agents();
       if (!session || !latest.ok || !latest.value.some(a => a.id === agent.id && a.sessionId === session.id
-        && a.cwd === r.cwd && a.name === entry.title && (a.state === "done" || a.state === "stopped"))) return false;
+        && a.cwd === r.cwd && a.name === entry.title && endedJob(a))) return false;
     }
+    if (receipt.recheck && !receipt.recheck()) return false;
     return (await updateBackground(ctx, worker, undefined)).ok;
   } catch { return false; }
 }

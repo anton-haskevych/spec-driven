@@ -1,0 +1,62 @@
+import { openPark } from "../../core/park";
+import { aboutOf } from "../../questions/question-doc";
+import { prClaimId } from "../../claims/pr-claim";
+import { parseLaunchTitle } from "../../launch/title";
+import { phaseInFlightFile } from "../../core/in-flight";
+import { phaseDocDone } from "../../plan/state-source";
+import type { RunFile } from "../../crew/run-state";
+import { boardSpecOffered, inScope, type CrewScope } from "../../crew/scope";
+import { delivered, deliveryGroups } from "../../crew/completion";
+import type { TickWorld } from "./tick";
+import type { PrLookup } from "../../pr/gh";
+import type { LaunchedEntry } from "../../crew/run-state";
+import type { WorkerReservation } from "../../crew/worker-ownership";
+
+interface PendingDelivery {
+  world: TickWorld;
+  run: RunFile;
+  scope: CrewScope;
+  remaining: readonly LaunchedEntry[];
+  pending: readonly WorkerReservation["target"][];
+  lookup?(branch: string): PrLookup;
+}
+
+export function deliveryNotices({ world, run, scope, remaining, pending, lookup }: PendingDelivery) {
+  const notices: string[] = [];
+  const plans = world.plans?.published ?? world.plans;
+  for (const [spec, layout] of world.layouts) {
+    if (!inScope(spec, scope)) continue;
+    const node = world.nodes?.get(spec);
+    if (node && (!run.runner || !boardSpecOffered(node, run.runner))) continue;
+    const plan = plans?.joined(spec);
+    if (plan && (plans?.record.kind !== "read" || !plans.record.live)) continue;
+    for (const { group, branch, phases, final } of deliveryGroups(layout)) {
+      if (!phases.length || phases.some(p => !p.done || p.pendingPush)) continue;
+      const phase = (id?: string) => phases.some(p => p.id === id);
+      const matches = (id?: string) => group.toLowerCase() === id?.toLowerCase();
+      if (plan && phases.some(p => !plan.phases.some(d => d.id === p.id && phaseDocDone(d)))) continue;
+      if (run.unanswered.some(q => q.spec === spec && phase(q.phase))
+        || world.questions?.some(q => q.spec === spec && !q.answer && phase(aboutOf(q.about)?.phase))
+        || plan?.questions?.some(q => !q.answer && phase(aboutOf(q.about)?.phase))
+        || world.states.get(spec)?.inFlight?.some(n => openPark(n.text) && phases.some(p => phaseInFlightFile(p.id) === n.file))) continue;
+      if (world.claims.some(h => h.claim.spec === spec && (phase(h.claim.phase)
+        || h.claim.phase.toLowerCase() === prClaimId(group).toLowerCase()))) continue;
+      if (pending.some(t => t.spec === spec && (t.kind === "execute" ? phase(t.id) : matches(t.id)))) continue;
+      if (remaining.some(e => {
+        const t = parseLaunchTitle(e.title);
+        return t?.spec === spec && (t.sub === "execute" ? phase(t.phase) : matches(t.group));
+      })) continue;
+      const doc = plans?.prs(spec)?.find(p => p.group === group && p.branch === branch);
+      if (delivered(doc, world.prs ?? [], plan?.spec.ship)) continue;
+      const existing = world.prs?.find(p => p.branch === branch && p.state === "OPEN");
+      const seen = existing ? undefined : lookup?.(branch);
+      if (seen?.kind === "failed") notices.push(spec + " " + group + " held · " + seen.reason);
+      else if (existing || seen?.kind === "found" || doc?.number) {
+        const number = existing?.number ?? (seen?.kind === "found" ? seen.view.number : doc?.number);
+        notices.push(spec + " " + group + " · reconcile PR #" + number + " before scheduling delivery");
+      } else notices.push(final ? "PR moment: " + spec + " final PR"
+        : "PR group ready: " + spec + " " + group + " → the PR moment");
+    }
+  }
+  return notices;
+}

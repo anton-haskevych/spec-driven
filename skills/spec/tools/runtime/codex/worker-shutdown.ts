@@ -56,7 +56,7 @@ async function helper(ctx: Inspection, id: string, row: Row, parent: string) {
   if (!isRecord(row.status) || (row.status.type !== "idle" && row.status.type !== "notLoaded"))
     throw Error("helper still active or unknown: " + id);
   const listed = await terminals(ctx, id, row.status.type === "notLoaded");
-  const items = await helperActions(read, id, signal);
+  const items = await helperActions(read, id, signal, handle.reservation.target.kind === "execute" ? "shutdown" : "result");
   const summary = items && workerActions({ id, cwd }, items.filter(item => !interactionWithParent(item, parent)));
   if (!summary) throw Error("incomplete helper history for " + id);
   const fresh = await read({ method: "thread/read", threadId: id, includeTurns: false }, signal);

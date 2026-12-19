@@ -4,7 +4,6 @@ import { checkoutPaths, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import { sourceProblem, type PlanSource } from "../plan/read-plans";
 import { aboutOf } from "../questions/question-doc";
-import type { Agent } from "../sessions/agents";
 import { canDispatch } from "./ordinary-capacity";
 import type { WorkerReservation } from "./worker-ownership";
 
@@ -48,29 +47,24 @@ function unchanged(git: Git, r: WorkerReservation, plans: PlanSource) {
   if (!remote.ok || (remote.value && remote.value !== head.value + "\t" + branch)) return "remote lane changed or unavailable";
   const local = git.out(["rev-list", "--no-merges", "HEAD", "--not", "--remotes=origin"]);
   if (!local.ok || local.value) return "unpublished commits in checkout";
-  if (r.checkout.progress) {
-    if (r.checkout.progress !== phaseProgress(plans, spec, id)) return "phase progress changed";
-    return;
-  }
-  const plan = plans.joined(spec);
-  const phase = plan?.phases.find(p => p.id === id);
-  if (!phase?.tasks.length || phase.handoff || phase.tasks.some(t => t.done || t.evidence)
-    || plan?.questions?.some(q => aboutOf(q.about)?.phase === id)) return "original progress unverified";
+  if (!r.checkout.progress || r.checkout.progress !== phaseProgress(plans, spec, id)) return "phase progress changed";
 }
 
-export function recoveryProblem(git: Git, r: WorkerReservation, plans: PlanSource, agent: Agent) {
+export function checkoutProblem(git: Git, r: WorkerReservation, refused: boolean) {
   const paths = checkoutPaths(git);
   if (paths?.top !== r.cwd || paths.common !== r.repository) return "worker checkout changed";
   const branch = git.out(["branch", "--show-current"]);
   if (!branch.ok || (r.checkout && r.checkout.branch !== branch.value)) return "worker branch changed";
+  if (!refused && r.checkout && git.run(["merge-base", "--is-ancestor", r.checkout.head, "HEAD"]).code !== 0)
+    return "worker checkout history changed";
+}
+
+export function recoveryProblem(git: Git, r: WorkerReservation, plans: PlanSource, refused: boolean) {
   if (!canDispatch(r.repository, r.target, r.cwd)) return "local claim still present or unreadable";
   const ref = claimRef(r.target.spec, r.target.id);
   const remote = git.out(["ls-remote", "origin", ref], NETWORK);
   if (!remote.ok || remote.value) return "remote claim still present or unreadable";
   const problem = publicationProblem(plans, git, r);
   if (problem) return problem;
-  if (agent.preClaimRefusal) return unchanged(git, r, plans);
-  if (!r.checkout) return;
-  if (git.run(["merge-base", "--is-ancestor", r.checkout.head, "HEAD"]).code !== 0)
-    return "worker checkout history changed";
+  if (refused) return unchanged(git, r, plans);
 }

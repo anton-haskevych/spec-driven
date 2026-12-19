@@ -9,12 +9,17 @@ import type { SpecNode } from "../../graph/nodes";
 import type { Result } from "../../core/result";
 import { isoTimestamp } from "../../core/schedule";
 import type { SpecState } from "../../core/spec-state";
-import { consumeContinuation } from "../../crew/retirement";
+import { consumeContinuation, dropFinished } from "../../crew/retirement";
 import { recoverRetirement, saveRetirements } from "./tick-retire";
 import type { CloseOut } from "../../crew/close-out";
-import { closeOutLaunched, finalDelivery } from "./tick-close";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { controllerProblem, withControl, changed } from "./controller";
+import { runIdentity } from "../../crew/background-admission";
+import { receiptId } from "../../crew/ordinary-capacity";
+import { readReservations } from "../../crew/machine-participants";
+import { reservationOf } from "../../crew/reservations-document";
+import { deliveryNotices } from "./delivery";
+import { closeOutLaunched } from "./tick-close";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { parseRunFile, withLaunched, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
 import { boardScope, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
@@ -58,6 +63,7 @@ export interface TickPorts {
   stop(id: string): void;
   launch(request: CrewLaunchRequest): Promise<CrewLaunchResult>;
   // A newer plugin installed beside the one this crew calls.
+  lookup?(branch: string): import("../../pr/gh").PrLookup;
   staleTools?(): string | undefined;
 }
 
@@ -116,19 +122,24 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   run.launched.push(...pending.recovered);
   const blocked = pending.warnings.length > 0 || pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
   const launched = run.launched.filter(e => !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
-  const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, verified: pending.verified }, ports, at, report, blocked });
-  const delivery = blocked ? { text, pending: true } : finalDelivery({ text, run, passed, report }, world);
-  if (!passed.outcomes.length) text = delivery.text;
-  const finished = !!spec && !delivery.pending && !run.launched.length && !run.unanswered.length
+  const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, verified: pending.verified }, ports, at, report });
+  const remaining = run.launched.filter(e => !passed.removed.has(e.id));
+  text = dropFinished(text, world.plans);
+  const identity = deps.machine?.automatic && runIdentity(store, original, deps.machine.host);
+  const waiting = blocked && identity ? readReservations(identity.repository) : [];
+  if (waiting && run.state === "running") report.forYou.push(...deliveryNotices({
+    world, run, scope: scope.value.scope, remaining,
+    pending: waiting.filter(row => !passed.removed.has(receiptId(row) ?? "")).map(row => reservationOf(row).target),
+    lookup: ports.lookup,
+  }));
+  const finished = !!spec && !blocked && !run.launched.length && !run.unanswered.length
     && finishRun(spec, text, world, projectDir, deps, report);
   const updated = consumeContinuation(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
-  const last = passed.outcomes.at(-1);
-  if (last && !blocked && (passed.delivered || passed.final)) last.delivery = passed.delivered ? "delivered" : "pending";
   const observation = !finished && run.runner ? { plans: world.plans, recovered: pending.recovered, warnings: report.forYou } : undefined;
-  const next = await saveRetirements({ store, ports, deps, agents: agents.value },
+  const next = await saveRetirements({ store, ports, deps, world, agents: agents.value },
     { original, updated, outcomes: passed.outcomes, verified: pending.verified, observation });
   if (!next) return "crew tick: close-out changed. Preserve the reservation and reconcile.";
-  return refill({ pending, remaining: run.launched.filter(e => !passed.removed.has(e.id)), agents: agents.value, ports, report, world, run, next, projectDir, deps,
+  return refill({ pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
     closed: passed.removed.size, paused: flags.noLaunch || finished, scope: scope.value.scope });
 }
 

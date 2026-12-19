@@ -3,7 +3,6 @@ import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } fro
 import { join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
 import { crewTick } from "../commands/crew/tick";
-import { findCrewLine } from "../crew/crew-line";
 import type { CrewDeps } from "../crew/deps";
 import { participant } from "../crew/machine-participants";
 import { newRunFile } from "../crew/run-state";
@@ -163,7 +162,7 @@ test("a real tick relaunch cannot use a slot now held by a quiet repository", as
   writeFileSync(m.path, before.replace("## Launched", "## Launched\n- old · gamma execute 3 · then"));
   const report = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
   const { fake } = tickPorts({}, [agent("old", "done", "gamma execute 3")],
-    { old: { kind: "ok", report, crewLine: findCrewLine(report) } });
+    { old: { kind: "ok", report, repeat: true } });
   const { launch, ...external } = fake;
   m.deps.place = m.place;
   const result = await crewTick(m.cwd, [], m.deps, external);
@@ -215,7 +214,7 @@ test("successful close-out releases exactly the recorded job before the same pha
   const first = participant(m.common)?.workers[0];
   const report = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
   const { fake } = tickPorts({}, [{ ...agent("j1", "done", "gamma execute 3"), cwd: join(root, "gamma") }],
-    { j1: { kind: "ok", report, crewLine: findCrewLine(report) } });
+    { j1: { kind: "ok", report, repeat: true } });
   const { launch, ...external } = fake;
   m.deps.place = m.place;
   expect(await crewTick(m.cwd, [], m.deps, external)).toContain("1 closed out · 1 launched");
