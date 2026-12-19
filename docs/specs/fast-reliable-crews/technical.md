@@ -88,7 +88,7 @@ Use bounded preparation outside shared critical sections. Use isolated inputs, s
 
 Resolve the selected installation from the loaded skill, never by sorting the cache. Keep shared argument parsing with the current host’s dispatch. A short named tick carries the same request, original scope, stage, target, hold and expected revision as the existing long invocation. Standalone requests can derive installed assets once. Existing assigned and continued work retains its pinned revision. Wrong host, missing path, ambiguous request or changed revision yields a targeted refusal before effects. Explicitly test alias handling and check result semantics even when exit is zero.
 
-Use `bin/spec` only where the host exposes it and the package verifies it. Otherwise use the selected packaged entry directly. No global aliases, shell edits, new dependencies, install steps or changes to automatic updates. The earlier two-version experiment simulated path selection. Real discovery and rollback remain acceptance work.
+Use `bin/spec` only where the host exposes it and the package verifies it. Otherwise use the selected packaged entry directly. No global aliases, shell edits, new dependencies, install steps or changes to automatic updates. The packaged Bun entries are the supported paths. Codex accepts a skill directory name and one request argument. The first inspected call returns package JSON on stderr. Supply the expected revision before `--` and the separate command arguments on continuation. Workers receive the exact skill path in their launch text and skill item and use the bound pickup form. See [installed checks and remaining host limits](research/phase-7/2026-12-18-7.1-acceptance.md).
 
 ## Contributor checks
 

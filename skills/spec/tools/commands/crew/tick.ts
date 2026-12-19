@@ -18,7 +18,6 @@ import { overseerLine, whoseRun } from "../../crew/overseer";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { parseRunFile, withLaunched, withOverseer, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
 import { boardScope, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
-import { staleToolsLine } from "../../crew/stale-tools";
 import type { Task } from "../../plan/docs/phase-doc";
 import type { SpecLayout } from "../../pr/groups";
 import type { Agent } from "../../sessions/agents";
@@ -57,8 +56,6 @@ export interface TickPorts {
   // `claude rm` keeps the transcript and the worktree: tick never removes a tree.
   stop(id: string): void;
   launch(request: CrewLaunchRequest): Promise<CrewLaunchResult>;
-  // A newer plugin installed beside the one this crew calls.
-  staleTools?(): string | undefined;
 }
 
 export interface Report {
@@ -90,8 +87,7 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const agents = ports.agents();
   if (!agents.ok) return `crew tick: ${agents.reason}`;
   const world = scopeWorld(loaded.value, scope.value.scope);
-  const stale = (ports.staleTools ?? (() => staleToolsLine(import.meta.dir)))();
-  const report: Report = { done: [...(stale ? [stale] : []), ...(verdict.kind === "take-over" ? [overseerLine(verdict)] : []), ...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
+  const report: Report = { done: [...(verdict.kind === "take-over" ? [overseerLine(verdict)] : []), ...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
   let text = own && run.overseer !== own ? withOverseer(original, own) : original;
   const at = isoTimestamp(deps.now());
   const pending = pendingLaunches(store.value, original, deps, run, agents.value, at);

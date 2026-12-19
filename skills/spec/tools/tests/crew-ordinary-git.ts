@@ -13,7 +13,7 @@ import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import { joinedSocket, selectWorker, rotateWorker, refusedContext, heldPullRequest } from "./crew-joined-socket";
+import { assignedPackage, joinedSocket, selectWorker, rotateWorker, refusedContext, heldPullRequest } from "./crew-joined-socket";
 import type { TestRepo } from "./git-repo";
 import { installedCommand } from "./installed-commands";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
@@ -23,10 +23,10 @@ import { unwrap } from "./crew-tick-fixture";
 export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRunner: Runner) {
   test.each([["serial", false], ["parallel", true]] as const)("ordinary crew creates the spec and lane, %s", async (_, parallel) => {
     const repo = create("ordinary-");
-    const assets = unwrap(inspectCandidate(realpathSync(join(import.meta.dir, "../../../.."))));
+    const selected = unwrap(inspectCandidate(realpathSync(join(import.meta.dir, "../../../.."))));
     const home = realpathSync(repo.root);
     const cwd = realpathSync(repo.dir);
-    const socket = joinedSocket(home, cwd, assets);
+    const socket = joinedSocket(home, cwd, selected);
     const bin = join(home, "bin");
     try {
       const phases = [
@@ -69,6 +69,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       writeFileSync(join(bin, "claude"), '#!/bin/sh\ntouch "$HOME/claude-called"\nexit 98\n', { mode: 0o755 });
       socket.hooks.native = method => method === "initialize" ? { codexHome: join(home, ".codex") } : undefined;
       async function invoke(dir: string, id: string, request: string, args: string[]) {
+        const assets = id === "controller" ? selected : assignedPackage(socket.state.input, selected, request);
         const child = Bun.spawn([process.execPath, join(assets.root, "skills/spec/tools/codex.ts"),
           "--revision", assets.revision, "--skill", join(assets.root, "skills/spec/SKILL.md"), "--request", request,
           "--", ...args], { cwd: dir, stdin: "ignore", stdout: "pipe", stderr: "pipe", timeout: 30000,

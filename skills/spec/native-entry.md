@@ -2,11 +2,11 @@
 
 Follow the same mode files as Claude Code. Read the selected spec in the project checkout. Keep permission decisions, claims, board policy, handoff and PR handling in the shared workflow. Use the configured Codex daemon for live actions. Local orientation works without it.
 
-Resolve the plugin root from the actual loaded `skills/spec/SKILL.md` path (three directories above that file). On explicit skill invocation, keep the actual loaded absolute SKILL.md path. For an alias, the canonical skill is its sibling at `../spec/SKILL.md` in the same candidate. Use the exact canonical paths under the reported root. Ordinary chats run no bootstrap, discovery or project reads.
+Use the root containing the loaded `skills/spec/SKILL.md` or its sibling alias. An assigned worker starts at the first turn's **Assigned skill** path, even if discovery shows another version. Ordinary chats run no bootstrap, discovery or project reads.
 
 ## Ordinary invocation
 
-Run Bun directly on the selected package's entry. Keep the directory name of the loaded skill (`spec` or its alias), the exact request as one argument and any command words as separate arguments. An alias supplies the mode, so pass just its argument text, even when empty. For example, `spec "status checkout"` and `spec-status checkout` select the same report.
+Use the loaded skill directory name and one exact request argument. Aliases supply the mode. Pass just their arguments, even when empty. For example, `spec "status checkout"` and `spec-status checkout` select the same report.
 
 ```sh
 bun "<plugin-root>/skills/spec/tools/codex.ts" <skill-name> "<request>"
@@ -99,7 +99,7 @@ Use this section for `oversee-crew [<spec>]`, the short form `oversee <spec>`, t
 
 Use the [ordinary invocation](#ordinary-invocation) in the main checkout for a controller. The first response gives overseer status and package evidence. Keep both through the run.
 
-In the assigned checkout use the original skill item, exact Request line (including any hold) and Expected package revision from the first turn. For initial pickup, run this bound form to obtain assigned context in one call.
+**Worker pickup.** Open the exact Assigned skill path from the launch text. Use its sibling `native-entry.md` and `tools/codex.ts`. If the original skill item is visible, the paths must agree. Older briefs may supply only that item. Never substitute a discovery alias. In the assigned checkout pass the original path, Request (including any hold) and Expected package revision together. Stop and retain the assignment on missing or conflicting evidence.
 
 ```sh
 bun "<plugin-root>/skills/spec/tools/codex.ts" --revision <revision> --skill "<assigned-SKILL.md>" --request "<request>"

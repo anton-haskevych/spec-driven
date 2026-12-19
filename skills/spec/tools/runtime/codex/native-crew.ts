@@ -199,6 +199,9 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
         const assignment: WorkerInput = [{ type: "text", text: [
           "Assigned crew member. Use the ordinary crew section in native-entry.md.",
           "Request: " + input.args.join(" "), "Expected package revision: " + context.revision, input.brief,
+          "Assigned skill: " + skill,
+          "Open this exact file first, even if discovery lists a newer alias. Use its sibling native-entry.md and its tools/codex.ts.",
+          "Keep the Expected package revision. If the assigned package is missing or mismatched, stop and preserve the assignment.",
         ].join("\n") }, { type: "skill", name: "spec", path: skill }];
         const turn = await sendWorkerTask(native, id, input.title, assignment);
         rows.set(crewId(session), { agent: { id: crewId(session), name: input.title, cwd: input.cwd,

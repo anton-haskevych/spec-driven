@@ -82,13 +82,6 @@ describe("crew tick", () => {
     expect(summary).toContain("1 to decide · 1 approval open");
   });
 
-  test("a newer plugin installed beside the one the crew calls is the first line", async () => {
-    tree.run();
-    const { fake } = tickPorts({}, []);
-    const text = await crewTick(tree.root, [], deps, { ...fake, staleTools: () => "Stale tools: x" });
-    expect(text.split("\n")[0]).toBe("Stale tools: x");
-  });
-
   test("blocked sessions print what the overseer does; a failed close-out is printed, not acted on", async () => {
     tree.run({ workers: 3, launched: [{ id: "p1", title: "a execute 1", at: "t0" }, { id: "t1", title: "b execute 1", at: "t0" }, { id: "d1", title: "c execute 1", at: "t0" }] });
     const blocked: Agent = { ...agent("p1", "blocked"), waitingFor: "permission prompt" };
