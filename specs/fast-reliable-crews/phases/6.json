@@ -29,7 +29,21 @@
     {
       "id": "6.2",
       "text": "Reuse one worktree list and successful local checkout counts within a refresh. Observe edits on the next read and preserve degraded results for missing or failed reads.",
-      "done": false
+      "done": true,
+      "evidence": "06c4f003c72055db0c3cb3e1a49526ea53b2d7cb on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T00:45:18.636Z",
+      "doneBy": "01a28bb1-c737-7a72-99ef-7b01073f9c5e",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28bb1-c737-7a72-99ef-7b01073f9c5e"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     },
     {
       "id": "6.3",
