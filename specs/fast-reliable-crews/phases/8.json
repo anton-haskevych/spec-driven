@@ -12,7 +12,21 @@
     {
       "id": "8.1",
       "text": "Use the development parser for proven redundant stream wrappers, Unicode round trips and duplicate JSON helpers. Report the replacement and cover legitimate counterexamples.",
-      "done": false
+      "done": true,
+      "evidence": "960e4a00c2c7ce108c88cfaa0c6bc22e7cd4dfc5 on origin/feat/fast-reliable-crews-pr-f",
+      "doneAt": "2026-12-19T02:15:20.227Z",
+      "doneBy": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a28c0d-b6d9-7210-8fb6-e539dd802f0c"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-crews-pr-f"
     },
     {
       "id": "8.2",
