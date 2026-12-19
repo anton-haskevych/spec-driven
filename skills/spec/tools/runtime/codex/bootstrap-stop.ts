@@ -1,5 +1,5 @@
 import { isRecord } from "../../core/frontmatter";
-import { beforePickup } from "../../crew/pickup-evidence";
+import { beforePickup, startupReceipt } from "../../crew/pickup-evidence";
 import type { WorkerHandle, WorkerReservation } from "../../crew/worker-ownership";
 import { launchTitle } from "../../launch/title";
 import { LOCAL_CODEX } from "../sessions";
@@ -8,13 +8,22 @@ import type { ProbeRpc } from "./probe-rpc";
 import { workerSources } from "./worker-activity";
 import { scanWorkerPages, workerToken } from "./worker-pages";
 
-// Assignment and shutdown have already been verified. Only the original
-// unspent admission proves the assigned worker never entered the workflow.
 export function bootstrapStop(handle: WorkerHandle, inputs: number, actions: Record<string, unknown>[]) {
   const { reservation: r } = handle;
-  if (r.target.kind !== "execute" || inputs !== 1 || !beforePickup(r)) return;
-  if (actions.some(action => action.type !== "commandExecution")) return;
-  return r.checkout?.admission;
+  if (r.target.kind !== "execute" || inputs !== 1 ||
+    actions.some(action => action.type !== "commandExecution" && action.type !== "sleep")) return;
+  const receipt = startupReceipt(r);
+  if (!receipt || receipt === r.checkout?.admission) return receipt;
+
+  // 2.97.3 consumed admission on context. Limit compatibility to that startup
+  // failure. Close-out must independently prove unchanged work and ownership.
+  const last = actions[0];
+  if (last?.type !== "commandExecution" || last.exitCode !== 1 || typeof last.aggregatedOutput !== "string"
+    || !last.aggregatedOutput.trimEnd().endsWith("native entry: configured Codex daemon endpoint unavailable")) return;
+  const loaded = actions.slice(1).some(action => action.exitCode === 0 && typeof action.aggregatedOutput === "string"
+    && action.aggregatedOutput.includes("Assigned checkout: " + r.cwd)
+    && action.aggregatedOutput.includes("Verified placement and enrollment."));
+  if (loaded) return receipt;
 }
 
 export async function missingRoot(rpc: ProbeRpc, r: WorkerReservation) {

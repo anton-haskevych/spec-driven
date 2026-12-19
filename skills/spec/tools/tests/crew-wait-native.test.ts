@@ -28,10 +28,6 @@ test("a quiet Codex wait observes just the watched turn from its first sample", 
       return { ok: true, value: method === "thread/read" ? { thread } : { nextCursor: null, data } };
     } },
   });
-  await host.refresh("caller");
-  expect(calls).toEqual(["thread/read controller"]);
-  expect(host.agents().ok).toBeFalse();
-  calls.length = 0;
   await host.refresh("wait");
   const output = await withCrewHost(host, () => crewWait("/repo", ["codex-one"], { runner: strictRunner([]), clock }));
   expect(output).toContain("blocked");

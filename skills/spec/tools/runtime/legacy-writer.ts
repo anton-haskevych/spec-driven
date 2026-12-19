@@ -97,7 +97,8 @@ export async function dispatchLegacy(cwd: string, args: readonly string[], runne
   if (!pickup && !attempt && (observation(args) || standalone(cwd, runner))) return dispatch();
   let entered = false;
   const result = await legacyEffect(cwd, runner, () => {
-    if (attempt) recordPickup(attempt, "entered");
+    if (attempt && !(attempt.source.runtime === "codex" && args[0] === "context" && args[1] === "execute"))
+      recordPickup(attempt, "entered");
     entered = true;
     return dispatch(pickup ? cwd : undefined, pickup?.reservation);
   }, pickup, () => pickup?.overlap ?? editScope(cwd, args, { ...ports, runner }), args.slice(0, 2).join(" "), validate);

@@ -2,6 +2,30 @@ import { isRecord } from "../../core/frontmatter";
 import { assignmentDigest } from "./worker-start-native";
 import { bootstrapPin, type WorkerHandle } from "../../crew/worker-ownership";
 import { matchesMessage } from "./interactive-message";
+import { PAGE_SIZE } from "./decode";
+import type { ProbeRpc } from "./probe-rpc";
+import { scanWorkerPages, workerToken } from "./worker-pages";
+
+export async function assignmentTurns(rpc: ProbeRpc, handle: WorkerHandle) {
+  const turns: { id: string; status: string }[] = [];
+  await scanWorkerPages(async cursor => {
+    const reply = await rpc.request("thread/turns/list", { threadId: handle.session.id, limit: PAGE_SIZE,
+      sortDirection: "desc", ...(cursor && { cursor }) });
+    if (!reply.ok) throw Error("worker turn unavailable: " + reply.reason);
+    return reply.value;
+  }, PAGE_SIZE, row => {
+    const { id, status } = row;
+    const ended = status === "failed" || status === "interrupted" || (status === "completed" && row.error == null);
+    const running = !turns.length && status === "inProgress" && row.error == null;
+    if (!workerToken(id) || (!ended && !running))
+      throw Error("Worker turn unverified. Preserve the original assignment.");
+    turns.push({ id, status });
+    return id;
+  });
+  if (turns.at(-1)?.id !== handle.turn || (turns.length > 1 && handle.reservation.target.kind !== "execute"))
+    throw Error("Worker turn changed. Preserve the original assignment.");
+  return turns;
+}
 
 export function checkAssignment(content: unknown, { reservation: r, session }: WorkerHandle) {
   const [message, skill] = Array.isArray(content) ? content : [];

@@ -6,7 +6,7 @@ import type { LiveSession } from "../../sessions/live";
 import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
 import { LOCAL_CODEX, type RuntimeSession, type SessionRef } from "../sessions";
-import { codexSession, nativeRoot } from "./decode";
+import { nativeRoot } from "./decode";
 import { codexHistory } from "./controller-history";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
@@ -14,7 +14,8 @@ import { scanLoaded } from "./scan";
 import type { WorkerHistory } from "./worker-activity";
 import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
 import { bootstrapStop, missingRoot } from "./bootstrap-stop";
-import { checkAssignment } from "./ordinary-history";
+import { checkAssignment, assignmentTurns } from "./ordinary-history";
+import { isDeepStrictEqual } from "node:util";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
 import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput, type WorkerStartRpc } from "./worker-start-native";
@@ -46,7 +47,7 @@ function reader(rpc: ProbeRpc) {
 // A daemon can unload an idle thread. Only a matching terminal turn and its
 // history establish completion, never the absence of a live process.
 async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
-  const { session, turn, reservation: { target, cwd } } = handle;
+  const { session, reservation: { target, cwd } } = handle;
   const { id: threadId } = session;
   const name = launchTitle(target.spec, target.kind, target.id);
   const agent: Agent = { name, cwd, id: crewId(session), kind: "background", sessionId: threadId, state: "working" };
@@ -55,12 +56,8 @@ async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
   const thread = isRecord(read.value) && read.value.thread;
   if (!isRecord(thread) || !nativeRoot(thread) || thread.id !== threadId || thread.name !== name || thread.cwd !== cwd
     || !isRecord(thread.status)) throw Error("Crew worker identity changed. Preserve its reservation.");
-  const list = await rpc.request("thread/turns/list", { threadId, limit: 2, sortDirection: "desc" });
-  if (!list.ok) throw Error("worker turn unavailable");
-  const page = list.value;
-  if (!isRecord(page) || page.nextCursor !== null || !Array.isArray(page.data) || page.data.length !== 1
-    || !isRecord(page.data[0]) || page.data[0].id !== turn) throw Error("Worker turn changed. Preserve the original assignment.");
-  const state = page.data[0].status;
+  const turns = await assignmentTurns(rpc, handle);
+  const state = turns[0]!.status;
   if (state === "inProgress" && thread.status.type === "active") {
     const flags = thread.status.activeFlags;
     if (Array.isArray(flags) && flags.length) {
@@ -70,31 +67,37 @@ async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
     return { agent, unloaded: false };
   }
   const failed = state === "failed" || state === "interrupted";
-  if ((!failed && (state !== "completed" || page.data[0].error != null)) || !["idle", "notLoaded"].includes(String(thread.status.type))) {
+  if ((!failed && state !== "completed") || !["idle", "notLoaded"].includes(String(thread.status.type))) {
     agent.state = "blocked";
     agent.waitingFor = "verify the original worker turn";
     return { agent, unloaded: false };
   }
   agent.state = failed ? "failed" : "done";
-  return { agent, terminal: state, unloaded: thread.status.type === "notLoaded" };
+  return { agent, terminal: state, turns, unloaded: thread.status.type === "notLoaded" };
 }
 
 async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
-  const { agent, unloaded, terminal } = await workerStatus(rpc, handle);
-  if (!terminal) return { agent };
-  const { session: { id: threadId }, turn } = handle;
+  const { agent, unloaded, terminal, turns } = await workerStatus(rpc, handle);
+  if (!terminal || !turns) return { agent };
   const signal = AbortSignal.timeout(15000);
-  const reads = { handle, read: reader(rpc) };
-  const items = await turnItems({ handle, reads, signal }, content => checkAssignment(content, handle));
-  await verifyShutdown({ handle, read: reads.read, signal }, items.actions, unloaded);
-  const fresh = await rpc.request("thread/turns/list", { threadId, limit: 2, sortDirection: "desc" });
-  if (!fresh.ok || !isRecord(fresh.value) || fresh.value.nextCursor !== null || !Array.isArray(fresh.value.data)
-    || fresh.value.data.length !== 1 || fresh.value.data[0]?.id !== turn || fresh.value.data[0]?.status !== terminal
-    || (terminal === "completed" && fresh.value.data[0]?.error != null)) throw Error("original turn no longer confirmed");
+  const read = reader(rpc);
+  const actions: Record<string, unknown>[] = [];
+  let items: Awaited<ReturnType<typeof turnItems>> | undefined;
+  for (const { id } of turns) {
+    const current = { ...handle, turn: id };
+    const history = await turnItems({ handle: current, reads: { handle: current, read }, signal }, content => {
+      if (id === handle.turn) checkAssignment(content, handle);
+    });
+    items ??= history;
+    actions.push(...history.actions);
+  }
+  if (!items) throw Error("worker history missing");
+  await verifyShutdown({ handle: { ...handle, turn: turns[0]!.id }, read, signal }, actions, unloaded);
+  if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, handle))) throw Error("worker changed during shutdown");
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
-  if (terminal === "completed") agent.bootstrapStop = bootstrapStop(handle, items.inputs, items.actions);
-  return { agent, text: items.text, handle, terminal };
+  if (turns.length === 1) agent.bootstrapStop = bootstrapStop(handle, items.inputs, actions);
+  return { agent, text: items.text, handle, terminal: turns[0]!.id + ":" + terminal };
 }
 
 function unverified(handle: WorkerHandle, error: unknown): Agent {
@@ -118,17 +121,10 @@ export async function stoppedWorkers(rpc: ProbeRpc, handles: WorkerHandle[]) {
   return ended;
 }
 
-type Scope = "caller" | "sessions" | "wait" | "full";
+type Scope = "sessions" | "wait" | "full";
 
-async function liveInventory({ rpc, own, cwd, controller }: Context, scope: Scope) {
+async function liveInventory({ rpc, own, cwd, controller }: Context) {
   const now = new Date().toISOString();
-  if (scope === "caller") {
-    const read = await rpc.request("thread/read", { threadId: own.id, includeTurns: false });
-    if (!read.ok) throw Error(read.reason);
-    const caller = codexSession(read.value, own.id, LOCAL_CODEX, now);
-    if (!caller.ok) throw Error(caller.reason);
-    return { me: caller.value, sessions: [liveSession(caller.value)] };
-  }
   const scan = await scanLoaded(rpc, LOCAL_CODEX, now);
   if (scan.reason) throw Error(scan.reason);
   const sessions = scan.snapshot.sessions.map(liveSession);
@@ -158,13 +154,13 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       : { ok: false, reason: "Full crew inventory required" },
     async refresh(scope: Scope = "full") {
       complete = false;
-      const { me, sessions: current } = await liveInventory(context, scope);
+      const { me, sessions: current } = await liveInventory(context);
       if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
         throw Error("Crew requires the active root Codex session in this checkout");
       sessions.splice(0, sessions.length, ...current);
       rows.clear();
       pinned.clear();
-      if (scope === "sessions" || scope === "caller") return;
+      if (scope === "sessions") return;
       for (const handle of workers()) {
         if (sameSession(own, handle.session)) continue;
         const id = crewId(handle.session);

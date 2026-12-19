@@ -89,7 +89,7 @@ type Skill = { type: string; name: string; path: string };
 
 function socketState(skill: Skill) {
   return { request: "oversee-crew alpha", skill, incomplete: false, ordinary: "",
-    unloaded: false, workerId: "worker", turn: "assigned", controllerTurn: "turn", status: "inProgress", report: "", actions: [] as object[], terminals: [] as object[],
+    unloaded: false, resumed: false, workerId: "worker", turn: "assigned", controllerTurn: "turn", status: "inProgress", report: "", actions: [] as object[], terminals: [] as object[],
     lose: false, loseArchive: false, archived: false, changed: false, waiting: false, worker: "", name: null as string | null, input: undefined as WorkerInput | undefined };
 }
 
@@ -106,7 +106,7 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
     if (method === "thread/read") return { thread: { ...nativeThread("controller", cwd).thread, ephemeral: false,
       status: { type: "active", activeFlags: [] }, turns } };
   }
-  return function reply(method: string, params: { threadId: string; name: string; cwd: string; cwds: string[]; cursor?: string; limit?: number; input: WorkerInput }) {
+  return function reply(method: string, params: { threadId: string; turnId?: string; name: string; cwd: string; cwds: string[]; cursor?: string; limit?: number; input: WorkerInput }) {
     const id = "spec-driven@trial";
     if (method === "initialize") return { codexHome: join(homedir(), ".codex") };
     if (method === "initialized") return null;
@@ -140,15 +140,18 @@ function responses(cwd: string, { skills, state, previous, hooks }: {
       case "thread/name/set": root.name = params.name; return {};
       case "thread/read": return { thread };
       case "turn/start": root.input = params.input; return { turn };
-      case "thread/turns/list": return { data: thread.turns, nextCursor: null };
+      case "thread/turns/list": return { data: root.resumed ?
+        [{ id: "continued", status: root.status }, { id: root.turn, status: "interrupted" }] : thread.turns, nextCursor: null };
       case "thread/items/list": {
+        if (root.resumed && params.turnId === root.turn)
+          return { data: [{ turnId: root.turn, item: { id: "original", type: "userMessage", content: root.input } }], nextCursor: null };
         const items = [
           ...(root.report ? [{ id: "report", type: "agentMessage", phase: "final_answer", text: root.report }] : []),
-          ...root.actions, { id: "input", type: "userMessage", content: root.changed ? [] : root.input },
+          ...root.actions, { id: "input", type: "userMessage", content: root.resumed ? [{ type: "text", text: "Resume the assigned phase" }] : root.changed ? [] : root.input },
         ];
         const offset = Number(params.cursor ?? 0);
         const end = offset + (params.limit ?? items.length);
-        return { data: items.slice(offset, end).map(item => ({ turnId: turn.id, item })),
+        return { data: items.slice(offset, end).map(item => ({ turnId: root.resumed ? "continued" : turn.id, item })),
           nextCursor: end < items.length ? String(end) : null };
       }
       case "thread/backgroundTerminals/list": return root.archived ? undefined : { data: root.terminals, nextCursor: null };
@@ -188,7 +191,7 @@ export function selectWorker(socket: ReturnType<typeof joinedSocket>, id: string
 
 export function rotateWorker(socket: ReturnType<typeof joinedSocket>, id: string) {
   socket.previous.set(socket.state.workerId, { ...socket.state });
-  Object.assign(socket.state, { workerId: id, turn: id + "-turn", worker: "", input: undefined,
+  Object.assign(socket.state, { workerId: id, resumed: false, turn: id + "-turn", worker: "", input: undefined,
     report: "", status: "inProgress", actions: [], unloaded: false, name: null, archived: false });
 }
 
