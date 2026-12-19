@@ -26,7 +26,10 @@ test("only UTF-8 comparisons against the same string test Unicode well-formednes
     Buffer.from(text).toString() === other;
     Buffer.from(text).toString("base64") === text;
     Buffer.from(bytes).toString() === bytes;
-  }`)).toEqual([file + ":2 Use !text.isWellFormed()", file + ":3 Use text.isWellFormed()"]);
+  }
+  for (const {value} of drafts) {
+    if (!ready || typeof value !== "string" || !value.trim() || Buffer.from(value).toString() !== value) return;
+  }`)).toEqual([file + ":2 Use !text.isWellFormed()", file + ":3 Use text.isWellFormed()", file + ":9 Use !value.isWellFormed()"]);
 });
 
 test("only complete duplicate JSON helpers have the shared contract", () => {

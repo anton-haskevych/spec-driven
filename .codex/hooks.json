@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null) && cd \"$root\" && test -f .codex/hooks.json && test -f .codex-plugin/plugin.json && test -f .claude-plugin/plugin.json && test ! -L scripts && test ! -L scripts/contributor-checks.ts && bun --no-install ./scripts/contributor-checks.ts 2>/dev/null || true",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

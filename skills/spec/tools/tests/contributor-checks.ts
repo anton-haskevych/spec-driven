@@ -40,6 +40,12 @@ function utf8Call(node: SgNode | null, arity: number) {
   return args && (args.length === arity || (args.length === arity + 1 && literal(args[arity]) === "utf8"));
 }
 
+function stringGuard(condition: SgNode | null, name: string): boolean {
+  if (!condition) return false;
+  if (condition.field("operator")?.text() !== "||") return tokens(condition) === `typeof ${name} !== "string"`;
+  return stringGuard(condition.field("right"), name) || stringGuard(condition.field("left"), name);
+}
+
 function unicodeCheck(node: SgNode) {
   const operator = node.field("operator")?.text();
   if (operator !== "===" && operator !== "!==") return;
@@ -52,9 +58,9 @@ function unicodeCheck(node: SgNode) {
   const parameters = enclosingFunction(node)?.field("parameters");
   const typed = parameters?.namedChildren().some(p => p.field("pattern")?.text() === name.text()
     && p.field("type")?.namedChildren()[0]?.text() === "string");
-  const guarded = node.ancestors().some(parent => parent.is("binary_expression")
-    && parent.field("right")?.id() === node.id() && parent.field("operator")?.text() === "||"
-    && parent.field("left")?.matches(`typeof ${name.text()} !== "string"`));
+  const parent = node.parent();
+  const guarded = parent?.field("right")?.id() === node.id() && parent.field("operator")?.text() === "||"
+    && stringGuard(parent.field("left"), name.text());
   if (typed || guarded)
     return (operator === "!==" ? "!" : "") + name.text() + ".isWellFormed()";
 }
