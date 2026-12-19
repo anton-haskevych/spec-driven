@@ -86,7 +86,7 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
 
 function localSocket(path: unknown): path is string {
   return typeof path === "string" && isAbsolute(path) && normalize(path) === path && !path.endsWith("/")
-    && !/[\x00-\x1f:?#%\\]/.test(path);
+    && !Array.from(path).some(c => c < " ") && !/[:?#%\\]/.test(path);
 }
 
 function reportedVersion(value: unknown): value is string {

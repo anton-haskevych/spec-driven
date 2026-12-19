@@ -8,7 +8,7 @@ import { cycleHost } from "./author-review-cycle-host";
 import { nativeThread } from "./codex-fixture";
 import type { TestRepo, WorkingCopy } from "./git-repo";
 import { completePlan } from "./planning-complete";
-import { dir, own, research, slug, stub } from "./planning-fixture";
+import { own, research, slug, stub } from "./planning-fixture";
 import { seedReviewRoles } from "./review-override";
 import { recordPriorArt } from "./review-override-cycle";
 

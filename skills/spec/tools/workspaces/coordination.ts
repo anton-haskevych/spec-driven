@@ -224,7 +224,7 @@ async function withLease<T>(
     return verifyLease().ok;
   };
   let result: Result<T>;
-  let released = false;
+  let released: boolean;
   try {
     const admitted = verifyLease().ok ? admit(dir.value, mode, overlap) : changed;
     const execute = () => action(verifyLease, dir.value, seal);

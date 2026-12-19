@@ -1,6 +1,6 @@
 import { sessionHost } from "../runtime/crew-host";
 import type { Env } from "../core/env";
-import type { FrontmatterData } from "../core/frontmatter";
+import { isRecord, type FrontmatterData } from "../core/frontmatter";
 import { count, oneOf, optionalText, requiredText, withoutUndefined } from "../core/read-fields";
 import { readObject, type DocRead } from "../plan/docs/read";
 import { sameSession, sessionKey } from "../runtime/identity";
@@ -54,7 +54,7 @@ export function sameActor(first: SessionActor, second: SessionActor): boolean {
 }
 
 export function readActor(value: unknown): SessionActor | undefined {
-  if (!isObject(value) || !text(value.host)) return undefined;
+  if (!isRecord(value) || !text(value.host)) return undefined;
   const ref = sessionRefOf(value.ref);
   return ref ? { ref, host: value.host } : undefined;
 }
@@ -99,7 +99,7 @@ function readRef(value: unknown, problems: string[]): SessionRef {
 }
 
 function sessionRefOf(value: unknown): SessionRef | undefined {
-  if (!isObject(value) || !isObject(value.source)) return undefined;
+  if (!isRecord(value) || !isRecord(value.source)) return undefined;
   const { runtime, key } = value.source;
   if ((runtime !== "claude" && runtime !== "codex") || !text(key) || !text(value.id)) return undefined;
   return { source: { runtime, key }, id: value.id };
@@ -114,10 +114,6 @@ function writeTime(value: unknown, problems: string[]): string {
   if (typeof value === "string" && WRITE_TIME.test(value)) return value;
   problems.push("lastWriteAt must be a time like 2026-11-13T10:00:00-08:00");
   return "";
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function text(value: unknown): value is string {

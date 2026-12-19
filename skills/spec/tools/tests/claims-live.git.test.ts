@@ -4,18 +4,12 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import { heldByOthers } from "../claims/live";
 import { claimsDir, takeClaim, type Claim } from "../claims/store";
-import { runManagedStatus } from "../commands/managed-status";
 import { gitAt } from "../core/git";
-import type { AsyncRunner, Runner, RunOptions } from "../core/run";
-import { dispatchClaude } from "../runtime/claude/published-status";
+import type { RunOptions } from "../core/run";
 import { managedReaders } from "../runtime/codex/managed";
-import { parseObservationInvocation } from "../runtime/codex/invocation";
-import { runCodexObservation } from "../runtime/codex/observe";
-import { probeCodex } from "../runtime/codex/probe";
-import type { ReadOnlyRpc } from "../runtime/codex/transport";
 import { sessionKey } from "../runtime/identity";
 import { legacyClaudeRef } from "../sessions/own";
-import { nativeThread } from "./codex-fixture";
+import { claudePublished, codexPublished, featurePublished, nativeHosts } from "./managed-host-fixture";
 import { recoveryChecks } from "./entry-recovery";
 import { claim as claimOf } from "./factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
@@ -40,45 +34,6 @@ publicationChecks(repoWithOrigin, isolatedRunner);
 managedEditChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 sharedCycleChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 recoveryChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-
-function nativeHosts(cwd: string, claudeHome: string) {
-  const state = {
-    reads: 0, closed: 0, processes: true, newHolder: false, socketPath: "/fixture/control.sock",
-    threads: ["same"], cwd, common: "", env: {} as Record<string, string>,
-  };
-  const runner: Runner = { run(argv, options) {
-    if (argv[0] === "ps") {
-      if (!state.processes) return { code: 1, stdout: "", stderr: "failed" };
-      return { code: 0, stdout: argv[2] === "ppid=" ? "123456" : "123456 Thu Oct  1 22:53:33 2026\n", stderr: "" };
-    }
-    if (state.newHolder && argv.includes("GIT_AUTHOR_IDENT")) return { code: 0, stdout: "Someone else <other@local>", stderr: "" };
-    if (state.common && argv[0] === "git") {
-      return isolatedRunner.run(argv, { ...options, env: { ...options?.env, GIT_COMMON_DIR: state.common } });
-    }
-    return isolatedRunner.run(argv, options);
-  } };
-  const asyncRunner: AsyncRunner = { async run(argv, options) {
-    if (argv.join(" ") === "codex app-server daemon version") return { code: 0, stderr: "", stdout: JSON.stringify({
-      status: "running", appServerVersion: "0.177.1", cliVersion: "0.177.1", socketPath: state.socketPath,
-    }) };
-    if (argv[0] === "gh") return { code: 0, stdout: "[]", stderr: "" };
-    return isolatedAsyncRunner.run(argv, options);
-  } };
-  const rpc: ReadOnlyRpc = {
-    async request(method, params) {
-      if (method === "thread/loaded/list") {
-        state.reads++;
-        return { ok: true, value: { data: state.threads, nextCursor: null } };
-      }
-      if (method !== "thread/read") throw new Error("unexpected request");
-      return { ok: true, value: nativeThread(String(params.threadId), state.cwd) };
-    },
-    close() { state.closed++; },
-  };
-  const connect = async () => ({ ok: true, value: rpc } as const);
-  const startDirs = () => new Map([[123456, claudeHome]]);
-  return { state, deps: { runner, asyncRunner, env: state.env, claudeHome, startDirs, connect } };
-}
 
 describe("heldByOthers", () => {
   const progress = "docs/specs/alpha/progress.md";
@@ -123,100 +78,17 @@ describe("heldByOthers", () => {
     claude.write("sessions/123456.json", JSON.stringify({
       sessionId: "same", pid: 123456, procStart: "Thu Oct  1 22:53:33 2026", cwd, status: "busy", updatedAt: 1,
     }));
-    return { ...nativeHosts(cwd, realpathSync(claude.root)), cwd };
+    return { ...nativeHosts(cwd, realpathSync(claude.root), isolatedRunner, isolatedAsyncRunner), cwd };
   }
 
-  test("published status uses the initiating Codex session and preserves local work and remote refs", async () => {
-    const { cwd, state, deps } = hosts();
-    state.env.CODEX_THREAD_ID = "same";
-    const head = repo.git("rev-parse", "HEAD");
-    repo.write(progress, "- [ ] Phase 1 — Unsent → phases/phase-1.md\n");
-    const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
-    const before = { refs: refs(), diff: repo.git("diff") };
-    const now = () => new Date().toISOString();
-    const request = parseObservationInvocation([
-      "--revision", "verified", "--skill", repo.root + "/skills/spec-status/SKILL.md", "--", "alpha", "phase", "1", "--published",
-    ], repo.root);
-    const observe = (command = request.command, afterProbe = () => {}) => runCodexObservation({ cwd, ...request, command }, {
-      ...deps, now, publishedHosts: deps, assets: { root: repo.root, revision: "verified", version: "test" },
-      async observe(input) {
-        const result = await probeCodex(input, { runner: deps.asyncRunner, connect: deps.connect, observedAt: now() });
-        afterProbe();
-        return result;
-      },
-    });
-    const result = await observe();
-    if (!result.ok) throw Error(result.reason);
-    expect(result.value).toContain("Workflow: project-observation");
-    expect(result.value).toContain("origin/main at " + head.slice(0, 12));
-    expect(result.value).toContain("1 — Published");
-    expect(result.value).not.toContain("Unsent");
-    expect(await observe(["status", "alpha", "--local"])).toMatchObject({ ok: true, value: expect.stringContaining("Unsent") });
-    expect((await observe(request.command, () => { state.common = join(author.dir, ".git"); })).ok).toBeFalse();
-    state.common = "";
-    state.threads.push("other");
-    expect((await observe(request.command, () => { state.env.CODEX_THREAD_ID = "other"; })).ok).toBeFalse();
-    state.env.CODEX_THREAD_ID = "same";
-    expect((await observe(request.command, () => { state.socketPath = "/changed.sock"; })).ok).toBeFalse();
-    expect({ refs: refs(), diff: repo.git("diff") }).toEqual(before);
-  }, 30_000);
+  test("published status uses the initiating Codex session and preserves local work and remote refs", () =>
+    codexPublished(repo, author, progress, hosts()), 30_000);
 
-  test("Claude published interpolation requires its own live ancestor and preserves unsent work and origin", async () => {
-    const { cwd, state, deps } = hosts();
-    const common = realpathSync(join(cwd, ".git"));
-    const args = ["context", "status alpha phase 1 --published\n"];
-    const observe = () => dispatchClaude(cwd, args, async () => "unexpected legacy fallback",
-      (dir, runtime, target) => runManagedStatus(dir, runtime, target, { own: legacyClaudeRef("same"), common, deps }));
-    repo.write(progress, "- [ ] Phase 1 — Unsent → phases/phase-1.md\n");
-    const snapshot = () => ({ refs: repo.git("--git-dir", repo.origin, "show-ref"), diff: repo.git("diff") });
-    const before = snapshot();
-    const result = await observe();
-    expect(result).toContain("Read only · origin/main at " + repo.git("rev-parse", "HEAD").slice(0, 12));
-    expect(result).toContain("1 — Published");
-    expect(result).not.toContain("Unsent");
-    state.processes = false;
-    await expect(observe()).rejects.toThrow("published status refused");
-    expect(snapshot()).toEqual(before);
-  }, 30_000);
+  test("Claude published interpolation requires its own live ancestor and preserves unsent work and origin", () =>
+    claudePublished(repo, progress, hosts()), 30_000);
 
-  test("published status follows origin when a stale or advanced feature lacks the spec or phase", async () => {
-    checkout.git("branch", "preserve");
-    checkout.git("config", "--add", "remote.origin.fetch", "+refs/heads/" + feature + ":refs/heads/preserve");
-    const { cwd, deps } = hosts(checkout.dir);
-    const observe = (spec: string) => runManagedStatus(cwd, "claude", { spec, phase: "2" }, {
-      own: legacyClaudeRef("same"), common: realpathSync(join(cwd, ".git")), deps,
-    });
-    const snapshot = () => ({
-      refs: checkout.git("show-ref"), remote: repo.git("--git-dir", repo.origin, "show-ref"),
-      head: checkout.git("rev-parse", "HEAD"), diff: checkout.git("diff"),
-    });
-    for (const name of ["alpha", "beta"]) {
-      const dir = "docs/specs/" + name;
-      author.write(dir + "/CLAUDE.md", "# " + name);
-      author.write(dir + "/progress.md", "- [ ] Phase 2 — New on origin → phases/phase-2.md\n");
-      author.write(dir + "/phases/phase-2.md", "## Deliverables\n- [ ] New task\n");
-    }
-    author.commitAll("publish beta and alpha phase 2");
-    author.git("push", "origin", feature);
-    const head = author.git("rev-parse", "HEAD");
-    const stale = snapshot();
-    const beta = await observe("beta");
-    if (!beta.ok) throw Error(beta.reason);
-    expect(beta.value).toContain("origin/" + feature + " at " + head.slice(0, 12));
-    expect(beta.value).toContain("2 — New on origin");
-    expect(snapshot()).toEqual(stale);
-
-    checkout.git("merge", "--ff-only", head);
-    checkout.write(progress, published);
-    checkout.commitAll("locally remove phase 2");
-    checkout.write(progress, "Unsent edit");
-    const ahead = snapshot();
-    const alpha = await observe("alpha");
-    if (!alpha.ok) throw Error(alpha.reason);
-    expect(alpha.value).toContain("origin/" + feature + " at " + head.slice(0, 12));
-    expect(alpha.value).toContain("2 — New on origin");
-    expect(snapshot()).toEqual(ahead);
-  }, 30_000);
+  test("published status follows origin when a stale or advanced feature lacks the spec or phase", () =>
+    featurePublished(repo, author, checkout, feature, progress, published, hosts(checkout.dir)), 30_000);
 
   test("managed Claude binds a verified ancestor and refreshes both sources and origin on every read", async () => {
     const { state, deps, cwd } = hosts();
@@ -230,6 +102,8 @@ describe("heldByOthers", () => {
     expect(first.value.snapshot.sessions.map((s) => s.ref.source.runtime)).toEqual(["codex", "claude"]);
     expect(first.value.startDirs).toEqual(new Map([[sessionKey(own), deps.claudeHome]]));
     expect(first.value.remoteDocuments).toEqual([]);
+    expect(state.prLists).toEqual(new Set(["open", "all"]));
+    expect(first.value.prs).toMatchObject({ ok: false, reason: "GitHub unavailable" });
     state.threads = [];
     takeClaim(dir, claim("a", "1", "another"), () => false);
     const next = await read();

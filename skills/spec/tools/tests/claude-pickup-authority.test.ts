@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { appendFileSync, linkSync, mkdirSync, realpathSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { validClaudePickup, type ClaudePickupAuthority } from "../runtime/claude/paired-confirm";
 import { claudePickupAuthority } from "../runtime/claude/pickup-authority";
 import { legacyClaudeRef } from "../sessions/own";

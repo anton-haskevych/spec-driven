@@ -1,6 +1,5 @@
 import { expect } from "bun:test";
 import { realpathSync } from "node:fs";
-import { join } from "node:path";
 import type { Result } from "../core/result";
 import { machineIndex } from "../crew/machine-index";
 import { managedTick, type ManagedTickContext, type ManagedTickPorts } from "./support/crew/managed-tick";

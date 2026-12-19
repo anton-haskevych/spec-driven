@@ -26,15 +26,18 @@ function prefixMatch(dir: string, prefix: string): string | undefined {
 
 // Everything the assistant said since the last prompt; tool results come back as user entries too.
 export function parseLastTurn(jsonl: string): string {
-  let said: string[] = [];
-  for (const raw of jsonl.split("\n")) {
-    const entry = parseJson(raw);
+  const replies: string[][] = [];
+  let end = jsonl.length;
+  while (end > 0) {
+    const newline = jsonl.lastIndexOf("\n", end - 1);
+    const entry = parseJson(jsonl.slice(newline + 1, end));
+    end = newline;
     if (!isRecord(entry) || !isRecord(entry.message)) continue;
     const content = entry.message.content;
-    if (entry.type === "user" && isPrompt(content)) said = [];
-    if (entry.type === "assistant") said.push(...textBlocks(content));
+    if (entry.type === "user" && isPrompt(content)) break;
+    if (entry.type === "assistant") replies.push(textBlocks(content));
   }
-  return said.join("\n");
+  return replies.reverse().flat().join("\n");
 }
 
 function isPrompt(content: unknown): boolean {

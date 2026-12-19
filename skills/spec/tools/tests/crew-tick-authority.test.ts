@@ -7,7 +7,7 @@ import { legacyClaudeRef } from "../sessions/own";
 import { questionDoc } from "./record-factories";
 import { createTree, type Tree } from "./tree";
 import { worldFixture } from "./crew-world-schedule-fixture";
-import { fixture, lanes, offer, run, unwrap, world } from "./crew-tick-fixture";
+import { fixture, lanes, offer, unwrap, world } from "./crew-tick-fixture";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree("managed-tick-"); });

@@ -55,7 +55,7 @@ function ideaSession(repo: TestRepo, pilot: WorkingCopy) {
 }
 
 export async function ideaRequests(repo: TestRepo, pilot: WorkingCopy) {
-  const { cwd, native, catalog, entry, runScript, skill, alias, thread, plugin, home, original, revision,
+  const { cwd, native, catalog, entry, runScript, skill, alias, thread, plugin, original, revision,
     next, args, invoke, answer, turns, head, onDiscovery } = ideaSession(repo, pilot);
   const start = head();
   const { open } = ideaPaths(slug);

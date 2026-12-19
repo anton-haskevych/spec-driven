@@ -38,7 +38,7 @@ export function patchPaths(input: unknown, cwd: string): PatchPaths | undefined 
     while (i < lines.length && !HEADER.test(lines[i]!)) {
       const line = lines[i++]!;
       if (action === "Delete" || (action === "Add" && !line.startsWith("+"))) return undefined;
-      if (action === "Update" && !/^(?:[ +\-]|@@(?: |$)|\*\*\* End of File$|$)/.test(line)) return undefined;
+      if (action === "Update" && !/^(?:[ +-]|@@(?: |$)|\*\*\* End of File$|$)/.test(line)) return undefined;
     }
     if (action === "Update" && start === i && !move) return undefined;
   }

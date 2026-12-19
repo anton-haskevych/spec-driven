@@ -8,7 +8,7 @@ import { readHolder } from "../../claims/remote";
 import { readOriginClaims } from "../../claims/remote-read";
 import { planProblem } from "../../commands/observe";
 import { snapshotArgs } from "../../commands/page";
-import { gitAt, gitCommonDir } from "../../core/git";
+import { checkoutPaths, gitAt } from "../../core/git";
 import type { Result } from "../../core/result";
 import { systemAsyncRunner, type AsyncRunner, type RunOptions } from "../../core/run";
 import { LOCAL_CODEX } from "../../hooks/codex-scope";
@@ -71,12 +71,11 @@ function pageReader(input: InstalledSelection, deps: PageDeps) {
     if (source.runtime === "codex" && !["spec", "spec-list", "spec-status"].some(name =>
       executionPath === join(root, "skills", name, "SKILL.md"))) return;
     const git = gitAt(cwd, deps.runner);
-    const top = git.out(["rev-parse", "--show-toplevel"]);
-    const common = gitCommonDir(git);
+    const paths = checkoutPaths(git);
     const origin = git.out(["remote", "get-url", "origin"]);
     const head = git.out(["rev-parse", "--verify", "HEAD"]);
-    if (!top.ok || !common.ok || !head.ok || !origin.ok || realpathSync(cwd) !== cwd || realpathSync(top.value) !== cwd) return;
-    return { cwd, own, generation: selected.selectionId, common: realpathSync(common.value), head: head.value, origin: origin.value };
+    if (!paths || !head.ok || !origin.ok || realpathSync(cwd) !== cwd || realpathSync(paths.top) !== cwd) return;
+    return { cwd, own, generation: selected.selectionId, common: realpathSync(paths.common), head: head.value, origin: origin.value };
   };
 }
 

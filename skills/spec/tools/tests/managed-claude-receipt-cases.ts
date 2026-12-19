@@ -211,7 +211,7 @@ export async function claudeLocalFindings(repo: TestRepo, pilot: WorkingCopy, ru
       if (scenario === "late drift" && argv[1] === "commit") author.messages.set(reviewTurn, "Stop.");
       return result;
     } };
-    let input: ClaudeFindingsInput | undefined;
+    let input: ClaudeFindingsInput | undefined = undefined;
     const pushes: string[][] = [];
     const publication: Runner = { run(argv, options) {
       const result = runner.run(argv, options);

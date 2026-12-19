@@ -79,7 +79,7 @@ function publication(scope: Exclude<Scope, { action: "file-note" }>) {
 
 function question(scope: Scope, stageB: StageB, transcript: PickupTranscript, index: number) {
   const { caller: { selectionId, ...caller }, ...proposal } = scope;
-  const { request, confirmation: { spec, phase, plan, branch }, head, path, note, action } = proposal;
+  const { request, confirmation: { spec, phase, plan, branch }, head, path, note } = proposal;
   const prompt = transcript.turns[index];
   const text = request.replace(/\r?\n$/, "");
   if (!prompt || prompt.text !== text || !selectionId || !scope.selectionId || !matchesPlan(scope)

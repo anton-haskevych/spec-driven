@@ -27,7 +27,7 @@ export function creationFiles(spec: string, draft: readonly Draft[]) {
   for (const { path, text } of draft) {
     if (typeof path !== "string" || typeof text !== "string"
       || !(creationPhase(path) || /^(CLAUDE|progress|design|technical|code-map|pr-opening|ledger\/[\w-][\w.-]*)\.md$/.test(path))
-      || seen.has(path.toLowerCase()) || !text.trim() || text.includes("\0") || Buffer.from(text).toString() !== text) return;
+      || seen.has(path.toLowerCase()) || !text.trim() || text.includes("\0") || !text.isWellFormed()) return;
     seen.add(path.toLowerCase());
     required.delete(path.startsWith("phases/") ? "phases" : path);
     files.push({ path: "docs/specs/" + spec + "/" + path, text });
@@ -170,7 +170,7 @@ export async function commitPlanningFiles(scope: PlanningScope, runner: Runner, 
   if (!ref.ok || !ref.value.startsWith("refs/heads/") || !fullCommit(base) || !cleanBase(git, scope, base)) return changed;
   let index = "";
   for (const { path, text, before } of edits) {
-    if (!matches(cwd, path, before) || (text !== undefined && (text.includes("\0") || Buffer.from(text).toString() !== text))) return changed;
+    if (!matches(cwd, path, before) || (text !== undefined && (text.includes("\0") || !text.isWellFormed()))) return changed;
     if (before !== undefined) {
       const old = git.run(["cat-file", "blob", base + ":" + path]);
       if (old.code || old.stderr || old.stdout !== before) return changed;

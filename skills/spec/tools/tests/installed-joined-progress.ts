@@ -88,8 +88,8 @@ export async function joinedProgress(input: Target, ready: StageB, approval: App
   if (!entry?.current() || !isDeepStrictEqual(entry.receipt, receipt)) return denied;
   const current = () => intact() && entry.current();
   const spentFile = join(approval.root, "claude-update-used-" + hash([own, approval.turn]));
-  let consumed: string | undefined;
-  let question: string | undefined;
+  let consumed: string | undefined = undefined;
+  let question: string | undefined = undefined;
   const spent = () => !!consumed && readEntry(spentFile) === consumed && !!question && current() && approval.granted(question, head);
   const { bound, scope } = writer.bind({ spent, granted: async () => spent() });
   if (!isDeepStrictEqual(holder, scope.holder)) return denied;

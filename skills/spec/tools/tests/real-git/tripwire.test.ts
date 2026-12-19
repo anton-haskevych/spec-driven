@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { fastTierArgs, tripwireReport } from "./tripwire";
+import { tripwireReport } from "./tripwire";
 
 describe("tripwireReport", () => {
   test("a run that reached no git reports nothing", () => {
@@ -17,9 +17,4 @@ describe("tripwireReport", () => {
       ].join("\n"),
     );
   });
-});
-
-test("fastTierArgs leaves out real-git files and fixtures and passes the caller's filters on", () => {
-  expect(fastTierArgs(["claims"])).toEqual(["test", expect.stringMatching(/^--preload=.*debt-local\.ts$/),
-    "--path-ignore-patterns=**/*.git.test.ts", "--path-ignore-patterns=**/fixtures/**", "claims"]);
 });

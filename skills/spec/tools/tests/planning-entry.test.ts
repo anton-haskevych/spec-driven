@@ -118,6 +118,9 @@ test("planning approval covers the exact bytes of every file in a stable order",
   expect(sorted).toHaveLength(draft.length);
   expect(creationFiles(slug, draft.toReversed())).toEqual(sorted);
   expect(creationFiles(slug, draft.map(file => ({ ...file, text: file.text + "\n" })))).not.toEqual(sorted);
+  const append = (suffix: string) => creationFiles(slug, draft.map(file => ({ ...file, text: file.text + suffix })));
+  expect(append("💃")).toHaveLength(draft.length);
+  for (const invalid of ["\0", "\ud800", "\udc00"]) expect(append(invalid)).toBeUndefined();
   expect(creationFiles(slug, draft.filter(file => file.path !== "ledger/INDEX.md"))).toBeUndefined();
   expect(creationFiles(slug, draft.filter(file => !file.path.startsWith("phases/")))).toBeUndefined();
 });

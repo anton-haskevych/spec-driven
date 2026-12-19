@@ -154,5 +154,7 @@ export async function runManagedStatus(cwd: string, runtime: RuntimeId, request:
   const native = await managedReaders(cwd, runtime, binding?.deps);
   if (!native.ok) return native;
   if (binding && (!sameSession(binding.own, native.value.own) || binding.common !== native.value.common)) return retry;
-  return managedStatus(cwd, target, { ...native.value, runner: binding?.deps.runner ?? systemRunner });
+  return managedStatus(cwd, target, {
+    ...native.value, runner: binding?.deps.runner ?? systemRunner, read: () => native.value.read("published-status"),
+  });
 }

@@ -76,7 +76,7 @@ async function verifiedMove(project: RelocationProject, port: RelocationPort, te
 export async function relocateWriter(input: Relocation, port: RelocationPort, runner: Runner): Promise<Result<true>> {
   try {
     const request = structuredClone(input);
-    const { cwd, own, generation } = request;
+    const { cwd, generation } = request;
     if (typeof generation !== "string" || !GENERATION.test(generation) || !isAbsolute(cwd)) return HOLD;
     return await withWorkspaceLease<true>(cwd, runner, async (verifyLease) => {
       const git = gitAt(cwd, runner);
