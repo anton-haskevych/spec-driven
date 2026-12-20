@@ -116,6 +116,13 @@ export function executions(entries: readonly LaunchedEntry[]) {
   });
 }
 
+export function coordinationAdvice(row: import("../../board/model").ReadyRow) {
+  if (row.next !== "execute" || !row.phase || !row.coordination?.length) return;
+  const conflicts = row.coordination.map(o => o.other + " on " + o.shared.join(", ")).join(" · ");
+  return row.spec + " " + row.phase + " overlaps " + conflicts +
+    ". Inspect the edits. If compatible, use crew launch execute " + row.spec + " " + row.phase + " with --note for coordination.";
+}
+
 interface Selection extends Omit<Refill, "store" | "ports" | "report" | "remaining" | "pending" | "agents" | "closed" | "edits"> {
   edits?: Map<string, string>;
   out: Pick[];
@@ -154,6 +161,13 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, launched: out,
     continuations: relaunches, accept: available, unanswered: run.unanswered, slots, me: runner });
   const selection = queue ? firstPicks(queue, slots) : [];
+  if (!held && !target && slots > selection.length) {
+    for (const row of world.ready) {
+      if (!inScope(row.spec, scope) || !row.phase || !eligible.available({ spec: row.spec, phase: row.phase })) continue;
+      const advice = coordinationAdvice(row);
+      if (advice) reasons.push(advice);
+    }
+  }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
   return { picks, questions: eligible.questions, reasons, edits, fallback: deps.machine?.automatic ? queue : undefined };
 }

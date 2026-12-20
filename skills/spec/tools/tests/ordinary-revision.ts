@@ -1,6 +1,7 @@
 import { expect } from "bun:test";
 import { dirname, join } from "node:path";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { RECORD_REF } from "../record/layout";
 import { planCommand } from "../commands/plan";
 import type { TestRepo, WorkingCopy } from "./git-repo";
 import type { JoinDeps } from "../commands/join";
@@ -17,7 +18,7 @@ function nativeUpdate(f: ReturnType<typeof packagedFixture>) {
     "--revision", f.revision, ...args.length ? ["--", ...args] : [],
   ], { ...env, HOME: home, GIT_AUTHOR_NAME: "tester", GIT_AUTHOR_EMAIL: "test@example.org",
     GIT_COMMITTER_NAME: "tester", GIT_COMMITTER_EMAIL: "test@example.org", GIT_ALLOW_PROTOCOL: "file" });
-  return { home, env, trap, invoke };
+  return { home, bin, env, trap, invoke };
 }
 
 async function prepare(repo: WorkingCopy, home: string, deps: JoinDeps) {
@@ -43,7 +44,7 @@ async function prepare(repo: WorkingCopy, home: string, deps: JoinDeps) {
 }
 
 export async function ordinaryRevision(repo: WorkingCopy, reader: TestRepo, f: ReturnType<typeof packagedFixture>, deps: JoinDeps) {
-  const { home, env, trap, invoke } = nativeUpdate(f);
+  const { home, bin, env, trap, invoke } = nativeUpdate(f);
   const { file, source } = await prepare(repo, home, deps);
   const request = "calendar --also site";
   expect((await invoke(request)).stdout).toContain('spec="calendar"');
@@ -64,8 +65,39 @@ export async function ordinaryRevision(repo: WorkingCopy, reader: TestRepo, f: R
     expect((await invoke(narrower, ...args, "--apply")).code).toBe(1);
     expect(snapshot()).toEqual(before);
   }
+  // Advance the board after the CLI checks its inputs, without changing either spec.
+  const git = Bun.which("git")!;
+  const log = join(home, "revision-pushes");
+  writeFileSync(join(bin, "git"), `#!/bin/sh
+set -e
+if [ "$1 $2" = "cat-file blob" ]; then echo read >>"${log}.single"; fi
+if [ "$1 $2 $3" = "push --porcelain --atomic" ]; then
+  if [ ! -f "${log}.unknown" ]; then
+    echo unknown >"${log}.unknown"
+    exit 1
+  fi
+  if [ ! -f "${log}" ]; then
+    remote() { "${git}" --git-dir="${reader.origin}" "$@"; }
+    old=$(remote rev-parse ${RECORD_REF})
+    new=$(remote commit-tree "$old^{tree}" -p "$old" -m "other board activity")
+    remote update-ref ${RECORD_REF} "$new" "$old"
+  fi
+  echo push >>"${log}"
+fi
+exec "${git}" "$@"
+`, { mode: 0o755 });
+  const uncertain = await invoke(request, ...args, "--apply");
+  expect(uncertain.stdout).toContain("publication unconfirmed");
+  expect(snapshot()).toEqual(before);
+  expect(existsSync(log)).toBeFalse();
   const saved = await invoke(request, ...args, "--apply");
   expect(saved.stdout, saved.stderr).toContain("revision confirmed");
+  expect(reader.git("--git-dir", reader.origin, "log", "-1", "--format=%s", RECORD_REF + "^")).toBe("other board activity");
+  const landed = snapshot();
+  expect((await invoke(request, ...args, "--apply")).stdout).toContain("revision confirmed");
+  expect(snapshot()).toEqual(landed);
+  expect(readFileSync(log, "utf8")).toBe("push\npush\n");
+  expect(existsSync(log + ".single")).toBeFalse();
   reader.git("pull", "--ff-only", "origin", "main");
   const fresh = async (name: string) => JSON.parse(await planCommand(reader.dir, ["show", name, "--phase", "1", "--json"], deps));
   expect((await fresh("calendar")).history[0].replacedBy).toBe("site#1");

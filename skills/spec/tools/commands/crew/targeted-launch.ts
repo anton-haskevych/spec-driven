@@ -19,11 +19,11 @@ import { HOLD_LABEL } from "../../pr/actions/hold";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
 import type { CrewLaunchRequest } from "./launch-session";
 import { EditInProgress } from "../../workspaces/edit-marker";
-import { executions, selectWork } from "./tick-refill";
+import { coordinationAdvice, executions, selectWork } from "./tick-refill";
 import { selectionWorld } from "./tick-ports";
 
 export type ObserveBoard = () => Promise<Result<BoardInputs>>;
-type Selection = { branch: string; tree?: string; review?: string; edges: PhaseEdges };
+type Selection = { coordination?: ReturnType<typeof inFlightOverlaps>; branch: string; tree?: string; review?: string; edges: PhaseEdges };
 type Work = { spec: string; phase: string };
 
 function answered(text: string, work: Work, question: string, notes: readonly string[]) {
@@ -87,7 +87,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const read = await observe();
     if (!read.ok || read.value.base.fetch === "local" || !read.value.base.fetch.ok) return;
     const result = evidence(read.value, work, request.notes, text, root, deps);
-    if (!result || (prior && !isDeepStrictEqual(prior, result.selection))) return;
+    if (!result) return;
     const { world, selection, exceptional } = result;
     if (request.picked && !isDeepStrictEqual(request.picked.edges, selection.edges)) return;
     const run = parseRunFile(text);
@@ -104,12 +104,23 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
       if (launchKey !== key && target.kind === "execute") out.push({ spec: target.spec, phase: target.id });
     }
     const busy = new Set([...out.map(p => p.spec), ...world.claims.map(h => h.claim.spec)]);
-    if (inFlightOverlaps(world.nodes, work.spec, busy).length) return;
+    const clashes = inFlightOverlaps(world.nodes, work.spec, busy);
+    const row = world.ready.find(candidate => rowKey(candidate) === rowKey(work));
+    if (!request.picked && row?.coordination && !request.notes.some(note => note.trim())) return coordinationAdvice(row);
+    const coordinated = !request.picked ? row?.coordination : undefined;
+    if (clashes.some(clash => !coordinated?.some(checked => isDeepStrictEqual(checked, clash)))) return;
+    if (coordinated) {
+      // The overseer inspected these other specs. Only their map warning can
+      // be cleared. Placement must still see the same specs and shared paths.
+      world.ready = world.ready.map(candidate => candidate === row ? { ...candidate, safe: true } : candidate);
+    }
+    const checked = { ...selection, coordination: coordinated };
+    if (prior && !isDeepStrictEqual(prior, checked)) return;
     const resultSet = selectWork({ world, run, next: text, projectDir: root, deps, scope, paused: false, out, slots: 1,
       target: work, exceptional: exceptional && !request.picked, placed });
     for (const [name, fingerprint] of resultSet.edits) return new EditInProgress(name, fingerprint);
     if (!resultSet.picks.some(p => rowKey(p) === rowKey(work))) return;
-    prior = structuredClone(selection);
+    prior = structuredClone(checked);
     return selection;
   };
 }

@@ -85,6 +85,8 @@ export interface ReadyRow extends RowBase {
   // The spec exists only on this branch.
   onlyOn?: string;
   sharesWith?: string[];
+  // Crew candidates only, when no other safety check failed.
+  coordination?: import("../graph/overlap").Overlap[];
   // `after <spec> <phase> (<session>)`: another session works in this row's tree.
   treeBusy?: string;
   // The spec's `stale:` text: its ready work is this one review row until a review re-plans it.

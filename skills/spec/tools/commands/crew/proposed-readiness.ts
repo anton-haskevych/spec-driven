@@ -32,7 +32,7 @@ function proposedBoard(inputs: BoardInputs, local: Map<string, SpecNode>, propos
   const stages = new Map(inputs.stages);
   for (const name of after.keys()) stages.delete(name);
   const joined = (name: string) => after.get(name) ?? inputs.plans.joined(name);
-  const activity = joinedActivity([...after.values()], inputs.workspaces, name => inputs.prDocs.get(name));
+  const activity = joinedActivity([...after.values()], inputs.workspaces, name => inputs.prDocs.get(name), inputs.base.branch);
   for (const [key, value] of inputs.joinedActivity) {
     if (!after.has(key.split("#")[0]!)) activity.set(key, value);
   }

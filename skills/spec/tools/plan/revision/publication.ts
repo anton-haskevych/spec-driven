@@ -1,6 +1,7 @@
 import type { Git } from "../../core/git";
 import type { FileChange, Tip } from "../../core/land-on-ref";
-import { NETWORK } from "../../core/remote-push";
+import { staleSpecLease } from "../../publish/lane-rejection";
+import { NETWORK, type PushOutcome } from "../../core/remote-push";
 import { fullCommit } from "../../core/commit";
 import { RECORD_REF } from "../../record/layout";
 import type { RecordPort } from "../../record/ref";
@@ -48,20 +49,24 @@ export function stage(git: Git, base: Publication, files: FileChange[], key: str
 
 type Stage = ReturnType<typeof stage>;
 
-export function publish(git: Git, docs: Stage, board?: { commit: string; lease: Tip }) {
+export function publish(git: Git, docs: Stage, board?: { commit: string; lease: Tip }): PushOutcome {
   const { head, ref, commit, paths } = docs;
   clean(git, paths);
-  if (!docs.remote) return !board;
+  const unknown = { kind: "offline", reason: "Atomic publication unconfirmed" } as const;
+  if (!docs.remote) return board ? unknown : { kind: "pushed" };
   const pinned = board ? ["--force-with-lease=" + RECORD_REF + ":" + (board.lease.kind === "at" ? board.lease.sha : "")] : [];
-  const refs = board ? [board.commit + ":" + RECORD_REF] : [];
+  const refs = [commit + ":" + ref, ...(board ? [board.commit + ":" + RECORD_REF] : [])];
   const sent = git.run(["push", "--porcelain", "--atomic", "--no-follow-tags", "--recurse-submodules=no",
-    "--force-with-lease=" + ref + ":" + head, ...pinned, "origin", commit + ":" + ref, ...refs], NETWORK);
-  return sent.code === 0;
+    "--force-with-lease=" + ref + ":" + head, ...pinned, "origin", ...refs],
+    { ...NETWORK, env: { ...NETWORK.env, LC_ALL: "C" } });
+  if (sent.code === 0) return { kind: "pushed" };
+  // Rebuild only after a definite board-only lease loss. A moved document
+  // branch or an ambiguous reply still requires reconciliation.
+  return board && staleSpecLease(sent, refs, RECORD_REF) ? { kind: "refused" } : unknown;
 }
 
 export function atomicPort(port: RecordPort, git: Git, docs: Stage): RecordPort {
-  return { ...port, push: (commit, lease) => publish(git, docs, { commit, lease })
-    ? { kind: "pushed" } : { kind: "offline", reason: "Atomic publication unconfirmed" } };
+  return { ...port, push: (commit, lease) => publish(git, docs, { commit, lease }) };
 }
 
 function matches(git: Git, head: string, tip: string, outputs: unknown) {

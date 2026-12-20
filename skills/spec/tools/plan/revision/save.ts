@@ -5,7 +5,7 @@ import { recordPortsOf } from "../../core/git-seams";
 import { isPlainObject } from "../../record/document";
 import type { RecordOp } from "../../record/plan-writes";
 import type { RecordPort } from "../../record/ref";
-import { openRecordView, type RecordView } from "../../record/view";
+import { readRecordSnapshot, type RecordView } from "../../record/view";
 import { writeRecord } from "../../record/write";
 import { boardStamp } from "../../sessions/facts";
 import { questionDocPath, specDocPath, validateRecordDoc } from "../kinds";
@@ -47,7 +47,7 @@ function changes(view: RecordView, revision: Revision, key: string) {
 function confirmed(port: RecordPort, names: string[], key: string) {
   const tip = port.fetchTip();
   if (tip.kind !== "at") return;
-  const view = openRecordView(port, tip);
+  const view = readRecordSnapshot(port, tip.sha);
   if (!view.ok) return;
   return names.every(name => readWritablePlan(view.value, name)?.spec.lastRevision === key) ? tip.sha : undefined;
 }
@@ -92,11 +92,12 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
       verify(revision, preview);
       return { ops: changes(view, revision, key), message: "record: revise " + names.join(", ") };
     } catch (error) { return { refused: "Inputs changed or invalid revision, read again: " + String(error) }; }
-  }), { validate: validateRecordDoc, maxOps: 500, planRevision: true, boardSession: deps.boardSession });
+  }), { validate: validateRecordDoc, maxOps: 500, planRevision: true, snapshot: true, boardSession: deps.boardSession });
   const tip = confirmed(port, names, key);
   if (tip && docs) return reconcile(git, docs, key, preview.outputs) ?? "plan: file publication unconfirmed";
   if (tip) return "plan: revision confirmed at " + tip;
   if (result.kind === "refused" || result.kind === "invalid") return "plan: " + (result.kind === "refused" ? result.reason : result.problems.join(", "));
+  if (result.kind === "failed") return "plan: " + result.reason + ". Keep this preview for reconciliation.";
   return "plan: publication unconfirmed. Keep this preview for reconciliation.";
 }
 

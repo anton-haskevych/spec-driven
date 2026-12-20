@@ -12,7 +12,7 @@ import { newRunFile } from "../crew/run-state";
 import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { env, OWN, tickPorts } from "./crew-tick-fast";
-import { phaseState } from "./factories";
+import { heldClaim, phaseState } from "./factories";
 import { createTree, type Tree } from "./tree";
 import { planSourceOf } from "../plan/read-plans";
 import { viewOf } from "./fake-record";
@@ -23,9 +23,8 @@ let tree: Tree;
 beforeEach(() => { tree = createTree("targets-"); });
 afterEach(() => tree.cleanup());
 
-function target(dispatch = { stdout: "backgrounded · abc · alpha execute 1", code: 0 }) {
+function target(dispatch = { stdout: "backgrounded · abc · alpha execute 1", code: 0 }, branch = "feat/alpha") {
   const root = realpathSync(tree.root);
-  const branch = "feat/alpha";
   const path = join(root, "lane");
   const phase = phaseState();
   phase.edges.declared = true;
@@ -309,4 +308,36 @@ test("an uncertain board dispatch holds named setup before a run entry exists", 
   expect(await start("alpha")).toContain("board crew");
   expect(await start("beta")).toContain("cut beta");
   expect(f.rows()).toEqual(before);
+});
+
+test("a targeted worker can coordinate a cross-spec code-map overlap while tick waits", async () => {
+  const f = target(undefined, "feat/alpha-pr-p");
+  const shared = ".github/ci-change-map.yml";
+  f.spec.node.specBranch = { cutFrom: "a".repeat(40), shipAlone: [] };
+  f.phase.edges.pr = "P";
+  const other = specFixture("directory", { phases: [phaseState()], codeMapPaths: [shared] });
+  f.spec.node.codeMapPaths = [shared, "ops/check.ts"];
+  const claim = heldClaim("live", { spec: "directory", phase: "1", workspace: "/directory" });
+  Object.assign(f.board, boardInputs([f.spec, other], { sessions: { ok: true, value: [] }, claims: [claim] }));
+  tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", runner: "anton", started: "then",
+    overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  const note = "Preserve the directory filter and add the new Bun filter separately.";
+  const preview = await crewPreview(f.root, "alpha", f.deps, f.board);
+  expect(preview).toContain(shared);
+  const tick = await crewTick(f.root, ["--spec", "alpha"], f.deps, tickPorts(selectionWorld(f.board, NOW), []).fake);
+  expect(tick).toContain("0 launched");
+  expect(await f.launch("")).toContain(shared);
+  const changed = await f.launch(note, () => { other.node.codeMapPaths.push("ops/check.ts"); });
+  expect(changed).not.toContain("Launched:");
+  expect(f.calls.placed).toBe(1);
+  expect(f.rows()).toEqual([]);
+  other.node.codeMapPaths = [shared];
+  f.board.claims = [claim, heldClaim("live", { spec: "alpha", phase: "1", workspace: f.path })];
+  expect(await f.launch(note)).not.toContain("Launched:");
+  f.board.claims = [claim];
+  expect(await f.launch(note)).toContain("Launched:");
+  expect(await f.launch(note)).not.toContain("Launched:");
+  expect(f.deps.runner.calls.filter(c => c[1] === "--bg")).toHaveLength(1);
+  expect(readFileSync(join(f.root, ".git/spec-board/crew/briefs/alpha#1.md"), "utf8")).toContain(note);
+  expect(tick).toContain(shared);
 });
