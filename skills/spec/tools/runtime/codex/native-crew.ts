@@ -262,6 +262,7 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
           "Open this exact file first, even if discovery lists a newer alias. Use its sibling native-entry.md and its tools/codex.ts.",
           "Keep the Expected package revision. If the assigned package is missing or mismatched, stop and preserve the assignment.",
         ].join("\n") }, { type: "skill", name: "spec", path: skill }];
+        native.stage = "saving the worker before dispatch";
         if (input.saveRoot && !await input.saveRoot(session, assignmentDigest(assignment))) throw Error("root changed");
         await checkEmptyRoot(native, id);
         await nameWorker(native, id, input.title);

@@ -145,6 +145,8 @@ A tick can prepare several independent lanes at once. Read the result for each l
 
 A stopped Codex worker can be retired before pickup when the original pending receipt, assignment, shutdown, checkout, published phase and claim checks agree. If an older launch has no receipt or the evidence changed, preserve the hold. An assets read or copied command output cannot establish that the worker never entered.
 
+If Codex stops during thread creation, preserve the checkout and use an ordinary tick from the same controller. Tick can release an unused execution slot once the launcher exits and the unchanged checkout, claims and published phase confirm the assignment never started. If it reports an unconfirmed dispatch, keep the slot and investigate. Never send the assignment a second time. A targeted launch with coordination notes can be repeated after verified release if normal scheduling still holds the phase.
+
 For an interactive Claude launch that failed before placement, the named crew's normal tick can release its own unbound start. Use `crew tick --spec <spec> --controller <value> --no-launch` to reconcile without starting a session, including before switching tools. Check the result and current assignment. A direct launch also retries an unplaced start. Never delete a reservation by hand or resend a possibly dispatched job.
 
 | Line | Do |

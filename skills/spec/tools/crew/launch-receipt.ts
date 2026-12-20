@@ -39,18 +39,20 @@ function sameCheckout(r: WorkerReservation, deps: CrewDeps) {
   return branch.ok && branch.value === r.checkout.branch && head.ok && head.value === r.checkout.head;
 }
 
+export function unchangedPreparation(ctx: ReservationContext, reservation: WorkerReservation, deps: CrewDeps) {
+  const git = gitAt(reservation.cwd, deps.runner);
+  const status = git.out(["status", "--porcelain"]);
+  return ctx.controlCurrent?.() && sameCheckout(reservation, deps) && status.ok && !status.value
+    && !recoveryProblem(git, reservation, readPlansAt(reservation.cwd, deps, deps.now()), true);
+}
+
 export async function recoverReceipt(ctx: ReservationContext, row: StartingWorker, deps: CrewDeps, store: RunFileStore, text: string) {
   const host = crewHost();
   const { reservation, inputDigest } = row;
   let session = row.session;
   let stoppedTurn: string | undefined;
   if (!session && !inputDigest && host?.stoppedBootstrap && host.revision === reservation.revision) {
-    const unchanged = () => {
-      const git = gitAt(reservation.cwd, deps.runner);
-      const status = git.out(["status", "--porcelain"]);
-      return ctx.controlCurrent?.() && sameCheckout(reservation, deps) && status.ok && !status.value
-        && !recoveryProblem(git, reservation, readPlansAt(reservation.cwd, deps, deps.now()), true);
-    };
+    const unchanged = () => unchangedPreparation(ctx, reservation, deps);
     if (!unchanged()) return false;
     const stopped = await host.stoppedBootstrap(reservation);
     if (!stopped || !isDeepStrictEqual(stopped.reservation, reservation) || !unchanged()) return false;
