@@ -55,7 +55,8 @@ export function jobInventory(home: string, bound: string | undefined, runner: Ru
         job.state = "working";
         continue;
       }
-      rows.push({ sessionId: session.sessionId, name: session.name, cwd: session.cwd, kind: "interactive" });
+      rows.push({ sessionId: session.sessionId, name: session.name, cwd: session.cwd, kind: "interactive",
+        ...(session.kind === "interactive" && { status: session.status }) });
     }
     return isDeepStrictEqual(jobs, background(root)) ? { ok: true, value: rows } : missing;
   } catch { return missing; }

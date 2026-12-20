@@ -19,6 +19,8 @@ import { createTree } from "./tree";
 import { withLegacyLease } from "../workspaces/coordination";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { crewTick } from "../commands/crew/tick";
+import { stubRunner } from "./stub-runner";
+import { claim } from "./factories";
 
 test("cold admission counts current executions across projects independently of historical rows", async () => {
   const tree = createTree("ordinary-machine-");
@@ -53,6 +55,54 @@ test("cold admission counts current executions across projects independently of 
     expect((await reserve("4")).ok).toBeFalse();
     deps.agents = () => ordinaryRoster(JSON.stringify(jobs));
     expect((await reserve("4")).ok).toBeTrue();
+  } finally { tree.cleanup(); }
+});
+
+test("two idle Claude tabs with an old execution title leave room, while busy and uncertain work still count", async () => {
+  const tree = createTree("idle-interactive-");
+  try {
+    const root = realpathSync(tree.root);
+    const home = join(root, "passive");
+    const procStart = "Sat Dec 19 22:00:00 2026";
+    const runner = stubRunner([[["ps", "-o"], { stdout: [3131, 4141].map(pid => pid + " " + procStart).join("\n") }]]);
+    const tab = (pid: number, status: string, kind?: string) => {
+      const session = { pid, sessionId: "tab-" + pid, cwd: root, name: "other execute 13", kind, status, procStart, updatedAt: 1 };
+      tree.write("passive/sessions/" + pid + ".json", JSON.stringify(session));
+      return session;
+    };
+    const first = tab(3131, "idle", "interactive");
+    const second = tab(4141, "idle", "interactive");
+    const active = Array.from({ length: 5 }, (_, i) => agent("w" + i, "working", "old execute " + i));
+    const inventory = () => {
+      const observed = jobInventory(home, home, runner);
+      if (!observed.ok) throw Error(observed.reason);
+      return { ok: true as const, value: [...active, ...observed.value] };
+    };
+    const deps = fastCrewDeps(root, { env, agents: inventory, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
+    const store = runFileStore(root, deps.runner, "next");
+    if (!store.ok) throw Error(store.reason);
+    const text = newRunFile({ runner: "anton", started: "now", overseer: OWN, spec: "next", caps: { workers: 2, babysitters: 1 } });
+    store.value.write(text);
+    const reserve = (id: string) => admitBackground(store.value, deps, text, { kind: "execute", spec: "next", id });
+    const full = { ok: false, reason: expect.stringContaining("machine capacity reached") };
+    for (const status of ["busy", "shell", "unexpected"]) {
+      tab(3131, status, "interactive");
+      expect(await reserve("1")).toMatchObject(full);
+    }
+    tab(3131, "idle");
+    expect(await reserve("1")).toMatchObject(full);
+    tab(3131, "idle", "interactive");
+    const held = tree.write(".git/spec-board/claims/other#13.json", JSON.stringify(claim({
+      spec: "other", phase: "13", sessionId: first.sessionId, workspace: root,
+    })));
+    expect(await reserve("1")).toMatchObject(full);
+    unlinkSync(held);
+    const saved = await reserve("1");
+    if (!saved.ok) throw Error(saved.reason);
+    expect(await reserve("2")).toMatchObject(full);
+    expect(await saved.value.cancel()).toBeTrue();
+    deps.agents = () => ordinaryRoster(JSON.stringify([...active, first, second]));
+    expect((await reserve("1")).ok).toBeTrue();
   } finally { tree.cleanup(); }
 });
 

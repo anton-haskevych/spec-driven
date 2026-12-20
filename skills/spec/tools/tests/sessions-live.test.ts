@@ -19,6 +19,7 @@ describe("parseSessionFile", () => {
   test("reads the fields the board uses from a real session file", () => {
     expect(parseSessionFile(BUSY)).toEqual({
       pid: 25603,
+      kind: "interactive",
       sessionId: "724dec4a-b455-4e21-92f9-dda2f0faa749",
       cwd: "/work/crm-wt/alpha",
       status: "busy",
