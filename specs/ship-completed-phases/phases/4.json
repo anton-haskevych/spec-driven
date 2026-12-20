@@ -1,0 +1,48 @@
+{
+  "id": "4",
+  "title": "Open one reviewed PR and resume after merge",
+  "outcome": "Anton can ask for completed work once, leave the team to handle the review, and see the remaining work resume safely. Higher effort. A stray worker could restart checks.",
+  "file": "phases/phase-4-open-wait-resume.md",
+  "needs": [
+    "3"
+  ],
+  "sameFilesAs": [
+    "1",
+    "2",
+    "3"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Bind an explicit interim release request to the named run before refill. Coordinate hold acquisition with competing reservations and writers. Preserve completed work when a request is blocked or cancelled.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Apply the hold at ordinary and targeted selection, independent starts, claim and publication boundaries. Block both lane pushes while keeping other specs and authorized PR maintenance available.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Open or recover exactly one integration PR from the verified candidate. Use the included phases for the pack, PR text and review, enforce the same rule at the command boundary and preserve normal final and separate PRs.",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Keep observing the exact PR through CI, held review with no jobs, fixes, external merge and closure. Route review to the correct sitter, invalidate changed evidence and recover lost replies without duplicate effects.",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "After a verified merge, finish recording and continuation before normal refill. Respect standing pauses, outstanding approvals and deployment prerequisites. Recover a transferred run and a closed unmerged PR.",
+      "done": false
+    },
+    {
+      "id": "4.6",
+      "text": "Exercise the complete requested workflow on both hosts through the shared commands, including a second release, the anonymized existing-plan case, and no later work during review. Document the supported flow.",
+      "done": false
+    }
+  ]
+}

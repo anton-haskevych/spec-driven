@@ -1,0 +1,36 @@
+{
+  "id": "2",
+  "title": "Prove which completed phases are on the branch",
+  "outcome": "The overseer can explain exactly what would ship and which unfinished work blocks it. Moderate effort. An unnoticed change could enter the release.",
+  "file": "phases/phase-2-verify-release-contents.md",
+  "needs": [
+    "1"
+  ],
+  "sameFilesAs": [
+    "1"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Retain the assignment and commit evidence needed to account for lane work after successful close-out, including zero-tick partial handoffs and the final documentation save. Keep normal handoffs recoverable.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Assess every integrating phase against the complete published plan and ownership before selecting new completed work. Reject partial, unpublished, active, unknown and empty candidates with specific reasons.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Compare the pinned base and head with publication evidence and actual changed content, including merge resolutions. Reconstruct earlier runs conservatively and preserve earlier independent releases.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Use the same read-only decision in overseer preparation and the opener's preflight. Exercise the two-of-five case and mixed publication holds in disposable Git without enabling early opening.",
+      "done": false
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "id": "1",
+  "title": "Catch release loops before assigning work",
+  "outcome": "The overseer catches impossible waits early and fixes clear sequencing issues without interrupting unrelated work. Moderate effort. The main risk is moving a genuine prerequisite.",
+  "file": "phases/phase-1-prevent-release-loops.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "shape": "guardrail-alone",
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Keep branch and sandbox checks with implementation. Teach creation, refinement, review corrections and doctor to preserve genuine after-release checks. Cover local Playwright and deployed-only examples without adding a reviewer.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Represent a verified merge separately from completion and deployment in plan input, revision and readiness. Round-trip existing plans and reject an unsupported release reference without losing its intent.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Extend the delivery graph and its tests to trace release, deployment, dependency and shared-file loops against the proposed or active groups. Distinguish legitimate waits and unavailable evidence.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Run feasibility before committing the startup layout, on takeover or resume, and on relevant changes before automatic and directed launches. Show the blocked chain and keep independent work eligible.",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Allow the current named overseer to preview and apply only scoped scheduling repairs through protected revision. Verify controller, assignments and plan again, preserve user pauses, and reconcile lost replies.",
+      "done": false
+    },
+    {
+      "id": "1.6",
+      "text": "Separate a release-dependent check into a named follow-up with an owner, evidence and the right prerequisite. Preserve open questions, approval identity and downstream waits atomically. Reject unsafe single edits.",
+      "done": false
+    },
+    {
+      "id": "1.7",
+      "text": "Exercise the real overseer flow with a clean small plan and a stuck existing plan, including the optional independent inspection and a new blocker mid-run. Update both hosts and the operator guidance.",
+      "done": false
+    }
+  ]
+}

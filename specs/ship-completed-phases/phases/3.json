@@ -1,0 +1,41 @@
+{
+  "id": "3",
+  "title": "Remember each release and recover the next branch",
+  "outcome": "The same crew can continue after a merge and tell which release shipped each phase. Higher effort. Misattribution could hide work or repeat a release.",
+  "file": "phases/phase-3-recover-after-merge.md",
+  "needs": [
+    "2"
+  ],
+  "sameFilesAs": [
+    "2"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Preserve exact phase and task membership through PR observation, merge and archival. Keep earlier releases immutable, distinguish repeated work in one lane and read existing records safely.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Resolve numbered status, review, merge and external sightings against the actual integration PR and repository. Reject ambiguous identical heads and keep historical branches separate.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Use phase delivery evidence in stage, card, review, deployment, completion and cleanup decisions. Keep the original mixed-lane phase credited across three releases.",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Extend continuation to verify merge and squash evidence, preserve work beyond the shipped head and recover missing or surviving old trees. Reconcile repeated and lost replies using the same branch transaction.",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "Prove a second numbered PR and a new worker merge-back through the ordinary caller after branch deletion. Exercise competing claims, old record reads and a restart between merge and continuation.",
+      "done": false
+    }
+  ]
+}
