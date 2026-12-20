@@ -1,0 +1,13 @@
+{
+  "id": "c7",
+  "title": "Fast, reliable commands — eliminate avoidable timeouts and repeated startup work",
+  "status": "open",
+  "commitment": "asked",
+  "priority": "p0",
+  "due": "2026-12-21",
+  "tags": [],
+  "coveredBy": [
+    "fast-reliable-commands"
+  ],
+  "createdAt": "2026-12-20T15:05:01-08:00"
+}

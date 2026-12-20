@@ -1,0 +1,8 @@
+{
+  "card": "c7",
+  "role": "origin",
+  "app": "codex",
+  "occurredAt": "2026-12-20T15:05:01-08:00",
+  "quote": "I want to understand why the timeout happens in the first place and how we can just optimize it not to have any timeouts \n\nAlso where do the timeouts come from? What is the source? What is the time span? What is the blocking component? What is the waterfall of those requests? Also which components could be optimized, or sped up, or replaced? Be ambitious ",
+  "ref": "session codex-01a2952f-7346-7273-87f8-a011fdb7a593"
+}
