@@ -37,7 +37,7 @@ export function defaultClaudeHome(env: Readonly<Record<string, string | undefine
 // Each pid's start time in every form this platform records it in.
 export type ProcStarts = ((pids: readonly number[]) => ReadonlyMap<number, string | readonly string[]>) & { verify?: ProcessCheck };
 export type StartDirs = (pids: readonly number[]) => ReadonlyMap<number, string>;
-export interface ProcessSession extends LiveSession { pid: number; procStart: string }
+export interface ProcessSession extends LiveSession { pid: number; procStart: string; kind?: string }
 export type ProcessCheck = (sessions: readonly ProcessSession[]) => Result<ProcessSession[]>;
 
 export function parseSessionFile(text: string): ProcessSession | undefined {
@@ -51,12 +51,14 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
   const updatedAt = updated ?? toDate(data.startedAt);
   if (pid === undefined || !sessionId || !cwd || !procStart || !updatedAt) return undefined;
   const name = stringField(data, "name");
+  const kind = stringField(data, "kind");
   const nameSource = toNameSource(stringField(data, "nameSource"));
   const parkedJobId = stringField(data, "parkedJobId");
   return {
     pid,
     sessionId,
     cwd,
+    ...(kind && { kind }),
     // A tab sent to the background keeps its process and this file, frozen at its last status; the
     // conversation goes on under a new session id, as the job with its own file.
     status: parkedJobId ? "idle" : toSessionStatus(stringField(data, "status")),

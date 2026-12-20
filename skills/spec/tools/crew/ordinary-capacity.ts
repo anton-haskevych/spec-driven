@@ -79,7 +79,12 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
       if (jobs.value.some(job => job.id === entry.id && !endedJob(job))) available.workers--;
     } else available.babysitters--;
   }
-  const tally = executions(rows, launches, jobs.value, repository, stopped, self, target);
+  const jobsToCount = jobs.value.filter(job => {
+    if (job.kind !== "interactive" || job.status !== "idle" || job.state || job.waitingFor || job.identityUnverified || job.id) return true;
+    return records.claims.some(({ claim }) => sameSession(claim.ref, { source: CLAUDE_CODE_SOURCE, id: job.sessionId }))
+      || launches.some(entry => entry.id === job.sessionId || job.sessionId.startsWith(entry.id + "-"));
+  });
+  const tally = executions(rows, launches, jobsToCount, repository, stopped, self, target);
   if (!tally.ok) return tally;
   return { ok: true, value: { repository, run, generation, capsAfterUnreservedWork: { ...available, workers: Math.max(0, available.workers) },
     ...tally.value, otherRepositoryReservations: foreign } };
@@ -87,7 +92,7 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
 
 function jobState(job: Agent) {
   if (job.state === "blocked" && job.emptyQueue) return "blocked, empty queue, resumption unresolved";
-  return job.state ?? "unknown";
+  return job.state ?? job.status ?? "unknown";
 }
 
 function reservationState(row: ReservedWorker, job?: Agent) {
