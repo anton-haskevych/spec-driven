@@ -1,4 +1,5 @@
-import { recoverReceipt } from "./launch-receipt";
+import { CHANGED, transaction } from "./reservation-transaction";
+import { recoverReceipt, unchangedPreparation } from "./launch-receipt";
 import { releaseUnplacedTab, unplacedTab } from "./independent";
 import { launchScope } from "./pickup-scope";
 import { isDeepStrictEqual } from "node:util";
@@ -8,9 +9,18 @@ import { reservationContext, runIdentity } from "./background-admission";
 import { runFileStore, type CrewDeps } from "./deps";
 import { readReservations } from "./machine-participants";
 import { canDispatch, workerTitle } from "./ordinary-capacity";
-import { reservationOf } from "./reservations-document";
+import { reservationOf, type ReservedWorker } from "./reservations-document";
 import { unboundStart, updateBackground } from "./reservations";
 import { parseRunFile } from "./run-state";
+
+// Ordinary Codex launchers persist the root and input before turn/start.
+// Only the placed, pre-root state can be withdrawn after the launcher exits.
+export function unsentPreparation(row: ReservedWorker) {
+  if (row.state !== "outcome-unknown" || row.session || row.inputDigest || row.backgroundId) return false;
+  const { source, checkout, launcher, launchKey, target } = row.reservation;
+  return source.runtime === "codex" && target.kind === "execute" && launcher?.launchKey === launchKey
+    && !!checkout?.progress && !checkout.bootstrap && !checkout.admission && !checkout.shutdown;
+}
 
 export async function recoverLaunches(root: string, deps: CrewDeps, text: string) {
   const released = new Set<string>();
@@ -46,7 +56,19 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
         continue;
       }
     }
-    if (!owner || !unboundStart(row) || run.launched.some(entry => entry.title === workerTitle(r.target))) continue;
+    if (!owner || run.launched.some(entry => entry.title === workerTitle(r.target))) continue;
+    if (ctx.ordinary && unsentPreparation(row)) {
+      if (!exitedPreparation(r.repository, owner, deps.runner) || !unchanged() || !unchangedPreparation(ctx, r, deps)) continue;
+      const result = await transaction(ctx, ({ workers }) => {
+        const index = workers.findIndex(worker => isDeepStrictEqual(worker, row));
+        if (index < 0 || !canDispatch(r.repository, r.target, r.cwd)) return CHANGED;
+        workers.splice(index, 1);
+        return { ok: true, value: true };
+      }, undefined, r, "withdraw");
+      if (result.ok) released.add(workerTitle(r.target));
+      continue;
+    }
+    if (!unboundStart(row)) continue;
     if (!retired && (r.target.kind !== "execute" || !exitedPreparation(r.repository, owner, deps.runner) || !unchanged())) continue;
     if (!canDispatch(r.repository, r.target, r.cwd)) continue;
     if ((await updateBackground(ctx, row, undefined)).ok) released.add(workerTitle(r.target));
