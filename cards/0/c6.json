@@ -7,5 +7,7 @@
   "coveredBy": [
     "ship-completed-phases"
   ],
-  "createdAt": "2026-12-20T13:15:26-08:00"
+  "createdAt": "2026-12-20T13:15:26-08:00",
+  "priority": "p0",
+  "due": "2026-12-21"
 }
