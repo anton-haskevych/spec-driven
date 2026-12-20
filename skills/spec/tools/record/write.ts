@@ -4,7 +4,7 @@ import { boardRefusal, type BoardBinding } from "../sessions/board-writer";
 import { META_PATH, RECORD_LAYOUT, REVISION_LAYOUT } from "./layout";
 import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-writes";
 import type { RecordPort } from "./ref";
-import { openRecordView, recordLayout, type RecordView } from "./view";
+import { openRecordView, readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
 export type RecordPlan = (view: RecordView) => { ops: RecordOp[]; alongside?: RecordOp[]; message?: string } | { refused: string } | { unchanged: true };
 
@@ -17,6 +17,7 @@ export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string,
 
 export interface WriteOptions extends BoardBinding {
   planRevision?: true;
+  snapshot?: true;
   validate: Validate;
   // Above the usual op limit, for a write that must land whole.
   maxOps?: number;
@@ -36,8 +37,8 @@ export async function writeRecord(port: RecordPort, plan: PreparedPlan, options:
   return landing.kind === "stopped" ? landing.outcome : landing;
 }
 
-function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps, planRevision }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
-  const view = openRecordView(port, tip);
+function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps, planRevision, snapshot }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
+  const view = snapshot && tip.kind === "at" ? readRecordSnapshot(port, tip.sha) : openRecordView(port, tip);
   if (!view.ok) return stop({ kind: "failed", reason: view.reason });
   const layout = recordLayout(view.value);
   if (layout === undefined && view.value.version(META_PATH) !== undefined) return stop({ kind: "refused", reason: "unreadable board layout" });
