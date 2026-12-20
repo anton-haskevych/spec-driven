@@ -68,7 +68,8 @@ test("every dispatcher command has an owner", () => {
 test("both hosts have one matching alias per public mode", () => {
   const aliases = new Map([...SUB_COMMANDS].map((mode) => ["skills/spec-" + mode + "/SKILL.md", mode]));
   expect(ALIASES).toEqual(aliases);
-  const folders = readdirSync(join(root, "skills")).filter(name => name.startsWith("spec-"));
+  const standalone = assignments("Packaged personas and skills");
+  const folders = readdirSync(join(root, "skills")).filter(name => name.startsWith("spec-") && !standalone.has(name));
   expect(folders.sort()).toEqual([...SUB_COMMANDS].map(mode => "spec-" + mode).sort());
   for (const [file, mode] of aliases) {
     const { data, body } = frontmatter(file);

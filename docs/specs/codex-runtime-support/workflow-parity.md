@@ -98,6 +98,7 @@ Compare each entry in `skills/spec/tools/spec.ts` COMMANDS with this table. Ever
 | Name | Phases | Required behavior | Installed checks still due |
 |---|---|---|---|
 | `spec` | 4 | Route the actual request and load project guidance | Pending U · Source dispatch checked. Verify both native entries and every alias. |
+| `spec-support` | 4 | Maintain one support conversation across projects while each overseer retains its own live run | Verify standalone discovery, incident replies and handoff in a fresh session. |
 | `explore-waves` | 4a, 4b, 4d | Run read-only exploration on request, frame unclear prep asks and inspect the selected code chunk before preflight | Pending I, J · Private delegated recon. Verify ordinary prep, execute and direct calls. |
 | `phase-preflight`, `persona-council` | 4d, 4b | Preserve execution checks and independent review | Pending J · Private council. Repeat after clean installation with overrides. |
 | `structural-principles`, `code-quality-review` | 4b | Apply project rules and the code quality lens | Pending J · Assets present. Verify loaded project guidance and quality review. |
