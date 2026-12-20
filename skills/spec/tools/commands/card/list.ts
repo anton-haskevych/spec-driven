@@ -1,4 +1,6 @@
 import { cardProblems } from "../../cards/check";
+import { cardDocPath } from "../../cards/paths";
+import { readTags } from "../../cards/tags";
 import { loadNodes } from "../../graph/nodes";
 import { cardLine, cardRows, cardsSummary, groupByTag } from "../../cards/list";
 import type { PhaseDeps } from "../../plan/phase-writer";
@@ -17,7 +19,12 @@ export function listCards(projectDir: string, args: readonly string[], deps: Pha
   const view = recordViewOf(plans.record);
   const all = parsed.values.all === true;
   const rows = view ? cardRows(view, { all, ...(parsed.values.tag ? { tag: parsed.values.tag } : {}) }) : [];
-  if (parsed.values.json) return JSON.stringify({ cards: rows });
+  if (parsed.values.json) return JSON.stringify({
+    cards: rows.map(row => ({ ...row, version: view?.version(cardDocPath(row.card.id)) })),
+    tags: view ? readTags(view) : [],
+    live: plans.record.kind === "read" && plans.record.live,
+    pending: plans.pending,
+  });
   if (!view) return NO_RECORD;
   const lines = parsed.values.tag ? rows.map(cardLine) : groupByTag(rows, view).flatMap((group) => [group.heading, ...group.rows.map((row) => indent(cardLine(row)))]);
   return [...lines, cardsSummary(rows, all)].join("\n");

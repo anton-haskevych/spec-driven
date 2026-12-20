@@ -5,7 +5,7 @@ import type { RecordPlan } from "../../record/write";
 import { coverRefProblem } from "../../cards/cover";
 import { resolveAssignee } from "../../cards/people";
 import { addCardPlan, type AddCardIntent, type See } from "../../cards/plans";
-import { cardFlags, choices, originOf, type CardFlags } from "./flags";
+import { cardFlags, choices, isSupportCase, originOf, type CardFlags } from "./flags";
 import { landNow } from "./land";
 import { refusedLine } from "./send";
 
@@ -22,8 +22,10 @@ export async function addCard(projectDir: string, args: readonly string[], deps:
   if (covers) return refusedLine("add", covers);
   return landNewCard(projectDir, deps, "add", (people, at) => addIntent(title, flags, origin, people, at),
     (intent, see) => view => {
-      if (origin.app === "codex" && origin.ref.startsWith("session codex-")) {
+      const support = isSupportCase(origin.ref) && (origin.app === "codex" || origin.app === "claude-code");
+      if (support || (origin.app === "codex" && origin.ref.startsWith("session codex-"))) {
         const existing = readCards(view).find(card => {
+          if (support) return cardOrigin(view, card.id)?.ref === origin.ref;
           if (card.title !== intent.title || card.commitment !== intent.commitment ||
             card.coveredBy.join() !== (intent.coveredBy ?? []).join()) return false;
           const source = cardOrigin(view, card.id);

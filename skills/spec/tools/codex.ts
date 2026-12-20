@@ -32,7 +32,7 @@ function ordinary(input: Parsed, cwd: string, deps: CodexEntryDeps) {
   if (input.revision && input.revision !== deps.assets.revision) throw Error("Plugin revision changed. Refresh the selected skill.");
   if (simpleRead(input)) return read(input, cwd, deps.assets.root, deps);
   const request = { ...input, revision: input.revision ?? deps.assets.revision };
-  if (isPlanningMode(input.mode)) return ordinaryPlanning(request, input.mode, input.words, cwd, deps);
+  if (input.mode === "support" || isPlanningMode(input.mode)) return ordinaryPlanning(request, input.mode, input.words, cwd, deps);
   if (input.mode === "oversee-crew") return ordinaryCrew(request, cwd, deps);
   if (input.mode === "status" && input.words.includes("--published") && !input.positionals.length)
     return runCodexObservation({ cwd, revision: request.revision, command: ["status", ...input.words] },

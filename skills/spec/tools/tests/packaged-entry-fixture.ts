@@ -58,7 +58,8 @@ export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingC
         if (request.id === undefined) return;
         const result = request.method === "initialize" ? { userAgent: "codex/0.177.1", codexHome: join(home, ".codex") }
           : request.method === "thread/loaded/list" ? { data: [threadId], nextCursor: null }
-            : { thread: { id: threadId, cwd: realpathSync(cwd), updatedAt: 1794225600, status: { type: status, activeFlags: [] } } };
+            : { thread: { id: threadId, cwd: realpathSync(cwd), updatedAt: 1794225600, status: { type: status, activeFlags: [] },
+              parentThreadId: null, forkedFromId: null, source: "cli", threadSource: "user" } };
         ws.send(JSON.stringify({ id: request.id, result }));
       } },
     });

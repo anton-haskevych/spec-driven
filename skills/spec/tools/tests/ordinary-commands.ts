@@ -1,8 +1,67 @@
 import { expect } from "bun:test";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { WorkingCopy } from "./git-repo";
+import type { TestRepo, WorkingCopy } from "./git-repo";
 import type { packagedFixture } from "./packaged-entry-fixture";
+import { RECORD_REF } from "../record/layout";
+import { withSettings } from "./tree";
+
+export async function supportCards(repo: WorkingCopy, reader: TestRepo,
+  { root, revision, cli, fixtureDaemon }: Pick<ReturnType<typeof packagedFixture>, "root" | "revision" | "cli" | "fixtureDaemon">) {
+  const home = dirname(root);
+  const agent = (id: string, state = "active") => fixtureDaemon(id, home, state).env;
+  let env = agent("01ab1234-1234-7123-a123-123456789abc");
+  const run = (target: string, ...args: string[]) => cli(["spec-support", target, revision, "--", ...args], {
+    ...env, HOME: home, GIT_ALLOW_PROTOCOL: "file", GIT_AUTHOR_NAME: "support", GIT_AUTHOR_EMAIL: "support@example.org",
+    GIT_COMMITTER_NAME: "support", GIT_COMMITTER_EMAIL: "support@example.org",
+  });
+  const board = (...args: string[]) => reader.git("--git-dir", reader.origin, ...args);
+  const title = "Worker cannot finish handoff";
+  const note = "Bug · Release should finish. The worker is stuck. See private case oak.";
+  const add = ["card", "add", title, "--app", "codex", "--quote", "I cannot hand off", "--commitment", "asked",
+    "--note", note, "--priority", "p0", "--tag", "Overseers", "--tag", "Reliability", "--ref", "support:oak"];
+  withSettings(repo);
+  repo.write("skills/spec-support/SKILL.md", readFileSync(join(root, "skills/spec-support/SKILL.md"), "utf8"));
+  repo.commitAll("Project board");
+  repo.git("push", "origin", "main");
+  const before = board("show-ref");
+  expect((await run(title, ...add)).code).toBe(1);
+  expect(board("show-ref")).toBe(before);
+  repo.write(".claude-plugin/plugin.json", readFileSync(join(root, ".claude-plugin/plugin.json"), "utf8"));
+  repo.commitAll("Support project");
+  repo.git("push", "origin", "main");
+  const reviewed = board("show-ref");
+  const preview = await run("board", "card", "list", "--all", "--json");
+  expect(JSON.parse(preview.stdout).cards).toEqual([]);
+  expect(board("show-ref")).toBe(reviewed);
+  const added = await run(title, ...add);
+  expect(added.stdout, added.stderr).toContain("c1 added");
+  const tip = board("rev-parse", RECORD_REF);
+  env = agent("01ab1234-1234-7123-a123-123456789abd", "systemError");
+  expect((await run("c1", "card", "update", "c1", "--priority", "p2")).code).toBe(1);
+  env = agent("01ab1234-1234-7123-a123-123456789abe");
+  expect((await run(title, ...add)).stdout).toContain("already has card c1");
+  for (const args of [["card", "tag", "c2", "Scheduling"], ["card", "update", "c2", "--priority", "p1"],
+    ["card", "tag", "c1", "--remove", "Reliability"], ["card", "drop", "c1", "discard"], ["crew", "start"], ["push"]])
+    expect((await run("c1", ...args)).code).toBe(1);
+  expect(board("rev-parse", RECORD_REF)).toBe(tip);
+  expect((await run("Scheduling", "card", "tag", "Scheduling", "--kind", "area", "--summary", "Worker capacity")).stdout).toContain("Scheduling");
+  expect((await run("c1", "card", "tag", "c1", "Scheduling")).stdout).toContain("Scheduling");
+  expect((await run("c1", "card", "update", "c1", "--status", "doing")).stdout).toContain("updated");
+  const rows = await run("board", "card", "list", "--all", "--json");
+  expect(JSON.parse(rows.stdout)).toMatchObject({ live: true, pending: 0,
+    tags: [{ name: "Scheduling", kind: "area", summary: "Worker capacity" }],
+    cards: [{ card: { title, note, status: "doing", priority: "p0",
+      tags: ["Overseers", "Reliability", "Scheduling"] }, origin: { app: "codex", quote: "I cannot hand off", ref: "support:oak" } }] });
+  const latest = board("rev-parse", RECORD_REF);
+  const old = board("rev-parse", tip + ":cards/0/c1.json");
+  expect((await run("c1", "card", "update", "c1", "--note", "stale", "--if-version", old)).stdout).toContain("refused");
+  expect(board("rev-parse", RECORD_REF)).toBe(latest);
+  await run("c1", "card", "close", "c1", "Reporter verified the same handoff");
+  expect(JSON.parse(board("show", RECORD_REF + ":cards/0/c1.json"))).toMatchObject({ status: "done",
+    closed: { why: "Reporter verified the same handoff" } });
+  expect((await run("board", "card", "check")).stdout).toContain("card check: clean");
+}
 
 export async function ordinaryCommands(repo: WorkingCopy, reader: WorkingCopy, f: ReturnType<typeof packagedFixture>) {
   const { cli, root, revision } = f;

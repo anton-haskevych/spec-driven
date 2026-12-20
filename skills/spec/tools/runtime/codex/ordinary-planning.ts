@@ -1,9 +1,12 @@
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { cardFlags } from "../../commands/card/flags";
+import { cardFlags, isSupportCase } from "../../commands/card/flags";
+import { isCardId } from "../../cards/paths";
 import { planningBody } from "../../context/planning";
 import { loadSettings } from "../../playbook/settings";
 import { gitAt, type Git } from "../../core/git";
+import { isRecord } from "../../core/frontmatter";
+import { parseJson } from "../../core/json";
 import { run } from "../../dispatch";
 import { SPEC_NAME } from "../../launch/title";
 import { jobInventory } from "../claude/job-inventory";
@@ -56,12 +59,42 @@ function checkPublication(git: Git, cwd: string, spec: string | undefined, comma
     throw Error("Cannot publish unrelated work with this plan");
 }
 
-export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMode, words: string[], cwd: string, deps: CodexEntryDeps) {
+function supportCard(target: string, args: string[]) {
+  const [command, action, name, ...rest] = args;
+  if (command !== "card") return false;
+  if (action === "list" || action === "check") return target === "board";
+  if (!name || name !== target || name.startsWith("-")) return false;
+  if (action === "tag") {
+    if (isCardId(name)) return rest.length > 0 && rest.every(t => t.trim() && !t.startsWith("-"));
+    return rest.length === 4 && rest[0] === "--kind" && rest[1] === "area" && rest[2] === "--summary" && !!rest[3]?.trim();
+  }
+  if (action === "close") return isCardId(name) && rest.length === 1 && !!rest[0]?.trim();
+  const parsed = cardFlags(args.slice(2));
+  if (!parsed || parsed.positionals.length !== 1) return false;
+  const flags = parsed.values;
+  if (action === "update") return isCardId(name) && flags.note !== "none" && Object.keys(flags).every(key =>
+    ["note", "priority", "due", "status", "if-version"].includes(key));
+  return action === "add" && flags.app === "codex" && flags.commitment === "asked"
+    && isSupportCase(flags.ref) && !!flags.quote?.trim() && !!flags.note?.trim() && !!flags.priority && !!flags.tag?.length
+    && Object.keys(flags).every(key => ["app", "commitment", "note", "priority", "due", "tag", "quote", "ref"].includes(key));
+}
+
+export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMode | "support", words: string[], cwd: string, deps: CodexEntryDeps) {
   const { revision, positionals: args } = input;
-  const spec = mode === "idea" ? undefined : words[0];
-  if (mode !== "idea" && (!spec || !SPEC_NAME.test(spec) || words.length !== 1))
-    throw Error("Use the agreed spec name for " + mode);
-  if (args.length && !allows(mode, spec, args, words)) throw Error("Command outside the requested " + mode + " workflow");
+  const git = gitAt(cwd, deps.runner);
+  const spec = mode === "idea" || mode === "support" ? undefined : words[0];
+  if (mode === "support") {
+    if (input.alias !== "support" || !supportCard(input.request, args)) throw Error("Outside the selected support card");
+    const manifest = git.out(["show", "HEAD:.claude-plugin/plugin.json"]);
+    const plugin = manifest.ok && parseJson(manifest.value);
+    if (!isRecord(plugin) || plugin.name !== "spec-driven" || !existsSync(join(cwd, "skills/spec-support/SKILL.md"))
+      || !loadSettings(cwd, deps.runner).board.record)
+      throw Error("Use the plugin source checkout with its board enabled");
+  } else {
+    if (mode !== "idea" && (!spec || !SPEC_NAME.test(spec) || words.length !== 1))
+      throw Error("Use the agreed spec name for " + mode);
+    if (args.length && !allows(mode, spec, args, words)) throw Error("Command outside the requested " + mode + " workflow");
+  }
   const identity = codexIdentity(revision, deps);
   if (!identity.ok) return identity;
   const own = identity.value;
@@ -70,7 +103,7 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   const { sessions, sessionScope } = observed.value;
   const author = sessions.find(s => sameSession(s.ref, own));
   if (!author || author.parent || author.status !== "busy") throw Error("Planning requires the active author session");
-  const git = gitAt(cwd, deps.runner);
+  if (mode === "support" && (author.nonRoot || author.attention)) throw Error("Spec Support requires an active root session");
   const top = git.out(["rev-parse", "--show-toplevel"]);
   if (!top.ok || top.value !== cwd || realpathSync.native(cwd) !== cwd) throw Error("Start planning in the project checkout root");
   const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision, sessions: sessions.map(liveSession), sessionScope, planningSpec: spec };
@@ -78,7 +111,7 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
     const [command] = args;
     if (command === "push" || command === "publish-docs" || (command === "resolve-docs" && args.includes("--push")))
       checkPublication(git, cwd, spec, command);
-    if (args.length) return run(args, cwd);
+    if (mode === "support" || args.length) return run(args, cwd);
     if (spec && ["progress.md", "phases"].some(name => existsSync(join(cwd, "docs/specs", spec, name))))
       throw Error("Spec already exists. Resume it instead of creating it again.");
     const delegates = mode === "prep" ? personaBindings(cwd, deps.assets.root, false) : undefined;

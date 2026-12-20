@@ -34,7 +34,7 @@ export function shortInvocation(argv: readonly string[]) {
 }
 
 function shortFields([name, request, revision, separator, ...args]: readonly string[]) {
-  const alias = name === "spec" ? undefined : ALIASES.get(`skills/${name}/SKILL.md`);
+  const alias = name === "spec-support" ? "support" : name === "spec" ? undefined : ALIASES.get(`skills/${name}/SKILL.md`);
   if (name !== "spec" && !alias) throw Error("unknown spec skill");
   if (request === undefined) throw Error("expected the original request as one argument");
   if (revision !== undefined && !/^sha256:[a-f0-9]{64}$/.test(revision))
@@ -50,11 +50,16 @@ function ordinaryFields(argv: readonly string[], root: string) {
   const { skill, request, revision } = values;
   if (!skill || request === undefined || seen.size !== (revision ? 3 : 2))
     throw Error("expected the loaded --skill and --request");
-  return { alias: aliasMode(root, skill), request, revision, positionals: expandNamedTick(positionals) };
+  const alias = skill === join(root, "skills/spec-support/SKILL.md") ? "support" : aliasMode(root, skill);
+  return { alias, request, revision, positionals: expandNamedTick(positionals) };
 }
 
 export function parseOrdinary(argv: readonly string[], root: string) {
   const { alias, request, revision, positionals } = ordinaryFields(argv, root);
+  if (alias === "support") {
+    if (!revision) throw Error("Spec Support needs the selected package revision");
+    return { alias, request, revision, positionals, mode: "support", words: [] };
+  }
   const parsed = contextCommand(alias ? [alias, request] : [request]);
   const [first, ...rest] = parsed.args;
   const short = parsed.mode === "route" && first === "oversee";
