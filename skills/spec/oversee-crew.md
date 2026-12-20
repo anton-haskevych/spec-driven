@@ -114,6 +114,8 @@ An explicit continuation gets priority. Independent lanes can run in parallel. K
 declarations in the plan. Tick checks whether completed work reached the shared branch and is available
 to the next lane. Leave unverified merges, conflicting writers and approvals intact.
 
+When tick reports a code-map overlap, compare actual edits, active assignments and the relevant phases. Coordinate with the other owner where necessary. If the work is compatible in separate trees, use a targeted launch with `--note` describing how to preserve the shared changes. A map lists files across the whole spec. It cannot establish that two phases are editing the same lines. Keep conflicting work held. Leave ownership, same-file dependencies, review holds and approvals intact.
+
 Use a targeted launch for a stood-down phase, an answered file-based park, review work, a babysitter
 or a specific instruction that the phase record cannot convey. Use `crew launch execute <spec> <phase> [--note <text>]…` or
 `crew launch babysit <spec> <group> [hold] [--note <text>]…`. It writes the brief (crew-brief.md →

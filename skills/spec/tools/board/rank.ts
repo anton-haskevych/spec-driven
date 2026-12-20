@@ -43,10 +43,11 @@ export function markSafe(rows: readonly ReadyRow[], inFlight: readonly FlightRow
   const flights = new Map(inFlight.map(row => [rowKey(row), row]));
   return rows.map((row) => {
     if (!row.safe) return row;
-    const sharesWith = inFlightOverlaps(nodes, row.spec, flyingSpecs).map((overlap) => overlap.other);
-    const node = nodes.get(row.spec);
-    if (sharesWith.length === 0 && !hasSameFilesSiblingInFlight(row, states.get(row.spec), flights, node, verifyLanes)) return row;
-    return { ...row, safe: false, ...(sharesWith.length > 0 ? { sharesWith } : {}) };
+    const overlaps = inFlightOverlaps(nodes, row.spec, flyingSpecs);
+    const sibling = hasSameFilesSiblingInFlight(row, states.get(row.spec), flights, nodes.get(row.spec), verifyLanes);
+    if (!overlaps.length && !sibling) return row;
+    return { ...row, safe: false, ...(overlaps.length && { sharesWith: overlaps.map(o => o.other) }),
+      ...(verifyLanes && !sibling && { coordination: overlaps }) };
   });
 }
 

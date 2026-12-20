@@ -18,7 +18,7 @@ const ON_BRANCH = /\bon origin\/(\S+)/;
 // names no tree. A built phase stays in flight, in its PR group's tree, until its PR merges; one finished
 // before the join (no PR document, or none opened and no pushed task) is history, not work in flight.
 // A lane's PR is the final PR, so a built lane phase never asks for its own while spec-branch mode is on.
-export function joinedActivity(plans: readonly JoinedPlan[], trees: readonly BranchTree[], prDocs: (spec: string) => readonly PrDoc[] | undefined = () => undefined): Map<string, PhaseActivity> {
+export function joinedActivity(plans: readonly JoinedPlan[], trees: readonly BranchTree[], prDocs: (spec: string) => readonly PrDoc[] | undefined = () => undefined, defaultBranch?: string): Map<string, PhaseActivity> {
   const pathOf = new Map(trees.flatMap((tree) => (tree.branch ? [[tree.branch, tree.path] as const] : [])));
   const activity = new Map<string, PhaseActivity>();
   for (const { spec, phases } of plans) {
@@ -33,7 +33,7 @@ export function joinedActivity(plans: readonly JoinedPlan[], trees: readonly Bra
         const paths = treesOfTasks(phase, pathOf);
         if (paths.length > 0) activity.set(key, { tickedIn: [], wipIn: paths });
       }
-      if (stage === "built" && pr && (pr.state !== "not-opened" || pushedOnABranch(phase))) {
+      if (stage === "built" && pr && (pr.state !== "not-opened" || pushedOnABranch(phase, defaultBranch))) {
         const path = pathOf.get(pr.branch);
         const prNotOpened = pr.state === "not-opened" && !isLaneGroup(spec.specBranch, group);
         activity.set(key, { tickedIn: path ? [path] : [], wipIn: [], built: { prGroup: group, prNotOpened } });
@@ -47,8 +47,12 @@ export function shownPrGroup(group: string): string | undefined {
   return group === DEFAULT_PR_GROUP ? undefined : group;
 }
 
-function pushedOnABranch(phase: PhaseDoc): boolean {
-  return phase.tasks.some((task) => ON_BRANCH.test(task.evidence ?? ""));
+function pushedOnABranch(phase: PhaseDoc, defaultBranch?: string): boolean {
+  // A task recorded on the default branch has no outstanding feature PR.
+  return phase.tasks.some(task => {
+    const branch = ON_BRANCH.exec(task.evidence ?? "")?.[1];
+    return branch && branch !== defaultBranch;
+  });
 }
 
 function treesOfTasks(phase: PhaseDoc, pathOf: ReadonlyMap<string, string>): string[] {

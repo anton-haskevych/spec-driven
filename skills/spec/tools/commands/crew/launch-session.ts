@@ -85,6 +85,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   if (check && !repository) return { text: "crew launch: target not eligible" };
   if (check && !request.picked) {
     const candidate = await check(runText, repository);
+    if (typeof candidate === "string") return { text: "crew launch: " + candidate };
     if (candidate instanceof EditInProgress) return waiting(candidate);
     if (!candidate) return { text: "crew launch: target not eligible" };
   }
@@ -111,6 +112,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     if (!prepared.ok) return cancel(prepared.reason);
     const { tree, branch, checkout } = prepared;
     const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey, tree);
+    if (typeof selected === "string") return cancel("crew launch: " + selected);
     if (selected instanceof EditInProgress) return cancel(selected);
     if (check && (!selected || selected.branch !== branch || (selected.tree && selected.tree !== tree)))
       return cancel("crew launch: target or checkout changed before dispatch");

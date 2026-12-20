@@ -109,7 +109,7 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
     if (!state) return { ok: false, reason: "missing base spec for " + spec };
     const prs = checkedPrs(plans, spec);
     if (!prs.ok) return prs;
-    return { ok: true, value: { baseStates, layout, activity: joinedActivity([joined], trees, () => prs.value) } };
+    return { ok: true, value: { baseStates, layout, activity: joinedActivity([joined], trees, () => prs.value, branch) } };
   }
   const held = new Set(previous.map(c => c.workspace));
   const scan = await scanListedWorkspaces(git, deps.asyncRunner, tip.value, held, trees);

@@ -55,6 +55,14 @@ describe("joinedActivity", () => {
       expect(activity.get("alpha#3")?.built).toEqual({ prGroup: "D", prNotOpened: true });
     });
 
+    test("default branch evidence alone needs no PR, but a feature task still does", () => {
+      const moved = task({ id: "2.2", done: true, evidence: SHA + " on origin/trunk · moved to another plan" });
+      const pending = docs(prDoc({ group: "A", branch: "feat/alpha-pr-a" }));
+      const activity = (tasks: typeof built.tasks) => joinedActivity([plan({ ...built, tasks })], trees, pending, "trunk");
+      expect(activity([moved]).size).toBe(0);
+      expect(activity([moved, ...built.tasks]).get("alpha#2")?.built?.prNotOpened).toBeTrue();
+    });
+
     test("finished at join (bare sha, nothing opened) is history, not in flight", () => {
       const atJoin = phaseDoc({ id: "2", pr: "A", tasks: [task({ id: "2.1", done: true, evidence: SHA })] });
       expect(joinedActivity([plan(atJoin)], trees, docs(prDoc({ group: "A", branch: "feat/alpha-pr-a" }))).size).toBe(0);
