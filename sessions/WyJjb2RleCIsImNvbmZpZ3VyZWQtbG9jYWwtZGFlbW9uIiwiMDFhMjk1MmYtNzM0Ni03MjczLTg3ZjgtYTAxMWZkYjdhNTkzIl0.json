@@ -9,11 +9,11 @@
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
-  "mode": "prep",
-  "lastWriteAt": "2026-12-20T13:15:26-08:00",
+  "mode": "create",
+  "lastWriteAt": "2026-12-20T13:32:34-08:00",
   "spec": "ship-completed-phases",
   "branch": "main",
-  "title": "prep ship-completed-phases",
+  "title": "create ship-completed-phases",
   "ahead": 0,
-  "edited": 50
+  "edited": 49
 }
