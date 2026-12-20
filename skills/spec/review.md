@@ -1,6 +1,6 @@
 # Review Mode
 
-**A session that prepped or created this spec doesn't review it.** The panel's verdict is synthesized in this thread, and a thread that wrote the spec reads it through its own reasoning. Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>` instead, pass on its last line and stop. The review request, or a picked review row, is the go-ahead: don't ask again. When launch can't open a session, give the user the line it printed and stop; never run the panel here as a fallback. A session that did neither continues below.
+**A session that prepped or created this spec doesn't review it.** The panel's verdict is synthesized in this thread, and a thread that wrote the spec reads it through its own reasoning. In Codex use the [native review launch](native-entry.md#independent-review-from-the-author-chat) and track the result. In Claude run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch review <spec>` instead, pass on its last line and stop. The review request, or a picked review row, is the go-ahead: don't ask again. If launch fails, report the result and stop. Never run the panel here as a fallback. A session that did neither continues below.
 
 Launch a collegium review panel to evaluate the spec from five independent lenses, **synthesize the findings yourself in this thread**, write the full synthesis to `reviews/`, apply the findings to the spec and ledger, and record everything as a single review commit.
 
@@ -18,7 +18,7 @@ For ordinary plan review, include the readiness line from `plan show <name>` in 
 
 **Sync first:** `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts sync-main` brings the default branch, when this checkout has it, up to origin's (a fast-forward, or a merge over spec-doc commits of its own), so you read today's spec, not one left behind on an old main; in a worktree it does nothing. Report its line. A `sync-main:` line ending `— run spec.ts resolve-docs` is a docs conflict with origin: resolve it now, as SKILL.md → *Send to origin* step 3 says, then go on. Any other `sync-main:` line (a local edit in the way, origin unreachable) leaves main as it was: put that line first in your report and say the spec files here may be stale. Without Bun, skip it.
 
-In ordinary Codex review, after sync use the bound `context review <spec>` command to refresh the review material and project overrides. Use the resulting board tasks with their IDs and evidence in the council and specialist briefs. Refresh them after council corrections. If the current plan cannot be verified, preserve the work and report the gap before editing.
+In ordinary Codex review, after sync use the bound `context review <spec>` command to refresh the review material and project overrides. Check `claim list` for competing ownership before proceeding. Use the resulting board tasks with their IDs and evidence in the council and specialist briefs. Refresh them after council corrections. If the current plan cannot be verified, preserve the work and report the gap before editing.
 
 Then run SKILL.md → *Preconditions*. A legacy spec without `ledger/` follows `legacy-layout.md` → `create`, `prep`, `review`, `handoff` (offer to create the ledger before writing entries).
 
@@ -49,17 +49,17 @@ Before any reviewer, settle the big picture: the five reviewers lock in low-leve
 
 > I want to make sure that this whole spec has clean architecture, clean layers, and no code smells. I want to make sure that it's just built in a proficient, logical way that doesn't have any hidden or untested logic.
 
-Add nothing of ours: no summary, no options to pick from. The seats read the spec themselves.
+Keep that base question. Append any extra user guidance verbatim to each intended council and specialist prompt, including preferences, recommendations and focus areas. Apply general guidance to everyone. Keep role-specific guidance with its intended reviewers. Label additional context from the author or coordinator separately and pass along relevant facts, references and open questions. Let each reviewer assess recommendations independently. The seats read the spec themselves. No suggested verdict or invented options.
 
 When the council is back: verify each point against the code, then apply the verified changes to the spec as §6 says (left uncommitted; the review commit carries them). A call that changes the approach or the scope goes to the user now, before the reviewers spend anything, and their answer is applied too. Keep the council's points: they go into the review file's findings, credited to the council.
 
 ## 3. Launch 5 review agents in parallel, on the updated spec
 
-Send a **single message with 5 Agent tool calls** — all must launch simultaneously, not sequentially. Each agent gets the spec path and reads the files itself.
+In Claude, send a **single message with 5 Agent tool calls**. In Codex, use all available native slots and launch the remaining roles as slots free up. Keep all five independent and wait for their reports. Apply the same capacity rule within the council. Finish the council before starting any specialist. Each agent gets the spec path, the applicable guidance and context from §2, and reads the files itself.
 
 The read set for each agent now includes the ledger and the active phase entry so they have full context, not just design/technical/progress.
 
-Pass `run_in_background: false`. **Each agent's tool result IS its report** — it arrives inline, in this message's results. There is nothing to retrieve, poll, or collect afterward.
+The following tool and mailbox rules apply to Claude. Pass `run_in_background: false`. **Each agent's tool result IS its report** — it arrives inline, in this message's results. There is nothing to retrieve, poll, or collect afterward.
 
 **These reviewers are one-shot and throwaway. Do not put them in a team.** Specifically, in this flow:
 

@@ -19,6 +19,18 @@ A named controller can use `crew tick checkout` for `crew tick --spec checkout` 
 
 When tick reports `Waiting for a board edit`, run the usual wait with every launched ID and the current controller. With no launched IDs, use `crew wait --controller <value>` for this run. On `Board edit changed`, run tick again to recheck the work and ownership.
 
+## Independent review from the author chat
+
+When the user asks for review, use the ordinary review request and its returned revision in the original checkout. From the author chat, append `-- launch review <spec>` to that pinned invocation. The plugin starts an independent root on the configured local daemon. This needs no Desktop sidebar chat. Never substitute standalone `codex exec`, a fork, a child agent, a private pilot or the Claude launcher.
+
+Include the user's extra guidance verbatim with `--prompt`. Add useful facts, constraints and references separately with `--context`. Quote each as a single literal argument. Both options can repeat. Keep any audience the user specified. For example:
+
+```sh
+bun "<plugin-root>/skills/spec/tools/codex.ts" spec-review "<spec>" "<revision>" -- launch review "<spec>" --prompt 'Check whether this is overengineered.' --context 'The approved layout is in design.md.'
+```
+
+Follow the returned thread through its actual result. Acknowledgement means delivery only. If the response is lost, repeat the same launch to locate the existing request. Read that thread before acting. Never resend uncertain work. For a genuinely new review after the last one ended, append `--after <previous-thread-id>` yourself. Report a refusal, missing panel results or incomplete publication explicitly. Keep live ownership with the assigned reviewer.
+
 ## Ordinary daily work
 
 When an update includes other explicitly authorized plans, include each as `--also <spec>` after the primary spec in the original update request. Repeat that exact scope after the revision file and before `--apply`. This is agent-operated. The user need only describe the intended change. A phase hint does not grant whole-plan revision access.
@@ -31,7 +43,7 @@ Use the [ordinary invocation](#ordinary-invocation) from the project root.
 - **Phase-only execute.** For a phase hint, `next` or an empty execute request, use the spec already resumed or executed in this conversation when the request names none. Otherwise follow the inferred pack, ask which spec only on ambiguity, or follow the shared ready-row guidance using [board observation](#project-observation-in-a-normal-checkout) with the canonical skill. Preserve an explicit phase hint. Once selected, use the named `execute <spec> <phase>` request for placement and all later commands, including in the new tree. Never ask the user to repeat a resolved name.
 - **Continue.** For an approved selection use the main skill with `execute <spec> <phase>`. Read [Stage B](resume.md#stage-b--deep-context-load). Direct execute starts here without asking again. A request for context alone ends before placement or claims. Honor blocked phases, held work and stale checkout notices. Re-read the current plan in the selected tree.
 - **Work.** Follow the corresponding shared mode file. Run placement in the original checkout, then commands in the selected tree. Take the phase claim before editing implementation files. Use the existing review, approval and publication rules. Run lesson recall and doctor explicitly where hooks are unavailable. A read never grants a write.
-- **Review.** Use [review.md](review.md) with native read-only delegates and the returned persona paths. If this conversation authored the plan, use a fresh independent Codex reviewer with the named spec and ordinary review skill. Never substitute a self-review or invoke Claude. Run the council before the five specialists. Report any missing result.
+- **Review.** Use [review.md](review.md) with native read-only delegates and the returned persona paths. If this conversation prepped or created the plan, [launch an independent reviewer](#independent-review-from-the-author-chat). Never substitute a self-review or invoke Claude. Run the council before the five specialists. Report any missing result.
 - **Finish.** Follow [handoff.md](handoff.md). Verify the note, commit, authorized publication and release separately. Do not use detached Claude launch or cleanup commands. Use native Codex for requested follow-up sessions. Preserve unresolved work and report any pending cleanup.
 
 The isolated workflow below exists for explicitly requested restricted work in a separate clone. Never require it to use these modes.

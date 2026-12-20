@@ -10,6 +10,10 @@ else holds as written. The brief and run-file shapes are in
 
 Use the same workflow on both hosts. In Claude, every command is `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts …` unless it starts with `claude` or `git`. In Codex, use the [native command binding](native-entry.md#ordinary-crew) throughout, including for roster, waiting and worker control. Skip Claude CLI version checks and terminal commands.
 
+## Extra instructions
+
+When handing off to an overseer, append the user's additional instructions verbatim to the standard request. Keep the sending agent's context separate. Preserve the intended audience and scope. Pass relevant guidance into affected worker and reviewer briefs alongside the base instructions. For a targeted launch use the existing `--note` option before the next tick. For an active Codex worker use the bound `crew message` once. Preserve outstanding guidance at controller handoff. A preference or recommendation grants no additional permissions.
+
 ## The overseer's rules
 
 One request covers the run within its original scope. Recheck the controller, current work,

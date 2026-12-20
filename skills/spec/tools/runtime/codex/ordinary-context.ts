@@ -143,7 +143,10 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   return { ok: true as const, value: [
     "Workflow: " + mode + " · follow " + mode + ".md",
     base?.note, base && mode === "execute" ? "Orientation only. Load the requested execute context in the up-to-date worktree before claiming or editing." : "",
-    "Local context. Live and remote ownership not checked. No work reserved.",
+    ...(mode === "review" && beforeSync ? ["Authors: use the bound launch review " + spec.name +
+      " command in native-entry.md. Reviewers: sync-main, then context review " + spec.name + "."] : []),
+    mode === "review" && !beforeSync ? "Live caller verified. Check claim list separately. No work reserved."
+      : "Local context. Live and remote ownership not checked. No work reserved.",
     ...(mode === "resume" || mode === "execute" ? pendingWork(cwd, spec.name, claims.ok ? claims.value : [], !!base, runner) : []),
     ...(mode === "resume" ? ["Stage A only. Wait for the user's selection."] : []),
     text, tasks && ["### Board tasks for review", ...tasks].join("\n"), reviewers?.value,

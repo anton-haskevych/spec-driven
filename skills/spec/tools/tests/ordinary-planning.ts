@@ -47,8 +47,26 @@ export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy
   const path = installedPath(home);
   const reviewer = "01ab1234-1234-7123-a123-123456789aaa";
   const reviewDir = realpathSync(reader.dir);
+  const offline = "01ab1234-1234-7123-a123-123456789ccc";
+  const launched = "01ab1234-1234-7123-a123-123456789bbb";
+  let name: unknown = null;
+  const deliveries: unknown[] = [];
+  const turn = { id: "review-turn", status: "inProgress" };
   const native = serve(socketPath, join(home, ".codex"), (method, params) => {
+    const thread = { ...nativeThread(launched, cwd).thread, name, turns: deliveries.length ? [turn] : [],
+      status: deliveries.length ? { type: "active", activeFlags: [] } : { type: "idle" } };
+    if (method === "thread/start") return { cwd: params.cwd, thread };
+    if (params.threadId === launched) {
+      if (method === "thread/read") return { thread };
+      if (method === "thread/name/set") { name = params.name; return {}; }
+      if (method === "turn/start") { deliveries.push(params.input); return {}; } // Lost acknowledgement
+      if (method === "thread/turns/list") return { data: thread.turns, nextCursor: null };
+      if (method === "thread/items/list") return { data: [{ turnId: turn.id,
+        item: { id: "brief", type: "userMessage", content: deliveries[0] } }], nextCursor: null };
+    }
     if (method === "thread/loaded/list") return { data: [own, reviewer], nextCursor: null };
+    if (method === "thread/read" && params.threadId === offline)
+      return { thread: { ...nativeThread(offline, cwd).thread, source: "exec", status: { type: "notLoaded" } } };
     if (method === "thread/read" && params.threadId === reviewer)
       return { thread: { ...nativeThread(reviewer, reviewDir).thread, status: { type: "active", activeFlags: [] } } };
     if (method === "thread/read" && params.threadId === own)
@@ -182,6 +200,24 @@ exec "${git}" "$@"
     expect((await invoke(spec, "-prep", ["push"])).code).toBe(1);
     expect((await invoke("other", "-prep", ["card", "update", "c1", "--priority", "p1"])).out).toContain("Card does not cover");
     expect(await create("session", "end")).toContain("ended");
+    const focus = 'Keep "A2".\nDo we need all three steps?';
+    const launch = ["launch", "review", spec, "--prompt", focus, "--prompt", "Check contrast.", "--context", "See design.md"];
+    expect((await invoke(spec, "-review", ["launch", "review", "other"])).code).toBe(1);
+    const refused = await invoke(spec, "-review", ["sync-main"], { CODEX_THREAD_ID: offline });
+    expect(refused.code).toBe(1);
+    expect(refused.out).toContain("launch review " + spec);
+    expect((await invoke(spec, "-review", launch, { CODEX_THREAD_ID: offline })).code).toBe(1);
+    expect(deliveries).toHaveLength(0);
+    const sent = await invoke(spec, "-review", launch);
+    expect(sent.code, sent.out + sent.error).toBe(0);
+    expect(sent.out).toContain(launched);
+    expect(sent.out).toContain(turn.id);
+    expect((await invoke("review " + spec, "", launch)).out).toContain(launched);
+    expect((await invoke(spec, "-review", [...launch, "--after", launched])).code).toBe(1);
+    expect(deliveries).toEqual([[{ type: "text", text: expect.stringContaining(focus) },
+      { type: "skill", name: "spec", path: join(root, "skills/spec/SKILL.md") }]]);
+    const brief = JSON.stringify(deliveries);
+    for (const detail of [revision, "review " + spec, "Check contrast.", "See design.md", cwd]) expect(brief).toContain(detail);
     const review = async (...args: string[]) => {
       const result = await runScript(cli, ["--skill", join(root, "skills/spec-review/SKILL.md"), "--request", spec,
         ...(args.length ? ["--", ...args] : [])], {}, { CODEX_THREAD_ID: reviewer, PATH: path, GIT_ALLOW_PROTOCOL: "file" }, reviewDir);

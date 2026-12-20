@@ -35,7 +35,7 @@ export function matchesPersonaPath(project: string, root: string, role: string, 
 
 export function personaBindings(project: string, root: string, review: boolean): Result<string> {
   const rows = ["### Native delegates", "Use independent read-only agents. Load only the named persona body or TOML developer_instructions. Inherit model and permissions."];
-  if (review) rows.push("Run the whole-spec persona council first. Verify, resolve forks and apply its changes before launching the following five reviewers together.");
+  if (review) rows.push("Run the whole-spec persona council first. Verify, resolve forks and apply its changes before launching the following five independent reviewers. Use available slots in parallel and fill each freed slot until all five have reported. Pass applicable user guidance and relevant context to each.");
   for (const role of review ? REVIEWERS : PERSONAS) {
     try {
       rows.push(`- ${role} → ${selectedPersona(project, root, role).file}`);
