@@ -324,6 +324,14 @@ Every rule above holds, with these differences:
    refusal (phases with no `pr:`, an old `feat/<spec>*` branch) goes to *Needs you* as is; launch nothing. A PR
    the spec already shipped from `feat/<spec>` is filed by the start itself (`#n filed under PR group pr<n>`). Then §3, with `crew tick --spec <spec>`.
 
+### Continue a named run after its integration PR merged
+
+When the user wants parallel execution to continue after a merged integration PR, keep the existing run. Verify the remaining phases, assignments, handoffs and current controller. Tell active workers to retain their assignments and finish via merge-back once the new destination is confirmed. Use `crew continue --spec <spec> --controller <current>` in the main checkout. This is separate from transferring control or resuming a pause.
+
+The command verifies the earlier merge on the default branch, keeps its history and the ship-alone choices, and creates a fresh integration branch from the published base together with the board change. It does not launch workers, change the plan, grant approval or move existing checkouts. If the reply is lost, the same command checks the published branch. Preserve any conflicting work. Do not reset branches or remove the run.
+
+After a verified result, use the printed integration branch throughout. Workers already running keep their pinned package and claims. Relay the destination to them and verify merge-back at handoff. Check `ready <spec> --order`, run an ordinary tick and follow §2 for any coordinated launches. Keep the original shipping policy. A historical merge never delivers the new work.
+
 ### Ship mode never waits
 
 The spec's `ship:`, else settings `pr.ship`, else `hold-for-review`: babysit the final PR to green and hold it.

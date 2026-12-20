@@ -19,7 +19,7 @@ const start = (spawn: Spawner) => startBackgroundPrune(tree.root, dir, spawn, []
 
 beforeEach(() => {
   tree = createTree();
-  dir = stateDirIn(tree.root, "prune");
+  dir = stateDirIn(tree.root, "prune", "alpha");
 });
 afterEach(() => tree.cleanup());
 
@@ -42,7 +42,7 @@ function joinRun(token: string) {
 function command(token?: string) {
   const runner = gitStub({ commonDir: tree.root, defaultBranch: null });
   const deps: TreesDeps = { runner, asyncRunner: asyncStubRunner([]), env: { SPEC_PRUNE_TOKEN: token }, home: tree.root, claudeHome: tree.root };
-  return { runner, result: treesCommand(tree.root, ["prune", "--auto", "--wait"], deps) };
+  return { runner, result: treesCommand(tree.root, ["prune", "--auto", "--wait", "--spec", "alpha"], deps) };
 }
 
 test("the handoff command launches one detached prune, reports the last result and blocks a second launch", async () => {
@@ -51,12 +51,12 @@ test("the handoff command launches one detached prune, reports the last result a
     runner: gitStub({ commonDir: tree.root }), asyncRunner: asyncStubRunner([]), env: {}, home: tree.root, claudeHome: tree.root,
     spawner: argv => { calls.push(argv); return process.pid; },
   };
-  const run = () => treesCommand(tree.root, ["prune", "--auto"], deps);
+  const run = () => treesCommand(tree.root, ["prune", "--auto", "--spec", "alpha"], deps);
   mkdirSync(dir, { recursive: true });
   writeFileSync(summary(), "Pruned 2 merged trees (a, b)\n");
   expect(await run()).toBe(launched + " · last run: Pruned 2 merged trees (a, b)");
-  expect(calls[0]?.slice(-4)).toEqual(["trees", "prune", "--auto", "--wait"]);
-  expect(calls[0]?.at(-5)).toEndWith("/tools/spec.ts");
+  expect(calls[0]?.slice(-6)).toEqual(["trees", "prune", "--auto", "--wait", "--spec", "alpha"]);
+  expect(calls[0]?.at(-7)).toEndWith("/tools/spec.ts");
   expect(await run()).toBe("Pruning merged trees: still running from an earlier handoff · last run: Pruned 2 merged trees (a, b)");
   expect(calls).toHaveLength(1);
 });
@@ -164,10 +164,10 @@ test("a foreground run cannot retire a background job, and either owner can repo
 });
 
 test("preserves a live legacy PID and reclaims a proved dead one", () => {
-  tree.write("spec-board/prune/running.pid", String(process.pid));
+  tree.write("spec-board/prune/alpha/running.pid", String(process.pid));
   expect(start(() => dead)).toContain("still running");
   expect(text(pid())).toBe(String(process.pid));
-  tree.write("spec-board/prune/running.pid", String(dead));
+  tree.write("spec-board/prune/alpha/running.pid", String(dead));
   launch();
   expect(text(pid())).toBe(String(process.pid));
 });
@@ -175,26 +175,26 @@ test("preserves a live legacy PID and reclaims a proved dead one", () => {
 test("dead PID alone cannot release an admitted job with possible outstanding children", () => {
   const { token } = joinRun(launch());
   const raw = JSON.stringify({ schemaVersion: 1, token, state: "running", pid: dead });
-  tree.write("spec-board/prune/running.json", raw);
-  tree.write("spec-board/prune/running.pid", String(dead));
+  tree.write("spec-board/prune/alpha/running.json", raw);
+  tree.write("spec-board/prune/alpha/running.pid", String(dead));
   expect(start(() => process.pid)).toContain("uncertain");
   expect(text(job())).toBe(raw);
 });
 
 test("a malformed launch token cannot be used to join or replace a job", () => {
   const token = "invalid";
-  tree.write("spec-board/prune/running.json", JSON.stringify({ schemaVersion: 1, token, state: "pending" }));
+  tree.write("spec-board/prune/alpha/running.json", JSON.stringify({ schemaVersion: 1, token, state: "pending" }));
   expect(beginPruneRun(dir, token).ok).toBeFalse();
   const raw = JSON.stringify({ schemaVersion: 1, token, state: "launched", pid: dead });
-  tree.write("spec-board/prune/running.json", raw);
-  tree.write("spec-board/prune/running.pid", String(dead));
+  tree.write("spec-board/prune/alpha/running.json", raw);
+  tree.write("spec-board/prune/alpha/running.pid", String(dead));
   expect(start(() => process.pid)).toContain("uncertain");
   expect(text(job())).toBe(raw);
 });
 
 test("a replaced PID invalidates completion even if the token is unchanged", () => {
   const run = joinRun(launch());
-  tree.write("spec-board/prune/running.pid", String(dead));
+  tree.write("spec-board/prune/alpha/running.pid", String(dead));
   expect(recordPruneRun(run, "finished")).toContain("reservation changed");
   expect(text(pid())).toBe(String(dead));
   expect(text(job())).toContain(run.token);
@@ -202,15 +202,15 @@ test("a replaced PID invalidates completion even if the token is unchanged", () 
 });
 
 test.each(["", "invalid", "2147483648", "1.2"])("unknown legacy PID %j blocks launch", (bad) => {
-  tree.write("spec-board/prune/running.pid", bad);
+  tree.write("spec-board/prune/alpha/running.pid", bad);
   expect(start(() => process.pid)).toContain("uncertain");
   expect(text(pid())).toBe(bad);
 });
 
 test("unsupported job state and an abandoned transition lock cannot authorize launch", () => {
   const future = JSON.stringify({ schemaVersion: 2 });
-  tree.write("spec-board/prune/running.json", future);
-  tree.write("spec-board/prune/running.pid", String(dead));
+  tree.write("spec-board/prune/alpha/running.json", future);
+  tree.write("spec-board/prune/alpha/running.pid", String(dead));
   expect(start(() => process.pid)).toContain("uncertain");
   expect(text(job())).toBe(future);
   rmSync(job());

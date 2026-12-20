@@ -59,7 +59,7 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   const hold = mode === "babysit" && words[2] === "hold";
   if (command === "crew") {
     const i = args.indexOf("--spec");
-    if (["start", "overseer", "tick", "direct", "pause", "resume", "handoff"].includes(action ?? "")
+    if (["start", "continue", "overseer", "tick", "direct", "pause", "resume", "handoff"].includes(action ?? "")
       && ((i === -1 ? undefined : args[i + 1]) !== spec || i !== args.lastIndexOf("--spec")
         || args.some(a => a.startsWith("--spec=")))) throw Error(invalid);
     if (action === "launch" && spec && phase !== spec) throw Error(invalid);
@@ -79,10 +79,10 @@ export function crewRequest({ alias, mode, words, revision, positionals }: Ordin
   if (command === "phase" && spec && (name !== spec || (!controller && phase !== target))) throw Error(invalid);
   if (command === "context" && (action !== mode || name !== spec || phase !== target)) throw Error(invalid);
   if (command === "trees") {
-    if (action === "prune" && name === "--auto" && args.length === 3) {
+    if (action === "prune" && name === "--auto" && spec && (args.length === 3 || (args.length === 5 && phase === "--spec" && args[4] === spec))) {
       // Keep the fresh native inventory through deletion. The detached
       // Claude entry cannot authenticate a Codex worker.
-      args.push("--wait");
+      args.splice(3, args.length - 3, "--wait", "--spec", spec);
     } else if (mode !== "execute" || action !== "place" || name !== spec || phase !== target || args.length !== 4) throw Error(invalid);
   }
   if (command === "join" && (name && name !== "--tidy" || args.length > 3)) throw Error(invalid);

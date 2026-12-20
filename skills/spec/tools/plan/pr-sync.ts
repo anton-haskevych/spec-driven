@@ -131,7 +131,7 @@ function withPrExtensions(view: RecordView, op: RecordOp): RecordOp {
 // A closed final PR keeps the mode: a reopen or a new PR from feat/<spec> still ships it.
 function modeEndOps(spec: SpecDoc, docs: readonly PrDoc[], final: PrDoc): RecordOp[] {
   if (!spec.specBranch || final.group !== DEFAULT_PR_GROUP || final.state !== "merged") return [];
-  const lanes = docs.filter((doc) => isLaneGroup(spec.specBranch, doc.group));
+  const lanes = docs.filter((doc) => doc.state !== "merged" && isLaneGroup(spec.specBranch, doc.group));
   return [
     ...lanes.flatMap((lane): RecordOp[] => {
       const merged = laneMergedBy(lane, final);

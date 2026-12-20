@@ -69,7 +69,8 @@ function scoped(input: OrdinaryRequest, spec: string) {
       (action === "take" || action === "release") && (!key || key === "next" || phase === key) && args.length === 4);
     case "phase": return name === spec && mode !== "babysit" && (!target || target === "next" || target === phase) &&
       (mode !== "execute" || ["note", "tick", "unpark", "park"].includes(action ?? ""));
-    case "trees": return action === "place" && mode === "execute" && name === spec && !!phase &&
+    case "trees": return (action === "prune" && name === "--auto" && phase === "--spec" && args[4] === spec && args.length === 5
+      && (mode === "execute" || mode === "handoff")) || action === "place" && mode === "execute" && name === spec && !!phase &&
       (!target || target === "next" || phase === target);
     case "session": return (action === "end" && args.length === 2) || (action === "register" && name === mode && phase === spec);
     case "record": return action === "status" || action === "sync";
@@ -107,6 +108,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   if (!spec || !selected.name) throw Error(invalid);
   const args = handoffArgs(input, selected.hint);
   if (!scoped({ ...input, positionals: args }, spec)) throw Error(invalid);
+  if (args[0] === "trees" && args[1] === "prune") args.splice(3, 0, "--wait");
   const workspaces = loadWorkspaces(git);
   const main = workspaces.ok && workspaces.value.find(t => t.isMain);
   if (!main) throw Error("Cannot verify the original checkout");

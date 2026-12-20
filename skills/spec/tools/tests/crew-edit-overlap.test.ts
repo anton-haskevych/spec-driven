@@ -204,3 +204,27 @@ test("an unknown publisher stays intact and a failure after entry cannot replay 
   await expect(run()).rejects.toThrow("after remote write");
   expect(calls).toBe(1);
 });
+
+test.each(["trees prune --auto --wait --spec alpha", "crew tick --spec alpha", "crew continue --spec alpha --controller current"])(
+  "%s permits only a different spec to reserve during its work", async command => {
+    const args = command.split(" ");
+    const f = fixture();
+    const held = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<string>();
+    const running = dispatchLegacy(f.root, args, f.deps.runner, async () => {
+      held.resolve();
+      return resume.promise;
+    });
+    try {
+      await held.promise;
+      const other = unwrap(await f.reserve());
+      expect(await other.cancel()).toBeTrue();
+      const same = launchScope(f.identity.repository, { kind: "execute", spec: "alpha", id: "2" });
+      const result = await withCrewLease(f.root, f.deps.runner, async verify => verify(), same);
+      expect(result.ok).toBeFalse();
+      expect(f.rows()).toEqual([]);
+    } finally {
+      resume.resolve("done");
+      await running;
+    }
+  });

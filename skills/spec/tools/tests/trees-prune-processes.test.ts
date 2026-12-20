@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Runner, RunResult } from "../core/run";
+import { BASE_LAYOUT } from "../mainline/base-cache";
+import { specFiles } from "./join-fixtures";
 import { treesCommand } from "../commands/trees";
 import { liveSession } from "./factories";
 import { fetchMain } from "./pin-default";
@@ -25,9 +27,14 @@ describe("prune checks every process of a resumed Claude session", () => {
     const root = realpathSync(home.root);
     target = join(root, "parked");
     mkdirSync(target);
+    mkdirSync(join(root, "main"));
     home.write("spec-driven/local.md", `---\nworktrees:\n  root: ${JSON.stringify(root)}\n---\n`);
     home.write(`sessions/${newer.pid}.json`, JSON.stringify({ ...newer, cwd: join(root, "main") }));
     const head = "a".repeat(40);
+    const folder = `spec-board/base/${head}.${BASE_LAYOUT}/docs/specs/parked/`;
+    home.write(folder + "CLAUDE.md", "# Parked");
+    for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Delivered", true]] }]))
+      home.write(folder + file, text);
     const trees = [`worktree ${root}/main`, "HEAD " + head, "branch refs/heads/main", "",
       `worktree ${target}`, "HEAD " + head, "branch refs/heads/" + branch, "", ""];
     const list = ["git", "--no-optional-locks", "worktree", "list", "--porcelain"];
@@ -36,7 +43,9 @@ describe("prune checks every process of a resumed Claude session", () => {
       [[...list, "-z"], { stdout: trees.join("\0") }],
       [["git", "-C", target, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H tracked\0" }],
       ...fetchMain(head),
-      [["git", "log", "-1", "--format=%cI", head], { code: 1 }],
+      [["git", "log", "-1", "--format=%cI", head], { stdout: "2026-11-01T00:00:00Z" }],
+      [["git", "rev-parse", "--show-prefix"], { stdout: "" }],
+      [["git", "remote", "get-url", "origin"], { code: 1 }],
       [["git", "for-each-ref", "--format=%(refname:short)%09%(upstream:short)", "refs/heads/"], { stdout: `${branch}\torigin/${branch}` }],
       [["git", "worktree", "remove", target], {}],
       [["git", "rev-parse", "--verify", "refs/heads/" + branch], { stdout: head }],
@@ -83,7 +92,7 @@ describe("prune checks every process of a resumed Claude session", () => {
   });
 
   test.each([1, 2])("automatic cleanup retains the checkout and branch if ps fails on call %i", async (at) => {
-    const output = await prune(["--auto", "--wait"], (call) => call === at ? failed : listed([newer.pid]));
+    const output = await prune(["--auto", "--wait", "--spec", "parked"], (call) => call === at ? failed : listed([newer.pid]));
     expect(effects()).toEqual([]);
     expect(output).toContain("Pruned 0");
     expect(output).toContain("sessions");

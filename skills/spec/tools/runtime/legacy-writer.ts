@@ -1,6 +1,7 @@
 import { awaitAdmission } from "../workspaces/admission";
 import { recordPickup } from "../crew/pickup-evidence";
 import type { Seamed } from "../core/git-seams";
+import { specScope } from "../crew/spec-scope";
 import { editScope } from "../crew/edit-scope";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { lstatSync, readdirSync } from "node:fs";
@@ -81,7 +82,7 @@ function observation(args: readonly string[]): boolean {
   if (name === "page") return args.includes("--json") && !args.includes("--serve");
   if (name === "card" && (action === "list" || action === "check")) return true;
   if (name === "question" && action === "list") return true;
-  if (name === "crew" && action === "wait") return true;
+  if (name === "crew" && ["wait", "board", "check", "overseer"].includes(action ?? "")) return true;
   return name === "record" && action === "status";
 }
 
@@ -101,7 +102,7 @@ export async function dispatchLegacy(cwd: string, args: readonly string[], runne
       recordPickup(attempt, "entered");
     entered = true;
     return dispatch(pickup ? cwd : undefined, pickup?.reservation);
-  }, pickup, () => pickup?.overlap ?? editScope(cwd, args, { ...ports, runner }), args.slice(0, 2).join(" "), validate);
+  }, pickup, () => pickup?.overlap ?? specScope(cwd, args, runner) ?? editScope(cwd, args, { ...ports, runner }), args.slice(0, 2).join(" "), validate);
   if (!result.ok) {
     if (!entered && pickup?.reservation && result.reason.includes("workspace lease held")) recordPickup(pickup.reservation, "refused");
     const stage = pickup && !entered ? "worker pickup refused before dispatch: " : "";

@@ -228,7 +228,7 @@ test("a completed shared-file lane can unblock another lane only through verifie
   expect(await tick()).toContain("shared checkout has edits");
   activity.tickedIn.length = 0;
   expect(await preview()).toContain("Crew picks 3c");
-  expect(await tick()).toContain("target or checkout changed");
+  expect(await tick()).toContain("shared claim");
   expect(f.rows()).toEqual([]);
   expect(await preview()).toContain("Crew picks none");
   claimed = false;

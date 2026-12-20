@@ -119,7 +119,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const resultSet = selectWork({ world, run, next: text, projectDir: root, deps, scope, paused: false, out, slots: 1,
       target: work, exceptional: exceptional && !request.picked, placed });
     for (const [name, fingerprint] of resultSet.edits) return new EditInProgress(name, fingerprint);
-    if (!resultSet.picks.some(p => rowKey(p) === rowKey(work))) return;
+    if (!resultSet.picks.some(p => rowKey(p) === rowKey(work))) return resultSet.reasons[0];
     prior = structuredClone(checked);
     return selection;
   };

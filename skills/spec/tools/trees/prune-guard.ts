@@ -1,7 +1,9 @@
-import { crewHost } from "../runtime/crew-host";
+import { sessionHost } from "../runtime/crew-host";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { gitAt, type Git } from "../core/git";
+import { readReservations } from "../crew/machine-participants";
+import { reservationOf } from "../crew/reservations-document";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { legacyWriterRefusal } from "../runtime/legacy-writer";
 import { loadSessionProcesses } from "../sessions/live";
 import { verifySessionProcesses } from "../sessions/proc-starts";
@@ -12,7 +14,7 @@ import type { PlaceDeps } from "./place";
 import type { PruneCandidate } from "./prune-rules";
 
 export function pruneSessions(deps: Pick<PlaceDeps, "runner" | "claudeHome">) {
-  const host = crewHost();
+  const host = sessionHost();
   if (host && !existsSync(join(deps.claudeHome, "sessions"))) return { ok: true as const, value: host.sessions };
   const local = loadSessionProcesses(deps.claudeHome, verifySessionProcesses(deps.runner), procStartDirs());
   return host && local.ok ? { ok: true as const, value: [...local.value, ...host.sessions] } : local;
@@ -44,6 +46,12 @@ export function pruneGuard(projectDir: string, deps: Pick<PlaceDeps, "runner" | 
       if (!sessions.ok) return `prune stopped: sessions can't be read (${sessions.reason})`;
       const busy = treeOccupant(candidate.path, { sessions, claims: [], worktreePaths: [candidate.path] });
       if (busy) return "prune stopped: " + busy;
+      const common = gitCommonDir(git);
+      const workers = common.ok && readReservations(common.value);
+      if (!workers || workers.some(row => {
+        const worker = reservationOf(row);
+        return worker.cwd === candidate.path || (candidate.branch && worker.checkout?.branch === candidate.branch);
+      })) return "prune stopped: reserved or unverifiable checkout";
       const refusal = legacyWriterRefusal(projectDir, deps.runner, (claim) =>
         canonicalPath(claim.workspace) === candidate.path || (!!candidate.branch && claim.branch === candidate.branch));
       if (refusal) return "writer protection: " + refusal;
