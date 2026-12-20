@@ -276,8 +276,12 @@ test("a pre-upgrade held babysitter resumes the original group and reports only 
   original.reservation.target = { kind: "babysit", spec: "alpha", id: "A" };
   original.reservation.checkout = { branch: "feat/alpha-pr-a", head: "c".repeat(40), hold: true };
   f.handles.push(original);
+  f.rootActions.push({ type: "commandExecution", id: "pr-wait", cwd: f.lane, source: "agent", command: "pr wait 32",
+    status: "completed", processId: null, exitCode: 0 },
+    { type: "agentMessage", id: "earlier", phase: "final_answer", text: "Which merge method?" });
   f.complete();
   await f.host.refresh();
+  expect(f.host.lastTurn("codex-worker")).toBe("handed off");
   expect(await f.host.confirm(original)).toBeTrue();
   const sends: string[] = [];
   const rpc: ProbeRpc = { close() {}, async request(method, params) {
@@ -300,6 +304,9 @@ test("a pre-upgrade held babysitter resumes the original group and reports only 
   await f.host.refresh();
   expect(f.host.lastTurn("codex-worker")).toBe("Held for review");
   expect(await f.host.confirm(original)).toBeTrue();
+  latest.actions.unshift({ type: "agentMessage", id: "later", phase: "commentary", text: "Checking the result" });
+  await f.host.refresh();
+  expect(await f.host.confirm(original)).toBeFalse();
   original.reservation.checkout.hold = false;
   await expect(resume()).rejects.toThrow("assignment changed");
   expect(sends).toEqual(["worker"]);

@@ -5,7 +5,7 @@ import type { SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
 import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
 import type { SpecLayout } from "../pr/groups";
-import { phaseNeeds } from "../ready/ready-set";
+import { phaseNeeds, shareFiles } from "../ready/ready-set";
 import type { OpenQuestion } from "./run-state";
 
 export interface Pick {
@@ -83,6 +83,7 @@ function waitsOnOpenLane(work: Pick, { states, nodes, launched }: PickInputs): b
   const state = states.get(work.spec);
   const phase = phaseOf(states, work);
   if (!state || !phase) return false;
+  if (launched.some(out => out.spec === work.spec && state.phases.some(other => other.id === out.phase && shareFiles(phase, other)))) return true;
   if (!nodes) return launched.some(out => out.spec === work.spec && phase.edges.needs.includes(out.phase));
   const needs = phaseNeeds(state, phase, state.phases.indexOf(phase));
   const keys = resolvedPhaseKeys(needs, state, nodes);

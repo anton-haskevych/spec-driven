@@ -19,6 +19,11 @@ assignment. Verify publication, claim release and worker shutdown before reusing
 A pause stops new starts. Preserve unresolved dispatches, claims and genuine human decisions.
 Status and orientation remain read-only. Scheduling grants no permission to ship.
 
+**While the crew is running, use a normal tick after a wake, answer or handoff.** It closes finished
+assignments and fills eligible slots in the same pass. Use `--no-launch` only for an intentional
+close-out or reconciliation, including a pause or transfer. It applies to one command. After an
+isolated check during active work, run a normal tick before waiting. Respect any explicit stop.
+
 - **It writes no code** and never commits, edits or pushes in a worker's tree.
 - **It acts only on sessions in `## Launched`.** It never stops a session whose claim is live, never
   runs `claim take --take-over`, and never acts on a teammate's claim or another machine's.
@@ -99,14 +104,14 @@ Use the original skill route. Keep the selected board or named scope. The comman
 
 ## 2. Fill a slot
 
-`crew tick` fills free worker slots itself (§3): the first ready rows with `next: execute`, no busy
-tree, not worktree- or branch-only, not a `code: false` task phase, no other launched worker on the
-spec, no unanswered question in `## Questions` (a spec in files), not owned by someone else (its spec's `owner:` is the
-runner or unset; a malformed owner goes to no one). A parked phase is off the ready lane already. prep, create and
-review never go to a worker.
+`crew tick` fills free slots from eligible execution work (§3). A named crew also resumes published
+partial handoffs in the original checkout once ownership, questions and prerequisites are clear.
+An explicit continuation gets priority. Independent lanes can run in parallel. Keep shared-file
+declarations in the plan. Tick checks whether completed work reached the shared branch and is available
+to the next lane. Leave unverified merges, conflicting writers and approvals intact.
 
-Launch by hand only what the board can't pick (a stood-down phase, an answered question, a review to
-address, a babysitter): `crew launch execute <spec> <phase> [--note <text>]…` or
+Use a targeted launch for a stood-down phase, an answered file-based park, review work, a babysitter
+or a specific instruction that the phase record cannot convey. Use `crew launch execute <spec> <phase> [--note <text>]…` or
 `crew launch babysit <spec> <group> [hold] [--note <text>]…`. It writes the brief (crew-brief.md →
 *Launch brief*), places the tree, starts `claude --bg` there and records the id in `## Launched`.
 - `Launched: background <id> · <title>` → done.
@@ -251,7 +256,7 @@ one leaves the other parked. During pause keep the occupied slots and defer new 
 - **An answer** to a question on the board: record it with
   `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts question answer <spec> <q-id> "<their words>"` (their words, as
   said; it keeps who and when, and refuses when someone answered first or the question changed since the
-  tick read it), then refresh eligibility and relaunch once after close-out. Its pack shows the
+  tick read it), then run a normal tick. The next eligible worker's pack shows the
   answer. A park of a spec in files: quote the answer with its time under the question in `## Questions`,
   then, after the same checks, `crew launch execute <spec> <phase> --note "<name> answered <q-id> at <time>: \"<their words>\""`
   (`<name>`: the runner); the worker records it with `phase unpark` before anything else (execute.md §0.2),

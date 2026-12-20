@@ -36,6 +36,7 @@ export { CREW_TICK_USAGE };
 
 
 export interface TickWorld {
+  handoffs?: ReadonlyMap<string, string>;
   joinedActivity?: import("../../board/inputs").BoardInputs["joinedActivity"];
   recoverClaims?: boolean;
   prs?: readonly import("../../pr/checks/rollup").PrRow[];
@@ -150,6 +151,8 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
       return [...report.done, "Claim released. Refresh readiness before launching."].join("\n");
     world = { ...scopeWorld(fresh.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
   }
+  if (flags.noLaunch && run.state === "running" && !finished)
+    report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   return refill({ store, pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
     closed: removed.size, edits, paused: flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
 }

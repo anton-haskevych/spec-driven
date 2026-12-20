@@ -103,13 +103,14 @@ describe("crew tick", () => {
     expect(calls.launched).toEqual(["checkout 3", "billing 1"]);
   });
 
-  test("--no-launch closes out but starts nothing, and holds a relaunch for the stood-down list", async () => {
+  test("--no-launch explicitly reports skipped scheduling without treating a running crew as paused", async () => {
     tree.run({ workers: 2, launched: [{ id: "a1", title: "checkout execute 3", at: "t0" }] });
     const again = DONE.replace("next nothing", "next same phase");
     const { fake, calls } = tickPorts({ ready: [readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done")], { a1: crewOk(again) });
     const lines = (await crewTick(tree.root, ["--no-launch"], deps, fake)).split("\n");
     expect(calls).toMatchObject({ stopped: ["a1"], launched: [] });
-    expect(lines.slice(1)).toEqual(["Relaunch held (pausing): checkout 3", "Tick: 1 closed out · 0 launched · 1 for you"]);
+    expect(lines[1]).toContain("Scheduling skipped (--no-launch)");
+    expect(lines.at(-1)).toBe("Tick: 1 closed out · 0 launched · 0 for you");
   });
 
   test("refills only with the runner's specs and specs nobody owns", async () => {

@@ -10,7 +10,7 @@ import { focusLane, focusOrder, withFocusPositions } from "./focus";
 import { joinFlightRows } from "./joins";
 import { parkedPhases } from "./parked";
 import { ownerField } from "./people";
-import type { BaseRef, WorkspaceView } from "./inputs";
+import type { BaseRef, BoardInputs, WorkspaceView } from "./inputs";
 import { observedFlights, type BoardView } from "./observed";
 import { BOARD_VERSION, type Board, type BlockedRow, type NextStep, type ReadyRow } from "./model";
 import { rowKey } from "./phase-keys";
@@ -26,6 +26,7 @@ interface Placement {
   unblocks: ReadonlyMap<string, number>;
   activity: ReadonlyMap<string, PhaseActivity>;
   inFlight: ReadonlySet<string>;
+  handoffs?: ReadonlySet<string>;
   // Phases parked on a question: neither ready nor blocked until it's answered.
   parked: ReadonlySet<string>;
 }
@@ -41,19 +42,30 @@ interface SpecLanes {
   blocked: BlockedRow[];
 }
 
-export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
+function rankedLanes(inputs: BoardView, now: Date, handoffs?: ReadonlySet<string>) {
   const today = isoDay(now);
   const open = [...inputs.nodes.values()].filter((node) => !isFinished(node));
   const active = open.filter((node) => node.status !== "paused");
   const activity = phaseActivity(inputs.states, inputs.workspaces, inputs.joinedActivity);
   const inFlight = "snapshot" in inputs ? observedFlights(inputs, activity) : joinFlightRows(flightRows(activity, inputs), inputs);
   const parked = parkedPhases(inputs);
-  const placement: Placement = { inputs, today, unblocks: unblockCounts(inputs.states, inputs.nodes), activity, inFlight: new Set(inFlight.map(rowKey)), parked: new Set(parked.keys()) };
+  const placement: Placement = { inputs, today, handoffs, unblocks: unblockCounts(inputs.states, inputs.nodes), activity, inFlight: new Set(inFlight.map(rowKey)), parked: new Set(parked.keys()) };
   const lanes = [...active.map((node) => specLanes(node, placement)), ...branchOnlyLanes(inputs.workspaces, placement)];
   const order = focusOrder(inputs, today);
-  const ranked = rankReady(withFocusPositions(markSafe(lanes.flatMap((spec) => spec.ready), inFlight, withBranchOnlyNodes(inputs), inputs.states), order));
+  const candidates = markSafe(lanes.flatMap(spec => spec.ready), inFlight, withBranchOnlyNodes(inputs), inputs.states,
+    handoffs && inputs.joinedActivity);
+  const ranked = rankReady(withFocusPositions(candidates, order));
   const ready = applyPreferences(ranked, inputs.states);
   const blocked = lanes.flatMap((spec) => spec.blocked);
+  return { open, active, inFlight, parked, order, ready, blocked };
+}
+
+export function crewCandidates(inputs: BoardInputs, now: Date, handoffs: ReadonlySet<string>) {
+  return rankedLanes(inputs, now, handoffs).ready;
+}
+
+export function buildBoard(inputs: BoardView, now: Date, me?: string): Board {
+  const { open, active, inFlight, parked, order, ready, blocked } = rankedLanes(inputs, now);
   const focus = focusLane({ inFlight, ready, blocked }, order, inputs, me);
   const { duplicates, ...counts } = inputs.counts;
   return {
@@ -113,7 +125,7 @@ function phaseLanes(node: SpecNode, state: SpecState, placement: Placement, orig
   const name = node.spec.name;
   const landed = (phase: PhaseState) => {
     const key = rowKey({ spec: name, phase: phase.id });
-    return !placement.inFlight.has(key) && !placement.parked.has(key);
+    return (!placement.inFlight.has(key) || placement.handoffs?.has(key)) && !placement.parked.has(key);
   };
   const { ready, waiting } = readySet(state, placement.inputs.nodes);
   const readyIn = readyInWorkspaces(state, placement.activity, placement.inputs.nodes);
