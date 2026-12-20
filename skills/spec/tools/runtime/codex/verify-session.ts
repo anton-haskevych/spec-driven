@@ -8,7 +8,7 @@ import type { ProbeReport } from "./probe";
 
 export function callerOnly(args: readonly string[]) {
   const [command, action] = args;
-  return !command || ["context", "session", "settings", "playbooks", "gates", "lessons", "graph", "sync-main", "push",
+  return !command || (command === "launch" && action === "review") || ["context", "session", "settings", "playbooks", "gates", "lessons", "graph", "sync-main", "push",
     "publish-docs", "resolve-docs", "merge-back", "close-check"].includes(command)
     || (command === "phase" && ["note", "tick", "park", "unpark"].includes(action ?? ""))
     || (command === "record" && action === "status")
@@ -21,7 +21,7 @@ export async function commandSessions(args: readonly string[], cwd: string, own:
   const verified = await verifyCodexSession(cwd, own, deps, project, single ? "caller" : "all");
   if (!verified.ok) return verified;
   return { ok: true as const, value: {
-    sessions: verified.value.snapshot.sessions, sessionScope: single ? "caller" as const : undefined,
+    endpoint: verified.value.endpoint, sessions: verified.value.snapshot.sessions, sessionScope: single ? "caller" as const : undefined,
   } };
 }
 

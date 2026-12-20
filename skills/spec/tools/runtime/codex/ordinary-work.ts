@@ -24,6 +24,8 @@ import type { OrdinaryRequest } from "./invocation";
 import { liveSession } from "./native-crew";
 import { ordinaryContext, ordinarySelection } from "./ordinary-context";
 import { ordinaryCrew } from "./ordinary-crew";
+import { launchReview } from "./ordinary-review";
+import { missingCaller } from "./probe";
 import { commandSessions } from "./verify-session";
 
 const invalid = "Command outside the requested spec and operation";
@@ -56,6 +58,7 @@ function scoped(input: OrdinaryRequest, spec: string) {
   const key = mode === "babysit" ? "pr-" + words[1] : target;
   if (!args.length) return true;
   switch (cmd) {
+    case "launch": return mode === "review" && words.length === 1 && action === "review" && name === spec;
     case "plan": return revisionScope(mode, words, args);
     case "context": return name === spec && (action === mode || action === "status" ||
       (action === "execute" && ["handoff", "update", "review"].includes(mode))) && (!target || !phase || phase === target);
@@ -108,7 +111,11 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const main = workspaces.ok && workspaces.value.find(t => t.isMain);
   if (!main) throw Error("Cannot verify the original checkout");
   const observed = await commandSessions(args, cwd, own, deps, main.path);
-  if (!observed.ok) return observed;
+  if (!observed.ok) {
+    if (mode === "review" && args[0] === "sync-main" && observed.reason === missingCaller) throw Error(observed.reason +
+      ". Review blocked. Standalone codex exec cannot verify a live caller. Return to the author for the native launch review " + spec + " command.");
+    return observed;
+  }
   const { sessions, sessionScope } = observed.value;
   const actor = sessions.find(s => sameSession(s.ref, own));
   if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
@@ -119,6 +126,10 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
     return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));
   const value = await withSessionHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
     if (assigned(repository, cwd, own)) throw Error("Crew assignment changed. Recheck the assigned work.");
+    if (args[0] === "launch") {
+      if (actor.nonRoot || actor.cwd !== cwd) throw Error("Launch review from the original project session");
+      return launchReview(cwd, repository, own.id, spec, args.slice(3), observed.value.endpoint, deps);
+    }
     if (args[0] === "phase" && args[1] !== "park" && args[1] !== "unpark") checkPhase(spec, args[3]);
     if (args[0] === "pr" && args[2] && !["status", "wait", "log"].includes(args[1] ?? "")) {
       const number = parsePrNumber(args[2]);

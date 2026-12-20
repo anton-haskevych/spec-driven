@@ -39,7 +39,7 @@ export function liveSession(session: RuntimeSession): LiveSession {
     status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
 }
 
-function reader(rpc: ProbeRpc) {
+export function reader(rpc: ProbeRpc) {
   type Request = Parameters<WorkerHistory>[0] | Parameters<WorkerStartRpc["request"]>[0];
   return ({ method, ...params }: Request, signal: AbortSignal) => {
     signal.throwIfAborted();

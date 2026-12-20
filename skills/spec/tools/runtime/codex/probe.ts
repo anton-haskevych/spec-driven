@@ -10,6 +10,8 @@ import type { SessionSnapshot, SourceRef } from "../sessions";
 import { readSession, scanLoaded, type ScanResult } from "./scan";
 import { connectReadOnly } from "./transport";
 
+export const missingCaller = "Thread absent from the configured daemon and no live Desktop caller matched this project";
+
 export interface ProbeRequest {
   callerOnly?: true;
   source: SourceRef & { runtime: "codex" };
@@ -81,7 +83,7 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
     const moved = own && own.cwd !== request.cwd && own.cwd === request.desktopProject;
     if (!desktop && !moved && (!own || own.cwd !== request.cwd)) {
       if (!own && request.desktopProject) return {
-        ...unavailable(request, "unverified", "Thread absent from the configured daemon and no live Desktop caller matched this project"),
+        ...unavailable(request, "unverified", missingCaller),
         snapshot: scan.snapshot, pages: scan.pages,
       };
       return { ...unavailable(request, "unverified", "current native thread ID/cwd not correlated"), snapshot: scan.snapshot, pages: scan.pages };
