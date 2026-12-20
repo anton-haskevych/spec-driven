@@ -8,9 +8,9 @@ import type { Result } from "../core/result";
 import { defaultBranch, runAll, type AsyncRunner } from "../core/run";
 import { loadMainline } from "../mainline/load";
 import { GH_TIMEOUT_MS } from "../pr/gh-lists";
+import { sourceProblem } from "../plan/read-plans";
 import { specLayout } from "../pr/groups";
 import { parseJson } from "../core/json";
-import { originTip, pinDefault } from "../publish/snapshot";
 import type { LiveSession } from "../sessions/live";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { ownerOf } from "../workspaces/owner";
@@ -41,20 +41,38 @@ export interface PruneReport {
 const SCAN_CONCURRENCY = 8;
 const MERGED_PR_LIMIT = "200";
 
-export async function findPrunable(projectDir: string, deps: PruneDeps): Promise<Result<PruneReport>> {
+export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: string): Promise<Result<PruneReport>> {
   const git = gitAt(projectDir, deps.runner);
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
   const worktrees = loadWorkspaces(git);
   if (!worktrees.ok) return worktrees;
-  const pinned = pinDefault(git, branch, { timeoutMs: PLACE_FETCH_TIMEOUT_MS });
-  const base = pinned.ok ? pinned : originTip(git, branch);
-  if (!base.ok || !base.value) return { ok: false, reason: `no origin/${branch} ref` };
-
+  const main = await loadMainline(git, branch, { local: false, timeoutMs: PLACE_FETCH_TIMEOUT_MS, now: new Date() });
+  if (!main.ok) return main;
+  const { states, nodes, plans, base, duplicates, settings } = main.value;
+  const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
+  if (spec && (base.fetch === "local" || !base.fetch.ok || duplicates.includes(spec) || !states.get(spec)?.hasProgress
+    || plans.pending || sourceProblem(projectDir, plans, spec)
+    || (settings.board.record && (plans.record.kind !== "read" || !plans.record.live)))) {
+    return { ok: false, reason: "cannot verify current cleanup scope for " + spec + ", every tree kept" };
+  }
+  // Match the published group, not a branch-name prefix. A branch can still
+  // contain work for a later phase even after its previous PR merged.
+  const owners = new Map<string, string | undefined>();
+  for (const [name, layout] of layouts) {
+    for (const { branch, phases } of layout.groups.values()) {
+      const done = phases.length && phases.every(p => p.done && !p.pendingPush);
+      owners.set(branch, !owners.has(branch) && done ? name : undefined);
+    }
+    if (layout.finalPr) owners.set(layout.finalPr.head, undefined);
+  }
+  const eligible = worktrees.value.filter(t => t.isMain || (spec
+    ? !!t.branch && owners.get(t.branch) === spec
+    : !t.branch || !owners.has(t.branch) || !!owners.get(t.branch)));
   const merged = mergedHeads(projectDir, deps.asyncRunner);
   const sessions = pruneSessions(deps);
-  const facts = await treeFacts(git, worktrees.value, base.value, projectDir, { sessions, deps });
-  const lanes = await laneMap(git, branch);
+  const facts = await treeFacts(git, eligible, base.sha, projectDir, { sessions, deps });
+  const lanes = laneBranches(layouts, plans.prs);
   const withLanes = facts.map((tree) => withLaneFacts(git, tree, lanes, branch));
   const prs = await merged;
   const candidates = pruneCandidates(withLanes, prs.ok ? prs.value : undefined, branch);
@@ -133,15 +151,6 @@ export function carriesOwnWork(tree: Git, worktree: Workspace, upstreams: Readon
   if (branch && upstreams.get(branch)?.endsWith(`/${branch}`)) return true;
   const reflog = tree.out(["reflog", "show", "--format=%gs", branch ? `refs/heads/${branch}` : "HEAD"]);
   return reflog.ok && reflog.value.split("\n").some((subject) => OWN_COMMIT.test(subject));
-}
-
-// Specs as origin/<default> and this clone's copy of the record hold them; the pin above just fetched main.
-// An unreadable spec set leaves only today's rules: a lane tree is kept, never guessed at.
-async function laneMap(git: Git, defaultBranch: string): Promise<Map<string, LaneInfo>> {
-  const mainline = await loadMainline(git, defaultBranch, { local: true, timeoutMs: PLACE_FETCH_TIMEOUT_MS, now: new Date() });
-  if (!mainline.ok) return new Map();
-  const { states, nodes, plans } = mainline.value;
-  return laneBranches(new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)])), plans.prs);
 }
 
 function withLaneFacts(git: Git, tree: TreeFacts, lanes: ReadonlyMap<string, LaneInfo>, defaultBranch: string): TreeFacts {

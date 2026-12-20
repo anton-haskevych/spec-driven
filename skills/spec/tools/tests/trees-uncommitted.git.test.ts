@@ -1,3 +1,4 @@
+import { specFiles } from "./join-fixtures";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -47,6 +48,11 @@ for (const mode of ["--apply", "--auto"]) {
       repo.write(".git/spec-driven/local.md", "---\nworktrees:\n  root: " + root + "\n---\n");
       repo.write(".gitignore", "dist/\n");
       repo.write("tracked", "base");
+      for (const spec of ["generated", "assume-unchanged", "skip-worktree"]) {
+        repo.write("docs/specs/" + spec + "/CLAUDE.md", "# Tool");
+        for (const [path, text] of specFiles([{ id: "1", done: true, tasks: [["Built", true]] }]))
+          repo.write("docs/specs/" + spec + "/" + path, text);
+      }
       repo.commitAll("base");
       repo.git("push", "-q", "origin", "main");
       for (const name of ["assume-unchanged", "skip-worktree"]) {
@@ -64,12 +70,14 @@ for (const mode of ["--apply", "--auto"]) {
 
     test("keeps hidden edits and branches while removing a sibling with only ignored output", async () => {
       for (const tree of hidden.values()) expect(tree.git("status", "--porcelain")).toBe("");
-      const args = mode === "--auto" ? ["prune", mode, "--wait"] : ["prune", mode];
-      const result = await treesCommand(repo.dir, args, {
+      const prune = (spec: string) => treesCommand(repo.dir, mode === "--auto" ? ["prune", mode, "--wait", "--spec", spec] : ["prune", mode], {
         runner: isolatedRunner, home: repo.root, claudeHome: repo.root, env: {},
         asyncRunner: cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]),
       });
-      expect(result).toContain("index may hide edits");
+      if (mode === "--auto") {
+        for (const name of hidden.keys()) expect(await prune(name)).toContain("index may hide edits");
+        await prune("generated");
+      } else expect(await prune("generated")).toContain("index may hide edits");
       for (const [name, tree] of hidden) {
         expect(readFileSync(join(tree.dir, "tracked"), "utf8")).toBe("hidden edit");
         expect(repo.git("rev-parse", "refs/heads/feat/" + name)).toBe(repo.git("rev-parse", "HEAD"));

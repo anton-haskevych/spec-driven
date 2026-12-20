@@ -1,3 +1,4 @@
+import { otherSpec } from "./spec-scope";
 import { allowsEdit } from "./edit-scope";
 import { editDetails } from "../workspaces/edit-marker";
 import { realpathSync } from "node:fs";
@@ -58,6 +59,7 @@ export function launchScope(repository: string, target: Target, cwd?: string, ac
   return {
     scope: JSON.stringify([repository, target.spec, target.id, cwd ?? null]),
     permits(other) {
+      if (otherSpec(other, repository, target.spec, cwd)) return true;
       if (other.startsWith("prepare:")) return otherPreparation(other.slice(8), repository, target);
       if (other.startsWith("edit:")) return access === "launch" ? allowsEdit(other, repository, target, cwd) : !!editDetails(other, repository);
       const row = readReservations(repository)?.find(candidate => fingerprint(candidate) === other);

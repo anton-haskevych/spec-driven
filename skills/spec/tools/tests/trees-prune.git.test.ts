@@ -1,3 +1,4 @@
+import { specFiles } from "./join-fixtures";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,6 +34,9 @@ describe("trees prune (real git, gh stubbed)", () => {
     claude = createTree("spec-trees-prune-claude-");
     elsewhere = realpathSync(mkdtempSync(join(tmpdir(), "spec-trees-prune-elsewhere-")));
     recordTreeRoot(repo, realpathSync(repo.root));
+    repo.write("docs/specs/ff/CLAUDE.md", "# Tool");
+    for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Built", true]] }]))
+      repo.write("docs/specs/ff/" + file, text);
     repo.write("README.md", "tracked");
     repo.commitAll("a tracked file to edit");
     repo.git("push", "-q", "origin", "main");
@@ -106,7 +110,7 @@ describe("trees prune (real git, gh stubbed)", () => {
       return result;
     } };
     try {
-      const args = floor ? ["prune", mode] : ["prune", mode, "--wait"];
+      const args = floor ? ["prune", mode] : ["prune", mode, "--wait", "--spec", "ff"];
       const line = await treesCommand(repo.dir, args, { ...baseline, asyncRunner });
       expect(existsSync(at("ff"))).toBe(true);
       expect(repo.git("branch", "--list", "feat/ff")).toContain("feat/ff");
@@ -158,6 +162,11 @@ describe("trees prune --auto --wait (the background run)", () => {
     claude = createTree("spec-trees-prune-auto-claude-");
     recordTreeRoot(repo, join(realpathSync(repo.root), "trees"));
     repo.write("README.md", "tracked");
+    for (const spec of ["ff", "dirty", "squashed", "fresh"]) {
+      repo.write("docs/specs/" + spec + "/CLAUDE.md", "# Tool");
+      for (const [file, text] of specFiles([{ id: "1", done: spec !== "fresh", tasks: [["Delivered", true]] }]))
+        repo.write("docs/specs/" + spec + "/" + file, text);
+    }
     repo.commitAll("a tracked file to edit");
     repo.git("push", "-q", "origin", "main");
     const ff = repo.addWorktree("trees/ff", "feat/ff");
@@ -174,7 +183,7 @@ describe("trees prune --auto --wait (the background run)", () => {
     const dirty = repo.addWorktree("trees/dirty", "feat/dirty");
     dirty.write("README.md", "edited, not committed");
     dirty.git("push", "-q", "-u", "origin", "feat/dirty");
-    repo.addWorktree("trees/fresh", "feat/fresh");
+    repo.addWorktree("trees/fresh", "feat/fresh").git("push", "-q", "-u", "origin", "feat/fresh");
     repo.addWorktree("trees/busy", "feat/busy");
     mkdirSync(join(repo.root, "trees", "leftover", "node_modules"), { recursive: true });
     claude.write(`sessions/${process.pid}.json`, JSON.stringify({ pid: process.pid, sessionId: "other", cwd: at("busy"), procStart: "start", status: "idle", name: "x execute 1", updatedAt: Date.now() }));
@@ -190,16 +199,22 @@ describe("trees prune --auto --wait (the background run)", () => {
   });
 
   test("removes merged, pushed, idle trees without asking and says so in one line; keeps everything else", async () => {
-    expect(await treesCommand(repo.dir, ["prune", "--auto", "--wait"], deps())).toBe("Pruned 2 merged trees (ff, squashed) · kept 1, git refused (dirty) · 1 folder not a worktree, left alone (leftover)");
+    const prune = (spec: string) => treesCommand(repo.dir, ["prune", "--auto", "--wait", "--spec", spec], deps());
+    expect(await treesCommand(repo.dir, ["prune", "--auto", "--wait"], deps())).toContain("usage:");
+    expect(await prune("ff")).toContain("Pruned 1 merged tree (ff)");
+    expect(existsSync(at("squashed"))).toBeTrue();
+    expect(await prune("fresh")).toContain("Pruned 0");
+    expect(await prune("squashed")).toContain("Pruned 1 merged tree (squashed)");
+    expect(await prune("dirty")).toContain("git refused (dirty)");
     expect(["ff", "squashed"].map((name) => existsSync(at(name)))).toEqual([false, false]);
     expect(["unpushed", "dirty", "fresh", "busy", "leftover"].map((name) => existsSync(at(name)))).toEqual([true, true, true, true, true]);
     expect(repo.git("branch", "--list", "feat/ff", "feat/squashed")).toBe("");
     // Repeat against the same post-prune state, even when this case runs alone.
-    expect(await treesCommand(repo.dir, ["prune", "--auto", "--wait"], deps())).toBe("Pruned 0 merged trees · kept 1, git refused (dirty) · 1 folder not a worktree, left alone (leftover)");
+    expect(await prune("ff")).toContain("Pruned 0");
   });
 
   test("unreadable sessions remove nothing, and the line says why", async () => {
-    const output = await treesCommand(repo.dir, ["prune", "--auto", "--wait"], { ...deps(), claudeHome: join(repo.root, "no-claude-home") });
+    const output = await treesCommand(repo.dir, ["prune", "--auto", "--wait", "--spec", "ff"], { ...deps(), claudeHome: join(repo.root, "no-claude-home") });
     expect(output).toBe(`Pruned 0 merged trees · 1 folder not a worktree, left alone (leftover) · open sessions unreadable (no ${join(repo.root, "no-claude-home", "sessions")}), every tree kept`);
   });
 });

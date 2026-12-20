@@ -1,6 +1,7 @@
 import { boardOutput, parseBoardArgs } from "./board";
 import { boardMe, loadObservedBoardInputs } from "../board/load";
 import { buildBoard } from "../board/lanes";
+import { continueCrew, CONTINUE_USAGE } from "./crew/continue";
 import { setPaused } from "./crew/pause";
 import { directCrew } from "./crew/controller";
 import { systemCrewDeps } from "../crew/deps";
@@ -19,6 +20,7 @@ interface CrewAction {
 
 const ACTIONS: Record<string, CrewAction> = {
   overseer: { usage: CREW_OVERSEER_USAGE, run: (dir, args) => crewOverseer(dir, args) },
+  continue: { usage: CONTINUE_USAGE, run: (dir, args) => continueCrew(dir, args) },
   start: { usage: CREW_START_USAGE, run: (dir, args) => crewStart(dir, args) },
   wait: { usage: CREW_WAIT_USAGE, run: (dir, args) => crewWait(dir, args) },
   check: { usage: CREW_CHECK_USAGE, run: (dir, args) => crewCheck(dir, args) },
@@ -32,7 +34,7 @@ export const CREW_USAGE = Object.values(ACTIONS)
 
 export function crewCommand(projectDir: string, args: readonly string[], execute?: (command: string[]) => Promise<string>): string | Promise<string> {
   const [name, ...rest] = args;
-  if (name && ["start", "tick", "launch", "direct", "pause", "resume", "handoff"].includes(name) && !crewHost()) {
+  if (name && ["start", "continue", "tick", "launch", "direct", "pause", "resume", "handoff"].includes(name) && !crewHost()) {
     const deps = systemCrewDeps();
     const sessions = deps.liveSessions();
     const actor = sessions.ok && sessions.value.find(s => s.sessionId === ownSessionId(deps.env));

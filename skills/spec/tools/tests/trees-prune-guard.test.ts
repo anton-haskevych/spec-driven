@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import type { StartingWorker } from "../crew/worker-ownership";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import type { Claim } from "../claims/store";
 import { gitAt } from "../core/git";
 import type { RunResult } from "../core/run";
@@ -19,7 +21,7 @@ function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Parti
   const candidate = { head, path, branch, evidence: "merged" };
   const stdout = ["worktree /main", "HEAD " + head, "branch refs/heads/main", "",
     "worktree " + path, "HEAD " + head, attrs, "", ""].join("\0");
-  const runner = gitStub({ commonDir: tree.root, answers: [
+  const runner = gitStub({ commonDir: realpathSync(tree.root), answers: [
     [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], index],
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"], { stdout }],
     [["git", "rev-parse", "--verify", "refs/heads/" + branch], { stdout: tip }],
@@ -52,6 +54,24 @@ describe("prune checks the target again before each change", () => {
   test("an unreadable session keeps the worktree", () => {
     tree.write("sessions/broken.json", "{");
     expect(fixture().apply()[0]?.kept).toContain("sessions can't be read");
+  });
+
+  test("a reservation between placement and claim protects just its checkout", () => {
+    const { candidate, apply, runner } = fixture();
+    const pending: StartingWorker = { state: "outcome-unknown", reservation: {
+      source: LOCAL_CODEX, run: "run-late.md", machine: "mac", user: "anton", slot: 1,
+      repository: realpathSync(tree.root), cwd: candidate.path, target: { kind: "execute", spec: "late", id: "5" },
+      generation: "one", launchKey: "pending", revision: "sha256:" + "a".repeat(64),
+      checkout: { branch, head, hold: false },
+    } };
+    const save = () => tree.write("spec-board/crew/reservations.json", JSON.stringify({ schemaVersion: 1, workers: [pending] }));
+    save();
+    expect(apply()[0]?.kept).toContain("reserved");
+    expect(runner.calls.some(argv => argv.includes("remove"))).toBeFalse();
+    pending.reservation.cwd = "/unrelated";
+    pending.reservation.checkout = { branch: "feat/other", head, hold: false };
+    save();
+    expect(apply()[0]?.kept).toBeUndefined();
   });
 
   test("an ordinary claim through another spelling of the checkout is enough", () => {

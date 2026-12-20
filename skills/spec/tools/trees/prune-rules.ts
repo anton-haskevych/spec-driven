@@ -49,7 +49,7 @@ export interface PruneCandidate {
 // (a clean check stats every file of every tree, ~9 s on CRM). Check index flags and visible edits at removal.
 export function pruneCandidates(trees: readonly TreeFacts[], mergedHeads: ReadonlyMap<string, readonly MergedHead[]> | undefined, defaultBranch: string): PruneCandidate[] {
   return trees.flatMap(({ worktree, inBase, placed, carriesWork, busy, lane }) => {
-    if (busy || !placed) return [];
+    if (busy || !placed || lane?.laneOpen) return [];
     const branch = worktree.branch;
     const pr = branch ? mergedHeads?.get(branch)?.find((merged) => merged.head === worktree.head) : undefined;
     const evidence = inBase && carriesWork ? `in origin/${defaultBranch}` : pr ? `#${pr.number} merged` : lane && laneEvidence(lane);
@@ -74,7 +74,7 @@ export function laneBranches(layouts: ReadonlyMap<string, SpecLayout>, prDocs: (
       const mergedPr = doc?.state === "merged" ? doc.number : undefined;
       const specBranch = laneOf(layout, branch) === undefined ? undefined : layout.finalPr?.head;
       if (specBranch === undefined && mergedPr === undefined) continue;
-      lanes.set(branch, { spec, ...(specBranch ? { specBranch } : {}), laneOpen: phases.some((phase) => !phase.done), ...(mergedPr === undefined ? {} : { mergedPr }) });
+      lanes.set(branch, { spec, ...(specBranch ? { specBranch } : {}), laneOpen: phases.some((phase) => !phase.done || !!phase.pendingPush), ...(mergedPr === undefined ? {} : { mergedPr }) });
     }
   }
   return lanes;

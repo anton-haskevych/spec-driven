@@ -163,7 +163,9 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const selection = queue ? firstPicks(queue, slots) : [];
   if (!held && !target && slots > selection.length) {
     for (const row of world.ready) {
-      if (!inScope(row.spec, scope) || !row.phase || !eligible.available({ spec: row.spec, phase: row.phase })) continue;
+      if (!inScope(row.spec, scope) || !row.phase || !row.coordination) continue;
+      const work = { spec: row.spec, phase: row.phase };
+      if (busy.has(workKey(work, world.states, world.layouts)) || !eligible.available(work, true)) continue;
       const advice = coordinationAdvice(row);
       if (advice) reasons.push(advice);
     }
@@ -261,11 +263,11 @@ function eligibleWorld(world: TickWorld, run: RunFile, text: string, exceptional
   });
   const parked = parkedPhases({ states, run, questions: world.questions ?? [] });
   const stoodDown = sectionLines(text, "Stood down");
-  const available = (work: Pick) => {
+  const available = (work: Pick, advise = false) => {
     const { spec, phase } = work;
     if (!open(spec) || parked.has(targetKey({ kind: "execute", spec, id: phase }))) return false;
     if (!exceptional && stoodDown.some(line => line.startsWith("- " + spec + " " + phase + " · tree "))) return false;
-    if (world.handoffs?.has(rowKey(work))) return run.spec === spec && canContinue(world, work);
+    if (world.handoffs?.has(rowKey(work))) return run.spec === spec && (advise || canContinue(world, work));
     return true;
   };
   const ready = world.ready.filter(r => r.safe && r.stale === undefined && r.phase && available({ spec: r.spec, phase: r.phase }));

@@ -1,3 +1,4 @@
+import { autoPruneSpec } from "../crew/spec-scope";
 import { crewHost } from "../runtime/crew-host";
 import { homedir } from "node:os";
 import { gitAt, stateDir } from "../core/git";
@@ -11,7 +12,7 @@ import { renderPruneApplied, renderPruneList, renderPruneSummaryLine } from "../
 import { systemAsyncRunner, systemRunner } from "../core/run";
 import { defaultClaudeHome } from "../sessions/live";
 
-export const TREES_USAGE = "trees place <spec> <phase> [--json] | trees prune [--apply | --auto [--wait]]";
+export const TREES_USAGE = "trees place <spec> <phase> [--json] | trees prune [--apply | --auto [--wait] --spec <spec>]";
 
 const JSON_FLAG = "--json";
 const APPLY_FLAG = "--apply";
@@ -36,15 +37,16 @@ export async function treesCommand(projectDir: string, args: readonly string[], 
 }
 
 async function pruneCommand(projectDir: string, args: readonly string[], deps: TreesDeps): Promise<string> {
-  if (args.some((arg) => !PRUNE_FLAGS.has(arg))) return `usage: ${TREES_USAGE}`;
   const auto = args.includes(AUTO_FLAG);
-  const runDir = auto ? stateDir(gitAt(projectDir, deps.runner), "prune") : undefined;
+  const spec = autoPruneSpec(["prune", ...args]);
+  if (auto ? !spec : args.some(arg => !PRUNE_FLAGS.has(arg))) return `usage: ${TREES_USAGE}`;
+  const runDir = spec ? stateDir(gitAt(projectDir, deps.runner), "prune", spec) : undefined;
   if (runDir && !runDir.ok) return `trees: ${runDir.reason}`;
-  if (runDir && !args.includes(WAIT_FLAG)) return startBackgroundPrune(projectDir, runDir.value, deps.spawner ?? detachedSpawner, backgroundPruneArgv());
+  if (runDir && spec && !args.includes(WAIT_FLAG)) return startBackgroundPrune(projectDir, runDir.value, deps.spawner ?? detachedSpawner, backgroundPruneArgv(spec));
   const run = runDir && beginPruneRun(runDir.value, deps.env.SPEC_PRUNE_TOKEN);
   if (run && !run.ok) return run.reason;
   const finish = (line: string) => run ? recordPruneRun(run.value, line) : line;
-  const found = await findPrunable(projectDir, deps);
+  const found = await findPrunable(projectDir, deps, spec);
   if (!found.ok) return finish(`trees: ${found.reason}`);
   const report = found.value;
   if (!auto && !args.includes(APPLY_FLAG)) return renderPruneList(report);

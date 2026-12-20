@@ -59,8 +59,10 @@ describe("pruneCandidates, lane trees of spec-branch mode", () => {
     expect(pruneCandidates([tree({ laneOpen: true }), tree({ inSpecBranch: false }), tree({ onlySpecDocsBeyond: false })], new Map(), "main")).toEqual([]);
   });
 
-  test("its lane document reads merged (the final PR, copied by Phase 5): merged, mode on or off", () => {
-    expect(pruneCandidates([tree({ inSpecBranch: false, laneOpen: true, mergedPr: 31 })], new Map(), "main")).toEqual([{ head: "h1", path: "/t/x-pr-b", branch: "feat/x-pr-b", evidence: "#31 merged" }]);
+  test("a merged PR or base ancestry cannot retire a lane with unfinished work", () => {
+    const open = tree({ inSpecBranch: false, laneOpen: true, mergedPr: 31 });
+    expect(pruneCandidates([open, { ...open, inBase: true }], new Map(), "main")).toEqual([]);
+    expect(pruneCandidates([tree({ inSpecBranch: false, mergedPr: 31 })], new Map(), "main")).toEqual([{ head: "h1", path: "/t/x-pr-b", branch: "feat/x-pr-b", evidence: "#31 merged" }]);
     expect(pruneCandidates([tree({ mergedPr: 31, onlySpecDocsBeyond: false })], new Map(), "main")).toEqual([]);
   });
 

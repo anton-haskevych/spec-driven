@@ -123,7 +123,7 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
       return [`${row.branch} has ${plural(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago → ${row.conflict ? "origin changed the same lines: spec.ts resolve-docs" : "push them: spec.ts push"}, in the ${row.branch} checkout`];
     case "prune":
       if (readOnly) return [`${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`];
-      return [`prune ${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`, "the next handoff removes them (trees prune --auto)"];
+      return [`prune ${row.trees} merged ${row.trees === 1 ? "tree" : "trees"}`, "handoffs clean up completed groups within their own spec"];
     case "unsaved-work":
       return [`${plural(row.ahead, "commit")} and ${plural(row.edited, "edited file")} not on origin`, `${row.tree} · ${row.who} on ${row.host}, last wrote ${ago(new Date(row.since), now)} ago${advice(row.here ? "push it" : "ask them to push it")}`];
     case "idle-claim":
