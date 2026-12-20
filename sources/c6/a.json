@@ -1,0 +1,8 @@
+{
+  "card": "c6",
+  "role": "origin",
+  "app": "codex",
+  "occurredAt": "2026-12-20T13:15:25-08:00",
+  "quote": "Let's just focus on making it possible to open the integration branch, have this PR running, and be able to continue working after the PR is merged.\n\nOkay, let's write one spec for both parts. Use the research you've already done, make prevention the first shippable phase, and leave continuing development while the PR is open out of scope for now.\n\nBut rather than making it part of the review process, let's make it part of the prep when we are launching overseers. That overseer will say, \"Okay let me just do this review and correct it for myself,\" because not all of the phases should be optimized by review to be parallelizable. On the other hand I understand that it would apply the same way for the phases or specs that have only one, two, or three phases, which may be painful. But this whole optimization should be aimed for the overseer process.",
+  "ref": "session codex-01a2952f-7346-7273-87f8-a011fdb7a593"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "c6",
+  "title": "Prevent release deadlocks and ship completed phases of an unfinished spec",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "ship-completed-phases"
+  ],
+  "createdAt": "2026-12-20T13:15:26-08:00"
+}
