@@ -17,7 +17,8 @@ import { sameSession } from "../identity";
 import { verifyPilotWorkspace } from "../pilot-workspace";
 import { writerFloorRefusal } from "../writer-protection";
 import { codexSession, nativeRoot, PAGE_SIZE } from "./decode";
-import { codexIdentity, verifyCodexSession } from "./entry";
+import { codexIdentity } from "./entry";
+import { verifyCodexCaller } from "./verify-session";
 import { readEntry } from "./managed-entry-intent";
 import { presentation } from "./planning-presentation";
 import { readPlanningDecisions, type PlanningPrompt } from "./planning-decisions";
@@ -43,11 +44,10 @@ const uncertain = { ok: false, reason: "Cannot confirm the saved publication. Pr
 async function endpointFor(scope: PlanningScope, deps: AuthorDeps) {
   const own = codexIdentity(scope.revision, deps);
   if (!own.ok || !sameSession(own.value, scope.author) || deps.assets.root !== scope.root) return;
-  const result = await verifyCodexSession(scope.cwd, own.value, deps);
+  const result = await verifyCodexCaller(scope.cwd, own.value, deps);
   if (!result.ok) return;
-  const active = result.value.snapshot.sessions.filter(s => sameSession(s.ref, scope.author));
-  const [root] = active;
-  if (active.length === 1 && root && root.status === "busy" && !root.parent && !root.attention) return result.value.endpoint;
+  const { caller, endpoint } = result.value;
+  if (caller.status === "busy" && !caller.parent && !caller.attention) return endpoint;
 }
 
 export async function bindPlanningAuthor(input: PlanningTransition, expected: readonly PlanningPrompt[], host: AuthorDeps) {

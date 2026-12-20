@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { parseRunFile, withLaunched } from "../crew/run-state";
 import { readReservations } from "../crew/machine-participants";
 import { rotateWorker, type joinedSocket } from "./crew-joined-socket";
+import { nativeThread } from "./codex-fixture";
 
 type Socket = ReturnType<typeof joinedSocket>;
 
@@ -29,9 +30,25 @@ export async function bootstrapStops(socket: Socket, cwd: string,
     if (row?.state !== "owned") throw Error("missing original worker");
     const reservation = row.handle.reservation;
     const worker = (...args: string[]) => invoke(state.worker, name, "execute alpha 1", args);
+    const before = socket.calls.length;
     const opening = missing ? undefined : await worker();
     if (opening) {
       expect(opening).toContain("Verified placement and enrollment.");
+      expect(socket.calls.slice(before)).not.toContain("thread/loaded/list");
+      const originalRead = socket.hooks.native;
+      const active = { type: "active", activeFlags: [] };
+      const actor = { ...nativeThread(name, state.worker).thread, status: active };
+      const peer = { ...nativeThread("sibling", state.worker).thread, status: active };
+      socket.hooks.native = (method, params) => {
+        if (method !== "thread/list" || params.cwd !== state.worker) return originalRead(method, params);
+        return params.cursor ? { data: [peer], nextCursor: null } : { data: [actor], nextCursor: "more" };
+      };
+      expect(await worker()).toContain("Use normal placement and join");
+      socket.hooks.native = originalRead;
+      socket.hooks.outside = new Map([["sibling", { thread: { ...peer, cwd: join(state.worker, "src") } }]]);
+      await expect(worker("claim", "take", "alpha", "1")).rejects.toThrow("Another active Codex session");
+      socket.hooks.outside = undefined;
+      expect(readReservations(common)).toEqual([row]);
       const cli = join(cwd, "..", "bin", "codex");
       const saved = readFileSync(cli, "utf8");
       const count = socket.calls.length;
@@ -96,6 +113,12 @@ export async function bootstrapStops(socket: Socket, cwd: string,
     if (opening) {
       const check = () => invoke(cwd, "controller", "oversee-crew alpha", ["crew", "check", "codex-" + name]);
       expect(await check()).toContain("stopped before claim");
+      state.actions = [{ type: "userMessage", id: "steer", content: [{ type: "text", text: "Please stop." }] }, ...reads];
+      expect(await check()).toContain("follow-up instructions");
+      await tick();
+      expect(readReservations(common)).toEqual(held);
+      expect(frames).toHaveLength(sent);
+      state.actions = reads;
       recordPickup(reservation, "entered");
       expect(await check()).toContain("no published work");
       state.actions = [

@@ -11,7 +11,8 @@ import { withSessionHost } from "../crew-host";
 import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import type { PlanningMode } from "../workflow-capabilities";
-import { codexIdentity, taxonomy, verifyCodexSession, type CodexEntryDeps } from "./entry";
+import { codexIdentity, taxonomy, type CodexEntryDeps } from "./entry";
+import { commandSessions } from "./verify-session";
 import type { OrdinaryRequest } from "./invocation";
 import { liveSession } from "./native-crew";
 import { personaBindings } from "./personas";
@@ -64,15 +65,15 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   const identity = codexIdentity(revision, deps);
   if (!identity.ok) return identity;
   const own = identity.value;
-  const observed = await verifyCodexSession(cwd, own, deps, cwd);
+  const observed = await commandSessions(args, cwd, own, deps, cwd);
   if (!observed.ok) return observed;
-  const { sessions } = observed.value.snapshot;
+  const { sessions, sessionScope } = observed.value;
   const author = sessions.find(s => sameSession(s.ref, own));
   if (!author || author.parent || author.status !== "busy") throw Error("Planning requires the active author session");
   const git = gitAt(cwd, deps.runner);
   const top = git.out(["rev-parse", "--show-toplevel"]);
   if (!top.ok || top.value !== cwd || realpathSync.native(cwd) !== cwd) throw Error("Start planning in the project checkout root");
-  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision, sessions: sessions.map(liveSession), planningSpec: spec };
+  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision, sessions: sessions.map(liveSession), sessionScope, planningSpec: spec };
   const value = await withSessionHost(host, () => dispatchLegacy(cwd, args.length ? args : ["context"], deps.runner, async () => {
     const [command] = args;
     if (command === "push" || command === "publish-docs" || (command === "resolve-docs" && args.includes("--push")))

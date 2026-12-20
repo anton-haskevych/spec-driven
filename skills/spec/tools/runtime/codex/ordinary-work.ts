@@ -24,7 +24,7 @@ import type { OrdinaryRequest } from "./invocation";
 import { liveSession } from "./native-crew";
 import { ordinaryContext, ordinarySelection } from "./ordinary-context";
 import { ordinaryCrew } from "./ordinary-crew";
-import { verifyCodexSession } from "./verify-session";
+import { commandSessions } from "./verify-session";
 
 const invalid = "Command outside the requested spec and operation";
 
@@ -107,13 +107,13 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const workspaces = loadWorkspaces(git);
   const main = workspaces.ok && workspaces.value.find(t => t.isMain);
   if (!main) throw Error("Cannot verify the original checkout");
-  const observed = await verifyCodexSession(cwd, own, deps, main.path);
+  const observed = await commandSessions(args, cwd, own, deps, main.path);
   if (!observed.ok) return observed;
-  const { sessions } = observed.value.snapshot;
+  const { sessions, sessionScope } = observed.value;
   const actor = sessions.find(s => sameSession(s.ref, own));
   if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
   const checkPhase = phaseGuard(repository, cwd, own, spec, words.slice(1));
-  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision: input.revision, sessions: sessions.map(liveSession), checkPhase,
+  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision: input.revision, sessions: sessions.map(liveSession), sessionScope, checkPhase,
     ...(mode === "review" && { reviewSpec: spec }) };
   if (mode === "review" && args[0] === "context" && args[1] === "review")
     return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));

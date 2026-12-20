@@ -20,6 +20,7 @@ import { localLogOnly } from "../../commands/pr/log";
 import { fullCommit } from "../../core/commit";
 import { run } from "../../dispatch";
 import { loadWorkspaces, type Workspace } from "../../workspaces/list";
+import { ownerOf } from "../../workspaces/owner";
 import { crewId, withCrewHost } from "../crew-host";
 import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
@@ -32,6 +33,7 @@ import { connectPickup } from "./pickup-native";
 import { assignmentTurns } from "./ordinary-history";
 import { assignedThread, handoffCaller, handoffOperation } from "./worker-handoff";
 import { checkBabysitterUpdate, messageWorker } from "./worker-message";
+import { callerOnly } from "./verify-session";
 import { ownsPrClaim, recoverableClaim } from "../../crew/claim-recovery";
 import { canDispatch } from "../../crew/ordinary-capacity";
 
@@ -179,12 +181,20 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
     if (worker && !desktopWorker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
-    if (worker && !preview) await host.refresh("sessions");
-    else if (args[0] === "crew" && args[1] === "wait") {
+    if (worker && args[0] === "context" && args[1] === "execute" && !handoff) await host.refresh("checkout");
+    else if (callerOnly(args)) await host.refresh("caller");
+    else if (worker && !preview) await host.refresh("sessions");
+    else if (args[0] === "crew" && args[1] === "roster") await host.refresh("roster");
+    else if (args[0] === "crew" && (args[1] === "wait" || (args[1] === "message" && !args.includes("--resume")))) {
       host.waitScope = { spec };
       await host.refresh("wait");
     }
     else await host.refresh();
+    if (worker && mode === "execute" && args[0] === "claim" && args[1] === "take") {
+      const paths = trees.value.map(t => t.path);
+      if (host.sessions.some(s => s.status === "busy" && s.sessionId !== crewId(own) && ownerOf(s.cwd, paths) === cwd))
+        throw Error("Another active Codex session is using the assigned checkout. Preserve the assignment.");
+    }
     if (!request.controller && args[0] === "pr" && args[2]) {
       const number = parsePrNumber(args[2]);
       if (number !== undefined) {
