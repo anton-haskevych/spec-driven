@@ -41,7 +41,7 @@ const RECOVERY = [
 const REQUIRED = new Set([
   ...[...ALIASES].flatMap(([alias, mode]) => [alias, `skills/spec/${mode}.md`]),
   ...PERSONAS.map((role) => `agents/${role}.md`),
-  "skills/spec/crew-brief.md", "skills/spec/legacy-layout.md",
+  "skills/spec/crew-brief.md", "skills/spec/legacy-layout.md", "skills/spec-support/SKILL.md",
   "skills/persona-council/references/design.md", "skills/persona-council/references/rank.md",
   "skills/spec/native-review.md", "skills/code-quality-review/SKILL.md", "skills/structural-principles/SKILL.md",
   "skills/spec/tools/runtime/codex/personas.ts", "skills/spec/tools/runtime/codex/review-commit.ts",
