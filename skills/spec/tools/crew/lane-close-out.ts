@@ -8,6 +8,7 @@ import type { ReadyRow } from "../board/model";
 import type { BoardInputs } from "../board/inputs";
 import { rowKey } from "../board/phase-keys";
 import { claimRef } from "../claims/remote-payload";
+import { prClaimId } from "../claims/pr-claim";
 import type { LaunchTitle } from "../launch/title";
 import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
@@ -22,36 +23,75 @@ export interface SpecBranchWorld {
 
 type LaneWorld = SpecBranchWorld & Pick<BoardInputs, "claims"> & Partial<Pick<BoardInputs, "joinedActivity">>;
 
-export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runner) {
-  const group = row.prGroup && world.layouts?.get(row.spec)?.groups.get(row.prGroup);
-  if (!group || group.base.kind !== "spec-branch" || !row.target || !("workspace" in row.target)) return;
+export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runner, projectDir?: string, placed?: string) {
+  const layout = world.layouts?.get(row.spec);
+  const group = row.prGroup && layout?.groups.get(row.prGroup);
+  if (!layout || !row.prGroup || !group || group.base.kind !== "spec-branch") return;
   const phase = group.phases.find(p => p.id === row.phase);
   if (!phase) return;
-  const previous = group.phases.filter(p => p.done && shareFiles(phase, p)
-    && world.joinedActivity?.get(rowKey({ spec: row.spec, phase: p.id }))?.built);
-  if (!previous.length) return;
-  const tree = row.target.workspace;
-  if (world.claims.some(({ claim }) => claim.workspace === tree ||
-    (claim.spec === row.spec && previous.some(p => p.id === claim.phase)))) return "shared work still claimed";
-  if (hasUncommittedChanges(tree, runner)) return "shared checkout has edits or is unreadable";
-  const git = gitAt(tree, runner);
-  const branch = git.out(["branch", "--show-current"]);
-  const head = git.out(["rev-parse", "HEAD"]);
-  if (!branch.ok || branch.value !== group.branch || !head.ok || !fullCommit(head.value))
-    return "shared checkout changed";
-  const lane = "refs/heads/" + group.branch, base = "refs/heads/" + group.base.branch;
-  const claims = previous.map(p => claimRef(row.spec, p.id));
-  const remote = git.out(["ls-remote", "--refs", "origin", lane, base, ...claims], NETWORK);
-  const refs = remote.ok ? remote.value.split("\n") : [];
-  const destination = refs.find(line => line.endsWith("\t" + base))?.split("\t")[0];
-  const contains = (tip: string, commit: string) => git.out(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip]).ok;
-  if (refs.length !== 2 || !refs.includes(head.value + "\t" + lane) || !destination || !fullCommit(destination)
-    || !contains(destination, head.value)) return "shared checkout is not verified on both published branches";
-  for (const prior of previous) {
-    const tasks = world.phaseTasks?.(row.spec, prior.id);
-    const work = tasks && recordedCommit(tasks);
-    if (!work || tasks?.some(t => t.unpushed) || !contains(head.value, work))
-      return "cannot verify shared work from phase " + prior.id;
+  const target = placed ?? (row.target && "workspace" in row.target ? row.target.workspace : undefined);
+  const prior = [];
+  const branches = new Set([group.branch, group.base.branch]);
+  const claims = new Set([phase.id, prClaimId(row.prGroup)]);
+  const trees = new Map<string, string>();
+  if (target) trees.set(group.branch, target);
+  for (const [name, source] of layout.groups) {
+    for (const other of source.phases) {
+      if (!shareFiles(phase, other)) continue;
+      const activity = world.joinedActivity?.get(rowKey({ spec: row.spec, phase: other.id }));
+      if (!activity?.built) continue;
+      if (source.base.kind !== "spec-branch" || source.base.branch !== group.base.branch || !other.done || other.pendingPush
+        || activity.built.prGroup !== name || activity.tickedIn.length > 1 || activity.wipIn.length)
+        return "unsettled shared work from phase " + other.id;
+      const [path] = activity.tickedIn;
+      if (path && trees.has(source.branch) && trees.get(source.branch) !== path) return "shared checkout changed";
+      if (path) trees.set(source.branch, path);
+      branches.add(source.branch);
+      claims.add(other.id);
+      claims.add(prClaimId(name));
+      prior.push({ id: other.id, branch: source.branch });
+    }
+  }
+  if (!prior.length) return;
+  const root = projectDir ?? target;
+  if (!root) return "shared checkout unavailable";
+  const paths = new Set(trees.values());
+  if (world.claims.some(({ claim }) => paths.has(claim.workspace) ||
+    (claim.spec === row.spec && claims.has(claim.phase)))) return "shared work still claimed";
+  const git = gitAt(root, runner);
+  const refs = new Set([...branches].map(name => "refs/heads/" + name));
+  const remote = git.out(["ls-remote", "--refs", "origin", ...refs, ...[...claims].map(id => claimRef(row.spec, id))], NETWORK);
+  if (!remote.ok) return "cannot verify published shared branches";
+  const tips = new Map<string, string>();
+  for (const line of remote.value.split("\n")) {
+    const [sha, ref, extra] = line.split("\t");
+    if (!sha || !fullCommit(sha) || !ref || extra !== undefined || !refs.delete(ref)) return "shared claim or unexpected branch evidence";
+    tips.set(ref.slice("refs/heads/".length), sha);
+  }
+  const base = tips.get(group.base.branch);
+  if (!base) return "shared feature branch unavailable";
+  let destination = tips.get(group.branch);
+  for (const [branch, path] of trees) {
+    if (hasUncommittedChanges(path, runner)) return "shared checkout has edits or is unreadable";
+    const local = gitAt(path, runner);
+    const current = local.out(["branch", "--show-current"]);
+    const head = local.out(["rev-parse", "HEAD"]);
+    if (!current.ok || current.value !== branch || !head.ok || !fullCommit(head.value)
+      || head.value !== (tips.get(branch) ?? (branch === group.branch ? base : undefined))) return "shared checkout changed";
+    if (branch === group.branch) destination = head.value;
+  }
+  const contains = (tip: string, commit: string) => tip === commit || git.out(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip]).ok;
+  for (const source of prior) {
+    const tip = tips.get(source.branch);
+    if (!tip || !contains(base, tip)) return "phase " + source.id + " has not reached the shared feature branch";
+    const tasks = world.phaseTasks?.(row.spec, source.id);
+    const commits = new Set(tasks?.flatMap(t => recordedCommit([t]) ?? []));
+    if (!commits.size || tasks?.some(t => t.unpushed || !t.done)) return "cannot verify shared work from phase " + source.id;
+    for (const commit of commits) {
+      if (!contains(tip, commit)) return "cannot verify shared work from phase " + source.id;
+      if (destination && destination !== tip && !contains(destination, commit))
+        return "target lane is missing shared work from phase " + source.id;
+    }
   }
 }
 

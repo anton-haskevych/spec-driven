@@ -1,4 +1,6 @@
 import { crewTick } from "../commands/crew/tick";
+import { crewPreview } from "../commands/crew/readiness";
+import { selectionWorld } from "../commands/crew/tick-ports";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
@@ -7,14 +9,15 @@ import { phaseInFlightFile } from "../core/in-flight";
 import { readReservations } from "../crew/machine-participants";
 import { crewStart } from "../commands/crew/overseer";
 import { newRunFile } from "../crew/run-state";
-import { boardInputs, readyRow, specFixture } from "./board-factories";
+import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { env, OWN, tickPorts } from "./crew-tick-fast";
 import { phaseState } from "./factories";
 import { createTree, type Tree } from "./tree";
 import { planSourceOf } from "../plan/read-plans";
 import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, task } from "./record-factories";
+import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
+import { questionDocPath } from "../plan/kinds";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree("targets-"); });
@@ -121,6 +124,118 @@ test("a named crew can resume a published partial handoff left in flight after t
   expect(await f.launch()).toContain("Launched:");
   expect(await f.launch()).not.toContain("Launched:");
   expect(f.calls.placed).toBe(1);
+});
+
+test("a normal tick resumes a handed-off checkout after an answer, without a continuation request", async () => {
+  const f = target();
+  const { root, board, deps, path } = f;
+  const branch = "feat/alpha-pr-d";
+  f.phase.edges.pr = "D";
+  f.spec.node.specBranch = { cutFrom: "a".repeat(40), shipAlone: [] };
+  tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", runner: "anton", started: "then",
+    overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  board.workspaces = [workspaceView(path, [], { branch })];
+  board.joinedActivity = new Map([["alpha#1", { wipIn: [path], tickedIn: [] }]]);
+  const handoff = { by: "previous", at: "2026-12-17T20:00:00Z", note: "Continue at 1.2" };
+  const answer = { by: "anton", at: "2026-12-17T21:00:00Z", text: "Check the saved file only." };
+  const publish = (answered: boolean, gated = false) => {
+    const tasks = [task({ done: true }), task({ id: "1.2", gate: gated }), task({ id: "1.3", gate: true })];
+    const docs = joinedDocs("alpha", [phaseDoc({ pr: "D", tasks, handoff })], { specBranch: f.spec.node.specBranch });
+    board.plans = planSourceOf({ kind: "read", live: true, view: viewOf({ ...docs,
+      [questionDocPath("alpha", "q14")]: questionDoc({ id: "q14", about: "alpha#1", ...(answered && { answer }) }) }) });
+  };
+  const preview = () => crewPreview(root, "alpha", deps, board);
+  const tick = (...flags: string[]) => {
+    const { launch, ...ports } = tickPorts(selectionWorld(board, NOW), []).fake;
+    return crewTick(root, ["--spec", "alpha", ...flags], deps, ports);
+  };
+  const sends = () => deps.runner.calls.filter(command => command[1] === "--bg");
+  let reopen = true;
+  deps.place = async () => {
+    if (reopen) publish(false);
+    return { ok: true, value: { kind: "found", path, branch } };
+  };
+  publish(false);
+  expect(await preview()).toContain("Crew picks none");
+  expect(await tick()).toContain("1 to decide");
+  publish(true, true);
+  expect(await tick()).toContain("approval required for 1.2");
+  publish(true);
+  expect(await preview()).toContain("Crew picks 1 (resume)");
+  expect(await tick("--no-launch")).toContain("Scheduling skipped");
+  expect(await tick()).toContain("target or checkout changed");
+  expect(f.rows()).toEqual([]);
+  expect(sends()).toHaveLength(0);
+  reopen = false;
+  publish(true);
+  expect(await tick()).toContain("1 launched");
+  expect(await tick()).toContain("0 launched");
+  expect(sends()).toHaveLength(1);
+});
+
+test("a completed shared-file lane can unblock another lane only through verified integration", async () => {
+  const f = target();
+  const { board, root, path, deps } = f;
+  const spec = "alpha";
+  const branch = "feat/alpha-pr-g";
+  const prior = phaseState({ id: "3b", done: true });
+  Object.assign(prior.edges, { declared: true, pr: "C" });
+  const next = phaseState({ id: "3c" });
+  Object.assign(next.edges, { declared: true, pr: "G", sameFilesAs: ["3b"] });
+  const fixture = specFixture(spec, { phases: [prior, next] });
+  fixture.node.specBranch = { cutFrom: "c".repeat(40), shipAlone: [] };
+  const recorded = "a".repeat(40), source = "b".repeat(40), base = "c".repeat(40);
+  const work = task({ id: "3b.1", done: true, evidence: recorded + " on origin/feat/alpha-pr-c" });
+  const plan = joinedDocs(spec, [phaseDoc({ id: "3b", pr: "C", tasks: [work] }),
+    phaseDoc({ id: "3c", pr: "G", sameFilesAs: ["3b"] })], { specBranch: fixture.node.specBranch });
+  const activity = { tickedIn: [] as string[], wipIn: [], built: { prGroup: "C", prNotOpened: false } };
+  Object.assign(board, boardInputs([fixture], { sessions: { ok: true, value: [] },
+    plans: planSourceOf({ kind: "read", live: true, view: viewOf(plan) }),
+    joinedActivity: new Map([["alpha#3b", activity]]) }));
+  tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec, runner: "anton", started: "then",
+    overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  const run = deps.runner.run;
+  let merged = false, claimed = false, dirty = false, placed = false;
+  deps.runner.run = (args, opts) => {
+    const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
+    if (args[1] === "ls-remote" && args.includes("refs/heads/feat/alpha-pr-c")) {
+      const refs = [source + "\trefs/heads/feat/alpha-pr-c", base + "\trefs/heads/feat/alpha"];
+      if (claimed && args.includes("refs/spec-claims/alpha/3b")) refs.push(base + "\trefs/spec-claims/alpha/3b");
+      return ok(refs.join("\n"));
+    }
+    if (args[2] === "merge-base") {
+      const known = args[4] === recorded && [source, base].includes(args[5]!);
+      return { ...ok(""), code: known || (merged && args[4] === source && args[5] === base) ? 0 : 1 };
+    }
+    if (opts?.cwd === "/prior" && args[2] === "status" && dirty) return ok("?? unsaved");
+    if (args[1] === "branch" && opts?.cwd === path) return ok(branch);
+    if (args[1] === "rev-parse" && args[2] === "HEAD" && opts?.cwd === path) return ok(base);
+    return run(args, opts);
+  };
+  const preview = () => crewPreview(root, spec, deps, board);
+  const tick = () => {
+    const { launch, ...ports } = tickPorts(selectionWorld(board, NOW), []).fake;
+    return crewTick(root, ["--spec", spec], deps, ports);
+  };
+  deps.place = async () => {
+    if (!placed) claimed = true;
+    placed = true;
+    return { ok: true, value: { kind: "found", path, branch } };
+  };
+  expect(await preview()).toContain("has not reached the shared feature branch");
+  merged = true;
+  activity.tickedIn.push("/prior");
+  dirty = true;
+  expect(await tick()).toContain("shared checkout has edits");
+  activity.tickedIn.length = 0;
+  expect(await preview()).toContain("Crew picks 3c");
+  expect(await tick()).toContain("target or checkout changed");
+  expect(f.rows()).toEqual([]);
+  expect(await preview()).toContain("Crew picks none");
+  claimed = false;
+  expect(await tick()).toContain("1 launched");
+  expect(await tick()).toContain("0 launched");
+  expect(deps.runner.calls.filter(call => call[1] === "--bg")).toHaveLength(1);
 });
 
 test("a newly blocked candidate does not consume the last slot", async () => {

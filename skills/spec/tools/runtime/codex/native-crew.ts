@@ -98,7 +98,7 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   if (!items) throw Error("worker history missing");
   await verifyShutdown({ handle: { ...handle, turn: turns[0]!.id }, read, signal }, actions, unloaded);
   if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, handle))) throw Error("worker changed during shutdown");
-  if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
+  if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.finalLatest || !items.text?.trim()))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
   if (turns.length === 1) agent.bootstrapStop = bootstrapStop(handle, items.inputs, actions);
   if ((turns.length > 1 || items.inputs > 1) && beforePickup(handle.reservation)) agent.startupFollowUp = true;

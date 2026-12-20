@@ -2,6 +2,10 @@ import { recoverLaunches } from "../../crew/launch-recovery";
 import { rememberTick, withPendingEdits } from "../../crew/wait-project";
 import { withControl } from "./controller";
 import { changeIfUnchanged } from "../../claims/atomic-file";
+import { sectionLines } from "../../core/markdown-sections";
+import { rowKey } from "../../board/phase-keys";
+import { approvalOf } from "../../questions/gate";
+import { hasUncommittedChanges } from "../../trees/uncommitted";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { sharedLaneProblem } from "../../crew/lane-close-out";
 import { workerTitle } from "../../crew/ordinary-capacity";
@@ -118,19 +122,21 @@ interface Selection extends Omit<Refill, "store" | "ports" | "report" | "remaini
   slots: number;
   target?: Pick;
   exceptional?: boolean;
+  placed?: string;
   source?: TickWorld["plans"];
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, out, slots, source, target, exceptional, edits = new Map<string, string>() }: Selection) {
+export function selectWork({ world, run, next, projectDir, deps, scope, paused, out, slots, source, target, exceptional, placed, edits = new Map<string, string>() }: Selection) {
   const reasons: string[] = [];
-  const eligible = eligibleWorld(world, run);
+  const eligible = eligibleWorld(world, run, next, exceptional);
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, source);
   const available = (work: Pick) => {
     if (!published(work)) return false;
     const row = world.ready.find(r => r.safe && r.spec === work.spec && r.phase === work.phase);
-    const issue = deps.machine?.automatic && (workspaceProblem(projectDir, deps, work)
-      ?? (row && sharedLaneProblem(row, world, deps.runner)));
+    const issue = handoffProblem(world, work, deps, placed)
+      ?? (deps.machine?.automatic ? workspaceProblem(projectDir, deps, work) : undefined)
+      ?? (row && sharedLaneProblem(row, world, deps.runner, projectDir, placed));
     if (issue instanceof EditInProgress) edits.set(issue.name, issue.fingerprint);
     else if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
@@ -143,13 +149,24 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
       && row.phase === relaunch.phase && row.next === "execute" && !row.treeBusy && !row.readyIn && !row.onlyOn)));
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") reasons.push(NO_RUNNER);
-  if (held) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
+  if (held && !(paused && run.state === "running")) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
   const busy = new Set(out.map(work => workKey(work, world.states, world.layouts)));
   const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, launched: out,
     continuations: relaunches, accept: available, unanswered: run.unanswered, slots, me: runner });
   const selection = queue ? firstPicks(queue, slots) : [];
-  const picks = selection.map(p => relaunches.includes(p) ? { ...p, relaunch: true as const } : p);
+  const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
   return { picks, questions: eligible.questions, reasons, edits, fallback: deps.machine?.automatic ? queue : undefined };
+}
+
+function handoffProblem(world: TickWorld, work: Pick, deps: CrewDeps, placed?: string) {
+  const path = world.handoffs?.get(rowKey(work));
+  if (!path) return;
+  const plan = (world.plans?.published ?? world.plans)?.joined(work.spec);
+  const next = plan?.phases.find(p => p.id === work.phase)?.tasks.find(t => !t.done);
+  if (!plan || !next) return "published handoff changed";
+  if (next.gate && !approvalOf(plan, work.phase, next.id)) return "approval required for " + next.id;
+  if (placed && path !== placed) return "handoff checkout changed";
+  if (hasUncommittedChanges(path, deps.runner)) return "handoff checkout has edits or is unreadable";
 }
 
 function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: string[], source = world.plans) {
@@ -189,7 +206,7 @@ async function fillSlots({ picks, edits, fallback }: ReturnType<typeof selectWor
       const pick = picks[i]!;
       const edges = world.states.get(pick.spec)?.phases.find(p => p.id === pick.phase)?.edges;
       const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false,
-        notes: [], picked: { edges, original } }).catch((error): CrewLaunchResult => ({ text: String(error) }));
+        notes: [], picked: { edges, original, handoff: world.handoffs?.get(rowKey(pick)) } }).catch((error): CrewLaunchResult => ({ text: String(error) }));
       results[i] = result;
       if (result.full || result.launched) return;
     }
@@ -211,7 +228,7 @@ async function fillSlots({ picks, edits, fallback }: ReturnType<typeof selectWor
   return launched;
 }
 
-function eligibleWorld(world: TickWorld, run: RunFile) {
+function eligibleWorld(world: TickWorld, run: RunFile, text: string, exceptional?: boolean) {
   const { states, nodes } = world;
   const open = (spec: string) => {
     if (!nodes) return true;
@@ -229,7 +246,14 @@ function eligibleWorld(world: TickWorld, run: RunFile) {
     return !target.task || !tasks || tasks.some(t => t.id === target.task && !t.done);
   });
   const parked = parkedPhases({ states, run, questions: world.questions ?? [] });
-  const available = ({ spec, phase }: Pick) => open(spec) && !parked.has(targetKey({ kind: "execute", spec, id: phase }));
+  const stoodDown = sectionLines(text, "Stood down");
+  const available = (work: Pick) => {
+    const { spec, phase } = work;
+    if (!open(spec) || parked.has(targetKey({ kind: "execute", spec, id: phase }))) return false;
+    if (!exceptional && stoodDown.some(line => line.startsWith("- " + spec + " " + phase + " · tree "))) return false;
+    if (world.handoffs?.has(rowKey(work))) return run.spec === spec && canContinue(world, work);
+    return true;
+  };
   const ready = world.ready.filter(r => r.safe && r.stale === undefined && r.phase && available({ spec: r.spec, phase: r.phase }));
   return { ...world, available, ready, questions };
 }

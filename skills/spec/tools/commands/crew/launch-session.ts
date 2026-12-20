@@ -38,7 +38,7 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
-  picked?: { edges?: PhaseEdges; original?: string };
+  picked?: { edges?: PhaseEdges; original?: string; handoff?: string };
 }
 
 export interface CrewLaunchResult {
@@ -110,7 +110,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals });
     if (!prepared.ok) return cancel(prepared.reason);
     const { tree, branch, checkout } = prepared;
-    const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey);
+    const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey, tree);
     if (selected instanceof EditInProgress) return cancel(selected);
     if (check && (!selected || selected.branch !== branch || (selected.tree && selected.tree !== tree)))
       return cancel("crew launch: target or checkout changed before dispatch");

@@ -74,14 +74,16 @@ function evidence(board: BoardInputs, work: Work, notes: readonly string[], text
   if (phase.done && !review) return;
   if (review) world.states = new Map(world.states).set(work.spec, { ...state,
     phases: state.phases.map(p => p === phase ? { ...p, done: false } : p) });
+  const handoff = world.handoffs.get(rowKey(work));
+  if (tree && handoff && tree !== handoff) return;
   return { world, exceptional: !!(park || saved.length || review),
-    selection: { branch: layout.branch, tree, review, edges: phase.edges } };
+    selection: { branch: layout.branch, tree: tree ?? handoff, review, edges: phase.edges } };
 }
 
 export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchRequest, observe: ObserveBoard) {
   const work = { spec: request.spec, phase: normalizePhaseHint(request.target) };
   let prior: Selection | undefined;
-  return async (text: string, repository: string, key?: string) => {
+  return async (text: string, repository: string, key?: string, placed?: string) => {
     const read = await observe();
     if (!read.ok || read.value.base.fetch === "local" || !read.value.base.fetch.ok) return;
     const result = evidence(read.value, work, request.notes, text, root, deps);
@@ -89,10 +91,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const { world, selection, exceptional } = result;
     if (request.picked && !isDeepStrictEqual(request.picked.edges, selection.edges)) return;
     const run = parseRunFile(text);
-    const published = world.plans?.published ?? world.plans;
-    const resume = !request.picked && run.spec === work.spec && !!read.value.joinedActivity.get(rowKey(work))?.wipIn.length
-      && published?.joined(work.spec)?.phases.some(p => p.id === work.phase && !p.retired && p.handoff
-        && p.tasks.some(t => t.done) && p.tasks.some(t => !t.done));
+    if (request.picked && request.picked.handoff !== world.handoffs.get(rowKey(work))) return;
     const runs = openSpecRuns(root, deps.runner);
     const records = participant(repository, false);
     if (!runs.ok || !records || (key && !records.workers.some(row =>
@@ -107,7 +106,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const busy = new Set([...out.map(p => p.spec), ...world.claims.map(h => h.claim.spec)]);
     if (inFlightOverlaps(world.nodes, work.spec, busy).length) return;
     const resultSet = selectWork({ world, run, next: text, projectDir: root, deps, scope, paused: false, out, slots: 1,
-      target: work, exceptional: exceptional || resume });
+      target: work, exceptional: exceptional && !request.picked, placed });
     for (const [name, fingerprint] of resultSet.edits) return new EditInProgress(name, fingerprint);
     if (!resultSet.picks.some(p => rowKey(p) === rowKey(work))) return;
     prior = structuredClone(selection);
