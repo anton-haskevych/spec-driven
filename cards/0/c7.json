@@ -5,7 +5,10 @@
   "commitment": "asked",
   "priority": "p0",
   "due": "2026-12-21",
-  "tags": [],
+  "tags": [
+    "Performance",
+    "Reliability"
+  ],
   "coveredBy": [
     "fast-reliable-commands"
   ],

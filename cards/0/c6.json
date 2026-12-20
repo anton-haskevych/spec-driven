@@ -3,7 +3,11 @@
   "title": "Prevent release deadlocks and ship completed phases of an unfinished spec",
   "status": "open",
   "commitment": "asked",
-  "tags": [],
+  "tags": [
+    "Overseers",
+    "Scheduling",
+    "PR delivery"
+  ],
   "coveredBy": [
     "ship-completed-phases"
   ],

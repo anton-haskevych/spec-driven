@@ -1,0 +1,5 @@
+{
+  "name": "Reliability",
+  "kind": "area",
+  "summary": "Failure prevention, recovery and resilience"
+}

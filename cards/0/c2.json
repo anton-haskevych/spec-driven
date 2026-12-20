@@ -3,7 +3,11 @@
   "title": "Overseers keep their crews moving and share the machine's slots fairly",
   "status": "open",
   "commitment": "asked",
-  "tags": [],
+  "tags": [
+    "Overseers",
+    "Scheduling",
+    "Reliability"
+  ],
   "coveredBy": [
     "overseers-never-stall"
   ],

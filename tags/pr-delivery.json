@@ -1,0 +1,5 @@
+{
+  "name": "PR delivery",
+  "kind": "area",
+  "summary": "PR creation, CI, merging and continuation"
+}

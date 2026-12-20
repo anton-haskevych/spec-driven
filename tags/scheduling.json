@@ -1,0 +1,5 @@
+{
+  "name": "Scheduling",
+  "kind": "area",
+  "summary": "Worker allocation, concurrency and dependencies"
+}
