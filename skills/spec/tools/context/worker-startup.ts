@@ -39,7 +39,8 @@ function freeCheckout(root: string, runner: Runner, state: SpecState, saved: Non
   if (!trees.ok) return false;
   const tree = trees.value.find(t => t.branch === saved.branch);
   if (!tree || tree.prunable || tree.path !== root || tree.head !== saved.head) return false;
-  const sessions = loadLiveSessions(defaultClaudeHome(), psProcStarts(runner));
+  const sessions = loadLiveSessions(defaultClaudeHome(), psProcStarts(runner), undefined, "checkout");
+  if (!sessions.ok) return false;
   const claims = heldClaims(git, sessions, new Map([[state.spec.name, state]]));
   const view = { sessions, claims, worktreePaths: trees.value.map(t => t.path), ownSessionId: ownSessionId(process.env) };
   return !treeHolder(root, view, () => hasUncommittedChanges(root, runner));

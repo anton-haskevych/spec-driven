@@ -69,8 +69,11 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
   };
 }
 
-export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, startDirs: StartDirs = () => new Map()): Result<LiveSession[]> {
+export function loadLiveSessions(claudeHome: string, procStarts: ProcStarts, startDirs: StartDirs = () => new Map(),
+  needed: "all" | "checkout" | "claude" = "all"): Result<LiveSession[]> {
   const host = sessionHost();
+  if (host?.sessionScope && needed !== "claude" && needed !== host.sessionScope)
+    return { ok: false, reason: "Full Codex session inventory required" };
   if (host && !existsSync(join(claudeHome, "sessions"))) return { ok: true, value: [...host.sessions] };
   const observed = loadSessionProcesses(claudeHome, (sessions) => {
     if (procStarts.verify) {

@@ -53,7 +53,7 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
   const deps = systemCrewDeps();
   const store = runFileStore(cwd, deps.runner, spec);
   if (!store.ok) throw Error(store.reason);
-  const jobs = host.agents();
+  const jobs = !resume && host.observe ? await host.observe([id]) : host.agents();
   if (!jobs.ok) throw Error(jobs.reason);
   const current = () => {
     const saved = store.value.read();

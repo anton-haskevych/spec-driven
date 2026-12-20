@@ -46,7 +46,7 @@ export async function runCodexObservation(request: ObservationRequest, deps: Cod
     return !result.ok || request.command.includes("--json") ? result :
       { ok: true, value: "Workflow: project-observation\nRead only. Live sessions not checked.\n\n" + result.value };
   }
-  const native = await verifyCodexSession(request.cwd, own.value, deps, request.cwd);
+  const native = await verifyCodexSession(request.cwd, own.value, deps, request.cwd, target.kind === "published-status" ? "caller" : "all");
   if (!native.ok) return native;
   const current = observedCheckout(request.cwd, deps.runner);
   if (!current.ok || current.value !== project.value) return { ok: false, reason: "checkout changed during discovery" };

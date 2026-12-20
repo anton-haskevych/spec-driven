@@ -8,7 +8,8 @@ import { readSpecMeta } from "../../core/spec-meta";
 import type { PrivateReviewPorts, ReviewStage } from "../../launch/private-review";
 import { runAuthorReviewCycle, type CycleHost } from "./author-review-cycle";
 import type { CandidateAssets } from "./candidate";
-import { codexIdentity, verifyCodexSession } from "./entry";
+import { codexIdentity } from "./entry";
+import { verifyCodexCaller } from "./verify-session";
 import { runInteractiveController } from "./interactive-controller-run";
 import { readProofFile } from "./launch-witness";
 import { pendingPickup, pickupFile, type Pickup } from "./pickup-state";
@@ -116,7 +117,7 @@ export async function authorInvitation(args: string[], input: unknown, shared = 
     const deps = { ...host, assets };
     const own = codexIdentity(scope.revision, deps);
     if (!own.ok) return refused;
-    const native = await verifyCodexSession(scope.cwd, own.value, deps);
+    const native = await verifyCodexCaller(scope.cwd, own.value, deps);
     if (!native.ok || !native.value.endpoint) return refused;
     const installation = reviewInstallation(assets, own.value.source);
     const response = await runInteractiveController(launchArgs(input, stage, scope.spec), undefined, undefined, {

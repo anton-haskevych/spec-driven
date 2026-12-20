@@ -23,6 +23,7 @@ export interface SessionHost {
   own: SessionRef;
   revision: string;
   sessions: LiveSession[];
+  sessionScope?: "caller" | "checkout";
   planningSpec?: string;
   reviewSpec?: string;
   checkPhase?: (spec: string, phase: string | undefined) => void;

@@ -23,6 +23,7 @@ export interface Agent {
   state?: AgentState;
   waitingFor?: string;
   bootstrapStop?: string;
+  startupFollowUp?: true;
   identityUnverified?: true;
   emptyQueue?: true;
   updatedAt?: string;

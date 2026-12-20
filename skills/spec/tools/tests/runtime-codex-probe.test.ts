@@ -35,6 +35,37 @@ function setup(data: Fixture = fixture) {
 }
 
 describe("read-only Codex capability probe", () => {
+  test("an identity lookup reads only its caller and cannot certify complete inventory", async () => {
+    const harness = setup({ ...fixture, pages: [] });
+    const result = await probeCodex({ ...request, callerOnly: true }, harness.deps);
+    expect(result.discovery.state).toBe("observed");
+    expect(result.snapshot.sessions).toMatchObject([{ ref: { id: "own" }, attention: "approval" }]);
+    expect(result.snapshot.coverage).toEqual([]);
+    expect(harness.calls).toEqual([{ method: "thread/read", params: { threadId: "own", includeTurns: false } }]);
+  });
+
+  test("a listed peer unloading between pages cannot hide a healthy caller", async () => {
+    const other = nativeThread("other", request.cwd).thread;
+    const probe = (thread: object) => probeCodex(request,
+      setup({ ...fixture, threads: { ...fixture.threads, other: { thread } } }).deps);
+    const status = { type: "notLoaded" };
+    const report = await probe({ ...other, status });
+    expect(report.discovery.state).toBe("observed");
+    expect(report.snapshot.sessions.map(s => s.ref.id)).toEqual(["own"]);
+    expect(report.snapshot.coverage).toEqual([{ source: request.source, state: "complete" }]);
+    for (const malformed of [{ ...other, id: "wrong", status }, { ...other, status, updatedAt: null },
+      { ...other, status: { type: "future" } }, { ...other, status: { type: "active" } }]) {
+      const held = await probe(malformed);
+      expect(held.discovery.state).toBe("unavailable");
+      expect(held.discovery.reason).toContain("thread other");
+    }
+    for (const callerOnly of [undefined, true] as const) {
+      const own = { thread: { ...nativeThread("own", request.cwd).thread, status } };
+      const absent = await probeCodex({ ...request, callerOnly }, setup({ ...fixture, threads: { ...fixture.threads, own } }).deps);
+      expect(absent.discovery.state).not.toBe("observed");
+    }
+  });
+
   test("pages every loaded ID, correlates own ID/cwd and retains native attention", async () => {
     const harness = setup();
     const report = await probeCodex(request, harness.deps);

@@ -11,7 +11,8 @@ import { loadSettings } from "../../playbook/settings";
 import { gitRecordReadPort, readRecord } from "../../record/read";
 import { readActor } from "../../sessions/session-doc";
 import { inspectCandidate } from "./candidate";
-import { codexIdentity, verifyCodexSession, type CodexEntryDeps } from "./entry";
+import { codexIdentity, type CodexEntryDeps } from "./entry";
+import { verifyCodexCaller } from "./verify-session";
 import { clearQueue } from "./field-request-guard";
 import { probeCodex } from "./probe";
 import { connectReadOnly } from "./transport";
@@ -41,7 +42,7 @@ export async function readCardSources(card: string, revision: string) {
     const cwd = realpathSync(process.cwd());
     const git = gitAt(cwd, systemRunner);
     const initial = project(git, cwd);
-    const session = await verifyCodexSession(cwd, own.value, deps);
+    const session = await verifyCodexCaller(cwd, own.value, deps);
     if (!initial || !session.ok || !isDeepStrictEqual(initial, project(git, cwd))) return unavailable;
     const port = gitRecordReadPort(git);
     if (!port) return unavailable;
@@ -58,7 +59,7 @@ export async function readCardSources(card: string, revision: string) {
       if ("actor" in raw && !actor) throw Error("invalid source attribution");
       return { letter, source: doc, recordedBy: actor ?? null };
     });
-    const fresh = await verifyCodexSession(cwd, own.value, deps);
+    const fresh = await verifyCodexCaller(cwd, own.value, deps);
     if (!fresh.ok || fresh.value.endpoint !== session.value.endpoint || !isDeepStrictEqual(initial, project(git, cwd))
       || !isDeepStrictEqual(assets, inspectCandidate(root))) return unavailable;
     const line = record.live ? "Published board sources at " + sha : "Cached board sources at " + sha + ". Refresh unavailable.";

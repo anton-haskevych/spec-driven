@@ -28,7 +28,7 @@ export function heldByOthers(projectDir: string, deps: HeldReaderDeps): HeldRead
   if (!docs.ok) return docs;
   const others = docs.value.map(({ claim }) => claim).filter(({ ref }) => !own || !sameSession(ref, own));
   if (others.length === 0) return new Map();
-  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
+  const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner), undefined, "claude");
   const held = others.filter(({ ref }) => !sessions.ok || !sameSource(ref.source, CLAUDE_CODE_SOURCE)
     || sessions.value.some((session) => sameSession(legacyClaudeRef(session.sessionId), ref)));
   return new Map(held.map((claim) => [`${claim.spec}#${claim.phase}`, sessionLabel(claim.sessionName, claim.ref.id)]));

@@ -135,6 +135,21 @@ async function completedWorker(status = "completed", finals = 1, helperFinals = 
   return { ...f, original };
 }
 
+test("wait and roster use recorded workers without scanning unrelated loaded threads", async () => {
+  const f = await completedWorker();
+  f.calls.length = 0;
+  await f.host.refresh("wait");
+  expect(f.host.agents().ok).toBeFalse();
+  const sample = await f.host.observe!(["codex-worker"]);
+  expect(sample.ok && sample.value[0]?.state).toBe("done");
+  await f.host.refresh("roster");
+  const roster = f.host.agents();
+  expect(roster.ok && roster.value[0]?.state).toBe("done");
+  expect(f.calls).not.toContain("thread/loaded/list");
+  await f.host.refresh();
+  expect(f.calls).toContain("thread/loaded/list");
+});
+
 test("completed native sleeps let the worker and its helper close without hiding unfinished activity", async () => {
   const f = await completedWorker();
   const sleep = { type: "sleep", id: "pause", durationMs: 900000, startedAtMs: 1000, completedAtMs: 901012 };

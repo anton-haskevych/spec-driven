@@ -115,7 +115,9 @@ export function verifiedHandoff(input: Inspection): CloseOut {
   const checks = checkProblem(input, head.value);
   const missing = [problem, !status.ok || status.value ? "uncommitted changes in " + r.cwd : undefined,
     publishedHead(input, publication), docsProblem(input, publication), checks,
-    workSinceLaunch(input, head.value) ? undefined : "no published work for this assignment"].filter(s => s !== undefined);
+    workSinceLaunch(input, head.value) ? undefined : agent.startupFollowUp
+      ? "Stopped before claim with follow-up instructions. Check the chat for a stop request before using crew message --resume on this worker."
+      : "no published work for this assignment"].filter(s => s !== undefined);
   if (missing.length) return { kind: "missing", missing };
   const report = [agent.state === "failed" && "worker failed or interrupted", partial ? "partial handoff" : "handoff verified",
     lastTurn.trim().replace(/\s+/g, " ")].filter(Boolean).join(" · ");

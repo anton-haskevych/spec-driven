@@ -5,7 +5,8 @@ import { systemAsyncRunner, systemRunner } from "../../core/run";
 import { planningRefusal } from "../planning";
 import { ReviewCheck } from "./author-review-check";
 import { inspectCandidate } from "./candidate";
-import { codexIdentity, runCodexEntry, verifyCodexSession, type CodexEntryDeps } from "./entry";
+import { codexIdentity, runCodexEntry, type CodexEntryDeps } from "./entry";
+import { verifyCodexCaller } from "./verify-session";
 import { connectPickup, verifyPickup } from "./pickup-native";
 import { pendingPickup, pickupFile, pinCheckout, type Pickup } from "./pickup-state";
 import { checkPlanningCommit } from "./planning-commit";
@@ -84,7 +85,7 @@ export async function runReviewEntry(input: ReviewEntry, host: Host = nativeHost
     const owner = codexIdentity(revision, deps);
     if (!owner.ok || owner.value.id !== p.successor) return blocked();
     check.stage = "discovery";
-    const native = await verifyCodexSession(cwd, owner.value, deps);
+    const native = await verifyCodexCaller(cwd, owner.value, deps);
     if (!native.ok || !native.value.endpoint) return blocked();
     const endpoint = native.value.endpoint;
     deps.connectReview = async path => path === endpoint ? connect(path) : stopped;

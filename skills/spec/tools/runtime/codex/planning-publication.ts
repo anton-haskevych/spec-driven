@@ -211,7 +211,7 @@ export function sendPlanningPublication(input: PreparedPlan, turn: string, deps:
     const pickup = pickupFile(cwd, deps.runner);
     return serializePilotWrite(pickup, async () => {
       if (pendingPickup(pickup)) return changed;
-      const first = await verifyCodexSession(cwd, author, deps);
+      const first = await verifyCodexSession(cwd, author, deps, undefined, "caller");
       if (!first.ok || !first.value.endpoint) return changed;
       const approved = await verifyApproval(plan, turn, deps, first.value.endpoint);
       if (!approved.ok) return approved;

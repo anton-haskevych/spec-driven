@@ -1,6 +1,6 @@
 import type { CodexSource, RuntimeSession, SessionSnapshot } from "../sessions";
 import { isRecord } from "../../core/frontmatter";
-import { codexSession, nativeRoot, loadedPage, PAGE_SIZE } from "./decode";
+import { loadedSession, nativeRoot, loadedPage, PAGE_SIZE } from "./decode";
 import type { ReadOnlyRpc } from "./transport";
 
 const MAX_PAGES = 20;
@@ -10,6 +10,15 @@ export interface ScanResult {
   snapshot: SessionSnapshot;
   pages: number;
   reason?: string;
+}
+
+export async function readSession(rpc: ReadOnlyRpc, source: CodexSource, id: string, observedAt: string) {
+  const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
+  if (!read.ok) return read;
+  const session = loadedSession(read.value, id, source, observedAt);
+  if (!session.ok) return { ok: false as const, reason: session.reason + " · thread " + id };
+  if (session.value && (!isRecord(read.value) || !isRecord(read.value.thread) || !nativeRoot(read.value.thread))) session.value.nonRoot = true;
+  return session;
 }
 
 export async function scanLoaded(rpc: ReadOnlyRpc, source: CodexSource, observedAt: string, deadline = AbortSignal.timeout(10_000)): Promise<ScanResult> {
@@ -31,13 +40,10 @@ export async function scanLoaded(rpc: ReadOnlyRpc, source: CodexSource, observed
       if (ids.has(id)) return failed("Codex loaded thread ID repeated");
       if (deadline.aborted || ids.size >= MAX_THREADS) return failed("Codex discovery budget exhausted");
       ids.add(id);
-      const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
+      const session = await readSession(rpc, source, id, observedAt);
       if (deadline.aborted) return failed("Codex discovery budget exhausted");
-      if (!read.ok) return failed(read.reason);
-      const session = codexSession(read.value, id, source, observedAt);
       if (!session.ok) return failed(session.reason);
-      if (!isRecord(read.value) || !isRecord(read.value.thread) || !nativeRoot(read.value.thread)) session.value.nonRoot = true;
-      sessions.push(session.value);
+      if (session.value) sessions.push(session.value);
     }
     cursor = page.value.next;
     if (cursor && cursors.has(cursor)) return failed("Codex pagination cursor repeated");

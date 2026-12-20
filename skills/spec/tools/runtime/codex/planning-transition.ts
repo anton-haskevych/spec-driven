@@ -39,8 +39,8 @@ function planningScope(request: PlanningTransition, deps: PlanningDeps): Result<
   return { ok: true, value: { cwd: workspace.value, original, author: own.value, revision, spec, root: deps.assets.root } };
 }
 
-async function activeAuthor(scope: PlanningScope, deps: PlanningDeps) {
-  const result = await verifyCodexSession(scope.cwd, scope.author, deps);
+async function activeAuthor(scope: PlanningScope, deps: PlanningDeps, coverage: "caller" | "all") {
+  const result = await verifyCodexSession(scope.cwd, scope.author, deps, undefined, coverage);
   if (!result.ok) return result;
   const sessions = result.value.snapshot.sessions.filter((s) => sameSession(s.ref, scope.author));
   const [author] = sessions;
@@ -63,14 +63,14 @@ async function checkDecisions(evidence: PlanningEvidence, endpoint: string, deps
 
 async function checkAuthor(request: PlanningTransition, target: PlanningPilot, evidence: PlanningEvidence, deps: PlanningDeps): Promise<Result<string>> {
   const { scope } = evidence;
-  const first = await activeAuthor(scope, deps);
+  const first = await activeAuthor(scope, deps, "caller");
   if (!first.ok) return first;
   const { cwd, author, original, revision, spec } = scope;
   const entry = { cwd, legacyProjectDir: original, revision, request: { mode: target.mode, name: spec } };
   const verify = async () => {
     const verified = await checkDecisions(evidence, first.value.endpoint, deps);
     if (!verified.ok) return verified;
-    const latest = await activeAuthor(scope, deps);
+    const latest = await activeAuthor(scope, deps, "all");
     if (!latest.ok || latest.value.endpoint !== first.value.endpoint) return changed;
     const current = planningScope(request, deps);
     if (!current.ok || !isDeepStrictEqual(current.value, scope)) return changed;

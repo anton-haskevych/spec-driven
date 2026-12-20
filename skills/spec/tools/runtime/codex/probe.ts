@@ -7,10 +7,11 @@ import { parseJson } from "../../core/json";
 import type { Result } from "../../core/result";
 import { type CapabilityOutcome, unverifiedManagedCapabilities } from "../capabilities";
 import type { SessionSnapshot, SourceRef } from "../sessions";
-import { scanLoaded } from "./scan";
+import { readSession, scanLoaded, type ScanResult } from "./scan";
 import { connectReadOnly } from "./transport";
 
 export interface ProbeRequest {
+  callerOnly?: true;
   source: SourceRef & { runtime: "codex" };
   mode: "local-daemon" | "no-daemon" | "remote" | "cloud" | "alternate-home";
   threadId?: string;
@@ -67,7 +68,12 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
   const connected = await deps.connect({ url: `ws+unix://${daemon.socketPath}`, timeoutMs: 3000 });
   if (!connected.ok) return unavailable(request, "unavailable", connected.reason);
   try {
-    const scan = await scanLoaded(connected.value, request.source, deps.observedAt);
+    let scan: ScanResult;
+    if (request.callerOnly && request.threadId) {
+      const caller = await readSession(connected.value, request.source, request.threadId, deps.observedAt);
+      if (!caller.ok) return unavailable(request, "unavailable", caller.reason);
+      scan = { pages: 0, snapshot: { sessions: caller.value ? [caller.value] : [], coverage: [] } };
+    } else scan = await scanLoaded(connected.value, request.source, deps.observedAt);
     if (scan.reason) return { ...unavailable(request, "unavailable", scan.reason), snapshot: scan.snapshot, pages: scan.pages };
     const own = scan.snapshot.sessions.find((s) => s.ref.id === request.threadId);
     const desktop = !own && request.threadId && request.desktopProject
@@ -81,7 +87,8 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
       return { ...unavailable(request, "unverified", "current native thread ID/cwd not correlated"), snapshot: scan.snapshot, pages: scan.pages };
     }
     return {
-      discovery: { source: request.source, capability: "session-discovery", state: "observed", reason: `CLI ${daemon.cliVersion} · app-server ${daemon.appServerVersion} · ${daemon.socketPath} · ${scan.pages} page(s), ${scan.snapshot.sessions.length} loaded, initiating thread verified` +
+      discovery: { source: request.source, capability: "session-discovery", state: "observed", reason: `CLI ${daemon.cliVersion} · app-server ${daemon.appServerVersion} · ${daemon.socketPath} · ` +
+        (request.callerOnly ? "initiating thread verified" : `${scan.pages} page(s), ${scan.snapshot.sessions.length} loaded, initiating thread verified`) +
         (desktop ? " · Desktop caller in " + desktop.cwd : "") },
       endpoint: daemon.socketPath, managed: unverifiedManagedCapabilities(request.source), pages: scan.pages,
       snapshot: desktop ? { ...scan.snapshot, sessions: [...scan.snapshot.sessions, desktop] } : scan.snapshot,

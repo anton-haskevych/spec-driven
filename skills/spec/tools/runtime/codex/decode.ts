@@ -35,6 +35,12 @@ export function loadedPage(value: unknown): Result<LoadedPage> {
 }
 
 export function codexSession(value: unknown, expectedId: string, source: CodexSource, observedAt: string): Result<RuntimeSession> {
+  const decoded = loadedSession(value, expectedId, source, observedAt);
+  if (!decoded.ok) return decoded;
+  return decoded.value ? { ok: true, value: decoded.value } : { ok: false, reason: "Codex thread is not loaded" };
+}
+
+export function loadedSession(value: unknown, expectedId: string, source: CodexSource, observedAt: string): Result<RuntimeSession | undefined> {
   const t = isRecord(value) && isRecord(value.thread) ? value.thread : undefined;
   if (!t || t.id !== expectedId || typeof t.cwd !== "string" || !isAbsolute(t.cwd) || typeof t.updatedAt !== "number" || !Number.isSafeInteger(t.updatedAt)) {
     return { ok: false, reason: "invalid Codex thread metadata" };
@@ -43,6 +49,7 @@ export function codexSession(value: unknown, expectedId: string, source: CodexSo
   if (!parent.ok) return parent;
   const changedAt = new Date(t.updatedAt * 1000);
   if (!Number.isFinite(changedAt.getTime())) return { ok: false, reason: "invalid Codex thread timestamp" };
+  if (isRecord(t.status) && t.status.type === "notLoaded" && !("activeFlags" in t.status)) return { ok: true, value: undefined };
   const state = threadState(t.status);
   if (!state.ok) return state;
   return { ok: true, value: {
@@ -70,7 +77,7 @@ function threadState(value: unknown): Result<Pick<RuntimeSession, "status" | "at
   if (!isRecord(value)) return { ok: false, reason: "missing Codex thread status" };
   if (value.type === "idle") return { ok: true, value: { status: "idle" } };
   if (value.type === "systemError") return { ok: true, value: { status: "busy", attention: "error" } };
-  if (value.type !== "active" || !Array.isArray(value.activeFlags)) return { ok: false, reason: "unknown or unloaded Codex thread state" };
+  if (value.type !== "active" || !Array.isArray(value.activeFlags)) return { ok: false, reason: "unknown Codex thread state" };
   if (!value.activeFlags.every((flag) => flag === "waitingOnApproval" || flag === "waitingOnUserInput")) {
     return { ok: false, reason: "unknown Codex attention flag" };
   }

@@ -6,14 +6,16 @@ import type { LiveSession } from "../../sessions/live";
 import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
 import { LOCAL_CODEX, type RuntimeSession, type SessionRef } from "../sessions";
-import { nativeRoot } from "./decode";
+import { loadedSession, nativeRoot, PAGE_SIZE } from "./decode";
 import { codexHistory } from "./controller-history";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
-import { scanLoaded } from "./scan";
-import type { WorkerHistory } from "./worker-activity";
+import { readSession, scanLoaded } from "./scan";
+import { workerSources, type WorkerHistory } from "./worker-activity";
+import { scanWorkerPages } from "./worker-pages";
 import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
 import { bootstrapStop, missingRoot } from "./bootstrap-stop";
+import { beforePickup } from "../../crew/pickup-evidence";
 import { checkAssignment, assignmentTurns } from "./ordinary-history";
 import { isDeepStrictEqual } from "node:util";
 import { verifyShutdown } from "./worker-shutdown";
@@ -99,6 +101,7 @@ async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.final || !items.finalLatest))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
   if (turns.length === 1) agent.bootstrapStop = bootstrapStop(handle, items.inputs, actions);
+  if ((turns.length > 1 || items.inputs > 1) && beforePickup(handle.reservation)) agent.startupFollowUp = true;
   return { agent, text: items.text, handle, terminal: turns[0]!.id + ":" + terminal };
 }
 
@@ -123,14 +126,45 @@ export async function stoppedWorkers(rpc: ProbeRpc, handles: WorkerHandle[]) {
   return ended;
 }
 
-type Scope = "sessions" | "wait" | "full";
+type Scope = "caller" | "checkout" | "sessions" | "wait" | "roster" | "full";
 
-async function liveInventory({ rpc, own, cwd, controller, desktopWorker }: Context) {
+async function checkoutPeers({ rpc, own, cwd }: Context, now: string) {
+  const peers: LiveSession[] = [];
+  try {
+    const ids = await scanWorkerPages(async cursor => {
+      const reply = await rpc.request("thread/list", { cwd, archived: false, sourceKinds: workerSources,
+        modelProviders: [], cursor, limit: PAGE_SIZE });
+      if (reply.ok) return reply.value;
+    }, PAGE_SIZE, thread => {
+      if (typeof thread.id !== "string" || thread.cwd !== cwd) return;
+      const session = loadedSession({ thread }, thread.id, LOCAL_CODEX, now);
+      if (!session.ok) return;
+      if (thread.id === own.id) {
+        if (session.value?.status !== "busy" || session.value.attention === "error") return;
+      } else if (session.value) peers.push(liveSession(session.value));
+      return thread.id;
+    });
+    if (ids.has(own.id)) return peers;
+  } catch { return; }
+}
+
+async function liveInventory(context: Context, scope: Scope) {
+  const { rpc, own, cwd, controller, desktopWorker } = context;
   const now = new Date().toISOString();
-  const scan = await scanLoaded(rpc, LOCAL_CODEX, now);
-  if (scan.reason) throw Error(scan.reason);
-  const sessions = scan.snapshot.sessions.map(liveSession);
-  let me = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
+  const all = scope === "full" || scope === "sessions";
+  const sessions: LiveSession[] = [];
+  let me: RuntimeSession | undefined;
+  if (all) {
+    const scan = await scanLoaded(rpc, LOCAL_CODEX, now);
+    if (scan.reason) throw Error(scan.reason);
+    sessions.push(...scan.snapshot.sessions.map(liveSession));
+    me = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
+  } else {
+    const read = await readSession(rpc, LOCAL_CODEX, own.id, now);
+    if (!read.ok) throw Error(read.reason);
+    me = read.value;
+    if (me) sessions.push(liveSession(me));
+  }
   if (desktopWorker) {
     if (me) throw Error("Worker moved between Codex servers. Check its current turn.");
     me = desktopWorker;
@@ -141,7 +175,9 @@ async function liveInventory({ rpc, own, cwd, controller, desktopWorker }: Conte
     if (me) sessions.push(liveSession(me));
   }
   if (!me) throw Error("The daemon cannot see this Codex session and no live Desktop controller matched this checkout");
-  return { me, sessions };
+  const peers = scope === "checkout" && !desktopWorker ? await checkoutPeers(context, now) : undefined;
+  if (peers) sessions.push(...peers);
+  return { me, sessions, all, peers };
 }
 
 export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
@@ -161,13 +197,14 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       : { ok: false, reason: "Full crew inventory required" },
     async refresh(scope: Scope = "full") {
       complete = false;
-      const { me, sessions: current } = await liveInventory(context);
+      const { me, sessions: current, all, peers } = await liveInventory(context, scope);
       if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
         throw Error("Crew requires the active root Codex session in this checkout");
       sessions.splice(0, sessions.length, ...current);
+      this.sessionScope = all ? undefined : peers ? "checkout" : "caller";
       rows.clear();
       pinned.clear();
-      if (scope === "sessions") return;
+      if (scope === "sessions" || scope === "caller" || scope === "checkout") return;
       for (const handle of workers()) {
         if (sameSession(own, handle.session)) continue;
         const id = crewId(handle.session);
@@ -178,7 +215,7 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
           rows.set(id, { agent: unverified(handle, error) });
         }
       }
-      complete = scope === "full";
+      complete = scope === "full" || scope === "roster";
     },
     async observe(ids) {
       const agents: Agent[] = [];
