@@ -54,7 +54,7 @@ export async function observeSpec(
     lines.push(...claims.filter(({ claim }) => claim.spec === spec.name).map(claimLine));
     lines.push(...orientation(dir, state, plans, phase));
   }
-  const body = withBoardLines(plans, spec, lines.join("\n\n"), { observer: deps.own, now: () => deps.now }, { dir, runner: deps.runner });
+  const body = withBoardLines(plans, spec, lines.join("\n\n"), { readOnly: true, observer: deps.own, now: () => deps.now }, { dir, runner: deps.runner });
   return { ok: true, value: `<spec-pack spec="${spec.name}" mode="${request.kind}">\n${body}\n</spec-pack>` };
 }
 
