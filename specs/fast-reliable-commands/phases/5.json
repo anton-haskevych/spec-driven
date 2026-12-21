@@ -29,7 +29,21 @@
     {
       "id": "5.2",
       "text": "Keep the local flag through parsing and routing. Eliminate unintended remote, GitHub and daemon discovery on ordinary local reads while preserving the existing live defaults.",
-      "done": false
+      "done": true,
+      "evidence": "8c4b2d61257977f1b04e50a697b58542b343c17d on origin/feat/fast-reliable-commands-pr-e",
+      "doneAt": "2026-12-21T03:08:07.851Z",
+      "doneBy": "01a29687-aa7d-7f13-90a0-c65737886651",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29687-aa7d-7f13-90a0-c65737886651"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-e"
     },
     {
       "id": "5.3",
