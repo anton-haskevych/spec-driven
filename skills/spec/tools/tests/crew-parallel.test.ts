@@ -12,7 +12,7 @@ import { phaseState } from "./factories";
 import { expect, test } from "bun:test";
 import { readFileSync, realpathSync, watch } from "node:fs";
 import { join } from "node:path";
-import { crewTick } from "../commands/crew/tick";
+import { crewTick, scheduleCrew } from "../commands/crew/tick";
 import { parseRunFile } from "../crew/run-state";
 import { readReservations } from "../crew/machine-participants";
 import { dispatchLegacy } from "../runtime/legacy-writer";
@@ -42,6 +42,23 @@ test("refill prepares distinct lanes up to capacity and reports them in priority
   expect(await tick).toMatch(/one execute 1[\s\S]*two execute 1/);
 });
 
+test("an uncertain send keeps its place instead of spending it again on a fallback", async () => {
+  const tree = crewTree();
+  try {
+    tree.run({ workers: 1 });
+    const { fake } = tickPorts(world(offer("one"), offer("two")), []);
+    const calls: string[] = [];
+    fake.launch = async request => {
+      calls.push(request.spec);
+      return { uncertain: true, text: "No receipt" };
+    };
+    const deps = fastCrewDeps(tree.root, { env, machine: { automatic: true, host: "mac", directory: () => tree.root } });
+    const outcome = await scheduleCrew(tree.root, [], deps, fake);
+    expect(outcome).toMatchObject({ kind: "scheduled", started: [], uncertain: ["one#1"], complete: false });
+    expect(calls).toEqual(["one"]);
+  } finally { tree.cleanup(); }
+});
+
 test.each(["one", "two"])("a delayed %s placement never discards the other receipt", async slow => {
   const tree = crewTree();
   const file = tree.run({ workers: 2 });
@@ -68,6 +85,10 @@ test.each(["one", "two"])("a delayed %s placement never discards the other recei
     try {
       await Promise.race([durable.promise, pending]);
       expect(read()).toEqual(["job-" + fast]);
+      const rival = await crewTick(root, [], deps, { ...fake, world: async () => {
+        throw Error("competing tick entered selection during placement");
+      } });
+      expect(rival).toContain("already scheduling");
     } finally { watcher.close(); resume.resolve(); await pending; }
     expect(await pending).toContain("2 launched");
     expect(read().sort()).toEqual(["job-one", "job-two"]);

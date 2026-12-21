@@ -35,6 +35,8 @@ export interface CrewHost extends SessionHost {
   agents(): Result<Agent[]>;
   refresh(): Promise<void>;
   stopped?(handles: WorkerHandle[]): Promise<WorkerHandle[]>;
+  observeForWait?(ids: readonly string[]): Promise<Result<Agent[]>>;
+  subscribe?(ids: readonly string[], wake: () => void): () => void;
   observe?(ids: readonly string[]): Promise<Result<Agent[]>>;
   history?(owner: string, root: string): Promise<string[] | undefined>;
   lastTurn(id: string): string | undefined;

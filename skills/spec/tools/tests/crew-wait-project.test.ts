@@ -1,3 +1,14 @@
+import { ownerPending } from "../crew/decisions";
+import { issueGrant, activeGrant } from "../crew/run-authority";
+import { withControl } from "../commands/crew/controller";
+import { crewRuntime } from "../commands/crew/runtime";
+import { OWN } from "./crew-tick-fast";
+import { HOLD_LABEL } from "../pr/actions/hold";
+import { toPrRows } from "../pr/checks/rollup";
+import { controllerToken } from "../crew/run-state";
+import { specFixture, boardInputs, NOW } from "./board-factories";
+import { selectionWorld } from "../commands/crew/tick-ports";
+import { phaseState, phaseEdges } from "./factories";
 import { expect, test } from "bun:test";
 import { transferOwner } from "../crew/run-state";
 import { writeFileSync, readFileSync, realpathSync } from "node:fs";
@@ -128,5 +139,87 @@ test("a retained terminal hold stays quiet through restart and wakes on a local 
     expect(runner.calls.filter(c => c[1] === "ls-remote")).toHaveLength(3);
     tree.write("docs/specs/alpha/in-flight/phase-1.md", "Ready for the next worker");
     expect(await wait()).toContain("phase-1.md");
+  } finally { tree.cleanup(); }
+});
+
+test.each([true, false])("a sleeping crew tracks only actual dependencies, named = %s", async named => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const path = tree.run(named ? { spec: "alpha" } : {});
+    const consumer = specFixture("alpha", { phases: [phaseState({ edges: phaseEdges({ declared: true, needs: ["beta#1"] }) })] });
+    const producer = specFixture("beta", { phases: [phaseState({ id: "1" })], meta: { owner: "someone-else" } });
+    const docs = (done: boolean) => joinedDocs("beta", [phaseDoc({ tasks: [task({ done })] })]);
+    const plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) });
+    const world = selectionWorld(boardInputs([consumer, producer], { plans, sessions: { ok: true, value: [] } }), NOW);
+    await crewTick(root, named ? ["--spec", "alpha"] : [], fastCrewDeps(root, { env }), tickPorts(world, []).fake);
+    const a = "a".repeat(40), b = "b".repeat(40);
+    const quiet = snapshot({ ...docs(false), ...joinedDocs("outside", [phaseDoc()], named ? {} : { owner: "someone-else" }) });
+    const done = snapshot(docs(true));
+    const runner = sequencedRunner([
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [a, b].map(sha => ({ stdout: sha + "\t" + RECORD_REF }))],
+      [["git", "fetch"], [{}]], [["git", "remote"], [{}]],
+      [["git", "ls-tree"], [quiet.tree, done.tree]], [["git", "cat-file"], [quiet.batch, done.batch]],
+    ]);
+    const clock = fakeClock();
+    const token = controllerToken(readFileSync(path, "utf8"));
+    expect(await crewWait(root, ["--controller", token], { runner, clock, env })).toContain("beta 1 complete");
+    expect(clock.now()).toBe(60_000);
+  } finally { tree.cleanup(); }
+});
+
+test("a second review at the same held head wakes the idle owner without a board write", async () => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const path = tree.run({ spec: "alpha" });
+    const item = specFixture("alpha", { phases: [phaseState({ code: true, done: true })] });
+    const row = (id: string) => ({ number: 41, state: "OPEN", headRefName: "feat/alpha", headRefOid: "head",
+      labels: [{ name: HOLD_LABEL }], reviewDecision: "CHANGES_REQUESTED", latestReviews: [{ id, state: "CHANGES_REQUESTED" }] });
+    const tick = (id: string, deps = fastCrewDeps(root, { env })) => {
+      const world = selectionWorld(boardInputs([item], { sessions: { ok: true, value: [] },
+        prs: { ok: true, value: toPrRows([row(id)], [], []) } }), NOW);
+      return crewTick(root, ["--spec", "alpha"], deps, tickPorts(world, []).fake);
+    };
+    await tick("first");
+    const before = readFileSync(path, "utf8");
+    const offline = selectionWorld(boardInputs([item], { sessions: { ok: true, value: [] },
+      prs: { ok: false, reason: "review offline" } }), NOW);
+    expect(await crewTick(root, ["--spec", "alpha"], fastCrewDeps(root, { env }), tickPorts(offline, []).fake))
+      .toContain("review offline");
+    expect(readFileSync(path, "utf8")).toBe(before);
+    const runner = sequencedRunner([
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],
+      [["gh", "pr", "view", "41"], ["first", "second"].map(id => ({ stdout: JSON.stringify(row(id)) }))],
+    ]);
+    const clock = fakeClock();
+    const wait = () => crewWait(root, ["--controller", controllerToken(readFileSync(path, "utf8")), "--timeout", "70s"], { runner, clock, env });
+    expect(await wait()).toContain("PR #41 review");
+    expect(clock.now()).toBe(60000);
+    await tick("second");
+    expect(await wait()).toBe("heartbeat");
+    const merged = sequencedRunner([
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],
+      [["gh", "pr", "view", "41"], [{ stdout: JSON.stringify({ ...row("second"), state: "MERGED" }) }]],
+    ]);
+    const token = controllerToken(readFileSync(path, "utf8"));
+    expect(await crewWait(root, ["--controller", token], { runner: merged, clock, env })).toContain("PR #41 review");
+    const store = { path, read: () => readFileSync(path, "utf8"), write: (value: string) => writeFileSync(path, value) };
+    const binding = { repository: root + "/.git", checkout: root, machine: "mac", runtime: "claude" as const,
+      epoch: "epoch", revision: "sha256:" + "a".repeat(64), generation: "b".repeat(64) };
+    const bound = issueGrant(transferOwner(store.read(), OWN, "mac")!, binding);
+    await withControl(store, store.read(), undefined, () => store.write(bound));
+    const deps = fastCrewDeps(root);
+    deps.scheduledRuntime = crewRuntime(deps);
+    deps.pass = { grant: activeGrant(bound, binding)!, currentPackage: () => true, authorized: () => true };
+    await tick("second");
+    await tick("third", deps);
+    expect(ownerPending(store.read())).toBeTrue();
+    await tick("third");
+    await tick("third", deps);
+    expect(ownerPending(store.read())).toBeFalse();
   } finally { tree.cleanup(); }
 });

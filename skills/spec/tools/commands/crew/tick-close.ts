@@ -36,6 +36,10 @@ export function closeOutLaunched({ launched, agents, world, ports, at, report }:
     report.forYou.push(...actionLines(entry, action));
     const checked = action.kind === "close-out" ? ports.closeOut(entry, agents, world) : undefined;
     if (!checked) continue;
+    if (checked.kind === "ok" && checked.failedStart && world.delegated) {
+      report.forYou.push(entry.title + " held · stopped before claim. Check startup before retrying.");
+      continue;
+    }
     const outcome = afterCloseOut(entry, title, checked, agent === undefined, at);
     if (outcome.remove && outcome.log && checked.kind === "ok") {
       passed.push({ lines: outcome.lines, outcome: { entry, log: outcome.log, repeat: !!outcome.relaunch, publication: checked.publication } });

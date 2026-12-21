@@ -12,7 +12,7 @@ export type Attempt = Extract<Awaited<ReturnType<typeof admitBackground>>, { ok:
 
 export function cancellation(attempt: Attempt, store: RunFileStore, control: ReturnType<typeof launchControl>) {
   return async (issue: string | EditInProgress) => {
-    if (!await serializeLaunch(store, attempt.cancel)) return { text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
+    if (!await serializeLaunch(store, attempt.cancel)) return { uncertain: true as const, text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
     await control(async current => {
       const grant = storedGrant(current);
       if (grant?.attempt !== attempt.launchKey) return;
@@ -27,7 +27,8 @@ export function reserveSelection(request: CrewLaunchRequest, store: RunFileStore
   return control(async current => {
     const run = parseRunFile(current);
     const grant = storedGrant(current);
-    if (deps.pass && (grant?.stage !== "ready" || request.subCommand !== "execute" || !request.picked || run.spec !== request.spec)) return;
+    if (deps.pass && (!grant || grant.id !== deps.pass.grant.id || request.subCommand !== "execute" || !request.picked
+      || (run.spec && run.spec !== request.spec) || (grant.version === 1 && grant.stage !== "ready"))) return;
     if (grant?.stage === "attempt" && !run.launched.length && request.subCommand === "execute") return;
     const saved = await admitBackground(store, deps, current, {
       kind: request.subCommand, spec: request.spec,

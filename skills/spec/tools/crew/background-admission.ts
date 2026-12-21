@@ -1,3 +1,4 @@
+import { recheckOffers } from "./slot-recheck";
 import { markUnsent } from "./launch-withdrawal";
 import { observedMessage } from "./worker-followup";
 import { gitAt } from "../core/git";
@@ -108,6 +109,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
     const result = await updateBackground(ctx, saved, next);
     if (result instanceof EditInProgress) onEdit?.(result);
     if (result.ok && next) saved = next;
+    if (result.ok && !next && ctx.ordinary && deps.machine) recheckOffers(deps.machine.directory(ctx.repository), { deps });
     return result.ok;
   }
   return {

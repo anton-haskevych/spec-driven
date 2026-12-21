@@ -1,6 +1,7 @@
+import { currentOwner } from "../crew/slot-admission";
 import { withControl } from "../commands/crew/controller";
 import { writeAtomically } from "../core/session-state";
-import { issueGrant, activeGrant, witnessed } from "../crew/run-authority";
+import { pauseIdentity, pauseFile, storedGrant, issueGrant, activeGrant, witnessed } from "../crew/run-authority";
 import { setPaused } from "../commands/crew/pause";
 import { expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -12,6 +13,7 @@ import { crewTick } from "../commands/crew/tick";
 import { withState, transferOwner, controllerToken, parseRunFile } from "../crew/run-state";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, OWN, tickPorts } from "./crew-tick-fast";
+import { questionDoc } from "./record-factories";
 import { liveSession } from "./factories";
 
 test("one successor wins and a returning owner cannot use the previous decision or tick", async () => {
@@ -25,16 +27,33 @@ test("one successor wins and a returning owner cannot use the previous decision 
       sessions: [liveSession({ sessionId, status: "busy", cwd: root })] });
     const take = (id: string, seen: string) => crewStart(root, [...args, "--from", seen], actor(id));
     const initial = controllerToken(read());
+    const decision = { ...questionDoc({ id: "q1", about: "alpha#1" }), spec: "alpha", version: "revision-one" };
+    const approval = { ...decision, id: "q2", kind: "gate" as const };
+    const { fake: questions } = tickPorts({ questions: [decision, approval] }, []);
+    const check = (id: string) => crewTick(root, [...args, "--controller", controllerToken(read())], actor(id), questions);
+    expect(await check(OWN)).toContain("Decide: q1");
+    expect(await check(OWN)).not.toContain("Decide: q1");
     const raced = await Promise.all(["second", "third"].map(id => take(id, initial)));
     expect(raced.filter(s => s.includes("taken over"))).toHaveLength(1);
     const successor = parseRunFile(read()).overseer!;
     expect(["second", "third"]).toContain(successor);
     const seen = controllerToken(read());
+    const delivered = await check(successor);
+    expect(delivered).toContain("Decide: q1");
+    expect(delivered).toContain("Question: q2");
+    expect(delivered).toContain("--if-version revision-one");
+    expect(await check(successor)).not.toMatch(/Decide:|Question:/);
+    decision.version = "revision-two";
+    const changed = await check(successor);
+    expect(changed).toContain("--if-version revision-two");
+    expect(changed).not.toContain("Question: q2");
+    expect(changed).toContain("1 approval open");
     const calls: string[][] = [];
     const answer = (id: string, token: string) => directCrew(root, [...args, token, "question", "answer", "alpha", "q1", "later"],
       actor(id), async command => { calls.push(command); return "answered"; });
     expect(await answer(OWN, initial)).toContain("changed");
     expect(await take(OWN, seen)).toContain("taken over");
+    expect(await check(OWN)).toContain("Decide: q1");
     const before = read();
     expect(await answer(OWN, initial)).toContain("changed");
     const { fake, calls: effects } = tickPorts({}, []);
@@ -155,6 +174,10 @@ test("a delegation is specific to the run and cannot survive transfer or a pause
     expect(activeGrant(bound + "\n## Delegated successor\n", context)).toBeUndefined();
     expect(activeGrant(transferOwner(bound, "other", "mac")!, context)).toBeUndefined();
     await setPaused(root, "pause", args, deps);
+    const pending = pauseFile({ path, read, write() {} });
+    writeFileSync(pending, pauseIdentity(bound));
+    await setPaused(root, "resume", args, deps);
+    expect(await setPaused(root, "pause", args, deps)).toContain("stood-down");
     await setPaused(root, "resume", args, deps);
     expect(controllerToken(read())).toBe(controllerToken(initial));
     expect(activeGrant(read(), context)).toBeUndefined();
@@ -167,13 +190,29 @@ test("an older pause and resume cannot silently restore a witnessed scheduling d
     const path = tree.run({ spec: "alpha" });
     const store = { path, read: () => readFileSync(path, "utf8"), write: (text: string) => writeFileSync(path, text) };
     const before = store.read();
-    const binding = { repository: tree.root + "/.git", checkout: tree.root, machine: "mac", epoch: "one",
+    const binding = { repository: realpathSync(tree.root) + "/.git", checkout: realpathSync(tree.root), machine: "mac", epoch: "one",
       revision: "sha256:" + "a".repeat(64), runtime: "claude" as const, generation: "a".repeat(64) };
     const active = issueGrant(transferOwner(before, OWN, "mac")!, binding, { job: "one", key: "first", phase: "1" });
     await withControl(store, before, undefined, () => store.write(active));
     expect(witnessed(path, active)).toBeTrue();
+    const updated = active + "\n## Scheduling decisions\npending\n";
+    const child = Bun.spawnSync([process.execPath, "-e", `
+      import {withControl} from "${import.meta.dir}/../commands/crew/controller";
+      import {readIfPresent, changeIfUnchanged} from "${import.meta.dir}/../claims/atomic-file";
+      const path = ${JSON.stringify(path)};
+      const read = () => readIfPresent(path);
+      await withControl({ path, read }, read(), undefined, () => {
+        if (changeIfUnchanged(path, read(), ${JSON.stringify(updated)})) process.exit(42);
+      });`]);
+    expect(child.exitCode, child.stderr.toString()).toBe(42);
+    expect(store.read()).toBe(updated);
+    expect(witnessed(path, updated)).toBeTrue();
+    const request = { run: "run-alpha.md", repository: binding.repository, controller: pauseIdentity(updated),
+      grant: storedGrant(updated)!.id, generation: binding.generation, target: "alpha", key: "turn", position: 1 };
+    expect(currentOwner(request)).toBeTrue();
     writeAtomically(path, withState(active, "stood-down"));
-    writeAtomically(path, active);
-    expect(witnessed(path, active)).toBeFalse();
+    writeAtomically(path, updated);
+    expect(witnessed(path, updated)).toBeFalse();
+    expect(currentOwner(request)).toBeFalse();
   } finally { tree.cleanup(); }
 });

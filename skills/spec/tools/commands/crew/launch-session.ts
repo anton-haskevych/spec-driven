@@ -1,3 +1,6 @@
+import { recheckOffers } from "../../crew/slot-recheck";
+import { targetKey } from "../../crew/reservations-document";
+import { withPreparationWriter } from "../../workspaces/pass-writer";
 import { cancellation, reserveSelection, type Attempt } from "./launch-admission";
 import { storedGrant } from "../../crew/run-authority";
 import { betweenWrites } from "../../workspaces/admission";
@@ -46,6 +49,7 @@ export interface CrewLaunchResult {
   text: string;
   launched?: LaunchedEntry;
   full?: true;
+  uncertain?: true;
   edit?: EditInProgress;
 }
 
@@ -64,8 +68,8 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const common = gitCommonDir(gitAt(root, deps.runner));
   if (!common.ok) return { text: common.reason };
   const target = { kind: request.subCommand, spec: request.spec, id: normalizePhaseHint(request.target) };
-  const result = await betweenWrites(() => legacyEffect(root, deps.runner, start, undefined,
-    () => preparationScope(common.value, target), "prepare " + request.spec + " " + request.target));
+  const result = await betweenWrites(() => withPreparationWriter(common.value, () => legacyEffect(root, deps.runner, start, undefined,
+    () => preparationScope(common.value, target), "prepare " + request.spec + " " + request.target)));
   return result.ok ? result.value : { text: result.reason };
 }
 
@@ -86,6 +90,10 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   if (check && !repository) return { text: "crew launch: target not eligible" };
   if (check && !request.picked) {
     const candidate = await check(runText, repository);
+    if (!candidate || typeof candidate === "string" || candidate instanceof EditInProgress) {
+      const target = targetKey({ kind: "execute", spec: request.spec, id: normalizePhaseHint(request.target) });
+      if (deps.machine) recheckOffers(deps.machine.directory(repository), { deps, withdraw: { store, text: runText, target } });
+    }
     if (typeof candidate === "string") return { text: "crew launch: " + candidate };
     if (candidate instanceof EditInProgress) return waiting(candidate);
     if (!candidate) return { text: "crew launch: target not eligible" };
@@ -171,7 +179,7 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
   try {
     const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
       const pending = await eligible() && await control(async current => {
-        if (deps.pass && storedGrant(current)?.attempt !== attempt.launchKey) return;
+        if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return;
         return attempt.current() ? { reply: issue() } : undefined;
       });
       if (!pending) {
@@ -183,7 +191,7 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));
     const session = await send(() => start(brief, message, save, send));
     const text = [placement, launchedLine(session, title)].join("\n");
-    if (!session.ok) return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
+    if (!session.ok) return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
     const at = isoTimestamp(deps.now());
     const launched = { id: session.value.id, title, at };
     const { thread, turn } = session.value;
@@ -191,11 +199,11 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review))) return uncertain;
     return { text, launched };
   } catch (error) {
-    return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
+    return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
   }
 }
 
-const uncertain = { text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
+const uncertain = { uncertain: true as const, text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
 
 // The record as the overseer's tick last fetched it: a lane worker's brief names its spec branch.
 function laneOfLaunch(tree: string, spec: string, branch: string, deps: CrewDeps): string | undefined {

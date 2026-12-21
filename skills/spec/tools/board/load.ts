@@ -41,7 +41,7 @@ import type { Board } from "./model";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
-export interface BoardRequest { local: boolean; ownSessionId?: string }
+export interface BoardRequest { reviews?: boolean; local: boolean; ownSessionId?: string }
 
 export interface BoardRunners { runner: Runner; asyncRunner: AsyncRunner; claudeHome: string }
 
@@ -83,7 +83,7 @@ export function loadObservedBoardInputs(projectDir: string, request: BoardReques
   return readBoardInputs(projectDir, request, runners, now);
 }
 
-interface RuntimeBoardRequest { local: boolean; purpose?: "published-status" }
+interface RuntimeBoardRequest { reviews?: boolean; local: boolean; purpose?: "published-status" }
 
 export async function loadRuntimeBoardInputs(
   projectDir: string, request: RuntimeBoardRequest, runners: RuntimeBoardRunners, now: Date = new Date(),
@@ -140,10 +140,10 @@ async function runtimeInputs(
   return { ok: true, value: { ...project, ...observed.value } };
 }
 
-async function loadBoardBase(projectDir: string, { local, purpose }: RuntimeBoardRequest, runners: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
+async function loadBoardBase(projectDir: string, { local, purpose, reviews }: RuntimeBoardRequest, runners: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
   const branch = defaultBranch(projectDir, runners.runner);
   if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch (origin/HEAD is unset and gh did not answer)" };
-  const prLists = local || purpose === "published-status" ? undefined : fetchPrLists(projectDir, runners.asyncRunner);
+  const prLists = local || purpose === "published-status" ? undefined : fetchPrLists(projectDir, runners.asyncRunner, undefined, reviews);
   const git = gitAt(projectDir, runners.runner);
   const mainline = await loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, local, now });
   return mainline.ok ? { ok: true, value: { projectDir, git, runner: runners.runner, now, mainline: mainline.value, prLists } } : mainline;
@@ -157,7 +157,8 @@ async function readBoardInputs(projectDir: string, request: BoardRequest, runner
   const sessions = request.local ? "local" : loadLiveSessions(runners.claudeHome, psProcStarts(runners.runner));
   const trees = loadWorkspaces(git);
   const ownFiles = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees);
-  const remote = request.local ? { ok: true as const, value: [] } : remoteHeldClaims(git, ownFiles);
+  const claimSample: import("./inputs").ClaimSample = { local: ownFiles.map(row => row.claim) };
+  const remote = request.local ? { ok: true as const, value: [] } : remoteHeldClaims(git, ownFiles, rows => { claimSample.remote = rows; });
   if (!remote.ok) return remote;
   const local = withoutTakenOver(ownFiles, remote.value);
   const forceLive = new Set(local.map((held) => held.claim.workspace));
@@ -167,7 +168,7 @@ async function readBoardInputs(projectDir: string, request: BoardRequest, runner
   return { ok: true, value: {
     ...project,
     sessions,
-    claims: [...remote.value, ...local],
+    claimSample, claims: [...remote.value, ...local],
     ...(request.ownSessionId ? { ownSessionId: request.ownSessionId } : {}),
   } };
 }

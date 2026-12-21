@@ -20,6 +20,7 @@ export interface PrRow {
   author?: string;
   // gh's reviewDecision and label names; only the open list asks for them.
   review?: PrReview;
+  reviewIds?: string[];
   labels?: string[];
   checks?: CheckSummary;
 }
@@ -98,6 +99,10 @@ function toPrRow(record: FrontmatterData): PrRow | undefined {
   if (number === undefined || !branch || !state) return undefined;
   const author = isRecord(record.author) ? stringField(record.author, "login") : undefined;
   const review = REVIEWS[stringField(record, "reviewDecision") ?? ""];
+  const reviewIds = records(record.latestReviews).flatMap(r => {
+    const id = stringField(r, "id") ?? stringField(r, "submittedAt");
+    return id ? [id + ":" + stringField(r, "state")] : [];
+  }).sort();
   const labels = labelNames(record.labels);
   const headRefOid = stringField(record, "headRefOid");
   const mergedAt = state === "MERGED" ? stringField(record, "mergedAt") : undefined;
@@ -114,6 +119,7 @@ function toPrRow(record: FrontmatterData): PrRow | undefined {
     ...(closedAt ? { closedAt } : {}),
     ...(mergeCommit ? { mergeCommit } : {}),
     ...(author ? { author } : {}),
+    ...(reviewIds.length ? { reviewIds } : {}),
     ...(review ? { review } : {}),
     ...(labels.length > 0 ? { labels } : {}),
   };

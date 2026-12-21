@@ -6,6 +6,7 @@ import type { VerifyLease } from "../workspaces/coordination";
 import { CHANGED, UNSAFE, currentRun, transaction, type ReservationContext, type ReservationRequest, type Snapshot } from "./reservation-transaction";
 export type { ReservationContext, ReservationRequest, RunCapacity } from "./reservation-transaction";
 import { sameHost } from "../sessions/session-doc";
+import { crewFull, machineFull } from "./slot-admission";
 import { machineFree } from "./machine";
 import { reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import {
@@ -27,36 +28,44 @@ export function executionRoom({ run, workers }: Snapshot, machine: string) {
   return { machineBusy, slots: Math.max(0, run.capsAfterUnreservedWork.workers - occupied), used };
 }
 
-function nextSlot({ run, workers }: Snapshot, request: ReservationRequest): Result<number> {
+type Admission = (room: ReturnType<typeof executionRoom>) => Result<string>;
+
+function nextSlot({ run, workers }: Snapshot, request: ReservationRequest, admit?: Admission) {
+  const fail = (reason: string) => ({ ok: false, reason } as const);
   const active = workers.map(reservationOf);
   const { target, machine } = request;
-  if (active.some(r => targetKey(r.target) === targetKey(target))) return { ok: false, reason: "worker target already reserved" };
+  if (active.some(r => targetKey(r.target) === targetKey(target))) return fail("worker target already reserved");
   const caps = run.capsAfterUnreservedWork;
   const cap = target.kind === "execute" ? caps.workers : caps.babysitters;
   if (!Number.isSafeInteger(cap) || cap < 0) return UNSAFE;
   const room = target.kind === "execute" ? executionRoom({ run, workers }, machine) : undefined;
+  let key: string | undefined;
   if (room) {
     const others = run.otherMachineWorkers;
     if (!Number.isSafeInteger(others) || others < 0) return UNSAFE;
-    if (!machineFree(room.machineBusy)) return { ok: false, reason: "machine capacity reached" };
+    if (admit) {
+      const decision = admit(room);
+      if (!decision.ok) return decision;
+      key = decision.value;
+    } else if (!machineFree(room.machineBusy)) return machineFull;
   }
   const used = room?.used ?? new Set(active.filter(r => r.run === run.run && r.target.kind === target.kind).map(r => r.slot));
-  if (room ? !room.slots : used.size >= cap) return { ok: false, reason: "crew capacity reached" };
+  if (room ? !room.slots : used.size >= cap) return crewFull;
   let slot = 1;
   while (used.has(slot)) slot++;
-  return { ok: true, value: slot };
+  return { ok: true, value: slot, key } as const;
 }
 
-export function reserveWorker(ctx: ReservationContext, input: ReservationRequest): Promise<Result<StartingWorker>> {
+export function reserveWorker(ctx: ReservationContext, input: ReservationRequest, admit?: Admission): Promise<Result<StartingWorker>> {
   const request = structuredClone(input);
   Object.freeze(request.source);
   Object.freeze(request.target);
   Object.freeze(request);
   return transaction(ctx, snapshot => {
-    const slot = nextSlot(snapshot, request);
+    const slot = nextSlot(snapshot, request, admit);
     if (!slot.ok) return slot;
     const { repository, run, generation } = snapshot.run;
-    const launchKey = crypto.randomUUID();
+    const launchKey = slot.key ?? crypto.randomUUID();
     const launcher = ctx.ordinary && !run.startsWith("independent/") && identifyLauncher(repository, launchKey, ctx.runner);
     const reservation = { ...request, repository, run, generation, slot: slot.value, launchKey, ...(launcher && { launcher }) };
     const worker: StartingWorker = { state: "starting", reservation };

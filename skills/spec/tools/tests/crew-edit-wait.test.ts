@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { launchCrewSession } from "../commands/crew/launch-session";
+import * as selection from "../commands/crew/tick-selection";
+import { expect, test, spyOn } from "bun:test";
 import { readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewPreview } from "../commands/crew/readiness";
@@ -11,7 +13,7 @@ import { controllerToken, parseRunFile } from "../crew/run-state";
 import { boardInputs, NOW, specFixture } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, env, tickPorts } from "./crew-tick-fast";
-import { phaseEdges, phaseState } from "./factories";
+import { heldClaim, phaseEdges, phaseState } from "./factories";
 import { fakeClock } from "./fake-clock";
 import { stubRunner } from "./stub-runner";
 
@@ -44,7 +46,12 @@ function fixture(tree: ReturnType<typeof crewTree>, phases = [phase("2", "B")]) 
     place: async () => ({ ok: true, value: { kind: "found", path: join(root, "lane-b"), branch: "feat/alpha-pr-b" } }),
   });
   const { launch, ...ports } = tickPorts(world, []).fake;
-  const tick = () => crewTick(root, ["--spec", spec, "--controller", controller], deps, ports);
+  const tick = (beforeReservation?: () => void) => crewTick(root, ["--spec", spec, "--controller", controller], deps, {
+    ...ports, ...(beforeReservation && { launch: (request: Parameters<typeof launch>[0]) => {
+      beforeReservation();
+      return launchCrewSession(request, { path, projectDir: root, read, write: text => writeFileSync(path, text) }, deps, deps.place!);
+    } }),
+  });
   const wait = (token = controller, clock = fakeClock()) => {
     const runner = stubRunner([[["git", "rev-parse"], { stdout: common }], [["git", "symbolic-ref"], { code: 1 }],
       [["git", "for-each-ref"], {}], [["git", "ls-remote"], {}]]);
@@ -64,13 +71,7 @@ test.each(["selection", "reservation", "placement"])("an edit during %s holds no
       const before = f.read();
       expect(await f.preview()).toContain("waiting for a board edit");
       expect(f.read()).toBe(before);
-    } else if (stage === "reservation") {
-      const run = f.deps.runner.run;
-      f.deps.runner.run = (args, options) => {
-        if (!marker && args[1] === "ls-remote") marker = f.marker();
-        return run(args, options);
-      };
-    } else {
+    } else if (stage === "placement") {
       const place = f.deps.place!;
       f.deps.place = (...args) => {
         expect(f.rows()).toMatchObject([{ state: "starting" }]);
@@ -78,7 +79,7 @@ test.each(["selection", "reservation", "placement"])("an edit during %s holds no
         return place(...args);
       };
     }
-    const result = await f.tick();
+    const result = await f.tick(stage === "reservation" ? () => { marker = f.marker(); } : undefined);
     expect(result).toContain("Waiting for a board edit");
     expect(result).toContain("0 launched · 0 for you");
     expect(f.sends()).toHaveLength(0);
@@ -128,9 +129,7 @@ test("failed observation never promises an empty crew a wait it cannot start", a
   try {
     const f = fixture(tree);
     f.marker();
-    const run = f.deps.runner.run;
-    f.deps.runner.run = (args, options) => args[1] === "ls-remote"
-      ? { code: 1, stderr: "origin unavailable", stdout: "" } : run(args, options);
+    f.world.claimSample = { local: [] };
     const result = await f.tick();
     expect(result).toContain("Observation unavailable");
     expect(result).not.toContain("Waiting for a board edit");
@@ -174,5 +173,48 @@ test.each(["2", "alpha#2", "alpha#1-2"])("an open predecessor %s and human work 
     unlinkSync(marker);
     expect(select(busy).picks).toEqual([]);
     expect(select([]).picks).toEqual([{ spec, phase: "3", relaunch: true }]);
+  } finally { tree.cleanup(); }
+});
+
+test("a remote blocker released between selection and saving wakes an empty crew once", async () => {
+  const tree = crewTree();
+  try {
+    const f = fixture(tree);
+    const blocker = heldClaim("remote", { spec, phase: "2", workspace: "/peer" });
+    const sha = "a".repeat(40);
+    let held = true;
+    const tick = async (release = false) => {
+      const world = selectionWorld({ ...f.inputs, claims: held ? [blocker] : [],
+        claimSample: { local: [], remote: held ? [{ claim: blocker.claim, sha }] : [] },
+      }, NOW);
+      const { launch, ...ports } = tickPorts(world, []).fake;
+      const run = () => crewTick(f.root, ["--spec", spec], f.deps, ports);
+      if (!release) return run();
+      const choose = selection.selectWork;
+      const barrier = spyOn(selection, "selectWork").mockImplementationOnce(input => {
+        const result = choose(input);
+        held = false;
+        return result;
+      });
+      try { return await run(); } finally { barrier.mockRestore(); }
+    };
+    const path = join(f.root, ".git/spec-board/crew/run-alpha.md");
+    const wait = () => crewWait(f.root, ["--controller", controllerToken(f.read()), "--timeout", "1s"],
+      { env, clock: fakeClock(), runner: stubRunner([[["git", "rev-parse"], { stdout: join(f.root, ".git") }],
+        [["git", "symbolic-ref"], { code: 1 }], [["git", "for-each-ref"], {}],
+        [["git", "ls-remote"], { stdout: held ? sha + "\trefs/spec-claims/alpha/2" : "" }]]) });
+    await tick();
+    expect(f.sends()).toHaveLength(0);
+    expect(await wait()).toBe("heartbeat");
+    await tick(true);
+    expect(held).toBeFalse();
+    expect(f.sends()).toHaveLength(0);
+    const saved = readFileSync(path, "utf8");
+    expect(await wait()).toBe("alpha 2 remote ownership cleared");
+    expect(await wait()).toBe("alpha 2 remote ownership cleared");
+    expect(f.read()).toBe(saved);
+    await tick();
+    await tick();
+    expect(f.sends()).toHaveLength(1);
   } finally { tree.cleanup(); }
 });

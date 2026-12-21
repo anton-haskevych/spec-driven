@@ -1,6 +1,9 @@
+import { enrolled } from "./machine-fixture";
+import { deliverWorkerMessage } from "../runtime/codex/worker-message";
+import { controllerToken } from "../crew/run-state";
 import { expect } from "bun:test";
 import { admitBackground } from "../crew/background-admission";
-import { appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runIdentity } from "../crew/background-admission";
 import { readReservations } from "../crew/machine-participants";
@@ -15,7 +18,7 @@ import { assignmentDigest, type WorkerInput } from "../runtime/codex/worker-star
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { nativeThread } from "./codex-fixture";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { ok, worker } from "./crew-native-fixture";
+import { assignedWorker, ok, worker } from "./crew-native-fixture";
 
 export function messageFixture(root: string) {
   const cwd = realpathSync(root);
@@ -109,4 +112,34 @@ export async function verifyInterruptedMessage(root: string) {
     async () => JSON.stringify(await reserve())));
   expect(JSON.parse(result)).toMatchObject({ ok: true });
   expect(f.messages()).toHaveLength(1);
+}
+
+export async function resumeFixture(root: string) {
+  const f = messageFixture(root);
+  const worker = await assignedWorker();
+  const handle = worker.original;
+  Object.assign(handle.reservation, { repository: f.handle.reservation.repository, run: "run.md",
+    generation: f.handle.reservation.generation });
+  handle.reservation.checkout!.bootstrap = bootstrapPin(handle.reservation, handle.session, assignmentDigest(JSON.parse(worker.input())));
+  const directory = join(f.cwd, "machine");
+  mkdirSync(directory, { recursive: true });
+  if (!existsSync(join(directory, "crew-members.json"))) {
+    writeFileSync(f.saved, JSON.stringify({ schemaVersion: 1, workers: [{ state: "owned", handle }] }));
+    enrolled(directory, [handle.reservation.repository]);
+  }
+  const send = (at?: string) => {
+    worker.history.unloaded = false;
+    const rpc: ProbeRpc = { close() {}, async request(method, params, submitted) {
+      if (method !== "turn/start") return worker.rpc.request(method, params);
+      appendFileSync(f.frames, JSON.stringify(params.input) + "\n");
+      if (at === "dispatch") process.exit(42);
+      submitted?.("submitted");
+      return at ? ok({ turn: { id: "resumed" } }) : { ok: false, reason: "lost reply" };
+    } };
+    const authority = { runner: f.deps.runner, controller: controllerToken(f.store.read()!),
+      execution: { directory, store: f.store, deps: f.deps } };
+    return dispatchLegacy(f.cwd, ["crew", "message"], f.deps.runner, () =>
+      deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority));
+  };
+  return { f, worker, handle, directory, send };
 }
