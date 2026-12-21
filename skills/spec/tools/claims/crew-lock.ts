@@ -7,8 +7,9 @@ import { systemRunner } from "../core/run";
 import { psProcStarts } from "../sessions/proc-starts";
 
 export function crewLockPath(file: string) {
-  return /\/crew\/(?:reservations\.json|run(?:-[^/]+)?\.md)$/.test(file)
-    || /^(?:crew-capacity|enrolling\.json|coordinator-start|crew-members\.json(?:\.current)?|controller-run(?:-.+)?\.md\.pid)$/.test(basename(file));
+  return /\/crew\/briefs\/pickup-[a-f0-9]{64}\.message$/.test(file)
+    || /\/crew\/(?:reservations\.json|run(?:-[^/]+)?\.md)$/.test(file)
+    || /^(?:crew-capacity(?:-fifo)?|slot-queue\.json|enrolling\.json|coordinator-start|crew-members\.json(?:\.current)?|controller-run(?:-.+)?\.md\.pid)$/.test(basename(file));
 }
 
 const physical = (path: string) => writerInstance(path).slice(0, 3);

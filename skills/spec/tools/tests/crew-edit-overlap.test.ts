@@ -169,7 +169,7 @@ test("a waiting reservation releases both locks before another project needs cap
   const waiting = Promise.withResolvers<void>();
   mkdirSync(join(f.root, "machine"), { recursive: true });
   const event = watch(join(f.root, "machine"), () => {
-    if (!existsSync(join(f.root, "machine/crew-capacity.lock"))) waiting.resolve();
+    if (!existsSync(join(f.root, "machine/crew-capacity-fifo.lock"))) waiting.resolve();
   });
   let calls = 0;
   const launch = dispatchLegacy(f.root, ["crew", "tick"], f.deps.runner, async () => {
@@ -178,7 +178,7 @@ test("a waiting reservation releases both locks before another project needs cap
   });
   try {
     await Promise.race([waiting.promise, launch]);
-    expect(existsSync(join(f.root, "machine/crew-capacity.lock"))).toBeFalse();
+    expect(existsSync(join(f.root, "machine/crew-capacity-fifo.lock"))).toBeFalse();
     expect(readdirSync(join(f.root, ".git/spec-board")).filter(n => n.startsWith("workspace.legacy-"))).toHaveLength(1);
   } finally {
     event.close();

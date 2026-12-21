@@ -1,7 +1,7 @@
 import { awaitAdmission, contention, yieldWriter } from "../workspaces/admission";
-import { join } from "node:path";
+import { capacityLock } from "./capacity-lock";
 import { isDeepStrictEqual } from "node:util";
-import { acquireClaimLock } from "../claims/atomic-file";
+import { slotAdmission } from "./slot-admission";
 import type { Result } from "../core/result";
 import { prClaimId } from "../claims/pr-claim";
 import { sameSource } from "../runtime/identity";
@@ -24,7 +24,7 @@ async function reserveOnce(directory: string, ctx: ReservationContext, request: 
   if (request.target.kind === "babysit") return reserveWorker(ctx, request);
   try {
     if (!reconcileEnrollment(directory) || !machineIndex(directory)) return unavailable;
-    const lock = acquireClaimLock(join(directory, "crew-capacity"));
+    const lock = capacityLock(directory, ctx.ordinary);
     if (!lock) return contention(BUSY.reason);
     try {
       const index = machineIndex(directory);
@@ -40,6 +40,7 @@ async function reserveOnce(directory: string, ctx: ReservationContext, request: 
       };
       const membership = snapshot();
       if (!membership) return unavailable;
+      const slots = slotAdmission(index, membership, current);
       const saved = await reserveWorker({
         ...ctx,
         machineCurrent: () => (!ctx.machineCurrent || ctx.machineCurrent()) && current()
@@ -54,7 +55,8 @@ async function reserveOnce(directory: string, ctx: ReservationContext, request: 
             isDeepStrictEqual({ ...row, machine: index.machine }, r)))) return unavailable;
           return refreshed;
         },
-      }, request);
+      }, request, room => slots.enter(ctx, request.target, room));
+      if (saved.ok) slots.consume(saved.value.reservation.launchKey);
       return current() ? saved : BUSY;
     } finally { lock.release(); }
   } catch { return BUSY; }
