@@ -39,6 +39,7 @@ export { CREW_TICK_USAGE };
 
 
 export interface TickWorld {
+  delegated?: boolean;
   claimSample?: import("../../board/inputs").ClaimSample;
   prFailure?: string;
   prune?: import("../../crew/pruned-execution").PruneEvidence;
@@ -143,11 +144,11 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   run.launched.push(...pending.recovered);
   const blocked = pending.warnings.length > 0 || pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
   const launched = run.launched.filter(e => (!flags.prune || flags.prune.job === e.id) && !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
-  if (deps.pass && launched.length && !matchingAssignment(deps.pass.grant, launched, pending.verified))
+  if (deps.pass?.grant.version === 1 && launched.length && !matchingAssignment(deps.pass.grant, launched, pending.verified))
     return unavailable("Keep the assignment for the overseer.");
-  const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, verified: pending.verified }, ports, at, report });
+  const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, delegated: !!deps.pass, verified: pending.verified }, ports, at, report });
   text = dropFinished(text, world.plans);
-  const finished = !deps.pass && run.state === "running" && !!spec && !blocked && !run.launched.length && !run.unanswered.length
+  const finished = deps.pass?.grant.version !== 1 && run.state === "running" && !!spec && !blocked && !run.launched.length && !run.unanswered.length
     && finishRun(spec, text, world, projectDir, deps, report);
   const updated = consumePickup(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
   const saved = await saveRetirements({ store, ports, deps, world, agents: agents.value },
@@ -175,7 +176,7 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   }));
   if (flags.noLaunch && run.state === "running" && !finished)
     report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
-  const delegatedHold = !!deps.pass && (blocked || report.forYou.length > 0 || !!remaining.length);
+  const delegatedHold = deps.pass?.grant.version === 1 && (blocked || report.forYou.length > 0 || !!remaining.length);
   return refill({ token: flags.controller, store, pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
     complete: finished || run.state === "finished", closed: removed.size, edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
 }

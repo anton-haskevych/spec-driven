@@ -1,3 +1,6 @@
+import { handledChanges } from "../../crew/wait-state";
+import { restoredScope } from "../../crew/wait-scope";
+import { readIfPresent } from "../../claims/atomic-file";
 import { basename } from "node:path";
 import { systemRunner } from "../../core/run";
 import type { Target } from "../../crew/coordinator";
@@ -18,7 +21,9 @@ import { defaultClaudeHome } from "../../sessions/live";
 
 export function subscribe(target: Target, hint: (kind: Recheck) => void) {
   const { binding, path, spec, ids, home } = target;
-  const local = repositorySignals(binding.repository, basename(path), new Set([spec]))(() => hint("project"));
+  const text = readIfPresent(path) ?? "";
+  const specs = spec ? new Set([spec]) : restoredScope(parseRunFile(text), handledChanges(text, binding.generation)).specs;
+  const local = repositorySignals(binding.repository, basename(path), specs)(() => hint("project"));
   const wake = () => hint("worker");
   const signals = binding.runtime === "codex" ? workerSignals(ids, wake) : undefined;
   const stop = signals?.close ?? (home ? jobSignals(home, ids, wake) : undefined);

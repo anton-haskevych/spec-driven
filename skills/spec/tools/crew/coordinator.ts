@@ -13,7 +13,7 @@ export interface Target {
   grant: string;
   binding: Binding;
   ids: string[];
-  spec: string;
+  spec?: string;
   home?: string;
 }
 
@@ -30,14 +30,14 @@ function targets(directory: string, revision: string) {
     const rows: Target[] = [];
     try {
       for (const name of readdirSync(folder)) {
-        if (!SPEC_RUN_FILE.test(name)) continue;
+        if (name !== "run.md" && !SPEC_RUN_FILE.test(name)) continue;
         const path = join(folder, name);
         const text = readIfPresent(path);
         const saved = text && storedGrant(text);
         if (!saved || !text || saved.binding.revision !== revision || !witnessed(path, text)) continue;
         if (!activeGrant(text, { ...saved.binding, repository, machine: index.machine, epoch: index.epoch })) continue;
         const { spec, launched } = parseRunFile(text);
-        if (spec) rows.push({ path, grant: saved.id, binding: saved.binding, home: index.claudeHome,
+        if (name === (spec ? "run-" + spec + ".md" : "run.md")) rows.push({ path, grant: saved.id, binding: saved.binding, home: index.claudeHome,
           ids: launched.map(row => row.id), spec });
       }
     } catch { return []; }

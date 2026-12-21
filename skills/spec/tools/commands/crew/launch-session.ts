@@ -179,7 +179,7 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
   try {
     const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
       const pending = await eligible() && await control(async current => {
-        if (deps.pass && storedGrant(current)?.attempt !== attempt.launchKey) return;
+        if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return;
         return attempt.current() ? { reply: issue() } : undefined;
       });
       if (!pending) {

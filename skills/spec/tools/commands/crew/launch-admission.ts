@@ -27,7 +27,8 @@ export function reserveSelection(request: CrewLaunchRequest, store: RunFileStore
   return control(async current => {
     const run = parseRunFile(current);
     const grant = storedGrant(current);
-    if (deps.pass && (grant?.stage !== "ready" || request.subCommand !== "execute" || !request.picked || run.spec !== request.spec)) return;
+    if (deps.pass && (!grant || grant.id !== deps.pass.grant.id || request.subCommand !== "execute" || !request.picked
+      || (run.spec && run.spec !== request.spec) || (grant.version === 1 && grant.stage !== "ready"))) return;
     if (grant?.stage === "attempt" && !run.launched.length && request.subCommand === "execute") return;
     const saved = await admitBackground(store, deps, current, {
       kind: request.subCommand, spec: request.spec,

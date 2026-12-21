@@ -53,11 +53,11 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
   const slots = Math.max(0, run.caps.workers - occupied(remaining, agents));
   const current = parseRunFile(next);
   const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
-  const record = run.runner && current.state !== "finished" && !deps.pass
+  const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
     ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
     out: [...held, ...executions(remaining)], slots, edits });
-  if (deps.pass) {
+  if (deps.pass?.grant.version === 1) {
     const saved = activeGrant(next, deps.pass.grant.binding);
     if (!saved || saved.stage !== "ready" || !deps.pass.authorized(next) || held.length || result.reasons.length
       || result.questions.length || result.picks.length !== 1 || result.fallback?.next().value || !completedFirst(world, saved.phase, run.spec))
@@ -65,11 +65,13 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
     result.fallback = undefined;
   }
   const { questions } = result;
+  let observedDecision = false;
   if (record) {
     try {
       const saved = record(edits);
       if (saved !== next && !changeIfUnchanged(store.path, next, saved)) return unavailable("Crew run changed. Observe again.");
       next = saved;
+      observedDecision = true;
     } catch (error) {
       edits.clear();
       report.forYou.push("Observation unavailable · " + (error instanceof Error ? error.message : "crew state"));
@@ -83,14 +85,12 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
   }
   const observed = edits.size;
   return async () => {
-    const { starts, capacity, uncertain } = await fillSlots(result, ports, report, slots, world, next);
-    const launched = starts.length;
-    const [first] = [...remaining, ...starts];
-    if (!paused && !deps.pass && token && run.spec && deps.afterPick && first && launched + remaining.length === 1
-      && !held.length && !report.forYou.length && !edits.size && !questions.length) {
-      const message = await deps.afterPick(projectDir, run.spec, token, first.id).catch(() => "Automatic starts are off.");
+    if (!paused && !deps.pass && token && deps.afterSelection && observedDecision) {
+      const message = await deps.afterSelection(projectDir, run.spec, token, next).catch(() => "Automatic starts are off.");
       report.done.push(message);
     }
+    const { starts, capacity, uncertain } = await fillSlots(result, ports, report, slots, world, next);
+    const launched = starts.length;
     report.forYou.push(...result.reasons);
     if (edits.size > observed && !await saveLateEdits(store, next, edits)) report.forYou.push("Crew run changed. Observe again.");
     else if (edits.size) report.done.push("Waiting for a board edit · crew wait with the current controller");

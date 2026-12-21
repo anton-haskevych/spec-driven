@@ -50,15 +50,16 @@ test("a blocked repository does not delay the next enrolled run or start a secon
     for (const repository of repositories) mkdirSync(repository);
     const index = enrolled(root, repositories);
     const revision = "sha256:" + "a".repeat(64);
-    for (const repository of repositories) {
-      const path = join(repository, "spec-board/crew/run-alpha.md");
+    const paths = repositories.map((repository, i) => join(repository, "spec-board/crew", i ? "run.md" : "run-alpha.md"));
+    for (const [i, repository] of repositories.entries()) {
+      const path = paths[i]!;
       mkdirSync(dirname(path), { recursive: true });
       const store = { path, read: () => readIfPresent(path), write: (text: string) => writeFileSync(path, text) };
-      const text = newRunFile({ spec: "alpha", overseer: "owner", runner: "runner", started: "then",
+      const text = newRunFile({ spec: i ? undefined : "alpha", overseer: "owner", runner: "runner", started: "then",
         caps: { workers: 3, babysitters: 2 } });
       const binding = { repository, checkout: repository, machine: index.machine, epoch: index.epoch,
         revision, runtime: "claude" as const, generation: "a".repeat(64) };
-      const run = issueGrant(transferOwner(text, "owner", index.machine)!, binding, { job: "one", key: "first", phase: "1" });
+      const run = issueGrant(transferOwner(text, "owner", index.machine)!, binding);
       await withControl(store, undefined, undefined, () => store.write(run));
     }
     const task = coordinate(root, revision, () => live, async target => {
@@ -67,8 +68,8 @@ test("a blocked repository does not delay the next enrolled run or start a secon
       else second.resolve();
     });
     try {
-      await second.promise;
-      expect(calls).toEqual(repositories.map(repository => join(repository, "spec-board/crew/run-alpha.md")));
+      await Promise.race([second.promise, Bun.sleep(1600)]);
+      expect(calls).toEqual(paths);
     } finally { live = false; first.resolve(); await task; }
   } finally { tree.cleanup(); }
 });
@@ -86,7 +87,7 @@ test.each(["paused", "transferred", "finished"])("one pending recheck survives a
   const revision = "sha256:" + "a".repeat(64);
   const binding = { repository: repo, checkout: repo, machine: index.machine, epoch: index.epoch,
     revision, runtime: "claude" as const, generation: "a".repeat(64) };
-  const run = issueGrant(transferOwner(text, "owner", index.machine)!, binding, { job: "one", key: "first", phase: "1" });
+  const run = issueGrant(transferOwner(text, "owner", index.machine)!, binding);
   await withControl(store, undefined, undefined, () => store.write(run));
   const until = performance.now() + 3500;
   let closed = 0;

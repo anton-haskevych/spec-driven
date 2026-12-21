@@ -3,7 +3,7 @@ import { withPassWriters } from "../../workspaces/pass-writer";
 import { hostname } from "node:os";
 import { realpathSync } from "node:fs";
 import { readIfPresent } from "../../claims/atomic-file";
-import { crewTick } from "./tick";
+import { scheduleCrew } from "./tick";
 import { executionDeps } from "./runtime";
 import { claudeCrew } from "../../runtime/claude/crew";
 import { legacyEffect } from "../../runtime/legacy-writer";
@@ -24,7 +24,7 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
   const { binding } = grant;
   const { checkout, runtime } = binding;
   const { spec, overseer } = parseRunFile(text);
-  if (!spec || !overseer || !activeGrant(text, binding) || binding.revision !== pkg.revision || !current()) return;
+  if (!overseer || !activeGrant(text, binding) || binding.revision !== pkg.revision || !current()) return;
   const deps = executionDeps();
   const trees = loadWorkspaces(gitAt(checkout, deps.runner));
   if (!trees.ok || !trees.value.some(tree => tree.isMain && tree.path === checkout)) return;
@@ -38,20 +38,20 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
       && !pendingPause(store, value) && activeGrant(value, { ...binding, machine: index.machine, generation: run.generation,
         epoch: index.epoch, runtime: run.owner.session.source.runtime, repository: run.repository })?.id === id;
   };
-  if (grant.stage === "watch") {
+  if (grant.stage === "watch" || grant.stage === "routine") {
     const reason = await checkRun(store, text, grant, remote);
     if (!reason || reason.kind === "unavailable" || store.read() !== text || !current()) return;
   }
   const pass = async () => {
     const sessions = deps.liveSessions();
-    if (!sessions.ok || sessions.value.some(s => s.sessionId === overseer && s.status === "busy") || !authorized(text)) return;
+    if (!sessions.ok || (grant.version === 1 && sessions.value.some(s => s.sessionId === overseer && s.status === "busy")) || !authorized(text)) return;
     deps.pass = { grant, authorized, currentPackage: () => {
       const live = inspectCandidate(pkg.root);
       return live.ok && live.value.revision === pkg.revision;
     } };
-    await withPassWriters(binding.repository, spec, () => legacyEffect(checkout, deps.runner, async () => {
+    await withPassWriters(binding.repository, spec ?? "run.md:board", () => legacyEffect(checkout, deps.runner, async () => {
       if (store.read() !== text || !authorized(text) || !witnessed(path, text)) return;
-      return crewTick(checkout, ["--spec", spec!], deps);
+      return scheduleCrew(checkout, spec ? ["--spec", spec] : [], deps);
     }));
   };
   if (runtime === "codex" && overseer.startsWith("codex-"))
