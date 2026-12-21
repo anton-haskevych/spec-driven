@@ -88,7 +88,21 @@
     {
       "id": "3.5",
       "text": "Pass on unused offers on expiry, transfer, pause or changed eligibility. Preserve claims, uncertain sends and running assignments, including interrupted resume locks.",
-      "done": false
+      "done": true,
+      "evidence": "a7008fc965772beb3cd6092e996e22f03ea976ec on origin/feat/overseers-never-stall-pr-c",
+      "doneAt": "2026-12-21T05:00:39.312Z",
+      "doneBy": "01a296e5-de6e-7fb3-8a7f-d50fdab18555",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296e5-de6e-7fb3-8a7f-d50fdab18555"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-c"
     },
     {
       "id": "3.6",
