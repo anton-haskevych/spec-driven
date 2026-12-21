@@ -1,5 +1,7 @@
 {
   "group": "A",
   "branch": "feat/fast-reliable-commands-pr-a",
-  "state": "not-opened"
+  "state": "open",
+  "number": 119,
+  "headRefOid": "a51990e161d00b942f0702ecac120116a11355e9"
 }
