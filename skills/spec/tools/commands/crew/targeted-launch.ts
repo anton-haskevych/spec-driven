@@ -19,7 +19,7 @@ import { HOLD_LABEL } from "../../pr/actions/hold";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
 import type { CrewLaunchRequest } from "./launch-session";
 import { EditInProgress } from "../../workspaces/edit-marker";
-import { coordinationAdvice, executions, selectWork } from "./tick-refill";
+import { coordinationAdvice, executions, selectWork } from "./tick-selection";
 import { selectionWorld } from "./tick-ports";
 
 export type ObserveBoard = () => Promise<Result<BoardInputs>>;
