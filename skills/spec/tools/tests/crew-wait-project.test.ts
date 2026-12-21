@@ -195,5 +195,12 @@ test("a second review at the same held head wakes the idle owner without a board
     expect(clock.now()).toBe(60000);
     await tick("second");
     expect(await wait()).toBe("heartbeat");
+    const merged = sequencedRunner([
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],
+      [["gh", "pr", "view", "41"], [{ stdout: JSON.stringify({ ...row("second"), state: "MERGED" }) }]],
+    ]);
+    const token = controllerToken(readFileSync(path, "utf8"));
+    expect(await crewWait(root, ["--controller", token], { runner: merged, clock, env })).toContain("PR #41 review");
   } finally { tree.cleanup(); }
 });

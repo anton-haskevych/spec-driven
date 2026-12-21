@@ -12,6 +12,7 @@ import { crewTick } from "../commands/crew/tick";
 import { withState, transferOwner, controllerToken, parseRunFile } from "../crew/run-state";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, OWN, tickPorts } from "./crew-tick-fast";
+import { questionDoc } from "./record-factories";
 import { liveSession } from "./factories";
 
 test("one successor wins and a returning owner cannot use the previous decision or tick", async () => {
@@ -25,16 +26,33 @@ test("one successor wins and a returning owner cannot use the previous decision 
       sessions: [liveSession({ sessionId, status: "busy", cwd: root })] });
     const take = (id: string, seen: string) => crewStart(root, [...args, "--from", seen], actor(id));
     const initial = controllerToken(read());
+    const decision = { ...questionDoc({ id: "q1", about: "alpha#1" }), spec: "alpha", version: "revision-one" };
+    const approval = { ...decision, id: "q2", kind: "gate" as const };
+    const { fake: questions } = tickPorts({ questions: [decision, approval] }, []);
+    const check = (id: string) => crewTick(root, [...args, "--controller", controllerToken(read())], actor(id), questions);
+    expect(await check(OWN)).toContain("Decide: q1");
+    expect(await check(OWN)).not.toContain("Decide: q1");
     const raced = await Promise.all(["second", "third"].map(id => take(id, initial)));
     expect(raced.filter(s => s.includes("taken over"))).toHaveLength(1);
     const successor = parseRunFile(read()).overseer!;
     expect(["second", "third"]).toContain(successor);
     const seen = controllerToken(read());
+    const delivered = await check(successor);
+    expect(delivered).toContain("Decide: q1");
+    expect(delivered).toContain("Question: q2");
+    expect(delivered).toContain("--if-version revision-one");
+    expect(await check(successor)).not.toMatch(/Decide:|Question:/);
+    decision.version = "revision-two";
+    const changed = await check(successor);
+    expect(changed).toContain("--if-version revision-two");
+    expect(changed).not.toContain("Question: q2");
+    expect(changed).toContain("1 approval open");
     const calls: string[][] = [];
     const answer = (id: string, token: string) => directCrew(root, [...args, token, "question", "answer", "alpha", "q1", "later"],
       actor(id), async command => { calls.push(command); return "answered"; });
     expect(await answer(OWN, initial)).toContain("changed");
     expect(await take(OWN, seen)).toContain("taken over");
+    expect(await check(OWN)).toContain("Decide: q1");
     const before = read();
     expect(await answer(OWN, initial)).toContain("changed");
     const { fake, calls: effects } = tickPorts({}, []);

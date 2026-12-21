@@ -10,6 +10,7 @@ export type SchedulingResult = {
   report: Report;
   started: LaunchedEntry[];
   reconciled: number;
+  observation: "verified" | "unavailable";
   capacity: boolean;
   uncertain: string[];
   questions: QuestionRow[];

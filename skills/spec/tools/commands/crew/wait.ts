@@ -1,4 +1,5 @@
-import { sendRecheck } from "../../crew/coordinator-process";
+import { join } from "node:path";
+import { confirmedCoordinator, sendRecheck } from "../../crew/coordinator-process";
 import { machineDirectory } from "../../crew/machine-index";
 import { defaultClaudeHome } from "../../sessions/live";
 import { jobSignals } from "../../runtime/claude/job-signals";
@@ -13,7 +14,7 @@ import { systemRunner, type Runner } from "../../core/run";
 import { waitLoop, waitReason, type WaitRequest } from "../../crew/wait-loop";
 import { ordinaryRoster } from "../../sessions/capacity-roster";
 import { systemClock, type PollClock } from "../../pr/babysit/poll";
-import { loadAgents } from "../../sessions/agents";
+import { loadAgents, type Agent } from "../../sessions/agents";
 
 export const CREW_WAIT_USAGE = "crew wait [<id…>] [--controller <value>] [--timeout 30m] [--interval 20s] [--remote-interval 60s]";
 
@@ -45,6 +46,12 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
   try {
     return await withProjectWait(projectDir, deps.runner, ownSessionId(deps.env), request.value.ids,
       async watch => {
+        if (watch.routine) {
+          const pkg = { root: join(import.meta.dir, "../../../../.."), revision: watch.routine.revision };
+          const check = async (): Promise<Result<Agent[]>> => deps.clock !== systemClock || await confirmedCoordinator(machineDirectory(), pkg)
+            ? { ok: true, value: [] } : { ok: false, reason: "Coordinator unavailable. Check the original crew." };
+          return waitLoop({ ...request.value, ids: [] }, deps.clock, check, watch);
+        }
         const reason = await waitReason(request.value, deps.clock, roster, deps.clock !== systemClock ? watch : {
           ...watch,
           subscribe(wake) {

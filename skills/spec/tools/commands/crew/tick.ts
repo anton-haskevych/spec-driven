@@ -1,3 +1,4 @@
+import { recordNotices } from "./tick-notices";
 import { basename, dirname, join } from "node:path";
 import { crewLock } from "../../claims/crew-lock";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
@@ -105,7 +106,8 @@ export async function scheduleCrew(projectDir: string, args: readonly string[], 
   try {
     const plan = await withControl<Plan>(store.value, initial, unavailable(changed), () =>
       ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }));
-    return typeof plan === "function" ? await betweenWrites(plan) : plan;
+    const result = typeof plan === "function" ? await betweenWrites(plan) : plan;
+    return await recordNotices(store.value, initial, deps, result);
   } finally { pass.release(); }
 }
 

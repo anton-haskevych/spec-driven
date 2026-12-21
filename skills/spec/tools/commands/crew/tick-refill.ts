@@ -95,7 +95,7 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
     if (edits.size > observed && !await saveLateEdits(store, next, edits)) report.forYou.push("Crew run changed. Observe again.");
     else if (edits.size) report.done.push("Waiting for a board edit · crew wait with the current controller");
     return { kind: "scheduled", report, started: starts, reconciled: closed, questions, pending: questions,
-      capacity, uncertain, complete, prerequisite: !complete && !launched && !capacity } satisfies SchedulingResult;
+      observation: observedDecision ? "verified" : "unavailable", capacity, uncertain, complete, prerequisite: !complete && !launched && !capacity } satisfies SchedulingResult;
   };
 }
 

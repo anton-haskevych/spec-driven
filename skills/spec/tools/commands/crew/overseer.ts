@@ -1,3 +1,4 @@
+import { ownerPending } from "../../crew/decisions";
 import { betweenWrites } from "../../workspaces/admission";
 import { readReservations } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
@@ -34,7 +35,11 @@ export async function crewOverseer(projectDir: string, args: readonly string[], 
   const line = overseerLine(verdict.value);
   if (!text) return line;
   const released = parseRunFile(text).handedOff;
-  if (verdict.value.kind === "own") return released ? "Overseer: this session handed off control" : "Controller: " + controllerToken(text) + "\n" + line;
+  if (verdict.value.kind === "own") {
+    if (released) return "Overseer: this session handed off control";
+    const pending = ownerPending(text) ? "\nPending crew decisions. Run the normal tick to review them." : "";
+    return "Controller: " + controllerToken(text) + "\n" + line + pending;
+  }
   const owner = verdict.value.kind === "other" ? verdict.value.id : verdict.value.from;
   const context = await betweenWrites(() => transferContext(projectDir, deps, text, owner));
   if (store.value.read() !== text) return "crew overseer: run changed during observation";

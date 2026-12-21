@@ -1,7 +1,9 @@
-import { storedGrant } from "./run-authority";
+import { ownerPending } from "./decisions";
+import { activeGrant, storedGrant, witnessed } from "./run-authority";
 import { reviewChange, reviewFacts } from "./wait-pr";
 import { repositorySignals } from "./wait-signals";
 import { workerFacts } from "./roster";
+import { basename } from "node:path";
 import { hostname } from "node:os";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { gitAt, stateDirIn } from "../core/git";
@@ -128,6 +130,22 @@ export function watchProject(store: RunFileStore, runner: Runner, text: string, 
   };
 }
 
+function ownerWatch(store: RunFileStore, text: string): Watch | undefined {
+  const grant = storedGrant(text);
+  if (grant?.stage !== "routine" || !activeGrant(text, grant.binding) || !witnessed(store.path, text)) return;
+  const { repository, revision } = grant.binding;
+  return {
+    routine: { revision }, handled: new Map(),
+    subscribe: repositorySignals(repository, basename(store.path), new Set()),
+    remote: () => undefined,
+    local() {
+      const next = store.read();
+      if (!next || activeGrant(next, grant.binding)?.id !== grant.id) return "Crew run changed";
+      if (ownerPending(next)) return "Pending crew decisions. Run the normal tick to review them.";
+    },
+  };
+}
+
 export async function withProjectWait(root: string, runner: Runner, own: string | undefined, ids: string[],
   wait: (watch: Watch) => Promise<string>, tokenSeen?: string, scope?: { spec?: string }) {
   const list = listRunFiles(root, runner);
@@ -138,14 +156,16 @@ export async function withProjectWait(root: string, runner: Runner, own: string 
     if (!text) return [];
     const run = parseRunFile(text);
     if (run.handedOff || ((tokenSeen !== undefined || run.transferred) && controllerToken(text) !== tokenSeen)) return [];
-    return own && run.overseer === own && ids.every(id => run.launched.some(e => e.id === id)) ? [{ store, text }] : [];
+    if (!own || run.overseer !== own) return [];
+    const routine = tokenSeen ? ownerWatch(store, text) : undefined;
+    return routine || ids.every(id => run.launched.some(e => e.id === id)) ? [{ store, text, routine }] : [];
   });
   const match = matches[0];
   if (!match || matches.length !== 1) return "Observation unavailable · verify the overseer and watched assignments";
   const store = { ...match.store, projectDir: root };
   const identity = runIdentity(store, match.text, hostname());
   if (!identity) return "Observation unavailable · unverified run";
-  if (!ids.length) {
+  if (!ids.length && !match.routine) {
     const run = parseRunFile(match.text);
     const saved = handledChanges(match.text, identity.generation);
     if (!tokenSeen || run.state !== "running" || run.launched.length || (saved.get("controller") !== tokenSeen && !group(saved, EDIT).size))
@@ -156,7 +176,7 @@ export async function withProjectWait(root: string, runner: Runner, own: string 
   const token = String(process.pid);
   if ((prior && (!/^[1-9]\d*$/.test(prior) || isAlive(Number(prior)))) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
   try {
-    const result = await wait(watchProject(store, runner, match.text, ids));
+    const result = await wait(match.routine ?? watchProject(store, runner, match.text, ids));
     const latest = store.read();
     return !latest || controllerToken(latest) !== controllerToken(match.text) ? "Crew controller changed. Observe again." : result;
   } finally { removeIfUnchanged(path, token); }

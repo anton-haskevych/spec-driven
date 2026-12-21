@@ -1,3 +1,4 @@
+import { retryDue } from "../../crew/decisions";
 import { capacityTurns } from "../../crew/slot-recheck";
 import { basename } from "node:path";
 import { checkRun } from "./coordinator-signals";
@@ -19,7 +20,7 @@ import { type CandidateAssets, inspectCandidate } from "../../runtime/codex/cand
 import { loadWorkspaces } from "../../workspaces/list";
 import { gitAt } from "../../core/git";
 
-export async function scheduledTick(pkg: CandidateAssets, path: string, id: string, current: () => boolean, remote = true, capacity = false) {
+export async function scheduledTick(pkg: CandidateAssets, path: string, id: string, current: () => boolean, remote = true, capacity = false, timer = false) {
   const text = readIfPresent(path);
   const grant = text && storedGrant(text);
   if (!text || !grant || grant.id !== id || !witnessed(path, text)) return;
@@ -42,9 +43,9 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
   };
   const waiter = capacity && grant.version === 2 ? capacityTurns(machineDirectory()).get(id) : undefined;
   const queued = waiter && waiter.generation === binding.generation && waiter.repository === binding.repository && waiter.run === basename(path);
-  if (grant.stage === "watch" || (grant.stage === "routine" && !queued)) {
+  if (grant.stage === "watch" || (grant.stage === "routine" && !queued && !(timer && retryDue(text)))) {
     const reason = await checkRun(store, text, grant, remote);
-    if (!reason || reason.kind === "unavailable" || store.read() !== text || !current()) return;
+    if (!reason || (reason.kind === "unavailable" && (grant.version === 1 || !timer)) || store.read() !== text || !current()) return;
   }
   const pass = async () => {
     const sessions = deps.liveSessions();

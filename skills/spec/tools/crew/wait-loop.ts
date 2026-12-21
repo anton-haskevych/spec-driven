@@ -22,6 +22,7 @@ export interface Watch {
   remote(): string | undefined;
   subscribe?: Subscribe;
   grant?: string;
+  routine?: { revision: string };
 }
 
 function pendingCheck(clock: PollClock) {
