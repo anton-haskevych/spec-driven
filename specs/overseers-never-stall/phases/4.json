@@ -56,7 +56,21 @@
     {
       "id": "4.3",
       "text": "Integrate the B signal path with C offers. Recover an opening between selection and registration and let an empty crew act without another crew's IDs.",
-      "done": false
+      "done": true,
+      "evidence": "43dda386ff92c114854c5369b0ddfbc2de695cc6 on origin/feat/overseers-never-stall-pr-d",
+      "doneAt": "2026-12-21T05:18:50.599Z",
+      "doneBy": "01a296fe-6fc2-7032-845d-3cead88f04d0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296fe-6fc2-7032-845d-3cead88f04d0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-d"
     },
     {
       "id": "4.4",
