@@ -56,3 +56,13 @@ export async function withPassWriters<T>(repository: string, run: string, work: 
     }
   }
 }
+
+const foreground = "foreground:preparation";
+
+export function recoverPreparations(repository: string) {
+  recover(repository, "pass-" + Bun.SHA256.hash(foreground, "hex") + "-");
+}
+
+export function withPreparationWriter<T>(repository: string, work: () => Promise<T>) {
+  return pass.getStore() ? work() : withPassWriters(repository, foreground, work);
+}

@@ -36,7 +36,23 @@ function arena() {
     if (workers.length) writeFileSync(file, JSON.stringify({ schemaVersion: 1, workers }));
     else unlinkSync(file);
   }
-  return { ask, starts, release, cleanup: tree.cleanup };
+  function interrupt(after: "offer" | "reservation") {
+    const preload = tree.write("interrupt.ts", `
+      import { mock } from "bun:test";
+      const path = ${JSON.stringify(join(import.meta.dir, "../claims/atomic-file.ts"))};
+      const original = { ...await import(path) };
+      mock.module(path, () => ({ ...original, changeIfUnchanged(file, before, next) {
+        const saved = original.changeIfUnchanged(file, before, next);
+        if (saved && file.endsWith("/${after === "offer" ? "slot-queue" : "reservations"}.json")) process.exit(42);
+        return saved;
+      }}));
+    `);
+    const child = Bun.spawnSync([process.execPath, "--preload", preload,
+      join(import.meta.dir, "slot-contender.ts"), root, folder("a"), "a", "1"]);
+    expect(child.exitCode, child.stderr.toString()).toBe(42);
+  }
+  const rows = () => [common("a"), common("b")].flatMap(path => readReservations(path)!.map(reservationOf));
+  return { ask, starts, release, interrupt, rows, cleanup: tree.cleanup };
 }
 
 test("the empty crew gets the first opening even when a returning crew always requests first", async () => {
@@ -60,3 +76,21 @@ test("the empty crew gets the first opening even when a returning crew always re
     expect(new Set(starts).size).toBe(11);
   } finally { f.cleanup(); }
 }, 30000);
+
+test.each(["offer", "reservation"] as const)("a process exits immediately after writing the %s", async after => {
+  const f = arena();
+  try {
+    f.interrupt(after);
+    const interrupted = f.rows()[0];
+    await f.ask("a", 2);
+    for (const [id, spec] of [..."bbccdd"].entries()) await f.ask(spec, id + 3);
+    expect(f.starts()).toHaveLength(after === "offer" ? 6 : 5);
+    if (after === "offer") {
+      expect(f.starts()[0]).toBe("a2");
+    } else {
+      expect(f.rows()).toContainEqual(interrupted!);
+      expect(f.starts()).not.toContain("a1");
+    }
+    expect(f.rows()).toHaveLength(6);
+  } finally { f.cleanup(); }
+}, 15000);
