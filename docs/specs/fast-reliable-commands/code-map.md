@@ -6,6 +6,9 @@ Record the files that prove important during execution. The [technical contract]
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/core/local-git.ts` | Keep synchronous and asynchronous Git reads offline | 5 |
+| `skills/spec/tools/plan/progress.ts` | Validate plan coverage and report missing, cached and queued evidence | 5 |
+| `skills/spec/tools/tests/local-progress.test.ts` | Check local scope, table transport, queued work and stale defaults | 5 |
 | `skills/spec/tools/doctor/file-selectors.ts` | Parse named validation selectors for dispatch and author discovery | 4 |
 | `skills/spec/tools/doctor/file-check.ts` | Share local plans and keep file and joined graph views separate per check | 4 |
 | `skills/spec/tools/tests/planning-validation.ts` | Compare packaged author results before and after repair on both hosts | 4 |
@@ -28,6 +31,11 @@ Record the files that prove important during execution. The [technical contract]
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `skills/spec/tools/runtime/claude/paired-observation.ts` | Check protection before ordinary local status and list interpolation | [Results](research/phase-5/2026-12-20-5.1-results.md) |
+| `skills/spec/tools/runtime/codex/ordinary-context.ts` | Choose checkout or newer cached documents while retaining the checkout queue | |
+| `skills/spec/tools/commands/observe.ts` | Separate named local status from project-wide validation | |
+| `skills/spec/tools/commands/list.ts` | Preserve table locality and validate fallback coverage | |
+| `skills/spec/tools/board/load.ts` | Check local base and workspace plan coverage before rendering | |
 | `skills/spec/tools/runtime/codex/ordinary-planning.ts` | Author scope and the last check before dispatch | [Attempts](ledger/decision-effect-ownership.md) |
 | `skills/spec/tools/runtime/codex/probe.ts` | Select and connect before reading the current caller. Recovery stops before writer admission. | |
 | `skills/spec/tools/runtime/codex/desktop-caller.ts` | Verify a single metadata read against the app process and writable transcript | |
