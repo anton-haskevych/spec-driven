@@ -56,7 +56,21 @@
     {
       "id": "6.3",
       "text": "Compare matched quiet and busy runs. Count reads, model requests, offers and real starts independently. Reduce redundant checks without hiding missed events.",
-      "done": false
+      "done": true,
+      "evidence": "c035b2fd77145f570c33ac51c3de622cc0665838 on origin/feat/overseers-never-stall-pr-f",
+      "doneAt": "2026-12-21T06:33:10.364Z",
+      "doneBy": "01a29732-089a-7051-9124-91830a6662d8",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29732-089a-7051-9124-91830a6662d8"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-f"
     },
     {
       "id": "6.4",
