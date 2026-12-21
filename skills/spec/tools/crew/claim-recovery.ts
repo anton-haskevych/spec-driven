@@ -46,6 +46,21 @@ export function bindClaim(git: Git, r: WorkerReservation) {
   };
 }
 
+// A released claim still has its acquisition receipt. Reconstruct the original
+// bytes from the local claim commit without taking or deleting a claim.
+export function matchesAcquisition(git: Git, row: ReservedWorker) {
+  const r = reservationOf(row);
+  const receipt = readIfPresent(attemptFile(r) + ".claim");
+  const sha = receipt?.split(" ")[0];
+  if (!sha || !validClaimSha(sha)) return false;
+  const origin = claimOriginKey(git);
+  const message = git.out(["--no-replace-objects", "show", "--no-patch", "--format=%B", sha]);
+  const remote = message.ok && decodeRemotePayload(message.value);
+  if (!origin.ok || !origin.value || !remote || !sameHolder(remote.holder, { user: r.user, host: r.machine })) return false;
+  const id = identity(row, JSON.stringify(remote.claim), origin.value, sha);
+  return !!id && receipt === sha + " " + id;
+}
+
 function remoteClaim(git: Git, destination: string, r: WorkerReservation, phase = r.target.id) {
   const ref = claimRef(r.target.spec, phase);
   const result = git.out(["ls-remote", "--refs", "--", destination, ref], NETWORK);

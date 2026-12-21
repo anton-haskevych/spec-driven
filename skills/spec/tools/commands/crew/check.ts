@@ -1,3 +1,4 @@
+import { fullCommit } from "../../core/commit";
 import { readPlansAt } from "../../plan/read-plans";
 import { specLayout } from "../../pr/groups";
 import { parseLaunchTitle } from "../../launch/title";
@@ -13,11 +14,12 @@ import { listRunFiles, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { parseRunFile } from "../../crew/run-state";
 import { loadAgents } from "../../sessions/agents";
 
-export const CREW_CHECK_USAGE = "crew check <id>";
+export const CREW_CHECK_USAGE = "crew check <id> [--verified-prune <head>]";
 
 export function crewCheck(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps()): string {
   const [id, ...extra] = args;
-  if (id === undefined || extra.length > 0) return `usage: ${CREW_CHECK_USAGE}`;
+  const [flag, head] = extra;
+  if (!id || (extra.length && (extra.length !== 2 || flag !== "--verified-prune" || !head || !fullCommit(head) || !deps.machine?.automatic))) return `usage: ${CREW_CHECK_USAGE}`;
   const runs = listRunFiles(projectDir, deps.runner);
   if (!runs.ok) return `crew check: ${runs.reason}`;
   const matches = runs.value.flatMap(({ store }) => {
@@ -42,7 +44,8 @@ export function crewCheck(projectDir: string, args: readonly string[], deps: Cre
     const folder = resolveSpec(projectDir, title.spec);
     if (typeof folder === "string") return "crew check: " + folder;
     const layouts = new Map([[title.spec, specLayout(plans.state(folder), plans.joined(title.spec)?.spec.specBranch)]]);
-    const checked = closeOut(entry, { agents: agents.value, claims, sessions, plans, layouts, verified: verified.verified,
+    const prune = head ? { job: id, head, root: projectDir } : undefined;
+    const checked = closeOut(entry, { prune, agents: agents.value, claims, sessions, plans, layouts, verified: verified.verified,
       phaseTasks: (spec, phase) => plans.joined(spec)?.phases.find(p => p.id === phase)?.tasks,
       report: crewRuntime(deps).report, runner: deps.runner });
     return checked ? closeOutLine(checked) : "crew check: target unavailable";

@@ -42,5 +42,6 @@ export function afterCloseOut(entry: LaunchedEntry, title: LaunchTitle, verdict:
   if (title.sub === "babysit") return { remove: true, lines: [`Babysitter ${who}: ${verdict.report}`], log: `${at} ${entry.title} finished · ${verdict.report} · stopped ${entry.id}` };
   const lines = [`Closed out ${who} · ${verdict.report}`];
   const relaunch = verdict.repeat && title.phase ? { spec: title.spec, phase: title.phase } : undefined;
-  return { remove: true, lines, log: `${at} ${title.spec} ${title.phase} done · close-out ok · stopped ${entry.id}`, ...(relaunch ? { relaunch } : {}) };
+  const evidence = verdict.publication?.pruned ? " · verified prune " + verdict.publication.head : "";
+  return { remove: true, lines, log: `${at} ${title.spec} ${title.phase} done · close-out ok · stopped ${entry.id}${evidence}`, ...(relaunch ? { relaunch } : {}) };
 }

@@ -36,6 +36,7 @@ export { CREW_TICK_USAGE };
 
 
 export interface TickWorld {
+  prune?: import("../../crew/pruned-execution").PruneEvidence;
   handoffs?: ReadonlyMap<string, string>;
   joinedActivity?: import("../../board/inputs").BoardInputs["joinedActivity"];
   recoverClaims?: boolean;
@@ -84,6 +85,8 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   if (initial === undefined) return spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first";
   const problem = controllerProblem(initial, deps, flags.controller);
   if (problem) return problem;
+  if (flags.prune && (!deps.machine?.automatic || !["paused", "stood-down"].includes(parseRunFile(initial).state ?? "")))
+    return "crew tick: pause the original run before reconciling a verified prune";
   const plan = await withControl<string | (() => Promise<string>)>(store.value, initial, changed, () =>
     ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }));
   return typeof plan === "string" ? plan : betweenWrites(plan);
@@ -114,6 +117,7 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   const agents = ports.agents();
   if (!agents.ok) return `crew tick: ${agents.reason}`;
   let world = { ...scopeWorld(loaded.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
+  if (flags.prune) world.prune = { ...flags.prune, root: projectDir };
   const report: Report = { done: [...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
   let text = original;
   const at = isoTimestamp(deps.now());
@@ -122,7 +126,7 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   report.forYou.push(...pending.warnings);
   run.launched.push(...pending.recovered);
   const blocked = pending.warnings.length > 0 || pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
-  const launched = run.launched.filter(e => !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
+  const launched = run.launched.filter(e => (!flags.prune || flags.prune.job === e.id) && !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
   const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, verified: pending.verified }, ports, at, report });
   text = dropFinished(text, world.plans);
   const finished = run.state === "running" && !!spec && !blocked && !run.launched.length && !run.unanswered.length

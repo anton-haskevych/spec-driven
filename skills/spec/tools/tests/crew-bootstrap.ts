@@ -59,7 +59,7 @@ export async function bootstrapStops(socket: Socket, cwd: string,
       expect(await worker("settings")).toContain("Settings");
       expect(await worker("playbooks", "alpha")).toContain("playbook");
       expect(socket.calls).toHaveLength(count);
-      await expect(worker("claim", "take", "alpha", "1")).rejects.toThrow("exited 7 · discovery-failed");
+      await expect(worker("claim", "take", "alpha", "1")).rejects.toThrow("codex app-server daemon version exited 7");
       writeFileSync(cli, saved.replace("#!/bin/sh", '#!/bin/sh\nif [ ! -f "$HOME/retried" ]; then touch "$HOME/retried"; exit 7; fi'));
     }
     state.status = "completed";

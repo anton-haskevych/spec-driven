@@ -1,3 +1,4 @@
+import { prunedExecution, type PruneEvidence } from "./pruned-execution";
 import { claimRef } from "../claims/remote-payload";
 import { NETWORK } from "../core/remote-push";
 import { fullCommit } from "../core/commit";
@@ -24,6 +25,7 @@ import type { LaunchedEntry } from "./run-state";
 export interface CloseOutWorld extends SpecBranchWorld {
   plans?: PlanSource;
   recoverClaims?: boolean;
+  prune?: PruneEvidence;
   verified?: ReadonlyMap<string, ReservedWorker>;
   sessions?: import("../core/result").Result<import("../sessions/live").LiveSession[]>;
   agents: readonly Agent[];
@@ -58,6 +60,8 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
   const claimLive = isClaimLive(held);
   const lastTurn = world.report(entry.id, agent?.sessionId) ?? "";
   const row = world.verified?.get(entry.id);
+  if (world.prune && (world.prune.job !== entry.id || title.sub !== "execute" || !row || !agent))
+    return { kind: "missing", missing: ["verified cleanup requires the original execution"] };
   if (title.sub === "babysit" && title.group) {
     const pr = world.plans?.prs(title.spec)?.find(doc => doc.group === title.group);
     if (pr?.state !== "merged" || row?.state !== "owned" || row.handle.session.source.runtime !== "codex")
@@ -77,6 +81,14 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
     if (world.sessions?.ok && world.sessions.value.some(s => s.cwd === tree && s.status !== "idle"))
       return { kind: "missing", missing: ["another active session in checkout"] };
     const refused = refusedPickup(r) || (!!agent.bootstrapStop && agent.bootstrapStop === startupReceipt(r));
+    if (world.prune) {
+      const lane = r.checkout && laneTarget(title, r.checkout.branch, world);
+      const conflict = world.claims.some(({ claim }) => claim.branch === r.checkout?.branch || claim.workspace === r.cwd
+        || (claim.spec === title.spec && claim.phase === title.phase));
+      if (!lane || !world.plans || refused || conflict || !world.sessions?.ok)
+        return { kind: "missing", missing: ["original lane, shutdown or claim release unverified"] };
+      return prunedExecution(world.prune, { row, lane, plans: world.plans, agent, entry, runner: world.runner });
+    }
     const changed = checkoutProblem(git, r, refused);
     if (changed) return { kind: "missing", missing: [changed] };
     if (!refused && world.plans && r.checkout) {

@@ -120,8 +120,7 @@ describe("gatherCloseFacts", () => {
       if (command.startsWith("git log -1 --format=%H")) return { stdout: "" };
       if (command.startsWith("git diff --name-status")) return { stdout: "" };
       if (command === "git rev-parse HEAD") return { stdout: "l1\n" };
-      if (command === "git merge-base --is-ancestor refs/remotes/origin/feat/x-pr-a refs/remotes/origin/feat/x") return {};
-      if (command.startsWith("git log --no-merges --format= --name-only -z l1")) return { stdout: "" };
+      if (command === "git --no-replace-objects rev-list -1 l1 refs/remotes/origin/feat/x-pr-a --not refs/remotes/origin/feat/x") return {};
       return undefined;
     };
     const runner = scripted(script);
