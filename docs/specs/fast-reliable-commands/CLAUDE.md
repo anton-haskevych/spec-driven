@@ -6,6 +6,7 @@ area: [tools, sub-commands]
 domain: [spec-workflow, runtime-integration]
 scope: [bugfix, improvement]
 related:
+  - live-board: Preserve frozen field checks when validating joined specs together.
   - spec-loop-automation: Preserve shared runner behavior outside bounded discovery.
   - fast-reliable-crews: Reuse previous command measurements and live ownership rules.
   - overseer-delivery: Reuse scoped worker context and readiness checks.
@@ -22,7 +23,7 @@ Make publishing a plan faster and keep agents working through recoverable timeou
 
 ## Delivery order
 
-Start [1](phases/phase-1-publish-faster.md) first. With a second slot, start [3](phases/phase-3-worker-recovery.md) alongside it. Then prefer 2, 4 and 5 as each becomes eligible. If a hold blocks one, keep independent work moving. A busy machine changes the start time, never the plan.
+Start [1](phases/phase-1-publish-faster.md) first. With a second slot, start [3](phases/phase-3-worker-recovery.md) alongside it. Phase 2 follows 1. Under board plan v2, phases 4 and 5 can proceed together after the shared authoring changes in 1 and 2. Phase 4 owns batch validation and doctor guidance. Phase 5 owns local progress, status and list guidance. Group E integrates last. If a hold blocks one, keep independent work moving. A busy machine changes the start time, never the plan.
 
 | Phase | Group | Outcome |
 |---|---|---|
@@ -32,7 +33,7 @@ Start [1](phases/phase-1-publish-faster.md) first. With a second slot, start [3]
 | [4 · Check files together](phases/phase-4-batch-validation.md) | D | Validate one edit set in a single command with a result for every file. |
 | [5 · Read local progress](phases/phase-5-local-progress.md) | E | Report local progress accurately even when remote services are unavailable. |
 
-Each group can ship separately. For a fresh named crew use the [PR layout](pr-opening.md) before the first tick. Verify the actual layout on resume. File overlap orders edits. There is no required deployment between phases.
+Each group can ship separately. For a fresh named crew use the [PR layout](pr-opening.md) before the first tick. Verify the actual layout on resume. There is no required deployment between phases.
 
 ## Files
 

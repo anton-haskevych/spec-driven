@@ -5,7 +5,7 @@
 Five independently testable code phases, each with its own PR group.
 - On a fresh named run the overseer sets `--ship-alone A,B,C,D` before the first worker. E is the only integration lane. Verify the stored layout on resume. With ordinary per-group delivery use A through E individually.
 - Start A (1, faster publication) and C (3, worker recovery) together when capacity allows. A owns discovery and connection setup. C owns worker requests and their results. Neither waits for the other.
-- B (2, Git readback) follows A's planning fixture edits. D (4, validation) follows the shared fixture and instruction edits in A and B. E (5, progress) follows D's native guide changes. Refresh any changed files from main before finishing a later PR. Keep the integration PR last in a named run.
+- B (2, Git readback) follows A's planning fixture edits. After A and B, board plan v2 allows D (4, validation) and E (5, progress) to run together. D owns batch validation and doctor sections in the shared guides. E owns local progress, status and list sections. Keep each group’s code-map entries separate. Refresh any changed files from main before finishing a later PR. Keep the integration PR last in a named run.
 - Every group preserves the existing shipping mode, holds and approvals. A completed task is not permission to publish a plugin. Keep version changes with the release owner. No deployed-phase edge is required.
 
 ## Pre-PR checks
