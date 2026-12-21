@@ -67,7 +67,21 @@
     {
       "id": "3.4",
       "text": "Reconcile a resume and a steer against the correct new turn or input. Cover identical messages, a late acknowledgement, a competing writer and an incomplete history without duplicate sends.",
-      "done": false
+      "done": true,
+      "evidence": "323193cfd1fbcf97f87f1bc09fb9889b5d4a5711 on origin/feat/fast-reliable-commands-pr-c",
+      "doneAt": "2026-12-21T01:13:29.581Z",
+      "doneBy": "01a29613-d18b-7060-8135-a15e443ae794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-d18b-7060-8135-a15e443ae794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-c"
     },
     {
       "id": "3.5",
