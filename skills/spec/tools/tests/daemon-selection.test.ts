@@ -18,12 +18,12 @@ test("publication skips only a stable selection and always observes the caller a
   let server = serve(target);
   const custom = serve(join(home, "custom"));
   let cli = "first", selected = socketPath, discoveries = 0, reads = 0, opens = 0;
-  let present = true, replaced = false;
-  const assets = { root: home, revision: "one", version: "test" };
+  let present = true, replaced = false, stale = false;
+  const assets = { root: home, revision: "one", version: "test", revalidate: () => true };
   const request: ProbeRequest = { source: LOCAL_CODEX, mode: "local-daemon", threadId: "author", cwd: home, callerOnly: true };
   const observe = async (publication = true) => probeCodex({ ...request, ...(publication && { publication: assets }) }, {
     observedAt: "now",
-    select: () => selection(assets, home, () => cli ? [cli] : undefined, () => true),
+    select: () => selection(assets, home, () => cli || undefined, () => true),
     runner: { async run() {
       discoveries++;
       const evidence = { status: "running", cliVersion: "0.179.0", appServerVersion: "0.178.0", socketPath: selected };
@@ -31,6 +31,10 @@ test("publication skips only a stable selection and always observes the caller a
     } },
     connect: async ({ url }) => {
       opens++;
+      if (stale) {
+        stale = false;
+        return { ok: false, reason: "socket unavailable", stage: "socket open" };
+      }
       expect(url).toBe("ws+unix://" + selected);
       return { ok: true, value: {
         close() {},
@@ -63,6 +67,9 @@ test("publication skips only a stable selection and always observes the caller a
     }
     await observe(false);
     expect(discoveries).toBe(6);
+    stale = true;
+    expect((await observe()).discovery.state).toBe("observed");
+    expect(discoveries).toBe(7);
     replaced = true;
     expect((await observe()).discovery.state).toBe("unavailable");
     replaced = false;
@@ -71,7 +78,7 @@ test("publication skips only a stable selection and always observes the caller a
     await observe();
     selected = join(home, "custom");
     expect((await observe()).discovery.state).toBe("observed");
-    expect(discoveries).toBe(8);
+    expect(discoveries).toBe(9);
   } finally {
     server.stop(true);
     custom.stop(true);

@@ -10,8 +10,8 @@ import { installedPath } from "./installed-commands";
 import { own } from "./planning-fixture";
 import { livePackage, serve } from "./planning-package";
 import { withSettings } from "./tree";
+import { checkUnknownOwner, dir, discoveryFaults, sendPlan, spec } from "./planning-save";
 
-import { checkUnknownOwner, dir, sendPlan, spec } from "./planning-save";
 const guide = (status: string) => `---
 created: 2026-12-14T09:00:00Z
 updated: 2026-12-14T10:00:00Z
@@ -142,7 +142,8 @@ exec "${git}" "$@"
       expect(await validate()).toContain("status");
       repo.write(dir + "/CLAUDE.md", guide("draft"));
     }
-    await sendPlan(repo, create, path);
+    const save = (id = own) => invoke(spec, "-create", ["publish-docs", spec], { CODEX_THREAD_ID: id });
+    await sendPlan(repo, create, path, fresh ? undefined : () => discoveryFaults(repo, save, offline));
     reader.git("fetch", "origin", "main:refs/remotes/origin/main", RECORD_REF + ":" + RECORD_TRACKING_REF);
     const record = (file: string) => JSON.parse(reader.git("show", RECORD_TRACKING_REF + ":" + file));
     expect(record(sessionDocPath({ source: LOCAL_CODEX, id: own }))).toMatchObject({ mode: "create", spec });

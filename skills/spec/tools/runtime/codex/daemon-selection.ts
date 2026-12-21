@@ -20,21 +20,27 @@ export interface Selection {
   current(): boolean;
 }
 
+export function cliInstance(expected?: string) {
+  try {
+    const path = Bun.which("codex");
+    if (!path) return;
+    const binary = realpathSync.native(path);
+    if (expected && (path !== "/opt/homebrew/bin/codex" || binary !== expected)) return;
+    return JSON.stringify([path, ...identity(lstatSync(path, { bigint: true })), binary, ...writerInstance(binary)]);
+  } catch { return; }
+}
+
 export function publicationSelection(assets: CandidateAssets) {
   if (process.platform !== "darwin" || process.env.CODEX_HOME) return;
   const home = join(homedir(), ".codex");
   const binary = join("/opt/homebrew/Caskroom/codex", supportedCli, "bin/codex");
-  return selection(assets, home, () => {
-    const cli = Bun.which("codex");
-    if (cli !== "/opt/homebrew/bin/codex" || realpathSync.native(cli) !== binary) return;
-    return [cli, ...identity(lstatSync(cli, { bigint: true })), binary, ...writerInstance(binary)];
-  }, () => {
+  return selection(assets, home, () => cliInstance(binary), () => {
     const info = systemRunner.run(["/usr/bin/codesign", "--display", "--verbose=2", binary], { timeoutMs: 500 });
     return info.code === 0 && /^Identifier=codex$/m.test(info.stderr) && /^TeamIdentifier=2DC432GLL2$/m.test(info.stderr);
   });
 }
 
-export function selection(assets: CandidateAssets, home: string, executable: () => string[] | undefined, recognized: () => boolean): Selection | undefined {
+export function selection(assets: CandidateAssets, home: string, executable: () => string | undefined, recognized: () => boolean): Selection | undefined {
   const socketPath = join(home, "app-server-control/app-server-control.sock");
   function keyForInstallation() {
     try {

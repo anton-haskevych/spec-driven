@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "
 import { join } from "node:path";
 import { RECORD_REF } from "../record/layout";
 import type { TestRepo } from "./git-repo";
+import { gitStub } from "./stub-runner";
+import { withWorkspaceLease } from "../workspaces/coordination";
 
 export const spec = "competition-directory-enrichment";
 export const dir = "docs/specs/" + spec;
@@ -28,16 +30,16 @@ export async function checkUnknownOwner(repo: TestRepo, draft: string, phase: st
   unlinkSync(claim);
 }
 
-export async function sendPlan(repo: TestRepo, stage: (...args: string[]) => Promise<string>, path?: string) {
+export async function sendPlan(repo: TestRepo, stage: (...args: string[]) => Promise<string>, path?: string, fault?: () => Promise<void>) {
   repo.git("add", "--", dir);
   repo.git("commit", "-m", "Save planning docs", "--", dir);
   const publish = async () => expect(await stage("publish-docs", spec)).toContain("the push published the docs");
-  if (path) await checkSave(repo, path, publish);
+  if (path) await checkSave(repo, path, publish, fault);
   else await publish();
   expect(repo.git("diff", "--cached", "--name-only")).toBe("unrelated.txt");
 }
 
-async function checkSave(repo: TestRepo, path: string, publish: () => Promise<unknown>) {
+async function checkSave(repo: TestRepo, path: string, publish: () => Promise<unknown>, fault?: () => Promise<void>) {
   const git = Bun.which("git", { PATH: path })!;
   const shim = join(repo.root, "git");
   const attempts = join(repo.root, "attempts");
@@ -54,6 +56,15 @@ fi
 exec "${git}" "$@"
 `, { mode: 0o755, flag: "wx" });
   try {
+    if (fault) {
+      const refs = () => repo.git("--git-dir", repo.origin, "show-ref");
+      const original = refs();
+      await fault();
+      expect(existsSync(attempts)).toBeFalse();
+      expect(refs()).toBe(original);
+      expect(index()).toBe(before.index);
+      expect(repo.git("rev-parse", "HEAD")).toBe(before.commit);
+    }
     await publish();
     expect(readFileSync(attempts, "utf8")).toBe("main\n");
     expect(board()).toBe(before.board);
@@ -64,4 +75,37 @@ exec "${git}" "$@"
   } finally {
     unlinkSync(shim);
   }
+}
+
+export async function discoveryFaults(repo: TestRepo, publish: (id?: string) => Promise<{ code: number; out: string }>, offline: string) {
+  const home = repo.root;
+  const cli = join(home, "codex");
+  const original = readFileSync(cli, "utf8");
+  const missing = await publish(offline);
+  expect(missing.code).toBe(1);
+  expect(missing.out).toContain("Thread absent");
+  const held = await withWorkspaceLease(repo.dir, gitStub({ commonDir: join(repo.dir, ".git") }), async verify => {
+    const competing = await publish();
+    expect(competing.code).toBe(1);
+    expect(competing.out).toContain("workspace lease held");
+    return verify();
+  });
+  expect(held.ok).toBeTrue();
+  const failed = join(home, "failed");
+  writeFileSync(cli, `#!/bin/sh
+echo attempt >>"${failed}"
+echo private-detail >&2
+exit 17
+`);
+  const refused = await publish();
+  expect(refused.code).toBe(1);
+  expect(refused.out).toContain("exited 17");
+  expect(refused.out).not.toContain("private-detail");
+  expect(readFileSync(failed, "utf8")).toBe("attempt\n");
+  writeFileSync(cli, `#!/bin/sh
+if [ -e "${failed}" ]; then
+  rm "${failed}"
+  exec sleep 10
+fi
+${original}`);
 }

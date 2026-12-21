@@ -42,8 +42,8 @@ export async function connectProbeRpc(options: ConnectionOptions & { experimenta
   return { ok: true, value: { request: client.send, close: client.close } };
 }
 
-function connectionFailure(stage: string, start: number, reason: string): Result<never> {
-  return { ok: false, reason: reason + " · " + stage + " after " + Math.round(performance.now() - start) + " ms" };
+function connectionFailure(stage: "socket open" | "initialize", start: number, reason: string) {
+  return { ok: false as const, stage, reason: reason + " · " + stage + " after " + Math.round(performance.now() - start) + " ms" };
 }
 
 async function openSocket(options: ConnectionOptions): Promise<Result<WebSocket>> {
