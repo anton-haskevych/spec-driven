@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10T14:06:44-08:00
-updated: 2026-12-20T14:56:29-08:00
+updated: 2026-12-20T18:38:51-08:00
 status: prep
 area: [tools, sub-commands, hooks]
 domain: [spec-workflow]
