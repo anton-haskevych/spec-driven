@@ -27,6 +27,14 @@ Codex can save a thread and input digest before `turn/start`. Keep durable evide
 
 **Acceptance boundary.** The original turn must have finished before the first worker hands off. A second real, eligible worker must start exactly once with no further overseer model request. No held provider response, synthetic heartbeat, background user input or change to the active-root requirement counts. Demonstrate refusal on a stale grant with the same fixtures.
 
+### Phase 1 implementation
+
+The run's `Delegated successor` section uses version 1. A successful named tick with the controller value binds one first execution in `watch`. A verified published retirement moves it to `ready`. Before worker dispatch the run records `attempt` and the exact reservation key. An uncertain result retains that charge. A proved cancellation can return it to `ready`. A second retirement spends the allowance. A failed first pickup holds it. Scheduling checks phase completion independently.
+
+The machine directory holds `coordinator.json` and the private `c.sock`. The parent verifies the package, nonce, PID and process start. A separate pass uses the ordinary writer for at most two minutes. A timeout alone gives no cleanup authority. The current clock checks enrolled run files and schedules each active run at most once per 20 seconds. A single active pass excludes a duplicate for that path.
+
+A pending pause is recorded in the repository state directory before contention. The saved scheduling revision changes with the pause. See [the run witness](ledger/decision-run-witness.md) for older callers and [the phase evidence](research/phase-1/2026-12-20-1.5-proof.md) for verification limits.
+
 ## 2. Signals and decisions
 
 ```text
