@@ -18,7 +18,21 @@
     {
       "id": "4.1",
       "text": "Return typed scheduling outcomes from the existing tick and refill decisions. Keep ordinary host reports compatible and separate observations from effects.",
-      "done": false
+      "done": true,
+      "evidence": "0f734db6212091b83990757a1f6a18a74efcf7f4 on origin/feat/overseers-never-stall-pr-d",
+      "doneAt": "2026-12-21T05:12:52.205Z",
+      "doneBy": "01a296fe-6fc2-7032-845d-3cead88f04d0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296fe-6fc2-7032-845d-3cead88f04d0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-d"
     },
     {
       "id": "4.2",
