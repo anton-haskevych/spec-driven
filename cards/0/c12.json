@@ -1,7 +1,7 @@
 {
   "id": "c12",
   "title": "Keep workspace scans moving when Git’s file monitor stalls",
-  "status": "doing",
+  "status": "done",
   "commitment": "asked",
   "priority": "p1",
   "tags": [
@@ -10,5 +10,10 @@
   ],
   "coveredBy": [],
   "note": "A crew launch and a readiness check both waited on Git status across worktrees. Samples showed Git waiting for its file monitor. Equivalent reads with the monitor disabled for the command took under half a second. Verify both callers finish and still detect real edits without changing shared Git settings. See private case `support:alder-20261220`.",
-  "createdAt": "2026-12-20T21:58:16-08:00"
+  "createdAt": "2026-12-20T21:58:16-08:00",
+  "closed": {
+    "at": "2026-12-20T22:44:47-08:00",
+    "by": "anton-haskevych",
+    "why": "2.97.23 shipped in #126. The installed CRM readiness check returned a scheduling result in about 15 seconds. The installed no-launch tick took 14.67 seconds. Read-only workspace scans finished in 4.53 seconds on CRM and 0.52 seconds on the plugin repo with no unreadable trees. The controlled monitor probe verified bypass while real edits remained detectable. Timeouts now report an incomplete scan. Shared Git settings stayed unchanged."
+  }
 }
