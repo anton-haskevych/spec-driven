@@ -1,0 +1,15 @@
+{
+  "id": "c10",
+  "title": "Recover babysitters stranded before dispatch",
+  "status": "open",
+  "commitment": "asked",
+  "priority": "p0",
+  "tags": [
+    "Overseers",
+    "PR delivery",
+    "Reliability"
+  ],
+  "coveredBy": [],
+  "note": "The launcher exited before assigning a worker, leaving a starting reservation. Normal ticks preserve it and retries refuse the target even after the PR merges. A prior crew hit the same state. Recover only a proven unsent attempt, preserve uncertain sends and let the original crew continue without repeating a merge. See private case `support:elm-20261220`.",
+  "createdAt": "2026-12-20T21:54:06-08:00"
+}
