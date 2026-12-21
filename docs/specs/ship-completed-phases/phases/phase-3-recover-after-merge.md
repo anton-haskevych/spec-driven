@@ -31,4 +31,6 @@ The tasks are on the board: `phase tick ship-completed-phases 3 <task-id>` close
 
 Replay phases in lanes A, B, A, C, A across three releases. Assert the original phase retains its first PR throughout, and compare actual second PR contents and review sections. Test the deleted, retained, missing-tree and diverged cases through `tests/continue-branch.test.ts`, `plan-pr-sync.test.ts`, `pr-merge.git.test.ts` and the ordinary Git fixture. Confirm an unchanged earlier delivery cannot finish the current run.
 
+Extend the existing collision case with live lane `pr23` and integration PR #23. Keep stale-plan refusal, preserve the lane and archive once on a fresh retry. Include an external rebase under a squash default and an unknown method with an extra unreviewed lane commit. Distinguish work added after merge from a deployed phase with a contradictory open task. Preserve both the old evidence and the outstanding work.
+
 Hand phase 4 a working observation-to-continuation path with the new opening action still disabled.

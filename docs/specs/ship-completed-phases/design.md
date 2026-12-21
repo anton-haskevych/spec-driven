@@ -65,12 +65,12 @@ Working ── explicit request ──> finish handoffs and check the branch
 | Situation | What Anton sees |
 |---|---|
 | 1 and 2 complete, 3–5 untouched | “Opening one PR for phases 1 and 2. Phases 3–5 will wait for the merge.” |
-| Phase 3 has partial work, including an abandoned handoff | “Phase 3 has unfinished changes on the branch. I kept them intact and held the PR.” |
+| Phase 3 has partial work, including an abandoned handoff | “No PR opened. Phase 3 has unfinished changes on the branch. I kept them intact.” Name the task, owner and next action. |
 | Nothing new since the previous release | “Everything completed so far has already shipped.” |
 | The request repeats or another overseer takes control | “PR #42 already covers phases 1 and 2. I’m tracking that PR.” |
 | Green and held | “PR #42 passed checks and is waiting for review. Later phases are still on hold.” |
 | Closed without merging | “PR #42 closed without merging. The work is preserved. No phases were credited.” |
-| Merged with work left | “PR #42 merged phases 1 and 2. The crew can continue with phase 3.” |
+| Merged with work left | “PR #42 merged phases 1 and 2. I’m restoring the workspace.” Once confirmed, report “Phase 3 started.” If still waiting, name the pause or blocker. |
 
 These examples describe observable results. Commands use structured facts to determine state. The user never has to supply a branch, token, phase list or recovery command.
 

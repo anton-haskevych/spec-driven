@@ -14,12 +14,15 @@
 - `crew/{verified-handoff,lane-close-out,retirement,worker-progress,phase-evidence}.ts` and `commands/crew/tick-retire.ts`
 - `plan/{state-source,phase-stage}.ts`, `plan/docs/{phase-doc,task-evidence}.ts` and relevant record readers
 - `commands/crew/delivery.ts`, `pr/groups.ts`, `pr/actions/open.ts` and `context/babysit-pack.ts`
+- `publish/handoff-docs.ts` and `core/merge-tree.ts` for raw object, mode and merge comparisons
 
 ## Implementation guidance
 
-Begin by confirming A's changes are available to this branch. Preserve ordinary partial handoff and the ability to resume it. Keep the evidence needed to explain the final integration tip after the worker retires, including contributions before the first checkmark. Do not let a failed retirement confer completion.
+Begin with the [A to B handoff](../pr-opening.md). Verify the actual merge on main and its changes in this checkout before editing. If placement raced that handoff, preserve the tree and return the specific wait to the overseer. Preserve ordinary partial handoff and the ability to resume it. Keep the evidence needed to explain the final integration tip after the worker retires, including contributions before the first checkmark. Do not let a failed retirement confer completion.
 
 Read the whole published plan, then inspect ownership, pending changes and the real difference between the proposed branch and main. Handle a merge-only resolution and changes already on main. Fail with an actionable reason when a path or task is unaccounted for. A selected set narrows the release description only after the branch is proven clean.
+
+Reuse the raw diff and merge replay in the Git adapter. The documentation filter skips code and the startup conflict check permits edits inside conflict paths. Neither establishes release contents. Test an unrelated edit in the same conflict file as a valid resolution. At retirement interrupt before and after the evidence write, then verify one contribution survives retry and a competing question still blocks release.
 
 Expose an internal read-only result to the overseer and opener. Keep normal final and independent groups unchanged. The new decision must not yet cause PR creation. Report exactly which phases and commits would ship, what would wait and what blocks opening.
 

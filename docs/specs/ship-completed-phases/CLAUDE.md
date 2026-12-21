@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20T13:15:04-08:00
-updated: 2026-12-20T13:35:12-08:00
+updated: 2026-12-20T17:03:27-08:00
 status: draft
 area: [tools, sub-commands]
 domain: [spec-workflow]
@@ -29,7 +29,7 @@ An overseer can release completed work on request without closing the spec. The 
 | [3. Recover after merge](phases/phase-3-recover-after-merge.md) | B | After 2, the delivery owner preserves phase history and proves recovery against that evidence. |
 | [4. Open, wait and resume](phases/phase-4-open-wait-resume.md) | B | After 3, the overseer workflow owner connects the request to the whole cycle. Ship B as one release. |
 
-Use the [PR opening checklist](pr-opening.md) to integrate A into B. The release owner handles PRs, installation and verification after authorized release. Never turn the release itself into a task of the phase waiting to ship. Leave the crew's normal review policy intact. No implementation, deployment or external action is authorized by this plan alone.
+Before the first refill, park phase 2 for A's merge as described in the [PR opening checklist](pr-opening.md). Recheck the park on takeover. The release owner handles PRs, installation and verification after authorized release. Never turn the release itself into a task of the phase waiting to ship. Leave the crew's normal review policy intact. No implementation, deployment or external action is authorized by this plan alone.
 
 ## Working references
 

@@ -5,6 +5,8 @@
 Four code phases, two releases. Use the existing workflow to ship this feature.
 - **A, phase 1.** Ship independently to main first. On a fresh named run the overseer sets `--ship-alone A` at start. Check the actual saved layout on resume.
 - **B, phases 2 → 3 → 4.** One integration PR after the final phase. Use A's merged code before editing dependent paths. The overseer coordinates that handoff. A completed phase alone cannot prove that A reached main.
+- **Bootstrap with the installed workflow.** Before ordinary refill, use controller-bound `phase park` on 2 with the operational question “Which verified merge on main delivered A?” The overseer owns this answer. Preserve any existing question. Confirm the park excludes 2 while A and its babysitter remain eligible. A single skipped refill expires and a run pause stops the sitter too.
+- Keep 2 parked through handoff, green review holds and controller transfer. Only after verifying A's PR, reviewed head and merge commit on origin's default branch, answer that question with the evidence and resume ordinary scheduling. Preserve any separate pause. The B worker integrates that main revision using the normal lane procedure before edits. Check the resulting tree even for squash. This handoff uses no feature under construction.
 - Keep the user's existing shipping instructions. Verify installed behavior separately after an authorized release. Track any pending results with the release owner.
 
 ## Pre-PR checks

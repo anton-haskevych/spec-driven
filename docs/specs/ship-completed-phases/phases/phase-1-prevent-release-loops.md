@@ -15,6 +15,8 @@ shape: guardrail-alone
 - `skills/spec/{SKILL,create,update,review,execute,oversee-crew,native-entry}.md`, README and `doctor/task-phases.ts`
 - `core/phase-edges.ts`, `plan/docs/{phase-doc,spec-plan}.ts`, `plan/state-source.ts`, `ready/{delivery,ready-set,refs}.ts` and plan input, export and graph consumers
 - `commands/crew/{overseer,controller,proposed-readiness,tick-ports,targeted-launch}.ts`, `runtime/codex/ordinary-crew.ts` and `plan/revision/{scope,transfer,preview,save}.ts`
+- `ready/build-order.ts`, `commands/crew/{readiness,tick-refill,wait}.ts`, `crew/{edit-scope,managed-tick-picks,wait-project,wait-board}.ts` and `runtime/codex/phase-structure-source.ts`
+- `plan/{record-tick,intents,ops/tick,ops/task,docs/pr-doc,pr-sync,delivery-history}.ts`, `pr/actions/open.ts` and `plan/read-plans.ts`
 
 ## Implementation guidance
 
@@ -33,5 +35,9 @@ The tasks are on the board: `phase tick ship-completed-phases 1 <task-id>` close
 ## Proof and handoff
 
 Extend `tests/ready-build-order.test.ts`, `crew-readiness.test.ts`, `crew-targeted.test.ts` and `plan-revision.test.ts`. Prove the repair through the bound overseer in the ordinary crew fixture. A passing update command alone does not exercise that authority. Include a running crew that repairs an old plan without a restart. Confirm an independent worker remains eligible and the deployed check waits.
+
+Compare both predictions and dispatch for combined and separate layouts. Change only task wording before refill. The affected pick waits for inspection. Exercise a cross-spec merge prerequisite with a concurrent edit, park or unpublished producer. Check automatic and targeted admission and an unaffected sibling. Verify an older clone cannot bypass the new wait.
+
+Replay a queued code tick after moving its task to a post-release check. Preserve the queue and prove the check remains open. Include an unchanged retry. Then exercise a held green PR, an external squash merge and the authorized owner's evidence update on each host. Let the empty crew wake through ordinary wait and start the consumer once. A new task on the producer must invalidate old coverage. Keep the consumer waiting without proof.
 
 Release A can stand alone. Hand the graph result, revision path and scenario to B. Do not use a future partial PR to prove this phase.
