@@ -56,9 +56,15 @@ Subscribe before taking the first sample. Immediately compare persisted facts on
 | Remote and dependencies | Read the board and claim refs, plus only relevant producer specs, approval and deployment evidence. Whole-board runs need the eligible set even with no launched IDs. Use the existing PR reader for held PRs, including an empty roster. A record change alone cannot reveal every GitHub decision. |
 | Capacity | A verified stop, cancellation or retirement can change room. Recheck on the normal reservation path and reconcile periodically. Never equate file deletion or a checked task with free capacity. |
 
-Save only the versions used to make the decision. Today `rememberTick` resamples local facts and remote claims after selection. A later sample belongs to the next pass. Release a blocking claim between selection and saving, drop the hint and prove the fallback still picks up the work.
+Save only the versions used to make the decision. The tick carries the original claim sample through selection. `sampleDecision` prepares the comparison before selection and saves it afterwards. A later sample belongs to the next pass. Release a blocking claim between selection and saving, drop the hint and prove the fallback still picks up the work.
 
 A quiet change stays inside the coordinator. Route routine questions to the current overseer and approval gates to the authorized person. Keep unresolved items visible by run, decision and revision. Track delivery separately for each controller incarnation. On transfer the successor sees outstanding items even if the predecessor was notified. Reject a late answer under the displaced controller. Use the existing foreground wait when active. A disconnected owner retains a visible pending reason. No fabricated user message, cross-crew broadcast or approval. Confirm actual delivery on each host before claiming automatic notification.
+
+### Phase 2 implementation
+
+The private socket accepts a scoped recheck through `sendRecheck(directory, { grant, kind: "capacity" })` in `crew/coordinator-process.ts`. The key is the active grant ID. Persist an offer before sending. Receipt never reserves a place. Keep normal admission checks and retry on the timer. Phase 2 owns no queue writes.
+
+Foreground waits use the last verified controller decision even with no launched IDs. The coordinator subscribes per active named grant, runs one isolated child per path and retains one pending recheck. The child compares watch-stage facts before entering the existing scheduling path. The grant still limits routine starts. A delegated pass leaves owner notices for foreground handling. See [phase evidence](research/phase-2/2026-12-20-2.1-results.md).
 
 ## 3. One fair queue
 
