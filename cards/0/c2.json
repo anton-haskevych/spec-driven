@@ -1,7 +1,7 @@
 {
   "id": "c2",
   "title": "Overseers keep their crews moving and share the machine's slots fairly",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "tags": [
     "Overseers",
@@ -13,5 +13,10 @@
   ],
   "createdAt": "2026-12-10T14:07:00-08:00",
   "priority": "p0",
-  "due": "2026-12-21"
+  "due": "2026-12-21",
+  "closed": {
+    "at": "2026-12-21T00:37:02-08:00",
+    "by": "anton-haskevych",
+    "why": "All six phases merged in PR #125 and PR #127 and shipped in release PR #126. Isolated trials verified four consecutive handoffs without another overseer turn and 34 distinct worker starts within the six-slot limit."
+  }
 }
