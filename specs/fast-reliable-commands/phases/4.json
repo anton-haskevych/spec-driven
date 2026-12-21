@@ -71,7 +71,21 @@
     {
       "id": "4.4",
       "text": "Route actual author edits through one batch on supported hosts. Compare the recorded author set against independent single checks, including one correction and a fresh rerun.",
-      "done": false
+      "done": true,
+      "evidence": "73228f4a3bfddc42d38ae20862b8f5410e9c7778 on origin/feat/fast-reliable-commands-pr-d",
+      "doneAt": "2026-12-21T03:03:33.672Z",
+      "doneBy": "01a29682-553f-78d2-99a8-7d0c4422bc24",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29682-553f-78d2-99a8-7d0c4422bc24"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-d"
     }
   ]
 }
