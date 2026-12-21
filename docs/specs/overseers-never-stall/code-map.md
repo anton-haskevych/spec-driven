@@ -6,6 +6,8 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 
 | File | Role | Phase |
 |---|---|---|
+| `commands/crew/tick-{result,notices}.ts`, `crew/decisions.ts` | Typed scheduling outcomes, owner delivery and retry evidence | phase 4 |
+| `tests/crew-scheduling.test.ts` | Board and named passes, pending decisions and quiet roster changes | phase 4 |
 | `crew/slot-{queue,store,admission,recheck}.ts` | FIFO policy, persisted turns, exact redemption and capacity wakes | phase 3 |
 | `crew/{capacity-lock,resume-admission}.ts` | Exclude stale allocators and count a resumed execution once | phase 3 |
 | `tests/crew-slot-race.test.ts`, `tests/slot-contender.ts` | Two repositories, both host identities and process interruptions | phase 3 |
@@ -23,6 +25,8 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `commands/crew/{coordinator-start,scheduled-tick,tick,tick-refill}.ts` | Confirm routine grants before admission and serialize through placement | [Phase evidence](research/phase-4/2026-12-20-4.1-results.md) |
+| `crew/{coordinator,slot-recheck,wait-project}.ts` | Recheck missed offers and keep owner waits separate from scheduling | [Handled facts](ledger/principle-handled-facts.md) |
 | `crew/{managed-run-capacity,reservations,ordinary-recovery,independent}.ts` | Check room again before starting or releasing a worker | [Admission](ledger/decision-admission-fence.md) |
 | `runtime/codex/worker-message{,-receipt}.ts` | Use message evidence to settle a resume | [Identity](ledger/principle-attempt-identity.md) |
 | `workspaces/pass-writer.ts`, `runtime/legacy-writer.ts` | Recover interrupted foreground preparations | [Trial](research/phase-3/2026-12-20-3.1-results.md) |
