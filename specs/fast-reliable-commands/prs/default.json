@@ -1,7 +1,10 @@
 {
   "group": "default",
   "branch": "feat/fast-reliable-commands",
-  "state": "open",
   "number": 123,
-  "headRefOid": "927124e53aa0e6ed13d5c79840a510bc79de377d"
+  "state": "merged",
+  "headRefOid": "927124e53aa0e6ed13d5c79840a510bc79de377d",
+  "mergedAt": "2026-12-20",
+  "mergedSha": "0d45165ca70524909e38cc308171502a445615d6",
+  "method": "squash"
 }
