@@ -31,7 +31,21 @@
     {
       "id": "3.2",
       "text": "Keep one machine-wide FIFO position per eligible run. Offer available places to distinct waiters and requeue a successful crew at the tail only while demand remains.",
-      "done": false
+      "done": true,
+      "evidence": "7ac5ca48176088310b628018701d49003612dec6 on origin/feat/overseers-never-stall-pr-c",
+      "doneAt": "2026-12-21T04:50:32.728Z",
+      "doneBy": "01a296e5-de6e-7fb3-8a7f-d50fdab18555",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296e5-de6e-7fb3-8a7f-d50fdab18555"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-c"
     },
     {
       "id": "3.3",
