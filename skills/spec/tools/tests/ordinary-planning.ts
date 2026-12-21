@@ -9,6 +9,7 @@ import type { TestRepo, WorkingCopy } from "./git-repo";
 import { installedPath } from "./installed-commands";
 import { own } from "./planning-fixture";
 import { livePackage, serve } from "./planning-package";
+import { validateAuthorEdits } from "./planning-validation";
 import { withSettings } from "./tree";
 import { checkUnknownOwner, dir, discoveryFaults, sendPlan, spec } from "./planning-save";
 
@@ -30,7 +31,9 @@ export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy
   let name: unknown = null;
   const deliveries: unknown[] = [];
   const turn = { id: "review-turn", status: "inProgress" };
+  const requests: string[] = [];
   const native = serve(socketPath, join(home, ".codex"), (method, params) => {
+    requests.push(method);
     const thread = { ...nativeThread(launched, cwd).thread, name, turns: deliveries.length ? [turn] : [],
       status: deliveries.length ? { type: "active", activeFlags: [] } : { type: "idle" } };
     if (method === "thread/start") return { cwd: params.cwd, thread };
@@ -134,10 +137,13 @@ exec "${git}" "$@"
     const validate = () => create("doctor", spec, "--file", "CLAUDE.md");
     expect(await validate()).toContain("clean (1 file)");
     if (!fresh) {
-      repo.write(dir + "/CLAUDE.md", guide("draft").replace("status:", "owner: Sam\nstatus:"));
-      const issue = await validate();
-      expect(issue).toContain("owner");
-      expect(issue).not.toContain("status");
+      const claude = async (...args: string[]) => {
+        const result = await runScript(join(root, "skills/spec/tools/spec.ts"), args, {},
+          { PATH: path, CODEX_THREAD_ID: "", GIT_ALLOW_PROTOCOL: "file" });
+        expect(result.code, result.error + result.out).toBe(0);
+        return result.out;
+      };
+      await validateAuthorEdits(repo, phase, guide("draft"), create, claude, requests);
       repo.write(dir + "/CLAUDE.md", guide("done"));
       expect(await validate()).toContain("status");
       repo.write(dir + "/CLAUDE.md", guide("draft"));

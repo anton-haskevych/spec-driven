@@ -1,4 +1,5 @@
 import { realpathSync } from "node:fs";
+import { parseDoctorFiles } from "../../doctor/file-selectors";
 import { gitAt, gitCommonDir } from "../../core/git";
 import type { Result } from "../../core/result";
 import { sameSession, sameSource } from "../identity";
@@ -16,8 +17,8 @@ export function callerOnly(args: readonly string[]) {
     || (command === "question" && action === "list");
 }
 
-export async function commandSessions(args: readonly string[], cwd: string, own: SessionRef, deps: CodexEntryDeps, project: string) {
-  const single = callerOnly(args);
+export async function commandSessions(args: readonly string[], cwd: string, own: SessionRef, deps: CodexEntryDeps, project: string, planningSpec?: string) {
+  const single = callerOnly(args) || (!!planningSpec && args[0] === "doctor" && parseDoctorFiles(args.slice(1))?.spec === planningSpec);
   const verified = await verifyCodexSession(cwd, own, deps, project, single ? "caller" : "all");
   if (!verified.ok) return verified;
   return { ok: true as const, value: {

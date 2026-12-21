@@ -14,15 +14,17 @@ import { systemRunner, type Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
 import { loadNodes } from "../graph/nodes";
 import { loadGates } from "../playbook/gates";
+import { parseDoctorFiles } from "../doctor/file-selectors";
 import { doctorFileReport } from "./doctor-file";
 import { readLocalPlans, type PlanSource } from "../plan/read-plans";
 import { recordViewOf } from "../record/read";
 
-export const DOCTOR_USAGE = "doctor [<spec-name>] | doctor <spec-name> --file <path-relative-to-spec>";
+export const DOCTOR_USAGE = "doctor [<spec-name>] | doctor <spec-name> --file <path-relative-to-spec> [--file <path> …]";
 
 export function doctorCommand(projectDir: string, args: readonly string[], runner: Runner = systemRunner, readOnlyBoard = false): string {
   if (args.length <= 1) return doctorReport(projectDir, args[0], runner, { readOnlyBoard });
-  if (args.length === 3 && args[0] && args[1] === "--file" && args[2]) return doctorFileReport(projectDir, args[0], args[2], { runner, readOnlyBoard });
+  const files = parseDoctorFiles(args);
+  if (files) return doctorFileReport(projectDir, files, runner, readOnlyBoard);
   return `usage: ${DOCTOR_USAGE}`;
 }
 

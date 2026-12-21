@@ -105,6 +105,8 @@ Use the current checkout and the loaded `spec`, `spec-idea`, `spec-prep` or `spe
 2. Resolve the timestamp script from this package. Use the project's settings and the shared **Send to origin** procedure. Stage and commit only this work. If a send is uncertain, preserve the original files, check the board and origin, and report what remains unresolved. Never switch to a file plan after a board write failed or use another dispatcher.
 3. Show the saved brief. Accept corrections and wait for approval of the revised brief before research. Honor research-only requests. When proceeding to creation, use the same thread, revision and spec. Repeat step 1 with the main skill and `create <spec>`. Get agreement on design and phases before writing the plan. Keep review, implementation and spin-off launches separate. At the end of planning, run `session end` for a registered session and report any pending review. Never invoke Claude.
 
+**Validate edited files.** In ordinary prep and create, use the pinned invocation once per edit set with `-- doctor <spec> --file <relative-path> [--file <relative-path> …]`. Follow the [shared doctor instructions](SKILL.md#tools) for corrections, moves and deletions. The isolated pilot keeps its single-file checks.
+
 ## Ordinary crew
 
 For a controller in macOS Desktop, the configured daemon can report the calling chat as unloaded. The entry checks the calling app server, its open thread file and the exact local thread and checkout. This evidence applies only to the caller. Workers still require their daemon assignment. Leave an unobserved overseer's run intact.
