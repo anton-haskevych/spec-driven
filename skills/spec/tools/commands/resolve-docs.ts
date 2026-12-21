@@ -46,7 +46,7 @@ function setupHere(projectDir: string, spec: string | undefined, deps: ResolveDo
   if (!treesRoot) return "resolve-docs: can't find git's common dir — nothing done";
   const side = head.value === main ? mainSide(git, main) : branchSide(git, head.value, main, spec);
   const session = (ownSessionId(deps.env) ?? "local").replace(/[^A-Za-z0-9-]/g, "-");
-  return { git, gitIn: (dir) => gitAt(dir, deps.runner), defaultBranch: main, treesRoot, session, side, now: deps.now };
+  return { git, runner: deps.runner, spec, gitIn: (dir) => gitAt(dir, deps.runner), defaultBranch: main, treesRoot, session, side, now: deps.now };
 }
 
 function parseRequest(args: readonly string[]): { spec?: string; push: boolean } | string {

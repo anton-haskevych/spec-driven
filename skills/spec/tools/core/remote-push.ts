@@ -39,6 +39,6 @@ export function pushDeclined(result: RunResult, ref: string): string | undefined
   return REMOTE_REJECTED.exec(summary)?.[1];
 }
 
-function refLine(result: RunResult, ref: string): string | undefined {
+export function refLine(result: RunResult, ref: string): string | undefined {
   return result.stdout.split("\n").find((candidate) => candidate.split("\t")[1]?.endsWith(`:${ref}`));
 }

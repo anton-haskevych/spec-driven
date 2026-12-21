@@ -1,7 +1,8 @@
 import { realpathSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { gitAt, type Git } from "../core/git";
+import { pendingSave } from "../publish/save-attempt";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { defaultBranch, systemRunner, type Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
 import { gatherCloseFacts, type CloseScope } from "../close/gather";
@@ -30,6 +31,15 @@ export function closeCheckReport(projectDir: string, args: readonly string[], ru
   const scope = closeScope(projectDir, request, { git, runner, now });
   if (typeof scope === "string") return `close-check: ${scope}`;
   if ("code" in scope) return report(request, { kind: "blocked", blocker: scope });
+  const common = gitCommonDir(git);
+  try {
+    if (common.ok && pendingSave(common.value, scope.branch))
+      return report(request, { kind: "blocked", blocker: { code: "unpushed", thing: "publication incomplete",
+        next: "reconcile the original save before closing" } });
+  } catch {
+    return report(request, { kind: "blocked", blocker: { code: "unreadable", thing: "publication evidence",
+      next: "preserve the checkout and verify the original save" } });
+  }
   const facts = gatherCloseFacts({ git, gh: ghClient(projectDir, runner) }, scope);
   return report(request, closeVerdict(facts), alsoHere(facts));
 }

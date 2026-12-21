@@ -98,7 +98,7 @@ export function codeOnDefaultBranch(git: Git, defaultBranch: string, unpushed: s
   return `${defaultBranch} has unpushed changes outside docs/specs (${previewPaths(outside)}) — not pushing code to ${defaultBranch}; ask the user`;
 }
 
-function countCommits(git: Git, range: readonly string[]): number {
+export function countCommits(git: Git, range: readonly string[]): number {
   const counted = git.out(["rev-list", "--count", ...range]);
   return counted.ok ? Number(counted.value) : 0;
 }

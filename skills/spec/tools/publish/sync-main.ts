@@ -10,7 +10,7 @@ import { pinDefault } from "./snapshot";
 export type MainSync =
   | { kind: "not-default"; branch: string }
   | { kind: "up-to-date"; branch: string }
-  | { kind: "updated"; branch: string; commits: number; merged: boolean }
+  | { kind: "updated"; branch: string; commits: number; merged: boolean; target?: string }
   | { kind: "refused"; branch: string; behind: number; reason: string; next?: string };
 
 // Brings the default branch, checked out here, up to origin's. Spec-doc commits of its own are merged the way
@@ -18,28 +18,33 @@ export type MainSync =
 // this is pushed. The merge is built off the checkout and reached by a fast-forward, so a conflict or a local
 // edit in the way leaves the checkout exactly as it was; a conflict names resolve-docs. --no-autostash: with merge.autoStash set, git would
 // "succeed" and leave conflict markers in the user's files.
-export function syncMain(git: Git, defaultBranch: string): MainSync {
+export function syncMain(git: Git, defaultBranch: string, pinned?: { tip: Result<string>; source: string }): MainSync {
   const head = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   const branch = head.ok ? head.value : "";
   if (branch !== defaultBranch) return { kind: "not-default", branch: branch || "a detached HEAD" };
 
   const refuse = (reason: string, behind = 0, next?: string): MainSync => ({ kind: "refused", branch, behind, reason, ...(next ? { next } : {}) });
-  const tip = pinDefault(git, defaultBranch, NETWORK);
+  const tip = pinned?.tip ?? pinDefault(git, defaultBranch, NETWORK);
   if (!tip.ok) return refuse(`can't reach origin (${tip.reason})`);
-  const behind = count(git, `HEAD..${tip.value}`);
-  const ahead = count(git, `${tip.value}..HEAD`);
+  const source = pinned?.source ?? "HEAD";
+  const behind = count(git, `${source}..${tip.value}`);
+  const ahead = count(git, `${tip.value}..${source}`);
   if (!behind.ok) return refuse(behind.reason);
   if (!ahead.ok) return refuse(ahead.reason, behind.value);
   if (behind.value === 0) return { kind: "up-to-date", branch };
 
-  const code = ahead.value > 0 ? codeOnDefaultBranch(git, defaultBranch, `${tip.value}..HEAD`) : undefined;
+  const code = ahead.value > 0 ? codeOnDefaultBranch(git, defaultBranch, `${tip.value}..${source}`) : undefined;
   if (code) return refuse(code, behind.value);
-  const target: Result<string> & { next?: string } = ahead.value === 0 ? { ok: true, value: tip.value } : mergeCommit(git, tip.value, defaultBranch);
+  const target: Result<string> & { next?: string } = ahead.value === 0 ? { ok: true, value: tip.value } : mergeCommit(git, tip.value, defaultBranch, source);
   if (!target.ok) return refuse(target.reason, behind.value, target.next);
 
+  if (pinned) {
+    const current = git.out(["rev-parse", "HEAD"]);
+    if (!current.ok || current.value !== source) return refuse("checkout changed");
+  }
   const moved = git.run(["merge", "-q", "--ff-only", "--no-autostash", target.value]);
   if (moved.code !== 0) return refuse(inTheWay(`${moved.stdout}\n${moved.stderr}`), behind.value);
-  return { kind: "updated", branch, commits: behind.value, merged: ahead.value > 0 };
+  return { kind: "updated", branch, commits: behind.value, merged: ahead.value > 0, ...(pinned && { target: target.value }) };
 }
 
 export function syncLine(sync: MainSync): string | undefined {
@@ -55,11 +60,11 @@ export function syncLine(sync: MainSync): string | undefined {
   }
 }
 
-function mergeCommit(git: Git, tip: string, branch: string): Result<string> & { next?: string } {
-  const merged = mergeTree(git, tip, "HEAD");
+function mergeCommit(git: Git, tip: string, branch: string, source: string): Result<string> & { next?: string } {
+  const merged = mergeTree(git, tip, source);
   if (merged.kind === "conflict") return { ok: false, reason: `origin changed the same lines in ${previewPaths(merged.paths)}`, next: RESOLVE_DOCS_STEP };
   if (merged.kind === "failed") return { ok: false, reason: merged.reason };
-  return git.out(["commit-tree", merged.tree, "-p", tip, "-p", "HEAD", "-m", `docs(spec): sync ${branch} with origin`]);
+  return git.out(["commit-tree", merged.tree, "-p", tip, "-p", source, "-m", `docs(spec): sync ${branch} with origin`]);
 }
 
 function inTheWay(output: string): string {

@@ -3,13 +3,16 @@ import { defaultBranch, systemRunner, type Runner } from "../core/run";
 import { pushBranch, pushResult } from "../publish/push";
 import { remoteLine } from "../publish/render";
 import { laneRefusal } from "../pr/load-layout";
+import { authorSave } from "../publish/save";
 import { syncBeforePush } from "./sync-main";
 
 export const PUSH_USAGE = "push";
 export const NO_DEFAULT_BRANCH = "can't tell the default branch (no origin/HEAD, no gh) — nothing pushed";
 
 export function pushReport(projectDir: string, _args: readonly string[], runner: Runner = systemRunner): string {
-  return standardPush(projectDir, runner).report;
+  const branch = defaultBranch(projectDir, runner);
+  if (!branch) return "push: " + NO_DEFAULT_BRANCH;
+  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), runner, branch, "push");
 }
 
 export function standardPush(projectDir: string, runner: Runner, beforePush?: () => string | undefined) {

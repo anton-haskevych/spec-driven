@@ -4,7 +4,7 @@ import { cardFlags, isSupportCase } from "../../commands/card/flags";
 import { isCardId } from "../../cards/paths";
 import { planningBody } from "../../context/planning";
 import { loadSettings } from "../../playbook/settings";
-import { gitAt, type Git } from "../../core/git";
+import { gitAt } from "../../core/git";
 import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
 import { run } from "../../dispatch";
@@ -48,16 +48,6 @@ function allows(mode: PlanningMode, spec: string | undefined, args: string[], wo
     }
     default: return false;
   }
-}
-
-function checkPublication(git: Git, cwd: string, spec: string | undefined, command: string) {
-  const settings = loadSettings(cwd);
-  if (command === "push" && (spec ? settings.docs !== "branch" : settings.board.record))
-    throw Error("Use the project's planning publication policy");
-  const changes = git.run(["log", "--root", "--name-only", "--no-renames", "--format=", "-z", "HEAD", "--not", "--remotes=origin"]);
-  if (changes.code || changes.stdout.split("\0").some(path => path && !path.startsWith("docs/specs/_backlog/") &&
-    (!spec || !path.startsWith("docs/specs/" + spec + "/"))))
-    throw Error("Cannot publish unrelated work with this plan");
 }
 
 function supportCard(target: string, args: string[]) {
@@ -115,11 +105,14 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   if (mode === "support" && (author.nonRoot || author.attention)) throw Error("Spec Support requires an active root session");
   const top = git.out(["rev-parse", "--show-toplevel"]);
   if (!top.ok || top.value !== cwd || realpathSync.native(cwd) !== cwd) throw Error("Start planning in the project checkout root");
-  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision, sessions: sessions.map(liveSession), sessionScope, planningSpec: spec };
+  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision, sessions: sessions.map(liveSession), sessionScope, planningSpec: spec,
+    planPaths: ["docs/specs/_backlog/", ...(spec ? ["docs/specs/" + spec + "/"] : [])] };
   const value = await withSessionHost(host, () => dispatchLegacy(cwd, args.length ? args : ["context"], deps.runner, async () => {
     const [command] = args;
-    if (command === "push" || command === "publish-docs" || (command === "resolve-docs" && args.includes("--push")))
-      checkPublication(git, cwd, spec, command);
+    if (command === "push") {
+      const settings = loadSettings(cwd);
+      if (spec ? settings.docs !== "branch" : settings.board.record) throw Error("Use the project's planning publication policy");
+    }
     if (mode === "support" || args.length) return run(args, cwd);
     if (spec && ["progress.md", "phases"].some(name => existsSync(join(cwd, "docs/specs", spec, name))))
       throw Error("Spec already exists. Resume it instead of creating it again.");

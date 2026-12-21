@@ -17,6 +17,7 @@ export type Snapshot =
   | { kind: "nothing"; deleted: string[] };
 
 export interface SnapshotRequest {
+  source?: string;
   main: string;
   spec?: string;
 }
@@ -87,44 +88,44 @@ export interface PendingSpecDocs extends SpecDocChanges {
 
 // The one definition of "this branch's spec docs not on main": committed since the snapshot base, and not
 // already holding main's content (after a squash merge main has them all).
-export function pendingSpecDocs(git: Git, main: string): Result<PendingSpecDocs> {
-  const base = snapshotBase(git, main);
+export function pendingSpecDocs(git: Git, main: string, source = "HEAD"): Result<PendingSpecDocs> {
+  const base = snapshotBase(git, main, source);
   if (!base.ok) return base;
-  const diff = git.run(["diff", "--name-status", "--no-renames", "-z", base.value, "HEAD"]);
+  const diff = git.run(["diff", "--name-status", "--no-renames", "-z", base.value, source]);
   if (diff.code !== 0) return { ok: false, reason: `git diff failed: ${gitFailureReason(diff.stderr)}` };
   const { publish, deleted } = specDocChanges(diff.stdout);
-  const differing = differFromMain(git, main, publish);
+  const differing = differFromMain(git, main, publish, source);
   return differing.ok ? { ok: true, value: { base: base.value, publish: differing.value, deleted } } : differing;
 }
 
 export function buildSnapshot(git: Git, request: SnapshotRequest): Result<Snapshot> {
-  const pending = pendingSpecDocs(git, request.main);
+  const pending = pendingSpecDocs(git, request.main, request.source);
   if (!pending.ok) return pending;
   const { base, publish, deleted } = pending.value;
   if (publish.length === 0) return { ok: true, value: { kind: "nothing", deleted } };
-  const commit = snapshotCommit(git, base, publish, request.spec);
+  const commit = snapshotCommit(git, base, publish, request.spec, request.source);
   return commit.ok ? { ok: true, value: { kind: "built", commit: commit.value, base, files: publish, deleted } } : commit;
 }
 
-function differFromMain(git: Git, main: string, paths: readonly string[]): Result<string[]> {
+function differFromMain(git: Git, main: string, paths: readonly string[], source: string): Result<string[]> {
   if (paths.length === 0) return { ok: true, value: [] };
-  const diff = git.run(["--literal-pathspecs", "diff", "--name-only", "-z", main, "HEAD", "--", ...paths]);
+  const diff = git.run(["--literal-pathspecs", "diff", "--name-only", "-z", main, source, "--", ...paths]);
   if (diff.code !== 0) return { ok: false, reason: `git diff failed: ${gitFailureReason(diff.stderr)}` };
   const differing = new Set(diff.stdout.split("\0").filter(Boolean));
   return { ok: true, value: paths.filter((path) => differing.has(path)) };
 }
 
-function snapshotBase(git: Git, main: string): Result<string> {
-  const mergeBase = git.out(["merge-base", "HEAD", main]);
+function snapshotBase(git: Git, main: string, source: string): Result<string> {
+  const mergeBase = git.out(["merge-base", source, main]);
   if (!mergeBase.ok) return mergeBase;
-  const last = git.out(["log", "-1", "--format=%H", `--grep=^${SNAPSHOT_SUBJECT}`, "HEAD"]);
+  const last = git.out(["log", "-1", "--format=%H", `--grep=^${SNAPSHOT_SUBJECT}`, source]);
   if (!last.ok || !last.value) return mergeBase;
   const alreadyOnMain = git.run(["merge-base", "--is-ancestor", last.value, mergeBase.value]).code === 0;
   return alreadyOnMain ? mergeBase : last;
 }
 
-function snapshotCommit(git: Git, base: string, files: readonly string[], spec: string | undefined): Result<string> {
-  const entries = git.run(["ls-tree", "-z", "HEAD", "--", ...files]);
+function snapshotCommit(git: Git, base: string, files: readonly string[], spec: string | undefined, source = "HEAD"): Result<string> {
+  const entries = git.run(["--literal-pathspecs", "ls-tree", "-z", source, "--", ...files]);
   if (entries.code !== 0) return { ok: false, reason: `git ls-tree failed: ${gitFailureReason(entries.stderr)}` };
   return commitOnto(git, base, entries.stdout, spec ? `${SNAPSHOT_SUBJECT} ${spec}` : SNAPSHOT_SUBJECT);
 }

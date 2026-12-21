@@ -2,19 +2,23 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { Git } from "../core/git";
 import { conflictedPaths } from "../core/git-status";
-import { leasePush, NETWORK } from "../core/remote-push";
+import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { RESOLVE_DOCS_BRANCH_PREFIX } from "../workspaces/list";
 import { pathsOutsideSpecDocs } from "./push";
 import { readRound, reapStaleTrees, removeTree, writeRound, type Round } from "./resolve-docs-tree";
+import { systemRunner, type Runner } from "../core/run";
+import { openSave, pendingSave, type Save } from "./save-attempt";
+import { changedPaths, checkAuthorHistory, checkScope, commitAt, publicationScope } from "./save-scope";
+import { containsCommit, reconcile, send } from "./save-send";
 import { pinDefault } from "./snapshot";
 
 export const MAX_ROUNDS = 3;
 
 // Feature branch or main checkout: the command picks the side, so the flow never asks which.
 export interface DocsSide {
-  pick(tip: string): Result<string>;
-  catchUp(main: string, docs: string): Result<CaughtUp>;
+  pick(tip: string, source: string): Result<string>;
+  catchUp(save: Save, main: string, docs: string): CaughtUp;
 }
 
 export interface CaughtUp {
@@ -23,6 +27,8 @@ export interface CaughtUp {
 }
 
 export interface ResolveSetup {
+  runner?: Runner;
+  spec?: string;
   git: Git;
   gitIn(dir: string): Git;
   defaultBranch: string;
@@ -47,21 +53,35 @@ interface Tree {
 
 // Origin's tip is the tree's first parent. A tree already there is never wiped, so a resolution and its round
 // count survive a second start.
+const reason = (error: unknown) => error instanceof Error ? error.message : "cannot verify resolution";
+
 export function resolveDocs(setup: ResolveSetup): Resolution {
+  try { return startResolution(setup); }
+  catch (error) { return { kind: "refused", reason: reason(error) }; }
+}
+
+function startResolution(setup: ResolveSetup): Resolution {
   const tree = treeOf(setup);
+  const scope = publicationScope(setup.git, setup.defaultBranch, "resolve-docs", setup.spec);
+  if (pendingSave(scope.common, scope.branch)) return pushResolution(setup);
   reapStaleTrees(setup.git, setup.gitIn, tree.dir, setup.now);
   const standing = existsSync(tree.dir) ? readRound(tree.git) : undefined;
+  if (standing && standing.owner !== scope.key) throw Error("resolution owner changed");
   if (standing) return whereItStands(tree, standing);
 
   const tip = pinDefault(setup.git, setup.defaultBranch, NETWORK);
   if (!tip.ok) return { kind: "refused", reason: `can't reach origin (${tip.reason})` };
-  const docs = setup.side.pick(tip.value);
+  if (existsSync(tree.dir)) throw Error("cannot verify existing resolution tree");
+  const source = commitAt(setup.git);
+  checkAuthorHistory(setup.git, source);
+  const docs = setup.side.pick(tip.value, source);
+  checkScope(setup.git, scope, source);
   if (!docs.ok) return { kind: "refused", reason: docs.reason };
 
   removeTree(setup.git, tree.dir, tree.branch);
   const added = setup.git.out(["worktree", "add", "-q", "-B", tree.branch, tree.dir, tip.value]);
   if (!added.ok) return { kind: "refused", reason: added.reason };
-  const round: Round = { tip: tip.value, docs: docs.value, round: 1 };
+  const round: Round = { source, owner: scope.key, branch: scope.branch, tip: tip.value, docs: docs.value, round: 1 };
   writeRound(tree.git, round);
   const merged = mergeDocs(setup, tree, round, docs.value);
   return merged === "clean" ? pushResolution(setup) : merged;
@@ -70,23 +90,56 @@ export function resolveDocs(setup: ResolveSetup): Resolution {
 export function pushResolution(setup: ResolveSetup): Resolution {
   const tree = treeOf(setup);
   const round = existsSync(tree.dir) ? readRound(tree.git) : undefined;
-  if (!round) return { kind: "refused", reason: "no resolve-docs tree for this session — run spec.ts resolve-docs first" };
-  const unfinished = notCommitted(tree, round.tip);
-  if (unfinished) return { kind: "unfinished", tree: tree.dir, reason: unfinished };
+  if (!round) return { kind: "refused", reason: "cannot verify the original resolve-docs tree for this session" };
+  let save: Save | undefined;
+  try {
+    save = openSave(setup.git, setup.runner ?? systemRunner, setup.defaultBranch, "resolve-docs", setup.spec);
+    if (save.scope.key !== round.owner || save.state.source !== round.source) throw Error("resolution owner or source changed");
+    reconcile(save);
+    const head = commitAt(tree.git);
+    if (save.state.resolution && save.state.resolution !== head) throw Error("resolution commit changed");
+    const unfinished = notCommitted(tree, round.tip);
+    if (unfinished) throw Error(unfinished);
+    if (!save.state.accepted) {
+      const stopped = landResolution(setup, save, tree, round, head);
+      if (stopped) return stopped;
+    }
+    const caught = setup.side.catchUp(save, head, round.docs);
+    caught.lines.push(...save.state.warnings);
+    save.check();
+    if (commitAt(tree.git) !== head || notCommitted(tree, round.tip)) throw Error("resolution tree changed");
+    save.finish();
+    removeTree(setup.git, tree.dir, tree.branch);
+    return { kind: "pushed", sha: head, caughtUp: { ok: true, value: caught } };
+  } catch (error) {
+    const state = save?.state;
+    if (state?.accepted && state.resolution)
+      return { kind: "pushed", sha: state.resolution, caughtUp: { ok: false, reason: [reason(error), ...state.warnings].join("\n") } };
+    if (save && !state?.pending) {
+      try { save.finish(); } catch { return { kind: "unfinished", tree: tree.dir, reason: "resolution ownership changed" }; }
+    }
+    return { kind: "unfinished", tree: tree.dir, reason: reason(error) };
+  }
+}
 
-  const changed = changedFiles(tree.git, round.tip);
-  const outside = pathsOutsideSpecDocs(changed);
-  if (outside.length > 0) return giveUp(setup, tree, `the resolution changes ${outside.join(", ")}, outside spec docs — nothing pushed; the tree is removed`);
-
-  const head = tree.git.out(["rev-parse", "HEAD"]);
-  if (!head.ok) return { kind: "refused", reason: head.reason };
-  const ref = `refs/heads/${setup.defaultBranch}`;
-  const landed = leasePush(tree.git, ref, round.tip, `HEAD:${ref}`);
-  if (landed.kind === "offline") return { kind: "unfinished", tree: tree.dir, reason: `can't reach origin (${landed.reason}); run spec.ts resolve-docs --push again` };
-  if (landed.kind === "refused") return nextRound(setup, tree, round, head.value, changed);
-
-  removeTree(setup.git, tree.dir, tree.branch);
-  return { kind: "pushed", sha: head.value, caughtUp: setup.side.catchUp(head.value, round.docs) };
+function landResolution(setup: ResolveSetup, save: Save, tree: Tree, round: Round, head: string) {
+  checkAuthorHistory(setup.git, round.source);
+  const paths = changedPaths(tree.git, round.tip, head);
+  const outside = pathsOutsideSpecDocs(paths);
+  if (outside.length > 0) {
+    save.finish();
+    return giveUp(setup, tree, `the resolution changes ${outside.join(", ")}, outside spec docs — nothing pushed; the tree is removed`);
+  }
+  if (!containsCommit(tree.git, head, round.tip) || !containsCommit(tree.git, head, round.docs))
+    throw Error("resolution lost the original tip or document history");
+  save.state.resolution = head;
+  const result = send(save, { step: "resolution", branch: setup.defaultBranch, expected: round.tip, commit: head, paths }, round.source);
+  if (result === "race") {
+    save.check(round.source);
+    if (commitAt(tree.git) !== head) throw Error("resolution changed");
+    save.finish();
+    return nextRound(setup, tree, round, head, paths);
+  }
 }
 
 function treeOf(setup: ResolveSetup): Tree {
@@ -128,8 +181,9 @@ function whereItStands(tree: Tree, round: Round): Resolution {
 function notCommitted(tree: Tree, tip: string): string | undefined {
   const commit = `git -C ${tree.dir} commit -a --no-edit`;
   if (tree.git.run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).code === 0) return `the merge in ${tree.dir} isn't committed — resolve, then ${commit}, then spec.ts resolve-docs --push`;
-  const status = tree.git.out(["status", "--porcelain", "-z", "--untracked-files=no"]);
-  if (status.ok && status.value !== "") return `uncommitted edits in ${tree.dir} — ${commit}, then spec.ts resolve-docs --push`;
+  const status = tree.git.out(["status", "--porcelain", "-z", "--untracked-files=normal"]);
+  if (!status.ok) return status.reason;
+  if (status.value !== "") return `uncommitted edits in ${tree.dir} — ${commit}, then spec.ts resolve-docs --push`;
   const markers = markerFiles(tree.git, tip);
   if (markers.length > 0) return `conflict markers left in ${markers.map((path) => join(tree.dir, path)).join(", ")} — fix them, commit, then spec.ts resolve-docs --push`;
   return undefined;
@@ -138,14 +192,9 @@ function notCommitted(tree: Tree, tip: string): string | undefined {
 // `git diff --check` also flags whitespace; only leftover conflict markers block the push.
 function markerFiles(git: Git, tip: string): string[] {
   const checked = git.run(["diff", "--check", tip, "HEAD"]);
+  if (checked.code !== 0 && checked.code !== 2) throw Error("cannot verify conflict markers");
   const lines = checked.stdout.split("\n").filter((line) => line.includes("leftover conflict marker"));
   return [...new Set(lines.map((line) => line.split(":")[0] ?? ""))].filter(Boolean);
-}
-
-// A diff against the tip, not a log: git log --name-only lists no files for a merge commit.
-function changedFiles(git: Git, tip: string): string[] {
-  const listed = git.out(["diff", "--name-only", "-z", tip, "HEAD"]);
-  return listed.ok ? listed.value.split("\0").filter(Boolean) : [];
 }
 
 function giveUp(setup: ResolveSetup, tree: Tree, reason: string): Resolution {

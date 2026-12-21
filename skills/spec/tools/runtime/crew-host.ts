@@ -25,6 +25,7 @@ export interface SessionHost {
   sessions: LiveSession[];
   sessionScope?: "caller" | "checkout";
   planningSpec?: string;
+  planPaths?: string[];
   reviewSpec?: string;
   checkPhase?: (spec: string, phase: string | undefined) => void;
 }
