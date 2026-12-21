@@ -50,7 +50,21 @@
     {
       "id": "2.3",
       "text": "Subscribe before sampling and recheck after reconnect. Coalesce duplicate and out-of-order hints, including a change during a read, without moving the fallback deadline.",
-      "done": false
+      "done": true,
+      "evidence": "e9941934a71d824ecec0d013e5a5f544d2cad072 on origin/feat/overseers-never-stall-pr-b",
+      "doneAt": "2026-12-21T04:36:16.661Z",
+      "doneBy": "01a296d2-7df6-7450-8303-3c348bf79108",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296d2-7df6-7450-8303-3c348bf79108"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-b"
     },
     {
       "id": "2.4",
