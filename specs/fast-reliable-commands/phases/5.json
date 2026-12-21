@@ -4,9 +4,6 @@
   "outcome": "Local progress is fast and accurate on both hosts while live and published reports retain their evidence requirements. Moderate risk for stale and frozen plans.",
   "file": "phases/phase-5-local-progress.md",
   "needs": [],
-  "sameFilesAs": [
-    "4"
-  ],
   "pr": "E",
   "code": true,
   "tasks": [
