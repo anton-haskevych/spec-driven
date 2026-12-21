@@ -163,6 +163,7 @@ async function readBoardInputs(projectDir: string, request: BoardRequest, runner
   const local = withoutTakenOver(ownFiles, remote.value);
   const forceLive = new Set(local.map((held) => held.claim.workspace));
   const scanned = trees.ok ? await scanListedWorkspaces(git, runners.asyncRunner, base.sha, forceLive, trees.value) : trees;
+  if (trees.ok && !scanned.ok) return scanned;
   const project = await projectInputs(start.value, scanned.ok ? scanned.value : NO_SCAN, trees.ok ? trees.value : undefined, sync);
   return { ok: true, value: {
     ...project,

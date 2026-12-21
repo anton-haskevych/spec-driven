@@ -1,3 +1,5 @@
+import { prClaimId } from "../claims/pr-claim";
+import type { HeldClaim } from "../claims/rules";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { storedGrant, writeGrant } from "./run-authority";
 import { confirmedNonSend } from "./launch-withdrawal";
@@ -25,7 +27,7 @@ export function unsentPreparation(row: ReservedWorker) {
     && !!checkout?.progress && !checkout.bootstrap && !checkout.admission && !checkout.shutdown;
 }
 
-export async function recoverLaunches(root: string, deps: CrewDeps, text: string) {
+export async function recoverLaunches(root: string, deps: CrewDeps, text: string, claims: readonly HeldClaim[]) {
   const released = new Set<string>();
   const confirmed = new Set<string>();
   const run = parseRunFile(text);
@@ -40,6 +42,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
   for (const row of saved.toReversed()) {
     const r = reservationOf(row);
     const { launcher } = r;
+    if (deps.pass && r.target.kind !== "execute") continue;
     if (r.user !== current.runner || r.machine !== current.owner.machine || !isDeepStrictEqual(r.source, current.owner.session.source)) continue;
     if (!deps.pass && r.target.spec === current.spec && unplacedTab(row)) {
       if ((await releaseUnplacedTab(root, deps, row, ctx.controlCurrent)).ok) released.add(workerTitle(r.target));
@@ -79,10 +82,14 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
       }
       continue;
     }
-    if (!unboundStart(row)) continue;
-    if (!retired && (r.target.kind !== "execute" || !exitedPreparation(r.repository, owner, deps.runner) || !unchanged())) continue;
-    if (!canDispatch(r.repository, r.target, r.cwd)) continue;
-    if ((await updateBackground(ctx, row, undefined)).ok) released.add(workerTitle(r.target));
+    // Both launchers persist the binding before a send. A failed cancellation
+    // can leave only this starting row after the writer removes its marker.
+    if (!unboundStart(row) || (!retired && !exitedPreparation(r.repository, owner, deps.runner))) continue;
+    const phase = r.target.kind === "babysit" ? prClaimId(r.target.id) : r.target.id;
+    if (claims.some(({ claim }) => claim.spec === r.target.spec && claim.phase.toLowerCase() === phase.toLowerCase())) continue;
+    const withdrawal = { ...ctx, controlCurrent: () => !!ctx.controlCurrent?.()
+      && exitedPreparation(r.repository, owner, deps.runner) && canDispatch(r.repository, r.target, r.cwd) };
+    if ((await updateBackground(withdrawal, row, undefined)).ok) released.add(workerTitle(r.target));
   }
   return { released, confirmed, receipt: text };
 }

@@ -1,3 +1,4 @@
+import type { RunOptions } from "../core/run";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { gitAt } from "../core/git";
@@ -40,6 +41,21 @@ describe("scanWorkspaces (real git)", () => {
     ]);
     expect(scan.counts).toEqual({ merged: 1, unknownBase: 0, unreadable: 0 });
     expect(scan.scans.some((entry) => entry.workspace.path === merged)).toBe(false);
+  });
+
+  test("workspace reads have an output deadline and an expired status cannot hide edits", async () => {
+    const reads: (RunOptions | undefined)[] = [];
+    const result = await scanWorkspaces(gitAt(repo.dir, isolatedRunner), { async run(argv, options) {
+      if (!argv.includes("status")) return isolatedAsyncRunner.run(argv, options);
+      reads.push(options);
+      return { code: 124, timeoutStage: "output drain", stdout: "", stderr: "timed out after 1 ms" };
+    } }, repo.git("rev-parse", "origin/main"), new Set());
+    expect(reads.length).toBeGreaterThan(0);
+    for (const options of reads) {
+      expect(options?.timeoutMs).toBeGreaterThan(0);
+      expect(options?.boundOutput).toBeTrue();
+    }
+    expect(result).toMatchObject({ ok: false, reason: expect.stringContaining("timed out") });
   });
 });
 
