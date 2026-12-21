@@ -1,7 +1,7 @@
 {
   "id": "c8",
   "title": "Recover published crew work after checkout cleanup",
-  "status": "doing",
+  "status": "done",
   "commitment": "asked",
   "priority": "p0",
   "tags": [
@@ -10,5 +10,10 @@
   ],
   "coveredBy": [],
   "note": "A completed execution should close once and unblock its successor. Another crew’s 2.97.18 automatic cleanup removed the reserved checkout after a failed close-out. Both Codex controllers then held the published job, including after transfer to 2.97.20. No safe retry is known. Keep the run paused. Verify ordinary reconciliation retires only the proven assignment once, protects uncertain work and allows one eligible successor after resume. See private case `support:cedar-20261220`.",
-  "createdAt": "2026-12-20T19:10:32-08:00"
+  "createdAt": "2026-12-20T19:10:32-08:00",
+  "closed": {
+    "at": "2026-12-20T19:45:12-08:00",
+    "by": "anton-haskevych",
+    "why": "Released 2.97.22 in PR #124. The original transferred controller verified the removed execution, closed it once while paused with no launch, and confirmed a second tick did nothing. After resume it launched exactly one phase 4 worker from the published tip. Verified the assigned worker and matching local and remote phase 4 claims. Preview and review hold preserved."
+  }
 }
