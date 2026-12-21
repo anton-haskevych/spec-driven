@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a295c4-803d-7602-80f9-5054be402806"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "prep",
+  "lastWriteAt": "2026-12-20T18:37:56-08:00",
+  "spec": "overseers-never-stall",
+  "branch": "main",
+  "title": "prep overseers-never-stall",
+  "ahead": 0,
+  "edited": 53
+}
