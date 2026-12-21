@@ -107,7 +107,21 @@
     {
       "id": "3.6",
       "text": "Demonstrate the five-crew, two-repository contention and recovery cases with real competing processes and verified start counts. Check the six-slot ceiling on both hosts.",
-      "done": false
+      "done": true,
+      "evidence": "b09803c1b03eca50319c080722083bc1f3813db7 on origin/feat/overseers-never-stall-pr-c",
+      "doneAt": "2026-12-21T05:03:26.691Z",
+      "doneBy": "01a296e5-de6e-7fb3-8a7f-d50fdab18555",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296e5-de6e-7fb3-8a7f-d50fdab18555"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-c"
     }
   ]
 }
