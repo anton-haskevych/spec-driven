@@ -29,7 +29,21 @@
     {
       "id": "3.2",
       "text": "Keep an unresponsive worker visibly held while another verified assignment and authorized PR status can proceed. Preserve global limits and the failed worker’s reservation.",
-      "done": false
+      "done": true,
+      "evidence": "00857c960620bea4a392295f2ad49bc52868c1be on origin/feat/fast-reliable-commands-pr-c",
+      "doneAt": "2026-12-21T01:03:56.505Z",
+      "doneBy": "01a29613-d18b-7060-8135-a15e443ae794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-d18b-7060-8135-a15e443ae794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-c"
     },
     {
       "id": "3.3",
