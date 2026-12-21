@@ -74,7 +74,21 @@
     {
       "id": "5.4",
       "text": "Verify pause, stop, resume and transfer with a late predecessor, PID reuse and a changed checkout. Invalidate all stale grants and unused offers while retaining real assignments.",
-      "done": false
+      "done": true,
+      "evidence": "f16e5152519d3c0d6674bf6bee3c95cc6d282d27 on origin/feat/overseers-never-stall-pr-e",
+      "doneAt": "2026-12-21T05:59:43.098Z",
+      "doneBy": "01a29719-a542-7e73-a5bb-83e0dda00287",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29719-a542-7e73-a5bb-83e0dda00287"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-e"
     },
     {
       "id": "5.5",
