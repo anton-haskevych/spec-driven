@@ -86,7 +86,21 @@
     {
       "id": "1.5",
       "text": "Prove the two handoffs and one successor with the original turn ended, no new scheduling prompt and no repeated dispatch. Verify stale grants, held work, unsupported hosts and clean teardown.",
-      "done": false
+      "done": true,
+      "evidence": "5ca8cce26a90d133504a9b268759c4225b1f7439 on origin/feat/overseers-never-stall-pr-a",
+      "doneAt": "2026-12-21T04:12:46.052Z",
+      "doneBy": "01a296a7-8a97-70a3-9dee-8f91bbe48324",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296a7-8a97-70a3-9dee-8f91bbe48324"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-a"
     }
   ]
 }
