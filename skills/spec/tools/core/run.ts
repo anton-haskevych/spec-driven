@@ -40,9 +40,33 @@ export function ranOutOfTime(result: RunResult): boolean {
   return TIMED_OUT.test(result.stderr);
 }
 
+// Apply this only to our machine-readable status queries. An unresponsive
+// filesystem monitor can otherwise stall every crew sharing a checkout.
+function statusRead(argv: readonly string[]) {
+  if (argv[0] !== "git" && !argv[0]?.endsWith("/git")) return false;
+  let i = 1;
+  while (i < argv.length) {
+    const arg = argv[i];
+    if (arg === "-C" || arg === "-c") i += 2;
+    else if (arg?.startsWith("--") && arg !== "--") i++;
+    else break;
+  }
+  return argv[i] === "status" && argv[i + 1] === "--porcelain";
+}
+
+function statusCommand(argv: readonly string[]) {
+  return [argv[0]!, "-c", "core.fsmonitor=false", ...argv.slice(1)];
+}
+
+const STATUS_TIMEOUT_MS = 10_000;
+
 export const systemRunner: Runner = {
   run(argv, options = {}) {
     try {
+      if (statusRead(argv)) {
+        argv = statusCommand(argv);
+        options = { ...options, timeoutMs: options.timeoutMs ?? STATUS_TIMEOUT_MS };
+      }
       const result = Bun.spawnSync([...argv], {
         cwd: options.cwd,
         env: { ...process.env, ...options.env },
@@ -50,7 +74,7 @@ export const systemRunner: Runner = {
         timeout: options.timeoutMs,
       });
       const stderr = result.exitedDueToTimeout ? timedOutAfter(options.timeoutMs) : result.stderr.toString();
-      return { code: result.exitCode ?? 1, stdout: result.stdout.toString(), stderr };
+      return { code: result.exitedDueToTimeout ? 124 : result.exitCode ?? 1, stdout: result.stdout.toString(), stderr };
     } catch (cause) {
       return failedToRun(cause);
     }
@@ -104,6 +128,7 @@ async function boundedProcess(argv: readonly string[], options: RunOptions, limi
 export const systemAsyncRunner: AsyncRunner = {
   async run(argv, options = {}) {
     try {
+      if (statusRead(argv)) return await boundedProcess(statusCommand(argv), options, options.timeoutMs ?? STATUS_TIMEOUT_MS);
       if (options.boundOutput && options.timeoutMs) return await boundedProcess(argv, options, options.timeoutMs);
       // Bun's async child.killed reports any exit. Only our own deadline marks a timeout.
       const deadline = options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined;

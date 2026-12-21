@@ -1,7 +1,7 @@
 import { interruptMessage, verifyInterruptedMessage } from "./crew-message-fixture";
 import { preparationScope } from "../crew/pickup-scope";
 import { expect } from "bun:test";
-import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
 import { admitBackground } from "../crew/background-admission";
@@ -9,6 +9,7 @@ import { runFileStore } from "../crew/deps";
 import { readReservations } from "../crew/machine-participants";
 import { newRunFile } from "../crew/run-state";
 import { dispatchLegacy, legacyEffect } from "../runtime/legacy-writer";
+import { heldClaim } from "./factories";
 import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { env, OWN, tickPorts } from "./crew-tick-fast";
@@ -38,6 +39,8 @@ export async function interruptPreparation(root: string) {
   stranded.store.write(newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
   await stranded.command(async () => {
     unwrap(await stranded.reserve());
+    unwrap(await admitBackground(stranded.store, stranded.deps, stranded.store.read()!,
+      { kind: "babysit", spec: "alpha", id: "default" }));
     return "placement ended before bind";
   });
   const replaced = fixture(join(root, "replaced"));
@@ -62,15 +65,30 @@ export async function verifyReadmission(root: string) {
   await verifyInterruptedMessage(root);
   const stranded = fixture(join(root, "exited"));
   const unused = readReservations(stranded.common);
-  expect(unused).toMatchObject([{ state: "starting" }]);
+  expect(unused).toMatchObject([{ state: "starting" }, { state: "starting" }]);
   expect(readdirSync(join(stranded.common, "spec-board")).filter(name => name.startsWith("workspace.legacy-"))).toEqual([]);
-  const reconcile = () => stranded.command(() => crewTick(stranded.cwd, ["--no-launch"], stranded.deps, tickPorts({}, []).fake));
+  const remote: ReturnType<typeof heldClaim>[] = [];
+  const paused = tickPorts({ claims: remote }, []);
+  const reconcile = () => stranded.command(() => crewTick(stranded.cwd, ["--no-launch"], stranded.deps, paused.fake));
   stranded.sample.child = true;
   expect(await reconcile()).toContain("Dispatch unconfirmed");
   expect(readReservations(stranded.common)).toEqual(unused);
   stranded.sample.child = false;
+  const claims = join(stranded.common, "spec-board/claims");
+  mkdirSync(claims, { recursive: true });
+  const claim = join(claims, "alpha#pr-default.json");
+  writeFileSync(claim, JSON.stringify({ spec: "alpha", phase: "pr-default", sessionId: "other",
+    workspace: stranded.cwd, claimedAt: "now" }));
   expect(await reconcile()).toContain("Released interrupted preparation: alpha execute 1");
+  expect(readReservations(stranded.common)).toEqual(unused?.slice(1));
+  unlinkSync(claim);
+  remote.push(heldClaim("remote", { spec: "alpha", phase: "pr-default" }));
+  expect(await reconcile()).toContain("Dispatch unconfirmed");
+  expect(readReservations(stranded.common)).toEqual(unused?.slice(1));
+  remote.pop();
+  expect(await reconcile()).toContain("Released interrupted preparation: alpha babysit default");
   expect(readReservations(stranded.common)).toEqual([]);
+  expect(paused.calls).toEqual({ stopped: [], launched: [] });
   expect(await reconcile()).not.toContain("Released interrupted preparation");
   const other = fixture(join(root, "replaced"));
   const folder = join(other.common, "spec-board");

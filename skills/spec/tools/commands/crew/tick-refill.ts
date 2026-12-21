@@ -40,7 +40,7 @@ interface Refill {
 export async function refill({ token, store, edits, pending, remaining, agents, ports, report, world, run, next, projectDir, deps, closed, paused, scope }: Refill) {
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
-  const { released, confirmed, receipt } = await recoverLaunches(projectDir, deps, next);
+  const { released, confirmed, receipt } = await recoverLaunches(projectDir, deps, next, world.claims);
   next = receipt ?? next;
   for (const title of [...released, ...confirmed]) {
     report.forYou = report.forYou.filter(line => line !== "Dispatch unconfirmed. Preserve slot and target for " + title);

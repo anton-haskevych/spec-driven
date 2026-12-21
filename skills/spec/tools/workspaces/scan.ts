@@ -1,6 +1,6 @@
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
-import { runAll, type AsyncRunner } from "../core/run";
+import { ranOutOfTime, runAll, timedOutAfter, type AsyncRunner } from "../core/run";
 import { classifyWorkspaces, parseAheadBehind, suspectNoMergeBase, type ClassifiedWorkspace } from "./classify";
 import { SCAN_CONCURRENCY, workspaceSpecChanges } from "./changes";
 import { loadWorkspaces, type Workspace } from "./list";
@@ -16,6 +16,7 @@ export interface WorkspaceScanResult {
 }
 
 const NO_MERGE_BASE_EXIT = 1;
+const SCAN_TIMEOUT_MS = 15_000;
 
 // list → ahead-behind → classify → spec-doc changes of the live ones. A worktree whose diff fails is
 // unknown-base when it shares no history with base (shallow clones), unreadable otherwise.
@@ -25,17 +26,32 @@ export async function scanWorkspaces(git: Git, runner: AsyncRunner, baseSha: str
 }
 
 export async function scanListedWorkspaces(git: Git, runner: AsyncRunner, baseSha: string, forceLive: ReadonlySet<string>, workspaces: readonly Workspace[]): Promise<Result<WorkspaceScanResult>> {
-  const refs = git.run(["--no-optional-locks", "for-each-ref", `--format=%(refname:short) %(ahead-behind:${baseSha})`, "refs/heads"]);
+  // Share one deadline across waves of eight. A stalled query must not
+  // silently drop a live checkout from readiness or launch decisions.
+  const deadline = performance.now() + SCAN_TIMEOUT_MS;
+  let timeout: string | undefined;
+  const bounded: AsyncRunner = { async run(argv, options) {
+    const remaining = Math.floor(deadline - performance.now());
+    const result = remaining > 0
+      ? await runner.run(argv, { ...options, boundOutput: true, timeoutMs: Math.min(remaining, 10_000) })
+      : { code: 124, stdout: "", stderr: timedOutAfter(SCAN_TIMEOUT_MS) };
+    if (ranOutOfTime(result)) timeout ??= `workspace scan timed out in ${options?.cwd} (${argv.includes("status") ? "status" : "history"})`;
+    return result;
+  } };
+  const refs = git.run(["--no-optional-locks", "for-each-ref", `--format=%(refname:short) %(ahead-behind:${baseSha})`, "refs/heads"], { timeoutMs: SCAN_TIMEOUT_MS });
   if (refs.code !== 0) return { ok: false, reason: `git for-each-ref failed: ${refs.stderr.trim() || `exit ${refs.code}`}` };
 
   const aheadBehind = parseAheadBehind(refs.stdout);
-  const noMergeBase = await withoutMergeBase(runner, baseSha, suspectNoMergeBase(workspaces, aheadBehind));
-  const unmergedDetached = unmergedDetachedHeads(git, baseSha, workspaces);
+  const noMergeBase = await withoutMergeBase(bounded, baseSha, suspectNoMergeBase(workspaces, aheadBehind));
+  if (timeout) return { ok: false, reason: timeout };
+  const unmergedDetached = unmergedDetachedHeads(git, baseSha, workspaces, deadline);
   const classified = classifyWorkspaces(workspaces, { aheadBehind, unmergedDetached, noMergeBase, forceLive });
 
-  const changes = await workspaceSpecChanges(runner, classified.filter(({ kind }) => kind === "live"), baseSha);
+  const changes = await workspaceSpecChanges(bounded, classified.filter(({ kind }) => kind === "live"), baseSha);
+  if (timeout) return { ok: false, reason: timeout };
   const failed = changes.filter(({ specs }) => !specs.ok).map(({ workspace }) => workspace);
-  const failedWithoutBase = await withoutMergeBase(runner, baseSha, failed);
+  const failedWithoutBase = await withoutMergeBase(bounded, baseSha, failed);
+  if (timeout) return { ok: false, reason: timeout };
   return {
     ok: true,
     value: {
@@ -57,10 +73,10 @@ async function withoutMergeBase(runner: AsyncRunner, baseSha: string, workspaces
 
 // If rev-list itself fails, every detached head counts as unmerged: scanning one too many beats
 // silently counting unmerged work as merged.
-function unmergedDetachedHeads(git: Git, baseSha: string, workspaces: readonly Workspace[]): Set<string> {
+function unmergedDetachedHeads(git: Git, baseSha: string, workspaces: readonly Workspace[], deadline: number): Set<string> {
   const heads = [...new Set(workspaces.filter((workspace) => workspace.detached && !workspace.prunable).map((workspace) => workspace.head))];
   if (heads.length === 0) return new Set();
-  const listed = git.run(["rev-list", "--no-walk", ...heads, `^${baseSha}`]);
+  const listed = git.run(["rev-list", "--no-walk", ...heads, `^${baseSha}`], { timeoutMs: Math.max(1, Math.floor(deadline - performance.now())) });
   return listed.code === 0 ? new Set(listed.stdout.split("\n").filter(Boolean)) : new Set(heads);
 }
 

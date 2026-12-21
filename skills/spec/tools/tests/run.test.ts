@@ -12,6 +12,22 @@ describe("systemRunner", () => {
     expect(result).toEqual({ code: 0, stdout: "$HOME", stderr: "" });
   });
 
+  test("status reads bypass the filesystem monitor without changing other Git operations", async () => {
+    const tree = createTree("status-monitor-");
+    try {
+      const git = join(tree.root, "git");
+      writeFileSync(git, '#!/bin/sh\nprintf "%s" "$*"\n', { mode: 0o755 });
+      const status = [git, "--no-optional-locks", "status", "--porcelain", "-z"];
+      for (const runner of [systemRunner, systemAsyncRunner]) {
+        const checked = await runner.run(status);
+        expect(checked.stdout).toContain("-c core.fsmonitor=false");
+        expect(checked.stdout).toEndWith("--no-optional-locks status --porcelain -z");
+        const other = await runner.run([git, "add", "--", "status", "--porcelain"]);
+        expect(other.stdout).toBe("add -- status --porcelain");
+      }
+    } finally { tree.cleanup(); }
+  });
+
   test("merges extra env over the current environment", () => {
     const result = systemRunner.run(["sh", "-c", 'printf "%s:%s" "$SPEC_RUN_PROBE" "${PATH:+path}"'], { env: { SPEC_RUN_PROBE: "x" } });
     expect(result.stdout).toBe("x:path");

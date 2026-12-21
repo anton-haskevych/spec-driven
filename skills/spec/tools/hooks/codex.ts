@@ -19,7 +19,7 @@ import { budgetResponse, sessionBudgetMemory } from "./context-budget";
 import { recallForPaths, sessionMemory } from "./lesson-recall";
 import { createFileChecker } from "../doctor/file-check";
 import { readSpecWrites, recordSpecWrite } from "./spec-writes";
-import { spokenMemory, unsavedWorkNotice, UNSAVED_TAG, type TreeCheck } from "./unsaved-work";
+import { spokenMemory, stopRunner, unsavedWorkNotice, UNSAVED_TAG, type TreeCheck } from "./unsaved-work";
 
 interface CodexHookDeps {
   root: string;
@@ -149,12 +149,12 @@ export function lastCodexTokens(text: string): number | undefined {
 }
 
 function stopFeedback(input: HookInput, dir: string, runner: Runner): string | undefined {
+  const bounded = stopRunner(runner);
   return unsavedWorkNotice({ ...input, session_id: "local" }, {
     written: (id) => readSpecWrites(id, dir),
-    gitFor: (root) => gitAt(root, runner),
+    gitFor: (root) => gitAt(root, bounded),
     exists: existsSync,
     memoryFor: (id) => spokenMemory(id, dir),
-    specTool: "",
     describe: unsavedNotice,
   });
 }

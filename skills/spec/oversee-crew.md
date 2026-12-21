@@ -157,6 +157,8 @@ A stopped Codex worker can be retired before pickup when the original pending re
 
 If Codex stops during thread creation, preserve the checkout and use an ordinary tick from the same controller. Tick can release an unused execution slot once the launcher exits and the unchanged checkout, claims and published phase confirm the assignment never started. If it reports an unconfirmed dispatch, keep the slot and investigate. Never send the assignment a second time. A targeted launch with coordination notes can be repeated after verified release if normal scheduling still holds the phase.
 
+If a worker or PR babysitter failed to start, reconcile with the owning controller’s normal tick before any retry. Use `--no-launch` to recover without dispatch. The tick can release a reservation when the launcher has exited and the original assignment never reached dispatch. Check for a released preparation and verify the PR state. After a manual merge, follow the existing continuation procedure instead of starting another merge. Preserve uncertain sends, active claims and review holds. Never ask the user to edit the reservation file.
+
 For an interactive Claude launch that failed before placement, the named crew's normal tick can release its own unbound start. Use `crew tick --spec <spec> --controller <value> --no-launch` to reconcile without starting a session, including before switching tools. Check the result and current assignment. A direct launch also retries an unplaced start. Never delete a reservation by hand or resend a possibly dispatched job.
 
 | Line | Do |

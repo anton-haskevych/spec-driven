@@ -9,7 +9,6 @@ import { spokenMemory, UNSAVED_TAG, unsavedResponse, unsavedWorkResponse, type S
 
 const HOOK = join(import.meta.dir, "..", "hooks", "unsaved-work.ts");
 
-const TOOL = "/plugin/skills/spec/tools/spec.ts";
 const TREE = "/work/app";
 const NOTHING_SPOKEN: SpokenState = {};
 
@@ -22,7 +21,7 @@ const unsavedIn = (dir: string, ...paths: string[]): StopFacts["trees"][number] 
 function saidOverStops(stops: StopFacts[]): (string | undefined)[] {
   let state = NOTHING_SPOKEN;
   return stops.map((stop) => {
-    const { output, next } = unsavedResponse(stop, state, TOOL);
+    const { output, next } = unsavedResponse(stop, state);
     if (next) state = next;
     return output;
   });
@@ -30,37 +29,26 @@ function saidOverStops(stops: StopFacts[]): (string | undefined)[] {
 
 describe("unsavedResponse", () => {
   test("silent when the session recorded no spec-doc writes", () => {
-    expect(unsavedResponse(facts([]), NOTHING_SPOKEN, TOOL)).toEqual({});
+    expect(unsavedResponse(facts([]), NOTHING_SPOKEN)).toEqual({});
   });
 
   test("silent when every written doc is saved", () => {
-    expect(unsavedResponse(facts([unsavedIn(TREE)]), NOTHING_SPOKEN, TOOL).output).toBeUndefined();
+    expect(unsavedResponse(facts([unsavedIn(TREE)]), NOTHING_SPOKEN).output).toBeUndefined();
   });
 
   test("silent while Claude is already answering a Stop block, so a one-line reply can't loop", () => {
-    expect(unsavedResponse(facts([unsavedIn(TREE, "docs/specs/x/design.md")], true), NOTHING_SPOKEN, TOOL)).toEqual({});
+    expect(unsavedResponse(facts([unsavedIn(TREE, "docs/specs/x/design.md")], true), NOTHING_SPOKEN)).toEqual({});
   });
 
-  test("speaks with the paths, the commit, the send and the close-check commands, tagged", () => {
-    const { output } = unsavedResponse(facts([unsavedIn(TREE, "docs/specs/x/design.md", "docs/specs/x/technical.md")]), NOTHING_SPOKEN, TOOL);
-    expect(output).toStartWith(`${UNSAVED_TAG} you wrote 2 spec docs that aren't on a remote yet`);
-    expect(output).toContain("docs/specs/x/design.md, docs/specs/x/technical.md");
-    expect(output).toContain(`git -C ${TREE} add -- docs/specs/x/design.md docs/specs/x/technical.md && git -C ${TREE} commit -m "<why>" -- docs/specs/x/design.md docs/specs/x/technical.md`);
-    expect(output).toContain(`bun ${TOOL} push`);
-    expect(output).toContain(`bun ${TOOL} close-check x`);
-    expect(output).toContain("waiting on the user's answer, say so in one line and stop");
-  });
-
-  test("one doc reads in the singular", () => {
-    expect(unsavedResponse(facts([unsavedIn(TREE, "docs/specs/x/design.md")]), NOTHING_SPOKEN, TOOL).output).toStartWith(`${UNSAVED_TAG} you wrote 1 spec doc that isn't on a remote yet`);
-  });
-
-  test("speaks once per path set, with no age gate: the same set stays quiet, a new path speaks again", () => {
+  test("one concise publication reminder per checkout until clean, even as edits and timeouts alternate", () => {
     const one = facts([unsavedIn(TREE, "docs/specs/x/design.md")]);
     const two = facts([unsavedIn(TREE, "docs/specs/x/technical.md", "docs/specs/x/design.md")]);
-    const twoReordered = facts([unsavedIn(TREE, "docs/specs/x/design.md", "docs/specs/x/technical.md")]);
-    const said = saidOverStops([one, one, two, twoReordered]);
-    expect(said.map((line) => line !== undefined)).toEqual([true, false, true, false]);
+    const timeout = facts([{ dir: TREE, unsaved: { ok: false, reason: "git status timed out" } }]);
+    const said = saidOverStops([one, timeout, two, timeout, one]);
+    expect(said.map(Boolean)).toEqual([true, false, false, false, false]);
+    expect(said[0]).toContain("docs/specs/x/design.md");
+    expect(said[0]).toContain("close-check");
+    expect(said[0]).not.toContain("git add");
   });
 
   test("once saved, the memory clears, so editing the same doc again speaks again", () => {
@@ -70,9 +58,9 @@ describe("unsavedResponse", () => {
   });
 
   test("a tree git couldn't read speaks, naming the reason: it never reads as saved", () => {
-    const { output } = unsavedResponse(facts([{ dir: TREE, unsaved: { ok: false, reason: "git status failed: fatal: index.lock exists" } }]), NOTHING_SPOKEN, TOOL);
+    const { output } = unsavedResponse(facts([{ dir: TREE, unsaved: { ok: false, reason: "git status failed: fatal: index.lock exists" } }]), NOTHING_SPOKEN);
     expect(output).toStartWith(UNSAVED_TAG);
-    expect(output).toContain(`couldn't check the spec docs you wrote in ${TREE} (git status failed: fatal: index.lock exists)`);
+    expect(output).toContain("git status failed: fatal: index.lock exists");
   });
 
   test("a failed check speaks once, not after every reply", () => {
@@ -81,12 +69,13 @@ describe("unsavedResponse", () => {
   });
 
   test("names each tree and each spec when the session wrote in several", () => {
-    const { output } = unsavedResponse(facts([unsavedIn(TREE, "docs/specs/x/design.md"), unsavedIn("/work/api", "api/docs/specs/y/CLAUDE.md")]), NOTHING_SPOKEN, TOOL);
-    expect(output).toStartWith(`${UNSAVED_TAG} you wrote 2 spec docs that aren't`);
-    expect(output).toContain(`git -C ${TREE} add -- docs/specs/x/design.md`);
-    expect(output).toContain("git -C /work/api add -- api/docs/specs/y/CLAUDE.md");
-    expect(output).toContain(`close-check x`);
-    expect(output).toContain(`close-check y`);
+    const { output } = unsavedResponse(facts([unsavedIn(TREE, "docs/specs/x/design.md"), unsavedIn("/work/api", "api/docs/specs/y/CLAUDE.md")]), NOTHING_SPOKEN);
+    expect(output).toStartWith(UNSAVED_TAG);
+    expect(output).toContain(`${TREE}/docs/specs/x/design.md`);
+    expect(output).toContain("/work/api/api/docs/specs/y/CLAUDE.md");
+    const one = facts([unsavedIn(TREE, "docs/specs/x/design.md")]);
+    const both = facts([...one.trees, unsavedIn("/work/api", "api/docs/specs/y/CLAUDE.md")]);
+    expect(saidOverStops([one, both, one, both]).map(Boolean)).toEqual([true, true, false, true]);
   });
 });
 
@@ -117,7 +106,7 @@ const noGit = (): Git => {
 };
 
 function deps(written: SpecWrite[], gitFor: (root: string) => Git, memory = memoryOf()): StopDeps {
-  return { written: () => written, gitFor, exists: (path) => path === join(TREE, ".git"), memoryFor: () => memory, specTool: TOOL };
+  return { written: () => written, gitFor, exists: (path) => path === join(TREE, ".git"), memoryFor: () => memory };
 }
 
 const stop = (extra: object = {}) => ({ session_id: "s1", hook_event_name: "Stop", ...extra });
@@ -133,10 +122,15 @@ describe("unsavedWorkResponse", () => {
     expect(unsavedWorkResponse(stop(), deps([{ root: "/work/removed-lane", path: "docs/specs/x/a.md" }], noGit))).toBeUndefined();
   });
 
-  test("an unsaved doc blocks the stop with the reason, then stays quiet for the same set", () => {
+  test("a background wait leaves the first idle warning available and a repeat stays quiet", () => {
     const memory = memoryOf();
     const dirty = (): Git => gitAt(TREE, { run: (argv) => ({ code: 0, stderr: "", stdout: argv.includes("status") ? `?? ${DESIGN.path}\0` : argv.includes("remote") ? "origin\n" : "" }) });
-    const said = unsavedWorkResponse(stop(), deps([DESIGN], dirty, memory));
+    for (const type of ["shell", "subagent"]) {
+      const busy = stop({ background_tasks: [{ id: "worker", type, status: "running" }] });
+      expect(unsavedWorkResponse(busy, deps([DESIGN], noGit, memory))).toBeUndefined();
+      expect(memory.read()).toEqual({});
+    }
+    const said = unsavedWorkResponse(stop({ background_tasks: [] }), deps([DESIGN], dirty, memory));
     expect(JSON.parse(said ?? "{}")).toMatchObject({ decision: "block" });
     expect(said).toContain(DESIGN.path);
     expect(unsavedWorkResponse(stop(), deps([DESIGN], dirty, memory))).toBeUndefined();
@@ -148,7 +142,7 @@ describe("unsavedWorkResponse", () => {
     expect(saved.asked).toEqual(["status", "remote", "log"]);
     for (const failing of saved.asked) {
       const said = unsavedWorkResponse(stop(), deps([DESIGN], () => gitAt(TREE, scriptedGit(failing))));
-      expect({ failing, said: said?.includes(`couldn't check the spec docs you wrote in ${TREE}`) }).toEqual({ failing, said: true });
+      expect({ failing, said: said?.includes(`Could not check ${TREE}`) }).toEqual({ failing, said: true });
     }
   });
 });
