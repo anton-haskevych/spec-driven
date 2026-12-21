@@ -17,7 +17,7 @@ import { patchPaths, projectPath, type PatchPaths } from "./codex-patch";
 import { endScope, ensurePrivateDir, EXPLICIT_CHECKS, hookDir, readScope, type HookScope } from "./codex-scope";
 import { budgetResponse, sessionBudgetMemory } from "./context-budget";
 import { recallForPaths, sessionMemory } from "./lesson-recall";
-import { issuesForWrittenFile } from "./spec-file-check";
+import { createFileChecker } from "../doctor/file-check";
 import { readSpecWrites, recordSpecWrite } from "./spec-writes";
 import { spokenMemory, unsavedWorkNotice, UNSAVED_TAG, type TreeCheck } from "./unsaved-work";
 
@@ -105,10 +105,11 @@ function beforeEdit(paths: PatchPaths, scope: HookScope, dir: string, runner: Ru
 }
 
 function validation(paths: PatchPaths, scope: HookScope, runner: Runner): string | undefined {
+  const checkFile = createFileChecker(scope.cwd, runner, true);
   const errors = paths.changed.flatMap((file) => {
     const path = projectPath(scope.cwd, file);
     if (!path || !isSpecDocPath(path)) return [];
-    return issuesForWrittenFile(file, scope.cwd, runner, true).filter((issue) => issue.severity === "error");
+    return checkFile(file).filter((issue) => issue.severity === "error");
   });
   const removed = paths.removed.some((file) => isSpecDocPath(relative(scope.cwd, file)));
   if (!errors.length && !removed) return undefined;

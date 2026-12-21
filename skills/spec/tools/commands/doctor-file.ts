@@ -1,4 +1,4 @@
-import { realpathSync, statSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { BACKLOG_DIR, CLOSED_DIR } from "../backlog/items";
 import { readTextIfExists } from "../core/files";
@@ -7,7 +7,7 @@ import { resolveSpec } from "../core/spec-folders";
 import type { parseDoctorFiles } from "../doctor/file-selectors";
 import { formatIssues, type Issue } from "../doctor/issue";
 import type { Runner } from "../core/run";
-import { issuesForWrittenFile } from "../hooks/spec-file-check";
+import { createFileChecker } from "../doctor/file-check";
 
 export function ideaDoctor(root: string, slug: string): string {
   const files = ["", CLOSED_DIR].flatMap((folder) => {
@@ -32,7 +32,7 @@ function escaped(base: string, file: string) {
   return local === ".." || local.startsWith(`..${sep}`) || isAbsolute(local);
 }
 
-function inspect(dir: string, path: string, check: (file: string) => Issue[], batch: boolean): Result {
+function inspect(dir: string, path: string, check: ReturnType<typeof createFileChecker>, batch: boolean): Result {
   const refuse = (refusal: string) => ({ path, issues: [], refusal });
   const target = resolve(dir, path);
   if (batch && (isAbsolute(path) || escaped(dir, target))) return refuse(outside);
@@ -40,7 +40,7 @@ function inspect(dir: string, path: string, check: (file: string) => Issue[], ba
     const file = realpathSync(target);
     if (isAbsolute(path) || escaped(realpathSync(dir), file)) return refuse(outside);
     if (!statSync(file).isFile()) return refuse("--file requires an existing file");
-    return { path, issues: check(file) };
+    return { path, issues: check(file, readFileSync(file, "utf8")) };
   } catch (cause) {
     if (batch && cause instanceof Error && "code" in cause) {
       if (cause.code === "ENOENT") return refuse("missing file or broken link");
@@ -68,7 +68,7 @@ export function doctorFileReport(projectDir: string, selection: Selection, runne
   const spec = resolveSpec(projectDir, selection.spec);
   if (typeof spec === "string") return `doctor: ${spec}`;
   const project = realpathSync(projectDir);
-  const check = (file: string) => issuesForWrittenFile(file, project, runner, readOnlyBoard);
+  const check = createFileChecker(project, runner, readOnlyBoard);
   const results = selection.paths.map(path => inspect(spec.dir, path, check, selection.batch));
   const first = results[0];
   if (!selection.batch && first) {

@@ -1,11 +1,15 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import * as plans from "../plan/read-plans";
+import * as graph from "../graph/nodes";
+import { viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc } from "./record-factories";
 import { issuesForWrittenFile } from "../hooks/spec-file-check";
 import { formatIssues } from "../doctor/issue";
 import { run } from "../spec";
 import { createContextFixture } from "./context-fixture";
-import { notARepoRunner } from "./stub-runner";
+import { notARepoRunner, stubRunner } from "./stub-runner";
 
 const NO_REPO = { runner: notARepoRunner };
 
@@ -74,4 +78,32 @@ test("batch containment rejects escapes without hiding valid paths or accepting 
   expect(await run([...command, "--file"], fixture.project, NO_REPO)).toStartWith("usage:");
   const workflow = { kind: "local-pilot", mode: "execute", spec: "checkout", phase: "2" } as const;
   expect(await run(command, fixture.project, { ...NO_REPO, workflow })).toContain("unavailable in local-pilot");
+});
+
+test("guide links see frozen files while both phases see one board graph and their own HEAD", async () => {
+  fixture.write("../alpha/CLAUDE.md", "# Alpha");
+  fixture.write("../alpha/progress.md", "# Frozen");
+  fixture.write("CLAUDE.md", "---\nstatus: active\ncreated: a\nupdated: b\nneeds: [alpha#1]\n---\n");
+  const view = viewOf({
+    ...joinedDocs("alpha", [phaseDoc()]),
+    ...joinedDocs("checkout", [phaseDoc({ needs: ["alpha#1"] }), phaseDoc({ id: "2", needs: ["alpha#2"] })]),
+  });
+  const read = spyOn(plans, "readLocalPlans").mockReturnValue(plans.planSourceOf({ kind: "read", live: true, view }));
+  const nodes = spyOn(graph, "loadNodes");
+  const runner = stubRunner([
+    [["git", "show", "HEAD:./phase-1.md"], { stdout: "- [x] done\n" }],
+    [["git", "show", "HEAD:./phase-2.md"], { stdout: "# Empty\n" }],
+  ]);
+  try {
+    const report = await run(batch("CLAUDE.md", "phases/phase-1.md", "phases/phase-2.md"), fixture.project, { runner });
+    expect(report).toContain("alpha has no phase 1");
+    expect(report).toContain("phase-1.md: clean");
+    expect(report).toContain("needs alpha#2");
+    expect(report).toContain("checkboxes live in the record");
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(nodes).toHaveBeenCalledTimes(2);
+  } finally {
+    nodes.mockRestore();
+    read.mockRestore();
+  }
 });
