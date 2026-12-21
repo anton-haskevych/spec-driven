@@ -140,15 +140,18 @@ interface Preview {
 
 function describeSelection({ root, spec, run, next, deps, world, room, inputs }: Preview) {
   const slots = Math.min(room.slots, machineFree(room.machineBusy));
-  const result = selectWork({ world, run, next: next ?? "", projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published, out: room.out, slots });
-  const picks = result.picks.map(p => p.phase + ("relaunch" in p ? " (resume)" : ""));
+  const result = selectWork({ world, run, next: next ?? "", projectDir: root, deps, scope: { spec }, paused: false,
+    source: inputs.plans.published, out: room.out, slots: room.slots });
+  const eligible = result.picks.map(p => p.phase + ("relaunch" in p ? " (resume)" : ""));
+  const picks = eligible.slice(0, slots);
   const held = new Set([...room.out.filter(p => p.spec === spec).map(p => p.phase),
     ...world.claims.flatMap(h => h.claim.spec === spec ? [h.claim.phase] : [])]);
   const reason = result.reasons[0] ?? (result.edits.size ? "waiting for a board edit" : undefined)
-    ?? firstConflict(world, spec) ?? (!slots ? "wait for a slot" : undefined);
+    ?? firstConflict(world, spec) ?? (!room.slots ? "crew capacity reached" : undefined);
   const question = result.questions[0];
   return ["Crew picks " + (picks.join(", ") || "none"),
     run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)",
+    eligible.length > slots ? "waiting for machine capacity · eligible " + eligible.slice(slots).join(", ") : undefined,
     !machineFree(room.machineBusy) ? room.sources?.join(" · ") : undefined,
     held.size ? "assigned " + [...held].join(", ") + " until close-out" : undefined, reason,
     question && (question.kind === "gate" ? "approval " : "decision ") + question.about,

@@ -139,12 +139,16 @@ test("a pending send consumes the last machine slot before there is any launch r
     unwrap(await admitBackground(store, deps, store.read()!, target));
     const jobs = Array.from({ length: 5 }, (_, i) => agent("o" + i, "working", "other execute " + (i + 1)));
     deps.agents = () => ({ ok: true, value: jobs });
+    tree.run({ spec: "calendar", workers: 1 });
+    expect(await crewPreview(root, "calendar", deps, calendar().inputs)).toContain("crew capacity reached");
+    tree.run({ spec: "calendar", workers: 2 });
     const file = join(root, ".git/spec-board/crew/reservations.json");
     const before = readFileSync(file);
     const answer = await crewPreview(root, "calendar", deps, calendar().inputs);
     expect(answer).toContain("Crew picks none");
     expect(answer).toContain("assigned 1a");
     expect(answer).toContain("0 machine");
+    expect(answer).toContain("eligible 8b");
     expect(answer).toContain("other execute 5");
     expect(readFileSync(file)).toEqual(before);
     expect(await admitBackground(store, deps, store.read()!, { ...target, id: "8b" }))
