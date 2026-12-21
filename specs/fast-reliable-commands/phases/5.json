@@ -48,7 +48,21 @@
     {
       "id": "5.3",
       "text": "Resolve the named target and reuse its view without unrelated graph work when correct. Preserve ambiguous targets, pending edits, stale defaults, age and source warnings.",
-      "done": false
+      "done": true,
+      "evidence": "dde82d0e47b4b992ae4a646d024e5f28f55fd94f on origin/feat/fast-reliable-commands-pr-e",
+      "doneAt": "2026-12-21T03:11:28.732Z",
+      "doneBy": "01a29687-aa7d-7f13-90a0-c65737886651",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29687-aa7d-7f13-90a0-c65737886651"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-e"
     },
     {
       "id": "5.4",
