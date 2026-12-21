@@ -1,11 +1,12 @@
 ---
 created: 2026-12-20T14:56:17-08:00
-updated: 2026-12-20T16:43:19-08:00
+updated: 2026-12-20T17:14:20-08:00
 status: draft
 area: [tools, sub-commands]
 domain: [spec-workflow, runtime-integration]
 scope: [bugfix, improvement]
 related:
+  - spec-loop-automation: Preserve shared runner behavior outside bounded discovery.
   - fast-reliable-crews: Reuse previous command measurements and live ownership rules.
   - overseer-delivery: Reuse scoped worker context and readiness checks.
   - codex-runtime-support: Verify installed entry and both host workflows.
