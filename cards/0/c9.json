@@ -1,7 +1,7 @@
 {
   "id": "c9",
   "title": "Keep unpublished commits during lane cleanup",
-  "status": "doing",
+  "status": "done",
   "commitment": "asked",
   "priority": "p0",
   "tags": [
@@ -9,5 +9,10 @@
   ],
   "coveredBy": [],
   "note": "After retirement, cleanup should preserve unpublished commits. In an isolated 2.97.21 test, an unpushed spec document on a completed lane passed the merged check. Automatic cleanup removed the checkout and local branch. No live loss confirmed. Publish local work before cleanup. Verify that unpublished content is preserved and fully published lanes still clean up. See private case `support:larch-20261220`.\n\nFurther evidence from a second isolated 2.97.21 replay. The same cleanup also removed a completed lane with unpublished code introduced in a merge commit. In both cases no branch retained the commit, although the Git object was still readable. Include both cases in recovery checks.",
-  "createdAt": "2026-12-20T19:11:43-08:00"
+  "createdAt": "2026-12-20T19:11:43-08:00",
+  "closed": {
+    "at": "2026-12-20T19:33:39-08:00",
+    "by": "anton-haskevych",
+    "why": "Released 2.97.22 in PR #124. Replayed automatic cleanup using the installed Codex and Claude Code packages on disposable Git origins. Unpublished docs and code added by a merge both kept their trees and branches, then cleanup removed each tree and branch after publication. No live checkout was used for deletion testing."
+  }
 }
