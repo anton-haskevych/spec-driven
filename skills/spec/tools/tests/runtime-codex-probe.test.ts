@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { probeCodex, type ProbeRequest } from "../runtime/codex/probe";
+import { localDaemon, probeCodex, type ProbeRequest } from "../runtime/codex/probe";
 import type { ReadOnlyRpc } from "../runtime/codex/transport";
 import type { Result } from "../core/result";
 import { nativeThread } from "./codex-fixture";
@@ -179,4 +179,18 @@ describe("read-only Codex capability probe", () => {
     const report = await probeCodex(request, setup({ ...fixture, pages: [{ data: [], nextCursor: null }] }).deps);
     expect(report.discovery.state).toBe("unverified");
   });
+});
+
+
+test("only process expiry permits one fresh lookup under unchanged publication authority", async () => {
+  for (const stage of ["process exit", "output drain"] as const) {
+    for (const allowed of [false, true]) {
+      const runner = asyncStubRunner([[["codex"], {
+        code: 0, stdout: JSON.stringify(fixture.daemon), timeoutStage: stage,
+      }]]);
+      const result = await localDaemon(runner, () => allowed);
+      expect(result.ok).toBeFalse();
+      expect(runner.calls).toHaveLength(stage === "process exit" && allowed ? 2 : 1);
+    }
+  }
 });

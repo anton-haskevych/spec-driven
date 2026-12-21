@@ -15,6 +15,7 @@ import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import type { PlanningMode } from "../workflow-capabilities";
 import { codexIdentity, taxonomy, type CodexEntryDeps } from "./entry";
+import { inspectCandidate } from "./candidate";
 import { commandSessions } from "./verify-session";
 import type { OrdinaryRequest } from "./invocation";
 import { liveSession } from "./native-crew";
@@ -98,7 +99,15 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   const identity = codexIdentity(revision, deps);
   if (!identity.ok) return identity;
   const own = identity.value;
-  const observed = await commandSessions(args, cwd, own, deps, cwd);
+  const revalidate = () => {
+    const actual = inspectCandidate(deps.assets.root);
+    const actor = codexIdentity(revision, deps);
+    return actual.ok && actual.value.revision === revision && actor.ok && sameSession(actor.value, own)
+      && process.cwd() === cwd && realpathSync.native(cwd) === cwd;
+  };
+  const observer: CodexEntryDeps = args[0] === "publish-docs" && args.length === 2
+    ? { ...deps, observe: request => deps.observe({ ...request, publication: { ...deps.assets, revalidate } }) } : deps;
+  const observed = await commandSessions(args, cwd, own, observer, cwd);
   if (!observed.ok) return observed;
   const { sessions, sessionScope } = observed.value;
   const author = sessions.find(s => sameSession(s.ref, own));

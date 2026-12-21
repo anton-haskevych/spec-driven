@@ -6,7 +6,9 @@ import { liveSession } from "../runtime/codex/native-crew";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { whoseRun } from "../crew/overseer";
 import { appServer, desktopCaller } from "../runtime/codex/desktop-caller";
-import { stubRunner } from "./stub-runner";
+import { probeCodex } from "../runtime/codex/probe";
+import type { ReadOnlyRpc } from "../runtime/codex/transport";
+import { asyncStubRunner, stubRunner } from "./stub-runner";
 import { nativeThread } from "./codex-fixture";
 
 const id = "01a277eb-ddda-7122-a46a-f4bcee51ec58";
@@ -73,4 +75,42 @@ test("conversation evidence stays scoped to the predecessor and excludes tool ou
   expect(await read({})).toEqual(["user · Keep the hold", "assistant · Waiting"]);
   expect(await read({ cwd: "/foreign" })).toBeUndefined();
   expect(await read({ id: "other" })).toBeUndefined();
+});
+
+test("one protected Desktop read covers a targeted caller, listed unload or omitted caller", async () => {
+  for (const source of ["targeted", "listed", "omitted"]) {
+    for (const change of ["none", "parent", "file", "project", "caller"]) {
+      const events: string[] = [];
+      const desktop = {
+        home: call.home,
+        parent: () => { events.push("parent"); return change === "parent" && events.includes("read") ? 21 : 20; },
+        open: (pid: number, file: string) => {
+          events.push("open");
+          return change !== "file" && pid === 20 && file === path;
+        },
+      };
+      const rpc: ReadOnlyRpc = {
+        close() {},
+        async request(method) {
+          if (method === "thread/loaded/list") return { ok: true, value: { data: source === "listed" ? [id] : [], nextCursor: null } };
+          events.push("read");
+          return { ok: true, value: { thread: { ...thread, cwd: change === "project" ? "/other" : cwd,
+            sessionId: change === "caller" ? "other" : id } } };
+        },
+      };
+      const daemon = { status: "running", cliVersion: "0.177.1", appServerVersion: "0.178.1", socketPath: "/test.sock" };
+      const result = await probeCodex({ source: LOCAL_CODEX, mode: "local-daemon", threadId: id, cwd, desktopProject: cwd,
+        ...(source === "targeted" && { callerOnly: true }) }, {
+        desktop, observedAt: "now", runner: asyncStubRunner([[["codex"], { stdout: JSON.stringify(daemon) }]]),
+        connect: async () => ({ ok: true, value: rpc }),
+      });
+      expect(events.filter(e => e === "read")).toHaveLength(1);
+      if (change === "none") {
+        expect(result.discovery.state).toBe("observed");
+        expect(events).toEqual(["parent", "read", "open", "parent"]);
+        expect(result.snapshot.sessions).toHaveLength(1);
+        expect(result.snapshot.coverage.length).toBe(source === "targeted" ? 0 : 1);
+      } else expect(result.discovery.state).not.toBe("observed");
+    }
+  }
 });

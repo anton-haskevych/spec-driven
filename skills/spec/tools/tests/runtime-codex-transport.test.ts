@@ -87,7 +87,12 @@ describe("bounded read-only native transport", () => {
 
   test("a silent peer times out rather than reporting empty success", async () => {
     const server = endpoint(() => undefined);
-    expect(await connectReadOnly({ url: server.url, timeoutMs: 30 })).toEqual({ ok: false, reason: "Codex RPC timed out" });
+    expect(await connectReadOnly({ url: server.url, timeoutMs: 30 })).toMatchObject({
+      ok: false, reason: expect.stringMatching(/initialize.*[0-9]+ ms/),
+    });
+    expect(await connectReadOnly({ url: server.url + "-absent", timeoutMs: 500 })).toMatchObject({
+      ok: false, reason: expect.stringMatching(/socket open.*[0-9]+ ms/),
+    });
   });
 
   test("unsupported network endpoints and invalid bounds refuse before connection", async () => {
