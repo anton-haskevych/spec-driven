@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20T14:56:17-08:00
-updated: 2026-12-20T17:14:20-08:00
+updated: 2026-12-20T19:26:33-08:00
 status: draft
 area: [tools, sub-commands]
 domain: [spec-workflow, runtime-integration]
@@ -19,21 +19,21 @@ related:
 
 # Fast, reliable commands
 
-Make publishing a plan faster and keep agents working through recoverable timeouts. Preserve the normal commands, current permissions and both hosts. The board owns all five phases, their tasks and card c7. Independent review comes before execution.
+**Completed on main.** All five phases and 23 tasks are done. The board holds the current status and the closure evidence for card c7. The draft field above is the snapshot from board enrollment.
 
-## Delivery order
+## Delivery
 
-Start [1](phases/phase-1-publish-faster.md) first. With a second slot, start [3](phases/phase-3-worker-recovery.md) alongside it. Phase 2 follows 1. Under board plan v2, phases 4 and 5 can proceed together after the shared authoring changes in 1 and 2. Phase 4 owns batch validation and doctor guidance. Phase 5 owns local progress, status and list guidance. Group E integrates last. If a hold blocks one, keep independent work moving. A busy machine changes the start time, never the plan.
+Phases 1 and 3 ran together, followed by phase 2. Under board plan v2, phases 4 and 5 ran in parallel. Phase 4 covered batch validation and doctor guidance. Phase 5 covered local progress, status and list guidance.
 
-| Phase | Group | Outcome |
-|---|---|---|
-| [1 · Publish faster](phases/phase-1-publish-faster.md) | A | Remove avoidable preflight work and identify the stage that stalled. |
-| [2 · Reconcile publication](phases/phase-2-reconcile-publication.md) | B | Confirm accepted writes after a lost reply without sending again. |
-| [3 · Recover worker messages](phases/phase-3-worker-recovery.md) | C | Keep a stalled thread from stopping unrelated work or receiving duplicate instructions. |
-| [4 · Check files together](phases/phase-4-batch-validation.md) | D | Validate one edit set in a single command with a result for every file. |
-| [5 · Read local progress](phases/phase-5-local-progress.md) | E | Report local progress accurately even when remote services are unavailable. |
+| Phase | Group | Merged PR | Outcome |
+|---|---|---|---|
+| [1 · Publish faster](phases/phase-1-publish-faster.md) | A | [#119](https://github.com/anton-haskevych/spec-driven/pull/119) | Remove avoidable preflight work and identify the stage that stalled. |
+| [2 · Reconcile publication](phases/phase-2-reconcile-publication.md) | B | [#121](https://github.com/anton-haskevych/spec-driven/pull/121) | Confirm accepted writes after a lost reply without sending again. |
+| [3 · Recover worker messages](phases/phase-3-worker-recovery.md) | C | [#120](https://github.com/anton-haskevych/spec-driven/pull/120) | Keep a stalled thread from stopping unrelated work or receiving duplicate instructions. |
+| [4 · Check files together](phases/phase-4-batch-validation.md) | D | [#122](https://github.com/anton-haskevych/spec-driven/pull/122) | Validate one edit set in a single command with a result for every file. |
+| [5 · Read local progress](phases/phase-5-local-progress.md) | E | [#123](https://github.com/anton-haskevych/spec-driven/pull/123) | Report local progress accurately even when remote services are unavailable. |
 
-Each group can ship separately. For a fresh named crew use the [PR layout](pr-opening.md) before the first tick. Verify the actual layout on resume. There is no required deployment between phases.
+Group E integrated the final changes. [CI passed on the final merge](https://github.com/anton-haskevych/spec-driven/actions/runs/50720493640). Plugin release, deployment and post-release verification remain separate.
 
 ## Files
 
