@@ -49,6 +49,7 @@ export interface CrewLaunchResult {
   text: string;
   launched?: LaunchedEntry;
   full?: true;
+  uncertain?: true;
   edit?: EditInProgress;
 }
 
@@ -190,7 +191,7 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));
     const session = await send(() => start(brief, message, save, send));
     const text = [placement, launchedLine(session, title)].join("\n");
-    if (!session.ok) return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
+    if (!session.ok) return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
     const at = isoTimestamp(deps.now());
     const launched = { id: session.value.id, title, at };
     const { thread, turn } = session.value;
@@ -198,11 +199,11 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review))) return uncertain;
     return { text, launched };
   } catch (error) {
-    return { text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
+    return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
   }
 }
 
-const uncertain = { text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
+const uncertain = { uncertain: true as const, text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
 
 // The record as the overseer's tick last fetched it: a lane worker's brief names its spec branch.
 function laneOfLaunch(tree: string, spec: string, branch: string, deps: CrewDeps): string | undefined {

@@ -12,7 +12,7 @@ export type Attempt = Extract<Awaited<ReturnType<typeof admitBackground>>, { ok:
 
 export function cancellation(attempt: Attempt, store: RunFileStore, control: ReturnType<typeof launchControl>) {
   return async (issue: string | EditInProgress) => {
-    if (!await serializeLaunch(store, attempt.cancel)) return { text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
+    if (!await serializeLaunch(store, attempt.cancel)) return { uncertain: true as const, text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
     await control(async current => {
       const grant = storedGrant(current);
       if (grant?.attempt !== attempt.launchKey) return;
