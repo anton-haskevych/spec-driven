@@ -43,16 +43,15 @@ interface LocalDaemon {
 }
 
 export async function localDaemon(runner: AsyncRunner): Promise<Result<LocalDaemon>> {
-  const version = await runner.run(["codex", "app-server", "daemon", "version"], { timeoutMs: 3000 });
+  const start = performance.now();
+  const version = await runner.run(["codex", "app-server", "daemon", "version"], { timeoutMs: 3000, boundOutput: true });
   const command = "codex app-server daemon version";
-  if (version.code !== 0) {
-    const detail = version.stderr.trim().split("\n")[0]?.slice(0, 200);
-    return { ok: false, reason: command + " exited " + version.code + (detail ? " · " + detail : "") };
-  }
+  const elapsed = Math.round(performance.now() - start) + " ms";
+  if (version.timeoutStage) return { ok: false, reason: command + " · " + version.timeoutStage + " timed out after " + elapsed };
+  if (version.code !== 0) return { ok: false, reason: command + " exited " + version.code + " after " + elapsed };
   const daemon = parseJson(version.stdout);
   if (!isRecord(daemon)) return { ok: false, reason: command + " returned invalid JSON" };
-  if (daemon.status !== "running") return { ok: false, reason: command + " reported " +
-    (typeof daemon.status === "string" ? daemon.status.slice(0, 60) : "no status") };
+  if (daemon.status !== "running") return { ok: false, reason: command + " did not report a running daemon" };
   if (!localSocket(daemon.socketPath)) return { ok: false, reason: command + " returned an invalid socket path" };
   if (!reportedVersion(daemon.cliVersion) || !reportedVersion(daemon.appServerVersion)) {
     return { ok: false, reason: "invalid Codex CLI or app-server version evidence" };

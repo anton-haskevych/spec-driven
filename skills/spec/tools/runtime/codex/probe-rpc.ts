@@ -20,8 +20,10 @@ export async function connectProbeRpc(options: ConnectionOptions & { experimenta
   if (!options.url.startsWith("ws+unix:///") || !Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1 || options.timeoutMs > 30_000) {
     return { ok: false, reason: "unsupported Codex probe endpoint or deadline" };
   }
+  const start = performance.now();
   const opened = await openSocket(options);
-  if (!opened.ok) return opened;
+  if (!opened.ok) return connectionFailure("socket open", start, opened.reason);
+  const initializing = performance.now();
   const client = rpcClient(opened.value, options.timeoutMs, observe, disconnected);
   const initialized = await client.send("initialize", {
     clientInfo: { name: "spec-driven-capability-probe", version: "1" },
@@ -29,7 +31,7 @@ export async function connectProbeRpc(options: ConnectionOptions & { experimenta
   });
   if (!initialized.ok || !isRecord(initialized.value)) {
     client.close();
-    return initialized.ok ? { ok: false, reason: "invalid Codex initialize response" } : initialized;
+    return connectionFailure("initialize", initializing, initialized.ok ? "invalid Codex initialize response" : initialized.reason);
   }
   if (options.expectedHome && initialized.value.codexHome !== options.expectedHome) {
     client.close();
@@ -38,6 +40,10 @@ export async function connectProbeRpc(options: ConnectionOptions & { experimenta
   try { opened.value.send(JSON.stringify({ method: "initialized" })); }
   catch { client.close(); return { ok: false, reason: "Codex initialization connection lost" }; }
   return { ok: true, value: { request: client.send, close: client.close } };
+}
+
+function connectionFailure(stage: string, start: number, reason: string): Result<never> {
+  return { ok: false, reason: reason + " · " + stage + " after " + Math.round(performance.now() - start) + " ms" };
 }
 
 async function openSocket(options: ConnectionOptions): Promise<Result<WebSocket>> {

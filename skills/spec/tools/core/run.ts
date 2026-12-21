@@ -1,5 +1,8 @@
+import type { ReadableStreamDefaultReader } from "node:stream/web";
+
 export interface RunResult {
   code: number;
+  timeoutStage?: "process exit" | "output drain";
   stdout: string;
   stderr: string;
 }
@@ -9,6 +12,7 @@ export interface RunOptions {
   env?: Record<string, string>;
   stdin?: string;
   timeoutMs?: number;
+  boundOutput?: true;
 }
 
 export interface Runner {
@@ -53,19 +57,57 @@ export const systemRunner: Runner = {
   },
 };
 
+function spawnPiped(argv: readonly string[], options: RunOptions, signal?: AbortSignal) {
+  return Bun.spawn([...argv], {
+    cwd: options.cwd,
+    env: { ...process.env, ...options.env },
+    stdin: options.stdin === undefined ? "ignore" : Buffer.from(options.stdin),
+    stdout: "pipe",
+    stderr: "pipe",
+    signal,
+  });
+}
+
+async function readOutput(stream: ReadableStreamDefaultReader<Uint8Array>) {
+  const decoder = new TextDecoder();
+  let text = "";
+  for (;;) {
+    const { done, value } = await stream.read();
+    if (done) return text + decoder.decode();
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+async function boundedProcess(argv: readonly string[], options: RunOptions, limit: number): Promise<RunResult> {
+  const start = performance.now();
+  const child = spawnPiped(argv, options);
+  const out = child.stdout.getReader(), err = child.stderr.getReader();
+  let exited = false;
+  const exit = child.exited.then(code => { exited = true; return code; });
+  const deadline = Promise.withResolvers<RunResult>();
+  const timer = setTimeout(() => {
+    const stage = exited ? "output drain" : "process exit";
+    deadline.resolve({ code: 124, stdout: "", stderr: timedOutAfter(limit), timeoutStage: stage });
+  }, Math.max(0, limit - (performance.now() - start)));
+  const complete = Promise.all([exit, readOutput(out), readOutput(err)])
+    .then(([code, stdout, stderr]) => ({ code, stdout, stderr }));
+  try {
+    return await Promise.race([complete, deadline.promise]);
+  } finally {
+    clearTimeout(timer);
+    if (!exited) child.kill("SIGKILL");
+    void out.cancel().catch(() => {});
+    void err.cancel().catch(() => {});
+  }
+}
+
 export const systemAsyncRunner: AsyncRunner = {
   async run(argv, options = {}) {
     try {
+      if (options.boundOutput && options.timeoutMs) return await boundedProcess(argv, options, options.timeoutMs);
       // Bun's async child.killed reports any exit. Only our own deadline marks a timeout.
       const deadline = options.timeoutMs ? AbortSignal.timeout(options.timeoutMs) : undefined;
-      const child = Bun.spawn([...argv], {
-        cwd: options.cwd,
-        env: { ...process.env, ...options.env },
-        stdin: options.stdin === undefined ? "ignore" : Buffer.from(options.stdin),
-        stdout: "pipe",
-        stderr: "pipe",
-        signal: deadline,
-      });
+      const child = spawnPiped(argv, options, deadline);
       const [stdout, stderr, exit] = await Promise.all([
         child.stdout.text(),
         child.stderr.text(),

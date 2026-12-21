@@ -1,3 +1,7 @@
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { probeCodex } from "../runtime/codex/probe";
+import { createTree } from "./tree";
 import { describe, expect, test } from "bun:test";
 import { defaultBranch, runAll, systemAsyncRunner, systemRunner, type AsyncRunner, type RunResult } from "../core/run";
 import { asyncStubRunner, stubRunner } from "./stub-runner";
@@ -29,7 +33,7 @@ describe("systemRunner", () => {
 
 describe("systemAsyncRunner", () => {
   test("a configured deadline preserves actual stderr and successful exits", async () => {
-    const options = { timeoutMs: 5_000 };
+    const options = { timeoutMs: 5_000, boundOutput: true as const };
     expect(await systemAsyncRunner.run(["printf", "ready"], options)).toEqual({ code: 0, stdout: "ready", stderr: "" });
     expect(await systemAsyncRunner.run(["sh", "-c", "printf denied >&2; exit 9"], options))
       .toEqual({ code: 9, stdout: "", stderr: "denied" });
@@ -136,3 +140,29 @@ describe("defaultBranch", () => {
     expect(defaultBranch("/repo", stubRunner([]))).toBeUndefined();
   });
 });
+
+test.each(["exit 0", "exec sleep 10"])("discovery rejects a retained pipe after %s before releasing its holder", async end => {
+  const tree = createTree("discovery-");
+  const release = join(tree.root, "release");
+  const done = join(tree.root, "done");
+  const script = `(n=0; while [ ! -e "$1" ] && [ "$n" -lt 250 ]; do sleep .02; n=$((n+1)); done; touch "$2") >&2 &
+printf '%s' '{"status":"running","cliVersion":"1.0.0","appServerVersion":"2.0.0","socketPath":"/tmp/fake.sock"}'
+${end}`;
+  const runner: AsyncRunner = {
+    run: (_, options) => systemAsyncRunner.run(["sh", "-c", script, "sh", release, done], { ...options, timeoutMs: 200 }),
+  };
+  try {
+    const report = await probeCodex({
+      source: { runtime: "codex", key: "test" }, mode: "local-daemon", threadId: "own", cwd: "/work",
+    }, { runner, observedAt: "now", connect() { throw Error("partial evidence reached connection"); } });
+    expect(report.discovery.state).toBe("unavailable");
+    expect(report.discovery.reason).toMatch(end === "exit 0" ? /output drain.*\d+ ms/ : /process exit.*\d+ ms/);
+    expect(existsSync(done)).toBeFalse();
+  } finally {
+    writeFileSync(release, "");
+    for (let i = 0; i < 100 && !existsSync(done); i++) await Bun.sleep(10);
+    const stopped = existsSync(done);
+    tree.cleanup();
+    expect(stopped).toBeTrue();
+  }
+}, 6000);
