@@ -1,3 +1,4 @@
+import { markUnsent } from "./launch-withdrawal";
 import { observedMessage } from "./worker-followup";
 import { gitAt } from "../core/git";
 import { releaseStoppedClaim } from "./claim-recovery";
@@ -111,6 +112,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   }
   return {
     launchKey: saved.reservation.launchKey,
+    unsent: () => markUnsent(saved),
     cancel: async () => saved.state === "starting" && replace(undefined),
     bind: (cwd: string, checkout?: ReservationRequest["checkout"], onEdit?: (edit: EditInProgress) => void) => {
       if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return Promise.resolve(false);

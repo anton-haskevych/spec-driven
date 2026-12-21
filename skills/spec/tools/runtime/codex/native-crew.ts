@@ -14,7 +14,7 @@ import { workerSources } from "./worker-activity";
 import { scanWorkerPages } from "./worker-pages";
 import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
 import { missingRoot } from "./bootstrap-stop";
-import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
+import { verifyUnsentRoot, assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
 import { inspect, reader, stoppedWorkers, unverified, workerStatus } from "./worker-status";
 export { reader, stoppedWorkers };
 
@@ -151,6 +151,13 @@ export function nativeCrew(context: Context): NativeCrew {
         if ((await inspect(rpc, handle)).agent.bootstrapStop) return handle;
       } catch { return; }
     },
+    async emptyRoot(session, cwd, title) {
+      if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return false;
+      const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
+      try { return await verifyUnsentRoot(window.native, session.id, title); }
+      catch { return false; }
+      finally { window.close(); }
+    },
     async recoverTurn(session, cwd, title, digest) {
       if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return;
       const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
@@ -162,7 +169,7 @@ export function nativeCrew(context: Context): NativeCrew {
       const window = launchWindow({ source: LOCAL_CODEX, request: (request, signal) => {
         const issue = () => readerForStart(request, signal);
         return input.send && (request.method === "thread/name/set" || request.method === "turn/start")
-          ? input.send(issue) : issue();
+          ? input.send(issue, request.method) : issue();
       } }, LOCAL_CODEX, input.cwd, true);
       try {
         const native = window.native;

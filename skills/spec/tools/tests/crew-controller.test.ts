@@ -1,4 +1,6 @@
-import { issueGrant, activeGrant } from "../crew/run-authority";
+import { withControl } from "../commands/crew/controller";
+import { writeAtomically } from "../core/session-state";
+import { issueGrant, activeGrant, witnessed } from "../crew/run-authority";
 import { setPaused } from "../commands/crew/pause";
 import { expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -7,7 +9,7 @@ import { crewStart } from "../commands/crew/overseer";
 import { ordinaryRequest } from "../runtime/codex/invocation";
 import { crewRequest } from "../runtime/codex/ordinary-crew";
 import { crewTick } from "../commands/crew/tick";
-import { transferOwner, controllerToken, parseRunFile } from "../crew/run-state";
+import { withState, transferOwner, controllerToken, parseRunFile } from "../crew/run-state";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, OWN, tickPorts } from "./crew-tick-fast";
 import { liveSession } from "./factories";
@@ -156,5 +158,22 @@ test("a delegation is specific to the run and cannot survive transfer or a pause
     await setPaused(root, "resume", args, deps);
     expect(controllerToken(read())).toBe(controllerToken(initial));
     expect(activeGrant(read(), context)).toBeUndefined();
+  } finally { tree.cleanup(); }
+});
+
+test("an older pause and resume cannot silently restore a witnessed scheduling decision", async () => {
+  const tree = crewTree();
+  try {
+    const path = tree.run({ spec: "alpha" });
+    const store = { path, read: () => readFileSync(path, "utf8"), write: (text: string) => writeFileSync(path, text) };
+    const before = store.read();
+    const binding = { repository: tree.root + "/.git", checkout: tree.root, machine: "mac", epoch: "one",
+      revision: "sha256:" + "a".repeat(64), runtime: "claude" as const, generation: "a".repeat(64) };
+    const active = issueGrant(transferOwner(before, OWN, "mac")!, binding, { job: "one", key: "first", phase: "1" });
+    await withControl(store, before, undefined, () => store.write(active));
+    expect(witnessed(path, active)).toBeTrue();
+    writeAtomically(path, withState(active, "stood-down"));
+    writeAtomically(path, active);
+    expect(witnessed(path, active)).toBeFalse();
   } finally { tree.cleanup(); }
 });

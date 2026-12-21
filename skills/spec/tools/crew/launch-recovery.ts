@@ -1,3 +1,6 @@
+import { changeIfUnchanged } from "../claims/atomic-file";
+import { storedGrant, writeGrant } from "./run-authority";
+import { confirmedNonSend } from "./launch-withdrawal";
 import { CHANGED, transaction } from "./reservation-transaction";
 import { recoverReceipt, unchangedPreparation } from "./launch-receipt";
 import { releaseUnplacedTab, unplacedTab } from "./independent";
@@ -57,7 +60,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
       }
     }
     if (!owner || run.launched.some(entry => entry.title === workerTitle(r.target))) continue;
-    if (ctx.ordinary && unsentPreparation(row)) {
+    if (ctx.ordinary && (unsentPreparation(row) || (row.state === "outcome-unknown" && await confirmedNonSend(row)))) {
       if (!exitedPreparation(r.repository, owner, deps.runner) || !unchanged() || !unchangedPreparation(ctx, r, deps)) continue;
       const result = await transaction(ctx, ({ workers }) => {
         const index = workers.findIndex(worker => isDeepStrictEqual(worker, row));
@@ -65,7 +68,15 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
         workers.splice(index, 1);
         return { ok: true, value: true };
       }, undefined, r, "withdraw");
-      if (result.ok) released.add(workerTitle(r.target));
+      if (result.ok) {
+        released.add(workerTitle(r.target));
+        const grant = storedGrant(text);
+        if (grant?.attempt === r.launchKey) {
+          const { attempt: _, ...prior } = grant;
+          const reset = writeGrant(text, { ...prior, stage: "ready" });
+          if (changeIfUnchanged(store.value.path, text, reset)) return { released, confirmed, receipt: reset };
+        }
+      }
       continue;
     }
     if (!unboundStart(row)) continue;

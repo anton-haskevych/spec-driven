@@ -169,13 +169,15 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
   control: ReturnType<typeof launchControl>, eligible: () => Promise<boolean>, review?: string): Promise<CrewLaunchResult> {
   const { title, start, brief, message, placement } = prepared;
   try {
-    const send = async <T>(issue: () => Promise<T>) => {
-      if (!await eligible()) throw Error("crew launch: eligibility changed");
-      const pending = await control(async current => {
+    const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
+      const pending = await eligible() && await control(async current => {
         if (deps.pass && storedGrant(current)?.attempt !== attempt.launchKey) return;
         return attempt.current() ? { reply: issue() } : undefined;
       });
-      if (!pending) throw Error("crew launch: controller or assignment changed");
+      if (!pending) {
+        if (boundary) attempt.unsent();
+        throw Error("crew launch: controller, eligibility or assignment changed");
+      }
       return pending.reply;
     };
     const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));

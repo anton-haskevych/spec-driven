@@ -1,3 +1,5 @@
+import { attemptFile } from "../crew/pickup-evidence";
+import { existsSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { realpathSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -72,6 +74,9 @@ test.each([true, false])("native dispatch retains the original root through lost
     expect(await launch()).toContain("unconfirmed");
     const held = rows();
     expect(held).toMatchObject([{ state: "outcome-unknown", session: { id: "worker" } }]);
+    const row = held?.[0];
+    if (row?.state !== "outcome-unknown") throw Error("missing original attempt");
+    expect(existsSync(attemptFile(row.reservation) + ".unsent")).toBe(transfer);
     if (transfer) {
       expect(f.calls).toContain("thread/name/set");
       expect(f.calls).not.toContain("turn/start");
