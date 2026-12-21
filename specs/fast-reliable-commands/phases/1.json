@@ -102,5 +102,20 @@
       },
       "doneIn": "fast-reliable-commands-pr-a"
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-20T17:45:11-08:00",
+    "by": "01a29613-cf53-78d3-a863-7bde4f9d84b3",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-20\n**Active phase:** 1 · Publish plans faster\n\n## Where things stand\n\n- All five tasks pushed through 3efdafea002c73ffae36f250ca8a68e888c7599f, skills tree 5e7d7af56348e009101285fe2a60245b65629c9d. No outstanding implementation.\n- Per-commit checks passed. Bun check, lint, 5,218 fast tests with a separate temporary directory. Earlier concurrent runs timed out in the crew placement watcher. The real Git helper import was corrected and the configured packaged test passed after that fix.\n- Group A exercised disposable saves, single push and board/index preservation, expiry, pipe drain, changed authority, replacement, custom selector and competing writer. See research/phase-1/2026-12-20-1.1-results.md. Reuse limited to the identified macOS Homebrew Codex 0.179.0 layout. Cold median increased, repeat medians fell, tail mixed.\n- Pre-PR full bun test interrupted at explicit handoff request. 358 passing cases logged, no failures logged before SIGINT (130). Started before the test-only Git stub correction. Process group verified gone. No complete suite verdict or final integrated PR head verification. No further extensive checks requested.\n\n## Next steps\n\nOverseer owns PR decisions and remaining checks. Preserve holds. No PR, merge, deployment or release authorized. Installed candidate behavior after release remains unobserved.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "codex",
+          "key": "configured-local-daemon"
+        },
+        "id": "01a29613-cf53-78d3-a863-7bde4f9d84b3"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
