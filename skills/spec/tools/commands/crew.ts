@@ -1,3 +1,4 @@
+import { afterStartup } from "./crew/coordinator-start";
 import { boardOutput, parseBoardArgs } from "./board";
 import { boardMe, loadObservedBoardInputs } from "../board/load";
 import { buildBoard } from "../board/lanes";
@@ -41,8 +42,10 @@ export function crewCommand(projectDir: string, args: readonly string[], execute
     if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== projectDir)
       return "crew: active root in the selected checkout required";
   }
+  if (name === "start") return afterStartup(projectDir, rest, crewStart(projectDir, rest));
+  if (name === "resume") return afterStartup(projectDir, rest, setPaused(projectDir, name, rest));
   if (name === "board") return observeBoard(projectDir, rest);
-  if (name === "pause" || name === "resume" || name === "handoff") return setPaused(projectDir, name, rest);
+  if (name === "pause" || name === "handoff") return setPaused(projectDir, name, rest);
   if (name === "direct" && execute) return directCrew(projectDir, rest, systemCrewDeps(), execute);
   const action = name !== undefined && Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
   return action ? action.run(projectDir, rest) : `usage: ${CREW_USAGE}`;
