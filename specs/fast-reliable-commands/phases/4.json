@@ -14,7 +14,21 @@
     {
       "id": "4.1",
       "text": "Accept repeated file selectors for one named spec and preserve single-file and full-doctor output. Return actionable per-file issues, including missing and escaped paths.",
-      "done": false
+      "done": true,
+      "evidence": "a144c0f59767a7e597873e70bbe60aae7d75bfbb on origin/feat/fast-reliable-commands-pr-d",
+      "doneAt": "2026-12-21T02:57:08.736Z",
+      "doneBy": "01a29682-553f-78d2-99a8-7d0c4422bc24",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29682-553f-78d2-99a8-7d0c4422bc24"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-d"
     },
     {
       "id": "4.2",
