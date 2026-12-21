@@ -6,6 +6,12 @@ Record the files that prove important during execution. The [technical contract]
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/runtime/codex/crew-request.ts` | Selects the ordinary crew command | 3 |
+| `skills/spec/tools/runtime/codex/worker-rpc.ts` | Reports the failed worker method and elapsed time | 3 |
+| `skills/spec/tools/runtime/codex/worker-status.ts` | Separates observation, shutdown and confirmation | 3 |
+| `skills/spec/tools/runtime/codex/worker-inputs.ts` | Reads ordered inputs across pages | 3 |
+| `skills/spec/tools/runtime/codex/worker-message-receipt.ts` | Reserves one input and verifies later delivery | 3 |
+| `skills/spec/tools/crew/worker-followup.ts` | Keeps unresolved or changed delivery from freeing a slot | 3 |
 
 ## Existing files touched
 
@@ -18,6 +24,8 @@ Record the files that prove important during execution. The [technical contract]
 | `skills/spec/tools/runtime/codex/ordinary-crew.ts` | Discovery, dispatch and revalidation | [Restart](ledger/gotcha-interrupted-writer.md) |
 | `skills/spec/tools/crew/ordinary-recovery.ts` | Second capacity decision after a worker appears stopped | [Attempts](ledger/decision-effect-ownership.md) |
 | `skills/spec/tools/runtime/codex/record-status.ts` | Existing offline Git policy for phase 5 | |
+| `skills/spec/tools/runtime/codex/worker-message.ts` | Rechecks controller, assignment and claim before delivery | [Attempts](ledger/decision-effect-ownership.md) |
+| `skills/spec/tools/crew/close-out-run.ts` | Verifies a merged PR after the worker releases its claim | [Measurements](research/phase-3/2026-12-20-3.1-measurements.md) |
 
 ## External references
 
