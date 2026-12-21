@@ -10,7 +10,21 @@
     {
       "id": "1.1",
       "text": "Measure a complete packaged plan save against a disposable origin and identify import, verification, dispatch and output-drain costs without recording sensitive input.",
-      "done": false
+      "done": true,
+      "evidence": "4cf339eb24fb7f9a63cf5aed833575dfce03463f on origin/feat/fast-reliable-commands-pr-a",
+      "doneAt": "2026-12-21T01:00:03.501Z",
+      "doneBy": "01a29613-cf53-78d3-a863-7bde4f9d84b3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-cf53-78d3-a863-7bde4f9d84b3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-a"
     },
     {
       "id": "1.2",
