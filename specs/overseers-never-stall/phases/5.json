@@ -55,7 +55,21 @@
     {
       "id": "5.3",
       "text": "Reconcile the shared capacity fence with exact owner and message evidence after interrupted execution resume. Keep unrelated verified work available.",
-      "done": false
+      "done": true,
+      "evidence": "623b899414b1a824c5f24c0ac0e8edea99351014 on origin/feat/overseers-never-stall-pr-e",
+      "doneAt": "2026-12-21T05:56:53.596Z",
+      "doneBy": "01a29719-a542-7e73-a5bb-83e0dda00287",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29719-a542-7e73-a5bb-83e0dda00287"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-e"
     },
     {
       "id": "5.4",
