@@ -12,7 +12,21 @@
     {
       "id": "3.1",
       "text": "Classify eligible demand separately from local saturation, machine saturation, held work and uncertain inventory. Include crews with no jobs.",
-      "done": false
+      "done": true,
+      "evidence": "bddcb939cc7eb21db260ef0738e9dc7f798b9789 on origin/feat/overseers-never-stall-pr-c",
+      "doneAt": "2026-12-21T04:47:16.993Z",
+      "doneBy": "01a296e5-de6e-7fb3-8a7f-d50fdab18555",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296e5-de6e-7fb3-8a7f-d50fdab18555"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-c"
     },
     {
       "id": "3.2",
