@@ -1,7 +1,7 @@
 {
   "id": "c11",
   "title": "Stop repeating unsaved document warnings during active work",
-  "status": "doing",
+  "status": "done",
   "commitment": "asked",
   "priority": "p1",
   "tags": [
@@ -9,5 +9,10 @@
   ],
   "coveredBy": [],
   "note": "Claude Code blocked three stops during a review while work was pending. A Git timeout and a changed file list each triggered another warning. Preserve a useful final warning for unpublished work without repeatedly interrupting background waits. See private case `support:maple-20261220`.",
-  "createdAt": "2026-12-20T21:54:20-08:00"
+  "createdAt": "2026-12-20T21:54:20-08:00",
+  "closed": {
+    "at": "2026-12-20T22:43:50-08:00",
+    "by": "anton-haskevych",
+    "why": "Released 2.97.23 in #126. Replayed the installed Claude hook against a disposable Git origin. It deferred during background work, warned once when idle, stayed quiet through added paths and a local commit, and warned again on a new edit after publication. Timeout alternation and Codex notice tests passed."
+  }
 }
