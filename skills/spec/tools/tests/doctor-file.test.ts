@@ -44,3 +44,34 @@ test("pilot permits only its named file-check command; default Claude doctor sta
   expect(await run(["doctor", "checkout", "--file"], fixture.project, { workflow, runner: notARepoRunner })).toContain("unavailable in local-pilot");
   expect(await run(["doctor"], fixture.project, NO_REPO)).toBe("doctor: clean (1 spec)");
 });
+
+function batch(...paths: string[]) {
+  return ["doctor", "checkout", ...paths.flatMap(path => ["--file", path])];
+}
+
+test("a batch reports distinct paths in order and checks both sides of a missing file again after repair", async () => {
+  const one = "phases/phase-1.md", two = "phases/phase-2.md";
+  fixture.write(one, "---\ngate: design\n---\n");
+  fixture.write(two, "---\ncode: invalid\n---\n");
+  const command = batch("CLAUDE.md", one, "missing.md", two, one, "./CLAUDE.md");
+  const report = await run(command, fixture.project, NO_REPO);
+  expect(report).toContain("5 files");
+  expect(report).toContain("2 errors, 1 warnings");
+  expect(report).toMatch(/CLAUDE\.md.*clean.*phase-1\.md.*gate: design.*missing\.md.*missing.*phase-2\.md.*code must be.*\.\/CLAUDE\.md.*clean/s);
+  fixture.write(one, "# Fixed");
+  fixture.write(two, "# Fixed");
+  fixture.write("missing.md", "# Found");
+  expect(await run(command, fixture.project, NO_REPO)).toStartWith("doctor: clean (5 files)");
+});
+
+test("batch containment rejects escapes without hiding valid paths or accepting incomplete pairs", async () => {
+  writeFileSync(join(fixture.project, "outside.md"), "# Outside");
+  symlinkSync(join(fixture.project, "outside.md"), join(fixture.spec(), "link.md"));
+  const command = batch("link.md", "../../../outside.md", "ledger", "CLAUDE.md");
+  const report = await run(command, fixture.project, NO_REPO);
+  expect(report).toContain("3 errors");
+  expect(report).toMatch(/link\.md.*inside.*outside\.md.*inside.*ledger.*existing file.*CLAUDE\.md.*clean/s);
+  expect(await run([...command, "--file"], fixture.project, NO_REPO)).toStartWith("usage:");
+  const workflow = { kind: "local-pilot", mode: "execute", spec: "checkout", phase: "2" } as const;
+  expect(await run(command, fixture.project, { ...NO_REPO, workflow })).toContain("unavailable in local-pilot");
+});
