@@ -16,6 +16,8 @@ One row per lesson with its applicable scope. Follow the spec skill's entry form
 
 ## Decisions
 
+- `decision-run-witness.md` — [phase 1, 4, 5] — Reject an older writer restoring the same run text
+
 - `decision-delegated-pass.md` — [phase 1, 4, 5] — Run each scheduling pass under its own writer lease
 
 ## Workarounds
