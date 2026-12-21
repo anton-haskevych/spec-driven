@@ -12,6 +12,9 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 | `runtime/codex/scheduled-crew.ts` | Explicit daemon binding and run worker inventory | phase 1 |
 | `commands/crew/tick-selection.ts` | Shared selection and placement revalidation | phase 1 |
 | `claims/crew-lock.ts`, `workspaces/pass-writer.ts`, `crew/launch-withdrawal.ts` | Interrupted acquisition, writer and non-send evidence | phase 1 |
+| `crew/wait-{scope,pr,signals}.ts` | Evaluated watch set, held reviews and directory notifications | phase 2 |
+| `runtime/codex/worker-signals.ts`, `runtime/claude/job-signals.ts` | Read-only status and job adapters | phase 2 |
+| `commands/crew/coordinator-signals.ts` | Bind listeners and sample the verified grant in the child | phase 2 |
 
 ## Existing files touched
 
@@ -21,6 +24,9 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 | `commands/crew/{tick,tick-ports,tick-refill,launch-session,targeted-launch}.ts` | Select once and recheck the exact reservation before sending | [Scheduling pass](ledger/decision-delegated-pass.md) |
 | `crew/{background-admission,launch-recovery,retirement}.ts` | Keep the charge until the original outcome is proved | [Unsent root](ledger/gotcha-unsent-root.md) |
 | `crew/{machine-index,background-enrollment,managed-run-capacity}.ts` | Recover before rejecting an interrupted membership change | [Enrollment](ledger/gotcha-machine-enrollment.md) |
+| `board/{inputs,load}.ts`, `claims/held.ts`, `pr/{gh-lists,checks/rollup}.ts` | Keep claim versions and held review identity | [Handled facts](ledger/principle-handled-facts.md) |
+| `crew/wait-{board,local,project,loop}.ts`, `commands/crew/wait.ts` | Compare scoped evidence and retain independent deadlines | [Handled facts](ledger/principle-handled-facts.md) |
+| `crew/coordinator{,-process}.ts`, `commands/crew/{coordinator-main,scheduled-tick}.ts` | Coalesce hints under current grants and retain the scheduling checks | [Phase evidence](research/phase-2/2026-12-20-2.1-results.md) |
 
 ## Callers to verify before editing
 
