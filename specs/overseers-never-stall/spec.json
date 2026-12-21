@@ -13,12 +13,5 @@
   "joinedFrom": "537dcdd62fc27cd4c891583fa84bae47521e0704",
   "layout": 4,
   "status": "active",
-  "specBranch": {
-    "cutFrom": "ee79096f12ced9a0345e0d242b85f59a1c89257d",
-    "cutAt": "2026-12-21T03:30:33.450Z",
-    "shipAlone": [
-      "A"
-    ]
-  },
   "ship": "auto"
 }
