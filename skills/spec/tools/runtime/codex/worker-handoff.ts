@@ -26,7 +26,8 @@ export function handoffOperation(args: string[], spec: string, phase: string) {
 
 export async function firstInput(rpc: ProbeRpc, threadId: string, turnId: string) {
   const page = await rpc.request("thread/items/list", { threadId, turnId, limit: 1, sortDirection: "asc" });
-  const data = page.ok && isRecord(page.value) && page.value.data;
+  if (!page.ok) throw Error(page.reason);
+  const data = isRecord(page.value) && page.value.data;
   const row = Array.isArray(data) && data.length === 1 && data[0];
   if (!isRecord(row) || row.turnId !== turnId || !isRecord(row.item)) throw Error("Missing worker turn input");
   return row.item;
@@ -36,7 +37,8 @@ export async function assignedThread(rpc: ProbeRpc, handle: WorkerHandle) {
   const { session: { id }, reservation: r } = handle;
   if (!r.checkout || (r.target.kind === "execute" && !r.checkout.bootstrap)) throw Error("Missing original execution binding");
   const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
-  const thread = read.ok && isRecord(read.value) && read.value.thread;
+  if (!read.ok) throw Error(read.reason);
+  const thread = isRecord(read.value) && read.value.thread;
   const name = workerTitle(r.target);
   if (!isRecord(thread) || !nativeRoot(thread) || thread.id !== id || thread.name !== name || thread.cwd !== r.cwd || !isRecord(thread.status))
     throw Error("Original worker identity changed");

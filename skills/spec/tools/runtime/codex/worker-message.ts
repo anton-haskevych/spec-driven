@@ -1,3 +1,4 @@
+import { workerRpc } from "./worker-rpc";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
@@ -46,15 +47,16 @@ export async function checkBabysitterUpdate(rpc: ProbeRpc, handle: WorkerHandle,
     throw Error("Use the package selected by the overseer for this babysitter continuation");
 }
 
-export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string) {
+export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps()) {
   const [id, text, option] = args;
   const resume = option === "--resume";
   if (!id || !text?.trim() || args.length !== (resume ? 3 : 2)) throw Error("crew message <job-id> <text> [--resume]");
-  const deps = systemCrewDeps();
   const store = runFileStore(cwd, deps.runner, spec);
   if (!store.ok) throw Error(store.reason);
   const jobs = !resume && host.observe ? await host.observe([id]) : host.agents();
   if (!jobs.ok) throw Error(jobs.reason);
+  const failed = jobs.value.find(job => job.id === id && job.identityUnverified);
+  if (failed) throw Error("Worker held · " + (failed.waitingFor ?? "identity unavailable"));
   const current = () => {
     const saved = store.value.read();
     const run = saved && parseRunFile(saved);
@@ -97,7 +99,7 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
   const message = startup
     ? "Continue startup in your assigned checkout using the original skill, request and revision. Preserve the existing merge. Refresh context, resolve the failed checks and take the normal phase claim before implementation. Stop on competing ownership.\n" + text
     : resume && sitter ? babysitterContinuation(row.handle, root, host.revision) + "\n" + text : text;
-  return deliverWorkerMessage(rpc, row.handle, message, resume, check, resume && sitter ? root : undefined);
+  return deliverWorkerMessage(workerRpc(rpc), row.handle, message, resume, check, resume && sitter ? root : undefined);
 }
 
 export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, text: string, resume: boolean, check: () => void, root?: string) {

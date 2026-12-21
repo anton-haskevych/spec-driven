@@ -32,7 +32,7 @@ export async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
   const name = launchTitle(target.spec, target.kind, target.id);
   const agent: Agent = { name, cwd, id: crewId(session), kind: "background", sessionId: threadId, state: "working" };
   const read = await rpc.request("thread/read", { threadId, includeTurns: false });
-  if (!read.ok) throw Error("worker thread unavailable");
+  if (!read.ok) throw Error(read.reason);
   const thread = isRecord(read.value) && read.value.thread;
   if (!isRecord(thread) || !nativeRoot(thread) || thread.id !== threadId || thread.name !== name || thread.cwd !== cwd
     || !isRecord(thread.status)) throw Error("Crew worker identity changed. Preserve its reservation.");

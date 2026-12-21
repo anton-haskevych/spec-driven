@@ -1,3 +1,4 @@
+import { workerRpc } from "./worker-rpc";
 import { join } from "node:path";
 import type { Agent } from "../../sessions/agents";
 import type { LiveSession } from "../../sessions/live";
@@ -63,7 +64,7 @@ async function liveInventory(context: Context, scope: Scope) {
   const sessions: LiveSession[] = [];
   let me: RuntimeSession | undefined;
   if (all) {
-    const scan = await scanLoaded(rpc, LOCAL_CODEX, now);
+    const scan = await scanLoaded(workerRpc(rpc, true), LOCAL_CODEX, now);
     if (scan.reason) throw Error(scan.reason);
     sessions.push(...scan.snapshot.sessions.map(liveSession));
     me = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
@@ -89,8 +90,9 @@ async function liveInventory(context: Context, scope: Scope) {
 }
 
 export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
-  const { rpc, own, root, cwd } = context;
-  const readerForStart = reader(rpc);
+  const { own, root, cwd } = context;
+  const rpc = workerRpc(context.rpc);
+  const readerForStart = reader(context.rpc);
   const sessions: LiveSession[] = [];
   const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle; terminal?: string }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
