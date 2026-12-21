@@ -1,19 +1,15 @@
-import { join } from "node:path";
+import { planProblem, planWarnings } from "../plan/progress";
+export { planProblem } from "../plan/progress";
 import { boardMe, loadRuntimeBoardInputs, type RuntimeBoardInputs, type RuntimeBoardRunners } from "../board/load";
 import type { Board } from "../board/model";
 import { LANES } from "../board/render";
 import { isPhaseId, normalizePhaseHint, parseContextRequest } from "../context/request";
 import { isoDay } from "../core/schedule";
-import { readTextIfExists } from "../core/files";
-import { listSpecs, type SpecFolder } from "../core/spec-folders";
+import { listSpecs } from "../core/spec-folders";
 import { SPEC_NAME } from "../launch/title";
-import { hasBoardBanner } from "../plan/banner";
 import type { Result } from "../core/result";
-import { readLocalPlans, readPlansAt, type PlanSource } from "../plan/read-plans";
+import { readLocalPlans, readPlansAt } from "../plan/read-plans";
 import { specDocPath } from "../plan/kinds";
-import { completePlan } from "../plan/state-source";
-import { RECORD_LAYOUT } from "../record/layout";
-import { loadSettings } from "../playbook/settings";
 import type { SessionRef } from "../runtime/sessions";
 import { boardOutput, parseBoardArgs, type BoardArgs } from "./board";
 import { boardCards, listRoute, portfolioTable } from "./list";
@@ -24,7 +20,7 @@ type PublishedStatus = { kind: "published-status"; spec: string; phase?: string 
 
 export type RuntimeBoardBuilder = (inputs: RuntimeBoardInputs, now: Date, me?: string, own?: SessionRef, who?: string) => Board;
 export interface ObservationDeps extends RuntimeBoardRunners {
-  own: SessionRef;
+  own?: SessionRef;
   now: Date;
   buildRuntimeBoard?: RuntimeBoardBuilder;
 }
@@ -49,7 +45,7 @@ export function observationRequest(command: readonly string[]): Result<ProjectOb
   if (kind === "list" && !LANES.some((lane) => args[0] === lane) && !args.some((arg) => /^--(who|for|keep)(=|$)/.test(arg))) {
     const route = listRoute(args);
     if (typeof route === "string") return { ok: false, reason: route };
-    if (route.kind === "table") return { ok: true, value: { ...route, local } };
+    if (route.kind === "table") return { ok: true, value: route };
   }
   const parsed = parseBoardArgs(args, true);
   return typeof parsed === "string" ? { ok: false, reason: parsed } : { ok: true, value: { kind: "board", args: parsed } };
@@ -84,30 +80,4 @@ async function observeBoard(projectDir: string, args: BoardArgs, deps: Observati
   if (problem) return { ok: false, reason: problem };
   const board = buildRuntimeBoard(inputs.value, deps.now, boardMe(projectDir, deps.runner), deps.own, args.who);
   return { ok: true, value: boardOutput({ ok: true, value: board }, args, true) };
-}
-
-export function planProblem(plans: PlanSource, specs: SpecFolder[], fileStatus?: string): string | undefined {
-  const { record } = plans;
-  if (record.kind === "newer") return `unsupported board layout ${record.layout}`;
-  if (record.kind === "none" && record.problem) return record.problem;
-  for (const { name, dir } of specs) {
-    if (record.kind === "read" && record.view.version(specDocPath(name))) {
-      const plan = plans.joined(name);
-      if (plan && plan.spec.layout > RECORD_LAYOUT) return `unsupported board layout ${plan.spec.layout} for ${name}`;
-      if (!plan || !completePlan(plan, name)) {
-        return `unreadable board plan for ${name}`;
-      }
-    } else if ((!fileStatus || name === fileStatus) && hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? "")) {
-      return `board snapshot unavailable for ${name}. Its file plan is frozen.`;
-    }
-  }
-  return undefined;
-}
-
-function planWarnings(projectDir: string, { record, pending }: PlanSource): string[] {
-  const warnings: string[] = [];
-  if (record.kind === "none" && loadSettings(projectDir).board.record) warnings.push("No board snapshot available. Showing file-backed data only.");
-  if (record.kind === "read" && !record.live) warnings.push(`Board: cached${record.offline ? " (origin unreachable)" : ""}.`);
-  if (pending) warnings.push(`Board: ${pending} pending change(s) not shared yet.`);
-  return warnings;
 }

@@ -10,10 +10,10 @@ describe("listRoute", () => {
     expect(listRoute(["--local"])).toEqual({ kind: "board", local: true });
   });
 
-  test("table, all, --json or filter words: the table, which ignores --local", () => {
-    expect(listRoute(["table"])).toEqual({ kind: "table", args: ["table"] });
-    expect(listRoute(["all", "--json"])).toEqual({ kind: "table", args: ["all", "--json"] });
-    expect(listRoute(["growth", "--local"])).toEqual({ kind: "table", args: ["growth"] });
+  test("table, all, --json or filter words: the table, keeping locality separate from filters", () => {
+    expect(listRoute(["table"])).toEqual({ kind: "table", local: false, args: ["table"] });
+    expect(listRoute(["all", "--json"])).toEqual({ kind: "table", local: false, args: ["all", "--json"] });
+    expect(listRoute(["growth", "--local"])).toEqual({ kind: "table", local: true, args: ["growth"] });
   });
 
   test("an unknown -- flag prints usage instead of filtering by it", () => {
