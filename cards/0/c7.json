@@ -1,7 +1,7 @@
 {
   "id": "c7",
   "title": "Fast, reliable commands — eliminate avoidable timeouts and repeated startup work",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "priority": "p0",
   "due": "2026-12-21",
@@ -12,5 +12,10 @@
   "coveredBy": [
     "fast-reliable-commands"
   ],
-  "createdAt": "2026-12-20T15:05:01-08:00"
+  "createdAt": "2026-12-20T15:05:01-08:00",
+  "closed": {
+    "at": "2026-12-20T19:24:39-08:00",
+    "by": "anton-haskevych",
+    "why": "All 23 tasks merged into main. Faster publication in PR #119, worker recovery in PR #120, interrupted Git saves in PR #121, batch validation in PR #122 and local progress in PR #123. CI passed on the final merge. No plugin release or deployment."
+  }
 }
