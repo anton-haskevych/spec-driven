@@ -46,9 +46,10 @@ async function sampleWorkers(grant: Grant, ids: string[], run: string) {
   } finally { rpc.close(); }
 }
 
-export function checkRun(store: RunFileStore, text: string, grant: Grant, remote: boolean) {
+export function checkRun(store: RunFileStore, text: string, grant: Grant, remote: boolean, observed: import("../../crew/wait-loop").Watch["observed"]) {
   const run = basename(store.path);
   const ids = parseRunFile(text).launched.map(entry => entry.id);
   const watch = watchProject(store, systemRunner, text, ids, { ...grant.binding, run });
+  watch.observed = observed;
   return observations(ids, () => sampleWorkers(grant, ids, run), watch)(true, remote, true);
 }

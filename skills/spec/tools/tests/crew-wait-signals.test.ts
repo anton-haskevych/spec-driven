@@ -38,10 +38,13 @@ test("a burst during a read causes one more sample without shifting either deadl
 });
 
 test("unknown evidence cannot hide a verified review or claim release", async () => {
+  const sources = new Map<string, boolean>();
   const result = await waitLoop(request, fakeClock(), async () => ({ ok: true, value: [agent("w", "unknown")] }), {
     handled: new Map(), local: () => undefined, remote: () => { throw Error("offline"); }, reviews: () => "review",
+    observed: (kind, ok) => sources.set(kind, ok),
   });
   expect(result).toBe("review");
+  expect(Object.fromEntries(sources)).toEqual({ worker: false, local: true, remote: false, reviews: true });
 });
 
 test("a dropped hint is recovered at the original fallback", async () => {

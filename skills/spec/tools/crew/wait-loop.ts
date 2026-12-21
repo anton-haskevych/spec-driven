@@ -15,7 +15,9 @@ export type Subscribe = (wake: () => void) => () => void;
 export type WakeReason = { kind: "worker" | "local" | "remote" | "reviews" | "unavailable" | "heartbeat"; message: string };
 type Roster = () => Promise<Result<Agent[]>>;
 
+export type Source = "worker" | "local" | "remote" | "reviews";
 export interface Watch {
+  observed?(kind: Source, ok: boolean): void;
   handled: Facts;
   local(agents: Agent[]): string | undefined;
   reviews?(): string | undefined;
@@ -62,10 +64,13 @@ export function observations(ids: string[], roster: Roster, watch?: Watch) {
     for (const kind of ["worker", "local", "remote", "reviews"] as const) {
       if (!(kind === "worker" || kind === "local" ? local : remote)) continue;
       try {
+        if (kind === "local" && !agents) continue;
         const message = await sources[kind]();
+        watch?.observed?.(kind, true);
         if (message) return { kind, message };
         failed.delete(kind);
       } catch (error) {
+        watch?.observed?.(kind, false);
         const reason = "Observation unavailable · " + (error instanceof Error ? error.message : "crew read failed");
         if (failed.has(kind)) warning ??= reason;
         failed.set(kind, reason);

@@ -153,5 +153,12 @@ test("a pending send consumes the last machine slot before there is any launch r
     expect(readFileSync(file)).toEqual(before);
     expect(await admitBackground(store, deps, store.read()!, { ...target, id: "8b" }))
       .toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
+    const queue = join(root, "machine", "slot-queue.json");
+    const waiting = readFileSync(queue);
+    const preview = await crewPreview(root, "calendar", deps, calendar().inputs);
+    expect(preview).toContain("6 of 6 busy");
+    expect(preview).toContain("queue position 1");
+    expect(readFileSync(queue)).toEqual(waiting);
+    expect(readFileSync(file)).toEqual(before);
   } finally { tree.cleanup(); }
 });

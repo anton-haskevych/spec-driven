@@ -1,61 +1,22 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { observeRoom, capacityLine } from "./monitor-status";
 import type { BoardInputs } from "../../board/inputs";
 import { boardMe, loadObservedBoardInputs } from "../../board/load";
-import { gitAt, gitCommonDir, stateDirIn } from "../../core/git";
+import { gitAt } from "../../core/git";
 import { ownerOf } from "../../core/people";
-import { enrollmentScope } from "../../crew/background-enrollment";
 import { branchHistory } from "../../crew/branch-history";
-import { type CrewDeps, runFileName, runFileStore } from "../../crew/deps";
+import { type CrewDeps, runFileStore } from "../../crew/deps";
 import { machineFree } from "../../crew/machine";
-import { participants } from "../../crew/machine-participants";
-import { nativeStops } from "../../crew/ordinary-recovery";
-import { capacityFrom } from "../../crew/ordinary-capacity";
 import { overseerLine, whoseRun } from "../../crew/overseer";
-import { executionRoom } from "../../crew/reservations";
-import { reservationOf } from "../../crew/reservations-document";
 import { parseRunFile, type RunFile } from "../../crew/run-state";
 import { boardSpecOffered, scopeWorld } from "../../crew/scope";
 import { existingSpecBranches, specBranchRefusal } from "../../crew/spec-branch-start";
 import { inFlightOverlaps } from "../../graph/overlap";
 import { planWriteProblem } from "../../plan/read-plans";
 import { loadSettings } from "../../playbook/settings";
-import { sessionHost } from "../../runtime/crew-host";
-import { legacyClaudeRef, ownSessionId } from "../../sessions/own";
+import { ownSessionId } from "../../sessions/own";
 import { boardCrewOn } from "./overseer";
 import { selectionWorld } from "./tick-ports";
-import { executions, selectWork } from "./tick-selection";
-
-async function observeRoom(root: string, spec: string | undefined, run: RunFile, deps: CrewDeps) {
-  const common = gitCommonDir(gitAt(root, deps.runner));
-  if (!common.ok) throw Error(common.reason);
-  const repository = common.value;
-  const own = ownSessionId(deps.env);
-  if (!deps.machine?.automatic || !own) throw Error("worker inventory unavailable");
-  const machine = deps.machine.host;
-  const directory = deps.machine.directory(repository);
-  const session = sessionHost()?.own ?? legacyClaudeRef(own);
-  const { previous, scope } = enrollmentScope(directory, repository, { machine, session }, deps);
-  if ((!previous && (existsSync(join(directory, "crew-members.json")) || existsSync(stateDirIn(repository, "crew-machine.json"))))
-    || (previous && (previous.machine !== machine || previous.claudeHome && previous.claudeHome !== scope.claudeHome)))
-    throw Error("machine membership unverified");
-  const records = participants(scope, "ordinary");
-  const current = { repository, run: runFileName(spec), generation: "" };
-  const stopped = await nativeStops(deps, records);
-  const enrolled = previous?.claudeHome ? { ...scope, epoch: previous.epoch } : scope;
-  const capacity = capacityFrom(enrolled, current, deps, run.caps, records, undefined, undefined, stopped);
-  if (!capacity.ok) throw Error(capacity.reason);
-  if (!records) throw Error("assignments unavailable");
-  const workers = records.workers.get(repository);
-  if (!workers) throw Error("assignments unavailable");
-  const room = executionRoom({ run: capacity.value, workers }, machine);
-  const out = executions([...records.launches.values()].filter(row => row.repository === repository));
-  for (const row of workers) {
-    const { target } = reservationOf(row);
-    if (target.kind === "execute") out.push({ spec: target.spec, phase: target.id });
-  }
-  return { ...room, out, sources: capacity.value.sources };
-}
+import { selectWork } from "./tick-selection";
 
 async function startProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps) {
   const busy = boardCrewOn(root, deps, spec);
@@ -115,10 +76,11 @@ export async function crewPreview(root: string, spec: string, deps: CrewDeps, ob
     if (next === undefined && !node.specBranch) nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone: [] } });
     const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed), { spec });
     if (!world.sessions.ok) return unavailable(world.sessions.reason);
+    const room = await observeRoom(root, spec, run, deps, store.value, next);
+    if (store.value.read() !== next) return unavailable("run changed during observation");
     const owner = whoseRun(run.overseer, world.sessions.value, own, root);
     if (owner.kind === "other") return "Crew picks none · " + overseerLine(owner)
-      + (run.launched.length ? " · assigned " + run.launched.map(r => r.title).join(", ") : "");
-    const room = await observeRoom(root, spec, run, deps);
+      + (run.launched.length ? " · assigned " + run.launched.map(r => r.title).join(", ") : "") + " · " + capacityLine(room);
     return describeSelection({ root, spec, run, next, deps, world, room, inputs });
   } catch (error) { return unavailable(String(error)); }
 }
@@ -135,7 +97,7 @@ interface Preview {
 }
 
 function describeSelection({ root, spec, run, next, deps, world, room, inputs }: Preview) {
-  const slots = Math.min(room.slots, machineFree(room.machineBusy));
+  const slots = Math.min(room.slots, room.available);
   const result = selectWork({ world, run, next: next ?? "", projectDir: root, deps, scope: { spec }, paused: false,
     source: inputs.plans.published, out: room.out, slots: room.slots });
   const eligible = result.picks.map(p => p.phase + ("relaunch" in p ? " (resume)" : ""));
@@ -146,7 +108,7 @@ function describeSelection({ root, spec, run, next, deps, world, room, inputs }:
     ?? firstConflict(world, spec) ?? (!room.slots ? "crew capacity reached" : undefined);
   const question = result.questions[0];
   return ["Crew picks " + (picks.join(", ") || "none"),
-    run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)",
+    run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)", capacityLine(room),
     eligible.length > slots ? "waiting for machine capacity · eligible " + eligible.slice(slots).join(", ") : undefined,
     !machineFree(room.machineBusy) ? room.sources?.join(" · ") : undefined,
     held.size ? "assigned " + [...held].join(", ") + " until close-out" : undefined, reason,

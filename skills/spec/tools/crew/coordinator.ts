@@ -1,3 +1,4 @@
+import { monitorHealth, type Observation } from "./monitor-status";
 import { capacityTurns, recheckOffers } from "./slot-recheck";
 import { join } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
@@ -13,6 +14,7 @@ export interface Target {
   grant: string;
   binding: Binding;
   ids: string[];
+  membership: string;
   spec?: string;
   home?: string;
 }
@@ -20,7 +22,7 @@ export interface Target {
 interface Listeners {
   subscribe(target: Target, hint: (kind: Recheck) => void): { ready?: Promise<void>; dispose(): void };
   drain?(idle: () => boolean): boolean;
-  listen?(receive: (hint: Hint) => void): void;
+  listen?(receive: (hint: Hint) => void, report: (grant: string) => string | undefined): void;
 }
 
 function targets(directory: string, revision: string) {
@@ -40,7 +42,7 @@ function targets(directory: string, revision: string) {
         if (!saved || !text || saved.binding.revision !== revision || !witnessed(path, text)) continue;
         if (!activeGrant(text, { ...saved.binding, repository, machine: index.machine, epoch: index.epoch })) continue;
         const { spec, launched } = parseRunFile(text);
-        if (name === (spec ? "run-" + spec + ".md" : "run.md")) rows.push({ path, grant: saved.id, binding: saved.binding, home: index.claudeHome,
+        if (name === (spec ? "run-" + spec + ".md" : "run.md")) rows.push({ path, membership: index.revision, grant: saved.id, binding: saved.binding, home: index.claudeHome,
           ids: launched.map(row => row.id), spec });
       }
     } catch (error) {
@@ -54,15 +56,19 @@ function targets(directory: string, revision: string) {
 interface Monitor {
   offer?: string;
   starting?: boolean;
-  ids: string;
+  busy?: boolean;
+  identity: string;
+  health: ReturnType<typeof monitorHealth>;
   dispose(): void;
   pending?: Recheck;
   local: number;
   remote: number;
 }
 
+const identity = (t: Target) => JSON.stringify([t.membership, t.binding, t.path, t.ids]);
+
 function monitor(target: Target, listeners?: Listeners): Monitor {
-  const row: Monitor = { ids: JSON.stringify(target.ids), local: 0, remote: 0, dispose() {} };
+  const row: Monitor = { identity: identity(target), health: monitorHealth(), local: 0, remote: 0, dispose() {} };
   if (listeners) {
     const source = listeners.subscribe(target, kind => {
       if (row.pending !== "capacity") row.pending = kind;
@@ -79,12 +85,15 @@ function monitor(target: Target, listeners?: Listeners): Monitor {
 export interface Check extends Target { remote: boolean; trigger: Recheck | "timer" }
 
 export async function coordinate(directory: string, revision: string, current: () => boolean,
-  launch: (target: Check) => Promise<void>, listeners?: Listeners) {
+  launch: (target: Check) => Promise<void | Observation>, listeners?: Listeners) {
   const running = new Map<string, Promise<void>>();
   const monitors = new Map<string, Monitor>();
   listeners?.listen?.(({ grant, kind }) => {
     const row = monitors.get(grant);
     if (row && row.pending !== "capacity") row.pending = kind;
+  }, grant => {
+    const row = monitors.get(grant);
+    return row?.health.line(performance.now(), row.local, row.remote, !!row.busy);
   });
   let idle = performance.now();
   let capacity = 0;
@@ -102,7 +111,7 @@ export async function coordinate(directory: string, revision: string, current: (
         capacity = now + 2000;
       }
       for (const [grant, row] of monitors) {
-        if (work.some(t => t.grant === grant && JSON.stringify(t.ids) === row.ids)) continue;
+        if (work.some(t => t.grant === grant && identity(t) === row.identity)) continue;
         row.dispose();
         monitors.delete(grant);
       }
@@ -117,11 +126,16 @@ export async function coordinate(directory: string, revision: string, current: (
         row.offer = offer;
         if (row.starting || running.has(target.path) || (!row.pending && row.local > now && row.remote > now)) continue;
         const remote = row.remote <= now;
-        const trigger = row.pending ?? "timer";
+        const trigger = row.local <= now && row.pending !== "capacity" ? "timer" : row.pending ?? "timer";
         row.pending = undefined;
         if (row.local <= now) row.local = now + 20000;
         if (remote) row.remote = now + 60000;
-        const pass = launch({ ...target, remote, trigger }).catch(() => undefined).finally(() => running.delete(target.path));
+        row.busy = true;
+        const pass = launch({ ...target, remote, trigger }).catch(() => undefined).then(result => {
+          row.health.record(result || undefined, performance.now());
+          row.busy = false;
+          running.delete(target.path);
+        });
         running.set(target.path, pass);
       }
       await Bun.sleep(500);

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { allocate, type SlotQueue } from "../crew/slot-queue";
+import { allocate, queueRoom, type SlotQueue } from "../crew/slot-queue";
 
 function trial() {
   let queue: SlotQueue = { tail: 0, rows: [] };
@@ -10,7 +10,8 @@ function trial() {
     return queue.rows.filter(r => r.offer).map(r => r.run);
   };
   for (const run of "abbc") step(0, run);
-  return { clock, step, first: () => queue.rows[0]! };
+  const room = (run: string) => queueRoom(queue.rows, clock, () => true, 1, { run, repository: "repo", generation: "one" });
+  return { clock, step, room, first: () => queue.rows[0]! };
 }
 
 test("one position per run, two distinct offers and redeemed crews return behind waiters", () => {
@@ -24,8 +25,12 @@ test("one position per run, two distinct offers and redeemed crews return behind
 
 test("two unused turns expire in order and a returning recipient joins the tail", () => {
   const t = trial();
+  expect(t.room("b")).toMatchObject({ rank: 2, available: 0 });
   expect(t.step(1)).toEqual(["a"]);
+  expect(t.room("a")).toMatchObject({ offered: true, available: 1 });
+  expect(t.room("b")).toMatchObject({ rank: 1, available: 0 });
   t.clock.time = t.first().offer!.until;
+  expect(t.room("b")).toMatchObject({ rank: 1, available: 1 });
   expect(t.step(1, "a")).toEqual(["b"]);
   t.clock.time = t.first().offer!.until;
   expect(t.step(1)).toEqual(["c"]);

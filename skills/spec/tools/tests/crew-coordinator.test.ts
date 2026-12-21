@@ -1,3 +1,4 @@
+import { monitorHealth } from "../crew/monitor-status";
 import { coordinate } from "../crew/coordinator";
 import { withControl } from "../commands/crew/controller";
 import { readIfPresent } from "../claims/atomic-file";
@@ -9,7 +10,7 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createTree } from "./tree";
-import { ensureCoordinator, confirmedCoordinator, sendRecheck, serveCoordinator, type Hint } from "../crew/coordinator-process";
+import { liveMonitor, ensureCoordinator, confirmedCoordinator, sendRecheck, serveCoordinator, type Hint } from "../crew/coordinator-process";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { unwrap } from "./crew-tick-fixture";
 
@@ -155,8 +156,12 @@ test("the private socket accepts only scoped recheck requests after confirmation
   const messages: Hint[] = [];
   const done = Promise.withResolvers<void>();
   const listening = Promise.withResolvers<void>();
-  const serving = serveCoordinator(dir, { root: dir, revision: "test" }, crypto.randomUUID(), async (_, listen) => {
-    listen(hint => messages.push(hint));
+  const pkg = { root: dir, revision: "sha256:" + "e".repeat(64) };
+  const health = monitorHealth();
+  health.record({ sources: { worker: false, remote: true } }, 1000);
+  health.record({ sources: { local: true } }, 2000);
+  const serving = serveCoordinator(dir, pkg, crypto.randomUUID(), async (_, listen) => {
+    listen(hint => messages.push(hint), id => id === grant ? health.line(3000, 4000, 5000, false) : undefined);
     listening.resolve();
     await done.promise;
   });
@@ -168,6 +173,11 @@ test("the private socket accepts only scoped recheck requests after confirmation
     expect(JSON.parse(reply).pid).toBe(process.pid);
     writeFileSync(join(dir, "coordinator.json"), reply);
     await listening.promise;
+    const status = await liveMonitor(dir, pkg, grant);
+    expect(status).toContain("unavailable worker");
+    expect(status).toContain("remote 2s ago");
+    expect(status).toContain("next check in 1s local, 2s remote");
+    expect(await liveMonitor(dir, pkg, crypto.randomUUID())).toBeFalsy();
     const extra = { ...hint, command: "launch" };
     await sendRecheck(dir, extra);
     await sendRecheck(dir, { ...hint, grant: "wrong" });

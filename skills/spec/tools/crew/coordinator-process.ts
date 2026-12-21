@@ -52,6 +52,14 @@ function probe(dir: string, input = "", refused?: () => void): Promise<string> {
   });
 }
 
+export async function liveMonitor(dir: string, pkg: Package, grant: string) {
+  const instance = await confirmedCoordinator(dir, pkg);
+  if (!instance) return;
+  const prefix = instance.nonce + " ";
+  const response = await probe(dir, "status " + grant);
+  if (response.startsWith(prefix) && readIfPresent(file(dir)) === JSON.stringify(instance)) return response.slice(prefix.length);
+}
+
 export async function confirmedCoordinator(dir: string, pkg: Package) {
   const saved = readIfPresent(file(dir));
   if (!saved) return;
@@ -126,10 +134,11 @@ export async function supervise(dir: string, pkg: Package, nonce: string, pid: n
 }
 
 export async function serveCoordinator(dir: string, pkg: Package, nonce: string,
-  run: (current: () => boolean, listen: (receive: (hint: Hint) => void) => void, drain: (idle: () => boolean) => boolean) => Promise<void>) {
+  run: (current: () => boolean, listen: (receive: (hint: Hint) => void, report?: (grant: string) => string | undefined) => void, drain: (idle: () => boolean) => boolean) => Promise<void>) {
   const started = startTime(process.pid);
   if (!started || !/^[0-9a-f-]{36}$/.test(nonce)) return;
   const reply = JSON.stringify({ protocol: 1, ...pkg, nonce, started, pid: process.pid });
+  let status: ((grant: string) => string | undefined) | undefined;
   let receive = (_hint: Hint) => {};
   const current = () => readIfPresent(file(dir)) === reply;
   function drain(idle: () => boolean) {
@@ -147,6 +156,10 @@ export async function serveCoordinator(dir: string, pkg: Package, nonce: string,
     client.on("error", () => client.destroy());
     client.on("data", chunk => { input += chunk; if (input.length > 256) client.destroy(); });
     client.on("end", () => {
+      if (current() && input.startsWith("status ")) {
+        client.end(nonce + " " + (status?.(input.slice(7)) ?? ""));
+        return;
+      }
       if (current()) acceptHint(input, receive);
       client.end(reply);
     });
@@ -160,7 +173,7 @@ export async function serveCoordinator(dir: string, pkg: Package, nonce: string,
     const deadline = Date.now() + 5500;
     while (!current() && Date.now() < deadline) await Bun.sleep(40);
     if (current()) {
-      await run(current, callback => { receive = callback; }, drain);
+      await run(current, (callback, report) => { receive = callback; status = report; }, drain);
       if (current()) removeIfUnchanged(file(dir), reply);
     }
   } finally {

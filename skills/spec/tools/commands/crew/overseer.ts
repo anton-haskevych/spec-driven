@@ -7,7 +7,8 @@ import { dirname, join } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { withControl, changed } from "./controller";
 import { transferContext } from "./transfer-context";
-import { crewRuntime } from "./runtime";
+import { monitorStatus } from "./monitor-status";
+import { crewRuntime, executionDeps } from "./runtime";
 import { parseArgs } from "node:util";
 import { hostname } from "node:os";
 import { gitAt, runnerName } from "../../core/git";
@@ -24,7 +25,7 @@ import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
 export const CREW_OVERSEER_USAGE = "crew overseer [--spec <spec>]";
 export const CREW_START_USAGE = "crew start [--spec <spec> [--ship-alone <group,…>]] [--from <observation> | --replace <observation>] [--workers <n>] [--babysitters <n>]";
 
-export async function crewOverseer(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps()): Promise<string> {
+export async function crewOverseer(projectDir: string, args: readonly string[], deps: CrewDeps = executionDeps()): Promise<string> {
   const flags = parseFlags(args, {});
   if (!flags) return `usage: ${CREW_OVERSEER_USAGE}`;
   const store = runFileStore(projectDir, deps.runner, flags.spec);
@@ -35,17 +36,19 @@ export async function crewOverseer(projectDir: string, args: readonly string[], 
   const line = overseerLine(verdict.value);
   if (!text) return line;
   const released = parseRunFile(text).handedOff;
+  const monitoring = await monitorStatus(projectDir, store.value, text, deps);
+  if (store.value.read() !== text) return "crew overseer: run changed during observation";
   if (verdict.value.kind === "own") {
     if (released) return "Overseer: this session handed off control";
     const pending = ownerPending(text) ? "\nPending crew decisions. Run the normal tick to review them." : "";
-    return "Controller: " + controllerToken(text) + "\n" + line + pending;
+    return "Controller: " + controllerToken(text) + "\n" + line + pending + "\n" + monitoring;
   }
   const owner = verdict.value.kind === "other" ? verdict.value.id : verdict.value.from;
   const context = await betweenWrites(() => transferContext(projectDir, deps, text, owner));
   if (store.value.read() !== text) return "crew overseer: run changed during observation";
   const status = released && (verdict.value.kind !== "other" || !verdict.value.problem || verdict.value.unseen)
     ? "Overseer: " + owner + " handed off control" : line;
-  return [context, "Observed controller: " + controllerToken(text, owner), status].join("\n");
+  return [context, monitoring, "Observed controller: " + controllerToken(text, owner), status].join("\n");
 }
 
 export async function crewStart(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(), startSpecBranch: SpecBranchStarter = systemSpecBranchStarter(deps)): Promise<string> {
