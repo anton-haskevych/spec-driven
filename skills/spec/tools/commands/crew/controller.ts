@@ -28,10 +28,7 @@ export async function withControl<T>(store: RunFileStore, before: string | undef
   if (!createExclusive(path, token, id)) return busy;
   try {
     if (store.read() !== before) return busy;
-    const finish = observeControl(store, before);
-    const result = await action();
-    finish();
-    return result;
+    return await observeControl(store, before, action);
   } finally { removeIfUnchanged(path, token); }
 }
 

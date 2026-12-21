@@ -1,10 +1,10 @@
-import { chmodSync, lstatSync, mkdirSync, realpathSync } from "node:fs";
+import { chmodSync, unlinkSync, lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
 import { join } from "node:path";
 import { acquireClaimLock, createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import type { Env } from "../core/env";
 import { systemRunner } from "../core/run";
-import { psProcStarts } from "../sessions/proc-starts";
+import { validStart, psProcStarts } from "../sessions/proc-starts";
 
 interface Package { root: string; revision: string }
 interface Instance extends Package { pid: number; started: string; nonce: string; protocol: 1 }
@@ -12,10 +12,11 @@ const file = (dir: string) => join(dir, "coordinator.json");
 const socket = (dir: string) => join(dir, "c.sock");
 const startTime = (pid: number) => psProcStarts(systemRunner)([pid]).get(pid)?.[0];
 
-function readInstance(text: string, pkg: Package): Instance | undefined {
+function readInstance(text: string, pkg?: Package): Instance | undefined {
   const value = JSON.parse(text);
-  if (value?.protocol === 1 && value.root === pkg.root && value.revision === pkg.revision
-    && Number.isSafeInteger(value.pid) && value.pid > 1 && typeof value.started === "string" && value.started
+  if (value?.protocol === 1 && typeof value.root === "string" && /^sha256:[0-9a-f]{64}$/.test(value.revision)
+    && (!pkg || (value.root === pkg.root && value.revision === pkg.revision))
+    && Number.isSafeInteger(value.pid) && value.pid > 1 && typeof value.started === "string" && validStart(value.started)
     && typeof value.nonce === "string" && /^[0-9a-f-]{36}$/.test(value.nonce)) return value;
 }
 
@@ -35,7 +36,7 @@ function acceptHint(input: string, receive: (hint: Hint) => void) {
   } catch { /* An invalid hint grants no operation. */ }
 }
 
-function probe(dir: string, input = ""): Promise<string> {
+function probe(dir: string, input = "", refused?: () => void): Promise<string> {
   return new Promise(resolve => {
     const client = createConnection(socket(dir));
     client.once("connect", () => client.end(input));
@@ -43,7 +44,10 @@ function probe(dir: string, input = ""): Promise<string> {
     client.setTimeout(1000, () => client.destroy());
     client.on("data", chunk => { reply += chunk; if (reply.length > 4096) client.destroy(); });
     client.once("end", () => resolve(reply));
-    client.once("error", () => resolve(""));
+    client.once("error", error => {
+      if ("code" in error && error.code === "ECONNREFUSED") refused?.();
+      resolve("");
+    });
     client.once("close", () => resolve(""));
   });
 }
@@ -56,7 +60,28 @@ export async function confirmedCoordinator(dir: string, pkg: Package) {
     && readIfPresent(file(dir)) === saved) return instance;
 }
 
-export async function ensureCoordinator(dir: string, pkg: Package, env: Env) {
+function departed(instance: Instance) {
+  const start = startTime(instance.pid);
+  if (start) return validStart(start) && Date.parse(start + " UTC") !== Date.parse(instance.started + " UTC");
+  try { process.kill(instance.pid, 0); }
+  catch (error) { return error instanceof Error && "code" in error && error.code === "ESRCH"; }
+  return false;
+}
+
+async function clearSocket(dir: string, current: () => boolean) {
+  const path = socket(dir);
+  const old = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  if (!old) return true;
+  if (!old.isSocket() || old.uid !== BigInt(process.getuid!())) return false;
+  let refused = false;
+  await probe(dir, "", () => { refused = true; });
+  const next = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+  if (!refused || !current() || !next?.isSocket() || next.ino !== old.ino || next.ctimeNs !== old.ctimeNs) return false;
+  unlinkSync(path);
+  return true;
+}
+
+export async function ensureCoordinator(dir: string, pkg: Package, env: Env, retry?: { saved: string; remaining: number }) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const info = lstatSync(dir);
   if (!info.isDirectory() || realpathSync(dir) !== dir || info.uid !== process.getuid?.() || (info.mode & 0o077)) return;
@@ -64,9 +89,15 @@ export async function ensureCoordinator(dir: string, pkg: Package, env: Env) {
   if (!lock) return;
   try {
     const saved = readIfPresent(file(dir));
-    if (saved) return await confirmedCoordinator(dir, pkg);
+    if (retry && retry.saved !== saved) return;
+    if (saved !== undefined) {
+      const prior = readInstance(saved);
+      if (!prior || !departed(prior)) return await confirmedCoordinator(dir, pkg);
+    }
+    if (!await clearSocket(dir, lock.current) || !lock.current()) return;
+    if (saved !== undefined && !removeIfUnchanged(file(dir), saved)) return;
     const nonce = crypto.randomUUID();
-    const child = Bun.spawn([process.execPath, join(pkg.root, "skills/spec/tools/commands/crew/coordinator-main.ts"), nonce, pkg.revision],
+    const child = Bun.spawn([process.execPath, join(pkg.root, "skills/spec/tools/commands/crew/coordinator-main.ts"), nonce, pkg.revision, "--serve", String(retry?.remaining ?? 3)],
       { cwd: pkg.root, env, detached: true, stdin: "ignore", stdout: "ignore", stderr: "ignore" });
     child.unref();
     const until = Date.now() + 5000;
@@ -82,13 +113,33 @@ export async function ensureCoordinator(dir: string, pkg: Package, env: Env) {
   } finally { lock.release(); }
 }
 
+// Only the confirmed parent can leave a restartable receipt. A clean drain removes it.
+export async function supervise(dir: string, pkg: Package, nonce: string, pid: number, remaining: number) {
+  if (!Number.isInteger(remaining) || remaining < 1 || remaining > 3) return;
+  while (process.ppid === pid) await Bun.sleep(500);
+  const saved = readIfPresent(file(dir));
+  const parent = saved && readInstance(saved, pkg);
+  if (!parent || parent.pid !== pid || parent.nonce !== nonce) return;
+  await Bun.sleep(250 * 2 ** (3 - remaining));
+  if (departed(parent)) await ensureCoordinator(dir, pkg, process.env, { saved, remaining: remaining - 1 });
+}
+
 export async function serveCoordinator(dir: string, pkg: Package, nonce: string,
-  run: (current: () => boolean, listen: (receive: (hint: Hint) => void) => void) => Promise<void>) {
+  run: (current: () => boolean, listen: (receive: (hint: Hint) => void) => void, drain: (idle: () => boolean) => boolean) => Promise<void>) {
   const started = startTime(process.pid);
   if (!started || !/^[0-9a-f-]{36}$/.test(nonce)) return;
   const reply = JSON.stringify({ protocol: 1, ...pkg, nonce, started, pid: process.pid });
   let receive = (_hint: Hint) => {};
   const current = () => readIfPresent(file(dir)) === reply;
+  function drain(idle: () => boolean) {
+    const lock = acquireClaimLock(join(dir, "coordinator-start"));
+    if (!lock) return false;
+    try {
+      if (!idle() || !lock.current() || !removeIfUnchanged(file(dir), reply)) return false;
+      server.close();
+      return true;
+    } finally { lock.release(); }
+  }
   const server = createServer({ allowHalfOpen: true }, client => {
     let input = "";
     client.setTimeout(1000, () => client.destroy());
@@ -107,9 +158,11 @@ export async function serveCoordinator(dir: string, pkg: Package, nonce: string,
     chmodSync(socket(dir), 0o600);
     const deadline = Date.now() + 5500;
     while (!current() && Date.now() < deadline) await Bun.sleep(40);
-    if (current()) await run(current, callback => { receive = callback; });
+    if (current()) {
+      await run(current, callback => { receive = callback; }, drain);
+      if (current()) removeIfUnchanged(file(dir), reply);
+    }
   } finally {
-    server.close();
-    if (current()) removeIfUnchanged(file(dir), reply);
+    if (server.listening) server.close();
   }
 }

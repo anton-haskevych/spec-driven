@@ -1,9 +1,9 @@
 import { capacityTurns, recheckOffers } from "./slot-recheck";
 import { join } from "node:path";
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { readIfPresent } from "../claims/atomic-file";
 import { activeGrant, storedGrant, witnessed } from "./run-authority";
-import { machineIndex } from "./machine-index";
+import { machineIndex, reconcileEnrollment } from "./machine-index";
 import type { Hint, Recheck } from "./coordinator-process";
 import { parseRunFile, SPEC_RUN_FILE } from "./run-state";
 import type { Binding } from "./run-authority";
@@ -19,13 +19,16 @@ export interface Target {
 
 interface Listeners {
   subscribe(target: Target, hint: (kind: Recheck) => void): { ready?: Promise<void>; dispose(): void };
+  drain?(idle: () => boolean): boolean;
   listen?(receive: (hint: Hint) => void): void;
 }
 
 function targets(directory: string, revision: string) {
+  if (!reconcileEnrollment(directory)) return;
   const index = machineIndex(directory);
-  if (!index) return [];
-  return index.repositories.flatMap(repository => {
+  if (!index) return existsSync(join(directory, "crew-members.json")) ? undefined : [];
+  let unavailable = false;
+  const work = index.repositories.flatMap(repository => {
     const folder = join(repository, "spec-board", "crew");
     const rows: Target[] = [];
     try {
@@ -40,9 +43,12 @@ function targets(directory: string, revision: string) {
         if (name === (spec ? "run-" + spec + ".md" : "run.md")) rows.push({ path, grant: saved.id, binding: saved.binding, home: index.claudeHome,
           ids: launched.map(row => row.id), spec });
       }
-    } catch { return []; }
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) unavailable = true;
+    }
     return rows;
   });
+  return work.length || !unavailable ? work : undefined;
 }
 
 interface Monitor {
@@ -82,10 +88,12 @@ export async function coordinate(directory: string, revision: string, current: (
   });
   let idle = performance.now();
   let capacity = 0;
+
   let turns: ReturnType<typeof capacityTurns> = new Map();
   try {
     while (current()) {
       const work = targets(directory, revision);
+      if (!work) throw Error("Cannot reconcile crew enrollment");
       const now = performance.now();
       if (now >= capacity) {
         recheckOffers(directory);
@@ -99,7 +107,7 @@ export async function coordinate(directory: string, revision: string, current: (
         monitors.delete(grant);
       }
       if (work.length || running.size) idle = now;
-      else if (now - idle > 1500) break;
+      else if (now - idle > 1500 && (!listeners?.drain || listeners.drain(() => targets(directory, revision)?.length === 0))) break;
       for (const target of work) {
         const row = monitors.get(target.grant) ?? monitor(target, listeners);
         monitors.set(target.grant, row);

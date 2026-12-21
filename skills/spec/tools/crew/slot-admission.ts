@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { readIfPresent } from "../claims/atomic-file";
 import type { Result } from "../core/result";
@@ -5,7 +6,7 @@ import { machineFree } from "./machine";
 import type { MachineIndex } from "./machine-index";
 import type { participants } from "./machine-participants";
 import { reservationOf, targetKey } from "./reservations-document";
-import { pauseIdentity, storedGrant } from "./run-authority";
+import { activeGrant, pauseIdentity, storedGrant, witnessed } from "./run-authority";
 import { parseRunFile } from "./run-state";
 import { sameRun, type Waiter, type Demand } from "./slot-queue";
 import { slotStore } from "./slot-store";
@@ -27,12 +28,22 @@ function owner({ repository, run }: Run) {
   if (state.state !== "running" || state.handedOff || !state.runner || !state.overseer) return;
   const controller = pauseIdentity(text);
   if (readIfPresent(join(repository, "spec-board", "pause-" + run)) === controller) return;
-  return { controller, grant: storedGrant(text)?.id };
+  const grant = storedGrant(text);
+  if (grant && activeGrant(text, grant.binding)) {
+    const path = join(repository, "spec-board", "crew", run);
+    const { checkout } = grant.binding;
+    try {
+      if (grant.binding.repository === repository && witnessed(path, text) && realpathSync.native(checkout) === checkout)
+        return { controller, grant: grant.id, generation: grant.binding.generation };
+    } catch { /* The foreground caller still has its own authority checks. */ }
+  }
+  return { controller };
 }
 
 export function currentOwner(row: Waiter) {
   const current = owner(row);
-  return current?.controller === row.controller && current.grant === row.grant;
+  return current?.controller === row.controller && current.grant === row.grant
+    && (!current.generation || current.generation === row.generation);
 }
 
 export function waiting(row: Waiter, records: Records) {
@@ -62,7 +73,7 @@ export function slotAdmission(index: MachineIndex, records: Records, current: ()
     }
     const { repository, generation } = run;
     const demand: Demand | undefined = identity && room.slots ? {
-      repository, run: run.run, generation, ...identity, target: targetKey(target), key, resume: resume?.launchKey,
+      repository, run: run.run, generation, controller: identity.controller, grant: identity.grant, target: targetKey(target), key, resume: resume?.launchKey,
     } : undefined;
     store.advance(free, row => waiting(row, records) && (row.repository !== repository || row.run !== run.run
       || (!!demand && row.generation === generation)), demand);

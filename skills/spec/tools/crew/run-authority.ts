@@ -1,3 +1,4 @@
+import { lstatSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { readIfPresent } from "../claims/atomic-file";
 import { isRecord, parseFrontmatter } from "../core/frontmatter";
@@ -9,7 +10,7 @@ import { sectionLines, withSection } from "../core/markdown-sections";
 import { parseJson } from "../core/json";
 import { checkoutPath, terminalWord } from "../launch/request";
 import { writerInstance } from "../core/writer-instance";
-import { writeAtomically } from "../core/session-state";
+import { withStagedWrite, writeAtomically } from "../core/session-state";
 
 export function pauseIdentity(text: string) {
   const header = parseFrontmatter(text);
@@ -97,17 +98,34 @@ export function activeGrant(text: string, context: Binding) {
 // An older writer can restore identical run bytes after a pause and resume.
 // Only a serialized, grant-aware writer can renew the file instance witness.
 const witness = (path: string) => join(dirname(dirname(path)), "writer-" + basename(path));
-export function witnessed(path: string, text: string) {
-  return readIfPresent(witness(path)) === digest([writerInstance(path), text]);
+// Rename changes ctime. The staged image keeps its inode, birth time and last content write.
+function staged(path: string, text: string) {
+  const mtime = lstatSync(path, { bigint: true }).mtimeNs;
+  return digest([writerInstance(path).slice(0, 3), String(mtime), text]);
 }
 
-export function observeControl(store: RunFileStore, before?: string) {
+export function witnessed(path: string, text: string) {
+  const proof = readIfPresent(witness(path));
+  if (!proof) return false;
+  const [sealed, pending] = proof.split(" ");
+  return sealed === digest([writerInstance(path), text]) || (!!pending && pending === staged(path, text));
+}
+
+export async function observeControl<T>(store: RunFileStore, before: string | undefined, action: () => T | Promise<T>) {
   const prior = before ? storedGrant(before) : undefined;
   const trusted = !prior || witnessed(store.path, before!);
-  return () => {
-    const next = store.read();
-    const grant = next && storedGrant(next);
-    if (grant && (trusted || grant.id !== prior?.id) && next !== before)
-      writeAtomically(witness(store.path), digest([writerInstance(store.path), next]));
+  const allowed = (text: string) => {
+    const grant = storedGrant(text);
+    return grant && (trusted || grant.id !== prior?.id);
   };
+  const result = await withStagedWrite(store.path, (scratch, text) => {
+    if (!allowed(text)) return;
+    const current = store.read();
+    const previous = current && witnessed(store.path, current) ? digest([writerInstance(store.path), current]) : "-";
+    writeAtomically(witness(store.path), previous + " " + staged(scratch, text));
+  }, action);
+  const next = store.read();
+  if (next && next !== before && allowed(next))
+    writeAtomically(witness(store.path), digest([writerInstance(store.path), next]));
+  return result;
 }

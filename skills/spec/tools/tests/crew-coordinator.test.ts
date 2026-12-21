@@ -20,6 +20,12 @@ test("concurrent launchers accept only the confirmed instance of the current pac
   const assets = unwrap(inspectCandidate(join(import.meta.dir, "../../../..")));
   try {
     const start = () => ensureCoordinator(dir, assets, { HOME: home, PATH: process.env.PATH });
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const abandoned = Bun.spawnSync([process.execPath, "-e", `
+      const server = require("node:net").createServer();
+      server.listen(${JSON.stringify(join(dir, "c.sock"))}, () => process.kill(process.pid, "SIGKILL"));`]);
+    expect(abandoned.signalCode).toBe("SIGKILL");
+    expect(existsSync(join(dir, "c.sock"))).toBeTrue();
     const replies = await Promise.all([start(), start()]);
     const winner = replies.find(Boolean);
     expect(winner).toBeDefined();
@@ -30,10 +36,26 @@ test("concurrent launchers accept only the confirmed instance of the current pac
     expect(await confirmedCoordinator(dir, { ...assets, revision: "other" })).toBeUndefined();
     expect(readFileSync(file, "utf8")).toBe(saved);
     expect(existsSync(join(dir, "c.sock"))).toBeTrue();
+    expect(await ensureCoordinator(dir, { ...assets, revision: "other" }, { HOME: home })).toBeUndefined();
+    process.kill(winner!.pid, "SIGKILL");
+    let replacement;
     const deadline = performance.now() + 8000;
+    while (!replacement && performance.now() < deadline) {
+      await Bun.sleep(40);
+      const current = await confirmedCoordinator(dir, assets);
+      if (current && current.nonce !== winner!.nonce) replacement = current;
+    }
+    expect(replacement?.pid).toBeGreaterThan(1);
+    expect(await start()).toEqual(replacement);
     while ((existsSync(file) || existsSync(join(dir, "c.sock"))) && performance.now() < deadline) await Bun.sleep(25);
     expect(existsSync(file)).toBeFalse();
     expect(existsSync(join(dir, "c.sock"))).toBeFalse();
+    writeFileSync(file, JSON.stringify({ ...winner, pid: process.pid, started: "Thu Jan  1 00:00:00 1970" }));
+    const resumed = await start();
+    expect(resumed?.nonce).toBeDefined();
+    expect(resumed?.nonce).not.toBe(winner?.nonce);
+    while (existsSync(file) && performance.now() < deadline) await Bun.sleep(25);
+    expect(existsSync(file)).toBeFalse();
   } finally { tree.cleanup(); }
 }, 12000);
 
