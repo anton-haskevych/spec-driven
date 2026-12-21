@@ -1,7 +1,10 @@
 {
   "group": "C",
   "branch": "feat/fast-reliable-commands-pr-c",
-  "state": "open",
   "number": 120,
-  "headRefOid": "ea72d13a38542aa8924ca8a36c11b5cf0d29717f"
+  "state": "merged",
+  "headRefOid": "ea72d13a38542aa8924ca8a36c11b5cf0d29717f",
+  "mergedAt": "2026-12-20",
+  "mergedSha": "b4cc21e26d24e3261baedea8472d93a12b95bdd9",
+  "method": "squash"
 }
