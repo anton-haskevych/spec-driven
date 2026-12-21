@@ -1,0 +1,8 @@
+{
+  "card": "c13",
+  "role": "origin",
+  "app": "codex",
+  "occurredAt": "2026-12-20T22:50:56-08:00",
+  "quote": "Okay, let's prep and create the fast-spec-operations spec. Please do a deep investigation first. I want to understand where all that time is going, both in CRM and in the spec plugin itself.\n\nCan you please logically just estimate how much time we are going to cut? If it's less than 30 seconds, is it time per run of all the tests or time when running the plugin routinely? What specific workloads are going to be optimized and by how much?",
+  "ref": "session codex-01a29689-40f4-7780-8c70-80467c37555e"
+}

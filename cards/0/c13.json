@@ -1,0 +1,13 @@
+{
+  "id": "c13",
+  "title": "Make everyday spec operations faster in CRM and the plugin repo",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [
+    "Performance"
+  ],
+  "coveredBy": [
+    "fast-spec-operations"
+  ],
+  "createdAt": "2026-12-20T22:50:56-08:00"
+}
