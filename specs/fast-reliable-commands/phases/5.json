@@ -10,7 +10,21 @@
     {
       "id": "5.1",
       "text": "Reproduce the frozen-plan zero-progress error and the local table fetch on the ordinary host routes. Return an explicit unavailable result when the target’s authoritative plan is missing.",
-      "done": false
+      "done": true,
+      "evidence": "a89b9307014f94e5e5d8caa4e8c855ae1d482d83 on origin/feat/fast-reliable-commands-pr-e",
+      "doneAt": "2026-12-21T03:05:05.741Z",
+      "doneBy": "01a29687-aa7d-7f13-90a0-c65737886651",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29687-aa7d-7f13-90a0-c65737886651"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-e"
     },
     {
       "id": "5.2",
