@@ -52,7 +52,21 @@
     {
       "id": "4.3",
       "text": "Scope discovery to the caller when the selected checks need no inventory. Preserve protected and private modes and test a competing writer.",
-      "done": false
+      "done": true,
+      "evidence": "2d107bde61ba5fd6c9b2469868dd2aefa88e794a on origin/feat/fast-reliable-commands-pr-d",
+      "doneAt": "2026-12-21T03:00:30.594Z",
+      "doneBy": "01a29682-553f-78d2-99a8-7d0c4422bc24",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29682-553f-78d2-99a8-7d0c4422bc24"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-d"
     },
     {
       "id": "4.4",
