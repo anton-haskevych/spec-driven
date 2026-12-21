@@ -9,9 +9,11 @@
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
-  "mode": "execute",
-  "lastWriteAt": "2026-12-20T22:44:47-08:00",
+  "mode": "prep",
+  "lastWriteAt": "2026-12-20T22:49:38-08:00",
+  "spec": "fast-spec-operations",
   "branch": "main",
+  "title": "prep fast-spec-operations",
   "ahead": 0,
   "edited": 53
 }
