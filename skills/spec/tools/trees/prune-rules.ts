@@ -26,10 +26,7 @@ export interface LaneInfo {
 }
 
 export interface LaneTreeFacts extends LaneInfo {
-  // origin/<lane> is an ancestor of origin/feat/<spec>.
-  inSpecBranch: boolean;
-  // Every commit the tree holds beyond origin/<lane> and origin/<default> touches spec docs only.
-  onlySpecDocsBeyond: boolean;
+  published: boolean;
 }
 
 export interface MergedHead {
@@ -57,11 +54,10 @@ export function pruneCandidates(trees: readonly TreeFacts[], mergedHeads: Readon
   });
 }
 
-// A lane's own commits beyond its pushed name may only be spec docs, which publish-docs already landed on main.
 function laneEvidence(lane: LaneTreeFacts): string | undefined {
-  if (!lane.onlySpecDocsBeyond) return undefined;
+  if (!lane.published) return undefined;
   if (lane.mergedPr !== undefined) return `#${lane.mergedPr} merged`;
-  return lane.specBranch && lane.inSpecBranch && !lane.laneOpen ? `lane in origin/${lane.specBranch}` : undefined;
+  return lane.specBranch && !lane.laneOpen ? `lane in origin/${lane.specBranch}` : undefined;
 }
 
 // Never by ancestry against main alone (squash merges): a lane is found through its spec's layout and documents.

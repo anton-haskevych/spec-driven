@@ -1,3 +1,5 @@
+import { gitAt } from "../core/git";
+import { laneTreeFacts } from "../trees/lane-facts";
 import { specFiles } from "./join-fixtures";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
@@ -106,7 +108,7 @@ describe("trees prune (real git, gh stubbed)", () => {
     const marker = ".git/spec-board/" + (floor ? "writer-floor.json" : "claims/alpha#1.json");
     const asyncRunner: PlaceDeps["asyncRunner"] = { async run(argv, options) {
       const result = await baseline.asyncRunner.run(argv, options);
-      if (argv[1] === "merge-base") repo.write(marker, floor ? "{}" : JSON.stringify(claimDocument({ workspace: at("ff") }).record));
+      if (argv.includes("merge-base")) repo.write(marker, floor ? "{}" : JSON.stringify(claimDocument({ workspace: at("ff") }).record));
       return result;
     } };
     try {
@@ -216,5 +218,29 @@ describe("trees prune --auto --wait (the background run)", () => {
   test("unreadable sessions remove nothing, and the line says why", async () => {
     const output = await treesCommand(repo.dir, ["prune", "--auto", "--wait", "--spec", "ff"], { ...deps(), claudeHome: join(repo.root, "no-claude-home") });
     expect(output).toBe(`Pruned 0 merged trees · 1 folder not a worktree, left alone (leftover) · open sessions unreadable (no ${join(repo.root, "no-claude-home", "sessions")}), every tree kept`);
+  });
+
+  test("an unpublished document and a merge resolution both keep a completed lane", () => {
+    const branch = "feat/complete-pr-a";
+    const tree = repo.addWorktree("trees/complete", branch);
+    const git = gitAt(repo.dir, runner);
+    const lane = { spec: "complete", specBranch: "feat/complete", laneOpen: false };
+    const published = (destination: string) => laneTreeFacts(git, { branch, head: tree.git("rev-parse", "HEAD") }, lane, destination).published;
+    const push = () => {
+      tree.git("push", "-q", "-u", "origin", branch, "HEAD:feat/complete");
+      return tree.git("rev-parse", "refs/remotes/origin/feat/complete");
+    };
+    const base = push();
+    tree.write("docs/specs/complete/research.md", "local only");
+    tree.commitAll("unpublished notes");
+    expect(published(base)).toBeFalse();
+    const notes = push();
+    expect(published(notes)).toBeTrue();
+    tree.git("merge", "--no-commit", "--no-ff", "origin/main");
+    tree.write("resolution.js", "extra code");
+    tree.commitAll("extra resolution in a local merge");
+    expect(tree.git("rev-list", "--parents", "-n", "1", "HEAD").split(" ")).toHaveLength(3);
+    expect(published(notes)).toBeFalse();
+    expect(published(push())).toBeTrue();
   });
 });

@@ -120,11 +120,11 @@ function pendingDocs(git: Git, defaultBranch: string): Result<string[]> {
   return pending.ok ? { ok: true, value: pending.value.publish } : pending;
 }
 
-function laneFact(git: Git, { lane, branch, defaultBranch }: CloseScope, onOrigin: boolean, fetchedSpec?: string): NonNullable<CloseFacts["lane"]> {
+function laneFact(git: Git, { lane, branch }: CloseScope, onOrigin: boolean, fetchedSpec?: string): NonNullable<CloseFacts["lane"]> {
   if (!lane?.specBranch) return { ok: false, reason: `the board has no lane entry for ${branch}` };
   if (!onOrigin || fetchedSpec !== lane.specBranch) return { ok: false, reason: `couldn't verify origin/${!onOrigin ? branch : lane.specBranch}` };
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return head;
-  const facts = laneTreeFacts(git, { branch, head: head.value }, lane, defaultBranch);
-  return { ok: true, value: { specBranch: lane.specBranch, mergedBack: facts.inSpecBranch && facts.onlySpecDocsBeyond } };
+  const facts = laneTreeFacts(git, { branch, head: head.value }, lane, "refs/remotes/origin/" + lane.specBranch);
+  return { ok: true, value: { specBranch: lane.specBranch, mergedBack: facts.published } };
 }

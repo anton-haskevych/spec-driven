@@ -56,8 +56,10 @@ function workSinceLaunch({ git, row, entry, plans }: Inspection, head: string) {
     && sameSession(t.doneBySession.ref, session) && (t.gate || !phase.code || !!recordedCommit([t])));
 }
 
-function docsProblem({ git, runner, row }: Inspection, pin: Publication) {
-  const { cwd, target, checkout } = reservationOf(row);
+type PublicationCheck = Pick<Inspection, "git" | "runner" | "row" | "lane" | "plans"> & { cwd: string };
+
+function docsProblem({ git, runner, row, cwd }: PublicationCheck, pin: Publication) {
+  const { target, checkout } = reservationOf(row);
   if (loadSettings(cwd, runner).docs !== "main") return;
   const branch = defaultBranch(cwd, runner);
   const main = branch && pinDefault(git, branch, NETWORK);
@@ -66,7 +68,7 @@ function docsProblem({ git, runner, row }: Inspection, pin: Publication) {
   return checkout ? handoffDocsProblem(git, target.spec, checkout.head, pin.head, main.value) : "missing initial checkout";
 }
 
-function publishedHead({ git, lane, row, plans }: Inspection, pin: Publication) {
+function publishedHead({ git, lane, row, plans }: PublicationCheck, pin: Publication) {
   const { head } = pin;
   const { checkout, target } = reservationOf(row);
   if (!checkout) return "missing initial checkout";
@@ -74,17 +76,17 @@ function publishedHead({ git, lane, row, plans }: Inspection, pin: Publication) 
   if (!branch.ok || branch.value !== head) return "checkout HEAD differs from published " + checkout.branch;
   const phase = plans.joined(target.spec)?.phases.find(p => p.id === target.id);
   const commit = recordedCommit(phase?.tasks ?? []);
-  if (commit && git.run(["merge-base", "--is-ancestor", commit, head]).code !== 0)
+  if (commit && git.run(["--no-replace-objects", "merge-base", "--is-ancestor", commit, head]).code !== 0)
     return "recorded work missing from " + checkout.branch;
   if (!lane) return;
   const destination = pinDefault(git, lane.specBranch, NETWORK);
-  if (!destination.ok || git.run(["merge-base", "--is-ancestor", head, destination.value]).code !== 0)
+  if (!destination.ok || git.run(["--no-replace-objects", "merge-base", "--is-ancestor", head, destination.value]).code !== 0)
     return "commits not merged back → merge-back " + target.spec + " --push";
   pin.integration = destination.value;
 }
 
-function checkProblem({ plans, runner, row, lane }: Inspection, head: string) {
-  const { cwd, target, checkout } = reservationOf(row);
+function checkProblem({ plans, runner, row, lane, cwd }: PublicationCheck, head: string) {
+  const { target, checkout } = reservationOf(row);
   const branch = lane?.specBranch ?? checkout?.branch;
   const doc = plans.prs(target.spec)?.find(p => p.branch === branch);
   if (!branch || !doc?.number || !["open", "draft", "green"].includes(doc.state)) return;
@@ -95,6 +97,11 @@ function checkProblem({ plans, runner, row, lane }: Inspection, head: string) {
   if (checks.verdict.kind === "red") return "failed required checks: " + checks.failing.map(c => c.name).join(", ");
   if (checks.verdict.kind === "cancelled") return "cancelled required checks on " + head;
   if (checks.verdict.kind !== "green") return "required checks unverified on " + head;
+}
+
+export function verifyPublication(input: PublicationCheck, publication: Publication) {
+  return [publishedHead(input, publication), docsProblem(input, publication), checkProblem(input, publication.head)]
+    .filter(s => s !== undefined);
 }
 
 export function verifiedHandoff(input: Inspection): CloseOut {
@@ -112,9 +119,8 @@ export function verifiedHandoff(input: Inspection): CloseOut {
   if (ownership && input.recoverClaims && phase && !partial && !open)
     publication.claim = recoverableClaim(git, row, head.value);
   const problem = publication.claim ? publicationProblem(plans, git, r) : ownership;
-  const checks = checkProblem(input, head.value);
   const missing = [problem, !status.ok || status.value ? "uncommitted changes in " + r.cwd : undefined,
-    publishedHead(input, publication), docsProblem(input, publication), checks,
+    ...verifyPublication({ ...input, cwd: r.cwd }, publication),
     workSinceLaunch(input, head.value) ? undefined : agent.startupFollowUp
       ? "Stopped before claim with follow-up instructions. Check the chat for a stop request before using crew message --resume on this worker."
       : "no published work for this assignment"].filter(s => s !== undefined);

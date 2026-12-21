@@ -28,7 +28,10 @@ export function recoverRetirement(store: RunFileStore, deps: CrewDeps, text: str
 }
 
 function stillDelivered(ctx: Context, { entry, publication }: Retirement, row: ReservedWorker) {
-  const { target: { spec, id, kind }, cwd } = reservationOf(row);
+  const r = reservationOf(row);
+  const { target: { spec, id, kind } } = r;
+  const cwd = publication?.pruned ? ctx.world.prune?.root : r.cwd;
+  if (!cwd) return false;
   if (kind !== "execute") {
     if (!publication?.mergedPr) return true;
     const plans = readPlansAt(cwd, ctx.deps, ctx.deps.now());

@@ -16,7 +16,7 @@ const head = "a".repeat(40);
 const moved = "b".repeat(40);
 const branch = "feat/late";
 
-function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Partial<RunResult> = { stdout: "H tracked\0" }) {
+function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Partial<RunResult> = { stdout: "H tracked\0" }, inUse = "") {
   const path = realpathSync(join(tree.root, "target"));
   const candidate = { head, path, branch, evidence: "merged" };
   const stdout = ["worktree /main", "HEAD " + head, "branch refs/heads/main", "",
@@ -24,10 +24,11 @@ function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Parti
   const runner = gitStub({ commonDir: realpathSync(tree.root), answers: [
     [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], index],
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"], { stdout }],
-    [["git", "rev-parse", "--verify", "refs/heads/" + branch], { stdout: tip }],
+    [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
+      { stdout: "refs/heads/" + branch + "\t" + tip + "\t" + inUse + "\t\n" }],
     [["ps", "-o", "pid=,lstart=", "-p", String(process.pid)], { stdout: process.pid + " start\n" }],
     [["git", "worktree", "remove", path], {}],
-    [["git", "branch", "-D", "--", branch], {}],
+    [["git", "update-ref", "--no-deref", "-d", "refs/heads/" + branch, head], {}],
   ] });
   const guard = pruneGuard("/main", { runner, claudeHome: tree.root });
   return { runner, candidate, guard, apply: () => applyPrune(gitAt("/main", runner), [candidate], guard) };
@@ -71,7 +72,7 @@ describe("prune checks the target again before each change", () => {
     pending.reservation.cwd = "/unrelated";
     pending.reservation.checkout = { branch: "feat/other", head, hold: false };
     save();
-    expect(apply()[0]?.kept).toBeUndefined();
+    expect(apply()[0]).toEqual({ path: candidate.path, branch });
   });
 
   test("an ordinary claim through another spelling of the checkout is enough", () => {
@@ -91,10 +92,10 @@ describe("prune checks the target again before each change", () => {
     expect(fixture(head, attrs).apply()[0]?.kept).toContain("worktree changed");
   });
 
-  test("a branch that advanced during removal survives", () => {
-    const { apply, runner } = fixture(moved);
+  test.each([[moved, ""], [head, "/another"]] as const)("an advanced or reused branch survives (%s %s)", (tip, inUse) => {
+    const { apply, runner } = fixture(tip, undefined, undefined, inUse);
     expect(apply()[0]?.branchKept).toContain("branch changed");
-    expect(runner.calls.some((argv) => argv.includes("-D"))).toBeFalse();
+    expect(runner.calls.some((argv) => argv.includes("update-ref"))).toBeFalse();
   });
 
   test.each([
@@ -103,7 +104,7 @@ describe("prune checks the target again before each change", () => {
   ])("an unverifiable index blocks removal and branch deletion (%j)", (index) => {
     const { apply, runner } = fixture(head, undefined, index);
     expect(apply()[0]?.kept).toContain("index may hide edits");
-    expect(runner.calls.some((argv) => argv.includes("remove") || argv.includes("-D"))).toBeFalse();
+    expect(runner.calls.some((argv) => argv.includes("remove") || argv.includes("update-ref"))).toBeFalse();
   });
 
   test("a late claim against the branch blocks deletion even in another checkout", () => {

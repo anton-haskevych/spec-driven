@@ -1,5 +1,5 @@
 import { bootstrapStops } from "./crew-bootstrap";
-import { checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
+import { checkPrunedExecution, checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { nativeThread } from "./codex-fixture";
 import { checkPrediction, parallelTick } from "./crew-prediction";
 import { duringReservation } from "./crew-pickup-hold";
@@ -213,6 +213,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       await second("claim", "release", "alpha", "2");
       socket.state.status = "completed";
       socket.state.report = "";
+      await checkPrunedExecution(repo, cwd, lane, secondHead, invoke);
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
       expect(socket.frames).toHaveLength(5);
       expect(socket.calls).not.toContain("thread/archive");

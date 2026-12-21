@@ -34,8 +34,9 @@ function unchangedTree(git: Git, candidate: PruneCandidate): boolean {
 
 function unchangedBranch(git: Git, candidate: PruneCandidate): boolean {
   if (!candidate.branch) return false;
-  const head = git.out(["rev-parse", "--verify", "refs/heads/" + candidate.branch]);
-  return head.ok && head.value === candidate.head;
+  const ref = "refs/heads/" + candidate.branch;
+  const branch = git.run(["for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", ref]);
+  return !branch.code && !branch.stderr && branch.stdout === ref + "\t" + candidate.head + "\t\t\n";
 }
 
 export function pruneGuard(projectDir: string, deps: Pick<PlaceDeps, "runner" | "claudeHome">) {

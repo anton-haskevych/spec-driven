@@ -187,7 +187,12 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     }
     if ("handle" in worker) {
       if (!host || store.read() !== text || !await betweenWrites(() => host.confirm(worker.handle))) return false;
-      if (receipt.recheck && !receipt.recheck()) return false;
+      if (publication?.pruned) {
+        // Check the same publication on every admission, including when other
+        // reservations remain. The lease can be contended after confirmation.
+        const current = ctx.controlCurrent;
+        ctx.controlCurrent = () => !!current?.() && !!receipt.recheck?.() && !!current();
+      } else if (receipt.recheck && !receipt.recheck()) return false;
       const result = await recordNativeJob(ctx, worker);
       return result instanceof EditInProgress ? result : result.ok;
     }

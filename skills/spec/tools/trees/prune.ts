@@ -17,6 +17,9 @@ import { ownerOf } from "../workspaces/owner";
 import { treeOccupant } from "./find";
 import type { PlaceDeps } from "./place";
 import { PLACE_FETCH_TIMEOUT_MS } from "./place";
+import { fullCommit } from "../core/commit";
+import { NETWORK } from "../core/remote-push";
+import { pinDefault } from "../publish/snapshot";
 import { laneTreeFacts } from "./lane-facts";
 import { recordedTreeRoot } from "./local-settings";
 import { pruneSessions } from "./prune-guard";
@@ -51,7 +54,9 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   if (!main.ok) return main;
   const { states, nodes, plans, base, duplicates, settings } = main.value;
   const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
-  if (spec && (base.fetch === "local" || !base.fetch.ok || duplicates.includes(spec) || !states.get(spec)?.hasProgress
+  if (base.fetch === "local" || !base.fetch.ok)
+    return { ok: false, reason: "cannot verify the published default branch, every tree kept" };
+  if (spec && (duplicates.includes(spec) || !states.get(spec)?.hasProgress
     || plans.pending || sourceProblem(projectDir, plans, spec)
     || (settings.board.record && (plans.record.kind !== "read" || !plans.record.live)))) {
     return { ok: false, reason: "cannot verify current cleanup scope for " + spec + ", every tree kept" };
@@ -73,8 +78,23 @@ export async function findPrunable(projectDir: string, deps: PruneDeps, spec?: s
   const sessions = pruneSessions(deps);
   const facts = await treeFacts(git, eligible, base.sha, projectDir, { sessions, deps });
   const lanes = laneBranches(layouts, plans.prs);
-  const withLanes = facts.map((tree) => withLaneFacts(git, tree, lanes, branch));
   const prs = await merged;
+  const tips = new Map<string, string | undefined>();
+  const published = (lane: LaneInfo) => {
+    if (lane.mergedPr !== undefined) {
+      // After a squash, each lane inherits the final PR number. Verify its
+      // actual merged commit graph even when the integration ref is gone.
+      const head = prs.ok && [...prs.value.values()].flat().find(p => p.number === lane.mergedPr)?.head;
+      return head && fullCommit(head) ? head : undefined;
+    }
+    if (!lane.specBranch) return;
+    if (!tips.has(lane.specBranch)) {
+      const tip = pinDefault(git, lane.specBranch, NETWORK);
+      tips.set(lane.specBranch, tip.ok ? tip.value : undefined);
+    }
+    return tips.get(lane.specBranch);
+  };
+  const withLanes = facts.map(tree => withLaneFacts(git, tree, lanes, published));
   const candidates = pruneCandidates(withLanes, prs.ok ? prs.value : undefined, branch);
   return { ok: true, value: { candidates, strays: strayFolders(worktrees.value), ...(prs.ok ? {} : { prsUnchecked: prs.reason }), ...(sessions.ok ? {} : { sessionsUnread: sessions.reason }) } };
 }
@@ -103,7 +123,8 @@ export function applyPrune(git: Git, candidates: readonly PruneCandidate[], befo
     if (!branch) return { path };
     refusal = beforeChange(candidate, "delete-branch");
     if (refusal) return { path, branch, branchKept: refusal, protected: true };
-    const deleted = git.out(["branch", "-D", "--", branch]);
+    // A push or a commit can advance the branch after the guard read it.
+    const deleted = git.out(["update-ref", "--no-deref", "-d", "refs/heads/" + branch, candidate.head]);
     return deleted.ok ? { path, branch } : { path, branch, branchKept: deleted.reason };
   });
 }
@@ -113,7 +134,7 @@ async function treeFacts(git: Git, worktrees: readonly Workspace[], baseSha: str
   const paths = worktrees.map((worktree) => worktree.path);
   const here = ownerOf(canonicalPath(projectDir), paths);
   const eligible = worktrees.filter((worktree) => !worktree.isMain && !worktree.prunable && worktree.path !== here && existsSync(worktree.path));
-  const jobs = eligible.map((worktree) => ({ argv: ["git", "merge-base", "--is-ancestor", worktree.head, baseSha], options: { cwd: projectDir } }));
+  const jobs = eligible.map((worktree) => ({ argv: ["git", "--no-replace-objects", "merge-base", "--is-ancestor", worktree.head, baseSha], options: { cwd: projectDir } }));
   const results = await runAll(deps.asyncRunner, jobs, SCAN_CONCURRENCY);
   const root = placementRoot(git, deps.home);
   const upstreams = branchUpstreams(git);
@@ -153,10 +174,10 @@ export function carriesOwnWork(tree: Git, worktree: Workspace, upstreams: Readon
   return reflog.ok && reflog.value.split("\n").some((subject) => OWN_COMMIT.test(subject));
 }
 
-function withLaneFacts(git: Git, tree: TreeFacts, lanes: ReadonlyMap<string, LaneInfo>, defaultBranch: string): TreeFacts {
+function withLaneFacts(git: Git, tree: TreeFacts, lanes: ReadonlyMap<string, LaneInfo>, published: (lane: LaneInfo) => string | undefined): TreeFacts {
   const { branch, head } = tree.worktree;
-  const lane = branch && !tree.inBase && !tree.busy ? lanes.get(branch) : undefined;
-  return lane && branch ? { ...tree, lane: laneTreeFacts(git, { branch, head }, lane, defaultBranch) } : tree;
+  const lane = branch && tree.placed && !tree.busy ? lanes.get(branch) : undefined;
+  return lane && branch ? { ...tree, lane: laneTreeFacts(git, { branch, head }, lane, tree.inBase || lane.laneOpen ? undefined : published(lane)) } : tree;
 }
 
 async function mergedHeads(cwd: string, runner: AsyncRunner): Promise<Result<Map<string, MergedHead[]>>> {
