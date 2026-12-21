@@ -19,6 +19,9 @@ import type { BackgroundObservation } from "./background-capacity";
 import type { Enrollment, MachineIndex } from "./machine-index";
 
 export interface CrewDeps {
+  pass?: { grant: import("./run-authority").Grant; authorized(text: string): boolean; currentPackage(): boolean };
+  scheduledRuntime?: import("../runtime/crew-host").CrewRuntime;
+  afterPick?(root: string, spec: string, token: string, job: string): Promise<string>;
   machine?: {
     host: string;
     automatic?: boolean;

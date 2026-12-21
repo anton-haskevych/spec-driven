@@ -1,3 +1,4 @@
+import { storedGrant, writeGrant } from "./run-authority";
 import type { PlanSource } from "../plan/read-plans";
 import { phaseDocDone } from "../plan/state-source";
 import { isDeepStrictEqual } from "node:util";
@@ -64,6 +65,13 @@ export function finishRetirement(text: string, outcome: Retirement) {
   if (repeat) next = withSection(next, AGAIN, [...new Set([...sectionLines(next, AGAIN), entry.title])]);
   if (delivery === "pending" && run.spec) next = withSection(next, DELIVERY, [run.spec]);
   if (delivery === "delivered") next = withoutSection(next, DELIVERY);
+  const grant = storedGrant(next);
+  if (grant?.stage === "watch" && grant.job === entry.id)
+    return writeGrant(next, { ...grant, stage: outcome.publication && !repeat ? "ready" : "held" });
+  if (grant?.stage === "attempt") {
+    const { attempt, ...prior } = grant;
+    return writeGrant(next, { ...prior, stage: "spent" });
+  }
   return next;
 }
 
@@ -97,5 +105,6 @@ export function interruptedRetirement(text: string, current: WorkerRun | undefin
   }
   const delivery = row.delivery;
   if (delivery !== undefined && delivery !== "pending" && delivery !== "delivered") return;
-  return finishRetirement(text, { entry, repeat: row.repeat, log: row.log, delivery });
+  const publication = isRecord(row.publication) && typeof row.publication.head === "string" ? { head: row.publication.head } : undefined;
+  return finishRetirement(text, { entry, publication, repeat: row.repeat, log: row.log, delivery });
 }

@@ -60,7 +60,7 @@ export function reservationContext(store: RunFileStore, deps: CrewDeps, current:
 export async function admitBackground(store: RunFileStore, deps: CrewDeps, text: string, target: ReservationRequest["target"]) {
   const current = runIdentity(store, text, deps.machine?.host ?? hostname());
   const own = ownSessionId(deps.env);
-  if (!current || (deps.machine?.automatic && !own) || (crewHost() && parseRunFile(text).overseer !== own) || (own && own !== crewId(current.owner.session)) || parseRunFile(text).state !== "running") return unavailable;
+  if (!current || (deps.pass ? !deps.pass.authorized(text) : (deps.machine?.automatic && !own) || (crewHost() && parseRunFile(text).overseer !== own) || (own && own !== crewId(current.owner.session))) || parseRunFile(text).state !== "running") return unavailable;
   const { repository, owner } = current;
   const directory = deps.machine?.directory(repository) ?? machineDirectory();
   const enrollment = deps.machine?.automatic ? localEnrollment(directory, current, deps) : deps.machine?.enrollment;
@@ -146,7 +146,7 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     const file = join(dirname(store.path), "reservations.json");
     if (!lstatSync(file, { throwIfNoEntry: false })) return !deps.machine?.automatic && !crewHost() && !entry.id.startsWith("codex-");
     const current = runIdentity(store, text, deps.machine?.host ?? hostname());
-    if (!current || (deps.machine?.automatic && parseRunFile(text).overseer !== ownSessionId(deps.env))) return false;
+    if (!current || (deps.pass ? !deps.pass.authorized(text) : deps.machine?.automatic && parseRunFile(text).overseer !== ownSessionId(deps.env))) return false;
     const directory = deps.machine?.directory(current.repository) ?? machineDirectory();
     const index = machineIndex(directory);
     if (!index || index.machine !== current.owner.machine || !index.repositories.includes(current.repository)) return false;

@@ -1,4 +1,4 @@
-import { pendingPause } from "../../crew/run-authority";
+import { activeGrant, pendingPause, witnessed } from "../../crew/run-authority";
 import { awaitAdmission, contention, enclosingWriter } from "../../workspaces/admission";
 import type { Result } from "../../core/result";
 import { parseFrontmatter } from "../../core/frontmatter";
@@ -29,6 +29,8 @@ export function launchControl(store: RunFileStore, deps: CrewDeps, root: string,
     const result = await awaitAdmission<T | undefined>("launch " + spec, () => serializeLaunch(store, async () => {
       const current = store.read();
       const latest = current && parseFrontmatter(current);
+      if (deps.pass && (!current || !witnessed(store.path, current) || !deps.pass.authorized(current)
+        || !activeGrant(current, deps.pass.grant.binding))) return { ok: false, reason: "delegation changed" };
       if (!current || pendingPause(store, current) || !latest || header.kind !== "ok" || latest.kind !== "ok" || !isDeepStrictEqual(header.data, latest.data)
         || enclosingWriter.getStore()?.verify().ok === false) return { ok: false, reason: "launch authority changed" };
       return withControl<Result<T | undefined>>(store, current, contention("controller busy"), async () => ({

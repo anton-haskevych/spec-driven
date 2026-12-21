@@ -83,7 +83,7 @@ function evidence(board: BoardInputs, work: Work, notes: readonly string[], text
 export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchRequest, observe: ObserveBoard) {
   const work = { spec: request.spec, phase: normalizePhaseHint(request.target) };
   let prior: Selection | undefined;
-  return async (text: string, repository: string, key?: string, placed?: string) => {
+  return async (text: string, repository: string, key?: string, placed?: string, bound = false) => {
     const read = await observe();
     if (!read.ok || read.value.base.fetch === "local" || !read.value.base.fetch.ok) return;
     const result = evidence(read.value, work, request.notes, text, root, deps);
@@ -95,7 +95,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const runs = openSpecRuns(root, deps.runner);
     const records = participant(repository, false);
     if (!runs.ok || !records || (key && !records.workers.some(row =>
-      row.state === "starting" && row.reservation.launchKey === key))) return;
+      row.state === (bound ? "outcome-unknown" : "starting") && row.reservation.launchKey === key))) return;
     const scope = run.spec ? { spec: run.spec } : boardScope(runs.value, world.layouts);
     if (!inScope(work.spec, scope)) return;
     const out = executions(records.launches);

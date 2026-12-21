@@ -4,7 +4,7 @@ import type { BoardInputs } from "../../board/inputs";
 import { crewRuntime } from "./runtime";
 import { crewCandidates } from "../../board/lanes";
 import { splitKey } from "../../board/phase-keys";
-import { loadBoardInputs } from "../../board/load";
+import { loadObservedBoardInputs, loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
 import { closeOut } from "../../crew/close-out-run";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
@@ -27,7 +27,7 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
   return {
     async world(spec) {
       const own = ownSessionId(deps.env);
-      const inputs = await betweenWrites(() => loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps));
+      const inputs = await betweenWrites(() => (deps.pass ? loadObservedBoardInputs : loadBoardInputs)(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps));
       if (!inputs.ok) return inputs;
       const world = selectionWorld(inputs.value, deps.now());
       const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);

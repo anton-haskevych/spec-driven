@@ -24,6 +24,7 @@ interface Context {
   root: string;
   revision: string;
   controller?: boolean;
+  delegation?: import("../../crew/run-authority").Grant;
   desktopWorker?: RuntimeSession;
   rpc: ProbeRpc;
   workers(): WorkerHandle[];
@@ -110,11 +111,17 @@ export function nativeCrew(context: Context): NativeCrew {
       : { ok: false, reason: "Full crew inventory required" },
     async refresh(scope: Scope = "full") {
       complete = false;
-      const { me, sessions: live, all, peers } = await liveInventory(context, scope);
-      if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
-        throw Error("Crew requires the active root Codex session in this checkout");
-      sessions.splice(0, sessions.length, ...live);
-      this.sessionScope = all ? undefined : peers ? "checkout" : "caller";
+      if (context.delegation) {
+        const scan = await scanLoaded(workerRpc(context.rpc, true), LOCAL_CODEX, new Date().toISOString());
+        if (scan.reason || scope !== "full") throw Error("Cannot verify scheduled inventory");
+        sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(liveSession));
+      } else {
+        const { me, sessions: live, all, peers } = await liveInventory(context, scope);
+        if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
+          throw Error("Crew requires the active root Codex session in this checkout");
+        sessions.splice(0, sessions.length, ...live);
+        this.sessionScope = all ? undefined : peers ? "checkout" : "caller";
+      }
       rows.clear();
       pinned.clear();
       if (scope === "sessions" || scope === "caller" || scope === "checkout") return;

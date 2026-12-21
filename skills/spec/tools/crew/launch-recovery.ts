@@ -26,7 +26,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
   const released = new Set<string>();
   const confirmed = new Set<string>();
   const run = parseRunFile(text);
-  if (!deps.machine?.automatic || !run.overseer || ownSessionId(deps.env) !== run.overseer) return { released, confirmed };
+  if (!deps.machine?.automatic || !run.overseer || (deps.pass ? !deps.pass.authorized(text) : ownSessionId(deps.env) !== run.overseer)) return { released, confirmed };
   const store = runFileStore(root, deps.runner, run.spec);
   if (!store.ok || store.value.read() !== text) return { released, confirmed };
   const current = runIdentity(store.value, text, deps.machine.host);
@@ -38,7 +38,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
     const r = reservationOf(row);
     const { launcher } = r;
     if (r.user !== current.runner || r.machine !== current.owner.machine || !isDeepStrictEqual(r.source, current.owner.session.source)) continue;
-    if (r.target.spec === current.spec && unplacedTab(row)) {
+    if (!deps.pass && r.target.spec === current.spec && unplacedTab(row)) {
       if ((await releaseUnplacedTab(root, deps, row, ctx.controlCurrent)).ok) released.add(workerTitle(r.target));
       continue;
     }

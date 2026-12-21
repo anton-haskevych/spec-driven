@@ -1,3 +1,4 @@
+import { delegateAfterPick } from "./coordinator-start";
 import { readStoppedWorkers } from "../../runtime/codex/worker-capacity";
 import { systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { launchRequest } from "../../launch/request";
@@ -5,12 +6,14 @@ import { launchTitle } from "../../launch/title";
 import { claudeCrew } from "../../runtime/claude/crew";
 import { crewHost, type CrewRuntime } from "../../runtime/crew-host";
 
-export function executionDeps() {
-  return systemCrewDeps(readStoppedWorkers);
+export function executionDeps(): CrewDeps {
+  return { ...systemCrewDeps(readStoppedWorkers), afterPick: delegateAfterPick };
 }
 
-export function crewRuntime({ runner, env, claudeHome, asyncRunner }: Pick<CrewDeps, "runner" | "asyncRunner" | "env" | "claudeHome">): CrewRuntime {
+export function crewRuntime({ runner, env, claudeHome, asyncRunner, scheduledRuntime, pass }: Pick<CrewDeps, "scheduledRuntime" | "pass" | "runner" | "asyncRunner" | "env" | "claudeHome">): CrewRuntime {
   const host = crewHost();
+  if (scheduledRuntime) return scheduledRuntime;
+  if (pass && !host) throw Error("Missing scheduled host");
   if (!host) return claudeCrew(runner, env, claudeHome, asyncRunner);
   return {
     version: () => undefined,
