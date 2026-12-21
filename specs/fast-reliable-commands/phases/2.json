@@ -51,7 +51,21 @@
     {
       "id": "2.3",
       "text": "Reconcile a lost main push acknowledgement against the original commit, including a later peer advance, a superseding edit and unavailable history.",
-      "done": false
+      "done": true,
+      "evidence": "a29ccf03efdfcb0527ada94c3aefa4d8529b9ad8 on origin/feat/fast-reliable-commands-pr-b",
+      "doneAt": "2026-12-21T02:29:43.808Z",
+      "doneBy": "01a2965e-45e5-7041-aef3-e8f6efe9d018",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a2965e-45e5-7041-aef3-e8f6efe9d018"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-b"
     },
     {
       "id": "2.4",
