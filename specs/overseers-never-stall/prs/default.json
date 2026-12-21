@@ -1,5 +1,7 @@
 {
   "group": "default",
   "branch": "feat/overseers-never-stall",
-  "state": "not-opened"
+  "state": "open",
+  "number": 127,
+  "headRefOid": "9fa7b0dd94f8369fc7bfc744844e16377d55ba29"
 }
