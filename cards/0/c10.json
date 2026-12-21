@@ -1,7 +1,7 @@
 {
   "id": "c10",
   "title": "Recover babysitters stranded before dispatch",
-  "status": "doing",
+  "status": "done",
   "commitment": "asked",
   "priority": "p0",
   "tags": [
@@ -11,5 +11,10 @@
   ],
   "coveredBy": [],
   "note": "The launcher exited before assigning a worker, leaving a starting reservation. Normal ticks preserve it and retries refuse the target even after the PR merges. A prior crew hit the same state. Recover only a proven unsent attempt, preserve uncertain sends and let the original crew continue without repeating a merge. See private case `support:elm-20261220`.",
-  "createdAt": "2026-12-20T21:54:06-08:00"
+  "createdAt": "2026-12-20T21:54:06-08:00",
+  "closed": {
+    "at": "2026-12-20T22:43:40-08:00",
+    "by": "anton-haskevych",
+    "why": "Released 2.97.23 in #126. A fresh Claude controller took over the original handed-off run while paused. Its ordinary no-launch tick released the unsent babysitter reservation and started no workers. Verified empty assignment and claim sets for this run, no new branch, unchanged merged PR and paused handoff."
+  }
 }
