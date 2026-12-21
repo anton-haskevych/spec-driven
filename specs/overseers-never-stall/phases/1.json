@@ -10,7 +10,21 @@
     {
       "id": "1.1",
       "text": "Reproduce the idle and yielded controller failures with an isolated two-phase crew and independently count actual worker starts, handoffs and model requests.",
-      "done": false
+      "done": true,
+      "evidence": "6965757d7c0008d59c907c3199d0daadba164f0b on origin/feat/overseers-never-stall-pr-a",
+      "doneAt": "2026-12-21T03:38:46.804Z",
+      "doneBy": "01a296a7-8a97-70a3-9dee-8f91bbe48324",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296a7-8a97-70a3-9dee-8f91bbe48324"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-a"
     },
     {
       "id": "1.2",
