@@ -1,3 +1,6 @@
+import { crewId } from "../../runtime/crew-host";
+import { observedMessage } from "../../crew/worker-followup";
+import { readReservations } from "../../crew/machine-participants";
 import { retryDue } from "../../crew/decisions";
 import { capacityTurns } from "../../crew/slot-recheck";
 import { basename } from "node:path";
@@ -11,10 +14,10 @@ import { executionDeps } from "./runtime";
 import { claudeCrew } from "../../runtime/claude/crew";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import { runIdentity } from "../../crew/background-admission";
-import { activeGrant, pendingPause, storedGrant, witnessed } from "../../crew/run-authority";
+import { type Grant, activeGrant, pendingPause, storedGrant, witnessed } from "../../crew/run-authority";
 import { machineDirectory, machineIndex } from "../../crew/machine-index";
 import { parseRunFile } from "../../crew/run-state";
-import { runFileStore } from "../../crew/deps";
+import { runFileStore, type RunFileStore } from "../../crew/deps";
 import { withScheduledHost } from "../../runtime/codex/scheduled-crew";
 import { type CandidateAssets, inspectCandidate } from "../../runtime/codex/candidate";
 import { loadWorkspaces } from "../../workspaces/list";
@@ -46,29 +49,45 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
       && !pendingPause(store, value) && activeGrant(value, { ...binding, machine: index.machine, generation: run.generation,
         epoch: index.epoch, runtime: run.owner.session.source.runtime, repository: run.repository })?.id === id;
   };
-  const timer = trigger === "timer" || remote;
-  const waiter = trigger === "capacity" && grant.version === 2 ? capacityTurns(machineDirectory()).get(id) : undefined;
-  const queued = waiter && waiter.generation === binding.generation && waiter.repository === binding.repository && waiter.run === basename(path);
-  if (grant.stage === "watch" || (grant.stage === "routine" && !queued && !(timer && retryDue(text)))) {
-    const reason = await checkRun(store, text, grant, remote);
-    if (!reason || (reason.kind === "unavailable" && (grant.version === 1 || !timer)) || store.read() !== text || !current()) return;
-  }
+  if (!await needsPass(store, text, grant, { remote, trigger }) || !current()) return;
+  const currentPackage = () => {
+    const live = inspectCandidate(pkg.root);
+    return live.ok && live.value.revision === pkg.revision;
+  };
+  const verified = () => store.read() === text && authorized(text) && witnessed(path, text);
   const pass = async () => {
     const sessions = deps.liveSessions();
-    if (!sessions.ok || (grant.version === 1 && sessions.value.some(s => s.sessionId === overseer && s.status === "busy")) || !authorized(text)) return;
-    deps.pass = { grant, authorized, currentPackage: () => {
-      const live = inspectCandidate(pkg.root);
-      return live.ok && live.value.revision === pkg.revision;
-    } };
-    await withPassWriters(binding.repository, spec ?? "run.md:board", () => legacyEffect(checkout, deps.runner, async () => {
-      if (store.read() !== text || !authorized(text) || !witnessed(path, text)) return;
-      return scheduleCrew(checkout, spec ? ["--spec", spec] : [], deps);
-    }));
+    if (!sessions.ok || (grant.version === 1 && sessions.value.some(s => s.sessionId === overseer && s.status === "busy")) || !verified()) return;
+    deps.pass = { grant, authorized, currentPackage };
+    await scheduleCrew(checkout, spec ? ["--spec", spec] : [], deps);
   };
-  if (runtime === "codex" && overseer.startsWith("codex-"))
-    return withScheduledHost(pkg, grant, overseer.slice(6), pass);
-  if (runtime === "claude" && !overseer.startsWith("codex-")) {
-    deps.scheduledRuntime = claudeCrew(deps.runner, deps.env, deps.claudeHome, deps.asyncRunner);
-    return pass();
+  await withPassWriters(binding.repository, spec ?? "run.md:board", () => legacyEffect(checkout, deps.runner, async () => {
+    if (runtime === "codex" && overseer.startsWith("codex-")) {
+      const { launched } = parseRunFile(text);
+      return withScheduledHost(pkg, grant, overseer.slice(6), pass, handle =>
+        handle.reservation.run === basename(path) && launched.filter(row => row.id === crewId(handle.session)).length === 1
+        && verified() && currentPackage());
+    }
+    if (runtime === "claude" && !overseer.startsWith("codex-")) {
+      deps.scheduledRuntime = claudeCrew(deps.runner, deps.env, deps.claudeHome, deps.asyncRunner);
+      return pass();
+    }
+  }));
+}
+
+async function needsPass(store: RunFileStore, text: string, grant: Grant, { remote, trigger }: Wake) {
+  const { binding } = grant;
+  const { runtime } = binding;
+  const { path } = store;
+  const timer = trigger === "timer" || remote;
+  const waiter = trigger === "capacity" && grant.version === 2 ? capacityTurns(machineDirectory()).get(grant.id) : undefined;
+  const queued = waiter && waiter.generation === binding.generation && waiter.repository === binding.repository && waiter.run === basename(path);
+  const pending = timer && runtime === "codex" && readReservations(binding.repository)?.some(row =>
+    row.state === "owned" && row.handle.reservation.run === basename(path)
+    && row.handle.reservation.generation === binding.generation && observedMessage(row.handle) === null);
+  if (!pending && (grant.stage === "watch" || (grant.stage === "routine" && !queued && !(timer && retryDue(text))))) {
+    const reason = await checkRun(store, text, grant, remote);
+    if (!reason || (reason.kind === "unavailable" && (grant.version === 1 || !timer)) || store.read() !== text) return false;
   }
+  return true;
 }

@@ -5,7 +5,7 @@ import { readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
 import { systemRunner } from "../core/run";
 import { writeAtomically } from "../core/session-state";
-import { identifyLauncher, retireLauncher } from "./interrupted-launch";
+import { exitedPreparation, identifyLauncher, retireLauncher } from "./interrupted-launch";
 import { scopedLegacyWriter } from "./coordination";
 
 const pass = new AsyncLocalStorage<() => void>();
@@ -26,17 +26,23 @@ function recover(repository: string, prefix: string) {
       const { launcher, scope } = JSON.parse(saved);
       if (name !== prefix + launcher.nonce || typeof scope !== "string") continue;
       const current = () => readIfPresent(file) === saved;
-      if (retireLauncher(repository, launcher, systemRunner, current, scope ? [scope] : []))
+      if (retireLauncher(repository, launcher, systemRunner, current, scope ? [scope] : [])
+        || (exitedPreparation(repository, launcher, systemRunner) && current()))
         removeIfUnchanged(file, saved);
     } catch { continue; }
   }
 }
 
+export function recoverPassWriters(repository: string, run: string) {
+  const prefix = "pass-" + Bun.SHA256.hash(run, "hex") + "-";
+  recover(repository, prefix);
+  return prefix;
+}
+
 // A pass can exit with no reservation at all. Keep the exact legacy
 // acquisition through each lease suspension, including before placement.
 export async function withPassWriters<T>(repository: string, run: string, work: () => Promise<T>) {
-  const prefix = "pass-" + Bun.SHA256.hash(run, "hex") + "-";
-  recover(repository, prefix);
+  const prefix = recoverPassWriters(repository, run);
   const leases = new Map<string, string>();
   function record() {
     const launcher = identifyLauncher(repository, run, systemRunner);
@@ -60,7 +66,7 @@ export async function withPassWriters<T>(repository: string, run: string, work: 
 const foreground = "foreground:preparation";
 
 export function recoverPreparations(repository: string) {
-  recover(repository, "pass-" + Bun.SHA256.hash(foreground, "hex") + "-");
+  recoverPassWriters(repository, foreground);
 }
 
 export function withPreparationWriter<T>(repository: string, work: () => Promise<T>) {

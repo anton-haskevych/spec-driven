@@ -1,3 +1,4 @@
+import { pauseIdentity, pendingPause } from "../../crew/run-authority";
 import { inputHistory } from "./worker-inputs";
 import { reserveMessage, type Authority } from "./worker-message-receipt";
 import { digest } from "../../crew/wait-state";
@@ -57,14 +58,16 @@ export async function checkBabysitterUpdate(rpc: ProbeRpc, handle: WorkerHandle,
     throw Error("Use the package selected by the overseer for this babysitter continuation");
 }
 
-export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(), expectedController?: string) {
+export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(), expectedAuthority?: string) {
   const [id, text, option] = args;
   const resume = option === "--resume";
   if (!id || !text?.trim() || args.length !== (resume ? 3 : 2)) throw Error("crew message <job-id> <text> [--resume]");
   const store = runFileStore(cwd, deps.runner, spec);
   if (!store.ok) throw Error(store.reason);
-  const controller = controllerToken(store.value.read() ?? "");
-  if (expectedController && expectedController !== controller) throw Error("Crew controller changed before delivery");
+  const initial = store.value.read() ?? "";
+  const controller = controllerToken(initial);
+  const decision = pauseIdentity(initial);
+  if (expectedAuthority && expectedAuthority !== decision) throw Error("Crew controller changed before delivery");
   const jobs = !resume && host.observe ? await host.observe([id]) : host.agents();
   if (!jobs.ok) throw Error(jobs.reason);
   const failed = jobs.value.find(job => job.id === id && job.identityUnverified);
@@ -72,7 +75,7 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
   const current = () => {
     const saved = store.value.read();
     const run = saved && parseRunFile(saved);
-    if (!run || run.overseer !== crewId(host.own) || run.spec !== spec || run.state !== "running" || controllerToken(saved) !== controller)
+    if (!run || run.overseer !== crewId(host.own) || run.spec !== spec || run.state !== "running" || pauseIdentity(saved) !== decision || pendingPause(store.value, saved))
       throw Error("Check the current overseer and run before messaging");
     const row = pendingLaunches(store.value, saved, deps, run, jobs.value, deps.now().toISOString())?.verified.get(id);
     if (row?.state !== "owned" || row.handle.session.source.runtime !== "codex")
@@ -102,7 +105,7 @@ async function deliveryAuthority({ resume, row, deps, controller, host, store, i
   const startup = resume && !sitter && startupReceipt(r);
   const claim = claimFile(stateDirIn(r.repository, "claims"), r.target.spec, sitter ? prClaimId(r.target.id) : r.target.id);
   const prior = readIfPresent(claim);
-  const authority: Authority = { controller, runner: deps.runner };
+  const authority: Authority = { controller, runner: deps.runner, store };
   if (resume && !sitter) {
     if (!deps.machine?.automatic) throw Error("Cannot verify machine capacity");
     authority.execution = { directory: deps.machine.directory(r.repository), deps, store };
@@ -170,9 +173,10 @@ export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, 
       : rpc.request("turn/steer", { threadId, input, expectedTurnId: latest.id }, submitted);
     return { record, reply };
   };
-  const pending = execution ? await withControl<ReturnType<typeof submit> | undefined>(
-    execution.store, execution.store.read(), undefined, submit) : submit();
-  if (!pending) throw Error("Resume controller busy");
+  const control = authority?.store ?? execution?.store;
+  const pending = control ? await withControl<ReturnType<typeof submit> | undefined>(
+    control, control.read(), undefined, submit) : submit();
+  if (!pending) throw Error("Crew controller busy");
   const { record, reply } = pending;
   const sent = await reply;
   const ack = sent.ok && isRecord(sent.value) && sent.value;
