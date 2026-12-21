@@ -31,7 +31,21 @@
     {
       "id": "2.2",
       "text": "Observe Codex status frames and Claude job signals through their own adapters. Verify current facts without attaching a writer or reconciling a receipt in the listener.",
-      "done": false
+      "done": true,
+      "evidence": "e9941934a71d824ecec0d013e5a5f544d2cad072 on origin/feat/overseers-never-stall-pr-b",
+      "doneAt": "2026-12-21T04:36:09.032Z",
+      "doneBy": "01a296d2-7df6-7450-8303-3c348bf79108",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296d2-7df6-7450-8303-3c348bf79108"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-b"
     },
     {
       "id": "2.3",
