@@ -1,0 +1,35 @@
+{
+  "id": "4",
+  "title": "Validate edited files together",
+  "outcome": "One batch reports the same file issues with fewer launches and shared reads. Moderate risk at path and joined-plan boundaries.",
+  "file": "phases/phase-4-batch-validation.md",
+  "needs": [],
+  "sameFilesAs": [
+    "1",
+    "2"
+  ],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Accept repeated file selectors for one named spec and preserve single-file and full-doctor output. Return actionable per-file issues, including missing and escaped paths.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Read common plan and graph inputs once per compatible view. Keep guide links, joined phase state, frozen fields, moves and deletions distinct.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Scope discovery to the caller when the selected checks need no inventory. Preserve protected and private modes and test a competing writer.",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Route actual author edits through one batch on supported hosts. Compare the recorded author set against independent single checks, including one correction and a fresh rerun.",
+      "done": false
+    }
+  ]
+}

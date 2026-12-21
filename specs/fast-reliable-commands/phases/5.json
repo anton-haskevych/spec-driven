@@ -1,0 +1,34 @@
+{
+  "id": "5",
+  "title": "Show accurate local progress",
+  "outcome": "Local progress is fast and accurate on both hosts while live and published reports retain their evidence requirements. Moderate risk for stale and frozen plans.",
+  "file": "phases/phase-5-local-progress.md",
+  "needs": [],
+  "sameFilesAs": [
+    "4"
+  ],
+  "pr": "E",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Reproduce the frozen-plan zero-progress error and the local table fetch on the ordinary host routes. Return an explicit unavailable result when the target’s authoritative plan is missing.",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Keep the local flag through parsing and routing. Eliminate unintended remote, GitHub and daemon discovery on ordinary local reads while preserving the existing live defaults.",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Resolve the named target and reuse its view without unrelated graph work when correct. Preserve ambiguous targets, pending edits, stale defaults, age and source warnings.",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Compare the real local, protected and published callers on matching fixtures and a large checkout. Verify unchanged refs, queues, claims, output contracts and live refusal behavior.",
+      "done": false
+    }
+  ]
+}

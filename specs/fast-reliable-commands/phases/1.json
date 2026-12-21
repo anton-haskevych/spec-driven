@@ -1,0 +1,36 @@
+{
+  "id": "1",
+  "title": "Publish plans faster",
+  "outcome": "An authorized plan publication takes fewer steps, identifies pre-dispatch stalls and preserves fresh caller checks. Moderate effort with high impact on every planning session.",
+  "file": "phases/phase-1-publish-faster.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Measure a complete packaged plan save against a disposable origin and identify import, verification, dispatch and output-drain costs without recording sensitive input.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Expose the actual delayed stage and elapsed time for discovery, connection and child exit or pipe drain, preserving existing success output and exit behavior.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Eliminate the repeated unloaded Desktop metadata read within one verified observation and cover changed process, checkout and caller cases.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Remove redundant CLI discovery where the selected installation and endpoint can still be proved. Cover cold, custom, stale and replaced endpoints and retain the supported fallback.",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Recover transient pre-dispatch failures under the same authority and verify the packaged save reaches the intended ref once without replaying board setup. Compare cold and busy runs.",
+      "done": false
+    }
+  ]
+}

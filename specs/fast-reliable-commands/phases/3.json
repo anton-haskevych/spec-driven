@@ -1,0 +1,36 @@
+{
+  "id": "3",
+  "title": "Recover stalled worker messages",
+  "outcome": "An overseer can continue independent work and reconcile the original message while retaining any unverified claim. High risk around delayed replies and controller transfers.",
+  "file": "phases/phase-3-worker-recovery.md",
+  "needs": [],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Distinguish discovery, metadata, history, attachment, start and steer failures in the ordinary crew route. Retain the failing method and elapsed time without payloads.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Keep an unresponsive worker visibly held while another verified assignment and authorized PR status can proceed. Preserve global limits and the failed worker’s reservation.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Bind each follow-up to its original controller, worker, turn boundary and exact input before possible delivery. Preserve pending evidence on disconnect or transfer.",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Reconcile a resume and a steer against the correct new turn or input. Cover identical messages, a late acknowledgement, a competing writer and an incomplete history without duplicate sends.",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "Replay a pre-upgrade stopped babysitter after external merge. Confirm progress independently and recover only with verified ownership, shutdown, claim and publication evidence. Preserve holds and the exact blocker otherwise.",
+      "done": false
+    }
+  ]
+}

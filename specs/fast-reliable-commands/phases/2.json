@@ -1,0 +1,39 @@
+{
+  "id": "2",
+  "title": "Reconcile publication after a lost reply",
+  "outcome": "The author can verify a lost Git reply and finish a partial save while preserving newer edits and unrelated work. High risk at remote-write boundaries.",
+  "file": "phases/phase-2-reconcile-publication.md",
+  "needs": [],
+  "sameFilesAs": [
+    "1"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Retain the exact destination, expected tip and proposed commit for the current publication step and distinguish a local refusal from an uncertain send.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Reuse an already verified base when safe and reject a failed refresh or concurrent change before it can authorize an unrelated write. Preserve ordinary pre-push hooks.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Reconcile a lost main push acknowledgement against the original commit, including a later peer advance, a superseding edit and unavailable history.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Resume a feature-branch save after a partial snapshot or merge-back without repeating completed steps, board writes or successful pushes.",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "Exercise restart, conflict, changed ownership and failed readback through the actual author routes. Report current content separately from earlier acceptance and verify push counts.",
+      "done": false
+    }
+  ]
+}

@@ -10,10 +10,11 @@
   "host": "Antons-Laptop.local",
   "tree": "spec-driven",
   "mode": "create",
-  "lastWriteAt": "2026-12-20T15:58:12-08:00",
+  "lastWriteAt": "2026-12-20T16:09:29-08:00",
   "spec": "fast-reliable-commands",
   "branch": "main",
   "title": "create fast-reliable-commands",
+  "planVersion": 1,
   "ahead": 0,
-  "edited": 58
+  "edited": 65
 }
