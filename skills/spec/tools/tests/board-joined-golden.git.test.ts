@@ -193,8 +193,23 @@ describe("the board with a joined spec beside a file spec (real git)", () => {
   });
 
   test("local observations skip remote, PR and native session reads", async () => {
-    const { runners, reads } = observation();
-    const loaded = await loadRuntimeBoardInputs(repo.dir, { local: true }, runners, NOW);
+    const { runners: { runner, asyncRunner, ...rest }, reads } = observation();
+    const policy = { GIT_ALLOW_PROTOCOL: "", GIT_NO_LAZY_FETCH: "1", GIT_OPTIONAL_LOCKS: "0", GIT_NO_REPLACE_OBJECTS: "1" };
+    let scans = 0;
+    const loaded = await loadRuntimeBoardInputs(repo.dir, { local: true }, {
+      ...rest,
+      runner: { run(args, opts) {
+        expect(opts?.env).toMatchObject(policy);
+        return runner.run(args, opts);
+      } },
+      asyncRunner: { run(args, opts) {
+        expect(args[0]).toBe("git");
+        scans++;
+        expect(opts?.env).toMatchObject(policy);
+        return asyncRunner.run(args, opts);
+      } },
+    }, NOW);
+    expect(scans).toBeGreaterThan(0);
     if (!loaded.ok) throw new Error(loaded.reason);
     expect(loaded.value.prs).toBe("local");
     expect(loaded.value.snapshot).toEqual({ sessions: [], coverage: [] });

@@ -1,3 +1,7 @@
+import type { Result } from "../core/result";
+import { localGit } from "../core/local-git";
+import { listSpecs } from "../core/spec-folders";
+import { planProblem, planWarnings } from "../plan/progress";
 import { relative } from "node:path";
 import { loadBacklog, type BacklogItem } from "../backlog/items";
 import { displayBoard } from "./display-board";
@@ -18,7 +22,7 @@ import { fenced, type BoardDeps } from "./board";
 
 export const LIST_USAGE = "list [table] [all] [filter] [--json] [--local]";
 
-export type ListRoute = { kind: "board"; local: boolean } | { kind: "table"; args: string[] };
+export type ListRoute = { kind: "board"; local: boolean } | { kind: "table"; args: string[]; local: boolean };
 
 const ALL = "all";
 const TABLE = "table";
@@ -31,13 +35,23 @@ export async function listCommand(projectDir: string, args: readonly string[], d
   const route = listRoute(args);
   if (typeof route === "string") return route;
   if (route.kind === "table") {
-    const plans = readPlansAt(projectDir, deps, deps.now);
-    return portfolioTable(projectDir, route.args, today, plans, boardCards(projectDir, plans));
+    if (route.local) deps = { ...deps, runner: localGit(deps.runner) };
+    const plans = (route.local ? readLocalPlans : readPlansAt)(projectDir, deps, deps.now);
+    const table = checkedTable(projectDir, route.args, today, plans);
+    if (table.ok) return table.value;
+    return route.args.includes(JSON_FLAG) ? JSON.stringify({ board: null, error: table.reason }) : "Table unavailable: " + table.reason;
   }
   const board = await displayBoard(projectDir, route, deps);
   if (board.ok) return fenced(renderBoard(board.value));
-  const plans = readLocalPlans(projectDir, deps, deps.now);
-  return `${portfolioTable(projectDir, [], today, plans, boardCards(projectDir, plans))}\n\nboard unavailable: ${board.reason}`;
+  const plans = readLocalPlans(projectDir, { ...deps, runner: localGit(deps.runner) }, deps.now);
+  const table = checkedTable(projectDir, [], today, plans);
+  return `${table.ok ? table.value : "Table unavailable: " + table.reason}\n\nboard unavailable: ${board.reason}`;
+}
+
+export function checkedTable(dir: string, args: string[], today: string, plans: PlanSource): Result<string> {
+  const problem = planProblem(plans, listSpecs(dir));
+  if (problem) return { ok: false, reason: problem };
+  return { ok: true, value: portfolioTable(dir, args, today, plans, boardCards(dir, plans), planWarnings(dir, plans)) };
 }
 
 // With the board off, ideas stay files exactly as before, whatever record exists.
@@ -45,12 +59,12 @@ export function boardCards(projectDir: string, plans: PlanSource): RecordView | 
   return loadSettings(projectDir).board.record ? recordViewOf(plans.record) : undefined;
 }
 
-// --local only means something to the board; the table reads the checkout either way.
 export function listRoute(args: readonly string[]): ListRoute | string {
   const flags = args.filter((arg) => arg.startsWith("--"));
   if (flags.some((flag) => flag !== JSON_FLAG && flag !== LOCAL_FLAG)) return `usage: ${LIST_USAGE}`;
   const tableArgs = args.filter((arg) => arg !== LOCAL_FLAG);
-  return tableArgs.length === 0 ? { kind: "board", local: args.includes(LOCAL_FLAG) } : { kind: "table", args: tableArgs };
+  const local = args.includes(LOCAL_FLAG);
+  return tableArgs.length === 0 ? { kind: "board", local } : { kind: "table", args: tableArgs, local };
 }
 
 export function portfolioTable(projectDir: string, args: readonly string[], today: string, joined?: JoinedReads, cards?: RecordView, warnings: readonly string[] = []): string {

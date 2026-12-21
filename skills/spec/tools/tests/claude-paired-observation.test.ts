@@ -10,7 +10,7 @@ import { dispatchClaude } from "../runtime/claude/published-status";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { asyncStubRunner, gitStub } from "./stub-runner";
-import { createTree } from "./tree";
+import { createTree, joinedFiles } from "./tree";
 
 test("ordinary Claude reads and non-observation commands retain their routes, protected reads never fall through", async () => {
   const tree = createTree();
@@ -18,7 +18,7 @@ test("ordinary Claude reads and non-observation commands retain their routes, pr
     const cwd = tree.root;
     const commonDir = join(cwd, ".git");
     tree.write(".git/HEAD", "ref: refs/heads/main\n");
-    const runner = gitStub({ commonDir });
+    const runner = gitStub({ commonDir, answers: [[["git", "remote", "get-url", "origin"], { code: 2 }]] });
     const asyncRunner = asyncStubRunner([]);
     const deps: ClaudePairedDeps = {
       capture: { runner, claudeHome: cwd, marketplace: asyncRunner,
@@ -33,8 +33,11 @@ test("ordinary Claude reads and non-observation commands retain their routes, pr
     const requests = [["context", "status checkout"], ["context", "checkout 2 status"], ["context", "list ready"],
       ["list", "table"], ["board", "focus", "--who", "Alice Smith"]];
     for (const args of requests) expect(await observe(args)).toBe("ordinary");
+    joinedFiles(tree, []);
+    const local = ["context", "status alpha 2 --local\n"];
+    await expect(observe(local)).rejects.toThrow("snapshot unavailable for alpha");
     tree.write(".git/spec-board/writer-floor.json", "{broken");
-    for (const args of [...requests, ["context", "list invalid --flag"], ["context", "status", "checkout"]]) {
+    for (const args of [...requests, local, ["context", "list invalid --flag"], ["context", "status", "checkout"]]) {
       await expect(observe(args)).rejects.toThrow("writer protection:");
     }
     expect(calls).toBe(requests.length);

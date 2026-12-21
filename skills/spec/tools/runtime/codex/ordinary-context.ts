@@ -6,12 +6,12 @@ import { loadWorkspaces } from "../../workspaces/list";
 import { unsavedPaths } from "../../workspaces/changes";
 import { claimsDir } from "../../claims/store";
 import { contextPack, inferContextTarget } from "../../commands/context";
-import { observationRequest, observeProject, planProblem } from "../../commands/observe";
-import { observeSpec } from "../../commands/observe-spec";
+import { localListWithFallback, localStatus, observationRequest, observeProject, planProblem } from "../../commands/observe";
+import { localGit } from "../../core/local-git";
 import { parseContextRequest } from "../../context/request";
 import { gitAt } from "../../core/git";
 import { systemAsyncRunner, type Runner } from "../../core/run";
-import { findSpecs, resolveSpec } from "../../core/spec-folders";
+import { findSpecs, optionalSpec, resolveSpec, type SpecFolder } from "../../core/spec-folders";
 import { buildRuntimeBoard } from "../../board/runtime-board";
 import { readLocalPlans, readPlansAt } from "../../plan/read-plans";
 import { taskLine } from "../../plan/state-source";
@@ -54,20 +54,20 @@ function pendingWork(cwd: string, spec: string, docs: readonly ClaimDocument[], 
   });
 }
 
-async function recentPlan(cwd: string, name: string, runner: Runner) {
+async function recentPlan(cwd: string, name: string, runner: Runner, local: SpecFolder | undefined) {
   const git = gitAt(cwd, runner);
   const branch = git.out(["symbolic-ref", "--short", "HEAD"]);
   const remote = git.out(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
   if (!branch.ok || !remote.ok || remote.value !== "origin/" + branch.value) return;
   const tip = git.out(["rev-parse", "--verify", remote.value]);
   if (!tip.ok || git.run(["merge-base", "--is-ancestor", "HEAD", tip.value]).code) return;
-  const local = resolveSpec(cwd, name);
-  if (typeof local !== "string" && git.run(["diff", "--quiet", "HEAD", tip.value, "--", relative(cwd, local.dir)]).code === 0) return;
+  if (local && git.run(["diff", "--quiet", "HEAD", tip.value, "--", relative(cwd, local.dir)]).code === 0) return;
   const base = await baseProject(git, tip.value);
-  if (!base.ok || loadSettings(base.value.dir, "origin").docs !== "main") return;
-  const spec = resolveSpec(base.value.dir, name);
-  if (typeof spec === "string") return;
-  return { dir: base.value.dir, note: "Showing cached " + remote.value + " at " + tip.value.slice(0, 8) +
+  if (!base.ok) return "Cached default unavailable: " + base.reason;
+  if (loadSettings(base.value.dir, "origin").docs !== "main") return;
+  const spec = optionalSpec(base.value.dir, name);
+  if (!spec || typeof spec === "string") return spec;
+  return { spec, dir: base.value.dir, note: "Showing cached " + remote.value + " at " + tip.value.slice(0, 8) +
     ". This checkout is behind. Local edits are excluded and remain untouched." };
 }
 
@@ -78,20 +78,17 @@ export async function localReport(input: Request, cwd: string, runner: Runner, o
   if (parsed.value.kind === "published-status") throw Error("Use published observation");
   const deps = { runner, asyncRunner: systemAsyncRunner, now: new Date(), readers: [], own, buildRuntimeBoard,
     legacySource: CLAUDE_CODE_SOURCE };
-  const base = parsed.value.kind === "status" && !words.includes("--local") ? await recentPlan(cwd, parsed.value.name, runner) : undefined;
-  if (base && parsed.value.kind === "status") {
-    const plans = readLocalPlans(cwd, { runner }, deps.now);
-    const spec = resolveSpec(base.dir, parsed.value.name);
-    if (typeof spec === "string") throw Error(spec);
-    const problem = planProblem(plans, [spec]);
-    if (problem) throw Error(problem);
-    const result = await observeSpec(base.dir, { ...parsed.value, local: false }, plans, [], deps);
-    return result.ok ? { ok: true as const, value: base.note + "\n" + result.value } : result;
+  if (parsed.value.kind === "status" && !words.includes("--local")) {
+    const { name, phase } = parsed.value;
+    const checkout = optionalSpec(cwd, name);
+    if (typeof checkout === "string") return { ok: false as const, reason: checkout };
+    const base = await recentPlan(cwd, name, localGit(runner), checkout);
+    if (typeof base === "string") return { ok: false as const, reason: base };
+    const result = await localStatus(cwd, base?.spec ?? checkout ?? "no spec named " + name, phase, deps, base?.dir);
+    return base && result.ok ? { ok: true as const, value: base.note + "\n" + result.value } : result;
   }
-  const report = await observeProject(cwd, parsed.value, deps);
-  if (report.ok || mode !== "list" || words.some(w => w !== "--local")) return report;
-  const table = await observeProject(cwd, { kind: "table", args: [], local: true }, deps);
-  return table.ok ? { ok: true as const, value: table.value + "\n\nBoard unavailable: " + report.reason } : table;
+  if (mode === "list" && words.every(w => w === "--local")) return localListWithFallback(cwd, deps);
+  return observeProject(cwd, parsed.value, deps);
 }
 
 export function ordinarySelection({ mode, words }: Request, cwd: string) {
@@ -109,15 +106,19 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
     throw Error("Specify the existing spec to " + mode);
   }
   const request = { mode, ...target };
-  const base = mode === "resume" || mode === "execute" ? await recentPlan(cwd, request.name, runner) : undefined;
+  const checkout = optionalSpec(cwd, request.name);
+  if (typeof checkout === "string") throw Error(checkout);
+  const recent = mode === "resume" || mode === "execute" ? await recentPlan(cwd, request.name, runner, checkout) : undefined;
+  if (mode === "resume" && typeof recent === "string") throw Error(recent);
+  const base = typeof recent === "string" ? undefined : recent;
   const project = base?.dir ?? cwd;
-  const spec = resolveSpec(project, request.name);
+  const spec = base?.spec ?? checkout;
   if (!existsSync(join(root, "skills/spec", mode + ".md"))) throw Error("Missing " + mode + " instructions");
   const beforeSync = mode === "review" && !input.positionals.length;
   const syncFirst = { ok: true as const, value: `Workflow: review · follow review.md\nRun sync-main, then context review ${request.name} before reviewing any files.` };
-  if (typeof spec === "string") {
-    if (beforeSync && spec.startsWith("no spec named ")) return syncFirst;
-    throw Error(spec);
+  if (!spec) {
+    if (beforeSync) return syncFirst;
+    throw Error("no spec named " + request.name);
   }
   const readPlans = mode === "review" && !beforeSync ? readPlansAt : readLocalPlans;
   const plans = readPlans(cwd, { runner }, new Date());

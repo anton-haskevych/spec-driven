@@ -2,7 +2,7 @@ import { buildRuntimeBoard } from "../../board/runtime-board";
 import { readClaimDocuments } from "../../claims/read-documents";
 import { readOriginClaims } from "../../claims/remote-read";
 import { claimsDir } from "../../claims/store";
-import { observationRequest, observeProject } from "../../commands/observe";
+import { localListWithFallback, observationRequest, observeProject } from "../../commands/observe";
 import { specsInPlay } from "../../context/infer-spec";
 import { contextCommand } from "../../context/request";
 import type { Git } from "../../core/git";
@@ -10,7 +10,7 @@ import type { Result } from "../../core/result";
 import { systemAsyncRunner, systemRunner, type Runner } from "../../core/run";
 import { gitRoot } from "../../core/spec-folders";
 import { SPEC_NAME } from "../../launch/title";
-import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
+import { CLAUDE_CODE_SOURCE, claudeSessionRef } from "../../sessions/session-doc";
 import { withWorkspaceLease } from "../../workspaces/coordination";
 import { sameSource } from "../identity";
 import { legacyWriterRefusal } from "../legacy-writer";
@@ -79,13 +79,31 @@ async function observe(cwd: string, argv: readonly string[], command: string[], 
   });
 }
 
+async function localContext(cwd: string, command: string[], runner: Runner, deps?: ClaudePairedDeps) {
+  const parsed = observationRequest(command);
+  if (!parsed.ok) throw Error(parsed.reason);
+  if (parsed.value.kind === "published-status") throw Error("Use published status");
+  const readers = {
+    runner, asyncRunner: deps?.managed.asyncRunner ?? systemAsyncRunner, now: new Date(),
+    own: claudeSessionRef(deps?.managed.env ?? process.env), readers: [], legacySource: CLAUDE_CODE_SOURCE, buildRuntimeBoard,
+  };
+  const result = command[0] === "list" && command.length === 2
+    ? await localListWithFallback(cwd, readers) : await observeProject(cwd, parsed.value, readers);
+  if (!result.ok) throw Error("Local progress unavailable: " + result.reason);
+  return result.value;
+}
+
 export async function routeClaudeObservation(cwd: string, args: readonly string[], ordinary: () => Promise<string>,
   deps?: ClaudePairedDeps): Promise<string> {
   const argv = [...args];
   const command = commandFor(argv);
-  if (!command || !gitRoot(cwd)) return ordinary();
-  const protectedBy = legacyWriterRefusal(cwd, deps?.managed.runner ?? systemRunner);
-  if (!protectedBy) return ordinary();
+  if (!command) return ordinary();
+  const runner = deps?.managed.runner ?? systemRunner;
+  const protectedBy = gitRoot(cwd) && legacyWriterRefusal(cwd, runner);
+  if (!protectedBy) {
+    if (argv[0] === "context" && command.includes("--local")) return localContext(cwd, command, runner, deps);
+    return ordinary();
+  }
   const result = await observe(cwd, argv, command, deps).catch(() => refused);
   if (!result.ok) throw Error("writer protection: " + protectedBy + ". " + result.reason);
   return result.value;

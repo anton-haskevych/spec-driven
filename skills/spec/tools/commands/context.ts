@@ -1,3 +1,4 @@
+import { planProblem } from "../plan/progress";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { workerStartup } from "../context/worker-startup";
 import { retainResult } from "../context/worker-result";
@@ -128,6 +129,10 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   if (specs.length !== 1 || !specs[0]) return "";
 
   const plans = deps.localPlans ?? readPlansAt(projectDir, deps, deps.now?.() ?? new Date());
+  if (request.mode === "status") {
+    const problem = planProblem(plans, specs);
+    if (problem) return "Status unavailable: " + problem;
+  }
   const state = plans.state(specs[0]);
   const hasLedger = existsSync(join(state.spec.dir, "ledger", "INDEX.md"));
   if (deps.worker && !hasLedger) return "Stop: missing ledger/INDEX.md. Check the spec layout before proceeding.";
@@ -170,7 +175,7 @@ async function specPack(projectDir: string, request: ContextRequest, target: { n
   return block([steps, guidance, body].join("\n\n"));
 }
 
-type BoardLineDeps = Pick<ContextDeps, "workflow" | "env" | "memory" | "now" | "observer" | "worker">;
+type BoardLineDeps = Pick<ContextDeps, "workflow" | "env" | "memory" | "now" | "observer" | "worker"> & { readOnly?: boolean };
 
 export function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string, deps: BoardLineDeps, history?: Pick<ContextDeps, "runner"> & { dir: string }): string {
   const { memory } = deps;
@@ -179,7 +184,7 @@ export function withBoardLines(plans: PlanSource, spec: SpecFolder, body: string
     boardLine(plans.record, joined, plans.pending),
     joined && memory ? noticePlanChange(memory, spec.name, planShapeOf(joined)) : undefined,
     joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
-    joined ? treeAheadLine(joined, diskReader(spec.dir), !!deps.workflow || !!deps.observer) : undefined,
+    joined ? treeAheadLine(joined, diskReader(spec.dir), !!deps.readOnly || !!deps.workflow || !!deps.observer) : undefined,
   ].filter((line) => line !== undefined);
   const details = [...cardLinesFor(plans, spec.name), ...sessionLinesFor(plans, spec.name, deps)];
   if (deps.worker) return [...lines, body, ...details].join("\n");

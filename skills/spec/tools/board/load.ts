@@ -1,3 +1,5 @@
+import { localGitReaders } from "../core/local-git";
+import { planProblem } from "../plan/progress";
 import { basename, dirname, join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitAt, runnerName, type Git } from "../core/git";
@@ -39,16 +41,9 @@ import type { Board } from "./model";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
-export interface BoardRequest {
-  local: boolean;
-  ownSessionId?: string;
-}
+export interface BoardRequest { local: boolean; ownSessionId?: string }
 
-export interface BoardRunners {
-  runner: Runner;
-  asyncRunner: AsyncRunner;
-  claudeHome: string;
-}
+export interface BoardRunners { runner: Runner; asyncRunner: AsyncRunner; claudeHome: string }
 
 type ProjectInputs = Omit<BoardInputs, "sessions" | "claims" | "ownSessionId">;
 export interface RuntimeBoardInputs extends ProjectInputs, RuntimeBoardClaimInputs {}
@@ -88,14 +83,12 @@ export function loadObservedBoardInputs(projectDir: string, request: BoardReques
   return readBoardInputs(projectDir, request, runners, now);
 }
 
-interface RuntimeBoardRequest {
-  local: boolean;
-  purpose?: "published-status";
-}
+interface RuntimeBoardRequest { local: boolean; purpose?: "published-status" }
 
 export async function loadRuntimeBoardInputs(
   projectDir: string, request: RuntimeBoardRequest, runners: RuntimeBoardRunners, now: Date = new Date(),
 ): Promise<Result<RuntimeBoardInputs>> {
+  if (request.local) runners = localGitReaders(runners);
   const start = await loadBoardBase(projectDir, request, runners, now);
   return start.ok ? runtimeInputs(start.value, request.local, runners) : start;
 }
@@ -104,6 +97,7 @@ export async function loadRuntimeBoardInputs(
 export async function loadClaudeDisplayInputs(
   projectDir: string, request: Pick<BoardRequest, "local">, runners: RuntimeBoardRunners, now: Date,
 ): Promise<Result<RuntimeBoardInputs>> {
+  if (request.local) return loadRuntimeBoardInputs(projectDir, request, runners, now);
   const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
   const { fetch } = start.value.mainline.base;
@@ -138,12 +132,17 @@ async function runtimeInputs(
     && documents.every(({ record }) => !Object.hasOwn(record, "schemaVersion"))
     && remoteDocuments?.every(({ document }) => !Object.hasOwn(document.record, "schemaVersion"));
   const project = await projectInputs(start, scan.value, worktrees, compatible ? sync : undefined);
+  if (local) {
+    const states = [project, ...project.workspaces].flatMap(view => [...view.states.values()]);
+    const problem = planProblem(project.plans, states.map(state => state.spec));
+    if (problem) return { ok: false, reason: problem };
+  }
   return { ok: true, value: { ...project, ...observed.value } };
 }
 
 async function loadBoardBase(projectDir: string, { local, purpose }: RuntimeBoardRequest, runners: Pick<RuntimeBoardRunners, "runner" | "asyncRunner">, now: Date): Promise<Result<BoardBase>> {
   const branch = defaultBranch(projectDir, runners.runner);
-  if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
+  if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch (origin/HEAD is unset and gh did not answer)" };
   const prLists = local || purpose === "published-status" ? undefined : fetchPrLists(projectDir, runners.asyncRunner);
   const git = gitAt(projectDir, runners.runner);
   const mainline = await loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, local, now });
@@ -151,6 +150,7 @@ async function loadBoardBase(projectDir: string, { local, purpose }: RuntimeBoar
 }
 
 async function readBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date, sync?: typeof syncPrDocs): Promise<Result<BoardInputs>> {
+  if (request.local) runners = localGitReaders(runners);
   const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
   const { git, mainline: { base, states } } = start.value;

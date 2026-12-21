@@ -72,11 +72,14 @@ export function findSpecs(projectDir: string, name: string): SpecFolder[] {
 }
 
 export function resolveSpec(projectDir: string, name: string): SpecFolder | string {
+  return optionalSpec(projectDir, name) ?? `no spec named ${name}`;
+}
+
+// Only absence permits checking another source. Duplicate names remain an error.
+export function optionalSpec(projectDir: string, name: string): SpecFolder | string | undefined {
   const specs = findSpecs(projectDir, name);
-  const [spec] = specs;
-  if (!spec) return `no spec named ${name}`;
   if (specs.length > 1) return `${specs.length} specs are named ${name}; run from the project that holds the one you mean`;
-  return spec;
+  return specs[0];
 }
 
 export function locateSpecFile(filePath: string): SpecFileLocation | undefined {
