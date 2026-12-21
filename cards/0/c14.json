@@ -1,0 +1,11 @@
+{
+  "id": "c14",
+  "title": "Keep crews working across fresh overseer sessions in Claude Code and Codex",
+  "status": "open",
+  "commitment": "asked",
+  "tags": [],
+  "coveredBy": [
+    "overseer-continuity"
+  ],
+  "createdAt": "2026-12-21T01:13:22-08:00"
+}
