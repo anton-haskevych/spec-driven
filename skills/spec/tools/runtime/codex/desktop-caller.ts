@@ -22,7 +22,7 @@ export function desktopCaller(thread: unknown, call: Call, open: (path: string) 
   if (!isRecord(thread) || thread.id !== id || thread.sessionId !== id || thread.source !== "vscode"
     || !nativeRoot(thread) || thread.ephemeral !== false || thread.cwd !== cwd
     || typeof thread.cliVersion !== "string" || !/^\d+\.\d+\.\d+\b/.test(thread.cliVersion)
-    || !isRecord(thread.status) || thread.status.type !== "notLoaded" || typeof thread.path !== "string"
+    || !isRecord(thread.status) || thread.status.type !== "notLoaded" || "activeFlags" in thread.status || typeof thread.path !== "string"
     || typeof thread.updatedAt !== "number" || !Number.isSafeInteger(thread.updatedAt)) return;
   const changed = new Date(thread.updatedAt * 1000);
   const file = relative(join(home, "sessions"), thread.path);
@@ -52,20 +52,51 @@ function openInCaller(pid: number, path: string) {
     if (realpathSync.native(path) !== path) return false;
     const file = systemRunner.run(["/usr/sbin/lsof", "-nP", "-a", "-p", String(pid), "-Ffa", path], { timeoutMs: 1500 });
     return file.code === 0 && !file.stderr && file.stdout.startsWith("p" + pid + "\n")
-      && /^a[uw]$/m.test(file.stdout) && appServer() === pid;
+      && /^a[uw]$/m.test(file.stdout);
   } catch { return false; }
 }
 
-export async function callingDesktop(rpc: ReadOnlyRpc, id: string, project: string, observedAt: string) {
+export interface DesktopHost {
+  home: string;
+  parent(): number | undefined;
+  open(pid: number, path: string): boolean;
+}
+
+function desktopHost(id: string): DesktopHost | undefined {
   const env = process.env;
   if (process.platform !== "darwin" || env.CODEX_HOME || env.CODEX_THREAD_ID !== id || env.CODEX_SESSION_ID !== id
     || !env.CODEX_VERSION || !env.CODEX_TOOL_CALL_ID?.startsWith("exec-")) return;
-  const pid = appServer();
-  if (!pid) return;
-  const result = await rpc.request("thread/read", { threadId: id, includeTurns: false });
-  if (!result.ok || !isRecord(result.value) || !isRecord(result.value.thread)) return;
-  const thread = result.value.thread;
-  const cwd = thread.cwd === process.cwd() ? process.cwd() : project;
-  const call = { id, cwd, home: join(homedir(), ".codex"), observedAt };
-  return desktopCaller(thread, call, path => openInCaller(pid, path));
+  return { home: join(homedir(), ".codex"), parent: appServer, open: openInCaller };
+}
+
+export function desktopObservation(id: string, project: string, observedAt: string, host = desktopHost(id)) {
+  if (!host) return;
+  const desktop = host;
+  let attempted = false;
+  let pid: number | undefined;
+  let metadata: unknown;
+  function begin(threadId: string) {
+    if (threadId !== id || attempted) return;
+    attempted = true;
+    pid = desktop.parent();
+    if (pid) return (value: unknown) => { metadata = value; };
+  }
+  async function resolve(rpc: ReadOnlyRpc) {
+    if (!attempted) {
+      const capture = begin(id);
+      if (!capture) return;
+      const result = await rpc.request("thread/read", { threadId: id, includeTurns: false });
+      if (result.ok) capture(result.value);
+    }
+    const parent = pid;
+    if (!parent || !isRecord(metadata) || !isRecord(metadata.thread)) return;
+    const cwd = metadata.thread.cwd === process.cwd() ? process.cwd() : project;
+    return desktopCaller(metadata.thread, { id, cwd, home: desktop.home, observedAt },
+      path => desktop.open(parent, path) && desktop.parent() === parent);
+  }
+  return { begin, resolve };
+}
+
+export async function callingDesktop(rpc: ReadOnlyRpc, id: string, project: string, observedAt: string) {
+  return desktopObservation(id, project, observedAt)?.resolve(rpc);
 }

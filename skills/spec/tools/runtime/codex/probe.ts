@@ -1,4 +1,4 @@
-import { callingDesktop } from "./desktop-caller";
+import { desktopObservation, type DesktopHost } from "./desktop-caller";
 import { isAbsolute, normalize } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import type { AsyncRunner } from "../../core/run";
@@ -22,6 +22,7 @@ export interface ProbeRequest {
 }
 
 interface ProbeDeps {
+  desktop?: DesktopHost;
   runner: AsyncRunner;
   connect: typeof connectReadOnly;
   observedAt: string;
@@ -69,16 +70,17 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
   const connected = await deps.connect({ url: `ws+unix://${daemon.socketPath}`, timeoutMs: 3000 });
   if (!connected.ok) return unavailable(request, "unavailable", connected.reason);
   try {
+    const observation = request.threadId && request.desktopProject
+      ? desktopObservation(request.threadId, request.desktopProject, deps.observedAt, deps.desktop) : undefined;
     let scan: ScanResult;
     if (request.callerOnly && request.threadId) {
-      const caller = await readSession(connected.value, request.source, request.threadId, deps.observedAt);
+      const caller = await readSession(connected.value, request.source, request.threadId, deps.observedAt, observation?.begin);
       if (!caller.ok) return unavailable(request, "unavailable", caller.reason);
       scan = { pages: 0, snapshot: { sessions: caller.value ? [caller.value] : [], coverage: [] } };
-    } else scan = await scanLoaded(connected.value, request.source, deps.observedAt);
+    } else scan = await scanLoaded(connected.value, request.source, deps.observedAt, undefined, observation?.begin);
     if (scan.reason) return { ...unavailable(request, "unavailable", scan.reason), snapshot: scan.snapshot, pages: scan.pages };
     const own = scan.snapshot.sessions.find((s) => s.ref.id === request.threadId);
-    const desktop = !own && request.threadId && request.desktopProject
-      ? await callingDesktop(connected.value, request.threadId, request.desktopProject, deps.observedAt) : undefined;
+    const desktop = !own ? await observation?.resolve(connected.value) : undefined;
     const moved = own && own.cwd !== request.cwd && own.cwd === request.desktopProject;
     if (!desktop && !moved && (!own || own.cwd !== request.cwd)) {
       if (!own && request.desktopProject) return {
