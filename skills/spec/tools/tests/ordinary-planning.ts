@@ -142,7 +142,7 @@ exec "${git}" "$@"
       expect(await validate()).toContain("status");
       repo.write(dir + "/CLAUDE.md", guide("draft"));
     }
-    await sendPlan(repo, create);
+    await sendPlan(repo, create, path);
     reader.git("fetch", "origin", "main:refs/remotes/origin/main", RECORD_REF + ":" + RECORD_TRACKING_REF);
     const record = (file: string) => JSON.parse(reader.git("show", RECORD_TRACKING_REF + ":" + file));
     expect(record(sessionDocPath({ source: LOCAL_CODEX, id: own }))).toMatchObject({ mode: "create", spec });
