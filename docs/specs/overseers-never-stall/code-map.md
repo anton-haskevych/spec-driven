@@ -12,6 +12,15 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 | File | Why we care | Ledger |
 |---|---|---|
 
+## Callers to verify before editing
+
+These paths are review references. Add actual edits to the tables above during execution. Paths start at `skills/spec/tools/`.
+
+- **A and D.** Follow `commands/crew/overseer.ts` and `pause.ts` through `tick.ts`, `tick-ports.ts`, `tick-refill.ts`, `launch-control.ts` and `launch-session.ts`. Check `board/load.ts` for writes before scope filtering. Keep adapter wiring outside `crew/` under `tests/runtime-boundaries.test.ts`.
+- **A and E.** Trace `runtime/legacy-writer.ts`, `workspaces/interrupted-launch.ts`, `runtime/codex/native-crew.ts` and `runtime/codex/worker-start-native.ts` through `crew/launch-recovery.ts` and `crew/launch-receipt.ts`. Check `runtime/writer-state.ts` for strict directory reads.
+- **A, C and E.** Trace `crew/background-enrollment.ts`, `crew/machine-index.ts`, `crew/managed-run-capacity.ts`, `crew/reservation-transaction.ts` and `claims/atomic-file.ts`. Compare `crew/independent.ts` and `runtime/codex/worker-message-receipt.ts` for other starts.
+- **B and F.** Follow `crew/wait-project.ts`, `crew/wait-board.ts` and `crew/wait-state.ts` from the scheduling decision to the next observation.
+
 ## External references
 
 - [Codex status broadcasts](https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/app-server/src/thread_status.rs#L805-L826)

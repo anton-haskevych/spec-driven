@@ -1,6 +1,6 @@
 ---
 created: 2026-12-10T14:06:44-08:00
-updated: 2026-12-20T18:48:31-08:00
+updated: 2026-12-20T19:10:00-08:00
 status: draft
 area: [tools, sub-commands, hooks]
 domain: [spec-workflow, runtime-integration]
@@ -43,4 +43,4 @@ On a fresh named run, use `--ship-alone A` at initial start. Read [the release h
 
 ## Relationship to code
 
-Read the [overseer guide](../../../skills/spec/oversee-crew.md), [Codex binding](../../../skills/spec/native-entry.md), [real tick](../../../skills/spec/tools/commands/crew/tick.ts) and [project gates](../_playbook/gates.md). Source, the installed package and a live worker's pinned revision may differ. Review is next. This plan starts no process and grants no release, deployment or cleanup permissions.
+Read the [review](reviews/2026-12-20-delegated-scheduling.md), [overseer guide](../../../skills/spec/oversee-crew.md), [Codex binding](../../../skills/spec/native-entry.md), [real tick](../../../skills/spec/tools/commands/crew/tick.ts) and [project gates](../_playbook/gates.md). Source, the installed package and a live worker's pinned revision may differ. This plan starts no process and grants no release, deployment or cleanup permissions.
