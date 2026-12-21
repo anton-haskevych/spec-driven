@@ -88,7 +88,21 @@
     {
       "id": "2.5",
       "text": "Compare actual trigger and wake counts for both hosts, including a dropped hint and a disconnected listener. Verify listener teardown on pause, transfer and finish.",
-      "done": false
+      "done": true,
+      "evidence": "96f8aa98906a779d5f4a2d28c8fda14cae191258 on origin/feat/overseers-never-stall-pr-b",
+      "doneAt": "2026-12-21T04:37:11.025Z",
+      "doneBy": "01a296d2-7df6-7450-8303-3c348bf79108",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296d2-7df6-7450-8303-3c348bf79108"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-b"
     }
   ]
 }
