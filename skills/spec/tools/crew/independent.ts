@@ -1,3 +1,4 @@
+import { recheckOffers } from "./slot-recheck";
 import { realpathSync } from "node:fs";
 import { gitAt, gitCommonDir, runnerName } from "../core/git";
 import type { Result } from "../core/result";
@@ -36,9 +37,13 @@ function context(projectDir: string, deps: CrewDeps, identity: Pick<ReservationC
     } };
 }
 
-function attempt(ctx: ReservationContext, row: StartingWorker) {
+function attempt(ctx: ReservationContext, row: StartingWorker, deps: CrewDeps) {
   let current = row;
-  const cancel = () => updateBackground(ctx, current, undefined);
+  const cancel = async () => {
+    const result = await updateBackground(ctx, current, undefined);
+    if (result.ok) recheckOffers(deps.machine!.directory(ctx.repository), { deps });
+    return result;
+  };
   return {
     cancel: async () => (await cancel()).ok,
     async failedPlacement(reason: string) {
@@ -98,7 +103,7 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
     if (!roster.ok || !roster.value.some(a => a.sessionId === own.id && a.cwd === projectDir
       && a.id === match.backgroundId && a.name === workerTitle(target))) return held;
     const ctx = context(projectDir, deps, match.reservation);
-    return await attempt(ctx, match).bind(projectDir, own, match.backgroundId) ? { ok: true, value: undefined } : held;
+    return await attempt(ctx, match, deps).bind(projectDir, own, match.backgroundId) ? { ok: true, value: undefined } : held;
   }
   if (crewHost() || (taking && rows.some(row => reservationOf(row).cwd === projectDir))) return held;
   return reserveIndependent(projectDir, repository, deps, own, target, taking);
@@ -121,7 +126,7 @@ async function reserveIndependent(projectDir: string, repository: string, deps: 
   const row = await reserveOrdinary(index, ctx, { target, machine, user: runner.value, source: session.source,
     revision, cwd: taking ? projectDir : repository }, deps, caps, taking ? session : undefined);
   if (!row.ok) return row;
-  const value = attempt(ctx, row.value);
+  const value = attempt(ctx, row.value, deps);
   if (taking && !await value.bind(projectDir, session)) {
     await value.cancel();
     return held;
@@ -140,7 +145,7 @@ export async function releaseIndependent(projectDir: string, deps: CrewDeps, spe
     if (r.target.spec !== spec || !phases.includes(r.target.id) || !row.session || !sameSession(row.session, own)) continue;
     const ctx = context(projectDir, deps, r);
     ctx.controlCurrent = () => canDispatch(r.repository, r.target, projectDir);
-    if (r.cwd !== projectDir || !await attempt(ctx, row).cancel()) return false;
+    if (r.cwd !== projectDir || !await attempt(ctx, row, deps).cancel()) return false;
   }
   return true;
 }

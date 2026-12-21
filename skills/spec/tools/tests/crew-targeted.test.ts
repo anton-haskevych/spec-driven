@@ -11,7 +11,8 @@ import { crewStart } from "../commands/crew/overseer";
 import { newRunFile } from "../crew/run-state";
 import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { env, OWN, tickPorts } from "./crew-tick-fast";
+import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
+import { startIndependent } from "../crew/independent";
 import { heldClaim, phaseState } from "./factories";
 import { createTree, type Tree } from "./tree";
 import { planSourceOf } from "../plan/read-plans";
@@ -57,6 +58,21 @@ test("direct launch respects dependency changes before admission and during plac
   expect(f.calls.placed).toBe(1);
   expect(f.rows()).toEqual([]);
   expect(f.deps.runner.calls.some(c => c[1] === "--bg")).toBeFalse();
+});
+
+test("independent work cannot take a turn until the targeted phase becomes ineligible", async () => {
+  const f = target();
+  const jobs = Array.from({ length: 6 }, (_, i) => agent("busy" + i, "working", "other execute " + (i + 1)));
+  f.deps.agents = () => ({ ok: true, value: jobs });
+  expect(await f.launch()).toContain("6 of 6");
+  jobs.pop();
+  const take = () => startIndependent(f.root, f.deps, "another", "1", true);
+  expect((await take()).ok).toBeFalse();
+  expect(f.rows()).toEqual([]);
+  f.phase.edges.needs = ["missing"];
+  expect(await f.launch()).not.toContain("Launched:");
+  expect(f.calls.placed).toBe(0);
+  expect((await take()).ok).toBeTrue();
 });
 
 test("only the saved answer can resume a file park", async () => {

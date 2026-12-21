@@ -1,3 +1,5 @@
+import { recheckOffers } from "../../crew/slot-recheck";
+import { dirname } from "node:path";
 import { activeGrant } from "../../crew/run-authority";
 import { phaseDocDone } from "../../plan/state-source";
 import { selectWork, executions } from "./tick-selection";
@@ -73,6 +75,11 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
     }
   }
   if (store.read() !== next) return "Crew run changed. Observe again.";
+  if (deps.machine?.automatic && (!result.picks.length && !paused || closed || released.size)) {
+    const directory = deps.machine.directory(dirname(dirname(dirname(store.path))));
+    const withdraw = !paused && !result.picks.length ? { store, text: next } : undefined;
+    recheckOffers(directory, { deps, withdraw });
+  }
   const observed = edits.size;
   return async () => {
     const starts = await fillSlots(result, ports, report, slots, world, next);

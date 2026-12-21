@@ -30,11 +30,18 @@ function owner({ repository, run }: Run) {
   return { controller, grant: storedGrant(text)?.id };
 }
 
-function waiting(row: Waiter, records: Records) {
+export function currentOwner(row: Waiter) {
+  const current = owner(row);
+  return current?.controller === row.controller && current.grant === row.grant;
+}
+
+export function waiting(row: Waiter, records: Records) {
+  return unused(row, records) && currentOwner(row);
+}
+
+export function unused(row: Waiter, records: Records) {
   const workers = records.workers.get(row.repository);
   if (!workers) return false;
-  const current = owner(row);
-  if (current?.controller !== row.controller || current.grant !== row.grant) return false;
   const match = workers.find(w => targetKey(reservationOf(w).target) === row.target);
   if (!row.resume) return !match && !workers.some(w => reservationOf(w).launchKey === row.key);
   if (match?.state !== "owned" || match.handle.reservation.launchKey !== row.resume) return false;

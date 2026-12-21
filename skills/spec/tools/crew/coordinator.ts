@@ -1,3 +1,4 @@
+import { recheckOffers } from "./slot-recheck";
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { readIfPresent } from "../claims/atomic-file";
@@ -79,10 +80,15 @@ export async function coordinate(directory: string, revision: string, current: (
     if (row && row.pending !== "capacity") row.pending = kind;
   });
   let idle = performance.now();
+  let capacity = 0;
   try {
     while (current()) {
       const work = targets(directory, revision);
       const now = performance.now();
+      if (now >= capacity) {
+        recheckOffers(directory);
+        capacity = now + 2000;
+      }
       for (const [grant, row] of monitors) {
         if (work.some(t => t.grant === grant && JSON.stringify(t.ids) === row.ids)) continue;
         row.dispose();

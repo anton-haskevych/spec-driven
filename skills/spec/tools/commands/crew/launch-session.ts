@@ -1,3 +1,5 @@
+import { recheckOffers } from "../../crew/slot-recheck";
+import { targetKey } from "../../crew/reservations-document";
 import { withPreparationWriter } from "../../workspaces/pass-writer";
 import { cancellation, reserveSelection, type Attempt } from "./launch-admission";
 import { storedGrant } from "../../crew/run-authority";
@@ -87,6 +89,10 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   if (check && !repository) return { text: "crew launch: target not eligible" };
   if (check && !request.picked) {
     const candidate = await check(runText, repository);
+    if (!candidate || typeof candidate === "string" || candidate instanceof EditInProgress) {
+      const target = targetKey({ kind: "execute", spec: request.spec, id: normalizePhaseHint(request.target) });
+      if (deps.machine) recheckOffers(deps.machine.directory(repository), { deps, withdraw: { store, text: runText, target } });
+    }
     if (typeof candidate === "string") return { text: "crew launch: " + candidate };
     if (candidate instanceof EditInProgress) return waiting(candidate);
     if (!candidate) return { text: "crew launch: target not eligible" };
