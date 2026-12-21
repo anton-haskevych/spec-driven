@@ -1,0 +1,20 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a29617-116c-76a3-84c3-2d1ce370a9e5"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "review",
+  "lastWriteAt": "2026-12-20T16:54:42-08:00",
+  "spec": "ship-completed-phases",
+  "branch": "main",
+  "title": "review ship-completed-phases",
+  "planVersion": 1,
+  "ahead": 0,
+  "edited": 53
+}
