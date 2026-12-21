@@ -13,6 +13,8 @@
 
 Use [contract 4](../technical.md#4-validate-a-change-set-once) and the [fixture map](../research/2026-12-20-craft-command-families.md). Start with a valid guide, two phase files and one invalid path. Extend to the original authoring workflow with a research note, a moved file and a frozen plan. Verify results against expected issues, including files with no content-specific checks.
 
+For task 4.4 use the packaged planning fixture via `tests/pilot-workspace.git.test.ts` and the ordinary Claude doctor route. A missing file is an explicit batch issue. A hook reporting an intentional move or deletion keeps its own semantics. Reuse validation inputs only for this invocation.
+
 Do not change what a valid file means. Count launches, graph reads, caller observations and upstream requests. Compare one batch against the same paths on the same revision. Check hooks still report errors on both hosts. The explicit batch must work without hooks.
 
 ## Deliverables

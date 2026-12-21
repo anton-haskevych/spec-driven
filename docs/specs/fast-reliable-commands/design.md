@@ -31,7 +31,7 @@ The user never needs to run a diagnostic command, manage a service or provide a 
 | Discovery remains unavailable | “I couldn’t verify the current session. The save stopped before Git ran. Your commit is intact.” Include the stage and measured wait in the agent's diagnostic. |
 | Git accepted the commit but the connection closed | “I verified the original commit on main. I didn’t send it again.” If newer work superseded the document, report both facts. |
 | Only the feature branch arrived | “The branch is published. I’m checking whether the plan reached main.” Resume at the document step only with sufficient evidence. |
-| A worker cannot be read | “The worker didn’t answer. Its claim is intact and the previous message is unconfirmed. Other work can continue.” Do not infer that the worker stopped. |
+| A worker cannot be read | “I couldn’t read this worker. Its slot stays reserved. I checked the other PR and confirmed its merge.” Report only actions actually completed. Preserve earlier acknowledgements. For a missing reply, say what remains unconfirmed, that nothing was resent and when the next check runs. |
 | A held PR merged outside the crew | Reconcile the published change when authorized. Verify shutdown and release separately. Keep a disputed reservation visible. |
 | Several files changed | Return each issue with its file and one summary. A clean file cannot hide a missing or invalid sibling. |
 | Local status has pending edits | Show their effect with the existing pending warning. If a frozen plan is unavailable, say so. Never show it as a new, empty spec. |

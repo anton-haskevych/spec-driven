@@ -11,6 +11,13 @@ Record the files that prove important during execution. The [technical contract]
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `skills/spec/tools/runtime/codex/ordinary-planning.ts` | Author scope and the last check before dispatch | [Attempts](ledger/decision-effect-ownership.md) |
+| `skills/spec/tools/tests/pilot-workspace.git.test.ts` | Runs the packaged author fixture in `tests/ordinary-planning.ts` for phases 1, 2 and 4 | |
+| `skills/spec/tools/publish/snapshot.ts` | Source commit and actual selected paths | [Attempts](ledger/decision-effect-ownership.md) |
+| `skills/spec/tools/workspaces/coordination.ts` | Overlapping writers and cleanup on exit | [Restart](ledger/gotcha-interrupted-writer.md) |
+| `skills/spec/tools/runtime/codex/ordinary-crew.ts` | Discovery, dispatch and revalidation | [Restart](ledger/gotcha-interrupted-writer.md) |
+| `skills/spec/tools/crew/ordinary-recovery.ts` | Second capacity decision after a worker appears stopped | [Attempts](ledger/decision-effect-ownership.md) |
+| `skills/spec/tools/runtime/codex/record-status.ts` | Existing offline Git policy for phase 5 | |
 
 ## External references
 
