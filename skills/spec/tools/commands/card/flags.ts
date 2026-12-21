@@ -18,7 +18,10 @@ export function cardFlags(args: readonly string[]) {
 
 export type CardFlags = NonNullable<ReturnType<typeof cardFlags>>;
 
-// The words and where they were heard; without --ref or --at, this session and now.
+export function isSupportCase(ref: string | undefined) {
+  return !!ref && /^support:[a-z0-9][a-z0-9-]*$/.test(ref);
+}
+
 export function originOf(flags: CardFlags, deps: Pick<PhaseDeps, "env" | "now" | "boardSession">): OriginQuote | string {
   const { values } = flags;
   if (!values.quote?.trim() || !values.app?.trim()) return "A card's words come with it: pass --quote \"<their exact words>\" and --app <where they said it>.";

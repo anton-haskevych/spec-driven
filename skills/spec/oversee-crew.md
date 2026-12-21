@@ -23,6 +23,8 @@ assignment. Verify publication, claim release and worker shutdown before reusing
 A pause stops new starts. Preserve unresolved dispatches, claims and genuine human decisions.
 Status and orientation remain read-only. Scheduling grants no permission to ship.
 
+**Between overseers**, work independently. Use the scheduler and shared state for capacity and progress. Skip slot negotiations, courtesy updates and acknowledgements that change nothing. Contact another overseer for a concrete conflict, dependency, incident or requested handoff. State what is affected and what decision, evidence or action you need. Keep communicating with your own workers as needed.
+
 **While the crew is running, use a normal tick after a wake, answer or handoff.** It closes finished
 assignments and fills eligible slots in the same pass. Use `--no-launch` only for an intentional
 close-out or reconciliation, including a pause or transfer. It applies to one command. After an
@@ -114,7 +116,7 @@ An explicit continuation gets priority. Independent lanes can run in parallel. K
 declarations in the plan. Tick checks whether completed work reached the shared branch and is available
 to the next lane. Leave unverified merges, conflicting writers and approvals intact.
 
-When tick reports a code-map overlap, compare actual edits, active assignments and the relevant phases. Coordinate with the other owner where necessary. If the work is compatible in separate trees, use a targeted launch with `--note` describing how to preserve the shared changes. A map lists files across the whole spec. It cannot establish that two phases are editing the same lines. Keep conflicting work held. Leave ownership, same-file dependencies, review holds and approvals intact.
+When tick reports a code-map overlap, compare actual edits, active assignments and the relevant phases. A shared path alone needs no message. If the work is compatible in separate trees, use a targeted launch with `--note` describing how to preserve the shared changes. Hold conflicting edits and ask the responsible owner to settle the order when needed. Leave ownership, same-file dependencies, review holds and approvals intact.
 
 Use a targeted launch for a stood-down phase, an answered file-based park, review work, a babysitter
 or a specific instruction that the phase record cannot convey. Use `crew launch execute <spec> <phase> [--note <text>]…` or
@@ -345,7 +347,7 @@ lane's work until that lane's worker closed out, and stops at the machine limit.
 
 | Line | Do |
 |---|---|
-| `Machine full: <n> of 6` | Wait for an execution slot. Independent work and uncertain sends count too. |
+| `Machine full: <n> of 6` | Independent work and uncertain sends count too. Follow §3 for your workers or a pending board edit. A slot freed by another crew may not wake this wait. If neither wait applies, recheck capacity with a normal tick after a short delay. |
 | `Dispatch unconfirmed` | Preserve the assignment. Follow the original receipt on the next tick. Keep unrelated lanes moving when capacity allows. |
 | `Verify job identity before close-out` | Leave the job and reservation intact. Never use a short ID alone to read a report, stop or remove a job. |
 | `PR group ready: <spec> <group> → the PR moment` | only a ship-alone group prints it: §4, with this section's ship mode |

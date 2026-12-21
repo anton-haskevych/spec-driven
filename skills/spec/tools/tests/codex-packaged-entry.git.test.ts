@@ -7,7 +7,7 @@ import { isolatedRunner, isolatedAsyncRunner, repoWithOrigin, type TestRepo, typ
 import { createTree, type Tree } from "./tree";
 import { checkOwnershipPair, checkWorkspaceEntry } from "./ownership-entry-fixture";
 import { packagedFixture } from "./packaged-entry-fixture";
-import { ordinaryCommands } from "./ordinary-commands";
+import { ordinaryCommands, supportCards } from "./ordinary-commands";
 import { ordinaryRevision } from "./ordinary-revision";
 import { checkPairedOperations } from "./paired-operations-fixture";
 import { checkInstalledRestart } from "./installed-restart-fixture";
@@ -34,6 +34,9 @@ afterEach(() => { stop?.(); legacy?.cleanup(); tree?.cleanup(); });
 
 test("ordinary aliases and the main skill reach the shared spec workflow", () =>
   ordinaryCommands(pilot, legacy, { root, revision, version, cli, options, fixtureDaemon, stop }), 30000);
+
+test("Spec Support records a scoped incident on the plugin board and follows it through recovery", () =>
+  supportCards(pilot, legacy, { root, revision, cli, fixtureDaemon }), 60_000);
 
 function installedPair() {
   pilot.commitAll("checkout phases");
