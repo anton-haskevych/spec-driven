@@ -86,7 +86,21 @@
     {
       "id": "3.5",
       "text": "Replay a pre-upgrade stopped babysitter after external merge. Confirm progress independently and recover only with verified ownership, shutdown, claim and publication evidence. Preserve holds and the exact blocker otherwise.",
-      "done": false
+      "done": true,
+      "evidence": "8d79a1d2e762c38ce730ffa0cd1173f686a97b78 on origin/feat/fast-reliable-commands-pr-c",
+      "doneAt": "2026-12-21T01:18:49.470Z",
+      "doneBy": "01a29613-d18b-7060-8135-a15e443ae794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-d18b-7060-8135-a15e443ae794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-c"
     }
   ]
 }
