@@ -69,7 +69,21 @@
     {
       "id": "3.4",
       "text": "Apply fair admission to normal, targeted, independent, continuation and execution-resume starts. Preserve babysitter limits and prevent older callers from discounting stale stops.",
-      "done": false
+      "done": true,
+      "evidence": "7055cdc304ce8bd45ded29958ba14c6455d3721f on origin/feat/overseers-never-stall-pr-c",
+      "doneAt": "2026-12-21T04:56:16.094Z",
+      "doneBy": "01a296e5-de6e-7fb3-8a7f-d50fdab18555",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296e5-de6e-7fb3-8a7f-d50fdab18555"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-c"
     },
     {
       "id": "3.5",
