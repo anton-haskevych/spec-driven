@@ -23,7 +23,21 @@
     {
       "id": "6.2",
       "text": "Expose occupied and available capacity, queue position, blocked reason, freshness, last verified progress and next check through existing status surfaces.",
-      "done": false
+      "done": true,
+      "evidence": "0c83b0c63ecb0e612ec8e1553a17d1c7f2ce80b3 on origin/feat/overseers-never-stall-pr-f",
+      "doneAt": "2026-12-21T06:19:58.927Z",
+      "doneBy": "01a29732-089a-7051-9124-91830a6662d8",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29732-089a-7051-9124-91830a6662d8"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-f"
     },
     {
       "id": "6.3",

@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "codex",
+      "key": "configured-local-daemon"
+    },
+    "id": "01a29732-089a-7051-9124-91830a6662d8"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "overseers-never-stall-pr-f",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-20T22:19:58-08:00",
+  "spec": "overseers-never-stall",
+  "branch": "feat/overseers-never-stall-pr-f",
+  "planVersion": 1,
+  "ahead": 0,
+  "edited": 0
+}
