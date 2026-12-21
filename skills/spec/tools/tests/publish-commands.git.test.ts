@@ -5,6 +5,8 @@ import type { Runner } from "../core/run";
 import { outboxDir, queueIntent } from "../record/outbox";
 import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
+import { interruptedSave } from "./save-restart";
+import { saveRecovery } from "./save-recovery";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { managedHandoffChecks } from "./managed-handoff";
 import { checkManagedReviewResult } from "./managed-review-result-remote";
@@ -28,6 +30,8 @@ describe("push and publish-docs commands (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
+  saveRecovery(() => repo);
+  test("a packaged author interrupted after acceptance recovers once", () => interruptedSave(repo), 20000);
   managedHandoffChecks(() => repo, isolatedRunner);
   managedSyncChecks(() => repo, isolatedRunner);
 
@@ -133,6 +137,38 @@ describe("push and publish-docs commands (real git)", () => {
     expect(publishDocsReport(repo.dir, ["a"], isolatedRunner)).toBe(
       ["Remote: pushed feat (+1) · behind main 1", "publish-docs: diverged on main in docs/specs/a/progress.md; docs not on main — run spec.ts resolve-docs"].join("\n"),
     );
+  });
+
+  test("lost main reply survives failed readback and a superseding edit", () => {
+    repo.git("checkout", "-q", "main");
+    const path = "docs/specs/a/progress.md";
+    repo.write(path, "mine");
+    repo.commitAll("mine");
+    const original = repo.git("rev-parse", "HEAD");
+    let sends = 0, offline = false, fetches = 0;
+    const runner: Runner = { run(argv, options) {
+      if (offline && argv[1] === "ls-remote") return { code: 1, stdout: "", stderr: "offline" };
+      if (argv[1] === "fetch") fetches++;
+      const result = isolatedRunner.run(argv, options);
+      if (argv[1] !== "push" || result.code) return result;
+      sends++;
+      offline = true;
+      return { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
+    } };
+    const save = () => publishDocsReport(repo.dir, ["a"], runner);
+    const first = save();
+    expect(repo.git("--git-dir", repo.origin, "rev-parse", "main")).toBe(original);
+    expect(first).toContain("unconfirmed");
+    expect(fetches).toBe(1);
+    const peer = repo.git("commit-tree", original + "^^{tree}", "-p", original, "-m", "restore original content");
+    repo.git("push", "origin", peer + ":refs/heads/main");
+    offline = false;
+    const recovered = save();
+    expect(recovered).toContain(original.slice(0, 7));
+    expect(recovered).toContain("superseded");
+    expect(sends).toBe(1);
+    expect(repo.git("--git-dir", repo.origin, "show", "main:" + path)).toBe("- [ ] Phase 1");
+    expect(repo.git("rev-parse", "HEAD")).toBe(original);
   });
 
   test("publishing from main needs only one push", () => {

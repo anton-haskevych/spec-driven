@@ -1,0 +1,91 @@
+import { fullCommit } from "../core/commit";
+import { gitFailureReason, type Git } from "../core/git";
+import { NETWORK, refLine } from "../core/remote-push";
+import type { RunResult } from "../core/run";
+import type { Proposal, Save } from "./save-attempt";
+import { checkPaths, requireValue } from "./save-scope";
+import { pinDefault } from "./snapshot";
+
+export function advertised(git: Git, branch: string) {
+  const ref = "refs/heads/" + branch;
+  const row = requireValue(git.out(["ls-remote", "--refs", "origin", ref], NETWORK));
+  if (!row) return "";
+  const tip = row.split("\t")[0]!;
+  if (!fullCommit(tip) || row !== tip + "\t" + ref) throw Error("cannot verify origin/" + branch);
+  return tip;
+}
+
+export function containsCommit(git: Git, commit: string, base: string) {
+  return git.run(["--no-replace-objects", "merge-base", "--is-ancestor", base, commit]).code === 0;
+}
+
+export function reply(result: RunResult, ref: string) {
+  if (result.code === 0) return "accepted";
+  const line = refLine(result, ref);
+  if (line?.startsWith("!")) {
+    return /\[rejected\] \((stale info|non-fast-forward|fetch first)\)/.test(line) ? "race" : "rejected";
+  }
+  if (result.code === 1 && !result.stdout && /^error: failed to push some refs/m.test(result.stderr)
+    && !/^fatal:|^remote:|disconnect|timed out/im.test(result.stderr)) return "rejected";
+  return "unknown";
+}
+
+function credit(save: Save, step: Proposal["step"]) {
+  save.state.accepted = step;
+  delete save.state.pending;
+  save.record();
+}
+
+export function reconcile(save: Save) {
+  const { pending } = save.state;
+  if (!pending) return;
+  const { branch, commit, paths, step } = pending;
+  const short = commit.slice(0, 7);
+  const unknown = "publication unconfirmed for " + short + " on origin/" + branch + ". Preserve the attempt. Do not resend.";
+  save.check();
+  const read = pinDefault(save.git, branch, NETWORK);
+  if (!read.ok || !containsCommit(save.git, read.value, commit)) throw Error(unknown);
+  const diff = paths.length && read.value !== commit
+    ? save.git.run(["--no-replace-objects", "--literal-pathspecs", "diff", "--quiet", commit, read.value, "--", ...paths]).code : 0;
+  if (diff !== 0 && diff !== 1) throw Error(unknown + " Current contents unavailable.");
+  save.check();
+  const outcome = diff === 1 ? "newer edits superseded the saved content" : "saved content still current";
+  save.state.warnings.push("Verified " + short + " on origin/" + branch + " without resending. " + outcome + ".");
+  credit(save, step);
+}
+
+export function send(save: Save, proposal: Proposal, head: string) {
+  const { branch, expected, commit, step, paths } = proposal;
+  const ref = "refs/heads/" + branch;
+  if (save.state.pending || !fullCommit(commit) || (expected && !containsCommit(save.git, commit, expected)))
+    throw Error("cannot verify fast-forward to " + branch);
+  if (step === "snapshot" || step === "resolution" || branch === save.scope.main) checkPaths(paths, true);
+  save.check(head);
+  if (expected === commit) {
+    credit(save, step);
+    return "accepted";
+  }
+  save.state.pending = proposal;
+  save.record();
+  const noHooks = step === "resolution" || step === "catch-up";
+  const result = save.git.run(["push", "--porcelain", ...(noHooks ? ["--no-verify"] : []),
+    "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : undefined);
+  const outcome = reply(result, ref);
+  if (outcome === "unknown") reconcile(save);
+  else if (outcome === "accepted") {
+    save.check();
+    credit(save, step);
+  } else {
+    delete save.state.pending;
+    save.record();
+    if (outcome === "race") return outcome;
+    throw Error("git push failed: " + (gitFailureReason(result.stderr) || "rejected"));
+  }
+  return "accepted";
+}
+
+export function trackBranch(git: Git, branch: string) {
+  const upstream = git.out(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
+  if (!upstream.ok || upstream.value !== "origin/" + branch)
+    requireValue(git.out(["branch", "--set-upstream-to=origin/" + branch, "--", branch]));
+}

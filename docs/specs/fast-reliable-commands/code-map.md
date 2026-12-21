@@ -6,6 +6,11 @@ Record the files that prove important during execution. The [technical contract]
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/publish/save.ts` | Coordinate the original author save, snapshot and local merge | 2 |
+| `skills/spec/tools/publish/save-attempt.ts` | Reserve a branch generation and retire only its verified interrupted writer | 2 |
+| `skills/spec/tools/publish/save-send.ts` | Verify the exact push and distinguish acceptance from later content | 2 |
+| `skills/spec/tools/publish/save-scope.ts` | Bind the checkout, destination, caller and permitted paths | 2 |
+| `skills/spec/tools/tests/save-restart.ts` | Race two packaged authors, exit after acceptance and verify crew admission | 2 |
 | `skills/spec/tools/runtime/codex/crew-request.ts` | Selects the ordinary crew command | 3 |
 | `skills/spec/tools/runtime/codex/worker-rpc.ts` | Reports the failed worker method and elapsed time | 3 |
 | `skills/spec/tools/runtime/codex/worker-status.ts` | Separates observation, shutdown and confirmation | 3 |

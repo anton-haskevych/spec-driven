@@ -49,7 +49,7 @@ async function checkSave(repo: TestRepo, path: string, publish: () => Promise<un
   writeFileSync(shim, `#!/bin/sh
 if [ "$1" = push ]; then
   case "$*" in
-    *"origin HEAD:refs/heads/main") echo main ;;
+    *"origin $("${git}" rev-parse HEAD):refs/heads/main") echo main ;;
     *) echo unexpected ;;
   esac >>"${attempts}"
 fi

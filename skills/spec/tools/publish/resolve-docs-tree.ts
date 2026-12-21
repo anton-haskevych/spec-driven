@@ -1,9 +1,13 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Git } from "../core/git";
+import { gitCommonDir, type Git } from "../core/git";
+import { pendingSave } from "./save-attempt";
 import { parseWorktreeList, RESOLVE_DOCS_BRANCH_PREFIX } from "../workspaces/list";
 
 export interface Round {
+  source: string;
+  owner: string;
+  branch: string;
   tip: string;
   docs: string;
   round: number;
@@ -41,6 +45,9 @@ export function reapStaleTrees(git: Git, gitIn: (dir: string) => Git, own: strin
   const listed = git.run(["worktree", "list", "--porcelain"]);
   if (listed.code !== 0) return;
   for (const tree of staleTrees(parseWorktreeList(listed.stdout), own, (dir) => roundAge(gitIn(dir), now))) {
+    const round = readRound(gitIn(tree.path));
+    const common = gitCommonDir(git);
+    if (!common.ok || (round && (!round.branch || pendingSave(common.value, round.branch)))) continue;
     removeTree(git, tree.path, tree.branch);
   }
 }
