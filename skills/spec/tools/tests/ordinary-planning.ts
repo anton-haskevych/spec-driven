@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
 import { LOCAL_CODEX } from "../runtime/sessions";
@@ -11,8 +11,7 @@ import { own } from "./planning-fixture";
 import { livePackage, serve } from "./planning-package";
 import { withSettings } from "./tree";
 
-const spec = "competition-directory-enrichment";
-const dir = "docs/specs/" + spec;
+import { checkUnknownOwner, dir, sendPlan, spec } from "./planning-save";
 const guide = (status: string) => `---
 created: 2026-12-14T09:00:00Z
 updated: 2026-12-14T10:00:00Z
@@ -20,27 +19,6 @@ status: ${status}
 ---
 # Directory
 `;
-
-async function checkUnknownOwner(repo: TestRepo, draft: string, phase: string,
-  apply: () => Promise<{ code: number; out: string }>) {
-  const name = spec + "#1.json";
-  const claim = join(repo.dir, ".git/spec-board/claims", name);
-  mkdirSync(join(repo.dir, ".git/spec-board/claims"), { recursive: true });
-  writeFileSync(claim, JSON.stringify({ schemaVersion: 1, spec, phase: "1", ref: null }), { flag: "wx" });
-  const state = () => ({
-    files: [claim, draft, ...["CLAUDE.md", "product-brief.md", phase].map(file => join(repo.dir, dir, file))]
-      .map(file => readFileSync(file)),
-    index: repo.git("ls-files", "--stage"),
-    origin: repo.git("--git-dir", repo.origin, "show-ref"),
-  });
-  const before = state();
-  const refused = await apply();
-  expect(refused.code, refused.out).toBe(1);
-  expect(refused.out).toContain(name);
-  expect(state()).toEqual(before);
-  expect(existsSync(join(repo.dir, dir, "progress.md"))).toBeFalse();
-  unlinkSync(claim);
-}
 
 export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy, fresh: boolean) {
   const { cwd, root, socketPath, home, revision, runScript, catalog } = livePackage(repo, repo);
@@ -83,12 +61,6 @@ export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy
   };
   const quote = fresh ? "Show the competition venue" : "Keep the organizer's original URL";
   const prep = mode("prep"), create = mode("create"), idea = mode("idea", quote);
-  const send = async (stage: typeof prep) => {
-    repo.git("add", "--", dir);
-    repo.git("commit", "-m", "Save planning docs", "--", dir);
-    expect(await stage("publish-docs", spec)).toContain("the push published the docs");
-    expect(repo.git("diff", "--cached", "--name-only")).toBe("unrelated.txt");
-  };
   try {
     if (!fresh) {
       withSettings(repo);
@@ -112,14 +84,14 @@ export async function ordinaryPlanningChecks(repo: TestRepo, reader: WorkingCopy
       expect(await prep(...add)).toContain("c1 added");
       expect(await prep(...add)).toContain("already has card c1");
       repo.write(dir + "/product-brief.md", "First pass");
-      await send(prep);
+      await sendPlan(repo, prep);
     } else {
       expect(await prep("card", "cover", "c1", spec)).toContain("covered by " + spec);
       expect(await prep("card", "update", "c1", "--commitment", "asked")).toContain("updated");
     }
     repo.write(dir + "/product-brief.md", quote);
     repo.write(dir + "/research/wave-1.md", "Confirmed source");
-    await send(prep);
+    await sendPlan(repo, prep);
     expect(await create()).toContain("product-brief.md");
     expect(await create("session", "register", "create", spec)).toContain("registered");
     repo.write(dir + "/CLAUDE.md", guide("draft"));
@@ -170,7 +142,7 @@ exec "${git}" "$@"
       expect(await validate()).toContain("status");
       repo.write(dir + "/CLAUDE.md", guide("draft"));
     }
-    await send(create);
+    await sendPlan(repo, create);
     reader.git("fetch", "origin", "main:refs/remotes/origin/main", RECORD_REF + ":" + RECORD_TRACKING_REF);
     const record = (file: string) => JSON.parse(reader.git("show", RECORD_TRACKING_REF + ":" + file));
     expect(record(sessionDocPath({ source: LOCAL_CODEX, id: own }))).toMatchObject({ mode: "create", spec });
