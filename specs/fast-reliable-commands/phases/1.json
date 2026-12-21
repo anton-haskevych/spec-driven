@@ -48,7 +48,21 @@
     {
       "id": "1.3",
       "text": "Eliminate the repeated unloaded Desktop metadata read within one verified observation and cover changed process, checkout and caller cases.",
-      "done": false
+      "done": true,
+      "evidence": "c79fda2daf5ec2e5d47aaff2207d5d29ba431028 on origin/feat/fast-reliable-commands-pr-a",
+      "doneAt": "2026-12-21T01:07:32.468Z",
+      "doneBy": "01a29613-cf53-78d3-a863-7bde4f9d84b3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-cf53-78d3-a863-7bde4f9d84b3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-a"
     },
     {
       "id": "1.4",
