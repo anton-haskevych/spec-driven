@@ -29,7 +29,21 @@
     {
       "id": "1.2",
       "text": "Start one on-demand local coordinator from verified crew startup. Confirm its process and package before use and reject concurrent or late duplicate startup.",
-      "done": false
+      "done": true,
+      "evidence": "4e31d7594f4eea9883fa9b0ac772303e3d6435c1 on origin/feat/overseers-never-stall-pr-a",
+      "doneAt": "2026-12-21T03:44:40.234Z",
+      "doneBy": "01a296a7-8a97-70a3-9dee-8f91bbe48324",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296a7-8a97-70a3-9dee-8f91bbe48324"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-a"
     },
     {
       "id": "1.3",
