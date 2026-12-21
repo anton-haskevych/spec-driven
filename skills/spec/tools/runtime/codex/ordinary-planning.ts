@@ -98,7 +98,9 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   const identity = codexIdentity(revision, deps);
   if (!identity.ok) return identity;
   const own = identity.value;
-  const observed = await commandSessions(args, cwd, own, deps, cwd);
+  const observer: CodexEntryDeps = args[0] === "publish-docs" && args.length === 2
+    ? { ...deps, observe: request => deps.observe({ ...request, publication: deps.assets }) } : deps;
+  const observed = await commandSessions(args, cwd, own, observer, cwd);
   if (!observed.ok) return observed;
   const { sessions, sessionScope } = observed.value;
   const author = sessions.find(s => sameSession(s.ref, own));

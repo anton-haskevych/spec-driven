@@ -1,3 +1,5 @@
+import type { CandidateAssets } from "./candidate";
+import { publicationSelection, readSelection, rememberSelection, reportedVersion } from "./daemon-selection";
 import { desktopObservation, type DesktopHost } from "./desktop-caller";
 import { isAbsolute, normalize } from "node:path";
 import { isRecord } from "../../core/frontmatter";
@@ -14,6 +16,7 @@ export const missingCaller = "Thread absent from the configured daemon and no li
 
 export interface ProbeRequest {
   callerOnly?: true;
+  publication?: CandidateAssets;
   source: SourceRef & { runtime: "codex" };
   mode: "local-daemon" | "no-daemon" | "remote" | "cloud" | "alternate-home";
   threadId?: string;
@@ -23,6 +26,7 @@ export interface ProbeRequest {
 
 interface ProbeDeps {
   desktop?: DesktopHost;
+  select?: typeof publicationSelection;
   runner: AsyncRunner;
   connect: typeof connectReadOnly;
   observedAt: string;
@@ -64,12 +68,17 @@ export async function localDaemon(runner: AsyncRunner): Promise<Result<LocalDaem
 export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promise<ProbeReport> {
   const refusal = requestRefusal(request);
   if (refusal) return unavailable(request, refusal.state, refusal.reason);
-  const configured = await localDaemon(deps.runner);
+  const source = request.publication && request.callerOnly
+    ? (deps.select ?? publicationSelection)(request.publication) : undefined;
+  const cached = source && readSelection(source);
+  const configured = cached ? { ok: true as const, value: cached } : await localDaemon(deps.runner);
   if (!configured.ok) return unavailable(request, "unavailable", configured.reason);
   const daemon = configured.value;
+  if (source && !source.current()) return unavailable(request, "unavailable", "Codex selection changed during discovery");
   const connected = await deps.connect({ url: `ws+unix://${daemon.socketPath}`, timeoutMs: 3000 });
   if (!connected.ok) return unavailable(request, "unavailable", connected.reason);
   try {
+    if (source && !source.current()) return unavailable(request, "unavailable", "Codex selection changed during connection");
     const observation = request.threadId && request.desktopProject
       ? desktopObservation(request.threadId, request.desktopProject, deps.observedAt, deps.desktop) : undefined;
     let scan: ScanResult;
@@ -89,6 +98,8 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
       };
       return { ...unavailable(request, "unverified", "current native thread ID/cwd not correlated"), snapshot: scan.snapshot, pages: scan.pages };
     }
+    if (source && !source.current()) return unavailable(request, "unavailable", "Codex selection changed during verification");
+    if (source && !cached) rememberSelection(source, daemon);
     return {
       discovery: { source: request.source, capability: "session-discovery", state: "observed", reason: `CLI ${daemon.cliVersion} · app-server ${daemon.appServerVersion} · ${daemon.socketPath} · ` +
         (request.callerOnly ? "initiating thread verified" : `${scan.pages} page(s), ${scan.snapshot.sessions.length} loaded, initiating thread verified`) +
@@ -103,10 +114,6 @@ export async function probeCodex(request: ProbeRequest, deps: ProbeDeps): Promis
 function localSocket(path: unknown): path is string {
   return typeof path === "string" && isAbsolute(path) && normalize(path) === path && !path.endsWith("/")
     && !Array.from(path).some(c => c < " ") && !/[:?#%\\]/.test(path);
-}
-
-function reportedVersion(value: unknown): value is string {
-  return typeof value === "string" && Bun.semver.satisfies(value, ">=0.0.0");
 }
 
 function requestRefusal(request: ProbeRequest): Pick<CapabilityOutcome, "state" | "reason"> | undefined {
