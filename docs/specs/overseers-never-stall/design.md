@@ -20,7 +20,7 @@ User starts or resumes a crew
       └─ Paused, transferred or finished → stop new starts under this grant
 ```
 
-A tab can close without cancelling the run. An explicit pause or stop wins. If a host cannot reach the owner, keep the question visible on the next ordinary status or resume. No fake user reply, forced worker interruption or chat negotiation.
+Start and resume say exactly what can continue after the reply. The first release covers one unambiguous next worker in a named crew. It stops at the existing PR boundary. Closing the tab leaves that verified permission intact. An explicit pause or stop wins. If a host cannot reach the owner, keep the question visible on the next ordinary status or resume. No fake user reply, forced worker interruption or chat negotiation.
 
 ## Fairness example
 
@@ -39,7 +39,8 @@ A crew that pauses, disappears or stops having eligible work gives up its unused
 | Uncertain delivery | “Worker start unconfirmed. Its place is reserved while I check the original request.” |
 | Paused | “No new starts. Two existing workers are finishing.” |
 | Failed observation | “Worker status unavailable. Last confirmed state retained.” Show who is affected and the next check. |
-| No verified coordinator | “Automatic scheduling is unavailable. The overseer is using the existing wait workflow.” |
+| First release, verified | “I can start the next worker after you leave. I’ll stop at PR review.” |
+| No verified coordinator | “Automatic starts are off. Current workers can finish.” Mention a foreground wait only while it is actually running. |
 | Finished | Report the existing verified completion or review hold. Never infer delivery from an empty roster. |
 
 ## Decisions
@@ -48,6 +49,8 @@ A crew that pauses, disappears or stops having eligible work gives up its unused
 |---|---|---|
 | Run an on-demand local coordinator after the reply | Keep a shell alive and ask the model to restart it | The yield control proved that the shell alone loses scheduling authority. |
 | Delegate routine actions and retain existing checks | Give a daemon all controller permissions | Launch eligibility can be checked mechanically. Approval, takeover and release decisions belong to their current owners. |
+| Give each scheduling pass its own short-lived process | Run blocking commands directly in the shared coordinator | A slow origin would delay every crew. Recovery also needs proof that the launcher exited. |
+| Keep delegation in a versioned run section | Write a separate grant beside the run | Strict readers reject extra files. The state change and revocation can share one conditional write. |
 | Reuse one machine-wide admission decision with FIFO among eligible crews | Per-project queues or fewest workers first | Projects compete for the same six places. Arrival order is predictable and cannot be reset by repeated requests. |
 | Save offers and send targeted local socket hints | Broadcast to all models or rely on directory events | The lab saw slow filesystem outliers. A missed signal must not lose the offer. |
 | Recheck on events and on a bounded fallback | Poll everything frequently or trust every notification | Some stops and remote changes have no reliable local event. Duplicate signals are common. |

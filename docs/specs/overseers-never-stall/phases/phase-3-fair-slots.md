@@ -19,6 +19,6 @@ The tasks are on the board: `phase tick overseers-never-stall 3 <task-id>` close
 
 ## Proof and handoff
 
-Repeat the [FIFO trial](../research/2026-12-20-wave-3-isolated-experiments.md) including a worker that retains its target after verified shutdown. Force an old reader to sample before a resume and attempt allocation after unlock. Require actual exclusion. Never expire a token that could represent an active send.
+Repeat the [FIFO trial](../research/2026-12-20-wave-3-isolated-experiments.md) including a worker that retains its target after verified shutdown. Expire two consecutive unused turns ahead of a responsive waiter. Crash between offer and reservation or resume writes. Expect one charge for the matching attempt and no duplicate send. Force an old reader to sample before a resume and attempt allocation after unlock. Require actual exclusion. Never expire a token that could represent an active send.
 
 Use [the fixture map](../research/2026-12-20-craft-coordinator.md), [project gates](../../_playbook/gates.md) and [release checklist](../pr-opening.md). Keep all live crews untouched during fault tests.

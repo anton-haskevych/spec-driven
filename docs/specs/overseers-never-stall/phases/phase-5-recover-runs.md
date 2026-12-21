@@ -19,6 +19,6 @@ The tasks are on the board: `phase tick overseers-never-stall 5 <task-id>` close
 
 ## Proof and handoff
 
-Do not remove a lock solely by age or treat a lost reply as a failed launch. Reproduce an older active caller during upgrade and a paused crew after a restart. A same-host successor must inherit the original work once. Preserve the current cross-host transfer restriction.
+Restart with a never-launched crew in a second repository while the machine is full. Verify it can take its first eligible turn without another foreground request. Reuse A's interrupted-write cases and C's exact attempt evidence. Do not remove a lock solely by age or treat a lost reply as a failed launch. Reproduce an older active caller during upgrade and a paused crew after a restart. A same-host successor must inherit the original work once. Preserve the current cross-host transfer restriction.
 
 Use [the fixture map](../research/2026-12-20-craft-coordinator.md), [project gates](../../_playbook/gates.md) and [release checklist](../pr-opening.md). Keep all live crews untouched during fault tests.

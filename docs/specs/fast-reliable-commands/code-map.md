@@ -6,6 +6,10 @@ Record the files that prove important during execution. The [technical contract]
 
 | File | Role | Phase |
 |---|---|---|
+| `skills/spec/tools/doctor/file-selectors.ts` | Parse named validation selectors for dispatch and author discovery | 4 |
+| `skills/spec/tools/doctor/file-check.ts` | Share local plans and keep file and joined graph views separate per check | 4 |
+| `skills/spec/tools/tests/planning-validation.ts` | Compare packaged author results before and after repair on both hosts | 4 |
+| `skills/spec/tools/tests/doctor-discovery.test.ts` | Check an author under a competing lease and missing peer evidence | 4 |
 | `skills/spec/tools/publish/save.ts` | Coordinate the original author save, snapshot and local merge | 2 |
 | `skills/spec/tools/publish/save-attempt.ts` | Reserve a branch generation and retire only its verified interrupted writer | 2 |
 | `skills/spec/tools/publish/save-send.ts` | Verify the exact push and distinguish acceptance from later content | 2 |
@@ -29,6 +33,9 @@ Record the files that prove important during execution. The [technical contract]
 | `skills/spec/tools/runtime/codex/desktop-caller.ts` | Verify a single metadata read against the app process and writable transcript | |
 | `skills/spec/tools/core/run.ts` | Bound discovery through process exit and pipe drain | |
 | `skills/spec/tools/tests/pilot-workspace.git.test.ts` | Runs the packaged author fixture in `tests/ordinary-planning.ts` for phases 1, 2 and 4 | |
+| `skills/spec/tools/commands/doctor-file.ts` | Contain each selector and report problems in requested order | [Comparison](research/phase-4/2026-12-20-4.1-measurements.md) |
+| `skills/spec/tools/runtime/codex/verify-session.ts` | Restrict the file discovery shortcut to the matching planning author | |
+| `skills/spec/tools/hooks/spec-file-check.ts` | Keep errors-only edit feedback for the shared checker | |
 | `skills/spec/tools/publish/snapshot.ts` | Source commit and actual selected paths | [Attempts](ledger/decision-effect-ownership.md) |
 | `skills/spec/tools/workspaces/coordination.ts` | Overlapping writers and cleanup on exit | [Restart](ledger/gotcha-interrupted-writer.md) |
 | `skills/spec/tools/runtime/codex/ordinary-crew.ts` | Discovery, dispatch and revalidation | [Restart](ledger/gotcha-interrupted-writer.md) |

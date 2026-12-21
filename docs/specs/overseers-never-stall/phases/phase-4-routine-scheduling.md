@@ -19,6 +19,6 @@ The tasks are on the board: `phase tick overseers-never-stall 4 <task-id>` close
 
 ## Proof and handoff
 
-Include workers on unrelated projects, a decision on a sibling lane, an external merge, a pending hold and a quiet long-running test. A task completion may require no launch at all. Verify actual worker IDs and claims. Never use absence of an active job as the sole completion rule.
+Extend A's launch outcomes into the full scheduling result. Include a new repository with no workers on a full machine. Hold one origin read open while another crew receives and redeems its offer. Route an unresolved decision to a replacement owner once, refuse the predecessor's late answer and keep a sibling lane moving. Include an external merge, a pending hold and a quiet long-running test. Verify actual worker IDs and claims. Never use absence of an active job as the sole completion rule.
 
 Use [the fixture map](../research/2026-12-20-craft-coordinator.md), [project gates](../../_playbook/gates.md) and [release checklist](../pr-opening.md). Keep all live crews untouched during fault tests.

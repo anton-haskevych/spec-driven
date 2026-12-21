@@ -19,6 +19,6 @@ The tasks are on the board: `phase tick overseers-never-stall 2 <task-id>` close
 
 ## Proof and handoff
 
-Prove unrelated turns and routine task progress do not wake another model. Test a terminal worker already present on the first sample, remote review without a worker, a board change outside a named crew and an unknown worker. Count actual notices separately from raw frames. Do not bind a general-purpose command server.
+Prove unrelated turns and routine task progress do not wake another model. Test a terminal worker already present on the first sample, remote review without a worker, a board change outside a named crew and an unknown worker. Release a claim after selection but before saving handled facts. Suppress its hint and verify one fallback action. Count actual notices separately from raw frames. Do not bind a general-purpose command server.
 
 Use [the fixture map](../research/2026-12-20-craft-coordinator.md), [project gates](../../_playbook/gates.md) and [release checklist](../pr-opening.md). Keep all live crews untouched during fault tests.
