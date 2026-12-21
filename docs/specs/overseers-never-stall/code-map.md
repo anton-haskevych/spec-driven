@@ -6,6 +6,8 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 
 | File | Role | Phase |
 |---|---|---|
+| `commands/crew/monitor-batch.ts` | One blocking reader per compatible source in a sweep | phase 6 |
+| `crew/monitor-status.ts`, `commands/crew/monitor-status.ts` | Last checked sources, deadlines and verified capacity reporting | phase 6 |
 | `commands/crew/tick-{result,notices}.ts`, `crew/decisions.ts` | Typed scheduling outcomes, owner delivery and retry evidence | phase 4 |
 | `tests/crew-scheduling.test.ts` | Board and named passes, pending decisions and quiet roster changes | phase 4 |
 | `crew/slot-{queue,store,admission,recheck}.ts` | FIFO policy, persisted turns, exact redemption and capacity wakes | phase 3 |
@@ -25,6 +27,8 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `commands/crew/{coordinator-main,coordinator-signals,scheduled-tick}.ts`, `crew/{coordinator,coordinator-process,wait-loop,wait-signals}.ts` | Separate shared observations from scheduling and report source health | [Monitoring proof](research/phase-6/2026-12-20-6.1-results.md) |
+| `commands/crew/{readiness,overseer}.ts`, `crew/slot-queue.ts` | Project current FIFO rank without changing the queue | [Admission](ledger/decision-admission-fence.md) |
 | `crew/coordinator{,-process}.ts`, `commands/crew/coordinator-{main,start}.ts`, `commands/crew/wait.ts`, `claims/crew-lock.ts` | Supervise and re-establish the current coordinator after interruption | [Phase 5](research/phase-5/2026-12-20-5.1-results.md) |
 | `core/session-state.ts`, `crew/{run-authority,slot-admission}.ts`, `commands/crew/{controller,pause}.ts` | Preserve a verified replacement and withdraw stale turns | [Run witness](ledger/decision-run-witness.md) |
 | `commands/crew/scheduled-tick.ts`, `runtime/codex/{ordinary-crew,scheduled-crew,worker-message,worker-message-receipt}.ts`, `workspaces/pass-writer.ts` | Reconcile exact messages under current authority | [Attempt identity](ledger/principle-attempt-identity.md) |
