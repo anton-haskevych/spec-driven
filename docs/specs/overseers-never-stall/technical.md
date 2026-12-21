@@ -92,6 +92,12 @@ Keep judgment with the overseer. Route unclear overlap, plan repair, changed sco
 
 Run one scheduling pass per run at a time. A foreground tick and a coordinator wake must converge on the same reservations. Keep independent work moving during a blocked observation without claiming complete capacity evidence. An empty roster is a waiting condition until the existing completion checks prove otherwise.
 
+### Phase 4 implementation
+
+A normal controller tick in either scope issues a version 2 routine grant after selection and before queue admission. It verifies the coordinator against the witnessed run. The grant covers eligible executions only. Version 1 remains a single successor. The existing reservation binds each individual send. The run lock outside the crew folder covers selection through parallel placement and reporting. Short controller locks still allow revocation during placement.
+
+The coordinator compares new offer IDs on its queue sweep. A timer also revisits waiting demand when no offer was written. The child checks ownership and enters ordinary admission. The run keeps fingerprints of decisions separately from observed changes. A foreground tick reports new question versions and retains outstanding counts. An active wait follows the current run through worker changes. Without a connected owner, status and the next ordinary tick carry the pending decision. See [phase evidence](research/phase-4/2026-12-20-4.1-results.md).
+
 ## 5. Interruption and compatibility
 
 Persist the smallest missing facts alongside existing receipts. Use exclusive creation and conditional replacement. Reuse the original assignment, machine membership and launch records. No global append-only event log. A restart must read run state, authority, queue, reservations, claims, pending sends, current board and actual host history before new effects. Rebuild subscriptions from these facts.
