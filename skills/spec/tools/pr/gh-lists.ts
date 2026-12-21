@@ -5,6 +5,7 @@ import { parseJson } from "../core/json";
 export const GH_TIMEOUT_MS = 10_000;
 const PR_LIST_LIMIT = "100";
 const OPEN_FIELDS = "number,headRefName,headRefOid,isDraft,url,statusCheckRollup,author,reviewDecision,labels";
+export const REVIEW_FIELDS = OPEN_FIELDS + ",latestReviews";
 const RECENT_FIELDS = "number,headRefName,headRefOid,state,mergedAt,closedAt,mergeCommit,url";
 
 export interface PrLists {
@@ -13,10 +14,10 @@ export interface PrLists {
 }
 
 // Two lists, not one: `--state all` with the rollup takes 8 s, and it doesn't put open PRs first.
-export async function fetchPrLists(cwd: string, runner: AsyncRunner, timeoutMs = GH_TIMEOUT_MS): Promise<Result<PrLists>> {
+export async function fetchPrLists(cwd: string, runner: AsyncRunner, timeoutMs = GH_TIMEOUT_MS, reviews = false): Promise<Result<PrLists>> {
   const list = (state: string, fields: string) =>
     runner.run(["gh", "pr", "list", "--state", state, "--limit", PR_LIST_LIMIT, "--json", fields], { cwd, timeoutMs }).then(toArray);
-  const [open, recent] = await Promise.all([list("open", OPEN_FIELDS), list("all", RECENT_FIELDS)]);
+  const [open, recent] = await Promise.all([list("open", reviews ? REVIEW_FIELDS : OPEN_FIELDS), list("all", RECENT_FIELDS)]);
   if (!open.ok) return open;
   if (!recent.ok) return recent;
   return { ok: true, value: { open: open.value, recent: recent.value } };

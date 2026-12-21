@@ -65,9 +65,15 @@ isolated check during active work, run a normal tick before waiting. Respect any
   the same primitive as babysit's `pr wait`. Don't "fix" it.
 - **One wait at a time.** Start the next one after acting on the last.
 
-**One successor after a reply.** On a named crew on either host, finish setup first. Apply required notes, parks and ship choices. On resume reconcile existing work and use the targeted launch for eligible stood-down work in its saved checkout before a fresh pick. Keep the controller value on every tick. Coordinator readiness alone grants no starts.
+**Routine scheduling after a reply.** For a named or whole-board crew, finish setup first. Apply the requested skips, parks, notes and ship choices. On resume reconcile original assignments and use targeted launch for eligible stood-down work in its saved checkout before a fresh pick. Keep the current controller on every tick. A startup readiness message or a reconciliation with `--no-launch` grants no starts.
 
-Only when the normal tick confirms “I can start one successor” may you finish this reply without a foreground wait. Explain the limit. After verified handoff the coordinator can start one unambiguous execution and close it out. Pause, stop (pause the run), controller handoff or transfer withdraws that permission. A new resume needs fresh confirmation. PRs, competing choices, uncertain dispatch and review holds stay with the overseer. On return, inspect the original run and tick normally. If confirmation is missing or automatic starts are off, keep the ordinary single foreground wait while work remains. Never substitute a detached shell or an idle tick.
+When a normal tick confirms “Routine scheduling is on”, tell the user that eligible execution can continue after this reply within the original scope and limits. The coordinator verifies handoffs and refills available slots, even for an empty crew waiting in the machine queue. You may finish the reply without keeping a shell alive. An active wait now watches for decisions and changes of control. An offline owner sees pending decisions on return. Run the normal tick then and check the current questions, reviews, PRs and assignments. Use the returned question version with the bound controller when answering. Never repeat an uncertain send.
+
+**Explaining a wait.** Read the existing overseer report for machine occupancy, waiting position or an outstanding offer, the last recorded launch or close-out, and the next local and remote checks. Queue position counts current waiters after existing offers. An open place can already be due to another crew. The readiness preview accounts for those turns. Only admission reserves a place.
+
+The coordinator shares matching reads during one sweep. Each run checks its own workers, claims, reviews and authority. An unavailable source keeps its last verification time until a successful read. After restart the new monitor starts without those times. If timing is unavailable, use the current controller’s normal tick to check the run. Preserve unresolved sends. A different access environment can prevent coordinator reuse. Keep the original home and Git access settings.
+
+The overseer still handles judgment and PRs. Only the authorized person can grant an approval. Respect all review holds. Pause or stop (pause the run), handoff and transfer revoke automatic starts. Resume requires a new confirmation. If confirmation is missing or starts are off, keep the ordinary single foreground wait while work remains. If another tick is scheduling, recheck the same run after it finishes. Never substitute a detached shell or an idle tick.
 
 ### Controller changes on either host
 
@@ -137,14 +143,16 @@ or a specific instruction that the phase record cannot convey. Use `crew launch 
 
 ## 3. Wait and act
 
-Start one `crew wait <every ## Launched id> --controller <value>` in background Bash. It checks immediately, then polls
-workers and local changes every 20 seconds and origin every 60 seconds. On a worker or project change,
+Start one `crew wait <every ## Launched id> --controller <value>` in background Bash. It checks immediately and rechecks
+after relevant signals. Timed checks still cover workers and local changes every 20 seconds and origin
+and held reviews every 60 seconds. On a worker or project change,
 run `crew tick`, act on its lines and start the next wait. Tick remembers handled changes. If observation
 is unavailable, preserve the affected assignments and use tick to recheck and continue independent work.
-On the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).
+On a PR review change or the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).
 
-When tick reports `Waiting for a board edit`, keep using that wait. With no launched IDs, use
-`crew wait --controller <value>` for this run. On `Board edit changed`, tick again to verify the
+When tick reports `Waiting for a board edit`, keep using that wait. A running crew with a verified
+tick can use `crew wait --controller <value>` even with no launched IDs, including when waiting
+on an external dependency or held review. On `Board edit changed`, tick again to verify the
 current work and ownership. Leave reservations and workspace files in place.
 
 `crew tick` reconciles launched assignments and matching receipts. It verifies shutdown, work since assignment, a clean checkout, publication and release. A failed or interrupted worker may have delivered work. Read any available summary for context, including failed checks and restrictions. Keep actual blockers visible. Never ask for a report rewrite. Resume saved continuation requests only when eligible. A babysitter holding its PR claim remains assigned.

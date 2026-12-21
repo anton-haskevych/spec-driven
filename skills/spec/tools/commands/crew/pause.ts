@@ -47,6 +47,9 @@ export async function setPaused(root: string, action: Transition, args: readonly
     const current = store.read();
     if (!current || pauseIdentity(current) !== intent || controllerProblem(current, deps, controller)) return { ok: true, value: changed };
     return withControl<import("../../core/result").Result<string>>(store, current, contention("controller busy"), () => {
+      const prior = readIfPresent(path);
+      if (action === "resume" && prior && prior !== intent && /^[a-f0-9]{64}$/.test(prior))
+        removeIfUnchanged(path, prior);
       if (action === "resume" && pendingPause(store, current)) return { ok: true, value: "Crew: pending pause. Finish pausing before resume." };
       const value = transition(store, current, action, deps);
       if (action !== "resume" && value !== changed) removeIfUnchanged(path, intent);

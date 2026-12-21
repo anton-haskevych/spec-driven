@@ -1,4 +1,5 @@
-import { recordPassWriter } from "../workspaces/pass-writer";
+import { dirname } from "node:path";
+import { recordPassWriter, recoverPreparations } from "../workspaces/pass-writer";
 import { awaitAdmission } from "../workspaces/admission";
 import { recordPickup } from "../crew/pickup-evidence";
 import type { Seamed } from "../core/git-seams";
@@ -59,6 +60,8 @@ export async function legacyEffect<T>(cwd: string, runner: Runner, action: () =>
   if (!dir.ok) return dir;
   const floor = writerFloorRefusal(dir.value);
   if (floor) return { ok: false, reason: floor };
+  const repository = dirname(dir.value);
+  if (operation === "crew tick" || operation === "crew launch") recoverPreparations(repository);
   return awaitAdmission(operation, () => {
     const overlap = scope();
     const recheck = () => {

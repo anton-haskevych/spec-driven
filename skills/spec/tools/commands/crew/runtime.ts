@@ -1,4 +1,4 @@
-import { delegateAfterPick } from "./coordinator-start";
+import { delegateAfterSelection } from "./coordinator-start";
 import { readStoppedWorkers } from "../../runtime/codex/worker-capacity";
 import { systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { launchRequest } from "../../launch/request";
@@ -7,7 +7,7 @@ import { claudeCrew } from "../../runtime/claude/crew";
 import { crewHost, type CrewRuntime } from "../../runtime/crew-host";
 
 export function executionDeps(): CrewDeps {
-  return { ...systemCrewDeps(readStoppedWorkers), afterPick: delegateAfterPick };
+  return { ...systemCrewDeps(readStoppedWorkers), afterSelection: delegateAfterSelection };
 }
 
 export function crewRuntime({ runner, env, claudeHome, asyncRunner, scheduledRuntime, pass }: Pick<CrewDeps, "scheduledRuntime" | "pass" | "runner" | "asyncRunner" | "env" | "claudeHome">): CrewRuntime {

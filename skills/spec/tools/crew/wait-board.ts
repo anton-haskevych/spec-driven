@@ -1,3 +1,6 @@
+import { isOffered } from "../core/people";
+import { hasFinishedStatus } from "../graph/nodes";
+import type { WatchScope } from "./wait-scope";
 import { CLAIM_REFS } from "../claims/remote-payload";
 import { validClaimSha } from "../claims/remote-documents";
 import type { Git } from "../core/git";
@@ -10,12 +13,20 @@ import { directRecordTip, gitRecordPort } from "../record/ref";
 import { readRecordSnapshot, recordLayout } from "../record/view";
 import { digest, type Facts } from "./wait-state";
 
-export function boardFacts(plans: PlanSource, specs: ReadonlySet<string>): Facts {
+export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
   const facts: Facts = new Map();
   if (plans.record.kind !== "read") return facts;
   const { view } = plans.record;
   const paths = view.paths();
-  for (const name of specs) {
+  const names = new Set([...scope.specs, ...scope.producers.keys()]);
+  if (scope.boardRunner) for (const path of paths) {
+    const name = path.split("/")[1];
+    if (!name || path !== specDocPath(name) || names.has(name) || scope.excluded.has(name)) continue;
+    const doc = plans.joined(name)?.spec;
+    if (doc && !doc.specBranch && !doc.stale && doc.status !== "paused" && !hasFinishedStatus(doc)
+      && isOffered(doc.owner, scope.boardRunner)) names.add(name);
+  }
+  for (const name of names) {
     const plan = plans.joined(name);
     if (!plan && !view.version(specDocPath(name))) continue;
     if (!plan || !completePlan(plan, name)
@@ -24,10 +35,17 @@ export function boardFacts(plans: PlanSource, specs: ReadonlySet<string>): Facts
       continue;
     }
     const { planVersion, status, owner, ship } = plan.spec;
+    const required = scope.producers.get(name);
+    if (required) {
+      facts.set(name + " dependency", digest([status, plan.phases.filter(p => required.has("*") || required.has(p.id)).map(p => [p.id, p.retired])]));
+      for (const phase of plan.phases) if ((required.has("*") || required.has(phase.id)) && phaseDocDone(phase))
+        facts.set(name + " " + phase.id + " complete", digest(phase.deployed ?? true));
+      continue;
+    }
     for (const q of plan.questions ?? []) {
       facts.set(name + " " + q.id + " question", digest([q.kind, q.about, q.question, q.recommend, q.answer?.by, q.answer?.text]));
     }
-    facts.set(name + " plan", digest([planVersion, status, owner, ship]));
+    facts.set(name + " plan", digest([planVersion, status, owner, ship, plan.spec.stale, plan.spec.specBranch]));
     for (const phase of plan.phases) {
       if (phase.retired) continue;
       const key = name + " " + phase.id;
@@ -43,12 +61,16 @@ export function boardFacts(plans: PlanSource, specs: ReadonlySet<string>): Facts
   return facts;
 }
 
-export function originSample(git: Git, specs: ReadonlySet<string>) {
+export function advertisement(git: Git) {
   const result = git.out(["ls-remote", "--refs", "origin", RECORD_REF, CLAIM_REFS + "/*"], NETWORK);
   if (!result.ok) throw Error(result.reason);
+  return result.value;
+}
+
+export function originSample(value: string, specs: ReadonlySet<string>) {
   const claims: Facts = new Map();
   let tip: string | undefined;
-  for (const row of result.value ? result.value.split("\n") : []) {
+  for (const row of value ? value.split("\n") : []) {
     const [sha, ref, extra] = row.split("\t");
     if (!sha || !validClaimSha(sha) || !ref || extra !== undefined) throw Error("invalid origin advertisement");
     if (ref === RECORD_REF && !tip) { tip = sha; continue; }
@@ -60,7 +82,7 @@ export function originSample(git: Git, specs: ReadonlySet<string>) {
 }
 
 // Never update the tracking ref or replay local writes. Only a changed tip needs document reads.
-export function boardReader(git: Git, specs: ReadonlySet<string>) {
+export function boardReader(git: Git, scope: WatchScope) {
   let tracking: string | undefined;
   let previous: string | undefined;
   let cached: Facts = new Map();
@@ -80,7 +102,7 @@ export function boardReader(git: Git, specs: ReadonlySet<string>) {
         if (!ids.ok) return ids;
         for (const path of ids.value.keys()) {
           const [folder, name] = path.split("/");
-          if (path !== META_PATH && !(folder === "specs" && name && specs.has(name))) ids.value.delete(path);
+          if (path !== META_PATH && !(folder === "specs" && name && (scope.boardRunner || scope.specs.has(name) || scope.producers.has(name)))) ids.value.delete(path);
         }
         return ids;
       },
@@ -89,7 +111,7 @@ export function boardReader(git: Git, specs: ReadonlySet<string>) {
     if (!snapshot.ok) throw Error(snapshot.reason);
     const layout = recordLayout(snapshot.value);
     if (snapshot.value.version(META_PATH) && (!layout || layout > RECORD_LAYOUT)) throw Error("unreadable board layout");
-    cached = boardFacts(planSourceOf({ kind: "read", view: snapshot.value, live: remote }), specs);
+    cached = boardFacts(planSourceOf({ kind: "read", view: snapshot.value, live: remote }), scope);
     previous = tip;
     return cached;
   }

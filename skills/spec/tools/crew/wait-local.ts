@@ -13,6 +13,7 @@ import { parseLaunchTitle } from "../launch/title";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { isPlainObject } from "../record/document";
 import { endedJob, type Agent } from "../sessions/agents";
+import { crewId } from "../runtime/crew-host";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { readReservations } from "./machine-participants";
 import { receiptId, workerTitle } from "./ordinary-capacity";
@@ -27,18 +28,16 @@ export function watchedSpecs(run: RunFile) {
 
 export interface Project {
   run: RunFile;
-  identity: WorkerRun;
+  identity: Pick<WorkerRun, "repository" | "generation" | "run">;
   specs: Set<string>;
   runner: Runner;
 }
 
-export function localFacts(project: Project, agents: readonly Agent[], text: string): Facts {
+export function localFacts(project: Project, agents: readonly Agent[], text: string, evaluated?: readonly import("../claims/store").Claim[]): Facts {
   const { specs, identity: { repository } } = project;
   const facts: Facts = new Map();
-  const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
-  if (!claims.ok) throw Error(claims.reason);
-  for (const { claim } of claims.value) {
-    if (specs.has(claim.spec)) facts.set(claim.spec + " " + claim.phase + " local ownership", digest([claim.ref, claim.workspace]));
+  for (const claim of evaluated ?? currentClaims(repository)) {
+    if (specs.has(claim.spec)) facts.set(claim.spec + " " + claim.phase + " local ownership", digest([claim.sessionId, claim.workspace, claim.claimedAt]));
   }
   for (const entry of listOutbox(outboxDir(repository))) {
     const name = isPlainObject(entry.args) && entry.args.spec;
@@ -68,6 +67,12 @@ export function localFacts(project: Project, agents: readonly Agent[], text: str
     if (endedJob(job)) checkoutFacts(facts, job, project.runner);
   }
   return facts;
+}
+
+function currentClaims(repository: string) {
+  const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
+  if (!claims.ok) throw Error(claims.reason);
+  return claims.value.map(({ claim }) => ({ ...claim, sessionId: crewId(claim.ref) }));
 }
 
 function fileFacts(facts: Facts, cwd: string, name: string, id: string) {

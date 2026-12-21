@@ -1,14 +1,16 @@
+import { recheckOffers } from "../../crew/slot-recheck";
+import { dirname } from "node:path";
 import { activeGrant } from "../../crew/run-authority";
 import { phaseDocDone } from "../../plan/state-source";
 import { selectWork, executions } from "./tick-selection";
 import { recoverLaunches } from "../../crew/launch-recovery";
-import { rememberTick, withPendingEdits } from "../../crew/wait-project";
+import { sampleDecision, withPendingEdits } from "../../crew/wait-project";
 import { withControl } from "./controller";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { rowKey } from "../../board/phase-keys";
 import { workerTitle } from "../../crew/ordinary-capacity";
 import { parseLaunchTitle } from "../../launch/title";
-import { questionLine } from "../../questions/list";
+import { unavailable, type SchedulingResult } from "./tick-result";
 import type { pendingLaunches } from "../../crew/ordinary-picks";
 import { type CrewScope } from "../../crew/scope";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
@@ -32,12 +34,13 @@ interface Refill {
   next: string;
   projectDir: string;
   deps: CrewDeps;
+  complete: boolean;
   closed: number;
   paused: boolean;
   scope: CrewScope;
 }
 
-export async function refill({ token, store, edits, pending, remaining, agents, ports, report, world, run, next, projectDir, deps, closed, paused, scope }: Refill) {
+export async function refill({ token, store, edits, pending, remaining, agents, ports, report, world, run, next, projectDir, deps, complete, closed, paused, scope }: Refill) {
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
   const { released, confirmed, receipt } = await recoverLaunches(projectDir, deps, next);
@@ -48,55 +51,42 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
   }
   const held = pending.extra.filter(p => !released.has(workerTitle({ kind: "execute", spec: p.spec, id: p.phase })));
   const slots = Math.max(0, run.caps.workers - occupied(remaining, agents));
+  const current = parseRunFile(next);
+  const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
+  const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
+    ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
     out: [...held, ...executions(remaining)], slots, edits });
-  if (deps.pass) {
-    const saved = activeGrant(next, deps.pass.grant.binding);
-    if (!saved || saved.stage !== "ready" || !deps.pass.authorized(next) || held.length || result.reasons.length
-      || result.questions.length || result.picks.length !== 1 || result.fallback?.next().value || !completedFirst(world, saved.phase, run.spec))
-      result.picks.length = 0;
-    result.fallback = undefined;
-  }
+  if (deps.pass?.grant.version === 1) restrictSuccessor(result, deps.pass, next, held.length, world, run.spec);
   const { questions } = result;
-  const current = parseRunFile(next);
-  if (run.runner && current.state !== "finished") {
-    const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
+  let observedDecision = false;
+  if (record) {
     try {
-      const saved = rememberTick(store, deps, next, agents, world.plans, recovered, edits);
-      if (saved !== next && !changeIfUnchanged(store.path, next, saved)) return "Crew run changed. Observe again.";
+      const saved = record(edits);
+      if (saved !== next && !changeIfUnchanged(store.path, next, saved)) return unavailable("Crew run changed. Observe again.");
       next = saved;
+      observedDecision = true;
     } catch (error) {
       edits.clear();
       report.forYou.push("Observation unavailable · " + (error instanceof Error ? error.message : "crew state"));
     }
   }
-  if (store.read() !== next) return "Crew run changed. Observe again.";
+  if (store.read() !== next) return unavailable("Crew run changed. Observe again.");
+  updateDemand(store, deps, next, paused, result.picks.length, closed + released.size);
   const observed = edits.size;
   return async () => {
-    const starts = await fillSlots(result, ports, report, slots, world, next);
-    const launched = starts.length;
-    const [first] = [...remaining, ...starts];
-    if (!paused && !deps.pass && token && run.spec && deps.afterPick && first && launched + remaining.length === 1
-      && !held.length && !report.forYou.length && !edits.size && !questions.length) {
-      const message = await deps.afterPick(projectDir, run.spec, token, first.id).catch(() => "Automatic starts are off.");
+    if (!paused && !deps.pass && token && deps.afterSelection && observedDecision) {
+      const message = await deps.afterSelection(projectDir, run.spec, token, next).catch(() => "Automatic starts are off.");
       report.done.push(message);
     }
+    const { starts, capacity, uncertain } = await fillSlots(result, ports, report, slots, world, next);
+    const launched = starts.length;
     report.forYou.push(...result.reasons);
     if (edits.size > observed && !await saveLateEdits(store, next, edits)) report.forYou.push("Crew run changed. Observe again.");
     else if (edits.size) report.done.push("Waiting for a board edit · crew wait with the current controller");
-    return renderRefill(report, questions, closed, launched);
+    return { kind: "scheduled", report, started: starts, reconciled: closed, questions, pending: questions,
+      observation: observedDecision ? "verified" : "unavailable", capacity, uncertain, complete, prerequisite: !complete && !launched && !capacity } satisfies SchedulingResult;
   };
-}
-
-function renderRefill(report: Report, questions: ReturnType<typeof selectWork>["questions"], closed: number, launched: number) {
-  // A worker's question is the overseer's call (oversee-crew §5); only a Gate: approval waits on the runner.
-  const asked = questions.map((row) => row.kind === "gate"
-    ? `Question: ${questionLine(row)} · answer: question answer ${row.spec} ${row.id} "<their words>"`
-    : `Decide: ${questionLine(row)} · yours (oversee-crew §5): question answer ${row.spec} ${row.id} "<decision> (overseer: <why>)"`);
-  const gates = questions.filter((row) => row.kind === "gate").length;
-  const toDecide = questions.length - gates;
-  const open = `${toDecide === 0 ? "" : ` · ${toDecide} to decide`}${gates === 0 ? "" : ` · ${gates} ${gates === 1 ? "approval" : "approvals"} open`}`;
-  return [...report.done, ...report.forYou, ...asked, `Tick: ${closed} closed out · ${launched} launched · ${report.forYou.length} for you${open}`].join("\n");
 }
 
 async function saveLateEdits(store: RunFileStore, original: string, edits: Map<string, string>) {
@@ -128,9 +118,9 @@ async function fillSlots({ picks, edits, fallback }: ReturnType<typeof selectWor
       const pick = picks[i]!;
       const edges = world.states.get(pick.spec)?.phases.find(p => p.id === pick.phase)?.edges;
       const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false,
-        notes: [], picked: { edges, original, handoff: world.handoffs?.get(rowKey(pick)) } }).catch((error): CrewLaunchResult => ({ text: String(error) }));
+        notes: [], picked: { edges, original, handoff: world.handoffs?.get(rowKey(pick)) } }).catch((error): CrewLaunchResult => ({ uncertain: true, text: String(error) }));
       results[i] = result;
-      if (result.full || result.launched) return;
+      if (result.full || result.launched || result.uncertain) return;
     }
   }
   await Promise.all(Array.from({ length: Math.min(slots, picks.length, MACHINE_WORKERS) }, fill));
@@ -147,11 +137,29 @@ async function fillSlots({ picks, edits, fallback }: ReturnType<typeof selectWor
       lines.push(pick.spec + " " + pick.phase + " not launched: " + result.text);
     }
   }
-  return launched;
+  return { starts: launched, capacity: results.some(r => r.full),
+    uncertain: results.flatMap((r, i) => r.uncertain ? [rowKey(picks[i]!)] : []) };
 }
 
 function completedFirst(world: TickWorld, id: string, spec?: string) {
   const source = world.plans?.published ?? world.plans;
   const phase = spec && source?.joined(spec)?.phases.find(p => p.id === id);
   return source?.record.kind === "read" && source.record.live && phase && !phase.retired && phaseDocDone(phase);
+}
+
+function restrictSuccessor(result: ReturnType<typeof selectWork>, pass: NonNullable<CrewDeps["pass"]>,
+  next: string, held: number, world: TickWorld, spec?: string) {
+  const saved = activeGrant(next, pass.grant.binding);
+  if (!saved || saved.stage !== "ready" || !pass.authorized(next) || held || result.reasons.length
+    || result.questions.length || result.picks.length !== 1 || result.fallback?.next().value || !completedFirst(world, saved.phase, spec))
+    result.picks.length = 0;
+  result.fallback = undefined;
+}
+
+function updateDemand(store: RunFileStore, deps: CrewDeps, next: string, paused: boolean, picked: number, released: number) {
+  if (deps.machine?.automatic && (!picked && !paused || released)) {
+    const directory = deps.machine.directory(dirname(dirname(dirname(store.path))));
+    const withdraw = !paused && !picked ? { store, text: next } : undefined;
+    recheckOffers(directory, { deps, withdraw });
+  }
 }

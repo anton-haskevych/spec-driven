@@ -1,7 +1,8 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { acquireClaimLock, changeIfUnchanged, createExclusive, readIfPresent } from "../claims/atomic-file";
+import { capacityLock } from "./capacity-lock";
+import { changeIfUnchanged, createExclusive, readIfPresent } from "../claims/atomic-file";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
@@ -114,7 +115,7 @@ function finishEnrollment(directory: string, current: () => boolean) {
 export function reconcileEnrollment(directory: string) {
   try {
     if (!lstatSync(pendingPath(directory), { throwIfNoEntry: false })) return true;
-    const lock = acquireClaimLock(join(directory, "crew-capacity"));
+    const lock = capacityLock(directory);
     if (!lock) return false;
     try { return finishEnrollment(directory, lock.current); }
     finally { lock.release(); }
@@ -133,7 +134,7 @@ export function registerMachine(directory: string, migration: MachineMigration):
   try {
     const scope = structuredClone(migration.scope);
     identity(directory);
-    const lock = acquireClaimLock(join(directory, "crew-capacity"));
+    const lock = capacityLock(directory);
     if (!lock) return unavailable;
     try {
       if (!finishEnrollment(directory, lock.current)) return unavailable;
@@ -192,7 +193,7 @@ export async function retireMachineMember(
 ): Promise<boolean> {
   const { directory, epoch, revision } = index;
   const path = pathFor(directory);
-  const lock = acquireClaimLock(join(directory, "crew-capacity"));
+  const lock = capacityLock(directory);
   if (!lock) return false;
   try {
     const before = prior === "initial" ? undefined : prior;

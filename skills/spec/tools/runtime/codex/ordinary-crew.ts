@@ -1,3 +1,5 @@
+import { recoverPassWriters, withPassWriters } from "../../workspaces/pass-writer";
+import { pauseIdentity } from "../../crew/run-authority";
 import { betweenWrites } from "../../workspaces/admission";
 import { jobInventory } from "../claude/job-inventory";
 import { existsSync, realpathSync } from "node:fs";
@@ -184,7 +186,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
           || !isDeepStrictEqual(owned(repository).find(w => sameSession(w.session, own)), worker)) throw Error(invalid);
       }
     };
-    const value = await withCrewHost(host, () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
+    const dispatch = () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
       if (worker && (handoff || resumedPr)) {
         if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, worker))) throw Error("Worker turn changed before dispatch");
         const ending = (args[0] === "session" && args[1] === "end") || (resumedPr && args[0] === "close-check");
@@ -194,7 +196,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
       validate();
       if (request.controller && args[0] === "crew" && args[1] === "message")
-        return messageWorker(rpc, cwd, spec, args.slice(2), host, root, systemCrewDeps(), token);
+        return messageWorker(rpc, cwd, spec, args.slice(2), host, root, systemCrewDeps(), initial ? pauseIdentity(initial) : undefined);
       const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);
@@ -205,7 +207,15 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(), worker, shutdown);
       }
       return result;
-    }, pickup(), undefined, validate));
+    }, pickup(), undefined, validate);
+    const value = await withCrewHost(host, () => {
+      if (request.controller && args[0] === "crew") {
+        const scope = spec ?? "run.md:board";
+        if (args[1] === "message") return withPassWriters(repository, scope, dispatch);
+        if (args[1] === "tick") recoverPassWriters(repository, scope);
+      }
+      return dispatch();
+    });
     return { ok: true as const, value };
   } finally { rpc.close(); }
 }

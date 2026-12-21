@@ -1,10 +1,11 @@
+import { enclosingWriter } from "../workspaces/admission";
 import { withCrewLease } from "../workspaces/coordination";
 import { launchScope } from "../crew/pickup-scope";
 import { startIndependent } from "../crew/independent";
 import { specStatusCommand } from "../commands/spec-status";
 import { cardCommand } from "../commands/card";
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { mkdirSync, realpathSync, readFileSync, readdirSync, existsSync, unlinkSync, watch } from "node:fs";
+import { mkdirSync, realpathSync, readFileSync, readdirSync, existsSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { phaseCommand } from "../commands/phase";
 import { admitBackground, runIdentity } from "../crew/background-admission";
@@ -166,25 +167,25 @@ test("a waiting reservation releases both locks before another project needs cap
     return resume.promise;
   });
   await held.promise;
-  const waiting = Promise.withResolvers<void>();
-  mkdirSync(join(f.root, "machine"), { recursive: true });
-  const event = watch(join(f.root, "machine"), () => {
-    if (!existsSync(join(f.root, "machine/crew-capacity.lock"))) waiting.resolve();
-  });
   let calls = 0;
+  let checked = false;
   const launch = dispatchLegacy(f.root, ["crew", "tick"], f.deps.runner, async () => {
     calls++;
-    return (await f.reserve()).ok ? "reserved" : "refused";
+    const writer = enclosingWriter.getStore()!;
+    return enclosingWriter.run({
+      ...writer,
+      suspend: observe => writer.suspend(async () => {
+        expect(existsSync(join(f.root, "machine/crew-capacity-fifo.lock"))).toBeFalse();
+        expect(readdirSync(join(f.root, ".git/spec-board")).filter(n => n.startsWith("workspace.legacy-"))).toHaveLength(1);
+        checked = true;
+        resume.resolve("written");
+        return observe();
+      }),
+    }, async () => (await f.reserve()).ok ? "reserved" : "refused");
   });
-  try {
-    await Promise.race([waiting.promise, launch]);
-    expect(existsSync(join(f.root, "machine/crew-capacity.lock"))).toBeFalse();
-    expect(readdirSync(join(f.root, ".git/spec-board")).filter(n => n.startsWith("workspace.legacy-"))).toHaveLength(1);
-  } finally {
-    event.close();
-    resume.resolve("written");
-    await Promise.all([launch, writer]);
-  }
+  try { await launch; }
+  finally { resume.resolve("written"); await writer; }
+  expect(checked).toBeTrue();
   expect(await launch).toBe("reserved");
   expect(calls).toBe(1);
 });

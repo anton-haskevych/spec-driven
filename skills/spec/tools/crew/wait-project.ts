@@ -1,22 +1,28 @@
+import { ownerPending } from "./decisions";
+import { activeGrant, storedGrant, witnessed } from "./run-authority";
+import { reviewChange, reviewFacts } from "./wait-pr";
+import { repositorySignals } from "./wait-signals";
 import { workerFacts } from "./roster";
+import { basename } from "node:path";
 import { hostname } from "node:os";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { gitAt, stateDirIn } from "../core/git";
 import { isAlive } from "../core/pid-file";
 import type { Runner } from "../core/run";
-import type { PlanSource } from "../plan/read-plans";
+import { decisionScope, restoredScope, saveScope, type DecisionInputs } from "./wait-scope";
+import type { CrewScope } from "./scope";
 import type { Agent } from "../sessions/agents";
 import { activeEdit } from "../workspaces/edit-marker";
 import { runIdentity } from "./background-admission";
 import { listRunFiles, type CrewDeps, type RunFileStore } from "./deps";
 import { controllerToken, parseRunFile, type LaunchedEntry } from "./run-state";
-import { boardFacts, boardReader, originSample } from "./wait-board";
+import { boardFacts, boardReader, advertisement, originSample } from "./wait-board";
 import { localFacts, watchedSpecs, type Project } from "./wait-local";
 import type { Watch } from "./wait-loop";
 import { changeReason, digest, handledChanges, withHandledChanges, type Facts } from "./wait-state";
 
-function projectOf(store: RunFileStore, runner: Runner, text: string): Project {
-  const identity = runIdentity(store, text, hostname());
+function projectOf(store: RunFileStore, runner: Runner, text: string, bound?: Project["identity"]): Project {
+  const identity = bound ?? runIdentity(store, text, hostname());
   if (!identity) throw Error("unverified crew generation");
   const run = parseRunFile(text);
   return { identity, run, runner, specs: watchedSpecs(run) };
@@ -32,6 +38,12 @@ function group(saved: Facts, prefix: string) {
   return facts;
 }
 
+export function handledReviews(store: RunFileStore, text: string) {
+  const run = runIdentity(store, text, hostname());
+  if (!run) return [];
+  return [...group(handledChanges(text, run.generation), "review ")].sort();
+}
+
 const EDIT = "edit ";
 
 export function withPendingEdits(store: RunFileStore, text: string, edits: Facts) {
@@ -42,31 +54,50 @@ export function withPendingEdits(store: RunFileStore, text: string, edits: Facts
   return withHandledChanges(text, identity.generation, saved);
 }
 
-export function rememberTick(store: RunFileStore, deps: CrewDeps, text: string, agents: readonly Agent[], plans: PlanSource | undefined,
-  recovered: readonly LaunchedEntry[], edits: Facts) {
-  const project = projectOf(store, deps.runner, text);
-  const { run, specs, identity } = project;
-  if (!specs.size && !edits.size && !group(handledChanges(text, identity.generation), EDIT).size) return text;
-  const ids = run.launched.map(e => e.id).filter(id => !recovered.some(e => e.id === id));
-  const saved = workerFacts(agents, ids).facts;
-  put(saved, EDIT, edits);
-  for (const entry of run.launched) if (ids.includes(entry.id)) saved.set("launch " + entry.id, digest(entry));
-  put(saved, "local ", localFacts(project, agents, text));
-  if (plans) put(saved, "board ", boardFacts(plans.published ?? plans, specs));
-  if (plans && deps.machine?.automatic && store.projectDir) {
-    const { claims } = originSample(gitAt(store.projectDir, deps.runner), specs);
-    put(saved, "remote ", claims);
+export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string, agents: readonly Agent[],
+  world: DecisionInputs, scope: CrewScope, recovered: readonly LaunchedEntry[]) {
+  try {
+    const project = projectOf(store, deps.runner, text);
+    const { run, identity } = project;
+    const watch = decisionScope(run, world, scope);
+    project.specs = watch.specs;
+    const ids = run.launched.map(e => e.id).filter(id => !recovered.some(e => e.id === id));
+    const saved = workerFacts(agents, ids).facts;
+    saveScope(saved, watch);
+    saved.set("controller", controllerToken(text));
+    for (const entry of run.launched) if (ids.includes(entry.id)) saved.set("launch " + entry.id, digest(entry));
+    const claims = world.claimSample;
+    const local = claims?.local ?? world.claims.filter(row => row.status !== "remote").map(row => row.claim);
+    put(saved, "local ", localFacts(project, agents, text, local));
+    if (world.plans) put(saved, "board ", boardFacts(world.plans.published ?? world.plans, watch));
+    if (world.prFailure && (group(handledChanges(text, identity.generation), "review ").size ||
+      [...watch.specs].some(name => world.plans?.prs(name)?.some(pr => pr.state === "open" || pr.state === "green"))))
+      throw Error(world.prFailure);
+    put(saved, "review ", reviewFacts(world, watch.specs));
+    if (claims && !claims.remote) throw Error("origin claims unavailable");
+    for (const { claim, sha } of claims?.remote ?? []) {
+      if (watch.specs.has(claim.spec)) saved.set("remote " + claim.spec + " " + claim.phase + " remote ownership", sha);
+    }
+    return (edits: Facts) => {
+      put(saved, EDIT, edits);
+      return withHandledChanges(text, identity.generation, saved);
+    };
+  } catch (error) {
+    return () => { throw error; };
   }
-  return withHandledChanges(text, identity.generation, saved);
 }
 
-function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[]): Watch {
-  const project = projectOf(store, runner, text);
-  const { identity, specs, run } = project;
+export function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[], bound?: Project["identity"],
+  readOrigin: (git: ReturnType<typeof gitAt>) => string | Promise<string> = advertisement): Watch {
+  const project = projectOf(store, runner, text, bound);
+  const { identity, run } = project;
   if (!store.projectDir) throw Error("missing crew checkout");
-  const git = gitAt(store.projectDir, runner);
-  const board = boardReader(git, specs);
+  const root = store.projectDir;
+  const git = gitAt(root, runner);
   const handled = handledChanges(text, identity.generation);
+  const scope = restoredScope(run, handled);
+  project.specs = scope.specs;
+  const board = boardReader(git, scope);
   const edits = group(handled, EDIT);
   const previous = group(handled, "local ");
   const published = group(handled, "board ");
@@ -76,7 +107,11 @@ function watchProject(store: RunFileStore, runner: Runner, text: string, ids: st
   for (const entry of entries) if (handled.get("launch " + entry.id) !== digest(entry)) handled.delete(entry.id);
   return {
     handled,
+    grant: storedGrant(text)?.id,
+    subscribe: repositorySignals(identity.repository, identity.run, scope.specs),
+    reviews: () => reviewChange(group(handled, "review "), root, runner),
     local(agents) {
+      if (handled.has("controller") && handled.get("controller") !== controllerToken(text)) return "Crew controller changed";
       if (store.read() !== text) return "Crew run changed";
       for (const [name, fingerprint] of edits) {
         if (activeEdit(stateDirIn(identity.repository), name)?.fingerprint !== fingerprint) return "Board edit changed";
@@ -95,10 +130,25 @@ function watchProject(store: RunFileStore, runner: Runner, text: string, ids: st
       const snapshot = board.local();
       return snapshot && changeReason(published, snapshot);
     },
-    remote() {
-      const { tip, claims } = originSample(git, specs);
-      const snapshot = board.remote(tip);
-      return changeReason(published, snapshot) ?? changeReason(remoteClaims, claims);
+    async remote() {
+      const { tip, claims } = originSample(await readOrigin(git), scope.specs);
+      return changeReason(remoteClaims, claims) ?? changeReason(published, board.remote(tip));
+    },
+  };
+}
+
+function ownerWatch(store: RunFileStore, text: string): Watch | undefined {
+  const grant = storedGrant(text);
+  if (grant?.stage !== "routine" || !activeGrant(text, grant.binding) || !witnessed(store.path, text)) return;
+  const { repository, revision } = grant.binding;
+  return {
+    routine: { revision }, handled: new Map(),
+    subscribe: repositorySignals(repository, basename(store.path), new Set()),
+    remote: () => undefined,
+    local() {
+      const next = store.read();
+      if (!next || activeGrant(next, grant.binding)?.id !== grant.id) return "Crew run changed";
+      if (ownerPending(next)) return "Pending crew decisions. Run the normal tick to review them.";
     },
   };
 }
@@ -113,24 +163,27 @@ export async function withProjectWait(root: string, runner: Runner, own: string 
     if (!text) return [];
     const run = parseRunFile(text);
     if (run.handedOff || ((tokenSeen !== undefined || run.transferred) && controllerToken(text) !== tokenSeen)) return [];
-    return own && run.overseer === own && ids.every(id => run.launched.some(e => e.id === id)) ? [{ store, text }] : [];
+    if (!own || run.overseer !== own) return [];
+    const routine = tokenSeen ? ownerWatch(store, text) : undefined;
+    return routine || ids.every(id => run.launched.some(e => e.id === id)) ? [{ store, text, routine }] : [];
   });
   const match = matches[0];
   if (!match || matches.length !== 1) return "Observation unavailable · verify the overseer and watched assignments";
   const store = { ...match.store, projectDir: root };
   const identity = runIdentity(store, match.text, hostname());
   if (!identity) return "Observation unavailable · unverified run";
-  if (!ids.length) {
+  if (!ids.length && !match.routine) {
     const run = parseRunFile(match.text);
-    if (!tokenSeen || run.state !== "running" || run.launched.length || !group(handledChanges(match.text, identity.generation), EDIT).size)
-      return "Observation unavailable · no pending board edit for an empty crew";
+    const saved = handledChanges(match.text, identity.generation);
+    if (!tokenSeen || run.state !== "running" || run.launched.length || (saved.get("controller") !== tokenSeen && !group(saved, EDIT).size))
+      return "Observation unavailable · no verified tick for an empty crew";
   }
   const path = stateDirIn(identity.repository, "wait-" + digest(own));
   const prior = readIfPresent(path);
   const token = String(process.pid);
   if ((prior && (!/^[1-9]\d*$/.test(prior) || isAlive(Number(prior)))) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
   try {
-    const result = await wait(watchProject(store, runner, match.text, ids));
+    const result = await wait(match.routine ?? watchProject(store, runner, match.text, ids));
     const latest = store.read();
     return !latest || controllerToken(latest) !== controllerToken(match.text) ? "Crew controller changed. Observe again." : result;
   } finally { removeIfUnchanged(path, token); }

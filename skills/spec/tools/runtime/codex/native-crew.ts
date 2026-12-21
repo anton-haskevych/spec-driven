@@ -1,3 +1,4 @@
+import { observeWorkers, workerSignals } from "./worker-signals";
 import { workerRpc } from "./worker-rpc";
 import { join } from "node:path";
 import type { Agent } from "../../sessions/agents";
@@ -101,6 +102,7 @@ export function nativeCrew(context: Context): NativeCrew {
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
   const current = (handle: WorkerHandle) => () => !!host.recovery?.(handle) && workers().some(row => sameWorker(handle, row));
   let complete = false;
+  let signals: ReturnType<typeof workerSignals> | undefined;
   const pinned = new Map<string, WorkerHandle>();
   const host: NativeCrew = {
     own, sessions, revision: context.revision,
@@ -135,6 +137,17 @@ export function nativeCrew(context: Context): NativeCrew {
       }));
       for (const [id, row] of inspected) rows.set(id, row);
       complete = scope === "full" || scope === "roster";
+    },
+    subscribe(ids, wake) {
+      signals = workerSignals(ids, wake);
+      return () => { signals?.close(); signals = undefined; };
+    },
+    async observeForWait(ids) {
+      await signals?.ready;
+      return observeWorkers(signals?.current() ?? rpc, ids, () => workers().filter(h => {
+        const original = pinned.get(crewId(h.session));
+        return original && sameWorker(original, h);
+      }));
     },
     async observe(ids) {
       const agents = await Promise.all(ids.flatMap(id => {

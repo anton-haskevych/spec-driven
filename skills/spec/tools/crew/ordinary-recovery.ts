@@ -1,3 +1,4 @@
+import { crewFull, machineFull } from "./slot-admission";
 import { observedMessage, type StoppedWorker } from "./worker-followup";
 import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -49,9 +50,9 @@ export async function reserveOrdinary(index: MachineIndex, ctx: ReservationConte
   }, request);
   const first = await attempt([]);
   if (first.ok || request.target.kind !== "execute"
-    || (first.reason !== "machine capacity reached" && first.reason !== "crew capacity reached")) return first;
+    || (first !== machineFull && first !== crewFull)) return first;
   try {
-    const local = first.reason === "crew capacity reached";
+    const local = first === crewFull;
     const relevant = (r: StartingWorker["reservation"]) => !local || (r.repository === ctx.repository && r.run === ctx.run);
     const receipts = terminal.filter(row => relevant(row.reservation));
     for (const row of receipts) await endReceipt(index, deps, row);

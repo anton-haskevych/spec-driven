@@ -26,12 +26,13 @@ export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates
 }
 
 // A mirrored claim must match the target and holder as well as the legacy Claude identity.
-export function remoteHeldClaims(git: Git, local: readonly HeldClaim[]): Result<HeldClaim[]> {
+export function remoteHeldClaims(git: Git, local: readonly HeldClaim[], observed?: (rows: import("./remote").RemoteClaim[]) => void): Result<HeldClaim[]> {
   if (!git.out(["remote", "get-url", "origin"]).ok) return { ok: true, value: [] };
   const fetched = fetchClaims(git);
   if (!fetched.ok) return fetched.invalid
     ? { ok: false, reason: `cannot verify origin claims: ${fetched.reason}` }
     : { ok: true, value: [] };
+  observed?.(fetched.value);
   const here = readHolder(git, hostname());
   const value = fetched.value.flatMap<HeldClaim>(({ claim, holder }) => {
     const mirrored = here.host === holder.host && here.user === holder.user && local.some(({ claim: own }) =>

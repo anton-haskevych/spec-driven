@@ -36,6 +36,11 @@ describe("crew overseer / crew start", () => {
   test("with no run yet it is this session's; start writes the run with this id and the caps", async () => {
     expect(await crewOverseer(tree.root, [], crewDeps())).toBe("Overseer: this session");
     expect(await crewStart(tree.root, ["--workers", "2", "--babysitters", "1"], crewDeps())).toEndWith("Crew: started for spec-tests · overseer " + OWN + " · 2 workers, 1 babysitters");
+    const before = readFileSync(runPath());
+    const status = await crewOverseer(tree.root, [], crewDeps());
+    expect(status).toContain("no verified progress");
+    expect(status).toContain("next check unavailable");
+    expect(readFileSync(runPath())).toEqual(before);
     expect(parseRunFile(readFileSync(runPath(), "utf8"))).toMatchObject({ overseer: OWN, runner: "spec-tests", state: "running", caps: { workers: 2, babysitters: 1 } });
   });
 

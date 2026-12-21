@@ -119,7 +119,9 @@ test.each([true, false])("a sibling cannot spend a pending allowance (held after
     const binding = { repository: common, checkout: cwd, machine: "mac", epoch: "machine",
       revision: host.revision, runtime: "codex" as const, generation: "a".repeat(64) };
     const initial = issueGrant(bound, binding, { phase: "0", job: "first", key: "original" });
-    const grant = { ...activeGrant(initial, binding)!, stage: "ready" as const };
+    const successor = activeGrant(initial, binding);
+    if (successor?.version !== 1) throw Error("Expected a one-shot grant");
+    const grant = { ...successor, stage: "ready" as const };
     await withControl(store, before, undefined, () => store.write(writeGrant(initial, grant)));
     let held = false;
     f.state.afterName = () => { held = park; };
