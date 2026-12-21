@@ -1,0 +1,9 @@
+{
+  "id": "q1",
+  "about": "overseers-never-stall#2",
+  "kind": "question",
+  "askedAt": "2026-12-20T19:30:57-08:00",
+  "askedBy": "01a296a5-603d-7c71-a87a-38550de0e7a0",
+  "question": "Has the overseer verified PR A’s reviewed head and merge on main before phase 2 begins?",
+  "recommend": "The overseer will record the reviewed head and main merge commit here once verified. Integrate that main revision before edits."
+}
