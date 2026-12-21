@@ -29,7 +29,21 @@
     {
       "id": "1.2",
       "text": "Expose the actual delayed stage and elapsed time for discovery, connection and child exit or pipe drain, preserving existing success output and exit behavior.",
-      "done": false
+      "done": true,
+      "evidence": "1d34693b7fc23cfb78de0e674cf9698a1e450fa1 on origin/feat/fast-reliable-commands-pr-a",
+      "doneAt": "2026-12-21T01:03:44.120Z",
+      "doneBy": "01a29613-cf53-78d3-a863-7bde4f9d84b3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-cf53-78d3-a863-7bde4f9d84b3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-a"
     },
     {
       "id": "1.3",
