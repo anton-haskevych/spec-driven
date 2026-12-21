@@ -67,7 +67,21 @@
     {
       "id": "1.4",
       "text": "Remove redundant CLI discovery where the selected installation and endpoint can still be proved. Cover cold, custom, stale and replaced endpoints and retain the supported fallback.",
-      "done": false
+      "done": true,
+      "evidence": "be2e0a9a8afef7b6fd35a5275c305391708cad90 on origin/feat/fast-reliable-commands-pr-a",
+      "doneAt": "2026-12-21T01:10:24.946Z",
+      "doneBy": "01a29613-cf53-78d3-a863-7bde4f9d84b3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-cf53-78d3-a863-7bde4f9d84b3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-a"
     },
     {
       "id": "1.5",
