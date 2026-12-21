@@ -1,9 +1,19 @@
+import { inputHistory } from "./worker-inputs";
+import { reserveMessage, type Authority } from "./worker-message-receipt";
+import { digest } from "../../crew/wait-state";
+import { observedMessage } from "../../crew/worker-followup";
+import { readIfPresent } from "../../claims/atomic-file";
+import { claimFile, claimFromRecord } from "../../claims/store";
+import { prClaimId } from "../../claims/pr-claim";
+import { stateDirIn } from "../../core/git";
+import { parseJson } from "../../core/json";
+import { checkoutProblem } from "../../crew/worker-progress";
 import { workerRpc } from "./worker-rpc";
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
-import { ownsPrClaim, recoverableClaim } from "../../crew/claim-recovery";
+import { ownsPrClaim, ownsExecutionClaim } from "../../crew/claim-recovery";
 import { machineFree } from "../../crew/machine";
 import { readReservations } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
@@ -11,10 +21,10 @@ import { startupReceipt } from "../../crew/pickup-evidence";
 import { startupResumeProblem } from "../../crew/worker-progress";
 import { observeRoom } from "../../commands/crew/readiness";
 import { readPlansAt } from "../../plan/read-plans";
-import { runFileStore, systemCrewDeps } from "../../crew/deps";
+import { runFileStore, systemCrewDeps, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { pendingLaunches } from "../../crew/ordinary-picks";
-import { parseRunFile } from "../../crew/run-state";
-import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
+import { controllerToken, parseRunFile } from "../../crew/run-state";
+import { sameWorker, type WorkerHandle, type OwnedWorker } from "../../crew/worker-ownership";
 import { crewId, type CrewHost } from "../crew-host";
 import { assignmentTurns } from "./ordinary-history";
 import type { ProbeRpc } from "./probe-rpc";
@@ -47,12 +57,14 @@ export async function checkBabysitterUpdate(rpc: ProbeRpc, handle: WorkerHandle,
     throw Error("Use the package selected by the overseer for this babysitter continuation");
 }
 
-export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps()) {
+export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(), expectedController?: string) {
   const [id, text, option] = args;
   const resume = option === "--resume";
   if (!id || !text?.trim() || args.length !== (resume ? 3 : 2)) throw Error("crew message <job-id> <text> [--resume]");
   const store = runFileStore(cwd, deps.runner, spec);
   if (!store.ok) throw Error(store.reason);
+  const controller = controllerToken(store.value.read() ?? "");
+  if (expectedController && expectedController !== controller) throw Error("Crew controller changed before delivery");
   const jobs = !resume && host.observe ? await host.observe([id]) : host.agents();
   if (!jobs.ok) throw Error(jobs.reason);
   const failed = jobs.value.find(job => job.id === id && job.identityUnverified);
@@ -60,7 +72,7 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
   const current = () => {
     const saved = store.value.read();
     const run = saved && parseRunFile(saved);
-    if (!run || run.overseer !== crewId(host.own) || run.spec !== spec || (resume && run.state !== "running"))
+    if (!run || run.overseer !== crewId(host.own) || run.spec !== spec || run.state !== "running" || controllerToken(saved) !== controller)
       throw Error("Check the current overseer and run before messaging");
     const row = pendingLaunches(store.value, saved, deps, run, jobs.value, deps.now().toISOString())?.verified.get(id);
     if (row?.state !== "owned" || row.handle.session.source.runtime !== "codex")
@@ -68,19 +80,51 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
     return row;
   };
   const row = current();
+  const { startup, sitter, authority, check } = await deliveryAuthority({
+    cwd, spec, resume, row, deps, controller, host, store: store.value, id, current,
+  });
+  const message = startup
+    ? "Continue startup in your assigned checkout using the original skill, request and revision. Preserve the existing merge. Refresh context, resolve the failed checks and take the normal phase claim before implementation. Stop on competing ownership.\n" + text
+    : resume && sitter ? babysitterContinuation(row.handle, root, host.revision) + "\n" + text : text;
+  return deliverWorkerMessage(workerRpc(rpc), row.handle, message, resume, check, resume && sitter ? root : undefined, authority);
+}
+
+type Delivery = {
+  cwd: string; spec?: string; resume: boolean; row: OwnedWorker; deps: CrewDeps; controller: string;
+  host: CrewHost; store: RunFileStore; id: string; current(): OwnedWorker;
+};
+
+async function deliveryAuthority({ cwd, spec, resume, row, deps, controller, host, store, id, current }: Delivery) {
   const r = row.handle.reservation;
+  if (observedMessage(row.handle) === null) throw Error("Delivery unconfirmed. Wait for a crew observation. Do not resend.");
   const sitter = r.target.kind === "babysit";
   const git = gitAt(r.cwd, deps.runner);
   const startup = resume && !sitter && startupReceipt(r);
+  const claim = claimFile(stateDirIn(r.repository, "claims"), r.target.spec, sitter ? prClaimId(r.target.id) : r.target.id);
+  const prior = readIfPresent(claim);
+  const authority: Authority = { controller, runner: deps.runner };
+  if (resume && !sitter) {
+    if (!deps.machine?.automatic) throw Error("Cannot verify machine capacity");
+    authority.directory = deps.machine.directory(r.repository);
+    authority.room = async () => {
+      const room = await observeRoom(cwd, spec, parseRunFile(store.read() ?? ""), deps, row.handle);
+      if (!room.slots || !machineFree(room.machineBusy)) throw Error("No capacity to resume this worker");
+    };
+  }
   let startupHead: string | undefined;
   if (startup) {
     const head = git.out(["rev-parse", "HEAD"]);
     if (!head.ok || !await host.confirm(row.handle)) throw Error("Cannot verify the stopped worker and checkout");
     startupHead = head.value;
-    const room = await observeRoom(cwd, spec, parseRunFile(store.value.read() ?? ""), deps);
-    if (!room.slots || !machineFree(room.machineBusy)) throw Error("No capacity to resume this worker");
   }
   const check = () => {
+    if (prior !== readIfPresent(claim) || (prior && claimFromRecord(parseJson(prior))?.sessionId !== id))
+      throw Error("Worker claim changed before delivery");
+    if (resume && !sitter && !startup) {
+      const head = git.out(["rev-parse", "HEAD"]);
+      if (!head.ok || checkoutProblem(git, r, false) || !ownsExecutionClaim(git, row, head.value))
+        throw Error("Cannot resume without the original worker claim and checkout");
+    }
     if (resume && sitter && !ownsPrClaim(git, row.handle)) throw Error("Cannot resume without the original PR claim and checkout");
     if (startup && startupHead) {
       const problem = startupResumeProblem(git, r, readPlansAt(r.cwd, deps, deps.now()), startupHead);
@@ -92,17 +136,12 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
     }
     if (!sameWorker(current().handle, row.handle)) throw Error("Worker assignment changed before delivery");
   };
-  if (resume && !sitter && !startup) {
-    const head = git.out(["rev-parse", "HEAD"]);
-    if (!head.ok || !recoverableClaim(git, row, head.value)) throw Error("Cannot resume without the original worker claim");
-  }
-  const message = startup
-    ? "Continue startup in your assigned checkout using the original skill, request and revision. Preserve the existing merge. Refresh context, resolve the failed checks and take the normal phase claim before implementation. Stop on competing ownership.\n" + text
-    : resume && sitter ? babysitterContinuation(row.handle, root, host.revision) + "\n" + text : text;
-  return deliverWorkerMessage(workerRpc(rpc), row.handle, message, resume, check, resume && sitter ? root : undefined);
+  return { startup, sitter, authority, check };
 }
 
-export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, text: string, resume: boolean, check: () => void, root?: string) {
+export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, text: string, resume: boolean, check: () => void, root?: string, authority?: Authority) {
+  const previous = observedMessage(handle);
+  if (previous === null) throw Error("Delivery unconfirmed. Check the next worker observation. Do not resend.");
   const threadId = handle.session.id;
   const turns = await assignmentTurns(rpc, handle);
   const latest = turns[0]!;
@@ -119,15 +158,26 @@ export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, 
   } else if (status !== "active" || latest.status !== "inProgress") {
     throw Error("No active turn to steer. Check the worker's last reply and claim before resuming.");
   }
+  const boundary = digest(resume ? [] : await inputHistory(rpc, threadId, latest.id));
   if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, handle))) throw Error("Worker turn changed before delivery");
   check();
   const input = [{ type: "text", text: "Your crew overseer sent this message within the existing assignment and approvals.\n" + text },
     ...(root ? [{ type: "skill", name: "spec", path: join(root, "skills/spec/SKILL.md") }] : [])];
-  const sent = resume ? await rpc.request("turn/start", { threadId, input })
-    : await rpc.request("turn/steer", { threadId, input, expectedTurnId: latest.id });
+  const recheck = async () => {
+    if (authority?.room) {
+      await authority.room();
+      if (await assignedThread(rpc, handle) !== "idle" || !isDeepStrictEqual(turns, await assignmentTurns(rpc, handle)))
+        throw Error("Worker changed during resume admission");
+    }
+  };
+  const record = authority && await reserveMessage(authority, handle, turns, input, boundary, resume, previous, check, recheck);
+  const submitted = () => record?.({ submitted: true });
+  const sent = resume ? await rpc.request("turn/start", { threadId, input }, submitted)
+    : await rpc.request("turn/steer", { threadId, input, expectedTurnId: latest.id }, submitted);
   const ack = sent.ok && isRecord(sent.value) && sent.value;
   const turn = ack && (resume ? isRecord(ack.turn) && ack.turn.id : ack.turnId);
   if (!workerToken(turn) || (resume ? turns.some(t => t.id === turn) : turn !== latest.id))
-    throw Error("Delivery unconfirmed. Check the same thread before any retry." + (sent.ok ? "" : " " + sent.reason));
+    throw Error("Delivery unconfirmed. Check the same thread on the next crew observation. Do not resend." + (sent.ok ? "" : " " + sent.reason));
+  record?.({ accepted: turn });
   return "Accepted by " + crewId(handle.session) + " · " + (resume ? "resumed" : "steered") + " turn " + turn;
 }

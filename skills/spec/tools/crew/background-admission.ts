@@ -1,3 +1,4 @@
+import { observedMessage } from "./worker-followup";
 import { gitAt } from "../core/git";
 import { releaseStoppedClaim } from "./claim-recovery";
 import type { Publication } from "./close-out";
@@ -159,6 +160,8 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
     if (!worker) return !deps.machine?.automatic && !host && !entry.id.startsWith("codex-");
     if ("handle" in worker && (!host || worker.state !== "owned")) return false;
     const { reservation: r, session } = "handle" in worker ? worker.handle : worker;
+    const version = "handle" in worker ? observedMessage(worker.handle) : undefined;
+    if (version === null) return false;
     const observed = agents.filter(a => a.id === entry.id);
     const agent = observed[0];
     if (observed.length !== 1 || !agent || !endedJob(agent) || !agent.sessionId || agent.name !== entry.title || agent.cwd !== r.cwd
@@ -169,7 +172,8 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
       || entry.title !== (r.target.kind === "execute" ? launchTitle(r.target.spec, "execute", r.target.id)
         : [r.target.spec, "babysit", r.target.id].join(" "))) return false;
     const ctx = reservationContext(store, deps, current, text);
-    ctx.machineCurrent = () => machineIndex(directory)?.revision === index.revision;
+    ctx.machineCurrent = () => machineIndex(directory)?.revision === index.revision
+      && (!("handle" in worker) || observedMessage(worker.handle) === version);
     const publication = receipt.publication;
     const claim = publication?.claim;
     const clear = () => canDispatch(r.repository, r.target, r.cwd);

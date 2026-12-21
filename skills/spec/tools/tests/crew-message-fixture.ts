@@ -1,0 +1,112 @@
+import { expect } from "bun:test";
+import { admitBackground } from "../crew/background-admission";
+import { appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { runIdentity } from "../crew/background-admission";
+import { readReservations } from "../crew/machine-participants";
+import { runFileStore } from "../crew/deps";
+import { newRunFile, withLaunched } from "../crew/run-state";
+import { bootstrapPin } from "../crew/worker-ownership";
+import { dispatchLegacy } from "../runtime/legacy-writer";
+import { withCrewHost } from "../runtime/crew-host";
+import { nativeCrew } from "../runtime/codex/native-crew";
+import { messageWorker } from "../runtime/codex/worker-message";
+import { assignmentDigest, type WorkerInput } from "../runtime/codex/worker-start-native";
+import type { ProbeRpc } from "../runtime/codex/probe-rpc";
+import { nativeThread } from "./codex-fixture";
+import { fastCrewDeps } from "./crew-fake-deps";
+import { ok, worker } from "./crew-native-fixture";
+
+export function messageFixture(root: string) {
+  const cwd = realpathSync(root);
+  const common = join(cwd, ".git");
+  const dir = join(common, "spec-board/crew");
+  mkdirSync(dir, { recursive: true });
+  const handle = worker(join(cwd, "lane"));
+  const r = handle.reservation;
+  const own = { source: handle.session.source, id: "controller" };
+  const deps = fastCrewDeps(cwd, { env: { CODEX_THREAD_ID: own.id },
+    machine: { automatic: true, host: "mac", directory: () => join(cwd, "machine") } });
+  const run = deps.runner.run;
+  const stamp = "Fri Dec 18 20:30:01 2026";
+  deps.runner.run = (argv, opts) => argv[0] === "ps" ? { code: 0, stderr: "", stdout: process.pid + " 100 1 " + stamp }
+    : run(argv, opts);
+  const store = runFileStore(cwd, deps.runner);
+  if (!store.ok) throw Error(store.reason);
+  const path = store.value.path;
+  const name = "alpha execute 1";
+  const job = "codex-worker";
+  const text = withLaunched(newRunFile({ runner: "me", started: "then", overseer: "codex-controller",
+    caps: { workers: 2, babysitters: 1 } }), [{ id: job, title: name, at: "then" }]);
+  const input: WorkerInput = [{ type: "text", text: [
+    "Assigned crew member. Use the ordinary crew section in native-entry.md.", "Request: execute alpha 1",
+    "Expected package revision: " + r.revision, "original", "Spec alpha · phase 1 · tree " + r.cwd,
+  ].join("\n") }, { type: "skill", name: "spec", path: "/old/skills/spec/SKILL.md" }];
+  const frames = join(cwd, "frames");
+  const items: Record<string, unknown>[] = [{ id: "original-input", type: "userMessage", content: input }];
+  const state = { change() {}, exit: false, incomplete: false, send: async (): ReturnType<ProbeRpc["request"]> => ({ ok: false, reason: "lost" }) };
+  const page = (...data: unknown[]) => ok({ data, nextCursor: null });
+  const rpc: ProbeRpc = { close() {}, async request(method, params, accepted) {
+    if (method === "thread/read") {
+      const controller = params.threadId === own.id;
+      const thread = nativeThread(controller ? own.id : "worker", controller ? cwd : r.cwd).thread;
+      return ok({ thread: { ...thread, name, status: { type: "active", activeFlags: [] } } });
+    }
+    if (method === "thread/turns/list") return page({ id: "original", status: "inProgress" });
+    if (method === "thread/items/list") {
+      state.change();
+      const rows = items.map(item => ({ turnId: "original", item }));
+      if (params.limit === 1) return page(rows[0]);
+      if (state.incomplete) return ok({ data: rows, nextCursor: "again" });
+      return page(...(params.sortDirection === "desc" ? rows.reverse() : rows));
+    }
+    if (method !== "turn/steer") throw Error(method);
+    appendFileSync(frames, JSON.stringify(params.input) + "\n");
+    if (state.exit) process.exit(0);
+    accepted?.("submitted");
+    return state.send();
+  } };
+  const saved = join(dir, "reservations.json");
+  const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "b".repeat(64), rpc,
+    workers: () => readReservations(common)?.flatMap(row => row.state === "owned" ? [row.handle] : []) ?? [] });
+  host.recovery = () => true;
+  Object.assign(r, { repository: common, run: "run.md", generation: withCrewHost(host, () => runIdentity(store.value, text, "mac")!.generation) });
+  r.checkout = { head: "c".repeat(40), branch: "feat/alpha", hold: false };
+  r.checkout.bootstrap = bootstrapPin(r, handle.session, assignmentDigest(input));
+  if (!store.value.read()) {
+    store.value.write(text);
+    writeFileSync(saved, JSON.stringify({ schemaVersion: 1, workers: [{ state: "owned", handle }] }));
+  }
+  const messages = () => readFileSync(frames, "utf8").trim().split("\n").map(line => JSON.parse(line));
+  const send = async (body = "Keep this correction private") => {
+    await host.refresh("wait");
+    const args = [job, body];
+    return withCrewHost(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
+      () => messageWorker(rpc, cwd, undefined, args, host, "/plugin", deps)));
+  };
+  return { handle, cwd, deps, saved, path, messages, frames, state, send, items, host, store: store.value };
+}
+
+export async function interruptMessage(root: string) {
+  const dir = join(root, "follow-up");
+  mkdirSync(dir);
+  const fixture = messageFixture(dir);
+  fixture.state.exit = true;
+  await fixture.send();
+  throw Error("Expected an interruption during submission");
+}
+
+export async function verifyInterruptedMessage(root: string) {
+  const f = messageFixture(join(root, "follow-up"));
+  expect(f.messages()).toHaveLength(1);
+  await expect(f.send()).rejects.toThrow("unconfirmed");
+  f.items.push({ type: "userMessage", id: "after-exit", content: f.messages()[0] });
+  await f.host.refresh("roster");
+  const jobs = f.host.agents();
+  expect(jobs.ok && jobs.value[0]).toMatchObject({ state: "working" });
+  const reserve = () => admitBackground(f.store, f.deps, f.store.read()!, { kind: "execute", spec: "beta", id: "1" });
+  const result = await withCrewHost(f.host, () => dispatchLegacy(f.cwd, ["crew", "tick"], f.deps.runner,
+    async () => JSON.stringify(await reserve())));
+  expect(JSON.parse(result)).toMatchObject({ ok: true });
+  expect(f.messages()).toHaveLength(1);
+}

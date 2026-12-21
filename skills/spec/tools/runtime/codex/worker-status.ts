@@ -1,3 +1,5 @@
+import { observedMessage } from "../../crew/worker-followup";
+import { reconcileMessage } from "./worker-message-receipt";
 import { isRecord } from "../../core/frontmatter";
 import { launchTitle } from "../../launch/title";
 import type { Agent } from "../../sessions/agents";
@@ -26,7 +28,7 @@ export function reader(rpc: ProbeRpc) {
 
 // A daemon can unload an idle thread. Only a matching terminal turn and its
 // history establish completion, never the absence of a live process.
-export async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
+export async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle, current?: () => boolean) {
   const { session, reservation: { target, cwd } } = handle;
   const { id: threadId } = session;
   const name = launchTitle(target.spec, target.kind, target.id);
@@ -37,6 +39,10 @@ export async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
   if (!isRecord(thread) || !nativeRoot(thread) || thread.id !== threadId || thread.name !== name || thread.cwd !== cwd
     || !isRecord(thread.status)) throw Error("Crew worker identity changed. Preserve its reservation.");
   const turns = await assignmentTurns(rpc, handle);
+  if (observedMessage(handle) === null) {
+    if (!current) throw Error("Delivery unconfirmed. Preserve this worker.");
+    await reconcileMessage(rpc, handle, turns, current);
+  }
   const state = turns[0]!.status;
   if (thread.status.type === "notLoaded" && turns[0]!.unfinished)
     throw Error("Worker may still be active in another Codex client. Verify its turn there.");
@@ -58,8 +64,9 @@ export async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
   return { agent, terminal: state, turns, unloaded: thread.status.type === "notLoaded" };
 }
 
-export async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
-  const { agent, unloaded, terminal, turns } = await workerStatus(rpc, handle);
+export async function inspect(rpc: ProbeRpc, handle: WorkerHandle, current?: () => boolean) {
+  const { agent, unloaded, terminal, turns } = await workerStatus(rpc, handle, current);
+  const version = observedMessage(handle);
   if (!terminal || !turns) return { agent };
   const signal = AbortSignal.timeout(15000);
   const read = reader(rpc);
@@ -74,12 +81,12 @@ export async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
   }
   if (!items) throw Error("worker history missing");
   await verifyShutdown({ handle: { ...handle, turn: turns[0]!.id }, read, signal }, actions, unloaded);
-  if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, handle))) throw Error("worker changed during shutdown");
+  if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, handle)) || version === null || observedMessage(handle) !== version) throw Error("worker changed during shutdown");
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.finalLatest || !items.text?.trim()))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
   if (turns.length === 1) agent.bootstrapStop = bootstrapStop(handle, items.inputs, actions);
   if ((turns.length > 1 || items.inputs > 1) && beforePickup(handle.reservation)) agent.startupFollowUp = true;
-  return { agent, text: items.text, handle, terminal: turns[0]!.id + ":" + terminal };
+  return { agent, text: items.text, handle, terminal: turns[0]!.id + ":" + terminal + ":" + version };
 }
 
 export function unverified(handle: WorkerHandle, error: unknown): Agent {

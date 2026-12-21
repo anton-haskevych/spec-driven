@@ -14,6 +14,8 @@ Use the same workflow on both hosts. In Claude, every command is `bun ${CLAUDE_S
 
 When handing off to an overseer, append the user's additional instructions verbatim to the standard request. Keep the sending agent's context separate. Preserve the intended audience and scope. Pass relevant guidance into affected worker and reviewer briefs alongside the base instructions. For a targeted launch use the existing `--note` option before the next tick. For an active Codex worker use the bound `crew message` once. Preserve outstanding guidance at controller handoff. A preference or recommendation grants no additional permissions.
 
+**Codex follow-ups.** After an uncertain send, keep the original assignment and use the next ordinary wait, tick or roster observation. Never repeat a message to check delivery. Report the failing method, elapsed wait, what remains unconfirmed and the next check. Acknowledgement establishes acceptance only. An uncertain execution resume also holds new capacity decisions for older installations until the new turn is verified. Keep checking other verified workers and authorized PRs independently. If discovery is incomplete, retain all reservations. A merged PR alone cannot settle a worker claim. Preserve the original hold and verify shutdown, publication and claim release separately.
+
 ## The overseer's rules
 
 One request covers the run within its original scope. Recheck the controller, current work,

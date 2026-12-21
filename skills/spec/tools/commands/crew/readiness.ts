@@ -1,3 +1,4 @@
+import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { BoardInputs } from "../../board/inputs";
@@ -26,7 +27,7 @@ import { boardCrewOn } from "./overseer";
 import { selectionWorld } from "./tick-ports";
 import { executions, selectWork } from "./tick-refill";
 
-export async function observeRoom(root: string, spec: string | undefined, run: RunFile, deps: CrewDeps) {
+export async function observeRoom(root: string, spec: string | undefined, run: RunFile, deps: CrewDeps, resuming?: WorkerHandle) {
   const common = gitCommonDir(gitAt(root, deps.runner));
   if (!common.ok) throw Error(common.reason);
   const repository = common.value;
@@ -48,7 +49,10 @@ export async function observeRoom(root: string, spec: string | undefined, run: R
   if (!records) throw Error("assignments unavailable");
   const workers = records.workers.get(repository);
   if (!workers) throw Error("assignments unavailable");
-  const room = executionRoom({ run: capacity.value, workers }, machine);
+  if (resuming && !workers.some(row => row.state === "owned" && sameWorker(resuming, row.handle)))
+    throw Error("Resume reservation changed");
+  const counted = resuming ? workers.filter(row => reservationOf(row).launchKey !== resuming.reservation.launchKey) : workers;
+  const room = executionRoom({ run: capacity.value, workers: counted }, machine);
   const out = executions([...records.launches.values()].filter(row => row.repository === repository));
   for (const row of workers) {
     const { target } = reservationOf(row);

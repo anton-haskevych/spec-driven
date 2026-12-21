@@ -9,7 +9,7 @@ import { systemAsyncRunner } from "../../core/run";
 import { readReservations } from "../../crew/machine-participants";
 import { pickupFor } from "../../crew/pickup";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
-import { parseRunFile } from "../../crew/run-state";
+import { controllerToken, parseRunFile } from "../../crew/run-state";
 import type { WorkerHandle } from "../../crew/worker-ownership";
 import { ghClient } from "../../pr/gh";
 import type { PrView } from "../../pr/checks/types";
@@ -24,7 +24,7 @@ import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import { captureShutdown } from "./worker-shutdown";
-import { recordShutdown } from "../../crew/background-admission";
+import { recordShutdown, runIdentity } from "../../crew/background-admission";
 import { nativeCrew } from "./native-crew";
 import { localDaemon } from "./probe";
 import { connectPickup } from "./pickup-native";
@@ -101,6 +101,10 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     if (mode === "execute" && ["gates", "settings", "playbooks"].includes(args[0] ?? ""))
       return { ok: true as const, value: await run(args, cwd) };
   }
+  const control = request.controller && args[0] === "crew" && ["tick", "wait", "roster", "message"].includes(args[1] ?? "")
+    ? runFileStore(cwd, deps.runner, spec) : undefined;
+  const initial = control?.ok && control.value.read();
+  const token = initial ? controllerToken(initial) : undefined;
   const connected = await connectCrew();
   if (!connected.ok) return connected;
   const rpc = connected.value;
@@ -120,6 +124,15 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     const desktopWorker = worker && handoff ? await handoffCaller(rpc, worker, turns) : undefined;
     const revision = worker?.reservation.revision ?? request.revision;
     const host = nativeCrew({ own, cwd, root, rpc, workers, revision, controller: request.controller, desktopWorker });
+    if (control?.ok && token && args[1] !== "message") {
+      host.recovery = handle => {
+        const saved = control.value.read();
+        if (!saved || controllerToken(saved) !== token || parseRunFile(saved).overseer !== crewId(own)) return false;
+        const run = withCrewHost(host, () => runIdentity(control.value, saved, handle.reservation.machine));
+        return run?.run === handle.reservation.run && run.generation === handle.reservation.generation
+          && parseRunFile(saved).launched.filter(row => row.id === crewId(handle.session)).length === 1;
+      };
+    }
     host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
     if (worker && !desktopWorker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
@@ -181,7 +194,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
       validate();
       if (request.controller && args[0] === "crew" && args[1] === "message")
-        return messageWorker(rpc, cwd, spec, args.slice(2), host, root);
+        return messageWorker(rpc, cwd, spec, args.slice(2), host, root, systemCrewDeps(), token);
       const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);

@@ -89,16 +89,19 @@ async function liveInventory(context: Context, scope: Scope) {
   return { me, sessions, all, peers };
 }
 
-export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
+type NativeCrew = CrewHost & { refresh(scope: Scope): Promise<void>; recovery?: (handle: WorkerHandle) => boolean };
+
+export function nativeCrew(context: Context): NativeCrew {
   const { own, root, cwd } = context;
   const rpc = workerRpc(context.rpc);
   const readerForStart = reader(context.rpc);
   const sessions: LiveSession[] = [];
   const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle; terminal?: string }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
+  const current = (handle: WorkerHandle) => () => !!host.recovery?.(handle) && workers().some(row => sameWorker(handle, row));
   let complete = false;
   const pinned = new Map<string, WorkerHandle>();
-  return {
+  const host: NativeCrew = {
     own, sessions, revision: context.revision,
     stopped: handles => stoppedWorkers(rpc, handles),
     history: (owner, root) => codexHistory(rpc, owner, root),
@@ -107,10 +110,10 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       : { ok: false, reason: "Full crew inventory required" },
     async refresh(scope: Scope = "full") {
       complete = false;
-      const { me, sessions: current, all, peers } = await liveInventory(context, scope);
+      const { me, sessions: live, all, peers } = await liveInventory(context, scope);
       if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
         throw Error("Crew requires the active root Codex session in this checkout");
-      sessions.splice(0, sessions.length, ...current);
+      sessions.splice(0, sessions.length, ...live);
       this.sessionScope = all ? undefined : peers ? "checkout" : "caller";
       rows.clear();
       pinned.clear();
@@ -120,7 +123,7 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       }
       if (scope === "wait") return;
       const inspected = await Promise.all(Array.from(pinned, async ([id, handle]) => {
-        try { return [id, await inspect(rpc, handle)] as const; }
+        try { return [id, await inspect(rpc, handle, current(handle))] as const; }
         catch (error) { return [id, { agent: unverified(handle, error) }] as const; }
       }));
       for (const [id, row] of inspected) rows.set(id, row);
@@ -130,7 +133,7 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       const agents = await Promise.all(ids.flatMap(id => {
         const handle = pinned.get(id);
         if (!handle) return [];
-        return [workerStatus(rpc, handle).then(row => row.agent, error => unverified(handle, error))];
+        return [workerStatus(rpc, handle, current(handle)).then(row => row.agent, error => unverified(handle, error))];
       }));
       return { ok: true, value: agents };
     },
@@ -194,4 +197,5 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       } catch { return false; }
     },
   };
+  return host;
 }
