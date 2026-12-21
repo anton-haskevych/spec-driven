@@ -97,7 +97,7 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   };
   const observer: CodexEntryDeps = args[0] === "publish-docs" && args.length === 2
     ? { ...deps, observe: request => deps.observe({ ...request, publication: { ...deps.assets, revalidate } }) } : deps;
-  const observed = await commandSessions(args, cwd, own, observer, cwd);
+  const observed = await commandSessions(args, cwd, own, observer, cwd, spec);
   if (!observed.ok) return observed;
   const { sessions, sessionScope } = observed.value;
   const author = sessions.find(s => sameSession(s.ref, own));

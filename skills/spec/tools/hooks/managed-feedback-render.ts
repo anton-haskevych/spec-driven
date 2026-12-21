@@ -15,7 +15,7 @@ import { PROJECT_LEDGER_DIR } from "../lessons/project-ledger";
 import { patchPaths, projectPath } from "./codex-patch";
 import { ensurePrivateDir, EXPLICIT_CHECKS } from "./codex-scope";
 import { recallForPaths, sessionMemory } from "./lesson-recall";
-import { issuesForWrittenFile } from "./spec-file-check";
+import { createFileChecker } from "../doctor/file-check";
 
 interface Context {
   cwd: string;
@@ -54,10 +54,11 @@ function recall(context: Context, paths: string[], scratch: string) {
 
 function validation(context: Context, changed: string[], removed: string[]) {
   const { cwd, runner } = context;
+  const checkFile = createFileChecker(cwd, runner, true);
   const errors = changed.flatMap(file => {
     if (!isSpecDocPath(relative(cwd, file))) return [];
     if (!lstatSync(file).isFile() || realpathSync(file) !== file) throw Error("unverified edit");
-    return issuesForWrittenFile(file, cwd, runner, true).filter(issue => issue.severity === "error");
+    return checkFile(file).filter(issue => issue.severity === "error");
   });
   const moved = removed.some(file => isSpecDocPath(relative(cwd, file)));
   return [errors.length && "Spec doctor found problems after this edit. Correct them before moving on.", formatIssues(errors, cwd),
