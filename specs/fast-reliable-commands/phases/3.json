@@ -10,7 +10,21 @@
     {
       "id": "3.1",
       "text": "Distinguish discovery, metadata, history, attachment, start and steer failures in the ordinary crew route. Retain the failing method and elapsed time without payloads.",
-      "done": false
+      "done": true,
+      "evidence": "170c24844455a1a14eee18465fadb5920c47e71d on origin/feat/fast-reliable-commands-pr-c",
+      "doneAt": "2026-12-21T01:00:45.221Z",
+      "doneBy": "01a29613-d18b-7060-8135-a15e443ae794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-d18b-7060-8135-a15e443ae794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-c"
     },
     {
       "id": "3.2",
