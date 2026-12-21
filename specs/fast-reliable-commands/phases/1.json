@@ -86,7 +86,21 @@
     {
       "id": "1.5",
       "text": "Recover transient pre-dispatch failures under the same authority and verify the packaged save reaches the intended ref once without replaying board setup. Compare cold and busy runs.",
-      "done": false
+      "done": true,
+      "evidence": "3efdafea002c73ffae36f250ca8a68e888c7599f on origin/feat/fast-reliable-commands-pr-a",
+      "doneAt": "2026-12-21T01:22:52.216Z",
+      "doneBy": "01a29613-cf53-78d3-a863-7bde4f9d84b3",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-cf53-78d3-a863-7bde4f9d84b3"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-a"
     }
   ]
 }
