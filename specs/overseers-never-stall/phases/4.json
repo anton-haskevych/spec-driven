@@ -37,7 +37,21 @@
     {
       "id": "4.2",
       "text": "Drive named and whole-board runs through one serialized scheduling pass per run, including close-out, eligibility, continuation and parallel refill.",
-      "done": false
+      "done": true,
+      "evidence": "dc6370f79803fc38f2e7619543a811d437e72ab8 on origin/feat/overseers-never-stall-pr-d",
+      "doneAt": "2026-12-21T05:16:21.308Z",
+      "doneBy": "01a296fe-6fc2-7032-845d-3cead88f04d0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296fe-6fc2-7032-845d-3cead88f04d0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-d"
     },
     {
       "id": "4.3",
