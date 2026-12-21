@@ -6,16 +6,40 @@ import { reservationOf } from "./reservations-document";
 import { stateDirIn } from "../core/git";
 import type { Subscribe } from "./wait-loop";
 
-export function watchDirectories(paths: string[], accept: (name: string | null) => boolean, wake: () => void) {
-  const watchers: FSWatcher[] = [];
-  for (const path of new Set(paths)) {
-    try {
-      const watcher = watch(path, { persistent: false }, (_, name) => { if (accept(name)) wake(); });
-      watcher.on("error", () => watcher.close());
-      watchers.push(watcher);
-    } catch { /* A missing parent is covered by timed observations. */ }
+type Listener = (name: string | null) => void;
+const directories = new Map<string, { watcher: FSWatcher; listeners: Set<Listener> }>();
+
+function listen(path: string, listener: Listener) {
+  let group = directories.get(path);
+  if (!group) {
+    const listeners = new Set<Listener>();
+    const watcher = watch(path, { persistent: false }, (_, name) => {
+      for (const receive of listeners) receive(name);
+    });
+    watcher.on("error", () => watcher.close());
+    watcher.on("close", () => {
+      if (directories.get(path)?.watcher === watcher) directories.delete(path);
+    });
+    group = { watcher, listeners };
+    directories.set(path, group);
   }
-  return () => { for (const watcher of watchers) watcher.close(); };
+  group.listeners.add(listener);
+  return () => {
+    group.listeners.delete(listener);
+    if (!group.listeners.size && directories.get(path) === group) {
+      directories.delete(path);
+      group.watcher.close();
+    }
+  };
+}
+
+export function watchDirectories(paths: string[], accept: (name: string | null) => boolean, wake: () => void) {
+  const close: Array<() => void> = [];
+  for (const path of new Set(paths)) {
+    try { close.push(listen(path, name => { if (accept(name)) wake(); })); }
+    catch { /* A missing parent is covered by timed observations. */ }
+  }
+  return () => close.forEach(stop => stop());
 }
 
 function handoffDirectories(repository: string, run: string, specs: Set<string>) {

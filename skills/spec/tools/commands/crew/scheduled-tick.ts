@@ -26,11 +26,12 @@ import { gitAt } from "../../core/git";
 import type { Observation } from "../../crew/monitor-status";
 
 interface Wake {
+  local: boolean;
   remote: boolean;
   trigger: string | undefined;
 }
 
-export async function scheduledTick(pkg: CandidateAssets, path: string, id: string, current: () => boolean, { remote, trigger }: Wake) {
+export async function scheduledTick(pkg: CandidateAssets, path: string, id: string, current: () => boolean, wake: Wake) {
   const text = readIfPresent(path);
   const grant = text && storedGrant(text);
   if (!text || !grant || grant.id !== id || !witnessed(path, text)) return;
@@ -52,7 +53,7 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
         epoch: index.epoch, runtime: run.owner.session.source.runtime, repository: run.repository })?.id === id;
   };
   const sample: Observation = { sources: {} };
-  if (!await needsPass(store, text, grant, { remote, trigger }, sample) || !current())
+  if (!await needsPass(store, text, grant, wake, sample) || !current())
     return current() && store.read() === text ? sample : undefined;
   sample.pass = "unavailable";
   const currentPackage = () => {
@@ -88,11 +89,11 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
   return sample;
 }
 
-async function needsPass(store: RunFileStore, text: string, grant: Grant, { remote, trigger }: Wake, sample: Observation) {
+async function needsPass(store: RunFileStore, text: string, grant: Grant, { local, remote, trigger }: Wake, sample: Observation) {
   const { binding } = grant;
   const { runtime } = binding;
   const { path } = store;
-  const timer = trigger === "timer" || remote;
+  const timer = local || remote;
   const waiter = trigger === "capacity" && grant.version === 2 ? capacityTurns(machineDirectory()).get(grant.id) : undefined;
   const queued = waiter && waiter.generation === binding.generation && waiter.repository === binding.repository && waiter.run === basename(path);
   const pending = timer && runtime === "codex" && readReservations(binding.repository)?.some(row =>

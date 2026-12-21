@@ -30,7 +30,13 @@ async function connect(frame: Parameters<typeof connectPickup>[1], lost: () => v
 }
 
 export function workerSignals(ids: readonly string[], wake: () => void, open = connect) {
-  const watched = new Set(ids);
+  const subscribers = new Set<{ watched: Set<string>; wake(): void }>();
+  function subscribe(ids: readonly string[], wake: () => void) {
+    const listener = { watched: new Set(ids), wake };
+    subscribers.add(listener);
+    return () => { subscribers.delete(listener); };
+  }
+  const remove = subscribe(ids, wake);
   let stopped = false;
   let socket: ProbeRpc | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -45,18 +51,23 @@ export function workerSignals(ids: readonly string[], wake: () => void, open = c
     const result = await open(frame => {
       if (stopped || disconnected || frame.method !== "thread/status/changed" || !isRecord(frame.params)) return;
       const id = frame.params.threadId;
-      if (typeof id === "string" && watched.has("codex-" + id)) wake();
+      if (typeof id === "string") for (const listener of subscribers) {
+        if (listener.watched.has("codex-" + id)) listener.wake();
+      }
     }, lost).catch(() => undefined);
     if (!result?.ok) return lost();
     if (stopped || disconnected) return result.value.close();
     socket = result.value;
-    if (!initial) wake();
+    if (!initial) for (const listener of subscribers) listener.wake();
   }
   return {
     ready: ids.length ? listen(true) : Promise.resolve(),
     current: () => socket,
+    subscribe, remove,
+    empty: () => !subscribers.size,
     close() {
       stopped = true;
+      subscribers.clear();
       clearTimeout(retry);
       socket?.close();
     },

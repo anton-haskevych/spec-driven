@@ -7,7 +7,13 @@ import { systemRunner } from "../core/run";
 import { validStart, psProcStarts } from "../sessions/proc-starts";
 
 interface Package { root: string; revision: string }
-interface Instance extends Package { pid: number; started: string; nonce: string; protocol: 1 }
+function accessScope(env: Env) {
+  const keys = ["HOME", "PATH", "SSH_AUTH_SOCK", "CLAUDE_CONFIG_DIR", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM",
+    "GIT_ALLOW_PROTOCOL", "XDG_CONFIG_HOME", "NO_PROXY", "ALL_PROXY", "HTTP_PROXY", "HTTPS_PROXY"];
+  return Bun.CryptoHasher.hash("sha256", JSON.stringify(keys.map(key => env[key] || "")), "hex");
+}
+
+interface Instance extends Package { access: string; pid: number; started: string; nonce: string; protocol: 1 }
 const file = (dir: string) => join(dir, "coordinator.json");
 const socket = (dir: string) => join(dir, "c.sock");
 const startTime = (pid: number) => psProcStarts(systemRunner)([pid]).get(pid)?.[0];
@@ -100,7 +106,10 @@ export async function ensureCoordinator(dir: string, pkg: Package, env: Env, ret
     if (retry && retry.saved !== saved) return;
     if (saved !== undefined) {
       const prior = readInstance(saved);
-      if (!prior || !departed(prior)) return await confirmedCoordinator(dir, pkg);
+      if (!prior || !departed(prior)) {
+        const live = await confirmedCoordinator(dir, pkg);
+        return live?.access === accessScope(env) ? live : undefined;
+      }
     }
     if (!await clearSocket(dir, lock.current) || !lock.current()) return;
     if (saved !== undefined && !removeIfUnchanged(file(dir), saved)) return;
@@ -114,7 +123,7 @@ export async function ensureCoordinator(dir: string, pkg: Package, env: Env, ret
       const reply = await probe(dir);
       if (!reply) continue;
       const ready = readInstance(reply, pkg);
-      if (ready?.pid !== child.pid || ready.nonce !== nonce || startTime(child.pid) !== ready.started || !lock.current()) return;
+      if (ready?.access !== accessScope(env) || ready.pid !== child.pid || ready.nonce !== nonce || startTime(child.pid) !== ready.started || !lock.current()) return;
       if (!createExclusive(file(dir), reply, nonce)) return;
       const confirmed = await confirmedCoordinator(dir, pkg);
       return confirmed && saved !== undefined ? { ...confirmed, recovered: true } : confirmed;
@@ -137,7 +146,7 @@ export async function serveCoordinator(dir: string, pkg: Package, nonce: string,
   run: (current: () => boolean, listen: (receive: (hint: Hint) => void, report?: (grant: string) => string | undefined) => void, drain: (idle: () => boolean) => boolean) => Promise<void>) {
   const started = startTime(process.pid);
   if (!started || !/^[0-9a-f-]{36}$/.test(nonce)) return;
-  const reply = JSON.stringify({ protocol: 1, ...pkg, nonce, started, pid: process.pid });
+  const reply = JSON.stringify({ protocol: 1, access: accessScope(process.env), ...pkg, nonce, started, pid: process.pid });
   let status: ((grant: string) => string | undefined) | undefined;
   let receive = (_hint: Hint) => {};
   const current = () => readIfPresent(file(dir)) === reply;

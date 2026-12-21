@@ -1,4 +1,5 @@
 import { monitorHealth, type Observation } from "./monitor-status";
+import { handledChanges } from "./wait-state";
 import { capacityTurns, recheckOffers } from "./slot-recheck";
 import { join } from "node:path";
 import { existsSync, readdirSync } from "node:fs";
@@ -15,6 +16,7 @@ export interface Target {
   binding: Binding;
   ids: string[];
   membership: string;
+  scope: string[];
   spec?: string;
   home?: string;
 }
@@ -43,6 +45,7 @@ function targets(directory: string, revision: string) {
         if (!activeGrant(text, { ...saved.binding, repository, machine: index.machine, epoch: index.epoch })) continue;
         const { spec, launched } = parseRunFile(text);
         if (name === (spec ? "run-" + spec + ".md" : "run.md")) rows.push({ path, membership: index.revision, grant: saved.id, binding: saved.binding, home: index.claudeHome,
+          scope: spec ? [spec] : [...handledChanges(text, saved.binding.generation).keys()].filter(key => key.startsWith("watch ")),
           ids: launched.map(row => row.id), spec });
       }
     } catch (error) {
@@ -65,7 +68,7 @@ interface Monitor {
   remote: number;
 }
 
-const identity = (t: Target) => JSON.stringify([t.membership, t.binding, t.path, t.ids]);
+const identity = (t: Target) => JSON.stringify([t.membership, t.binding, t.path, t.ids, t.scope]);
 
 function monitor(target: Target, listeners?: Listeners): Monitor {
   const row: Monitor = { identity: identity(target), health: monitorHealth(), local: 0, remote: 0, dispose() {} };
@@ -82,10 +85,25 @@ function monitor(target: Target, listeners?: Listeners): Monitor {
   return row;
 }
 
-export interface Check extends Target { remote: boolean; trigger: Recheck | "timer" }
+export interface Check extends Target { local: boolean; remote: boolean; trigger: Recheck | "timer" }
+
+type Launch = (target: Check) => Promise<void | Observation>;
+
+async function dispatch(row: Monitor, target: Target, now: number, launch: Launch) {
+  const local = row.local <= now;
+  const remote = row.remote <= now;
+  const trigger = row.pending ?? "timer";
+  row.pending = undefined;
+  if (local) row.local = now + 20000;
+  if (remote) row.remote = now + 60000;
+  row.busy = true;
+  const result = await launch({ ...target, local, remote, trigger }).catch(() => undefined);
+  row.health.record(result || undefined, performance.now());
+  row.busy = false;
+}
 
 export async function coordinate(directory: string, revision: string, current: () => boolean,
-  launch: (target: Check) => Promise<void | Observation>, listeners?: Listeners) {
+  launch: Launch, listeners?: Listeners) {
   const running = new Map<string, Promise<void>>();
   const monitors = new Map<string, Monitor>();
   listeners?.listen?.(({ grant, kind }) => {
@@ -125,17 +143,7 @@ export async function coordinate(directory: string, revision: string, current: (
         if (waiter && (row.local <= now || (offer && offer !== row.offer))) row.pending = "capacity";
         row.offer = offer;
         if (row.starting || running.has(target.path) || (!row.pending && row.local > now && row.remote > now)) continue;
-        const remote = row.remote <= now;
-        const trigger = row.local <= now && row.pending !== "capacity" ? "timer" : row.pending ?? "timer";
-        row.pending = undefined;
-        if (row.local <= now) row.local = now + 20000;
-        if (remote) row.remote = now + 60000;
-        row.busy = true;
-        const pass = launch({ ...target, remote, trigger }).catch(() => undefined).then(result => {
-          row.health.record(result || undefined, performance.now());
-          row.busy = false;
-          running.delete(target.path);
-        });
+        const pass = dispatch(row, target, now, launch).finally(() => running.delete(target.path));
         running.set(target.path, pass);
       }
       await Bun.sleep(500);

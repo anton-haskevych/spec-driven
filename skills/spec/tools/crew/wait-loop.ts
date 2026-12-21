@@ -21,7 +21,7 @@ export interface Watch {
   handled: Facts;
   local(agents: Agent[]): string | undefined;
   reviews?(): string | undefined;
-  remote(): string | undefined;
+  remote(): string | undefined | Promise<string | undefined>;
   subscribe?: Subscribe;
   grant?: string;
   routine?: { revision: string };

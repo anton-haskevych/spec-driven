@@ -61,18 +61,25 @@ test("Codex filters unrelated frames, coalesces duplicates, and resamples after 
   let connections = 0;
   let reads = 0;
   let hints = 0;
+  let sibling = 0;
   const signals = workerSignals(["codex-w"], () => { hints++; notify(); }, async (receive, disconnect) => {
     connections++;
     frame = value => receive?.(value);
     lost = disconnect;
     return { ok: true, value: { close: disconnect, async request() { throw Error("unexpected RPC"); } } };
   });
+  const remove = signals.subscribe(["codex-sibling"], () => { sibling++; });
   let notify = () => {};
   const status = (threadId: string) => ({ method: "thread/status/changed", params: { threadId, status: { type: "idle" } } });
   const reason = await waitLoop({ ...request, ids: ["codex-w"], intervalMs: 10000, timeoutMs: 3000 }, systemClock, async () => {
     await signals.ready;
     reads++;
     if (reads === 1) {
+      frame(status("sibling"));
+      expect(sibling).toBe(1);
+      remove();
+      frame(status("sibling"));
+      expect(sibling).toBe(1);
       frame(status("other"));
       frame({ method: "turn/completed", params: { threadId: "w" } });
       expect(hints).toBe(0);

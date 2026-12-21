@@ -61,12 +61,16 @@ export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
   return facts;
 }
 
-export function originSample(git: Git, specs: ReadonlySet<string>) {
+export function advertisement(git: Git) {
   const result = git.out(["ls-remote", "--refs", "origin", RECORD_REF, CLAIM_REFS + "/*"], NETWORK);
   if (!result.ok) throw Error(result.reason);
+  return result.value;
+}
+
+export function originSample(value: string, specs: ReadonlySet<string>) {
   const claims: Facts = new Map();
   let tip: string | undefined;
-  for (const row of result.value ? result.value.split("\n") : []) {
+  for (const row of value ? value.split("\n") : []) {
     const [sha, ref, extra] = row.split("\t");
     if (!sha || !validClaimSha(sha) || !ref || extra !== undefined) throw Error("invalid origin advertisement");
     if (ref === RECORD_REF && !tip) { tip = sha; continue; }

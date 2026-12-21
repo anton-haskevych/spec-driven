@@ -34,6 +34,7 @@ test("concurrent launchers accept only the confirmed instance of the current pac
     expect(await start()).toEqual(winner);
     const file = join(dir, "coordinator.json");
     const saved = readFileSync(file, "utf8");
+    expect(await ensureCoordinator(dir, assets, { HOME: home, PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/other" })).toBeUndefined();
     expect(await confirmedCoordinator(dir, { ...assets, revision: "other" })).toBeUndefined();
     expect(readFileSync(file, "utf8")).toBe(saved);
     expect(existsSync(join(dir, "c.sock"))).toBeTrue();
@@ -130,7 +131,8 @@ test.each(["paused", "transferred", "finished"])("one pending recheck survives a
   let inFlight = false;
   let notify = () => {};
   try {
-    await coordinate(root, revision, () => !closed && performance.now() < until, async () => {
+    await coordinate(root, revision, () => !closed && performance.now() < until, async check => {
+      if (!passes) expect(check).toMatchObject({ local: true, remote: true, trigger: "worker" });
       overlapping ||= inFlight;
       passes++;
       if (passes === 1) {
@@ -143,7 +145,7 @@ test.each(["paused", "transferred", "finished"])("one pending recheck survives a
         await withControl(store, run, undefined, () => store.write(next));
         notify();
       }
-    }, { subscribe(_target, hint) { notify = () => hint("worker"); return { dispose() { closed++; } }; } });
+    }, { subscribe(_target, hint) { notify = () => hint("worker"); notify(); return { dispose() { closed++; } }; } });
     expect(overlapping).toBeFalse();
     expect([passes, closed]).toEqual([2, 1]);
   } finally { tree.cleanup(); }

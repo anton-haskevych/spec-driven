@@ -16,7 +16,7 @@ import { activeEdit } from "../workspaces/edit-marker";
 import { runIdentity } from "./background-admission";
 import { listRunFiles, type CrewDeps, type RunFileStore } from "./deps";
 import { controllerToken, parseRunFile, type LaunchedEntry } from "./run-state";
-import { boardFacts, boardReader, originSample } from "./wait-board";
+import { boardFacts, boardReader, advertisement, originSample } from "./wait-board";
 import { localFacts, watchedSpecs, type Project } from "./wait-local";
 import type { Watch } from "./wait-loop";
 import { changeReason, digest, handledChanges, withHandledChanges, type Facts } from "./wait-state";
@@ -87,7 +87,8 @@ export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string
   }
 }
 
-export function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[], bound?: Project["identity"]): Watch {
+export function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[], bound?: Project["identity"],
+  readOrigin: (git: ReturnType<typeof gitAt>) => string | Promise<string> = advertisement): Watch {
   const project = projectOf(store, runner, text, bound);
   const { identity, run } = project;
   if (!store.projectDir) throw Error("missing crew checkout");
@@ -129,8 +130,8 @@ export function watchProject(store: RunFileStore, runner: Runner, text: string, 
       const snapshot = board.local();
       return snapshot && changeReason(published, snapshot);
     },
-    remote() {
-      const { tip, claims } = originSample(git, scope.specs);
+    async remote() {
+      const { tip, claims } = originSample(await readOrigin(git), scope.specs);
       return changeReason(remoteClaims, claims) ?? changeReason(published, board.remote(tip));
     },
   };
