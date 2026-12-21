@@ -30,7 +30,13 @@ export interface WorkspaceView {
   branchOnly: ReadonlyMap<string, SpecNode>;
 }
 
+export interface ClaimSample {
+  local: readonly import("../claims/store").Claim[];
+  remote?: readonly Pick<import("../claims/remote").RemoteClaim, "claim" | "sha">[];
+}
+
 export interface BoardInputs {
+  claimSample?: ClaimSample;
   repo: string;
   currentPath: string;
   base: BaseRef;

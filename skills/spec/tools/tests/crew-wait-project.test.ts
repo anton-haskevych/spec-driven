@@ -1,3 +1,9 @@
+import { HOLD_LABEL } from "../pr/actions/hold";
+import { toPrRows } from "../pr/checks/rollup";
+import { controllerToken } from "../crew/run-state";
+import { specFixture, boardInputs, NOW } from "./board-factories";
+import { selectionWorld } from "../commands/crew/tick-ports";
+import { phaseState, phaseEdges } from "./factories";
 import { expect, test } from "bun:test";
 import { transferOwner } from "../crew/run-state";
 import { writeFileSync, readFileSync, realpathSync } from "node:fs";
@@ -128,5 +134,60 @@ test("a retained terminal hold stays quiet through restart and wakes on a local 
     expect(runner.calls.filter(c => c[1] === "ls-remote")).toHaveLength(3);
     tree.write("docs/specs/alpha/in-flight/phase-1.md", "Ready for the next worker");
     expect(await wait()).toContain("phase-1.md");
+  } finally { tree.cleanup(); }
+});
+
+test.each([true, false])("a sleeping crew tracks only actual dependencies, named = %s", async named => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const path = tree.run(named ? { spec: "alpha" } : {});
+    const consumer = specFixture("alpha", { phases: [phaseState({ edges: phaseEdges({ declared: true, needs: ["beta#1"] }) })] });
+    const producer = specFixture("beta", { phases: [phaseState({ id: "1" })], meta: { owner: "someone-else" } });
+    const docs = (done: boolean) => joinedDocs("beta", [phaseDoc({ tasks: [task({ done })] })]);
+    const plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) });
+    const world = selectionWorld(boardInputs([consumer, producer], { plans, sessions: { ok: true, value: [] } }), NOW);
+    await crewTick(root, named ? ["--spec", "alpha"] : [], fastCrewDeps(root, { env }), tickPorts(world, []).fake);
+    const a = "a".repeat(40), b = "b".repeat(40);
+    const quiet = snapshot({ ...docs(false), ...(named ? joinedDocs("outside", [phaseDoc()]) : {}) });
+    const done = snapshot(docs(true));
+    const runner = sequencedRunner([
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [a, b].map(sha => ({ stdout: sha + "\t" + RECORD_REF }))],
+      [["git", "fetch"], [{}]], [["git", "remote"], [{}]],
+      [["git", "ls-tree"], [quiet.tree, done.tree]], [["git", "cat-file"], [quiet.batch, done.batch]],
+    ]);
+    const clock = fakeClock();
+    const token = controllerToken(readFileSync(path, "utf8"));
+    expect(await crewWait(root, ["--controller", token], { runner, clock, env })).toContain("beta 1 complete");
+    expect(clock.now()).toBe(60_000);
+  } finally { tree.cleanup(); }
+});
+
+test("a second review at the same held head wakes the idle owner without a board write", async () => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const path = tree.run({ spec: "alpha" });
+    const item = specFixture("alpha", { phases: [phaseState({ code: true, done: true })] });
+    const row = (id: string) => ({ number: 41, state: "OPEN", headRefName: "feat/alpha", headRefOid: "head",
+      labels: [{ name: HOLD_LABEL }], reviewDecision: "CHANGES_REQUESTED", latestReviews: [{ id, state: "CHANGES_REQUESTED" }] });
+    const tick = (id: string) => {
+      const world = selectionWorld(boardInputs([item], { sessions: { ok: true, value: [] },
+        prs: { ok: true, value: toPrRows([row(id)], [], []) } }), NOW);
+      return crewTick(root, ["--spec", "alpha"], fastCrewDeps(root, { env }), tickPorts(world, []).fake);
+    };
+    await tick("first");
+    const runner = sequencedRunner([
+      [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
+      [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],
+      [["gh", "pr", "view", "41"], ["first", "second"].map(id => ({ stdout: JSON.stringify(row(id)) }))],
+    ]);
+    const clock = fakeClock();
+    const wait = () => crewWait(root, ["--controller", controllerToken(readFileSync(path, "utf8")), "--timeout", "70s"], { runner, clock, env });
+    expect(await wait()).toContain("PR #41 review");
+    expect(clock.now()).toBe(60000);
+    await tick("second");
+    expect(await wait()).toBe("heartbeat");
   } finally { tree.cleanup(); }
 });

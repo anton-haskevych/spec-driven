@@ -141,7 +141,7 @@ Start one `crew wait <every ## Launched id> --controller <value>` in background 
 workers and local changes every 20 seconds and origin every 60 seconds. On a worker or project change,
 run `crew tick`, act on its lines and start the next wait. Tick remembers handled changes. If observation
 is unavailable, preserve the affected assignments and use tick to recheck and continue independent work.
-On the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).
+On a PR review change or the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).
 
 When tick reports `Waiting for a board edit`, keep using that wait. With no launched IDs, use
 `crew wait --controller <value>` for this run. On `Board edit changed`, tick again to verify the

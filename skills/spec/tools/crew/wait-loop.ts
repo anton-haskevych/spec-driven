@@ -14,6 +14,7 @@ export interface WaitRequest {
 export interface Watch {
   handled: Facts;
   local(agents: Agent[]): string | undefined;
+  reviews?(): string | undefined;
   remote(): string | undefined;
 }
 
@@ -39,7 +40,7 @@ export async function waitLoop(request: WaitRequest, clock: PollClock, roster: (
         if (reason) return reason;
       }
       if (watch && now >= remote) {
-        const reason = watch.remote();
+        const reason = watch.remote() ?? watch.reviews?.();
         if (reason) return reason;
         remote = now + remoteMs;
       }

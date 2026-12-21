@@ -36,6 +36,8 @@ export { CREW_TICK_USAGE };
 
 
 export interface TickWorld {
+  claimSample?: import("../../board/inputs").ClaimSample;
+  prFailure?: string;
   prune?: import("../../crew/pruned-execution").PruneEvidence;
   handoffs?: ReadonlyMap<string, string>;
   joinedActivity?: import("../../board/inputs").BoardInputs["joinedActivity"];

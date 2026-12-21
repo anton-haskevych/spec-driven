@@ -2,7 +2,7 @@ import { activeGrant } from "../../crew/run-authority";
 import { phaseDocDone } from "../../plan/state-source";
 import { selectWork, executions } from "./tick-selection";
 import { recoverLaunches } from "../../crew/launch-recovery";
-import { rememberTick, withPendingEdits } from "../../crew/wait-project";
+import { sampleDecision, withPendingEdits } from "../../crew/wait-project";
 import { withControl } from "./controller";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { rowKey } from "../../board/phase-keys";
@@ -48,6 +48,10 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
   }
   const held = pending.extra.filter(p => !released.has(workerTitle({ kind: "execute", spec: p.spec, id: p.phase })));
   const slots = Math.max(0, run.caps.workers - occupied(remaining, agents));
+  const current = parseRunFile(next);
+  const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
+  const record = run.runner && current.state !== "finished" && !deps.pass
+    ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
     out: [...held, ...executions(remaining)], slots, edits });
   if (deps.pass) {
@@ -58,11 +62,9 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
     result.fallback = undefined;
   }
   const { questions } = result;
-  const current = parseRunFile(next);
-  if (run.runner && current.state !== "finished") {
-    const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
+  if (record) {
     try {
-      const saved = rememberTick(store, deps, next, agents, world.plans, recovered, edits);
+      const saved = record(edits);
       if (saved !== next && !changeIfUnchanged(store.path, next, saved)) return "Crew run changed. Observe again.";
       next = saved;
     } catch (error) {
