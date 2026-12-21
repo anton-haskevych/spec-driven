@@ -1,3 +1,9 @@
+import { localReport } from "../runtime/codex/ordinary-context";
+import { parseOrdinary } from "../runtime/codex/invocation";
+import { legacyClaudeRef } from "../sessions/own";
+import { observeProject } from "../commands/observe";
+import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
+import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { expect, test } from "bun:test";
 import { listCommand } from "../commands/list";
 import { asyncStubRunner, stubRunner } from "./stub-runner";
@@ -30,5 +36,48 @@ test("bare local list with no cached default uses only checkout data", async () 
     expect(asyncRunner.calls).toBeEmpty();
     expect(text).toContain("file-plan");
     expect(text).toContain("cached origin/HEAD");
+  } finally { tree.cleanup(); }
+});
+
+test("local status isolates one joined plan while project views require complete evidence", async () => {
+  const tree = createTree();
+  try {
+    withSettings(tree);
+    const phases = [phaseDoc({ tasks: [task({ done: true })] })];
+    joinedFiles(tree, phases);
+    joinedFiles(tree, [], "other");
+    const record = fakeRecord();
+    record.tracking = seedRecord(record, joinedDocs("alpha", phases, { planVersion: 3 }));
+    record.fetchedAt = new Date(0);
+    const deps = {
+      runner: stubRunner([]), asyncRunner: asyncStubRunner([]), now: new Date(120_000), readers: [],
+      seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record) }) },
+    };
+    const status = () => observeProject(tree.root, { kind: "status", name: "alpha", local: true }, deps);
+    const hit = await status();
+    if (!hit.ok) throw Error(hit.reason);
+    expect(hit.value).toContain("1 of 1 done");
+    expect(hit.value).toMatch(/local copy from .* ago · plan v3/);
+    expect(await observeProject(tree.root, { kind: "table", args: ["alpha"], local: true }, deps))
+      .toMatchObject({ ok: false, reason: expect.stringContaining("unavailable for other") });
+    tree.write("nested/docs/specs/alpha/CLAUDE.md", "# Duplicate");
+    expect(await status()).toMatchObject({ ok: false, reason: expect.stringContaining("2 specs are named alpha") });
+    expect(record.fetches).toBe(0);
+  } finally { tree.cleanup(); }
+});
+
+test("implicit status cannot disguise an unreadable newer default as checkout progress", async () => {
+  const tree = createTree();
+  try {
+    tree.spec("alpha", { "progress.md": "- [ ] Phase 1 — Older → `phases/phase-1.md`\n" });
+    const runner = stubRunner([
+      [["git", "symbolic-ref", "--short", "HEAD"], { stdout: "main" }],
+      [["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { stdout: "origin/main" }],
+      [["git", "rev-parse", "--verify"], { stdout: "a".repeat(40) }],
+      [["git", "merge-base"], {}], [["git", "diff"], { code: 1 }],
+    ]);
+    const report = (args: string) => localReport(parseOrdinary(["spec-status", args], tree.root), tree.root, runner, legacyClaudeRef("reader"));
+    expect(await report("alpha")).toMatchObject({ ok: false, reason: expect.stringContaining("Cached default unavailable") });
+    expect(await report("alpha --local")).toMatchObject({ ok: true, value: expect.stringContaining("Older") });
   } finally { tree.cleanup(); }
 });

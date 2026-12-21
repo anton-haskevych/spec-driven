@@ -1,19 +1,18 @@
 import { localGit } from "../core/local-git";
-import { planProblem, planWarnings } from "../plan/progress";
+import { planProblem } from "../plan/progress";
 export { planProblem } from "../plan/progress";
 import { boardMe, loadRuntimeBoardInputs, type RuntimeBoardInputs, type RuntimeBoardRunners } from "../board/load";
 import type { Board } from "../board/model";
 import { LANES } from "../board/render";
 import { isPhaseId, normalizePhaseHint, parseContextRequest } from "../context/request";
 import { isoDay } from "../core/schedule";
-import { listSpecs } from "../core/spec-folders";
+import { listSpecs, resolveSpec, type SpecFolder } from "../core/spec-folders";
 import { SPEC_NAME } from "../launch/title";
 import type { Result } from "../core/result";
 import { readLocalPlans, readPlansAt } from "../plan/read-plans";
-import { specDocPath } from "../plan/kinds";
 import type { SessionRef } from "../runtime/sessions";
 import { boardOutput, parseBoardArgs, type BoardArgs } from "./board";
-import { boardCards, listRoute, portfolioTable } from "./list";
+import { checkedTable, listRoute } from "./list";
 import { observeSpec, type NamedObservation } from "./observe-spec";
 
 export type ProjectObservation = NamedObservation | { kind: "board"; args: BoardArgs } | { kind: "table"; args: string[]; local: boolean };
@@ -54,19 +53,28 @@ export function observationRequest(command: readonly string[]): Result<ProjectOb
 
 export async function observeProject(projectDir: string, request: ProjectObservation, deps: ObservationDeps): Promise<Result<string>> {
   if (request.kind === "board") return observeBoard(projectDir, request.args, deps);
+  if (request.local && request.kind === "status")
+    return localStatus(projectDir, resolveSpec(projectDir, request.name), request.phase, deps);
   if (request.local) deps = { ...deps, runner: localGit(deps.runner) };
   const plans = (request.local ? readLocalPlans : readPlansAt)(projectDir, deps, deps.now);
-  const specs = listSpecs(projectDir);
-  const fileStatus = request.kind === "status" && request.local && SPEC_NAME.test(request.name)
-    && specs.filter(spec => spec.name === request.name).length === 1
-    && !(plans.record.kind === "read" && plans.record.view.version(specDocPath(request.name)))
-    ? request.name : undefined;
-  const problem = planProblem(plans, specs, fileStatus);
+  if (request.kind === "table") return checkedTable(projectDir, request.args, isoDay(deps.now), plans);
+  const problem = planProblem(plans, listSpecs(projectDir));
   if (problem) return { ok: false, reason: problem };
-  const warnings = planWarnings(projectDir, plans);
-  if (request.kind !== "table") return observeSpec(projectDir, request, plans, warnings, deps);
-  const table = portfolioTable(projectDir, request.args, isoDay(deps.now), plans, boardCards(projectDir, plans), warnings);
-  return { ok: true, value: table };
+  const spec = resolveSpec(projectDir, request.name);
+  return typeof spec === "string" ? { ok: false, reason: spec } : observeSpec(projectDir, request, plans, spec, deps);
+}
+
+// A cached default supplies documents only. The record and queue belong to this checkout.
+export async function localStatus(
+  cwd: string, spec: SpecFolder | string, phase: string | undefined, deps: ObservationDeps, cachedDir?: string,
+): Promise<Result<string>> {
+  if (typeof spec === "string") return { ok: false, reason: spec };
+  const readers = { ...deps, runner: localGit(deps.runner) };
+  const plans = readLocalPlans(cwd, readers, deps.now);
+  const problem = planProblem(plans, [spec]);
+  if (problem) return { ok: false, reason: problem };
+  const request = { kind: "status", name: spec.name, phase, local: !cachedDir } as const;
+  return observeSpec(cachedDir ?? cwd, request, plans, spec, readers);
 }
 
 async function observeBoard(projectDir: string, args: BoardArgs, deps: ObservationDeps): Promise<Result<string>> {

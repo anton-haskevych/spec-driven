@@ -25,9 +25,8 @@ type Parsed = ReturnType<typeof parseOrdinary>;
 async function read(input: Parsed, cwd: string, root: string, deps: Pick<CodexEntryDeps, "runner" | "env">) {
   const identity = resolveIdentity({ env: deps.env, sources: [LOCAL_CODEX] });
   if (!identity.ok) return identity;
-  const runner = localGit(deps.runner);
-  return input.mode === "resume" ? ordinaryContext(input, cwd, root, runner, identity.value)
-    : localReport(input, cwd, runner, identity.value);
+  return input.mode === "resume" ? ordinaryContext(input, cwd, root, localGit(deps.runner), identity.value)
+    : localReport(input, cwd, deps.runner, identity.value);
 }
 
 function ordinary(input: Parsed, cwd: string, deps: CodexEntryDeps) {

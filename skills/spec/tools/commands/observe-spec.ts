@@ -5,7 +5,8 @@ import { exactPhase } from "../context/select-phase";
 import { renderStatusTable } from "../context/status-table";
 import { notesForPhase } from "../core/in-flight";
 import type { Result } from "../core/result";
-import { resolveSpec } from "../core/spec-folders";
+import type { SpecFolder } from "../core/spec-folders";
+import { planWarnings } from "../plan/progress";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { loadNodes } from "../graph/nodes";
 import type { PlanSource } from "../plan/read-plans";
@@ -28,17 +29,15 @@ export interface NamedObservation {
 }
 
 export async function observeSpec(
-  dir: string, request: NamedObservation, plans: PlanSource, warnings: readonly string[], deps: ObservationDeps,
+  dir: string, request: NamedObservation, plans: PlanSource, spec: SpecFolder, deps: ObservationDeps,
 ): Promise<Result<string>> {
-  const spec = resolveSpec(dir, request.name);
-  if (typeof spec === "string") return { ok: false, reason: spec };
   const state = plans.state(spec);
   const phase = request.phase ? exactPhase(state.phases, request.phase) : undefined;
   if (request.phase && !phase) return { ok: false, reason: "requested phase missing or ambiguous" };
   const lines = [renderStatusTable(state)];
   if (request.kind === "status" && request.local && phase)
     lines.push(...localResolutionLines(dir, spec, phase.id, deps.runner));
-  if (!plans.isJoined(spec.name)) lines.push(...warnings);
+  if (!plans.isJoined(spec.name)) lines.push(...planWarnings(dir, plans));
   if (request.kind === "context") {
     const held = await loadRuntimeBoardClaimInputs(dir, {
       runner: deps.runner, readers: request.local ? [] : deps.readers, legacySource: deps.legacySource,

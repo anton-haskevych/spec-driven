@@ -1,3 +1,4 @@
+import type { Result } from "../core/result";
 import { localGit } from "../core/local-git";
 import { listSpecs } from "../core/spec-folders";
 import { planProblem, planWarnings } from "../plan/progress";
@@ -36,18 +37,21 @@ export async function listCommand(projectDir: string, args: readonly string[], d
   if (route.kind === "table") {
     if (route.local) deps = { ...deps, runner: localGit(deps.runner) };
     const plans = (route.local ? readLocalPlans : readPlansAt)(projectDir, deps, deps.now);
-    return checkedTable(projectDir, route.args, today, plans);
+    const table = checkedTable(projectDir, route.args, today, plans);
+    if (table.ok) return table.value;
+    return route.args.includes(JSON_FLAG) ? JSON.stringify({ board: null, error: table.reason }) : "Table unavailable: " + table.reason;
   }
   const board = await displayBoard(projectDir, route, deps);
   if (board.ok) return fenced(renderBoard(board.value));
   const plans = readLocalPlans(projectDir, { ...deps, runner: localGit(deps.runner) }, deps.now);
-  return `${checkedTable(projectDir, [], today, plans)}\n\nboard unavailable: ${board.reason}`;
+  const table = checkedTable(projectDir, [], today, plans);
+  return `${table.ok ? table.value : "Table unavailable: " + table.reason}\n\nboard unavailable: ${board.reason}`;
 }
 
-function checkedTable(dir: string, args: string[], today: string, plans: PlanSource) {
+export function checkedTable(dir: string, args: string[], today: string, plans: PlanSource): Result<string> {
   const problem = planProblem(plans, listSpecs(dir));
-  if (problem) return args.includes(JSON_FLAG) ? JSON.stringify({ board: null, error: problem }) : "Table unavailable: " + problem;
-  return portfolioTable(dir, args, today, plans, boardCards(dir, plans), planWarnings(dir, plans));
+  if (problem) return { ok: false, reason: problem };
+  return { ok: true, value: portfolioTable(dir, args, today, plans, boardCards(dir, plans), planWarnings(dir, plans)) };
 }
 
 // With the board off, ideas stay files exactly as before, whatever record exists.

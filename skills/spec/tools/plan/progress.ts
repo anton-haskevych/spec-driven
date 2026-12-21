@@ -8,7 +8,7 @@ import { loadSettings } from "../playbook/settings";
 import type { SpecFolder } from "../core/spec-folders";
 import type { PlanSource } from "./read-plans";
 
-export function planProblem(plans: PlanSource, specs: SpecFolder[], fileStatus?: string): string | undefined {
+export function planProblem(plans: PlanSource, specs: readonly SpecFolder[]): string | undefined {
   const { record } = plans;
   if (record.kind === "newer") return `unsupported board layout ${record.layout}`;
   if (record.kind === "none" && record.problem) return record.problem;
@@ -19,7 +19,7 @@ export function planProblem(plans: PlanSource, specs: SpecFolder[], fileStatus?:
       if (!plan || !completePlan(plan, name)) {
         return `unreadable board plan for ${name}`;
       }
-    } else if ((!fileStatus || name === fileStatus) && hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? "")) {
+    } else if (hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? "")) {
       return `board snapshot unavailable for ${name}. Its file plan is frozen.`;
     }
   }
