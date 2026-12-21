@@ -94,7 +94,21 @@
     {
       "id": "4.5",
       "text": "Prove automatic progression through the real packaged callers with independent tasks, two sequential handoffs and a foreground tick race. Update both hosts' agent guidance.",
-      "done": false
+      "done": true,
+      "evidence": "ffe465b240a5c3670efa530a8315cd4993039332 on origin/feat/overseers-never-stall-pr-d · ffe465b2 · packaged Codex trial with two independent workers, two successive handoffs and foreground placement race · verify 94 pass",
+      "doneAt": "2026-12-21T05:33:13.012Z",
+      "doneBy": "01a296fe-6fc2-7032-845d-3cead88f04d0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296fe-6fc2-7032-845d-3cead88f04d0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-d"
     }
   ]
 }
