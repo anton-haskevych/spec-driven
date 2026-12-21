@@ -67,7 +67,21 @@
     {
       "id": "1.4",
       "text": "Run a single verified successor through the normal reservation, placement, launch and pickup path after controller idle. Keep both hosts explicit and preserve foreground checks.",
-      "done": false
+      "done": true,
+      "evidence": "78be131c578b4a073aaf6eaab93a143fc825b474 on origin/feat/overseers-never-stall-pr-a",
+      "doneAt": "2026-12-21T03:56:23.656Z",
+      "doneBy": "01a296a7-8a97-70a3-9dee-8f91bbe48324",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296a7-8a97-70a3-9dee-8f91bbe48324"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-a"
     },
     {
       "id": "1.5",
