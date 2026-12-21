@@ -11,5 +11,15 @@
   "joinedAt": "2026-12-20T16:09:29-08:00",
   "joinedFrom": "f3d29878e3195ccc8cb7bce1926560cd29044026",
   "layout": 4,
-  "status": "draft"
+  "status": "draft",
+  "specBranch": {
+    "cutFrom": "7c8f3a95496df92fddbeee4919d692c54e5ddd4a",
+    "cutAt": "2026-12-21T00:49:31.219Z",
+    "shipAlone": [
+      "A",
+      "B",
+      "C",
+      "D"
+    ]
+  }
 }
