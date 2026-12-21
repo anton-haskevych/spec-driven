@@ -36,7 +36,21 @@
     {
       "id": "5.2",
       "text": "Exercise process loss before and after offer, reservation, dispatch, acknowledgement, message reconciliation and retirement. Preserve unknown outcomes and recover proven unsent work.",
-      "done": false
+      "done": true,
+      "evidence": "623b899414b1a824c5f24c0ac0e8edea99351014 on origin/feat/overseers-never-stall-pr-e",
+      "doneAt": "2026-12-21T05:56:38.648Z",
+      "doneBy": "01a29719-a542-7e73-a5bb-83e0dda00287",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29719-a542-7e73-a5bb-83e0dda00287"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-e"
     },
     {
       "id": "5.3",
