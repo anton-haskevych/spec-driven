@@ -78,6 +78,12 @@ Keep the machine limit of six and existing per-run caps. Count independent execu
 
 Cover automatic picks, targeted work, continuation, independent execution, same-phase relaunch and the separate execution-resume path. An active steer consumes no extra place. Preserve lock order from run control to machine admission to repository transaction. Never acquire another run's controller while holding the machine lock. Revalidate any outside observation under that lock.
 
+### Phase 3 implementation
+
+Ordinary starts and execution resumes share the [versioned admission lock](ledger/decision-admission-fence.md). The machine directory holds `slot-queue.json` with the enrollment epoch, sequence and checked rows. Each offer lasts 45 seconds of system uptime within one boot. The active coordinator checks for expiry and owner changes every two seconds. Admission always checks the current queue. Independent starts can use only unoffered capacity. A successful crew with another eligible request joins behind existing waiters.
+
+Only a saved grant can receive the phase 2 capacity hint. A crew without a grant still participates on ordinary rechecks. New resume receipts keep the exact sender and input evidence on the existing worker. An uncertain send keeps that execution charged while other slots remain available. See [the trial](research/phase-3/2026-12-20-3.1-results.md).
+
 ## 4. Routine scheduling and escalation
 
 Use a single scheduling decision path for interactive and delegated calls. Let the scheduler return typed outcomes before rendering the existing command text. Distinguish work started, work reconciled, waiting for capacity, waiting for a prerequisite, decision needed, observation unavailable and complete. Scope every action to the current run. A routine pass may observe, verify handoffs, retire proven assignments under existing policy, schedule eligible execution and reconcile an exact prior operation. Workers retain normal responsibility for code, claims and publication.

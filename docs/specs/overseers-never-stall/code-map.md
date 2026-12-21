@@ -6,6 +6,9 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 
 | File | Role | Phase |
 |---|---|---|
+| `crew/slot-{queue,store,admission,recheck}.ts` | FIFO policy, persisted turns, exact redemption and capacity wakes | phase 3 |
+| `crew/{capacity-lock,resume-admission}.ts` | Exclude stale allocators and count a resumed execution once | phase 3 |
+| `tests/crew-slot-race.test.ts`, `tests/slot-contender.ts` | Two repositories, both host identities and process interruptions | phase 3 |
 | `crew/coordinator-process.ts`, `crew/coordinator.ts` | Child confirmation and per-run scheduling | phase 1 |
 | `commands/crew/coordinator-{start,main}.ts`, `scheduled-tick.ts` | Enrollment, clock entry and restricted dispatch | phase 1 |
 | `crew/run-authority.ts`, `commands/crew/launch-admission.ts` | Delegation, pause identity and single attempt | phase 1 |
@@ -20,6 +23,9 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `crew/{managed-run-capacity,reservations,ordinary-recovery,independent}.ts` | Check room again before starting or releasing a worker | [Admission](ledger/decision-admission-fence.md) |
+| `runtime/codex/worker-message{,-receipt}.ts` | Use message evidence to settle a resume | [Identity](ledger/principle-attempt-identity.md) |
+| `workspaces/pass-writer.ts`, `runtime/legacy-writer.ts` | Recover interrupted foreground preparations | [Trial](research/phase-3/2026-12-20-3.1-results.md) |
 | `commands/crew/{controller,pause,launch-control}.ts` | Serialize control and refuse revoked sends | [Run witness](ledger/decision-run-witness.md) |
 | `commands/crew/{tick,tick-ports,tick-refill,launch-session,targeted-launch}.ts` | Select once and recheck the exact reservation before sending | [Scheduling pass](ledger/decision-delegated-pass.md) |
 | `crew/{background-admission,launch-recovery,retirement}.ts` | Keep the charge until the original outcome is proved | [Unsent root](ledger/gotcha-unsent-root.md) |
