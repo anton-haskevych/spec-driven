@@ -7,7 +7,13 @@ import { prepareMachine } from "../../crew/machine-index";
 import { runIdentity } from "../../crew/background-admission";
 import { ensureCoordinator } from "../../crew/coordinator-process";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
-import { controllerProblem } from "./controller";
+import { controllerProblem, withControl } from "./controller";
+import { parseLaunchTitle } from "../../launch/title";
+import { readReservations } from "../../crew/machine-participants";
+import { receiptId } from "../../crew/ordinary-capacity";
+import { reservationOf } from "../../crew/reservations-document";
+import { activeGrant, issueGrant, pendingPause, storedGrant, witnessed } from "../../crew/run-authority";
+import { changeIfUnchanged } from "../../claims/atomic-file";
 
 const off = "Automatic starts are off. Current workers can finish.";
 
@@ -45,3 +51,33 @@ export async function afterStartup(root: string, args: readonly string[], result
   const setup = await prepareCoordinator(root, spec, token).catch(() => undefined);
   return output + "\n" + (setup ? "Coordinator ready. Keep waiting until the first scheduling decision confirms continuation." : off);
 }
+
+
+export async function delegateAfterPick(root: string, spec: string, token: string, firstId: string) {
+  const setup = await prepareCoordinator(root, spec, token);
+  if (!setup) return off;
+  const { child, index, run, store, text } = setup;
+  return withControl<string>(store, text, off, () => {
+    const { launched, unanswered } = parseRunFile(text);
+    const first = launched[0];
+    if (pendingPause(store, text) || !first || launched.length !== 1 || first.id !== firstId || unanswered.length) return off;
+    const title = parseLaunchTitle(first.title);
+    if (title?.sub !== "execute" || !title.phase || title.spec !== spec) return off;
+    const rows = readReservations(run.repository)?.filter(row => reservationOf(row).run === run.run);
+    if (!rows || rows.length !== 1 || receiptId(rows[0]!) !== first.id) return off;
+    const r = reservationOf(rows[0]!);
+    const runtime = run.owner.session.source.runtime;
+    if (r.generation !== run.generation || r.target.spec !== spec || r.target.id !== title.phase || r.target.kind !== "execute"
+      || r.source.runtime !== runtime || (runtime === "codex" && r.revision !== child.revision)) return off;
+    const binding = { machine: index.machine, repository: run.repository, checkout: root, epoch: index.epoch,
+      runtime, generation: run.generation, revision: child.revision };
+    const previous = storedGrant(text);
+    if (previous && (previous.job !== first.id || previous.key !== r.launchKey || previous.stage !== "watch")) return off;
+    if (previous && activeGrant(text, binding)) return witnessed(store.path, text) ? enabled : off;
+    if (!previous && text.includes("## Delegated successor")) return off;
+    const next = issueGrant(text, binding, { job: first.id, key: r.launchKey, phase: title.phase });
+    return activeGrant(next, binding) && changeIfUnchanged(store.path, text, next) ? enabled : off;
+  });
+}
+
+const enabled = "I can start one successor after the first handoff. I’ll stop at PR review.";
