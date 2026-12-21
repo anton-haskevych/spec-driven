@@ -1,0 +1,13 @@
+{
+  "id": "c9",
+  "title": "Keep unpublished commits during lane cleanup",
+  "status": "open",
+  "commitment": "asked",
+  "priority": "p0",
+  "tags": [
+    "Reliability"
+  ],
+  "coveredBy": [],
+  "note": "After retirement, cleanup should preserve unpublished commits. In an isolated 2.97.21 test, an unpushed spec document on a completed lane passed the merged check. Automatic cleanup removed the checkout and local branch. No live loss confirmed. Publish local work before cleanup. Verify that unpublished content is preserved and fully published lanes still clean up. See private case `support:larch-20261220`.",
+  "createdAt": "2026-12-20T19:11:43-08:00"
+}
