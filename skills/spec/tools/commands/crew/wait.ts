@@ -49,7 +49,7 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
         if (watch.routine) {
           const pkg = { root: join(import.meta.dir, "../../../../.."), revision: watch.routine.revision };
           const check = async (): Promise<Result<Agent[]>> => deps.clock !== systemClock || await confirmedCoordinator(machineDirectory(), pkg)
-            ? { ok: true, value: [] } : { ok: false, reason: "Coordinator unavailable. Check the original crew." };
+            ? { ok: true, value: [] } : { ok: false, reason: "Coordinator unavailable. Run the original crew tick to recheck outstanding work." };
           return waitLoop({ ...request.value, ids: [] }, deps.clock, check, watch);
         }
         const reason = await waitReason(request.value, deps.clock, roster, deps.clock !== systemClock ? watch : {

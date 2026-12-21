@@ -11,7 +11,8 @@ import { controllerProblem, withControl } from "./controller";
 import { activeGrant, issueGrant, pauseIdentity, pendingPause, storedGrant, witnessed } from "../../crew/run-authority";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 
-const off = "Automatic starts are off. Current workers can finish.";
+const off = "Automatic starts are off. Current workers can finish. Check the original crew and package before retrying.";
+const recovered = "Scheduling was interrupted. The coordinator restarted and will recheck outstanding work. ";
 
 export function coordinatorEnv() {
   const keep = ["HOME", "USER", "LOGNAME", "PATH", "TMPDIR", "LANG", "LC_ALL", "TZ", "SSH_AUTH_SOCK", "CLAUDE_CONFIG_DIR",
@@ -37,7 +38,7 @@ export async function prepareCoordinator(root: string, spec: string | undefined,
   if (!index || store.read() !== text) return;
   const child = await ensureCoordinator(dir, assets.value, coordinatorEnv());
   if (!child || store.read() !== text) return;
-  return { child, index, run, store, text };
+  return { child, index, run, store, text, notice: "recovered" in child ? recovered : "" };
 }
 
 export async function afterStartup(root: string, args: readonly string[], result: string | Promise<string>) {
@@ -47,7 +48,7 @@ export async function afterStartup(root: string, args: readonly string[], result
   const token = /^Controller: (\S+)$/m.exec(output)?.[1];
   if (!token) return output;
   const setup = await prepareCoordinator(root, spec, token).catch(() => undefined);
-  return output + "\n" + (setup ? "Coordinator ready. Keep waiting until the first scheduling decision confirms continuation." : off);
+  return output + "\n" + (setup ? setup.notice + "Coordinator ready. Keep waiting until the first scheduling decision confirms continuation." : off);
 }
 
 
@@ -72,5 +73,5 @@ export async function delegateAfterSelection(root: string, spec: string | undefi
   });
   if (!saved || !witnessed(store.path, saved)) return off;
   const live = await ensureCoordinator(index.directory, { root: child.root, revision: child.revision }, coordinatorEnv());
-  return live && store.read() === saved && !pendingPause(store, saved) ? enabled : off;
+  return live && store.read() === saved && !pendingPause(store, saved) ? (setup.notice || ("recovered" in live ? recovered : "")) + enabled : off;
 }

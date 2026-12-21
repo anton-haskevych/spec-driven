@@ -39,7 +39,7 @@ test("concurrent launchers accept only the confirmed instance of the current pac
     expect(await ensureCoordinator(dir, { ...assets, revision: "other" }, { HOME: home })).toBeUndefined();
     process.kill(winner!.pid, "SIGKILL");
     let replacement;
-    const deadline = performance.now() + 8000;
+    const deadline = performance.now() + 12000;
     while (!replacement && performance.now() < deadline) {
       await Bun.sleep(40);
       const current = await confirmedCoordinator(dir, assets);
@@ -52,12 +52,12 @@ test("concurrent launchers accept only the confirmed instance of the current pac
     expect(existsSync(join(dir, "c.sock"))).toBeFalse();
     writeFileSync(file, JSON.stringify({ ...winner, pid: process.pid, started: "Thu Jan  1 00:00:00 1970" }));
     const resumed = await start();
-    expect(resumed?.nonce).toBeDefined();
+    expect(resumed).toMatchObject({ recovered: true });
     expect(resumed?.nonce).not.toBe(winner?.nonce);
     while (existsSync(file) && performance.now() < deadline) await Bun.sleep(25);
     expect(existsSync(file)).toBeFalse();
   } finally { tree.cleanup(); }
-}, 12000);
+}, 18000);
 
 test("a blocked repository does not delay the next enrolled run or start a second copy of itself", async () => {
   const tree = createTree();

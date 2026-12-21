@@ -107,8 +107,9 @@ export async function ensureCoordinator(dir: string, pkg: Package, env: Env, ret
       if (!reply) continue;
       const ready = readInstance(reply, pkg);
       if (ready?.pid !== child.pid || ready.nonce !== nonce || startTime(child.pid) !== ready.started || !lock.current()) return;
-      if (createExclusive(file(dir), reply, nonce)) return await confirmedCoordinator(dir, pkg);
-      return;
+      if (!createExclusive(file(dir), reply, nonce)) return;
+      const confirmed = await confirmedCoordinator(dir, pkg);
+      return confirmed && saved !== undefined ? { ...confirmed, recovered: true } : confirmed;
     }
   } finally { lock.release(); }
 }
