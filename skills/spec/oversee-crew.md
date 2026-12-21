@@ -69,6 +69,10 @@ isolated check during active work, run a normal tick before waiting. Respect any
 
 When a normal tick confirms “Routine scheduling is on”, tell the user that eligible execution can continue after this reply within the original scope and limits. The coordinator verifies handoffs and refills available slots, even for an empty crew waiting in the machine queue. You may finish the reply without keeping a shell alive. An active wait now watches for decisions and changes of control. An offline owner sees pending decisions on return. Run the normal tick then and check the current questions, reviews, PRs and assignments. Use the returned question version with the bound controller when answering. Never repeat an uncertain send.
 
+**Explaining a wait.** Read the existing overseer report for machine occupancy, waiting position or an outstanding offer, the last recorded launch or close-out, and the next local and remote checks. Queue position counts current waiters after existing offers. An open place can already be due to another crew. The readiness preview accounts for those turns. Only admission reserves a place.
+
+The coordinator shares matching reads during one sweep. Each run checks its own workers, claims, reviews and authority. An unavailable source keeps its last verification time until a successful read. After restart the new monitor starts without those times. If timing is unavailable, use the current controller’s normal tick to check the run. Preserve unresolved sends. A different access environment can prevent coordinator reuse. Keep the original home and Git access settings.
+
 The overseer still handles judgment and PRs. Only the authorized person can grant an approval. Respect all review holds. Pause or stop (pause the run), handoff and transfer revoke automatic starts. Resume requires a new confirmation. If confirmation is missing or starts are off, keep the ordinary single foreground wait while work remains. If another tick is scheduling, recheck the same run after it finishes. Never substitute a detached shell or an idle tick.
 
 ### Controller changes on either host
