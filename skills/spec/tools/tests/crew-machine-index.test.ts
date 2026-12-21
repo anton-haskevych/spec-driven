@@ -130,3 +130,29 @@ test("retirement restores the exact predecessor and leaves every other binding i
   expect(await retire(true)).toBeFalse();
   expect(machineIndex(directory)).toEqual(changed);
 });
+
+test.each(["binding", "manifest"])("resume the exact machine enrollment interrupted after %s", step => {
+  const dir = realpathSync(tree.root);
+  const repos = ["first", "new"].map(name => join(dir, name));
+  for (const repo of repos) mkdirSync(repo);
+  const initial = enrolled(dir, [repos[0]!]);
+  const source = `
+    import { mock } from "bun:test";
+    const path = ${JSON.stringify(join(import.meta.dir, "../claims/atomic-file.ts"))};
+    const original = { ...await import(path) };
+    mock.module(path, () => ({ ...original, changeIfUnchanged(file, before, next) {
+      if (!file.endsWith("/crew-members.json")) return original.changeIfUnchanged(file, before, next);
+      if (${JSON.stringify(step)} === "manifest" && !original.changeIfUnchanged(file, before, next)) process.exit(10);
+      process.exit(42);
+    }}));
+    const { enrolled } = await import(${JSON.stringify(join(import.meta.dir, "machine-fixture.ts"))});
+    enrolled(${JSON.stringify(dir)}, ${JSON.stringify(repos)});
+  `;
+  const child = Bun.spawnSync([process.execPath, "-e", source]);
+  expect(child.exitCode, child.stderr.toString()).toBe(42);
+  expect(existsSync(join(repos[1]!, "spec-board/crew-machine.json"))).toBeTrue();
+  const recovered = enrolled(dir, repos);
+  expect(recovered.epoch).toEqual(initial.epoch);
+  expect(recovered.repositories).toEqual(repos.toSorted());
+  expect(machineIndex(dir)).toEqual(recovered);
+});

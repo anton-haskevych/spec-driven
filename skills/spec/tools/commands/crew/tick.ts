@@ -83,7 +83,7 @@ export async function crewTick(projectDir: string, args: readonly string[], deps
   const ports = { ...systemTickPorts(projectDir, store.value, deps), ...overrides };
   const initial = store.value.read();
   if (initial === undefined) return spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first";
-  const problem = controllerProblem(initial, deps, flags.controller);
+  const problem = deps.pass ? (!deps.pass.authorized(initial) && changed) : controllerProblem(initial, deps, flags.controller);
   if (problem) return problem;
   if (flags.prune && (!deps.machine?.automatic || !["paused", "stood-down"].includes(parseRunFile(initial).state ?? "")))
     return "crew tick: pause the original run before reconciling a verified prune";
@@ -104,7 +104,7 @@ interface TickContext {
 async function ownedTick({ initial, store, flags, deps, ports, projectDir }: TickContext) {
   const { spec } = flags;
   const loaded = await ports.world(spec);
-  if (store.read() !== initial) return changed;
+  if ((deps.pass && !deps.pass.authorized(initial)) || store.read() !== initial) return changed;
   if (!loaded.ok) return `crew tick: ${loaded.reason}`;
   if (!loaded.value.sessions.ok) return `crew tick: can't read sessions (${loaded.value.sessions.reason}); acting on nothing`;
   const sessions = loaded.value.sessions.value;
@@ -127,9 +127,11 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   run.launched.push(...pending.recovered);
   const blocked = pending.warnings.length > 0 || pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
   const launched = run.launched.filter(e => (!flags.prune || flags.prune.job === e.id) && !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
+  if (deps.pass && launched.length && !matchingAssignment(deps.pass.grant, launched, pending.verified))
+    return "Keep the assignment for the overseer.";
   const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, verified: pending.verified }, ports, at, report });
   text = dropFinished(text, world.plans);
-  const finished = run.state === "running" && !!spec && !blocked && !run.launched.length && !run.unanswered.length
+  const finished = !deps.pass && run.state === "running" && !!spec && !blocked && !run.launched.length && !run.unanswered.length
     && finishRun(spec, text, world, projectDir, deps, report);
   const updated = consumePickup(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
   const saved = await saveRetirements({ store, ports, deps, world, agents: agents.value },
@@ -142,6 +144,12 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
     report.forYou.push(...lines.slice(1));
   }
   const remaining = run.launched.filter(e => !removed.has(e.id));
+  if (completed.some(p => p.outcome.publication?.claim)) {
+    const fresh = await ports.world(spec);
+    if (!fresh.ok || !fresh.value.sessions.ok || store.read() !== next)
+      return [...report.done, "Claim released. Refresh readiness before launching."].join("\n");
+    world = { ...scopeWorld(fresh.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
+  }
   const identity = deps.machine?.automatic && runIdentity(store, original, deps.machine.host);
   const waiting = blocked && identity ? readReservations(identity.repository) : [];
   if (waiting && run.state === "running") report.forYou.push(...deliveryNotices({
@@ -149,16 +157,11 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
     pending: waiting.filter(row => !removed.has(receiptId(row) ?? "")).map(row => reservationOf(row).target),
     lookup: ports.lookup,
   }));
-  if (completed.some(p => p.outcome.publication?.claim)) {
-    const fresh = await ports.world(spec);
-    if (!fresh.ok || !fresh.value.sessions.ok || store.read() !== next)
-      return [...report.done, "Claim released. Refresh readiness before launching."].join("\n");
-    world = { ...scopeWorld(fresh.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
-  }
   if (flags.noLaunch && run.state === "running" && !finished)
     report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
-  return refill({ store, pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
-    closed: removed.size, edits, paused: flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
+  const delegatedHold = !!deps.pass && (blocked || report.forYou.length > 0 || !!remaining.length);
+  return refill({ token: flags.controller, store, pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
+    closed: removed.size, edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
 }
 
 function tickScope(spec: string | undefined, ports: TickPorts, layouts: ReadonlyMap<string, SpecLayout>): Result<{ scope: CrewScope; overseen: readonly RunFile[] }> {
@@ -173,4 +176,17 @@ function finishRun(spec: string, text: string, world: TickWorld, projectDir: str
   if (problem && problem !== "unfinished phase") report.forYou.push(spec + " held · " + problem);
   if (!problem) report.done.push(`Finished: ${spec} has no open phase and no session out; run ended`);
   return !problem;
+}
+
+function matchingAssignment(grant: import("../../crew/run-authority").Grant, launched: LaunchedEntry[],
+  verified: ReadonlyMap<string, import("../../crew/reservations-document").ReservedWorker>) {
+  const entry = launched[0];
+  if (!entry || launched.length !== 1) return false;
+  const row = verified.get(entry.id);
+  if (!row) return false;
+  const reservation = reservationOf(row);
+  if (reservation.target.kind !== "execute") return false;
+  return grant.stage === "watch"
+    ? entry.id === grant.job && reservation.launchKey === grant.key && reservation.target.id === grant.phase
+    : grant.stage === "attempt" && reservation.launchKey === grant.attempt;
 }

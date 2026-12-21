@@ -1,12 +1,15 @@
+import { withControl } from "../commands/crew/controller";
+import { writeAtomically } from "../core/session-state";
+import { issueGrant, activeGrant, witnessed } from "../crew/run-authority";
 import { setPaused } from "../commands/crew/pause";
 import { expect, test } from "bun:test";
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { directCrew } from "../commands/crew/controller";
 import { crewStart } from "../commands/crew/overseer";
 import { ordinaryRequest } from "../runtime/codex/invocation";
 import { crewRequest } from "../runtime/codex/ordinary-crew";
 import { crewTick } from "../commands/crew/tick";
-import { controllerToken, parseRunFile } from "../crew/run-state";
+import { withState, transferOwner, controllerToken, parseRunFile } from "../crew/run-state";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, OWN, tickPorts } from "./crew-tick-fast";
 import { liveSession } from "./factories";
@@ -105,5 +108,72 @@ test("an active legacy board owner can hand off once without restarting or grant
       launched: parseRunFile(before).launched });
     expect(await crewStart(root, ["--from", observed], owner)).toContain("changed");
     expect(read()).toBe(moved);
+  } finally { tree.cleanup(); }
+});
+
+test("one pause wins over an earlier board read, even when the owner immediately resumes", async () => {
+  const tree = crewTree();
+  const release = Promise.withResolvers<void>();
+  const reading = Promise.withResolvers<void>();
+  const root = realpathSync(tree.root);
+  const path = tree.run({ spec: "alpha" });
+  const read = () => readFileSync(path, "utf8");
+  const deps = fastCrewDeps(root, { env: { CLAUDE_CODE_SESSION_ID: OWN } });
+  const args = ["--spec", "alpha", "--controller", controllerToken(read())];
+  const { fake, calls } = tickPorts({}, []);
+  const observe = fake.world;
+  fake.world = async () => { reading.resolve(); await release.promise; return observe(); };
+  const tick = crewTick(root, args, deps, fake);
+  try {
+    await reading.promise;
+    const pause = setPaused(root, "pause", args, deps);
+    release.resolve();
+    expect(await pause).toContain("stood-down");
+    expect(parseRunFile(read()).state).toBe("stood-down");
+    expect(await setPaused(root, "resume", args, deps)).toContain("running");
+    expect(calls.launched).toEqual([]);
+  } finally { release.resolve(); await tick; tree.cleanup(); }
+});
+
+test("a delegation is specific to the run and cannot survive transfer or a pause and resume", async () => {
+  const tree = crewTree();
+  try {
+    const root = realpathSync(tree.root);
+    const path = tree.run({ spec: "alpha" });
+    const read = () => readFileSync(path, "utf8");
+    const deps = fastCrewDeps(root, { env: { CLAUDE_CODE_SESSION_ID: OWN } });
+    const initial = transferOwner(read(), OWN, "mac")!;
+    const context = { repository: root + "/.git", checkout: root, machine: "mac", epoch: "one",
+      revision: "sha256:" + "a".repeat(64), runtime: "claude" as const, generation: "a".repeat(64) };
+    const bound = issueGrant(initial, context, { job: "one", key: "first", phase: "1" });
+    writeFileSync(path, bound);
+    const args = ["--spec", "alpha", "--controller", controllerToken(initial)];
+    expect(activeGrant(bound, context)?.job).toBe("one");
+    for (const field of ["machine", "repository", "checkout", "revision", "epoch", "generation"]) {
+      expect(activeGrant(bound, { ...context, [field]: "different" })).toBeUndefined();
+    }
+    expect(activeGrant(bound + "\n## Delegated successor\n", context)).toBeUndefined();
+    expect(activeGrant(transferOwner(bound, "other", "mac")!, context)).toBeUndefined();
+    await setPaused(root, "pause", args, deps);
+    await setPaused(root, "resume", args, deps);
+    expect(controllerToken(read())).toBe(controllerToken(initial));
+    expect(activeGrant(read(), context)).toBeUndefined();
+  } finally { tree.cleanup(); }
+});
+
+test("an older pause and resume cannot silently restore a witnessed scheduling decision", async () => {
+  const tree = crewTree();
+  try {
+    const path = tree.run({ spec: "alpha" });
+    const store = { path, read: () => readFileSync(path, "utf8"), write: (text: string) => writeFileSync(path, text) };
+    const before = store.read();
+    const binding = { repository: tree.root + "/.git", checkout: tree.root, machine: "mac", epoch: "one",
+      revision: "sha256:" + "a".repeat(64), runtime: "claude" as const, generation: "a".repeat(64) };
+    const active = issueGrant(transferOwner(before, OWN, "mac")!, binding, { job: "one", key: "first", phase: "1" });
+    await withControl(store, before, undefined, () => store.write(active));
+    expect(witnessed(path, active)).toBeTrue();
+    writeAtomically(path, withState(active, "stood-down"));
+    writeAtomically(path, active);
+    expect(witnessed(path, active)).toBeFalse();
   } finally { tree.cleanup(); }
 });

@@ -25,7 +25,7 @@ import { sessionHost } from "../../runtime/crew-host";
 import { legacyClaudeRef, ownSessionId } from "../../sessions/own";
 import { boardCrewOn } from "./overseer";
 import { selectionWorld } from "./tick-ports";
-import { executions, selectWork } from "./tick-refill";
+import { executions, selectWork } from "./tick-selection";
 
 export async function observeRoom(root: string, spec: string | undefined, run: RunFile, deps: CrewDeps, resuming?: WorkerHandle) {
   const common = gitCommonDir(gitAt(root, deps.runner));

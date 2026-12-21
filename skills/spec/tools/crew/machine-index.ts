@@ -81,6 +81,46 @@ export function machineIndex(directory: string): MachineIndex | undefined {
   } catch { return; }
 }
 
+const pendingPath = (dir: string) => join(dir, "enrolling.json");
+
+function finishEnrollment(directory: string, current: () => boolean) {
+  const pending = pendingPath(directory);
+  const file = lstatSync(pending, { throwIfNoEntry: false });
+  if (!file) return true;
+  if (!file.isFile() || file.nlink !== 1) return false;
+  const bytes = readIfPresent(pending);
+  if (!bytes) return false;
+  const { scope, epoch, previous, text } = JSON.parse(bytes);
+  if (!current() || !scope || typeof epoch !== "string" || encode(scope, directory, epoch).text !== text) return false;
+  const path = pathFor(directory);
+  const head = path + ".current";
+  const before = previous === null ? undefined : JSON.parse(previous);
+  if (before && (before.epoch !== epoch || before.machine !== scope.machine || encode(before, directory, epoch).text !== previous
+    || before.repositories.some((repo: string) => !scope.repositories.includes(repo) || !bound(directory, epoch, repo))
+    || before.configured.some((source: SourceRef) => !scope.configured.some((s: SourceRef) => sourceKey(s) === sourceKey(source))))) return false;
+  const manifest = readIfPresent(path);
+  const revision = readIfPresent(head);
+  const intended = encode(scope, directory, epoch).revision;
+  if (manifest !== (previous ?? undefined) && manifest !== text) return false;
+  if (revision !== before?.revision && !(manifest === text && revision === intended)) return false;
+  for (const repo of scope.repositories) {
+    if (!current() || !bound(directory, epoch, repo, manifest !== text)) return false;
+  }
+  if (manifest !== text && (!current() || !changeIfUnchanged(path, manifest, text))) return false;
+  if (revision !== intended && (!current() || !changeIfUnchanged(head, revision, intended))) return false;
+  return current() && machineIndex(directory)?.revision === intended && changeIfUnchanged(pending, bytes);
+}
+
+export function reconcileEnrollment(directory: string) {
+  try {
+    if (!lstatSync(pendingPath(directory), { throwIfNoEntry: false })) return true;
+    const lock = acquireClaimLock(join(directory, "crew-capacity"));
+    if (!lock) return false;
+    try { return finishEnrollment(directory, lock.current); }
+    finally { lock.release(); }
+  } catch { return false; }
+}
+
 export interface MachineMigration {
   ordinary?: true;
   scope: CapacityScope;
@@ -96,6 +136,7 @@ export function registerMachine(directory: string, migration: MachineMigration):
     const lock = acquireClaimLock(join(directory, "crew-capacity"));
     if (!lock) return unavailable;
     try {
+      if (!finishEnrollment(directory, lock.current)) return unavailable;
       const path = pathFor(directory);
       const file = lstatSync(path, { throwIfNoEntry: false });
       if ((file && !file.isFile()) || lstatSync(path + "." + process.pid, { throwIfNoEntry: false })) return unavailable;
@@ -120,10 +161,8 @@ export function registerMachine(directory: string, migration: MachineMigration):
         const proof = migration.verify(structuredClone(scope), { epoch, revision });
         if (proof === "drained" && (records.launches.size || [...records.workers.values()].some(rows => rows.length))) return unavailable;
         if ((proof !== "drained" && proof !== "reconciled") || !lock.current()) return unavailable;
-        for (const repo of scope.repositories) if (!bound(directory, epoch, repo, true)) return unavailable;
-        // A torn update or restoration of an older complete list must hold instead of hiding a quiet participant.
-        if (!lock.current() || !changeIfUnchanged(path, previous, text)
-          || !lock.current() || !changeIfUnchanged(head, index?.revision, revision)) return unavailable;
+        const intent = JSON.stringify({ scope, epoch, previous: previous ?? null, text });
+        if (!createExclusive(pendingPath(directory), intent, crypto.randomUUID()) || !finishEnrollment(directory, lock.current)) return unavailable;
       }
       const saved = machineIndex(directory);
       return saved && lock.current() ? { ok: true, value: saved } : unavailable;
@@ -134,6 +173,7 @@ export function registerMachine(directory: string, migration: MachineMigration):
 export type Enrollment = Pick<MachineMigration, "scope" | "verify" | "ordinary"> & { readonly problem?: string };
 
 export function prepareMachine(directory: string, repository: string, runner: Runner, enrollment?: Enrollment) {
+  if (!reconcileEnrollment(directory)) return;
   const current = machineIndex(directory);
   if (current?.repositories.includes(repository) && (!enrollment
     || (enrollment.scope.claudeHome === current.claudeHome && enrollment.scope.machine === current.machine

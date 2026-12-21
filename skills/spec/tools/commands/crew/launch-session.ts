@@ -1,3 +1,5 @@
+import { cancellation, reserveSelection, type Attempt } from "./launch-admission";
+import { storedGrant } from "../../crew/run-authority";
 import { betweenWrites } from "../../workspaces/admission";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { preparationScope } from "../../crew/pickup-scope";
@@ -18,7 +20,6 @@ import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
 import { findSpecs } from "../../core/spec-folders";
-import { admitBackground } from "../../crew/background-admission";
 import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
@@ -89,10 +90,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     if (candidate instanceof EditInProgress) return waiting(candidate);
     if (!candidate) return { text: "crew launch: target not eligible" };
   }
-  const admission = await control(current => admitBackground(store, deps, current, {
-    kind: request.subCommand, spec: request.spec,
-    id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
-  }));
+  const admission = await reserveSelection(request, store, deps, control);
   if (!admission) return { text: "crew launch: selected run changed or named setup in progress" };
   if (admission instanceof EditInProgress) return waiting(admission);
   if (!admission.ok) {
@@ -103,10 +101,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     return { text: "crew launch: " + admission.reason, ...(admission.reason === "crew capacity reached" && { full: true }) };
   }
   const attempt = admission.value;
-  const cancel = async (issue: string | EditInProgress) => {
-    if (!await serializeLaunch(store, attempt.cancel)) return uncertain;
-    return typeof issue === "string" ? { text: issue } : waiting(issue);
-  };
+  const cancel = cancellation(attempt, store, control);
   try {
     const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals });
     if (!prepared.ok) return cancel(prepared.reason);
@@ -120,7 +115,13 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     const pin = selected?.review && checkout ? { ...checkout, review: selected.review } : checkout;
     const bound = await control(() => attempt.bind(tree, pin, edit => { blocked = edit; }));
     if (!bound) return cancel(blocked ?? "crew launch: checkout or assignment changed before dispatch");
-    return dispatchPrepared(prepared, attempt, store, deps, control, selected?.review);
+    const eligible = async () => {
+      if (!deps.pass) return true;
+      if (!check || !deps.pass.currentPackage()) return false;
+      const fresh = await check(store.read() ?? "", repository, attempt.launchKey, tree, true);
+      return !!fresh && typeof fresh !== "string" && !(fresh instanceof EditInProgress) && fresh.branch === branch;
+    };
+    return dispatchPrepared(prepared, attempt, store, deps, control, eligible, selected?.review);
   } catch (error) {
     return cancel("crew launch: preparation failed: " + String(error));
   }
@@ -163,15 +164,20 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof prepareLaunch>>, { ok: true }>;
-type Attempt = Extract<Awaited<ReturnType<typeof admitBackground>>, { ok: true }>["value"];
 
 async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: RunFileStore, deps: CrewDeps,
-  control: ReturnType<typeof launchControl>, review?: string): Promise<CrewLaunchResult> {
+  control: ReturnType<typeof launchControl>, eligible: () => Promise<boolean>, review?: string): Promise<CrewLaunchResult> {
   const { title, start, brief, message, placement } = prepared;
   try {
-    const send = async <T>(issue: () => Promise<T>) => {
-      const pending = await control(async () => attempt.current() ? { reply: issue() } : undefined);
-      if (!pending) throw Error("crew launch: controller or assignment changed");
+    const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
+      const pending = await eligible() && await control(async current => {
+        if (deps.pass && storedGrant(current)?.attempt !== attempt.launchKey) return;
+        return attempt.current() ? { reply: issue() } : undefined;
+      });
+      if (!pending) {
+        if (boundary) attempt.unsent();
+        throw Error("crew launch: controller, eligibility or assignment changed");
+      }
       return pending.reply;
     };
     const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));

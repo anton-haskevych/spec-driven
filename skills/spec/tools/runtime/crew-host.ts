@@ -6,7 +6,7 @@ import type { Agent } from "../sessions/agents";
 import type { LiveSession } from "../sessions/live";
 import type { SessionRef } from "./sessions";
 
-export type GuardSend = <T>(issue: () => Promise<T>) => Promise<T>;
+export type GuardSend = <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => Promise<T>;
 export type SaveRoot = (session: SessionRef, digest: string) => Promise<boolean>;
 
 export interface NativeJob {
@@ -41,6 +41,7 @@ export interface CrewHost extends SessionHost {
   launch(input: { cwd: string; title: string; brief: string; args: readonly string[]; saveRoot?: SaveRoot; send?: GuardSend }): Promise<Result<NativeJob>>;
   stoppedBootstrap?(reservation: import("../crew/worker-ownership").WorkerReservation):
     Promise<WorkerHandle | undefined>;
+  emptyRoot?(session: SessionRef, cwd: string, title: string): Promise<boolean>;
   recoverTurn?(session: SessionRef, cwd: string, title: string, digest: string): Promise<string | undefined>;
   confirm(handle: import("../crew/worker-ownership").WorkerHandle): Promise<boolean>;
 }

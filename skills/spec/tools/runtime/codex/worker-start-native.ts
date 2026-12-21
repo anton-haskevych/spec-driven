@@ -117,6 +117,17 @@ export async function checkEmptyRoot(ctx: NativeStart, threadId: string, name?: 
     && t.name === (name ?? null) && Array.isArray(t.turns) && t.turns.length === 0);
 }
 
+export async function verifyUnsentRoot(ctx: NativeStart, id: string, title: string) {
+  const read = await call(ctx, { method: "thread/read", threadId: id, includeTurns: true });
+  const t = read.thread;
+  const session = root(ctx, read, id);
+  if (!isRecord(t) || session.status !== "idle" || (session.name && session.name !== title)
+    || !Array.isArray(t.turns) || t.turns.length !== 0) return false;
+  ctx.created = { id, history: t.historyMode, session: t.sessionId, source: t.source };
+  await checkEmptyRoot(ctx, id, session.name);
+  return true;
+}
+
 export async function nameWorker(ctx: NativeStart, threadId: string, name: string) {
   ctx.stage = "worker naming";
   const ack = await call(ctx, { method: "thread/name/set", threadId, name });

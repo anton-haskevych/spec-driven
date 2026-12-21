@@ -1,5 +1,9 @@
+import { withControl } from "../commands/crew/controller";
+import { launchCrewSession } from "../commands/crew/launch-session";
+import { activeGrant, issueGrant, writeGrant } from "../crew/run-authority";
+import { attemptFile } from "../crew/pickup-evidence";
 import { expect, test } from "bun:test";
-import { realpathSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
 import { crewTick } from "../commands/crew/tick";
@@ -72,6 +76,9 @@ test.each([true, false])("native dispatch retains the original root through lost
     expect(await launch()).toContain("unconfirmed");
     const held = rows();
     expect(held).toMatchObject([{ state: "outcome-unknown", session: { id: "worker" } }]);
+    const row = held?.[0];
+    if (row?.state !== "outcome-unknown") throw Error("missing original attempt");
+    expect(existsSync(attemptFile(row.reservation) + ".unsent")).toBe(transfer);
     if (transfer) {
       expect(f.calls).toContain("thread/name/set");
       expect(f.calls).not.toContain("turn/start");
@@ -93,5 +100,46 @@ test.each([true, false])("native dispatch retains the original root through lost
     expect(launches()).toMatchObject([{ id: "codex-worker", title: "alpha execute 1" }]);
     expect(await launch()).not.toContain("Launched:");
     expect(f.calls.filter(method => method.endsWith("/start"))).toEqual(["thread/start", "turn/start"]);
+  } finally { tree.cleanup(); }
+});
+
+test.each([true, false])("a sibling cannot spend a pending allowance (held after naming %s)", async park => {
+  const tree = crewTree();
+  try {
+    const cwd = realpathSync(tree.root);
+    const common = join(cwd, ".git");
+    const lane = join(cwd, "lane");
+    const path = tree.run({ spec: "alpha", overseer: "codex-controller", workers: 3 });
+    const f = lostTurn(cwd, lane);
+    const host = f.host();
+    const read = () => readFileSync(path, "utf8");
+    const store = { path, projectDir: cwd, read, write: (text: string) => writeFileSync(path, text) };
+    const before = read();
+    const bound = transferOwner(before, "codex-controller", "mac")!;
+    const binding = { repository: common, checkout: cwd, machine: "mac", epoch: "machine",
+      revision: host.revision, runtime: "codex" as const, generation: "a".repeat(64) };
+    const initial = issueGrant(bound, binding, { phase: "0", job: "first", key: "original" });
+    const grant = { ...activeGrant(initial, binding)!, stage: "ready" as const };
+    await withControl(store, before, undefined, () => store.write(writeGrant(initial, grant)));
+    let held = false;
+    f.state.afterName = () => { held = park; };
+    const deps = fastCrewDeps(cwd, {
+      pass: { grant, currentPackage: () => true, authorized: text => activeGrant(text, binding)?.id === grant.id },
+      machine: { automatic: true, host: "mac", directory: () => join(cwd, "machine") },
+      gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "a".repeat(40) }]],
+      observeBoard: async () => ({ ok: true, value: boardInputs([specFixture("alpha", { phases: [phaseState({ deployed: held })] })],
+        { sessions: { ok: true, value: [] } }) }),
+    });
+    const launch = (target: string) => withCrewHost(host, () => launchCrewSession({
+      subCommand: "execute", spec: "alpha", target, hold: false, notes: [], picked: { edges: phaseState().edges },
+    }, store, deps, async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } })));
+    await launch("1");
+    expect(f.calls).toContain("thread/name/set");
+    expect(f.calls.includes("turn/start")).toBe(!park);
+    const rows = readReservations(common);
+    expect(rows).toHaveLength(1);
+    await launch("2");
+    expect(f.calls.filter(method => method.endsWith("/start"))).toEqual(park ? ["thread/start"] : ["thread/start", "turn/start"]);
+    expect(readReservations(common)).toEqual(rows);
   } finally { tree.cleanup(); }
 });

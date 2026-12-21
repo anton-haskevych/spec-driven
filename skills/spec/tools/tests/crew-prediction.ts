@@ -22,6 +22,16 @@ export async function checkPrediction(cwd: string, home: string, git: (...args: 
     ...files(join(dir, "crew")), ...files(join(dir, "claims")), ...files(join(home, ".spec-driven")),
     memory.shown("alpha"), [...frames],
   ];
+  // This run has no delegated work yet. Let the startup process drain
+  // before checking that preview leaves even machine state untouched.
+  const machine = join(home, ".spec-driven", "crew");
+  const running = () => existsSync(join(machine, "coordinator.json")) || existsSync(join(machine, "c.sock"));
+  if (running()) {
+    const drained = Promise.withResolvers<void>();
+    const changes = watch(machine, () => { if (!running()) drained.resolve(); });
+    try { if (running()) await drained.promise; }
+    finally { changes.close(); }
+  }
   const before = snapshot();
   const command = (...args: string[]) => invoke(cwd, "controller", "oversee-crew alpha", args);
   const answer = await command("ready", "alpha", "--order");

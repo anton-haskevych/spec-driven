@@ -56,7 +56,7 @@ async function openCrewConnection() {
   return daemon.ok ? connectPickup(daemon.value.socketPath) : daemon;
 }
 
-async function connectCrew() {
+export async function connectCrew() {
   const first = await openCrewConnection();
   if (first.ok) return first;
   await Bun.sleep(200);

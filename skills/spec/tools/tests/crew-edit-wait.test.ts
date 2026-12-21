@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { crewPreview } from "../commands/crew/readiness";
 import { crewTick } from "../commands/crew/tick";
 import { selectionWorld } from "../commands/crew/tick-ports";
-import { selectWork } from "../commands/crew/tick-refill";
+import { selectWork } from "../commands/crew/tick-selection";
 import { crewWait } from "../commands/crew/wait";
 import { readReservations } from "../crew/machine-participants";
 import { controllerToken, parseRunFile } from "../crew/run-state";

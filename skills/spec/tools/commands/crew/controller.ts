@@ -1,3 +1,4 @@
+import { observeControl } from "../../crew/run-authority";
 import { mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
@@ -27,7 +28,10 @@ export async function withControl<T>(store: RunFileStore, before: string | undef
   if (!createExclusive(path, token, id)) return busy;
   try {
     if (store.read() !== before) return busy;
-    return await action();
+    const finish = observeControl(store, before);
+    const result = await action();
+    finish();
+    return result;
   } finally { removeIfUnchanged(path, token); }
 }
 

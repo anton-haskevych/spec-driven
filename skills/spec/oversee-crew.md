@@ -65,6 +65,10 @@ isolated check during active work, run a normal tick before waiting. Respect any
   the same primitive as babysit's `pr wait`. Don't "fix" it.
 - **One wait at a time.** Start the next one after acting on the last.
 
+**One successor after a reply.** On a named crew on either host, finish setup first. Apply required notes, parks and ship choices. On resume reconcile existing work and use the targeted launch for eligible stood-down work in its saved checkout before a fresh pick. Keep the controller value on every tick. Coordinator readiness alone grants no starts.
+
+Only when the normal tick confirms “I can start one successor” may you finish this reply without a foreground wait. Explain the limit. After verified handoff the coordinator can start one unambiguous execution and close it out. Pause, stop (pause the run), controller handoff or transfer withdraws that permission. A new resume needs fresh confirmation. PRs, competing choices, uncertain dispatch and review holds stay with the overseer. On return, inspect the original run and tick normally. If confirmation is missing or automatic starts are off, keep the ordinary single foreground wait while work remains. Never substitute a detached shell or an idle tick.
+
 ### Controller changes on either host
 
 Use the original skill route. Keep the selected board or named scope. The commands below are for the agent. Never ask a person for a token, exact phrase or reply to a predecessor.

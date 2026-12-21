@@ -1,0 +1,45 @@
+import { changeIfUnchanged } from "../../claims/atomic-file";
+import { activeGrant, storedGrant, writeGrant } from "../../crew/run-authority";
+import { parseRunFile } from "../../crew/run-state";
+import { normalizePhaseHint } from "../../context/request";
+import { admitBackground } from "../../crew/background-admission";
+import type { CrewDeps, RunFileStore } from "../../crew/deps";
+import type { EditInProgress } from "../../workspaces/edit-marker";
+import type { CrewLaunchRequest } from "./launch-session";
+import { launchControl, serializeLaunch } from "./launch-control";
+
+export type Attempt = Extract<Awaited<ReturnType<typeof admitBackground>>, { ok: true }>["value"];
+
+export function cancellation(attempt: Attempt, store: RunFileStore, control: ReturnType<typeof launchControl>) {
+  return async (issue: string | EditInProgress) => {
+    if (!await serializeLaunch(store, attempt.cancel)) return { text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
+    await control(async current => {
+      const grant = storedGrant(current);
+      if (grant?.attempt !== attempt.launchKey) return;
+      const { attempt: _, ...prior } = grant;
+      changeIfUnchanged(store.path, current, writeGrant(current, { ...prior, stage: "ready" }));
+    });
+    return typeof issue === "string" ? { text: issue } : { text: issue.reason + " · run crew tick to reassess", edit: issue };
+  };
+}
+
+export function reserveSelection(request: CrewLaunchRequest, store: RunFileStore, deps: CrewDeps, control: ReturnType<typeof launchControl>) {
+  return control(async current => {
+    const run = parseRunFile(current);
+    const grant = storedGrant(current);
+    if (deps.pass && (grant?.stage !== "ready" || request.subCommand !== "execute" || !request.picked || run.spec !== request.spec)) return;
+    if (grant?.stage === "attempt" && !run.launched.length && request.subCommand === "execute") return;
+    const saved = await admitBackground(store, deps, current, {
+      kind: request.subCommand, spec: request.spec,
+      id: request.subCommand === "execute" ? normalizePhaseHint(request.target) : request.target,
+    });
+    if (saved.ok && grant?.stage === "ready" && activeGrant(current, grant.binding)) {
+      const next = writeGrant(current, { ...grant, stage: "attempt", attempt: saved.value.launchKey });
+      if (!changeIfUnchanged(store.path, current, next)) {
+        await saved.value.cancel();
+        return;
+      }
+    }
+    return saved;
+  });
+}

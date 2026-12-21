@@ -1,3 +1,6 @@
+import { changeIfUnchanged } from "../claims/atomic-file";
+import { storedGrant, writeGrant } from "./run-authority";
+import { confirmedNonSend } from "./launch-withdrawal";
 import { CHANGED, transaction } from "./reservation-transaction";
 import { recoverReceipt, unchangedPreparation } from "./launch-receipt";
 import { releaseUnplacedTab, unplacedTab } from "./independent";
@@ -26,7 +29,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
   const released = new Set<string>();
   const confirmed = new Set<string>();
   const run = parseRunFile(text);
-  if (!deps.machine?.automatic || !run.overseer || ownSessionId(deps.env) !== run.overseer) return { released, confirmed };
+  if (!deps.machine?.automatic || !run.overseer || (deps.pass ? !deps.pass.authorized(text) : ownSessionId(deps.env) !== run.overseer)) return { released, confirmed };
   const store = runFileStore(root, deps.runner, run.spec);
   if (!store.ok || store.value.read() !== text) return { released, confirmed };
   const current = runIdentity(store.value, text, deps.machine.host);
@@ -38,7 +41,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
     const r = reservationOf(row);
     const { launcher } = r;
     if (r.user !== current.runner || r.machine !== current.owner.machine || !isDeepStrictEqual(r.source, current.owner.session.source)) continue;
-    if (r.target.spec === current.spec && unplacedTab(row)) {
+    if (!deps.pass && r.target.spec === current.spec && unplacedTab(row)) {
       if ((await releaseUnplacedTab(root, deps, row, ctx.controlCurrent)).ok) released.add(workerTitle(r.target));
       continue;
     }
@@ -57,7 +60,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
       }
     }
     if (!owner || run.launched.some(entry => entry.title === workerTitle(r.target))) continue;
-    if (ctx.ordinary && unsentPreparation(row)) {
+    if (ctx.ordinary && (unsentPreparation(row) || (row.state === "outcome-unknown" && await confirmedNonSend(row)))) {
       if (!exitedPreparation(r.repository, owner, deps.runner) || !unchanged() || !unchangedPreparation(ctx, r, deps)) continue;
       const result = await transaction(ctx, ({ workers }) => {
         const index = workers.findIndex(worker => isDeepStrictEqual(worker, row));
@@ -65,7 +68,15 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
         workers.splice(index, 1);
         return { ok: true, value: true };
       }, undefined, r, "withdraw");
-      if (result.ok) released.add(workerTitle(r.target));
+      if (result.ok) {
+        released.add(workerTitle(r.target));
+        const grant = storedGrant(text);
+        if (grant?.attempt === r.launchKey) {
+          const { attempt: _, ...prior } = grant;
+          const reset = writeGrant(text, { ...prior, stage: "ready" });
+          if (changeIfUnchanged(store.value.path, text, reset)) return { released, confirmed, receipt: reset };
+        }
+      }
       continue;
     }
     if (!unboundStart(row)) continue;
