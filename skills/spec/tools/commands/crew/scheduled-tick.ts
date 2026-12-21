@@ -1,3 +1,4 @@
+import { withPassWriters } from "../../workspaces/pass-writer";
 import { hostname } from "node:os";
 import { realpathSync } from "node:fs";
 import { readIfPresent } from "../../claims/atomic-file";
@@ -43,11 +44,11 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
       const live = inspectCandidate(pkg.root);
       return live.ok && live.value.revision === pkg.revision;
     } };
-    await legacyEffect(checkout, deps.runner, async () => {
+    await withPassWriters(binding.repository, spec, () => legacyEffect(checkout, deps.runner, async () => {
       if (store.read() !== text || !authorized(text) || !witnessed(path, text)) return;
       return crewTick(checkout, ["--spec", spec!], deps);
-    });
-  }
+    }));
+  };
   if (runtime === "codex" && overseer.startsWith("codex-"))
     return withScheduledHost(pkg, grant, overseer.slice(6), pass);
   if (runtime === "claude" && !overseer.startsWith("codex-")) {

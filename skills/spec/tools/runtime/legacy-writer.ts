@@ -1,3 +1,4 @@
+import { recordPassWriter } from "../workspaces/pass-writer";
 import { awaitAdmission } from "../workspaces/admission";
 import { recordPickup } from "../crew/pickup-evidence";
 import type { Seamed } from "../core/git-seams";
@@ -61,12 +62,14 @@ export async function legacyEffect<T>(cwd: string, runner: Runner, action: () =>
   return awaitAdmission(operation, () => {
     const overlap = scope();
     const recheck = () => {
+      recordPassWriter();
       const refusal = stateRefusal(dir.value);
       if (refusal || (pickup && !pickup.current(dir.value)) || overlap?.scope !== scope()?.scope)
         throw Error(refusal ?? "assignment or writer scope changed");
       validate?.();
     };
     return withLegacyLease<T>(cwd, runner, async (leased) => {
+      recordPassWriter();
       const reason = stateRefusal(leased);
       if (reason) return { ok: false, reason };
       if (pickup && !pickup.current(leased)) return { ok: false, reason: "assignment changed" };
