@@ -25,6 +25,10 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `crew/coordinator{,-process}.ts`, `commands/crew/coordinator-{main,start}.ts`, `commands/crew/wait.ts`, `claims/crew-lock.ts` | Supervise and re-establish the current coordinator after interruption | [Phase 5](research/phase-5/2026-12-20-5.1-results.md) |
+| `core/session-state.ts`, `crew/{run-authority,slot-admission}.ts`, `commands/crew/{controller,pause}.ts` | Preserve a verified replacement and withdraw stale turns | [Run witness](ledger/decision-run-witness.md) |
+| `commands/crew/scheduled-tick.ts`, `runtime/codex/{ordinary-crew,scheduled-crew,worker-message,worker-message-receipt}.ts`, `workspaces/pass-writer.ts` | Reconcile exact messages under current authority | [Attempt identity](ledger/principle-attempt-identity.md) |
+| `tests/crew-{controller,coordinator,followup}.test.ts`, `tests/crew-message-fixture.ts` | Process loss, run replacement and send counts | [Phase 5](research/phase-5/2026-12-20-5.1-results.md) |
 | `commands/crew/{coordinator-start,scheduled-tick,tick,tick-refill}.ts` | Confirm routine grants before admission and serialize through placement | [Phase evidence](research/phase-4/2026-12-20-4.1-results.md) |
 | `crew/{coordinator,slot-recheck,wait-project}.ts` | Recheck missed offers and keep owner waits separate from scheduling | [Handled facts](ledger/principle-handled-facts.md) |
 | `crew/{managed-run-capacity,reservations,ordinary-recovery,independent}.ts` | Check room again before starting or releasing a worker | [Admission](ledger/decision-admission-fence.md) |

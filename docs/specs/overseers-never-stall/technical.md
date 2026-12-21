@@ -117,6 +117,12 @@ The active lifetime needs a bounded restart path independent of another model re
 
 Older builds can ignore new queue metadata or discount an obsolete stopped-worker snapshot. Keep new records separate from strict readers. Verify compatible admission across participants before enabling competing automatic starts. Retain safe legacy operation where possible. Do not rely on the presence of a lock after a resume has finished. Reconcile old jobs under their original authority and avoid forcing a global reset. Rollback stops new delegated work before reverting to foreground scheduling.
 
+### Phase 5 implementation
+
+The coordinator starts a detached monitor before binding its private socket. The monitor observes only its parent. Normal idle exit checks the enrolled grants under the startup lock and removes the receipt. After an abrupt exit the monitor can replace only its exact confirmed parent. Three automatic restarts use increasing delays of 250, 500 and 1000 ms. If all processes exit, the next ordinary start, resume or eligible controller tick can recover and reports the interruption. A live incompatible coordinator blocks replacement. Pause and drain before changing packages.
+
+The replacement reconciles enrollment, reads witnessed grants, rebuilds listeners and checks the saved queue. A staged run witness survives process loss during retirement. A scheduled Codex pass reconciles messages under its own writer lease with the current run, grant, package, roster and worker identity. The signal listener stays read-only. A pause and resume invalidates in-flight message authority even when the controller token stays the same. See [phase evidence](research/phase-5/2026-12-20-5.1-results.md).
+
 ## 6. Shared observation and measurement
 
 Share one in-flight origin advertisement only within a verified repository, remote and access context. Filter per-run facts independently. Share compatible roster and listener work per host. Never reuse a caller identity or approval across actions. Track useful wakes, coalesced hints, fallback checks, admissions, worker starts, unresolved attempts, wait position and last confirmed progress. Keep successful conversations quiet. Do not collect raw prompts, private paths, credentials or transcripts.
