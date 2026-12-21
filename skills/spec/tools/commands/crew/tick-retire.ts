@@ -29,7 +29,12 @@ export function recoverRetirement(store: RunFileStore, deps: CrewDeps, text: str
 
 function stillDelivered(ctx: Context, { entry, publication }: Retirement, row: ReservedWorker) {
   const { target: { spec, id, kind }, cwd } = reservationOf(row);
-  if (kind !== "execute") return true;
+  if (kind !== "execute") {
+    if (!publication?.mergedPr) return true;
+    const plans = readPlansAt(cwd, ctx.deps, ctx.deps.now());
+    const fresh = ctx.ports.closeOut(entry, ctx.agents, { ...ctx.world, plans, verified: new Map([[entry.id, row]]) });
+    return fresh?.kind === "ok" && isDeepStrictEqual(fresh.publication, publication);
+  }
   if (!reservationOf(row).checkout) return ctx.ports.closeOut(entry, ctx.agents, ctx.world)?.kind === "ok";
   const folder = resolveSpec(cwd, spec);
   if (typeof folder === "string" || !ctx.world.plans) return false;

@@ -15,6 +15,7 @@ export interface CloseOutFacts {
 // `lane`: the worker's PR group is a lane, whose work ships in the final PR, never a PR of its own.
 export interface Publication {
   head: string;
+  mergedPr?: number;
   main?: string;
   integration?: string;
   claim?: string;

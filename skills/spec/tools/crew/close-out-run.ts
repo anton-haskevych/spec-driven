@@ -1,4 +1,10 @@
-import { workerTitle, receiptId } from "./ordinary-capacity";
+import { claimRef } from "../claims/remote-payload";
+import { NETWORK } from "../core/remote-push";
+import { fullCommit } from "../core/commit";
+import { observedMessage } from "./worker-followup";
+import type { OwnedWorker } from "./worker-ownership";
+import type { PrDoc } from "../plan/docs/pr-doc";
+import { canDispatch, workerTitle, receiptId } from "./ordinary-capacity";
 import { refusedPickup, startupReceipt } from "./pickup-evidence";
 import { checkoutProblem, recoveryProblem } from "./worker-progress";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
@@ -51,11 +57,16 @@ export function closeOut(entry: LaunchedEntry, world: CloseOutWorld): CloseOut |
   const held = claimFor(title, world.claims);
   const claimLive = isClaimLive(held);
   const lastTurn = world.report(entry.id, agent?.sessionId) ?? "";
-  if (title.sub === "babysit" && title.group) return babysitterVerdict(title.group, claimLive, lastTurn);
+  const row = world.verified?.get(entry.id);
+  if (title.sub === "babysit" && title.group) {
+    const pr = world.plans?.prs(title.spec)?.find(doc => doc.group === title.group);
+    if (pr?.state !== "merged" || row?.state !== "owned" || row.handle.session.source.runtime !== "codex")
+      return babysitterVerdict(title.group, claimLive, lastTurn);
+    return mergedBabysitter(world, entry, title.group, title.spec, row, agent, pr);
+  }
   const tree = agent?.cwd ?? held?.claim.workspace;
   if (tree === undefined) return closeOutVerdict({ dirty: false, pushed: false, handedOff: false, claimLive });
   const git = gitAt(tree, world.runner);
-  const row = world.verified?.get(entry.id);
   if (row && agent) {
     const r = reservationOf(row);
     const session = "handle" in row ? row.handle.session : row.session;
@@ -119,4 +130,32 @@ function isPushed(git: Git, branch: string): boolean {
 function hasHandoffSince(git: Git, branch: string, launchedAt: string): boolean {
   const handoff = git.out(["log", `origin/${branch}`, `--since=${launchedAt}`, "--grep=^\\[handoff\\]", "--format=%H", "-1"]);
   return handoff.ok && handoff.value !== "";
+}
+
+function mergedBabysitter(world: CloseOutWorld, entry: LaunchedEntry, group: string, spec: string,
+  row: OwnedWorker, agent: Agent | undefined, pr: PrDoc): CloseOut {
+  const missing = (reason: string): CloseOut => ({ kind: "missing", missing: [reason] });
+  const { handle } = row;
+  const { reservation: r } = handle;
+  if (!agent || agent.identityUnverified || agent.sessionId !== handle.session.id || receiptId(row) !== entry.id
+    || agent.cwd !== r.cwd || agent.name !== entry.title || workerTitle(r.target) !== entry.title
+    || !r.checkout || r.checkout.branch !== pr.branch) return missing("babysitter assignment changed");
+  if (observedMessage(handle) === null) return missing("worker delivery unconfirmed");
+  if (!endedJob(agent) || !world.sessions?.ok || world.sessions.value.some(s => s.cwd === r.cwd && s.status !== "idle"))
+    return missing("babysitter shutdown unverified");
+  const phase = prClaimId(group);
+  if (world.claims.some(h => h.claim.spec === spec && h.claim.phase === phase) || !canDispatch(r.repository, r.target, r.cwd))
+    return missing("original " + phase + " claim release unverified");
+  const git = gitAt(r.cwd, world.runner);
+  const problem = checkoutProblem(git, r, false);
+  if (problem || isDirty(git)) return missing(problem ?? "babysitter has unpublished edits");
+  const remote = git.out(["ls-remote", "origin", claimRef(spec, phase)], NETWORK);
+  if (!remote.ok || remote.value) return missing("remote " + phase + " claim release unverified");
+  const head = git.out(["rev-parse", "HEAD"]);
+  const plans = world.plans;
+  if (!plans || plans.record.kind !== "read" || !plans.record.live || plans.pending || !head.ok || !fullCommit(head.value)
+    || !pr.number || pr.headRefOid !== head.value || (r.heldPr && (r.heldPr.number !== pr.number || r.heldPr.head !== head.value)))
+    return missing("merged PR publication or checkout HEAD unverified");
+  return { kind: "ok", report: "Verified merged PR #" + pr.number,
+    publication: { head: head.value, mergedPr: pr.number } };
 }
