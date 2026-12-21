@@ -48,7 +48,21 @@
     {
       "id": "3.3",
       "text": "Bind each follow-up to its original controller, worker, turn boundary and exact input before possible delivery. Preserve pending evidence on disconnect or transfer.",
-      "done": false
+      "done": true,
+      "evidence": "323193cfd1fbcf97f87f1bc09fb9889b5d4a5711 on origin/feat/fast-reliable-commands-pr-c",
+      "doneAt": "2026-12-21T01:13:20.402Z",
+      "doneBy": "01a29613-d18b-7060-8135-a15e443ae794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29613-d18b-7060-8135-a15e443ae794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-c"
     },
     {
       "id": "3.4",
