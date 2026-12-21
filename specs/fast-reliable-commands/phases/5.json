@@ -67,7 +67,21 @@
     {
       "id": "5.4",
       "text": "Compare the real local, protected and published callers on matching fixtures and a large checkout. Verify unchanged refs, queues, claims, output contracts and live refusal behavior.",
-      "done": false
+      "done": true,
+      "evidence": "7a6e16d8ebca432a665fb19a6f1b53a3d607e4e6 on origin/feat/fast-reliable-commands-pr-e",
+      "doneAt": "2026-12-21T03:16:05.949Z",
+      "doneBy": "01a29687-aa7d-7f13-90a0-c65737886651",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29687-aa7d-7f13-90a0-c65737886651"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-reliable-commands-pr-e"
     }
   ]
 }
