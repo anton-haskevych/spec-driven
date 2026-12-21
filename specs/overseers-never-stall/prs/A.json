@@ -1,7 +1,10 @@
 {
   "group": "A",
   "branch": "feat/overseers-never-stall-pr-a",
-  "state": "open",
   "number": 125,
-  "headRefOid": "dac4ac5814ae2c60689a6569a06ed152cf6240f9"
+  "state": "merged",
+  "headRefOid": "dac4ac5814ae2c60689a6569a06ed152cf6240f9",
+  "mergedAt": "2026-12-20",
+  "mergedSha": "81768621421f938fb00f06b87529135b405fa82c",
+  "method": "squash"
 }
