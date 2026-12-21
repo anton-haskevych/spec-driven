@@ -14,12 +14,12 @@ import { join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
 import { ownsPrClaim, ownsExecutionClaim } from "../../crew/claim-recovery";
-import { machineFree } from "../../crew/machine";
+import { withControl } from "../../commands/crew/controller";
 import { readReservations } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
 import { startupReceipt } from "../../crew/pickup-evidence";
 import { startupResumeProblem } from "../../crew/worker-progress";
-import { observeRoom } from "../../commands/crew/readiness";
+import { prepareResume } from "../../crew/resume-admission";
 import { readPlansAt } from "../../plan/read-plans";
 import { runFileStore, systemCrewDeps, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { pendingLaunches } from "../../crew/ordinary-picks";
@@ -81,7 +81,7 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
   };
   const row = current();
   const { startup, sitter, authority, check } = await deliveryAuthority({
-    cwd, spec, resume, row, deps, controller, host, store: store.value, id, current,
+    resume, row, deps, controller, host, store: store.value, id, current,
   });
   const message = startup
     ? "Continue startup in your assigned checkout using the original skill, request and revision. Preserve the existing merge. Refresh context, resolve the failed checks and take the normal phase claim before implementation. Stop on competing ownership.\n" + text
@@ -90,11 +90,11 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
 }
 
 type Delivery = {
-  cwd: string; spec?: string; resume: boolean; row: OwnedWorker; deps: CrewDeps; controller: string;
+  resume: boolean; row: OwnedWorker; deps: CrewDeps; controller: string;
   host: CrewHost; store: RunFileStore; id: string; current(): OwnedWorker;
 };
 
-async function deliveryAuthority({ cwd, spec, resume, row, deps, controller, host, store, id, current }: Delivery) {
+async function deliveryAuthority({ resume, row, deps, controller, host, store, id, current }: Delivery) {
   const r = row.handle.reservation;
   if (observedMessage(row.handle) === null) throw Error("Delivery unconfirmed. Wait for a crew observation. Do not resend.");
   const sitter = r.target.kind === "babysit";
@@ -105,11 +105,7 @@ async function deliveryAuthority({ cwd, spec, resume, row, deps, controller, hos
   const authority: Authority = { controller, runner: deps.runner };
   if (resume && !sitter) {
     if (!deps.machine?.automatic) throw Error("Cannot verify machine capacity");
-    authority.directory = deps.machine.directory(r.repository);
-    authority.room = async () => {
-      const room = await observeRoom(cwd, spec, parseRunFile(store.read() ?? ""), deps, row.handle);
-      if (!room.slots || !machineFree(room.machineBusy)) throw Error("No capacity to resume this worker");
-    };
+    authority.execution = { directory: deps.machine.directory(r.repository), deps, store };
   }
   let startupHead: string | undefined;
   if (startup) {
@@ -163,17 +159,22 @@ export async function deliverWorkerMessage(rpc: ProbeRpc, handle: WorkerHandle, 
   check();
   const input = [{ type: "text", text: "Your crew overseer sent this message within the existing assignment and approvals.\n" + text },
     ...(root ? [{ type: "skill", name: "spec", path: join(root, "skills/spec/SKILL.md") }] : [])];
-  const recheck = async () => {
-    if (authority?.room) {
-      await authority.room();
-      if (await assignedThread(rpc, handle) !== "idle" || !isDeepStrictEqual(turns, await assignmentTurns(rpc, handle)))
-        throw Error("Worker changed during resume admission");
-    }
+  const execution = authority?.execution;
+  const admit = execution && await prepareResume(execution, handle, authority.controller);
+  if (admit && (await assignedThread(rpc, handle) !== "idle" || !isDeepStrictEqual(turns, await assignmentTurns(rpc, handle))))
+    throw Error("Worker changed during resume admission");
+  const submit = () => {
+    const record = authority && reserveMessage(authority, handle, turns, input, boundary, resume, previous, check, admit);
+    const submitted = () => record?.({ submitted: true });
+    const reply = resume ? rpc.request("turn/start", { threadId, input }, submitted)
+      : rpc.request("turn/steer", { threadId, input, expectedTurnId: latest.id }, submitted);
+    return { record, reply };
   };
-  const record = authority && await reserveMessage(authority, handle, turns, input, boundary, resume, previous, check, recheck);
-  const submitted = () => record?.({ submitted: true });
-  const sent = resume ? await rpc.request("turn/start", { threadId, input }, submitted)
-    : await rpc.request("turn/steer", { threadId, input, expectedTurnId: latest.id }, submitted);
+  const pending = execution ? await withControl<ReturnType<typeof submit> | undefined>(
+    execution.store, execution.store.read(), undefined, submit) : submit();
+  if (!pending) throw Error("Resume controller busy");
+  const { record, reply } = pending;
+  const sent = await reply;
   const ack = sent.ok && isRecord(sent.value) && sent.value;
   const turn = ack && (resume ? isRecord(ack.turn) && ack.turn.id : ack.turnId);
   if (!workerToken(turn) || (resume ? turns.some(t => t.id === turn) : turn !== latest.id))

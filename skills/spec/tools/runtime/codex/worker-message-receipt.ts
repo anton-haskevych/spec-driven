@@ -1,9 +1,11 @@
+import type { prepareResume, ResumeContext } from "../../crew/resume-admission";
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
+import { changeIfUnchanged, readIfPresent } from "../../claims/atomic-file";
 import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
 import { systemRunner, type Runner } from "../../core/run";
+import { settleResumeToken } from "../../crew/capacity-lock";
 import { machineDirectory } from "../../crew/machine-index";
 import { digest } from "../../crew/wait-state";
 import { messageFile, observedMessage } from "../../crew/worker-followup";
@@ -15,8 +17,9 @@ import { assignedThread } from "./worker-handoff";
 import { inputDigest, inputHistory } from "./worker-inputs";
 
 type Turns = Awaited<ReturnType<typeof assignmentTurns>>;
-export type Authority = { controller: string; runner: Runner; directory?: string; room?(): Promise<void> };
+export type Authority = { controller: string; runner: Runner; execution?: ResumeContext };
 type Attempt = {
+  fifo?: true;
   owner: string;
   controller: string;
   resume: boolean;
@@ -29,7 +32,6 @@ type Attempt = {
 };
 const uncertain = "Delivery unconfirmed. Preserve the worker and check again on the next crew observation. Do not resend.";
 const owner = (handle: WorkerHandle) => bootstrapPin(handle.reservation, handle.session, handle.turn);
-const capacityFile = (directory: string) => join(directory, "crew-capacity.lock");
 const capacityToken = (attempt: Attempt) => "resume-" + digest([attempt.owner, attempt.sender.nonce]);
 
 function encode(attempt: Attempt) {
@@ -46,35 +48,24 @@ function decode(text: string, handle: WorkerHandle): Attempt {
   return record.attempt as Attempt;
 }
 
-export async function reserveMessage(authority: Authority, handle: WorkerHandle, turns: Turns, input: unknown,
-  boundary: string, resume: boolean, previous: string | undefined, check: () => void, recheck: () => Promise<void>) {
+export function reserveMessage(authority: Authority, handle: WorkerHandle, turns: Turns, input: unknown,
+  boundary: string, resume: boolean, previous: string | undefined, check: () => void, admit?: Awaited<ReturnType<typeof prepareResume>>) {
   const { repository, launchKey } = handle.reservation;
   const sender = identifyLauncher(repository, launchKey, authority.runner);
   const fingerprint = inputDigest(input);
   if (!sender || !fingerprint) throw Error("Cannot verify message sender and input");
-  const attempt: Attempt = { sender, controller: authority.controller, owner: owner(handle), input: fingerprint,
+  const attempt: Attempt = { ...(admit && { fifo: true }), sender, controller: authority.controller, owner: owner(handle), input: fingerprint,
     turns: digest(turns.map(t => t.id)), boundary, resume };
   const path = messageFile(handle);
   mkdirSync(dirname(path), { recursive: true });
   if (realpathSync.native(dirname(path)) !== dirname(path)) throw Error("Unsafe evidence directory");
   const original = encode(attempt);
-  if (!changeIfUnchanged(path, previous, original)) throw Error(uncertain);
-  const lock = authority.directory && capacityFile(authority.directory);
-  let charged = false;
-  try {
-    if (lock && authority.room) {
-      // Older allocators cannot see private follow-ups. Keep their existing capacity fence until readback.
-      charged = createExclusive(lock, capacityToken(attempt), crypto.randomUUID());
-      if (!charged) throw Error("Capacity decision in progress");
-      await recheck();
-    }
+  const save = () => {
     check();
-    if (readIfPresent(path) !== original || (lock && readIfPresent(lock) !== capacityToken(attempt))) throw Error(uncertain);
-  } catch (error) {
-    if (lock && charged) removeIfUnchanged(lock, capacityToken(attempt));
-    changeIfUnchanged(path, original, previous);
-    throw error;
-  }
+    if (!changeIfUnchanged(path, previous, original)) throw Error(uncertain);
+  };
+  if (admit) admit(digest(attempt), save);
+  else save();
   let current = original;
   return (evidence: Pick<Attempt, "submitted" | "accepted">) => {
     Object.assign(attempt, evidence);
@@ -109,7 +100,9 @@ export async function reconcileMessage(rpc: ProbeRpc, handle: WorkerHandle, turn
   if (!["idle", "active", "notLoaded"].includes(String(status)) || turns[0]?.unfinished
     || !await matched(rpc, handle, turns, attempt) || digest(await assignmentTurns(rpc, handle)) !== digest(turns)
     || !valid()) throw Error(uncertain);
-  if (attempt.resume && handle.reservation.target.kind === "execute"
-    && !removeIfUnchanged(capacityFile(directory), capacityToken(attempt))) throw Error("Resume capacity ownership unverified");
-  if (!changeIfUnchanged(path, text, "observed " + digest(attempt))) throw Error(uncertain);
+  if (attempt.resume && !attempt.fifo && handle.reservation.target.kind === "execute") {
+    if (!settleResumeToken(directory, capacityToken(attempt))) throw Error("Resume capacity ownership unverified");
+  }
+  const { accepted, submitted, ...identity } = attempt;
+  if (!valid() || !changeIfUnchanged(path, text, "observed " + digest(identity))) throw Error(uncertain);
 }

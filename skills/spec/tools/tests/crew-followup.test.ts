@@ -1,3 +1,9 @@
+import { digest } from "../crew/wait-state";
+import { capacityLock } from "../crew/capacity-lock";
+import { enrolled } from "./machine-fixture";
+import { agent } from "./crew-tick-fast";
+import { admitBackground } from "../crew/background-admission";
+import { withCrewHost } from "../runtime/crew-host";
 import { acquireClaimLock } from "../claims/atomic-file";
 import { controllerToken } from "../crew/run-state";
 import { assignedWorker } from "./crew-native-fixture";
@@ -7,7 +13,7 @@ import { assignmentTurns } from "../runtime/codex/ordinary-history";
 import { deliverWorkerMessage } from "../runtime/codex/worker-message";
 import { reconcileMessage } from "../runtime/codex/worker-message-receipt";
 import { dispatchLegacy } from "../runtime/legacy-writer";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, unlinkSync } from "node:fs";
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -104,14 +110,19 @@ test("a claim change between observation and send prevents delivery", async () =
   expect(existsSync(f.frames)).toBeFalse();
 });
 
-test("an uncertain execution resume fences older allocators until a matching new turn appears", async () => {
+test.each(["current", "legacy held", "legacy removed"])("resume charges once through readback (%s)", async scenario => {
   const f = fixture();
   const worker = await assignedWorker();
   const handle = worker.original;
-  handle.reservation.repository = f.handle.reservation.repository;
+  Object.assign(handle.reservation, { repository: f.handle.reservation.repository, run: "run.md",
+    generation: f.handle.reservation.generation });
   handle.reservation.checkout!.bootstrap = bootstrapPin(handle.reservation, handle.session, assignmentDigest(JSON.parse(worker.input())));
   const directory = join(f.cwd, "machine");
   mkdirSync(directory, { recursive: true });
+  writeFileSync(f.saved, JSON.stringify({ schemaVersion: 1, workers: [{ state: "owned", handle }] }));
+  enrolled(directory, [handle.reservation.repository]);
+  const jobs = Array.from({ length: 6 }, (_, i) => agent("busy" + i, "working", "elsewhere execute " + (i + 1)));
+  f.deps.agents = () => ({ ok: true, value: jobs });
   const entry = join(directory, "crew-capacity");
   let input: unknown;
   let starts = 0;
@@ -125,10 +136,19 @@ test("an uncertain execution resume fences older allocators until a matching new
     input = params.input;
     return { ok: false, reason: "disconnected" };
   } };
-  const authority = { directory, runner: f.deps.runner, controller: controllerToken(f.store.read()!), room: async () => {} };
+  const authority = { runner: f.deps.runner, controller: controllerToken(f.store.read()!),
+    execution: { directory, store: f.store, deps: f.deps } };
   const send = () => dispatchLegacy(f.cwd, ["crew", "message"], f.deps.runner, () =>
     deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority));
+  await expect(send()).rejects.toThrow("capacity");
+  expect(starts).toBe(0);
+  expect(existsSync(messageFile(handle))).toBeFalse();
+  jobs.splice(4);
   await expect(send()).rejects.toThrow("unconfirmed");
+  const start = (id: string) => withCrewHost(f.host, () => admitBackground(f.store, f.deps, f.store.read()!,
+    { kind: "execute", spec: "beta", id }));
+  expect((await start("1")).ok).toBeTrue();
+  expect((await start("2")).ok).toBeFalse();
   const observe = async () => reconcileMessage(rpc, handle, await assignmentTurns(rpc, handle), () => true, directory);
   await expect(observe()).rejects.toThrow("unconfirmed");
   expect(await worker.host.stopped!([handle])).toEqual([]);
@@ -142,10 +162,19 @@ test("an uncertain execution resume fences older allocators until a matching new
   expect(await worker.host.observeForWait!(["codex-worker"])).toMatchObject({ value: [{ identityUnverified: true }] });
   expect(readFileSync(messageFile(handle), "utf8")).toBe(receipt);
   expect(acquireClaimLock(entry)).toBeUndefined();
+  if (scenario !== "current") {
+    const { attempt } = JSON.parse(receipt);
+    delete attempt.fifo;
+    writeFileSync(messageFile(handle), JSON.stringify({ attempt, checksum: digest(attempt) }));
+    const token = "resume-" + digest([attempt.owner, attempt.sender.nonce]);
+    if (scenario === "legacy held") writeFileSync(entry + ".lock", token);
+    else unlinkSync(entry + ".lock");
+  }
   await observe();
   await observe();
+  const lock = capacityLock(directory);
+  expect(lock?.current()).toBeTrue();
+  lock?.release();
   expect(starts).toBe(1);
-  const acquired = acquireClaimLock(entry);
-  expect(acquired).toBeDefined();
-  acquired?.release();
+  expect(acquireClaimLock(entry)).toBeUndefined();
 });
