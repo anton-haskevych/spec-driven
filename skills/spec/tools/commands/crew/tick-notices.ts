@@ -1,3 +1,4 @@
+import { handledReviews } from "../../crew/wait-project";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { decisions, observationFailed } from "../../crew/decisions";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
@@ -18,8 +19,9 @@ export async function recordNotices(store: RunFileStore, original: string, deps:
     }
     return result;
   }
-  const { saved, prompts } = decisions(text, result.pending, result.report.forYou, !deps.pass,
-    result.capacity || result.uncertain.length > 0);
+  const { saved, prompts, reviewChanged } = decisions(text, result.pending, result.report.forYou, !deps.pass,
+    result.capacity || result.uncertain.length > 0, handledReviews(store, text));
+  if (reviewChanged && !deps.pass) result.report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (saved !== text && !await withControl(store, text, false, () => changeIfUnchanged(store.path, text, saved))) {
     result.report.forYou.push("Crew run changed. Refresh outstanding decisions.");
     return result;

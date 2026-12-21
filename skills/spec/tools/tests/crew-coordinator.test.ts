@@ -7,7 +7,6 @@ import { issueGrant, storedGrant, pauseIdentity } from "../crew/run-authority";
 import { enrolled } from "./machine-fixture";
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
-import { watch } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createTree } from "./tree";
 import { ensureCoordinator, confirmedCoordinator, sendRecheck, serveCoordinator, type Hint } from "../crew/coordinator-process";
@@ -31,9 +30,8 @@ test("concurrent launchers accept only the confirmed instance of the current pac
     expect(await confirmedCoordinator(dir, { ...assets, revision: "other" })).toBeUndefined();
     expect(readFileSync(file, "utf8")).toBe(saved);
     expect(existsSync(join(dir, "c.sock"))).toBeTrue();
-    for await (const _event of watch(dir, { signal: AbortSignal.timeout(8000) })) {
-      if (!existsSync(file)) break;
-    }
+    const deadline = performance.now() + 8000;
+    while ((existsSync(file) || existsSync(join(dir, "c.sock"))) && performance.now() < deadline) await Bun.sleep(25);
     expect(existsSync(file)).toBeFalse();
     expect(existsSync(join(dir, "c.sock"))).toBeFalse();
   } finally { tree.cleanup(); }
@@ -42,7 +40,7 @@ test("concurrent launchers accept only the confirmed instance of the current pac
 test("a blocked repository does not delay the next enrolled run or start a second copy of itself", async () => {
   const tree = createTree();
   const first = Promise.withResolvers<void>();
-  const second = Promise.withResolvers<void>();
+  let received = false;
   const calls: string[] = [];
   let live = true;
   try {
@@ -70,17 +68,18 @@ test("a blocked repository does not delay the next enrolled run or start a secon
     const demand = { run: "run.md", repository: repositories[1]!, controller: pauseIdentity(text),
       generation: grant.binding.generation, grant: grant.id, key: "start", target: '["execute","next","1"]' };
     queue.advance(0, () => true, demand);
-    const task = coordinate(root, revision, () => live, async target => {
+    const deadline = performance.now() + 4000;
+    const task = coordinate(root, revision, () => live && performance.now() < deadline, async target => {
       calls.push(target.path);
       if (target.path.startsWith(repositories[0]! + "/")) await first.promise;
       else if (calls.length === 2) {
         // No socket listener. The opening occurs while the initial sample is running.
         queue.advance(1, () => true, demand);
-      } else if (target.trigger === "capacity") second.resolve();
+      } else if (target.trigger === "capacity") { received = true; first.resolve(); live = false; }
     });
     try {
-      const observed = await Promise.race([second.promise.then(() => true), Bun.sleep(3500).then(() => false)]);
-      expect(observed).toBeTrue();
+      while (!received && performance.now() < deadline) await Bun.sleep(25);
+      expect(received).toBeTrue();
       expect(calls).toEqual([...paths, waiting]);
     } finally { live = false; first.resolve(); await task; }
   } finally { tree.cleanup(); }

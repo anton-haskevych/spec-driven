@@ -38,6 +38,12 @@ function group(saved: Facts, prefix: string) {
   return facts;
 }
 
+export function handledReviews(store: RunFileStore, text: string) {
+  const run = runIdentity(store, text, hostname());
+  if (!run) return [];
+  return [...group(handledChanges(text, run.generation), "review ")].sort();
+}
+
 const EDIT = "edit ";
 
 export function withPendingEdits(store: RunFileStore, text: string, edits: Facts) {

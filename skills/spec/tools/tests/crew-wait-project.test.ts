@@ -1,3 +1,8 @@
+import { ownerPending } from "../crew/decisions";
+import { issueGrant, activeGrant } from "../crew/run-authority";
+import { withControl } from "../commands/crew/controller";
+import { crewRuntime } from "../commands/crew/runtime";
+import { OWN } from "./crew-tick-fast";
 import { HOLD_LABEL } from "../pr/actions/hold";
 import { toPrRows } from "../pr/checks/rollup";
 import { controllerToken } from "../crew/run-state";
@@ -172,10 +177,10 @@ test("a second review at the same held head wakes the idle owner without a board
     const item = specFixture("alpha", { phases: [phaseState({ code: true, done: true })] });
     const row = (id: string) => ({ number: 41, state: "OPEN", headRefName: "feat/alpha", headRefOid: "head",
       labels: [{ name: HOLD_LABEL }], reviewDecision: "CHANGES_REQUESTED", latestReviews: [{ id, state: "CHANGES_REQUESTED" }] });
-    const tick = (id: string) => {
+    const tick = (id: string, deps = fastCrewDeps(root, { env })) => {
       const world = selectionWorld(boardInputs([item], { sessions: { ok: true, value: [] },
         prs: { ok: true, value: toPrRows([row(id)], [], []) } }), NOW);
-      return crewTick(root, ["--spec", "alpha"], fastCrewDeps(root, { env }), tickPorts(world, []).fake);
+      return crewTick(root, ["--spec", "alpha"], deps, tickPorts(world, []).fake);
     };
     await tick("first");
     const before = readFileSync(path, "utf8");
@@ -202,5 +207,19 @@ test("a second review at the same held head wakes the idle owner without a board
     ]);
     const token = controllerToken(readFileSync(path, "utf8"));
     expect(await crewWait(root, ["--controller", token], { runner: merged, clock, env })).toContain("PR #41 review");
+    const store = { path, read: () => readFileSync(path, "utf8"), write: (value: string) => writeFileSync(path, value) };
+    const binding = { repository: root + "/.git", checkout: root, machine: "mac", runtime: "claude" as const,
+      epoch: "epoch", revision: "sha256:" + "a".repeat(64), generation: "b".repeat(64) };
+    const bound = issueGrant(transferOwner(store.read(), OWN, "mac")!, binding);
+    await withControl(store, store.read(), undefined, () => store.write(bound));
+    const deps = fastCrewDeps(root);
+    deps.scheduledRuntime = crewRuntime(deps);
+    deps.pass = { grant: activeGrant(bound, binding)!, currentPackage: () => true, authorized: () => true };
+    await tick("second");
+    await tick("third", deps);
+    expect(ownerPending(store.read())).toBeTrue();
+    await tick("third");
+    await tick("third", deps);
+    expect(ownerPending(store.read())).toBeFalse();
   } finally { tree.cleanup(); }
 });

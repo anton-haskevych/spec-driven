@@ -57,13 +57,7 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
     ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
     out: [...held, ...executions(remaining)], slots, edits });
-  if (deps.pass?.grant.version === 1) {
-    const saved = activeGrant(next, deps.pass.grant.binding);
-    if (!saved || saved.stage !== "ready" || !deps.pass.authorized(next) || held.length || result.reasons.length
-      || result.questions.length || result.picks.length !== 1 || result.fallback?.next().value || !completedFirst(world, saved.phase, run.spec))
-      result.picks.length = 0;
-    result.fallback = undefined;
-  }
+  if (deps.pass?.grant.version === 1) restrictSuccessor(result, deps.pass, next, held.length, world, run.spec);
   const { questions } = result;
   let observedDecision = false;
   if (record) {
@@ -78,11 +72,7 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
     }
   }
   if (store.read() !== next) return unavailable("Crew run changed. Observe again.");
-  if (deps.machine?.automatic && (!result.picks.length && !paused || closed || released.size)) {
-    const directory = deps.machine.directory(dirname(dirname(dirname(store.path))));
-    const withdraw = !paused && !result.picks.length ? { store, text: next } : undefined;
-    recheckOffers(directory, { deps, withdraw });
-  }
+  updateDemand(store, deps, next, paused, result.picks.length, closed + released.size);
   const observed = edits.size;
   return async () => {
     if (!paused && !deps.pass && token && deps.afterSelection && observedDecision) {
@@ -155,4 +145,21 @@ function completedFirst(world: TickWorld, id: string, spec?: string) {
   const source = world.plans?.published ?? world.plans;
   const phase = spec && source?.joined(spec)?.phases.find(p => p.id === id);
   return source?.record.kind === "read" && source.record.live && phase && !phase.retired && phaseDocDone(phase);
+}
+
+function restrictSuccessor(result: ReturnType<typeof selectWork>, pass: NonNullable<CrewDeps["pass"]>,
+  next: string, held: number, world: TickWorld, spec?: string) {
+  const saved = activeGrant(next, pass.grant.binding);
+  if (!saved || saved.stage !== "ready" || !pass.authorized(next) || held || result.reasons.length
+    || result.questions.length || result.picks.length !== 1 || result.fallback?.next().value || !completedFirst(world, saved.phase, spec))
+    result.picks.length = 0;
+  result.fallback = undefined;
+}
+
+function updateDemand(store: RunFileStore, deps: CrewDeps, next: string, paused: boolean, picked: number, released: number) {
+  if (deps.machine?.automatic && (!picked && !paused || released)) {
+    const directory = deps.machine.directory(dirname(dirname(dirname(store.path))));
+    const withdraw = !paused && !picked ? { store, text: next } : undefined;
+    recheckOffers(directory, { deps, withdraw });
+  }
 }

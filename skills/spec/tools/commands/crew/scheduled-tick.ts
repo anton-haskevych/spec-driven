@@ -20,7 +20,12 @@ import { type CandidateAssets, inspectCandidate } from "../../runtime/codex/cand
 import { loadWorkspaces } from "../../workspaces/list";
 import { gitAt } from "../../core/git";
 
-export async function scheduledTick(pkg: CandidateAssets, path: string, id: string, current: () => boolean, remote = true, capacity = false, timer = false) {
+interface Wake {
+  remote: boolean;
+  trigger: string | undefined;
+}
+
+export async function scheduledTick(pkg: CandidateAssets, path: string, id: string, current: () => boolean, { remote, trigger }: Wake) {
   const text = readIfPresent(path);
   const grant = text && storedGrant(text);
   if (!text || !grant || grant.id !== id || !witnessed(path, text)) return;
@@ -41,7 +46,8 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
       && !pendingPause(store, value) && activeGrant(value, { ...binding, machine: index.machine, generation: run.generation,
         epoch: index.epoch, runtime: run.owner.session.source.runtime, repository: run.repository })?.id === id;
   };
-  const waiter = capacity && grant.version === 2 ? capacityTurns(machineDirectory()).get(id) : undefined;
+  const timer = trigger === "timer" || remote;
+  const waiter = trigger === "capacity" && grant.version === 2 ? capacityTurns(machineDirectory()).get(id) : undefined;
   const queued = waiter && waiter.generation === binding.generation && waiter.repository === binding.repository && waiter.run === basename(path);
   if (grant.stage === "watch" || (grant.stage === "routine" && !queued && !(timer && retryDue(text)))) {
     const reason = await checkRun(store, text, grant, remote);

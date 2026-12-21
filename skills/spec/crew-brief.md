@@ -2,7 +2,7 @@
 
 Templates for [oversee-crew.md](oversee-crew.md). `<crew>` is the crew folder:
 `"$(git rev-parse --path-format=absolute --git-common-dir)/spec-board/crew"`, shared by every
-worktree of the clone and never committed. Only the overseer writes there.
+worktree of the clone and never committed. The overseer and its verified scheduling passes update the run through crew commands. Never edit these files by hand. A routine grant covers eligible executions in this run only. Each worker still needs its own reservation and verified assignment.
 
 ## Launch brief
 

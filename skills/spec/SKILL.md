@@ -45,7 +45,7 @@ $ARGUMENTS
 SPEC_ARGS
 true`
 
-**Claude commands.** Keep using the loaded main skill's `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts"` with separate arguments. For a named crew, `crew tick checkout` is short for `crew tick --spec checkout`. Keep the returned `--controller <value>`. A deliberate `--no-launch` applies only to that invocation. Use ordinary ticks during active oversight. Never switch packages mid-request or rely on a global `spec` executable.
+**Claude commands.** Keep using the loaded main skill's `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts"` with separate arguments. For a named crew, `crew tick checkout` is short for `crew tick --spec checkout`. Keep the returned `--controller <value>`. A deliberate `--no-launch` applies only to that invocation. Use ordinary ticks during active oversight. When the normal tick confirms “Routine scheduling is on”, follow [routine scheduling after a reply](oversee-crew.md) for either crew scope. Keep approvals and PR decisions with their existing owners. Never switch packages mid-request or rely on a global `spec` executable.
 
 **Installation check on Claude.** For `--check-hosts` alone, show the report from the context command above and stop. If it is missing, run `bun "${CLAUDE_SKILL_DIR}/tools/spec.ts" context --check-hosts` once to display the result or refusal. Do not enter a spec, synchronize, register a session or change settings.
 

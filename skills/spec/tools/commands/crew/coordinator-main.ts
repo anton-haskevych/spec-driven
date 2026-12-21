@@ -14,7 +14,7 @@ if (assets.ok && nonce && assets.value.revision === revision) {
   if (path && grant) {
     const parent = await confirmedCoordinator(dir, pkg);
     if (parent?.pid === process.ppid && parent.nonce === nonce)
-      await scheduledTick(pkg, path, grant, () => process.ppid === parent.pid, check === "remote", trigger === "capacity", trigger === "timer" || check === "remote");
+      await scheduledTick(pkg, path, grant, () => process.ppid === parent.pid, { remote: check === "remote", trigger });
   } else if (!path) {
     await serveCoordinator(dir, pkg, nonce, (current, listen) => coordinate(dir, revision, current, async target => {
       const child = Bun.spawn([process.execPath, import.meta.path, nonce, revision, target.path, target.grant, target.remote ? "remote" : "local", target.trigger],

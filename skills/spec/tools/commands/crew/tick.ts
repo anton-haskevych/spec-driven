@@ -135,12 +135,17 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   if (!scope.ok) return unavailable(`crew tick: ${scope.reason}`);
   const agents = ports.agents();
   if (!agents.ok) return unavailable(`crew tick: ${agents.reason}`);
-  let world = { ...scopeWorld(loaded.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
+  const world = { ...scopeWorld(loaded.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
   if (flags.prune) world.prune = { ...flags.prune, root: projectDir };
   const report: Report = { done: [...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
-  let text = original;
+  return reconcileTick({ initial, store, flags, deps, ports, projectDir }, world, agents.value, scope.value.scope, run, original, report);
+}
+
+async function reconcileTick({ store, flags, deps, ports, projectDir }: TickContext, world: TickWorld, agents: Agent[],
+  scope: CrewScope, run: RunFile, original: string, report: Report): Promise<Plan> {
+  const { spec } = flags;
   const at = isoTimestamp(deps.now());
-  const pending = pendingLaunches(store, original, deps, run, agents.value, at);
+  const pending = pendingLaunches(store, original, deps, run, agents, at);
   if (!pending) return unavailable("crew tick: cannot verify outstanding assignments");
   report.forYou.push(...pending.warnings);
   run.launched.push(...pending.recovered);
@@ -148,12 +153,12 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   const launched = run.launched.filter(e => (!flags.prune || flags.prune.job === e.id) && !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
   if (deps.pass?.grant.version === 1 && launched.length && !matchingAssignment(deps.pass.grant, launched, pending.verified))
     return unavailable("Keep the assignment for the overseer.");
-  const passed = closeOutLaunched({ launched, agents: agents.value, world: { ...world, delegated: !!deps.pass, verified: pending.verified }, ports, at, report });
-  text = dropFinished(text, world.plans);
+  const passed = closeOutLaunched({ launched, agents, world: { ...world, delegated: !!deps.pass, verified: pending.verified }, ports, at, report });
+  const text = dropFinished(original, world.plans);
   const finished = deps.pass?.grant.version !== 1 && run.state === "running" && !!spec && !blocked && !run.launched.length && !run.unanswered.length
     && finishRun(spec, text, world, projectDir, deps, report);
   const updated = consumePickup(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
-  const saved = await saveRetirements({ store, ports, deps, world, agents: agents.value },
+  const saved = await saveRetirements({ store, ports, deps, world, agents },
     { original, updated, outcomes: passed, verified: pending.verified });
   if (!saved) return unavailable("crew tick: close-out changed. Preserve the reservation and reconcile.");
   const { text: next, completed, edits } = saved;
@@ -167,20 +172,20 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
     const fresh = await ports.world(spec);
     if (!fresh.ok || !fresh.value.sessions.ok || store.read() !== next)
       return unavailable([...report.done, "Claim released. Refresh readiness before launching."].join("\n"));
-    world = { ...scopeWorld(fresh.value, scope.value.scope), recoverClaims: deps.machine?.automatic };
+    world = { ...scopeWorld(fresh.value, scope), recoverClaims: deps.machine?.automatic };
   }
   const identity = deps.machine?.automatic && runIdentity(store, original, deps.machine.host);
   const waiting = blocked && identity ? readReservations(identity.repository) : [];
   if (waiting && run.state === "running") report.forYou.push(...deliveryNotices({
-    world, run, scope: scope.value.scope, remaining,
+    world, run, scope, remaining,
     pending: waiting.filter(row => !removed.has(receiptId(row) ?? "")).map(row => reservationOf(row).target),
     lookup: ports.lookup,
   }));
   if (flags.noLaunch && run.state === "running" && !finished)
     report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   const delegatedHold = deps.pass?.grant.version === 1 && (blocked || report.forYou.length > 0 || !!remaining.length);
-  return refill({ token: flags.controller, store, pending, remaining, agents: agents.value, ports, report, world, run, next, projectDir, deps,
-    complete: finished || run.state === "finished", closed: removed.size, edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope: scope.value.scope });
+  return refill({ token: flags.controller, store, pending, remaining, agents, ports, report, world, run, next, projectDir, deps,
+    complete: finished || run.state === "finished", closed: removed.size, edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope });
 }
 
 function tickScope(spec: string | undefined, ports: TickPorts, layouts: ReadonlyMap<string, SpecLayout>): Result<{ scope: CrewScope; overseen: readonly RunFile[] }> {
