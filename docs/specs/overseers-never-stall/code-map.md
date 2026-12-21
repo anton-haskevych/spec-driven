@@ -6,11 +6,21 @@ Use [the technical contract](technical.md) and phase instructions for the initia
 
 | File | Role | Phase |
 |---|---|---|
+| `crew/coordinator-process.ts`, `crew/coordinator.ts` | Child confirmation and per-run scheduling | phase 1 |
+| `commands/crew/coordinator-{start,main}.ts`, `scheduled-tick.ts` | Enrollment, clock entry and restricted dispatch | phase 1 |
+| `crew/run-authority.ts`, `commands/crew/launch-admission.ts` | Delegation, pause identity and single attempt | phase 1 |
+| `runtime/codex/scheduled-crew.ts` | Explicit daemon binding and run worker inventory | phase 1 |
+| `commands/crew/tick-selection.ts` | Shared selection and placement revalidation | phase 1 |
+| `claims/crew-lock.ts`, `workspaces/pass-writer.ts`, `crew/launch-withdrawal.ts` | Interrupted acquisition, writer and non-send evidence | phase 1 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |---|---|---|
+| `commands/crew/{controller,pause,launch-control}.ts` | Serialize control and refuse revoked sends | [Run witness](ledger/decision-run-witness.md) |
+| `commands/crew/{tick,tick-ports,tick-refill,launch-session,targeted-launch}.ts` | Select once and recheck the exact reservation before sending | [Scheduling pass](ledger/decision-delegated-pass.md) |
+| `crew/{background-admission,launch-recovery,retirement}.ts` | Keep the charge until the original outcome is proved | [Unsent root](ledger/gotcha-unsent-root.md) |
+| `crew/{machine-index,background-enrollment,managed-run-capacity}.ts` | Recover before rejecting an interrupted membership change | [Enrollment](ledger/gotcha-machine-enrollment.md) |
 
 ## Callers to verify before editing
 
