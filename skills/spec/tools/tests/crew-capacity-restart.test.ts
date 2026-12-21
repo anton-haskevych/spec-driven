@@ -1,7 +1,8 @@
 import { phaseState } from "./factories";
 import { expect, test } from "bun:test";
-import { mkdirSync, readFileSync, realpathSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, writeFileSync, readFileSync, realpathSync } from "node:fs";
+import { attemptFile } from "../crew/pickup-evidence";
+import { dirname, join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
 import { jobInventory } from "../runtime/claude/job-inventory";
 import { releaseIndependent, startIndependent } from "../crew/independent";
@@ -111,6 +112,21 @@ test("late shutdown evidence cannot discount a replacement when an independent w
     expect((await take()).ok).toBeFalse();
     expect(readReservations(common)).toEqual([]);
     expect(readReservations(other)).toEqual([{ state: "owned", handle: replacement }]);
+    const evidence = () => attemptFile(replacement.reservation) + ".message";
+    deps.machine!.stopped = async () => {
+      mkdirSync(dirname(evidence()), { recursive: true });
+      writeFileSync(evidence(), "pending");
+      return [replacement];
+    };
+    expect((await take()).ok).toBeFalse();
+    expect(readFileSync(evidence(), "utf8")).toBe("pending");
+    writeFileSync(evidence(), "observed " + "a".repeat(64));
+    deps.machine!.stopped = async () => {
+      writeFileSync(evidence(), "observed " + "b".repeat(64));
+      return [replacement];
+    };
+    expect((await take()).ok).toBeFalse();
+    expect(readReservations(common)).toEqual([]);
     deps.machine!.stopped = async () => [replacement];
     expect((await take()).ok).toBeTrue();
   } finally { tree.cleanup(); }

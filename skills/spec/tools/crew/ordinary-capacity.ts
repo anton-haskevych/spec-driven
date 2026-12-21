@@ -1,3 +1,4 @@
+import { observedMessage, type StoppedWorker } from "./worker-followup";
 import { readClaimDocuments } from "../claims/read-documents";
 import { stateDirIn } from "../core/git";
 import { prClaimId } from "../claims/pr-claim";
@@ -13,7 +14,7 @@ import { participants, type RecordedLaunch } from "./machine-participants";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { ReservationContext, ReservationRequest, RunCapacity } from "./reservations";
 import type { Caps } from "./run-state";
-import { sameWorker, type StartingWorker, type WorkerHandle } from "./worker-ownership";
+import { sameWorker, type StartingWorker } from "./worker-ownership";
 import type { CapacityScope } from "./worker-authority";
 
 type Assignment = Pick<ReservationContext, "repository" | "run" | "generation">;
@@ -46,12 +47,12 @@ function covered(job: Agent, workers: ReservedWorker[]) {
 }
 
 export function ordinaryCapacity(scope: CapacityScope, current: Assignment, deps: CrewDeps,
-  caps: Caps, target?: Target, self?: SessionRef, stopped: WorkerHandle[] = []): Result<RunCapacity> {
+  caps: Caps, target?: Target, self?: SessionRef, stopped: StoppedWorker[] = []): Result<RunCapacity> {
   return capacityFrom(scope, current, deps, caps, participants(scope, "ordinary"), target, self, stopped);
 }
 
 export function capacityFrom(scope: CapacityScope, current: Assignment, deps: CrewDeps, caps: Caps,
-  records: ReturnType<typeof participants>, target?: Target, self?: SessionRef, stopped: WorkerHandle[] = []): Result<RunCapacity> {
+  records: ReturnType<typeof participants>, target?: Target, self?: SessionRef, stopped: StoppedWorker[] = []): Result<RunCapacity> {
   if (!records) return { ok: false, reason: "Unable to verify crew records. Preserve assignments." };
   const jobs = deps.machine?.inventory?.(scope.claudeHome) ?? deps.agents();
   if (!jobs.ok) return jobs;
@@ -104,7 +105,7 @@ function reservationState(row: ReservedWorker, job?: Agent) {
 }
 
 function executions(rows: ReservedWorker[], launches: RecordedLaunch[], jobs: Agent[], repository: string,
-  stopped: WorkerHandle[], self?: SessionRef, target?: Target) {
+  stopped: StoppedWorker[], self?: SessionRef, target?: Target) {
   const sources: string[] = [];
   const terminal: StartingWorker[] = [];
   const ended = new Set<string>();
@@ -115,7 +116,8 @@ function executions(rows: ReservedWorker[], launches: RecordedLaunch[], jobs: Ag
     const job = jobs.find(j => covered(j, [row]));
     const finished = "reservation" in row && job && terminalReceipt(row, job);
     if (finished && !r.endedLaunchKey) terminal.push(row);
-    const verified = row.state === "owned" && stopped.some(handle => sameWorker(handle, row.handle));
+    const verified = row.state === "owned" && stopped.some(handle => sameWorker(handle, row.handle)
+      && observedMessage(row.handle) === handle.observedMessage);
     if (verified || (r.endedLaunchKey && job?.state !== "working") || (!target && finished)) {
       if (r.repository === repository) ended.add(r.launchKey);
       continue;

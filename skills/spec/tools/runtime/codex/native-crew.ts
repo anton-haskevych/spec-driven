@@ -116,28 +116,22 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       pinned.clear();
       if (scope === "sessions" || scope === "caller" || scope === "checkout") return;
       for (const handle of workers()) {
-        if (sameSession(own, handle.session)) continue;
-        const id = crewId(handle.session);
-        pinned.set(id, handle);
-        if (scope === "wait") continue;
-        try { rows.set(id, await inspect(rpc, handle)); }
-        catch (error) {
-          rows.set(id, { agent: unverified(handle, error) });
-        }
+        if (!sameSession(own, handle.session)) pinned.set(crewId(handle.session), handle);
       }
+      if (scope === "wait") return;
+      const inspected = await Promise.all(Array.from(pinned, async ([id, handle]) => {
+        try { return [id, await inspect(rpc, handle)] as const; }
+        catch (error) { return [id, { agent: unverified(handle, error) }] as const; }
+      }));
+      for (const [id, row] of inspected) rows.set(id, row);
       complete = scope === "full" || scope === "roster";
     },
     async observe(ids) {
-      const agents: Agent[] = [];
-      for (const id of ids) {
+      const agents = await Promise.all(ids.flatMap(id => {
         const handle = pinned.get(id);
-        if (!handle) continue;
-        try {
-          agents.push((await workerStatus(rpc, handle)).agent);
-        } catch (error) {
-          agents.push(unverified(handle, error));
-        }
-      }
+        if (!handle) return [];
+        return [workerStatus(rpc, handle).then(row => row.agent, error => unverified(handle, error))];
+      }));
       return { ok: true, value: agents };
     },
     async stoppedBootstrap(r) {
