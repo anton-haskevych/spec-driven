@@ -1,3 +1,4 @@
+import { localGit } from "../core/local-git";
 import { planProblem, planWarnings } from "../plan/progress";
 export { planProblem } from "../plan/progress";
 import { boardMe, loadRuntimeBoardInputs, type RuntimeBoardInputs, type RuntimeBoardRunners } from "../board/load";
@@ -42,7 +43,7 @@ export function observationRequest(command: readonly string[]): Result<ProjectOb
     return { ok: true, value: published ? { kind: "published-status", spec: name, phase } : { kind, name, phase, local } };
   }
   if (kind !== "board" && kind !== "list") return { ok: false, reason: "observation supports only named status, context, list and board" };
-  if (kind === "list" && !LANES.some((lane) => args[0] === lane) && !args.some((arg) => /^--(who|for|keep)(=|$)/.test(arg))) {
+  if (kind === "list" && !LANES.some((lane) => args.find(word => word !== "--local") === lane) && !args.some((arg) => /^--(who|for|keep)(=|$)/.test(arg))) {
     const route = listRoute(args);
     if (typeof route === "string") return { ok: false, reason: route };
     if (route.kind === "table") return { ok: true, value: route };
@@ -53,6 +54,7 @@ export function observationRequest(command: readonly string[]): Result<ProjectOb
 
 export async function observeProject(projectDir: string, request: ProjectObservation, deps: ObservationDeps): Promise<Result<string>> {
   if (request.kind === "board") return observeBoard(projectDir, request.args, deps);
+  if (request.local) deps = { ...deps, runner: localGit(deps.runner) };
   const plans = (request.local ? readLocalPlans : readPlansAt)(projectDir, deps, deps.now);
   const specs = listSpecs(projectDir);
   const fileStatus = request.kind === "status" && request.local && SPEC_NAME.test(request.name)
@@ -71,13 +73,17 @@ async function observeBoard(projectDir: string, args: BoardArgs, deps: Observati
   const { buildRuntimeBoard } = deps;
   if (!buildRuntimeBoard) return { ok: false, reason: "qualified board renderer unavailable" };
   if (!args.local && !deps.remote) return { ok: false, reason: "board requires origin claim evidence" };
-  if (args.local && deps.runner.run(["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { cwd: projectDir }).code !== 0) {
-    return { ok: false, reason: "local board requires a cached origin/HEAD" };
-  }
   const inputs = await loadRuntimeBoardInputs(projectDir, args, deps, deps.now);
   if (!inputs.ok) return inputs;
-  const problem = planProblem(inputs.value.plans, [...inputs.value.states.values()].map(({ spec }) => spec));
+  const problem = !args.local && planProblem(inputs.value.plans, [...inputs.value.states.values()].map(({ spec }) => spec));
   if (problem) return { ok: false, reason: problem };
   const board = buildRuntimeBoard(inputs.value, deps.now, boardMe(projectDir, deps.runner), deps.own, args.who);
   return { ok: true, value: boardOutput({ ok: true, value: board }, args, true) };
+}
+
+export async function localListWithFallback(dir: string, deps: ObservationDeps): Promise<Result<string>> {
+  const board = await observeBoard(dir, { local: true, json: false }, deps);
+  if (board.ok) return board;
+  const table = await observeProject(dir, { kind: "table", args: [], local: true }, deps);
+  return table.ok ? { ok: true, value: table.value + "\n\nBoard unavailable: " + board.reason } : table;
 }

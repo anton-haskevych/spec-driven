@@ -2,7 +2,7 @@ import { buildRuntimeBoard } from "../../board/runtime-board";
 import { readClaimDocuments } from "../../claims/read-documents";
 import { readOriginClaims } from "../../claims/remote-read";
 import { claimsDir } from "../../claims/store";
-import { observationRequest, observeProject } from "../../commands/observe";
+import { localListWithFallback, observationRequest, observeProject } from "../../commands/observe";
 import { specsInPlay } from "../../context/infer-spec";
 import { contextCommand } from "../../context/request";
 import type { Git } from "../../core/git";
@@ -83,10 +83,12 @@ async function localContext(cwd: string, command: string[], runner: Runner, deps
   const parsed = observationRequest(command);
   if (!parsed.ok) throw Error(parsed.reason);
   if (parsed.value.kind === "published-status") throw Error("Use published status");
-  const result = await observeProject(cwd, parsed.value, {
+  const readers = {
     runner, asyncRunner: deps?.managed.asyncRunner ?? systemAsyncRunner, now: new Date(),
     own: claudeSessionRef(deps?.managed.env ?? process.env), readers: [], legacySource: CLAUDE_CODE_SOURCE, buildRuntimeBoard,
-  });
+  };
+  const result = command[0] === "list" && command.length === 2
+    ? await localListWithFallback(cwd, readers) : await observeProject(cwd, parsed.value, readers);
   if (!result.ok) throw Error("Local progress unavailable: " + result.reason);
   return result.value;
 }

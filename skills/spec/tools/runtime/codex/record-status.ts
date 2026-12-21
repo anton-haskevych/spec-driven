@@ -1,3 +1,4 @@
+import { localGit } from "../../core/local-git";
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
@@ -32,10 +33,7 @@ import { keepPublishedCommand, validFieldRequest } from "./field-request-target"
 import { readEntry } from "./managed-entry-intent";
 
 const unavailable = { ok: false, reason: "Cannot verify the current Codex reader or local board state. Keep queued work intact." } as const;
-const local: Runner = { run(argv, options) {
-  return systemRunner.run(argv, { ...options, env: { ...options?.env, GIT_OPTIONAL_LOCKS: "0",
-    GIT_ALLOW_PROTOCOL: "", GIT_NO_LAZY_FETCH: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
-} };
+const local = localGit(systemRunner);
 
 function queueAt(common: string) {
   const dir = outboxDir(common);

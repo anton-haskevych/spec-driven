@@ -6,7 +6,7 @@ import { loadWorkspaces } from "../../workspaces/list";
 import { unsavedPaths } from "../../workspaces/changes";
 import { claimsDir } from "../../claims/store";
 import { contextPack, inferContextTarget } from "../../commands/context";
-import { observationRequest, observeProject, planProblem } from "../../commands/observe";
+import { localListWithFallback, observationRequest, observeProject, planProblem } from "../../commands/observe";
 import { observeSpec } from "../../commands/observe-spec";
 import { parseContextRequest } from "../../context/request";
 import { gitAt } from "../../core/git";
@@ -88,10 +88,8 @@ export async function localReport(input: Request, cwd: string, runner: Runner, o
     const result = await observeSpec(base.dir, { ...parsed.value, local: false }, plans, [], deps);
     return result.ok ? { ok: true as const, value: base.note + "\n" + result.value } : result;
   }
-  const report = await observeProject(cwd, parsed.value, deps);
-  if (report.ok || mode !== "list" || words.some(w => w !== "--local")) return report;
-  const table = await observeProject(cwd, { kind: "table", args: [], local: true }, deps);
-  return table.ok ? { ok: true as const, value: table.value + "\n\nBoard unavailable: " + report.reason } : table;
+  if (mode === "list" && words.every(w => w === "--local")) return localListWithFallback(cwd, deps);
+  return observeProject(cwd, parsed.value, deps);
 }
 
 export function ordinarySelection({ mode, words }: Request, cwd: string) {

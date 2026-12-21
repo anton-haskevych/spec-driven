@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { ordinaryCrew } from "./runtime/codex/ordinary-crew";
+import { localGit } from "./core/local-git";
 import { join } from "node:path";
 import { buildRuntimeBoard } from "./board/runtime-board";
 import { ordinaryContext, localReport, simpleRead } from "./runtime/codex/ordinary-context";
@@ -24,8 +25,9 @@ type Parsed = ReturnType<typeof parseOrdinary>;
 async function read(input: Parsed, cwd: string, root: string, deps: Pick<CodexEntryDeps, "runner" | "env">) {
   const identity = resolveIdentity({ env: deps.env, sources: [LOCAL_CODEX] });
   if (!identity.ok) return identity;
-  return input.mode === "resume" ? ordinaryContext(input, cwd, root, deps.runner, identity.value)
-    : localReport(input, cwd, deps.runner, identity.value);
+  const runner = localGit(deps.runner);
+  return input.mode === "resume" ? ordinaryContext(input, cwd, root, runner, identity.value)
+    : localReport(input, cwd, runner, identity.value);
 }
 
 function ordinary(input: Parsed, cwd: string, deps: CodexEntryDeps) {

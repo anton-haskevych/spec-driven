@@ -18,3 +18,17 @@ test("local table refuses frozen progress without fetching even with an origin",
     expect(runner.calls.some(call => call.includes("fetch"))).toBeTrue();
   } finally { tree.cleanup(); }
 });
+
+test("bare local list with no cached default uses only checkout data", async () => {
+  const tree = createTree();
+  try {
+    tree.spec("file-plan", {});
+    const runner = stubRunner([]);
+    const asyncRunner = asyncStubRunner([]);
+    const text = await listCommand(tree.root, ["--local"], { runner, asyncRunner, env: {}, now: new Date(), claudeHome: tree.root });
+    expect(runner.calls.every(([tool]) => tool === "git")).toBeTrue();
+    expect(asyncRunner.calls).toBeEmpty();
+    expect(text).toContain("file-plan");
+    expect(text).toContain("cached origin/HEAD");
+  } finally { tree.cleanup(); }
+});

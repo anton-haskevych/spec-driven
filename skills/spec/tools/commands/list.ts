@@ -1,3 +1,4 @@
+import { localGit } from "../core/local-git";
 import { listSpecs } from "../core/spec-folders";
 import { planProblem, planWarnings } from "../plan/progress";
 import { relative } from "node:path";
@@ -33,12 +34,13 @@ export async function listCommand(projectDir: string, args: readonly string[], d
   const route = listRoute(args);
   if (typeof route === "string") return route;
   if (route.kind === "table") {
+    if (route.local) deps = { ...deps, runner: localGit(deps.runner) };
     const plans = (route.local ? readLocalPlans : readPlansAt)(projectDir, deps, deps.now);
     return checkedTable(projectDir, route.args, today, plans);
   }
   const board = await displayBoard(projectDir, route, deps);
   if (board.ok) return fenced(renderBoard(board.value));
-  const plans = readLocalPlans(projectDir, deps, deps.now);
+  const plans = readLocalPlans(projectDir, { ...deps, runner: localGit(deps.runner) }, deps.now);
   return `${checkedTable(projectDir, [], today, plans)}\n\nboard unavailable: ${board.reason}`;
 }
 
