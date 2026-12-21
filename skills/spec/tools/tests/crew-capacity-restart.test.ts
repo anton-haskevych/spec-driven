@@ -98,12 +98,20 @@ test("late shutdown evidence cannot discount a replacement when an independent w
     const handle = native(other, "old", "1", 1);
     const save = (h: WorkerHandle) => tree.write("old/.git/spec-board/crew/reservations.json",
       JSON.stringify({ schemaVersion: 1, workers: [{ state: "owned", handle: h }] }));
-    save(handle);
+    tree.write("old/.git/spec-board/crew/reservations.json", JSON.stringify({
+      schemaVersion: 1, workers: [{ state: "starting", reservation: handle.reservation }],
+    }));
     const replacement = native(other, "old", "1", 1);
     const jobs = Array.from({ length: 4 }, (_, i) => agent("j" + i, "working", "outside execute " + (i + 1)));
-    const deps = fastCrewDeps(root, { env, agents: () => ({ ok: true, value: jobs }),
-      machine: { automatic: true, host: "mac", directory: () => directory,
-        stopped: async () => { save(replacement); return [handle]; } } });
+    let placed = false;
+    const deps = fastCrewDeps(root, { env, agents() {
+      if (!placed) {
+        save(handle);
+        placed = true;
+      }
+      return { ok: true, value: jobs };
+    }, machine: { automatic: true, host: "mac", directory: () => directory,
+      stopped: async () => { save(replacement); return [handle]; } } });
     const take = () => startIndependent(root, deps, "different", "1", true);
     expect((await take()).ok).toBeTrue();
     expect(readReservations(other)).toEqual([{ state: "owned", handle }]);

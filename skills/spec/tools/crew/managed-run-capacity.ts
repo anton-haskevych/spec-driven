@@ -9,6 +9,7 @@ import { reconcileEnrollment, machineIndex, unavailable } from "./machine-index"
 import { participants } from "./machine-participants";
 import { reserveWorker, type ReservationContext, type ReservationRequest } from "./reservations";
 import { reservationOf } from "./reservations-document";
+import { CHANGED } from "./reservation-transaction";
 import type { StartingWorker } from "./worker-ownership";
 
 const BUSY = { ok: false, reason: "machine capacity lease unavailable; reconcile before retrying" } as const;
@@ -41,10 +42,16 @@ async function reserveOnce(directory: string, ctx: ReservationContext, request: 
       const membership = snapshot();
       if (!membership) return unavailable;
       const slots = slotAdmission(index, membership, current);
+      let inventoryChangedBeforeCommit = false;
       const saved = await reserveWorker({
         ...ctx,
-        machineCurrent: () => (!ctx.machineCurrent || ctx.machineCurrent()) && current()
-          && isDeepStrictEqual(comparable(membership), comparable(snapshot())),
+        machineCurrent() {
+          if ((ctx.machineCurrent && !ctx.machineCurrent()) || !current()) return false;
+          const fresh = snapshot();
+          if (!fresh) return false;
+          inventoryChangedBeforeCommit = !isDeepStrictEqual(comparable(membership), comparable(fresh));
+          return !inventoryChangedBeforeCommit;
+        },
         async refresh(verify, candidate) {
           const refreshed = await ctx.refresh(() => current() ? verify() : BUSY, candidate, membership);
           if (!refreshed.ok) return refreshed;
@@ -56,6 +63,7 @@ async function reserveOnce(directory: string, ctx: ReservationContext, request: 
           return refreshed;
         },
       }, request, room => slots.enter(ctx, request.target, room));
+      if (ctx.ordinary && saved === CHANGED && inventoryChangedBeforeCommit && current()) return contention(saved.reason);
       if (saved.ok) slots.consume(saved.value.reservation.launchKey);
       return current() ? saved : BUSY;
     } finally { lock.release(); }

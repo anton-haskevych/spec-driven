@@ -16,7 +16,7 @@ function arena() {
   const common = (spec: string) => join(root, folder(spec), ".git");
   for (const spec of "abcde") {
     tree.write(folder(spec) + "/.git/spec-board/crew/run-" + spec + ".md", newRunFile({
-      runner: "anton", started: "now", overseer: OWN, spec, caps: { workers: 3, babysitters: 1 },
+      runner: "anton", started: "now", overseer: folder(spec) === "first" ? OWN : "codex-controller", spec, caps: { workers: 3, babysitters: 1 },
     }));
   }
   enrolled(root, [common("a"), common("b")]);
@@ -62,6 +62,7 @@ test("the empty crew gets the first opening even when a returning crew always re
     for (const spec of "aabbcd") await f.ask(spec, ++id);
     for (const spec of "ebcda") await f.ask(spec, ++id);
     expect(f.starts()).toHaveLength(6);
+    expect(f.rows().map(row => row.source.runtime).sort()).toEqual(["claude", "claude", "claude", "codex", "codex", "codex"]);
     for (const done of "abc") {
       f.release(done);
       for (const spec of "adcbe") await f.ask(spec, ++id);
