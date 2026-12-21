@@ -18,7 +18,21 @@
     {
       "id": "6.1",
       "text": "Share compatible in-flight roster, listener and remote reads while keeping per-run facts, permissions and credentials isolated.",
-      "done": false
+      "done": true,
+      "evidence": "fa4dea6212ecbb61e4397499f691d7d34f1f06b2 on origin/feat/overseers-never-stall-pr-f",
+      "doneAt": "2026-12-21T06:23:30.617Z",
+      "doneBy": "01a29732-089a-7051-9124-91830a6662d8",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a29732-089a-7051-9124-91830a6662d8"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-f"
     },
     {
       "id": "6.2",
