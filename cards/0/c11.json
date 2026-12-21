@@ -1,0 +1,13 @@
+{
+  "id": "c11",
+  "title": "Stop repeating unsaved document warnings during active work",
+  "status": "open",
+  "commitment": "asked",
+  "priority": "p1",
+  "tags": [
+    "Reliability"
+  ],
+  "coveredBy": [],
+  "note": "Claude Code blocked three stops during a review while work was pending. A Git timeout and a changed file list each triggered another warning. Preserve a useful final warning for unpublished work without repeatedly interrupting background waits. See private case `support:maple-20261220`.",
+  "createdAt": "2026-12-20T21:54:20-08:00"
+}
