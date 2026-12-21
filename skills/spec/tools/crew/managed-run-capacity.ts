@@ -5,7 +5,7 @@ import { acquireClaimLock } from "../claims/atomic-file";
 import type { Result } from "../core/result";
 import { prClaimId } from "../claims/pr-claim";
 import { sameSource } from "../runtime/identity";
-import { machineIndex, unavailable } from "./machine-index";
+import { reconcileEnrollment, machineIndex, unavailable } from "./machine-index";
 import { participants } from "./machine-participants";
 import { reserveWorker, type ReservationContext, type ReservationRequest } from "./reservations";
 import { reservationOf } from "./reservations-document";
@@ -23,7 +23,7 @@ export async function reserveOnMachine(
 async function reserveOnce(directory: string, ctx: ReservationContext, request: ReservationRequest) {
   if (request.target.kind === "babysit") return reserveWorker(ctx, request);
   try {
-    if (!machineIndex(directory)) return unavailable;
+    if (!reconcileEnrollment(directory) || !machineIndex(directory)) return unavailable;
     const lock = acquireClaimLock(join(directory, "crew-capacity"));
     if (!lock) return contention(BUSY.reason);
     try {

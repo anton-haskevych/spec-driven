@@ -1,3 +1,4 @@
+import { crewLock, crewLockPath } from "./crew-lock";
 import { existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { writeAtomically } from "../core/session-state";
@@ -30,6 +31,12 @@ export function removeIfUnchanged(file: string, judgedText: string): boolean {
 
 export function changeIfUnchanged(file: string, judgedText: string | undefined, replacement?: string): boolean {
   const lock = `${file}${LOCK_SUFFIX}`;
+  if (crewLockPath(file)) {
+    const held = acquireClaimLock(file, judgedText);
+    if (!held) return false;
+    try { return held.change(replacement); }
+    finally { held.release(); }
+  }
   if (!tryLock(lock)) return false;
   try {
     return applyChange(file, judgedText, replacement);
@@ -54,6 +61,11 @@ export interface ClaimLock {
 
 export function acquireClaimLock(file: string, judgedText?: string): ClaimLock | undefined {
   const lock = `${file}${LOCK_SUFFIX}`;
+  if (crewLockPath(file)) {
+    const held = crewLock(lock);
+    if (!held) return;
+    return { ...held, change: replacement => held.current() && applyChange(file, judgedText, replacement) };
+  }
   const token = crypto.randomUUID();
   if (!createExclusive(lock, token, token)) return;
   const current = () => !!lstatSync(lock, { throwIfNoEntry: false })?.isFile() && readIfPresent(lock) === token;

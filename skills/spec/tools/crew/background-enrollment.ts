@@ -2,7 +2,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { sameSource } from "../runtime/identity";
 import { ordinaryCapacity } from "./ordinary-capacity";
 import type { CrewDeps } from "./deps";
-import { machineIndex, type Enrollment } from "./machine-index";
+import { reconcileEnrollment, machineIndex, type Enrollment } from "./machine-index";
 import type { WorkerRun } from "./worker-authority";
 
 type Assignment = Pick<WorkerRun, "run" | "repository" | "generation"> & { owner: Omit<WorkerRun["owner"], "user"> };
@@ -11,6 +11,7 @@ type Assignment = Pick<WorkerRun, "run" | "repository" | "generation"> & { owner
 // shared index under its existing capacity lock, preserving every member.
 export function localEnrollment(directory: string, current: Assignment, deps: CrewDeps): Enrollment {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
+  reconcileEnrollment(directory);
   const { previous, scope } = enrollmentScope(directory, current.repository, current.owner, deps);
   let problem: string | undefined;
   return { ordinary: true, get problem() { return problem; }, scope, verify(scope) {
