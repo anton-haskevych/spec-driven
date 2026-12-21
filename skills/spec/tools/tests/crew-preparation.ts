@@ -1,3 +1,4 @@
+import { interruptMessage, verifyInterruptedMessage } from "./crew-message-fixture";
 import { preparationScope } from "../crew/pickup-scope";
 import { expect } from "bun:test";
 import { mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
@@ -49,7 +50,7 @@ export async function interruptPreparation(root: string) {
       unwrap(await f.reserve(spec));
       if (readReservations(f.common)?.length === 2) {
         writeFileSync(join(f.cwd, "new-owner"), "keep");
-        process.exit(0);
+        await interruptMessage(root);
       }
       return new Promise<never>(() => {});
     })));
@@ -58,6 +59,7 @@ export async function interruptPreparation(root: string) {
 }
 
 export async function verifyReadmission(root: string) {
+  await verifyInterruptedMessage(root);
   const stranded = fixture(join(root, "exited"));
   const unused = readReservations(stranded.common);
   expect(unused).toMatchObject([{ state: "starting" }]);

@@ -1,3 +1,4 @@
+import { observedMessage, type StoppedWorker } from "./worker-followup";
 import { dirname } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { sectionLines } from "../core/markdown-sections";
@@ -11,7 +12,7 @@ import { reserveOnMachine } from "./managed-run-capacity";
 import { capacityFrom, terminalReceipt } from "./ordinary-capacity";
 import type { ReservationContext, ReservationRequest } from "./reservations";
 import type { Caps } from "./run-state";
-import type { StartingWorker, WorkerHandle } from "./worker-ownership";
+import type { StartingWorker } from "./worker-ownership";
 
 export async function nativeStops(deps: CrewDeps, records: ReturnType<typeof participants>,
   relevant: (r: StartingWorker["reservation"]) => boolean = () => true) {
@@ -20,14 +21,20 @@ export async function nativeStops(deps: CrewDeps, records: ReturnType<typeof par
   const handles = [...records.workers.values()].flat().flatMap(row =>
     row.state === "owned" && row.handle.reservation.checkout && row.handle.reservation.target.kind === "execute"
       && row.handle.session.source.runtime === "codex" && relevant(row.handle.reservation) ? [row.handle] : []);
-  return handles.length ? inspect(handles) : [];
+  const versions = new Map(handles.map(handle => [handle.reservation.launchKey, observedMessage(handle)]));
+  const stopped = handles.length ? await inspect(handles) : [];
+  return stopped.flatMap(handle => {
+    const key = handle.reservation.launchKey;
+    const version = versions.get(key);
+    return !versions.has(key) || version === null ? [] : [{ ...handle, observedMessage: version }];
+  });
 }
 
 export async function reserveOrdinary(index: MachineIndex, ctx: ReservationContext, request: ReservationRequest,
   deps: CrewDeps, caps: Caps, self?: SessionRef) {
   let sources: string[] = [];
   let terminal: StartingWorker[] = [];
-  const attempt = (stopped: WorkerHandle[]) => reserveOnMachine(index.directory, {
+  const attempt = (stopped: StoppedWorker[]) => reserveOnMachine(index.directory, {
     ...ctx,
     async refresh(verify, _, records) {
       const live = machineIndex(index.directory);

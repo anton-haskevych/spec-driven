@@ -6,7 +6,7 @@ import { deleteClaim, pushClaim } from "../claims/remote";
 import { claimRef } from "../claims/remote-payload";
 import { gitAt, stateDirIn } from "../core/git";
 import type { Runner } from "../core/run";
-import { recoverableClaim, releaseStoppedClaim } from "../crew/claim-recovery";
+import { ownsExecutionClaim, recoverableClaim, releaseStoppedClaim } from "../crew/claim-recovery";
 import type { OwnedWorker } from "../crew/worker-ownership";
 import { unwrap } from "./crew-tick-fixture";
 
@@ -20,6 +20,7 @@ export function claimRaces(worker: OwnedWorker, runner: Runner) {
   const head = unwrap(git.out(["rev-parse", "HEAD"]));
   const id = recoverableClaim(git, worker, head);
   if (!id) throw Error("missing acquisition");
+  expect(ownsExecutionClaim(git, worker, head)).toBe(id);
   const ref = claimRef(r.target.spec, r.target.id);
   const remote = () => unwrap(git.out(["ls-remote", "origin", ref])).split("\t")[0]!;
   const original = remote();
@@ -50,6 +51,7 @@ export function claimRaces(worker: OwnedWorker, runner: Runner) {
   unwrap(git.out(["push", "--force-with-lease=" + ref + ":" + replaced, "origin", original + ":" + ref]));
   interrupt(worker, runner, head, id, file, bytes, JSON.stringify(replacement));
   expect(remote()).toBe("");
+  expect(ownsExecutionClaim(git, worker, head)).toBeUndefined();
   return () => {
     expect(existsSync(file)).toBeFalse();
     expect(remote()).toBe("");

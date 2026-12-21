@@ -1,26 +1,22 @@
+import { workerRpc } from "./worker-rpc";
 import { join } from "node:path";
-import { isRecord } from "../../core/frontmatter";
-import { launchTitle } from "../../launch/title";
 import type { Agent } from "../../sessions/agents";
 import type { LiveSession } from "../../sessions/live";
 import { crewId, type CrewHost } from "../crew-host";
 import { sameSession, sameSource } from "../identity";
 import { LOCAL_CODEX, type RuntimeSession, type SessionRef } from "../sessions";
-import { loadedSession, nativeRoot, PAGE_SIZE } from "./decode";
+import { loadedSession, PAGE_SIZE } from "./decode";
 import { codexHistory } from "./controller-history";
 import { callingDesktop } from "./desktop-caller";
 import type { ProbeRpc } from "./probe-rpc";
 import { readSession, scanLoaded } from "./scan";
-import { workerSources, type WorkerHistory } from "./worker-activity";
+import { workerSources } from "./worker-activity";
 import { scanWorkerPages } from "./worker-pages";
 import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
-import { bootstrapStop, missingRoot } from "./bootstrap-stop";
-import { beforePickup } from "../../crew/pickup-evidence";
-import { checkAssignment, assignmentTurns } from "./ordinary-history";
-import { isDeepStrictEqual } from "node:util";
-import { verifyShutdown } from "./worker-shutdown";
-import { turnItems } from "./worker-observe";
-import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput, type WorkerStartRpc } from "./worker-start-native";
+import { missingRoot } from "./bootstrap-stop";
+import { assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
+import { inspect, reader, stoppedWorkers, unverified, workerStatus } from "./worker-status";
+export { reader, stoppedWorkers };
 
 interface Context {
   own: SessionRef;
@@ -37,93 +33,6 @@ export function liveSession(session: RuntimeSession): LiveSession {
   const problem = session.parent || session.nonRoot ? "not a root thread" : session.attention === "error" ? "thread error" : undefined;
   return { ...(problem && { controllerProblem: problem }), sessionId: crewId(session.ref), cwd: session.cwd, name: session.name,
     status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
-}
-
-export function reader(rpc: ProbeRpc) {
-  type Request = Parameters<WorkerHistory>[0] | Parameters<WorkerStartRpc["request"]>[0];
-  return ({ method, ...params }: Request, signal: AbortSignal) => {
-    signal.throwIfAborted();
-    return rpc.request(method, params);
-  };
-}
-
-// A daemon can unload an idle thread. Only a matching terminal turn and its
-// history establish completion, never the absence of a live process.
-async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle) {
-  const { session, reservation: { target, cwd } } = handle;
-  const { id: threadId } = session;
-  const name = launchTitle(target.spec, target.kind, target.id);
-  const agent: Agent = { name, cwd, id: crewId(session), kind: "background", sessionId: threadId, state: "working" };
-  const read = await rpc.request("thread/read", { threadId, includeTurns: false });
-  if (!read.ok) throw Error("worker thread unavailable");
-  const thread = isRecord(read.value) && read.value.thread;
-  if (!isRecord(thread) || !nativeRoot(thread) || thread.id !== threadId || thread.name !== name || thread.cwd !== cwd
-    || !isRecord(thread.status)) throw Error("Crew worker identity changed. Preserve its reservation.");
-  const turns = await assignmentTurns(rpc, handle);
-  const state = turns[0]!.status;
-  if (thread.status.type === "notLoaded" && turns[0]!.unfinished)
-    throw Error("Worker may still be active in another Codex client. Verify its turn there.");
-  if (state === "inProgress" && thread.status.type === "active") {
-    const flags = thread.status.activeFlags;
-    if (Array.isArray(flags) && flags.length) {
-      agent.state = "blocked";
-      agent.waitingFor = flags.join(", ");
-    }
-    return { agent, unloaded: false };
-  }
-  const failed = state === "failed" || state === "interrupted";
-  if ((!failed && state !== "completed") || !["idle", "notLoaded"].includes(String(thread.status.type))) {
-    agent.state = "blocked";
-    agent.waitingFor = "verify the original worker turn";
-    return { agent, unloaded: false };
-  }
-  agent.state = failed ? "failed" : "done";
-  return { agent, terminal: state, turns, unloaded: thread.status.type === "notLoaded" };
-}
-
-async function inspect(rpc: ProbeRpc, handle: WorkerHandle) {
-  const { agent, unloaded, terminal, turns } = await workerStatus(rpc, handle);
-  if (!terminal || !turns) return { agent };
-  const signal = AbortSignal.timeout(15000);
-  const read = reader(rpc);
-  const actions: Record<string, unknown>[] = [];
-  let items: Awaited<ReturnType<typeof turnItems>> | undefined;
-  for (const { id } of turns) {
-    const current = { ...handle, turn: id };
-    const history = await turnItems({ handle: current, reads: { handle: current, read }, signal },
-      id === handle.turn ? content => checkAssignment(content, handle) : "continuation");
-    items ??= history;
-    actions.push(...history.actions);
-  }
-  if (!items) throw Error("worker history missing");
-  await verifyShutdown({ handle: { ...handle, turn: turns[0]!.id }, read, signal }, actions, unloaded);
-  if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, handle))) throw Error("worker changed during shutdown");
-  if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.finalLatest || !items.text?.trim()))
-    return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
-  if (turns.length === 1) agent.bootstrapStop = bootstrapStop(handle, items.inputs, actions);
-  if ((turns.length > 1 || items.inputs > 1) && beforePickup(handle.reservation)) agent.startupFollowUp = true;
-  return { agent, text: items.text, handle, terminal: turns[0]!.id + ":" + terminal };
-}
-
-function unverified(handle: WorkerHandle, error: unknown): Agent {
-  const { target, cwd } = handle.reservation;
-  return { id: crewId(handle.session), cwd, sessionId: handle.session.id, kind: "background",
-    name: launchTitle(target.spec, target.kind, target.id), state: "blocked", identityUnverified: true,
-    waitingFor: error instanceof Error ? error.message : "worker observation failed" };
-}
-
-export async function stoppedWorkers(rpc: ProbeRpc, handles: WorkerHandle[]) {
-  const ended: WorkerHandle[] = [];
-  for (const handle of handles) {
-    if (!sameSource(handle.session.source, LOCAL_CODEX)) continue;
-    try {
-      const result = await inspect(rpc, handle);
-      if (result.handle) ended.push(handle);
-    } catch {
-      // Incomplete evidence leaves just this attempt charged.
-    }
-  }
-  return ended;
 }
 
 type Scope = "caller" | "checkout" | "sessions" | "wait" | "roster" | "full";
@@ -155,7 +64,7 @@ async function liveInventory(context: Context, scope: Scope) {
   const sessions: LiveSession[] = [];
   let me: RuntimeSession | undefined;
   if (all) {
-    const scan = await scanLoaded(rpc, LOCAL_CODEX, now);
+    const scan = await scanLoaded(workerRpc(rpc, true), LOCAL_CODEX, now);
     if (scan.reason) throw Error(scan.reason);
     sessions.push(...scan.snapshot.sessions.map(liveSession));
     me = scan.snapshot.sessions.find(s => sameSession(s.ref, own));
@@ -180,15 +89,19 @@ async function liveInventory(context: Context, scope: Scope) {
   return { me, sessions, all, peers };
 }
 
-export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope): Promise<void> } {
-  const { rpc, own, root, cwd } = context;
-  const readerForStart = reader(rpc);
+type NativeCrew = CrewHost & { refresh(scope: Scope): Promise<void>; recovery?: (handle: WorkerHandle) => boolean };
+
+export function nativeCrew(context: Context): NativeCrew {
+  const { own, root, cwd } = context;
+  const rpc = workerRpc(context.rpc);
+  const readerForStart = reader(context.rpc);
   const sessions: LiveSession[] = [];
   const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle; terminal?: string }>();
   const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
+  const current = (handle: WorkerHandle) => () => !!host.recovery?.(handle) && workers().some(row => sameWorker(handle, row));
   let complete = false;
   const pinned = new Map<string, WorkerHandle>();
-  return {
+  const host: NativeCrew = {
     own, sessions, revision: context.revision,
     stopped: handles => stoppedWorkers(rpc, handles),
     history: (owner, root) => codexHistory(rpc, owner, root),
@@ -197,37 +110,31 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       : { ok: false, reason: "Full crew inventory required" },
     async refresh(scope: Scope = "full") {
       complete = false;
-      const { me, sessions: current, all, peers } = await liveInventory(context, scope);
+      const { me, sessions: live, all, peers } = await liveInventory(context, scope);
       if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
         throw Error("Crew requires the active root Codex session in this checkout");
-      sessions.splice(0, sessions.length, ...current);
+      sessions.splice(0, sessions.length, ...live);
       this.sessionScope = all ? undefined : peers ? "checkout" : "caller";
       rows.clear();
       pinned.clear();
       if (scope === "sessions" || scope === "caller" || scope === "checkout") return;
       for (const handle of workers()) {
-        if (sameSession(own, handle.session)) continue;
-        const id = crewId(handle.session);
-        pinned.set(id, handle);
-        if (scope === "wait") continue;
-        try { rows.set(id, await inspect(rpc, handle)); }
-        catch (error) {
-          rows.set(id, { agent: unverified(handle, error) });
-        }
+        if (!sameSession(own, handle.session)) pinned.set(crewId(handle.session), handle);
       }
+      if (scope === "wait") return;
+      const inspected = await Promise.all(Array.from(pinned, async ([id, handle]) => {
+        try { return [id, await inspect(rpc, handle, current(handle))] as const; }
+        catch (error) { return [id, { agent: unverified(handle, error) }] as const; }
+      }));
+      for (const [id, row] of inspected) rows.set(id, row);
       complete = scope === "full" || scope === "roster";
     },
     async observe(ids) {
-      const agents: Agent[] = [];
-      for (const id of ids) {
+      const agents = await Promise.all(ids.flatMap(id => {
         const handle = pinned.get(id);
-        if (!handle) continue;
-        try {
-          agents.push((await workerStatus(rpc, handle)).agent);
-        } catch (error) {
-          agents.push(unverified(handle, error));
-        }
-      }
+        if (!handle) return [];
+        return [workerStatus(rpc, handle, current(handle)).then(row => row.agent, error => unverified(handle, error))];
+      }));
       return { ok: true, value: agents };
     },
     async stoppedBootstrap(r) {
@@ -290,4 +197,5 @@ export function nativeCrew(context: Context): CrewHost & { refresh(scope: Scope)
       } catch { return false; }
     },
   };
+  return host;
 }

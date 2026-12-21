@@ -1,139 +1,12 @@
 import { test, expect } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import { captureShutdown } from "../runtime/codex/worker-shutdown";
-import { bootstrapPin, type WorkerHandle } from "../crew/worker-ownership";
-import { assignmentDigest } from "../runtime/codex/worker-start-native";
 import { assignmentTurns } from "../runtime/codex/ordinary-history";
 import { handoffCaller, handoffOperation } from "../runtime/codex/worker-handoff";
-import { deliverWorkerMessage } from "../runtime/codex/worker-message";
 import { crewRequest } from "../runtime/codex/ordinary-crew";
 import { ordinaryRequest } from "../runtime/codex/invocation";
-import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { nativeThread } from "./codex-fixture";
-
-function worker(cwd: string): WorkerHandle {
-  return { session: { source: LOCAL_CODEX, id: "worker" }, turn: "original",
-    reservation: { repository: "/work/repo/.git", source: LOCAL_CODEX, run: "run-alpha.md", generation: "g",
-      slot: 1, launchKey: "a", revision: "sha256:" + "a".repeat(64), machine: "mac", user: "me",
-      target: { kind: "execute", spec: "alpha", id: "1" }, cwd } };
-}
-
-const ok = (value: unknown) => ({ ok: true as const, value });
-const page = (...data: unknown[]) => ok({ data, nextCursor: null });
-
-function helperFixture(lane: string) {
-  const idle = { ...nativeThread("idle", lane, "worker").thread, sessionId: "worker" };
-  const unloaded = { ...nativeThread("unloaded", lane, "worker").thread, sessionId: "unloaded", status: { type: "notLoaded" } };
-  const legacy = { ...nativeThread("legacy", lane, "worker").thread, sessionId: "worker" };
-  const helpers = [idle, unloaded, legacy];
-  const actions: Record<string, unknown>[] = [];
-  const change: Record<"listed" | "detail", Record<string, unknown>> = { listed: {}, detail: {} };
-  const history = { unloaded: false, wrong: false, changedRoot: false, active: false, terminal: false, missing: false,
-    omitted: false, extra: false, finals: 1, helperFinals: 1 };
-  function read(method: string, params: Record<string, unknown>) {
-    const helper = helpers.find(h => h.id === params.threadId);
-    if (method === "thread/list") {
-      if (params.archived) return page();
-      const listed = { ...idle, sessionId: idle.id, forkedFromId: null, threadSource: null,
-        status: history.active ? { type: "active" } : idle.status, ...change.listed };
-      const rows = history.omitted ? [listed, legacy] : [listed, unloaded, legacy];
-      return history.extra ? page(...rows, { ...legacy, id: "extra" }) : page(...rows);
-    }
-    if (method === "thread/backgroundTerminals/list") {
-      if (history.terminal && helper === legacy) return page({ processId: "123" });
-      if (history.unloaded && (!helper || helper.status.type === "notLoaded")) return { ok: false as const, reason: "thread not found" };
-      return page();
-    }
-    if (!helper) return;
-    if (method === "thread/read") return ok({ thread: helper === idle ? { ...idle, ...change.detail } : helper });
-    if (method === "thread/turns/list") return page({ id: "help", status: "completed" });
-    if (method === "thread/items/list") return history.missing ? page() :
-      page({ turnId: "help", item: { id: "start", type: "userMessage" } },
-        ...Array.from({ length: history.helperFinals }, (_, i) =>
-          ({ turnId: "help", item: { type: "agentMessage", phase: "final_answer", id: "done" + i, text: "finished" } })),
-        ...(helper === idle ? actions.map(item => ({ turnId: "help", item })) : []));
-    throw Error(method);
-  }
-  return { history, change, helpers, read, unloaded, actions };
-}
-
-function nativeFixture() {
-  const cwd = "/work/repo";
-  const lane = "/work/trees/alpha-pr-a";
-  const own = { source: LOCAL_CODEX, id: "controller" };
-  const { history, change, helpers, read, actions } = helperFixture(lane);
-  const rootActions: Record<string, unknown>[] = [];
-  const followups: { id: string; status: string; actions?: object[]; input?: object; completedAt?: number | null }[] = [];
-  let launched = false;
-  let name: string | undefined;
-  let input: unknown;
-  let status = "inProgress";
-  let turn = "original";
-  const calls: string[] = [];
-  const rpc: ProbeRpc = { close() {}, async request(method, params) {
-    calls.push(method);
-    const response = read(method, params);
-    if (response) return response;
-    const active = { type: "active", activeFlags: [] };
-    const thread = { ...nativeThread(history.changedRoot ? "other" : "worker", lane).thread, name, turns: [],
-      status: history.unloaded ? { type: "notLoaded" } : !launched || (followups[0]?.status ?? status) !== "inProgress" ? { type: "idle" } : active };
-    const request = { turnId: turn, item: { type: "userMessage", content: history.wrong ? JSON.parse(JSON.stringify(input).replace("execute alpha 1", "execute beta 1")) : input, id: "request" } };
-    switch (method) {
-      case "thread/loaded/list": return launched && !history.unloaded ? page("controller", "worker") : page("controller");
-      case "thread/start": return ok({ cwd: lane, thread });
-      case "thread/read": return params.threadId === "worker" ? ok({ thread }) :
-        ok({ thread: { ...nativeThread("controller", cwd).thread, status: active } });
-      case "thread/name/set": name = String(params.name); return ok({});
-      case "turn/start": input = params.input; launched = true; return ok({ turn: { id: turn, status } });
-      case "thread/turns/list": return launched ? page(...followups, { id: turn, status }) : page();
-      case "thread/items/list": {
-        const later = followups.find(item => item.id === params.turnId);
-        if (later) return page(...[...later.actions ?? [], later.input ?? { type: "userMessage", id: "followup", content: [{ type: "text", text: "Continue this work" }] }]
-          .map(item => ({ turnId: later.id, item })));
-        if (status === "inProgress" || params.cursor || params.sortDirection === "asc") return page(request);
-        const items = [
-          ...Array.from({ length: history.finals }, (_, i) =>
-            ({ type: "agentMessage", phase: "final_answer", text: "handed off", id: "answer" + i })),
-          ...rootActions,
-          ...helpers.map(h => ({ type: "subAgentActivity", kind: "completed", agentThreadId: h.id, id: h.id })),
-          { type: "commandExecution", cwd: lane, source: "agent", command: "bun check", processId: null,
-            status: "completed", exitCode: 0, id: "check" },
-          ...Array.from({ length: 4 }, (_, i) => ({ type: "userMessage", content: [{ type: "text", text: "Correction" }], id: "note" + i })),
-        ];
-        return ok({ data: items.map(item => ({ turnId: turn, item })), nextCursor: "first" });
-      }
-      default: throw Error(method);
-    }
-  }};
-  const handles: WorkerHandle[] = [];
-  const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "a".repeat(64), rpc, workers: () => handles });
-  return { history, change, host, lane, calls, handles, actions, rootActions, followups, rpc, complete(next = "completed") { status = next; },
-    replace() { turn = "new-turn"; }, input: () => JSON.stringify(input) };
-}
-
-async function completedWorker(status = "completed", finals = 1, helperFinals = 1) {
-  const f = nativeFixture();
-  await f.host.refresh();
-  const result = await f.host.launch({ cwd: f.lane, title: "alpha execute 1", brief: "You are a crew worker started by the overseer session codex-controller.\nSpec alpha · phase 1 · tree " + f.lane + "\nMerge back to feat/alpha.",
-    args: ["execute", "alpha", "1"] });
-  expect(result.ok).toBe(true);
-  expect(f.input()).toContain("Merge back to feat/alpha.");
-  expect(f.input()).not.toContain("GIT_ALLOW_PROTOCOL");
-  const original = worker(f.lane);
-  f.handles.push(original);
-  await f.host.refresh();
-  expect(await f.host.confirm(original)).toBe(false);
-  Object.assign(f.history, { finals, helperFinals });
-  f.complete(status);
-  f.history.unloaded = true;
-  await f.host.refresh();
-  const jobs = f.host.agents();
-  expect(jobs.ok && jobs.value[0]?.state).toBe(status === "completed" ? "done" : "failed");
-  if (finals) expect(f.host.lastTurn("codex-worker")).toBe("handed off");
-  expect(await f.host.confirm(original)).toBe(true);
-  return { ...f, original };
-}
+import { assignedWorker, completedWorker, helperFixture, worker } from "./crew-native-fixture";
 
 test("wait and roster use recorded workers without scanning unrelated loaded threads", async () => {
   const f = await completedWorker();
@@ -215,14 +88,6 @@ test("a resumed execution retains the original assignment and checks shutdown ac
   expect(await f.host.confirm(f.original)).toBeFalse();
 });
 
-async function assignedWorker() {
-  const f = await completedWorker();
-  const { reservation: r, session } = f.original;
-  r.checkout = { branch: "feat/alpha-pr-a", head: "c".repeat(40), hold: false };
-  r.checkout.bootstrap = bootstrapPin(r, session, assignmentDigest(JSON.parse(f.input())));
-  return f;
-}
-
 const desktopInput = { type: "functionCallOutput", id: "fco_delegate", namespace: "codex_app", name: "send_message_to_thread",
   startedAtMs: 2000, completedAtMs: 2000,
   output: "<codex_delegation>\n  <source_thread_id>controller</source_thread_id>\n  <input>Finish handoff</input>\n</codex_delegation>" };
@@ -263,89 +128,6 @@ test("shared handoff reads stay on the assigned phase and recovery cannot start 
     ["claim", "release", "alpha", "2"], ["phase", "note", "alpha", "1", "--clear"],
     ["merge-back", "beta"], ["pr", "merge", "alpha"], ["trees", "prune", "--auto"]])
     expect(allowed(...args)).toBeFalse();
-});
-
-test("a pre-upgrade held babysitter resumes the original group and reports only after the new turn settles", async () => {
-  const f = nativeFixture();
-  await f.host.refresh();
-  const started = await f.host.launch({ cwd: f.lane, title: "alpha babysit A",
-    brief: "You are a crew worker started by the overseer session codex-controller.\nSpec alpha · PR group A · tree " + f.lane,
-    args: ["babysit", "alpha", "A", "hold"] });
-  expect(started.ok).toBeTrue();
-  const original = worker(f.lane);
-  original.reservation.target = { kind: "babysit", spec: "alpha", id: "A" };
-  original.reservation.checkout = { branch: "feat/alpha-pr-a", head: "c".repeat(40), hold: true };
-  f.handles.push(original);
-  f.rootActions.push({ type: "commandExecution", id: "pr-wait", cwd: f.lane, source: "agent", command: "pr wait 32",
-    status: "completed", processId: null, exitCode: 0 },
-    { type: "agentMessage", id: "earlier", phase: "final_answer", text: "Which merge method?" });
-  f.complete();
-  await f.host.refresh();
-  expect(f.host.lastTurn("codex-worker")).toBe("handed off");
-  expect(await f.host.confirm(original)).toBeTrue();
-  const sends: string[] = [];
-  const rpc: ProbeRpc = { close() {}, async request(method, params) {
-    if (method !== "turn/start") return f.rpc.request(method, params);
-    sends.push(String(params.threadId));
-    f.followups.unshift({ id: "continued", status: "inProgress" });
-    return ok({ turn: { id: "continued" } });
-  }};
-  const resume = () => deliverWorkerMessage(rpc, original, "Continue fixes under the hold", true, () => {});
-  await expect(resume()).resolves.toContain("resumed turn continued");
-  await f.host.refresh();
-  expect(await f.host.confirm(original)).toBeFalse();
-  await expect(resume()).rejects.toThrow("current turn");
-  expect(sends).toEqual(["worker"]);
-  const latest = f.followups[0]!;
-  latest.status = "completed";
-  await f.host.refresh();
-  expect(await f.host.confirm(original)).toBeFalse();
-  latest.actions = [{ type: "agentMessage", phase: "final_answer", id: "done", text: "Held for review" }];
-  await f.host.refresh();
-  expect(f.host.lastTurn("codex-worker")).toBe("Held for review");
-  expect(await f.host.confirm(original)).toBeTrue();
-  latest.actions.unshift({ type: "agentMessage", id: "later", phase: "commentary", text: "Checking the result" });
-  await f.host.refresh();
-  expect(await f.host.confirm(original)).toBeFalse();
-  original.reservation.checkout.hold = false;
-  await expect(resume()).rejects.toThrow("assignment changed");
-  expect(sends).toEqual(["worker"]);
-});
-
-test("messages target the current turn or resume the same idle worker once, preserving other writers", async () => {
-  const f = await assignedWorker();
-  const writes: string[] = [];
-  let conflict = true;
-  let lost = false;
-  const rpc: ProbeRpc = { close() {}, async request(method, params) {
-    if (!["thread/resume", "turn/steer", "turn/start"].includes(method)) return f.rpc.request(method, params);
-    writes.push(method);
-    expect(params.threadId).toBe("worker");
-    if (method === "thread/resume") {
-      if (conflict) return { ok: false, reason: "already has an active writer" };
-      f.history.unloaded = false;
-      return ok({});
-    }
-    if (method === "turn/start") {
-      f.followups.push({ id: "continued", status: "inProgress" });
-      return ok({ turn: { id: "continued" } });
-    }
-    expect(params.expectedTurnId).toBe("continued");
-    return lost ? { ok: false, reason: "disconnected" } : ok({ turnId: "continued" });
-  }};
-  const send = (resume: boolean) => deliverWorkerMessage(rpc, f.original, "Keep the edits", resume, () => {});
-  await expect(send(false)).rejects.toThrow("No active turn");
-  await expect(send(true)).rejects.toThrow("active writer");
-  expect(writes).toEqual(["thread/resume"]);
-  conflict = false;
-  expect(await send(true)).toContain("resumed turn continued");
-  await expect(send(true)).rejects.toThrow("current turn");
-  expect(await send(false)).toContain("steered turn continued");
-  lost = true;
-  await expect(send(false)).rejects.toThrow("Delivery unconfirmed");
-  f.history.wrong = true;
-  await expect(send(false)).rejects.toThrow("assignment changed");
-  expect(writes).toEqual(["thread/resume", "thread/resume", "turn/start", "turn/steer", "turn/steer"]);
 });
 
 test("an idle daemon can verify a settled Desktop follow-up but cannot claim a running turn has stopped", async () => {

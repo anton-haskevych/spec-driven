@@ -9,10 +9,8 @@ import { systemAsyncRunner } from "../../core/run";
 import { readReservations } from "../../crew/machine-participants";
 import { pickupFor } from "../../crew/pickup";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
-import { parseRunFile } from "../../crew/run-state";
+import { controllerToken, parseRunFile } from "../../crew/run-state";
 import type { WorkerHandle } from "../../crew/worker-ownership";
-import { launchRequest } from "../../launch/request";
-import { SPEC_NAME } from "../../launch/title";
 import { ghClient } from "../../pr/gh";
 import type { PrView } from "../../pr/checks/types";
 import { parsePrNumber } from "../../pr/resolve";
@@ -26,7 +24,7 @@ import { sameSession } from "../identity";
 import { dispatchLegacy } from "../legacy-writer";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import { captureShutdown } from "./worker-shutdown";
-import { recordShutdown } from "../../crew/background-admission";
+import { recordShutdown, runIdentity } from "../../crew/background-admission";
 import { nativeCrew } from "./native-crew";
 import { localDaemon } from "./probe";
 import { connectPickup } from "./pickup-native";
@@ -37,64 +35,8 @@ import { callerOnly } from "./verify-session";
 import { ownsPrClaim, recoverableClaim } from "../../crew/claim-recovery";
 import { canDispatch } from "../../crew/ordinary-capacity";
 
-const invalid = "Crew command does not match the selected skill and assignment";
-const common = new Set(["doctor", "lessons", "graph", "gates", "settings", "playbooks", "ready", "context",
-  "board", "list", "claim", "phase", "question", "session", "record", "pr", "close-check", "spec-status"]);
-const worker = new Set(["join", "trees", "push", "merge-back", "publish-docs", "sync-main", "resolve-docs"]);
-
-export function crewRequest({ alias, mode, words, revision, positionals }: OrdinaryRequest) {
-  if (alias && alias !== "oversee-crew") throw Error(invalid);
-  const [spec, target] = words;
-  const controller = mode === "oversee-crew";
-  if (spec && !SPEC_NAME.test(spec)) throw Error(invalid);
-  if (controller) {
-    if (words.length > 1) throw Error(invalid);
-  } else if ((mode !== "execute" && mode !== "babysit") || !target || !launchRequest([mode, ...words]).ok) throw Error(invalid);
-  const status = mode === "execute" && positionals.length === 3 && positionals[0] === "context"
-    && positionals[1] === "status" && positionals[2] === spec;
-  const args = positionals.length && !status ? positionals : controller ?
-    ["crew", "overseer", ...(spec ? ["--spec", spec] : [])] : ["context", mode, spec!, target!];
-  const [command, action, name, phase] = args;
-  if (!command || (!common.has(command) && !(controller ? command === "crew" || command === "ship" : worker.has(command)))) throw Error(invalid);
-  const hold = mode === "babysit" && words[2] === "hold";
-  if (command === "crew") {
-    const i = args.indexOf("--spec");
-    if (["start", "continue", "overseer", "tick", "direct", "pause", "resume", "handoff"].includes(action ?? "")
-      && ((i === -1 ? undefined : args[i + 1]) !== spec || i !== args.lastIndexOf("--spec")
-        || args.some(a => a.startsWith("--spec=")))) throw Error(invalid);
-    if (action === "launch" && spec && phase !== spec) throw Error(invalid);
-  }
-  if (controller && command === "board") return { spec, target, mode, args: ["crew", ...args], hold, revision, controller };
-  if (controller && (command === "phase" || command === "ship" || command === "spec-status"
-    || (command === "question" && action !== "list"))) throw Error("Use crew direct with the observed controller for crew decisions");
-  if (command === "claim" && action !== "list") {
-    const key = mode === "execute" ? target! : "pr-" + target;
-    if (controller || name !== spec || args.includes("--take-over")) throw Error(invalid);
-    if (action === "release" && args.length === 3) args.push(key);
-    else if (phase !== key) throw Error(invalid);
-  }
-  if (command === "record" && action !== "status" && action !== "sync") throw Error(invalid);
-  if (command === "question" && action !== "list" && (!controller || (spec && name !== spec))) throw Error(invalid);
-  if (command === "phase" && !controller && !["tick", "note", "park", "unpark"].includes(action ?? "")) throw Error(invalid);
-  if (command === "phase" && spec && (name !== spec || (!controller && phase !== target))) throw Error(invalid);
-  if (command === "context" && (action !== mode || name !== spec || phase !== target)) throw Error(invalid);
-  if (command === "trees") {
-    if (action === "prune" && name === "--auto" && spec && (args.length === 3 || (args.length === 5 && phase === "--spec" && args[4] === spec))) {
-      // Keep the fresh native inventory through deletion. The detached
-      // Claude entry cannot authenticate a Codex worker.
-      args.splice(3, args.length - 3, "--wait", "--spec", spec);
-    } else if (mode !== "execute" || action !== "place" || name !== spec || phase !== target || args.length !== 4) throw Error(invalid);
-  }
-  if (command === "join" && (name && name !== "--tidy" || args.length > 3)) throw Error(invalid);
-  if (command !== "trees" && worker.has(command) && args[1] && !args[1].startsWith("--") && args[1] !== spec) throw Error(invalid);
-  if (command === "session" && action === "register" && (name !== (controller ? "overseer" : mode) || phase !== spec)) throw Error(invalid);
-  if (command === "ship" && spec && action !== spec) throw Error(invalid);
-  if (command === "pr" && (mode === "execute" || (action === "merge" && (hold || controller || args.includes("--now")))
-    || (action === "open" && (mode !== "babysit" || name !== spec || phase !== target))
-    || (controller && !["status", "log", "wait"].includes(action ?? ""))
-    || (!controller && action !== "open" && name && parsePrNumber(name) === undefined && (name !== spec || phase !== target)))) throw Error(invalid);
-  return { spec, target, mode, args, hold, revision, controller };
-}
+import { crewRequest, invalid } from "./crew-request";
+export { crewRequest };
 
 export function matchesWorkerPr(git: Git, tree: Pick<Workspace, "branch" | "head">, args: string[], pr: PrView) {
   if (pr.number !== parsePrNumber(args[2] ?? "") || pr.headRefName !== tree.branch) return false;
@@ -159,6 +101,10 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     if (mode === "execute" && ["gates", "settings", "playbooks"].includes(args[0] ?? ""))
       return { ok: true as const, value: await run(args, cwd) };
   }
+  const control = request.controller && args[0] === "crew" && ["tick", "wait", "roster", "message"].includes(args[1] ?? "")
+    ? runFileStore(cwd, deps.runner, spec) : undefined;
+  const initial = control?.ok && control.value.read();
+  const token = initial ? controllerToken(initial) : undefined;
   const connected = await connectCrew();
   if (!connected.ok) return connected;
   const rpc = connected.value;
@@ -178,6 +124,15 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
     const desktopWorker = worker && handoff ? await handoffCaller(rpc, worker, turns) : undefined;
     const revision = worker?.reservation.revision ?? request.revision;
     const host = nativeCrew({ own, cwd, root, rpc, workers, revision, controller: request.controller, desktopWorker });
+    if (control?.ok && token && args[1] !== "message") {
+      host.recovery = handle => {
+        const saved = control.value.read();
+        if (!saved || controllerToken(saved) !== token || parseRunFile(saved).overseer !== crewId(own)) return false;
+        const run = withCrewHost(host, () => runIdentity(control.value, saved, handle.reservation.machine));
+        return run?.run === handle.reservation.run && run.generation === handle.reservation.generation
+          && parseRunFile(saved).launched.filter(row => row.id === crewId(handle.session)).length === 1;
+      };
+    }
     host.inventory = (home, bound) => jobInventory(home, bound, deps.runner);
     if (worker && !desktopWorker && currentTurn?.status !== "inProgress") throw Error(invalid);
     const preview = args[0] === "ready" && args.includes("--order");
@@ -239,7 +194,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
       validate();
       if (request.controller && args[0] === "crew" && args[1] === "message")
-        return messageWorker(rpc, cwd, spec, args.slice(2), host, root);
+        return messageWorker(rpc, cwd, spec, args.slice(2), host, root, systemCrewDeps(), token);
       const result = await run(args, cwd, { assigned, worker: reservation });
       if (worker && currentTurn && args[0] === "session" && args[1] === "end") {
         const store = runFileStore(cwd, deps.runner, worker.reservation.run === "run.md" ? undefined : spec);

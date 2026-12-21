@@ -94,6 +94,11 @@ function held(git: Git, row: ReservedWorker, head: string) {
   return { file, bytes, path, pending, text, sha, remote, destination, id };
 }
 
+export function ownsExecutionClaim(git: Git, row: ReservedWorker, head: string) {
+  const proof = held(git, row, head);
+  return proof?.remote && proof.text !== proof.pending ? proof.id : undefined;
+}
+
 export function recoverableClaim(git: Git, row: ReservedWorker, head: string) {
   return held(git, row, head)?.id;
 }
