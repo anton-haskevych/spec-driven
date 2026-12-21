@@ -1,4 +1,6 @@
+import { storedGrant } from "./run-authority";
 import { reviewChange, reviewFacts } from "./wait-pr";
+import { repositorySignals } from "./wait-signals";
 import { workerFacts } from "./roster";
 import { hostname } from "node:os";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
@@ -17,8 +19,8 @@ import { localFacts, watchedSpecs, type Project } from "./wait-local";
 import type { Watch } from "./wait-loop";
 import { changeReason, digest, handledChanges, withHandledChanges, type Facts } from "./wait-state";
 
-function projectOf(store: RunFileStore, runner: Runner, text: string): Project {
-  const identity = runIdentity(store, text, hostname());
+function projectOf(store: RunFileStore, runner: Runner, text: string, bound?: Project["identity"]): Project {
+  const identity = bound ?? runIdentity(store, text, hostname());
   if (!identity) throw Error("unverified crew generation");
   const run = parseRunFile(text);
   return { identity, run, runner, specs: watchedSpecs(run) };
@@ -60,7 +62,9 @@ export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string
     const local = claims?.local ?? world.claims.filter(row => row.status !== "remote").map(row => row.claim);
     put(saved, "local ", localFacts(project, agents, text, local));
     if (world.plans) put(saved, "board ", boardFacts(world.plans.published ?? world.plans, watch));
-    if (world.prFailure) throw Error(world.prFailure);
+    if (world.prFailure && (group(handledChanges(text, identity.generation), "review ").size ||
+      [...watch.specs].some(name => world.plans?.prs(name)?.some(pr => pr.state === "open" || pr.state === "green"))))
+      throw Error(world.prFailure);
     put(saved, "review ", reviewFacts(world, watch.specs));
     if (claims && !claims.remote) throw Error("origin claims unavailable");
     for (const { claim, sha } of claims?.remote ?? []) {
@@ -75,8 +79,8 @@ export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string
   }
 }
 
-function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[]): Watch {
-  const project = projectOf(store, runner, text);
+export function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[], bound?: Project["identity"]): Watch {
+  const project = projectOf(store, runner, text, bound);
   const { identity, run } = project;
   if (!store.projectDir) throw Error("missing crew checkout");
   const root = store.projectDir;
@@ -94,6 +98,8 @@ function watchProject(store: RunFileStore, runner: Runner, text: string, ids: st
   for (const entry of entries) if (handled.get("launch " + entry.id) !== digest(entry)) handled.delete(entry.id);
   return {
     handled,
+    grant: storedGrant(text)?.id,
+    subscribe: repositorySignals(identity.repository, identity.run, scope.specs),
     reviews: () => reviewChange(group(handled, "review "), root, runner),
     local(agents) {
       if (handled.has("controller") && handled.get("controller") !== controllerToken(text)) return "Crew controller changed";
@@ -117,8 +123,7 @@ function watchProject(store: RunFileStore, runner: Runner, text: string, ids: st
     },
     remote() {
       const { tip, claims } = originSample(git, scope.specs);
-      const snapshot = board.remote(tip);
-      return changeReason(published, snapshot) ?? changeReason(remoteClaims, claims);
+      return changeReason(remoteClaims, claims) ?? changeReason(published, board.remote(tip));
     },
   };
 }

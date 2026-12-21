@@ -28,7 +28,7 @@ export function watchedSpecs(run: RunFile) {
 
 export interface Project {
   run: RunFile;
-  identity: WorkerRun;
+  identity: Pick<WorkerRun, "repository" | "generation" | "run">;
   specs: Set<string>;
   runner: Runner;
 }

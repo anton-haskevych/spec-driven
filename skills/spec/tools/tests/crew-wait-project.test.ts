@@ -149,7 +149,7 @@ test.each([true, false])("a sleeping crew tracks only actual dependencies, named
     const world = selectionWorld(boardInputs([consumer, producer], { plans, sessions: { ok: true, value: [] } }), NOW);
     await crewTick(root, named ? ["--spec", "alpha"] : [], fastCrewDeps(root, { env }), tickPorts(world, []).fake);
     const a = "a".repeat(40), b = "b".repeat(40);
-    const quiet = snapshot({ ...docs(false), ...(named ? joinedDocs("outside", [phaseDoc()]) : {}) });
+    const quiet = snapshot({ ...docs(false), ...joinedDocs("outside", [phaseDoc()], named ? {} : { owner: "someone-else" }) });
     const done = snapshot(docs(true));
     const runner = sequencedRunner([
       [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
@@ -178,6 +178,12 @@ test("a second review at the same held head wakes the idle owner without a board
       return crewTick(root, ["--spec", "alpha"], fastCrewDeps(root, { env }), tickPorts(world, []).fake);
     };
     await tick("first");
+    const before = readFileSync(path, "utf8");
+    const offline = selectionWorld(boardInputs([item], { sessions: { ok: true, value: [] },
+      prs: { ok: false, reason: "review offline" } }), NOW);
+    expect(await crewTick(root, ["--spec", "alpha"], fastCrewDeps(root, { env }), tickPorts(offline, []).fake))
+      .toContain("review offline");
+    expect(readFileSync(path, "utf8")).toBe(before);
     const runner = sequencedRunner([
       [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
       [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],

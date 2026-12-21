@@ -184,10 +184,10 @@ test("a remote blocker released between selection and saving wakes an empty crew
     const sha = "a".repeat(40);
     let held = true;
     const tick = async (release = false) => {
-      const world = selectionWorld({ ...f.inputs, claims: held ? [blocker] : [] }, NOW);
-      const { launch, ...ports } = tickPorts({ ...world,
+      const world = selectionWorld({ ...f.inputs, claims: held ? [blocker] : [],
         claimSample: { local: [], remote: held ? [{ claim: blocker.claim, sha }] : [] },
-      }, []).fake;
+      }, NOW);
+      const { launch, ...ports } = tickPorts(world, []).fake;
       const run = () => crewTick(f.root, ["--spec", spec], f.deps, ports);
       if (!release) return run();
       const choose = selection.selectWork;
@@ -207,6 +207,8 @@ test("a remote blocker released between selection and saving wakes an empty crew
     expect(f.sends()).toHaveLength(0);
     expect(await wait()).toBe("heartbeat");
     await tick(true);
+    expect(held).toBeFalse();
+    expect(f.sends()).toHaveLength(0);
     const saved = readFileSync(path, "utf8");
     expect(await wait()).toBe("alpha 2 remote ownership cleared");
     expect(await wait()).toBe("alpha 2 remote ownership cleared");

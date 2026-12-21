@@ -1,7 +1,7 @@
 import { coordinate } from "../crew/coordinator";
 import { withControl } from "../commands/crew/controller";
 import { readIfPresent } from "../claims/atomic-file";
-import { newRunFile, transferOwner } from "../crew/run-state";
+import { newRunFile, withState, transferOwner } from "../crew/run-state";
 import { issueGrant } from "../crew/run-authority";
 import { enrolled } from "./machine-fixture";
 import { expect, test } from "bun:test";
@@ -9,7 +9,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from
 import { watch } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { createTree } from "./tree";
-import { ensureCoordinator, confirmedCoordinator } from "../crew/coordinator-process";
+import { ensureCoordinator, confirmedCoordinator, sendRecheck, serveCoordinator, type Hint } from "../crew/coordinator-process";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { unwrap } from "./crew-tick-fixture";
 
@@ -71,4 +71,73 @@ test("a blocked repository does not delay the next enrolled run or start a secon
       expect(calls).toEqual(repositories.map(repository => join(repository, "spec-board/crew/run-alpha.md")));
     } finally { live = false; first.resolve(); await task; }
   } finally { tree.cleanup(); }
+});
+
+test.each(["paused", "transferred", "finished"])("one pending recheck survives a busy pass until %s", async state => {
+  const tree = createTree();
+  const root = realpathSync(tree.root);
+  const repo = join(root, "repo");
+  mkdirSync(repo);
+  const index = enrolled(root, [repo]);
+  const path = join(repo, "spec-board/crew/run-alpha.md");
+  mkdirSync(dirname(path), { recursive: true });
+  const store = { path, read: () => readIfPresent(path), write: (text: string) => writeFileSync(path, text) };
+  const text = newRunFile({ spec: "alpha", overseer: "owner", runner: "runner", started: "then", caps: { workers: 3, babysitters: 2 } });
+  const revision = "sha256:" + "a".repeat(64);
+  const binding = { repository: repo, checkout: repo, machine: index.machine, epoch: index.epoch,
+    revision, runtime: "claude" as const, generation: "a".repeat(64) };
+  const run = issueGrant(transferOwner(text, "owner", index.machine)!, binding, { job: "one", key: "first", phase: "1" });
+  await withControl(store, undefined, undefined, () => store.write(run));
+  const until = performance.now() + 3500;
+  let closed = 0;
+  let passes = 0;
+  let overlapping = false;
+  let inFlight = false;
+  let notify = () => {};
+  try {
+    await coordinate(root, revision, () => !closed && performance.now() < until, async () => {
+      overlapping ||= inFlight;
+      passes++;
+      if (passes === 1) {
+        inFlight = true;
+        notify(); notify(); notify();
+        await Bun.sleep(550);
+        inFlight = false;
+      } else {
+        const next = state === "transferred" ? transferOwner(run, "other", index.machine)! : withState(run, state);
+        await withControl(store, run, undefined, () => store.write(next));
+        notify();
+      }
+    }, { subscribe(_target, hint) { notify = () => hint("worker"); return { dispose() { closed++; } }; } });
+    expect(overlapping).toBeFalse();
+    expect([passes, closed]).toEqual([2, 1]);
+  } finally { tree.cleanup(); }
+});
+
+test("the private socket accepts only scoped recheck requests after confirmation", async () => {
+  const tree = createTree("socket-");
+  const dir = realpathSync(tree.root);
+  const grant = crypto.randomUUID();
+  const messages: Hint[] = [];
+  const done = Promise.withResolvers<void>();
+  const listening = Promise.withResolvers<void>();
+  const serving = serveCoordinator(dir, { root: dir, revision: "test" }, crypto.randomUUID(), async (_, listen) => {
+    listen(hint => messages.push(hint));
+    listening.resolve();
+    await done.promise;
+  });
+  try {
+    const hint: Hint = { grant, kind: "capacity" };
+    const until = performance.now() + 1000;
+    while (!existsSync(join(dir, "c.sock")) && performance.now() < until) await Bun.sleep(10);
+    const reply = await sendRecheck(dir, hint);
+    expect(JSON.parse(reply).pid).toBe(process.pid);
+    writeFileSync(join(dir, "coordinator.json"), reply);
+    await listening.promise;
+    const extra = { ...hint, command: "launch" };
+    await sendRecheck(dir, extra);
+    await sendRecheck(dir, { ...hint, grant: "wrong" });
+    await sendRecheck(dir, hint);
+    expect(messages).toEqual([hint]);
+  } finally { done.resolve(); await serving; tree.cleanup(); }
 });

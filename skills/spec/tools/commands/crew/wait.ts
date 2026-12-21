@@ -1,3 +1,7 @@
+import { sendRecheck } from "../../crew/coordinator-process";
+import { machineDirectory } from "../../crew/machine-index";
+import { defaultClaudeHome } from "../../sessions/live";
+import { jobSignals } from "../../runtime/claude/job-signals";
 import type { Env } from "../../core/env";
 import { ownSessionId } from "../../sessions/own";
 import { withProjectWait } from "../../crew/wait-project";
@@ -6,7 +10,7 @@ import { parseArgs } from "node:util";
 import { durationMs } from "../../core/duration";
 import type { Result } from "../../core/result";
 import { systemRunner, type Runner } from "../../core/run";
-import { waitLoop, type WaitRequest } from "../../crew/wait-loop";
+import { waitLoop, waitReason, type WaitRequest } from "../../crew/wait-loop";
 import { ordinaryRoster } from "../../sessions/capacity-roster";
 import { systemClock, type PollClock } from "../../pr/babysit/poll";
 import { loadAgents } from "../../sessions/agents";
@@ -31,6 +35,7 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
   const roster = async () => {
     if (!request.value.ids.length) return { ok: true as const, value: [] };
     if (!host) return loadAgents(deps.runner, ordinaryRoster);
+    if (host.observeForWait) return host.observeForWait(request.value.ids);
     if (host.observe) return host.observe(request.value.ids);
     if (!first) await host.refresh();
     first = false;
@@ -39,7 +44,20 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
   if (!deps.env) return waitLoop(request.value, deps.clock, roster);
   try {
     return await withProjectWait(projectDir, deps.runner, ownSessionId(deps.env), request.value.ids,
-      watch => waitLoop(request.value, deps.clock, roster, watch), request.value.controller, host?.waitScope);
+      async watch => {
+        const reason = await waitReason(request.value, deps.clock, roster, deps.clock !== systemClock ? watch : {
+          ...watch,
+          subscribe(wake) {
+            const local = watch.subscribe?.(wake);
+            const workers = host ? host.subscribe?.(request.value.ids, wake)
+              : jobSignals(defaultClaudeHome(deps.env), request.value.ids, wake);
+            return () => { local?.(); workers?.(); };
+          },
+        });
+        if (watch.grant && deps.clock === systemClock && reason.kind !== "heartbeat" && reason.kind !== "unavailable")
+          await sendRecheck(machineDirectory(), { grant: watch.grant, kind: reason.kind === "worker" ? "worker" : "project" });
+        return reason.message;
+      }, request.value.controller, host?.waitScope);
   } catch (error) {
     return "Observation unavailable · " + (error instanceof Error ? error.message : "crew state");
   }

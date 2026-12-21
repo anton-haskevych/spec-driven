@@ -3,9 +3,24 @@ import { readdirSync } from "node:fs";
 import { readIfPresent } from "../claims/atomic-file";
 import { activeGrant, storedGrant, witnessed } from "./run-authority";
 import { machineIndex } from "./machine-index";
-import { SPEC_RUN_FILE } from "./run-state";
+import type { Hint, Recheck } from "./coordinator-process";
+import { parseRunFile, SPEC_RUN_FILE } from "./run-state";
+import type { Binding } from "./run-authority";
 
-interface Target { path: string; grant: string }
+export interface Target {
+  path: string;
+  grant: string;
+  binding: Binding;
+  ids: string[];
+  spec: string;
+  home?: string;
+}
+
+interface Listeners {
+  subscribe(target: Target, hint: (kind: Recheck) => void): { ready?: Promise<void>; dispose(): void };
+  listen?(receive: (hint: Hint) => void): void;
+}
+
 function targets(directory: string, revision: string) {
   const index = machineIndex(directory);
   if (!index) return [];
@@ -19,31 +34,78 @@ function targets(directory: string, revision: string) {
         const text = readIfPresent(path);
         const saved = text && storedGrant(text);
         if (!saved || !text || saved.binding.revision !== revision || !witnessed(path, text)) continue;
-        if (activeGrant(text, { ...saved.binding, repository, machine: index.machine, epoch: index.epoch }))
-          rows.push({ path, grant: saved.id });
+        if (!activeGrant(text, { ...saved.binding, repository, machine: index.machine, epoch: index.epoch })) continue;
+        const { spec, launched } = parseRunFile(text);
+        if (spec) rows.push({ path, grant: saved.id, binding: saved.binding, home: index.claudeHome,
+          ids: launched.map(row => row.id), spec });
       }
     } catch { return []; }
     return rows;
   });
 }
 
-export async function coordinate(directory: string, revision: string, current: () => boolean,
-  launch: (target: Target) => Promise<void>) {
-  const running = new Map<string, Promise<void>>();
-  const due = new Map<string, number>();
-  let idle = performance.now();
-  while (current()) {
-    const work = targets(directory, revision);
-    const now = performance.now();
-    if (work.length || running.size) idle = now;
-    else if (now - idle > 1500) break;
-    for (const target of work) {
-      if (running.has(target.path) || (due.get(target.grant) ?? 0) > now) continue;
-      due.set(target.grant, now + 20000);
-      const pass = launch(target).catch(() => undefined).finally(() => running.delete(target.path));
-      running.set(target.path, pass);
+interface Monitor {
+  starting?: boolean;
+  ids: string;
+  dispose(): void;
+  pending?: Recheck;
+  local: number;
+  remote: number;
+}
+
+function monitor(target: Target, listeners?: Listeners): Monitor {
+  const row: Monitor = { ids: JSON.stringify(target.ids), local: 0, remote: 0, dispose() {} };
+  if (listeners) {
+    const source = listeners.subscribe(target, kind => {
+      if (row.pending !== "capacity") row.pending = kind;
+    });
+    row.dispose = source.dispose;
+    if (source.ready) {
+      row.starting = true;
+      void source.ready.finally(() => { row.starting = false; });
     }
-    await Bun.sleep(500);
   }
-  await Promise.allSettled(running.values());
+  return row;
+}
+
+export interface Check extends Target { remote: boolean; trigger: Recheck | "timer" }
+
+export async function coordinate(directory: string, revision: string, current: () => boolean,
+  launch: (target: Check) => Promise<void>, listeners?: Listeners) {
+  const running = new Map<string, Promise<void>>();
+  const monitors = new Map<string, Monitor>();
+  listeners?.listen?.(({ grant, kind }) => {
+    const row = monitors.get(grant);
+    if (row && row.pending !== "capacity") row.pending = kind;
+  });
+  let idle = performance.now();
+  try {
+    while (current()) {
+      const work = targets(directory, revision);
+      const now = performance.now();
+      for (const [grant, row] of monitors) {
+        if (work.some(t => t.grant === grant && JSON.stringify(t.ids) === row.ids)) continue;
+        row.dispose();
+        monitors.delete(grant);
+      }
+      if (work.length || running.size) idle = now;
+      else if (now - idle > 1500) break;
+      for (const target of work) {
+        const row = monitors.get(target.grant) ?? monitor(target, listeners);
+        monitors.set(target.grant, row);
+        if (row.starting || running.has(target.path) || (!row.pending && row.local > now && row.remote > now)) continue;
+        const remote = row.remote <= now;
+        const trigger = row.pending ?? "timer";
+        row.pending = undefined;
+        if (row.local <= now) row.local = now + 20000;
+        if (remote) row.remote = now + 60000;
+        const pass = launch({ ...target, remote, trigger }).catch(() => undefined).finally(() => running.delete(target.path));
+        running.set(target.path, pass);
+      }
+      await Bun.sleep(500);
+    }
+  } finally {
+    for (const row of monitors.values()) row.dispose();
+    await Promise.allSettled(running.values());
+  }
 }

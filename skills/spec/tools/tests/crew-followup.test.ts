@@ -137,6 +137,11 @@ test("an uncertain execution resume fences older allocators until a matching new
   await expect(observe()).rejects.toThrow("unconfirmed");
   await expect(send()).rejects.toThrow("unconfirmed");
   worker.followups[0]!.input = { id: "continued", type: "userMessage", content: input };
+  const receipt = readFileSync(messageFile(handle), "utf8");
+  worker.host.recovery = () => true;
+  expect(await worker.host.observeForWait!(["codex-worker"])).toMatchObject({ value: [{ identityUnverified: true }] });
+  expect(readFileSync(messageFile(handle), "utf8")).toBe(receipt);
+  expect(acquireClaimLock(entry)).toBeUndefined();
   await observe();
   await observe();
   expect(starts).toBe(1);

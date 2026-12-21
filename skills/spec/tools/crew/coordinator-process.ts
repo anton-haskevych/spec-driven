@@ -19,9 +19,26 @@ function readInstance(text: string, pkg: Package): Instance | undefined {
     && typeof value.nonce === "string" && /^[0-9a-f-]{36}$/.test(value.nonce)) return value;
 }
 
-function probe(dir: string): Promise<string> {
+export type Recheck = "worker" | "project" | "capacity";
+export interface Hint { grant: string; kind: Recheck }
+
+export function sendRecheck(directory: string, hint: Hint) {
+  return probe(directory, JSON.stringify(hint));
+}
+
+function acceptHint(input: string, receive: (hint: Hint) => void) {
+  if (!input) return;
+  try {
+    const hint = JSON.parse(input);
+    if (Object.keys(hint).length === 2 && typeof hint.grant === "string" && /^[0-9a-f-]{36}$/.test(hint.grant)
+      && ["worker", "project", "capacity"].includes(hint.kind)) receive(hint);
+  } catch { /* An invalid hint grants no operation. */ }
+}
+
+function probe(dir: string, input = ""): Promise<string> {
   return new Promise(resolve => {
     const client = createConnection(socket(dir));
+    client.once("connect", () => client.end(input));
     let reply = "";
     client.setTimeout(1000, () => client.destroy());
     client.on("data", chunk => { reply += chunk; if (reply.length > 4096) client.destroy(); });
@@ -66,21 +83,31 @@ export async function ensureCoordinator(dir: string, pkg: Package, env: Env) {
 }
 
 export async function serveCoordinator(dir: string, pkg: Package, nonce: string,
-  run: (current: () => boolean) => Promise<void>) {
+  run: (current: () => boolean, listen: (receive: (hint: Hint) => void) => void) => Promise<void>) {
   const started = startTime(process.pid);
   if (!started || !/^[0-9a-f-]{36}$/.test(nonce)) return;
   const reply = JSON.stringify({ protocol: 1, ...pkg, nonce, started, pid: process.pid });
-  const server = createServer(client => { client.on("error", () => client.destroy()); client.end(reply); });
+  let receive = (_hint: Hint) => {};
+  const current = () => readIfPresent(file(dir)) === reply;
+  const server = createServer({ allowHalfOpen: true }, client => {
+    let input = "";
+    client.setTimeout(1000, () => client.destroy());
+    client.on("error", () => client.destroy());
+    client.on("data", chunk => { input += chunk; if (input.length > 256) client.destroy(); });
+    client.on("end", () => {
+      if (current()) acceptHint(input, receive);
+      client.end(reply);
+    });
+  });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
     server.listen(socket(dir), resolve);
   });
-  const current = () => readIfPresent(file(dir)) === reply;
   try {
     chmodSync(socket(dir), 0o600);
     const deadline = Date.now() + 5500;
     while (!current() && Date.now() < deadline) await Bun.sleep(40);
-    if (current()) await run(current);
+    if (current()) await run(current, callback => { receive = callback; });
   } finally {
     server.close();
     if (current()) removeIfUnchanged(file(dir), reply);

@@ -45,7 +45,7 @@ export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
     for (const q of plan.questions ?? []) {
       facts.set(name + " " + q.id + " question", digest([q.kind, q.about, q.question, q.recommend, q.answer?.by, q.answer?.text]));
     }
-    facts.set(name + " plan", digest([planVersion, status, owner, ship]));
+    facts.set(name + " plan", digest([planVersion, status, owner, ship, plan.spec.stale, plan.spec.specBranch]));
     for (const phase of plan.phases) {
       if (phase.retired) continue;
       const key = name + " " + phase.id;
