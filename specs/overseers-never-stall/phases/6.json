@@ -1,0 +1,39 @@
+{
+  "id": "6",
+  "title": "Share monitoring and explain waits",
+  "outcome": "Anton can see which crew is next and why others are waiting. Moderate effort with risk of stale reports or excess monitoring cost.",
+  "file": "phases/phase-6-shared-monitoring.md",
+  "needs": [
+    "5"
+  ],
+  "sameFilesAs": [
+    "2",
+    "3",
+    "4",
+    "5"
+  ],
+  "pr": "F",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "Share compatible in-flight roster, listener and remote reads while keeping per-run facts, permissions and credentials isolated.",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "Expose occupied and available capacity, queue position, blocked reason, freshness, last verified progress and next check through existing status surfaces.",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "Compare matched quiet and busy runs. Count reads, model requests, offers and real starts independently. Reduce redundant checks without hiding missed events.",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "Exercise out-of-order events, disconnected sources, idle teardown and non-crew sessions. Publish sanitized measurements and update both operator guides.",
+      "done": false
+    }
+  ]
+}

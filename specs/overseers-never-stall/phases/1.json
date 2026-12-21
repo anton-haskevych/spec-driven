@@ -1,0 +1,36 @@
+{
+  "id": "1",
+  "title": "Keep a run moving after the reply",
+  "outcome": "One crew continues after the overseer finishes its reply. High effort and high risk because a stale owner must never start work.",
+  "file": "phases/phase-1-run-authority.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Reproduce the idle and yielded controller failures with an isolated two-phase crew and independently count actual worker starts, handoffs and model requests.",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Start one on-demand local coordinator from verified crew startup. Confirm its process and package before use and reject concurrent or late duplicate startup.",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "Bind a narrow run delegation to current owner, scope, machine and revision. Invalidate it on pause, stop, handoff or transfer, including a pause followed by resume.",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Run a single verified successor through the normal reservation, placement, launch and pickup path after controller idle. Keep both hosts explicit and preserve foreground checks.",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Prove the two handoffs and one successor with the original turn ended, no new scheduling prompt and no repeated dispatch. Verify stale grants, held work, unsupported hosts and clean teardown.",
+      "done": false
+    }
+  ]
+}

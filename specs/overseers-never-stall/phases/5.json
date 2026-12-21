@@ -1,0 +1,43 @@
+{
+  "id": "5",
+  "title": "Recover runs after interruption or transfer",
+  "outcome": "A replacement coordinator or overseer can continue without repeating work or losing an assignment. High effort with high consequences for mistaken ownership.",
+  "file": "phases/phase-5-recover-runs.md",
+  "needs": [
+    "4"
+  ],
+  "sameFilesAs": [
+    "1",
+    "3",
+    "4"
+  ],
+  "pr": "E",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Restore one current coordinator after abrupt exit. Recover the original run, subscriptions, queue and pending decisions before any new effect.",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Exercise process loss before and after offer, reservation, dispatch, acknowledgement, message reconciliation and retirement. Preserve unknown outcomes and recover proven unsent work.",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Reconcile the shared capacity fence with exact owner and message evidence after interrupted execution resume. Keep unrelated verified work available.",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Verify pause, stop, resume and transfer with a late predecessor, PID reuse and a changed checkout. Invalidate all stale grants and unused offers while retaining real assignments.",
+      "done": false
+    },
+    {
+      "id": "5.5",
+      "text": "Exercise mixed package versions, interrupted upgrade and rollback. Preserve old workers, confirm compatible admission and leave no orphan coordinator or stale authority.",
+      "done": false
+    }
+  ]
+}

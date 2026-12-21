@@ -1,0 +1,38 @@
+{
+  "id": "2",
+  "title": "Wake only the affected crews",
+  "outcome": "The relevant crew reacts promptly and a missed signal can be recovered. Moderate effort with risk of silent stalls or repeated interruptions.",
+  "file": "phases/phase-2-targeted-wakes.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Derive each run's watch set from assignments, eligible work, blockers and actual producer dependencies. Cover named, whole-board and zero-worker runs.",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Observe Codex status frames and Claude job signals through their own adapters. Verify current facts without attaching a writer or reconciling a receipt in the listener.",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Subscribe before sampling and recheck after reconnect. Coalesce duplicate and out-of-order hints, including a change during a read, without moving the fallback deadline.",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Cover local replacements, remote-only answers, dependency completion and held PRs. Preserve actionable warnings and leave unrelated work quiet.",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "Compare actual trigger and wake counts for both hosts, including a dropped hint and a disconnected listener. Verify listener teardown on pause, transfer and finish.",
+      "done": false
+    }
+  ]
+}

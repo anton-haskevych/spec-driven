@@ -1,0 +1,44 @@
+{
+  "id": "4",
+  "title": "Automate routine crew scheduling",
+  "outcome": "Crews keep filling eligible places without routine model turns. High effort with risk of duplicate work or crossing an approval boundary.",
+  "file": "phases/phase-4-routine-scheduling.md",
+  "needs": [
+    "2",
+    "3"
+  ],
+  "sameFilesAs": [
+    "1",
+    "2",
+    "3"
+  ],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Return typed scheduling outcomes from the existing tick and refill decisions. Keep ordinary host reports compatible and separate observations from effects.",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Drive named and whole-board runs through one serialized scheduling pass per run, including close-out, eligibility, continuation and parallel refill.",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Integrate the B signal path with C offers. Recover an opening between selection and registration and let an empty crew act without another crew's IDs.",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Route genuine decisions and approval requests once to the correct owner. Preserve existing PR holds and keep eligible work moving when one worker stalls.",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "Prove automatic progression through the real packaged callers with independent tasks, two sequential handoffs and a foreground tick race. Update both hosts' agent guidance.",
+      "done": false
+    }
+  ]
+}

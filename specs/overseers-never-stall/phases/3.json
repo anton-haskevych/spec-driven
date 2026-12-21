@@ -1,0 +1,43 @@
+{
+  "id": "3",
+  "title": "Share six execution slots fairly",
+  "outcome": "Waiting crews get a predictable turn without exceeding six workers. High effort and high risk at concurrent starts and resumes.",
+  "file": "phases/phase-3-fair-slots.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Classify eligible demand separately from local saturation, machine saturation, held work and uncertain inventory. Include crews with no jobs.",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "Keep one machine-wide FIFO position per eligible run. Offer available places to distinct waiters and requeue a successful crew at the tail only while demand remains.",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Redeem each offer once under shared admission. Reconcile a saved reservation after interruption before consuming or reoffering capacity.",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Apply fair admission to normal, targeted, independent, continuation and execution-resume starts. Preserve babysitter limits and prevent older callers from discounting stale stops.",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "Pass on unused offers on expiry, transfer, pause or changed eligibility. Preserve claims, uncertain sends and running assignments, including interrupted resume locks.",
+      "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "Demonstrate the five-crew, two-repository contention and recovery cases with real competing processes and verified start counts. Check the six-slot ceiling on both hosts.",
+      "done": false
+    }
+  ]
+}
