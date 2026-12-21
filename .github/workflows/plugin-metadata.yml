@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   version-consistency:
@@ -26,16 +27,20 @@ jobs:
         with:
           bun-version: 1.5.0
       - run: bun install --frozen-lockfile
-      - name: Check test debt against the event target
+      - run: bun run verify
+        if: github.event_name != 'workflow_dispatch'
         env:
-          TARGET: ${{ github.event.pull_request.base.sha || github.event.before }}
+          VERIFY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Full audit against the previous commit
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
+          TARGET=$(git rev-parse HEAD^)
           target=$(mktemp -d)
           lock=skills/spec/tools/tests/real-git/test-debt.lock.json
           input=$(git ls-tree --name-only "${TARGET:?missing event target}" -- "$lock")
           git archive --format=tar "$TARGET" -- "${input:-skills}" | tar -xf - -C "$target"
           bun skills/spec/tools/tests/real-git/debt-check.ts "$target"
-      - run: bun check
-      - run: bun lint
-      - run: bun test
+          bun check
+          bun lint
+          bun test

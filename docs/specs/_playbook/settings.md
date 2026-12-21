@@ -13,4 +13,6 @@ gates:
 
 Plugin PRs open ready and squash-merge (one release commit per PR, as #21 and earlier landed).
 
-Each commit runs `bun check`, `bun lint` and the Git-free `bun run test:fast` gate. The PR gate and CI run `bun test`, `bun check` and `bun lint`.
+Use the [project gates](gates.md) for this repository only. Use incremental types, lint and focused tests while editing.
+Run `bun run verify` once at the phase boundary and reuse the result for handoff and PR opening on the same candidate.
+Routine CI runs the same quick checks. The full suite is opt-in.

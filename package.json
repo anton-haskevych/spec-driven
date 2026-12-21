@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "verify": "bun check && bun lint && bun scripts/phase-tests.ts",
     "test:fast": "bun skills/spec/tools/tests/real-git/fast-tier.ts"
   },
   "devDependencies": {
