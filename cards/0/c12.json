@@ -1,7 +1,7 @@
 {
   "id": "c12",
   "title": "Keep workspace scans moving when Git’s file monitor stalls",
-  "status": "open",
+  "status": "doing",
   "commitment": "asked",
   "priority": "p1",
   "tags": [
