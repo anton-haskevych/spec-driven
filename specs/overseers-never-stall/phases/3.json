@@ -50,7 +50,21 @@
     {
       "id": "3.3",
       "text": "Redeem each offer once under shared admission. Reconcile a saved reservation after interruption before consuming or reoffering capacity.",
-      "done": false
+      "done": true,
+      "evidence": "93c35c035499bf5083e95897877b46b5dd25bca1 on origin/feat/overseers-never-stall-pr-c",
+      "doneAt": "2026-12-21T04:53:31.635Z",
+      "doneBy": "01a296e5-de6e-7fb3-8a7f-d50fdab18555",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "codex",
+            "key": "configured-local-daemon"
+          },
+          "id": "01a296e5-de6e-7fb3-8a7f-d50fdab18555"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "overseers-never-stall-pr-c"
     },
     {
       "id": "3.4",
