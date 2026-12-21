@@ -2,7 +2,8 @@ import { coordinate } from "../crew/coordinator";
 import { withControl } from "../commands/crew/controller";
 import { readIfPresent } from "../claims/atomic-file";
 import { newRunFile, withState, transferOwner } from "../crew/run-state";
-import { issueGrant } from "../crew/run-authority";
+import { slotStore } from "../crew/slot-store";
+import { issueGrant, storedGrant, pauseIdentity } from "../crew/run-authority";
 import { enrolled } from "./machine-fixture";
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, writeFileSync, mkdirSync } from "node:fs";
@@ -62,14 +63,25 @@ test("a blocked repository does not delay the next enrolled run or start a secon
       const run = issueGrant(transferOwner(text, "owner", index.machine)!, binding);
       await withControl(store, undefined, undefined, () => store.write(run));
     }
+    const waiting = paths[1]!;
+    const text = readFileSync(waiting, "utf8");
+    const grant = storedGrant(text)!;
+    const queue = slotStore(index, () => true);
+    const demand = { run: "run.md", repository: repositories[1]!, controller: pauseIdentity(text),
+      generation: grant.binding.generation, grant: grant.id, key: "start", target: '["execute","next","1"]' };
+    queue.advance(0, () => true, demand);
     const task = coordinate(root, revision, () => live, async target => {
       calls.push(target.path);
       if (target.path.startsWith(repositories[0]! + "/")) await first.promise;
-      else second.resolve();
+      else if (calls.length === 2) {
+        // No socket listener. The opening occurs while the initial sample is running.
+        queue.advance(1, () => true, demand);
+      } else if (target.trigger === "capacity") second.resolve();
     });
     try {
-      await Promise.race([second.promise, Bun.sleep(1600)]);
-      expect(calls).toEqual(paths);
+      const observed = await Promise.race([second.promise.then(() => true), Bun.sleep(3500).then(() => false)]);
+      expect(observed).toBeTrue();
+      expect(calls).toEqual([...paths, waiting]);
     } finally { live = false; first.resolve(); await task; }
   } finally { tree.cleanup(); }
 });

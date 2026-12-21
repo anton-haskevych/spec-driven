@@ -1,4 +1,4 @@
-import { recheckOffers } from "./slot-recheck";
+import { capacityTurns, recheckOffers } from "./slot-recheck";
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 import { readIfPresent } from "../claims/atomic-file";
@@ -46,6 +46,7 @@ function targets(directory: string, revision: string) {
 }
 
 interface Monitor {
+  offer?: string;
   starting?: boolean;
   ids: string;
   dispose(): void;
@@ -81,12 +82,15 @@ export async function coordinate(directory: string, revision: string, current: (
   });
   let idle = performance.now();
   let capacity = 0;
+  let turns: ReturnType<typeof capacityTurns> = new Map();
   try {
     while (current()) {
       const work = targets(directory, revision);
       const now = performance.now();
       if (now >= capacity) {
         recheckOffers(directory);
+        try { turns = capacityTurns(directory); }
+        catch { turns.clear(); }
         capacity = now + 2000;
       }
       for (const [grant, row] of monitors) {
@@ -99,6 +103,10 @@ export async function coordinate(directory: string, revision: string, current: (
       for (const target of work) {
         const row = monitors.get(target.grant) ?? monitor(target, listeners);
         monitors.set(target.grant, row);
+        const waiter = turns.get(target.grant);
+        const offer = waiter?.offer?.id;
+        if (waiter && (row.local <= now || (offer && offer !== row.offer))) row.pending = "capacity";
+        row.offer = offer;
         if (row.starting || running.has(target.path) || (!row.pending && row.local > now && row.remote > now)) continue;
         const remote = row.remote <= now;
         const trigger = row.pending ?? "timer";

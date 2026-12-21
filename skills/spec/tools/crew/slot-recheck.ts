@@ -56,3 +56,15 @@ export function recheckOffers(directory: string, check: Check = {}) {
     } finally { lock.release(); }
   } catch { return false; }
 }
+
+// Only a reason to re-evaluate. Admission validates and consumes the turn under the machine lock.
+export function capacityTurns(directory: string) {
+  const turns = new Map<string, Waiter>();
+  const index = machineIndex(directory);
+  if (!index) return turns;
+  for (const row of slotStore(index, () => false).rows) {
+    if (!row.grant || row.resume || !index.repositories.includes(row.repository) || !currentOwner(row)) continue;
+    turns.set(row.grant, row);
+  }
+  return turns;
+}
