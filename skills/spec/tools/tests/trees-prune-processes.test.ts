@@ -11,6 +11,8 @@ import { asyncStubRunner, gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
 const branch = "feat/parked";
+const head = "a".repeat(40);
+const deletion = ["git", "update-ref", "--no-deref", "-d", "refs/heads/" + branch, head];
 const procStart = "Thu Oct  1 22:53:33 2026";
 const older = liveSession({ pid: 20_000_001, parkedJobId: "parked", procStart });
 const newer = liveSession({ pid: 20_000_002, updatedAt: new Date(older.updatedAt.getTime() + 1), procStart });
@@ -30,7 +32,6 @@ describe("prune checks every process of a resumed Claude session", () => {
     mkdirSync(join(root, "main"));
     home.write("spec-driven/local.md", `---\nworktrees:\n  root: ${JSON.stringify(root)}\n---\n`);
     home.write(`sessions/${newer.pid}.json`, JSON.stringify({ ...newer, cwd: join(root, "main") }));
-    const head = "a".repeat(40);
     const folder = `spec-board/base/${head}.${BASE_LAYOUT}/docs/specs/parked/`;
     home.write(folder + "CLAUDE.md", "# Parked");
     for (const [file, text] of specFiles([{ id: "1", done: true, tasks: [["Delivered", true]] }]))
@@ -48,8 +49,9 @@ describe("prune checks every process of a resumed Claude session", () => {
       [["git", "remote", "get-url", "origin"], { code: 1 }],
       [["git", "for-each-ref", "--format=%(refname:short)%09%(upstream:short)", "refs/heads/"], { stdout: `${branch}\torigin/${branch}` }],
       [["git", "worktree", "remove", target], {}],
-      [["git", "rev-parse", "--verify", "refs/heads/" + branch], { stdout: head }],
-      [["git", "branch", "-D", "--", branch], {}],
+      [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
+        { stdout: `refs/heads/${branch}\t${head}\t\t\n` }],
+      [deletion, {}],
     ] });
   });
   afterEach(() => home.cleanup());
@@ -62,18 +64,18 @@ describe("prune checks every process of a resumed Claude session", () => {
     let calls = 0;
     const runner: Runner = { run: (argv, options) => argv[0] === "ps" ? ps(++calls) : git.run(argv, options) };
     return treesCommand(join(home.root, "main"), ["prune", ...args], {
-      runner, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }], [["git", "merge-base"], {}]]),
+      runner, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }], [["git", "--no-replace-objects", "merge-base"], {}]]),
       home: home.root, claudeHome: home.root, env: { CLAUDE_CODE_SESSION_ID: caller },
     });
   }
 
   function effects() {
-    return git.calls.filter((argv) => argv[2] === "remove" || argv.includes("-D"));
+    return git.calls.filter((argv) => argv[2] === "remove" || argv.includes("-d"));
   }
 
   test("a verified idle tree reaches both effects", async () => {
     await prune(["--apply"], () => listed([newer.pid]));
-    expect(effects()).toEqual([["git", "worktree", "remove", target], ["git", "branch", "-D", "--", branch]]);
+    expect(effects()).toEqual([["git", "worktree", "remove", target], deletion]);
   });
 
   test("preview keeps an older parked process even with the caller's session ID", async () => {

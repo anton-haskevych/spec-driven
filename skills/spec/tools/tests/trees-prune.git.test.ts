@@ -220,27 +220,31 @@ describe("trees prune --auto --wait (the background run)", () => {
     expect(output).toBe(`Pruned 0 merged trees · 1 folder not a worktree, left alone (leftover) · open sessions unreadable (no ${join(repo.root, "no-claude-home", "sessions")}), every tree kept`);
   });
 
-  test("an unpublished document and a merge resolution both keep a completed lane", () => {
+  describe("a completed lane", () => {
     const branch = "feat/complete-pr-a";
-    const tree = repo.addWorktree("trees/complete", branch);
-    const git = gitAt(repo.dir, runner);
-    const lane = { spec: "complete", specBranch: "feat/complete", laneOpen: false };
-    const published = (destination: string) => laneTreeFacts(git, { branch, head: tree.git("rev-parse", "HEAD") }, lane, destination).published;
-    const push = () => {
-      tree.git("push", "-q", "-u", "origin", branch, "HEAD:feat/complete");
-      return tree.git("rev-parse", "refs/remotes/origin/feat/complete");
-    };
-    const base = push();
-    tree.write("docs/specs/complete/research.md", "local only");
-    tree.commitAll("unpublished notes");
-    expect(published(base)).toBeFalse();
-    const notes = push();
-    expect(published(notes)).toBeTrue();
-    tree.git("merge", "--no-commit", "--no-ff", "origin/main");
-    tree.write("resolution.js", "extra code");
-    tree.commitAll("extra resolution in a local merge");
-    expect(tree.git("rev-list", "--parents", "-n", "1", "HEAD").split(" ")).toHaveLength(3);
-    expect(published(notes)).toBeFalse();
-    expect(published(push())).toBeTrue();
+    let tree: WorkingCopy;
+    beforeAll(() => { tree = repo.addWorktree("trees/complete", branch); });
+
+    test("an unpublished document and a merge resolution both keep it", () => {
+      const git = gitAt(repo.dir, runner);
+      const lane = { spec: "complete", specBranch: "feat/complete", laneOpen: false };
+      const published = (destination: string) => laneTreeFacts(git, { branch, head: tree.git("rev-parse", "HEAD") }, lane, destination).published;
+      const push = () => {
+        tree.git("push", "-q", "-u", "origin", branch, "HEAD:feat/complete");
+        return tree.git("rev-parse", "refs/remotes/origin/feat/complete");
+      };
+      const base = push();
+      tree.write("docs/specs/complete/research.md", "local only");
+      tree.commitAll("unpublished notes");
+      expect(published(base)).toBeFalse();
+      const notes = push();
+      expect(published(notes)).toBeTrue();
+      tree.git("merge", "--no-commit", "--no-ff", "origin/main");
+      tree.write("resolution.js", "extra code");
+      tree.commitAll("extra resolution in a local merge");
+      expect(tree.git("rev-list", "--parents", "-n", "1", "HEAD").split(" ")).toHaveLength(3);
+      expect(published(notes)).toBeFalse();
+      expect(published(push())).toBeTrue();
+    });
   });
 });

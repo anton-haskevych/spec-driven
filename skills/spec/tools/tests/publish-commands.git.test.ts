@@ -30,7 +30,7 @@ describe("push and publish-docs commands (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
-  saveRecovery(() => repo);
+  saveRecovery(() => repo, isolatedRunner);
   test("a packaged author interrupted after acceptance recovers once", () => interruptedSave(repo), 20000);
   managedHandoffChecks(() => repo, isolatedRunner);
   managedSyncChecks(() => repo, isolatedRunner);

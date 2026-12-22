@@ -10,7 +10,7 @@ import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, specFixture } from "./board-factories";
 import { phaseState } from "./factories";
 import { expect, test } from "bun:test";
-import { readFileSync, realpathSync, watch } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick, scheduleCrew } from "../commands/crew/tick";
 import { parseRunFile } from "../crew/run-state";
@@ -76,9 +76,7 @@ test.each(["one", "two"])("a delayed %s placement never discards the other recei
   const { fake } = tickPorts(world(...names.map(name => offer(name))), []);
   const read = () => parseRunFile(readFileSync(file, "utf8")).launched.map(r => r.id);
   const durable = Promise.withResolvers<void>();
-  const watcher = watch(join(root, ".git/spec-board/crew"), () => {
-    if (read().length) durable.resolve();
-  });
+  const poll = setInterval(() => { if (read().length) durable.resolve(); }, 10);
   const pending = dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
     crewTick(root, [], deps, { world: fake.world, agents: fake.agents }));
   try {
@@ -89,7 +87,7 @@ test.each(["one", "two"])("a delayed %s placement never discards the other recei
         throw Error("competing tick entered selection during placement");
       } });
       expect(rival).toContain("already scheduling");
-    } finally { watcher.close(); resume.resolve(); await pending; }
+    } finally { clearInterval(poll); resume.resolve(); await pending; }
     expect(await pending).toContain("2 launched");
     expect(read().sort()).toEqual(["job-one", "job-two"]);
     expect(readReservations(join(root, ".git"))).toMatchObject([{ backgroundId: "job-one" }, { backgroundId: "job-two" }]);
@@ -154,9 +152,7 @@ async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: stri
   const outcome = { entry, log: "closed first", repeat: false };
   const intent = beginRetirement(text, worker, outcome);
   const durable = Promise.withResolvers<void>();
-  const watcher = watch(join(common, "spec-board/crew"), () => {
-    if (readReservations(common)?.[1]?.state === "owned") durable.resolve();
-  });
+  const poll = setInterval(() => { if (readReservations(common)?.[1]?.state === "owned") durable.resolve(); }, 10);
   const confirm = host.confirm;
   host.confirm = async handle => {
     reply();
@@ -172,5 +168,5 @@ async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: stri
         return changeIfUnchanged(store.path, intent, finishRetirement(intent, outcome)) ? "retired" : "changed";
       }));
     expect(retired).toBe("retired");
-  } finally { watcher.close(); }
+  } finally { clearInterval(poll); }
 }
