@@ -105,7 +105,21 @@
     {
       "id": "1.6",
       "text": "Refuse a released Codex worker at the same commands and at crew message --resume after its row is gone",
-      "done": false
+      "done": true,
+      "evidence": "45760ea2c8c177230a737451c53f573e9d9c5222 on origin/feat/dead-workers-never-block-pr-a",
+      "doneAt": "2026-12-22T05:33:01.264Z",
+      "doneBy": "5966e34a-88af-4c3c-ae7f-8b4b0e71a7e5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "5966e34a-88af-4c3c-ae7f-8b4b0e71a7e5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-a"
     },
     {
       "id": "1.7",
