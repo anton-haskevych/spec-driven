@@ -1,27 +1,29 @@
-# Fast Spec Operations — Product Brief
+# Fast, Reliable Spec Operations — Product Brief
 
 ## Who & what
-Anton and his agents want instant answers to "what's ready, who has it, and what's next?", in CRM and in the plugin's own project.
+Anton, his team and their agents want crews that keep moving on their own, answers that come at once, and a plugin that is quick and safe to improve.
 
 ## Why
-Agents ask this all day, and every answer is worked out from scratch. In CRM the full list takes about 14 seconds. Last week the commands that depend on it took roughly 100 minutes of agents' time. The delay also slows work on the plugin itself, which slows everything built with it.
+Today the facts about who is working, what is taken and what is next are spread over many places. Those places disagree, so work stalls. On December 21 a finished worker was reported as still working, and its overseer sat waiting for over 20 minutes. Most recent releases repair stalls like this one by one. Each question also rebuilds the whole picture, which takes about 14 seconds in CRM.
 
 ## What we'll build
-- The picture of the work stays ready on each Mac and refreshes when something changes, with a regular refresh as a backup.
-- Questions are answered from that picture in about a second, for one session or many at once.
-- Each answer says how old its picture is.
-- Checking a crew, starting a worker, viewing a plan, choosing the next phase and listing work all speed up together.
+- One trusted record on each Mac of workers, places, claims, plans and progress. Every session reads and updates that same record.
+- Local questions and updates finish at once. Sharing with the team happens in the background through the project's own Git remote.
+- Waits end the moment something happens. Time limits are only a backup.
+- When a worker finishes or dies, its place frees up and its overseer knows right away.
+- One way to start, check and stop workers, the same for Claude and Codex.
+- The rules are tried against thousands of random crashes, lost replies and races in seconds, before each release.
 
 ## The real change
-From working out the whole picture for every question, to keeping it up to date and simply reading it.
+From every command working out the truth again and guarding against the others, to one local truth that all of them share.
 
 ## What must stay true
-- Claiming or starting work still checks the live state first, so nothing starts or sends twice.
-- If the saved picture is missing, damaged or wrong, it is rebuilt automatically. Nobody has to fix it.
-- It works in any repository, a company's private one included, with nothing to set up and no server.
-- Sessions on older plugin versions keep working beside newer ones.
+- Two people or sessions never take the same work. Taking work still checks with the team first.
+- It works in any repository, private company ones included, with no server and nothing to set up.
+- It ships in small releases. Each is useful alone and removes the old code and tests it replaces.
+- Older versions keep working beside newer ones, and unfinished work is never lost.
 - No new commands or steps for Anton.
 
 ## Out of scope
-- Changing how crews own workers and places, or how claims and notes are saved. Those come later.
-- The test suite, merging Claude and Codex code, and CRM features.
+- A server, our own replacement for Claude Code or Codex, or one big rewrite.
+- Moving code or spec documents out of Git, and CRM features.
