@@ -1,7 +1,8 @@
 import { recheckOffers } from "../../crew/slot-recheck";
 import { realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { heldWork } from "../../crew/held-work";
+import { continuations } from "../../crew/retirement";
+import { awaitedWork, heldWork, readUnlanded } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
 import type { CodexReading } from "../../crew/worker-facts";
 import { activeGrant } from "../../crew/run-authority";
@@ -14,7 +15,7 @@ import { changeIfUnchanged } from "../../claims/atomic-file";
 import { rowKey } from "../../board/phase-keys";
 import { unavailable, type SchedulingResult } from "./tick-result";
 import type { pendingLaunches } from "../../crew/ordinary-picks";
-import { type CrewScope } from "../../crew/scope";
+import { inScope, type CrewScope } from "../../crew/scope";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { controllerToken, parseRunFile, type RunFile, type LaunchedEntry } from "../../crew/run-state";
 import type { Agent } from "../../sessions/agents";
@@ -52,16 +53,19 @@ export async function refill({ token, store, edits, pending, codex, remaining, a
     report.forYou = report.forYou.filter(line => line !== "Dispatch unconfirmed. Preserve slot and target for " + title);
     report.done.push((confirmed.has(title) ? "Confirmed original launch: " : "Released interrupted preparation: ") + title);
   }
-  const work = currentWork(store, deps, codex, remaining);
+  const work = currentWork(store, deps, codex, remaining, world.claims);
   if (!work) return unavailable("crew tick: cannot verify outstanding assignments");
-  const holds = work.holds.filter(({ target }) => target.kind === "execute");
+  const holds = work.holds.filter(({ target, source }) => target.kind === "execute" && source !== "claim");
   const slots = Math.max(0, run.caps.workers - holds.filter(hold => hold.run === basename(store.path)).length);
   const current = parseRunFile(next);
   const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
   const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
     ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
+  const inPlay = [...world.ready, ...continuations(next)].map(row => row.spec).filter(name => inScope(name, scope));
+  const unlanded = paused || !slots ? [] : readUnlanded(deps, { ...work, projectDir, world, specs: inPlay });
+  const awaited = awaitedWork(work.holds, work.records, unlanded);
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
-    holds, awaitingMerge: work.awaitingMerge, slots, edits });
+    holds, awaited, slots, edits });
   if (deps.pass?.grant.version === 1) restrictSuccessor(result, deps.pass, next, holds.filter(hold => !remaining.some(entry => entry.id === hold.workerId)).length, world, run.spec);
   const { questions } = result;
   let observedDecision = false;
@@ -104,11 +108,11 @@ async function saveLateEdits(store: RunFileStore, original: string, edits: Map<s
 }
 
 // Read after close-out and recovery. A run without the machine's records has only its own rows.
-function currentWork(store: RunFileStore, deps: CrewDeps, codex: readonly CodexReading[], remaining: readonly LaunchedEntry[]) {
+function currentWork(store: RunFileStore, deps: CrewDeps, codex: readonly CodexReading[], remaining: readonly LaunchedEntry[], claims: TickWorld["claims"]) {
   const repository = realpathSync.native(dirname(dirname(dirname(store.path))));
   const records = deps.machine?.automatic ? participant(repository, false)
     : { workers: [], launches: remaining.map(entry => ({ ...entry, repository, run: basename(store.path) })) };
-  return records && heldWork(deps, repository, records, codex);
+  return records && { repository, records, ...heldWork(deps, repository, records, codex, claims) };
 }
 
 async function fillSlots({ picks, edits, fallback }: ReturnType<typeof selectWork>, ports: TickPorts, report: Report,

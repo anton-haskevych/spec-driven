@@ -164,7 +164,7 @@ test.each(["2", "alpha#2", "alpha#1-2"])("an open predecessor %s and human work 
     const marker = f.marker();
     const next = f.read() + "\n## Continue phase\nalpha execute 3\n";
     const select = (out: { spec: string; phase: string }[], slots = 1) => selectWork({ world: f.world, run: parseRunFile(next),
-      next, projectDir: f.root, deps: f.deps, scope: { spec }, paused: false, awaitingMerge: out, slots,
+      next, projectDir: f.root, deps: f.deps, scope: { spec }, paused: false, awaited: out.map(work => ({ ...work, reason: "still running" })), slots,
       holds: out.map(work => ({ source: "row", target: { kind: "execute", spec: work.spec, id: work.phase }, liveness: { kind: "running" } })) });
     const busy = [{ spec, phase: "2" }];
     expect(f.world.ready.map(row => row.phase)).toContain("3");

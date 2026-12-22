@@ -1,0 +1,35 @@
+import { expect, test } from "bun:test";
+import { hasLanded, unlandedPhases, type PhaseCommits, type ReachedCommits } from "../crew/landed-work";
+
+const phase = (facts: Partial<PhaseCommits> = {}): PhaseCommits =>
+  ({ spec: "alpha", phase: "1", done: true, unpushed: false, shipped: false, recorded: ["on"], ...facts });
+const offline = { unread: "origin is unreachable" };
+const answer = (sha: string) => sha === "on" ? true : sha === "off" ? false : offline;
+const reached: ReachedCommits = { commit: answer, launch: answer };
+
+const mergeBack = { kind: "unfinished", missing: "merge-back" };
+const openTasks = { kind: "unfinished", missing: "tasks" };
+const landed = { kind: "landed" };
+
+test.each<[string, Partial<PhaseCommits>, object]>([
+  ["every commit and the last launch are there", { recorded: ["on", "on"], closed: { endHead: "on" } }, landed],
+  ["an earlier task commit is missing, though the last one is there", { recorded: ["off", "on"] }, mergeBack],
+  ["a fix after the last tick is missing", { closed: { endHead: "off" } }, mergeBack],
+  ["a missing commit wins over an unread one", { recorded: ["?", "off"] }, mergeBack],
+  ["origin cannot be read", { recorded: ["?"] }, { kind: "unknown", reason: offline.unread }],
+  ["origin cannot be read for the last launch", { closed: { endHead: "?" } }, { kind: "unknown", reason: offline.unread }],
+  ["no recorded commit, so its last launch decides", { recorded: [], closed: { endHead: "off" } }, mergeBack],
+  ["an old plan with neither commits nor a closed launch", { recorded: [] }, landed],
+  ["nothing recorded and a launch nobody can account for", { recorded: [], closed: {} }, { kind: "unknown" }],
+  ["the commits decide when the last folder is gone", { closed: {} }, landed],
+  ["its PR is merged, whatever the commits say", { recorded: ["off"], shipped: true }, landed],
+  ["open tasks", { done: false }, openTasks],
+  ["a tick that was not pushed", { unpushed: true }, openTasks],
+])("%s", (_, facts, expected) => {
+  expect(hasLanded(phase(facts), reached)).toMatchObject(expected);
+});
+
+test("dependents wait for done phases that have not landed, and an open phase is not one of them", () => {
+  const phases = [phase(), phase({ phase: "2", recorded: ["off"] }), phase({ phase: "3", recorded: ["?"] }), phase({ phase: "4", done: false })];
+  expect(unlandedPhases(phases, reached).map(entry => entry.phase)).toEqual(["2", "3"]);
+});

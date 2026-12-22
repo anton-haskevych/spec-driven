@@ -78,8 +78,12 @@ export function endedRows(title: string, run: string, { workers, launches }: Pic
     && !holds.some(hold => hold.source === "row" && hold.run === run && hold.workerId === entry.id)).map(({ id, at }) => ({ id, title, at }));
 }
 
-export function rowsElsewhere({ launches }: Pick<HeldRecords, "launches">, run: string): Work[] {
-  return awaitingMergeBack({ workers: [], launches: launches.filter(entry => entry.run !== run) });
+// Launches still listed that no reservation or closed launch accounts for.
+export function unaccountedRows({ workers, launches }: Pick<HeldRecords, "workers" | "launches">): Work[] {
+  return launches.filter(entry => !workers.some(row => launchRowOf(row, [entry]))).flatMap(({ title }) => {
+    const parsed = parseLaunchTitle(title);
+    return parsed?.sub === "execute" && parsed.phase ? [{ spec: parsed.spec, phase: parsed.phase }] : [];
+  });
 }
 
 function occupying(hold: Hold, closed: boolean): Hold[] {
@@ -89,17 +93,6 @@ function occupying(hold: Hold, closed: boolean): Hold[] {
 
 export function executePicks(holds: readonly Hold[]): Work[] {
   return holds.flatMap(({ target }) => target.kind === "execute" ? [{ spec: target.spec, phase: target.id }] : []);
-}
-
-// What dependents wait on: a listed launch may not have merged back yet, also when its worker has ended.
-export function awaitingMergeBack({ workers, launches }: Omit<HeldRecords, "claims">): Work[] {
-  return [...launches.flatMap(({ title }) => {
-    const parsed = parseLaunchTitle(title);
-    return parsed?.sub === "execute" ? [{ spec: parsed.spec, phase: parsed.phase ?? "" }] : [];
-  }), ...workers.flatMap(row => {
-    const { target } = reservationOf(row);
-    return target.kind === "execute" ? [{ spec: target.spec, phase: target.id }] : [];
-  })];
 }
 
 // Who is in the way and whether they still run.

@@ -1,11 +1,14 @@
 import type { HeldClaim } from "../claims/rules";
 import type { CrewDeps } from "./deps";
 import { closedLaunches, readCodex, readWorkers } from "./gather-liveness";
-import { awaitingMergeBack, holdsOf, type Hold } from "./holds";
+import { describeHold, executePicks, holdsOf, unaccountedRows, type Hold } from "./holds";
 import { machineIndex } from "./machine-index";
 import { participant, type participants, type RecordedLaunch } from "./machine-participants";
-import type { Pick } from "./pick";
-import type { ReservedWorker } from "./reservations-document";
+import { rowKey } from "../board/phase-keys";
+import type { LandedWork, UnlandedPhase } from "./landed-work";
+import type { AwaitedWork } from "./pick";
+import { unlandedWork, type LandedWorld } from "./read-landed-work";
+import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { CodexReading, WorkerReadings } from "./worker-facts";
 
 export interface ProjectRecords {
@@ -28,7 +31,6 @@ export function readRecords(repository: string): Records | string {
 
 export interface HeldWork {
   holds: Hold[];
-  awaitingMerge: Pick[];
   readings: WorkerReadings;
 }
 
@@ -41,7 +43,38 @@ export function currentReadings(deps: CrewDeps, repository: string, codex: reado
 export function heldWork(deps: CrewDeps, repository: string, records: ProjectRecords,
   codex: readonly CodexReading[] = [], claims: readonly HeldClaim[] = []): HeldWork {
   const readings = currentReadings(deps, repository, codex);
-  return { readings, holds: holdsOf({ ...records, claims }, readings, closedLaunches(repository)), awaitingMerge: awaitingMergeBack(records) };
+  return { readings, holds: holdsOf({ ...records, claims }, readings, closedLaunches(repository)) };
+}
+
+interface Unlanded {
+  projectDir: string;
+  repository: string;
+  records: ProjectRecords;
+  world: LandedWorld;
+  specs: Iterable<string>;
+}
+
+// Finished work of these specs that is not on their shared branch. Read it after close-out, which records where a worker ended.
+export function readUnlanded(deps: CrewDeps, { projectDir, repository, records, world, specs }: Unlanded): UnlandedPhase[] {
+  const history = { released: closedLaunches(repository), listed: unaccountedRows(records) };
+  return unlandedWork(world, specs, history, projectDir, deps.runner);
+}
+
+// What dependents wait on: work somebody may still push, then finished work that has not landed.
+export function awaitedWork(holds: readonly Hold[], { workers }: Pick<ProjectRecords, "workers">, unlanded: readonly UnlandedPhase[]): AwaitedWork[] {
+  const awaited = new Map<string, AwaitedWork>();
+  const add = (work: AwaitedWork) => { if (!awaited.has(rowKey(work))) awaited.set(rowKey(work), work); };
+  for (const hold of holds) for (const work of executePicks([hold])) add({ ...work, reason: describeHold(hold) });
+  for (const { target, run } of workers.map(reservationOf))
+    if (target.kind === "execute" && !run.startsWith("independent/"))
+      add({ spec: target.spec, phase: target.id, reason: "its launch is not closed yet. Checked again on the next tick. Nothing to do." });
+  for (const { spec, phase, landed } of unlanded) add({ spec, phase, reason: unlandedReason(spec, landed) });
+  return [...awaited.values()];
+}
+
+export function unlandedReason(spec: string, landed: Exclude<LandedWork, { kind: "landed" }>): string {
+  if (landed.kind === "unknown") return "cannot tell whether it reached the shared branch: " + landed.reason + ". Checked again on the next tick. Nothing to do.";
+  return "its commits have not reached the shared branch. Next: spec.ts merge-back " + spec + " --push from its folder.";
 }
 
 // Asking Codex can take seconds, so callers ask only when an answer could change what they do.

@@ -2,7 +2,7 @@ import type { Agent } from "../sessions/agents";
 import { runIdentity } from "./background-admission";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { heldWork } from "./held-work";
-import { endedRows, rowsElsewhere, type Hold } from "./holds";
+import { endedRows, executePicks, type Hold } from "./holds";
 import type { CodexReading } from "./worker-facts";
 import { participant } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
@@ -70,6 +70,7 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
     }
     if (r.run === current.run) warnings.push("Dispatch unconfirmed. Preserve slot and target for " + title);
   }
-  extra.push(...rowsElsewhere(records, current.run));
+  holds ??= heldWork(deps, current.repository, records, codex).holds;
+  extra.push(...executePicks(holds.filter(hold => hold.source === "row" && hold.run !== current.run)));
   return { extra, recovered, replaced, warnings, unsafe, verified };
 }

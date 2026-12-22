@@ -13,7 +13,7 @@ import { parseRef } from "../../graph/relations";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
-import { eligiblePicks, firstPicks, workKey, type PassedOver, type Pick } from "../../crew/pick";
+import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
 import { continuations } from "../../crew/retirement";
@@ -41,8 +41,7 @@ interface Selection {
   scope: CrewScope;
   edits?: Map<string, string>;
   holds: readonly Hold[];
-  // Launches that may not have merged back. Only their dependents wait.
-  awaitingMerge: Pick[];
+  awaited: readonly AwaitedWork[];
   slots: number;
   target?: Pick;
   exceptional?: boolean;
@@ -50,7 +49,7 @@ interface Selection {
   source?: TickWorld["plans"];
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaitingMerge, slots, source, target, exceptional, placed, edits = new Map<string, string>() }: Selection) {
+export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, edits = new Map<string, string>() }: Selection) {
   const reasons: string[] = [];
   const eligible = eligibleWorld(world, run, next, exceptional);
   const { runner } = run;
@@ -77,7 +76,7 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   if (held === "no runner") reasons.push(NO_RUNNER);
   if (held && !(paused && run.state === "running")) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
   const busy = new Set(executePicks(holds).map(work => workKey(work, world.states, world.layouts)));
-  const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, launched: awaitingMerge,
+  const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, awaited,
     continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner });
   const selection = queue ? firstPicks(queue, slots) : [];
   if (target && !selection.length && !reasons.length && !edits.size) why(target, whyNotOffered(world, run, target));

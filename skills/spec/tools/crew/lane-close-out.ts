@@ -13,6 +13,7 @@ import type { LaunchTitle } from "../launch/title";
 import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
 import { laneSpecBranch, type SpecLayout } from "../pr/groups";
+import { containsCommit } from "./read-landed-work";
 import { findCrewLine, type CrewLine } from "./crew-line";
 
 // Spec-branch mode (crew tick): each spec's layout, and a phase's tasks as the record holds them.
@@ -80,7 +81,7 @@ export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runne
       || head.value !== (tips.get(branch) ?? (branch === group.branch ? base : undefined))) return "shared checkout changed";
     if (branch === group.branch) destination = head.value;
   }
-  const contains = (tip: string, commit: string) => tip === commit || git.out(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip]).ok;
+  const contains = (tip: string, commit: string) => containsCommit(git, tip, commit);
   for (const source of prior) {
     const tip = tips.get(source.branch);
     if (!tip || !contains(base, tip)) return "phase " + source.id + " has not reached the shared feature branch";

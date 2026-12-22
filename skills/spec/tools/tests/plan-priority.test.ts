@@ -29,7 +29,7 @@ test("live picks advance calendar prerequisites within the original spec positio
   expect(rows.map(r => r.spec + r.phase)).toEqual(["alpha2", "beta1", "alpha1"]);
   const layout = specLayout(alpha.state, { cutFrom: "main", shipAlone: [] });
   const pick = (slots: number) => pickRows({ ready: rows.filter(r => r.spec === "alpha"), slots, me: "Editor",
-    states: new Map([["alpha", alpha.state]]), layouts: new Map([["alpha", layout]]), busy: new Set(), launched: [], unanswered: [] });
+    states: new Map([["alpha", alpha.state]]), layouts: new Map([["alpha", layout]]), busy: new Set(), awaited: [], unanswered: [] });
   expect(pick(1)).toEqual([{ spec: "alpha", phase: "2" }]);
   expect(pick(2).map(p => p.phase)).toEqual(["2", "1"]);
   expect(ready([["1","2"]])).toEqual(ready());

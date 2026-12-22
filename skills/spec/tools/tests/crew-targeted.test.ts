@@ -10,7 +10,7 @@ import { readReservations } from "../crew/machine-participants";
 import { crewStart } from "../commands/crew/overseer";
 import { newRunFile, parseRunFile } from "../crew/run-state";
 import { readClaudeWorkers } from "../runtime/claude/workers";
-import { stubRunner } from "./stub-runner";
+import { publishedBranch, strictRunner, stubRunner } from "./stub-runner";
 import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
@@ -211,7 +211,8 @@ test("a completed shared-file lane can unblock another lane only through verifie
     joinedActivity: new Map([["alpha#3b", activity]]) }));
   tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec, runner: "anton", started: "then",
     overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
-  const run = deps.runner.run;
+  const { run } = deps.runner;
+  const pinned = strictRunner(publishedBranch("feat/alpha", base));
   let merged = false, claimed = false, dirty = false, placed = false;
   deps.runner.run = (args, opts) => {
     const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
@@ -220,6 +221,7 @@ test("a completed shared-file lane can unblock another lane only through verifie
       if (claimed && args.includes("refs/spec-claims/alpha/3b")) refs.push(base + "\trefs/spec-claims/alpha/3b");
       return ok(refs.join("\n"));
     }
+    if (args.some(arg => arg.endsWith("/feat/alpha") || arg.endsWith("/feat/alpha^{commit}")) || args.at(-1) === base && args[1] === "fetch") return pinned.run(args, opts);
     if (args[2] === "merge-base") {
       const known = args[4] === recorded && [source, base].includes(args[5]!);
       return { ...ok(""), code: known || (merged && args[4] === source && args[5] === base) ? 0 : 1 };

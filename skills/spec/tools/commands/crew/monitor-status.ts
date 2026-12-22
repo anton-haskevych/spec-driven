@@ -44,12 +44,13 @@ export async function observeRoom(root: string, spec: string | undefined, run: R
   const workers = records.workers.get(repository);
   if (!workers) throw Error("assignments unavailable");
   const room = executionRoom({ run: capacity.value, workers }, machine);
-  const { holds, awaitingMerge } = heldWork(deps, repository, projectRecords(records, repository), codex);
+  const project = projectRecords(records, repository);
+  const { holds } = heldWork(deps, repository, project, codex);
   const rows = previous ? slotStore(previous, () => false).rows : [];
   const free = machineFree(room.machineBusy);
   const queue = rows.length ? queueRoom(rows, slotClock(), row => waiting(row, records), free, current)
     : { available: free, rank: undefined, offered: false };
-  return { ...room, ...queue, holds, awaitingMerge, sources: capacity.value.sources };
+  return { ...room, ...queue, holds, repository, records: project, sources: capacity.value.sources };
 }
 
 export function capacityLine(room: Awaited<ReturnType<typeof observeRoom>>) {

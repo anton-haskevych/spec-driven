@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { awaitingMergeBack, describeHold, executePicks, holdsOf } from "../crew/holds";
+import { awaitedWork } from "../crew/held-work";
+import { describeHold, holdsOf } from "../crew/holds";
 import type { CodexFacts } from "../runtime/liveness";
 import type { CodexReading, WorkerReadings } from "../crew/worker-facts";
 import type { ReleasedLaunch } from "../crew/launch-released";
@@ -29,12 +30,13 @@ test("of 40 old rows exactly the four that may still be worked on hold, each for
   ]);
 });
 
-test("dependents still wait on every listed launch and reservation", () => {
-  const waiting = awaitingMergeBack({ workers, launches });
-  expect(waiting).toContainEqual({ spec: "old-0", phase: "1" });
-  expect(waiting).toHaveLength(40);
-  expect(executePicks(holdsOf({ workers, launches }, readings(), []))).toEqual([
-    { spec: "catalog", phase: "7a" }, { spec: "invoices", phase: "4" }, { spec: "payouts", phase: "2" }]);
+test("dependents wait on work somebody may still push and on unlanded phases, not on every listed row", () => {
+  const holds = holdsOf({ workers, launches }, readings(), []);
+  const landed = { kind: "unfinished", missing: "merge-back" } as const;
+  const waiting = awaitedWork(holds, { workers }, [{ spec: "old-0", phase: "1", landed }, { spec: "catalog", phase: "7a", landed }]);
+  expect(waiting.map(work => work.spec + " " + work.phase)).toEqual(["catalog 7a", "invoices 4", "payouts 2", "old-0 1"]);
+  expect(waiting[0]!.reason).toContain("still running");
+  expect(waiting[3]!.reason).toContain("merge-back old-0 --push");
 });
 
 test("a reservation read before a new message or for another launch keeps holding", () => {

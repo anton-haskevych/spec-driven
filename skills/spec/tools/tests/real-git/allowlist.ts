@@ -27,6 +27,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "join-command.git.test.ts": "joined banner, linked HEAD, concurrent joins and approved cross-host publication",
   "join-tidy.git.test.ts": "held files in linked and remote branches and recovery from a lost tidy publication",
   "land-on-main.git.test.ts": "landOnMain: commits onto a fetched origin tip and retries when it moved",
+  "landed-work.git.test.ts": "containment on the shared branch: short and missing commits, a snapshot merge and an unreachable origin",
   "mainline-base-cache.git.test.ts": "base cache: git archive of origin's default branch into the common dir",
   "mainline-load.git.test.ts": "loadMainline: fetches origin and reads its spec docs, not the checkout's",
   "mainline-record.git.test.ts": "the board's base reads joined specs from the record ref in one fetch",
@@ -75,7 +76,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 73;
+export const REAL_GIT_CAP = 74;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {

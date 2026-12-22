@@ -78,7 +78,7 @@ describe("pickRows", () => {
 
   test("takes execute rows in board order, one per spec, up to the free slots", () => {
     const ready = [readyRow({ spec: "a", phase: "1" }), readyRow({ spec: "a", phase: "2" }), readyRow({ spec: "b", phase: "4" }), readyRow({ spec: "c", phase: "1" })];
-    expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 2, me: "anton", layouts: new Map(), launched: [] })).toEqual([{ spec: "a", phase: "1" }, { spec: "b", phase: "4" }]);
+    expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 2, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "a", phase: "1" }, { spec: "b", phase: "4" }]);
   });
 
   test("skips prep rows, busy trees, worktree-only rows, task phases, specs with a worker and unanswered questions", () => {
@@ -92,7 +92,7 @@ describe("pickRows", () => {
       readyRow({ spec: "asked", phase: "5" }),
       readyRow({ spec: "free", phase: "7" }),
     ];
-    expect(pickRows({ ready, states, busy: new Set(["running"]), unanswered: [{ id: "q1", spec: "asked", phase: "5" }], slots: 5, me: "anton", layouts: new Map(), launched: [] })).toEqual([{ spec: "free", phase: "7" }]);
+    expect(pickRows({ ready, states, busy: new Set(["running"]), unanswered: [{ id: "q1", spec: "asked", phase: "5" }], slots: 5, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "free", phase: "7" }]);
   });
 
   test("takes only rows owned by the crew's runner or by nobody; a malformed owner goes to no one", () => {
@@ -102,7 +102,7 @@ describe("pickRows", () => {
       readyRow({ spec: "mine", phase: "2", owner: "anton" }),
       readyRow({ spec: "shared", phase: "3" }),
     ];
-    expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 5, me: "Anton Haskevych", layouts: new Map(), launched: [] })).toEqual([{ spec: "mine", phase: "2" }, { spec: "shared", phase: "3" }]);
+    expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 5, me: "Anton Haskevych", layouts: new Map(), awaited: [] })).toEqual([{ spec: "mine", phase: "2" }, { spec: "shared", phase: "3" }]);
   });
 });
 
@@ -122,7 +122,7 @@ describe("lanes in spec-branch mode", () => {
   const off: ReadonlyMap<string, SpecLayout> = new Map([["checkout", specLayout(lanes)]]);
   const ready = ["2", "3", "4"].map((phase) => readyRow({ spec: "checkout", phase }));
   const pick = (layouts: ReadonlyMap<string, SpecLayout>, busy: string[] = [], launched: Array<{ spec: string; phase: string }> = []) =>
-    pickRows({ ready, states, busy: new Set(busy), unanswered: [], slots: 5, me: "anton", layouts, launched }).map((row) => row.phase);
+    pickRows({ ready, states, busy: new Set(busy), unanswered: [], slots: 5, me: "anton", layouts, awaited: launched.map(row => ({ ...row, reason: "" })) }).map((row) => row.phase);
 
   test("groupKey is one per lane in the mode and one per spec outside it", () => {
     expect(groupKey("checkout", "B", on.get("checkout"))).toBe("checkout#B");

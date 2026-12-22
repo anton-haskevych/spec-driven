@@ -10,7 +10,8 @@ import type { PhaseEdges } from "../../core/phase-edges";
 import type { Result } from "../../core/result";
 import type { CrewDeps } from "../../crew/deps";
 import { reservationOf } from "../../crew/reservations-document";
-import { askCodex, heldWork, readRecords } from "../../crew/held-work";
+import { askCodex, awaitedWork, heldWork, readRecords, readUnlanded } from "../../crew/held-work";
+import type { UnlandedPhase } from "../../crew/landed-work";
 import { claimHold, describeHold, type Hold } from "../../crew/holds";
 import type { CodexReading } from "../../crew/worker-facts";
 import { parseRunFile } from "../../crew/run-state";
@@ -119,8 +120,9 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const scope = run.spec ? { spec: run.spec } : boardScope(runs.value, world.layouts);
     if (!inScope(work.spec, scope)) return held(run.spec ? "this crew works on " + run.spec + " only" : "its spec has a crew of its own");
 
+    let unlanded: UnlandedPhase[] | undefined;
     const decide = (codex: readonly CodexReading[]): Selection | EditInProgress | string => {
-      const { holds, awaitingMerge, readings } = heldWork(deps, repository, others, codex, world.claims);
+      const { holds, readings } = heldWork(deps, repository, others, codex, world.claims);
       const claimed = world.claims.map(claim => claimHold(claim, readings)).find(({ target }) => target.spec === work.spec
         && (target.kind === "execute" ? target.id === work.phase : target.id === (selection.edges.pr ?? DEFAULT_PR_GROUP)));
       if (claimed) return held("claimed by " + describeHold(claimed));
@@ -136,8 +138,10 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
       const ready = coordinated ? world.ready.map(candidate => candidate === row ? { ...candidate, safe: true } : candidate) : world.ready;
       const checked = { ...selection, coordination: coordinated };
       if (prior && !isDeepStrictEqual(prior, checked)) return held("its branch, dependencies or shared files changed while it was being prepared. Try again");
+      unlanded ??= readUnlanded(deps, { projectDir: root, repository, records: others, world, specs: [work.spec] });
+      const awaited = awaitedWork(holds, others, unlanded);
       const { picks, edits, reasons } = selectWork({ world: { ...world, ready }, run, next: text, projectDir: root, deps, scope, paused: false,
-        holds: holds.filter(({ source }) => source !== "claim"), awaitingMerge,
+        holds: holds.filter(({ source }) => source !== "claim"), awaited,
         slots: 1, target: work, exceptional: exceptional && !request.picked, placed });
       for (const [name, fingerprint] of edits) return new EditInProgress(name, fingerprint);
       if (!picks.some(p => rowKey(p) === rowKey(work))) return reasons[0] ?? held("the board does not offer it");
