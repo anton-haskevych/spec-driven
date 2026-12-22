@@ -1,3 +1,5 @@
+import { specFixture } from "./board-factories";
+import { phaseState } from "./factories";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -155,16 +157,17 @@ test("omission from both supplied lists cannot erase a quiet participant", async
   expect(registry.samples).toEqual(["omitted"]);
 });
 
+const gamma = new Map([["gamma", specFixture("gamma", { phases: [phaseState({ id: "3" })] }).state]]);
+
 test("a real tick relaunch cannot use a slot now held by a quiet repository", async () => {
   quiet(6);
   const m = manual();
   const before = readFileSync(m.path, "utf8");
   writeFileSync(m.path, before.replace("## Launched", "## Launched\n- old · gamma execute 3 · then"));
-  const report = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
-  const { fake } = tickPorts({}, [agent("old", "done", "gamma execute 3")],
-    { old: { kind: "ok", report, repeat: true } });
+  const { fake } = tickPorts({ states: gamma }, [agent("old", "done", "gamma execute 3")]);
   const { launch, ...external } = fake;
   m.deps.place = m.place;
+  m.deps.agents = fake.agents;
   const result = await crewTick(m.cwd, [], m.deps, external);
   expect(result).toContain("gamma 3 not launched: launch: 6 of 6");
   expect(m.calls).toEqual({ placements: 0, sends: 0 });
@@ -212,11 +215,10 @@ test("successful close-out releases exactly the recorded job before the same pha
   const m = manual();
   expect(await m.launch()).toContain("Launched:");
   const first = participant(m.common)?.workers[0];
-  const report = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
-  const { fake } = tickPorts({}, [{ ...agent("j1", "done", "gamma execute 3"), cwd: join(root, "gamma") }],
-    { j1: { kind: "ok", report, repeat: true } });
+  const { fake } = tickPorts({ states: gamma }, [{ ...agent("j1", "done", "gamma execute 3"), cwd: join(root, "gamma") }]);
   const { launch, ...external } = fake;
   m.deps.place = m.place;
+  m.deps.agents = fake.agents;
   expect(await crewTick(m.cwd, [], m.deps, external)).toContain("1 closed out · 1 launched");
   expect(participant(m.common)?.workers).toHaveLength(1);
   expect(participant(m.common)?.workers[0]).not.toEqual(first);

@@ -1,9 +1,9 @@
 import { recheckOffers } from "../../crew/slot-recheck";
 import { realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { continuations } from "../../crew/retirement";
-import { awaitedWork, heldWork, readUnlanded } from "../../crew/held-work";
+import { awaitedWork, heldWork } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
+import type { UnlandedPhase } from "../../crew/landed-work";
 import type { CodexReading } from "../../crew/worker-facts";
 import { activeGrant } from "../../crew/run-authority";
 import { phaseDocDone } from "../../plan/state-source";
@@ -15,7 +15,7 @@ import { changeIfUnchanged } from "../../claims/atomic-file";
 import { rowKey } from "../../board/phase-keys";
 import { unavailable, type SchedulingResult } from "./tick-result";
 import type { pendingLaunches } from "../../crew/ordinary-picks";
-import { inScope, type CrewScope } from "../../crew/scope";
+import type { CrewScope } from "../../crew/scope";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { controllerToken, parseRunFile, type RunFile, type LaunchedEntry } from "../../crew/run-state";
 import type { Agent } from "../../sessions/agents";
@@ -30,6 +30,7 @@ interface Refill {
   pending: NonNullable<ReturnType<typeof pendingLaunches>>;
   codex: readonly CodexReading[];
   remaining: readonly LaunchedEntry[];
+  unlanded: readonly UnlandedPhase[];
   agents: readonly Agent[];
   world: TickWorld;
   ports: TickPorts;
@@ -44,7 +45,7 @@ interface Refill {
   scope: CrewScope;
 }
 
-export async function refill({ token, store, edits, pending, codex, remaining, agents, ports, report, world, run, next, projectDir, deps, complete, closed, paused, scope }: Refill) {
+export async function refill({ token, store, edits, pending, codex, remaining, unlanded, agents, ports, report, world, run, next, projectDir, deps, complete, closed, paused, scope }: Refill) {
   // Pausing (or a run that stood down or finished) closes sessions out but never starts new ones; neither
   // does a run that doesn't say whose it is, since every pick and launch is offered to the runner.
   const { released, confirmed, receipt } = await recoverLaunches(projectDir, deps, next, world.claims, codex);
@@ -61,8 +62,6 @@ export async function refill({ token, store, edits, pending, codex, remaining, a
   const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
   const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
     ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
-  const inPlay = [...world.ready, ...continuations(next)].map(row => row.spec).filter(name => inScope(name, scope));
-  const unlanded = paused || !slots ? [] : readUnlanded(deps, { ...work, projectDir, world, specs: inPlay });
   const awaited = awaitedWork(work.holds, work.records, unlanded);
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
     holds, awaited, slots, edits });

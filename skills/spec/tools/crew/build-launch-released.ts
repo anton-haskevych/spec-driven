@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { gitAt, type Git } from "../core/git";
+import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { isoTimestamp } from "../core/schedule";
 import { resolveSpec } from "../core/spec-folders";
@@ -16,20 +17,16 @@ export interface ClosedLaunch {
   projectDir: string;
   runner: Runner;
   now: Date;
-  // The head close-out checked, for a folder that is already gone.
-  publishedHead?: string;
+  endHead?: string;
   doneTasks?: string[];
 }
 
-function endHead(git: Git, { worker, runner, publishedHead }: ClosedLaunch): string | undefined {
-  const { cwd, checkout } = reservationOf(worker);
-  if (existsSync(cwd)) {
-    const head = gitAt(cwd, runner).out(["rev-parse", "HEAD"]);
-    return head.ok ? head.value : undefined;
-  }
-  if (publishedHead || !checkout) return publishedHead;
-  const tip = git.out(["rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + checkout.branch]);
-  return tip.ok ? tip.value : undefined;
+// Where the worker's commits end. The fact is permanent, so a folder that exists but cannot be read is a failure, not "none".
+export function workerHead(projectDir: string, runner: Runner, { cwd, checkout }: WorkerReservation): Result<string | undefined> {
+  if (existsSync(cwd)) return gitAt(cwd, runner).out(["rev-parse", "HEAD"]);
+  if (!checkout) return { ok: true, value: undefined };
+  const tip = gitAt(projectDir, runner).out(["rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + checkout.branch]);
+  return { ok: true, value: tip.ok ? tip.value : undefined };
 }
 
 // First parent, because a merge of main also brings in commits that are not merges.
@@ -40,11 +37,10 @@ function ownCommits(git: Git, start: string | undefined, end: string | undefined
 }
 
 export function buildLaunchReleased(closed: ClosedLaunch): LaunchReleased {
-  const { worker, session, projectDir, runner, now, doneTasks } = closed;
+  const { worker, session, projectDir, runner, now, doneTasks, endHead: end } = closed;
   const { launchKey, target, run, cwd, source, checkout } = reservationOf(worker);
   const git = gitAt(projectDir, runner);
   const start = checkout?.head;
-  const end = endHead(git, closed);
   const commits = ownCommits(git, start, end);
   return {
     schemaVersion: 1, launchKey, target, run, cwd, source, session: session.id,

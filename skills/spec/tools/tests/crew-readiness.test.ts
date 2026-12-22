@@ -60,7 +60,7 @@ test("saved priority survives a retained B assignment, closed C tasks, ties and 
   try {
     const root = realpathSync(tree.root);
     const spec = "split";
-    const deps = fastCrewDeps(root, { env, machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
+    const deps = fastCrewDeps(root, { env, gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/split-pr-b^{commit}"], { code: 1 }]], machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
     const fixture = specFixture(spec);
     const order = [["4a"], ["3"], ["4b"], ["4e"], ["4c"]];
     const branch = { cutFrom: "main", shipAlone: [] };

@@ -5,7 +5,7 @@ import { describeHold, executePicks, holdsOf, unaccountedRows, type Hold } from 
 import { machineIndex } from "./machine-index";
 import { participant, type participants, type RecordedLaunch } from "./machine-participants";
 import { rowKey } from "../board/phase-keys";
-import type { LandedWork, UnlandedPhase } from "./landed-work";
+import { unlandedReason, type UnlandedPhase } from "./landed-work";
 import type { AwaitedWork } from "./pick";
 import { unlandedWork, type LandedWorld } from "./read-landed-work";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
@@ -70,11 +70,6 @@ export function awaitedWork(holds: readonly Hold[], { workers }: Pick<ProjectRec
       add({ spec: target.spec, phase: target.id, reason: "its launch is not closed yet. Checked again on the next tick. Nothing to do." });
   for (const { spec, phase, landed } of unlanded) add({ spec, phase, reason: unlandedReason(spec, landed) });
   return [...awaited.values()];
-}
-
-export function unlandedReason(spec: string, landed: Exclude<LandedWork, { kind: "landed" }>): string {
-  if (landed.kind === "unknown") return "cannot tell whether it reached the shared branch: " + landed.reason + ". Checked again on the next tick. Nothing to do.";
-  return "its commits have not reached the shared branch. Next: spec.ts merge-back " + spec + " --push from its folder.";
 }
 
 // Asking Codex can take seconds, so callers ask only when an answer could change what they do.

@@ -39,6 +39,7 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
     closeOut: (entry, agents, world) => closeOut(entry, {
       ...world, agents, report: crewRuntime(deps).report, runner: deps.runner,
     }),
+    lastWords: (id, session) => crewRuntime(deps).report(id, session),
     stop: crewRuntime(deps).stop,
     launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),
   };

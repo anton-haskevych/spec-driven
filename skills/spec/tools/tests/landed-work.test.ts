@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { parseLaunchTitle } from "../launch/title";
+import { launches, OLD_THREAD, RESERVED_RUNNING, RESERVED_UNFINISHED, ROW_ONLY_RUNNING } from "./crew-orphan-rows";
 import { hasLanded, unlandedPhases, type PhaseCommits, type ReachedCommits } from "../crew/landed-work";
 
 const phase = (facts: Partial<PhaseCommits> = {}): PhaseCommits =>
@@ -32,4 +34,16 @@ test.each<[string, Partial<PhaseCommits>, object]>([
 test("dependents wait for done phases that have not landed, and an open phase is not one of them", () => {
   const phases = [phase(), phase({ phase: "2", recorded: ["off"] }), phase({ phase: "3", recorded: ["?"] }), phase({ phase: "4", done: false })];
   expect(unlandedPhases(phases, reached).map(entry => entry.phase)).toEqual(["2", "3"]);
+});
+
+// On December 21 two of the 36 rows with nobody behind them belonged to phases that were still open on the board.
+test("of the 36 old rows nobody works on, 34 landed without any handoff line and 2 are offered again", () => {
+  const open = new Set(["old-3 execute 4", "old-7 execute 3"]);
+  const held = [RESERVED_RUNNING, RESERVED_UNFINISHED, OLD_THREAD, ROW_ONLY_RUNNING];
+  const answers = launches.filter(row => !held.some(id => row.id.endsWith(id))).map(({ title }) => {
+    const { spec, phase: id = "" } = parseLaunchTitle(title)!;
+    return hasLanded(phase({ spec, phase: id, done: !open.has(title), closed: {} }), reached).kind;
+  });
+  expect(answers.filter(kind => kind === "landed")).toHaveLength(34);
+  expect(answers.filter(kind => kind === "unfinished")).toHaveLength(2);
 });

@@ -70,7 +70,7 @@ export async function monitorStatus(root: string, store: RunFileStore, text: str
   const events = sectionLines(text, "Log").flatMap(line => {
     const at = /^- (\S+) /.exec(line)?.[1];
     if (!at || !Number.isFinite(Date.parse(at))) return [];
-    if (line.includes(" · close-out ok · ")) return ["closed out " + at];
+    if (line.includes(" settled · ") || line.includes(" · close-out ok · ")) return ["closed out " + at];
     return line.includes(" launched ") ? ["launched " + at] : [];
   });
   const last = events.at(-1);

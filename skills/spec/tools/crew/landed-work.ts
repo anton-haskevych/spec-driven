@@ -53,3 +53,8 @@ export function unlandedPhases(phases: readonly PhaseCommits[], reached: Reached
     return landed.kind === "landed" ? [] : [{ spec: entry.spec, phase: entry.phase, landed }];
   });
 }
+
+export function unlandedReason(spec: string, landed: Exclude<LandedWork, { kind: "landed" }>): string {
+  if (landed.kind === "unknown") return "cannot tell whether it reached the shared branch: " + landed.reason + ". Checked again on the next tick. Nothing to do.";
+  return "its commits have not reached the shared branch. Next: spec.ts merge-back " + spec + " --push from its folder.";
+}

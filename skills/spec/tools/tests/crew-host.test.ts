@@ -2,12 +2,12 @@ import { boardInputs, specFixture } from "./board-factories";
 import { phaseEdges, phaseState } from "./factories";
 import { realpathSync } from "node:fs";
 import { expect, test } from "bun:test";
-import { releaseBackground, admitBackground } from "../crew/background-admission";
+import { admitBackground } from "../crew/background-admission";
+import { releaseWorker } from "../crew/release-worker";
 import { crewStart } from "../commands/crew/overseer";
 import { crewLaunch } from "../commands/crew/launch";
 import { runFileStore } from "../crew/deps";
 import { beginRetirement, interruptedRetirement } from "../crew/retirement";
-import { runIdentity } from "../crew/background-admission";
 import { parseRunFile, withLaunched } from "../crew/run-state";
 import { requestContinuation, requestsContinuation } from "../crew/pickup-evidence";
 import { pickupFor } from "../crew/pickup";
@@ -107,20 +107,17 @@ test("the same start and launch use the bound native identity, branch starter, p
       if (!sibling.ok) throw Error(sibling.reason);
       expect(await sibling.value.cancel()).toMatchObject({ ok: true });
       rmdirSync(lane);
-      const close = (recheck?: () => boolean) => releaseBackground(file.value, deps, text, { entry, recheck, agents: [{
-        sessionId: id, cwd: lane, name: entry.title, id: entry.id, state: "done", kind: "background",
-      }] });
+      let turn: "running" | "finished" = "finished";
+      const close = () => releaseWorker(file.value, deps, text, { worker, control: () => true, codex: [{ ref: { thread: id, title: entry.title, handle: worker.handle },
+        facts: turn === "running" ? { runtime: "codex", turn } : { runtime: "codex", turn, shutdown: "verified" } }] });
       expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("shutdown") });
-      const changed = structuredClone(worker);
-      changed.handle.reservation.launchKey = "replacement";
-      const intent = beginRetirement(text, changed, { entry, log: "late release", repeat: true });
-      expect(interruptedRetirement(intent, runIdentity(file.value, text, "mac"))).toBeUndefined();
-      expect(participant(common)?.workers).toEqual([worker]);
-      const current = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
-      expect(interruptedRetirement(current, runIdentity(file.value, text, "mac"))).toBe(text);
+      const journal = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
+      expect(interruptedRetirement(journal, [worker])).toBe(text);
       confirmed = true;
-      expect(await close(() => false)).toMatchObject({ ok: false, reason: expect.stringContaining("published work changed") });
+      turn = "running";
+      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("still running") });
       expect(participant(common)?.workers).toEqual([worker]);
+      turn = "finished";
       expect(await close()).toMatchObject({ ok: true });
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));

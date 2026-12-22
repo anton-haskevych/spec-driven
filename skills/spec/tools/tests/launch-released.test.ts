@@ -9,9 +9,10 @@ import { betweenWrites } from "../workspaces/admission";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { closingCrew, END, SESSION, START } from "./closing-crew";
 import { launchCrewSession } from "../commands/crew/launch-session";
-import { saveRetirements } from "../commands/crew/tick-retire";
+import { settleLaunch } from "../crew/settle-launch";
+import { readReservations } from "../crew/machine-participants";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { env, OWN, tickPorts } from "./crew-tick-fast";
+import { env, OWN } from "./crew-tick-fast";
 import { unwrap } from "./crew-tick-fixture";
 import { createTree, type Tree } from "./tree";
 
@@ -111,16 +112,14 @@ describe("a damaged file", () => {
   });
 });
 
-test("a refused close-out names its reason and keeps the run and the reservation", async () => {
+test("a refused close names its reason and keeps the run and the reservation", async () => {
   const f = await closingCrew(tree = createTree("refused-close-"));
   const text = f.store.read()!;
-  const outcome = { entry: { id: "abcdef12", title: "alpha execute 1", at: "then" }, log: "closed", repeat: false };
-  const lock = join(f.root, ".git/spec-board/workspace.lock");
-  writeFileSync(lock, crypto.randomUUID());
-  const { fake } = tickPorts({}, []);
-  const context = { store: f.store, deps: f.deps, agents: [f.job], ports: { ...fake, overseen: () => ({ ok: true as const, value: [] }) }, world: unwrap(await fake.world()) };
-  const saved = await saveRetirements(context, { original: text, updated: text, outcomes: [{ outcome, lines: [] }], verified: new Map() });
-  expect(saved).toMatchObject({ ok: false, reason: expect.stringMatching(/^alpha execute 1: .*workspace lease held · no record of who left it/) });
+  writeFileSync(join(f.root, ".git/spec-board/workspace.lock"), crypto.randomUUID());
+  const worker = readReservations(join(f.root, ".git"))!.find(row => "backgroundId" in row && row.backgroundId)!;
+  const settled = await settleLaunch({ store: f.store, deps: f.deps, root: f.root, codex: [], released: [], at: "now", control: () => true,
+    world: { states: new Map(), layouts: new Map() } }, { entry: f.entry, worker, liveness: { kind: "ended", proof: "job-settled" } });
+  expect(settled).toMatchObject({ kind: "waiting", reason: expect.stringMatching(/workspace lease held · no record of who left it/) });
   expect(f.store.read()).toBe(text);
   expect(f.targets()).toEqual(["1", "2"]);
 });

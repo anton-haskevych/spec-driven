@@ -60,10 +60,17 @@ export function rowHolds(launches: readonly RecordedLaunch[], workers: readonly 
     const title = parseLaunchTitle(entry.title);
     if (!title) return [];
     const target: Target = { kind: title.sub === "babysit" ? "babysit" : "execute", spec: title.spec, id: title.phase ?? title.group ?? "" };
-    const closed = released.some(({ fact }) => fact && fact.run === entry.run && workerTitle(fact.target) === entry.title
-      && (fact.backgroundId === entry.id || fact.session === codexThread(entry.id)));
-    return occupying({ source: "row", target, run: entry.run, workerId: entry.id, liveness: livenessOf(launchFacts(readings, entry)) }, closed);
+    const liveness = rowLiveness(entry, readings, released.filter(({ fact }) => fact?.run === entry.run));
+    return liveness.kind === "ended" ? [] : [{ source: "row", target, run: entry.run, workerId: entry.id, liveness }];
   });
+}
+
+// A closed launch has ended unless its worker is seen running: the proof went with its reservation.
+export function rowLiveness(entry: LaunchedEntry, readings: WorkerReadings, released: readonly ReleasedLaunch[]): Liveness {
+  const liveness = livenessOf(launchFacts(readings, entry));
+  const closed = released.some(({ fact }) => fact && workerTitle(fact.target) === entry.title
+    && (fact.backgroundId === entry.id || fact.session === codexThread(entry.id)));
+  return closed && liveness.kind === "unknown" ? { kind: "ended", proof: "not-running" } : liveness;
 }
 
 export function launchRowOf(row: ReservedWorker, launches: readonly RecordedLaunch[]): RecordedLaunch | undefined {

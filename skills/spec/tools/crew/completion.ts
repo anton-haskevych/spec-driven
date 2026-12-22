@@ -16,6 +16,7 @@ import { specLayout, type SpecLayout } from "../pr/groups";
 import { RECORD_REF } from "../record/layout";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
+import { unlandedReason, type UnlandedPhase } from "./landed-work";
 import { unpublishedPlan } from "./worker-progress";
 
 interface Evidence {
@@ -24,6 +25,7 @@ interface Evidence {
   claims: readonly HeldClaim[];
   states: ReadonlyMap<string, SpecState>;
   questions?: readonly { spec: string; answer?: unknown }[];
+  unlanded: readonly UnlandedPhase[];
 }
 
 export function deliveryGroups(layout: SpecLayout) {
@@ -62,6 +64,8 @@ export function completionProblem(spec: string, text: string, world: Evidence, r
     || claims.some(h => h.claim.spec === spec)) return "outstanding assignment";
   if (world.questions?.some(q => q.spec === spec && !q.answer) || state.inFlight?.some(n => openPark(n.text)))
     return "unanswered question";
+  const [waiting] = world.unlanded.filter(work => work.spec === spec);
+  if (waiting) return "phase " + waiting.phase + ": " + unlandedReason(spec, waiting.landed);
   if (!plans) return "published plan unavailable";
   const git = gitAt(root, deps.runner);
   const problem = unpublishedPlan(plans, git, root, spec);

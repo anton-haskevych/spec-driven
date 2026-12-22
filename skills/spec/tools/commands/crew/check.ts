@@ -1,8 +1,9 @@
 import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
-import { currentReadings } from "../../crew/held-work";
-import { launchFacts } from "../../crew/worker-facts";
-import { describeLiveness, livenessOf } from "../../runtime/liveness";
+import { closedLaunches } from "../../crew/gather-liveness";
+import { askCodex, readRecords } from "../../crew/held-work";
+import { judgeLaunch } from "../../crew/settle-launch";
+import { describeLiveness } from "../../runtime/liveness";
 import { workerReaders } from "./worker-readers";
 import { fullCommit } from "../../core/commit";
 import { readPlansAt } from "../../plan/read-plans";
@@ -22,7 +23,7 @@ import { loadAgents } from "../../sessions/agents";
 
 export const CREW_CHECK_USAGE = "crew check <id> [--verified-prune <head>]";
 
-export function crewCheck(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders)): string {
+export async function crewCheck(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders)): Promise<string> {
   const [id, ...extra] = args;
   const [flag, head] = extra;
   if (!id || (extra.length && (extra.length !== 2 || flag !== "--verified-prune" || !head || !fullCommit(head) || !deps.machine?.automatic))) return `usage: ${CREW_CHECK_USAGE}`;
@@ -42,23 +43,34 @@ export function crewCheck(projectDir: string, args: readonly string[], deps: Cre
   const sessions = deps.liveSessions();
   const claims = heldClaims(gitAt(projectDir, deps.runner), sessions, new Map());
   if (match && deps.machine?.automatic) {
-    const verified = pendingLaunches(match.store, match.text, deps, match.run, agents.value, deps.now().toISOString());
+    const repository = realpathSync.native(dirname(dirname(dirname(match.store.path))));
+    const records = readRecords(repository);
+    if (typeof records === "string") return "crew check: " + records;
+    const verified = pendingLaunches(match.store, match.text, deps, match.run, agents.value, deps.now().toISOString(), await askCodex(deps, repository, records));
     if (!verified) return "crew check: cannot read this project's crew records";
-    if (!head && !agents.value.some(agent => agent.id === id)) {
-      const gone = livenessOf(launchFacts(currentReadings(deps, realpathSync.native(dirname(dirname(dirname(match.store.path))))), entry));
-      return "crew check: " + entry.title + " · " + id + " " + describeLiveness(gone)
-        + (gone.kind === "ended" ? ". It holds no slot, and its row is history" : ". Checked again on the next tick");
-    }
-    if (verified.unsafe.has(id)) return "crew check: cannot verify job identity";
+    const launch = verified.judged.find(row => row.entry.id === id);
+    if (!launch) return "crew check: target unavailable";
+    const answer = (text: string) => "crew check: " + entry.title + " · " + id + " " + text;
+    if (!head && launch.liveness.kind !== "ended") return answer(describeLiveness(launch.liveness) + ". Checked again on the next tick");
     const title = parseLaunchTitle(entry.title);
     if (!sessions.ok || !title) return "crew check: worker sessions or target unavailable";
     const plans = readPlansAt(projectDir, deps, deps.now());
     const folder = resolveSpec(projectDir, title.spec);
-    if (typeof folder === "string") return "crew check: " + folder;
-    const layouts = new Map([[title.spec, specLayout(plans.state(folder), plans.joined(title.spec)?.spec.specBranch)]]);
-    const prune = head ? { job: id, head, root: projectDir } : undefined;
-    const checked = closeOut(entry, { prune, agents: agents.value, claims, sessions, plans, layouts, verified: verified.verified,
-      phaseTasks: (spec, phase) => plans.joined(spec)?.phases.find(p => p.id === phase)?.tasks,
+    const state = typeof folder === "string" ? undefined : plans.state(folder);
+    if (head && typeof folder === "string") return "crew check: " + folder;
+    const layouts = new Map(state && [[title.spec, specLayout(state, plans.joined(title.spec)?.spec.specBranch)]]);
+    const phaseTasks = (spec: string, phase: string) => plans.joined(spec)?.phases.find(p => p.id === phase)?.tasks;
+    if (!head) {
+      const judged = judgeLaunch({ deps, root: projectDir, released: closedLaunches(repository),
+        world: { states: new Map(state && [[title.spec, state]]), layouts, plans, phaseTasks } }, launch);
+      if (typeof judged === "string") return answer(describeLiveness(launch.liveness) + ", but it waits: " + judged);
+      const { landed, again } = judged;
+      const work = landed.kind === "landed" ? "Its work landed" : landed.kind === "unknown" ? "Cannot tell whether its work landed: " + landed.reason
+        : landed.missing === "tasks" ? "Its work is not finished" : "Its work is not merged back";
+      return answer(describeLiveness(launch.liveness) + ". " + work + ". The next tick closes it" + (again ? " and offers the phase again" : ""));
+    }
+    const prune = { job: id, head, root: projectDir };
+    const checked = closeOut(entry, { prune, agents: agents.value, claims, sessions, plans, layouts, verified: new Map(launch.worker ? [[id, launch.worker]] : []), phaseTasks,
       report: crewRuntime(deps).report, runner: deps.runner });
     return checked ? closeOutLine(checked) : "crew check: target unavailable";
   }

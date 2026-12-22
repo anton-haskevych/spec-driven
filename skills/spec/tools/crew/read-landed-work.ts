@@ -76,11 +76,15 @@ function sharedBranch(git: Git, branch: string): { tip?: string; missing: false 
   return { ...(old.ok && { tip: old.value }), missing: { unread: "cannot read " + branch + " on origin (" + pinned.reason + ")" } };
 }
 
-function lastLaunch(work: Pick, { released, listed = [] }: LaunchHistory): PhaseCommits["closed"] {
+// Where the last closed launch of a phase ended. For one that only has a row left, the published lane is all there is.
+export function lastLaunch(world: LandedWorld, work: Pick, { released, listed = [] }: LaunchHistory, git: Git): PhaseCommits["closed"] {
   const facts = released.flatMap(({ fact }) => fact?.target.kind === "execute" && fact.target.spec === work.spec && fact.target.id === work.phase ? [fact] : []);
   const newest = facts.toSorted((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
   if (newest) return newest.endHead ? { endHead: newest.endHead } : {};
-  return listed.some(row => row.spec === work.spec && row.phase === work.phase) ? {} : undefined;
+  if (!listed.some(row => row.spec === work.spec && row.phase === work.phase)) return;
+  const lane = groupOf(world, work.spec, work.phase)?.[1].branch;
+  const tip = lane === undefined ? undefined : originTip(git, lane);
+  return tip?.ok ? { endHead: tip.value } : {};
 }
 
 function groupOf(world: LandedWorld, spec: string, phase: string) {
@@ -107,6 +111,11 @@ export function destinationOf(world: LandedWorld, { spec, phase }: Pick): string
 
 const unread = (reason: string): LandedWork => ({ kind: "unknown", reason });
 
+// Dependents of a lane start from the shared branch, so they alone need to know that work landed there.
+export function sharesLane(world: LandedWorld, { spec, phase }: Pick): boolean {
+  return groupOf(world, spec, phase)?.[1].base.kind === "spec-branch";
+}
+
 export function phaseLanded(world: LandedWorld, work: Pick, closed: PhaseCommits["closed"], root: string, runner: Runner): LandedWork {
   const commits = phaseCommits(world, work, closed);
   if (!commits) return unread("the board does not show this phase");
@@ -128,7 +137,7 @@ export function unlandedWork(world: LandedWorld, specs: Iterable<string>, histor
     if (!layout?.finalPr) return [];
     const phases = layout.finalPr.phases.flatMap(({ id }) => {
       const work = { spec, phase: id };
-      const commits = phaseCommits(world, work, lastLaunch(work, history));
+      const commits = phaseCommits(world, work, lastLaunch(world, work, history, git));
       return commits?.done && !commits.shipped ? [commits] : [];
     });
     return phases.length ? unlandedPhases(phases, reachedOn(git, layout.finalPr.head)) : [];

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import type { Git } from "../core/git";
 import { ranOutOfTime, type Runner } from "../core/run";
 
@@ -17,7 +18,17 @@ export const verifiedIndexForRemoval = (git: Git, path?: string): boolean => rea
 
 // One tree only: across every tree this stats every file (project ledger). --no-optional-locks keeps status
 // from rewriting the index under the session working there; untracked dirs are listed, not walked.
+const STATUS = ["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"];
+
 export function hasUncommittedChanges(tree: string, runner: Runner): boolean {
-  const status = runner.run(["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"], { cwd: tree });
+  const status = runner.run(STATUS, { cwd: tree });
   return status.code !== 0 || status.stdout.length > 0;
+}
+
+// For a message only: a folder that is gone or cannot be read counts none.
+export function uncommittedCount(tree: string, runner: Runner): number {
+  const status = existsSync(tree) ? runner.run(STATUS, { cwd: tree }) : undefined;
+  if (status?.code !== 0) return 0;
+  // A rename is two entries, and only the first one carries a status.
+  return status.stdout.split("\0").filter(row => /^[ A-Z?!]{2} /.test(row)).length;
 }

@@ -165,10 +165,10 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         const saved = await worker("phase", "note", "alpha", "1", "--file", note);
         expect(published("1"), saved).toContain("Value implemented");
         checkProgress(published("1"));
-        retainedClaim(cwd, isolatedRunner, "worker", false);
+        await retainedClaim(cwd, isolatedRunner, "worker", false);
         await refusesClosedWorker(cwd, worker);
         await worker("merge-back", "alpha", "--push");
-        const preserved = retainedClaim(cwd, isolatedRunner, "worker", true)!;
+        const preserved = (await retainedClaim(cwd, isolatedRunner, "worker", true))!;
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
         expect(await worker()).toContain("Use normal placement and join");
         expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");

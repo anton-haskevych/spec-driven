@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { claimOrigin, claimOriginKey } from "../claims/managed-store";
-import { deleteClaim } from "../claims/remote";
+import { deleteClaim, fetchClaims, remoteClaimOf } from "../claims/remote";
 import { validClaimSha } from "../claims/remote-documents";
 import { claimRef, decodeRemotePayload, sameHolder } from "../claims/remote-payload";
 import { prClaimId } from "../claims/pr-claim";
@@ -118,17 +118,43 @@ export function recoverableClaim(git: Git, row: ReservedWorker, head: string) {
   return held(git, row, head)?.id;
 }
 
-export function releaseStoppedClaim(git: Git, row: ReservedWorker, head: string, id: string, current: () => boolean) {
+export type ClaimRelease = { kind: "released" | "none" } | { kind: "refused"; reason: string };
+
+// An ended worker's own claim, on this computer and on origin. No receipt is needed: a claim taken offline has none,
+// and a stop between the two deletes leaves only the local file, which still names the same session.
+export function releaseEndedClaim(git: Git, row: ReservedWorker, current: () => boolean): ClaimRelease {
   const r = reservationOf(row);
-  const match = () => held(git, row, head);
-  const initial = match();
-  if (!initial || initial.id !== id || !current()) return false;
-  const { path, pending, text, sha, file, bytes, destination } = initial;
-  if (text !== pending && !changeIfUnchanged(path, text, pending)) return false;
-  if (initial.remote) {
-    if (match()?.id !== id || !current()) return false;
-    deleteClaim(git, r.target.spec, r.target.id, sha, destination);
+  const phase = r.target.kind === "execute" ? r.target.id : prClaimId(r.target.id);
+  const file = claimFile(stateDirIn(r.repository, "claims"), r.target.spec, phase);
+  const refused = (reason: string) => ({ kind: "refused", reason } as const);
+  const bytes = readIfPresent(file);
+  if (bytes === undefined) return { kind: "none" };
+  const claim = claimFromRecord(parseJson(bytes));
+  if (!claim) return refused("its claim file cannot be read: " + file);
+  // Somebody took the phase over. That claim is theirs.
+  if (!claimedBy(row, claim)) return { kind: "none" };
+  if (claim.workspace !== r.cwd || (r.checkout && claim.branch !== undefined && claim.branch !== r.checkout.branch))
+    return refused("its claim names another folder or branch: " + claim.workspace);
+  if (git.out(["remote", "get-url", "origin"]).ok) {
+    const remote = fetchClaims(git);
+    if (!remote.ok) return refused("origin did not say who holds its claim (" + remote.reason + ")");
+    const published = remoteClaimOf(remote.value, claim.spec, claim.phase);
+    if (published && sameHolder(published.holder, { user: r.user, host: r.machine }) && sameClaim(published.claim, claim)) {
+      if (!current()) return refused("it changed while it was being closed");
+      const deleted = deleteClaim(git, claim.spec, claim.phase, published.sha);
+      if (deleted.kind !== "pushed") return refused("origin did not confirm that its claim was released");
+    }
   }
-  const after = match();
-  return after?.id === id && after.remote === null && current() && removeIfUnchanged(file, bytes);
+  if (!current() || !removeIfUnchanged(file, bytes)) return refused("its claim changed while it was being closed");
+  return { kind: "released" };
+}
+
+function claimedBy(row: ReservedWorker, { sessionId }: Claim): boolean {
+  if ("handle" in row) return sessionId === crewId(row.handle.session);
+  if (row.session) return sessionId === crewId(row.session);
+  return !!row.backgroundId && sessionId.startsWith(row.backgroundId);
+}
+
+function sameClaim(a: Claim, b: Claim): boolean {
+  return a.sessionId === b.sessionId && a.workspace === b.workspace && a.claimedAt === b.claimedAt;
 }

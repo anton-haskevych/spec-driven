@@ -7,6 +7,7 @@ import { phaseDocDone } from "../../plan/state-source";
 import type { RunFile } from "../../crew/run-state";
 import { boardSpecOffered, inScope, type CrewScope } from "../../crew/scope";
 import { delivered, deliveryGroups } from "../../crew/completion";
+import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
 import type { TickWorld } from "./tick";
 import type { PrLookup } from "../../pr/gh";
 import type { LaunchedEntry } from "../../crew/run-state";
@@ -18,10 +19,11 @@ interface PendingDelivery {
   scope: CrewScope;
   remaining: readonly LaunchedEntry[];
   pending: readonly WorkerReservation["target"][];
+  unlanded: readonly UnlandedPhase[];
   lookup?(branch: string): PrLookup;
 }
 
-export function deliveryNotices({ world, run, scope, remaining, pending, lookup }: PendingDelivery) {
+export function deliveryNotices({ world, run, scope, remaining, pending, unlanded, lookup }: PendingDelivery) {
   const notices: string[] = [];
   const plans = world.plans?.published ?? world.plans;
   for (const [spec, layout] of world.layouts) {
@@ -46,6 +48,11 @@ export function deliveryNotices({ world, run, scope, remaining, pending, lookup 
         const t = parseLaunchTitle(e.title);
         return t?.spec === spec && (t.sub === "execute" ? phase(t.phase) : matches(t.group));
       })) continue;
+      const waiting = unlanded.filter(work => work.spec === spec && phase(work.phase));
+      if (waiting.length) {
+        notices.push(...waiting.map(work => "Waiting for merge-back: " + spec + " " + work.phase + " · " + unlandedReason(spec, work.landed)));
+        continue;
+      }
       const doc = plans?.prs(spec)?.find(p => p.group === group && p.branch === branch);
       if (delivered(doc, world.prs ?? [], plan?.spec.ship)) continue;
       const existing = world.prs?.find(p => p.branch === branch && p.state === "OPEN");

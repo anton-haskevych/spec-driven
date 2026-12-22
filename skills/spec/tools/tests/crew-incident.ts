@@ -14,7 +14,7 @@ import { crewId, withCrewHost, type CrewHost } from "../runtime/crew-host";
 import { crewDepsOn } from "./crew-fake-deps";
 import { agent } from "./crew-tick-fast";
 
-export function retainedClaim(cwd: string, runner: Runner, worker: string, merged: boolean) {
+export async function retainedClaim(cwd: string, runner: Runner, worker: string, merged: boolean) {
   const common = gitCommonDir(gitAt(cwd, runner));
   if (!common.ok) throw Error(common.reason);
   const rows = readReservations(common.value);
@@ -29,9 +29,9 @@ export function retainedClaim(cwd: string, runner: Runner, worker: string, merge
     async launch() { throw Error("read only"); }, async refresh() {}, async confirm() { throw Error("read only"); },
   };
   const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: host.own.id },
-    machine: { automatic: true, host: r.machine, directory: () => { throw Error("unexpected capacity read"); } } });
-  const line = withCrewHost(host, () => crewCheck(cwd, [id], deps));
-  expect(line).toContain("local claim still present");
+    machine: { automatic: true, host: r.machine, directory: () => cwd + "/no-machine" } });
+  deps.workers.codex = async refs => refs.map(() => ({ runtime: "codex", turn: "finished", shutdown: "verified" }));
+  const line = await withCrewHost(host, () => crewCheck(cwd, [id], deps));
   expect(line.includes("not merged back"), line).toBe(!merged);
   expect(readReservations(common.value)).toEqual(rows);
   return merged ? claimRaces(row, runner) : undefined;

@@ -6,7 +6,7 @@ import { deleteClaim, pushClaim } from "../claims/remote";
 import { claimRef } from "../claims/remote-payload";
 import { gitAt, stateDirIn } from "../core/git";
 import type { Runner } from "../core/run";
-import { ownsExecutionClaim, recoverableClaim, releaseStoppedClaim } from "../crew/claim-recovery";
+import { ownsExecutionClaim, recoverableClaim, releaseEndedClaim } from "../crew/claim-recovery";
 import type { OwnedWorker } from "../crew/worker-ownership";
 import { unwrap } from "./crew-tick-fixture";
 
@@ -30,12 +30,6 @@ export function claimRaces(worker: OwnedWorker, runner: Runner) {
   const mirror = pushClaim(git, { claim: sibling, holder }, { kind: "absent" });
   if (mirror.kind !== "pushed") throw Error("missing 8b");
   const replacement = { ...claim, claimedAt: "2026-12-01T10:00:00.000Z" };
-  const changed = gitAt(r.cwd, { run(argv, options) {
-    if (argv[1] === "remote" && argv[2] === "get-url") return { code: 0, stdout: "git@host:changed\n", stderr: "" };
-    return runner.run(argv, options);
-  } });
-  expect(releaseStoppedClaim(changed, worker, head, id, () => true)).toBeFalse();
-  expect(remote()).toBe(original);
   const racing = gitAt(r.cwd, { run(argv, options) {
     if (argv[1] === "push") {
       const next = pushClaim(git, { claim: replacement, holder }, { kind: "at", sha: original });
@@ -43,7 +37,7 @@ export function claimRaces(worker: OwnedWorker, runner: Runner) {
     }
     return runner.run(argv, options);
   } });
-  expect(releaseStoppedClaim(racing, worker, head, id, () => true)).toBeFalse();
+  expect(releaseEndedClaim(racing, worker, () => true).kind).toBe("refused");
   const replaced = remote();
   expect(replaced).toHaveLength(40);
   expect(replaced).not.toBe(original);
@@ -71,7 +65,7 @@ function interrupt(worker: OwnedWorker, runner: Runner, head: string, id: string
     writeFileSync(file, after);
     return { code: 1, stdout: "", stderr: "lost response" };
   } });
-  expect(releaseStoppedClaim(lost, worker, head, id, () => true)).toBeFalse();
+  expect(releaseEndedClaim(lost, worker, () => true).kind).toBe("refused");
   expect(readFileSync(file, "utf8")).toBe(after);
   expect(recoverableClaim(lost, worker, head)).toBeUndefined();
   expect(changeIfUnchanged(file, after, before)).toBeTrue();

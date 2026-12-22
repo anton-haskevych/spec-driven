@@ -57,5 +57,5 @@ export function fastCrewDeps(root: string, overrides: CrewDepsOverrides & { clau
       return argv[0] === "claude" ? claudeRuns.run(argv, options) : git.run(argv, options);
     },
   };
-  return { ...crewDepsOn(runner, rest), runner };
+  return Object.assign(crewDepsOn(runner, rest), { runner });
 }

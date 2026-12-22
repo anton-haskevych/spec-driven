@@ -1,15 +1,13 @@
 import { storedGrant, writeGrant } from "./run-authority";
 import type { PlanSource } from "../plan/read-plans";
 import { phaseDocDone } from "../plan/state-source";
-import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import { sectionLines, withSection, withoutSection } from "../core/markdown-sections";
 import { parseLaunchTitle } from "../launch/title";
-import { readReservations } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
+import type { UnlandedPhase } from "./landed-work";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
-import type { WorkerRun } from "./worker-authority";
 
 const CLOSING = "Closing worker";
 const AGAIN = "Continue phase";
@@ -39,10 +37,12 @@ export function consumeContinuation(text: string, entries: readonly Pick<Launche
   return kept.length ? withSection(text, AGAIN, kept) : withoutSection(text, AGAIN);
 }
 
-export function dropFinished(text: string, plans?: PlanSource) {
+// A done phase stays offered until its work landed, so that someone merges it back.
+export function dropFinished(text: string, plans: PlanSource | undefined, unlanded: readonly UnlandedPhase[]) {
   const source = plans?.published ?? plans;
   if (source?.record.kind !== "read" || !source.record.live) return text;
   const obsolete = continuations(text).filter(({ spec, phase }) => {
+    if (unlanded.some(work => work.spec === spec && work.phase === phase)) return false;
     const current = source.joined(spec)?.phases.find(p => p.id === phase);
     return current && (current.retired || phaseDocDone(current));
   });
@@ -78,32 +78,25 @@ function fingerprint(worker: ReservedWorker) {
   return Bun.CryptoHasher.hash("sha256", JSON.stringify(worker), "hex");
 }
 
-// Keep Launched in place across the reservation CAS. It still excludes the target during the gap.
+// The journal of a close. The row stays until the reservation is gone.
 export function beginRetirement(text: string, worker: ReservedWorker, outcome: Retirement) {
   const { generation, launchKey } = reservationOf(worker);
   return withSection(text, CLOSING, [JSON.stringify({ generation, launchKey, receipt: fingerprint(worker), ...outcome })]);
 }
 
-export function interruptedRetirement(text: string, current: WorkerRun | undefined) {
+// A close that stopped halfway. Matched by launch, because another run may have started the same phase again.
+// While its reservation is still there nothing was removed, so the close starts over. Otherwise only the run file is left to finish.
+export function interruptedRetirement(text: string, workers: readonly ReservedWorker[]): string {
   const lines = sectionLines(text, CLOSING);
   if (!lines.length) return text;
   const row = parseJson(lines[0]!);
-  if (!current || lines.length !== 1 || !isRecord(row) || row.generation !== current.generation
-    || typeof row.launchKey !== "string" || typeof row.receipt !== "string" || typeof row.log !== "string"
-    || typeof row.repeat !== "boolean" || !isRecord(row.entry)) return;
-  const run = parseRunFile(text);
-  const entry = run.launched.find(e => isDeepStrictEqual(row.entry, e));
-  if (!entry || !/^[a-f0-9]{64}$/.test(row.receipt) || !row.launchKey || run.launched.filter(e => e.id === entry.id).length !== 1) return;
-  const workers = readReservations(current.repository);
-  if (!workers) return;
-  const matches = workers.filter(w => reservationOf(w).launchKey === row.launchKey || receiptId(w) === entry.id
-    || workerTitle(reservationOf(w).target) === entry.title);
-  if (matches.length) {
-    if (matches.length === 1 && fingerprint(matches[0]!) === row.receipt) return withoutSection(text, CLOSING);
-    return;
-  }
-  const delivery = row.delivery;
-  if (delivery !== undefined && delivery !== "pending" && delivery !== "delivered") return;
+  const withdrawn = withoutSection(text, CLOSING);
+  if (lines.length !== 1 || !isRecord(row) || typeof row.launchKey !== "string" || typeof row.log !== "string"
+    || typeof row.repeat !== "boolean" || !isRecord(row.entry)) return withdrawn;
+  const { id, title, at } = row.entry;
+  if (typeof id !== "string" || typeof title !== "string" || typeof at !== "string"
+    || workers.some(w => reservationOf(w).launchKey === row.launchKey || receiptId(w) === id)) return withdrawn;
+  const delivery = row.delivery === "pending" || row.delivery === "delivered" ? row.delivery : undefined;
   const publication = isRecord(row.publication) && typeof row.publication.head === "string" ? { head: row.publication.head } : undefined;
-  return finishRetirement(text, { entry, publication, repeat: row.repeat, log: row.log, delivery });
+  return finishRetirement(text, { entry: { id, title, at }, publication, repeat: row.repeat, log: row.log, delivery });
 }

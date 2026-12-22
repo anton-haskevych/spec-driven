@@ -53,26 +53,26 @@ describe("crew check", () => {
     writeFileSync(claimFile(dir, "checkout", phase), JSON.stringify({ spec: "checkout", phase, sessionId, workspace: tree.dir, branch: "feat/checkout-pr-a", claimedAt: "2026-10-12T20:00:00Z" }));
   }
 
-  test("clean, pushed, handed off, claim released: ok with the Crew: line", () => {
+  test("clean, pushed, handed off, claim released: ok with the Crew: line", async () => {
     setUp("checkout execute 1", `Done.\n${CREW}\nHanded off.`);
-    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toBe(`Close-out: ok · ${CREW}`);
+    expect(await crewCheck(repo.dir, ["f1a579ba"], deps())).toBe(`Close-out: ok · ${CREW}`);
     writeFileSync(join(home, "projects", "-tree-a", "f1a579ba-0000.jsonl"), turn(""));
-    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toStartWith("Close-out: ok");
+    expect(await crewCheck(repo.dir, ["f1a579ba"], deps())).toStartWith("Close-out: ok");
     tree.write("next.ts", "local");
     tree.commitAll("local");
-    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toContain("commits not on origin");
+    expect(await crewCheck(repo.dir, ["f1a579ba"], deps())).toContain("commits not on origin");
     const run = join(repo.dir, ".git/spec-board/crew/run.md");
     writeFileSync(run, readFileSync(run, "utf8").replace("2000-01-01T00:00:00Z", new Date(Date.now() + 3600000).toISOString()));
-    expect(crewCheck(repo.dir, ["f1a579ba"], deps())).toContain("no [handoff] commit since launch");
+    expect(await crewCheck(repo.dir, ["f1a579ba"], deps())).toContain("no [handoff] commit since launch");
   });
 
-  test("a dirty tree, an unpushed commit and a live claim are each named", () => {
+  test("a dirty tree, an unpushed commit and a live claim are each named", async () => {
     setUp("checkout execute 1", CREW);
     tree.write("b.ts", "b\n");
     tree.commitAll("wip");
     tree.write("c.ts", "c\n");
     claim("1", "f1a579ba-0000");
-    const result = crewCheck(repo.dir, ["f1a579ba"], deps({ sessions: [liveSession({ sessionId: "f1a579ba-0000" })] }));
+    const result = await crewCheck(repo.dir, ["f1a579ba"], deps({ sessions: [liveSession({ sessionId: "f1a579ba-0000" })] }));
     expect(result).toBe(`Close-out: missing uncommitted changes in ${tree.dir}, commits not on origin, claim still live`);
   });
 });

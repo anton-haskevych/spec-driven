@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
 import { sharedLaneProblem } from "../crew/lane-close-out";
 import type { CloseOut } from "../crew/close-out";
-import { findCrewLine } from "../crew/crew-line";
 import { parseRunFile } from "../crew/run-state";
 import type { SpecState } from "../core/spec-state";
 import { specLayout } from "../pr/groups";
@@ -13,10 +12,9 @@ import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { heldClaim, liveSession, phaseState } from "./factories";
 import { questionDoc, task } from "./record-factories";
-import { stubRunner } from "./stub-runner";
+import { publishedBranch, stubRunner } from "./stub-runner";
 
 const AGAIN = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
-const DONE = AGAIN.replace("next same phase", "next nothing");
 const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, repeat: line === AGAIN });
 const question = (spec: string) => ({ ...questionDoc({ id: `q-${spec}`, about: `${spec}#1` }), spec, version: "v1" });
 const OTHER = "9a8b7c6d-0000-4000-8000-000000000000";
@@ -87,8 +85,8 @@ describe("crew tick --spec", () => {
   test("the tick that closes out the last worker doesn't finish the run: its PR moment still needs it", async () => {
     tree = crewTree();
     tree.run({ spec: "alpha", launched: [{ id: "a1", title: "alpha execute 2", at: "t0" }] });
-    const { fake } = tickPorts({ states: states("alpha", [true, true]) }, [agent("a1", "done")], { a1: crewOk(DONE) });
-    await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake);
+    const { fake } = tickPorts({ states: states("alpha", [true, true]) }, [agent("a1", "done")]);
+    await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env, agents: fake.agents }), fake);
     expect(parseRunFile(runText("run-alpha.md")).state).toBe("running");
   });
 
@@ -96,12 +94,16 @@ describe("crew tick --spec", () => {
     tree = crewTree();
     tree.run({ spec: "alpha", launched: ["1", "2"].map(id => ({ id, title: "alpha execute " + id, at: "t0" })) });
     const world = lanes("alpha", ["1", "2"].map(id => ({ ...lanePhase(id, "G" + id), done: true })));
-    const ok: CloseOut = { kind: "ok", report: DONE, lane: true, crewLine: findCrewLine(DONE) };
-    const { fake } = tickPorts(world, [agent("1", "done"), agent("2", state)], { "1": ok, "2": ok });
-    const text = await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake);
+    const ticked = "a".repeat(40), shared = "b".repeat(40);
+    const { fake } = tickPorts({ ...world, phaseTasks: () => [task({ done: true, evidence: ticked })] }, [agent("1", "done"), agent("2", state)]);
+    const gitAnswers = [...publishedBranch("feat/alpha", shared), ...["1", "2"].map(id =>
+      [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/alpha-pr-g" + id + "^{commit}"], { code: 1 }] as const),
+      [["git", "--no-replace-objects", "merge-base", "--is-ancestor", ticked, shared], {}] as const];
+    const deps = () => fastCrewDeps(tree.root, { env, agents: fake.agents, gitAnswers });
+    const text = await crewTick(tree.root, ["--spec", "alpha"], deps(), fake);
     expect(text.split("PR moment: alpha final PR").length - 1).toBe(state === "done" ? 1 : 0);
     if (state === "done") {
-      const resumed = await crewTick(tree.root, ["--spec", "alpha"], fastCrewDeps(tree.root, { env }), fake);
+      const resumed = await crewTick(tree.root, ["--spec", "alpha"], deps(), fake);
       expect(resumed).toContain("PR moment: alpha final PR");
       expect(resumed).not.toContain("Finished:");
     }
