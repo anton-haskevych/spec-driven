@@ -28,7 +28,7 @@ export interface PlaceDeps extends BoardRunners {
 export type Placement = { branch: string; path: string; rootNotice?: string } & (
   | { kind: "found" }
   | { kind: "busy"; holder: string }
-  | { kind: "added"; how: AddedTree["kind"]; offline?: string; setup: SetupReport; bootstrap?: string }
+  | { kind: "added"; how: AddedTree["kind"]; offline?: string; diverged?: true; setup: SetupReport; bootstrap?: string }
 );
 
 // existingOnly: a babysitter needs the tree that holds the PR's code, never a fresh one. The final PR's is the

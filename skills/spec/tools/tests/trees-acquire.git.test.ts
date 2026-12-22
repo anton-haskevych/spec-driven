@@ -1,6 +1,6 @@
 import { pausedPlacement } from "./crew-parallel-git";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
@@ -85,6 +85,72 @@ describe("addTree (real git)", () => {
     const tree = join(root, "s-pr-b");
     expect(headOf(tree)).toBe(other.git("rev-parse", "HEAD"));
     expect(isolatedRunner.run(["git", "rev-parse", "--abbrev-ref", "@{upstream}"], { cwd: tree }).stdout.trim()).toBe("origin/feat/s-pr-b");
+  });
+
+  // An earlier worker's lane: its folder is deleted by hand, so Git still lists it.
+  async function deletedLane(commit = "worker") {
+    const added = await acquire("main");
+    if (!added.ok) throw Error(added.reason);
+    const tree = added.value.path;
+    const inTree = (...args: string[]) => isolatedRunner.run(["git", ...args], { cwd: tree });
+    inTree("commit", "-q", "--allow-empty", "-m", commit);
+    inTree("push", "-q", "origin", "feat/s-pr-b");
+    const published = headOf(tree);
+    return { tree, inTree, published, drop: () => rmSync(tree, { recursive: true }) };
+  }
+  const pushedElsewhere = () => {
+    const other = repo.clone("other");
+    other.git("checkout", "-q", "feat/s-pr-b");
+    other.write("later.md", "x");
+    other.commitAll("pushed from another computer");
+    other.git("push", "-q", "origin", "feat/s-pr-b");
+    return other.git("rev-parse", "HEAD");
+  };
+
+  test("a deleted folder is made again with the newest of the local and the published branch", async () => {
+    const lane = await deletedLane();
+    lane.inTree("commit", "-q", "--allow-empty", "-m", "never pushed");
+    const local = headOf(lane.tree);
+    lane.drop();
+    expect(await acquire("main")).toEqual({ ok: true, value: { kind: "reused-branch", path: lane.tree } });
+    expect(headOf(lane.tree), "local commits stay").toBe(local);
+
+    lane.inTree("reset", "-q", "--hard", lane.published);
+    lane.drop();
+    const newer = pushedElsewhere();
+    expect(await acquire("main")).toEqual({ ok: true, value: { kind: "reused-branch", path: lane.tree } });
+    expect(headOf(lane.tree), "a branch that is behind is brought up to date").toBe(newer);
+  });
+
+  test("a branch that went two ways keeps the local commits and says what is missing", async () => {
+    const lane = await deletedLane();
+    lane.inTree("commit", "-q", "--allow-empty", "-m", "never pushed");
+    const local = headOf(lane.tree);
+    lane.drop();
+    pushedElsewhere();
+    expect(await acquire("main")).toEqual({ ok: true, value: { kind: "reused-branch", path: lane.tree, diverged: true } });
+    expect(headOf(lane.tree)).toBe(local);
+  });
+
+  test("a published branch that cannot be fetched is never replaced by a new one", async () => {
+    const lane = await deletedLane();
+    lane.drop();
+    repo.git("worktree", "prune");
+    repo.git("branch", "-q", "-D", "feat/s-pr-b");
+    repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
+    const added = await acquire("main");
+    expect(added).toMatchObject({ ok: true, value: { kind: "took-over", offline: expect.stringContaining("fetch") } });
+    expect(headOf(lane.tree)).toBe(lane.published);
+  });
+
+  test("a folder that only lost its .git file is left alone and named", async () => {
+    const lane = await deletedLane();
+    lane.inTree("config", "core.bare", "false");
+    writeFileSync(join(lane.tree, "unsaved.md"), "work");
+    rmSync(join(lane.tree, ".git"));
+    expect(await acquire("main")).toEqual({ ok: false, reason: expect.stringContaining(lane.tree) });
+    expect(readFileSync(join(lane.tree, "unsaved.md"), "utf8")).toBe("work");
+    expect(existsSync(lane.tree + "-2")).toBeFalse();
   });
 
   test("a folder already taken gets a numbered one", async () => {

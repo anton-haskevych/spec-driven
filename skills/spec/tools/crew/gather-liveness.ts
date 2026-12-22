@@ -1,3 +1,4 @@
+import type { Result } from "../core/result";
 import type { ClaudeWorkers } from "../runtime/worker-readings";
 import { sessionHost } from "../runtime/crew-host";
 import { ownSessionId } from "../sessions/own";
@@ -31,9 +32,15 @@ export function readWorkers(deps: CrewDeps, repository: string, confirmedHome: s
     holdsClaim: worker => sessionHoldsClaim(repository, worker), now: deps.now(), host: deps.machine?.host ?? "" };
 }
 
+export function readClosedLaunches(repository: string): Result<ReleasedLaunch[]> {
+  try { return { ok: true, value: readReleased(repository) }; }
+  catch (error) { return { ok: false, reason: "cannot read the closed launches: " + (error instanceof Error ? error.message : String(error)) }; }
+}
+
 // Closed launches can only free a record, so a folder that cannot be read frees none.
 export function closedLaunches(repository: string): ReleasedLaunch[] {
-  try { return readReleased(repository); } catch { return []; }
+  const read = readClosedLaunches(repository);
+  return read.ok ? read.value : [];
 }
 
 function unreservedThread(entry: RecordedLaunch, records: Records): string | undefined {

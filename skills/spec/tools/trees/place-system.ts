@@ -47,7 +47,7 @@ async function addPlacedTree(projectDir: string, name: TreeName, base: string, w
     cwd: projectDir, runner: deps.asyncRunner, base, fetchTimeoutMs: PLACE_FETCH_TIMEOUT_MS, beforeAdd: () => treeWriterRefusal(projectDir, deps.runner),
   });
   if (!added.ok) return added;
-  const { kind: how, path, offline } = added.value;
+  const { kind: how, path, offline, diverged } = added.value;
   const main = world.worktrees.find((worktree) => worktree.isMain)?.path ?? projectDir;
   const bootstrap = loadSettings(projectDir).gates.bootstrap;
   const notice = root.value.notice;
@@ -60,6 +60,7 @@ async function addPlacedTree(projectDir: string, name: TreeName, base: string, w
       how,
       setup: copyIncludedFiles(deps.runner, main, path),
       ...(offline ? { offline } : {}),
+      ...(diverged ? { diverged } : {}),
       ...(bootstrap ? { bootstrap } : {}),
       ...(notice ? { rootNotice: notice } : {}),
     },
