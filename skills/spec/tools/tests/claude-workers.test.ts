@@ -101,6 +101,13 @@ test("an idle process ends with its finished job, unless something is unread or 
       expect(reserved("released"), state + JSON.stringify(busy)).toBe("running");
     }
   }
+  // Worker 1d46c728 on December 22 handed off, and Claude kept its job as working because of its last words.
+  job({ state: "working", inFlight: idle });
+  expect([row(), reserved("released"), reserved("held")]).toEqual(["running", "handed-off", "running"]);
+  for (const change of [{ inFlight: undefined }, { inFlight: { ...idle, queued: 1 } }, { inFlight: idle, updatedAt: NOW.toISOString() }]) {
+    job({ state: "working", ...change });
+    expect(reserved("released"), JSON.stringify(change)).toBe("running");
+  }
   job({ state: "blocked", inFlight: idle });
   // A permission prompt, a background shell and a new turn.
   for (const value of ["waiting", "shell", "busy"]) {

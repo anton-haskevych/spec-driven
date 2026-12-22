@@ -127,26 +127,27 @@ describe("a normal tick", () => {
     expect(f.calls.launched).toContain("alpha 1");
   });
 
-  test("closes an idle worker that handed off and then asked for something, and stops its job", async () => {
+  test.each(["blocked", "working"])("closes an idle worker that handed off, and stops its job, although Claude calls it %s", async state => {
     const f = await crashedCrew();
     for (const id of ["dead0001", "dead0002"]) {
-      f.jobs.set(id, { sessionId: session(id), settled: false, asking: true, updatedAt: SENT });
+      f.jobs.set(id, { sessionId: session(id), settled: false, ...(state === "blocked" && { asking: true }), updatedAt: SENT });
       f.processes.push({ sessionId: session(id), jobId: id, state: "idle" });
     }
     f.fake.agents = () => ({ ok: true, value: ["1", "2"].map(phase =>
-      ({ ...agent("dead000" + phase, "blocked", "alpha execute " + phase), cwd: join(f.root, "lane-" + phase) })) });
+      ({ ...agent("dead000" + phase, state, "alpha execute " + phase), cwd: join(f.root, "lane-" + phase) })) });
     const [first] = readReservations(f.common)!;
     const receipt = attemptFile(reservationOf(first!)) + ".claim";
     mkdirSync(dirname(receipt), { recursive: true });
     writeFileSync(receipt, "receipt");
     const claim = f.claim("1", "dead0001");
-    expect(await f.tick("--no-launch"), "it still holds its claim").toContain("Hand off now");
+    const asked = async (phase: string) => (await f.tick("--no-launch")).includes('Hand off now → SendMessage "alpha execute ' + phase);
+    expect(await asked("1"), "it still holds its claim").toBe(state === "blocked");
     expect(f.targets()).toEqual(["1", "2"]);
     unlinkSync(claim);
     const report = await f.tick("--no-launch");
     expect(report).toContain("Ready again: alpha execute 1 · worker not running (handed off and idle)");
-    // The other one never took its claim, so its question is still open.
-    expect(report).toContain('Hand off now → SendMessage "alpha execute 2"');
+    // The other one never took its claim, so it is not done.
+    expect(await asked("2")).toBe(state === "blocked");
     expect(f.targets()).toEqual(["2"]);
     expect(f.calls.stopped).toEqual(["dead0001"]);
   });

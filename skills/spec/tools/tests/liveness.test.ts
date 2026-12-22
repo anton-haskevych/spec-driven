@@ -33,11 +33,18 @@ test.each([[false, SETTLED_IN], [true, JUST_SENT]] as const)("a Claude worker, j
 test.each([
   ["settled", ["running", "job-settled", "job-settled", "job-settled"]],
   ["asking", ["running", "handed-off", "running", "running"]],
-  ["open", ["running", "running", "running", "running"]],
+  ["open", ["running", "handed-off", "running", "running"]],
   ["none", ["running", "running", "running", "running"]],
 ] as const)("an idle worker whose job is %s", (job, expected) => {
   const claims = ["held", "released", "none", undefined] as const;
   expect(claims.map(claim => answer({ runtime: "claude", job, process: "idle", justSent: false, claim }))).toEqual([...expected]);
+});
+
+test("an idle worker is running while its open job just changed, has work in flight or cannot be read", () => {
+  const idle = { runtime: "claude", process: "idle", claim: "released" } as const;
+  expect(answer({ ...idle, job: "open", justSent: true }), "it may have woken up between the two reads").toBe("running");
+  expect(answer({ ...idle, job: "open", justSent: false, inFlight: true })).toBe("running");
+  expect(answer({ ...idle, job: { unread: "job file" }, justSent: false })).toBe("running");
 });
 
 test("a Codex worker ends only with a finished turn and a verified shutdown", () => {

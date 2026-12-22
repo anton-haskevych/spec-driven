@@ -49,10 +49,13 @@ export function livenessOf(facts: WorkerFacts): Liveness {
 }
 
 // Its last words never matter, only whether it let go of its phase. One that asks before it took the claim still waits.
-function idleLiveness({ job, claim, inFlight }: ClaudeFacts): Liveness {
+// Claude may keep calling a job that handed off "working". One that changed a moment ago may have woken up since its
+// process was read. What a job that cannot be read still has in flight is unknown.
+function idleLiveness({ job, claim, inFlight, justSent }: ClaudeFacts): Liveness {
   if (inFlight) return running;
   if (job === "settled" && claim !== "held") return ended("job-settled");
-  return job === "asking" && claim === "released" ? ended("handed-off") : running;
+  const stopped = job === "asking" || (job === "open" && !justSent);
+  return stopped && claim === "released" ? ended("handed-off") : running;
 }
 
 // A live process wins over a settled job, because that job was resumed. So without the process list
