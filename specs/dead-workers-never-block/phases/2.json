@@ -16,12 +16,12 @@
     },
     {
       "id": "2.2",
-      "text": "Add the pure liveness decision with proofs and reasons, and import rules that keep it free of host and crew code",
+      "text": "Add the pure liveness decision with proofs and reasons, tested as a full table that includes a launch not started yet and a finished Codex turn with unverified shutdown, and import rules that keep it free of host and crew code",
       "done": false
     },
     {
       "id": "2.3",
-      "text": "Gather Claude facts: a crashed job saved as working or blocked is ended once its process is gone, and one damaged file affects only its own worker",
+      "text": "Gather Claude facts: a job saved as working or blocked is ended once its process is gone or has no record in complete lists, a launch sent under two minutes ago holds, and one damaged file affects only its own worker",
       "done": false
     },
     {
@@ -31,7 +31,7 @@
     },
     {
       "id": "2.5",
-      "text": "Add the sanitized 40-row fixture and the holds list, with 34 delivered, 2 unfinished and 4 held, and busy kept apart from undelivered",
+      "text": "Add the sanitized 40-row fixture and the holds list, with 4 held and 36 not holding, and dependents still waiting on today's list",
       "done": false
     },
     {
@@ -41,7 +41,7 @@
     },
     {
       "id": "2.7",
-      "text": "Move picks, capacity including the target refusal by title, refill, status, crew start and crew check, deleting each old check",
+      "text": "Move picks, capacity including the target refusal by title, refill, status, crew start and crew check, deleting each old check, and let only named modules read launch rows",
       "done": false
     },
     {

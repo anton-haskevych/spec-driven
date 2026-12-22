@@ -23,7 +23,7 @@
     },
     {
       "id": "6.3",
-      "text": "Replay an interrupted close-out and an unplaced tab, then delete interruptedRetirement and releaseUnplacedTab where the new path covers them",
+      "text": "Replay an interrupted close-out and an unplaced tab, then delete interruptedRetirement and releaseUnplacedTab where the new path covers them, and replace endedLaunchKey with the release fact or record why it stays",
       "done": false
     },
     {

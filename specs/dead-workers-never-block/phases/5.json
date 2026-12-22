@@ -26,7 +26,7 @@
     },
     {
       "id": "5.4",
-      "text": "Stop after two tries in a row with the same progress and head, print the last words and the next command, and let an explicit launch with a note continue",
+      "text": "Add the pure count of tries without progress, stop after two, print the last words and the next command, and let an explicit launch with a note continue",
       "done": false
     },
     {
