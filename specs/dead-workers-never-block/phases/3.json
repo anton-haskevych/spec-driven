@@ -85,7 +85,21 @@
     {
       "id": "3.10",
       "text": "Create .claude/sessions in mixedHistory (tests/crew-mixed-history.ts), so \"ordinary crew creates the spec and lane, parallel\" in crew-overseer-command.git.test.ts passes again. The fixture is outdated since #134, no product change",
-      "done": false
+      "done": true,
+      "evidence": "533b11583f79e8933e4d8a107dae4ce936b959f6 on origin/feat/dead-workers-never-block-pr-b",
+      "doneAt": "2026-12-22T07:46:16.936Z",
+      "doneBy": "e489d0e5-6d02-4284-a1c7-2dcd0b20383f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e489d0e5-6d02-4284-a1c7-2dcd0b20383f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-b"
     }
   ]
 }
