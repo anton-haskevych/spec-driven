@@ -7,8 +7,10 @@ Anton, his team and their agents want crews that keep moving on their own, answe
 Today the facts about who is working, what is taken and what is next are spread over many places. Those places disagree, so work stalls. On December 21 a finished worker was reported as still working, and its overseer sat waiting for over 20 minutes. Most recent releases repair stalls like this one by one. Each question also rebuilds the whole picture, which takes about 14 seconds in CRM.
 
 ## What we'll build
-- One trusted record on each Mac of workers, places, claims, plans and progress. Every session reads and updates that same record.
-- Local questions and updates finish at once. Sharing with the team happens in the background through the project's own Git remote.
+- One central record on each Mac of workers, places, claims, plans and progress, for all projects. Every session, in every worktree, reads and updates that same record. No worktree keeps its own.
+- What one session changes, the others on that Mac see at once. Taras's Mac gets it within seconds through the project's own Git remote, and his changes arrive the same way.
+- When one spec changes something another spec depends on, the sessions working on that other spec are told, wherever they run.
+- The local main folder follows the team's main by itself. If local edits are in the way, it keeps them and says so.
 - Waits end the moment something happens. Time limits are only a backup.
 - When a worker finishes or dies, its place frees up and its overseer knows right away.
 - One way to start, check and stop workers, the same for Claude and Codex.
@@ -31,15 +33,17 @@ From every command working out the truth again and guarding against the others, 
 ## How we'd build it
 This is the intended direction. Research checks it against the code before the spec is written. Nothing here is a measuring project.
 
-- **The record:** one SQLite file in the clone's shared Git folder, used by all its worktrees. Bun includes SQLite, so there is nothing to install. Its transactions replace our own locks, reservation files and most recovery code.
-- **The team:** Git stays the way machines share. A background sync sends and fetches changes through the existing remote. Claims go to the remote at once.
+- **The hub:** one SQLite file per Mac, outside every worktree, with each project's data kept apart inside it. All commands go through it. Bun includes SQLite, so there is nothing to install. Its transactions replace our own locks, reservation files and most recovery code.
+- **Between sessions:** every change is also an entry in one ordered list of events. A session reads the entries since it last looked, so nothing is missed when it was busy or closed.
+- **Between machines:** one sync per project sends and fetches changes through the existing Git remote, soon after a change and on a short timer. Claims go to the remote at once. When both machines changed the same thing, the first to reach the remote wins and the other is told.
+- **Main:** the same sync brings the local main folder forward when that is safe. It never merges into a branch someone is working on. It tells that session what arrived and which of its phases need it.
 - **Claude and Codex:** one small adapter with five actions: start, list, message, stop, and tell me when something changes. Every other part asks it and nothing else.
 - **The rules:** decisions such as "may this worker start?" become plain functions with no Git, files or processes in them. A simulator runs random events against them.
 
 Releases, in order. Each deletes what it replaces.
 
 1. **One answer to "is it running?"** All crew commands and waits use the adapter and wake on its events. Builds on `dead-workers-never-block`.
-2. **Workers and places move into the record**, with their rules in the simulator. This is where most stalls come from.
-3. **The board reads from the record**, refreshed in the background. `crew tick`, `crew launch`, `plan show`, `ready` and `list` get fast.
-4. **Claims, plans, progress and notes save locally first**, then sync.
+2. **The hub starts, with workers and places in it** and their rules in the simulator. This is where most stalls come from.
+3. **The board reads from the hub**, and one sync per project keeps it and the local main folder current. `crew tick`, `crew launch`, `plan show`, `ready` and `list` get fast.
+4. **Claims, plans, progress and notes save to the hub first**, then sync. Specs that depend on a change are told.
 5. **Codex-only copies of shared features go away**, one feature per release.
