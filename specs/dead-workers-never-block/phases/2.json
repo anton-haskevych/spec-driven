@@ -180,20 +180,5 @@
       },
       "doneIn": "dead-workers-never-block-pr-a"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-21T22:33:04-08:00",
-    "by": "62446a69-4fe5-4306-843d-a818696d0aba",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-21\n**Active phase:** 2 — One answer to \"still running?\"\n\n## Where things stand\n\n- 2.1–2.5 are done and pushed. Capacity, slot recheck, resume, `crew overseer` status and the readiness preview already use the new answer. That is a part of 2.7.\n- On the real CRM records 35 rows and 6 reservations gave 4 holds, each with a reason.\n- Not moved yet: the launch check (2.6), picks, refill, crew start and crew check (rest of 2.7), the guide (2.8) and the receipt (2.9). `targeted-launch.ts` and `tick-refill.ts` pass one list as both `busy` and `awaitingMerge`, so old rows still block launches there.\n- `bun run verify` passed once on the final code: 380 tests.\n\n## Implicit context\n\n- Recon, preflight and council for the whole phase are in `research/phase-2/`. Do not repeat them. The council's *Adopted* table is the plan for what is left.\n- `launchCheck` must never return undefined. Named reasons are needed for every branch in `evidence`, the edges and handoff comparison, the missing run or records, scope, overlaps, `prior` changed, and a target the picker dropped. `readySet(...).waiting` already has reasons.\n- `describeHold` in `crew/holds.ts` writes the blocker line. For an overlap add the shared files (design.md → Messages).\n- Tick must gather once: `readCodex`, then `readWorkers` and `holdsOf` for its repository, and give the holds to `pendingLaunches`, `refill` and `restrictSuccessor`. `pendingLaunches` is synchronous and also serves `crew check`. `blocked` in `tick.ts` and `finishRun` keep today's list until phase 4.\n- Delete `occupied` in `tick-refill.ts`. `boardCrewOn` in `overseer.ts` is synchronous and its two callers are async.\n- 2.9: choose the exact ended row before the send and pass it to `appendReceipt`. `launch-recovery.ts` and `ordinary-picks.ts` compare titles too. Test through `launchCrewSession` with a temporary Claude home and the real reader, in pairs: dead process launches, live process refuses with nothing sent.\n- Boundary rule for 2.7: allow `launches` only in named modules, by property and by destructuring. `background-capacity.ts` destructures it.\n- `readCodex` asks one thread at a time. One dead thread cost 16 seconds on the real records (`Codex RPC timed out`). Read them side by side before the tick depends on it.\n- Failing before this phase too, checked on 9222a58a: `trees-prune-processes` (4) and `crew-slot-race` (2). `codex-recovery-assets` only times out under load. The overseer also lists `real-git-allowlist` (2) and `crew-wait-signals` (1, now and then).\n- Overseer rule: `bun run verify` once, plus the named real-Git replays by file and test name. No wide sweeps. Commit before a run longer than a minute.\n\n## Pick up from here\n\n- Start with 2.6: gather the holds in `launchCheck`, split `busy` from `awaitingMerge`, and make its return type non-optional. The first test is the pair described for 2.9, in `tests/crew-targeted.test.ts`.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "62446a69-4fe5-4306-843d-a818696d0aba"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
