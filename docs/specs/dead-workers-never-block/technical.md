@@ -29,7 +29,7 @@ function probeProcess(pid: number, probe?: Probe): ProcessState;   // gone only 
 Pure. Imports types only. Shape follows `close/verdict.ts:47-86`.
 
 ```ts
-type EndProof = "job-settled" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
+type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
 type Liveness =
   | { kind: "running" }
   | { kind: "ended"; proof: EndProof }
@@ -38,8 +38,8 @@ type Liveness =
 type Unread = { unread: string };                    // a failed read is never the same as finding nothing
 type WorkerFacts =
   | { runtime: "not-started" }                      // reserved, no worker id saved yet
-  | { runtime: "claude"; job: "settled" | "open" | "none" | Unread;
-      process: "live" | "gone" | "reused" | "none" | Unread; justSent: boolean }
+  | { runtime: "claude"; job: "settled" | "asking" | "open" | "none" | Unread;
+      process: "live" | "idle" | "gone" | "reused" | "none" | Unread; justSent: boolean; claim?: "held" | "released" | "none" }
   | { runtime: "codex"; turn: "running" | Unread } | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread }
   | { runtime: "other-machine" };
 
@@ -49,7 +49,7 @@ function livenessOf(facts: WorkerFacts): Liveness;
 Rules, in order:
 
 1. Another machine is unknown. A launch with no saved worker id is unknown (`not started yet`). Only the existing unsent proof frees it.
-2. A live process, or a running Codex turn, is running, even beside a settled job: that job was resumed. Measured on December 21, 18 of 18 finished jobs had no process. A parked session (`parkedJobId`) is not a live process.
+2. A live process that is busy, or a running Codex turn, is running, even beside a settled job: that job was resumed. Claude keeps the process of a job idle for an hour after its last turn. An idle one is ended when its job is settled and the worker holds no claim (`job-settled`), or when the job is blocked on text with nothing in flight and the worker took its claim and released it (`handed-off`). Otherwise it is running. A parked session (`parkedJobId`) is not a live process.
 3. Claude: without a trusted process list nobody but a live worker is judged, not even a settled job, because it may have been resumed. Otherwise a settled job is ended (`job-settled`). A saved process that is gone or reused is ended, even when the job file still says working or blocked.
 4. Claude: no process record, with the job and session lists both read in full, is ended (`not-running`), whether the job is missing or still says working or blocked. Measured on December 21: 5 of 5 blocked jobs had no process record and the running background job had one. `justSent` makes it unknown, because the job file can appear before the process record. It means under two minutes since the run row's `at`, which is written after the send, or a worker id with no row yet. `dispatchedAt` is set before placement and is too early. An open job that changed under two minutes ago counts the same, because a resume looks like a first launch. An independent session never gets a row, so the missing row says nothing about it.
 5. Codex: ended only when the last turn finished and shutdown is `verified` (`turn-finished`). These are two separate reads today (`runtime/codex/worker-status.ts:63,83`), so the type keeps them apart.
@@ -288,6 +288,8 @@ runtime/claude, runtime/codex
 Phase 2 moves the crew readers: `commands/crew/targeted-launch.ts:64,101`, `crew/ordinary-picks.ts:31-61`, `crew/ordinary-capacity.ts:66-141` including the target refusal by title, `commands/crew/tick-refill.ts:101`, `commands/crew/monitor-status.ts:48`, `commands/crew/overseer.ts:136-148`, `commands/crew/check.ts:34-40`.
 
 Phase 4 moves the rest: `crew/tick-step.ts:17`, `crew/close-out-run.ts:51,80,156`, `crew/completion.ts:61,81`, `commands/crew/tick-selection.ts:163`, `crew/independent.ts:90-108`, `claims/rules.ts:40`, `commands/claim.ts:79`, `claims/live.ts:32`, `trees/find.ts:29,59,81`, `trees/prune-guard.ts:46-55`, `board/claim-index.ts:10`, and the `endedJob` checks in `crew/background-admission.ts:171,206` and `commands/crew/tick-retire.ts:69`.
+
+Done in 4.8. `close-out-run.ts`, `verified-handoff.ts`, `pruned-execution.ts` and `--verified-prune` are deleted, because the tick settles every ended launch itself. `claims/live.ts` asks for evidence about Codex claims. `canContinue` in `tick-selection.ts` and `completion.ts` still let any claim block, since the tick frees ended claims first and reads the board again. `board/claim-index.ts` and `trees/prune-guard.ts` stay as they are.
 
 **Rows in a run's own file.** Rows stay in the files until phase 4, so phase 2 must also let a new launch past an ended row with the same title. `crew/launch-receipt.ts:25,66` refuses it today, after the worker was sent, which leaves "Dispatch unconfirmed" and a held slot. The receipt replaces an ended row of that title in the same write. The row is chosen before the send (`commands/crew/replaceable-rows.ts`), and recovery of a lost receipt uses the same `endedRows`. `crew/ordinary-picks.ts:47-50` and `crew/launch-recovery.ts:65` compare titles the same way. `commands/crew/tick.ts:158` and `commands/crew/continue.ts:66` count rows on purpose, to finish or continue a run, and stay.
 

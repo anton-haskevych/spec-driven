@@ -11,7 +11,7 @@ Six code phases, four PRs.
 - **PR C** · phases 4 and 5, settling and restarting.
 - **PR D** · phase 6, deleting the old repairs.
 
-Publishing a plugin version is a separate step on Anton's word. After each release, confirm the installed version on both hosts and one real crew that benefits from it.
+Publishing a plugin version is a separate step on Anton's word. After each release, confirm the installed version on both hosts and one real crew that benefits from it. After PR C, the first tick should close PR A's babysitter 648333d1 in `reservations.json` by itself. Never edit that file by hand.
 
 ## Pre-PR checks
 

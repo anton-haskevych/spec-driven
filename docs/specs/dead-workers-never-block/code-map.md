@@ -27,6 +27,7 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/commands/crew/settle-other-runs.ts` | Settles runs whose overseer is gone | 4 |
 | `skills/spec/tools/crew/settle-claims.ts` | Frees claims and reservations of ended ordinary sessions | 4 |
 | `skills/spec/tools/crew/claim-evidence.ts` | Evidence for `claimStatus` where the session list cannot judge | 4 |
+| `skills/spec/tools/crew/claim-state.ts` | Whether a reserved worker holds, released or never took its claim | 4 |
 | `skills/spec/tools/crew/lost-reply.ts` | Finds the worker of a launch whose reply was lost | 4 |
 | `skills/spec/tools/crew/attempts.ts` | Counts tries without progress | 5 |
 
@@ -40,13 +41,13 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/runtime/codex/ordinary-work.ts` | Door for Codex writes | |
 | `skills/spec/tools/crew/pick.ts` | `openLaneAhead` is the only gate before a dependent phase | |
 | `skills/spec/tools/commands/crew/targeted-launch.ts` | Holds and waiting dependents arrive apart. Every refusal has a reason | |
-| `skills/spec/tools/commands/crew/tick-retire.ts` | Today's close-out loop, replaced in phase 4 | |
+| `skills/spec/tools/commands/crew/tick-settle.ts` | The tick's closing loop and its lines (was `tick-retire.ts`) | |
 | `skills/spec/tools/crew/retirement.ts` | Finishes the run file: row, grant, continuation | |
 | `skills/spec/tools/workspaces/coordination.ts` | Locks, including `suspend` | |
 | `skills/spec/tools/crew/background-admission.ts` | `releaseBackground` has its own test for "ended". Split in phase 4 | |
 | `skills/spec/tools/crew/ordinary-capacity.ts` | `canDispatch` refuses any claim on the phase or folder | |
 | `skills/spec/tools/crew/launch-receipt.ts` | Replaces ended rows chosen before the send | |
-| `skills/spec/tools/crew/lane-close-out.ts` | Today's check that a lane reached the shared branch | |
+| `skills/spec/tools/crew/shared-lane.ts` | Whether a phase may start on files another lane changed (was `lane-close-out.ts`) | |
 | `skills/spec/tools/workspaces/interrupted-launch.ts` | Existing proof that a launcher is gone | |
 | `skills/spec/tools/trees/prune-background.ts` | Cleanup record, compared as exact text by older versions. Its owner is recorded beside it | |
 
