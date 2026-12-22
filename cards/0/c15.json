@@ -1,7 +1,7 @@
 {
   "id": "c15",
   "title": "Dead workers, claims and locks never block a crew",
-  "status": "open",
+  "status": "done",
   "commitment": "asked",
   "priority": "p0",
   "tags": [
@@ -13,5 +13,10 @@
     "dead-workers-never-block"
   ],
   "note": "Defect. Launch rows, ended Codex claims and locks of dead processes keep counting as active after the evidence needed to clear them is gone, so launches and close-outs are refused with no way out and no clear reason. P0 because an affected overseer cannot launch or close its phase without hand-editing crew state. Recovery: normal ticks and launches clear what is proven dead, keep what is uncertain, and name what still blocks. Cases support:rowan-20261221 (rows) and support:aspen-20261221 (lock).",
-  "createdAt": "2026-12-21T18:50:41-08:00"
+  "createdAt": "2026-12-21T18:50:41-08:00",
+  "closed": {
+    "at": "2026-12-22T02:25:27-08:00",
+    "by": "anton-haskevych",
+    "why": "Shipped in 2.97.28 (#134, 457bb5f8) and 2.97.30 (#136, b107f769). The first 2.97.30 tick settled two dead workers by itself on December 22"
+  }
 }
