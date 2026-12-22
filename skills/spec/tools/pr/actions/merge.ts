@@ -8,8 +8,9 @@ import { loadSettings, type MergeMethod, type ProjectSettings } from "../../play
 import { babysitLogger } from "../babysit/log";
 import { waitStep } from "../babysit/wait-step";
 import type { PrView } from "../checks/types";
+import { withUnlistedRuns } from "../checks/unlisted-runs";
 import { externalMatcher } from "../checks/verdict";
-import { ghClient } from "../gh";
+import { ghClient, type GhClient } from "../gh";
 import { resolvePr, specOfTarget } from "../resolve";
 import { ghWrites } from "./gh-writes";
 import { withMergeLine, type MergeRecord } from "./merge-line";
@@ -41,7 +42,8 @@ const NO_METHOD = "pr merge: pr.merge is not set; pass --method or set it in doc
 
 export async function mergePr(projectDir: string, request: MergeRequest, deps: MergeDeps): Promise<string> {
   const plans = plansOnDemandAt(projectDir, deps, deps.now());
-  const resolved = resolvePr(ghClient(projectDir, deps.runner), projectDir, request.target, plans);
+  const gh = ghClient(projectDir, deps.runner);
+  const resolved = resolvePr(gh, projectDir, request.target, plans);
   if (!resolved.ok) return `pr merge: ${resolved.reason}`;
   const { view } = resolved.value;
   const settings = loadSettings(projectDir);
@@ -52,7 +54,7 @@ export async function mergePr(projectDir: string, request: MergeRequest, deps: M
     return recordMerge(projectDir, request, deps, plans, { view, sha: view.mergeCommit, ...(method ? { method } : {}) });
   }
   if (view.state === "CLOSED") return `pr merge: #${view.number} is closed, not merged`;
-  const blocker = request.now ? undefined : notGreen(view, settings, deps.now());
+  const blocker = request.now ? undefined : notGreen(gh, view, settings, deps.now());
   if (blocker) return `pr merge: not green — ${blocker}`;
   if (!method) return NO_METHOD;
 
@@ -63,8 +65,9 @@ export async function mergePr(projectDir: string, request: MergeRequest, deps: M
 }
 
 // The same reading pr wait settles on, so "green" means one thing everywhere.
-function notGreen(view: PrView, settings: ProjectSettings, now: Date): string | undefined {
-  const step = waitStep(view, { isExternal: externalMatcher(settings.checks.external), startedMs: now.getTime() }, now.getTime());
+function notGreen(gh: GhClient, view: PrView, settings: ProjectSettings, now: Date): string | undefined {
+  const isExternal = externalMatcher(settings.checks.external);
+  const step = waitStep(withUnlistedRuns(view, isExternal, gh.commitRuns), { isExternal, startedMs: now.getTime() }, now.getTime());
   if (!("settle" in step)) return step.waiting;
   return step.settle.event === "green" ? undefined : (step.settle.detail ?? step.settle.event);
 }

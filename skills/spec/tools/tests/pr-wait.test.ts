@@ -8,7 +8,7 @@ import { PR_WAIT_USAGE, prWait } from "../commands/pr/wait";
 import { gitAt, stateDir } from "../core/git";
 import type { RunResult } from "../core/run";
 import { appendEvent, readEvents } from "../pr/babysit/log";
-import type { PrView } from "../pr/checks/types";
+import type { Bucket, PrView } from "../pr/checks/types";
 import { fakeClock } from "./fake-clock";
 import { createTree, type Tree } from "./tree";
 import { check, ghPrViewJson, prView } from "./pr-factories";
@@ -27,9 +27,12 @@ describe("pr wait", () => {
   });
   afterEach(() => tree.cleanup());
 
-  function waitWith(views: Array<Partial<PrView>>, args: string[] = ["921"]) {
+  function waitWith(views: Array<Partial<PrView>>, args: string[] = ["921"], runs: object[][] = [[]]) {
     const reply = (view: Partial<PrView>): Partial<RunResult> => ({ stdout: ghPrViewJson({ number: 921, headRefOid: head, headRefName: BRANCH, ...view }) });
-    const gh = sequencedRunner([[["gh", "pr", "view"], views.map(reply)]]);
+    const gh = sequencedRunner([
+      [["gh", "pr", "view"], views.map(reply)],
+      [["gh", "run", "list", "--commit"], runs.map((rows) => ({ stdout: JSON.stringify(rows) }))],
+    ]);
     const clock = fakeClock(START);
     const run = () => prWait(tree.root, args, { runner: routeGh(gh, checkout), clock });
     return { gh, clock, run };
@@ -81,6 +84,16 @@ describe("pr wait", () => {
     const { clock, run } = waitWith([{ checks: [check(), oldFailure] }], ["921", "--timeout", "5m"]);
     expect(await run()).toBe("PR #921: timeout · after 5m · queued: Backend Tests (re-run not started)");
     expect(clock.now() - START).toBe(300_000);
+  });
+
+  test("a re-run whose checks GitHub took off the PR is not green until they are back and pass", async () => {
+    const otherWorkflow = [check({ name: "E2E Tests" }), check({ name: "Stripe e2e accounts", bucket: "skipping" })];
+    const shard = (bucket: Bucket) => check({ name: "Backend Tests (1/4)", bucket, link: "https://github.com/acme/app/actions/runs/3788/job/9921" });
+    const views = [otherWorkflow, otherWorkflow, [...otherWorkflow, shard("running")], [...otherWorkflow, shard("pass")]];
+    const ciRun = (status: string, conclusion: string) => [{ databaseId: 3788, status, conclusion }];
+    const { run } = waitWith(views.map((checks) => ({ checks })), ["921"], [ciRun("queued", ""), ciRun("completed", "success")]);
+    expect(await run()).toBe("PR #921: green · 2 passed · 1 skipped");
+    expect(events().map((event) => event.event)).toEqual(["waiting", "green"]);
   });
 
   test("no rows on the head, poll after poll, settles none after the grace", async () => {

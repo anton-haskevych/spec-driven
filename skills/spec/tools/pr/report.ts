@@ -6,6 +6,7 @@ import { failureTail } from "./failures/log-tail";
 import { compareOnMain, type MainComparison } from "./failures/main-compare";
 import { infraFromLog, type InfraFact } from "./failures/triage";
 import type { Check, PrView } from "./checks/types";
+import { withUnlistedRuns } from "./checks/unlisted-runs";
 import { externalMatcher } from "./checks/verdict";
 
 export interface FailedCheckReport {
@@ -37,7 +38,8 @@ export interface ReportOptions {
 }
 
 export function buildReport(gh: GhClient, firstView: PrView, options: ReportOptions): PrReport {
-  const view = settledView(gh, firstView);
+  const isExternal = externalMatcher(options.externalPatterns);
+  const view = withUnlistedRuns(settledView(gh, firstView), isExternal, gh.commitRuns);
   const base = {
     view,
     externalPatterns: options.externalPatterns,
@@ -49,7 +51,7 @@ export function buildReport(gh: GhClient, firstView: PrView, options: ReportOpti
 
   const summary = summarizeChecks(view.checks, options.externalPatterns);
   const jobLogs = options.jobLogs ?? savedJobLogs(gh.jobLog, undefined);
-  const failures = failedOrCancelled(view.checks, externalMatcher(options.externalPatterns)).map((check) => failedCheck(gh, jobLogs, check, options));
+  const failures = failedOrCancelled(view.checks, isExternal).map((check) => failedCheck(gh, jobLogs, check, options));
   return { ...base, state: prState(view, summary), summary, failures };
 }
 

@@ -42,9 +42,10 @@ describe("pr merge", () => {
     tree = repo.addWorktree("tree", BRANCH);
   }
 
-  function gh(view: Partial<PrView>, extra: Reply[] = []) {
+  function gh(view: Partial<PrView>, extra: Reply[] = [], runs: object[] = []) {
     const stub = sequencedRunner([
       [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+      [["gh", "run", "list", "--commit", HEAD], [{ stdout: JSON.stringify(runs) }]],
       [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number: 921, headRefOid: HEAD, headRefName: BRANCH, ...view }) }]],
       ...extra,
     ]);
@@ -76,6 +77,13 @@ describe("pr merge", () => {
     setup();
     const { stub, runner } = gh({ checks: [check({ name: "E2E Tests", bucket: "fail" })] });
     expect(await merge(["921"], runner)).toBe("pr merge: not green — E2E Tests failed");
+    expect(stub.calls.some((call) => call[2] === "-X")).toBe(false);
+  });
+
+  test("a green list while a run of the head is still going: refuses and never PUTs", async () => {
+    setup();
+    const { stub, runner } = gh({ checks: GREEN }, [merged()], [{ databaseId: 3788, status: "queued", conclusion: "" }]);
+    expect(await merge(["921"], runner)).toBe("pr merge: not green — queued: run 3788 (its checks are not listed yet)");
     expect(stub.calls.some((call) => call[2] === "-X")).toBe(false);
   });
 
@@ -145,6 +153,7 @@ describe("pr merge on a joined spec (real git)", () => {
     const before = Number(repo.git("--git-dir", repo.origin, "rev-list", "--count", "main"));
     const stub = sequencedRunner([
       [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+      [["gh", "run", "list", "--commit", HEAD], [{ stdout: "[]" }]],
       [["gh", "pr", "view"], [{ stdout: ghPrViewJson({ number: 31, headRefOid: HEAD, headRefName: "feat/alpha", checks: [check({ name: "Backend Tests" })] }) }]],
       [["gh", "api", "-X", "PUT"], [{ stdout: fixture("gh-merge-200.json") }]],
     ]);
