@@ -129,7 +129,21 @@
     {
       "id": "4.7",
       "text": "Close or reopen a dead babysitter by the same rules, with a release for the PR claim and for a claim with no receipt by exact match, and the Bun babysitter and a claim taken offline as the replays",
-      "done": false
+      "done": true,
+      "evidence": "90e53b3a218ac4bea4909fbd1f784dd74e800b12 on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T09:23:00.676Z",
+      "doneBy": "d245fd2a-728e-422b-b420-3bc888f07561",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d245fd2a-728e-422b-b420-3bc888f07561"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     },
     {
       "id": "4.8",
