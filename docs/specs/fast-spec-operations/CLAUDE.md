@@ -1,12 +1,35 @@
 ---
 created: 2026-12-20T22:50:26-08:00
-updated: 2026-12-22T15:25:20-08:00
-status: prep
-area: [tools, sub-commands]
+updated: 2026-12-22T15:44:29-08:00
+status: draft
+area: [tools, sub-commands, tests]
 domain: [spec-workflow, runtime-integration]
-scope: [improvement]
+scope: [improvement, refactor, bugfix]
+related:
+  - overseer-continuity: replaces an overseer and reads the crew run this spec moves into the hub in phase 5
+  - codex-runtime-support: owns most of the unused Codex code, its phase 6 plans the same retirement
+  - dead-workers-never-block: finished, its liveness rule is the one phase 2 keeps
+  - fast-tests: this spec deletes many of the slow tests its phase 9 lists
 ---
 
-# Fast, Reliable Spec Operations
+# Fast, Reliable Spec Operations Spec
 
-Prep is in progress. The [product brief](product-brief.md) covers one local record of the live work, shared through Git, and waits for Anton's approval. An earlier version covered only loading the board, and he rejected it as too narrow. [Wave 0](research/2026-12-21-wave-0-load-the-board.md) holds measurements for that part. The [journal](../../journals/2026-12-21-local-first-state-and-slow-git-tests.md) holds the full discussion.
+One central hub per machine holds the live work. Every session uses it, and one sync per project keeps it in step with the team through Git.
+
+## Files
+
+| File | Purpose |
+|------|---------|
+| `product-brief.md` | Business intent, approved by Anton |
+| `design.md` | How it behaves, daily workflows, decisions, edge cases |
+| `technical.md` | Hub schema, contracts, sync, adapter, simulator, cutover |
+| `progress.md` | Stub. The plan is on the board |
+| `pr-opening.md` | Release split and checks |
+| `code-map.md` | Load-bearing files |
+| `phases/` | One entry per phase |
+| `ledger/INDEX.md` | Learnings, scan first |
+| `research/` | Two code waves, the workflows and the hub research |
+
+## Relationship to code
+
+This is a design document. Current behavior is in the code and in `AGENTS.md`.
