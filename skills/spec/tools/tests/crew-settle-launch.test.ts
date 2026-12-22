@@ -18,7 +18,7 @@ import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { unwrap } from "./crew-tick-fixture";
-import { phaseEdges, phaseState } from "./factories";
+import { liveSession, phaseEdges, phaseState } from "./factories";
 import { task } from "./record-factories";
 import { specLayout } from "../pr/groups";
 import { publishedBranch, type CannedRuns } from "./stub-runner";
@@ -152,6 +152,40 @@ describe("a normal tick", () => {
     expect(report).toContain("Settled: alpha execute 1");
     expect(f.calls.launched).toContain("alpha 3");
     expect(f.store.read()).not.toContain("alpha execute 1\n");
+  });
+});
+
+describe("a run beside this one", () => {
+  // The same two dead workers, now seen by the whole-board crew's tick.
+  async function boardTick(overseer: string, sessions = [liveSession({ sessionId: OWN })]) {
+    const f = await crashedCrew();
+    f.store.write(f.store.read()!.replace("overseer: " + OWN, "overseer: " + overseer).replace(/\n---\n/, "\ngeneration-owner: " + OWN + "\n---\n"));
+    unwrap(runFileStore(f.root, f.deps.runner)).write(newRunFile({ runner: "spec-tests", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+    const world = await f.fake.world();
+    if (!world.ok) throw Error(world.reason);
+    world.value.sessions = { ok: true, value: sessions };
+    return { ...f, report: () => crewTick(f.root, ["--no-launch"], f.deps, { ...f.fake, world: async () => world }) };
+  }
+
+  test("is settled when nobody oversees it any more", async () => {
+    const f = await boardTick("gone-overseer");
+    const claim = f.claim("1", "dead0001");
+    const report = await f.report();
+    expect(report).toContain("Ready again: alpha execute 1");
+    expect(report).toContain("2 closed out");
+    expect(existsSync(claim)).toBeFalse();
+    expect(f.targets()).toEqual([]);
+    expect(f.run().launched).toEqual([]);
+    expect(f.store.read()).toContain("## Continue phase\nalpha execute 1\nalpha execute 2\n");
+    expect(await f.report()).toContain("0 closed out");
+  });
+
+  test("is left to an overseer that is still alive", async () => {
+    const f = await boardTick("live-overseer", [liveSession({ sessionId: OWN }), liveSession({ sessionId: "live-overseer" })]);
+    const before = f.store.read();
+    expect(await f.report()).toContain("0 closed out");
+    expect(f.targets()).toEqual(["1", "2"]);
+    expect(f.store.read()).toBe(before);
   });
 });
 

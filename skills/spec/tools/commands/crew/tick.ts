@@ -19,6 +19,7 @@ import type { SpecState } from "../../core/spec-state";
 import { consumePickup, continuations, dropFinished } from "../../crew/retirement";
 import type { UnlandedPhase } from "../../crew/landed-work";
 import type { RunLaunch } from "../../crew/settle-launch";
+import { settleOtherRuns } from "./settle-other-runs";
 import { ownControl, recoverRetirement, settleLaunches } from "./tick-settle";
 import type { CloseOut } from "../../crew/close-out";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
@@ -163,10 +164,12 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   run.launched = [...run.launched.filter(e => !pending.replaced.includes(e)), ...pending.recovered];
   const updated = consumePickup(withLaunched(original, run.launched), pending.recovered);
   if (original === updated ? store.read() !== original : !changeIfUnchanged(store.path, original, updated)) return unavailable(changed);
-  const { settled, releasedClaim, edits, stopped } = await settleLaunches({ store, repository, deps, world, root: projectDir, ports, agents,
-    codex, at, control: ownControl(deps) }, pruned, report);
+  const pass = { store, repository, deps, world, root: projectDir, ports, agents, codex, at };
+  const { settled, releasedClaim, edits, stopped } = await settleLaunches({ ...pass, control: ownControl(deps) }, pruned, report);
   if (stopped) return unavailable([...report.done, "crew tick: close-out not finished · " + stopped + ". The next tick tries again."].join("\n"));
-  if (releasedClaim) {
+  const others = automatic && !flags.prune && deps.pass?.grant.version !== 1 && world.sessions.ok
+    ? await settleOtherRuns({ ...pass, sessions: world.sessions.value, own: ownSessionId(deps.env) }, report) : undefined;
+  if (releasedClaim || others?.releasedClaim) {
     const before = store.read();
     const fresh = await ports.world(spec);
     if (!fresh.ok || !fresh.value.sessions.ok || store.read() !== before)
@@ -193,7 +196,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
     report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   const delegatedHold = deps.pass?.grant.version === 1 && (blocked || report.forYou.length > 0 || !!remaining.length);
   return refill({ token: flags.controller, store, pending, codex, remaining, unlanded, agents, ports, report, world, run, next, projectDir, deps,
-    complete: finished || run.state === "finished", closed: settled.length, edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope });
+    complete: finished || run.state === "finished", closed: settled.length + (others?.settled.length ?? 0), edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope });
 }
 
 // The overseer attested that this folder was removed on purpose. Only that launch may settle, and only with full proof.

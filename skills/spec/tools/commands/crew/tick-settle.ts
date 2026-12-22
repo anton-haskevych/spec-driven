@@ -32,7 +32,7 @@ export function recoverRetirement(store: RunFileStore, repository: string, deps:
   return next === text || changeIfUnchanged(store.path, text, next) ? next : undefined;
 }
 
-interface Pass {
+export interface Pass {
   store: RunFileStore;
   repository: string;
   deps: CrewDeps;
