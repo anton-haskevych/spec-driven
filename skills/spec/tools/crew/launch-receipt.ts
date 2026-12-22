@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { readReservations } from "./machine-participants";
-import { reservationOf } from "./reservations-document";
+import { receiptId, workerTitle, reservationOf } from "./reservations-document";
 import { readPlansAt } from "../plan/read-plans";
 import { recoveryProblem } from "./worker-progress";
 import { changeIfUnchanged } from "../claims/atomic-file";
@@ -9,7 +9,7 @@ import { sectionLines, withSection } from "../core/markdown-sections";
 import { isoTimestamp } from "../core/schedule";
 import { crewHost, crewId } from "../runtime/crew-host";
 import type { CrewDeps, RunFileStore } from "./deps";
-import { canDispatch, receiptId, workerTitle } from "./ordinary-capacity";
+import { canDispatch } from "./ordinary-capacity";
 import { recordNativeJob, type ReservationContext } from "./reservations";
 import { consumePickup } from "./retirement";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";

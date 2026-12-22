@@ -70,10 +70,10 @@ function names(dir: string): string[] {
   }
 }
 
-export function readReleased(repository: string, worker: SessionRef): ReleasedLaunch[] {
+export function readReleased(repository: string, worker?: SessionRef): ReleasedLaunch[] {
   const dir = folder(repository);
-  const key = workerKey(worker);
-  return names(dir).filter(name => NAME.exec(name)?.[1] === key).map(name => {
+  const key = worker && workerKey(worker);
+  return names(dir).filter(name => NAME.test(name) && (!key || NAME.exec(name)?.[1] === key)).map(name => {
     const file = join(dir, name);
     const fact = readFact(file);
     return { file, ...(fact && { fact }) };

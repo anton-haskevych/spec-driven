@@ -46,7 +46,9 @@ interface Selection {
   paused: boolean;
   scope: CrewScope;
   edits?: Map<string, string>;
-  out: Pick[];
+  busy: Pick[];
+  // Launches that may not have merged back. Only their dependents wait.
+  awaitingMerge: Pick[];
   slots: number;
   target?: Pick;
   exceptional?: boolean;
@@ -54,7 +56,7 @@ interface Selection {
   source?: TickWorld["plans"];
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, out, slots, source, target, exceptional, placed, edits = new Map<string, string>() }: Selection) {
+export function selectWork({ world, run, next, projectDir, deps, scope, paused, busy: occupied, awaitingMerge, slots, source, target, exceptional, placed, edits = new Map<string, string>() }: Selection) {
   const reasons: string[] = [];
   const eligible = eligibleWorld(world, run, next, exceptional);
   const { runner } = run;
@@ -78,8 +80,8 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") reasons.push(NO_RUNNER);
   if (held && !(paused && run.state === "running")) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
-  const busy = new Set(out.map(work => workKey(work, world.states, world.layouts)));
-  const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, launched: out,
+  const busy = new Set(occupied.map(work => workKey(work, world.states, world.layouts)));
+  const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, launched: awaitingMerge,
     continuations: relaunches, accept: available, unanswered: run.unanswered, slots, me: runner });
   const selection = queue ? firstPicks(queue, slots) : [];
   if (!held && !target && slots > selection.length) {

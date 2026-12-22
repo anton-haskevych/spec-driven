@@ -1,3 +1,4 @@
+import { codexAnswer } from "./crew-native-fixture";
 import { withScheduledHost } from "../runtime/codex/scheduled-crew";
 import { issueGrant, storedGrant } from "../crew/run-authority";
 import { digest } from "../crew/wait-state";
@@ -155,7 +156,7 @@ test.each(["current", "legacy held", "legacy removed"])("resume charges once thr
   expect((await start("2")).ok).toBeFalse();
   const observe = async () => reconcileMessage(rpc, handle, await assignmentTurns(rpc, handle), () => true, directory);
   await expect(observe()).rejects.toThrow("unconfirmed");
-  expect(await worker.host.stopped!([handle])).toEqual([]);
+  expect(await codexAnswer(worker.host, handle)).toBe("? Delivery unconfirmed. Preserve this worker.");
   expect(acquireClaimLock(entry)).toBeUndefined();
   worker.followups.push({ id: "new", status: "inProgress" });
   await expect(observe()).rejects.toThrow("unconfirmed");

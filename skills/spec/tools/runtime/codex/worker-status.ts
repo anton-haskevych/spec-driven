@@ -1,22 +1,26 @@
 import { observedMessage } from "../../crew/worker-followup";
 import { reconcileMessage } from "./worker-message-receipt";
 import { isRecord } from "../../core/frontmatter";
-import { launchTitle } from "../../launch/title";
+import { launchTitle, parseLaunchTitle } from "../../launch/title";
 import type { Agent } from "../../sessions/agents";
 import { crewId } from "../crew-host";
 import { sameSource } from "../identity";
 import { LOCAL_CODEX } from "../sessions";
 import { nativeRoot } from "./decode";
 import type { ProbeRpc } from "./probe-rpc";
-import { type WorkerHistory } from "./worker-activity";
+import { turnActions, type WorkerHistory } from "./worker-activity";
 import { type WorkerHandle } from "../../crew/worker-ownership";
 import { bootstrapStop } from "./bootstrap-stop";
 import { beforePickup } from "../../crew/pickup-evidence";
-import { checkAssignment, assignmentTurns } from "./ordinary-history";
+import { checkAssignment, assignmentTurns, threadTurns } from "./ordinary-history";
 import { isDeepStrictEqual } from "node:util";
 import { verifyShutdown } from "./worker-shutdown";
 import { turnItems } from "./worker-observe";
 import { type WorkerStartRpc } from "./worker-start-native";
+import type { CodexFacts, Unread } from "../liveness";
+import type { CodexRef } from "../worker-readings";
+
+const SHUTDOWN_MS = 15_000;
 
 export function reader(rpc: ProbeRpc) {
   type Request = Parameters<WorkerHistory>[0] | Parameters<WorkerStartRpc["request"]>[0];
@@ -52,7 +56,7 @@ export async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle, current?
       agent.state = "blocked";
       agent.waitingFor = flags.join(", ");
     }
-    return { agent, unloaded: false };
+    return { agent, active: true, unloaded: false };
   }
   const failed = state === "failed" || state === "interrupted";
   if ((!failed && state !== "completed") || !["idle", "notLoaded"].includes(String(thread.status.type))) {
@@ -65,10 +69,13 @@ export async function workerStatus(rpc: ProbeRpc, handle: WorkerHandle, current?
 }
 
 export async function inspect(rpc: ProbeRpc, handle: WorkerHandle, current?: () => boolean) {
-  const { agent, unloaded, terminal, turns } = await workerStatus(rpc, handle, current);
+  return shutdownOf(rpc, handle, await workerStatus(rpc, handle, current));
+}
+
+async function shutdownOf(rpc: ProbeRpc, handle: WorkerHandle, { agent, unloaded, terminal, turns }: Awaited<ReturnType<typeof workerStatus>>) {
   const version = observedMessage(handle);
   if (!terminal || !turns) return { agent };
-  const signal = AbortSignal.timeout(15000);
+  const signal = AbortSignal.timeout(SHUTDOWN_MS);
   const read = reader(rpc);
   const actions: Record<string, unknown>[] = [];
   let items: Awaited<ReturnType<typeof turnItems>> | undefined;
@@ -96,16 +103,57 @@ export function unverified(handle: WorkerHandle, error: unknown): Agent {
     waitingFor: error instanceof Error ? error.message : "worker observation failed" };
 }
 
-export async function stoppedWorkers(rpc: ProbeRpc, handles: WorkerHandle[]) {
-  const ended: WorkerHandle[] = [];
-  for (const handle of handles) {
-    if (!sameSource(handle.session.source, LOCAL_CODEX)) continue;
+const codex = (turn: "running" | Unread): CodexFacts => ({ runtime: "codex", turn });
+const reasonOf = (error: unknown): Unread => ({ unread: error instanceof Error ? error.message : "worker observation failed" });
+
+async function finished(verify: () => Promise<unknown>): Promise<CodexFacts> {
+  try {
+    await verify();
+    return { runtime: "codex", turn: "finished", shutdown: "verified" };
+  } catch (error) { return { runtime: "codex", turn: "finished", shutdown: reasonOf(error) }; }
+}
+
+async function assignedFacts(rpc: ProbeRpc, handle: WorkerHandle): Promise<CodexFacts> {
+  const status = await workerStatus(rpc, handle);
+  if (status.active) return codex("running");
+  if (!status.terminal) return codex({ unread: status.agent.waitingFor ?? "worker turn unverified" });
+  return finished(() => shutdownOf(rpc, handle, status));
+}
+
+// The reservation is gone, so the thread has to prove by itself that it is this launch and that it stopped.
+async function threadFacts(rpc: ProbeRpc, { thread: id, title }: CodexRef): Promise<CodexFacts> {
+  const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
+  if (!read.ok) return codex({ unread: read.reason });
+  const thread = isRecord(read.value) && read.value.thread;
+  const target = parseLaunchTitle(title);
+  if (!isRecord(thread) || !nativeRoot(thread) || thread.id !== id || thread.name !== title || typeof thread.cwd !== "string"
+    || !isRecord(thread.status) || !target) return codex({ unread: "the thread no longer matches this launch" });
+  const turns = await threadTurns(rpc, id);
+  const [last] = turns;
+  if (!last) return codex({ unread: "the thread has no turn" });
+  if (thread.status.type === "active") return codex("running");
+  const unloaded = thread.status.type === "notLoaded";
+  if (last.status === "inProgress" || (unloaded && last.unfinished)) return codex({ unread: "its last turn may still be active in another Codex client" });
+  const { cwd } = thread;
+  return finished(async () => {
+    const signal = AbortSignal.timeout(SHUTDOWN_MS);
+    const history = reader(rpc);
+    const actions = await turnActions(history, id, turns.map(turn => turn.id), signal, "shutdown");
+    if (!actions) throw Error("worker history missing");
+    const handle = { session: { id, source: LOCAL_CODEX }, turn: last.id,
+      reservation: { cwd, target: { kind: target.sub === "babysit" ? "babysit" as const : "execute" as const, spec: target.spec, id: target.phase ?? target.group ?? "" } } };
+    await verifyShutdown({ handle, read: history, signal }, actions, unloaded);
+    if (!isDeepStrictEqual(turns, await threadTurns(rpc, id))) throw Error("worker changed during shutdown");
+  });
+}
+
+export async function codexFacts(rpc: ProbeRpc, refs: readonly CodexRef[]): Promise<CodexFacts[]> {
+  const facts: CodexFacts[] = [];
+  for (const ref of refs) {
     try {
-      const result = await inspect(rpc, handle);
-      if (result.handle) ended.push(handle);
-    } catch {
-      // Incomplete evidence leaves just this attempt charged.
-    }
+      facts.push(ref.handle && !sameSource(ref.handle.session.source, LOCAL_CODEX) ? codex({ unread: "it runs in another Codex home" })
+        : await (ref.handle ? assignedFacts(rpc, ref.handle) : threadFacts(rpc, ref)));
+    } catch (error) { facts.push(codex(reasonOf(error))); }
   }
-  return ended;
+  return facts;
 }

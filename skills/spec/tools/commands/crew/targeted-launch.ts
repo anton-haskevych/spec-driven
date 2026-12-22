@@ -116,7 +116,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     }
     const checked = { ...selection, coordination: coordinated };
     if (prior && !isDeepStrictEqual(prior, checked)) return;
-    const resultSet = selectWork({ world, run, next: text, projectDir: root, deps, scope, paused: false, out, slots: 1,
+    const resultSet = selectWork({ world, run, next: text, projectDir: root, deps, scope, paused: false, busy: out, awaitingMerge: out, slots: 1,
       target: work, exceptional: exceptional && !request.picked, placed });
     for (const [name, fingerprint] of resultSet.edits) return new EditInProgress(name, fingerprint);
     if (!resultSet.picks.some(p => rowKey(p) === rowKey(work))) return resultSet.reasons[0];

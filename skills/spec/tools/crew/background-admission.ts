@@ -1,3 +1,4 @@
+import { workerTitle } from "./reservations-document";
 import { recheckOffers } from "./slot-recheck";
 import { markUnsent } from "./launch-withdrawal";
 import { observedMessage } from "./worker-followup";
@@ -5,7 +6,7 @@ import { gitAt } from "../core/git";
 import { releaseStoppedClaim } from "./claim-recovery";
 import type { Publication } from "./close-out";
 import { reserveOrdinary } from "./ordinary-recovery";
-import { canDispatch, workerTitle } from "./ordinary-capacity";
+import { canDispatch } from "./ordinary-capacity";
 import { localEnrollment } from "./background-enrollment";
 import { crewHost, crewId } from "../runtime/crew-host";
 import { lstatSync, realpathSync } from "node:fs";

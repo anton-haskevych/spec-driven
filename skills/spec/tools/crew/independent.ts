@@ -12,9 +12,9 @@ import { machineIndex, prepareMachine, unavailable } from "./machine-index";
 import { readReservations } from "./machine-participants";
 import { reserveOrdinary } from "./ordinary-recovery";
 import { MACHINE_WORKERS } from "./machine";
-import { canDispatch, workerTitle } from "./ordinary-capacity";
+import { canDispatch } from "./ordinary-capacity";
 import { removeWorker, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
-import { reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
+import { workerTitle, reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import type { StartingWorker } from "./worker-ownership";
 
 export function independent(row: ReservedWorker): row is StartingWorker {

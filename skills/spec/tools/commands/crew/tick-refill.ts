@@ -1,3 +1,4 @@
+import { workerTitle } from "../../crew/reservations-document";
 import { recheckOffers } from "../../crew/slot-recheck";
 import { dirname } from "node:path";
 import { activeGrant } from "../../crew/run-authority";
@@ -8,7 +9,6 @@ import { sampleDecision, withPendingEdits } from "../../crew/wait-project";
 import { withControl } from "./controller";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { rowKey } from "../../board/phase-keys";
-import { workerTitle } from "../../crew/ordinary-capacity";
 import { parseLaunchTitle } from "../../launch/title";
 import { unavailable, type SchedulingResult } from "./tick-result";
 import type { pendingLaunches } from "../../crew/ordinary-picks";
@@ -55,8 +55,9 @@ export async function refill({ token, store, edits, pending, remaining, agents, 
   const recovered = [...pending.recovered, ...current.launched.filter(entry => confirmed.has(entry.title))];
   const record = run.runner && current.state !== "finished" && deps.pass?.grant.version !== 1
     ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
+  const out = [...held, ...executions(remaining)];
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
-    out: [...held, ...executions(remaining)], slots, edits });
+    busy: out, awaitingMerge: out, slots, edits });
   if (deps.pass?.grant.version === 1) restrictSuccessor(result, deps.pass, next, held.length, world, run.spec);
   const { questions } = result;
   let observedDecision = false;

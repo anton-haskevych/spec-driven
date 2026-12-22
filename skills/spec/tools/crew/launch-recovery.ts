@@ -12,8 +12,8 @@ import { exitedPreparation, retireLauncher } from "../workspaces/interrupted-lau
 import { reservationContext, runIdentity } from "./background-admission";
 import { runFileStore, type CrewDeps } from "./deps";
 import { readReservations } from "./machine-participants";
-import { canDispatch, workerTitle } from "./ordinary-capacity";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { canDispatch } from "./ordinary-capacity";
+import { workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
 import { removeWorker, unboundStart } from "./reservations";
 import { parseRunFile } from "./run-state";
 

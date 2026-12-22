@@ -6,7 +6,7 @@ import { handoffCaller, handoffOperation } from "../runtime/codex/worker-handoff
 import { crewRequest } from "../runtime/codex/ordinary-crew";
 import { ordinaryRequest } from "../runtime/codex/invocation";
 import { nativeThread } from "./codex-fixture";
-import { assignedWorker, completedWorker, helperFixture, worker } from "./crew-native-fixture";
+import { codexAnswer, assignedWorker, completedWorker, helperFixture, worker } from "./crew-native-fixture";
 
 test("wait and roster use recorded workers without scanning unrelated loaded threads", async () => {
   const f = await completedWorker();
@@ -146,7 +146,7 @@ test("an idle daemon can verify a settled Desktop follow-up but cannot claim a r
   latest.completedAt = null;
   await f.host.refresh();
   expect(await f.host.confirm(f.original)).toBeFalse();
-  expect(await f.host.stopped?.([f.original])).toEqual([]);
+  expect(await codexAnswer(f.host, f.original)).toBe("? Worker may still be active in another Codex client. Verify its turn there.");
   latest.status = "completed";
   latest.completedAt = 3;
   f.followups.unshift({ id: "daemon-resume", status: "completed" });
@@ -203,16 +203,35 @@ test("shutdown capture accepts an idle self-ID listing only with verified spawn 
 test("only verified shutdown frees a retained native attempt without a usable handoff", async () => {
   const f = await completedWorker();
   f.history.finals = 0;
-  const stopped = () => f.host.stopped?.([f.original]);
+  const reasons = { active: "x", terminal: "x", missing: "x", wrong: "x", changedRoot: "x" };
   for (const key of ["active", "terminal", "missing", "wrong", "changedRoot"] as const) {
     f.history[key] = true;
-    expect(await stopped(), key).toEqual([]);
+    reasons[key] = await codexAnswer(f.host, f.original);
     f.history[key] = false;
   }
-  expect(await stopped()).toEqual([f.original]);
+  expect(reasons).toEqual({ active: "? helper still active or unknown: idle", terminal: "? running terminal for legacy",
+    missing: "? incomplete helper history for idle", wrong: "? original worker assignment changed",
+    changedRoot: "? Crew worker identity changed. Preserve its reservation." });
+  expect(await codexAnswer(f.host, f.original)).toBe("turn-finished");
   expect(await f.host.confirm(f.original)).toBeTrue();
   f.replace();
-  expect(await stopped()).toEqual([]);
+  expect(await codexAnswer(f.host, f.original)).toBe("? Worker turn changed. Preserve the original assignment.");
+});
+
+test("an old row with no reservation is judged by its own thread, never by its absence", async () => {
+  const f = await completedWorker();
+  const orphan = (handle = f.original) => codexAnswer(f.host, handle, false);
+  expect(await orphan()).toBe("turn-finished");
+  f.history.terminal = true;
+  expect(await orphan()).toBe("? running terminal for legacy");
+  f.history.terminal = false;
+  const other = structuredClone(f.original);
+  other.reservation.target.id = "2";
+  expect(await orphan(other)).toBe("? the thread no longer matches this launch");
+  f.complete("inProgress");
+  expect(await orphan()).toBe("? its last turn may still be active in another Codex client");
+  f.history.unloaded = false;
+  expect(await orphan()).toBe("running");
 });
 
 test.each(["completed", "failed", "interrupted"])("%s execute shutdown is independent of reports", async status => {

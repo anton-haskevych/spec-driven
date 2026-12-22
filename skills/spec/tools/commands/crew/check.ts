@@ -1,3 +1,4 @@
+import { workerReaders } from "./worker-readers";
 import { fullCommit } from "../../core/commit";
 import { readPlansAt } from "../../plan/read-plans";
 import { specLayout } from "../../pr/groups";
@@ -16,7 +17,7 @@ import { loadAgents } from "../../sessions/agents";
 
 export const CREW_CHECK_USAGE = "crew check <id> [--verified-prune <head>]";
 
-export function crewCheck(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps()): string {
+export function crewCheck(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders)): string {
   const [id, ...extra] = args;
   const [flag, head] = extra;
   if (!id || (extra.length && (extra.length !== 2 || flag !== "--verified-prune" || !head || !fullCommit(head) || !deps.machine?.automatic))) return `usage: ${CREW_CHECK_USAGE}`;

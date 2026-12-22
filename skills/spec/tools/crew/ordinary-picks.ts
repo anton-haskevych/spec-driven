@@ -3,8 +3,7 @@ import type { Agent } from "../sessions/agents";
 import { runIdentity } from "./background-admission";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { participant } from "./machine-participants";
-import { receiptId, workerTitle } from "./ordinary-capacity";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { receiptId, workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
 import type { LaunchedEntry, RunFile } from "./run-state";
 import type { Pick } from "./pick";
 

@@ -1,3 +1,4 @@
+import { workerReaders } from "../../commands/crew/worker-readers";
 import { pauseIdentity, pendingPause } from "../../crew/run-authority";
 import { inputHistory } from "./worker-inputs";
 import { reserveMessage, type Authority } from "./worker-message-receipt";
@@ -70,7 +71,7 @@ function refuseClosedWorker(repository: string, id: string) {
   throw Error("Refused: " + (fact ? closedLaunch(fact) : "this worker's launch was closed.") + " Start a new worker instead.");
 }
 
-export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(), expectedAuthority?: string) {
+export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(workerReaders), expectedAuthority?: string) {
   const [id, text, option] = args;
   const resume = option === "--resume";
   if (!id || !text?.trim() || args.length !== (resume ? 3 : 2)) throw Error("crew message <job-id> <text> [--resume]");
