@@ -67,7 +67,7 @@ There is no "worker died" event, event bus or event history. A killed worker can
 | Clearing records | One settlement step, inside the existing transaction | Let each reader clean up | Two cleaners race |
 | Several dead workers | Settle each on its own | Stop the tick on the first failure | One bad case blocks the crew today |
 | Work that needs another lane | Check that its commits reached the shared branch, passed to the picker as data | Keep using "row still listed" | That proof disappears when rows stop holding. An earlier decision keeps Git calls out of the picker |
-| Locks | Clear when the process and everything it started are gone. The record crew passes already keep (`pass-writer.ts`) is widened to every lock | Expire by age, a heartbeat, or a second kind of owner file | A sleeping Mac or a long test looks dead |
+| Locks | Clear when the process and everything it started are gone. The record crew passes kept is widened to every lock, named after it and written before it | Expire by age, a heartbeat, or a second kind of owner file | A sleeping Mac or a long test looks dead |
 | Stop hangs | Time limit and monitor bypass on the Git reads used in cleanup | A signal handler that releases locks | Git runs synchronously, so no handler runs while it hangs |
 | Counting tries | Count closed launches with no commit of their own and no newly done task | A counter in the run file | A counter can drift or count twice |
 | Unsaved edits | Stay in the folder. The next worker is told | Copy them to a rescue ref | They are already safe there |
