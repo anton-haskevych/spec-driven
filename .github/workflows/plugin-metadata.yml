@@ -34,6 +34,8 @@ jobs:
       - name: Full audit against the previous commit
         if: github.event_name == 'workflow_dispatch'
         shell: bash
+        env:
+          SPEC_GIT_SWEEP: 1
         run: |
           TARGET=$(git rev-parse HEAD^)
           target=$(mktemp -d)

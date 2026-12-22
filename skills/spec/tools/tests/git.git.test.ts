@@ -1,9 +1,14 @@
-import { describe, expect, test } from "bun:test";
-import { realpathSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { authorName, checkoutPaths, gitAt, gitCommonDir, gitFailureReason, runnerName, stateDir, stateDirIn } from "../core/git";
-import { anonymousRunner, isolatedRunner, repoWithOrigin } from "./git-repo";
+import { commonDirOnDisk, gitExecutable } from "../core/git-process";
+import { systemRunner } from "../core/run";
+import { anonymousRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { stubRunner } from "./stub-runner";
+
+const ASK = ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"];
+const real = (cwd: string) => Bun.spawnSync(ASK, { cwd }).stdout.toString();
 
 describe("gitAt", () => {
   test("runs git in the directory and returns trimmed stdout", () => {
@@ -144,5 +149,49 @@ describe("stateDir", () => {
 
   test("stateDirIn joins segments under spec-board", () => {
     expect(stateDirIn("/repo/.git", "base", "abc")).toBe("/repo/.git/spec-board/base/abc");
+  });
+});
+
+describe("the shared Git folder read from disk", () => {
+  let repo: TestRepo;
+  beforeAll(() => { repo = repoWithOrigin("git-process-"); });
+  afterAll(() => repo.cleanup());
+
+  test("matches git from the root, a subfolder, a linked worktree and a symlink", () => {
+    repo.write("docs/a.md", "a\n");
+    repo.commitAll("docs");
+    const linked = repo.addWorktree("linked", "feat/linked");
+    const alias = join(repo.root, "alias");
+    symlinkSync(linked.dir, alias);
+    for (const cwd of [repo.dir, join(repo.dir, "docs"), linked.dir, join(linked.dir, "docs"), alias]) {
+      const known = commonDirOnDisk(ASK, { cwd });
+      expect(known?.stdout).toBe(real(cwd));
+      expect(systemRunner.run(ASK, { cwd }).stdout).toBe(real(cwd));
+    }
+  });
+
+  test("leaves bare, broken and redirected repositories to git", () => {
+    const broken = join(repo.root, "broken");
+    mkdirSync(join(broken, ".git"), { recursive: true });
+    expect(commonDirOnDisk(ASK, { cwd: repo.origin })).toBeUndefined();
+    expect(commonDirOnDisk(ASK, { cwd: broken })).toBeUndefined();
+    expect(commonDirOnDisk(ASK, { cwd: repo.dir, env: { GIT_DIR: repo.origin } })).toBeUndefined();
+  });
+
+  test("sees a removed repository on the next call", () => {
+    const copy = repo.clone("copy");
+    expect(commonDirOnDisk(ASK, { cwd: copy.dir })?.code).toBe(0);
+    rmSync(join(copy.dir, ".git"), { recursive: true });
+    expect(commonDirOnDisk(ASK, { cwd: copy.dir })).toBeUndefined();
+  });
+
+  test("a git placed earlier on PATH is still the one that runs", () => {
+    const bin = join(repo.root, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "git"), "#!/bin/sh\necho stand-in\n");
+    chmodSync(join(bin, "git"), 0o755);
+    const env = { PATH: bin + ":" + process.env.PATH };
+    expect(gitExecutable(ASK, { env })).toEqual(ASK);
+    expect(systemRunner.run(ASK, { cwd: repo.dir, env }).stdout).toBe("stand-in\n");
   });
 });
