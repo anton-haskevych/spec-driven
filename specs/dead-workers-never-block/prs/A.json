@@ -1,5 +1,10 @@
 {
   "group": "A",
   "branch": "feat/dead-workers-never-block-pr-a",
-  "state": "not-opened"
+  "state": "merged",
+  "number": 134,
+  "headRefOid": "30dada7dfb0f23f3a76b1faf4751c8591ae57c49",
+  "mergedAt": "2026-12-21",
+  "mergedSha": "457bb5f8ada62439e19c6669b6ad7ae7122f6b3b",
+  "method": "squash"
 }
