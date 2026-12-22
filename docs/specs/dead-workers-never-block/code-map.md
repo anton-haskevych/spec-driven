@@ -24,6 +24,10 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/workspaces/lease-admission.ts` | Who may enter: conflicts between locks, and the reason for a refusal | 3 |
 | `skills/spec/tools/crew/landed-work.ts` | Whether work reached the shared branch, and what dependents wait on | 4 |
 | `skills/spec/tools/crew/settle-launch.ts` | The one path that closes an ended launch | 4 |
+| `skills/spec/tools/commands/crew/settle-other-runs.ts` | Settles runs whose overseer is gone | 4 |
+| `skills/spec/tools/crew/settle-claims.ts` | Frees claims and reservations of ended ordinary sessions | 4 |
+| `skills/spec/tools/crew/claim-evidence.ts` | Evidence for `claimStatus` where the session list cannot judge | 4 |
+| `skills/spec/tools/crew/lost-reply.ts` | Finds the worker of a launch whose reply was lost | 4 |
 | `skills/spec/tools/crew/attempts.ts` | Counts tries without progress | 5 |
 
 ## Existing files touched

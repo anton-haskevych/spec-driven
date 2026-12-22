@@ -122,7 +122,7 @@ File: `crew/briefs/launch-released-<worker>-<launch>.json`. `<worker>` is a hash
 - The worker is in the name, so a lookup reads one worker's files. A damaged file still refuses that worker, for every target, and nobody else.
 - It stores no outcome. Whether the work landed can change later.
 - `ownCommits` counts non-merge commits between `startHead` and `endHead`. A startup merge of main is not work. `doneTasks` are task ids. `phaseProgress` is not used, because it also changes with a note or a question (`crew/worker-progress.ts:15`).
-- When the folder is gone, `endHead` is the published lane tip. Heads that cannot be read are left out.
+- When the folder is gone, `endHead` is the tip of its local branch, which can hold commits that were never pushed, else the published lane tip. Heads that cannot be read are left out.
 - An old row with no reservation gets no fact. Nothing would read it.
 - A launch with no saved worker id gets no fact. The unsent proof in `crew/launch-withdrawal.ts` still applies.
 
@@ -182,6 +182,14 @@ One path closes every ended crew launch, healthy or dead. It replaces the loop i
 | ended | landed | close |
 | ended | unfinished | close and offer the phase again |
 | ended | unknown | close, dependents wait |
+
+**Told to stop.** A person who writes to a Codex worker before it claims its phase stops that phase. The launch closes, the phase gets a `## Stood down` row instead of an offer, and only `crew launch execute` starts it again.
+
+**Nobody's launches** (`crew/settle-claims.ts`). A tick also frees what ended ordinary sessions left: a reservation they took themselves, and a claim without any reservation. No run would close those, and `canDispatch` refuses every launch over them.
+
+**A worker without an id** (`crew/lost-reply.ts`). When the launch reply was lost, the worker is found by identity first: the one Claude job with that name and folder created after the reservation, or the Codex thread whose first input has the saved digest. Then it is judged like any other.
+
+Every tick asks Codex about its threads, also with `--no-launch` and while the crew is paused, because an ended worker closes then too.
 
 Order:
 
