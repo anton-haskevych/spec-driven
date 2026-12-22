@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "8b9e8e90-e8e9-42a0-86d3-12f37bc8c653"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "spec-driven",
+  "mode": "prep",
+  "lastWriteAt": "2026-12-21T18:50:24-08:00",
+  "spec": "dead-workers-never-block",
+  "branch": "main",
+  "title": "prep dead-workers-never-block",
+  "ahead": 0,
+  "edited": 53
+}
