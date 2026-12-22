@@ -7,11 +7,35 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Role | Phase |
 |------|------|-------|
+| `skills/spec/tools/crew/launch-released.ts` | The fact that a crew launch was closed, and who it refuses | 1 |
+| `skills/spec/tools/runtime/liveness.ts` | Pure answer: running, ended or unknown | 2 |
+| `skills/spec/tools/crew/gather-liveness.ts` | Reads both hosts and passes on what it read | 2 |
+| `skills/spec/tools/crew/holds.ts` | The one list of what occupies work | 2 |
+| `skills/spec/tools/workspaces/abandoned-lock.ts` | Who made a lock and whether it is abandoned | 3 |
+| `skills/spec/tools/crew/landed-work.ts` | Whether work reached the shared branch, and what dependents wait on | 4 |
+| `skills/spec/tools/crew/settle-launch.ts` | The one path that closes an ended launch | 4 |
+| `skills/spec/tools/crew/attempts.ts` | Counts tries without progress | 5 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
+| `skills/spec/tools/crew/reservation-transaction.ts` | Every reservation removal passes here, so the fact is written here | |
+| `skills/spec/tools/crew/independent.ts` | Ordinary sessions hold reservations too | |
+| `skills/spec/tools/runtime/legacy-writer.ts` | Door for Claude writes | |
+| `skills/spec/tools/runtime/codex/ordinary-work.ts` | Door for Codex writes | |
+| `skills/spec/tools/crew/pick.ts` | `waitsOnOpenLane` is the only gate before a dependent phase | |
+| `skills/spec/tools/commands/crew/targeted-launch.ts` | One list feeds both busy work and waiting dependents | |
+| `skills/spec/tools/commands/crew/tick-retire.ts` | Today's close-out loop, replaced in phase 4 | |
+| `skills/spec/tools/crew/retirement.ts` | Finishes the run file: row, grant, continuation | |
+| `skills/spec/tools/workspaces/coordination.ts` | Locks, including `suspend` | |
+| `skills/spec/tools/workspaces/pass-writer.ts` | Already records who made a crew pass's lock. Phase 3 widens and replaces it | |
+| `skills/spec/tools/crew/background-admission.ts` | `releaseBackground` has its own test for "ended". Split in phase 4 | |
+| `skills/spec/tools/crew/ordinary-capacity.ts` | `canDispatch` refuses any claim on the phase or folder | |
+| `skills/spec/tools/crew/launch-receipt.ts` | Refuses a title already in the run file, after the send | |
+| `skills/spec/tools/crew/lane-close-out.ts` | Today's check that a lane reached the shared branch | |
+| `skills/spec/tools/workspaces/interrupted-launch.ts` | Existing proof that a launcher is gone | |
+| `skills/spec/tools/trees/prune-background.ts` | Cleanup record, compared as exact text by older versions | |
 
 ## External references
 

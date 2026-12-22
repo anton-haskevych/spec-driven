@@ -18,7 +18,7 @@ Publishing a plugin version is a separate step on Anton's word. After each relea
 - [ ] gate: pre-pr
 - [ ] The incident replays named in the PR's phases pass when run directly. `bun run verify` does not run Git tests.
 - [ ] The frozen 2.96.0 readers accept every file this PR writes.
-- [ ] The 40-row fixture gives 34 delivered, 2 unfinished, 4 held.
+- [ ] PR A: the 40-row fixture gives 4 held and 36 not holding. PR C: of the 36, 34 landed and 2 unfinished.
 - [ ] Each changed reader's old check is gone, so no second answer to "still running?" remains.
 - [ ] `oversee-crew.md`, `native-entry.md` and `execute.md` match the new lines and holds.
 - [ ] The release note says that workers on older versions do not follow the new refusal.

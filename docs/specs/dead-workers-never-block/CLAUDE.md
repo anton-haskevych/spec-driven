@@ -1,6 +1,6 @@
 ---
 created: 2026-12-21T18:50:41-08:00
-updated: 2026-12-21T19:06:52-08:00
+updated: 2026-12-21T19:25:10-08:00
 status: draft
 area: [tools, sub-commands]
 domain: [spec-workflow, runtime-integration]
@@ -12,6 +12,7 @@ related:
   - overseer-delivery: its rule that a blocked worker keeps its slot is narrowed here
   - fast-reliable-crews: its uncertain-assignment holds stay, its proven-dead ones now settle
   - fast-reliable-commands: its rule that a missing PID alone proves nothing is kept
+  - codex-runtime-support: its rule that blocked workers keep their slot is narrowed here
   - oversee-one-spec: its close-out proof for cross-lane work moves to an explicit check
 ---
 

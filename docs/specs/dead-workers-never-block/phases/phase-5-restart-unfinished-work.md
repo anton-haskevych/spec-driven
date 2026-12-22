@@ -2,9 +2,10 @@
 
 **Goal:** a dead worker's unfinished phase starts again in the same folder, with the next worker informed, and stops after two tries without progress.
 
-**Outcome:** unfinished work continues by itself, nobody is surprised by leftover edits, and endless retries stop · reuses the replaced files as the count · low risk.
+**Outcome:** unfinished work continues by itself, nobody is surprised by leftover edits, and endless retries stop · reuses the release facts as the count · low risk.
 
 **Files to touch:**
+- `skills/spec/tools/crew/attempts.ts` (new)
 - `skills/spec/tools/launch/place-for-launch.ts`, `crew/brief.ts`, `context/worker-startup.ts`, `trees/uncommitted.ts`
 - `skills/spec/tools/commands/crew/tick-selection.ts`, `commands/crew/tick-ports.ts`, `crew/tick-step.ts`
 - `skills/spec/oversee-crew.md`, `skills/spec/execute.md`
@@ -15,7 +16,7 @@ Several paths refuse a folder with edits: published handoffs, shared lanes and w
 
 The notice names the count and the first paths, never file contents. If the folder cannot be read, do not launch.
 
-A try without progress is two `LaunchReplaced` facts in a row for one phase with the same progress and the same head. Uncommitted edits do not count as progress. An explicit `crew launch execute` with a note starts it again and is not limited.
+The two-try rule is `attemptsWithoutProgress` in technical.md. Two `LaunchReleased` facts in a row for one phase, with the same progress and the same head, stop the retries. Uncommitted edits do not count as progress. An explicit `crew launch execute` with a note starts it again and is not limited.
 
 "Stopped before claim" relaunches without a limit today (`crew/tick-step.ts:39-41`). It uses the same count.
 
@@ -26,3 +27,4 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 ## Phase-local notes
 
 - Partial work without a handoff note is not offered today (`commands/crew/tick-ports.ts:53-70`). It must be, once the worker is proven ended.
+- A phase that is done but has not landed is offered again too, only to merge it back.

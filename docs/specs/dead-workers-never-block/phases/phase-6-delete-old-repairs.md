@@ -13,7 +13,7 @@
 
 For each repair: run its original replay on the new path, move any assertion about a competing owner or a live child, then delete the code, its flag, its test and its guidance in one commit. If the replay fails, the repair stays and the reason goes in the ledger.
 
-These stay, normal work uses them: `crew/ordinary-recovery.ts`, `crew/claim-recovery.ts`, `crew/pickup-evidence.ts`, and `appendReceipt` in `crew/launch-receipt.ts`.
+These stay, normal work uses them: `crew/ordinary-recovery.ts`, `crew/claim-recovery.ts`, `crew/pickup-evidence.ts`, `appendReceipt` in `crew/launch-receipt.ts`, and `interruptedRetirement` with the closing journal in `crew/retirement.ts`.
 
 `oversee-crew.md` tells agents to "preserve" and "reconcile" in many places. Keep those lines only where a hold is still real, and give each a next step.
 

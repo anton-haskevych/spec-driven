@@ -4,11 +4,18 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-old-gates-have-their-own-ended.md` — [phase 2, 4, load-bearing] — Old gates keep their own idea of ended or taken
+- `gotcha-workspace-lock-is-one-shared-name.md` — [phase 3] — workspace.lock is one name for many locks
 
 ## Principles
 
 ## Domain
 
 ## Decisions
+- `decision-everything-holds-unless-ended.md` — [phase 2+, load-bearing] — Everything holds unless its worker is ended
+- `decision-only-closed-crew-launches-are-refused.md` — [general, load-bearing] — Only a closed crew launch leaves a release fact
+- `decision-dependents-wait-on-landed-commits.md` — [phase 4+] — Dependents wait on landed commits, not on launch rows
+- `decision-extend-pass-writer-for-locks.md` — [phase 3] — Lock records extend pass-writer.ts
+- `decision-dead-workers-children-are-not-tracked.md` — [phase 2, 4, 5] — Commands left running by a dead worker are not tracked
 
 ## Workarounds
