@@ -1,11 +1,13 @@
-import { existsSync } from "node:fs";
-import { readIfPresent } from "../claims/atomic-file";
+import { existsSync, mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { changeIfUnchanged, readIfPresent } from "../claims/atomic-file";
 import { prClaimId } from "../claims/pr-claim";
 import { claimFile, claimFromRecord, loadClaims, type Claim } from "../claims/store";
 import { stateDirIn } from "../core/git";
 import { parseJson } from "../core/json";
 import { crewId } from "../runtime/crew-host";
 import type { ClaimFact } from "../runtime/liveness";
+import { readReservations } from "./machine-participants";
 import { attemptFile } from "./pickup-evidence";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 
@@ -14,7 +16,7 @@ export function reservedClaimFile(row: ReservedWorker): string {
   return claimFile(stateDirIn(repository, "claims"), target.spec, target.kind === "execute" ? target.id : prClaimId(target.id));
 }
 
-export function claimedBy(row: ReservedWorker, { sessionId }: Claim): boolean {
+export function claimedBy(row: ReservedWorker, { sessionId }: Pick<Claim, "sessionId">): boolean {
   if ("handle" in row) return sessionId === crewId(row.handle.session);
   if (row.session) return sessionId === crewId(row.session);
   return !!row.backgroundId && sessionId.startsWith(row.backgroundId);
@@ -26,6 +28,21 @@ export function sessionHoldsClaim(repository: string, worker: string): boolean {
   return unreadable.length > 0 || claims.some(({ sessionId }) => sessionId.startsWith(worker + "-"));
 }
 
+const claimReceipt = (row: ReservedWorker) => attemptFile(reservationOf(row)) + ".claim";
+
+// An execute worker leaves its receipt through bindClaim, which also lets it resume. A babysitter resumes on the claim
+// itself, so its receipt only says that it took one.
+export function recordPrClaim(repository: string, { spec, phase, sessionId, workspace }: Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">): void {
+  const row = readReservations(repository)?.find(saved => {
+    const { target, cwd } = reservationOf(saved);
+    return target.kind === "babysit" && target.spec === spec && prClaimId(target.id) === phase && cwd === workspace && claimedBy(saved, { sessionId });
+  });
+  if (!row) return;
+  const file = claimReceipt(row);
+  mkdirSync(dirname(file), { recursive: true });
+  changeIfUnchanged(file, undefined, "taken by " + sessionId);
+}
+
 // Taking a claim leaves a receipt that stays after its release. A worker releases its claim last, once its handoff is
 // saved. A claim that cannot be read counts as held.
 export function claimStateOf(row: ReservedWorker): ClaimFact {
@@ -33,6 +50,6 @@ export function claimStateOf(row: ReservedWorker): ClaimFact {
     const bytes = readIfPresent(reservedClaimFile(row));
     const claim = bytes === undefined ? undefined : claimFromRecord(parseJson(bytes));
     if (bytes !== undefined && (!claim || claimedBy(row, claim))) return "held";
-    return existsSync(attemptFile(reservationOf(row)) + ".claim") ? "released" : "none";
+    return existsSync(claimReceipt(row)) ? "released" : "none";
   } catch { return "held"; }
 }

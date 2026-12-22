@@ -2,6 +2,7 @@ import { dirname } from "node:path";
 import { gitAt } from "../core/git";
 import { claimEvidence } from "../crew/claim-evidence";
 import { bindClaim } from "../crew/claim-recovery";
+import { recordPrClaim } from "../crew/claim-state";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { requestContinuation } from "../crew/pickup-evidence";
 import { loadClaimWorld, type ClaimWorld } from "../claims/world";
@@ -72,6 +73,7 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
   if (slot && !slot.ok) return "claim refused: " + slot.reason;
   const bind = deps.worker && bindClaim(gitAt(projectDir, deps.runner), deps.worker);
   const { line, publication } = take(world, spec, phase, sessionId, takeOver, bind);
+  if (publication && sessionId && prClaimGroup(phase)) recordPrClaim(dirname(dirname(world.dir)), { spec, phase, sessionId, workspace: world.currentPath });
   if (slot?.value && world.refused && !await slot.value.cancel())
     return line + "\nReservation retained. Verify the original attempt.";
   return publication ? pushAfterTake(projectDir, deps.runner, line,
