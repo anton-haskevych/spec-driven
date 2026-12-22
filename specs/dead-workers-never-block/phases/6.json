@@ -39,7 +39,21 @@
     {
       "id": "6.6",
       "text": "Close an idle worker that released its claim with nothing in flight whatever state Claude gives its job, \"working\" included (idleLiveness in runtime/liveness.ts counts an open job as running), with a table row and the 1d46c728 case",
-      "done": false
+      "done": true,
+      "evidence": "af2fc21e762337dbca8a8cd9715ee91ab56468d9 on origin/feat/dead-workers-never-block-pr-d",
+      "doneAt": "2026-12-22T10:09:27.445Z",
+      "doneBy": "99130b86-4b13-496e-982e-74e43fc920bd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "99130b86-4b13-496e-982e-74e43fc920bd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-d"
     }
   ]
 }
