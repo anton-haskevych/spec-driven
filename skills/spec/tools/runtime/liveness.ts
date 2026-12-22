@@ -3,7 +3,7 @@
 // "unread" is a fact of its own: a read that failed is never the same as finding nothing.
 export interface Unread { unread: string }
 
-// "asking" ended its turn on text, with nothing left running.
+// "asking" ended its turn on text.
 export type JobFact = "settled" | "asking" | "open" | "none" | Unread;
 // Claude keeps the process of a job open and "idle" for an hour after its last turn.
 export type ProcessFact = "live" | "idle" | "gone" | "reused" | "none" | Unread;
@@ -17,6 +17,8 @@ export type ClaudeFacts = {
   process: ProcessFact;
   // Sent or changed moments ago: its job file can appear before its process record.
   justSent: boolean;
+  // Something it started is still running or queued, and can start its next turn.
+  inFlight?: boolean;
   claim?: ClaimFact;
 };
 
@@ -47,16 +49,18 @@ export function livenessOf(facts: WorkerFacts): Liveness {
 }
 
 // Its last words never matter, only whether it let go of its phase. One that asks before it took the claim still waits.
-function idleLiveness(job: JobFact, claim: ClaimFact | undefined): Liveness {
+function idleLiveness({ job, claim, inFlight }: ClaudeFacts): Liveness {
+  if (inFlight) return running;
   if (job === "settled" && claim !== "held") return ended("job-settled");
   return job === "asking" && claim === "released" ? ended("handed-off") : running;
 }
 
 // A live process wins over a settled job, because that job was resumed. So without the process list
 // even a settled job proves nothing.
-function claudeLiveness({ job, process, justSent, claim }: ClaudeFacts): Liveness {
+function claudeLiveness(facts: ClaudeFacts): Liveness {
+  const { job, process, justSent } = facts;
   if (process === "live") return running;
-  if (process === "idle") return idleLiveness(job, claim);
+  if (process === "idle") return idleLiveness(facts);
   if (typeof process === "object") return unknown(process.unread);
   if (job === "settled") return ended("job-settled");
   if (justSent) return unknown("just started");

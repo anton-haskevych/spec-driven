@@ -36,7 +36,7 @@ export interface HeldWork {
 
 export function currentReadings(deps: CrewDeps, repository: string, codex: readonly CodexReading[] = []): WorkerReadings {
   const home = deps.machine?.automatic ? machineIndex(deps.machine.directory(repository))?.claudeHome : undefined;
-  return readWorkers(deps, home, codex);
+  return readWorkers(deps, repository, home, codex);
 }
 
 // What occupies one project's work right now. Every caller judges its records here.

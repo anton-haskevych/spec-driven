@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readIfPresent } from "../claims/atomic-file";
 import { prClaimId } from "../claims/pr-claim";
-import { claimFile, claimFromRecord, type Claim } from "../claims/store";
+import { claimFile, claimFromRecord, loadClaims, type Claim } from "../claims/store";
 import { stateDirIn } from "../core/git";
 import { parseJson } from "../core/json";
 import { crewId } from "../runtime/crew-host";
@@ -18,6 +18,12 @@ export function claimedBy(row: ReservedWorker, { sessionId }: Claim): boolean {
   if ("handle" in row) return sessionId === crewId(row.handle.session);
   if (row.session) return sessionId === crewId(row.session);
   return !!row.backgroundId && sessionId.startsWith(row.backgroundId);
+}
+
+// For a launch that only has its row left. A claim that cannot be read could be anybody's.
+export function sessionHoldsClaim(repository: string, worker: string): boolean {
+  const { claims, unreadable } = loadClaims(stateDirIn(repository, "claims"));
+  return unreadable.length > 0 || claims.some(({ sessionId }) => sessionId.startsWith(worker + "-"));
 }
 
 // Taking a claim leaves a receipt that stays after its release. A worker releases its claim last, once its handoff is

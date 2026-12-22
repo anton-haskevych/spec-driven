@@ -7,6 +7,8 @@ export interface ClaudeJob {
   sessionId: string;
   settled: boolean;
   asking?: boolean;
+  // Something is still running or queued that can start another turn.
+  inFlight?: boolean;
   updatedAt?: string;
   name?: string;
   cwd?: string;

@@ -25,6 +25,8 @@ export interface WorkerReadings {
   codex: readonly CodexReading[];
   messageNow(handle: WorkerHandle): string | null | undefined;
   claimNow(row: ReservedWorker): ClaimFact;
+  // Whether this Claude worker still holds any claim of the project.
+  holdsClaim(worker: string): boolean;
   now: Date;
   host: string;
 }
@@ -83,7 +85,8 @@ function claudeFacts(readings: WorkerReadings, worker: string, justSent: boolean
   if (process !== "live" && process !== "idle" && parked && !followed) return claudeFacts(readings, parked, justSent, claim, true);
   const job = claude.jobs.get(id);
   const changed = !!job && "sessionId" in job && !job.settled && recent(job.updatedAt, now);
-  return { runtime: "claude", job: jobFact(claude, id), process, justSent: justSent || changed, ...(claim && { claim }) };
+  return { runtime: "claude", job: jobFact(claude, id), process, justSent: justSent || changed, ...(claim && { claim }),
+    ...(job && "sessionId" in job && job.inFlight && { inFlight: true }) };
 }
 
 const unreadCodex = (unread: string): CodexFacts => ({ runtime: "codex", turn: { unread } });
@@ -110,7 +113,7 @@ export function reservationFacts(readings: WorkerReadings, row: ReservedWorker, 
 
 export function launchFacts(readings: WorkerReadings, { id, at }: Pick<RecordedLaunch, "id" | "at">): WorkerFacts {
   const thread = codexThread(id);
-  if (thread === undefined) return claudeFacts(readings, id, recent(at, readings.now));
+  if (thread === undefined) return claudeFacts(readings, id, recent(at, readings.now), readings.holdsClaim(shortId(id)) ? "held" : undefined);
   return readings.codex.find(({ ref }) => !ref.handle && ref.thread === thread)?.facts
     ?? unreadCodex("the Codex thread was not read");
 }

@@ -1,7 +1,7 @@
 import type { ClaudeWorkers } from "../runtime/worker-readings";
 import { sessionHost } from "../runtime/crew-host";
 import { ownSessionId } from "../sessions/own";
-import { claimStateOf } from "./claim-state";
+import { claimStateOf, sessionHoldsClaim } from "./claim-state";
 import type { CrewDeps } from "./deps";
 import { readReleased, type ReleasedLaunch } from "./launch-released";
 import type { participants, RecordedLaunch } from "./machine-participants";
@@ -23,11 +23,12 @@ function homeProblem({ processes }: ClaudeWorkers, deps: CrewDeps, confirmed: st
 }
 
 // Read again for every decision: a worker can resume between two of them.
-export function readWorkers(deps: CrewDeps, confirmedHome: string | undefined, codex: readonly CodexReading[] = []): WorkerReadings {
+export function readWorkers(deps: CrewDeps, repository: string, confirmedHome: string | undefined, codex: readonly CodexReading[] = []): WorkerReadings {
   const claude = deps.workers.claude();
   const problem = homeProblem(claude, deps, confirmedHome);
   return { claude: problem ? { ...claude, processesUnread: claude.processesUnread ?? problem } : claude,
-    codex, messageNow: observedMessage, claimNow: claimStateOf, now: deps.now(), host: deps.machine?.host ?? "" };
+    codex, messageNow: observedMessage, claimNow: claimStateOf,
+    holdsClaim: worker => sessionHoldsClaim(repository, worker), now: deps.now(), host: deps.machine?.host ?? "" };
 }
 
 // Closed launches can only free a record, so a folder that cannot be read frees none.

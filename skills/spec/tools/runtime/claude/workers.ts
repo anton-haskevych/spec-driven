@@ -78,13 +78,17 @@ function readJob(id: string, folder: string, file: string): ClaudeJob | "damaged
   const state = stringField(data, "state");
   if (!sessionId?.startsWith(id + "-") || !state) return "damaged";
   const [updatedAt, name, cwd, createdAt] = ["updatedAt", "name", "cwd", "createdAt"].map(field => stringField(data, field));
-  return { sessionId, settled: SETTLED.includes(state), ...(state === "blocked" && !workInFlight(data.inFlight) && { asking: true }), ...(updatedAt && { updatedAt }), ...(name && { name }), ...(cwd && { cwd }), ...(createdAt && { createdAt }) };
+  return { sessionId, settled: SETTLED.includes(state), ...(state === "blocked" && { asking: true }), ...(workInFlight(data.inFlight, state) && { inFlight: true }), ...(updatedAt && { updatedAt }), ...(name && { name }), ...(cwd && { cwd }), ...(createdAt && { createdAt }) };
 }
 
-// Anything this reader does not know counts as work.
-function workInFlight(work: unknown): boolean {
-  return !isRecord(work) || work.tasks !== 0 || work.queued !== 0 || work.drainableMonitors !== 0
-    || !Array.isArray(work.kinds) || work.kinds.length > 0;
+// Open for as long as the published page is, and it never starts a turn by itself.
+const WATCH = "artifact_watch";
+
+// Anything this reader does not know counts as work. Older versions wrote no list for a finished job.
+function workInFlight(work: unknown, state: string): boolean {
+  if (work === undefined && SETTLED.includes(state)) return false;
+  if (!isRecord(work) || work.queued !== 0 || work.drainableMonitors !== 0 || !Array.isArray(work.kinds)) return true;
+  return work.kinds.length ? work.kinds.some(kind => kind !== WATCH) : work.tasks !== 0;
 }
 
 function readable<T, F>(read: () => T, failed: F): T | F {

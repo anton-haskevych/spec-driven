@@ -17,7 +17,7 @@ function readings(codex: CodexReading[] = [
   { ref: { thread: RESERVED_RUNNING, title: "", handle: running!.handle }, facts: { runtime: "codex", turn: "running" } },
   { ref: { thread: RESERVED_UNFINISHED, title: "", handle: unfinished!.handle }, facts: unread("its last turn never finished") }, old,
 ]): WorkerReadings {
-  return { codex, messageNow: () => undefined, claimNow: () => "none", now: new Date("2026-12-21T12:00:00Z"), host: "mac",
+  return { codex, messageNow: () => undefined, claimNow: () => "none", holdsClaim: () => false, now: new Date("2026-12-21T12:00:00Z"), host: "mac",
     claude: { jobs: new Map(), processes: [{ sessionId: ROW_ONLY_RUNNING + "-x", state: "live" }] } };
 }
 const names = (list: ReturnType<typeof holdsOf>) => list.map(hold => [hold.source, hold.target.spec, hold.liveness.kind === "unknown" ? hold.liveness.reason : hold.liveness.kind]);

@@ -62,7 +62,7 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
   const history = launches.filter(entry => entry.repository === repository);
   if (!target && sessionHost() && deps.machine?.inventory && !scope.epoch && !corroborated(launches, rows, jobs.value))
     return { ok: false, reason: "Earlier Claude launches cannot be matched to the participating home. Preserve reservations. Next: run any crew command from a Claude session in this project, which confirms its home." };
-  const readings = readWorkers(deps, scope.epoch ? scope.claudeHome : undefined, codex);
+  const readings = readWorkers(deps, repository, scope.epoch ? scope.claudeHome : undefined, codex);
   const holding = rowHolds(history, local, readings, closedLaunches(repository));
   if (target) {
     const phase = target.kind === "execute" ? target.id : prClaimId(target.id);
