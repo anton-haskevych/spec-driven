@@ -14,7 +14,21 @@
     {
       "id": "6.1",
       "text": "Replay the pruned-worktree incident on the new path, then delete pruned-execution, --verified-prune and their guidance",
-      "done": false
+      "done": true,
+      "evidence": "d2aadfc257507b51c54a47048e7f564a80b361b3 on origin/feat/dead-workers-never-block-pr-d",
+      "doneAt": "2026-12-22T10:14:52.715Z",
+      "doneBy": "99130b86-4b13-496e-982e-74e43fc920bd",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "99130b86-4b13-496e-982e-74e43fc920bd"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-d"
     },
     {
       "id": "6.2",
