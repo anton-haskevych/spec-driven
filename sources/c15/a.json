@@ -1,0 +1,8 @@
+{
+  "card": "c15",
+  "role": "origin",
+  "app": "claude-code",
+  "occurredAt": "2026-12-21T18:50:41-08:00",
+  "quote": "Think about the fundamental systematic failure of the code design that leads to these families of bugs",
+  "ref": "support:rowan-20261221"
+}
