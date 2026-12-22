@@ -127,26 +127,25 @@ File: `crew/briefs/launch-released-<worker>-<launch>.json`. `<worker>` is a hash
 **When it is written.** Every reservation removal goes through `crew/reservation-transaction.ts`. An operation that removes a worker returns the cause with its result, so the type requires it, and the transaction refuses to commit when a worker disappeared without one:
 
 ```ts
-type Removal = { kind: "released"; fact: LaunchReleased } | { kind: "returned" } | { kind: "cancelled" };
+type Removal = { kind: "released"; fact(): LaunchReleased } | { kind: "withdrawn" };
 ```
 
-The caller builds the fact, because it needs Git and the plan. The transaction checks that its launch key is the removed one and writes it. This replaces `beforeRemoval` (`crew/reservation-transaction.ts:116`), which only tests set and which skips every removal that leaves other rows.
+`removeWorker` in `crew/reservations.ts` is the one way to remove a worker, and it takes the cause. The caller supplies a builder (`crew/build-launch-released.ts`), because the fact needs Git and the plan. The transaction calls it after the claim is released, repeats its last checks and writes the fact. This replaces `beforeRemoval` (`crew/reservation-transaction.ts:116`), which only tests set and which skips every removal that leaves other rows.
 
 | Removal | Cause | Fact |
 |---|---|---|
 | Close-out and settlement | `released` | yes |
-| `claim release` by an ordinary session (`crew/independent.ts:137`) | `returned` | no |
-| A claim refused after reserving (`commands/claim.ts`), failed placement, unplaced tab | `cancelled` | no |
-| Unsent launch withdrawn (`crew/launch-recovery.ts:71`) | `cancelled` | no |
+| `claim release` by an ordinary session (`crew/independent.ts:137`) | `withdrawn` | no |
+| A claim refused after reserving (`commands/claim.ts`), failed placement, unplaced tab | `withdrawn` | no |
+| Unsent launch withdrawn (`crew/launch-recovery.ts:71`) | `withdrawn` | no |
 
 A session that releases its phase and takes it again, or retries a refused claim, is never refused by this rule.
 
-**Order.** The fact is written inside the transaction, after the last liveness, claim and control checks and immediately before the commit. A check that fails earlier leaves no fact and the worker keeps working.
+**Order.** The fact is written inside `commit`, while it holds the lock of `reservations.json` and after it has compared the text and checked the next document. Those can still refuse, and a permanent fact would then ban a worker that keeps its row. After the fact only a crash or a disk error can stop the removal. A close that repeats after such a stop keeps the first file.
 
 ```ts
-function readReleased(repository: string): ReleasedLaunches;                             // the one directory reader
-function releasedLaunches(all: ReleasedLaunches, caller: SessionRef): LaunchReleased[];  // pure filter
-function refusalFor(released: LaunchReleased[], command: WriteCommand, current: CurrentWork | undefined): string | undefined;   // pure
+function readReleased(repository: string, worker: SessionRef): ReleasedLaunch[];   // the one directory reader. Phase 2 adds reading every worker
+function refusalFor(released, command: WriteCommand, current: CurrentWork[], cwd: string): string | undefined;   // pure, crew/released-refusal.ts
 ```
 
 ### Ownership check
@@ -155,13 +154,15 @@ function refusalFor(released: LaunchReleased[], command: WriteCommand, current: 
 
 | Command | Refused when the caller has a fact for |
 |---|---|
-| `claim take` (also `--take-over`), `phase tick`, `phase note`, `phase park`, `phase unpark` | the same spec and phase |
+| `claim take` (also `--take-over`), `phase tick`, `phase note`, `phase park`, `phase unpark`, `question ask`, `question answer` | the same spec and phase |
 | `pr open`, `pr hold`, `pr rerun`, `pr merge` | that PR group, or a phase in it, unless it holds current work there |
-| `merge-back`, `publish-docs` | any phase of that spec, unless it holds current work in the spec |
+| `merge-back`, `publish-docs`, `resolve-docs` | any phase of that spec, unless it holds current work in the spec |
 | `push` | any launch in this folder, unless it holds current work here |
 | `crew message --resume` (Codex) | the thread's launch |
 
-It is built in `crew/` and passed in by the entry points. `runtime/legacy-writer.ts` already takes a `validate` callback, but runs it only when a suspended writer resumes (`:66-80`). It must also run on first entry, inside the lease. Turn the 7 positional parameters of `legacyEffect` and `dispatchLegacy` into an options object first, so a misplaced argument cannot skip the check. Codex passes the same check in `runtime/codex/ordinary-work.ts`, where a missing row falls through today and where merge-back, push and publish-docs skip the guard.
+A tick is followed to the phase the task lives in, a question to its phase and a PR number to its group (`crew/write-command.ts`). When that cannot be worked out, the command is refused unless the caller holds newer work in this folder. A damaged file refuses every command in the table.
+
+`crew/ownership-check.ts` builds the check and the entry points pass it in. `dispatchLegacy` requires a `refusal`, so a new entry point has to decide. It runs inside the lease, on entry and when a suspended writer resumes. The doors are `spec.ts` and, for Codex, `ordinary-work.ts`, `ordinary-crew.ts` and `ordinary-planning.ts`.
 
 A released worker may still run `claim release` for its own claim, `session end` and read-only commands.
 
@@ -291,7 +292,7 @@ Stay strict on purpose: `canDispatch`, the reservation transaction and `releaseB
 
 Declared changes to earlier decisions: the capacity rule in `codex-runtime-support/ledger/decision-execution-capacity.md` (blocked workers keep their slot) and two rules in `overseer-delivery/ledger/decision-ordinary-admission.md` (an old row still holds a lane, a blocked job with no process stays charged). The phase that changes each one adds a line to that ledger entry.
 
-Older versions ignore the released fact and may still treat an old row as busy in their own launches. Freeze the reservation, run-file and crew-folder readers from 2.96.0 (`dc82465f`) the way `runtime-legacy-readers.git.test.ts` freezes 2.51.0.
+Older versions ignore the released fact and may still treat an old row as busy in their own launches. The reservation, run-file and crew-folder readers of 2.96.0 (`dc82465f`) are frozen in `tests/fixtures/runtime-2.96.0` and run by `tests/legacy-crew-readers.test.ts`. The lock scan in `workspaces/coordination.ts` is not frozen yet. Phase 3 adds it to the same folder before it writes `lock-owner-*` files.
 
 ## 5. Tests
 

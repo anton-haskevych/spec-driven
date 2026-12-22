@@ -7,7 +7,11 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Role | Phase |
 |------|------|-------|
-| `skills/spec/tools/crew/launch-released.ts` | The fact that a crew launch was closed, and who it refuses | 1 |
+| `skills/spec/tools/crew/launch-released.ts` | The fact that a crew launch was closed: its file, written once | 1 |
+| `skills/spec/tools/crew/build-launch-released.ts` | Heads, own commits and done tasks of a closed launch | 1 |
+| `skills/spec/tools/crew/released-refusal.ts` | The table: which command a closed launch refuses | 1 |
+| `skills/spec/tools/crew/write-command.ts` | What a command changes, from its arguments | 1 |
+| `skills/spec/tools/crew/ownership-check.ts` | The check every entry point passes to the writer | 1 |
 | `skills/spec/tools/runtime/liveness.ts` | Pure answer: running, ended or unknown | 2 |
 | `skills/spec/tools/crew/gather-liveness.ts` | Reads both hosts and passes on what it read | 2 |
 | `skills/spec/tools/crew/holds.ts` | The one list of what occupies work | 2 |
@@ -20,7 +24,7 @@ needs to know exist to navigate the code — not every file that's touched.
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
-| `skills/spec/tools/crew/reservation-transaction.ts` | Every reservation removal passes here, so the fact is written here | |
+| `skills/spec/tools/crew/reservation-transaction.ts` | Every reservation removal passes here with its cause. The fact is written under the file lock | |
 | `skills/spec/tools/crew/independent.ts` | Ordinary sessions hold reservations too | |
 | `skills/spec/tools/runtime/legacy-writer.ts` | Door for Claude writes | |
 | `skills/spec/tools/runtime/codex/ordinary-work.ts` | Door for Codex writes | |
