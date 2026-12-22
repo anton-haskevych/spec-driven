@@ -1,14 +1,12 @@
-import { firstLine, gitAt, stateDir, type Git } from "../../core/git";
-import type { Result } from "../../core/result";
+import { gitAt, stateDir, type Git } from "../../core/git";
 import type { Runner } from "../../core/run";
 import { loadSettings } from "../../playbook/settings";
 import type { PrView } from "../checks/types";
+import { withUnlistedRuns } from "../checks/unlisted-runs";
 import { externalMatcher } from "../checks/verdict";
 import { shortDuration } from "../durations";
-import { ghClient, PR_FIELDS } from "../gh";
+import { ghClient, type GhClient } from "../gh";
 import { GH_TIMEOUT_MS } from "../gh-lists";
-import { parseJson } from "../../core/json";
-import { toPrView } from "../gh-records";
 import { resolvePr } from "../resolve";
 import { appendEvent, readEvents, type BabysitEvent } from "./log";
 import { pollUntil, type PollClock } from "./poll";
@@ -57,10 +55,12 @@ export async function waitForPr(projectDir: string, request: WaitRequest, deps: 
   };
   log({ event: "waiting", detail: `${view.checks.length} checks${sha ? ` · for ${sha.slice(0, SHORT_SHA)}` : ""}` }, view.headRefOid);
 
+  const gh = pollingClient(projectDir, runner);
   const poll = (): Poll => {
-    const fresh = readView(runner, projectDir, view.number);
+    const fresh = gh.prView(view.number);
     if (!fresh.ok) return { step: { waiting: `gh: ${fresh.reason}` } };
-    return { step: waitStep(fresh.value, context, clock.now()), head: fresh.value.headRefOid };
+    const listed = withUnlistedRuns(fresh.value, context.isExternal, gh.commitRuns);
+    return { step: waitStep(listed, context, clock.now()), head: listed.headRefOid };
   };
   const { value: last } = await pollUntil(poll, ({ step }) => "settle" in step, { intervalMs: request.intervalMs, timeoutMs: request.timeoutMs, clock });
   const settle: Settle = "settle" in last.step ? last.step.settle : { event: "timeout", detail: `after ${shortDuration(request.timeoutMs)} · ${last.step.waiting}` };
@@ -68,11 +68,10 @@ export async function waitForPr(projectDir: string, request: WaitRequest, deps: 
   return settleLine(view.number, settle);
 }
 
-// Not ghClient: its call budget runs out mid-wait and it sets no timeout on gh.
-function readView(runner: Runner, cwd: string, pr: number): Result<PrView> {
-  const result = runner.run(["gh", "pr", "view", String(pr), "--json", PR_FIELDS], { cwd, timeoutMs: GH_TIMEOUT_MS });
-  const view = toPrView(parseJson(result.stdout));
-  return view ? { ok: true, value: view } : { ok: false, reason: firstLine(result.stderr) || "gh pr view gave no usable output" };
+// A wait outlives the usual call budget, and one gh that hangs must not end it.
+function pollingClient(cwd: string, runner: Runner): GhClient {
+  const bounded: Runner = { run: (argv, options) => runner.run(argv, { ...options, timeoutMs: GH_TIMEOUT_MS }) };
+  return ghClient(cwd, bounded, Number.POSITIVE_INFINITY);
 }
 
 function treeHead(git: Git, view: PrView): string | undefined {
