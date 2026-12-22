@@ -4,6 +4,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-a-fast-forward-looks-like-own-commits.md` — [phase 5+] — A startup fast-forward would count as progress, so merge-back uses --no-ff
 - `gotcha-old-gates-have-their-own-ended.md` — [phase 2, 4, load-bearing] — Old gates keep their own idea of ended or taken
 - `gotcha-workspace-lock-is-one-shared-name.md` — [phase 3+] — workspace.lock is one name for many locks, match by nonce
 - `gotcha-refused-result-is-truthy.md` — [phase 4+] — A refused close or bind is an object, test `.ok`
@@ -22,6 +23,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-another-phase-stays-out-of-leftover-edits.md` — [phase 5+] — Leftover edits hold other phases of the lane, a noted launch goes on
 - `decision-everything-holds-unless-ended.md` — [phase 2+, load-bearing] — Everything holds unless its worker is ended
 - `decision-only-closed-crew-launches-are-refused.md` — [general, load-bearing] — Only a closed crew launch leaves a release fact
 - `decision-dependents-wait-on-landed-commits.md` — [phase 4+] — Dependents wait on landed commits, not on launch rows
