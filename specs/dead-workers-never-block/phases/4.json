@@ -15,7 +15,21 @@
     {
       "id": "4.1",
       "text": "Take the containment check out of lane-close-out.ts and compute which done phases have not landed from every task commit and the closed launch's commits, for dependents, finishing a run and the PR moment. Replay a death before merge-back with origin unreadable, a fix after the last tick, ticks out of order and a done phase with no commit",
-      "done": false
+      "done": true,
+      "evidence": "0431d91954c2cdb753c100788562a5d091da4a91 on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T08:55:03.686Z",
+      "doneBy": "7a0090c2-6894-4d07-8c80-34d2516acc43",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "7a0090c2-6894-4d07-8c80-34d2516acc43"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     },
     {
       "id": "4.2",
