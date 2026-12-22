@@ -50,7 +50,21 @@
     {
       "id": "2.3",
       "text": "Gather Claude facts: a job saved as working or blocked is ended once its process is gone or has no record in complete lists, a launch sent under two minutes ago by its row's time holds, one damaged file affects only its own worker, and a missing jobs or sessions folder ends nobody",
-      "done": false
+      "done": true,
+      "evidence": "dc9a3055fcca8a302544488a15deea72c9bdfbcb on origin/feat/dead-workers-never-block-pr-a",
+      "doneAt": "2026-12-22T06:31:53.387Z",
+      "doneBy": "62446a69-4fe5-4306-843d-a818696d0aba",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "62446a69-4fe5-4306-843d-a818696d0aba"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-a"
     },
     {
       "id": "2.4",
