@@ -1,6 +1,6 @@
 import type { Claim } from "../claims/store";
 import { isDeepStrictEqual } from "node:util";
-import type { CodexFacts, JobFact, ProcessFact, WorkerFacts } from "../runtime/liveness";
+import type { ClaimFact, CodexFacts, JobFact, ProcessFact, WorkerFacts } from "../runtime/liveness";
 import type { ClaudeProcess, ClaudeWorkers, CodexRef } from "../runtime/worker-readings";
 import { sameHost } from "../sessions/session-doc";
 import type { RecordedLaunch } from "./machine-participants";
@@ -24,6 +24,7 @@ export interface WorkerReadings {
   claude: ClaudeWorkers;
   codex: readonly CodexReading[];
   messageNow(handle: WorkerHandle): string | null | undefined;
+  claimNow(row: ReservedWorker): ClaimFact;
   now: Date;
   host: string;
 }
@@ -61,27 +62,28 @@ function processFact(workers: ClaudeWorkers, own: readonly ClaudeProcess[]): Pro
   const unread = states.find(state => typeof state === "object");
   if (unread) return unread;
   if (workers.processesUnread) return { unread: workers.processesUnread };
-  return states[0] ?? "none";
+  // Only a complete list can tell that an idle worker has ended.
+  return states.includes("idle") ? "idle" : states[0] ?? "none";
 }
 
 function jobFact({ jobs, jobsUnread }: ClaudeWorkers, id: string): JobFact {
   const job = jobs.get(id);
   if (!job) return jobsUnread ? { unread: jobsUnread } : "none";
   if ("unread" in job) return job;
-  return job.settled ? "settled" : "open";
+  return job.settled ? "settled" : job.asking ? "asking" : "open";
 }
 
-function claudeFacts(readings: WorkerReadings, worker: string, justSent: boolean, followed = false): WorkerFacts {
+function claudeFacts(readings: WorkerReadings, worker: string, justSent: boolean, claim?: ClaimFact, followed = false): WorkerFacts {
   const { claude, now } = readings;
   const id = shortId(worker);
   const own = claude.processes.filter(process => belongsTo(id, process));
   const process = processFact(claude, own.filter(entry => !entry.parkedJobId));
   const parked = own.find(entry => entry.parkedJobId)?.parkedJobId;
   // The conversation went on as that job, so the job answers for it.
-  if (process !== "live" && parked && !followed) return claudeFacts(readings, parked, justSent, true);
+  if (process !== "live" && process !== "idle" && parked && !followed) return claudeFacts(readings, parked, justSent, claim, true);
   const job = claude.jobs.get(id);
   const changed = !!job && "sessionId" in job && !job.settled && recent(job.updatedAt, now);
-  return { runtime: "claude", job: jobFact(claude, id), process, justSent: justSent || changed };
+  return { runtime: "claude", job: jobFact(claude, id), process, justSent: justSent || changed, ...(claim && { claim }) };
 }
 
 const unreadCodex = (unread: string): CodexFacts => ({ runtime: "codex", turn: { unread } });
@@ -103,7 +105,7 @@ export function reservationFacts(readings: WorkerReadings, row: ReservedWorker, 
   const id = row.session?.id ?? row.backgroundId;
   if (!id) return { runtime: "not-started" };
   if (source.runtime === "codex") return unreadCodex("its Codex start was never confirmed");
-  return claudeFacts(readings, id, run.startsWith(INDEPENDENT) ? opening(run, readings.now) : recent(rowAt, readings.now));
+  return claudeFacts(readings, id, run.startsWith(INDEPENDENT) ? opening(run, readings.now) : recent(rowAt, readings.now), readings.claimNow(row));
 }
 
 export function launchFacts(readings: WorkerReadings, { id, at }: Pick<RecordedLaunch, "id" | "at">): WorkerFacts {
@@ -116,7 +118,7 @@ export function launchFacts(readings: WorkerReadings, { id, at }: Pick<RecordedL
 export function claimFacts(readings: WorkerReadings, { claim, status }: { claim: Pick<Claim, "sessionId">; status: string }): WorkerFacts {
   if (status === "remote") return { runtime: "other-machine" };
   const thread = codexThread(claim.sessionId);
-  if (thread === undefined) return claudeFacts(readings, claim.sessionId, false);
+  if (thread === undefined) return claudeFacts(readings, claim.sessionId, false, "held");
   const reading = readings.codex.find(({ ref }) => ref.thread === thread);
   if (!reading) return unreadCodex("the Codex session was not read");
   return reading.ref.handle ? handleFacts(readings, reading.ref.handle) : reading.facts;

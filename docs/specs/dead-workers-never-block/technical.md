@@ -29,7 +29,7 @@ function probeProcess(pid: number, probe?: Probe): ProcessState;   // gone only 
 Pure. Imports types only. Shape follows `close/verdict.ts:47-86`.
 
 ```ts
-type EndProof = "job-settled" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
+type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
 type Liveness =
   | { kind: "running" }
   | { kind: "ended"; proof: EndProof }
@@ -38,8 +38,8 @@ type Liveness =
 type Unread = { unread: string };                    // a failed read is never the same as finding nothing
 type WorkerFacts =
   | { runtime: "not-started" }                      // reserved, no worker id saved yet
-  | { runtime: "claude"; job: "settled" | "open" | "none" | Unread;
-      process: "live" | "gone" | "reused" | "none" | Unread; justSent: boolean }
+  | { runtime: "claude"; job: "settled" | "asking" | "open" | "none" | Unread;
+      process: "live" | "idle" | "gone" | "reused" | "none" | Unread; justSent: boolean; claim?: "held" | "released" | "none" }
   | { runtime: "codex"; turn: "running" | Unread } | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread }
   | { runtime: "other-machine" };
 
@@ -49,7 +49,7 @@ function livenessOf(facts: WorkerFacts): Liveness;
 Rules, in order:
 
 1. Another machine is unknown. A launch with no saved worker id is unknown (`not started yet`). Only the existing unsent proof frees it.
-2. A live process, or a running Codex turn, is running, even beside a settled job: that job was resumed. Measured on December 21, 18 of 18 finished jobs had no process. A parked session (`parkedJobId`) is not a live process.
+2. A live process that is busy, or a running Codex turn, is running, even beside a settled job: that job was resumed. Claude keeps the process of a job idle for an hour after its last turn. An idle one is ended when its job is settled and the worker holds no claim (`job-settled`), or when the job is blocked on text with nothing in flight and the worker took its claim and released it (`handed-off`). Otherwise it is running. A parked session (`parkedJobId`) is not a live process.
 3. Claude: without a trusted process list nobody but a live worker is judged, not even a settled job, because it may have been resumed. Otherwise a settled job is ended (`job-settled`). A saved process that is gone or reused is ended, even when the job file still says working or blocked.
 4. Claude: no process record, with the job and session lists both read in full, is ended (`not-running`), whether the job is missing or still says working or blocked. Measured on December 21: 5 of 5 blocked jobs had no process record and the running background job had one. `justSent` makes it unknown, because the job file can appear before the process record. It means under two minutes since the run row's `at`, which is written after the send, or a worker id with no row yet. `dispatchedAt` is set before placement and is too early. An open job that changed under two minutes ago counts the same, because a resume looks like a first launch. An independent session never gets a row, so the missing row says nothing about it.
 5. Codex: ended only when the last turn finished and shutdown is `verified` (`turn-finished`). These are two separate reads today (`runtime/codex/worker-status.ts:63,83`), so the type keeps them apart.

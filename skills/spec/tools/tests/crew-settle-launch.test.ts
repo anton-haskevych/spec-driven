@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { claimFile } from "../claims/store";
 import { crewTick } from "../commands/crew/tick";
@@ -8,6 +8,8 @@ import { runFileStore } from "../crew/deps";
 import type { LandedWork } from "../crew/landed-work";
 import { readReleased, writeReleased } from "../crew/launch-released";
 import { readReservations } from "../crew/machine-participants";
+import { attemptFile } from "../crew/pickup-evidence";
+import { reservationOf } from "../crew/reservations-document";
 import { beginRetirement, consumePickup, interruptedRetirement, stoodDownRows } from "../crew/retirement";
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
 import { startIndependent } from "../crew/independent";
@@ -123,6 +125,30 @@ describe("a normal tick", () => {
     f.store.write(consumePickup(f.store.read()!, [row]));
     await f.tick();
     expect(f.calls.launched).toContain("alpha 1");
+  });
+
+  test("closes an idle worker that handed off and then asked for something, and stops its job", async () => {
+    const f = await crashedCrew();
+    for (const id of ["dead0001", "dead0002"]) {
+      f.jobs.set(id, { sessionId: session(id), settled: false, asking: true, updatedAt: SENT });
+      f.processes.push({ sessionId: session(id), jobId: id, state: "idle" });
+    }
+    f.fake.agents = () => ({ ok: true, value: ["1", "2"].map(phase =>
+      ({ ...agent("dead000" + phase, "blocked", "alpha execute " + phase), cwd: join(f.root, "lane-" + phase) })) });
+    const [first] = readReservations(f.common)!;
+    const receipt = attemptFile(reservationOf(first!)) + ".claim";
+    mkdirSync(dirname(receipt), { recursive: true });
+    writeFileSync(receipt, "receipt");
+    const claim = f.claim("1", "dead0001");
+    expect(await f.tick("--no-launch"), "it still holds its claim").toContain("Hand off now");
+    expect(f.targets()).toEqual(["1", "2"]);
+    unlinkSync(claim);
+    const report = await f.tick("--no-launch");
+    expect(report).toContain("Ready again: alpha execute 1 · worker not running (handed off and idle)");
+    // The other one never took its claim, so its question is still open.
+    expect(report).toContain('Hand off now → SendMessage "alpha execute 2"');
+    expect(f.targets()).toEqual(["2"]);
+    expect(f.calls.stopped).toEqual(["dead0001"]);
   });
 
   test("closes a worker whose job was deleted, and leaves one that is still running", async () => {

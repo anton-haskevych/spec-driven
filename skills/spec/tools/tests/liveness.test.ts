@@ -29,6 +29,17 @@ test.each([[false, SETTLED_IN], [true, JUST_SENT]] as const)("a Claude worker, j
     expect(JOBS.map(job => answer({ runtime: "claude", job, process, justSent })), JSON.stringify(process)).toEqual(expected);
 });
 
+// Claude keeps an idle process for an hour. Columns: claim held, released, none, not known.
+test.each([
+  ["settled", ["running", "job-settled", "job-settled", "job-settled"]],
+  ["asking", ["running", "handed-off", "running", "running"]],
+  ["open", ["running", "running", "running", "running"]],
+  ["none", ["running", "running", "running", "running"]],
+] as const)("an idle worker whose job is %s", (job, expected) => {
+  const claims = ["held", "released", "none", undefined] as const;
+  expect(claims.map(claim => answer({ runtime: "claude", job, process: "idle", justSent: false, claim }))).toEqual([...expected]);
+});
+
 test("a Codex worker ends only with a finished turn and a verified shutdown", () => {
   expect(answer({ runtime: "codex", turn: "running" })).toBe("running");
   expect(answer({ runtime: "codex", turn: { unread: "daemon" } })).toBe("? daemon");

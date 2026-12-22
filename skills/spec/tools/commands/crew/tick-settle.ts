@@ -5,6 +5,7 @@ import { unlandedReason } from "../../crew/landed-work";
 import { closedLaunches } from "../../crew/gather-liveness";
 import { rowLiveness } from "../../crew/holds";
 import { readReservations } from "../../crew/machine-participants";
+import { workerLiveness } from "../../crew/release-worker";
 import { reservationOf } from "../../crew/reservations-document";
 import { interruptedRetirement } from "../../crew/retirement";
 import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
@@ -93,9 +94,10 @@ const jobOf = ({ agents }: Pass, { entry, worker }: RunLaunch) => agents.find(jo
 // A short id can be used again, so only the job of this very launch is stopped, and only while it is still ended.
 function stopJob(pass: Pass, launch: RunLaunch): void {
   const { deps, repository, codex, ports } = pass;
-  const { entry } = launch;
+  const { entry, worker } = launch;
   if (entry.id.startsWith("codex-") || !jobOf(pass, launch)) return;
-  if (rowLiveness(entry, currentReadings(deps, repository, codex), []).kind === "ended") ports.stop(entry.id);
+  const liveness = worker ? workerLiveness(deps, { worker, at: entry.at, codex }) : rowLiveness(entry, currentReadings(deps, repository, codex), []);
+  if (liveness.kind === "ended") ports.stop(entry.id);
 }
 
 function settledLine(pass: Pass, launch: RunLaunch, { landed, again, stoodDown }: Extract<Settled, { kind: "settled" }>): string {

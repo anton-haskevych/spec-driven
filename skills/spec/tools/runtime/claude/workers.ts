@@ -42,8 +42,8 @@ function readProcesses(dir: string, runner: Runner, probe?: Probe): Listed<Claud
   const checked = checkSessionProcesses(runner, undefined, probe)(sessions);
   if (!checked.ok) return { unread: "cannot check processes: " + checked.reason };
   const rows = checked.value.map(({ session, verdict }): ClaudeProcess => {
-    const { sessionId, jobId, parkedJobId } = session;
-    return { sessionId, state: verdict, ...(jobId && { jobId }), ...(parkedJobId && { parkedJobId }) };
+    const { sessionId, jobId, parkedJobId, status } = session;
+    return { sessionId, state: verdict === "live" && status === "idle" ? "idle" : verdict, ...(jobId && { jobId }), ...(parkedJobId && { parkedJobId }) };
   });
   return { rows, unread };
 }
@@ -78,7 +78,13 @@ function readJob(id: string, folder: string, file: string): ClaudeJob | "damaged
   const state = stringField(data, "state");
   if (!sessionId?.startsWith(id + "-") || !state) return "damaged";
   const [updatedAt, name, cwd, createdAt] = ["updatedAt", "name", "cwd", "createdAt"].map(field => stringField(data, field));
-  return { sessionId, settled: SETTLED.includes(state), ...(updatedAt && { updatedAt }), ...(name && { name }), ...(cwd && { cwd }), ...(createdAt && { createdAt }) };
+  return { sessionId, settled: SETTLED.includes(state), ...(state === "blocked" && !workInFlight(data.inFlight) && { asking: true }), ...(updatedAt && { updatedAt }), ...(name && { name }), ...(cwd && { cwd }), ...(createdAt && { createdAt }) };
+}
+
+// Anything this reader does not know counts as work.
+function workInFlight(work: unknown): boolean {
+  return !isRecord(work) || work.tasks !== 0 || work.queued !== 0 || work.drainableMonitors !== 0
+    || !Array.isArray(work.kinds) || work.kinds.length > 0;
 }
 
 function readable<T, F>(read: () => T, failed: F): T | F {

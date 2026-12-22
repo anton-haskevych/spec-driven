@@ -4,10 +4,10 @@ import type { LaunchedEntry } from "./run-state";
 
 export type IdAction = { kind: "wait" } | { kind: "attach"; waitingFor: string } | { kind: "hand-off" };
 
-// For a worker that is still running. A babysitter that ended its turn may be waiting for CI, and an unknown state
+// For a worker that is still running. One whose job is done but was not closed still holds its claim. A babysitter that ended its turn may be waiting for CI, and an unknown state
 // is never acted on.
 export function nextAction(title: LaunchTitle, agent: Agent | undefined): IdAction {
-  if (agent?.state !== "blocked") return { kind: "wait" };
+  if (agent?.state !== "blocked" && agent?.state !== "done") return { kind: "wait" };
   if (agent.waitingFor) return { kind: "attach", waitingFor: agent.waitingFor };
   return title.sub === "babysit" ? { kind: "wait" } : { kind: "hand-off" };
 }

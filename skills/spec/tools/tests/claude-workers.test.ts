@@ -73,6 +73,33 @@ test("a live process wins over a finished job and over an older record of the sa
   expect(row()).toBe("running");
 });
 
+test("an idle process ends with its finished job, unless something is unread or it has work in flight", () => {
+  const idle = { tasks: 0, queued: 0, drainableMonitors: 0, kinds: [] };
+  const reserved = (claim: "held" | "released") => answer(reservationFacts({ ...read(), claimNow: () => claim },
+    { state: "outcome-unknown", session: { id: SESSION, source: { runtime: "claude", key: "claude-code" } },
+      reservation: { machine: "mac", source: { runtime: "claude", key: "claude-code" }, run: "run.md" } } as ReservedWorker, OLD));
+  live(1001, 1002);
+  const status = (value: string) => home.write("sessions/1002.json", session(1002, SESSION, { status: value }));
+  status("idle");
+  job({ state: "done" });
+  expect([row(), reserved("released"), reserved("held")]).toEqual(["job-settled", "job-settled", "running"]);
+  job({ state: "blocked", inFlight: idle });
+  expect([row(), reserved("released"), reserved("held")]).toEqual(["running", "handed-off", "running"]);
+  for (const inFlight of [undefined, { ...idle, tasks: 1 }, { ...idle, kinds: ["monitor"] }]) {
+    job({ state: "blocked", inFlight });
+    expect(reserved("released"), JSON.stringify(inFlight)).toBe("running");
+  }
+  job({ state: "blocked", inFlight: idle });
+  // A permission prompt, a background shell and a new turn.
+  for (const value of ["waiting", "shell", "busy"]) {
+    status(value);
+    expect(reserved("released"), value).toBe("running");
+  }
+  status("idle");
+  home.write("sessions/4004.json", "{");
+  expect(reserved("released")).toStartWith("? ");
+});
+
 test("a worker sent or changed under two minutes ago is not judged, and neither is an unreadable time", () => {
   for (const at of ["2026-12-21T11:59:00Z", "2026-12-21T12:30:00Z", "then"]) expect(row(WORKER, at)).toBe("? just started");
   job({ updatedAt: "2026-12-21T11:59:00Z" });

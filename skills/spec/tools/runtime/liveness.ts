@@ -3,8 +3,13 @@
 // "unread" is a fact of its own: a read that failed is never the same as finding nothing.
 export interface Unread { unread: string }
 
-export type JobFact = "settled" | "open" | "none" | Unread;
-export type ProcessFact = "live" | "gone" | "reused" | "none" | Unread;
+// "asking" ended its turn on text, with nothing left running.
+export type JobFact = "settled" | "asking" | "open" | "none" | Unread;
+// Claude keeps the process of a job open and "idle" for an hour after its last turn.
+export type ProcessFact = "live" | "idle" | "gone" | "reused" | "none" | Unread;
+
+// What a reserved worker did with the claim on its phase. "released" means it took the claim and gave it back.
+export type ClaimFact = "held" | "released" | "none";
 
 export type ClaudeFacts = {
   runtime: "claude";
@@ -12,6 +17,7 @@ export type ClaudeFacts = {
   process: ProcessFact;
   // Sent or changed moments ago: its job file can appear before its process record.
   justSent: boolean;
+  claim?: ClaimFact;
 };
 
 export type CodexFacts =
@@ -20,7 +26,7 @@ export type CodexFacts =
 
 export type WorkerFacts = ClaudeFacts | CodexFacts | { runtime: "not-started" } | { runtime: "other-machine" };
 
-export type EndProof = "job-settled" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
+export type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
 
 export type Liveness =
   | { kind: "running" }
@@ -40,10 +46,17 @@ export function livenessOf(facts: WorkerFacts): Liveness {
   }
 }
 
+// Its last words never matter, only whether it let go of its phase. One that asks before it took the claim still waits.
+function idleLiveness(job: JobFact, claim: ClaimFact | undefined): Liveness {
+  if (job === "settled" && claim !== "held") return ended("job-settled");
+  return job === "asking" && claim === "released" ? ended("handed-off") : running;
+}
+
 // A live process wins over a settled job, because that job was resumed. So without the process list
 // even a settled job proves nothing.
-function claudeLiveness({ job, process, justSent }: ClaudeFacts): Liveness {
+function claudeLiveness({ job, process, justSent, claim }: ClaudeFacts): Liveness {
   if (process === "live") return running;
+  if (process === "idle") return idleLiveness(job, claim);
   if (typeof process === "object") return unknown(process.unread);
   if (job === "settled") return ended("job-settled");
   if (justSent) return unknown("just started");
@@ -59,7 +72,7 @@ function codexLiveness(facts: CodexFacts): Liveness {
 }
 
 const PROOF: Record<EndProof, string> = {
-  "job-settled": "job finished", "process-gone": "process gone", "pid-reused": "process replaced by another",
+  "job-settled": "job finished", "handed-off": "handed off and idle", "process-gone": "process gone", "pid-reused": "process replaced by another",
   "turn-finished": "last turn finished", "not-running": "no job or process left",
 };
 

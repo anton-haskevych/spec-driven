@@ -14,10 +14,10 @@ const agent = (state: Agent["state"], waitingFor?: string): Agent => ({ id: "a1"
 const entry = { id: "a1", title: "checkout execute 3", at: "2026-10-12T21:00:00-07:00" };
 
 describe("nextAction", () => {
-  test("a running worker: blocked on a prompt → attach; blocked on text → hand off; anything else → wait", () => {
+  test("a running worker: blocked on a prompt → attach; its turn ended → hand off; anything else → wait", () => {
     expect(nextAction(worker, agent("blocked", "permission prompt"))).toEqual({ kind: "attach", waitingFor: "permission prompt" });
-    expect(nextAction(worker, agent("blocked"))).toEqual({ kind: "hand-off" });
-    for (const job of [agent("working"), agent("done"), agent("unknown"), undefined]) expect(nextAction(worker, job)).toEqual({ kind: "wait" });
+    for (const state of ["blocked", "done"] as const) expect(nextAction(worker, agent(state))).toEqual({ kind: "hand-off" });
+    for (const job of [agent("working"), agent("unknown"), undefined]) expect(nextAction(worker, job)).toEqual({ kind: "wait" });
   });
 
   test("a running babysitter that ended its turn waits for CI", () => {

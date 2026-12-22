@@ -10,6 +10,7 @@ import { stateDirIn, type Git } from "../core/git";
 import { parseJson } from "../core/json";
 import { NETWORK } from "../core/remote-push";
 import { crewId } from "../runtime/crew-host";
+import { claimedBy, reservedClaimFile } from "./claim-state";
 import { readReservations } from "./machine-participants";
 import { canDispatch } from "./ordinary-capacity";
 import { attemptFile } from "./pickup-evidence";
@@ -124,8 +125,7 @@ export type ClaimRelease = { kind: "released" | "none" } | { kind: "refused"; re
 // and a stop between the two deletes leaves only the local file, which still names the same session.
 export function releaseEndedClaim(git: Git, row: ReservedWorker, current: () => boolean): ClaimRelease {
   const r = reservationOf(row);
-  const phase = r.target.kind === "execute" ? r.target.id : prClaimId(r.target.id);
-  const file = claimFile(stateDirIn(r.repository, "claims"), r.target.spec, phase);
+  const file = reservedClaimFile(row);
   const refused = (reason: string) => ({ kind: "refused", reason } as const);
   const bytes = readIfPresent(file);
   if (bytes === undefined) return { kind: "none" };
@@ -161,12 +161,6 @@ function releaseBytes(git: Git, file: string, bytes: string, claim: Claim, holde
   }
   if (!current() || !removeIfUnchanged(file, bytes)) return refused("its claim changed while it was being closed");
   return { kind: "released" };
-}
-
-function claimedBy(row: ReservedWorker, { sessionId }: Claim): boolean {
-  if ("handle" in row) return sessionId === crewId(row.handle.session);
-  if (row.session) return sessionId === crewId(row.session);
-  return !!row.backgroundId && sessionId.startsWith(row.backgroundId);
 }
 
 function sameClaim(a: Claim, b: Claim): boolean {

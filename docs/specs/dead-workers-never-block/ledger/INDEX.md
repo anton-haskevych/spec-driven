@@ -8,6 +8,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-workspace-lock-is-one-shared-name.md` — [phase 3+] — workspace.lock is one name for many locks, match by nonce
 - `gotcha-refused-result-is-truthy.md` — [phase 4+] — A refused close or bind is an object, test `.ok`
 - `gotcha-a-commit-can-still-refuse.md` — [phase 4, 5, load-bearing] — A commit can still refuse after the last check
+- `gotcha-claude-keeps-an-idle-process-for-an-hour.md` — [phase 2+, load-bearing] — An idle process is no proof of work, look at the job and its claim
 - `gotcha-ended-is-not-yet-reusable.md` — [phase 2, 4, 6] — Ended frees no slot, target or folder by itself
 - `gotcha-silent-codex-thread-costs-a-tick.md` — [phase 4, 5, 6] — A silent Codex thread costs every tick its time limit
 - `gotcha-new-group-member-is-not-a-survivor.md` — [phase 3+] — A new process in the group may belong to someone else
