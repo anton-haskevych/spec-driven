@@ -2,6 +2,9 @@
   "group": "default",
   "branch": "feat/dead-workers-never-block",
   "number": 136,
-  "state": "green",
-  "headRefOid": "d8612b250cb8a57dcfa8f7202ee7541ff2366b0b"
+  "state": "merged",
+  "headRefOid": "d8612b250cb8a57dcfa8f7202ee7541ff2366b0b",
+  "mergedAt": "2026-12-22",
+  "mergedSha": "b107f769781d901710e827c3023d289a873d2a97",
+  "method": "squash"
 }
