@@ -81,9 +81,9 @@ export function messageFixture(root: string) {
     writeFileSync(saved, JSON.stringify({ schemaVersion: 1, workers: [{ state: "owned", handle }] }));
   }
   const messages = () => readFileSync(frames, "utf8").trim().split("\n").map(line => JSON.parse(line));
-  const send = async (body = "Keep this correction private") => {
+  const send = async (body = "Keep this correction private", resume = false) => {
     await host.refresh("wait");
-    const args = [job, body];
+    const args = [job, body, ...(resume ? ["--resume"] : [])];
     return withCrewHost(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
       () => messageWorker(rpc, cwd, undefined, args, host, "/plugin", deps), { refusal: "none" }));
   };

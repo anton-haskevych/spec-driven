@@ -9,6 +9,7 @@ import type { OrdinaryRequest } from "./invocation";
 import { gitAt, gitCommonDir, type Git } from "../../core/git";
 import { systemAsyncRunner } from "../../core/run";
 import { readReservations } from "../../crew/machine-participants";
+import { ownershipCheck } from "../../crew/ownership-check";
 import { pickupFor } from "../../crew/pickup";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
@@ -185,6 +186,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       return !current || current.branch !== tree.branch || current.head !== tree.head
         || !isDeepStrictEqual(owned(repository).find(w => sameSession(w.session, own)), worker) ? invalid : undefined;
     };
+    const closed = ownershipCheck(cwd, args, own, { runner: deps.runner });
     const dispatch = () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
       if (worker && (handoff || resumedPr)) {
         if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, worker))) throw Error("Worker turn changed before dispatch");
@@ -207,7 +209,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(), worker, shutdown);
       }
       return result;
-    }, { binding: pickup(), refusal: changed });
+    }, { binding: pickup(), refusal: dir => closed(dir) ?? changed() });
     const value = await withCrewHost(host, () => {
       if (request.controller && args[0] === "crew") {
         const scope = spec ?? "run.md:board";

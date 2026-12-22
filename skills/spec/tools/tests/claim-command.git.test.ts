@@ -10,6 +10,8 @@ import { crewDepsOn } from "./crew-fake-deps";
 import { readReservations } from "../crew/machine-participants";
 import { gitAt } from "../core/git";
 import type { RunOptions } from "../core/run";
+import { writeReleased } from "../crew/launch-released";
+import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { NOW } from "./board-factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { createTree, type Tree } from "./tree";
@@ -84,6 +86,17 @@ describe("claim command (real git)", () => {
     expect(reservations()).toEqual([]);
     await checkInitialPublication(repo, tree, deps("s9"));
     repo.git("worktree", "remove", "--force", tree.dir);
+  }, 15_000);
+
+  test("spec.ts refuses a worker whose crew launch was closed", () => {
+    claude = createTree("spec-claim-claude-");
+    writeReleased(join(main, ".git"), { schemaVersion: 1, launchKey: "closed", target: { kind: "execute", spec: "a", id: "1" }, run: "run.md",
+      cwd: main, source: CLAUDE_CODE_SOURCE, session: "abcdef12-worker", at: "2026-12-21T14:10:00-08:00" });
+    const taken = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), "claim", "take", "a", "1"], { cwd: main, stdin: "ignore",
+      env: { PATH: process.env.PATH, HOME: claude.root, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", CLAUDE_CODE_SESSION_ID: "abcdef12-worker" } });
+    expect(taken.stdout.toString()).toContain("launch on a execute 1 was closed");
+    expect(existsSync(join(main, ".git/spec-board/claims"))).toBeFalse();
+    rmSync(join(main, ".git/spec-board/crew"), { recursive: true });
   }, 15_000);
 
   test("takes a free phase, then answers the same session that it already holds it", async () => {

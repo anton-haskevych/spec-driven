@@ -7,6 +7,7 @@ import { admitBackground } from "../crew/background-admission";
 import { withCrewHost } from "../runtime/crew-host";
 import { acquireClaimLock } from "../claims/atomic-file";
 import { controllerToken } from "../crew/run-state";
+import { writeReleased } from "../crew/launch-released";
 import { assignmentTurns } from "../runtime/codex/ordinary-history";
 import { deliverWorkerMessage } from "../runtime/codex/worker-message";
 import { reconcileMessage } from "../runtime/codex/worker-message-receipt";
@@ -39,6 +40,16 @@ test.each([transfer, (text: string) => withState(text, "stood-down"),
   await expect(f.send()).rejects.toThrow(/overseer|controller/);
   expect(existsSync(f.frames)).toBeFalse();
   expect(existsSync(messageFile(f.handle))).toBeFalse();
+});
+
+test("a worker whose launch was closed is not resumed, with or without its row", async () => {
+  const f = fixture();
+  const { launchKey, target, run, cwd, source, repository } = f.handle.reservation;
+  writeReleased(repository, { schemaVersion: 1, launchKey, target, run, cwd, source, session: f.handle.session.id, at: "2026-12-21T14:10:00-08:00" });
+  await expect(f.send("continue", true)).rejects.toThrow("Start a new worker");
+  unlinkSync(f.saved);
+  await expect(f.send("continue", true)).rejects.toThrow("Start a new worker");
+  expect(existsSync(f.frames)).toBeFalse();
 });
 
 test("simultaneous controllers at one boundary cannot send twice after a lost reply or transfer", async () => {
