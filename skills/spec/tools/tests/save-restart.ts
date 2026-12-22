@@ -62,7 +62,11 @@ export async function interruptedSave(repo: TestRepo) {
     expect(stopped.code, stopped.out + stopped.error).toBe(86);
     expect(competing.out).toContain("publication in progress");
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "main")).toBe(source);
-    const recovered = await save();
+    // Someone else's command in the same process group is no sign that the stopped one left anything running.
+    const neighbour = Bun.spawn(["sleep", "30"]);
+    let recovered;
+    try { recovered = await save(); }
+    finally { neighbour.kill(); }
     expect(recovered.out, recovered.error).toContain("Verified " + source.slice(0, 7));
     expect((await save()).out).toContain("already on origin");
     expect(readFileSync(join(home, "pushes"), "utf8")).toBe(source + ":refs/heads/main\n");

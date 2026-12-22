@@ -9,6 +9,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-commit-can-still-refuse.md` — [phase 4, 5, load-bearing] — A commit can still refuse after the last check
 - `gotcha-ended-is-not-yet-reusable.md` — [phase 2, 4, 6] — Ended frees no slot, target or folder by itself
 - `gotcha-silent-codex-thread-costs-a-tick.md` — [phase 4, 5, 6] — A silent Codex thread costs every tick its time limit
+- `gotcha-new-group-member-is-not-a-survivor.md` — [phase 3+] — A new process in the group may belong to someone else
 
 ## Principles
 - `principle-no-wide-git-sweeps.md` — [general, load-bearing] — Run only the real-Git tests a phase names
@@ -19,6 +20,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-everything-holds-unless-ended.md` — [phase 2+, load-bearing] — Everything holds unless its worker is ended
 - `decision-only-closed-crew-launches-are-refused.md` — [general, load-bearing] — Only a closed crew launch leaves a release fact
 - `decision-dependents-wait-on-landed-commits.md` — [phase 4+] — Dependents wait on landed commits, not on launch rows
+- `decision-lock-without-a-record-holds.md` — [phase 3+] — Nothing can be proven for a lock without a record
 - `decision-extend-pass-writer-for-locks.md` — [phase 3] — Lock records extend pass-writer.ts
 - `decision-dead-workers-children-are-not-tracked.md` — [phase 2, 4, 5] — Commands left running by a dead worker are not tracked
 
