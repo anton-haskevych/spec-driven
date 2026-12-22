@@ -28,3 +28,5 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 - Partial work without a handoff note is not offered today (`commands/crew/tick-ports.ts:53-70`). It must be, once the worker is proven ended.
 - A phase that is done but has not landed is offered again too, only to merge it back.
+- Settlement writes `Continue phase` for a done phase that is not merged back, and nothing can launch it yet. `readySet` skips done phases (`ready/ready-set.ts:21`), so `canContinue` (`commands/crew/tick-selection.ts`), `evidence` (`commands/crew/targeted-launch.ts`) and `launch/published.ts:36` refuse it. Give them one explicit "merge back" reason and test it through a launch.
+- `sharedLaneProblem` holds a continued phase whose own folder has edits or an unpushed HEAD, when it shares files with a built phase. Only the settled worker's own folder is exempt.
