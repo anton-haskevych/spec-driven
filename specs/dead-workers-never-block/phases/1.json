@@ -9,7 +9,7 @@
   "tasks": [
     {
       "id": "1.1",
-      "text": "Freeze the 2.96.0 reservation, run-file and crew-folder readers in a Git test, and prove they accept a crew folder holding a launch-released file",
+      "text": "Freeze the 2.96.0 reservation, run-file and crew-folder readers in a fast test, and prove they accept a crew folder holding a launch-released file",
       "done": false
     },
     {
