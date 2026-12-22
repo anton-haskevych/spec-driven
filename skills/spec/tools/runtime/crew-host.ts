@@ -42,8 +42,6 @@ export interface CrewHost extends SessionHost {
   history?(owner: string, root: string): Promise<string[] | undefined>;
   lastTurn(id: string): string | undefined;
   launch(input: { cwd: string; title: string; brief: string; args: readonly string[]; saveRoot?: SaveRoot; send?: GuardSend }): Promise<Result<NativeJob>>;
-  stoppedBootstrap?(reservation: import("../crew/worker-ownership").WorkerReservation):
-    Promise<WorkerHandle | undefined>;
   emptyRoot?(session: SessionRef, cwd: string, title: string): Promise<boolean>;
   recoverTurn?(session: SessionRef, cwd: string, title: string, digest: string): Promise<string | undefined>;
   confirm(handle: import("../crew/worker-ownership").WorkerHandle): Promise<boolean>;

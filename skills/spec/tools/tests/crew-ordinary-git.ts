@@ -130,7 +130,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
           if (method === "initialize") return { codexHome: join(home, ".codex") };
           if (method === "thread/start") rotateWorker(socket, "worker");
         };
-        expect(await controller("tick")).toContain("Launched: background codex-worker");
+        expect(await controller("tick")).toContain("No progress: alpha execute 1");
+        expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "execute", "alpha", "1", "--note", "Use the current package"]))
+          .toContain("Launched: background codex-worker");
       }
       const note = join(home, "note.md");
       const published = (id: string) => repo.git("--git-dir", repo.origin, "show", RECORD_REF + ":" + phaseDocPath("alpha", id));

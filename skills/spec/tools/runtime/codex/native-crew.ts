@@ -14,7 +14,6 @@ import { readSession, scanLoaded } from "./scan";
 import { workerSources } from "./worker-activity";
 import { scanWorkerPages } from "./worker-pages";
 import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
-import { missingRoot } from "./bootstrap-stop";
 import { verifyUnsentRoot, assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
 import { codexFacts, inspect, reader, unverified, workerStatus } from "./worker-status";
 export { reader };
@@ -157,13 +156,6 @@ export function nativeCrew(context: Context): NativeCrew {
       }));
       return { ok: true, value: agents };
     },
-    async stoppedBootstrap(r) {
-      try {
-        const handle = await missingRoot(rpc, r);
-        if (!handle || sameSession(own, handle.session) || workers().some(w => sameSession(w.session, handle.session))) return;
-        if ((await inspect(rpc, handle)).agent.bootstrapStop) return handle;
-      } catch { return; }
-    },
     async emptyRoot(session, cwd, title) {
       if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return false;
       const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
@@ -218,7 +210,7 @@ export function nativeCrew(context: Context): NativeCrew {
       if (!prior?.handle || !sameWorker(prior.handle, handle) || sameSession(own, handle.session)) return false;
       try {
         const final = await inspect(rpc, handle);
-        return !!final.terminal && final.terminal === prior.terminal && final.agent.bootstrapStop === prior.agent.bootstrapStop
+        return !!final.terminal && final.terminal === prior.terminal
           && (handle.reservation.target.kind === "execute" || final.text === prior.text)
           && workers().some(h => sameWorker(handle, h));
       } catch { return false; }

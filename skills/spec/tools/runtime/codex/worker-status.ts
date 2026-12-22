@@ -10,7 +10,6 @@ import { nativeRoot } from "./decode";
 import type { ProbeRpc } from "./probe-rpc";
 import { turnActions, type WorkerHistory } from "./worker-activity";
 import { type WorkerHandle } from "../../crew/worker-ownership";
-import { bootstrapStop } from "./bootstrap-stop";
 import { beforePickup } from "../../crew/pickup-evidence";
 import { checkAssignment, assignmentTurns, threadTurns } from "./ordinary-history";
 import { isDeepStrictEqual } from "node:util";
@@ -93,7 +92,6 @@ async function shutdownOf(rpc: ProbeRpc, handle: WorkerHandle, { agent, unloaded
   const ending = turns[0]!.id + ":" + terminal + ":" + version;
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.finalLatest || !items.text?.trim()))
     return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle, terminal: ending };
-  if (turns.length === 1) agent.bootstrapStop = bootstrapStop(handle, items.inputs, actions);
   if ((turns.length > 1 || items.inputs > 1) && beforePickup(handle.reservation)) agent.startupFollowUp = true;
   return { agent, text: items.text, handle, terminal: ending };
 }

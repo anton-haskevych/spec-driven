@@ -6,7 +6,6 @@ import { check } from "./pr-factories";
 import { summarizeChecks } from "../pr/checks/checks";
 import { delivered } from "../crew/completion";
 import { attemptClaim, loadClaims, releaseClaims } from "../claims/store";
-import { unsentPreparation } from "../crew/launch-recovery";
 import { phaseProgress, recoveryProblem, startupResumeProblem } from "../crew/worker-progress";
 import { gitAt } from "../core/git";
 import type { WorkerHandle } from "../crew/worker-ownership";
@@ -35,21 +34,6 @@ function assignment(repository: string, cwd: string): WorkerHandle {
 }
 
 const refusedPickup = (r: Parameters<typeof attemptFile>[0]) => readTextIfExists(attemptFile(r)) === "refused";
-
-test("only a placed Codex execution before the first worker binding is unsent", () => {
-  const { reservation, session } = assignment("/checkout/.git", "/lane");
-  const checkout = { ...reservation.checkout!, progress: "b".repeat(64) };
-  const launcher = { launchKey: reservation.launchKey, host: "mac", pid: 123, group: 123, started: "then",
-    peers: [], nonce: "test", instance: [] };
-  const pending = { state: "outcome-unknown", reservation: { ...reservation, checkout, launcher } } as const;
-  expect(unsentPreparation(pending)).toBeTrue();
-  expect(unsentPreparation({ ...pending, session, inputDigest: "e".repeat(64) })).toBeFalse();
-  for (const change of [{ launcher: undefined }, { launcher: { ...launcher, launchKey: "other" } },
-    { checkout: { ...checkout, bootstrap: "recorded" } }, { checkout: { ...checkout, admission: "admitted" } },
-    { source: { runtime: "claude", key: "home" } as const }]) {
-    expect(unsentPreparation({ ...pending, reservation: { ...pending.reservation, ...change } })).toBeFalse();
-  }
-});
 
 test("native admission is consumed before dispatch and a copied receipt cannot restore it", async () => {
   const tree = crewTree();
