@@ -148,12 +148,11 @@ async function threadFacts(rpc: ProbeRpc, { thread: id, title }: CodexRef): Prom
 }
 
 export async function codexFacts(rpc: ProbeRpc, refs: readonly CodexRef[]): Promise<CodexFacts[]> {
-  const facts: CodexFacts[] = [];
-  for (const ref of refs) {
+  // Side by side: one thread that never answers costs its own time limit, not everyone's.
+  return Promise.all(refs.map(async ref => {
     try {
-      facts.push(ref.handle && !sameSource(ref.handle.session.source, LOCAL_CODEX) ? codex({ unread: "it runs in another Codex home" })
-        : await (ref.handle ? assignedFacts(rpc, ref.handle) : threadFacts(rpc, ref)));
-    } catch (error) { facts.push(codex(reasonOf(error))); }
-  }
-  return facts;
+      if (ref.handle && !sameSource(ref.handle.session.source, LOCAL_CODEX)) return codex({ unread: "it runs in another Codex home" });
+      return await (ref.handle ? assignedFacts(rpc, ref.handle) : threadFacts(rpc, ref));
+    } catch (error) { return codex(reasonOf(error)); }
+  }));
 }

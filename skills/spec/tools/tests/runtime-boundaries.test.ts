@@ -28,6 +28,26 @@ test("the liveness decision imports nothing, so no host or crew rule can leak in
   expect(source).not.toMatch(/^import /m);
 });
 
+// The launch rows of the crew records are history. Readers get holdsOf's answer from held-work instead of judging rows.
+const rowReaders = ["background-capacity", "gather-liveness", "held-work", "holds", "machine-accounting", "machine-index",
+  "machine-participants", "ordinary-capacity", "worker-authority"].map(name => "crew/" + name + ".ts");
+
+function readsLaunches(source: string): boolean {
+  const root = parse(Lang.TypeScript, source).root();
+  return root.findAll({ rule: { any: [{ kind: "property_identifier" }, { kind: "shorthand_property_identifier_pattern" }] } })
+    .some(node => node.text() === "launches" && (node.kind() === "shorthand_property_identifier_pattern"
+      || ["member_expression", "pair_pattern"].includes(String(node.parent()?.kind()))));
+}
+
+test("only named modules read launch rows from the crew records, by property or destructuring (a run's own list is separate)", () => {
+  const readers = files("{claims,board,trees,crew,commands,workspaces}/**/*." + extensions)
+    .filter(file => readsLaunches(readFileSync(file, "utf8"))).map(file => relative(tools, file)).sort();
+  expect(readers.filter(file => !rowReaders.includes(file))).toEqual([]);
+  for (const read of ["records.launches", "const { workers, launches } = records", "const { launches: rows } = records", "records?.launches"])
+    expect(readsLaunches(read), read).toBeTrue();
+  expect(readsLaunches("heldWork({ workers: [], launches: rows })")).toBeFalse();
+});
+
 function moduleSpecifier(node: SgNode): boolean {
   const parent = node.parent();
   if (parent?.field("source")?.id() === node.id()) return true;

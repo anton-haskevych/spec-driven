@@ -1,3 +1,8 @@
+import { realpathSync } from "node:fs";
+import { dirname } from "node:path";
+import { currentReadings } from "../../crew/held-work";
+import { launchFacts } from "../../crew/worker-facts";
+import { describeLiveness, livenessOf } from "../../runtime/liveness";
 import { workerReaders } from "./worker-readers";
 import { fullCommit } from "../../core/commit";
 import { readPlansAt } from "../../plan/read-plans";
@@ -38,7 +43,13 @@ export function crewCheck(projectDir: string, args: readonly string[], deps: Cre
   const claims = heldClaims(gitAt(projectDir, deps.runner), sessions, new Map());
   if (match && deps.machine?.automatic) {
     const verified = pendingLaunches(match.store, match.text, deps, match.run, agents.value, deps.now().toISOString());
-    if (!verified || verified.unsafe.has(id)) return "crew check: cannot verify job identity";
+    if (!verified) return "crew check: cannot read this project's crew records";
+    if (!head && !agents.value.some(agent => agent.id === id)) {
+      const gone = livenessOf(launchFacts(currentReadings(deps, realpathSync.native(dirname(dirname(dirname(match.store.path))))), entry));
+      return "crew check: " + entry.title + " · " + id + " " + describeLiveness(gone)
+        + (gone.kind === "ended" ? ". It holds no slot, and its row is history" : ". Checked again on the next tick");
+    }
+    if (verified.unsafe.has(id)) return "crew check: cannot verify job identity";
     const title = parseLaunchTitle(entry.title);
     if (!sessions.ok || !title) return "crew check: worker sessions or target unavailable";
     const plans = readPlansAt(projectDir, deps, deps.now());

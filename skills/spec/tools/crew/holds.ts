@@ -1,10 +1,11 @@
 import type { HeldClaim } from "../claims/rules";
 import { prClaimGroup } from "../claims/pr-claim";
 import { parseLaunchTitle } from "../launch/title";
-import { describeLiveness, livenessOf, type Liveness, type WorkerFacts } from "../runtime/liveness";
+import { describeLiveness, livenessOf, type Liveness } from "../runtime/liveness";
 import type { ReleasedLaunch } from "./launch-released";
 import type { RecordedLaunch } from "./machine-participants";
-import type { Pick } from "./pick";
+import type { Pick as Work } from "./pick";
+import type { LaunchedEntry } from "./run-state";
 import { receiptId, reservationOf, workerTitle, type ReservedWorker } from "./reservations-document";
 import { claimFacts, codexThread, launchFacts, reservationFacts, type WorkerReadings } from "./worker-facts";
 import type { WorkerReservation } from "./worker-ownership";
@@ -31,18 +32,26 @@ export interface HeldRecords {
 // worker is seen running, because the proof that would end it was cleared with its reservation.
 export function holdsOf({ workers, launches, claims = [] }: HeldRecords, readings: WorkerReadings, released: readonly ReleasedLaunch[]): Hold[] {
   const reservations = workers.flatMap(row => {
-    const { launchKey, target, run } = reservationOf(row);
-    const closed = released.some(({ fact }) => fact?.launchKey === launchKey);
-    return holding({ source: "reservation", target, run, workerId: receiptId(row), launchKey },
-      reservationFacts(readings, row, launchRowOf(row, launches)?.at), closed);
+    const hold = reservationHold(row, launches, readings);
+    return occupying(hold, released.some(({ fact }) => fact?.launchKey === hold.launchKey));
   });
-  const claimed = claims.flatMap(held => {
-    const { claim: { spec, phase, sessionId } } = held;
-    const group = prClaimGroup(phase);
-    const target: Target = group === undefined ? { kind: "execute", spec, id: phase } : { kind: "babysit", spec, id: group };
-    return holding({ source: "claim", target, workerId: sessionId }, claimFacts(readings, held), false);
-  });
+  const claimed = claims.map(held => claimHold(held, readings)).filter(({ liveness }) => liveness.kind !== "ended");
   return [...reservations, ...claimed, ...rowHolds(launches, workers, readings, released)];
+}
+
+// Also for an ended worker: its reservation still keeps the target until close-out.
+export function reservationHold(row: ReservedWorker, launches: readonly RecordedLaunch[], readings: WorkerReadings): Hold {
+  const { launchKey, target, run } = reservationOf(row);
+  return { source: "reservation", target, run, workerId: receiptId(row), launchKey,
+    liveness: livenessOf(reservationFacts(readings, row, launchRowOf(row, launches)?.at)) };
+}
+
+// Also for an ended session: its claim still keeps others off that phase until it is released.
+export function claimHold(held: HeldClaim, readings: WorkerReadings): Hold {
+  const { claim: { spec, phase, sessionId } } = held;
+  const group = prClaimGroup(phase);
+  const target: Target = group === undefined ? { kind: "execute", spec, id: phase } : { kind: "babysit", spec, id: group };
+  return { source: "claim", target, workerId: sessionId, liveness: livenessOf(claimFacts(readings, held)) };
 }
 
 // Rows whose reservation still exists are left out: the reservation speaks for that worker.
@@ -53,7 +62,7 @@ export function rowHolds(launches: readonly RecordedLaunch[], workers: readonly 
     const target: Target = { kind: title.sub === "babysit" ? "babysit" : "execute", spec: title.spec, id: title.phase ?? title.group ?? "" };
     const closed = released.some(({ fact }) => fact && fact.run === entry.run && workerTitle(fact.target) === entry.title
       && (fact.backgroundId === entry.id || fact.session === codexThread(entry.id)));
-    return holding({ source: "row", target, run: entry.run, workerId: entry.id }, launchFacts(readings, entry), closed);
+    return occupying({ source: "row", target, run: entry.run, workerId: entry.id, liveness: livenessOf(launchFacts(readings, entry)) }, closed);
   });
 }
 
@@ -63,17 +72,27 @@ export function launchRowOf(row: ReservedWorker, launches: readonly RecordedLaun
     && entry.id === receiptId(row) && entry.title === workerTitle(target));
 }
 
-function holding(record: Omit<Hold, "liveness">, facts: WorkerFacts, closed: boolean): Hold[] {
-  const liveness = livenessOf(facts);
-  return liveness.kind === "ended" || (closed && liveness.kind !== "running") ? [] : [{ ...record, liveness }];
+// Rows a new launch of this title may replace: nothing holds them and no reservation speaks for them.
+export function endedRows(title: string, run: string, { workers, launches }: Pick<HeldRecords, "workers" | "launches">, holds: readonly Hold[]): LaunchedEntry[] {
+  return launches.filter(entry => entry.run === run && entry.title === title && !workers.some(row => launchRowOf(row, [entry]))
+    && !holds.some(hold => hold.source === "row" && hold.run === run && hold.workerId === entry.id)).map(({ id, at }) => ({ id, title, at }));
 }
 
-export function executePicks(holds: readonly Hold[]): Pick[] {
+export function rowsElsewhere({ launches }: Pick<HeldRecords, "launches">, run: string): Work[] {
+  return awaitingMergeBack({ workers: [], launches: launches.filter(entry => entry.run !== run) });
+}
+
+function occupying(hold: Hold, closed: boolean): Hold[] {
+  const { kind } = hold.liveness;
+  return kind === "ended" || (closed && kind !== "running") ? [] : [hold];
+}
+
+export function executePicks(holds: readonly Hold[]): Work[] {
   return holds.flatMap(({ target }) => target.kind === "execute" ? [{ spec: target.spec, phase: target.id }] : []);
 }
 
 // What dependents wait on: a listed launch may not have merged back yet, also when its worker has ended.
-export function awaitingMergeBack({ workers, launches }: Omit<HeldRecords, "claims">): Pick[] {
+export function awaitingMergeBack({ workers, launches }: Omit<HeldRecords, "claims">): Work[] {
   return [...launches.flatMap(({ title }) => {
     const parsed = parseLaunchTitle(title);
     return parsed?.sub === "execute" ? [{ spec: parsed.spec, phase: parsed.phase ?? "" }] : [];
@@ -83,13 +102,19 @@ export function awaitingMergeBack({ workers, launches }: Omit<HeldRecords, "clai
   })];
 }
 
-// Who is in the way, whether they still run, and what happens next.
-export function describeHold({ target, liveness, run, workerId, source }: Hold): string {
+// Who is in the way and whether they still run.
+export function describeHolder({ target, liveness, run, workerId }: Hold): string {
   const place = run?.startsWith("run") ? " in " + run : "";
-  const worker = workerId ? " (worker " + workerId + ")" : "";
+  return workerTitle(target) + ", " + describeLiveness(liveness) + place + (workerId ? " (worker " + workerId + ")" : "") + ".";
+}
+
+// The same with what happens next.
+export function describeHold(hold: Hold): string {
+  const { liveness, source, workerId } = hold;
   const thread = source === "row" && workerId ? codexThread(workerId) : undefined;
   const next = liveness.kind === "running" ? "Tried again when it ends. Nothing to do."
-    : thread ? "Next: open Codex thread " + thread + " so its shutdown can be read, then try again."
-      : "Checked again on the next tick. Nothing to do.";
-  return workerTitle(target) + ", " + describeLiveness(liveness) + place + worker + ". " + next;
+    : liveness.kind === "ended" ? "Its " + source + " was not cleared yet. Next: run crew tick, which closes it out."
+      : thread ? "Next: open Codex thread " + thread + " so its shutdown can be read, then try again."
+        : "Checked again on the next tick. Nothing to do.";
+  return describeHolder(hold) + " " + next;
 }

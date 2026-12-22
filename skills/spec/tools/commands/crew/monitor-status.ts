@@ -14,8 +14,8 @@ import { parseRunFile, type RunFile } from "../../crew/run-state";
 import { legacyClaudeRef, ownSessionId } from "../../sessions/own";
 import { enrollmentScope } from "../../crew/background-enrollment";
 import { participants } from "../../crew/machine-participants";
-import { closedLaunches, readCodex, readWorkers } from "../../crew/gather-liveness";
-import { awaitingMergeBack, executePicks, holdsOf } from "../../crew/holds";
+import { readCodex } from "../../crew/gather-liveness";
+import { heldWork, projectRecords } from "../../crew/held-work";
 import { capacityFrom } from "../../crew/ordinary-capacity";
 import { executionRoom } from "../../crew/reservations";
 import { sessionHost } from "../../runtime/crew-host";
@@ -44,14 +44,12 @@ export async function observeRoom(root: string, spec: string | undefined, run: R
   const workers = records.workers.get(repository);
   if (!workers) throw Error("assignments unavailable");
   const room = executionRoom({ run: capacity.value, workers }, machine);
-  const launches = [...records.launches.values()].filter(row => row.repository === repository);
-  const readings = readWorkers(deps, previous?.claudeHome, codex);
-  const busy = executePicks(holdsOf({ workers, launches }, readings, closedLaunches(repository)));
+  const { holds, awaitingMerge } = heldWork(deps, repository, projectRecords(records, repository), codex);
   const rows = previous ? slotStore(previous, () => false).rows : [];
   const free = machineFree(room.machineBusy);
   const queue = rows.length ? queueRoom(rows, slotClock(), row => waiting(row, records), free, current)
     : { available: free, rank: undefined, offered: false };
-  return { ...room, ...queue, busy, awaitingMerge: awaitingMergeBack({ workers, launches }), sources: capacity.value.sources };
+  return { ...room, ...queue, holds, awaitingMerge, sources: capacity.value.sources };
 }
 
 export function capacityLine(room: Awaited<ReturnType<typeof observeRoom>>) {

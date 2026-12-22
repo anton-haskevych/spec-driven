@@ -139,6 +139,9 @@ or a specific instruction that the phase record cannot convey. Use `crew launch 
 - `launch: <spec> is <owner>'s; this crew is <runner>'s. …` → leave it; its owner runs it. When the line
   names a branch and tree, that tree holds unmerged work: say so once in *Needs you*.
 - `crew launch: can't tell who runs this crew; run crew start again` → run `crew start`, then launch.
+- `crew launch: <spec> <phase> held · <reason>` → nothing was sent. The line names what is in the way and the
+  next step, or says there is nothing to do. `… still running …` and `… cannot be judged: …` clear on a later tick.
+  `Next: open Codex thread <id> …` needs that thread opened once, because only Codex can prove it stopped.
 - `launch: claude --bg failed: Workspace not trusted …` → *Needs you* (open `claude` in that folder once).
 
 ## 3. Wait and act
@@ -156,6 +159,13 @@ on an external dependency or held review. On `Board edit changed`, tick again to
 current work and ownership. Leave reservations and workspace files in place.
 
 `crew tick` reconciles launched assignments and matching receipts. It verifies shutdown, work since assignment, a clean checkout, publication and release. A failed or interrupted worker may have delivered work. Read any available summary for context, including failed checks and restrictions. Keep actual blockers visible. Never ask for a report rewrite. Resume saved continuation requests only when eligible. A babysitter holding its PR claim remains assigned.
+
+**A `## Launched` row is history, not proof of work.** Launches, picks, slots, `crew start`, `crew check` and status
+ask one question of every row, reservation and claim: does its worker still run? One that ended takes no slot,
+lane or shared file, whatever its saved job state says. One that cannot be judged holds, with the reason. A blocked
+worker keeps its slot while its process lives. Phases that depend on a listed launch still wait for its close-out,
+also when its worker ended. A new launch of the same target replaces the ended row in that run file and logs it. If
+an ended worker still has a reservation, its own target waits for close-out. Never edit rows to free something.
 
 **After close-out the worker is done for good.** Closing a launch records it, and its phase may go to someone else. If that session wakes up, the plugin refuses its claim, tick, note, question, merge-back, push, docs publication and PR commands for that work with `Refused: this worker's launch on <spec> execute <phase> was closed at <time> …`. `crew message --resume` refuses it too. Never work around this or take the claim over for it. Launch a new worker, which starts in the same folder. Reads, `claim release` and `session end` still work, and so does newer work the session holds. Ordinary sessions are not affected.
 
@@ -187,7 +197,8 @@ For an interactive Claude launch that failed before placement, the named crew's 
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 
 `crew check <id>` runs one close-out by hand and prints `Close-out: ok · <summary>`, `Close-out:
-missing <what>` or `Close-out: waiting (pr-<group> claim live)`.
+missing <what>` or `Close-out: waiting (pr-<group> claim live)`. For a worker that left the roster it says
+whether it still runs, or why that cannot be judged.
 
 ## 4. The PR moment
 

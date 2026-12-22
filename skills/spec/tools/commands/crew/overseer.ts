@@ -1,10 +1,11 @@
 import { workerReaders } from "./worker-readers";
 import { ownerPending } from "../../crew/decisions";
 import { betweenWrites } from "../../workspaces/admission";
-import { readReservations } from "../../crew/machine-participants";
-import { reservationOf } from "../../crew/reservations-document";
+import { askCodex, heldWork, readRecords } from "../../crew/held-work";
+import { describeHolder } from "../../crew/holds";
+import type { CodexReading } from "../../crew/worker-facts";
 import { existsSync, realpathSync, mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { withControl, changed } from "./controller";
 import { transferContext } from "./transfer-context";
@@ -18,7 +19,7 @@ import { isoTimestamp } from "../../core/schedule";
 import { type RunFileStore, runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { overseerLine, whoseRun, type OverseerVerdict } from "../../crew/overseer";
 import { controllerToken, newRunFile, parseRunFile, transferOwner, type Caps } from "../../crew/run-state";
-import { SPEC_NAME, parseLaunchTitle } from "../../launch/title";
+import { SPEC_NAME } from "../../launch/title";
 import { loadSettings } from "../../playbook/settings";
 import { ownSessionId } from "../../sessions/own";
 import { systemSpecBranchStarter, type SpecBranchStarter } from "./spec-branch";
@@ -68,7 +69,7 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
     if (!own) return "crew start: cannot identify the calling overseer";
     if (existing !== undefined) return transfer(projectDir, store.value, existing, deps, own, { ...flags.values, spec });
     if (from !== undefined || replace !== undefined) return "crew start: run changed. Observe again.";
-    const boardHolds = spec === undefined ? undefined : boardCrewOn(projectDir, deps, spec);
+    const boardHolds = spec === undefined ? undefined : await boardCrewOn(projectDir, deps, spec);
     if (boardHolds) return boardHolds;
     const runner = runnerName(gitAt(projectDir, deps.runner));
     if (!runner.ok) return `crew start: ${runner.reason}, then start again`;
@@ -133,20 +134,20 @@ function settingsCaps(projectDir: string): Caps {
   return { workers, babysitters };
 }
 
-// A worker the board crew launched on the spec, live or not: a dead one would be relaunched under both crews.
-export function boardCrewOn(projectDir: string, deps: CrewDeps, spec: string): string | undefined {
+// A board worker that may still run on the spec. One that ended is history and stops nobody.
+export async function boardCrewOn(projectDir: string, deps: CrewDeps, spec: string): Promise<string | undefined> {
   const board = runFileStore(projectDir, deps.runner);
   if (!board.ok) return "crew start: " + board.reason;
   const folder = dirname(board.value.path);
-  if (existsSync(join(folder, "reservations.json"))) {
-    const rows = readReservations(realpathSync.native(dirname(dirname(folder))));
-    if (!rows) return "crew start: cannot verify board crew reservations";
-    const held = rows.map(reservationOf).find(r => r.run === "run.md" && r.target.spec === spec);
-    if (held) return "crew start: board crew still has " + spec + " " + held.target.id + " reserved";
-  }
-  const text = board.value.read();
-  const held = text === undefined ? [] : parseRunFile(text).launched.filter((entry) => parseLaunchTitle(entry.title)?.spec === spec);
-  return held.length === 0 ? undefined : `crew start: the board crew has ${held.map((entry) => `${entry.title} · ${entry.id}`).join(", ")} on ${spec}; pause it first`;
+  if (!existsSync(folder)) return;
+  const repository = realpathSync.native(dirname(dirname(folder)));
+  const records = readRecords(repository);
+  if (typeof records === "string") return "crew start: " + records;
+  const holder = (codex: readonly CodexReading[] = []) => heldWork(deps, repository, records, codex).holds
+    .find(({ run, target }) => run === "run.md" && target.spec === spec);
+  let hold = holder();
+  if (hold) hold = holder(await askCodex(deps, repository, records));
+  return hold && "crew start: the board crew has " + describeHolder(hold) + " Next: pause the board crew or wait until this worker ends, then start again";
 }
 
 function runVerdict(projectDir: string, deps: CrewDeps, text: string | undefined): Result<OverseerVerdict> {

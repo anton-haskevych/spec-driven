@@ -13,7 +13,7 @@ import { participants, type RecordedLaunch } from "./machine-participants";
 import { receiptId, reservationOf, targetKey, workerTitle, type ReservedWorker } from "./reservations-document";
 import { describeLiveness, livenessOf, type Liveness } from "../runtime/liveness";
 import { closedLaunches, readWorkers } from "./gather-liveness";
-import { describeHold, launchRowOf, rowHolds } from "./holds";
+import { describeHold, launchRowOf, reservationHold, rowHolds } from "./holds";
 import { jobFacts, reservationFacts, type CodexReading, type WorkerReadings } from "./worker-facts";
 import type { ReservationContext, ReservationRequest, RunCapacity } from "./reservations";
 import type { Caps } from "./run-state";
@@ -66,8 +66,11 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
   const holding = rowHolds(history, local, readings, closedLaunches(repository));
   if (target) {
     const phase = target.kind === "execute" ? target.id : prClaimId(target.id);
-    const claimed = records.claims.some(({ claim, repository: repo }) => repo === repository && claim.spec === target.spec && claim.phase === phase);
-    if (!self && claimed) return { ok: false, reason: "Target has an existing claim. Check its owner." };
+    const claimed = records.claims.find(({ claim, repository: repo }) => repo === repository && claim.spec === target.spec && claim.phase === phase);
+    if (!self && claimed) return { ok: false, reason: `${workerTitle(target)} is claimed by session ${claimed.claim.ref.id} in ${claimed.claim.workspace}. Check its owner.` };
+    // Ended or not: two launches never share a reservation, and close-out clears it.
+    const reserved = local.find(row => targetKey(reservationOf(row).target) === targetKey(target));
+    if (reserved) return { ok: false, reason: describeHold(reservationHold(reserved, launches, readings)), heldByRow: true };
     const held = holding.find(hold => targetKey(hold.target) === targetKey(target));
     if (held) return { ok: false, reason: describeHold(held), heldByRow: true };
   }

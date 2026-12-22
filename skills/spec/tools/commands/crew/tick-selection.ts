@@ -13,22 +13,16 @@ import { parseRef } from "../../graph/relations";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
-import { eligiblePicks, firstPicks, workKey, type Pick } from "../../crew/pick";
-import { parseLaunchTitle } from "../../launch/title";
+import { eligiblePicks, firstPicks, workKey, type PassedOver, type Pick } from "../../crew/pick";
+import { executePicks, type Hold } from "../../crew/holds";
+import { describePassedOver, whyNotOffered } from "./not-offered";
 import { continuations } from "../../crew/retirement";
 import { boardSpecOffered, inScope, isRunOpen, type CrewScope } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
-import { type RunFile, type LaunchedEntry } from "../../crew/run-state";
+import { type RunFile } from "../../crew/run-state";
 import type { TickWorld } from "./tick";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
-
-export function executions(entries: readonly LaunchedEntry[]) {
-  return entries.flatMap(entry => {
-    const t = parseLaunchTitle(entry.title);
-    return t?.sub === "execute" ? [{ spec: t.spec, phase: t.phase ?? "" }] : [];
-  });
-}
 
 export function coordinationAdvice(row: import("../../board/model").ReadyRow) {
   if (row.next !== "execute" || !row.phase || !row.coordination?.length) return;
@@ -46,7 +40,7 @@ interface Selection {
   paused: boolean;
   scope: CrewScope;
   edits?: Map<string, string>;
-  busy: Pick[];
+  holds: readonly Hold[];
   // Launches that may not have merged back. Only their dependents wait.
   awaitingMerge: Pick[];
   slots: number;
@@ -56,7 +50,7 @@ interface Selection {
   source?: TickWorld["plans"];
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, busy: occupied, awaitingMerge, slots, source, target, exceptional, placed, edits = new Map<string, string>() }: Selection) {
+export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaitingMerge, slots, source, target, exceptional, placed, edits = new Map<string, string>() }: Selection) {
   const reasons: string[] = [];
   const eligible = eligibleWorld(world, run, next, exceptional);
   const { runner } = run;
@@ -71,6 +65,8 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     else if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
+  const why = (work: Pick, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
+  const passedOver = (work: Pick, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
   const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
   const retries = exceptional && target ? [target] : continuations(next).filter(w => wanted(w) && inScope(w.spec, scope));
   if (target) eligible.ready = eligible.ready.filter(r => r.phase === target.phase && r.spec === target.spec);
@@ -80,10 +76,11 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") reasons.push(NO_RUNNER);
   if (held && !(paused && run.state === "running")) reasons.push(...relaunches.map(r => `Relaunch held (${held}): ${r.spec} ${r.phase}`));
-  const busy = new Set(occupied.map(work => workKey(work, world.states, world.layouts)));
+  const busy = new Set(executePicks(holds).map(work => workKey(work, world.states, world.layouts)));
   const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, launched: awaitingMerge,
-    continuations: relaunches, accept: available, unanswered: run.unanswered, slots, me: runner });
+    continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner });
   const selection = queue ? firstPicks(queue, slots) : [];
+  if (target && !selection.length && !reasons.length && !edits.size) why(target, whyNotOffered(world, run, target));
   if (!held && !target && slots > selection.length) {
     for (const row of world.ready) {
       if (!inScope(row.spec, scope) || !row.phase || !row.coordination) continue;
