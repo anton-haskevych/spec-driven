@@ -148,7 +148,21 @@
     {
       "id": "4.8",
       "text": "Move the remaining readers listed in technical.md and delete their old checks",
-      "done": false
+      "done": true,
+      "evidence": "7d9c1bd9efdf07d81e2502bde4dcc984e7be9564 on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T09:33:41.371Z",
+      "doneBy": "99bbd9f1-7ad2-410b-bce0-aab172ab26d7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "99bbd9f1-7ad2-410b-bce0-aab172ab26d7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     },
     {
       "id": "4.9",
