@@ -91,7 +91,21 @@
     {
       "id": "4.5",
       "text": "Settle dead reservations and rows in the tick's own run and in every run of the repository with no live overseer, and leave a run with a live overseer to it",
-      "done": false
+      "done": true,
+      "evidence": "45e1cfe7c0ee3fe00684a415d1ede86ef36cfa63 on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T09:14:55.071Z",
+      "doneBy": "d245fd2a-728e-422b-b420-3bc888f07561",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d245fd2a-728e-422b-b420-3bc888f07561"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     },
     {
       "id": "4.6",
