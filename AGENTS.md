@@ -1,21 +1,78 @@
-# Spec-driven development
+# AGENTS.md
 
-Use `bun check` exclusively for type checking this repository. Run it from the repository root with Bun 1.5.0, the version used in CI. Run `bun install` once in each new worktree first.
+This file provides guidance to coding agents, including Claude Code (claude.ai/code) and Codex, when working with code in this repository. It is the only project instruction file. Edit this one.
 
-Use `bun test`, `bun check` and `bun lint` in local checks, agent instructions and CI. Leave the `test`, `check` and `lint` script names free so Bun invokes its built-in tools.
+## What this is
+
+A Claude Code and Codex plugin for spec-driven development. Its product is two things that ship together: Markdown that agents follow (`skills/`, `agents/`) and the Bun/TypeScript tools that Markdown calls (`skills/spec/tools/`). Agents run the tools. Anton never types them, so don't add commands or chores for him.
+
+Installed copies run in every project that uses the plugin, CRM included. The plugin knows nothing about any project's domain. Project rules live in that project's `docs/specs/_playbook/`.
+
+## Commands
+
+Use Bun 1.5.0. Run `bun install` once in each new worktree. There is no build step.
+
+```bash
+bun test ./skills/spec/tools/tests/ready.test.ts            # one test file
+bun test ./skills/spec/tools/tests/ready.test.ts -t "name"  # one test
+bun run verify                                              # the gate: types, lint, tests tied to your changes
+bun check --incremental                                     # types only
+bun lint                                                    # lint only
+bun skills/spec/tools/spec.ts <command>                     # run a tool from this branch
+bun scripts/version.ts --set <version>                      # set all three version declarations
+```
+
+`test`, `check` and `lint` are Bun's built-in tools. Leave those script names unused in `package.json`.
 
 ## Verification: `bun run verify`, then ship
 
 - **While editing:** run the one unit test file for the behavior you changed.
-- **Before handoff or a PR:** run `bun run verify` once. It checks types, lint and the tests tied to your changes, and aims for under ten seconds.
+- **Before handoff or a PR:** run `bun run verify` once. It aims for under ten seconds.
 - **When it passes, you are done.** Commit, push and move on. Rerun it only if the code changed.
 - **Skip everything else** unless Anton or the phase asks for it by name: the full suite, `test:fast`, real Git sweeps, repeated runs to look for flakes, timings, benchmarks and comparisons with `main`.
 - **A test fails that you didn't cause:** rerun that one test alone, once. If it still fails, check that one test on `main`. If it fails there too, say so and move on.
-- **A real Git test is named by the phase:** run that file, three files at most.
+- **A real Git test is named by the phase:** run that file, three files at most. `bun test` refuses more.
 
-Follow [the project gates](docs/specs/_playbook/gates.md) for details. When this plugin runs in another project, follow that project's checks.
+Details are in [the project gates](docs/specs/_playbook/gates.md). When this plugin runs in another project, follow that project's checks.
 
-## Engineering judgment and workflow reliability
+## How the pieces fit
+
+**From a request to a tool.** `skills/spec/SKILL.md` picks a mode and loads its file (`prep.md`, `create.md`, `execute.md`, `handoff.md` and so on). The mode file tells the agent which `spec.ts` command to run. The `skills/spec-*` folders are only short aliases that route to the main skill.
+
+**Two entries, shared rules.** Claude uses `tools/spec.ts`, whose command table is `COMMANDS` in `dispatch.ts`. Codex uses `tools/codex.ts`. Host-specific code stays in `runtime/claude/` and `runtime/codex/`. Put new rules in the shared folders. `runtime-boundaries.test.ts` fails when shared code reaches a host adapter.
+
+**Where state lives.** Git is the database, so the plugin works in any repository without a server.
+
+| State | Home |
+| --- | --- |
+| Spec documents | `docs/specs/<spec>/`, ordinary files |
+| Plans, cards, questions and sessions for specs on the board | JSON on `refs/spec-board/record` at origin, a ref that is not a branch (`record/`, `plan/docs/`) |
+| Claims on phases | The Git common directory, mirrored to refs on origin (`claims/`) |
+| Crew runs, worker reservations and caches | `spec-board/` in the Git common directory, shared by all worktrees of a clone (`crew/`) |
+
+A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`.
+
+**Writes are leased.** `runtime/legacy-writer.ts` puts a lease around every changing command and lets reads through. A new read-only command must be listed in its `observation` function.
+
+**Git goes through a runner.** Code receives a `Runner` (`core/run.ts`) instead of starting processes, and tests pass a stub or a fake. The fakes for the record and claims are `tests/fake-record.ts`, `tests/fake-ref.ts` and `tests/fake-remote.ts`. Keep decisions in pure functions like `allocate` in `crew/slot-queue.ts`, so they can be tested without Git.
+
+**Real Git tests** are named `*.git.test.ts` and listed in `tests/real-git/allowlist.ts`. Use one only when the code under test runs Git itself.
+
+## Things that will surprise you
+
+- **`/spec` runs the installed release, not your branch.** When your branch changes a rule you are about to follow, read the branch's file.
+- **`spec.ts` exits 0 even when it refuses.** Read the last line. Never chain a dependent step with `&&`.
+- **Installed sessions of different versions share the same state.** A change to a stored format must stay safe for older versions still running.
+- **`findProjectDir` is not the Git root.** Use `gitRoot` for any path handed to Git.
+- **Mode files are checked by tests.** Every `spec.ts` command they name must exist, and some wording is pinned.
+
+Read `docs/specs/_ledger/` for more lessons like these. Search it by the file you are editing.
+
+## Working on specs here
+
+This repo is developed with its own plugin. Specs are in `docs/specs/`, project settings and gates in `docs/specs/_playbook/`. Spec documents land on `main`. PRs open ready and are squash-merged, one release per PR. Bump the version in the PR that ships.
+
+## Engineering judgment
 
 ### Start with the intended outcome
 
@@ -44,9 +101,7 @@ The overseer owns routine decisions, coordination, recovery and continuation. Av
 
 ### Verify the real outcome
 
-Reproduce the original failure. Test the proposed fix through the actual caller. Verify existing stranded work can recover, competing work remains protected and retries cannot cause duplicates.
-
-This applies to bug fixes and uses the smallest run that shows the result. It adds no wider test run.
+For a bug fix, reproduce the original failure and test the fix through the actual caller. Use the smallest run that shows the result. Check that stranded work can recover, competing work stays protected and retries cannot cause duplicates.
 
 After an authorized release, verify installation and observe the original workflow succeeding in practice. A passing test suite alone does not establish successful recovery.
 
