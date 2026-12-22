@@ -1,0 +1,44 @@
+{
+  "id": "7",
+  "title": "The board reads from the hub",
+  "outcome": "`crew tick`, `crew launch`, `plan show`, `ready` and `list` answer in about a second instead of 14 to 19 in CRM. Low risk: wrong data can be rebuilt.",
+  "file": "phases/phase-7-board-from-the-hub.md",
+  "needs": [
+    "5",
+    "6"
+  ],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "7.1",
+      "text": "Board inputs come from the hub, with the age of the remote part shown",
+      "done": false
+    },
+    {
+      "id": "7.2",
+      "text": "Folder facts are kept and refreshed one folder at a time",
+      "done": false
+    },
+    {
+      "id": "7.3",
+      "text": "Main's spec documents are read once per new main tip",
+      "done": false
+    },
+    {
+      "id": "7.4",
+      "text": "`crew tick`, `crew launch`, `plan show`, `ready`, `list` and the page use it",
+      "done": false
+    },
+    {
+      "id": "7.5",
+      "text": "The old copies in `spec-board/base` and `spec-board/record` are deleted with their code",
+      "done": false
+    },
+    {
+      "id": "7.6",
+      "text": "In CRM each of those commands answers in about a second when nothing changed, measured once",
+      "done": false
+    }
+  ]
+}

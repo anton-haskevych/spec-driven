@@ -1,0 +1,38 @@
+{
+  "id": "6",
+  "title": "One sync per project",
+  "outcome": "your main folder stays current by itself, and Taras's changes show up within seconds while anyone works. Low to medium risk: it never touches a branch someone works on.",
+  "file": "phases/phase-6-one-sync-per-project.md",
+  "needs": [
+    "3"
+  ],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "One round fetches the record, claims, main and active branches once, and writes changes with their events",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "One turn per project, taken over when its holder stops",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "The local main folder follows main when safe, and says what is in the way when not",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "Waits, the coordinator and the page use this sync, and their own remote reads are deleted",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "The simulator covers two machines, late rounds and a lost reply",
+      "done": false
+    }
+  ]
+}

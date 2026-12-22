@@ -1,0 +1,22 @@
+{
+  "name": "fast-spec-operations",
+  "planVersion": 1,
+  "phases": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12"
+  ],
+  "joinedAt": "2026-12-22T15:46:50-08:00",
+  "joinedFrom": "c2d82aa09ecc90e1a84b5bb8b7a33f6ac3786562",
+  "layout": 4,
+  "status": "draft"
+}

@@ -1,0 +1,53 @@
+{
+  "id": "5",
+  "title": "Workers and places move into the hub",
+  "outcome": "crews stop getting stuck on old notes, locks and half-finished launches, and specs no longer block each other's launches. Highest risk of the spec: restart all sessions after this release.",
+  "file": "phases/phase-5-workers-move-in.md",
+  "needs": [
+    "4"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Stores for runs, workers, places and the queue, checked by the simulator's steps",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Launch, tick, close and pause use the stores",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Import from the old files, old versions stopped, old files moved away, restart message",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "The coordinator takes its turn through the hub and is optional",
+      "done": false
+    },
+    {
+      "id": "5.5",
+      "text": "Everything closed at once: workers show as ended with folder and phase, and can be resumed",
+      "done": false
+    },
+    {
+      "id": "5.6",
+      "text": "The files, locks, receipts and recovery code listed for phase 5 in `technical.md` §9 are deleted",
+      "done": false
+    },
+    {
+      "id": "5.7",
+      "text": "`oversee-crew.md` and `crew-brief.md` match, and are shorter",
+      "done": false
+    },
+    {
+      "id": "5.8",
+      "text": "One real crew on CRM and one here run a phase from launch to close after the release",
+      "done": false
+    }
+  ]
+}

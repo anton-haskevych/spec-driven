@@ -1,0 +1,44 @@
+{
+  "id": "4",
+  "title": "Crew rules as plain functions, with a simulator",
+  "outcome": "nothing you'd notice yet, but crew bugs get found before a release instead of by you. Low risk.",
+  "file": "phases/phase-4-crew-rules-and-simulator.md",
+  "needs": [
+    "2",
+    "3"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Places: who may start, who waits, who is next, as plain functions",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Worker life: launched, running, asking, ended, uncertain, as plain functions",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "A question holds only its own phase and what needs it",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "The simulator with random events and the rules that must always hold",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "The known incidents as named cases",
+      "done": false
+    },
+    {
+      "id": "4.6",
+      "text": "Scripted tests that the simulator now covers are deleted",
+      "done": false
+    }
+  ]
+}

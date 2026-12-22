@@ -1,0 +1,45 @@
+{
+  "id": "12",
+  "title": "Codex uses the shared features",
+  "outcome": "a bug gets fixed once for both tools, and Codex behaves the same as Claude. Medium risk, spread over small releases.",
+  "file": "phases/phase-12-codex-shares-everything.md",
+  "needs": [
+    "2",
+    "8",
+    "9"
+  ],
+  "pr": "G",
+  "code": true,
+  "tasks": [
+    {
+      "id": "12.1",
+      "text": "A list of what is left in `runtime/codex/`, sorted into adapter, entry and copies",
+      "done": false
+    },
+    {
+      "id": "12.2",
+      "text": "Context, status and progress go through the shared commands",
+      "done": false
+    },
+    {
+      "id": "12.3",
+      "text": "Crew commands go through the shared commands",
+      "done": false
+    },
+    {
+      "id": "12.4",
+      "text": "Handoff, publishing and the remaining copies go through the shared commands",
+      "done": false
+    },
+    {
+      "id": "12.5",
+      "text": "`native-entry.md` and `capabilities.md` describe only real differences",
+      "done": false
+    },
+    {
+      "id": "12.6",
+      "text": "A boundary test: `runtime/codex/` is imported only by the adapter and the Codex entry",
+      "done": false
+    }
+  ]
+}

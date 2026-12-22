@@ -1,0 +1,48 @@
+{
+  "id": "10",
+  "title": "One person stops, another continues",
+  "outcome": "when Taras goes to sleep you continue where he stopped, unsaved edits included, without asking for a briefing. Low to medium risk.",
+  "file": "phases/phase-10-handing-over.md",
+  "needs": [
+    "8"
+  ],
+  "pr": "F",
+  "code": true,
+  "tasks": [
+    {
+      "id": "10.1",
+      "text": "Commits reach the remote feature branch without anyone pushing, and a PR in review isn't restarted by each one",
+      "done": false
+    },
+    {
+      "id": "10.2",
+      "text": "Edits left behind by a quiet, ended or closed session are saved to the remote without touching the folder",
+      "done": false
+    },
+    {
+      "id": "10.3",
+      "text": "Likely secrets are left out of a saved copy and named",
+      "done": false
+    },
+    {
+      "id": "10.4",
+      "text": "Picking up brings an existing folder up to date when it is clean, and says so when it can't",
+      "done": false
+    },
+    {
+      "id": "10.5",
+      "text": "The pack shows who stopped, when, how far, the note, open questions and saved edits",
+      "done": false
+    },
+    {
+      "id": "10.6",
+      "text": "Saved edits can be restored, into a separate folder when they conflict",
+      "done": false
+    },
+    {
+      "id": "10.7",
+      "text": "A claim left by the other person passes over when their session has ended",
+      "done": false
+    }
+  ]
+}

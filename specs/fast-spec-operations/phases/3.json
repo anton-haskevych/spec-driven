@@ -1,0 +1,48 @@
+{
+  "id": "3",
+  "title": "The hub opens",
+  "outcome": "nothing changes for you yet. Low risk: no command depends on it.",
+  "file": "phases/phase-3-open-the-hub.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.1",
+      "text": "Open, version check, settings and close, with a clear refusal for an old SQLite, an old plugin and a Codex sandbox",
+      "done": false
+    },
+    {
+      "id": "3.2",
+      "text": "The change function: state, event and unsent row in one transaction",
+      "done": false
+    },
+    {
+      "id": "3.3",
+      "text": "Reading events after a number, and waiting for the next one, checked every 200 ms",
+      "done": false
+    },
+    {
+      "id": "3.4",
+      "text": "Project identity from the remote address, shared by clones of one project",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "A damaged file is set aside and rebuilt without anyone acting",
+      "done": false
+    },
+    {
+      "id": "3.6",
+      "text": "Many real processes lose no change and leave no damage when killed, on macOS and in CI on Linux",
+      "done": false
+    },
+    {
+      "id": "3.7",
+      "text": "A boundary test: only `hub/` imports `bun:sqlite`",
+      "done": false
+    }
+  ]
+}

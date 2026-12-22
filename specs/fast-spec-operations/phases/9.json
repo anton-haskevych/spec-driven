@@ -1,0 +1,48 @@
+{
+  "id": "9",
+  "title": "Sessions hear what concerns them",
+  "outcome": "you no longer carry news between sessions: a spec learns by itself that what it waited for has landed. Low risk.",
+  "file": "phases/phase-9-sessions-hear-news.md",
+  "needs": [
+    "8"
+  ],
+  "pr": "E",
+  "code": true,
+  "tasks": [
+    {
+      "id": "9.1",
+      "text": "Which events concern a session, as one plain function",
+      "done": false
+    },
+    {
+      "id": "9.2",
+      "text": "Working sessions are told at their next step on both hosts",
+      "done": false
+    },
+    {
+      "id": "9.3",
+      "text": "Reopened sessions and the next prompt catch up on what was missed",
+      "done": false
+    },
+    {
+      "id": "9.4",
+      "text": "A landed or changed dependency reaches the sessions of the waiting spec",
+      "done": false
+    },
+    {
+      "id": "9.5",
+      "text": "Someone else's change to your spec names who changed what",
+      "done": false
+    },
+    {
+      "id": "9.6",
+      "text": "Helper agents don't use up the news",
+      "done": false
+    },
+    {
+      "id": "9.7",
+      "text": "The old plan notices, their temp memory and the 'tell the overseer' texts are deleted",
+      "done": false
+    }
+  ]
+}

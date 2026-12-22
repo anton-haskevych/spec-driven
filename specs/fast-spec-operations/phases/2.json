@@ -1,0 +1,48 @@
+{
+  "id": "2",
+  "title": "One adapter for Claude and Codex workers",
+  "outcome": "an overseer hears about a finished, stuck or crashed worker within seconds instead of up to 30 minutes. Medium risk: it touches how crews start and close workers.",
+  "file": "phases/phase-2-one-worker-adapter.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "The `WorkerHost` interface with start, list, message, stop and changes, implemented for Claude",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "The same interface implemented for Codex, with a 5-second limit per silent thread",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Every caller asks the adapter, and the ambient 'no host means Claude' branches are gone",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Every 'is it running?' question goes through `livenessOf`, and the other answers are deleted",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "`crew wait` ends within seconds when a worker finishes, asks, is blocked, or dies while marked working",
+      "done": false
+    },
+    {
+      "id": "2.6",
+      "text": "Any overseer can close a worker of either host",
+      "done": false
+    },
+    {
+      "id": "2.7",
+      "text": "A boundary test fails when code outside an adapter calls a host or judges liveness itself",
+      "done": false
+    }
+  ]
+}

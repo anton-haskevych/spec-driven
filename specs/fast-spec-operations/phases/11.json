@@ -1,0 +1,48 @@
+{
+  "id": "11",
+  "title": "Closing does the work",
+  "outcome": "you stop asking about handoff, status, documents and cleanup: it is done, and you get one sentence. Low risk.",
+  "file": "phases/phase-11-closing-does-the-work.md",
+  "needs": [
+    "8"
+  ],
+  "pr": "F",
+  "code": true,
+  "tasks": [
+    {
+      "id": "11.1",
+      "text": "The verdict covers note, status, tasks, documents, journals, doctor, unsent changes, claims and leftovers",
+      "done": false
+    },
+    {
+      "id": "11.2",
+      "text": "`finish` does the mechanical steps in order and lists every open point at once",
+      "done": false
+    },
+    {
+      "id": "11.3",
+      "text": "Deleted spec documents are published as deleted",
+      "done": false
+    },
+    {
+      "id": "11.4",
+      "text": "A session's own folder is removed after it is gone, and a merged PR's folder by its babysitter",
+      "done": false
+    },
+    {
+      "id": "11.5",
+      "text": "One definition each for uncommitted work, commits on the remote and finished phases",
+      "done": false
+    },
+    {
+      "id": "11.6",
+      "text": "The sentence states only what was checked",
+      "done": false
+    },
+    {
+      "id": "11.7",
+      "text": "`handoff.md`, `update.md` and `babysit.md` are shorter and call it",
+      "done": false
+    }
+  ]
+}

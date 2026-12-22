@@ -1,0 +1,41 @@
+{
+  "id": "1",
+  "title": "Remove unused code and keep it out",
+  "outcome": "nothing you'd notice, but about a quarter of the plugin's code disappears and every later step gets smaller. Low risk: 45 days of sessions show nobody runs it.",
+  "file": "phases/phase-1-remove-unused-code.md",
+  "needs": [],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "1.1",
+      "text": "Delete the 133 production files nothing refers to, with their tests and helpers",
+      "done": false
+    },
+    {
+      "id": "1.2",
+      "text": "Move the borrowed types out of 14 files and delete the roughly 100 files that frees",
+      "done": false
+    },
+    {
+      "id": "1.3",
+      "text": "`bun run verify` and CI fail on an unused production file",
+      "done": false
+    },
+    {
+      "id": "1.4",
+      "text": "Clear unused exported functions and types, then make those fail too",
+      "done": false
+    },
+    {
+      "id": "1.5",
+      "text": "Remove the guidance for deleted flows from `skills/` and mark the retired parts in `codex-runtime-support`",
+      "done": false
+    },
+    {
+      "id": "1.6",
+      "text": "Remove the old `--legacy-project` pilot, last used December 16, and what only it reaches",
+      "done": false
+    }
+  ]
+}

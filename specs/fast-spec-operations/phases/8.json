@@ -1,0 +1,54 @@
+{
+  "id": "8",
+  "title": "Claims, plans, progress and notes save to the hub first",
+  "outcome": "ticking a task or changing a plan is instant, and one spec's save never makes another wait. Medium risk: restart all sessions after this release.",
+  "file": "phases/phase-8-claims-and-plans-save-first.md",
+  "needs": [
+    "6",
+    "7"
+  ],
+  "pr": "E",
+  "code": true,
+  "tasks": [
+    {
+      "id": "8.1",
+      "text": "Plan changes, ticks, notes, questions and cards save to the hub and are sent in groups",
+      "done": false
+    },
+    {
+      "id": "8.2",
+      "text": "A tick is sent only after its commit is on the remote",
+      "done": false
+    },
+    {
+      "id": "8.3",
+      "text": "A change that no longer fits is planned again, or dropped with a message to its session",
+      "done": false
+    },
+    {
+      "id": "8.4",
+      "text": "Taking and releasing a phase: remote first, clear refusal without an answer",
+      "done": false
+    },
+    {
+      "id": "8.5",
+      "text": "Claims whose worker or session ended are released, on the remote too",
+      "done": false
+    },
+    {
+      "id": "8.6",
+      "text": "The offline queue, offline claims, their receipts and the writer lease are deleted",
+      "done": false
+    },
+    {
+      "id": "8.7",
+      "text": "Import of unsent changes and claims, record layout raised, restart message",
+      "done": false
+    },
+    {
+      "id": "8.8",
+      "text": "The simulator covers two people, grouped sending and lost replies",
+      "done": false
+    }
+  ]
+}
