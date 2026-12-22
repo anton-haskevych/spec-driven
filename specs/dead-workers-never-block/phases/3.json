@@ -69,7 +69,21 @@
     {
       "id": "3.4",
       "text": "Widen the pass-writer record to every lock, bound to the lock's name, token and inode and renewed after suspend, replace pass-writer.ts while still reading old pass files, and prove the frozen 2.96.0 lock scan ignores it. A failed process scan still takes the lock",
-      "done": false
+      "done": true,
+      "evidence": "daa530b39fbb2f322ef7d37e312c927ef2ff5db0 on origin/feat/dead-workers-never-block-pr-b",
+      "doneAt": "2026-12-22T07:57:31.676Z",
+      "doneBy": "e489d0e5-6d02-4284-a1c7-2dcd0b20383f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e489d0e5-6d02-4284-a1c7-2dcd0b20383f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-b"
     },
     {
       "id": "3.5",
