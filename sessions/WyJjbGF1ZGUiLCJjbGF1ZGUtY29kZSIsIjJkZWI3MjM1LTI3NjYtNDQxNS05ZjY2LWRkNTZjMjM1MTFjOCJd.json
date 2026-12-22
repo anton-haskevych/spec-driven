@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "2deb7235-2766-4415-9f66-dd56c23511c8"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "dead-workers-never-block-pr-a",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-21T23:07:18-08:00",
+  "spec": "dead-workers-never-block",
+  "branch": "feat/dead-workers-never-block-pr-a",
+  "planVersion": 6,
+  "ahead": 0,
+  "edited": 0
+}
