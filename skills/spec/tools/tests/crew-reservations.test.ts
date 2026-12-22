@@ -3,13 +3,15 @@ import { existsSync, readFileSync, realpathSync, symlinkSync, writeFileSync } fr
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import {
-  observeReservedWorker, readWorkerReservations, recoverWorkerLaunch, reserveWorker,
+  readWorkerReservations, recordNativeJob, removeWorker, reserveWorker, updateBackground,
   type ReservationContext, type ReservationRequest, type RunCapacity,
 } from "../crew/reservations";
-import type { StartingWorker, WorkerHandle } from "../crew/worker-ownership";
+import { transaction } from "../crew/reservation-transaction";
+import type { StartingWorker } from "../crew/worker-ownership";
 import { gitStub } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
+const withdrawn = { kind: "withdrawn" } as const;
 let tree: Tree;
 let file: string;
 beforeEach(() => {
@@ -40,13 +42,9 @@ function fixture(overrides: Partial<ReservationContext> = {}): ReservationContex
 
 function request(id = "3b", kind: "execute" | "babysit" = "execute"): ReservationRequest {
   return {
-    target: { kind, spec: "alpha", id }, machine: "mac", user: "anton", source: { runtime: "codex", key: "home" },
+    target: { kind, spec: "alpha", id }, machine: "mac", user: "anton", source: { runtime: "claude", key: "home" },
     cwd: "/work/alpha", revision: "sha256:" + "a".repeat(64),
   };
-}
-
-function handle({ reservation }: StartingWorker): WorkerHandle {
-  return { reservation, session: { source: reservation.source, id: "worker" }, turn: "first" };
 }
 
 test("simultaneous ticks and linked checkouts cannot reserve a target twice or take the last slot twice", async () => {
@@ -72,61 +70,30 @@ test("PR groups have their own cap and preserve legacy and unfamiliar run sectio
   expect(readFileSync(path, "utf8")).toBe(legacy);
 });
 
-test("a restart recovers a lost response without blind relaunch, stale proofs cannot free a reused slot", async () => {
+test("a lost launch keeps its slot until it is withdrawn, and a stale row cannot free the slot once it is reused", async () => {
   const first = unwrap(await reserveWorker(fixture(), request()));
-  expect(unwrap(await readWorkerReservations(fixture()))).toEqual([first]);
   const lost = { ...first, state: "outcome-unknown" } as const;
-  expect(unwrap(await recoverWorkerLaunch(fixture(), first))).toEqual({ capacity: "hold", worker: lost });
+  unwrap(await updateBackground(fixture(), first, lost));
   const second = unwrap(await reserveWorker(fixture(), request("4")));
   expect((await reserveWorker(fixture(), request())).ok).toBeFalse();
   expect((await reserveWorker(fixture(), request("5"))).ok).toBeFalse();
-  const proof = { kind: "not-created", reservation: first.reservation } as const;
-  expect((await recoverWorkerLaunch(fixture(), first, proof)).ok).toBeFalse();
-  expect(unwrap(await recoverWorkerLaunch(fixture(), lost, { ...proof, reservation: second.reservation })).capacity).toBe("hold");
-  expect(unwrap(await recoverWorkerLaunch(fixture(), lost, proof)).capacity).toBe("release");
+  expect((await removeWorker(fixture(), first, withdrawn)).ok).toBeFalse();
+  unwrap(await removeWorker(fixture(), lost, withdrawn));
   const replacement = unwrap(await reserveWorker(fixture(), request()));
   expect(replacement.reservation.slot).toBe(1);
   expect(replacement.reservation.launchKey).not.toEqual(first.reservation.launchKey);
-  expect((await recoverWorkerLaunch(fixture(), lost, proof)).ok).toBeFalse();
+  expect((await removeWorker(fixture(), lost, withdrawn)).ok).toBeFalse();
   expect(unwrap(await readWorkerReservations(fixture()))).toEqual([second, replacement]);
-});
-
-test("partial and complete creation retain ownership through restart and control uncertainty", async () => {
-  const first = unwrap(await reserveWorker(fixture(), request()));
-  const created = { kind: "created", ...handle(first) } as const;
-  const partial = { ...first, state: "outcome-unknown", session: created.session } as const;
-  unwrap(await recoverWorkerLaunch(fixture(), first, { ...created, turn: undefined }));
-  expect(unwrap(await readWorkerReservations(fixture()))).toEqual([partial]);
-  const proof = { kind: "not-created", reservation: first.reservation } as const;
-  expect(unwrap(await recoverWorkerLaunch(fixture(), partial, proof)).capacity).toBe("hold");
-  unwrap(await recoverWorkerLaunch(fixture(), partial, created));
-  const worker = { state: "owned", handle: handle(first) } as const;
-  expect(unwrap(await readWorkerReservations(fixture()))).toEqual([worker]);
-  const running = { handle: worker.handle, newestTurn: "first", activity: "running" } as const;
-  const pending = { action: "interrupt", id: "stop" } as const;
-  unwrap(await observeReservedWorker(fixture(), worker, running, pending));
-  expect((await observeReservedWorker(fixture(), worker, running, pending)).ok).toBeFalse();
-  const stopping = { ...worker, state: "stopping", pending } as const;
-  unwrap(await observeReservedWorker(fixture(), stopping));
-  expect(unwrap(await readWorkerReservations(fixture()))).toEqual([{ ...stopping, state: "control-outcome-unknown" }]);
-  expect((await reserveWorker(fixture(), request())).ok).toBeFalse();
-});
-
-test("only exact archive acknowledgement with verified close-out clears an owned slot", async () => {
-  const first = unwrap(await reserveWorker(fixture(), request()));
-  const worker = { state: "owned", handle: handle(first) } as const;
-  unwrap(await recoverWorkerLaunch(fixture(), first, { kind: "created", ...worker.handle }));
-  const facts = { kind: "execute", tree: first.reservation.cwd, dirty: false, pushed: true, handedOff: true, claimLive: false } as const;
-  const completion = { handle: worker.handle, text: "Crew: needs you 0 · next nothing", facts };
-  const read = { handle: worker.handle, newestTurn: "first", activity: "completed", completion,
-    children: { foreground: "clear", yielded: "clear", descendants: "clear" } } as const;
-  const pending = { action: "archive", id: "close" } as const;
-  expect(unwrap(await observeReservedWorker(fixture(), worker, read, pending)).kind).toBe("control");
-  const archived = { ...worker, state: "archive-pending", pending } as const;
-  expect(unwrap(await readWorkerReservations(fixture()))).toEqual([archived]);
-  const control = { ...pending, handle: worker.handle, outcome: "acknowledged" } as const;
-  expect(unwrap(await observeReservedWorker(fixture(), archived, { ...read, control })).capacity).toBe("release");
+  for (const row of [second, replacement]) unwrap(await removeWorker(fixture(), row, withdrawn));
   expect(existsSync(file)).toBeFalse();
+});
+
+test("a worker cannot disappear without a stated cause", async () => {
+  unwrap(await reserveWorker(fixture(), request()));
+  const before = readFileSync(file, "utf8");
+  const dropped = await transaction(fixture(), ({ workers }) => { workers.pop(); return { ok: true, value: true }; });
+  expect(dropped.ok).toBeFalse();
+  expect(readFileSync(file, "utf8")).toBe(before);
 });
 
 test("a stale run generation, repository or unavailable authority cannot reserve, adopt or release", async () => {
@@ -141,8 +108,8 @@ test("a stale run generation, repository or unavailable authority cannot reserve
     fixture({ ...next, refresh: async () => ({ ok: true, value: next }) }),
   ]) {
     expect((await reserveWorker(ctx, request("4"))).ok).toBeFalse();
-    expect((await recoverWorkerLaunch(ctx, first, { kind: "created", ...handle(first) })).ok).toBeFalse();
-    expect((await recoverWorkerLaunch(ctx, first, { kind: "not-created", reservation: first.reservation })).ok).toBeFalse();
+    expect((await updateBackground(ctx, first, { ...first, state: "outcome-unknown" })).ok).toBeFalse();
+    expect((await removeWorker(ctx, first, withdrawn)).ok).toBeFalse();
   }
   expect(readFileSync(file, "utf8")).toBe(before);
 });
@@ -160,7 +127,7 @@ test("refresh combines machine occupancy across runs with existing reservations 
   const scoped = unwrap(await reserveWorker(spec, request("4")));
   expect(scoped.reservation.slot).toBe(1);
   expect(unwrap(await readWorkerReservations(spec))).toEqual([scoped]);
-  expect((await recoverWorkerLaunch(spec, board, { kind: "not-created", reservation: board.reservation })).ok).toBeFalse();
+  expect((await removeWorker(spec, board, withdrawn)).ok).toBeFalse();
   expect(unwrap(await readWorkerReservations(fixture()))).toEqual([board]);
 });
 
@@ -183,7 +150,7 @@ test("a competing update during refresh survives compare-and-swap", async () => 
     writeFileSync(file, replacement);
     return { ok: true, value: capacity() };
   } });
-  expect((await recoverWorkerLaunch(ctx, first, { kind: "not-created", reservation: first.reservation })).ok).toBeFalse();
+  expect((await removeWorker(ctx, first, withdrawn)).ok).toBeFalse();
   expect(readFileSync(file, "utf8")).toBe(replacement);
 });
 
@@ -224,10 +191,17 @@ test("the launch cannot change targets while the original request is being verif
 });
 
 test("one worker session cannot satisfy two launches, even with another turn", async () => {
-  const first = unwrap(await reserveWorker(fixture(), request()));
-  const second = unwrap(await reserveWorker(fixture(), request("4")));
-  unwrap(await recoverWorkerLaunch(fixture(), first, { kind: "created", ...handle(first) }));
-  const duplicate = { kind: "created", ...handle(second), turn: "later" } as const;
-  expect((await recoverWorkerLaunch(fixture(), second, duplicate)).ok).toBeFalse();
-  expect(unwrap(await readWorkerReservations(fixture()))[1]).toEqual(second);
+  const ctx = fixture({ background: true });
+  const sent = async (id: string) => {
+    const row = unwrap(await reserveWorker(ctx, { ...request(id), source: { runtime: "codex", key: "home" }, cwd: "/work/" + id }));
+    const next = { ...row, state: "outcome-unknown" } as const;
+    unwrap(await updateBackground(ctx, row, next));
+    return next;
+  };
+  const owned = ({ reservation }: StartingWorker, turn: string) =>
+    ({ state: "owned", handle: { reservation, session: { source: reservation.source, id: "worker" }, turn } } as const);
+  const [first, second] = [await sent("3b"), await sent("4")];
+  unwrap(await recordNativeJob(ctx, first, owned(first, "first")));
+  expect((await recordNativeJob(ctx, second, owned(second, "later"))).ok).toBeFalse();
+  expect(unwrap(await readWorkerReservations(ctx))).toEqual([owned(first, "first"), second]);
 });

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
-import { readWorkerReservations, recoverWorkerLaunch, reserveWorker, type ReservationContext, type RunCapacity } from "../crew/reservations";
+import { readWorkerReservations, reserveWorker, type RunCapacity } from "../crew/reservations";
+import { recoverWorkerLaunch, type SimulatedContext } from "./support/crew/simulated-reservations";
 import { controlReservedWorker, inspectReservedWorker, type WorkerControlPort } from "./support/crew/worker-control";
 import type { OwnedWorker } from "../crew/worker-ownership";
 import { fixture } from "./crew-control-fixture";
@@ -11,7 +12,7 @@ import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
 let file: string;
-let ctx: ReservationContext;
+let ctx: SimulatedContext;
 let run: RunCapacity;
 let owned: OwnedWorker;
 const ok = <T>(value: T): Result<T> => ({ ok: true, value });

@@ -3,7 +3,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import { MACHINE_WORKERS } from "../crew/machine";
-import { readWorkerReservations, recoverWorkerLaunch, reserveWorker, type ReservationContext, type ReservationRequest } from "../crew/reservations";
+import { readWorkerReservations, removeWorker, reserveWorker, updateBackground, type ReservationContext, type ReservationRequest } from "../crew/reservations";
 import { workerAuthority, type WorkerAuthorityEvidence, type WorkerRun } from "../crew/worker-authority";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { gitStub } from "./stub-runner";
@@ -83,7 +83,7 @@ test("the pinned run and both identities must still agree for launch and for rec
   ]) {
     delta.current = current;
     expect((await reserveWorker(ctx, request("4"))).ok).toBeFalse();
-    expect((await recoverWorkerLaunch(ctx, first, { kind: "not-created", reservation: first.reservation })).ok).toBeFalse();
+    expect((await removeWorker(ctx, first, { kind: "withdrawn" })).ok).toBeFalse();
   }
   delta.current = run;
   for (const caller of replacements) {
@@ -148,7 +148,7 @@ test("machine capacity includes local legacy jobs, foreign repositories and this
   };
   const ctx = fixture(delta);
   const first = unwrap(await reserveWorker(ctx, request()));
-  unwrap(await recoverWorkerLaunch(ctx, first));
+  unwrap(await updateBackground(ctx, first, { ...first, state: "outcome-unknown" }));
   expect(await reserveWorker(ctx, request("4"))).toMatchObject({ ok: false, reason: "machine capacity reached" });
   unwrap(await reserveWorker(ctx, request("A", "babysit")));
   delta.otherRepositoryReservations.shift();
@@ -163,7 +163,7 @@ test("partial or malformed evidence cannot free an existing slot", async () => {
     fixture({ caps: { workers: -1, babysitters: 1 } }), fixture({ caps: { workers: 1, babysitters: 1.5 } }),
     { ...fixture(), refresh: workerAuthority(run, async () => { throw Error("unavailable"); }) },
   ]) {
-    expect((await recoverWorkerLaunch(ctx, first, { kind: "not-created", reservation: first.reservation })).ok).toBeFalse();
+    expect((await removeWorker(ctx, first, { kind: "withdrawn" })).ok).toBeFalse();
   }
   expect(unwrap(await readWorkerReservations(fixture()))).toEqual([first]);
 });

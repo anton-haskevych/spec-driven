@@ -1,6 +1,6 @@
 import type { WorkerObserver } from "./support/crew/worker-control";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import type { WorkerObservation } from "../crew/worker-reconcile";
+import type { WorkerObservation } from "../crew/worker-observation";
 
 export function observer(handle: WorkerHandle, ...samples: Partial<WorkerObservation>[]) {
   const calls: WorkerHandle[] = [];

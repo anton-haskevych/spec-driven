@@ -3,7 +3,6 @@ import type { HeldClaim } from "../claims/rules";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { storedGrant, writeGrant } from "./run-authority";
 import { confirmedNonSend } from "./launch-withdrawal";
-import { CHANGED, transaction } from "./reservation-transaction";
 import { recoverReceipt, unchangedPreparation } from "./launch-receipt";
 import { releaseUnplacedTab, unplacedTab } from "./independent";
 import { launchScope } from "./pickup-scope";
@@ -15,7 +14,7 @@ import { runFileStore, type CrewDeps } from "./deps";
 import { readReservations } from "./machine-participants";
 import { canDispatch, workerTitle } from "./ordinary-capacity";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
-import { unboundStart, updateBackground } from "./reservations";
+import { removeWorker, unboundStart } from "./reservations";
 import { parseRunFile } from "./run-state";
 
 // Ordinary Codex launchers persist the root and input before turn/start.
@@ -65,12 +64,8 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
     if (!owner || run.launched.some(entry => entry.title === workerTitle(r.target))) continue;
     if (ctx.ordinary && (unsentPreparation(row) || (row.state === "outcome-unknown" && await confirmedNonSend(row)))) {
       if (!exitedPreparation(r.repository, owner, deps.runner) || !unchanged() || !unchangedPreparation(ctx, r, deps)) continue;
-      const result = await transaction(ctx, ({ workers }) => {
-        const index = workers.findIndex(worker => isDeepStrictEqual(worker, row));
-        if (index < 0 || !canDispatch(r.repository, r.target, r.cwd)) return CHANGED;
-        workers.splice(index, 1);
-        return { ok: true, value: true };
-      }, undefined, r, "withdraw");
+      const free = { ...ctx, controlCurrent: () => !!ctx.controlCurrent?.() && canDispatch(r.repository, r.target, r.cwd) };
+      const result = await removeWorker(free, row, { kind: "withdrawn" }, "withdraw");
       if (result.ok) {
         released.add(workerTitle(r.target));
         const grant = storedGrant(text);
@@ -89,7 +84,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
     if (claims.some(({ claim }) => claim.spec === r.target.spec && claim.phase.toLowerCase() === phase.toLowerCase())) continue;
     const withdrawal = { ...ctx, controlCurrent: () => !!ctx.controlCurrent?.()
       && exitedPreparation(r.repository, owner, deps.runner) && canDispatch(r.repository, r.target, r.cwd) };
-    if ((await updateBackground(withdrawal, row, undefined)).ok) released.add(workerTitle(r.target));
+    if ((await removeWorker(withdrawal, row, { kind: "withdrawn" })).ok) released.add(workerTitle(r.target));
   }
   return { released, confirmed, receipt: text };
 }

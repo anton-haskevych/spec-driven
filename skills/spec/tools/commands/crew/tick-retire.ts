@@ -4,6 +4,7 @@ import { changeIfUnchanged } from "../../claims/atomic-file";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import type { ProposedClose } from "./tick-close";
 import { releaseBackground, runIdentity } from "../../crew/background-admission";
+import { doneTaskIds } from "../../crew/build-launch-released";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { reservationOf, type ReservedWorker } from "../../crew/reservations-document";
 import { beginRetirement, finishRetirement, interruptedRetirement, type Retirement } from "../../crew/retirement";
@@ -11,6 +12,7 @@ import { endedJob, type Agent } from "../../sessions/agents";
 import { phaseProgress } from "../../crew/worker-progress";
 import { specLayout } from "../../pr/groups";
 import { resolveSpec } from "../../core/spec-folders";
+import type { WorkerReservation } from "../../crew/worker-ownership";
 import type { TickWorld, TickPorts } from "./tick";
 
 interface Context {
@@ -49,13 +51,19 @@ function stillDelivered(ctx: Context, { entry, publication }: Retirement, row: R
   return fresh?.kind === "ok" && isDeepStrictEqual(fresh.publication, publication);
 }
 
+function finishedTasks({ world }: Context, { publication }: Retirement, { cwd, target }: WorkerReservation) {
+  const folder = publication?.pruned ? world.prune?.root : cwd;
+  return world.plans && folder ? doneTaskIds(world.plans, folder, target) : undefined;
+}
+
 async function retire(ctx: Context, text: string, outcome: Retirement, expected?: ReservedWorker) {
   const { store, deps, agents, ports } = ctx;
   const { entry } = outcome;
   const intent = expected ? beginRetirement(text, expected, outcome) : text;
   if (expected && !changeIfUnchanged(store.path, text, intent)) return;
   const recheck = expected && (() => stillDelivered(ctx, outcome, expected));
-  const release = await releaseBackground(store, deps, intent, { entry, agents, expected, recheck, publication: outcome.publication });
+  const doneTasks = expected && finishedTasks(ctx, outcome, reservationOf(expected));
+  const release = await releaseBackground(store, deps, intent, { entry, agents, expected, recheck, publication: outcome.publication, doneTasks });
   if (release instanceof EditInProgress) {
     if (intent === text || changeIfUnchanged(store.path, intent, text)) return release;
     return;

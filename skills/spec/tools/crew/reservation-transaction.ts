@@ -3,7 +3,7 @@ import type { participants } from "./machine-participants";
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { changeIfUnchanged, readIfPresent } from "../claims/atomic-file";
+import { acquireClaimLock, readIfPresent } from "../claims/atomic-file";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { writerInstance } from "../core/writer-instance";
 import { launchScope, type ReservationAccess } from "./pickup-scope";
@@ -11,7 +11,7 @@ import { carryReservations } from "./reservation-instance";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { withCrewLease, withWorkspaceLease, type VerifyLease } from "../workspaces/coordination";
-import type { CheckHeldPr } from "./worker-reconcile";
+import { writeReleased, type LaunchReleased } from "./launch-released";
 import { reservationDocument, reservationOf, type ReservedWorker } from "./reservations-document";
 import type { Caps } from "./run-state";
 import type { StartingWorker, WorkerReservation } from "./worker-ownership";
@@ -31,9 +31,7 @@ export interface RunCapacity extends Run {
 export interface ReservationContext extends Run {
   projectDir: string;
   runner: Runner;
-  checkPr?: CheckHeldPr;
   controlCurrent?(): boolean;
-  beforeRemoval?(worker: ReservedWorker): boolean;
   retireClaim?(current: () => boolean): boolean;
   machineCurrent?(): boolean;
   background?: true;
@@ -46,7 +44,11 @@ export interface Snapshot {
   workers: ReservedWorker[];
 }
 
-type Operation<T> = (snapshot: Snapshot, verify: VerifyLease) => Result<T> | Promise<Result<T>>;
+// Why a worker leaves the document. Only the close of a crew launch refuses its worker from then on.
+export type Removal = { kind: "released"; fact(): LaunchReleased } | { kind: "withdrawn" };
+
+type Outcome<T> = { ok: true; value: T; removal?: Removal } | { ok: false; reason: string };
+type Operation<T> = (snapshot: Snapshot, verify: VerifyLease) => Outcome<T> | Promise<Outcome<T>>;
 
 export const CHANGED = { ok: false, reason: "worker reservation or run changed; reconcile before retrying" } as const;
 export const UNSAFE = { ok: false, reason: "unverified worker reservations; preserve capacity" } as const;
@@ -64,13 +66,27 @@ function safePath(dir: string, file: string): boolean {
   return (!entry || entry.isFile()) && !lstatSync(file + "." + process.pid, { throwIfNoEntry: false });
 }
 
-function commit(file: string, text: string | undefined, workers: ReservedWorker[], repository: string): boolean {
-  if (workers.length === 0) return text === undefined || changeIfUnchanged(file, text);
-  const next = JSON.stringify({ schemaVersion: 1, workers });
+// The fact is permanent, so everything that can still refuse comes before it, the file's own lock included.
+function commit(file: string, text: string | undefined, workers: ReservedWorker[], repository: string, fact?: LaunchReleased): boolean {
+  const next = workers.length ? JSON.stringify({ schemaVersion: 1, workers }) : undefined;
   if (next === text) return true;
-  if (!reservationDocument(next, repository)) return false;
+  if (next !== undefined && !reservationDocument(next, repository)) return false;
   const carry = carryReservations(file, repository, text, workers);
-  return changeIfUnchanged(file, text, next) && (!carry || carry(next));
+  const lock = acquireClaimLock(file, text);
+  if (!lock) return false;
+  try {
+    if (!lock.current() || readIfPresent(file) !== text) return false;
+    if (fact) writeReleased(repository, fact);
+    if (!lock.change(next)) return false;
+  } finally { lock.release(); }
+  return next === undefined || !carry || carry(next);
+}
+
+const launchKeys = (workers: readonly ReservedWorker[]) => workers.map(row => reservationOf(row).launchKey);
+
+function removalStated(before: readonly string[], workers: readonly ReservedWorker[], removal?: Removal): boolean {
+  const kept = new Set(launchKeys(workers));
+  return before.filter(key => !kept.has(key)).length === (removal ? 1 : 0);
 }
 
 export async function transaction<T>(ctx: ReservationContext, operation: Operation<T>, request?: ReservationRequest,
@@ -101,23 +117,22 @@ export async function transaction<T>(ctx: ReservationContext, operation: Operati
         return safePath(dir, file) && readIfPresent(file) === text
           && (!instance || isDeepStrictEqual(instance, writerInstance(file))) ? held : CHANGED;
       };
+      const before = launchKeys(workers);
       const result = await operation({ run: current.value, workers }, verify);
       if (!result.ok) return result;
+      if (!removalStated(before, workers, result.removal)) return UNSAFE;
       if (ctx.retireClaim) {
         const current = () => verify().ok && !!ctx.controlCurrent?.() && !!ctx.machineCurrent?.();
         if (!current() || !ctx.retireClaim(current)) return CHANGED;
       }
+      const fact = result.removal?.kind === "released" ? result.removal.fact() : undefined;
       if (ctx.controlCurrent && !ctx.controlCurrent()) return CHANGED;
       const held = verify();
       if (!held.ok) return held;
       if (ctx.machineCurrent && !ctx.machineCurrent()) return CHANGED;
       if (!verify().ok) return CHANGED;
       if (workers.length && text === undefined) mkdirSync(dir, { recursive: true });
-      if (ctx.beforeRemoval && text && !workers.length) {
-        const previous = reservationDocument(text, repository);
-        if (previous?.length !== 1 || !previous[0] || !ctx.beforeRemoval(previous[0]) || !verify().ok) return CHANGED;
-      }
-      return commit(file, text, workers, repository) ? result : CHANGED;
+      return commit(file, text, workers, repository, fact) ? { ok: true, value: result.value } : CHANGED;
     } catch {
       return UNSAFE;
     }

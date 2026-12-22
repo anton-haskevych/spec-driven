@@ -13,11 +13,13 @@ import { inspectCrew, type CrewCheck, type CrewSelection } from "./managed-check
 import { reserveOnMachine } from "../../../crew/managed-run-capacity";
 import { managedPicks, type ManagedOffer, type ManagedTickWorld } from "../../../crew/managed-tick-picks";
 import { pendingDecisions, recordedAnswer } from "./managed-worker-question";
-import { readWorkerReservations, recoverWorkerLaunch, type ReservationContext } from "../../../crew/reservations";
+import { readWorkerReservations, type ReservationContext } from "../../../crew/reservations";
+import { recoverWorkerLaunch } from "./simulated-reservations";
 import { reservationDocument, reservationOf } from "../../../crew/reservations-document";
 import { workerAuthority, type ReadAuthority, type WorkerAuthorityEvidence, type WorkerRun } from "../../../crew/worker-authority";
 import type { WorkerObserver } from "./worker-control";
-import { sameWorker, type LaunchProof, type WorkerHandle, type WorkerReservation } from "../../../crew/worker-ownership";
+import { sameWorker, type WorkerHandle, type WorkerReservation } from "../../../crew/worker-ownership";
+import type { LaunchProof } from "./launch-proof";
 
 export interface ManagedTickContext extends Pick<ReservationContext, "projectDir" | "runner"> {
   expected: WorkerRun;

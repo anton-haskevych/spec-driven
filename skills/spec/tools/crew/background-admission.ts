@@ -25,9 +25,10 @@ import { recordedLaunch } from "./launch-receipt";
 import { EditInProgress } from "../workspaces/edit-marker";
 import { participant, readReservations } from "./machine-participants";
 import { reserveOnMachine } from "./managed-run-capacity";
-import { CHANGED, transaction } from "./reservation-transaction";
+import { CHANGED, transaction, type Removal } from "./reservation-transaction";
+import { buildLaunchReleased } from "./build-launch-released";
 import { sameWorker, type WorkerHandle } from "./worker-ownership";
-import { recordNativeRoot, recordNativeJob, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
+import { recordNativeRoot, recordNativeJob, removeWorker, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
 import { parseRunFile, type LaunchedEntry } from "./run-state";
 import { workerAuthority, type WorkerRun } from "./worker-authority";
 import type { StartingWorker } from "./worker-ownership";
@@ -105,17 +106,21 @@ function attemptContext(ctx: ReservationContext, store: RunFileStore, machine: s
 
 function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, deps: CrewDeps) {
   let saved = starting;
-  async function replace(next: StartingWorker | undefined, onEdit?: (edit: EditInProgress) => void) {
+  async function replace(next: StartingWorker, onEdit?: (edit: EditInProgress) => void) {
     const result = await updateBackground(ctx, saved, next);
     if (result instanceof EditInProgress) onEdit?.(result);
-    if (result.ok && next) saved = next;
-    if (result.ok && !next && ctx.ordinary && deps.machine) recheckOffers(deps.machine.directory(ctx.repository), { deps });
+    if (result.ok) saved = next;
+    return result.ok;
+  }
+  async function withdraw() {
+    const result = await removeWorker(ctx, saved, { kind: "withdrawn" });
+    if (result.ok && ctx.ordinary && deps.machine) recheckOffers(deps.machine.directory(ctx.repository), { deps });
     return result.ok;
   }
   return {
     launchKey: saved.reservation.launchKey,
     unsent: () => markUnsent(saved),
-    cancel: async () => saved.state === "starting" && replace(undefined),
+    cancel: async () => saved.state === "starting" && withdraw(),
     bind: (cwd: string, checkout?: ReservationRequest["checkout"], onEdit?: (edit: EditInProgress) => void) => {
       if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return Promise.resolve(false);
       return replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } }, onEdit);
@@ -144,7 +149,7 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   };
 }
 
-export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { publication?: Publication; entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean | EditInProgress> {
+export async function releaseBackground(store: RunFileStore, deps: CrewDeps, text: string, receipt: { publication?: Publication; doneTasks?: string[]; entry: LaunchedEntry; agents: readonly Agent[]; recheck?(): boolean; expected?: import("./reservations-document").ReservedWorker }): Promise<boolean | EditInProgress> {
   const { entry, agents } = receipt;
   try {
     const file = join(dirname(store.path), "reservations.json");
@@ -189,6 +194,9 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
       const currentRun = ctx.controlCurrent;
       ctx.controlCurrent = () => !!currentRun?.() && (!receipt.expected || clear());
     }
+    const closed = { worker, session: session ?? legacyClaudeRef(agent.sessionId), projectDir: ctx.projectDir, runner: deps.runner,
+      publishedHead: publication?.head, doneTasks: receipt.doneTasks };
+    const released: Removal = { kind: "released", fact: () => buildLaunchReleased({ ...closed, now: deps.now() }) };
     if ("handle" in worker) {
       if (!host || store.read() !== text || !await betweenWrites(() => host.confirm(worker.handle))) return false;
       if (publication?.pruned) {
@@ -197,7 +205,7 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
         const current = ctx.controlCurrent;
         ctx.controlCurrent = () => !!current?.() && !!receipt.recheck?.() && !!current();
       } else if (receipt.recheck && !receipt.recheck()) return false;
-      const result = await recordNativeJob(ctx, worker);
+      const result = await removeWorker(ctx, worker, released);
       return result instanceof EditInProgress ? result : result.ok;
     }
     if (deps.machine?.automatic) {
@@ -206,7 +214,7 @@ export async function releaseBackground(store: RunFileStore, deps: CrewDeps, tex
         && a.cwd === r.cwd && a.name === entry.title && endedJob(a))) return false;
     }
     if (receipt.recheck && !receipt.recheck()) return false;
-    const result = await updateBackground(ctx, worker, undefined);
+    const result = await removeWorker(ctx, worker, released);
     return result instanceof EditInProgress ? result : result.ok;
   } catch { return false; }
 }

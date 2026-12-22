@@ -8,11 +8,12 @@ import type { ManagedTickContext } from "../../crew/managed-tick";
 import { heldPrCheck, type CheckHeldPr } from "../../crew/held-pr-close-out";
 import type { ManagedWorldSample } from "../../crew/managed-world";
 import { reservationOf } from "../../../../crew/reservations-document";
-import { readWorkerReservations, recoverWorkerLaunch, type ReservationContext } from "../../../../crew/reservations";
+import { readWorkerReservations } from "../../../../crew/reservations";
+import { recoverWorkerLaunch, type SimulatedContext } from "../../crew/simulated-reservations";
 import { workerAuthority, type ReadAuthority } from "../../../../crew/worker-authority";
 import { controlReservedWorker, inspectReservedWorker, type WorkerControlPort, type WorkerObserver } from "../../crew/worker-control";
 import { sameWorker, type OwnedWorker, type StartingWorker, type WorkerControl, type WorkerHandle, type WorkerReservation } from "../../../../crew/worker-ownership";
-import type { WorkerObservation } from "../../../../crew/worker-reconcile";
+import type { WorkerObservation } from "../../../../crew/worker-observation";
 import { sameSession, sameSource } from "../../../../runtime/identity";
 import type { CodexSource } from "../../../../runtime/sessions";
 import { controlWorkerTurn, type TerminalControl } from "./worker-cleanup";
@@ -24,7 +25,7 @@ import { observeWorker, soleWorkerTurn, type NativeObservation, type WorkerReads
 type Request = Parameters<WorkerReads["read"]>[0] | { method: "thread/resume"; threadId: string };
 export interface WorkerTrial extends TerminalControl {
   proof?: ControlProof;
-  beforeRemoval?: ReservationContext["beforeRemoval"];
+  beforeRemoval?: SimulatedContext["beforeRemoval"];
   interrupt?(call: { method: "turn/interrupt"; threadId: string; turnId: string }, signal: AbortSignal): Promise<Result<unknown>>;
   archive?: WorkerControlPort["control"];
   archived?: import("./worker-archive").ArchivedRead;
@@ -82,7 +83,7 @@ function reconnectReads(handle: WorkerHandle, ports: WorkerReconnectPorts, resum
   };
 }
 interface Connection {
-  ctx: ReservationContext;
+  ctx: SimulatedContext;
   ports: WorkerReconnectPorts;
   signal: AbortSignal;
   scopedInstallation?: Installation;
@@ -176,7 +177,7 @@ async function recover(connection: Connection, worker: StartingWorker, installat
   const turn = page.ok && soleWorkerTurn(page.value);
   if (!turn) return UNKNOWN;
   const handle = { reservation, session, turn };
-  const refresh: ReservationContext["refresh"] = async verify => {
+  const refresh: SimulatedContext["refresh"] = async verify => {
     const current = await ctx.refresh(verify);
     if (!current.ok || !verify().ok) return UNKNOWN;
     const reads = reconnectReads(handle, ports, { allowed: false }, { assignment: input, recovering: true });
@@ -231,7 +232,7 @@ export async function reconnectCodexWorker(
       return !signal.aborted && sameSource(saved.source, ports.source)
         && matches.length === 1 && matches[0]?.revision === saved.revision ? { ok: true, value: true } : UNKNOWN;
     });
-    const ctx: ReservationContext = { projectDir: context.projectDir, runner: context.runner, repository, run, generation, refresh, checkPr: h => currentPr?.(h) };
+    const ctx: SimulatedContext = { projectDir: context.projectDir, runner: context.runner, repository, run, generation, refresh, checkPr: h => currentPr?.(h) };
     const rows = await readWorkerReservations(ctx);
     if (!rows.ok) return rows;
     const worker = rows.value.find(w => isDeepStrictEqual(reservationOf(w), saved));

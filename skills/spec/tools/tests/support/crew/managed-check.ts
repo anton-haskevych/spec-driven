@@ -6,7 +6,7 @@ import type { ReservedWorker } from "../../../crew/reservations-document";
 import type { WorkerAuthorityEvidence, WorkerRun } from "../../../crew/worker-authority";
 import { checkOwnedWorker, type WorkerObserver } from "./worker-control";
 import { sameWorker, type WorkerReservation } from "../../../crew/worker-ownership";
-import type { WorkerDecision } from "../../../crew/worker-reconcile";
+import type { WorkerDecision } from "./worker-reconcile";
 
 export interface CrewSelection {
   observerSources: readonly Pick<WorkerReservation, "source" | "revision">[];

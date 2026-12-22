@@ -122,6 +122,7 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
   const deps = fastCrewDeps(root, { env: { CODEX_THREAD_ID: own.id }, observeBoard: async () => ({ ok: true, value: board }),
     machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
     place: async spec => ({ ok: true, value: { kind: "found", branch: "feat/" + spec, path: join(root, spec) } }),
+    gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/first"], { code: 1 }]],
   });
   const store = unwrap(runFileStore(root, deps.runner));
   const launch = (spec: string) => crewLaunch(root, ["execute", spec, "1"], deps);

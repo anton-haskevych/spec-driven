@@ -56,7 +56,9 @@ test("the same start and launch use the bound native identity, branch starter, p
   mkdirSync(directory);
   const common = join(repo.dir, ".git");
   enrolled(directory, [common], [CLAUDE_CODE_SOURCE]);
-  const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"), machine: { host: "mac", directory: () => directory, automatic: true } });
+  const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"),
+    gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/alpha-pr-a"], { code: 1 }]],
+    machine: { host: "mac", directory: () => directory, automatic: true } });
   try {
     await withCrewHost(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);

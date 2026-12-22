@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { importLoader, testFilesUnder } from "./scan";
 
 const code = /\.[cm]?[jt]sx?$/;
-const frozen = "/tests/fixtures/runtime-2.51.0/";
+const frozen = /\/tests\/fixtures\/runtime-\d+\.\d+\.\d+\//;
 
 export interface Source {
   text: string;
@@ -28,7 +28,7 @@ export function indexSources(directory: string) {
   const reverse = new Map<string, Set<string>>();
   const targets = new Set<string>(tests);
   for (const path of new Bun.Glob("skills/**/*").scanSync({ cwd: root, onlyFiles: true })) {
-    if (!code.test(path) || path.includes(frozen) || path.includes("/node_modules/")) continue;
+    if (!code.test(path) || frozen.test(path) || path.includes("/node_modules/")) continue;
     if (/\/(tests|fixtures)\//.test(path)) targets.add(path);
     const text = readFileSync(join(root, path), "utf8").replace(/^#!.*/, "");
     const source: Source = { text, imports: new Map(), invalid: false };
@@ -52,7 +52,7 @@ export function indexSources(directory: string) {
         // Some fixture programs deliberately refer to files populated by their harness.
         continue;
       }
-      if (!file.startsWith("skills/") || !code.test(file) || file.includes(frozen)) continue;
+      if (!file.startsWith("skills/") || !code.test(file) || frozen.test(file)) continue;
       source.imports.set(specifier, file);
       dependencies.add(file);
       if (!reverse.has(file)) reverse.set(file, new Set());
