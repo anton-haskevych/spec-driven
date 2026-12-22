@@ -30,6 +30,9 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/crew/claim-state.ts` | Whether a reserved worker holds, released or never took its claim | 4 |
 | `skills/spec/tools/crew/lost-reply.ts` | Finds the worker of a launch whose reply was lost | 4 |
 | `skills/spec/tools/crew/attempts.ts` | Counts tries without progress | 5 |
+| `skills/spec/tools/crew/closed-work.ts` | What closed launches say about starting a phase again. Every caller of the picker passes it | 5 |
+| `skills/spec/tools/crew/left-work.ts` | What the next worker is told, and who stays out of leftover edits | 5 |
+| `skills/spec/tools/tests/restart-fixture.ts` | Real ticks and launches up to `claude --bg`, with workers that die on demand | 5 |
 
 ## Existing files touched
 
@@ -46,6 +49,7 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/workspaces/coordination.ts` | Locks, including `suspend` | |
 | `skills/spec/tools/crew/background-admission.ts` | `releaseBackground` has its own test for "ended". Split in phase 4 | |
 | `skills/spec/tools/crew/ordinary-capacity.ts` | `canDispatch` refuses any claim on the phase or folder | |
+| `skills/spec/tools/trees/acquire.ts` | Makes a deleted lane folder again from its own branch | |
 | `skills/spec/tools/crew/launch-receipt.ts` | Replaces ended rows chosen before the send | |
 | `skills/spec/tools/crew/shared-lane.ts` | Whether a phase may start on files another lane changed (was `lane-close-out.ts`) | |
 | `skills/spec/tools/workspaces/interrupted-launch.ts` | Existing proof that a launcher is gone | |
