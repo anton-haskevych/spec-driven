@@ -3,6 +3,7 @@ import { createConnection, createServer } from "node:net";
 import { join } from "node:path";
 import { acquireClaimLock, createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import type { Env } from "../core/env";
+import { probeProcess } from "../core/pid-file";
 import { systemRunner } from "../core/run";
 import { validStart, psProcStarts } from "../sessions/proc-starts";
 
@@ -77,9 +78,7 @@ export async function confirmedCoordinator(dir: string, pkg: Package) {
 function departed(instance: Instance) {
   const start = startTime(instance.pid);
   if (start) return validStart(start) && Date.parse(start + " UTC") !== Date.parse(instance.started + " UTC");
-  try { process.kill(instance.pid, 0); }
-  catch (error) { return error instanceof Error && "code" in error && error.code === "ESRCH"; }
-  return false;
+  return probeProcess(instance.pid) === "gone";
 }
 
 async function clearSocket(dir: string, current: () => boolean) {

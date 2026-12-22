@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { isAlive, livePid, readText } from "../core/pid-file";
+import { isAlive, livePid, probeProcess, readText } from "../core/pid-file";
 import { createTree } from "./tree";
 
 describe("pid files", () => {
@@ -9,6 +9,14 @@ describe("pid files", () => {
   test("a running process is alive and a pid nobody has is not", () => {
     expect(isAlive(process.pid)).toBe(true);
     expect(isAlive(99_999_999)).toBe(false);
+  });
+
+  test("only ESRCH proves a process gone; an unclear error proves nothing", () => {
+    expect(probeProcess(process.pid)).toBe("alive");
+    expect(probeProcess(99_999_999)).toBe("gone");
+    const failing = (code: string) => () => { throw Object.assign(new Error(code), { code }); };
+    for (const [code, state] of [["ESRCH", "gone"], ["EPERM", "alive"], ["EIO", "unknown"]] as const)
+      expect(probeProcess(1234, failing(code))).toBe(state);
   });
 
   test("readText trims and treats missing or empty files as absent", () => {

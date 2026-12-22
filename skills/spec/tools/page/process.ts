@@ -1,8 +1,9 @@
 import { lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { createExclusive, errorCode, removeIfUnchanged } from "../claims/atomic-file";
+import { createExclusive, removeIfUnchanged } from "../claims/atomic-file";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
+import { probeProcess } from "../core/pid-file";
 import type { Spawner } from "../trees/prune-background";
 
 export interface PageState {
@@ -100,10 +101,7 @@ export async function admitPage(dir: string, state: PageState, managed: boolean)
   } finally { removeIfUnchanged(ready, text); }
 }
 
-function exited(pid: number): boolean {
-  try { process.kill(pid, 0); return false; }
-  catch (cause) { return errorCode(cause) === "ESRCH"; }
-}
+const exited = (pid: number) => probeProcess(pid) === "gone";
 
 function matches(state: PageState, health: Health | undefined): boolean {
   return health?.pid === state.pid && health.version === state.version && health.token === state.token;
