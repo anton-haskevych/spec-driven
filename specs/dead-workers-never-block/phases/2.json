@@ -145,7 +145,21 @@
     {
       "id": "2.8",
       "text": "Update the crew guide for the new lines and for rows as history",
-      "done": false
+      "done": true,
+      "evidence": "8ce692ba5215aed894c414717587f3c3f7a9d0e7 on origin/feat/dead-workers-never-block-pr-a",
+      "doneAt": "2026-12-22T07:07:29.074Z",
+      "doneBy": "2deb7235-2766-4415-9f66-dd56c23511c8",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2deb7235-2766-4415-9f66-dd56c23511c8"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-a"
     },
     {
       "id": "2.9",
