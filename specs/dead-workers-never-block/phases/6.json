@@ -35,6 +35,11 @@
       "id": "6.5",
       "text": "Record what stayed and why in the ledger, with the line count before and after",
       "done": false
+    },
+    {
+      "id": "6.6",
+      "text": "Close an idle worker that released its claim with nothing in flight whatever state Claude gives its job, \"working\" included (idleLiveness in runtime/liveness.ts counts an open job as running), with a table row and the 1d46c728 case",
+      "done": false
     }
   ]
 }
