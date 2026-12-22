@@ -2,12 +2,12 @@
 
 **Goal:** remove each one-off recovery path after its original incident passes on the new path.
 
-**Outcome:** nothing you'd notice, there is less code to break and fewer rules for agents to follow · about 200 to 300 lines plus tests and guidance · low risk, one repair at a time.
+**Outcome:** nothing you'd notice, there is less code to break and fewer rules for agents to follow · 62 lines of tools, since most of the planned 200 to 300 went in phase 4 · low risk, one repair at a time.
 
 **Files to touch:**
 - `skills/spec/tools/crew/pruned-execution.ts`, `crew/launch-recovery.ts`, `crew/launch-withdrawal.ts`, `crew/launch-receipt.ts`
 - `skills/spec/tools/crew/retirement.ts`, `crew/independent.ts`, `crew/short-command.ts`, `commands/crew/check.ts`, `commands/crew/tick.ts`
-- `skills/spec/oversee-crew.md`, `skills/spec/native-entry.md`, `docs/crew-lifecycle.md`
+- `skills/spec/oversee-crew.md` (§3 is the crew lifecycle guide), `skills/spec/native-entry.md`
 
 ## Implementation guidance
 
@@ -23,5 +23,5 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
-- The deletion table with callers and replays is in the wave 2 research.
+- The deletion table with callers and replays is in the wave 2 research. What stayed and why is in `ledger/decision-launch-repairs-that-stay.md`.
 - Runs written by older versions can still contain a `Closing worker` section. Read it until no supported version writes it.
