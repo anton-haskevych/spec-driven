@@ -61,13 +61,14 @@ export async function recoverReceipt(ctx: ReservationContext, row: StartingWorke
     session = stopped.session;
     stoppedTurn = stopped.turn;
   }
-  if (!host || !session || session.source.runtime !== "codex"
-    || host.revision !== reservation.revision || !sameCheckout(reservation, deps)) return false;
+  if (!host || !session || session.source.runtime !== "codex") return false;
   const id = crewId(session);
   const title = workerTitle(reservation.target);
   if (parseRunFile(text).launched.some(e => e.id === id || (e.title === title && !replaces.some(old => isDeepStrictEqual(old, e))))) return false;
+  // The thread proves by its first input that it is this launch. What the worker did since then, such as a commit or
+  // its claim, does not change that.
   const turn = inputDigest ? await host.recoverTurn?.(session, reservation.cwd, title, inputDigest) : stoppedTurn;
-  if (!turn || !sameCheckout(reservation, deps)) return false;
+  if (!turn || (!inputDigest && !sameCheckout(reservation, deps))) return false;
   const saved = await recordNativeJob(ctx, row, { state: "owned", handle: { reservation, session, turn } });
   if (!saved.ok) return false;
   return appendReceipt(store, text, { id, title, at: reservation.dispatchedAt ?? isoTimestamp(deps.now()) }, reservation.checkout?.review, replaces);

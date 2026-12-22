@@ -238,10 +238,14 @@ esac
       expect(repo.git("--git-dir", repo.origin, "rev-parse", destination)).toBe(secondHead);
       expect(repo.git("rev-parse", "feat/alpha")).toBe(prior);
       expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat/alpha")).toBe(prior);
-      await babysit("claim", "release", "alpha", "pr-default");
+      // It ends without releasing its claim. The tick that closes it clears both copies.
       socket.state.status = "completed";
       socket.state.report = "PR #123 held for review";
+      const claims = () => repo.git("ls-remote", "origin", "refs/spec-claims/alpha/*");
+      expect(claims()).toContain("pr-default");
       expect(await controller("tick")).toContain("1 closed out");
+      expect(claims()).toBe("");
+      expect(existsSync(join(cwd, ".git/spec-board/claims/alpha#pr-default.json"))).toBeFalse();
       writeFileSync(join(home, "held"), heldPullRequest(destination, secondHead));
       expect(await controller("tick")).toContain("Finished: alpha");
       expect(repo.git("rev-parse", "HEAD")).toBe(base);

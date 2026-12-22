@@ -79,6 +79,11 @@ export function launchRowOf(row: ReservedWorker, launches: readonly RecordedLaun
     && entry.id === receiptId(row) && entry.title === workerTitle(target));
 }
 
+// Every worker id some record already names.
+export function recordedIds({ workers, launches }: Pick<HeldRecords, "workers" | "launches">): Set<string> {
+  return new Set([...workers.flatMap(row => receiptId(row) ?? []), ...launches.map(row => row.id)]);
+}
+
 // Rows a new launch of this title may replace: nothing holds them and no reservation speaks for them.
 export function endedRows(title: string, run: string, { workers, launches }: Pick<HeldRecords, "workers" | "launches">, holds: readonly Hold[]): LaunchedEntry[] {
   return launches.filter(entry => entry.run === run && entry.title === title && !workers.some(row => launchRowOf(row, [entry]))

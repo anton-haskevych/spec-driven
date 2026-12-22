@@ -1,6 +1,7 @@
 import { basename, dirname, join } from "node:path";
 import { crewLock } from "../../claims/crew-lock";
 import { listRunFiles, type RunFileStore } from "../../crew/deps";
+import { adoptLostReplies } from "../../crew/lost-reply";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { whoseRun } from "../../crew/overseer";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
@@ -55,6 +56,7 @@ async function settleHeld(pass: OtherRuns, before: string, store: RunFileStore, 
   const { deps, repository, agents, codex, at } = pass;
   const text = recoverRetirement(store, repository, deps, before);
   if (!text) return NOTHING;
+  await adoptLostReplies(store, deps, text, repository);
   const pending = pendingLaunches(store, text, deps, parseRunFile(text), agents, at, codex);
   const ended = pending?.judged.filter(({ liveness }) => liveness.kind === "ended") ?? [];
   const token = controllerToken(text);

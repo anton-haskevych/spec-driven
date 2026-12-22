@@ -13,6 +13,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-new-group-member-is-not-a-survivor.md` — [phase 3+] — A new process in the group may belong to someone else
 - `gotcha-an-unaccounted-row-keeps-dependents-waiting.md` — [phase 4+] — A bare row of a done lane phase stays until its work is found
 - `gotcha-a-tab-is-reserved-before-it-opens.md` — [phase 4+] — A launched tab has no process yet, its start time is in a UUIDv7
+- `gotcha-a-lost-reply-leaves-a-worker-without-an-id.md` — [phase 4+] — Find the worker by identity: one matching job, or the first input
 
 ## Principles
 - `principle-no-wide-git-sweeps.md` — [general, load-bearing] — Run only the real-Git tests a phase names

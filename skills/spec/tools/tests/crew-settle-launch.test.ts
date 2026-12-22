@@ -12,7 +12,7 @@ import { beginRetirement, consumePickup, interruptedRetirement, stoodDownRows } 
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
 import { startIndependent } from "../crew/independent";
 import { settlementOf } from "../crew/settle-launch";
-import type { ClaudeProcess } from "../runtime/worker-readings";
+import type { ClaudeJob, ClaudeProcess } from "../runtime/worker-readings";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import type { Liveness } from "../runtime/liveness";
 import { readyRow } from "./board-factories";
@@ -54,7 +54,7 @@ async function crashedCrew({ done = false, merged = false }: { done?: boolean; m
   const root = realpathSync(fixture.root);
   const common = join(root, ".git");
   const processes: ClaudeProcess[] = [{ sessionId: OWN, state: "live" }];
-  const jobs = new Map(["dead0001", "dead0002"].map(id => [id, { sessionId: session(id), settled: false, updatedAt: SENT }]));
+  const jobs = new Map(["dead0001", "dead0002"].map(id => [id, { sessionId: session(id), settled: false, updatedAt: SENT } as ClaudeJob]));
   const answers: CannedRuns = [...publishedBranch("feat/alpha", SHARED), onShared(TICKED, 0), onShared(FIX, merged ? 0 : 1),
     [["git", "--no-replace-objects", "rev-list", "--first-parent", "--no-merges", FIX, "^" + SHARED], { stdout: FIX }],
     [["git", "rev-list", "--count", "--first-parent", "--no-merges", START + ".." + FIX], { stdout: "2" }],
@@ -287,6 +287,29 @@ test("a dead babysitter closes with its claim, and its PR is left to the PR mome
   expect(existsSync(claim)).toBeFalse();
   expect(f.targets()).toEqual([]);
   expect(f.store.read()).not.toContain("alpha babysit C\n");
+});
+
+test("a babysitter whose id was never saved is found by its job, and closed once that job ended", async () => {
+  const f = await crashedCrew();
+  const cwd = join(f.root, "sitter");
+  mkdirSync(cwd);
+  const attempt = unwrap(await admitBackground(f.store, f.deps, f.store.read()!, { kind: "babysit", spec: "alpha", id: "A" }));
+  expect(await attempt.bind(cwd)).toMatchObject({ ok: true });
+  f.processes.push(...["dead0001", "dead0002"].map(id => ({ sessionId: session(id), jobId: id, state: "live" as const })));
+  const job = (id: string, more = {}) => f.jobs.set(id, { sessionId: session(id), settled: true, updatedAt: SENT, name: "alpha babysit A", cwd, createdAt: "2026-10-12T22:01:00-07:00", ...more });
+  const later = { ...f.deps, now: () => new Date("2026-10-12T22:20:00-07:00") };
+  const tick = () => crewTick(f.root, ["--spec", "alpha", "--no-launch"], later, f.fake);
+  // An earlier launch of the same group, another folder, and a launch that is still being saved.
+  job("cafe0001", { createdAt: SENT });
+  job("cafe0002", { cwd: "/elsewhere" });
+  job("cafe0003", { createdAt: "2026-10-12T22:19:30-07:00" });
+  expect(await tick()).toContain("Dispatch unconfirmed");
+  expect(f.targets()).toContain("A");
+  f.jobs.delete("cafe0003");
+  job("cafe0004");
+  expect(await tick()).toContain("Settled: alpha babysit A · worker not running (job finished)");
+  expect(f.targets()).toEqual(["1", "2"]);
+  expect(readReleased(f.common)).toMatchObject([{ fact: { backgroundId: "cafe0004", target: { kind: "babysit", id: "A" } } }]);
 });
 
 test("a Codex row whose reservation is gone closes on its release fact, and waits without one", async () => {

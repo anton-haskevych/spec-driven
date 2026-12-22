@@ -30,6 +30,7 @@ import { participant } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
 import { deliveryNotices } from "./delivery";
 import { pendingLaunches } from "../../crew/ordinary-picks";
+import { adoptLostReplies } from "../../crew/lost-reply";
 import { parseRunFile, withLaunched, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
 import { boardScope, inScope, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
 import type { Task } from "../../plan/docs/phase-doc";
@@ -155,6 +156,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   // Also when nothing is launched or the crew is paused: an ended Codex worker is closed on every tick.
   const records = automatic && participant(repository, false);
   const codex = records ? await askCodex(deps, repository, records) : [];
+  if (automatic) await adoptLostReplies(store, deps, original, repository);
   const pending = pendingLaunches(store, original, deps, run, agents, at, codex);
   if (!pending) return unavailable("crew tick: cannot verify outstanding assignments");
   report.forYou.push(...pending.warnings);

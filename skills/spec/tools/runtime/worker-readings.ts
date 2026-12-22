@@ -7,6 +7,9 @@ export interface ClaudeJob {
   sessionId: string;
   settled: boolean;
   updatedAt?: string;
+  name?: string;
+  cwd?: string;
+  createdAt?: string;
 }
 
 export interface ClaudeProcess {

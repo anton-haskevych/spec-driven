@@ -77,8 +77,8 @@ function readJob(id: string, folder: string, file: string): ClaudeJob | "damaged
   const sessionId = stringField(data, "sessionId");
   const state = stringField(data, "state");
   if (!sessionId?.startsWith(id + "-") || !state) return "damaged";
-  const updatedAt = stringField(data, "updatedAt");
-  return { sessionId, settled: SETTLED.includes(state), ...(updatedAt && { updatedAt }) };
+  const [updatedAt, name, cwd, createdAt] = ["updatedAt", "name", "cwd", "createdAt"].map(field => stringField(data, field));
+  return { sessionId, settled: SETTLED.includes(state), ...(updatedAt && { updatedAt }), ...(name && { name }), ...(cwd && { cwd }), ...(createdAt && { createdAt }) };
 }
 
 function readable<T, F>(read: () => T, failed: F): T | F {

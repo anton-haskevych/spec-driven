@@ -46,6 +46,8 @@ function recent(at: string | undefined, now: Date): boolean {
   return !(now.getTime() - Date.parse(at ?? "") >= JUST_SENT_MS);
 }
 
+export const settledLongEnough = (at: string | undefined, now: Date) => !recent(at, now);
+
 // A background job's id is the first part of its session id, and its process names it as well.
 const shortId = (id: string) => id.split("-")[0] ?? id;
 
