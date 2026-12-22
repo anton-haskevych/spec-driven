@@ -72,7 +72,21 @@
     {
       "id": "4.4",
       "text": "Split releaseBackground so liveness is passed in and no endedJob check remains on the closing path, and replace the loop in tick-retire.ts, so a crashed job and a deleted job really close and one refusal prints one line while the rest continue",
-      "done": false
+      "done": true,
+      "evidence": "0431d91954c2cdb753c100788562a5d091da4a91 on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T08:55:26.157Z",
+      "doneBy": "7a0090c2-6894-4d07-8c80-34d2516acc43",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "7a0090c2-6894-4d07-8c80-34d2516acc43"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     },
     {
       "id": "4.5",
