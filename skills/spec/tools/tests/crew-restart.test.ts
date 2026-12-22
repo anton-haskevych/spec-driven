@@ -94,3 +94,13 @@ test("a stray untracked file of landed work does not keep the next phase out, an
   expect(f.sent()).toBe(2);
   expect(f.brief("2")).toContain("notes.txt");
 });
+
+test("a worker in a folder that was made again knows that uncommitted edits are gone", async () => {
+  const f = await started();
+  expect(f.brief()).not.toContain("made again");
+  f.state.remade = true;
+  f.die();
+  await f.tick();
+  expect(f.brief()).toContain("This folder was made again from the branch feat/alpha-pr-a. Its commits are here.");
+  expect(f.brief()).toContain("Merge origin/feat/alpha-pr-a before you change anything.");
+});

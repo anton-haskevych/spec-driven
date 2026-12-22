@@ -28,6 +28,8 @@ export function mixedHistory(cwd: string, home: string) {
   save(join(root, "crew/pages"), "old.html", "saved");
   save(join(root, "crew"), "boot.md", "prior boot");
   save(join(root, "crew"), "run-old.md", withLaunched(run, entries));
+  // Nobody is behind this claim any more, so a tick frees it. Everything else is history and stays.
   save(join(root, "claims"), "pr-babysit#8.json", JSON.stringify(claim));
-  return preserved;
+  const [deadClaim] = preserved.pop()!;
+  return { preserved, deadClaim };
 }

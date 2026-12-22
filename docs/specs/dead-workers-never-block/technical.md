@@ -39,7 +39,7 @@ type Unread = { unread: string };                    // a failed read is never t
 type WorkerFacts =
   | { runtime: "not-started" }                      // reserved, no worker id saved yet
   | { runtime: "claude"; job: "settled" | "asking" | "open" | "none" | Unread;
-      process: "live" | "idle" | "gone" | "reused" | "none" | Unread; justSent: boolean; claim?: "held" | "released" | "none" }
+      process: "live" | "idle" | "gone" | "reused" | "none" | Unread; justSent: boolean; inFlight?: boolean; claim?: "held" | "released" | "none" }
   | { runtime: "codex"; turn: "running" | Unread } | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread }
   | { runtime: "other-machine" };
 
@@ -49,7 +49,7 @@ function livenessOf(facts: WorkerFacts): Liveness;
 Rules, in order:
 
 1. Another machine is unknown. A launch with no saved worker id is unknown (`not started yet`). Only the existing unsent proof frees it.
-2. A live process that is busy, or a running Codex turn, is running, even beside a settled job: that job was resumed. Claude keeps the process of a job idle for an hour after its last turn. An idle one is ended when its job is settled and the worker holds no claim (`job-settled`), or when the job is blocked on text with nothing in flight and the worker took its claim and released it (`handed-off`). Otherwise it is running. A parked session (`parkedJobId`) is not a live process.
+2. A live process that is busy, or a running Codex turn, is running, even beside a settled job: that job was resumed. Claude keeps the process of a job idle for an hour after its last turn. An idle one is ended when its job is settled and the worker holds no claim (`job-settled`), or when the job is blocked on text with nothing in flight and the worker took its claim and released it (`handed-off`). Anything still running or queued (`inFlight`) keeps either one running. An open artifact watch does not count. Otherwise it is running. A parked session (`parkedJobId`) is not a live process.
 3. Claude: without a trusted process list nobody but a live worker is judged, not even a settled job, because it may have been resumed. Otherwise a settled job is ended (`job-settled`). A saved process that is gone or reused is ended, even when the job file still says working or blocked.
 4. Claude: no process record, with the job and session lists both read in full, is ended (`not-running`), whether the job is missing or still says working or blocked. Measured on December 21: 5 of 5 blocked jobs had no process record and the running background job had one. `justSent` makes it unknown, because the job file can appear before the process record. It means under two minutes since the run row's `at`, which is written after the send, or a worker id with no row yet. `dispatchedAt` is set before placement and is too early. An open job that changed under two minutes ago counts the same, because a resume looks like a first launch. An independent session never gets a row, so the missing row says nothing about it.
 5. Codex: ended only when the last turn finished and shutdown is `verified` (`turn-finished`). These are two separate reads today (`runtime/codex/worker-status.ts:63,83`), so the type keeps them apart.
@@ -220,7 +220,14 @@ Every step returns `Result` with a reason. A failed `Result` is truthy, so calle
 function attemptsWithoutProgress(attempts: LaunchReleased[]): number;   // pure, one phase, newest first by `at`
 ```
 
-Counts from the newest back until an attempt made progress: `ownCommits` above zero, or a done task the attempt before it did not have. A damaged file, or one with no heads, does not count and does not reset. Table cases: only a startup merge, only a note, a tick with no commit, and progress then nothing. An explicit `crew launch execute` with a note is not limited.
+Counts from the newest back until an attempt made progress: `ownCommits` above zero, or a done task the attempt before it did not have. A damaged file, or one with no commit count, does not count and does not reset. The oldest attempt has nothing to compare its done tasks with, so they count as progress. Table cases: only a startup merge, only a note, a tick with no commit, and progress then nothing. An explicit `crew launch execute` with a note is not limited.
+
+**Starting a phase again · `crew/closed-work.ts`.** One value built from the closed launches and the unlanded phases. The tick, the targeted launch and the preview all pass it to `selectWork`. It answers four things: the last launch of a phase, the last launch in a folder, whether retries stopped, and which finished phases need a merge back. Closed launches that cannot be read hold every pick.
+
+- A merge back is offered from the unlanded phases that have a closed crew launch, not from the `Continue phase` row. A close that could not tell writes no row. The pick, the request and the brief carry `mergeBack`, and `targeted-launch.ts` checks it again after placement. Such a pick does not wait for other unlanded phases.
+- `crew/left-work.ts` holds the words for the next worker and `foreignEdits`, which keeps another phase out of leftover edits. The startup text names edits only until the worker took its claim.
+- `trees/` gets a predicate for the idle sessions of the phase's own ended workers (`PlaceDeps.endedWorkers`). A busy one and a person's tab still hold the folder.
+- `trees/acquire.ts` fetches before it uses a kept local branch: behind is brought up to date, ahead is kept, diverged is kept and named in the brief. Only origin's own "no such branch" allows a new branch.
 
 ### Locks · `workspaces/abandoned-lock.ts`
 

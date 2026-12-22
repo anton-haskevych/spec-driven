@@ -87,7 +87,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         if (code) throw Error(out + err);
         return out;
       }
-      const history = parallel ? mixedHistory(cwd, home) : [];
+      const history = parallel ? mixedHistory(cwd, home) : undefined;
       const controller = (action: string) => invoke(cwd, "controller", "oversee-crew alpha", ["crew", action, "--spec", "alpha"]);
       expect(await invoke(cwd, "controller", "oversee-crew alpha", [])).toContain("Overseer: this session");
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "roster"])).toBe("[]\n");
@@ -198,7 +198,8 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
           .toMatchObject({ sessionId: "codex-second", workspace: secondLane });
         expect(await controller("tick")).toContain("0 launched");
         expect(socket.frames).toHaveLength(2);
-        for (const [path, bytes] of history) expect(readFileSync(path, "utf8")).toBe(bytes);
+        for (const [path, bytes] of history!.preserved) expect(readFileSync(path, "utf8")).toBe(bytes);
+        expect(existsSync(history!.deadClaim)).toBeFalse();
         expect(existsSync(join(home, "claude-called"))).toBeFalse();
         return;
       }

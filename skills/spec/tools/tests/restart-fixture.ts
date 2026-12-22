@@ -31,7 +31,7 @@ export function restartCrew({ spec, needs = [] }: { spec?: string; needs?: strin
   const lane = join(root, "lane");
   mkdirSync(join(lane, ".git"), { recursive: true });
   const git = { head: START, status: "", code: 0, own: 0, merged: false, offline: false };
-  const state = { done: [] as string[], tasks: { "1": 0 } as Record<string, number>, busy: undefined as string | undefined };
+  const state = { done: [] as string[], tasks: { "1": 0 } as Record<string, number>, remade: false };
   let clock = NOW.getTime();
   let sent = 0;
   const jobs = new Map<string, ClaudeJob>();
@@ -53,7 +53,7 @@ export function restartCrew({ spec, needs = [] }: { spec?: string; needs?: strin
   const deps = fastCrewDeps(root, { env, now: () => new Date(clock), observeBoard: async () => ({ ok: true, value: board() }),
     machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
     workers: { claude: () => ({ jobs, processes }), codex: async () => [] },
-    place: async () => state.busy ? { ok: true, value: { kind: "busy", branch: BRANCH, path: lane, holder: state.busy } }
+    place: async () => state.remade ? { ok: true, value: { kind: "added", how: "reused-branch", diverged: true, branch: BRANCH, path: lane, setup: { copied: [] } } }
       : { ok: true, value: { kind: "found", branch: BRANCH, path: lane } } });
   const ok = (stdout = "") => ({ stdout, stderr: "", code: 0 });
   const pinned = strictRunner(publishedBranch("feat/alpha", SHARED));
