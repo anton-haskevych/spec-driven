@@ -23,7 +23,7 @@ async function fixture(full = true) {
   const runner = strictRunner([
     [["git", "rev-parse", "--verify", "HEAD"], head],
     [["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], status],
-    [["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "--cached", "-v", "-z"], index],
+    [["git", "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], index],
     [["git", "rev-list", "--parents", "-1", reviewedAt], { stdout: reviewedAt + " " + pickup.head }],
     [["git", "diff", "--no-renames", "--raw", "--no-abbrev", "-z", pickup.head, reviewedAt, "--"], diff],
     [["git", "cat-file", "blob", blob], record],

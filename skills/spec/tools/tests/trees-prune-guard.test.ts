@@ -22,12 +22,12 @@ function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Parti
   const stdout = ["worktree /main", "HEAD " + head, "branch refs/heads/main", "",
     "worktree " + path, "HEAD " + head, attrs, "", ""].join("\0");
   const runner = gitStub({ commonDir: realpathSync(tree.root), answers: [
-    [["git", "-C", path, "--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "--cached", "-v", "-z"], index],
+    [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], index],
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"], { stdout }],
     [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
       { stdout: "refs/heads/" + branch + "\t" + tip + "\t" + inUse + "\t\n" }],
     [["ps", "-o", "pid=,lstart=", "-p", String(process.pid)], { stdout: process.pid + " start\n" }],
-    [["git", "-c", "core.fsmonitor=false", "worktree", "remove", path], {}],
+    [["git", "worktree", "remove", path], {}],
     [["git", "update-ref", "--no-deref", "-d", "refs/heads/" + branch, head], {}],
   ] });
   const guard = pruneGuard("/main", { runner, claudeHome: tree.root });

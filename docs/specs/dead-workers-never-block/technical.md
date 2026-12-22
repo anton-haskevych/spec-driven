@@ -252,7 +252,7 @@ This covers every lease except sealed publications, which keep their own recover
 
 ### Bounded Git
 
-`trees/uncommitted.ts` reads the index without the file monitor and within 10 s. `git worktree remove` gets five minutes, also without the monitor, because a removal stopped halfway leaves a tree that reads as edited. Deleting the branch gets 10 s and `ps` had 5 s already. A timeout stops the cleanup and names the folder.
+Since 2.97.27 the runner turns the file monitor off for every Git call. On top, `trees/uncommitted.ts` reads the index within 10 s. `git worktree remove` gets five minutes, because a removal stopped halfway leaves a tree that reads as edited. Deleting the branch gets 10 s and `ps` had 5 s already. A timeout stops the cleanup and names the folder.
 
 ## 2. Modules and direction
 

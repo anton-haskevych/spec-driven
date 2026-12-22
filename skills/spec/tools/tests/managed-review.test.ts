@@ -91,7 +91,7 @@ function fixture(joined = false, branch = "main", sdk = false) {
     [["git", "ls-remote", "--symref", "origin", "HEAD", ...extra, RECORD_REF, CLAIM_REFS + "/*"], listed],
     [["git", "--no-replace-objects", "--literal-pathspecs", "ls-tree", "-z", "--full-tree", head, "--", ...Object.keys(documents)], { stdout: blobs }],
     [["git", "--no-replace-objects", "diff", "--quiet", main, head, "--", SETTINGS_FILE], {}],
-    [["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "--cached", "-v", "-z"], { stdout: "H " + phase + "\0" }],
+    [["git", "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H " + phase + "\0" }],
     [["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], status],
   ] });
   const origin = claimOriginKey(gitAt(cwd, runner));

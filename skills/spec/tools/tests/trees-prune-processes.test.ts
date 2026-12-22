@@ -42,13 +42,13 @@ describe("prune checks every process of a resumed Claude session", () => {
     git = gitStub({ commonDir: root, answers: [
       [list, { stdout: trees.join("\n") }],
       [[...list, "-z"], { stdout: trees.join("\0") }],
-      [["git", "-C", target, "--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "--cached", "-v", "-z"], { stdout: "H tracked\0" }],
+      [["git", "-C", target, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H tracked\0" }],
       ...fetchMain(head),
       [["git", "log", "-1", "--format=%cI", head], { stdout: "2026-11-01T00:00:00Z" }],
       [["git", "rev-parse", "--show-prefix"], { stdout: "" }],
       [["git", "remote", "get-url", "origin"], { code: 1 }],
       [["git", "for-each-ref", "--format=%(refname:short)%09%(upstream:short)", "refs/heads/"], { stdout: `${branch}\torigin/${branch}` }],
-      [["git", "-c", "core.fsmonitor=false", "worktree", "remove", target], {}],
+      [["git", "worktree", "remove", target], {}],
       [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
         { stdout: `refs/heads/${branch}\t${head}\t\t\n` }],
       [deletion, {}],
@@ -75,7 +75,7 @@ describe("prune checks every process of a resumed Claude session", () => {
 
   test("a verified idle tree reaches both effects", async () => {
     await prune(["--apply"], () => listed([newer.pid]));
-    expect(effects()).toEqual([["git", "-c", "core.fsmonitor=false", "worktree", "remove", target], deletion]);
+    expect(effects()).toEqual([["git", "worktree", "remove", target], deletion]);
   });
 
   test("preview keeps an older parked process even with the caller's session ID", async () => {
@@ -102,7 +102,7 @@ describe("prune checks every process of a resumed Claude session", () => {
 
   test("failure only at the final branch check preserves the ref", async () => {
     const output = await prune(["--apply"], (call) => call === 3 ? failed : listed([newer.pid]));
-    expect(effects()).toEqual([["git", "-c", "core.fsmonitor=false", "worktree", "remove", target]]);
+    expect(effects()).toEqual([["git", "worktree", "remove", target]]);
     expect(output).toContain(`branch ${branch} kept`);
   });
 });

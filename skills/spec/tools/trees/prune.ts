@@ -25,7 +25,7 @@ import { recordedTreeRoot } from "./local-settings";
 import { pruneSessions } from "./prune-guard";
 import { laneBranches, pruneCandidates, type LaneInfo, type MergedHead, type PruneCandidate, type TreeFacts } from "./prune-rules";
 import { strayFolders } from "./strays";
-import { NO_MONITOR, READ_LIMIT_MS, readIndexForRemoval } from "./uncommitted";
+import { READ_LIMIT_MS, readIndexForRemoval } from "./uncommitted";
 
 export type PruneDeps = PlaceDeps;
 
@@ -124,7 +124,7 @@ export function applyPrune(git: Git, candidates: readonly PruneCandidate[], befo
     refusal ??= beforeChange(candidate, "remove");
     if (refusal) return { path, branch, kept: refusal, protected: true };
     if (index !== "safe") return { path, branch, kept: "index may hide edits or could not be verified", indexKept: true };
-    const removed = git.run([...NO_MONITOR, "worktree", "remove", path], { timeoutMs: REMOVE_LIMIT_MS });
+    const removed = git.run(["worktree", "remove", path], { timeoutMs: REMOVE_LIMIT_MS });
     if (ranOutOfTime(removed)) return { ...kept(refusal = slow("removing " + path)), protected: true };
     if (removed.code !== 0) return kept("git worktree failed: " + (gitFailureReason(removed.stderr) || "exit " + removed.code));
     if (!branch) return { path };

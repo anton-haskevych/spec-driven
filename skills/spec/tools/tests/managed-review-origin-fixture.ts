@@ -47,7 +47,7 @@ export async function managedResult(tree: Tree & { reviewRoot?: string }, joined
     [["git", "--no-replace-objects", "--literal-pathspecs", "ls-tree", "-z", "--full-tree", head, "--", ...paths.slice(0, -1)], blobs],
     [["git", "--no-replace-objects", "--literal-pathspecs", "ls-tree", "-z", "--full-tree", sha, "--", ...paths], blobs],
     [["git", "ls-remote", "--symref", "origin", "HEAD", branch, RECORD_REF, CLAIM_REFS + "/checkout/*"], listed],
-    [["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "--cached", "-v", "-z"], { stdout: "H file\0" }],
+    [["git", "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: "H file\0" }],
     [["git", "--no-optional-locks", "status", "--porcelain", "--untracked-files=all"], {}],
     [["git", "rev-list", "--parents", "-1", sha], { stdout: sha + " " + head }],
     [["git", "diff", "--no-renames", "--raw", "--no-abbrev", "-z", head, sha, "--"], diff],
