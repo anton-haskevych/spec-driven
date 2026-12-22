@@ -113,5 +113,20 @@
       "text": "Update the crew guide for closed, ready again and waiting lines, and drop advice to preserve a worker that is proven ended",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-22T00:55:32-08:00",
+    "by": "7a0090c2-6894-4d07-8c80-34d2516acc43",
+    "note": "Tasks 4.1–4.4 are done and committed. Read research/phase-4 (council plan) first. The order below is the order to work in.\n\n**First, a failing real-Git test.** `crew-overseer-command.git.test.ts` (\"serial\") fails at `tests/crew-bootstrap.ts:115`. It expects the old holds (\"stopped before claim\", \"follow-up instructions\", \"no published work\") and ticks that keep the reservation. An ended worker now settles. Rewrite those expectations. It stops before `claimRaces` (`tests/crew-claim-release.ts`), so **releasing a claim on origin with `releaseEndedClaim` has not passed with real Git yet**. Only the local, no-origin path is proven. Do this before anything else.\n\n**Decide there:** a person can tell a Codex worker \"please stop\" before it claims (`agent.startupFollowUp`). That used to hold. Now the phase closes and is offered again, so a crew could restart it. Recommended: close it, but do not offer it again.\n\n**4.5** Settle runs with no live overseer. `settleLaunches` in `commands/crew/tick-settle.ts` takes `control(text)`, so another run needs its own `control` (no live overseer, `whoseRun`), its `schedule-<run>` crew lock and `withControl`. Own commit. `runIdentity` uses the caller's host for the generation, so a Claude tick cannot close a Codex run, which is right.\n\n**4.6** `ClaimContext` needs evidence by session. `claims/rules.ts:40` and `commands/claim.ts:79`. For unknown, print the reason and no \"take it over\". The Git test is at `claim-command.git.test.ts:117`. The tick should judge `world.claims` again with the Codex readings it already has.\n\n**4.7** A dead Claude babysitter with an offline claim closes (tested). Missing: the Bun babysitter replay (Codex thread unloaded, reply lost) and the origin side of its claim.\n\n**4.8** Left: `crew/independent.ts:90` (a dead ordinary session's reservation still answers \"held\"), `claims/live.ts`, `canContinue` in `tick-selection.ts`, `completion.ts` claims. Keep `prune-guard.ts:52` strict. `closeOut` now serves only `--verified-prune` and non-automatic `crew check`, so `laneFacts`, `closeOutVerdict`, `babysitterVerdict`, `mergedBabysitter` and `verifiedHandoff` can go with their tests. `tests/support/crew/worker-reconcile.ts` still uses two of them. `laneFacts` and `verified-handoff.ts` keep their own `merge-base` until then.\n\n**4.9** `oversee-crew.md` still describes \"Closed out\", \"is gone; close-out missing\" and `Close-out: ok`. The new lines are `Settled:`, `Ready again:`, `Waiting:` and `Waiting for merge-back:`. Also add the line to the two older ledger entries named in `decision-everything-holds-unless-ended.md`.\n\n**Not mine:** 12 private worker lab tests in `crew-tick.git.test.ts` fail the same way on `9ab5cc1d`. Its other tests passed one by one after the change, but the last two edits to it were not rerun. That file takes over 6 minutes, so use `-t \"crew tick\"`.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "7a0090c2-6894-4d07-8c80-34d2516acc43"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
