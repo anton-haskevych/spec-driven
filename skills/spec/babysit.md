@@ -58,7 +58,7 @@ required gate is live, the claim is released and the close check succeeds for th
    since when, and end. Never `--take-over` unless the user says so.
 2. **Verify this PR head before opening.** Read the group's pre-PR checks in `pr-opening.md`, including named gates.
    Compare the actual branch and full HEAD with the preparing worker's or CI's passing evidence. Run missing checks
-   here, including checks on the combined integration head. A checked box or task commit alone cannot certify a pass.
+   here, including checks on the combined integration head. Reuse a pass recorded for this same HEAD. A checked box or task commit alone cannot certify a pass.
    Keep a failed or unknown required check visible and stop before opening. Recheck HEAD after checks and repeat
    for a changed commit. Preserve existing approval and review holds.
 
