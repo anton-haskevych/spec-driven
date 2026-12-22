@@ -112,11 +112,15 @@ test("a replaced Claude job wakes one verified wait, a sibling job stays quiet",
     let reads = 0;
     let signals = 0;
     const started = performance.now();
+    let waiting = true;
+    // A busy Mac can drop a file event, so keep replacing the job until the wait ends.
     const replacements = async () => {
       await Bun.sleep(50);
       update("bbbbbbbb", "done");
-      await Bun.sleep(100);
-      update(id, "done");
+      while (waiting) {
+        await Bun.sleep(100);
+        update(id, "done");
+      }
     };
     const writes = replacements();
     const reason = await waitLoop({ ...request, ids: [id], intervalMs: 10000, remoteMs: 10000, timeoutMs: 3000 },
@@ -124,7 +128,8 @@ test("a replaced Claude job wakes one verified wait, a sibling job stays quiet",
         reads++;
         return jobInventory(home, home, runner);
       }, { handled: new Map(), local: () => undefined, remote: () => undefined,
-        subscribe: wake => jobSignals(home, [id], () => { signals++; wake(); }) });
+        subscribe: wake => jobSignals(home, [id], () => { signals++; wake(); }) })
+      .finally(() => { waiting = false; });
     await writes;
     expect(reason).toBe(id + " done");
     expect(signals).toBeGreaterThan(0);

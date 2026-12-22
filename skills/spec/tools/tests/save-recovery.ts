@@ -7,7 +7,7 @@ import { pushReport } from "../commands/push";
 import type { Runner } from "../core/run";
 import { withSessionHost } from "../runtime/crew-host";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { isolatedRunner, type TestRepo } from "./git-repo";
+import type { TestRepo } from "./git-repo";
 
 const path = "docs/specs/a/progress.md";
 const timeout = { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
@@ -20,13 +20,13 @@ function hook(repo: TestRepo) {
   return () => readFileSync(file, "utf8").trim().split("\n").length;
 }
 
-export function saveRecovery(get: () => TestRepo) {
-  featureChecks(get);
-  resolutionChecks(get);
-  branchChecks(get);
+export function saveRecovery(get: () => TestRepo, isolatedRunner: Runner) {
+  featureChecks(get, isolatedRunner);
+  resolutionChecks(get, isolatedRunner);
+  branchChecks(get, isolatedRunner);
 }
 
-function featureChecks(get: () => TestRepo) {
+function featureChecks(get: () => TestRepo, isolatedRunner: Runner) {
   test("feature recovery holds the final push until local merge succeeds", () => {
     const repo = get();
     const hooks = hook(repo);
@@ -98,7 +98,7 @@ function manualResolution(repo: TestRepo, tree: string, resolve: (...args: strin
   repo.git("-C", tree, "reset", "--soft", good);
 }
 
-function resolutionChecks(get: () => TestRepo) {
+function resolutionChecks(get: () => TestRepo, isolatedRunner: Runner) {
   test.each([false, true])("lost resolution and catch-up replies, manual %s", manual => {
     const repo = get();
     if (manual) {
@@ -151,7 +151,7 @@ function resolutionChecks(get: () => TestRepo) {
   });
 }
 
-function branchChecks(get: () => TestRepo) {
+function branchChecks(get: () => TestRepo, isolatedRunner: Runner) {
   test("failed refresh and changed checkout stop before any push", () => {
     const repo = get();
     repo.git("switch", "main");

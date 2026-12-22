@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { mkdirSync, readFileSync, realpathSync, watch, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
 import { gitAt } from "../core/git";
@@ -45,7 +45,7 @@ export async function pausedPlacement(repo: { dir: string; root: string }, stage
   const { fake } = tickPorts(world(offer("one"), offer("two")), []);
   const read = () => parseRunFile(readFileSync(file, "utf8")).launched.map(r => r.id);
   const durable = Promise.withResolvers<void>();
-  const watcher = watch(folder, () => { if (read().includes("job-two")) durable.resolve(); });
+  const poll = setInterval(() => { if (read().includes("job-two")) durable.resolve(); }, 10);
   const tick = dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
     crewTick(root, [], deps, { world: fake.world, agents: fake.agents }));
   try {
@@ -54,7 +54,7 @@ export async function pausedPlacement(repo: { dir: string; root: string }, stage
     expect(readReservations(join(root, ".git"))?.[1]).toMatchObject({ backgroundId: "job-two" });
   } finally {
     resume.resolve();
-    watcher.close();
+    clearInterval(poll);
     await tick;
     server.stop(true);
   }
