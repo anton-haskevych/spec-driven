@@ -88,7 +88,21 @@
     {
       "id": "2.5",
       "text": "Add the sanitized 40-row fixture with the reason each of the 4 holds, and the holds list where everything holds unless ended, with 36 not holding, a running worker that only has a row still holding, and dependents still waiting on today's list",
-      "done": false
+      "done": true,
+      "evidence": "dc9a3055fcca8a302544488a15deea72c9bdfbcb on origin/feat/dead-workers-never-block-pr-a",
+      "doneAt": "2026-12-22T06:32:06.471Z",
+      "doneBy": "62446a69-4fe5-4306-843d-a818696d0aba",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "62446a69-4fe5-4306-843d-a818696d0aba"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-a"
     },
     {
       "id": "2.6",
