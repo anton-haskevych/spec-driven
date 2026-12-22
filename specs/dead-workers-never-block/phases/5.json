@@ -37,7 +37,21 @@
     {
       "id": "5.6",
       "text": "Record a receipt when a babysitter takes its PR claim (crew/claim-recovery.ts, crew/claim-state.ts), so an idle babysitter that released its claim and ended on a question closes like an execute worker",
-      "done": false
+      "done": true,
+      "evidence": "d73fd17b1b2899e5982e6e3703729eb7012524dc on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T09:48:58.393Z",
+      "doneBy": "1d46c728-e00b-4d16-9b3a-df740de1b0e0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1d46c728-e00b-4d16-9b3a-df740de1b0e0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     },
     {
       "id": "5.7",
