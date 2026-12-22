@@ -12,6 +12,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-silent-codex-thread-costs-a-tick.md` — [phase 4, 5, 6] — A silent Codex thread costs every tick its time limit
 - `gotcha-new-group-member-is-not-a-survivor.md` — [phase 3+] — A new process in the group may belong to someone else
 - `gotcha-an-unaccounted-row-keeps-dependents-waiting.md` — [phase 4+] — A bare row of a done lane phase stays until its work is found
+- `gotcha-a-tab-is-reserved-before-it-opens.md` — [phase 4+] — A launched tab has no process yet, its start time is in a UUIDv7
 
 ## Principles
 - `principle-no-wide-git-sweeps.md` — [general, load-bearing] — Run only the real-Git tests a phase names

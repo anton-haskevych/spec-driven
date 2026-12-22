@@ -2,8 +2,9 @@ import { dispatchLegacy } from "../runtime/legacy-writer";
 import { duringReservation } from "./crew-pickup-hold";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { checkInitialPublication } from "./claim-startup";
-import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { newRunFile, withLaunched } from "../crew/run-state";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
 import { crewDepsOn } from "./crew-fake-deps";
@@ -119,8 +120,34 @@ describe("claim command (real git)", () => {
     liveSession("s1", "a execute 1");
     await claimCommand(repo.dir, ["take", "a", "1"], deps("s1"));
     rmSync(join(claude.root, "sessions"), { recursive: true });
-    expect(await claimCommand(repo.dir, ["take", "a", "1"], deps("s2"))).toBe(`claim refused: a phase 1 is claimed by a execute 1 in ${main}; say "take it over" to take it anyway`);
+    for (const extra of [[], ["--take-over"]]) {
+      const refused = await claimCommand(repo.dir, ["take", "a", "1", ...extra], deps("s2"));
+      expect(refused).toStartWith(`claim refused: a phase 1 is claimed by a execute 1 in ${main}. Cannot tell whether it still works: `);
+      expect(refused).not.toContain("take it over");
+    }
   });
+
+  test("takes over a Codex worker's claim once its thread is proven finished", async () => {
+    claude = createTree("spec-claim-claude-");
+    liveSession("s2", "mine");
+    const files = { claim: join(main, ".git/spec-board/claims/a#1.json"), run: join(main, ".git/spec-board/crew/run.md") };
+    for (const file of Object.values(files)) mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(files.claim, JSON.stringify({ spec: "a", phase: "1", sessionId: "codex-t1", workspace: main, claimedAt: NOW.toISOString() }));
+    writeFileSync(files.run, withLaunched(newRunFile({ overseer: "gone", runner: "spec-tests", started: "then", caps: { workers: 1, babysitters: 1 } }),
+      [{ id: "codex-t1", title: "a execute 1", at: "2026-10-01T00:00:00Z" }]));
+    let shutdown: "verified" | { unread: string } = { unread: "a command is still running" };
+    const taker = deps("s2");
+    taker.crew = crewDepsOn(runner, { env: taker.env, workers: {
+      claude: () => ({ jobs: new Map(), processes: [{ sessionId: "s2", state: "live" }] }),
+      codex: async refs => refs.map(() => ({ runtime: "codex", turn: "finished", shutdown })),
+    }, machine: { host: "laptop", automatic: true, directory: () => join(main, ".git", "machine") } });
+    const take = () => claimCommand(repo.dir, ["take", "a", "1"], taker);
+    expect(await take()).toContain("a command is still running");
+    shutdown = "verified";
+    expect(await take()).toContain("claim: took over a phase 1 from session codex-t1 (closed)");
+    expect(await claimCommand(repo.dir, ["release", "a"], taker)).toContain("released");
+    rmSync(join(main, ".git/spec-board/crew"), { recursive: true });
+  }, 15_000);
 
   test("refuses an unknown phase and a phase in progress in another worktree", async () => {
     claude = createTree("spec-claim-claude-");

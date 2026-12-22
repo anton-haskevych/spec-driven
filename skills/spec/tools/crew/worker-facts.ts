@@ -8,6 +8,8 @@ import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { WorkerHandle } from "./worker-ownership";
 
 const JUST_SENT_MS = 2 * 60_000;
+const TAB_OPENS_MS = 10 * 60_000;
+const INDEPENDENT = "independent/";
 const CODEX_ID = "codex-";
 
 export interface CodexReading {
@@ -28,6 +30,15 @@ export interface WorkerReadings {
 
 export function codexThread(id: string): string | undefined {
   return id.startsWith(CODEX_ID) ? id.slice(CODEX_ID.length) : undefined;
+}
+
+// A tab is reserved before its terminal opens it, and it never gets a row. The time is in its generation (UUIDv7).
+// A session that took its phase itself was already running, and its generation has no time.
+export const tabGeneration = (now: Date) => Bun.randomUUIDv7("hex", now);
+
+function opening(run: string, now: Date): boolean {
+  const generation = run.slice(INDEPENDENT.length);
+  return generation[14] === "7" && now.getTime() - parseInt(generation.slice(0, 13).replace("-", ""), 16) < TAB_OPENS_MS;
 }
 
 // An unreadable or future time counts as recent: it can only make a worker hold.
@@ -90,8 +101,7 @@ export function reservationFacts(readings: WorkerReadings, row: ReservedWorker, 
   const id = row.session?.id ?? row.backgroundId;
   if (!id) return { runtime: "not-started" };
   if (source.runtime === "codex") return unreadCodex("its Codex start was never confirmed");
-  // A session that took its phase itself never gets a row. It was already running.
-  return claudeFacts(readings, id, !run.startsWith("independent/") && recent(rowAt, readings.now));
+  return claudeFacts(readings, id, run.startsWith(INDEPENDENT) ? opening(run, readings.now) : recent(rowAt, readings.now));
 }
 
 export function launchFacts(readings: WorkerReadings, { id, at }: Pick<RecordedLaunch, "id" | "at">): WorkerFacts {

@@ -1,7 +1,8 @@
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { phaseActivity } from "../board/activity";
 import { loadBoardInputs, repoName } from "../board/load";
 import { heldClaims } from "../claims/held";
+import { claimsDir, loadClaims } from "../claims/store";
 import { gitAt, gitCommonDir } from "../core/git";
 import type { Result } from "../core/result";
 import { defaultBranch, type Runner } from "../core/run";
@@ -82,10 +83,12 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   const baseMeta = nodes.get(spec)?.meta;
   const owner = baseMeta ? ownerOf(baseMeta) : typeof own === "string" ? undefined : ownerOf(readSpecFields(own.dir, plans.fields(spec)).meta);
   const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
+  const dir = claimsDir(git);
+  const evidence = dir.ok ? await deps.evidence?.(dirname(dirname(dir.value)), loadClaims(dir.value).claims) : undefined;
   const layout = views[0] && specLayout(views[0], nodes.get(spec)?.specBranch);
   return {
     ok: true,
-    value: { ownSessionId: ownSessionId(deps.env), defaultBranch: branch, worktrees: worktrees.value, sessions, claims: heldClaims(git, sessions, states), activity: phaseActivity(states, workspaces, joinedActivity), views, ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
+    value: { ownSessionId: ownSessionId(deps.env), defaultBranch: branch, worktrees: worktrees.value, sessions, claims: heldClaims(git, sessions, states, worktrees, evidence), activity: phaseActivity(states, workspaces, joinedActivity), views, ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
   };
 }
 

@@ -4,7 +4,7 @@ import { LOCAL_CODEX } from "../runtime/sessions";
 import { withSessionHost } from "../runtime/crew-host";
 import { machineIndex } from "../crew/machine-index";
 import { jobInventory } from "../runtime/claude/job-inventory";
-import { mkdirSync, readFileSync, realpathSync, unlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readReservations } from "../crew/machine-participants";
 import { launchCommand } from "../commands/launch";
@@ -125,6 +125,12 @@ test("targeted terminal launch reserves before placement and binds the new sessi
     const worker = { ...crew, env: { CLAUDE_CODE_SESSION_ID: session } };
     expect((await startIndependent(root, worker, "work", "2", true)).ok).toBeTrue();
     expect((await startIndependent(root, crew, "work", "2", true)).ok).toBeFalse();
+    // Nobody opened that tab: later its phase is free for the next session.
+    const later = { ...crew, now: () => new Date(crew.now().getTime() + 11 * 60_000) };
+    const before = readFileSync(join(root, ".git/spec-board/crew/reservations.json"), "utf8");
+    expect((await startIndependent(root, later, "work", "2", true)).ok).toBeTrue();
+    expect(file()).toMatchObject([{ session: { id: OWN } }]);
+    writeFileSync(join(root, ".git/spec-board/crew/reservations.json"), before);
     expect(await releaseIndependent(root, worker, "work", ["2"])).toBeTrue();
     expect(file()).toEqual([]);
   } finally { tree.cleanup(); }
@@ -164,7 +170,7 @@ test("a failed design tab placement can retry after another writer blocked its c
     const session = retry.match(/--session-id ([a-f0-9-]+)/)?.[1];
     const bound = readReservations(common);
     expect(bound).toMatchObject([{ state: "outcome-unknown", session: { id: session } }]);
-    expect(await launch(false)).toContain("Assignment held");
+    expect(await launch(false)).toContain("just started");
     expect(readReservations(common)).toEqual(bound);
   } finally { release.resolve(); tree.cleanup(); }
 });

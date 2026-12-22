@@ -1,4 +1,6 @@
+import { dirname } from "node:path";
 import { gitAt } from "../core/git";
+import { claimEvidence } from "../crew/claim-evidence";
 import { bindClaim } from "../crew/claim-recovery";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { requestContinuation } from "../crew/pickup-evidence";
@@ -10,7 +12,7 @@ import { releaseIndependent, startIndependent } from "../crew/independent";
 import { prClaimGroup } from "../claims/pr-claim";
 import { hostname } from "node:os";
 import { ago } from "../board/cells";
-import { claimStatus, holderName, isStale, takeRefusal, type ClaimContext } from "../claims/rules";
+import { claimStatus, holderName, isStale, takeRefusal, unknownReason, type ClaimContext } from "../claims/rules";
 import { attemptClaim, loadClaims, releaseClaims, type Claim, type TakeOutcome } from "../claims/store";
 import { remoteClaimOf, type RemoteClaim } from "../claims/remote";
 import { remoteHolderName } from "../claims/remote-payload";
@@ -62,6 +64,8 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
     return line;
   }
   if (!phase) return CLAIM_USAGE;
+  if (deps.crew) world.context.evidence = await claimEvidence(deps.crew, dirname(dirname(world.dir)),
+    world.previous.filter(c => c.spec === spec && c.phase === phase && c.sessionId !== sessionId));
   const refusal = phaseRefusal(world, spec, phase, takeOver);
   if (refusal) return refusal;
   const slot = crew && await startIndependent(projectDir, crew, spec, phase, true);
@@ -130,8 +134,8 @@ function remoteRefusal(holder: RemoteClaim | undefined, spec: string, phase: str
 function heldWithoutSession(world: ClaimWorld, spec: string, phase: string, stale: (claim: Claim) => boolean): string {
   const { claims, unreadable } = loadClaims(world.dir);
   const holder = claims.find((claim) => claim.spec === spec && claim.phase === phase && !stale(claim));
-  if (holder) return refusedBy(holder, spec, phase);
-  if (unreadable.includes(`${spec}#${phase}.json`)) return refusedBy("unreadable", spec, phase);
+  if (holder) return refusedBy(holder, spec, phase, world.context);
+  if (unreadable.includes(`${spec}#${phase}.json`)) return refusedBy("unreadable", spec, phase, world.context);
   return "claim: no session id; not claimed";
 }
 
@@ -158,13 +162,17 @@ function describeTake(outcome: TakeOutcome, spec: string, phase: string, context
     case "took-over":
       return `claim: took over ${spec} phase ${phase} from ${holderName(outcome.from)} (${claimStatus(outcome.from, context)})`;
     case "held":
-      return refusedBy(outcome.by, spec, phase);
+      return refusedBy(outcome.by, spec, phase, context);
   }
 }
 
-function refusedBy(holder: Claim | "unreadable", spec: string, phase: string): string {
+function refusedBy(holder: Claim | "unreadable", spec: string, phase: string, context: ClaimContext): string {
   if (holder === "unreadable") return `claim refused: ${spec} phase ${phase} has an unreadable claim file; remove it if no session holds it`;
-  return `claim refused: ${spec} phase ${phase} is claimed by ${holderName(holder)} in ${holder.workspace}; ${TAKE_OVER_HINT}`;
+  const held = `claim refused: ${spec} phase ${phase} is claimed by ${holderName(holder)} in ${holder.workspace}`;
+  // A take-over is refused as well while nobody can say whether that session works.
+  return claimStatus(holder, context) === "unknown"
+    ? held + ". Cannot tell whether it still works: " + unknownReason(holder, context) + ". Next: release it from that session, or try again."
+    : held + "; " + TAKE_OVER_HINT;
 }
 
 function release(world: ClaimWorld, spec: string, phase: string | undefined, sessionId: string | undefined): string {

@@ -8,7 +8,7 @@ import { rowKey } from "../board/phase-keys";
 import { unlandedReason, type UnlandedPhase } from "./landed-work";
 import type { AwaitedWork } from "./pick";
 import { unlandedWork, type LandedWorld } from "./read-landed-work";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { receiptId, reservationOf, type ReservedWorker } from "./reservations-document";
 import type { CodexReading, WorkerReadings } from "./worker-facts";
 
 export interface ProjectRecords {
@@ -73,6 +73,8 @@ export function awaitedWork(holds: readonly Hold[], { workers }: Pick<ProjectRec
 }
 
 // Asking Codex can take seconds, so callers ask only when an answer could change what they do.
-export function askCodex(deps: CrewDeps, repository: string, { workers, launches }: ProjectRecords): Promise<CodexReading[]> {
-  return readCodex(deps, { workers: new Map([[repository, [...workers]]]), launches: new Map(launches.map((row, i) => [String(i), row])) });
+export function askCodex(deps: CrewDeps, repository: string, { workers, launches }: ProjectRecords, only?: ReadonlySet<string>): Promise<CodexReading[]> {
+  const wanted = (id: string | undefined) => !only || (id !== undefined && only.has(id));
+  return readCodex(deps, { workers: new Map([[repository, workers.filter(row => wanted(receiptId(row)))]]),
+    launches: new Map(launches.filter(({ id }) => wanted(id)).map((row, i) => [String(i), row])) });
 }

@@ -10,6 +10,7 @@ import { readReleased, writeReleased } from "../crew/launch-released";
 import { readReservations } from "../crew/machine-participants";
 import { beginRetirement, consumePickup, interruptedRetirement, stoodDownRows } from "../crew/retirement";
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
+import { startIndependent } from "../crew/independent";
 import { settlementOf } from "../crew/settle-launch";
 import type { ClaudeProcess } from "../runtime/worker-readings";
 import { LOCAL_CODEX } from "../runtime/sessions";
@@ -152,6 +153,49 @@ describe("a normal tick", () => {
     expect(report).toContain("Settled: alpha execute 1");
     expect(f.calls.launched).toContain("alpha 3");
     expect(f.store.read()).not.toContain("alpha execute 1\n");
+  });
+});
+
+describe("an ordinary session that ended", () => {
+  const alone = "beef0001", other = "beef0002";
+  async function ownClaim() {
+    const f = await crashedCrew();
+    f.processes.push({ sessionId: session(alone), state: "live" });
+    const cwd = join(f.root, "lane-3");
+    mkdirSync(cwd);
+    const take = (id: string) => startIndependent(cwd, { ...f.deps, env: { CLAUDE_CODE_SESSION_ID: session(id) } }, "alpha", "3", true);
+    expect(await take(alone)).toMatchObject({ ok: true });
+    const end = () => { f.processes.splice(f.processes.findIndex(p => p.sessionId === session(alone)), 1); };
+    return { ...f, take, end, claimed: f.claim("3", alone) };
+  }
+
+  test("loses its reservation and its claim on the next tick, and keeps them while it runs", async () => {
+    const f = await ownClaim();
+    await f.tick("--no-launch");
+    expect(existsSync(f.claimed)).toBeTrue();
+    expect(f.targets()).toEqual(["3"]);
+    f.end();
+    expect(await f.tick("--no-launch")).toContain("Settled: alpha execute 3 · its session is not running");
+    expect(existsSync(f.claimed)).toBeFalse();
+    expect(f.targets()).toEqual([]);
+    expect(readReleased(f.common).some(({ fact }) => fact?.target.id === "3")).toBeFalse();
+  });
+
+  test("loses a claim that has no reservation at all", async () => {
+    const f = await crashedCrew();
+    const [dead, live] = [f.claim("3", alone), f.claim("4", other)];
+    f.processes.push({ sessionId: session(other), state: "live" });
+    await f.tick("--no-launch");
+    expect([dead, live].map(existsSync)).toEqual([false, true]);
+  });
+
+  test("gives its reservation to the next session that takes the phase, which still sees whose claim it was", async () => {
+    const f = await ownClaim();
+    f.processes.push({ sessionId: session(other), state: "live" });
+    expect(await f.take(other)).toMatchObject({ ok: false });
+    f.end();
+    expect(await f.take(other)).toMatchObject({ ok: true });
+    expect(existsSync(f.claimed)).toBeTrue();
   });
 });
 

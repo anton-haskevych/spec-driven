@@ -1,7 +1,8 @@
 import type { PhaseActivity } from "../board/activity";
 import type { BoardRunners } from "../board/load";
 import { prClaimGroup } from "../claims/pr-claim";
-import type { HeldClaim } from "../claims/rules";
+import type { ClaimContext, HeldClaim } from "../claims/rules";
+import type { Claim } from "../claims/store";
 import type { Result } from "../core/result";
 import { DEFAULT_PR_GROUP, prTreeName } from "../plan/docs/pr-doc";
 import { baseBranchOf, isFinalPrGroup, type SpecLayout } from "../pr/groups";
@@ -20,6 +21,8 @@ export const PLACE_FETCH_TIMEOUT_MS = 10_000;
 export interface PlaceDeps extends BoardRunners {
   env: Env;
   home: string;
+  // Whether the sessions behind these claims still work, where the session list cannot tell.
+  evidence?(commonDir: string, claims: readonly Claim[]): Promise<ClaimContext["evidence"]>;
 }
 
 export type Placement = { branch: string; path: string; rootNotice?: string } & (

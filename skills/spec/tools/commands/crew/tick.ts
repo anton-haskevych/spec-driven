@@ -24,6 +24,7 @@ import { ownControl, recoverRetirement, settleLaunches } from "./tick-settle";
 import type { CloseOut } from "../../crew/close-out";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { controllerProblem, withControl, changed } from "./controller";
+import { settleClaims } from "../../crew/settle-claims";
 import { askCodex, readUnlanded } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
@@ -169,7 +170,10 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   if (stopped) return unavailable([...report.done, "crew tick: close-out not finished · " + stopped + ". The next tick tries again."].join("\n"));
   const others = automatic && !flags.prune && deps.pass?.grant.version !== 1 && world.sessions.ok
     ? await settleOtherRuns({ ...pass, sessions: world.sessions.value, own: ownSessionId(deps.env) }, report) : undefined;
-  if (releasedClaim || others?.releasedClaim) {
+  const claims = automatic && !flags.prune && deps.pass?.grant.version !== 1 ? await settleClaims(projectDir, repository, deps, codex) : undefined;
+  report.done.push(...claims?.done ?? []);
+  report.forYou.push(...claims?.waiting ?? []);
+  if (releasedClaim || others?.releasedClaim || claims?.released) {
     const before = store.read();
     const fresh = await ports.world(spec);
     if (!fresh.ok || !fresh.value.sessions.ok || store.read() !== before)
