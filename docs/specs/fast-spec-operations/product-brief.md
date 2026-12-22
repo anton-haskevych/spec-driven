@@ -1,17 +1,27 @@
-# Fast Spec Operations
+# Fast Spec Operations — Product Brief
 
-## Who and why
-Anton wants to know how much faster everyday work could be in CRM and in the spec plugin’s own project. A short delay can matter when several agents repeat it throughout the day.
+## Who & what
+Anton and his agents want instant answers to "what's ready, who has it, and what's next?", in CRM and in the plugin's own project.
 
-## What will change
-- Time the same everyday work in both projects, from the request to a usable answer. Include checking progress, deciding what’s ready, checking a crew, starting a worker and handing work over.
-- Show where the time goes, how often each wait occurs and which waits keep someone from moving on. Compare a quiet session with several crews working at once.
-- Estimate seconds saved per request and minutes saved in a typical session. Show the assumptions and a range for each project. Count simultaneous waits only once when reporting time a person saves.
-- Report time spent running tests separately. Explain whether any savings apply to one command, a repeated workflow or a whole test run.
-- Prioritize the biggest verified delays. Keep the same instructions and show how much faster each change actually makes the work.
+## Why
+Agents ask this all day, and every answer is worked out from scratch. In CRM the full list takes about 14 seconds. Last week the commands that depend on it took roughly 100 minutes of agents' time. The delay also slows work on the plugin itself, which slows everything built with it.
+
+## What we'll build
+- The picture of the work stays ready on each Mac and refreshes when something changes, with a regular refresh as a backup.
+- Questions are answered from that picture in about a second, for one session or many at once.
+- Each answer says how old its picture is.
+- Checking a crew, starting a worker, viewing a plan, choosing the next phase and listing work all speed up together.
+
+## The real change
+From working out the whole picture for every question, to keeping it up to date and simply reading it.
 
 ## What must stay true
-Agents must still see current work, protect local edits, respect pauses and approvals, and avoid starting or sending the same work twice. No extra steps for Anton.
+- Claiming or starting work still checks the live state first, so nothing starts or sends twice.
+- If the saved picture is missing, damaged or wrong, it is rebuilt automatically. Nobody has to fix it.
+- It works in any repository, a company's private one included, with nothing to set up and no server.
+- Sessions on older plugin versions keep working beside newer ones.
+- No new commands or steps for Anton.
 
 ## Out of scope
-Reworking the test suite, changing which crew goes next, changing shared computer settings or speeding up unrelated CRM features.
+- Changing how crews own workers and places, or how claims and notes are saved. Those come later.
+- The test suite, merging Claude and Codex code, and CRM features.
