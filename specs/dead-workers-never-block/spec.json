@@ -1,6 +1,6 @@
 {
   "name": "dead-workers-never-block",
-  "planVersion": 7,
+  "planVersion": 8,
   "phases": [
     "1",
     "2",

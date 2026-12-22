@@ -33,6 +33,16 @@
       "id": "5.5",
       "text": "Update the crew and execute guides for restarts, unsaved edits and the two-try stop",
       "done": false
+    },
+    {
+      "id": "5.6",
+      "text": "Record a receipt when a babysitter takes its PR claim (crew/claim-recovery.ts, crew/claim-state.ts), so an idle babysitter that released its claim and ended on a question closes like an execute worker",
+      "done": false
+    },
+    {
+      "id": "5.7",
+      "text": "Judge work in flight the same way for done and blocked idle jobs (runtime/liveness.ts, runtime/claude/workers.ts): an artifact watch alone does not hold a worker, a queued message, monitor, shell or subagent does, and a launch row without a reservation still respects a claim its session holds (crew/worker-facts.ts)",
+      "done": false
     }
   ]
 }
