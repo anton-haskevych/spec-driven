@@ -8,6 +8,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-workspace-lock-is-one-shared-name.md` — [phase 3] — workspace.lock is one name for many locks
 - `gotcha-a-commit-can-still-refuse.md` — [phase 4, 5, load-bearing] — A commit can still refuse after the last check
 - `gotcha-ended-is-not-yet-reusable.md` — [phase 2, 4, 6] — Ended frees no slot, target or folder by itself
+- `gotcha-silent-codex-thread-costs-a-tick.md` — [phase 4, 5, 6] — A silent Codex thread costs every tick its time limit
 
 ## Principles
 - `principle-no-wide-git-sweeps.md` — [general, load-bearing] — Run only the real-Git tests a phase names

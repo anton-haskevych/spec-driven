@@ -18,6 +18,8 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/crew/worker-facts.ts` | Which reading belongs to which record | 2 |
 | `skills/spec/tools/crew/gather-liveness.ts` | Loads the readings and checks the Claude home | 2 |
 | `skills/spec/tools/crew/holds.ts` | The one list of what occupies work | 2 |
+| `skills/spec/tools/crew/held-work.ts` | Every crew reader asks here for holds and waiting dependents | 2 |
+| `skills/spec/tools/commands/crew/not-offered.ts` | Names why the picker dropped the asked phase | 2 |
 | `skills/spec/tools/workspaces/abandoned-lock.ts` | Who made a lock and whether it is abandoned | 3 |
 | `skills/spec/tools/crew/landed-work.ts` | Whether work reached the shared branch, and what dependents wait on | 4 |
 | `skills/spec/tools/crew/settle-launch.ts` | The one path that closes an ended launch | 4 |
@@ -31,15 +33,15 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/crew/independent.ts` | Ordinary sessions hold reservations too | |
 | `skills/spec/tools/runtime/legacy-writer.ts` | Door for Claude writes | |
 | `skills/spec/tools/runtime/codex/ordinary-work.ts` | Door for Codex writes | |
-| `skills/spec/tools/crew/pick.ts` | `waitsOnOpenLane` is the only gate before a dependent phase | |
-| `skills/spec/tools/commands/crew/targeted-launch.ts` | One list feeds both busy work and waiting dependents | |
+| `skills/spec/tools/crew/pick.ts` | `openLaneAhead` is the only gate before a dependent phase | |
+| `skills/spec/tools/commands/crew/targeted-launch.ts` | Holds and waiting dependents arrive apart. Every refusal has a reason | |
 | `skills/spec/tools/commands/crew/tick-retire.ts` | Today's close-out loop, replaced in phase 4 | |
 | `skills/spec/tools/crew/retirement.ts` | Finishes the run file: row, grant, continuation | |
 | `skills/spec/tools/workspaces/coordination.ts` | Locks, including `suspend` | |
 | `skills/spec/tools/workspaces/pass-writer.ts` | Already records who made a crew pass's lock. Phase 3 widens and replaces it | |
 | `skills/spec/tools/crew/background-admission.ts` | `releaseBackground` has its own test for "ended". Split in phase 4 | |
 | `skills/spec/tools/crew/ordinary-capacity.ts` | `canDispatch` refuses any claim on the phase or folder | |
-| `skills/spec/tools/crew/launch-receipt.ts` | Refuses a title already in the run file, after the send | |
+| `skills/spec/tools/crew/launch-receipt.ts` | Replaces ended rows chosen before the send | |
 | `skills/spec/tools/crew/lane-close-out.ts` | Today's check that a lane reached the shared branch | |
 | `skills/spec/tools/workspaces/interrupted-launch.ts` | Existing proof that a launcher is gone | |
 | `skills/spec/tools/trees/prune-background.ts` | Cleanup record, compared as exact text by older versions | |
