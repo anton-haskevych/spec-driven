@@ -24,6 +24,16 @@ export function gitExecutable(argv: readonly string[], options: RunOptions = {})
   return git ? [git, ...argv.slice(1)] : argv;
 }
 
+// Git's file monitor can stop answering, and then any command that reads the index waits forever.
+// Set through the environment, so the git that hooks start skips it too. The repo's own setting stays as it is.
+export function withoutFileMonitor(argv: readonly string[], options: RunOptions): RunOptions {
+  if (argv[0] !== "git" && !argv[0]?.endsWith("/git")) return options;
+  const set = Number({ ...process.env, ...options.env }.GIT_CONFIG_COUNT || 0);
+  if (!Number.isSafeInteger(set) || set < 0) return options;
+  return { ...options, env: { ...options.env, GIT_CONFIG_COUNT: String(set + 1),
+    ["GIT_CONFIG_KEY_" + set]: "core.fsmonitor", ["GIT_CONFIG_VALUE_" + set]: "false" } };
+}
+
 const COMMON_DIR = ["rev-parse", "--path-format=absolute", "--git-common-dir"].join(" ");
 const MOVES_DISCOVERY = ["GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_CEILING_DIRECTORIES", "GIT_DISCOVERY_ACROSS_FILESYSTEM"];
 
