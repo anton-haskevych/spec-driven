@@ -2,6 +2,8 @@ import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import { terminalWord } from "../launch/request";
+import { launchTitle } from "../launch/title";
+import { crewId } from "../runtime/crew-host";
 import { sessionKey } from "../runtime/identity";
 import { validReservation, type OwnedWorker, type StartingWorker, type WorkerReservation } from "./worker-ownership";
 
@@ -9,6 +11,15 @@ export type ReservedWorker = StartingWorker | OwnedWorker;
 
 export function reservationOf(worker: ReservedWorker): WorkerReservation {
   return "reservation" in worker ? worker.reservation : worker.handle.reservation;
+}
+
+export function workerTitle({ kind, spec, id }: WorkerReservation["target"]) {
+  return kind === "execute" ? launchTitle(spec, kind, id) : [spec, kind, id].join(" ");
+}
+
+// The id a worker has in the run file.
+export function receiptId(row: ReservedWorker) {
+  return "handle" in row ? crewId(row.handle.session) : row.backgroundId;
 }
 
 export function targetKey({ kind, spec, id }: WorkerReservation["target"]): string {

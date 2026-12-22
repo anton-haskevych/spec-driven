@@ -90,10 +90,10 @@ test("an active launch blocks activation but allows context reads and unrelated 
   const project = fixture();
   const { dir, runner } = project;
   const release = Promise.withResolvers<string>();
-  const launch = dispatchLegacy(dir, ["launch", "execute", "a", "1"], runner, () => release.promise);
+  const launch = dispatchLegacy(dir, ["launch", "execute", "a", "1"], runner, () => release.promise, { refusal: "none" });
   try {
     for (const args of [["context", "resume", "b"], ["claim", "take", "b", "2"], ["crew", "check"]]) {
-      expect(await dispatchLegacy(dir, args, runner, async () => "ready")).toBe("ready");
+      expect(await dispatchLegacy(dir, args, runner, async () => "ready", { refusal: "none" })).toBe("ready");
     }
     expect((await activation(project)).ok).toBeFalse();
   } finally { release.resolve("started"); }
@@ -110,7 +110,7 @@ test("a nested effect keeps its own receipt after the dispatcher exits", async (
   await dispatchLegacy(dir, ["crew", "tick"], runner, async () => {
     pending.push(send());
     return "tick";
-  });
+  }, { refusal: "none" });
   const attempt = await activation(project);
   resume.resolve("sent");
   expect(await pending[0]).toEqual({ ok: true, value: "sent" });
@@ -160,34 +160,34 @@ test("all legacy effects refuse a mixed floor before dispatch", async () => {
   }));
   tree.write(".git/spec-board/writer-floor.json", JSON.stringify({ schema: 1, contract: 1, installations }));
   for (const command of effects) {
-    await expect(dispatchLegacy(dir, command.split(" "), runner, async () => "unexpected")).rejects.toThrow("managed writer");
+    await expect(dispatchLegacy(dir, command.split(" "), runner, async () => "unexpected", { refusal: "none" })).rejects.toThrow("managed writer");
   }
-  for (const name of ["board", "list"]) expect(await dispatchLegacy(dir, [name], runner, async () => "read")).toBe("read");
-  expect(await dispatchLegacy(dir, ["page", "c90", "--json"], runner, async () => "read")).toBe("read");
+  for (const name of ["board", "list"]) expect(await dispatchLegacy(dir, [name], runner, async () => "read", { refusal: "none" })).toBe("read");
+  expect(await dispatchLegacy(dir, ["page", "c90", "--json"], runner, async () => "read", { refusal: "none" })).toBe("read");
 });
 
 test("file-only work outside a Git repository remains available", async () => {
   const { dir } = fixture();
   for (const args of [["context", "resume", "test"], ["phase", "tick"], ["launch", "prep"]]) {
-    expect(await dispatchLegacy(dir, args, notARepoRunner, async () => "local")).toBe("local");
+    expect(await dispatchLegacy(dir, args, notARepoRunner, async () => "local", { refusal: "none" })).toBe("local");
   }
 });
 
 test("a broken repository or symlinked claim directory never looks like a standalone folder", async () => {
   const { dir, runner } = fixture();
   tree.write(".git/config", "");
-  await expect(dispatchLegacy(dir, ["context"], notARepoRunner, async () => "unexpected")).rejects.toThrow();
+  await expect(dispatchLegacy(dir, ["context"], notARepoRunner, async () => "unexpected", { refusal: "none" })).rejects.toThrow();
   tree.write(".git/spec-board/other/empty", "");
   symlinkSync("other", join(dir, ".git/spec-board/claims"));
-  await expect(dispatchLegacy(dir, ["crew", "tick"], runner, async () => "unexpected")).rejects.toThrow();
+  await expect(dispatchLegacy(dir, ["crew", "tick"], runner, async () => "unexpected", { refusal: "none" })).rejects.toThrow();
 });
 
 test("detached maintenance checks current protection even if scheduling succeeded", async () => {
   const { dir, runner } = fixture();
   const args = ["trees", "prune", "--auto"];
-  expect(await dispatchLegacy(dir, args, runner, async () => "started")).toBe("started");
+  expect(await dispatchLegacy(dir, args, runner, async () => "started", { refusal: "none" })).toBe("started");
   tree.write(".git/spec-board/writer-floor.json", "malformed");
-  await expect(dispatchLegacy(dir, [...args, "--wait"], runner, async () => "removed")).rejects.toThrow("managed writer");
+  await expect(dispatchLegacy(dir, [...args, "--wait"], runner, async () => "removed", { refusal: "none" })).rejects.toThrow("managed writer");
 });
 
 test("a detached page rechecks every answer, including after a qualified claim arrives", async () => {
@@ -196,7 +196,7 @@ test("a detached page rechecks every answer, including after a qualified claim a
   await dispatchLegacy(dir, ["crew", "tick"], runner, async () => {
     expect(await send()).toEqual({ ok: true, value: "recorded" });
     return "tick";
-  });
+  }, { refusal: "none" });
   expect((await send()).ok).toBe(true);
   tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify(claimDocument().record));
   expect((await send()).ok).toBe(false);

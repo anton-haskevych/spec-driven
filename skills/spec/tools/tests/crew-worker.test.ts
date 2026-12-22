@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { reconcileLaunch, type OwnedWorker, type StartingWorker, type WorkerHandle, type WorkerReservation } from "../crew/worker-ownership";
-import { reconcileWorker, type WorkerDecision, type WorkerObservation } from "../crew/worker-reconcile";
+import type { OwnedWorker, StartingWorker, WorkerHandle, WorkerReservation } from "../crew/worker-ownership";
+import { reconcileLaunch } from "./support/crew/launch-proof";
+import { reconcileWorker, type WorkerDecision } from "./support/crew/worker-reconcile";
+import type { WorkerObservation } from "../crew/worker-observation";
 
 function reservation(patch: Partial<WorkerReservation> = {}): WorkerReservation {
   return {

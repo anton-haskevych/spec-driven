@@ -1,25 +1,10 @@
-import type { RuntimeSession } from "../runtime/sessions";
-import { babysitterVerdict, closeOutVerdict, type CloseOut, type CloseOutFacts } from "./close-out";
-import { findCrewLine } from "./crew-line";
-export type CheckHeldPr = (handle: WorkerHandle) => CloseOut | undefined;
-import { sameWorker, sameWorkerSession, type OwnedWorker, type WorkerControl, type WorkerHandle } from "./worker-ownership";
+import { babysitterVerdict, closeOutVerdict, type CloseOut } from "../../../crew/close-out";
+import { findCrewLine } from "../../../crew/crew-line";
+import type { WorkerObservation } from "../../../crew/worker-observation";
+import { sameWorker, sameWorkerSession, type OwnedWorker, type WorkerControl, type WorkerHandle } from "../../../crew/worker-ownership";
+import type { CheckHeldPr } from "./held-pr-close-out";
 
-type ProcessStatus = "clear" | "present" | "unknown";
-type Completion = {
-  handle: WorkerHandle;
-  text: string;
-  facts: ({ kind: "execute" } & Omit<CloseOutFacts, "crewLine">) | { kind: "babysit"; claimLive: boolean };
-};
-
-export interface WorkerObservation {
-  handle: WorkerHandle;
-  newestTurn: string;
-  activity: "running" | "completed" | "interrupted" | "failed" | "unknown";
-  attention?: RuntimeSession["attention"];
-  children?: { foreground: ProcessStatus; yielded: ProcessStatus; descendants: ProcessStatus };
-  completion?: Completion;
-  control?: WorkerControl & { handle: WorkerHandle; outcome: "acknowledged" | "failed" | "unknown" };
-}
+type Completion = NonNullable<WorkerObservation["completion"]>;
 
 export type WorkerDecision =
   | { capacity: "hold"; worker: OwnedWorker; kind: "wait" }

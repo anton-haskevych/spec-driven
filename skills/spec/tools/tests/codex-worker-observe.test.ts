@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import type { Result } from "../core/result";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { reconcileWorker, type WorkerObservation } from "../crew/worker-reconcile";
+import { reconcileWorker } from "./support/crew/worker-reconcile";
+import type { WorkerObservation } from "../crew/worker-observation";
 import { observeWorker, type WorkerReads } from "../runtime/codex/worker-observe";
 import observed from "./fixtures/codex-lifecycle/observed.json";
 

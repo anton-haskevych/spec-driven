@@ -13,11 +13,15 @@ export interface Pick {
   phase: string;
 }
 
+export type PassedOver = { kind: "lane"; key: string } | { kind: "task phase" } | { kind: "question" } | { kind: "merge-back"; of: Pick };
+
 export interface PickInputs {
   ready: readonly ReadyRow[];
   nodes?: ReadonlyMap<string, SpecNode>;
   continuations?: readonly Pick[];
   accept?: (work: Pick) => boolean;
+  // Told why a candidate is passed over. "accept" gives its own reasons.
+  passedOver?: (work: Pick, why: PassedOver) => void;
   states: ReadonlyMap<string, SpecState>;
   layouts: ReadonlyMap<string, SpecLayout>;
   busy: ReadonlySet<string>;
@@ -61,15 +65,25 @@ function* candidates({ continuations, ready, me }: PickInputs) {
 
 export function* eligiblePicks(input: PickInputs) {
   const { states, layouts, busy, unanswered, accept } = input;
+  const pass = (work: Pick, why: PassedOver) => input.passedOver?.(work, why);
   const taken = new Set(busy);
   const considered = new Set<string>();
   for (const work of candidates(input)) {
     const key = workKey(work, states, layouts);
-    if (taken.has(key) || considered.has(rowKey(work))) continue;
+    if (considered.has(rowKey(work))) continue;
+    if (taken.has(key)) {
+      pass(work, { kind: "lane", key });
+      continue;
+    }
     considered.add(rowKey(work));
-    if (phaseOf(states, work)?.code === false) continue;
-    if (unanswered.some(q => q.spec === work.spec && q.phase === work.phase)) continue;
-    if (waitsOnOpenLane(work, input)) continue;
+    const waitsFor = openLaneAhead(work, input);
+    const why: PassedOver | undefined = phaseOf(states, work)?.code === false ? { kind: "task phase" }
+      : unanswered.some(q => q.spec === work.spec && q.phase === work.phase) ? { kind: "question" }
+        : waitsFor && { kind: "merge-back", of: waitsFor };
+    if (why) {
+      pass(work, why);
+      continue;
+    }
     if (accept && !accept(work)) continue;
     taken.add(key);
     yield work;
@@ -78,16 +92,17 @@ export function* eligiblePicks(input: PickInputs) {
 
 // A phase reads done at its last tick, before its handoff's merge-back --push; close-out proves it reached
 // feat/<spec> (ledger: decision-cross-lane-needs-wait-for-close-out).
-function waitsOnOpenLane(work: Pick, { states, nodes, launched }: PickInputs): boolean {
-  if (!launched.length) return false;
+function openLaneAhead(work: Pick, { states, nodes, launched }: PickInputs): Pick | undefined {
+  if (!launched.length) return;
   const state = states.get(work.spec);
   const phase = phaseOf(states, work);
-  if (!state || !phase) return false;
-  if (launched.some(out => out.spec === work.spec && state.phases.some(other => other.id === out.phase && shareFiles(phase, other)))) return true;
-  if (!nodes) return launched.some(out => out.spec === work.spec && phase.edges.needs.includes(out.phase));
+  if (!state || !phase) return;
+  const sibling = launched.find(out => out.spec === work.spec && state.phases.some(other => other.id === out.phase && shareFiles(phase, other)));
+  if (sibling) return sibling;
+  if (!nodes) return launched.find(out => out.spec === work.spec && phase.edges.needs.includes(out.phase));
   const needs = phaseNeeds(state, phase, state.phases.indexOf(phase));
   const keys = resolvedPhaseKeys(needs, state, nodes);
-  return launched.some(out => keys.some(({ key }) => key === rowKey(out) || key === out.spec));
+  return launched.find(out => keys.some(({ key }) => key === rowKey(out) || key === out.spec));
 }
 
 function phaseOf(states: ReadonlyMap<string, SpecState>, work: Pick) {

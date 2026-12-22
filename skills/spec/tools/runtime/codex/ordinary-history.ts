@@ -6,10 +6,10 @@ import { PAGE_SIZE } from "./decode";
 import type { ProbeRpc } from "./probe-rpc";
 import { scanWorkerPages, workerToken } from "./worker-pages";
 
-export async function assignmentTurns(rpc: ProbeRpc, handle: WorkerHandle) {
+export async function threadTurns(rpc: ProbeRpc, threadId: string) {
   const turns: { id: string; status: string; unfinished: boolean }[] = [];
   await scanWorkerPages(async cursor => {
-    const reply = await rpc.request("thread/turns/list", { threadId: handle.session.id, limit: PAGE_SIZE,
+    const reply = await rpc.request("thread/turns/list", { threadId, limit: PAGE_SIZE,
       sortDirection: "desc", ...(cursor && { cursor }) });
     if (!reply.ok) throw Error("worker turn unavailable: " + reply.reason);
     return reply.value;
@@ -22,6 +22,11 @@ export async function assignmentTurns(rpc: ProbeRpc, handle: WorkerHandle) {
     turns.push({ id, status, unfinished: status === "interrupted" && row.completedAt === null });
     return id;
   });
+  return turns;
+}
+
+export async function assignmentTurns(rpc: ProbeRpc, handle: WorkerHandle) {
+  const turns = await threadTurns(rpc, handle.session.id);
   if (turns.at(-1)?.id !== handle.turn)
     throw Error("Worker turn changed. Preserve the original assignment.");
   return turns;

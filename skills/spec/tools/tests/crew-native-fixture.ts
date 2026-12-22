@@ -3,8 +3,19 @@ import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import { bootstrapPin, type WorkerHandle } from "../crew/worker-ownership";
 import { assignmentDigest } from "../runtime/codex/worker-start-native";
+import type { CrewHost } from "../runtime/crew-host";
+import { livenessOf } from "../runtime/liveness";
+import { workerTitle } from "../crew/reservations-document";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { nativeThread } from "./codex-fixture";
+
+// The verdict on one Codex worker, by its saved handle or by the thread of a row that outlived it.
+export async function codexAnswer(host: Pick<CrewHost, "workers">, handle: WorkerHandle, reserved = true): Promise<string> {
+  const title = workerTitle(handle.reservation.target);
+  const [facts] = await host.workers!([{ thread: handle.session.id, title, ...(reserved && { handle }) }]);
+  const liveness = livenessOf(facts!);
+  return liveness.kind === "ended" ? liveness.proof : liveness.kind === "running" ? "running" : "? " + liveness.reason;
+}
 
 export function worker(cwd: string): WorkerHandle {
   return { session: { source: LOCAL_CODEX, id: "worker" }, turn: "original",

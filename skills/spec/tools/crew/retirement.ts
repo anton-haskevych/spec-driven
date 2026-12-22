@@ -7,8 +7,7 @@ import { parseJson } from "../core/json";
 import { sectionLines, withSection, withoutSection } from "../core/markdown-sections";
 import { parseLaunchTitle } from "../launch/title";
 import { readReservations } from "./machine-participants";
-import { receiptId, workerTitle } from "./ordinary-capacity";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { receiptId, workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
 import type { WorkerRun } from "./worker-authority";
 

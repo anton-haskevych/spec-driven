@@ -42,4 +42,27 @@ describe("crew tick under the machine limit", () => {
     await crewTick(tree.root, [], fastCrewDeps(tree.root, { env }), fake);
     expect(calls.launched).toEqual(["checkout 3", "billing 1"]);
   });
+
+  test("an old launch row takes a slot and its lane only while its worker may still run", async () => {
+    tree = crewTree();
+    const old = "2026-10-01T10:00:00Z";
+    tree.run({ launched: [{ id: "a1", title: "alpha execute 1", at: old }] });
+    tree.run({ spec: "beta", launched: [{ id: "b1", title: "beta execute 1", at: old }] });
+    const root = realpathSync(tree.root);
+    const ready = [readyRow({ spec: "alpha", phase: "2" }), readyRow({ spec: "beta", phase: "2" }), readyRow({ spec: "gamma", phase: "1" })];
+    const tick = async (...running: string[]) => {
+      const roster = running.map(id => agent(id, "blocked", id === "a1" ? "alpha execute 1" : "beta execute 1"));
+      const { fake, calls } = tickPorts({ ready }, roster);
+      const deps = fastCrewDeps(root, { env, machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
+        agents: () => ({ ok: true, value: roster }) });
+      const report = await crewTick(root, [], deps, { ...fake, overseen: () => ({ ok: true, value: [] }) });
+      return { launched: calls.launched, report };
+    };
+    expect((await tick("a1")).launched, "a worker waiting on a prompt keeps the only slot").toEqual([]);
+    const freed = await tick("b1");
+    expect(freed.launched, freed.report).toEqual(["alpha 2"]);
+    tree.run({ launched: [{ id: "a1", title: "alpha execute 1", at: old }], workers: 3 });
+    expect((await tick("b1")).launched).toEqual(["alpha 2", "gamma 1"]);
+    expect((await tick()).launched).toEqual(["alpha 2", "beta 2", "gamma 1"]);
+  });
 });

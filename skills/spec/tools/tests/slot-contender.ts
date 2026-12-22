@@ -19,7 +19,7 @@ if (!store.ok) throw Error(store.reason);
 const target = { kind: "execute", spec, id } as const;
 const repo = join(root, ".git");
 const enter = () => withPreparationWriter(repo, () => legacyEffect(root, deps.runner,
-  () => admitBackground(store.value, deps, store.value.read()!, target), undefined, () => preparationScope(repo, target)));
+  () => admitBackground(store.value, deps, store.value.read()!, target), { scope: () => preparationScope(repo, target) }));
 const contend = async () => {
   const prepared = await enter();
   if (!prepared.ok) throw Error(prepared.reason);

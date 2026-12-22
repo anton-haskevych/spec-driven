@@ -4,7 +4,7 @@ import type { CrewDeps, RunFileStore } from "./deps";
 import { machineIndex } from "./machine-index";
 import { participants } from "./machine-participants";
 import { capacityFrom } from "./ordinary-capacity";
-import { nativeStops } from "./ordinary-recovery";
+import { readCodex } from "./gather-liveness";
 import { executionRoom } from "./reservations";
 import { pendingPause } from "./run-authority";
 import { controllerToken, parseRunFile } from "./run-state";
@@ -19,7 +19,7 @@ export async function prepareResume({ directory, deps, store }: ResumeContext, h
   if (!index || index.machine !== r.machine || index.machine !== deps.machine?.host
     || store.path !== join(r.repository, "spec-board", "crew", r.run)
     || (index.claudeHome && index.claudeHome !== deps.claudeHome)) throw Error("Resume membership changed");
-  const stopped = await nativeStops(deps, participants(index, "ordinary"), other => other.launchKey !== r.launchKey);
+  const codex = await readCodex(deps, participants(index, "ordinary"), other => other.launchKey !== r.launchKey);
   return (key: string, save: () => void) => {
     const lock = capacityLock(directory, true);
     if (!lock) throw Error("Resume capacity decision in progress");
@@ -32,7 +32,7 @@ export async function prepareResume({ directory, deps, store }: ResumeContext, h
       const workers = records?.workers.get(r.repository);
       const own = workers?.find(row => row.state === "owned" && sameWorker(handle, row.handle));
       if (!records || !workers || !own || !current()) throw Error("Resume reservation changed");
-      const counted = capacityFrom(index, r, deps, parseRunFile(text).caps, records, undefined, undefined, stopped);
+      const counted = capacityFrom(index, r, deps, parseRunFile(text).caps, records, undefined, undefined, codex);
       if (!counted.ok) throw Error(counted.reason);
       const room = executionRoom({ run: counted.value, workers: workers.filter(row => row !== own) }, index.machine);
       const slots = slotAdmission(index, records, current);

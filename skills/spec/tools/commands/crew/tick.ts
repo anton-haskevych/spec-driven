@@ -20,9 +20,9 @@ import type { CloseOut } from "../../crew/close-out";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { controllerProblem, withControl, changed } from "./controller";
 import { runIdentity } from "../../crew/background-admission";
-import { receiptId } from "../../crew/ordinary-capacity";
-import { readReservations } from "../../crew/machine-participants";
-import { reservationOf } from "../../crew/reservations-document";
+import { askCodex } from "../../crew/held-work";
+import { participant, readReservations } from "../../crew/machine-participants";
+import { receiptId, reservationOf } from "../../crew/reservations-document";
 import { deliveryNotices } from "./delivery";
 import { closeOutLaunched } from "./tick-close";
 import { pendingLaunches } from "../../crew/ordinary-picks";
@@ -145,10 +145,13 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   scope: CrewScope, run: RunFile, original: string, report: Report): Promise<Plan> {
   const { spec } = flags;
   const at = isoTimestamp(deps.now());
-  const pending = pendingLaunches(store, original, deps, run, agents, at);
+  const identity = deps.machine?.automatic && runIdentity(store, original, deps.machine.host);
+  const records = identity && !flags.noLaunch && run.state === "running" && participant(identity.repository, false);
+  const codex = records ? await askCodex(deps, identity.repository, records) : [];
+  const pending = pendingLaunches(store, original, deps, run, agents, at, codex);
   if (!pending) return unavailable("crew tick: cannot verify outstanding assignments");
   report.forYou.push(...pending.warnings);
-  run.launched.push(...pending.recovered);
+  run.launched = [...run.launched.filter(e => !pending.replaced.includes(e)), ...pending.recovered];
   const blocked = pending.warnings.length > 0 || pending.extra.some(p => p.spec === spec) || pending.unsafe.size > 0 || pending.recovered.length > 0;
   const launched = run.launched.filter(e => (!flags.prune || flags.prune.job === e.id) && !pending.unsafe.has(e.id) && !pending.recovered.includes(e));
   if (deps.pass?.grant.version === 1 && launched.length && !matchingAssignment(deps.pass.grant, launched, pending.verified))
@@ -174,7 +177,6 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
       return unavailable([...report.done, "Claim released. Refresh readiness before launching."].join("\n"));
     world = { ...scopeWorld(fresh.value, scope), recoverClaims: deps.machine?.automatic };
   }
-  const identity = deps.machine?.automatic && runIdentity(store, original, deps.machine.host);
   const waiting = blocked && identity ? readReservations(identity.repository) : [];
   if (waiting && run.state === "running") report.forYou.push(...deliveryNotices({
     world, run, scope, remaining,
@@ -184,7 +186,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   if (flags.noLaunch && run.state === "running" && !finished)
     report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   const delegatedHold = deps.pass?.grant.version === 1 && (blocked || report.forYou.length > 0 || !!remaining.length);
-  return refill({ token: flags.controller, store, pending, remaining, agents, ports, report, world, run, next, projectDir, deps,
+  return refill({ token: flags.controller, store, pending, codex, remaining, agents, ports, report, world, run, next, projectDir, deps,
     complete: finished || run.state === "finished", closed: removed.size, edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope });
 }
 

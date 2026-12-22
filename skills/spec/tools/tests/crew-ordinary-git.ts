@@ -1,5 +1,6 @@
 import { bootstrapStops } from "./crew-bootstrap";
 import { checkPrunedExecution, checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
+import { refusesClosedWorker } from "./crew-closed-worker";
 import { nativeThread } from "./codex-fixture";
 import { checkPrediction, parallelTick } from "./crew-prediction";
 import { duringReservation } from "./crew-pickup-hold";
@@ -165,6 +166,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(published("1"), saved).toContain("Value implemented");
         checkProgress(published("1"));
         retainedClaim(cwd, isolatedRunner, "worker", false);
+        await refusesClosedWorker(cwd, worker);
         await worker("merge-back", "alpha", "--push");
         const preserved = retainedClaim(cwd, isolatedRunner, "worker", true)!;
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);

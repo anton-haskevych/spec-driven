@@ -5,6 +5,7 @@ import type { Result } from "../core/result";
 import type { Agent } from "../sessions/agents";
 import type { LiveSession } from "../sessions/live";
 import type { SessionRef } from "./sessions";
+import type { WorkerReaders } from "./worker-readings";
 
 export type GuardSend = <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => Promise<T>;
 export type SaveRoot = (session: SessionRef, digest: string) => Promise<boolean>;
@@ -34,7 +35,7 @@ export interface CrewHost extends SessionHost {
   waitScope?: { spec?: string };
   agents(): Result<Agent[]>;
   refresh(): Promise<void>;
-  stopped?(handles: WorkerHandle[]): Promise<WorkerHandle[]>;
+  workers?: WorkerReaders["codex"];
   observeForWait?(ids: readonly string[]): Promise<Result<Agent[]>>;
   subscribe?(ids: readonly string[], wake: () => void): () => void;
   observe?(ids: readonly string[]): Promise<Result<Agent[]>>;

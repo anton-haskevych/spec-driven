@@ -1,3 +1,4 @@
+import { workerReaders } from "./crew/worker-readers";
 import { afterStartup } from "./crew/coordinator-start";
 import { boardOutput, parseBoardArgs } from "./board";
 import { boardMe, loadObservedBoardInputs } from "../board/load";
@@ -36,7 +37,7 @@ export const CREW_USAGE = Object.values(ACTIONS)
 export function crewCommand(projectDir: string, args: readonly string[], execute?: (command: string[]) => Promise<string>): string | Promise<string> {
   const [name, ...rest] = args;
   if (name && ["start", "continue", "tick", "launch", "direct", "pause", "resume", "handoff"].includes(name) && !crewHost()) {
-    const deps = systemCrewDeps();
+    const deps = systemCrewDeps(workerReaders);
     const sessions = deps.liveSessions();
     const actor = sessions.ok && sessions.value.find(s => s.sessionId === ownSessionId(deps.env));
     if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== projectDir)
@@ -46,7 +47,7 @@ export function crewCommand(projectDir: string, args: readonly string[], execute
   if (name === "resume") return afterStartup(projectDir, rest, setPaused(projectDir, name, rest));
   if (name === "board") return observeBoard(projectDir, rest);
   if (name === "pause" || name === "handoff") return setPaused(projectDir, name, rest);
-  if (name === "direct" && execute) return directCrew(projectDir, rest, systemCrewDeps(), execute);
+  if (name === "direct" && execute) return directCrew(projectDir, rest, systemCrewDeps(workerReaders), execute);
   const action = name !== undefined && Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
   return action ? action.run(projectDir, rest) : `usage: ${CREW_USAGE}`;
 }
@@ -54,7 +55,7 @@ export function crewCommand(projectDir: string, args: readonly string[], execute
 async function observeBoard(root: string, args: string[]) {
   const parsed = parseBoardArgs(args, true);
   if (typeof parsed === "string") return parsed;
-  const deps = systemCrewDeps();
+  const deps = systemCrewDeps(workerReaders);
   const now = deps.now();
   const read = await loadObservedBoardInputs(root, { local: parsed.local, ownSessionId: ownSessionId(deps.env) }, deps, now);
   return boardOutput(read.ok ? { ok: true, value: buildBoard(read.value, now, boardMe(root, deps.runner)) } : read, parsed, true);

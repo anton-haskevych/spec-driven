@@ -1,5 +1,5 @@
+import { workerTitle } from "../../crew/reservations-document";
 import { isRecord } from "../../core/frontmatter";
-import { workerTitle } from "../../crew/ordinary-capacity";
 import type { WorkerHandle } from "../../crew/worker-ownership";
 import { nativeRoot } from "./decode";
 import { callingDesktop } from "./desktop-caller";

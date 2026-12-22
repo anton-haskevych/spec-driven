@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import type { WorkerHandle } from "../../../../crew/worker-ownership";
-import type { WorkerDecision } from "../../../../crew/worker-reconcile";
+import type { WorkerDecision } from "../../crew/worker-reconcile";
 import { terminalWord } from "../../../../launch/request";
 
 interface PendingRequest {

@@ -48,8 +48,7 @@ describe("pr wait", () => {
     const resume = Promise.withResolvers<void>();
     clock.sleep = async () => { paused.resolve(); await resume.promise; };
     let valid = true;
-    const pending = dispatchLegacy(tree.root, ["pr", "wait", "921"], checkout, async () => run(),
-      undefined, undefined, () => { if (!valid) throw Error("checkout changed"); });
+    const pending = dispatchLegacy(tree.root, ["pr", "wait", "921"], checkout, async () => run(), { refusal: () => { if (!valid) throw Error("checkout changed"); } });
     await Promise.race([paused.promise, pending]);
     const common = join(tree.root, ".git");
     const launch = await withCrewLease(tree.root, checkout, async verify => verify(),

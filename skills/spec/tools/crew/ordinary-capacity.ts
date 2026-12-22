@@ -1,28 +1,27 @@
-import { observedMessage, type StoppedWorker } from "./worker-followup";
 import { readClaimDocuments } from "../claims/read-documents";
 import { stateDirIn } from "../core/git";
 import { prClaimId } from "../claims/pr-claim";
 import type { Result } from "../core/result";
-import { launchTitle, parseLaunchTitle } from "../launch/title";
-import { crewId, sessionHost } from "../runtime/crew-host";
+import { parseLaunchTitle } from "../launch/title";
+import { sessionHost } from "../runtime/crew-host";
 import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { endedJob, type Agent } from "../sessions/agents";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
 import { participants, type RecordedLaunch } from "./machine-participants";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { receiptId, reservationOf, targetKey, workerTitle, type ReservedWorker } from "./reservations-document";
+import { describeLiveness, livenessOf, type Liveness } from "../runtime/liveness";
+import { closedLaunches, readWorkers } from "./gather-liveness";
+import { describeHold, launchRowOf, reservationHold, rowHolds } from "./holds";
+import { jobFacts, reservationFacts, type CodexReading, type WorkerReadings } from "./worker-facts";
 import type { ReservationContext, ReservationRequest, RunCapacity } from "./reservations";
 import type { Caps } from "./run-state";
-import { sameWorker, type StartingWorker } from "./worker-ownership";
+import type { StartingWorker } from "./worker-ownership";
 import type { CapacityScope } from "./worker-authority";
 
 type Assignment = Pick<ReservationContext, "repository" | "run" | "generation">;
 type Target = ReservationRequest["target"];
-
-export function workerTitle({ kind, spec, id }: Target) {
-  return kind === "execute" ? launchTitle(spec, kind, id) : [spec, kind, id].join(" ");
-}
 
 export function canDispatch(repository: string, target: Target, cwd: string, except?: string) {
   const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
@@ -30,10 +29,6 @@ export function canDispatch(repository: string, target: Target, cwd: string, exc
   return claims.ok && !claims.value.some(({ claim, record }) =>
     (claim.workspace === cwd || (claim.spec === target.spec && claim.phase.toLowerCase() === phase.toLowerCase()))
     && (!except || JSON.stringify(record) !== except));
-}
-
-export function receiptId(row: ReservedWorker) {
-  return "handle" in row ? crewId(row.handle.session) : row.backgroundId;
 }
 
 function covered(job: Agent, workers: ReservedWorker[]) {
@@ -46,13 +41,15 @@ function covered(job: Agent, workers: ReservedWorker[]) {
   });
 }
 
+export type Capacity = Result<RunCapacity> & { heldByRow?: true };
+
 export function ordinaryCapacity(scope: CapacityScope, current: Assignment, deps: CrewDeps,
-  caps: Caps, target?: Target, self?: SessionRef, stopped: StoppedWorker[] = []): Result<RunCapacity> {
-  return capacityFrom(scope, current, deps, caps, participants(scope, "ordinary"), target, self, stopped);
+  caps: Caps, target?: Target, self?: SessionRef, codex: readonly CodexReading[] = []): Capacity {
+  return capacityFrom(scope, current, deps, caps, participants(scope, "ordinary"), target, self, codex);
 }
 
 export function capacityFrom(scope: CapacityScope, current: Assignment, deps: CrewDeps, caps: Caps,
-  records: ReturnType<typeof participants>, target?: Target, self?: SessionRef, stopped: StoppedWorker[] = []): Result<RunCapacity> {
+  records: ReturnType<typeof participants>, target?: Target, self?: SessionRef, codex: readonly CodexReading[] = []): Capacity {
   if (!records) return { ok: false, reason: "Unable to verify crew records. Preserve assignments." };
   const jobs = deps.machine?.inventory?.(scope.claudeHome) ?? deps.agents();
   if (!jobs.ok) return jobs;
@@ -64,30 +61,29 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
   const launches = [...records.launches.values()];
   const history = launches.filter(entry => entry.repository === repository);
   if (!target && sessionHost() && deps.machine?.inventory && !scope.epoch && !corroborated(launches, rows, jobs.value))
-    return { ok: false, reason: "Earlier Claude launches cannot be matched to the participating home. Preserve reservations." };
+    return { ok: false, reason: "Earlier Claude launches cannot be matched to the participating home. Preserve reservations. Next: run any crew command from a Claude session in this project, which confirms its home." };
+  const readings = readWorkers(deps, scope.epoch ? scope.claudeHome : undefined, codex);
+  const holding = rowHolds(history, local, readings, closedLaunches(repository));
   if (target) {
     const phase = target.kind === "execute" ? target.id : prClaimId(target.id);
-    const claimed = records.claims.some(({ claim, repository: repo }) => repo === repository && claim.spec === target.spec && claim.phase === phase);
-    if (!self && claimed) return { ok: false, reason: "Target has an existing claim. Check its owner." };
-    if (history.some(entry => entry.title === workerTitle(target)))
-      return { ok: false, reason: "worker target already reserved by a launch" };
+    const claimed = records.claims.find(({ claim, repository: repo }) => repo === repository && claim.spec === target.spec && claim.phase === phase);
+    if (!self && claimed) return { ok: false, reason: `${workerTitle(target)} is claimed by session ${claimed.claim.ref.id} in ${claimed.claim.workspace}. Check its owner.` };
+    // Ended or not: two launches never share a reservation, and close-out clears it.
+    const reserved = local.find(row => targetKey(reservationOf(row).target) === targetKey(target));
+    if (reserved) return { ok: false, reason: describeHold(reservationHold(reserved, launches, readings)), heldByRow: true };
+    const held = holding.find(hold => targetKey(hold.target) === targetKey(target));
+    if (held) return { ok: false, reason: describeHold(held), heldByRow: true };
   }
   const available = { ...caps };
-  for (const entry of history) {
-    if (entry.run !== run || local.some(row => receiptId(row) === entry.id && reservationOf(row).run === run
-      && workerTitle(reservationOf(row).target) === entry.title)) continue;
-    if (parseLaunchTitle(entry.title)?.sub === "execute") {
-      if (jobs.value.some(job => job.id === entry.id && !endedJob(job))) available.workers--;
-    } else available.babysitters--;
-  }
+  for (const hold of holding) if (hold.run === run) available[hold.target.kind === "execute" ? "workers" : "babysitters"]--;
   const jobsToCount = jobs.value.filter(job => {
     if (job.kind !== "interactive" || job.status !== "idle" || job.state || job.waitingFor || job.identityUnverified || job.id) return true;
     return records.claims.some(({ claim }) => sameSession(claim.ref, { source: CLAUDE_CODE_SOURCE, id: job.sessionId }))
       || launches.some(entry => entry.id === job.sessionId || job.sessionId.startsWith(entry.id + "-"));
   });
-  const tally = executions(rows, launches, jobsToCount, repository, stopped, self, target);
+  const tally = executions({ rows, launches, jobs: jobsToCount, repository, readings, self, target });
   if (!tally.ok) return tally;
-  return { ok: true, value: { repository, run, generation, capsAfterUnreservedWork: { ...available, workers: Math.max(0, available.workers) },
+  return { ok: true, value: { repository, run, generation, capsAfterUnreservedWork: { workers: Math.max(0, available.workers), babysitters: Math.max(0, available.babysitters) },
     ...tally.value, otherRepositoryReservations: foreign } };
 }
 
@@ -96,7 +92,8 @@ function jobState(job: Agent) {
   return job.state ?? job.status ?? "unknown";
 }
 
-function reservationState(row: ReservedWorker, job?: Agent) {
+function reservationState(row: ReservedWorker, liveness: Liveness, job?: Agent) {
+  if (liveness.kind === "ended") return describeLiveness(liveness) + ", launch not marked ended yet";
   if (reservationOf(row).run.startsWith("independent/")) return "independent";
   if (job && !endedJob(job)) return jobState(job);
   if (row.state === "starting") return "starting";
@@ -104,8 +101,30 @@ function reservationState(row: ReservedWorker, job?: Agent) {
   return "shutdown unverified";
 }
 
-function executions(rows: ReservedWorker[], launches: RecordedLaunch[], jobs: Agent[], repository: string,
-  stopped: StoppedWorker[], self?: SessionRef, target?: Target) {
+// A Claude worker can be resumed by hand. Its launch is marked first, so it cannot come back into a slot that was reused.
+function needsMark(row: ReservedWorker): row is StartingWorker {
+  const r = reservationOf(row);
+  return "reservation" in row && r.source.runtime === "claude" && !r.run.startsWith("independent/") && !r.endedLaunchKey;
+}
+
+// `claude agents` and the job files are two reads. A job only the first one shows cannot be judged.
+function endedListedJob(job: Agent, readings: WorkerReadings) {
+  const facts = jobFacts(readings, job.id ?? job.sessionId);
+  if (facts.runtime === "claude" && facts.job === "none" && facts.process === "none") return endedJob(job);
+  return livenessOf(facts).kind === "ended";
+}
+
+interface Tally {
+  rows: ReservedWorker[];
+  launches: RecordedLaunch[];
+  jobs: Agent[];
+  repository: string;
+  readings: WorkerReadings;
+  self?: SessionRef;
+  target?: Target;
+}
+
+function executions({ rows, launches, jobs, repository, readings, self, target }: Tally) {
   const sources: string[] = [];
   const terminal: StartingWorker[] = [];
   const ended = new Set<string>();
@@ -113,22 +132,22 @@ function executions(rows: ReservedWorker[], launches: RecordedLaunch[], jobs: Ag
   for (const row of rows) {
     const r = reservationOf(row);
     if (r.target.kind !== "execute") continue;
-    const job = jobs.find(j => covered(j, [row]));
-    const finished = "reservation" in row && job && terminalReceipt(row, job);
-    if (finished && !r.endedLaunchKey) terminal.push(row);
-    const verified = row.state === "owned" && stopped.some(handle => sameWorker(handle, row.handle)
-      && observedMessage(row.handle) === handle.observedMessage);
-    if (verified || (r.endedLaunchKey && job?.state !== "working") || (!target && finished)) {
-      if (r.repository === repository) ended.add(r.launchKey);
-      continue;
+    const liveness = livenessOf(reservationFacts(readings, row, launchRowOf(row, launches)?.at));
+    if (liveness.kind === "ended") {
+      const unmarked = !!target && needsMark(row);
+      if (unmarked) terminal.push(row);
+      else {
+        if (r.repository === repository) ended.add(r.launchKey);
+        continue;
+      }
     }
     if (r.repository !== repository) otherMachineWorkers++;
-    const state = reservationState(row, job);
+    const job = jobs.find(j => covered(j, [row]));
     const at = job?.updatedAt ?? r.dispatchedAt;
-    sources.push(`${r.source.runtime} ${workerTitle(r.target)} (${state}${at ? ", " + at : ""})`);
+    sources.push(`${r.source.runtime} ${workerTitle(r.target)} (${reservationState(row, liveness, job)}${at ? ", " + at : ""})`);
   }
   for (const job of jobs) {
-    if (endedJob(job) || covered(job, rows) || (self?.source.runtime === "claude" && job.sessionId === self.id)) continue;
+    if (endedListedJob(job, readings) || covered(job, rows) || (self?.source.runtime === "claude" && job.sessionId === self.id)) continue;
     const prior = launches.find(entry => entry.id === job.id && parseLaunchTitle(entry.title)?.sub === "execute");
     const parsed = parseLaunchTitle(job.name ?? "");
     const name = parsed?.sub === "execute" ? job.name : prior?.title;
@@ -140,12 +159,6 @@ function executions(rows: ReservedWorker[], launches: RecordedLaunch[], jobs: Ag
       return { ok: false, reason: "Cannot identify a possible execution. Preserve reservations." } as const;
   }
   return { ok: true, value: { sources, ended, terminal, otherMachineWorkers } } as const;
-}
-
-export function terminalReceipt(row: StartingWorker, job: Agent) {
-  const r = row.reservation;
-  return !r.run.startsWith("independent/") && !!row.backgroundId && !!row.session
-    && endedJob(job) && job.name === workerTitle(r.target) && covered(job, [row]);
 }
 
 function corroborated(launches: RecordedLaunch[], rows: ReservedWorker[], jobs: Agent[]) {

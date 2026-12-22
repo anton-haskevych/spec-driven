@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { reconcileWorker } from "../crew/worker-reconcile";
+import { reconcileWorker } from "./support/crew/worker-reconcile";
 import { reconnectCodexWorker, type WorkerTrial } from "./support/runtime/codex/worker-reconnect";
 import { reconnectFixture } from "./codex-worker-reconnect-fixture";
 import { unwrap } from "./crew-tick-fixture";

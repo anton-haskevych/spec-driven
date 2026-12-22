@@ -2,17 +2,15 @@ import { armPickup } from "./pickup-evidence";
 import { identifyLauncher } from "../workspaces/interrupted-launch";
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../core/result";
-import type { VerifyLease } from "../workspaces/coordination";
-import { CHANGED, UNSAFE, currentRun, transaction, type ReservationContext, type ReservationRequest, type Snapshot } from "./reservation-transaction";
+import { CHANGED, UNSAFE, transaction, type Removal, type ReservationContext, type ReservationRequest, type Snapshot } from "./reservation-transaction";
 export type { ReservationContext, ReservationRequest, RunCapacity } from "./reservation-transaction";
 import { sameHost } from "../sessions/session-doc";
 import { crewFull, machineFull } from "./slot-admission";
 import { machineFree } from "./machine";
 import { reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import {
-  bootstrapPin, reconcileLaunch, type LaunchProof, type OwnedWorker, type StartingWorker, type WorkerControl,
+  bootstrapPin, type OwnedWorker, type StartingWorker,
 } from "./worker-ownership";
-import { reconcileWorker, type WorkerObservation } from "./worker-reconcile";
 
 export function readWorkerReservations(ctx: ReservationContext): Promise<Result<ReservedWorker[]>> {
   return transaction(ctx, ({ run, workers }) => ({ ok: true, value: workers.filter(w => reservationOf(w).run === run.run) }));
@@ -74,68 +72,6 @@ export function reserveWorker(ctx: ReservationContext, input: ReservationRequest
   }, request);
 }
 
-type Capacity = { capacity: "hold"; worker: ReservedWorker } | { capacity: "release" };
-
-function reconcile<T extends Capacity>(
-  ctx: ReservationContext, expected: ReservedWorker, decide: (verify: VerifyLease) => T | Promise<T | typeof CHANGED>,
-): Promise<Result<T>> {
-  return transaction<T>(ctx, async ({ workers, run }, verify) => {
-    const index = workers.findIndex(w => isDeepStrictEqual(w, expected));
-    if (index < 0 || reservationOf(expected).run !== run.run) return CHANGED;
-    const decision = await decide(verify);
-    if ("ok" in decision) return decision;
-    if (decision.capacity === "hold") workers[index] = decision.worker;
-    else workers.splice(index, 1);
-    return { ok: true, value: decision };
-  });
-}
-
-export function recoverWorkerLaunch(ctx: ReservationContext, expected: StartingWorker, proof?: LaunchProof) {
-  const saved = structuredClone({ expected, proof });
-  return reconcile(ctx, saved.expected, () => reconcileLaunch(saved.expected, saved.proof));
-}
-
-export function observeReservedWorker(ctx: ReservationContext, expected: OwnedWorker, read?: WorkerObservation, request?: WorkerControl) {
-  const saved = structuredClone({ expected, read, request });
-  return reconcile(ctx, saved.expected, () => reconcileWorker(saved.expected, saved.read, saved.request));
-}
-
-export function sampleReservedWorker(
-  ctx: ReservationContext, expected: OwnedWorker,
-  observe: (receipt?: WorkerObservation["control"]) => Promise<WorkerObservation | undefined>,
-  request?: WorkerControl,
-  dispatch?: (refresh: () => Promise<boolean>, stillReserved: () => boolean) => Promise<WorkerObservation | undefined>,
-) {
-  const saved = structuredClone({ expected, request });
-  return reconcile(ctx, saved.expected, async verify => {
-    if (!verify().ok) return CHANGED;
-    let valid = true;
-    const current = async () => {
-      valid = valid && verify().ok;
-      if (!valid) return false;
-      const refreshed = await ctx.refresh(verify);
-      valid = refreshed.ok && currentRun(saved.expected.handle.reservation, refreshed.value, []) && verify().ok;
-      return valid;
-    };
-    const read = saved.expected.state === "superseded" ? undefined : await (dispatch ? dispatch(current, () => valid && verify().ok) : observe());
-    if (!await current()) return CHANGED;
-    const decision = reconcileWorker(saved.expected, read, saved.request, ctx.checkPr);
-    if (decision.capacity !== "release") return decision;
-    const confirm = (fresh?: WorkerObservation) => {
-      const confirmed = reconcileWorker(saved.expected, fresh, undefined, ctx.checkPr);
-      if (confirmed.capacity === "release" && (!isDeepStrictEqual(read?.completion, fresh?.completion)
-        || !isDeepStrictEqual(decision.verdict, confirmed.verdict))) return CHANGED;
-      return confirmed;
-    };
-    const fresh = await observe(read?.control);
-    if (!await current()) return CHANGED;
-    const confirmed = confirm(fresh);
-    if ("ok" in confirmed || confirmed.capacity !== "release" || !ctx.controlCurrent) return confirmed;
-    // The authority refresh can outlast the observed turn. Finish under the synchronous control fence.
-    return confirm(await observe(read?.control));
-  });
-}
-
 export function recordNativeRoot(ctx: ReservationContext, expected: StartingWorker, session: NonNullable<StartingWorker["session"]>, inputDigest: string) {
   return transaction(ctx, ({ workers }) => {
     const r = expected.reservation;
@@ -153,22 +89,17 @@ export function recordNativeRoot(ctx: ReservationContext, expected: StartingWork
   }, undefined, expected.reservation, "receipt");
 }
 
-export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorker, next?: OwnedWorker) {
+export function recordNativeJob(ctx: ReservationContext, expected: ReservedWorker, next: OwnedWorker) {
   return transaction(ctx, ({ workers }) => {
     const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
     const reservation = reservationOf(expected);
     if (index < 0 || !ctx.background || reservation.run !== ctx.run || reservation.generation !== ctx.generation
       || reservation.source.runtime !== "codex") return CHANGED;
-    if (next) {
-      if (expected.state !== "outcome-unknown" || (expected.session && !isDeepStrictEqual(expected.session, next.handle.session))
-        || !isDeepStrictEqual(next.handle.reservation, reservation)) return CHANGED;
-      workers[index] = next;
-    } else {
-      if (expected.state !== "owned") return CHANGED;
-      workers.splice(index, 1);
-    }
+    if (expected.state !== "outcome-unknown" || (expected.session && !isDeepStrictEqual(expected.session, next.handle.session))
+      || !isDeepStrictEqual(next.handle.reservation, reservation)) return CHANGED;
+    workers[index] = next;
     return { ok: true, value: true };
-  }, undefined, next?.handle.reservation ?? reservationOf(expected), next ? "receipt" : "launch");
+  }, undefined, next.handle.reservation, "receipt");
 }
 
 export function unboundStart(row: ReservedWorker): row is StartingWorker {
@@ -176,20 +107,27 @@ export function unboundStart(row: ReservedWorker): row is StartingWorker {
     && !row.reservation.checkout && row.reservation.cwd === row.reservation.repository && !row.reservation.run.startsWith("independent/");
 }
 
-export function updateBackground(ctx: ReservationContext, expected: StartingWorker, next: StartingWorker | undefined) {
-  const withdraw = !next && unboundStart(expected);
-  const receipt = expected.state === "outcome-unknown" && next?.state === "outcome-unknown"
+export function removeWorker(ctx: ReservationContext, expected: ReservedWorker, removal: Removal,
+  access: "launch" | "withdraw" = unboundStart(expected) ? "withdraw" : "launch") {
+  return transaction(ctx, ({ workers }) => {
+    const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
+    if (index < 0 || reservationOf(expected).run !== ctx.run) return CHANGED;
+    workers.splice(index, 1);
+    return { ok: true, value: true, removal };
+  }, undefined, reservationOf(expected), access);
+}
+
+export function updateBackground(ctx: ReservationContext, expected: StartingWorker, next: StartingWorker) {
+  const receipt = expected.state === "outcome-unknown" && next.state === "outcome-unknown"
     && next.backgroundId && isDeepStrictEqual(next.reservation, expected.reservation);
   return transaction(ctx, ({ workers }) => {
     const index = workers.findIndex(row => isDeepStrictEqual(row, expected));
-    if (index < 0 || expected.reservation.run !== ctx.run || (expected.reservation.source.runtime !== "claude" && !ctx.run.startsWith("independent/") && (!ctx.background || expected.state !== "starting" || next?.backgroundId))) return CHANGED;
-    if (next) {
-      const reservation = { ...expected.reservation, cwd: next.reservation.cwd };
-      if (expected.state === "starting" && next.reservation.checkout) reservation.checkout = next.reservation.checkout;
-      if (!isDeepStrictEqual(next.reservation, reservation)) return CHANGED;
-      if (workers.some((row, i) => i !== index && reservationOf(row).cwd === reservation.cwd)) return CHANGED;
-      workers[index] = next;
-    } else workers.splice(index, 1);
+    if (index < 0 || expected.reservation.run !== ctx.run || (expected.reservation.source.runtime !== "claude" && !ctx.run.startsWith("independent/") && (!ctx.background || expected.state !== "starting" || next.backgroundId))) return CHANGED;
+    const reservation = { ...expected.reservation, cwd: next.reservation.cwd };
+    if (expected.state === "starting" && next.reservation.checkout) reservation.checkout = next.reservation.checkout;
+    if (!isDeepStrictEqual(next.reservation, reservation)) return CHANGED;
+    if (workers.some((row, i) => i !== index && reservationOf(row).cwd === reservation.cwd)) return CHANGED;
+    workers[index] = next;
     return { ok: true, value: true };
-  }, undefined, next?.reservation ?? expected.reservation, withdraw ? "withdraw" : receipt ? "receipt" : "launch");
+  }, undefined, next.reservation, receipt ? "receipt" : "launch");
 }

@@ -1,7 +1,10 @@
 #!/usr/bin/env bun
+import { workerReaders } from "./commands/crew/worker-readers";
 import { expandNamedTick } from "./crew/short-command";
 import { systemCrewDeps } from "./crew/deps";
+import { ownershipCheck } from "./crew/ownership-check";
 import { pickupFor } from "./crew/pickup";
+import { claudeSessionRef } from "./sessions/session-doc";
 import { dispatchLegacy } from "./runtime/legacy-writer";
 import { routeClaudeObservation } from "./runtime/claude/paired-observation";
 import { routeClaudePickup } from "./runtime/claude/paired-context";
@@ -26,7 +29,10 @@ if (import.meta.main) {
       const project = findProjectDir(process.cwd());
       const args = await withStdinArgs(Bun.argv.slice(2));
       const ordinary = () => dispatchLegacy(project, args, systemRunner,
-        (assigned, worker) => run(args, project, { assigned, worker }), pickupFor(project, args, systemCrewDeps()));
+        (assigned, worker) => run(args, project, { assigned, worker }), {
+          refusal: ownershipCheck(project, args, claudeSessionRef(process.env), { runner: systemRunner }),
+          binding: pickupFor(project, args, systemCrewDeps(workerReaders)),
+        });
       const pickup = () => routeClaudePickup(project, args, ordinary);
       console.log(await dispatchClaude(project, args, () => routeClaudeObservation(project, args, pickup)));
     }

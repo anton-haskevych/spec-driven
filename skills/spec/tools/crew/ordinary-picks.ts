@@ -1,10 +1,11 @@
-import { parseLaunchTitle } from "../launch/title";
 import type { Agent } from "../sessions/agents";
 import { runIdentity } from "./background-admission";
 import type { CrewDeps, RunFileStore } from "./deps";
+import { heldWork } from "./held-work";
+import { endedRows, rowsElsewhere, type Hold } from "./holds";
+import type { CodexReading } from "./worker-facts";
 import { participant } from "./machine-participants";
-import { receiptId, workerTitle } from "./ordinary-capacity";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { receiptId, workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
 import type { LaunchedEntry, RunFile } from "./run-state";
 import type { Pick } from "./pick";
 
@@ -16,13 +17,16 @@ function matchesJob(row: ReservedWorker, agent: Agent) {
     && !agent.identityUnverified;
 }
 
-export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDeps, run: RunFile, agents: Agent[], at: string) {
+export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDeps, run: RunFile, agents: Agent[], at: string,
+  codex: readonly CodexReading[] = []) {
   const verified = new Map<string, ReservedWorker>();
   const extra: Pick[] = [];
   const recovered: LaunchedEntry[] = [];
   const warnings: string[] = [];
   const unsafe = new Set<string>();
-  if (!deps.machine?.automatic) return { extra, recovered, warnings, unsafe, verified };
+  // Rows of ended workers that a recovered launch of the same target takes the place of.
+  const replaced: LaunchedEntry[] = [];
+  if (!deps.machine?.automatic) return { extra, recovered, replaced, warnings, unsafe, verified };
   const current = runIdentity(store, text, deps.machine.host);
   if (!current) return;
   const records = participant(current.repository, false);
@@ -40,14 +44,24 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
     warnings.push(agent?.identityUnverified && agent.waitingFor
       ? entry.title + " held · " + agent.waitingFor : "Verify job identity before close-out: " + entry.title);
   }
+  let holds: Hold[] | undefined;
+  const freed = (title: string) => {
+    const rows = run.launched.filter(e => e.title === title);
+    if (!rows.length) return rows;
+    holds ??= heldWork(deps, current.repository, records, codex).holds;
+    const ended = endedRows(title, current.run, records, holds);
+    return rows.every(e => ended.some(old => old.id === e.id)) ? rows : undefined;
+  };
   for (const row of records.workers) {
     const r = reservationOf(row);
     const id = receiptId(row);
     const title = workerTitle(r.target);
     if (r.run === current.run && id && run.launched.some(e => e.id === id && e.title === title)) continue;
     const agent = id && agents.find(a => a.id === id);
-    if (r.run === current.run && r.generation === current.generation && id && agent && matchesJob(row, agent)
-      && agents.filter(a => a.id === id).length === 1 && !run.launched.some(e => e.id === id || e.title === title)) {
+    const freedRows = r.run === current.run && r.generation === current.generation && id && agent && matchesJob(row, agent)
+      && agents.filter(a => a.id === id).length === 1 && !run.launched.some(e => e.id === id) && freed(title);
+    if (id && freedRows) {
+      replaced.push(...freedRows);
       recovered.push({ id, title, at: r.dispatchedAt ?? at });
       continue;
     }
@@ -56,9 +70,6 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
     }
     if (r.run === current.run) warnings.push("Dispatch unconfirmed. Preserve slot and target for " + title);
   }
-  for (const entry of records.launches) {
-    const t = parseLaunchTitle(entry.title);
-    if (entry.run !== current.run && t?.sub === "execute" && t.phase) extra.push({ spec: t.spec, phase: t.phase });
-  }
-  return { extra, recovered, warnings, unsafe, verified };
+  extra.push(...rowsElsewhere(records, current.run));
+  return { extra, recovered, replaced, warnings, unsafe, verified };
 }

@@ -7,7 +7,7 @@ import { completedFooter } from "../../../../crew/crew-line";
 import { managedWorldCovered } from "../../crew/managed-world";
 import { isRecord } from "../../../../core/frontmatter";
 import type { CheckHeldPr } from "../../crew/held-pr-close-out";
-import { reconcileWorker } from "../../../../crew/worker-reconcile";
+import { reconcileWorker } from "../../crew/worker-reconcile";
 import type { ControlFence, WorkerControlPort } from "../../crew/worker-control";
 import { sameWorker, type OwnedWorker, type WorkerHandle } from "../../../../crew/worker-ownership";
 import { checkoutPath } from "../../../../launch/request";

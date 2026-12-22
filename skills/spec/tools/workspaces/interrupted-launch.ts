@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { acquireClaimLock, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
+import { probeProcess } from "../core/pid-file";
 import type { Runner } from "../core/run";
 import { writerInstance } from "../core/writer-instance";
 import { activeLegacyFile } from "./coordination";
@@ -52,8 +53,7 @@ function abandoned(launcher: Launcher, runner: Runner) {
   for (const [pid, row] of rows) {
     if (pid !== process.pid && row.parent !== process.pid && row.group === launcher.group && !launcher.peers.includes(pid + ":" + row.started)) return false;
   }
-  try { process.kill(launcher.pid, 0); return false; }
-  catch (error) { return error instanceof Error && "code" in error && error.code === "ESRCH"; }
+  return probeProcess(launcher.pid) === "gone";
 }
 
 function launcherFile(repository: string, launcher: Launcher) {

@@ -1,5 +1,7 @@
+import { probeProcess, type Probe } from "../core/pid-file";
+import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import { sameStart, type ProcessCheck, type ProcStarts } from "./live";
+import { sameStart, type ProcessCheck, type ProcessSession, type ProcStarts } from "./live";
 import { statStartTime, systemProcfs, type Procfs } from "./procfs";
 
 const PS_ROW = /^\s*(\d+)\s+(.+?)\s*$/;
@@ -37,15 +39,32 @@ export function parseProcStarts(stdout: string): Map<number, string> {
   return starts;
 }
 
-type Probe = (pid: number) => void;
+export type SessionVerdict = "live" | "gone" | "reused" | { unread: string };
+export interface CheckedSession { session: ProcessSession; verdict: SessionVerdict }
 
-export function verifySessionProcesses(runner: Runner, procfs: Procfs | null = systemProcfs(), probe: Probe = (pid) => process.kill(pid, 0)): ProcessCheck {
+export function verifySessionProcesses(runner: Runner, procfs?: Procfs | null, probe?: Probe): ProcessCheck {
+  const check = checkSessionProcesses(runner, procfs, probe);
   return (sessions) => {
-    if (!sessions.length) return { ok: true, value: [] };
-    const pids = new Set(sessions.map(({ pid }) => pid));
-    for (const pid of pids) {
-      if (!Number.isInteger(pid) || pid <= 0 || pid > 0x7fffffff) return { ok: false, reason: "invalid session PID" };
+    const checked = check(sessions);
+    if (!checked.ok) return checked;
+    const live: ProcessSession[] = [];
+    for (const { session, verdict } of checked.value) {
+      if (typeof verdict === "object") return { ok: false, reason: verdict.unread };
+      if (verdict === "live") live.push(session);
     }
+    return { ok: true, value: live };
+  };
+}
+
+const invalidPid = { unread: "invalid session PID" };
+const validPid = (pid: number) => Number.isInteger(pid) && pid > 0 && pid <= 0x7fffffff;
+
+// Every session with what became of its process. "reused": the pid now belongs to another process.
+export function checkSessionProcesses(runner: Runner, procfs: Procfs | null = systemProcfs(), probe?: Probe) {
+  return (sessions: readonly ProcessSession[]): Result<CheckedSession[]> => {
+    if (!sessions.length) return { ok: true, value: [] };
+    const pids = new Set(sessions.map(({ pid }) => pid).filter(validPid));
+    if (!pids.size) return { ok: true, value: sessions.map(session => ({ session, verdict: invalidPid })) };
     const { code, stderr, stdout } = runner.run(psArgs([...pids]), { env: { TZ: "UTC", LC_ALL: "C" }, timeoutMs: PS_TIMEOUT_MS });
     const noMatches = code === 1 && !stdout.trim();
     if (stderr.trim() || (code !== 0 && !noMatches)) return { ok: false, reason: `ps failed (exit ${code})` };
@@ -53,28 +72,17 @@ export function verifySessionProcesses(runner: Runner, procfs: Procfs | null = s
     if (listed.size !== stdout.split("\n").filter((line) => line.trim()).length || [...listed.keys()].some((pid) => !pids.has(pid))) {
       return { ok: false, reason: "unexpected ps output" };
     }
-    const live = [];
-    for (const session of sessions) {
-      const { pid, procStart } = session;
+    const verdictOf = ({ pid, procStart }: ProcessSession): SessionVerdict => {
+      if (!validPid(pid)) return invalidPid;
       const start = listed.get(pid);
       const stat = procfs?.stat(pid);
-      if (!start && stat === undefined && (noMatches || listed.size > 0) && confirmedAbsent(pid, probe)) continue;
+      // ps omits stale PIDs even in successful batches, so a missing row needs its own proof.
+      if (!start && stat === undefined && (noMatches || listed.size > 0) && probeProcess(pid, probe) === "gone") return "gone";
       const match = matchesProcess(pid, procStart, start, stat);
-      if (match === undefined) return { ok: false, reason: `cannot verify start of PID ${pid}` };
-      if (match) live.push(session);
-    }
-    return { ok: true, value: live };
+      return match === undefined ? { unread: `cannot verify start of PID ${pid}` } : match ? "live" : "reused";
+    };
+    return { ok: true, value: sessions.map(session => ({ session, verdict: verdictOf(session) })) };
   };
-}
-
-// ps omits stale PIDs even in successful batches. Only ESRCH proves a missing row is safe to ignore.
-function confirmedAbsent(pid: number, probe: Probe): boolean {
-  try {
-    probe(pid);
-    return false;
-  } catch (cause) {
-    return cause instanceof Error && "code" in cause && cause.code === "ESRCH";
-  }
 }
 
 function matchesProcess(pid: number, recorded: string, start: string | undefined, stat: string | undefined): boolean | undefined {

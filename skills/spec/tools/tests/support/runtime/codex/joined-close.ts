@@ -8,7 +8,7 @@ import { parseJson } from "../../../../core/json";
 import type { ReservedWorker } from "../../../../crew/reservations-document";
 import { attributedStart, ownedDispatch } from "./worker-dispatch";
 import { sameWorker, type WorkerHandle } from "../../../../crew/worker-ownership";
-import type { WorkerObservation } from "../../../../crew/worker-reconcile";
+import type { WorkerObservation } from "../../../../crew/worker-observation";
 import { readEntry } from "../../../../runtime/codex/managed-entry-intent";
 import { writerInstance } from "../../../../runtime/codex/writer-instance";
 

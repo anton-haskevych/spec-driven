@@ -12,6 +12,7 @@ import { SPEC_NAME } from "../../launch/title";
 import { jobInventory } from "../claude/job-inventory";
 import { withSessionHost } from "../crew-host";
 import { sameSession } from "../identity";
+import { ownershipCheck } from "../../crew/ownership-check";
 import { dispatchLegacy } from "../legacy-writer";
 import type { PlanningMode } from "../workflow-capabilities";
 import { codexIdentity, taxonomy, type CodexEntryDeps } from "./entry";
@@ -122,6 +123,6 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
       planningBody(cwd, { mode, spec }), taxonomy(cwd, deps.assets.root),
       delegates?.ok ? delegates.value : "",
     ].filter(Boolean).join("\n\n");
-  }));
+  }, { refusal: ownershipCheck(cwd, args, own, { runner: deps.runner }) }));
   return { ok: true as const, value };
 }

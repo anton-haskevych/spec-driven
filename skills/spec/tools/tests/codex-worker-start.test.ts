@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { readWorkerReservations, recoverWorkerLaunch, reserveWorker } from "../crew/reservations";
+import { readWorkerReservations, reserveWorker } from "../crew/reservations";
+import { recoverWorkerLaunch } from "./support/crew/simulated-reservations";
 import type { ReservedWorker } from "../crew/reservations-document";
 import { startCodexWorker } from "./support/runtime/codex/worker-start";
 import { runtimeSession } from "./runtime-claim-factories";

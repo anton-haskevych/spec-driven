@@ -2,6 +2,7 @@ import { linkSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from "no
 import { hostname } from "node:os";
 import { basename } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { probeProcess } from "../core/pid-file";
 import { writerInstance } from "../core/writer-instance";
 import { systemRunner } from "../core/run";
 import { psProcStarts } from "../sessions/proc-starts";
@@ -16,9 +17,7 @@ const physical = (path: string) => writerInstance(path).slice(0, 3);
 let started: string | undefined;
 
 function dead(pid: number) {
-  if (!Number.isSafeInteger(pid) || pid < 2 || pid === process.pid) return false;
-  try { process.kill(pid, 0); return false; }
-  catch (e) { return e instanceof Error && "code" in e && e.code === "ESRCH"; }
+  return Number.isSafeInteger(pid) && pid >= 2 && pid !== process.pid && probeProcess(pid) === "gone";
 }
 
 function matches(path: string, bytes: string, instance: string[]) {
