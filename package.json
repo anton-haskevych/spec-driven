@@ -8,6 +8,7 @@
   },
   "devDependencies": {
     "@ast-grep/napi": "0.51.0",
-    "@types/bun": "1.5.0"
+    "@types/bun": "1.5.0",
+    "knip": "6.57.0"
   }
 }
