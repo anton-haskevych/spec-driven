@@ -86,10 +86,12 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
   const dir = claimsDir(git);
   const evidence = dir.ok ? await deps.evidence?.(dirname(dirname(dir.value)), loadClaims(dir.value).claims) : undefined;
+  const { endedWorkers } = deps;
+  const ended = dir.ok && endedWorkers ? (phase: string, tree: string) => endedWorkers(dirname(dirname(dir.value)), { spec, phase }, tree) : undefined;
   const layout = views[0] && specLayout(views[0], nodes.get(spec)?.specBranch);
   return {
     ok: true,
-    value: { ownSessionId: ownSessionId(deps.env), defaultBranch: branch, worktrees: worktrees.value, sessions, claims: heldClaims(git, sessions, states, worktrees, evidence), activity: phaseActivity(states, workspaces, joinedActivity), views, ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
+    value: { ownSessionId: ownSessionId(deps.env), defaultBranch: branch, worktrees: worktrees.value, sessions, claims: heldClaims(git, sessions, states, worktrees, evidence), activity: phaseActivity(states, workspaces, joinedActivity), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
   };
 }
 

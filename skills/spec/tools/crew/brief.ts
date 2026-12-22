@@ -8,17 +8,20 @@ export interface BriefRequest {
   ship?: { mode: ShipMode; from: "spec" | "settings" };
   // A lane's spec branch (spec-branch mode): its work leaves through merge-back, never another branch.
   specBranch?: string;
+  // Every task of the phase is done and only its commits are missing on the spec branch.
+  mergeBack?: true;
   notes: readonly string[];
 }
 
 type PhaseBrief = BriefRequest & { target: { phase: string } };
 
-export function renderBrief({ overseer, spec, target, tree, ship, specBranch, notes }: BriefRequest): string {
+export function renderBrief({ overseer, spec, target, tree, ship, specBranch, mergeBack, notes }: BriefRequest): string {
   const what = "phase" in target ? `phase ${target.phase}` : `PR group ${target.group}`;
   return [
     `You are a crew worker started by the overseer session ${overseer}.`,
     `Spec ${spec} · ${what} · tree ${tree}`,
     ...(specBranch ? [specBranchLine(spec, specBranch)] : []),
+    ...(mergeBack ? [mergeBackLine(spec, what, specBranch)] : []),
     `Ship mode for this spec: ${shipText(ship, specBranch !== undefined)}. The overseer handles the PR.`,
     ...("phase" in target ? ["Use the current assignment for verified setup and required checks before claiming."] : []),
     "Crew rules: execute.md → Crew worker, handoff.md §4 → Crew worker. They win over §10's question",
@@ -42,6 +45,10 @@ export function phaseBrief(brief: PhaseBrief): string {
 export function heldPhaseData({ spec, target, tree, ship, specBranch, notes }: PhaseBrief): string {
   return JSON.stringify({ assignment: `Spec ${spec} · phase ${target.phase} · tree ${tree}`,
     ship: shipText(ship, specBranch !== undefined), specBranch, notes });
+}
+
+function mergeBackLine(spec: string, what: string, branch = "the spec branch"): string {
+  return `Only the merge back is left. Every task of ${what} is done, but its commits are not on ${branch}. No recon, council or new work. Settle unsaved edits, claim the phase, run merge-back ${spec}, the gates it names, merge-back ${spec} --push, then hand off.`;
 }
 
 function specBranchLine(spec: string, branch: string): string {

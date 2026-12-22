@@ -2,7 +2,8 @@ import { changeIfUnchanged } from "../../claims/atomic-file";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { currentReadings } from "../../crew/held-work";
 import { unlandedReason } from "../../crew/landed-work";
-import { closedLaunches } from "../../crew/gather-liveness";
+import { closedWork } from "../../crew/closed-work";
+import { closedLaunches, readClosedLaunches } from "../../crew/gather-liveness";
 import { rowLiveness } from "../../crew/holds";
 import { readReservations } from "../../crew/machine-participants";
 import { workerLiveness } from "../../crew/release-worker";
@@ -103,16 +104,18 @@ function stopJob(pass: Pass, launch: RunLaunch): void {
 function settledLine(pass: Pass, launch: RunLaunch, { landed, again, stoodDown }: Extract<Settled, { kind: "settled" }>): string {
   const { entry, worker, liveness } = launch;
   const title = parseLaunchTitle(entry.title)!;
+  const stopped = again && closedWork(readClosedLaunches(pass.repository), []).stopped({ spec: title.spec, phase: title.phase ?? "" });
   const state = landed.kind === "landed" ? "all work on origin"
+    : again && landed.kind === "unfinished" && landed.missing === "merge-back" ? "its commits have not reached the shared branch. The next worker runs merge-back"
     : landed.kind === "unfinished" && landed.missing === "merge-back" || landed.kind === "unknown" ? unlandedReason(title.spec, landed)
       : title.sub === "babysit" ? "its PR is not delivered yet. The PR moment offers it again" : progress(pass.world, title.spec, title.phase ?? "");
   const folder = worker && reservationOf(worker).cwd;
   const edits = folder ? uncommittedCount(folder, pass.deps.runner) : 0;
   const left = edits ? edits + (edits === 1 ? " file" : " files") + " with unsaved edits in " + folder : undefined;
   const session = jobOf(pass, launch)?.sessionId;
-  const stopped = stoodDown ? "told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute " + title.spec + " " + title.phase : undefined;
+  const told = stoodDown ? "told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute " + title.spec + " " + title.phase : undefined;
   const words = session && pass.ports.lastWords?.(entry.id, session)?.trim().replace(/\s+/g, " ");
-  const parts = [(again ? "Ready again: " : "Settled: ") + entry.title, "worker " + describeLiveness(liveness), state.replace(/\.$/, ""), stopped, left].filter(Boolean);
+  const parts = [(again && !stopped ? "Ready again: " : "Settled: ") + entry.title, "worker " + describeLiveness(liveness), state.replace(/\.$/, ""), told, left].filter(Boolean);
   return parts.join(" · ") + "." + (words ? " Last words: " + words : "");
 }
 

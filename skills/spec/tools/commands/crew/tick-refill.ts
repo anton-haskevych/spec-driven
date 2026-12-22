@@ -1,6 +1,9 @@
 import { recheckOffers } from "../../crew/slot-recheck";
 import { realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
+import { crewId } from "../../runtime/crew-host";
+import { closedWork } from "../../crew/closed-work";
+import { readClosedLaunches } from "../../crew/gather-liveness";
 import { awaitedWork, heldWork } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
 import type { UnlandedPhase } from "../../crew/landed-work";
@@ -64,7 +67,8 @@ export async function refill({ token, store, edits, pending, codex, remaining, u
     ? sampleDecision(store, deps, next, agents, world, scope, recovered) : undefined;
   const awaited = awaitedWork(work.holds, work.records, unlanded);
   const result = selectWork({ world, run, next, projectDir, deps, scope, paused,
-    holds, awaited, slots, edits });
+    holds, awaited, slots, edits, closed: closedWork(readClosedLaunches(work.repository), unlanded),
+    lastWords: ({ source, session, backgroundId }) => ports.lastWords?.(backgroundId ?? crewId({ source, id: session }), session) });
   if (deps.pass?.grant.version === 1) restrictSuccessor(result, deps.pass, next, holds.filter(hold => !remaining.some(entry => entry.id === hold.workerId)).length, world, run.spec);
   const { questions } = result;
   let observedDecision = false;
@@ -129,7 +133,7 @@ async function fillSlots({ picks, edits, fallback }: ReturnType<typeof selectWor
       const pick = picks[i]!;
       const edges = world.states.get(pick.spec)?.phases.find(p => p.id === pick.phase)?.edges;
       const result = await ports.launch({ subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false,
-        notes: [], picked: { edges, original, handoff: world.handoffs?.get(rowKey(pick)) } }).catch((error): CrewLaunchResult => ({ uncertain: true, text: String(error) }));
+        notes: [], picked: { edges, original, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }) } }).catch((error): CrewLaunchResult => ({ uncertain: true, text: String(error) }));
       results[i] = result;
       if (result.full || result.launched || result.uncertain) return;
     }

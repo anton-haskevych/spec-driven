@@ -170,6 +170,13 @@ an ended worker still has a reservation, its own target waits until a tick settl
 
 **After close-out the worker is done for good.** Closing a launch records it, and its phase may go to someone else. If that session wakes up, the plugin refuses its claim, tick, note, question, merge-back, push, docs publication and PR commands for that work with `Refused: this worker's launch on <spec> execute <phase> was closed at <time> …`. `crew message --resume` refuses it too. Never work around this or take the claim over for it. Launch a new worker, which starts in the same folder. Reads, `claim release` and `session end` still work, and so does newer work the session holds. Ordinary sessions are not affected.
 
+**Unfinished work starts again by itself.** The next free slot goes to the phase of an ended worker, in the same folder, with or without a handoff note. Edits it never committed stay there. The new worker's brief and startup text name them. A folder that cannot be read starts nothing.
+
+- **A finished phase that never reached `feat/<spec>`** starts again only to be merged back. Its brief says so.
+- **Two tries in a row without a commit or a newly done task** stop the phase. The tick prints `No progress:` with the last words. Read them, then start it with a note that changes something.
+- **Another phase does not start among those edits.** It waits until their phase is finished. Edited files of a phase that landed also hold it, because nobody works on them any more. A targeted launch with `--note` goes ahead. Say in the note what to do with the edits.
+- **A deleted folder** is made again from its branch, and the brief says that uncommitted edits are gone.
+
 A folder that is already gone does not hold its launch. The tick reads the surviving local branch, or the lane on origin, and says when work there was never merged back.
 
 A tick can prepare several independent lanes at once. Read the result for each lane, even after another launch fails. Admission waits briefly for competing writers before any effect. If contention persists, check the named operation and its owner. Keep pending markers, claims and slots intact. A changed controller requires fresh observation. If dispatch or publication is uncertain, reconcile the original request and receipt before any further action. Elapsed time cannot prove a worker stopped.
@@ -198,9 +205,11 @@ For an interactive Claude launch that failed before placement, the named crew's 
 | `Needs you: <title> · <id> waits on <waitingFor> → claude attach <id>` | *Needs you* (§5) plus a push notification |
 | `Hand off now → SendMessage "<title>" …` | Its turn ended and it still holds its phase. SendMessage that title `Hand off now`; the next tick closes it |
 | `Settled: <title> · worker not running (…) · …` | Nothing. The launch is closed. `Last words:` is its final message: report it in one line, a babysitter's always (§4 step 6). `told to stop …` means a person wrote to it before it claimed the phase, so an ordinary tick does not offer that phase again. Start it with `crew launch execute <spec> <phase>` when they want it |
-| `Ready again: <title> · …` | Nothing. The worker ended with work left, and the phase is offered again. Unsaved edits stay in the named folder |
+| `Ready again: <title> · …` | Nothing. The worker ended with work left, and the phase starts again in the same folder. Its new worker is told about unsaved edits |
+| `No progress: <title> · 2 tries ended … Last words: … Next: …` | The phase is not started again by itself. Read the last words and the folder, decide what has to change, and run the command it names with that as `--note`. Commits or newly done tasks start the count again |
+| `<spec> <phase> held · N files with unsaved edits of <other> …` | Nothing while that other phase goes on. When it landed or shows `No progress`, look at the files, then use the targeted launch the line names |
 | `Waiting: <title> · <reason> …` | Nothing the first time. Only that work waits and the next tick checks again. When the same reason stays for several ticks, look into it and keep the assignment meanwhile |
-| `Waiting for merge-back: <spec> <phase> · …` | Finished work is not on `feat/<spec>` yet, so its dependents and the PR wait. Run the merge-back it names from that lane's folder once no worker is in it |
+| `Waiting for merge-back: <spec> <phase> · …` | Finished work is not on `feat/<spec>` yet, so its dependents and the PR wait. When a crew worker did that phase, the crew starts one to merge it back, so leave it. Run the merge-back yourself only for work that no crew launch did, once nobody is in that folder |
 | `Confirmed original launch: <title>` | Nothing. The launch whose reply was lost did start |
 | `<title> · <id> held · <reason>` | Resolve the named issue within your authority. Preserve the assignment while uncertain. Keep independent work moving. |
 | `PR group ready: <spec> <group> → the PR moment` | §4 |

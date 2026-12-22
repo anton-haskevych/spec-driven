@@ -46,6 +46,14 @@ describe("merge-back (real git)", () => {
     expect(mergeLane(git(), lane)).toEqual({ kind: "merged", specBranch: 0, main: 0 });
   });
 
+  test("another lane's commits never count as this lane's own", () => {
+    const lane = laneFor("siblings");
+    const start = repo.git("rev-parse", "HEAD");
+    landOn("feat/siblings", "sibling.md", "x");
+    expect(mergeLane(git(), lane)).toMatchObject({ kind: "merged", specBranch: 1 });
+    expect(repo.git("rev-list", "--count", "--first-parent", "--no-merges", start + "..HEAD")).toBe("0");
+  });
+
   test("merges the spec branch, then main, and counts what came in", () => {
     const lane = laneFor("clean");
     landOn("feat/clean", "clean/spec.txt", "s\n");

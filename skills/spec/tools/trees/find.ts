@@ -47,6 +47,8 @@ export interface TreeView {
   claims: readonly HeldClaim[];
   worktreePaths: readonly string[];
   ownSessionId?: string;
+  // An ended worker of the phase being placed. What it left there is for the next worker of that phase.
+  ended?(sessionId: string): boolean;
 }
 
 export type TreeHolder =
@@ -62,7 +64,7 @@ export function treeHolder(tree: string, view: TreeView, hasUncommittedChanges?:
   const others = sessionsIn(tree, view);
   const working = others.find((session) => session.status === "busy");
   if (working) return { kind: "mid-task", who: sessionLabel(working.name, working.sessionId) };
-  const idle = others[0];
+  const idle = others.find((session) => !view.ended?.(session.sessionId));
   return idle && hasUncommittedChanges?.() ? { kind: "uncommitted", who: sessionLabel(idle.name, idle.sessionId) } : undefined;
 }
 

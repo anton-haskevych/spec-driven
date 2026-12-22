@@ -296,7 +296,7 @@ test("a brief write failure is still unsent", async () => {
   const f = target();
   const briefs = join(f.root, ".git/spec-board/crew/briefs");
   writeFileSync(briefs, "existing");
-  expect(await f.launch()).toContain("preparation failed");
+  expect(await f.launch()).toContain("cannot read the closed launches");
   expect(f.rows()).toEqual([]);
   unlinkSync(briefs);
   expect(await f.launch()).toContain("Launched:");

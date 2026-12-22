@@ -162,9 +162,9 @@ describe("a normal tick", () => {
   test("a fix that is only on the lane keeps the dependent waiting until it is merged back", async () => {
     const f = await crashedCrew({ done: true });
     const report = await f.tick();
-    expect(f.run().launched.map(row => row.title)).not.toContain("alpha execute 1");
+    expect(f.calls.launched).toContain("alpha 1");
     expect(f.calls.launched).not.toContain("alpha 3");
-    expect(report).toContain("merge-back alpha --push");
+    expect(report).toContain("The next worker runs merge-back");
     const facts = readReleased(f.common).map(({ fact }) => fact);
     expect(facts.find(fact => fact?.target.id === "1")).toMatchObject({ endHead: FIX, ownCommits: 2 });
     // The reservation is gone now, so only the commits can hold the dependent back.

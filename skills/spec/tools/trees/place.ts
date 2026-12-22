@@ -23,6 +23,8 @@ export interface PlaceDeps extends BoardRunners {
   home: string;
   // Whether the sessions behind these claims still work, where the session list cannot tell.
   evidence?(commonDir: string, claims: readonly Claim[]): Promise<ClaimContext["evidence"]>;
+  // The sessions of ended workers of this phase in that tree.
+  endedWorkers?(commonDir: string, work: { spec: string; phase: string }, tree: string): (sessionId: string) => boolean;
 }
 
 export type Placement = { branch: string; path: string; rootNotice?: string } & (
@@ -53,6 +55,7 @@ export interface PlaceWorld {
   owner?: string;
   // Built from base's state (record or main), where a regroup lands (gotcha-trees-place-reads-pr-group-from-base).
   layout?: SpecLayout;
+  ended?(phase: string, tree: string): (sessionId: string) => boolean;
 }
 
 export interface PlaceRequest extends PlaceOptions {
@@ -84,7 +87,7 @@ export async function placeTree(request: PlaceRequest, deps: PlacementDeps): Pro
   const refused = request.onlyFor === undefined ? undefined : ownerRefusal(spec, world.value.owner, request.onlyFor, found && { branch: found.branch ?? name.branch, path: found.path });
   if (refused) return { ok: false, reason: refused };
   if (!found) return existingOnly ? { ok: false, reason: `no tree for ${name.branch}` } : deps.addTree(name, baseBranchOf(layout, group.value.prGroup, world.value.defaultBranch), world.value);
-  const view = { sessions, claims, worktreePaths: worktrees.map((worktree) => worktree.path), ownSessionId: world.value.ownSessionId };
+  const view = { sessions, claims, worktreePaths: worktrees.map((worktree) => worktree.path), ownSessionId: world.value.ownSessionId, ended: world.value.ended?.(phase, found.path) };
   const holder = treeHolder(found.path, view, () => deps.hasUncommittedChanges(found.path));
   const branch = found.branch ?? name.branch;
   return { ok: true, value: holder ? { kind: "busy", branch, path: found.path, holder: describeHolder(holder) } : { kind: "found", branch, path: found.path } };

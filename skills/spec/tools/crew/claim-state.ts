@@ -9,6 +9,7 @@ import { crewId } from "../runtime/crew-host";
 import type { ClaimFact } from "../runtime/liveness";
 import { readReservations } from "./machine-participants";
 import { attemptFile } from "./pickup-evidence";
+import type { WorkerReservation } from "./worker-ownership";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
 
 export function reservedClaimFile(row: ReservedWorker): string {
@@ -28,7 +29,8 @@ export function sessionHoldsClaim(repository: string, worker: string): boolean {
   return unreadable.length > 0 || claims.some(({ sessionId }) => sessionId.startsWith(worker + "-"));
 }
 
-const claimReceipt = (row: ReservedWorker) => attemptFile(reservationOf(row)) + ".claim";
+const claimReceipt = (reservation: WorkerReservation) => attemptFile(reservation) + ".claim";
+export const tookClaim = (reservation: WorkerReservation) => existsSync(claimReceipt(reservation));
 
 // An execute worker leaves its receipt through bindClaim, which also lets it resume. A babysitter resumes on the claim
 // itself, so its receipt only says that it took one.
@@ -38,7 +40,7 @@ export function recordPrClaim(repository: string, { spec, phase, sessionId, work
     return target.kind === "babysit" && target.spec === spec && prClaimId(target.id) === phase && cwd === workspace && claimedBy(saved, { sessionId });
   });
   if (!row) return;
-  const file = claimReceipt(row);
+  const file = claimReceipt(reservationOf(row));
   mkdirSync(dirname(file), { recursive: true });
   changeIfUnchanged(file, undefined, "taken by " + sessionId);
 }
@@ -50,6 +52,6 @@ export function claimStateOf(row: ReservedWorker): ClaimFact {
     const bytes = readIfPresent(reservedClaimFile(row));
     const claim = bytes === undefined ? undefined : claimFromRecord(parseJson(bytes));
     if (bytes !== undefined && (!claim || claimedBy(row, claim))) return "held";
-    return existsSync(claimReceipt(row)) ? "released" : "none";
+    return tookClaim(reservationOf(row)) ? "released" : "none";
   } catch { return "held"; }
 }

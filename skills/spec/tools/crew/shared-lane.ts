@@ -2,7 +2,7 @@ import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { NETWORK } from "../core/remote-push";
 import { fullCommit } from "../core/commit";
-import { hasUncommittedChanges } from "../trees/uncommitted";
+import { unsavedEdits } from "../trees/uncommitted";
 import { shareFiles } from "../ready/ready-set";
 import type { ReadyRow } from "../board/model";
 import type { BoardInputs } from "../board/inputs";
@@ -19,7 +19,9 @@ interface LaneWorld extends Pick<BoardInputs, "claims">, Partial<Pick<BoardInput
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
 }
 
-export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runner, projectDir?: string, placed?: string) {
+// `own` says that this phase's own ended worker left the folder. Its edits and unpushed commits are what goes on.
+export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runner, projectDir?: string, placed?: string,
+  own: (path: string, head: string) => boolean = () => false) {
   const layout = world.layouts?.get(row.spec);
   const group = row.prGroup && layout?.groups.get(row.prGroup);
   if (!layout || !row.prGroup || !group || group.base.kind !== "spec-branch") return;
@@ -68,12 +70,14 @@ export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runne
   if (!base) return "shared feature branch unavailable";
   let destination = tips.get(group.branch);
   for (const [branch, path] of trees) {
-    if (hasUncommittedChanges(path, runner)) return "shared checkout has edits or is unreadable";
     const local = gitAt(path, runner);
     const current = local.out(["branch", "--show-current"]);
     const head = local.out(["rev-parse", "HEAD"]);
+    const continues = branch === group.branch && head.ok && own(path, head.value);
+    const edits = unsavedEdits(path, runner);
+    if (!edits.ok || (edits.value.paths.length && !continues)) return "shared checkout has edits or is unreadable";
     if (!current.ok || current.value !== branch || !head.ok || !fullCommit(head.value)
-      || head.value !== (tips.get(branch) ?? (branch === group.branch ? base : undefined))) return "shared checkout changed";
+      || !continues && head.value !== (tips.get(branch) ?? (branch === group.branch ? base : undefined))) return "shared checkout changed";
     if (branch === group.branch) destination = head.value;
   }
   const contains = (tip: string, commit: string) => containsCommit(git, tip, commit);

@@ -23,6 +23,8 @@ import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
 import { findSpecs } from "../../core/spec-folders";
+import { recreatedNotice, unsavedNotice } from "../../crew/left-work";
+import { unsavedEdits } from "../../trees/uncommitted";
 import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
@@ -42,7 +44,7 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
-  picked?: { edges?: PhaseEdges; original?: string; handoff?: string };
+  picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true };
 }
 
 export interface CrewLaunchResult {
@@ -89,6 +91,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   const common = check && gitCommonDir(gitAt(root, deps.runner));
   const repository = common && common.ok ? common.value : "";
   if (common && !common.ok) return { text: "crew launch: " + common.reason };
+  let mergeBack = request.picked?.mergeBack;
   if (check && !request.picked) {
     const candidate = await check(runText, repository);
     if (typeof candidate === "string" || candidate instanceof EditInProgress) {
@@ -97,6 +100,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     }
     if (typeof candidate === "string") return { text: "crew launch: " + candidate };
     if (candidate instanceof EditInProgress) return waiting(candidate);
+    mergeBack = candidate.mergeBack;
   }
   const admission = await reserveSelection(request, store, deps, control);
   if (!admission) return { text: "crew launch: selected run changed or named setup in progress" };
@@ -111,7 +115,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   const attempt = admission.value;
   const cancel = cancellation(attempt, store, control);
   try {
-    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals });
+    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals, mergeBack });
     if (!prepared.ok) return cancel(prepared.reason);
     const { tree, branch, checkout } = prepared;
     const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey, tree);
@@ -148,15 +152,19 @@ interface Preparation {
   overseer: string;
   runner: string;
   positionals: string[];
+  mergeBack?: true;
 }
 
-async function prepareLaunch({ request, store, deps, place, overseer, runner, positionals }: Preparation) {
+async function prepareLaunch({ request, store, deps, place, overseer, runner, positionals, mergeBack }: Preparation) {
   const runtime = crewRuntime(deps);
   const failure = (reason: string) => ({ ok: false as const, reason });
   const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: runner }, place);
   if (!placed.ok) return failure(`launch: ${placed.reason}`);
   const placement = renderPlacement(placed);
   const tree = placed.value.path;
+  const edits = unsavedEdits(tree, deps.runner);
+  if (!edits.ok) return failure("crew launch: " + edits.reason);
+  const left = [recreatedNotice(placed.value), unsavedNotice(edits.value.paths)].filter(line => line !== undefined);
   const inTree = runtime.prepare(tree, positionals);
   if (!inTree.ok) return failure(`crew launch: ${inTree.reason}`);
   const capture = crewHost() || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
@@ -170,7 +178,8 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
   const specBranch = request.subCommand === "execute" ? laneOfLaunch(tree, request.spec, placed.value.branch, deps) : undefined;
   const brief = briefPath(store.path, request);
   mkdirSync(dirname(brief), { recursive: true });
-  const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), notes: [...request.notes, ...freshTreeNotes(placement)] });
+  const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), ...(mergeBack && { mergeBack }),
+    notes: [...request.notes, ...freshTreeNotes(placement), ...left] });
   writeFileSync(brief, message);
 
   return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, ...inTree.value };

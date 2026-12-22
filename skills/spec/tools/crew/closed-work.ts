@@ -37,7 +37,7 @@ export function closedWork(released: Result<readonly ReleasedLaunch[]>, unlanded
     last: work => of(work)[0],
     lastIn: cwd => facts.find(fact => fact.cwd === cwd),
     stopped: work => attemptsWithoutProgress(of(work)) >= TRIES,
-    mergeBacks: unlanded.filter(work => awaitsMergeBack(unlanded, work) && of(work).length > 0).map(({ spec, phase }) => ({ spec, phase })),
+    mergeBacks: unlanded.filter(work => awaitsMergeBack(unlanded, work) && of(work).length > 0).map(({ spec, phase }) => ({ spec, phase, mergeBack: true as const })),
   };
 }
 

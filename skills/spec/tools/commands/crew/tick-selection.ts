@@ -1,6 +1,10 @@
 import { rowKey } from "../../board/phase-keys";
 import { approvalOf } from "../../questions/gate";
-import { hasUncommittedChanges } from "../../trees/uncommitted";
+import { unsavedEdits } from "../../trees/uncommitted";
+import { TRIES } from "../../crew/attempts";
+import type { ClosedWork } from "../../crew/closed-work";
+import { foreignEdits } from "../../crew/left-work";
+import type { LaunchReleased } from "../../crew/launch-released";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { sharedLaneProblem } from "../../crew/shared-lane";
 import { crewLeaseProblem } from "../../workspaces/coordination";
@@ -46,30 +50,46 @@ interface Selection {
   exceptional?: boolean;
   placed?: string;
   source?: TickWorld["plans"];
+  closed: ClosedWork;
+  // A targeted launch that says what to change. It goes past two failed tries and past another phase's edits.
+  noted?: boolean;
+  lastWords?(launch: LaunchReleased): string | undefined;
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, edits = new Map<string, string>() }: Selection) {
+export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords, edits = new Map<string, string>() }: Selection) {
   const reasons: string[] = [];
-  const eligible = eligibleWorld(world, run, next, exceptional);
+  const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
+  const merging = new Map([...closed.mergeBacks, ...target?.mergeBack ? [target] : []].map(work => [rowKey(work), work]));
+  const offered = new Map(continuations(next).map(work => [rowKey(work), work]));
+  for (const [key, work] of merging) offered.set(key, work);
+  const retries = exceptional && target ? [target] : [...offered.values()].filter(w => wanted(w) && inScope(w.spec, scope));
+  const eligible = eligibleWorld(world, run, next, retries, exceptional);
+  const unfinished = (work: Pick) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, source);
   const available = (work: Pick) => {
     if (!published(work)) return false;
     const row = world.ready.find(r => r.safe && r.spec === work.spec && r.phase === work.phase);
-    const issue = handoffProblem(world, work, deps, placed)
+    const last = closed.last(work);
+    if (!noted && closed.stopped(work)) {
+      reasons.push(noProgress(work, last && lastWords?.(last)));
+      return false;
+    }
+    const folder = placed ?? world.handoffs?.get(rowKey(work)) ?? (row?.target && "workspace" in row.target ? row.target.workspace : last?.cwd);
+    const own = (path: string, head?: string) => !!last && (closed.lastIn(path) === last || (!!head && last.endHead === head));
+    const issue = closed.problem ?? handoffProblem(world, work, deps, own, placed)
+      ?? (folder && !noted ? foreignEdits(work, folder, closed, unfinished, deps.runner) : undefined)
       ?? (deps.machine?.automatic ? workspaceProblem(projectDir, deps, work) : undefined)
-      ?? (row && sharedLaneProblem(row, world, deps.runner, projectDir, placed));
+      ?? (row && sharedLaneProblem(row, world, deps.runner, projectDir, placed, own));
     if (issue instanceof EditInProgress) edits.set(issue.name, issue.fingerprint);
     else if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
   const why = (work: Pick, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
   const passedOver = (work: Pick, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
-  const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
-  const retries = exceptional && target ? [target] : continuations(next).filter(w => wanted(w) && inScope(w.spec, scope));
   if (target) eligible.ready = eligible.ready.filter(r => r.phase === target.phase && r.spec === target.spec);
   const relaunches = retries.filter(relaunch => eligible.available(relaunch)
-    && (!world.nodes || ((exceptional || run.spec !== undefined) && canContinue(world, relaunch)) || eligible.ready.some(row => row.spec === relaunch.spec
+    && (!world.nodes || canContinue(world, relaunch) || eligible.ready.some(row => row.spec === relaunch.spec
       && row.phase === relaunch.phase && row.next === "execute" && !row.treeBusy && !row.readyIn && !row.onlyOn)));
   const held = paused || !isRunOpen(run) ? "pausing" : runner === undefined ? "no runner" : undefined;
   if (held === "no runner") reasons.push(NO_RUNNER);
@@ -92,7 +112,13 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   return { picks, questions: eligible.questions, reasons, edits, fallback: deps.machine?.automatic ? queue : undefined };
 }
 
-function handoffProblem(world: TickWorld, work: Pick, deps: CrewDeps, placed?: string) {
+function noProgress({ spec, phase }: Pick, words?: string): string {
+  const said = words?.trim().replace(/\s+/g, " ");
+  return "No progress: " + spec + " execute " + phase + " · " + TRIES + " tries ended with no new commit or task. Not trying again."
+    + (said ? ' Last words: "' + said + '".' : "") + " Next: crew launch execute " + spec + " " + phase + ' --note "<what to change>"';
+}
+
+function handoffProblem(world: TickWorld, work: Pick, deps: CrewDeps, own: (path: string) => boolean, placed?: string) {
   const path = world.handoffs?.get(rowKey(work));
   if (!path) return;
   const plan = (world.plans?.published ?? world.plans)?.joined(work.spec);
@@ -100,7 +126,9 @@ function handoffProblem(world: TickWorld, work: Pick, deps: CrewDeps, placed?: s
   if (!plan || !next) return "published handoff changed";
   if (next.gate && !approvalOf(plan, work.phase, next.id)) return "approval required for " + next.id;
   if (placed && path !== placed) return "handoff checkout changed";
-  if (hasUncommittedChanges(path, deps.runner)) return "handoff checkout has edits or is unreadable";
+  const edits = unsavedEdits(path, deps.runner);
+  if (!edits.ok) return "handoff checkout is unreadable: " + edits.reason;
+  if (edits.value.paths.length && !own(path)) return "handoff checkout has edits";
 }
 
 function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: string[], source = world.plans) {
@@ -125,7 +153,7 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   };
 }
 
-function eligibleWorld(world: TickWorld, run: RunFile, text: string, exceptional?: boolean) {
+function eligibleWorld(world: TickWorld, run: RunFile, text: string, retries: readonly Pick[], exceptional?: boolean) {
   const { states, nodes } = world;
   const open = (spec: string) => {
     if (!nodes) return true;
@@ -147,7 +175,7 @@ function eligibleWorld(world: TickWorld, run: RunFile, text: string, exceptional
     const { spec, phase } = work;
     if (!open(spec) || parked.has(targetKey({ kind: "execute", spec, id: phase }))) return false;
     if (!exceptional && stoodDownRows(text, work).length) return false;
-    if (world.handoffs?.has(rowKey(work))) return run.spec === spec && (advise || canContinue(world, work));
+    if (world.handoffs?.has(rowKey(work))) return (run.spec === spec || retries.some(own => rowKey(own) === rowKey(work))) && (advise || canContinue(world, work));
     return true;
   };
   const ready = world.ready.filter(r => r.safe && r.stale === undefined && r.phase && available({ spec: r.spec, phase: r.phase }));
@@ -157,7 +185,7 @@ function eligibleWorld(world: TickWorld, run: RunFile, text: string, exceptional
 function canContinue(world: TickWorld, work: Pick) {
   const state = world.states.get(work.spec);
   if (!state || !world.nodes || world.claims.some(h => h.claim.spec === work.spec && h.claim.phase === work.phase)) return false;
-  return readySet(state, world.nodes).ready.some(p => p.id === work.phase && p.code)
+  return (work.mergeBack || readySet(state, world.nodes).ready.some(p => p.id === work.phase && p.code))
     && !world.ready.some(r => r.spec === work.spec && r.phase === work.phase && (!r.safe || r.stale || r.treeBusy || r.readyIn || r.onlyOn));
 }
 

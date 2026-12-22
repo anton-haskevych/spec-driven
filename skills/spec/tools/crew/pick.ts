@@ -11,6 +11,8 @@ import type { OpenQuestion } from "./run-state";
 export interface Pick {
   spec: string;
   phase: string;
+  // Every task is done. Only its commits still have to reach the shared branch.
+  mergeBack?: true;
 }
 
 // Work a dependent phase needs on the shared branch first, and why it cannot be counted on yet.
@@ -80,7 +82,8 @@ export function* eligiblePicks(input: PickInputs) {
       continue;
     }
     considered.add(rowKey(work));
-    const waitsFor = openLaneAhead(work, input);
+    // Two finished phases that share files would otherwise wait for each other.
+    const waitsFor = work.mergeBack ? undefined : openLaneAhead(work, input);
     const why: PassedOver | undefined = phaseOf(states, work)?.code === false ? { kind: "task phase" }
       : unanswered.some(q => q.spec === work.spec && q.phase === work.phase) ? { kind: "question" }
         : waitsFor && { kind: "merge-back", of: waitsFor };

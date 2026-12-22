@@ -76,6 +76,11 @@ describe("treeHolder: may another session work in this tree?", () => {
     const idle = view([session("/t/old", "other", "idle")]);
     expect(treeHolder("/t/old", idle, clean)).toBeUndefined();
     expect(treeHolder("/t/old", idle, edited)).toEqual({ kind: "uncommitted", who: "s execute 2" });
+    const ended = (id: string) => id === "other";
+    expect(treeHolder("/t/old", { ...idle, ended }, edited), "its own ended worker").toBeUndefined();
+    const both = view([session("/t/old", "other", "idle"), session("/t/old", "person", "idle")]);
+    expect(treeHolder("/t/old", { ...both, ended }, edited), "a person's tab beside it").toMatchObject({ kind: "uncommitted" });
+    expect(treeHolder("/t/old", { ...view([session("/t/old")]), ended }, edited), "it works again").toMatchObject({ kind: "mid-task" });
   });
 
   test("a session whose turn is over but whose background shell runs (a local stack left up) holds it like an idle one", () => {

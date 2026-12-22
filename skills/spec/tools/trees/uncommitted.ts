@@ -1,5 +1,6 @@
-import { existsSync } from "node:fs";
-import type { Git } from "../core/git";
+import { gitFailureReason, type Git } from "../core/git";
+import { parsePorcelainZ } from "../core/git-status";
+import type { Result } from "../core/result";
 import { ranOutOfTime, type Runner } from "../core/run";
 
 export const READ_LIMIT_MS = 10_000;
@@ -20,6 +21,17 @@ export const verifiedIndexForRemoval = (git: Git, path?: string): boolean => rea
 // from rewriting the index under the session working there; untracked dirs are listed, not walked.
 const STATUS = ["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"];
 
+export interface UnsavedEdits { paths: string[]; tracked: boolean }
+
+// What somebody left in a folder. One that is gone or cannot be read is never "nothing".
+export function unsavedEdits(tree: string, runner: Runner): Result<UnsavedEdits> {
+  const status = runner.run(STATUS, { cwd: tree });
+  if (status.code !== 0) return { ok: false, reason: tree + " cannot be read: " + (gitFailureReason(status.stderr) || "git status exit " + status.code) };
+  // An untracked entry is the only kind that starts with "??". A rename's second part has no status of its own.
+  const paths = parsePorcelainZ(status.stdout);
+  return { ok: true, value: { paths, tracked: status.stdout.split("\0").filter(entry => entry.startsWith("?? ")).length < paths.length } };
+}
+
 export function hasUncommittedChanges(tree: string, runner: Runner): boolean {
   const status = runner.run(STATUS, { cwd: tree });
   return status.code !== 0 || status.stdout.length > 0;
@@ -27,8 +39,6 @@ export function hasUncommittedChanges(tree: string, runner: Runner): boolean {
 
 // For a message only: a folder that is gone or cannot be read counts none.
 export function uncommittedCount(tree: string, runner: Runner): number {
-  const status = existsSync(tree) ? runner.run(STATUS, { cwd: tree }) : undefined;
-  if (status?.code !== 0) return 0;
-  // A rename is two entries, and only the first one carries a status.
-  return status.stdout.split("\0").filter(row => /^[ A-Z?!]{2} /.test(row)).length;
+  const edits = unsavedEdits(tree, runner);
+  return edits.ok ? edits.value.paths.length : 0;
 }
