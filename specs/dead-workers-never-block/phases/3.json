@@ -53,6 +53,11 @@
       "id": "3.9",
       "text": "Find why a docs publish killed after acceptance is refused with \"publication in progress or ownership changed\" (publish/save-attempt.ts) instead of recovering, and fix it. publish-commands.git.test.ts \"a packaged author interrupted after acceptance recovers once\" already fails on main 92235c2d, 3 of 3 runs alone, and must pass",
       "done": false
+    },
+    {
+      "id": "3.10",
+      "text": "Create .claude/sessions in mixedHistory (tests/crew-mixed-history.ts), so \"ordinary crew creates the spec and lane, parallel\" in crew-overseer-command.git.test.ts passes again. The fixture is outdated since #134, no product change",
+      "done": false
     }
   ]
 }
