@@ -1,3 +1,4 @@
+import { workerReaders } from "./worker-readers";
 import { join } from "node:path";
 import { crewHost } from "../../runtime/crew-host";
 import { inspectCandidate } from "../../runtime/codex/candidate";
@@ -22,7 +23,7 @@ export function coordinatorEnv() {
 }
 
 export async function prepareCoordinator(root: string, spec: string | undefined, token: string) {
-  const deps = systemCrewDeps();
+  const deps = systemCrewDeps(workerReaders);
   const selected = runFileStore(root, deps.runner, spec);
   if (!selected.ok || !deps.machine) return;
   const store = selected.value;

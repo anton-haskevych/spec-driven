@@ -30,12 +30,12 @@ export async function checkClaudePickup(root: string, cwd: string, deps: PlaceDe
   expect(await attempt.receipt(job.id!)).toBeTrue();
   const worker = { ...controller, env: { CLAUDE_CODE_SESSION_ID: job.sessionId } };
   const command = (args: string[], execute: (assigned?: string) => Promise<string>) =>
-    dispatchLegacy(cwd, args, runner, execute, pickupFor(cwd, args, worker));
+    dispatchLegacy(cwd, args, runner, execute, { refusal: "none", binding: pickupFor(cwd, args, worker) });
   const finish = await duringReservation(realpathSync(join(root, ".git")), runner);
   try {
     const args = ["context", "execute alpha 1"];
     const brief = await dispatchLegacy(cwd, args, runner, (assigned, worker) =>
-      dispatch(args, cwd, { assigned, worker, runner }), pickupFor(cwd, args, worker));
+      dispatch(args, cwd, { assigned, worker, runner }), { refusal: "none", binding: pickupFor(cwd, args, worker) });
     expect(brief).toContain("1.1 item");
     expect(brief).toContain("Use normal placement and join");
     unlinkSync(brief.split("\n")[0]!.slice("Saved result: ".length));

@@ -13,6 +13,7 @@ import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "
 import type { PlaceFn } from "../launch/place-for-launch";
 import { loadAgents, type Agent } from "../sessions/agents";
 import { ordinaryRoster } from "../sessions/capacity-roster";
+import type { WorkerReaders } from "../runtime/worker-readings";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
 import type { BackgroundObservation } from "./background-capacity";
@@ -25,7 +26,6 @@ export interface CrewDeps {
   machine?: {
     host: string;
     automatic?: boolean;
-    stopped?: import("../runtime/crew-host").CrewHost["stopped"];
     inventory?(home?: string): Result<Agent[]>;
     enrollment?: Enrollment;
     directory(repository: string): string;
@@ -39,15 +39,17 @@ export interface CrewDeps {
   env: Env;
   now: () => Date;
   liveSessions: () => Result<LiveSession[]>;
+  // Evidence about every worker, for livenessOf. An entry point supplies both hosts' readers.
+  workers: WorkerReaders;
   // `claude agents --json --all`: every background session on this machine, in any repo.
   agents: () => Result<Agent[]>;
 }
 
-export function systemCrewDeps(stopped?: NonNullable<CrewDeps["machine"]>["stopped"]): CrewDeps {
+export function systemCrewDeps(workers: WorkerReaders): CrewDeps {
   const claudeHome = defaultClaudeHome();
   return {
+    workers,
     machine: { host: hostname(), directory: machineDirectory, automatic: true,
-      stopped,
       inventory(bound) {
         const host = sessionHost();
         if (!host) return loadAgents(systemRunner, ordinaryRoster);

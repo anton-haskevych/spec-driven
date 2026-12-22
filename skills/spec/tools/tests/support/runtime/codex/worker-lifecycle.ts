@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../../../../core/result";
 import type { ManagedTickContext } from "../../crew/managed-tick";
 import { sameWorker, type StartingWorker, type WorkerHandle } from "../../../../crew/worker-ownership";
-import type { WorkerObservation } from "../../../../crew/worker-reconcile";
+import type { WorkerObservation } from "../../../../crew/worker-observation";
 import { LOCAL_CODEX } from "../../../../hooks/codex-scope";
 import { sameSource } from "../../../../runtime/identity";
 import { controlCrew, type Controller, type CrewEntryPorts, type CrewRequest } from "./crew-entry-control";

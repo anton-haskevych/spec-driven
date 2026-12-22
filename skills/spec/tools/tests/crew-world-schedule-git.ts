@@ -6,7 +6,7 @@ import type { Runner } from "../core/run";
 import { checkWorkerAnswer, managedCheck } from "./support/crew/managed-tick";
 import { managedWait } from "./support/crew/managed-wait";
 import { managedWorldReader } from "./support/crew/managed-world";
-import { recoverWorkerLaunch } from "../crew/reservations";
+import { recoverWorkerLaunch } from "./support/crew/simulated-reservations";
 import { reservationOf } from "../crew/reservations-document";
 import { questionDocPath } from "../plan/kinds";
 import { planSourceOf } from "../plan/read-plans";

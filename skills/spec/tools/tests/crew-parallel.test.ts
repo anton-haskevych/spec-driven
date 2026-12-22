@@ -78,7 +78,7 @@ test.each(["one", "two"])("a delayed %s placement never discards the other recei
   const durable = Promise.withResolvers<void>();
   const poll = setInterval(() => { if (read().length) durable.resolve(); }, 10);
   const pending = dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
-    crewTick(root, [], deps, { world: fake.world, agents: fake.agents }));
+    crewTick(root, [], deps, { world: fake.world, agents: fake.agents }), { refusal: "none" });
   try {
     try {
       await Promise.race([durable.promise, pending]);
@@ -120,6 +120,7 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
   const deps = fastCrewDeps(root, { env: { CODEX_THREAD_ID: own.id }, observeBoard: async () => ({ ok: true, value: board }),
     machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
     place: async spec => ({ ok: true, value: { kind: "found", branch: "feat/" + spec, path: join(root, spec) } }),
+    gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/first"], { code: 1 }]],
   });
   const store = unwrap(runFileStore(root, deps.runner));
   const launch = (spec: string) => crewLaunch(root, ["execute", spec, "1"], deps);
@@ -166,7 +167,7 @@ async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: stri
         expect(await releaseBackground(store, deps, intent, { entry, agents: [job], expected: worker,
           recheck: () => store.read() === intent })).toBeTrue();
         return changeIfUnchanged(store.path, intent, finishRetirement(intent, outcome)) ? "retired" : "changed";
-      }));
+      }), { refusal: "none" });
     expect(retired).toBe("retired");
   } finally { clearInterval(poll); }
 }

@@ -12,9 +12,9 @@ import { machineIndex, prepareMachine, unavailable } from "./machine-index";
 import { readReservations } from "./machine-participants";
 import { reserveOrdinary } from "./ordinary-recovery";
 import { MACHINE_WORKERS } from "./machine";
-import { canDispatch, workerTitle } from "./ordinary-capacity";
-import { updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
-import { reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
+import { canDispatch } from "./ordinary-capacity";
+import { removeWorker, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
+import { workerTitle, reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import type { StartingWorker } from "./worker-ownership";
 
 export function independent(row: ReservedWorker): row is StartingWorker {
@@ -40,7 +40,7 @@ function context(projectDir: string, deps: CrewDeps, identity: Pick<ReservationC
 function attempt(ctx: ReservationContext, row: StartingWorker, deps: CrewDeps) {
   let current = row;
   const cancel = async () => {
-    const result = await updateBackground(ctx, current, undefined);
+    const result = await removeWorker(ctx, current, { kind: "withdrawn" });
     if (result.ok) recheckOffers(deps.machine!.directory(ctx.repository), { deps });
     return result;
   };
@@ -74,7 +74,7 @@ export function releaseUnplacedTab(root: string, deps: CrewDeps, row: StartingWo
   const r = row.reservation;
   const ctx = context(root, deps, r);
   ctx.controlCurrent = () => (!current || current()) && canDispatch(r.repository, r.target, r.cwd);
-  return updateBackground(ctx, row, undefined);
+  return removeWorker(ctx, row, { kind: "withdrawn" });
 }
 
 export async function startIndependent(projectDir: string, deps: CrewDeps, spec: string, id: string,

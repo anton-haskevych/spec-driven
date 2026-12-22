@@ -5,7 +5,7 @@ import { managedCheck, managedTick } from "./support/crew/managed-tick";
 import { managedWait } from "./support/crew/managed-wait";
 import { managedWorldReader } from "./support/crew/managed-world";
 import { readWorkerReservations } from "../crew/reservations";
-import type { WorkerObservation } from "../crew/worker-reconcile";
+import type { WorkerObservation } from "../crew/worker-observation";
 import { observeWorker } from "../runtime/codex/worker-observe";
 import { scheduleWorld } from "./support/runtime/codex/world-schedule";
 import { reconnectFixture } from "./codex-worker-reconnect-fixture";

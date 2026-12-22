@@ -56,7 +56,9 @@ test("the same start and launch use the bound native identity, branch starter, p
   mkdirSync(directory);
   const common = join(repo.dir, ".git");
   enrolled(directory, [common], [CLAUDE_CODE_SOURCE]);
-  const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"), machine: { host: "mac", directory: () => directory, automatic: true } });
+  const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"),
+    gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/alpha-pr-a"], { code: 1 }]],
+    machine: { host: "mac", directory: () => directory, automatic: true } });
   try {
     await withCrewHost(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
@@ -96,7 +98,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       const picking = Promise.withResolvers<void>();
       const pending = withCrewHost({ ...host, own: worker.handle.session }, () => {
         const pickup = pickupFor(lane, args, { ...deps, env: { CODEX_THREAD_ID: id } }, worker.handle);
-        return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, pickup);
+        return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, { refusal: "none", binding: pickup });
       });
       await Promise.race([picking.promise, pending]);
       const sibling = await admitBackground(file.value, deps, text, { kind: "execute", spec: "alpha", id: "2" });

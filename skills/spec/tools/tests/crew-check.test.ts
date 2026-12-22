@@ -3,8 +3,8 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { crewCheck } from "../commands/crew/check";
 import { agentList, turn } from "./crew-check-fixture";
-import { fastCrewDeps } from "./crew-fake-deps";
-import { crewTree } from "./crew-tick-fast";
+import { claudeWorkersIn, fastCrewDeps } from "./crew-fake-deps";
+import { crewTree, env } from "./crew-tick-fast";
 import { liveSession } from "./factories";
 
 let tree: ReturnType<typeof crewTree>;
@@ -43,4 +43,17 @@ test("an id the overseer did not launch is refused before reading the roster", (
   const { root, deps } = babysitter("Merged #31 checkout A");
   expect(crewCheck(root, ["6c003866"], deps)).toBe("crew check: 6c003866 is not in any run's ## Launched; the overseer closes out only its own sessions");
   expect(deps.runner.calls.some(([tool]) => tool === "claude")).toBeFalse();
+});
+
+test("a worker with no job left is named as not running, and one that just started is not judged", () => {
+  const { root, id, deps } = babysitter("Merged #31 checkout A");
+  Object.assign(deps, { machine: { automatic: true, host: "mac", directory: () => join(root, "machine") }, env });
+  deps.agents = () => ({ ok: true, value: [] });
+  deps.workers = { ...deps.workers, claude: () => claudeWorkersIn(deps) };
+  const run = deps.runner.run;
+  deps.runner.run = (argv, options) => argv[0] === "claude" ? { code: 0, stdout: "[]", stderr: "" } : run(argv, options);
+  expect(crewCheck(root, [id], deps)).toBe("crew check: checkout babysit A · " + id
+    + " not running (no job or process left). It holds no slot, and its row is history");
+  tree.run({ launched: [{ id, title: "checkout babysit A", at: "2026-10-12T21:59:30-07:00" }] });
+  expect(crewCheck(root, [id], deps)).toContain("cannot be judged: just started");
 });

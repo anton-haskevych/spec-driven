@@ -83,7 +83,7 @@ export async function selectClaudeEntry(input: ClaudeEntry, deps: ClaudeEntryDep
     if (deps.env.CODEX_THREAD_ID) return { ok: false, reason: "Codex requires the packaged native entry" };
     if (kind === "ordinary" && managed === undefined && confirmed === undefined) {
       const argv = ["context", ...args];
-      const context = await dispatchLegacy(cwd, argv, deps.runner, () => deps.interpolate(argv, cwd));
+      const context = await dispatchLegacy(cwd, argv, deps.runner, () => deps.interpolate(argv, cwd), { refusal: "none" });
       return { ok: true, value: { kind, context } };
     }
     if (kind === "managed") {

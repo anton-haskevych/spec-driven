@@ -16,8 +16,8 @@ import { scanWorkerPages } from "./worker-pages";
 import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
 import { missingRoot } from "./bootstrap-stop";
 import { verifyUnsentRoot, assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
-import { inspect, reader, stoppedWorkers, unverified, workerStatus } from "./worker-status";
-export { reader, stoppedWorkers };
+import { codexFacts, inspect, reader, unverified, workerStatus } from "./worker-status";
+export { reader };
 
 interface Context {
   own: SessionRef;
@@ -106,7 +106,7 @@ export function nativeCrew(context: Context): NativeCrew {
   const pinned = new Map<string, WorkerHandle>();
   const host: NativeCrew = {
     own, sessions, revision: context.revision,
-    stopped: handles => stoppedWorkers(rpc, handles),
+    workers: refs => codexFacts(rpc, refs),
     history: (owner, root) => codexHistory(rpc, owner, root),
     lastTurn: id => rows.get(id)?.text,
     agents: () => complete ? { ok: true, value: Array.from(rows.values(), row => row.agent) }

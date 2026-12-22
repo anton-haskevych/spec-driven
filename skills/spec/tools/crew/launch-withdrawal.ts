@@ -1,9 +1,9 @@
+import { workerTitle } from "./reservations-document";
 import { createExclusive, readIfPresent } from "../claims/atomic-file";
 import { crewHost } from "../runtime/crew-host";
 import type { StartingWorker } from "./worker-ownership";
 import { attemptFile, beforePickup } from "./pickup-evidence";
 import { digest } from "./wait-state";
-import { workerTitle } from "./ordinary-capacity";
 
 export function markUnsent(row: StartingWorker) {
   if (row.session?.source.runtime !== "codex" || !row.inputDigest || row.state !== "outcome-unknown") return;

@@ -25,7 +25,7 @@ async function verifyAdmission(cwd: string, home: string) {
     const admission = await admitBackground(store, deps, text, { kind: "execute", spec: "other", id: "1" });
     expect(admission).toMatchObject({ ok: true });
     return "reserved";
-  });
+  }, { refusal: "none" });
 }
 
 export async function interruptedSave(repo: TestRepo) {

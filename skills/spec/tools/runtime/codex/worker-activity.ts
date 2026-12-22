@@ -82,7 +82,10 @@ export async function helperActions(read: WorkerHistory, threadId: string, signa
     const result = await read({ method: "thread/turns/list", threadId, sortDirection: "desc", limit: PAGE_SIZE, cursor }, signal);
     if (result.ok) return result.value;
   }, PAGE_SIZE, row => row.status === "completed" && row.error == null && row.id);
-  if (!turns.size) return;
+  return turns.size ? turnActions(read, threadId, turns, signal, purpose) : undefined;
+}
+
+export async function turnActions(read: WorkerHistory, threadId: string, turns: Iterable<string>, signal: AbortSignal, purpose: "shutdown" | "result") {
   const items: Row[] = [];
   for (const turnId of turns) {
     let final = false, invalid = false;

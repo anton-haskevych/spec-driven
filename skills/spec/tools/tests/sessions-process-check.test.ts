@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { RunResult } from "../core/run";
 import { loadLiveSessions, loadSessionProcesses } from "../sessions/live";
-import { psProcStarts, verifySessionProcesses } from "../sessions/proc-starts";
+import { checkSessionProcesses, psProcStarts, verifySessionProcesses } from "../sessions/proc-starts";
 import type { Procfs } from "../sessions/procfs";
 import { liveSession } from "./factories";
 import { stubRunner } from "./stub-runner";
@@ -69,6 +69,16 @@ test("invalid PIDs never reach ps or an OS probe", () => {
 test("only comparable starts establish PID reuse", () => {
   expect(check({ stdout: "1001 Fri Oct  2 09:00:00 2026\n" })([parked])).toEqual({ ok: true, value: [] });
   expect(check({ stdout: row })([{ ...parked, procStart: "??" }]).ok).toBeFalse();
+});
+
+test("each session keeps its own verdict, and one failed ps gives none", () => {
+  const reused = { ...resumed, procStart: "Wed Sep 30 10:00:00 2026" };
+  const departed = liveSession({ pid: 1003, procStart });
+  const verdicts = (ps: Partial<RunResult>) => checkSessionProcesses(stubRunner([[["ps"], ps]]), null, gone)([parked, reused, departed]);
+  const read = verdicts({ stdout: row + `1002 ${procStart}\n` });
+  expect(read.ok && read.value.map(({ session, verdict }) => [session.pid, verdict]))
+    .toEqual([[1001, "live"], [1002, "reused"], [1003, "gone"]]);
+  expect(verdicts({ code: 127 }).ok).toBeFalse();
 });
 
 test("Linux ticks need the running process's stat even when ps reports a calendar start", () => {

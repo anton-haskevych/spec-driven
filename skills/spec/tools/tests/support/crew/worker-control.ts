@@ -1,9 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../../../core/result";
 import type { CheckHeldPr } from "./held-pr-close-out";
-import { sampleReservedWorker, type ReservationContext } from "../../../crew/reservations";
+import { sampleReservedWorker, type SimulatedContext } from "./simulated-reservations";
 import { sameWorker, type OwnedWorker, type WorkerControl, type WorkerHandle } from "../../../crew/worker-ownership";
-import { reconcileWorker, type WorkerDecision, type WorkerObservation } from "../../../crew/worker-reconcile";
+import { reconcileWorker, type WorkerDecision } from "./worker-reconcile";
+import type { WorkerObservation } from "../../../crew/worker-observation";
 
 type ControlRequest = Extract<WorkerDecision, { kind: "control" }>["request"];
 type ControlReceipt = NonNullable<WorkerObservation["control"]>;
@@ -51,7 +52,7 @@ export async function checkOwnedWorker(worker: OwnedWorker, port: WorkerObserver
 }
 
 export function inspectReservedWorker(
-  ctx: ReservationContext, expected: OwnedWorker, port: WorkerObserver, receipt?: ControlReceipt, cancel?: AbortSignal,
+  ctx: SimulatedContext, expected: OwnedWorker, port: WorkerObserver, receipt?: ControlReceipt, cancel?: AbortSignal,
 ) {
   const saved = structuredClone({ expected, receipt });
   return sampleReservedWorker(ctx, saved.expected, () => observe(saved.expected.handle, port, cancel, saved.receipt));
@@ -73,7 +74,7 @@ async function dispatch(
 }
 
 export async function controlReservedWorker(
-  ctx: ReservationContext, expected: OwnedWorker, port: WorkerControlPort, action: WorkerControl["action"], cancel?: AbortSignal,
+  ctx: SimulatedContext, expected: OwnedWorker, port: WorkerControlPort, action: WorkerControl["action"], cancel?: AbortSignal,
 ): Promise<Result<Exclude<WorkerDecision, { kind: "control" }>>> {
   const worker = structuredClone(expected);
   const intent = worker.state === "owned" ? { action, id: crypto.randomUUID() } : undefined;

@@ -9,9 +9,8 @@ import { claudeSessionRef } from "../sessions/session-doc";
 import { runIdentity } from "./background-admission";
 import { runFileName, runFileStore, type CrewDeps } from "./deps";
 import { readReservations } from "./machine-participants";
-import { workerTitle } from "./ordinary-capacity";
 import { pickupScope } from "./pickup-scope";
-import { reservationOf, type ReservedWorker } from "./reservations-document";
+import { workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
 import type { WorkerHandle } from "./worker-ownership";
 
 function request(args: readonly string[]) {

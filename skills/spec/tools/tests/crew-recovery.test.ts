@@ -68,7 +68,7 @@ test("native admission is consumed before dispatch and a copied receipt cannot r
     const dispatch = () => dispatchLegacy(cwd, ["claim", "take", "alpha", "1a"], runner, async () => {
       expect(beforePickup(r)).toBeFalse();
       throw Error("lost claim response");
-    }, { effect: r });
+    }, { refusal: "none", binding: { effect: r } });
     await expect(dispatch()).rejects.toThrow("lost claim response");
     recordPickup(r, "refused");
     expect(refusedPickup(r)).toBeFalse();
@@ -90,7 +90,7 @@ test("a later pickup refusal cannot erase an earlier claim attempt and release",
     const r = assignment(join(cwd, ".git"), cwd).reservation;
     r.checkout!.progress = "e".repeat(64);
     const pickup = { reservation: r, overlap: { scope: "test", permits: () => false }, current: () => true };
-    const command = (args: string[], run = async () => "ok") => dispatchLegacy(cwd, args, runner, run, pickup);
+    const command = (args: string[], run = async () => "ok") => dispatchLegacy(cwd, args, runner, run, { refusal: "none", binding: pickup });
     const refused = () => withWorkspaceLease(cwd, runner, async () => {
       await expect(command(["context", "execute", "alpha", "1a"])).rejects.toThrow("before dispatch");
       return { ok: true, value: true };

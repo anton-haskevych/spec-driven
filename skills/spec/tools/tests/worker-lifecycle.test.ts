@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readIfPresent } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
-import { observeReservedWorker } from "../crew/reservations";
+import { observeReservedWorker } from "./support/crew/simulated-reservations";
 import { reservationDocument } from "../crew/reservations-document";
 import { unwrap } from "./crew-tick-fixture";
 import { createTree, type Tree } from "./tree";

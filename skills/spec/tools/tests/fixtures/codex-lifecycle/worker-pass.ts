@@ -5,7 +5,8 @@ import { changeIfUnchanged, createExclusive } from "../../../claims/atomic-file"
 import { isRecord } from "../../../core/frontmatter";
 import { stateDirIn } from "../../../core/git";
 import type { Result } from "../../../core/result";
-import { observeReservedWorker, recoverWorkerLaunch, reserveWorker, type ReservationContext } from "../../../crew/reservations";
+import { reserveWorker, type ReservationContext } from "../../../crew/reservations";
+import { observeReservedWorker, recoverWorkerLaunch } from "../../support/crew/simulated-reservations";
 import type { ReservedWorker } from "../../../crew/reservations-document";
 import { workerAuthority, type WorkerRun } from "../../../crew/worker-authority";
 import type { WorkerHandle } from "../../../crew/worker-ownership";

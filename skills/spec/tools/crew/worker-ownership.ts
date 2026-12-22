@@ -59,14 +59,6 @@ export type OwnedWorker = { handle: WorkerHandle } & (
   | { state: "control-outcome-unknown"; pending: WorkerControl }
 );
 
-export type LaunchProof =
-  | { kind: "not-created"; reservation: WorkerReservation }
-  | { kind: "created"; reservation: WorkerReservation; session: SessionRef; turn?: string };
-
-type LaunchDecision =
-  | { capacity: "release"; reason: "not-created" }
-  | { capacity: "hold"; worker: StartingWorker | OwnedWorker };
-
 function token(value: unknown): value is string {
   return typeof value === "string" && terminalWord(value) && value === value.trim();
 }
@@ -108,19 +100,4 @@ export function sameWorkerSession(saved: WorkerHandle, seen: WorkerHandle): bool
 
 export function sameWorker(saved: WorkerHandle, seen: WorkerHandle): boolean {
   return sameWorkerSession(saved, seen) && saved.turn === seen.turn;
-}
-
-export function reconcileLaunch(saved: StartingWorker, proof?: LaunchProof): LaunchDecision {
-  const { reservation, session } = saved;
-  const unknown: StartingWorker = { ...saved, state: "outcome-unknown" };
-  const hold = { capacity: "hold", worker: unknown } as const;
-  if (!proof || !validReservation(reservation) || !isDeepStrictEqual(reservation, proof.reservation)) return hold;
-  if (proof.kind === "not-created") return session ? hold : { capacity: "release", reason: "not-created" };
-  if (!sameSource(reservation.source, proof.session.source) || !token(proof.session.id)
-    || (session && !sameSession(session, proof.session))) return hold;
-
-  const ref = { source: reservation.source, id: proof.session.id };
-  if (!proof.turn || !token(proof.turn)) return { capacity: "hold", worker: { ...unknown, session: ref } };
-  const handle = { reservation, session: ref, turn: proof.turn };
-  return { capacity: "hold", worker: { state: "owned", handle } };
 }

@@ -1,3 +1,4 @@
+import { probeProcess } from "../core/pid-file";
 import type { Runner } from "../core/run";
 
 export function publicationToken(owner: string, publish: string, evidence: string) {
@@ -12,6 +13,5 @@ export function deadPublisher(token: string, runner: Runner) {
   if (!Number.isInteger(pid) || pid <= 1 || pid > 0x7fffffff) return false;
   const listed = runner.run(["ps", "-o", "pid=,lstart=", "-p", String(pid)], { timeoutMs: 5000 });
   if (listed.code !== 1 || listed.stdout.trim() || listed.stderr.trim()) return false;
-  try { process.kill(pid, 0); return false; }
-  catch (error) { return error instanceof Error && "code" in error && error.code === "ESRCH"; }
+  return probeProcess(pid) === "gone";
 }

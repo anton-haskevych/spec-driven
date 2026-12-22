@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
 import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { errorCode, tryLock } from "../claims/atomic-file";
+import { tryLock } from "../claims/atomic-file";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
-import { readText } from "../core/pid-file";
+import { probeProcess, readText } from "../core/pid-file";
 import type { Result } from "../core/result";
 import { writeAtomically } from "../core/session-state";
 
@@ -77,12 +77,8 @@ function clearExitedLaunch(paths: Files): string | undefined {
   if (text === undefined) return raw === undefined ? undefined : UNKNOWN;
   const pid = Number(text);
   if (!validPid(pid) || String(pid) !== text) return UNKNOWN;
-  try {
-    process.kill(pid, 0);
-    return BUSY;
-  } catch (cause) {
-    if (errorCode(cause) !== "ESRCH") return UNKNOWN;
-  }
+  const state = probeProcess(pid);
+  if (state !== "gone") return state === "alive" ? BUSY : UNKNOWN;
   if (raw !== undefined) {
     const prior = parseJson(raw);
     if (!isRecord(prior) || typeof prior.token !== "string" || !TOKEN.test(prior.token) || raw !== job(prior.token, "launched", pid)) return UNKNOWN;

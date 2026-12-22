@@ -1,3 +1,4 @@
+import { codexAnswer } from "./crew-native-fixture";
 import { withScheduledHost } from "../runtime/codex/scheduled-crew";
 import { issueGrant, storedGrant } from "../crew/run-authority";
 import { digest } from "../crew/wait-state";
@@ -7,6 +8,7 @@ import { admitBackground } from "../crew/background-admission";
 import { withCrewHost } from "../runtime/crew-host";
 import { acquireClaimLock } from "../claims/atomic-file";
 import { controllerToken } from "../crew/run-state";
+import { writeReleased } from "../crew/launch-released";
 import { assignmentTurns } from "../runtime/codex/ordinary-history";
 import { deliverWorkerMessage } from "../runtime/codex/worker-message";
 import { reconcileMessage } from "../runtime/codex/worker-message-receipt";
@@ -39,6 +41,16 @@ test.each([transfer, (text: string) => withState(text, "stood-down"),
   await expect(f.send()).rejects.toThrow(/overseer|controller/);
   expect(existsSync(f.frames)).toBeFalse();
   expect(existsSync(messageFile(f.handle))).toBeFalse();
+});
+
+test("a worker whose launch was closed is not resumed, with or without its row", async () => {
+  const f = fixture();
+  const { launchKey, target, run, cwd, source, repository } = f.handle.reservation;
+  writeReleased(repository, { schemaVersion: 1, launchKey, target, run, cwd, source, session: f.handle.session.id, at: "2026-12-21T14:10:00-08:00" });
+  await expect(f.send("continue", true)).rejects.toThrow("Start a new worker");
+  unlinkSync(f.saved);
+  await expect(f.send("continue", true)).rejects.toThrow("Start a new worker");
+  expect(existsSync(f.frames)).toBeFalse();
 });
 
 test("simultaneous controllers at one boundary cannot send twice after a lost reply or transfer", async () => {
@@ -132,7 +144,7 @@ test.each(["current", "legacy held", "legacy removed"])("resume charges once thr
   const authority = { runner: f.deps.runner, controller: controllerToken(f.store.read()!),
     execution: { directory, store: f.store, deps: f.deps } };
   const send = () => dispatchLegacy(f.cwd, ["crew", "message"], f.deps.runner, () =>
-    deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority));
+    deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority), { refusal: "none" });
   await expect(send()).rejects.toThrow("capacity");
   expect(starts).toBe(0);
   expect(existsSync(messageFile(handle))).toBeFalse();
@@ -144,7 +156,7 @@ test.each(["current", "legacy held", "legacy removed"])("resume charges once thr
   expect((await start("2")).ok).toBeFalse();
   const observe = async () => reconcileMessage(rpc, handle, await assignmentTurns(rpc, handle), () => true, directory);
   await expect(observe()).rejects.toThrow("unconfirmed");
-  expect(await worker.host.stopped!([handle])).toEqual([]);
+  expect(await codexAnswer(worker.host, handle)).toBe("? Delivery unconfirmed. Preserve this worker.");
   expect(acquireClaimLock(entry)).toBeUndefined();
   worker.followups.push({ id: "new", status: "inProgress" });
   await expect(observe()).rejects.toThrow("unconfirmed");
