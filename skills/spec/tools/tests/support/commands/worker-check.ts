@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { isPhaseId } from "../../../context/request";
-import { completedFooter } from "../../../crew/crew-line";
+import { completedFooter } from "../crew/crew-line";
 
 const moduleName = /^[\w-]+(?:\.test)?\.ts$/;
 

@@ -5,6 +5,7 @@ import type { Result } from "../core/result";
 import type { SpecState } from "../core/spec-state";
 import { isFinalPrGroup, type SpecLayout } from "../pr/groups";
 import { sessionLabel } from "../sessions/label";
+import type { Liveness } from "../runtime/liveness";
 import type { LiveSession } from "../sessions/live";
 import { inactiveClaimStatus } from "./inactive-status";
 import { prClaimGroup } from "./pr-claim";
@@ -26,6 +27,8 @@ export interface ClaimContext {
   // Every listed worktree, not only the board's live ones: a merged worktree still holds its claim.
   worktrees: ReadonlySet<string>;
   baseStates: ReadonlyMap<string, SpecState>;
+  // By session id, for sessions this list cannot judge. Callers gather it (crew/claim-evidence.ts).
+  evidence?: ReadonlyMap<string, Liveness>;
 }
 
 export interface TakeView {
@@ -38,10 +41,20 @@ export interface TakeView {
 
 // Unknown comes first: if session files can't be read, no claim may look abandoned.
 export function claimStatus(claim: Claim, context: ClaimContext): ClaimStatus {
+  const known = context.evidence?.get(claim.sessionId)?.kind;
+  if (known === "running") return "live";
+  if (known === "ended") return inactiveClaimStatus(claim, context);
   if (!context.sessions.ok) return "unknown";
   if (context.sessions.value.some((session) => session.sessionId === claim.sessionId)) return "live";
   if (sessionHost() || claim.sessionId.startsWith("codex-")) return "unknown";
   return inactiveClaimStatus(claim, context);
+}
+
+// Why nobody can say whether the holder still works.
+export function unknownReason({ sessionId }: Claim, { evidence, sessions }: ClaimContext): string {
+  const known = evidence?.get(sessionId);
+  if (known?.kind === "unknown") return known.reason;
+  return sessions.ok ? "its session runs in another app" : sessions.reason;
 }
 
 export function isStale(status: ClaimStatus): boolean {

@@ -91,7 +91,8 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
     const run = saved && parseRunFile(saved);
     if (!run || run.overseer !== crewId(host.own) || run.spec !== spec || run.state !== "running" || pauseIdentity(saved) !== decision || pendingPause(store.value, saved))
       throw Error("Check the current overseer and run before messaging");
-    const row = pendingLaunches(store.value, saved, deps, run, jobs.value, deps.now().toISOString())?.verified.get(id);
+    const row = jobs.value.some(job => job.id === id)
+      ? pendingLaunches(store.value, saved, deps, run, jobs.value, deps.now().toISOString())?.judged.find(launch => launch.entry.id === id)?.worker : undefined;
     if (row?.state !== "owned" || row.handle.session.source.runtime !== "codex")
       throw Error("No matching Codex worker in this run");
     return row;

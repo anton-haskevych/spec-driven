@@ -5,7 +5,7 @@ import { isRecord } from "../../../../core/frontmatter";
 import { gitAt, stateDirIn } from "../../../../core/git";
 import { parseJson } from "../../../../core/json";
 import type { Runner } from "../../../../core/run";
-import { findCrewLine } from "../../../../crew/crew-line";
+import { findCrewLine } from "../../crew/crew-line";
 import { managedWorldCovered } from "../../crew/managed-world";
 import { reservationInstance } from "../../../../crew/reservation-instance";
 import { reservationDocument, reservationOf } from "../../../../crew/reservations-document";

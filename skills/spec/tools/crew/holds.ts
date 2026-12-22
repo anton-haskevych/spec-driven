@@ -60,10 +60,17 @@ export function rowHolds(launches: readonly RecordedLaunch[], workers: readonly 
     const title = parseLaunchTitle(entry.title);
     if (!title) return [];
     const target: Target = { kind: title.sub === "babysit" ? "babysit" : "execute", spec: title.spec, id: title.phase ?? title.group ?? "" };
-    const closed = released.some(({ fact }) => fact && fact.run === entry.run && workerTitle(fact.target) === entry.title
-      && (fact.backgroundId === entry.id || fact.session === codexThread(entry.id)));
-    return occupying({ source: "row", target, run: entry.run, workerId: entry.id, liveness: livenessOf(launchFacts(readings, entry)) }, closed);
+    const liveness = rowLiveness(entry, readings, released.filter(({ fact }) => fact?.run === entry.run));
+    return liveness.kind === "ended" ? [] : [{ source: "row", target, run: entry.run, workerId: entry.id, liveness }];
   });
+}
+
+// A closed launch has ended unless its worker is seen running: the proof went with its reservation.
+export function rowLiveness(entry: LaunchedEntry, readings: WorkerReadings, released: readonly ReleasedLaunch[]): Liveness {
+  const liveness = livenessOf(launchFacts(readings, entry));
+  const closed = released.some(({ fact }) => fact && workerTitle(fact.target) === entry.title
+    && (fact.backgroundId === entry.id || fact.session === codexThread(entry.id)));
+  return closed && liveness.kind === "unknown" ? { kind: "ended", proof: "not-running" } : liveness;
 }
 
 export function launchRowOf(row: ReservedWorker, launches: readonly RecordedLaunch[]): RecordedLaunch | undefined {
@@ -72,14 +79,23 @@ export function launchRowOf(row: ReservedWorker, launches: readonly RecordedLaun
     && entry.id === receiptId(row) && entry.title === workerTitle(target));
 }
 
+// Every worker id some record already names.
+export function recordedIds({ workers, launches }: Pick<HeldRecords, "workers" | "launches">): Set<string> {
+  return new Set([...workers.flatMap(row => receiptId(row) ?? []), ...launches.map(row => row.id)]);
+}
+
 // Rows a new launch of this title may replace: nothing holds them and no reservation speaks for them.
 export function endedRows(title: string, run: string, { workers, launches }: Pick<HeldRecords, "workers" | "launches">, holds: readonly Hold[]): LaunchedEntry[] {
   return launches.filter(entry => entry.run === run && entry.title === title && !workers.some(row => launchRowOf(row, [entry]))
     && !holds.some(hold => hold.source === "row" && hold.run === run && hold.workerId === entry.id)).map(({ id, at }) => ({ id, title, at }));
 }
 
-export function rowsElsewhere({ launches }: Pick<HeldRecords, "launches">, run: string): Work[] {
-  return awaitingMergeBack({ workers: [], launches: launches.filter(entry => entry.run !== run) });
+// Launches still listed that no reservation or closed launch accounts for.
+export function unaccountedRows({ workers, launches }: Pick<HeldRecords, "workers" | "launches">): Work[] {
+  return launches.filter(entry => !workers.some(row => launchRowOf(row, [entry]))).flatMap(({ title }) => {
+    const parsed = parseLaunchTitle(title);
+    return parsed?.sub === "execute" && parsed.phase ? [{ spec: parsed.spec, phase: parsed.phase }] : [];
+  });
 }
 
 function occupying(hold: Hold, closed: boolean): Hold[] {
@@ -89,17 +105,6 @@ function occupying(hold: Hold, closed: boolean): Hold[] {
 
 export function executePicks(holds: readonly Hold[]): Work[] {
   return holds.flatMap(({ target }) => target.kind === "execute" ? [{ spec: target.spec, phase: target.id }] : []);
-}
-
-// What dependents wait on: a listed launch may not have merged back yet, also when its worker has ended.
-export function awaitingMergeBack({ workers, launches }: Omit<HeldRecords, "claims">): Work[] {
-  return [...launches.flatMap(({ title }) => {
-    const parsed = parseLaunchTitle(title);
-    return parsed?.sub === "execute" ? [{ spec: parsed.spec, phase: parsed.phase ?? "" }] : [];
-  }), ...workers.flatMap(row => {
-    const { target } = reservationOf(row);
-    return target.kind === "execute" ? [{ spec: target.spec, phase: target.id }] : [];
-  })];
 }
 
 // Who is in the way and whether they still run.

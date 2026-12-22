@@ -5,12 +5,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
+import { launchCrewSession } from "../commands/crew/launch-session";
 import { phaseInFlightFile } from "../core/in-flight";
 import { readReservations } from "../crew/machine-participants";
 import { crewStart } from "../commands/crew/overseer";
-import { newRunFile, parseRunFile } from "../crew/run-state";
+import { newRunFile, parseRunFile, transferOwner } from "../crew/run-state";
 import { readClaudeWorkers } from "../runtime/claude/workers";
-import { stubRunner } from "./stub-runner";
+import { publishedBranch, strictRunner, stubRunner } from "./stub-runner";
 import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
@@ -211,7 +212,8 @@ test("a completed shared-file lane can unblock another lane only through verifie
     joinedActivity: new Map([["alpha#3b", activity]]) }));
   tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec, runner: "anton", started: "then",
     overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
-  const run = deps.runner.run;
+  const { run } = deps.runner;
+  const pinned = strictRunner(publishedBranch("feat/alpha", base));
   let merged = false, claimed = false, dirty = false, placed = false;
   deps.runner.run = (args, opts) => {
     const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
@@ -220,6 +222,7 @@ test("a completed shared-file lane can unblock another lane only through verifie
       if (claimed && args.includes("refs/spec-claims/alpha/3b")) refs.push(base + "\trefs/spec-claims/alpha/3b");
       return ok(refs.join("\n"));
     }
+    if (args.some(arg => arg.endsWith("/feat/alpha") || arg.endsWith("/feat/alpha^{commit}")) || args.at(-1) === base && args[1] === "fetch") return pinned.run(args, opts);
     if (args[2] === "merge-base") {
       const known = args[4] === recorded && [source, base].includes(args[5]!);
       return { ...ok(""), code: known || (merged && args[4] === source && args[5] === base) ? 0 : 1 };
@@ -290,11 +293,28 @@ test("a transport exception after intent cannot be treated as a failed preparati
   expect(sends).toBe(1);
 });
 
+test("a launch refused after its folder was bound and before the send gives its reservation back", async () => {
+  const f = target();
+  const file = join(f.root, ".git/spec-board/crew/run.md");
+  const place = async () => ({ ok: true as const, value: { kind: "found" as const, branch: f.branch, path: f.path } });
+  const read = () => {
+    // Another overseer takes the crew over in between.
+    if (f.rows()?.[0]?.state === "outcome-unknown") writeFileSync(file, transferOwner(readFileSync(file, "utf8"), "b8777164-0d07-4950-a27e-f5187ba29739", "mac")!);
+    return readFileSync(file, "utf8");
+  };
+  const request = { subCommand: "execute" as const, spec: "alpha", target: "1", hold: false, notes: [] };
+  const result = await launchCrewSession(request, { path: file, projectDir: f.root, read, write: text => writeFileSync(file, text) }, f.deps, place);
+  expect(result.text).toContain("controller or assignment changed");
+  expect(result.uncertain).toBeUndefined();
+  expect(f.deps.runner.calls.some(c => c[1] === "--bg")).toBeFalse();
+  expect(f.rows()).toEqual([]);
+});
+
 test("a brief write failure is still unsent", async () => {
   const f = target();
   const briefs = join(f.root, ".git/spec-board/crew/briefs");
   writeFileSync(briefs, "existing");
-  expect(await f.launch()).toContain("preparation failed");
+  expect(await f.launch()).toContain("cannot read the closed launches");
   expect(f.rows()).toEqual([]);
   unlinkSync(briefs);
   expect(await f.launch()).toContain("Launched:");

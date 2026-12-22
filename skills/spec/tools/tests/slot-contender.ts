@@ -1,7 +1,6 @@
 import { withCrewHost } from "../runtime/crew-host";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { nativeCrew } from "../runtime/codex/native-crew";
-import { withPreparationWriter } from "../workspaces/pass-writer";
 import { join } from "node:path";
 import { preparationScope } from "../crew/pickup-scope";
 import { legacyEffect } from "../runtime/legacy-writer";
@@ -18,14 +17,15 @@ const store = runFileStore(root, deps.runner, spec);
 if (!store.ok) throw Error(store.reason);
 const target = { kind: "execute", spec, id } as const;
 const repo = join(root, ".git");
-const enter = () => withPreparationWriter(repo, () => legacyEffect(root, deps.runner,
-  () => admitBackground(store.value, deps, store.value.read()!, target), { scope: () => preparationScope(repo, target) }));
+const enter = () => legacyEffect(root, deps.runner,
+  () => admitBackground(store.value, deps, store.value.read()!, target), { scope: () => preparationScope(repo, target) });
 const contend = async () => {
   const prepared = await enter();
   if (!prepared.ok) throw Error(prepared.reason);
   const result = prepared.value;
   if (result.ok) {
-    if (!await result.value.bind(join(root, spec + id))) throw Error("lost placement");
+    const bound = await result.value.bind(join(root, spec + id));
+    if (!bound.ok) throw Error(bound.reason);
     const start = Bun.spawnSync([process.execPath, "-e",
       "require('node:fs').appendFileSync(process.argv[1], process.argv[2]+'\\n')", join(base, "starts"), spec + id]);
     if (start.exitCode) throw Error(start.stderr.toString());

@@ -35,7 +35,7 @@ async function setup(short = false) {
   const identity = runIdentity(file, run, "mac")!;
   const reserve = (id: string) => admitBackground(file, deps, run, { kind: "execute", spec: "alpha", id });
   const first = unwrap(await reserve("1"));
-  expect(await first.bind(lane)).toBeTrue();
+  expect(await first.bind(lane)).toMatchObject({ ok: true });
   expect(await first.receipt(job.id!)).toBeTrue();
   short = false;
   unwrap(await reserve("2"));
@@ -87,7 +87,7 @@ test("a verified pickup excludes writer transitions and competing binds but lets
     const third = unwrap(await f.reserve("3"));
     const path = join(f.root, "third");
     mkdirSync(path);
-    expect(await third.bind(path)).toBeTrue();
+    expect(await third.bind(path)).toMatchObject({ ok: true });
     expect(await third.receipt("abcdef34")).toBeTrue();
     expect(f.rows()[0]).toEqual(f.one);
     expect(f.rows()[2]).toMatchObject({ backgroundId: "abcdef34" });

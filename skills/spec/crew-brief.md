@@ -69,7 +69,7 @@ cli: <claude --version>
 - <spec> <phase> · tree <path> · <n of m done>
 
 ## Log
-- <time> <spec> <phase> done · close-out ok · stopped <id>
+- <time> <spec> <phase> settled · work landed · stopped <id>
 ```
 
 `## Launched` is the only list of sessions the overseer may stop, remove or message. An entry goes

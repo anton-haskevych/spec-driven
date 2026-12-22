@@ -6,7 +6,13 @@ import type { CodexFacts, Unread } from "./liveness";
 export interface ClaudeJob {
   sessionId: string;
   settled: boolean;
+  asking?: boolean;
+  // Something is still running or queued that can start another turn.
+  inFlight?: boolean;
   updatedAt?: string;
+  name?: string;
+  cwd?: string;
+  createdAt?: string;
 }
 
 export interface ClaudeProcess {
@@ -14,7 +20,7 @@ export interface ClaudeProcess {
   jobId?: string;
   // The conversation went on as this job, so this process no longer speaks for it.
   parkedJobId?: string;
-  state: "live" | "gone" | "reused" | Unread;
+  state: "live" | "idle" | "gone" | "reused" | Unread;
 }
 
 export interface ClaudeWorkers {

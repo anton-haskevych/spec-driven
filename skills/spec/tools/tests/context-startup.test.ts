@@ -5,6 +5,7 @@ import { contextPack } from "../commands/context";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { FIELDS_LAYOUT } from "../record/layout";
 import { contextDeps, createContextFixture } from "./context-fixture";
+import { stubRunner } from "./stub-runner";
 import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
 import { phaseDoc, specDoc, task } from "./record-factories";
 
@@ -146,4 +147,25 @@ test("one worker result survives a middle cut and refreshes changed sources with
       expect(statSync(path(shortened)).mode & 0o077).toBe(0);
     } finally { unlinkSync(path(next)); }
   } finally { unlinkSync(path(first)); }
+});
+
+test("a new worker hears about edits left in its folder, and may work on a done phase only as its brief says", async () => {
+  const worker: WorkerReservation = {
+    repository: fixture.project + "/.git", run: "run.md", generation: "one", launchKey: "attempt", slot: 1,
+    target: { kind: "execute", spec: name, id: "1" }, machine: "mac", user: "anton",
+    source: { runtime: "claude", key: "claude-code" }, cwd: fixture.project, revision: "r",
+  };
+  fixture.write("progress.md", first.replace("[ ]", "[x]") + second);
+  fixture.write("phases/phase-1.md", "---\nneeds: []\n---\n- [x] neighbor task\n");
+  const status = (result: object) => stubRunner([[["git", "--no-optional-locks", "status"], result]]);
+  const read = async (runner: ReturnType<typeof stubRunner>) => {
+    const pack = await load("1", contextDeps({ worker, runner }));
+    unlinkSync(/^Saved result: (.+)$/m.exec(pack)![1]!);
+    return pack;
+  };
+  const pack = await read(status({ stdout: " M src/a.ts\0" }));
+  expect(pack).toContain("Unsaved edits from an earlier worker: 1 file (src/a.ts)");
+  expect(pack).toContain("All tasks of phase 1 are done. Do only what your brief asks for");
+  expect(pack).not.toContain("Stop execution");
+  expect(await read(status({ code: 128, stderr: "fatal: index" }))).toMatch(/^Stop: .* cannot be read/m);
 });

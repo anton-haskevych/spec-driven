@@ -10,9 +10,13 @@ import type { PhaseEdges } from "../../core/phase-edges";
 import type { Result } from "../../core/result";
 import type { CrewDeps } from "../../crew/deps";
 import { reservationOf } from "../../crew/reservations-document";
-import { askCodex, heldWork, readRecords } from "../../crew/held-work";
+import { askCodex, awaitedWork, heldWork, readRecords, readUnlanded } from "../../crew/held-work";
+import { awaitsMergeBack, closedWork } from "../../crew/closed-work";
+import { readClosedLaunches } from "../../crew/gather-liveness";
+import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
 import { claimHold, describeHold, type Hold } from "../../crew/holds";
 import type { CodexReading } from "../../crew/worker-facts";
+import { stoodDownRows, stoodDownTree } from "../../crew/retirement";
 import { parseRunFile } from "../../crew/run-state";
 import { boardScope, inScope, openSpecRuns } from "../../crew/scope";
 import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
@@ -24,7 +28,7 @@ import { coordinationAdvice, selectWork } from "./tick-selection";
 import { selectionWorld } from "./tick-ports";
 
 export type ObserveBoard = () => Promise<Result<BoardInputs>>;
-type Selection = { coordination?: ReturnType<typeof inFlightOverlaps>; branch: string; tree?: string; review?: string; edges: PhaseEdges };
+type Selection = { coordination?: ReturnType<typeof inFlightOverlaps>; branch: string; tree?: string; review?: string; mergeBack?: true; edges: PhaseEdges };
 type Work = { spec: string; phase: string };
 
 function answered(text: string, work: Work, question: string, notes: readonly string[]) {
@@ -55,7 +59,7 @@ function reviewFor(root: string, deps: CrewDeps, board: BoardInputs, branch: str
   return marker + " · " + work.spec + " " + work.phase;
 }
 
-type Evidence = { world: ReturnType<typeof selectionWorld>; exceptional: boolean; selection: Selection };
+type Evidence = { world: ReturnType<typeof selectionWorld>; exceptional: boolean; finished: boolean; selection: Selection };
 
 function evidence(board: BoardInputs, work: Work, notes: readonly string[], text: string, root: string, deps: CrewDeps): Evidence | string {
   const state = board.states.get(work.spec);
@@ -71,18 +75,16 @@ function evidence(board: BoardInputs, work: Work, notes: readonly string[], text
   const park = parkedPhases(board).get(rowKey(work));
   if (park && !answered(text, work, park.park.question, notes))
     return 'waits for an answer to "' + park.park.question + '". Next: launch with the saved answer as --note';
-  const prefix = "- " + work.spec + " " + work.phase + " · tree ";
-  const saved = sectionLines(text, "Stood down").filter(line => line.startsWith(prefix));
-  const tree = saved[0]?.slice(prefix.length).split(" · ")[0];
+  const saved = stoodDownRows(text, work);
+  const tree = saved[0] && stoodDownTree(saved[0], work);
   if (saved.length && (!tree || saved.length !== 1)) return "the run file does not name one folder for its stood-down work";
   const review = phase.done && layout.phases.every(p => p.done) && layout.phases.at(-1)?.id === phase.id
     ? reviewFor(root, deps, board, layout.branch, text, work) : undefined;
-  if (phase.done && !review) return "it is done, and its held PR has no new changes request";
   if (review) world.states = new Map(world.states).set(work.spec, { ...state,
     phases: state.phases.map(p => p === phase ? { ...p, done: false } : p) });
   const handoff = world.handoffs.get(rowKey(work));
   if (tree && handoff && tree !== handoff) return "it was stood down in " + tree + " but handed off in " + handoff;
-  return { world, exceptional: !!(park || saved.length || review),
+  return { world, exceptional: !!(park || saved.length || review), finished: phase.done && !review,
     selection: { branch: layout.branch, tree: tree ?? handoff, review, edges: phase.edges } };
 }
 
@@ -91,6 +93,13 @@ function clashLine({ other, shared }: Overlap, holds: readonly Hold[]) {
   const hold = holds.find(({ target }) => target.spec === other);
   return "shares " + shared.length + (shared.length === 1 ? " file" : " files") + " (" + shared.join(", ") + ") with "
     + (hold ? describeHold(hold) : other);
+}
+
+// A done phase starts again only to bring its commits to the shared branch.
+function finishedProblem(unlanded: readonly UnlandedPhase[], work: Work): string | undefined {
+  if (awaitsMergeBack(unlanded, work)) return;
+  const waiting = unlanded.find(other => rowKey(other) === rowKey(work));
+  return "it is done, and " + (waiting ? unlandedReason(work.spec, waiting.landed) : "its held PR has no new changes request");
 }
 
 // Answers with the checked selection, a board edit to wait for, or the reason nothing is launched.
@@ -105,8 +114,8 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     if (fetch === "local" || !fetch.ok) return held("the published board could not be fetched");
     const result = evidence(read.value, work, request.notes, text, root, deps);
     if (typeof result === "string") return held(result);
-    const { world, selection, exceptional } = result;
-    if (request.picked && (!isDeepStrictEqual(request.picked.edges, selection.edges) || request.picked.handoff !== world.handoffs.get(rowKey(work))))
+    const { world, exceptional, finished } = result;
+    if (request.picked && (!isDeepStrictEqual(request.picked.edges, result.selection.edges) || request.picked.handoff !== world.handoffs.get(rowKey(work))))
       return held("its dependencies or handoff changed since it was picked. Tried again on the next tick");
     const run = parseRunFile(text);
     const runs = openSpecRuns(root, deps.runner);
@@ -119,8 +128,14 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     const scope = run.spec ? { spec: run.spec } : boardScope(runs.value, world.layouts);
     if (!inScope(work.spec, scope)) return held(run.spec ? "this crew works on " + run.spec + " only" : "its spec has a crew of its own");
 
+    let unlanded: UnlandedPhase[] | undefined;
     const decide = (codex: readonly CodexReading[]): Selection | EditInProgress | string => {
-      const { holds, awaitingMerge, readings } = heldWork(deps, repository, others, codex, world.claims);
+      unlanded ??= readUnlanded(deps, { projectDir: root, repository, records: others, world, specs: [work.spec] });
+      const done = finished && finishedProblem(unlanded, work);
+      if (done) return held(done);
+      const selection: Selection = { ...result.selection, ...(finished && { mergeBack: true }) };
+      if (request.picked && !request.picked.mergeBack !== !finished) return held("its last task was done or reopened since it was picked. Tried again on the next tick");
+      const { holds, readings } = heldWork(deps, repository, others, codex, world.claims);
       const claimed = world.claims.map(claim => claimHold(claim, readings)).find(({ target }) => target.spec === work.spec
         && (target.kind === "execute" ? target.id === work.phase : target.id === (selection.edges.pr ?? DEFAULT_PR_GROUP)));
       if (claimed) return held("claimed by " + describeHold(claimed));
@@ -136,9 +151,11 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
       const ready = coordinated ? world.ready.map(candidate => candidate === row ? { ...candidate, safe: true } : candidate) : world.ready;
       const checked = { ...selection, coordination: coordinated };
       if (prior && !isDeepStrictEqual(prior, checked)) return held("its branch, dependencies or shared files changed while it was being prepared. Try again");
+      const awaited = awaitedWork(holds, others, unlanded);
       const { picks, edits, reasons } = selectWork({ world: { ...world, ready }, run, next: text, projectDir: root, deps, scope, paused: false,
-        holds: holds.filter(({ source }) => source !== "claim"), awaitingMerge,
-        slots: 1, target: work, exceptional: exceptional && !request.picked, placed });
+        holds: holds.filter(({ source }) => source !== "claim"), awaited,
+        slots: 1, target: finished ? { ...work, mergeBack: true } : work, exceptional: exceptional && !request.picked, placed,
+        closed: closedWork(readClosedLaunches(repository), unlanded), noted: !request.picked && request.notes.some(note => note.trim()) });
       for (const [name, fingerprint] of edits) return new EditInProgress(name, fingerprint);
       if (!picks.some(p => rowKey(p) === rowKey(work))) return reasons[0] ?? held("the board does not offer it");
       prior = structuredClone(checked);

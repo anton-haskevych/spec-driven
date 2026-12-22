@@ -1,15 +1,8 @@
+import type { ExecutionFacts } from "../../../crew/worker-observation";
 import type { CrewLine } from "./crew-line";
 
-export interface CloseOutFacts {
-  tree?: string;
-  dirty: boolean;
-  pushed: boolean;
-  handedOff: boolean;
+interface CloseOutFacts extends ExecutionFacts {
   crewLine?: CrewLine;
-  summary?: string;
-  claimLive: boolean;
-  // A lane worker in spec-branch mode: `pushed` means its recorded commit is in feat/<spec>.
-  lane?: { spec: string };
 }
 
 // `lane`: the worker's PR group is a lane, whose work ships in the final PR, never a PR of its own.
@@ -44,9 +37,3 @@ export function babysitterVerdict(group: string, claimLive: boolean, lastTurn: s
   return { kind: "ok", report: lastLine || "(no final message)" };
 }
 
-export function closeOutLine(verdict: CloseOut): string {
-  if (verdict.kind === "ok") return `Close-out: ok · ${verdict.report}`;
-  if (verdict.kind === "waiting" && "deployment" in verdict) return `Close-out: waiting (deploy ${verdict.deployment})`;
-  if (verdict.kind === "waiting") return `Close-out: waiting (${verdict.claim} claim live)`;
-  return `Close-out: missing ${verdict.missing.join(", ")}`;
-}

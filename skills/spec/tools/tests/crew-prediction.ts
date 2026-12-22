@@ -26,12 +26,8 @@ export async function checkPrediction(cwd: string, home: string, git: (...args: 
   // before checking that preview leaves even machine state untouched.
   const machine = join(home, ".spec-driven", "crew");
   const running = () => existsSync(join(machine, "coordinator.json")) || existsSync(join(machine, "c.sock"));
-  if (running()) {
-    const drained = Promise.withResolvers<void>();
-    const changes = watch(machine, () => { if (!running()) drained.resolve(); });
-    try { if (running()) await drained.promise; }
-    finally { changes.close(); }
-  }
+  // Polled, because a busy Mac can lose the last file event and the test would wait for it forever.
+  while (running()) await Bun.sleep(20);
   const before = snapshot();
   const command = (...args: string[]) => invoke(cwd, "controller", "oversee-crew alpha", args);
   const answer = await command("ready", "alpha", "--order");

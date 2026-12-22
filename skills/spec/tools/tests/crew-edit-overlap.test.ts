@@ -75,11 +75,11 @@ test("a paused dependency edit allows unrelated admission, cancellation, bind an
     await Promise.race([paused.promise, editing.then(text => { throw Error(text); })]);
     expect((await f.reserve("15")).ok).toBeFalse();
     const first = unwrap(await f.reserve());
-    expect(await first.cancel()).toBeTrue();
+    expect(await first.cancel()).toMatchObject({ ok: true });
     expect(f.rows()).toEqual([]);
     const next = unwrap(await f.reserve());
-    expect(await next.bind(f.root)).toBeFalse();
-    expect(await next.bind(f.lane)).toBeTrue();
+    expect(await next.bind(f.root)).toMatchObject({ ok: false });
+    expect(await next.bind(f.lane)).toMatchObject({ ok: true });
     expect(await next.receipt("job")).toBeTrue();
     expect(f.rows()).toMatchObject([{ backgroundId: "job" }]);
   } finally { release.resolve(); await editing; }
@@ -219,7 +219,7 @@ test.each(["trees prune --auto --wait --spec alpha", "crew tick --spec alpha", "
     try {
       await held.promise;
       const other = unwrap(await f.reserve());
-      expect(await other.cancel()).toBeTrue();
+      expect(await other.cancel()).toMatchObject({ ok: true });
       const same = launchScope(f.identity.repository, { kind: "execute", spec: "alpha", id: "2" });
       const result = await withCrewLease(f.root, f.deps.runner, async verify => verify(), same);
       expect(result.ok).toBeFalse();

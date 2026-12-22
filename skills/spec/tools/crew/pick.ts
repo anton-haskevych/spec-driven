@@ -11,9 +11,16 @@ import type { OpenQuestion } from "./run-state";
 export interface Pick {
   spec: string;
   phase: string;
+  // Every task is done. Only its commits still have to reach the shared branch.
+  mergeBack?: true;
 }
 
-export type PassedOver = { kind: "lane"; key: string } | { kind: "task phase" } | { kind: "question" } | { kind: "merge-back"; of: Pick };
+// Work a dependent phase needs on the shared branch first, and why it cannot be counted on yet.
+export interface AwaitedWork extends Pick {
+  reason: string;
+}
+
+export type PassedOver = { kind: "lane"; key: string } | { kind: "task phase" } | { kind: "question" } | { kind: "merge-back"; of: AwaitedWork };
 
 export interface PickInputs {
   ready: readonly ReadyRow[];
@@ -25,8 +32,7 @@ export interface PickInputs {
   states: ReadonlyMap<string, SpecState>;
   layouts: ReadonlyMap<string, SpecLayout>;
   busy: ReadonlySet<string>;
-  // Execute workers still in ## Launched: not closed out, so their phase may not be on feat/<spec> yet.
-  launched: readonly Pick[];
+  awaited: readonly AwaitedWork[];
   unanswered: readonly OpenQuestion[];
   slots: number;
   me: string;
@@ -76,7 +82,8 @@ export function* eligiblePicks(input: PickInputs) {
       continue;
     }
     considered.add(rowKey(work));
-    const waitsFor = openLaneAhead(work, input);
+    // Two finished phases that share files would otherwise wait for each other.
+    const waitsFor = work.mergeBack ? undefined : openLaneAhead(work, input);
     const why: PassedOver | undefined = phaseOf(states, work)?.code === false ? { kind: "task phase" }
       : unanswered.some(q => q.spec === work.spec && q.phase === work.phase) ? { kind: "question" }
         : waitsFor && { kind: "merge-back", of: waitsFor };
@@ -90,9 +97,9 @@ export function* eligiblePicks(input: PickInputs) {
   }
 }
 
-// A phase reads done at its last tick, before its handoff's merge-back --push; close-out proves it reached
-// feat/<spec> (ledger: decision-cross-lane-needs-wait-for-close-out).
-function openLaneAhead(work: Pick, { states, nodes, launched }: PickInputs): Pick | undefined {
+// A phase reads done at its last tick, before its handoff's merge-back --push.
+function openLaneAhead(work: Pick, { states, nodes, awaited }: PickInputs): AwaitedWork | undefined {
+  const launched = awaited.filter(out => rowKey(out) !== rowKey(work));
   if (!launched.length) return;
   const state = states.get(work.spec);
   const phase = phaseOf(states, work);

@@ -42,8 +42,8 @@ function readProcesses(dir: string, runner: Runner, probe?: Probe): Listed<Claud
   const checked = checkSessionProcesses(runner, undefined, probe)(sessions);
   if (!checked.ok) return { unread: "cannot check processes: " + checked.reason };
   const rows = checked.value.map(({ session, verdict }): ClaudeProcess => {
-    const { sessionId, jobId, parkedJobId } = session;
-    return { sessionId, state: verdict, ...(jobId && { jobId }), ...(parkedJobId && { parkedJobId }) };
+    const { sessionId, jobId, parkedJobId, status } = session;
+    return { sessionId, state: verdict === "live" && status === "idle" ? "idle" : verdict, ...(jobId && { jobId }), ...(parkedJobId && { parkedJobId }) };
   });
   return { rows, unread };
 }
@@ -77,8 +77,18 @@ function readJob(id: string, folder: string, file: string): ClaudeJob | "damaged
   const sessionId = stringField(data, "sessionId");
   const state = stringField(data, "state");
   if (!sessionId?.startsWith(id + "-") || !state) return "damaged";
-  const updatedAt = stringField(data, "updatedAt");
-  return { sessionId, settled: SETTLED.includes(state), ...(updatedAt && { updatedAt }) };
+  const [updatedAt, name, cwd, createdAt] = ["updatedAt", "name", "cwd", "createdAt"].map(field => stringField(data, field));
+  return { sessionId, settled: SETTLED.includes(state), ...(state === "blocked" && { asking: true }), ...(workInFlight(data.inFlight, state) && { inFlight: true }), ...(updatedAt && { updatedAt }), ...(name && { name }), ...(cwd && { cwd }), ...(createdAt && { createdAt }) };
+}
+
+// Open for as long as the published page is, and it never starts a turn by itself.
+const WATCH = "artifact_watch";
+
+// Anything this reader does not know counts as work. Older versions wrote no list for a finished job.
+function workInFlight(work: unknown, state: string): boolean {
+  if (work === undefined && SETTLED.includes(state)) return false;
+  if (!isRecord(work) || work.queued !== 0 || work.drainableMonitors !== 0 || !Array.isArray(work.kinds)) return true;
+  return work.kinds.length ? work.kinds.some(kind => kind !== WATCH) : work.tasks !== 0;
 }
 
 function readable<T, F>(read: () => T, failed: F): T | F {

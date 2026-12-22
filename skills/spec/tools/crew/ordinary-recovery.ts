@@ -74,7 +74,7 @@ async function endReceipt(index: MachineIndex, deps: CrewDeps, expected: Startin
   }, ({ workers }) => {
     const current = workers.find(saved => isDeepStrictEqual(saved, expected));
     // Read again here: the worker may have resumed since capacity was counted.
-    const liveness = livenessOf(reservationFacts(readWorkers(deps, index.claudeHome), expected, row?.at));
+    const liveness = livenessOf(reservationFacts(readWorkers(deps, repository, index.claudeHome), expected, row?.at));
     if (!current || !("reservation" in current) || liveness.kind !== "ended") return CHANGED;
     current.reservation.endedLaunchKey = current.reservation.launchKey;
     return { ok: true, value: true };

@@ -122,3 +122,16 @@ export function gitStub(options: GitStubOptions): Runner & { calls: string[][] }
     [["git", "rev-list", "--count", "HEAD", "--not", "--remotes"], line("0")],
   ]);
 }
+
+// What publish/snapshot.ts asks to pin a branch that origin has at `tip`.
+export function publishedBranch(branch: string, tip: string): CannedRuns {
+  const source = "refs/heads/" + branch, tracking = "refs/remotes/origin/" + branch;
+  return [
+    [["git", "check-ref-format", source], {}],
+    [["git", "symbolic-ref", "-q", "--no-recurse", tracking], { code: 1 }],
+    [["git", "rev-parse", "--verify", "--quiet", tracking + "^{commit}"], { stdout: tip }],
+    [["git", "ls-remote", "--refs", "origin", source], { stdout: tip + "\t" + source }],
+    [["git", "fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin", tip], {}],
+    [["git", "update-ref", "--no-deref", tracking, tip, tip], {}],
+  ];
+}

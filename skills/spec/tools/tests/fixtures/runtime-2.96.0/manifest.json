@@ -121,6 +121,32 @@
           "relocated": "../../../../crew/worker-authority"
         }
       ]
+    },
+    {
+      "path": "workspaces/coordination.ts",
+      "sha256": "11a7d838c4c9f673d9b2a87de88ad80e8eba9ad76e78698332ea2faefa347c2f",
+      "imports": [
+        {
+          "original": "../claims/atomic-file",
+          "relocated": "../../../../claims/atomic-file"
+        },
+        {
+          "original": "../core/commit",
+          "relocated": "../../../../core/commit"
+        },
+        {
+          "original": "../core/git",
+          "relocated": "../../../../core/git"
+        },
+        {
+          "original": "../core/result",
+          "relocated": "../../../../core/result"
+        },
+        {
+          "original": "../core/run",
+          "relocated": "../../../../core/run"
+        }
+      ]
     }
   ]
 }

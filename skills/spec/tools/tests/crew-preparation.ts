@@ -105,7 +105,7 @@ export async function verifyReadmission(root: string) {
   const { fake } = tickPorts({ ready: [readyRow()] }, []);
   const tick = () => f.command(() => crewTick(f.cwd, [], f.deps, { ...fake, launch: async () => {
     const saved = unwrap(await f.reserve());
-    expect(await saved.bind(join(f.cwd, "new"))).toBeTrue();
+    expect(await saved.bind(join(f.cwd, "new"))).toMatchObject({ ok: true });
     return { text: "lost response" };
   } }));
   f.sample.child = true;

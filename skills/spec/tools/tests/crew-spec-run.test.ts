@@ -88,12 +88,12 @@ describe("a crew on one spec", () => {
     expect(parseRunFile(readFileSync(crewFile("run.md"), "utf8")).launched.map((entry) => entry.title)).toEqual(["beta execute 1"]);
   });
 
-  test("crew check finds a session in whichever run launched it", () => {
+  test("crew check finds a session in whichever run launched it", async () => {
     tree = crewTree();
     tree.run();
     tree.run({ spec: "alpha", launched: [{ id: "a1", title: "alpha execute 3", at: "t0" }] });
     const deps = fastCrewDeps(tree.root, { env, claude: [[["claude", "agents"], { code: 1, stderr: "roster down" }]] });
-    expect(crewCheck(tree.root, ["zz"], deps)).toBe("crew check: zz is not in any run's ## Launched; the overseer closes out only its own sessions");
-    expect(crewCheck(tree.root, ["a1"], deps)).toBe("crew check: claude agents failed: roster down");
+    expect(await crewCheck(tree.root, ["zz"], deps)).toBe("crew check: zz is not in any run's ## Launched; the overseer closes out only its own sessions");
+    expect(await crewCheck(tree.root, ["a1"], deps)).toBe("crew check: claude agents failed: roster down");
   });
 });

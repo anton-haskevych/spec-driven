@@ -4,32 +4,15 @@ import { basename, dirname, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { acquireClaimLock, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { stateDirIn } from "../core/git";
-import { probeProcess } from "../core/pid-file";
 import type { Runner } from "../core/run";
 import { writerInstance } from "../core/writer-instance";
+import { ownerIn, ownerNow, processTable, type Owner } from "./abandoned-lock";
 import { activeLegacyFile } from "./coordination";
 
-export interface Launcher {
-  host: string;
-  pid: number;
-  group: number;
-  started: string;
-  peers: string[];
+export interface Launcher extends Owner {
   nonce: string;
   instance: string[];
   launchKey: string;
-}
-
-function processes(runner: Runner) {
-  const read = runner.run(["ps", "-axo", "pid=,pgid=,ppid=,lstart="], { env: { LC_ALL: "C", TZ: "UTC" }, timeoutMs: 5000 });
-  if (read.code !== 0 || read.stderr.trim()) return;
-  const rows = new Map<number, { group: number; parent: number; started: string }>();
-  for (const line of read.stdout.trim().split("\n")) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/.exec(line);
-    if (!m || !m[4] || rows.has(Number(m[1])) || !Number.isFinite(Date.parse(m[4]))) return;
-    rows.set(Number(m[1]), { group: Number(m[2]), parent: Number(m[3]), started: m[4].trim() });
-  }
-  return rows.has(process.pid) ? rows : undefined;
 }
 
 export function identifyLauncher(repository: string, launchKey: string, runner: Runner): Launcher | undefined {
@@ -38,23 +21,14 @@ export function identifyLauncher(repository: string, launchKey: string, runner: 
   const nonce = readIfPresent(file)?.split("|")[0];
   if (!nonce || basename(file) !== "workspace.legacy-" + process.pid + "-" + nonce) return;
   let rows;
-  try { rows = processes(runner); }
+  try { rows = processTable(runner); }
   catch { return; }
-  const own = rows?.get(process.pid);
-  if (!rows || !own) return;
-  const peers = [...rows].flatMap(([pid, row]) => row.group === own.group && pid !== process.pid && row.parent !== process.pid ? [pid + ":" + row.started] : []);
-  return { host: hostname(), pid: process.pid, group: own.group, started: own.started, peers, nonce, instance: writerInstance(file), launchKey };
+  const own = rows && ownerIn(rows);
+  if (!own) return;
+  return { ...own, nonce, instance: writerInstance(file), launchKey };
 }
 
-function abandoned(launcher: Launcher, runner: Runner) {
-  const rows = processes(runner);
-  if (!rows || rows.has(launcher.pid)) return false;
-  // Placement commands inherit the launcher's process group. A new member may still be writing.
-  for (const [pid, row] of rows) {
-    if (pid !== process.pid && row.parent !== process.pid && row.group === launcher.group && !launcher.peers.includes(pid + ":" + row.started)) return false;
-  }
-  return probeProcess(launcher.pid) === "gone";
-}
+const abandoned = (launcher: Launcher, runner: Runner) => ownerNow(launcher, runner).kind === "abandoned";
 
 function launcherFile(repository: string, launcher: Launcher) {
   const { pid, nonce, instance } = launcher;

@@ -1,12 +1,22 @@
 import type { RuntimeSession } from "../runtime/sessions";
-import type { CloseOutFacts } from "./close-out";
 import type { WorkerControl, WorkerHandle } from "./worker-ownership";
 
 type ProcessStatus = "clear" | "present" | "unknown";
+export interface ExecutionFacts {
+  tree?: string;
+  dirty: boolean;
+  pushed: boolean;
+  handedOff: boolean;
+  summary?: string;
+  claimLive: boolean;
+  // A lane worker in spec-branch mode: `pushed` means its recorded commit is in feat/<spec>.
+  lane?: { spec: string };
+}
+
 type Completion = {
   handle: WorkerHandle;
   text: string;
-  facts: ({ kind: "execute" } & Omit<CloseOutFacts, "crewLine">) | { kind: "babysit"; claimLive: boolean };
+  facts: ({ kind: "execute" } & ExecutionFacts) | { kind: "babysit"; claimLive: boolean };
 };
 
 export interface WorkerObservation {

@@ -6,6 +6,10 @@ import { isOffered } from "../core/people";
 import { defaultBranch, type Runner } from "../core/run";
 import { findSpecs } from "../core/spec-folders";
 import type { SpecState, PhaseState } from "../core/spec-state";
+import { endedWorkers } from "../crew/closed-work";
+import { tookClaim } from "../crew/claim-state";
+import { closedLaunches } from "../crew/gather-liveness";
+import { unsavedNotice } from "../crew/left-work";
 import { runFileName } from "../crew/deps";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { phaseProgress } from "../crew/worker-progress";
@@ -19,7 +23,7 @@ import { defaultClaudeHome, loadLiveSessions } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
 import { treeHolder } from "../trees/find";
-import { hasUncommittedChanges } from "../trees/uncommitted";
+import { hasUncommittedChanges, unsavedEdits } from "../trees/uncommitted";
 import { loadWorkspaces } from "../workspaces/list";
 
 function startupChecks(root: string) {
@@ -33,7 +37,7 @@ function startupChecks(root: string) {
   });
 }
 
-function freeCheckout(root: string, runner: Runner, state: SpecState, saved: NonNullable<WorkerReservation["checkout"]>) {
+function freeCheckout(root: string, runner: Runner, state: SpecState, saved: NonNullable<WorkerReservation["checkout"]>, ended: (sessionId: string) => boolean) {
   const git = gitAt(root, runner);
   const trees = loadWorkspaces(git);
   if (!trees.ok) return false;
@@ -42,7 +46,7 @@ function freeCheckout(root: string, runner: Runner, state: SpecState, saved: Non
   const sessions = loadLiveSessions(defaultClaudeHome(), psProcStarts(runner), undefined, "checkout");
   if (!sessions.ok) return false;
   const claims = heldClaims(git, sessions, new Map([[state.spec.name, state]]));
-  const view = { sessions, claims, worktreePaths: trees.value.map(t => t.path), ownSessionId: ownSessionId(process.env) };
+  const view = { sessions, claims, worktreePaths: trees.value.map(t => t.path), ownSessionId: ownSessionId(process.env), ended };
   return !treeHolder(root, view, () => hasUncommittedChanges(root, runner));
 }
 
@@ -56,7 +60,7 @@ async function verified(root: string, runner: Runner, worker: WorkerReservation,
   if (!spec?.specBranch || !isOffered(spec.owner, worker.user)) return false;
   const layout = specLayout(state, spec.specBranch);
   const group = layout.groups.get(phase.edges.pr ?? "default");
-  if (!group || group.branch !== saved.branch || !freeCheckout(root, runner, state, saved)) return false;
+  if (!group || group.branch !== saved.branch || !freeCheckout(root, runner, state, saved, endedWorkers(closedLaunches(worker.repository), { spec: name, phase: phase.id }, root))) return false;
   const branch = defaultBranch(root, runner);
   if (!branch) return false;
   const base = await boardBase(gitAt(root, runner), branch, "a join");
@@ -65,6 +69,13 @@ async function verified(root: string, runner: Runner, worker: WorkerReservation,
   if (folders.length !== 1 || !folders[0]) return false;
   const progress = readTextIfExists(join(folders[0].dir, "progress.md"));
   return progress?.split(/\r?\n/).includes(bannerLine(spec.joinedAt.slice(0, 10))) === true;
+}
+
+// After the claim the edits in this folder are the worker's own.
+function leftEdits(root: string, runner: Runner, worker: WorkerReservation): string | undefined {
+  if (tookClaim(worker)) return;
+  const edits = unsavedEdits(root, runner);
+  return edits.ok ? unsavedNotice(edits.value.paths) : "Stop: " + edits.reason;
 }
 
 export async function workerStartup(root: string, runner: Runner, worker: WorkerReservation, plans: PlanSource, state: SpecState, phase: PhaseState) {
@@ -77,6 +88,7 @@ export async function workerStartup(root: string, runner: Runner, worker: Worker
     owner && !isOffered(owner, worker.user) ? "Stop: the assigned owner changed." : undefined,
     current ? "Verified placement and enrollment. Skip trees place and join."
       : "Use normal placement and join for outstanding setup.",
+    leftEdits(root, runner, worker),
     "Next: resolve required reads and startup checks before claiming eligible work. Keep completed steps on refresh.",
     ...startupChecks(root),
   ].filter(Boolean).join("\n");

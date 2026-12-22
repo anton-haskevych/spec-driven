@@ -10,7 +10,6 @@ import { nativeRoot } from "./decode";
 import type { ProbeRpc } from "./probe-rpc";
 import { turnActions, type WorkerHistory } from "./worker-activity";
 import { type WorkerHandle } from "../../crew/worker-ownership";
-import { bootstrapStop } from "./bootstrap-stop";
 import { beforePickup } from "../../crew/pickup-evidence";
 import { checkAssignment, assignmentTurns, threadTurns } from "./ordinary-history";
 import { isDeepStrictEqual } from "node:util";
@@ -89,11 +88,12 @@ async function shutdownOf(rpc: ProbeRpc, handle: WorkerHandle, { agent, unloaded
   if (!items) throw Error("worker history missing");
   await verifyShutdown({ handle: { ...handle, turn: turns[0]!.id }, read, signal }, actions, unloaded);
   if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, handle)) || version === null || observedMessage(handle) !== version) throw Error("worker changed during shutdown");
+  // It stopped for good either way. The missing report only concerns whoever reads what it did.
+  const ending = turns[0]!.id + ":" + terminal + ":" + version;
   if (handle.reservation.target.kind === "babysit" && (terminal !== "completed" || !items.finalLatest || !items.text?.trim()))
-    return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle };
-  if (turns.length === 1) agent.bootstrapStop = bootstrapStop(handle, items.inputs, actions);
+    return { agent: unverified(handle, Error("worker stopped without a verified final report")), handle, terminal: ending };
   if ((turns.length > 1 || items.inputs > 1) && beforePickup(handle.reservation)) agent.startupFollowUp = true;
-  return { agent, text: items.text, handle, terminal: turns[0]!.id + ":" + terminal + ":" + version };
+  return { agent, text: items.text, handle, terminal: ending };
 }
 
 export function unverified(handle: WorkerHandle, error: unknown): Agent {

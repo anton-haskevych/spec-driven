@@ -40,7 +40,7 @@ const gone = (pid: number) => { if (pid !== 4004) throw Object.assign(Error("gon
 function read(confirmed?: string, claudeHome = home.root) {
   const deps = crewDepsOn(stubRunner([]), { env, now: () => NOW, claudeHome });
   deps.workers.claude = () => readClaudeWorkers(home.root, stubRunner([[["ps"], ps]]), gone);
-  return readWorkers(deps, confirmed);
+  return readWorkers(deps, home.root, confirmed);
 }
 function answer(facts: WorkerFacts) {
   const liveness = livenessOf(facts);
@@ -71,6 +71,52 @@ test("a live process wins over a finished job and over an older record of the sa
   home.write("sessions/1003.json", session(1003, "d1234567-other", { jobId: WORKER }));
   live(1001, 1003);
   expect(row()).toBe("running");
+});
+
+test("an idle process ends with its finished job, unless something is unread or it has work in flight", () => {
+  const idle = { tasks: 0, queued: 0, drainableMonitors: 0, kinds: [] };
+  const reserved = (claim: "held" | "released") => answer(reservationFacts({ ...read(), claimNow: () => claim },
+    { state: "outcome-unknown", session: { id: SESSION, source: { runtime: "claude", key: "claude-code" } },
+      reservation: { machine: "mac", source: { runtime: "claude", key: "claude-code" }, run: "run.md" } } as ReservedWorker, OLD));
+  live(1001, 1002);
+  const status = (value: string) => home.write("sessions/1002.json", session(1002, SESSION, { status: value }));
+  status("idle");
+  job({ state: "done" });
+  expect([row(), reserved("released"), reserved("held")]).toEqual(["job-settled", "job-settled", "running"]);
+  home.write("spec-board/claims/alpha#1.json", JSON.stringify({ spec: "alpha", phase: "1", sessionId: SESSION, workspace: "/work", claimedAt: OLD }));
+  expect(row(), "a bare row whose session still holds a claim").toBe("running");
+  rmSync(join(home.root, "spec-board"), { recursive: true });
+  job({ state: "blocked", inFlight: idle });
+  expect([row(), reserved("released"), reserved("held")]).toEqual(["running", "handed-off", "running"]);
+  for (const inFlight of [undefined, { ...idle, tasks: 1 }, { ...idle, kinds: ["monitor"] }]) {
+    job({ state: "blocked", inFlight });
+    expect(reserved("released"), JSON.stringify(inFlight)).toBe("running");
+  }
+  const watch = { ...idle, tasks: 1, kinds: ["artifact_watch"] };
+  for (const [state, ended] of [["blocked", "handed-off"], ["done", "job-settled"]] as const) {
+    job({ state, inFlight: watch });
+    expect(reserved("released"), "an artifact watch wakes nobody").toBe(ended);
+    for (const busy of [{ queued: 1 }, { drainableMonitors: 1 }, { kinds: ["artifact_watch", "local_bash"] }, { kinds: ["something_new"] }, { kinds: [] }]) {
+      job({ state, inFlight: { ...watch, ...busy } });
+      expect(reserved("released"), state + JSON.stringify(busy)).toBe("running");
+    }
+  }
+  // Worker 1d46c728 on December 22 handed off, and Claude kept its job as working because of its last words.
+  job({ state: "working", inFlight: idle });
+  expect([row(), reserved("released"), reserved("held")]).toEqual(["running", "handed-off", "running"]);
+  for (const change of [{ inFlight: undefined }, { inFlight: { ...idle, queued: 1 } }, { inFlight: idle, updatedAt: NOW.toISOString() }]) {
+    job({ state: "working", ...change });
+    expect(reserved("released"), JSON.stringify(change)).toBe("running");
+  }
+  job({ state: "blocked", inFlight: idle });
+  // A permission prompt, a background shell and a new turn.
+  for (const value of ["waiting", "shell", "busy"]) {
+    status(value);
+    expect(reserved("released"), value).toBe("running");
+  }
+  status("idle");
+  home.write("sessions/4004.json", "{");
+  expect(reserved("released")).toStartWith("? ");
 });
 
 test("a worker sent or changed under two minutes ago is not judged, and neither is an unreadable time", () => {

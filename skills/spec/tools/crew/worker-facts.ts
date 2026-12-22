@@ -1,6 +1,6 @@
 import type { Claim } from "../claims/store";
 import { isDeepStrictEqual } from "node:util";
-import type { CodexFacts, JobFact, ProcessFact, WorkerFacts } from "../runtime/liveness";
+import type { ClaimFact, CodexFacts, JobFact, ProcessFact, WorkerFacts } from "../runtime/liveness";
 import type { ClaudeProcess, ClaudeWorkers, CodexRef } from "../runtime/worker-readings";
 import { sameHost } from "../sessions/session-doc";
 import type { RecordedLaunch } from "./machine-participants";
@@ -8,6 +8,8 @@ import { reservationOf, type ReservedWorker } from "./reservations-document";
 import type { WorkerHandle } from "./worker-ownership";
 
 const JUST_SENT_MS = 2 * 60_000;
+const TAB_OPENS_MS = 10 * 60_000;
+const INDEPENDENT = "independent/";
 const CODEX_ID = "codex-";
 
 export interface CodexReading {
@@ -22,6 +24,9 @@ export interface WorkerReadings {
   claude: ClaudeWorkers;
   codex: readonly CodexReading[];
   messageNow(handle: WorkerHandle): string | null | undefined;
+  claimNow(row: ReservedWorker): ClaimFact;
+  // Whether this Claude worker still holds any claim of the project.
+  holdsClaim(worker: string): boolean;
   now: Date;
   host: string;
 }
@@ -30,10 +35,21 @@ export function codexThread(id: string): string | undefined {
   return id.startsWith(CODEX_ID) ? id.slice(CODEX_ID.length) : undefined;
 }
 
+// A tab is reserved before its terminal opens it, and it never gets a row. The time is in its generation (UUIDv7).
+// A session that took its phase itself was already running, and its generation has no time.
+export const tabGeneration = (now: Date) => Bun.randomUUIDv7("hex", now);
+
+function opening(run: string, now: Date): boolean {
+  const generation = run.slice(INDEPENDENT.length);
+  return generation[14] === "7" && now.getTime() - parseInt(generation.slice(0, 13).replace("-", ""), 16) < TAB_OPENS_MS;
+}
+
 // An unreadable or future time counts as recent: it can only make a worker hold.
 function recent(at: string | undefined, now: Date): boolean {
   return !(now.getTime() - Date.parse(at ?? "") >= JUST_SENT_MS);
 }
+
+export const settledLongEnough = (at: string | undefined, now: Date) => !recent(at, now);
 
 // A background job's id is the first part of its session id, and its process names it as well.
 const shortId = (id: string) => id.split("-")[0] ?? id;
@@ -48,27 +64,29 @@ function processFact(workers: ClaudeWorkers, own: readonly ClaudeProcess[]): Pro
   const unread = states.find(state => typeof state === "object");
   if (unread) return unread;
   if (workers.processesUnread) return { unread: workers.processesUnread };
-  return states[0] ?? "none";
+  // Only a complete list can tell that an idle worker has ended.
+  return states.includes("idle") ? "idle" : states[0] ?? "none";
 }
 
 function jobFact({ jobs, jobsUnread }: ClaudeWorkers, id: string): JobFact {
   const job = jobs.get(id);
   if (!job) return jobsUnread ? { unread: jobsUnread } : "none";
   if ("unread" in job) return job;
-  return job.settled ? "settled" : "open";
+  return job.settled ? "settled" : job.asking ? "asking" : "open";
 }
 
-function claudeFacts(readings: WorkerReadings, worker: string, justSent: boolean, followed = false): WorkerFacts {
+function claudeFacts(readings: WorkerReadings, worker: string, justSent: boolean, claim?: ClaimFact, followed = false): WorkerFacts {
   const { claude, now } = readings;
   const id = shortId(worker);
   const own = claude.processes.filter(process => belongsTo(id, process));
   const process = processFact(claude, own.filter(entry => !entry.parkedJobId));
   const parked = own.find(entry => entry.parkedJobId)?.parkedJobId;
   // The conversation went on as that job, so the job answers for it.
-  if (process !== "live" && parked && !followed) return claudeFacts(readings, parked, justSent, true);
+  if (process !== "live" && process !== "idle" && parked && !followed) return claudeFacts(readings, parked, justSent, claim, true);
   const job = claude.jobs.get(id);
   const changed = !!job && "sessionId" in job && !job.settled && recent(job.updatedAt, now);
-  return { runtime: "claude", job: jobFact(claude, id), process, justSent: justSent || changed };
+  return { runtime: "claude", job: jobFact(claude, id), process, justSent: justSent || changed, ...(claim && { claim }),
+    ...(job && "sessionId" in job && job.inFlight && { inFlight: true }) };
 }
 
 const unreadCodex = (unread: string): CodexFacts => ({ runtime: "codex", turn: { unread } });
@@ -90,13 +108,12 @@ export function reservationFacts(readings: WorkerReadings, row: ReservedWorker, 
   const id = row.session?.id ?? row.backgroundId;
   if (!id) return { runtime: "not-started" };
   if (source.runtime === "codex") return unreadCodex("its Codex start was never confirmed");
-  // A session that took its phase itself never gets a row. It was already running.
-  return claudeFacts(readings, id, !run.startsWith("independent/") && recent(rowAt, readings.now));
+  return claudeFacts(readings, id, run.startsWith(INDEPENDENT) ? opening(run, readings.now) : recent(rowAt, readings.now), readings.claimNow(row));
 }
 
 export function launchFacts(readings: WorkerReadings, { id, at }: Pick<RecordedLaunch, "id" | "at">): WorkerFacts {
   const thread = codexThread(id);
-  if (thread === undefined) return claudeFacts(readings, id, recent(at, readings.now));
+  if (thread === undefined) return claudeFacts(readings, id, recent(at, readings.now), readings.holdsClaim(shortId(id)) ? "held" : undefined);
   return readings.codex.find(({ ref }) => !ref.handle && ref.thread === thread)?.facts
     ?? unreadCodex("the Codex thread was not read");
 }
@@ -104,7 +121,7 @@ export function launchFacts(readings: WorkerReadings, { id, at }: Pick<RecordedL
 export function claimFacts(readings: WorkerReadings, { claim, status }: { claim: Pick<Claim, "sessionId">; status: string }): WorkerFacts {
   if (status === "remote") return { runtime: "other-machine" };
   const thread = codexThread(claim.sessionId);
-  if (thread === undefined) return claudeFacts(readings, claim.sessionId, false);
+  if (thread === undefined) return claudeFacts(readings, claim.sessionId, false, "held");
   const reading = readings.codex.find(({ ref }) => ref.thread === thread);
   if (!reading) return unreadCodex("the Codex session was not read");
   return reading.ref.handle ? handleFacts(readings, reading.ref.handle) : reading.facts;

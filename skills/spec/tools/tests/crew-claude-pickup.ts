@@ -26,7 +26,7 @@ export async function checkClaudePickup(root: string, cwd: string, deps: PlaceDe
   const run = newRunFile({ runner: "spec-tests", started: "then", overseer: OWN, caps: { workers: 3, babysitters: 1 } });
   store.write(run);
   const attempt = unwrap(await admitBackground(store, controller, run, { kind: "execute", spec: "alpha", id: "1" }));
-  expect(await attempt.bind(cwd)).toBeTrue();
+  expect(await attempt.bind(cwd)).toMatchObject({ ok: true });
   expect(await attempt.receipt(job.id!)).toBeTrue();
   const worker = { ...controller, env: { CLAUDE_CODE_SESSION_ID: job.sessionId } };
   const command = (args: string[], execute: (assigned?: string) => Promise<string>) =>

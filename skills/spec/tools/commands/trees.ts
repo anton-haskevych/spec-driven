@@ -1,3 +1,8 @@
+import { claimEvidence } from "../crew/claim-evidence";
+import { endedWorkers } from "../crew/closed-work";
+import { closedLaunches } from "../crew/gather-liveness";
+import { systemCrewDeps } from "../crew/deps";
+import { workerReaders } from "./crew/worker-readers";
 import { autoPruneSpec } from "../crew/spec-scope";
 import { crewHost } from "../runtime/crew-host";
 import { homedir } from "node:os";
@@ -23,7 +28,9 @@ const PRUNE_FLAGS = new Set([APPLY_FLAG, AUTO_FLAG, WAIT_FLAG]);
 export type TreesDeps = PlaceDeps & { spawner?: Spawner; assigned?: string };
 
 export function systemPlaceDeps(): PlaceDeps {
-  return { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir() };
+  return { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir(),
+    evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerReaders), commonDir, claims),
+    endedWorkers: (commonDir, work, tree) => endedWorkers(closedLaunches(commonDir), work, tree) };
 }
 
 export async function treesCommand(projectDir: string, args: readonly string[], deps: TreesDeps = systemPlaceDeps()): Promise<string> {

@@ -16,7 +16,7 @@ export function describePassedOver(why: PassedOver, holds: readonly Hold[], { st
     }
     case "task phase": return "it is a task phase, which no worker runs";
     case "question": return UNANSWERED;
-    case "merge-back": return "waits until " + why.of.spec + " " + why.of.phase + " is closed out, because its commits may not have reached the shared branch. Next: run crew tick";
+    case "merge-back": return "waits for " + why.of.spec + " " + why.of.phase + ": " + why.of.reason;
   }
 }
 

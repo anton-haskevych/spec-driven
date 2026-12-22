@@ -16,10 +16,7 @@ export function attemptFile(r: WorkerReservation) {
   return stateDirIn(repository, "crew", "briefs", "pickup-" + Bun.CryptoHasher.hash("sha256", JSON.stringify(key), "hex"));
 }
 
-export function requestsContinuation(r: WorkerReservation, head: string) {
-  return readTextIfExists(attemptFile(r)) === "continue " + head;
-}
-
+// Overseers on older versions read this to offer the phase again first.
 export function requestContinuation(cwd: string, spec: string, phase: string, deps: CrewDeps) {
   const own = claudeSessionRef(deps.env);
   const git = gitAt(cwd, deps.runner);
@@ -61,10 +58,6 @@ export function beforePickup(r: WorkerReservation) {
   try {
     return readTextIfExists(file) === "pending " + pin && admission(file, pin) === r.checkout.admission;
   } catch { return false; }
-}
-
-export function refusedPickup(r: WorkerReservation) {
-  return !!r.checkout?.progress && readTextIfExists(attemptFile(r)) === "refused";
 }
 
 export function startupReceipt(r: WorkerReservation) {

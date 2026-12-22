@@ -1,5 +1,5 @@
 import { bootstrapStops } from "./crew-bootstrap";
-import { checkPrunedExecution, checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
+import { closesWithoutFolder, checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { refusesClosedWorker } from "./crew-closed-worker";
 import { nativeThread } from "./codex-fixture";
 import { checkPrediction, parallelTick } from "./crew-prediction";
@@ -87,7 +87,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         if (code) throw Error(out + err);
         return out;
       }
-      const history = parallel ? mixedHistory(cwd, home) : [];
+      const history = parallel ? mixedHistory(cwd, home) : undefined;
       const controller = (action: string) => invoke(cwd, "controller", "oversee-crew alpha", ["crew", action, "--spec", "alpha"]);
       expect(await invoke(cwd, "controller", "oversee-crew alpha", [])).toContain("Overseer: this session");
       expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "roster"])).toBe("[]\n");
@@ -130,7 +130,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
           if (method === "initialize") return { codexHome: join(home, ".codex") };
           if (method === "thread/start") rotateWorker(socket, "worker");
         };
-        expect(await controller("tick")).toContain("Launched: background codex-worker");
+        expect(await controller("tick")).toContain("No progress: alpha execute 1");
+        expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "execute", "alpha", "1", "--note", "Use the current package"]))
+          .toContain("Launched: background codex-worker");
       }
       const note = join(home, "note.md");
       const published = (id: string) => repo.git("--git-dir", repo.origin, "show", RECORD_REF + ":" + phaseDocPath("alpha", id));
@@ -165,10 +167,10 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         const saved = await worker("phase", "note", "alpha", "1", "--file", note);
         expect(published("1"), saved).toContain("Value implemented");
         checkProgress(published("1"));
-        retainedClaim(cwd, isolatedRunner, "worker", false);
+        await retainedClaim(cwd, isolatedRunner, "worker", false);
         await refusesClosedWorker(cwd, worker);
         await worker("merge-back", "alpha", "--push");
-        const preserved = retainedClaim(cwd, isolatedRunner, "worker", true)!;
+        const preserved = (await retainedClaim(cwd, isolatedRunner, "worker", true))!;
         expect(repo.git("rev-parse", "origin/" + destination)).toBe(head);
         expect(await worker()).toContain("Use normal placement and join");
         expect(await worker("join", "alpha", "--tidy")).not.toContain("refused");
@@ -198,7 +200,8 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
           .toMatchObject({ sessionId: "codex-second", workspace: secondLane });
         expect(await controller("tick")).toContain("0 launched");
         expect(socket.frames).toHaveLength(2);
-        for (const [path, bytes] of history) expect(readFileSync(path, "utf8")).toBe(bytes);
+        for (const [path, bytes] of history!.preserved) expect(readFileSync(path, "utf8")).toBe(bytes);
+        expect(existsSync(history!.deadClaim)).toBeFalse();
         expect(existsSync(join(home, "claude-called"))).toBeFalse();
         return;
       }
@@ -215,7 +218,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       await second("claim", "release", "alpha", "2");
       socket.state.status = "completed";
       socket.state.report = "";
-      await checkPrunedExecution(repo, cwd, lane, secondHead, invoke);
+      await closesWithoutFolder(repo, cwd, lane, secondHead, invoke);
       expect(await controller("tick")).toContain("PR moment: alpha final PR");
       expect(socket.frames).toHaveLength(5);
       expect(socket.calls).not.toContain("thread/archive");
@@ -238,10 +241,14 @@ esac
       expect(repo.git("--git-dir", repo.origin, "rev-parse", destination)).toBe(secondHead);
       expect(repo.git("rev-parse", "feat/alpha")).toBe(prior);
       expect(repo.git("--git-dir", repo.origin, "rev-parse", "feat/alpha")).toBe(prior);
-      await babysit("claim", "release", "alpha", "pr-default");
+      // It ends without releasing its claim. The tick that closes it clears both copies.
       socket.state.status = "completed";
       socket.state.report = "PR #123 held for review";
+      const claims = () => repo.git("ls-remote", "origin", "refs/spec-claims/alpha/*");
+      expect(claims()).toContain("pr-default");
       expect(await controller("tick")).toContain("1 closed out");
+      expect(claims()).toBe("");
+      expect(existsSync(join(cwd, ".git/spec-board/claims/alpha#pr-default.json"))).toBeFalse();
       writeFileSync(join(home, "held"), heldPullRequest(destination, secondHead));
       expect(await controller("tick")).toContain("Finished: alpha");
       expect(repo.git("rev-parse", "HEAD")).toBe(base);

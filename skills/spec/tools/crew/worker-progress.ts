@@ -31,11 +31,6 @@ export function unpublishedPlan(plans: PlanSource, git: Git, cwd: string, spec: 
   if (pending.value) return "unpublished board change #" + pending.value.n;
 }
 
-export function publicationProblem(plans: PlanSource, git: Git, r: Pick<WorkerReservation, "cwd" | "target">) {
-  const { spec, id } = r.target;
-  return unpublishedPlan(plans, git, r.cwd, spec) ?? phasePublicationProblem(plans, spec, id);
-}
-
 export function phasePublicationProblem(plans: PlanSource, spec: string, id: string) {
   const plan = plans.joined(spec);
   if (!plan) return;
@@ -108,12 +103,12 @@ export function checkoutProblem(git: Git, r: WorkerReservation, refused: boolean
     return "worker checkout history changed";
 }
 
-export function recoveryProblem(git: Git, r: WorkerReservation, plans: PlanSource, refused: boolean, root = r.cwd) {
+export function recoveryProblem(git: Git, r: WorkerReservation, plans: PlanSource, refused: boolean) {
   if (!canDispatch(r.repository, r.target, r.cwd)) return "local claim still present or unreadable";
   const ref = claimRef(r.target.spec, r.target.id);
   const remote = git.out(["ls-remote", "origin", ref], NETWORK);
   if (!remote.ok || remote.value) return "remote claim still present or unreadable";
-  const problem = publicationProblem(plans, git, { target: r.target, cwd: root });
+  const problem = unpublishedPlan(plans, git, r.cwd, r.target.spec) ?? phasePublicationProblem(plans, r.target.spec, r.target.id);
   if (problem) return problem;
   if (refused) return publishedHistory(git, r, plans);
 }

@@ -1,6 +1,5 @@
 import { recheckOffers } from "../../crew/slot-recheck";
 import { targetKey } from "../../crew/reservations-document";
-import { withPreparationWriter } from "../../workspaces/pass-writer";
 import { cancellation, reserveSelection, type Attempt } from "./launch-admission";
 import { storedGrant } from "../../crew/run-authority";
 import { betweenWrites } from "../../workspaces/admission";
@@ -24,6 +23,8 @@ import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
 import { findSpecs } from "../../core/spec-folders";
+import { recreatedNotice, unsavedNotice } from "../../crew/left-work";
+import { unsavedEdits } from "../../trees/uncommitted";
 import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
@@ -43,7 +44,7 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
-  picked?: { edges?: PhaseEdges; original?: string; handoff?: string };
+  picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true };
 }
 
 export interface CrewLaunchResult {
@@ -69,9 +70,9 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const common = gitCommonDir(gitAt(root, deps.runner));
   if (!common.ok) return { text: common.reason };
   const target = { kind: request.subCommand, spec: request.spec, id: normalizePhaseHint(request.target) };
-  const result = await betweenWrites(() => withPreparationWriter(common.value, () => legacyEffect(root, deps.runner, start, {
+  const result = await betweenWrites(() => legacyEffect(root, deps.runner, start, {
     scope: () => preparationScope(common.value, target), operation: "prepare " + request.spec + " " + request.target,
-  })));
+  }));
   return result.ok ? result.value : { text: result.reason };
 }
 
@@ -90,6 +91,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   const common = check && gitCommonDir(gitAt(root, deps.runner));
   const repository = common && common.ok ? common.value : "";
   if (common && !common.ok) return { text: "crew launch: " + common.reason };
+  let mergeBack = request.picked?.mergeBack;
   if (check && !request.picked) {
     const candidate = await check(runText, repository);
     if (typeof candidate === "string" || candidate instanceof EditInProgress) {
@@ -98,6 +100,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     }
     if (typeof candidate === "string") return { text: "crew launch: " + candidate };
     if (candidate instanceof EditInProgress) return waiting(candidate);
+    mergeBack = candidate.mergeBack;
   }
   const admission = await reserveSelection(request, store, deps, control);
   if (!admission) return { text: "crew launch: selected run changed or named setup in progress" };
@@ -112,7 +115,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   const attempt = admission.value;
   const cancel = cancellation(attempt, store, control);
   try {
-    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals });
+    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals, mergeBack });
     if (!prepared.ok) return cancel(prepared.reason);
     const { tree, branch, checkout } = prepared;
     const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey, tree);
@@ -122,10 +125,11 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       return cancel("crew launch: expected " + selected.branch + (selected.tree ? " in " + selected.tree : "") + " but placed " + branch + " in " + tree);
     const replaces = await replaceableRows(store, deps, root, prepared.title);
     if (typeof replaces === "string") return cancel("crew launch: " + replaces);
-    let blocked: EditInProgress | undefined;
     const pin = selected?.review && checkout ? { ...checkout, review: selected.review } : checkout;
-    const bound = await control(() => attempt.bind(tree, pin, edit => { blocked = edit; }));
-    if (!bound) return cancel(blocked ?? "crew launch: checkout or assignment changed before dispatch");
+    const bound = await control(() => attempt.bind(tree, pin));
+    if (!bound) return cancel("crew launch: the run or its controller changed before dispatch");
+    if (bound instanceof EditInProgress) return cancel(bound);
+    if (!bound.ok) return cancel("crew launch: not dispatched · " + bound.reason);
     const blocker = async () => {
       if (!deps.pass) return;
       if (!check || !deps.pass.currentPackage()) return "the plugin package changed";
@@ -148,15 +152,19 @@ interface Preparation {
   overseer: string;
   runner: string;
   positionals: string[];
+  mergeBack?: true;
 }
 
-async function prepareLaunch({ request, store, deps, place, overseer, runner, positionals }: Preparation) {
+async function prepareLaunch({ request, store, deps, place, overseer, runner, positionals, mergeBack }: Preparation) {
   const runtime = crewRuntime(deps);
   const failure = (reason: string) => ({ ok: false as const, reason });
   const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: runner }, place);
   if (!placed.ok) return failure(`launch: ${placed.reason}`);
   const placement = renderPlacement(placed);
   const tree = placed.value.path;
+  const edits = unsavedEdits(tree, deps.runner);
+  if (!edits.ok) return failure("crew launch: " + edits.reason);
+  const left = [recreatedNotice(placed.value), unsavedNotice(edits.value.paths)].filter(line => line !== undefined);
   const inTree = runtime.prepare(tree, positionals);
   if (!inTree.ok) return failure(`crew launch: ${inTree.reason}`);
   const capture = crewHost() || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
@@ -170,7 +178,8 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
   const specBranch = request.subCommand === "execute" ? laneOfLaunch(tree, request.spec, placed.value.branch, deps) : undefined;
   const brief = briefPath(store.path, request);
   mkdirSync(dirname(brief), { recursive: true });
-  const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), notes: [...request.notes, ...freshTreeNotes(placement)] });
+  const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), ...(mergeBack && { mergeBack }),
+    notes: [...request.notes, ...freshTreeNotes(placement), ...left] });
   writeFileSync(brief, message);
 
   return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, ...inTree.value };
@@ -181,12 +190,15 @@ type Prepared = Extract<Awaited<ReturnType<typeof prepareLaunch>>, { ok: true }>
 async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: RunFileStore, deps: CrewDeps,
   control: ReturnType<typeof launchControl>, blocker: () => Promise<string | undefined>, replaces: readonly LaunchedEntry[], review?: string): Promise<CrewLaunchResult> {
   const { title, start, brief, message, placement } = prepared;
+  let sent = false;
   try {
     const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
       const blocked = await blocker();
       const pending = !blocked && await control(async current => {
         if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return;
-        return attempt.current() ? { reply: issue() } : undefined;
+        if (!attempt.current()) return;
+        sent = true;
+        return { reply: issue() };
       });
       if (!pending) {
         if (boundary) attempt.unsent();
@@ -205,6 +217,7 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review, replaces))) return uncertain;
     return { text, launched };
   } catch (error) {
+    if (!sent) return cancellation(attempt, store, control)(error instanceof Error ? error.message : String(error), true);
     return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
   }
 }

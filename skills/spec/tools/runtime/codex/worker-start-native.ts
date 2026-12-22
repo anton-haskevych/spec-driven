@@ -168,9 +168,14 @@ export async function sendWorkerTask(ctx: NativeStart, threadId: string, name: s
 }
 
 export async function recoverTask(ctx: NativeStart, threadId: string, name: string, digest: string) {
-  const rows = await turns(ctx, threadId);
-  check(rows.length === 1 && isRecord(rows[0]) && token(rows[0].id));
-  return confirmTask(ctx, threadId, name, rows[0].id, digest);
+  // Its only turn and that turn's input say which launch this is. Whether the worker still runs or was unloaded is
+  // judged later, like for any other worker.
+  const [first, ...more] = await turns(ctx, threadId);
+  check(isRecord(first) && token(first.id) && !more.length);
+  await verifyInput(ctx, threadId, first.id, digest);
+  const { thread } = await call(ctx, { method: "thread/read", threadId, includeTurns: false });
+  check(isRecord(thread) && nativeRoot(thread) && thread.id === threadId && thread.name === name && thread.cwd === ctx.cwd);
+  return first.id;
 }
 
 async function confirmTask(ctx: NativeStart, threadId: string, name: string, id: string, digest: string) {

@@ -6,6 +6,7 @@ import { heldByOthers } from "../claims/live";
 import { claimsDir, takeClaim, type Claim } from "../claims/store";
 import { gitAt } from "../core/git";
 import type { RunOptions } from "../core/run";
+import type { Liveness } from "../runtime/liveness";
 import { managedReaders } from "../runtime/codex/managed";
 import { sessionKey } from "../runtime/identity";
 import { legacyClaudeRef } from "../sessions/own";
@@ -152,26 +153,26 @@ describe("heldByOthers", () => {
     expect(state.closed).toBe(1);
   });
 
-  test("lists phases held by another live session, not the caller's own or a closed session's", () => {
+  test("lists phases held by another live session, not the caller's own or a closed session's", async () => {
     claude = createTree("spec-claims-live-claude-");
     live("s-other");
     takeClaim(dir, claim("a", "1", "s-other", "a execute 1"), () => false);
     takeClaim(dir, claim("a", "2", "s-me"), () => false);
     takeClaim(dir, claim("a", "3", "s-closed"), () => false);
-    const held = heldByOthers(repo.dir, { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } });
+    const held = await heldByOthers(repo.dir, { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } });
     if ("ok" in held) throw new Error(held.reason);
     expect([...held]).toEqual([["a#1", "a execute 1"]]);
   });
 
-  test("when liveness is unknown every other session's claim counts as held", () => {
+  test("when liveness is unknown every other session's claim counts as held", async () => {
     claude = createTree("spec-claims-live-claude-");
     takeClaim(dir, claim("a", "1", "s-other"), () => false);
-    const held = heldByOthers(repo.dir, { runner, claudeHome: join(claude.root, "missing"), env: {} });
+    const held = await heldByOthers(repo.dir, { runner, claudeHome: join(claude.root, "missing"), env: {} });
     if ("ok" in held) throw new Error(held.reason);
     expect([...held]).toEqual([["a#1", "session s-other"]]);
   });
 
-  test("a matching alias cannot hide an unobserved claimant or a malformed identity", () => {
+  test("a matching alias cannot hide an unobserved claimant or a malformed identity", async () => {
     claude = createTree("spec-claims-live-claude-");
     live("s-me");
     const deps = { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } };
@@ -179,14 +180,26 @@ describe("heldByOthers", () => {
     for (const runtime of ["codex", "claude"]) {
       const ref = { source: { runtime, key: "unobserved" }, id: "s-me" };
       repo.write(path, JSON.stringify({ ...claim("a", "1", "s-me"), schemaVersion: 1, ref }));
-      expect(heldByOthers(repo.dir, deps)).toEqual(new Map([["a#1", "session s-me"]]));
+      expect(await heldByOthers(repo.dir, deps)).toEqual(new Map([["a#1", "session s-me"]]));
     }
     repo.write(path, JSON.stringify({ ...claim("a", "1", "s-me"), schemaVersion: 9 }));
-    expect(heldByOthers(repo.dir, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("unsupported") });
+    expect(await heldByOthers(repo.dir, deps)).toMatchObject({ ok: false, reason: expect.stringContaining("unsupported") });
   });
 
-  test("outside a git repo nothing is held", () => {
+  test("a Codex session holds its claim until there is evidence that it ended", async () => {
     claude = createTree("spec-claims-live-claude-");
-    expect(heldByOthers(claude.root, { runner, claudeHome: claude.root, env: {} })).toEqual(new Map());
+    const id = "codex-0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee";
+    takeClaim(dir, claim("a", "1", id), () => false);
+    const deps = { runner, claudeHome: claude.root, env: {} };
+    const held = new Map([["a#1", expect.any(String)]]);
+    const known = (liveness: Liveness) => heldByOthers(repo.dir, { ...deps, evidence: async () => new Map([[id, liveness]]) });
+    expect(await heldByOthers(repo.dir, deps)).toEqual(held);
+    expect(await known({ kind: "unknown", reason: "no answer" })).toEqual(held);
+    expect(await known({ kind: "ended", proof: "turn-finished" })).toEqual(new Map());
+  });
+
+  test("outside a git repo nothing is held", async () => {
+    claude = createTree("spec-claims-live-claude-");
+    expect(await heldByOthers(claude.root, { runner, claudeHome: claude.root, env: {} })).toEqual(new Map());
   });
 });

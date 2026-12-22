@@ -2,8 +2,8 @@ import { prClaimId } from "../claims/pr-claim";
 import type { HeldClaim } from "../claims/rules";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { storedGrant, writeGrant } from "./run-authority";
-import { confirmedNonSend } from "./launch-withdrawal";
-import { recoverReceipt, unchangedPreparation } from "./launch-receipt";
+import { confirmedNonSend, unchangedPreparation } from "./launch-withdrawal";
+import { recoverReceipt } from "./launch-receipt";
 import { releaseUnplacedTab, unplacedTab } from "./independent";
 import { launchScope } from "./pickup-scope";
 import { isDeepStrictEqual } from "node:util";
@@ -22,7 +22,7 @@ import { parseRunFile } from "./run-state";
 
 // Ordinary Codex launchers persist the root and input before turn/start.
 // Only the placed, pre-root state can be withdrawn after the launcher exits.
-export function unsentPreparation(row: ReservedWorker) {
+function unsentPreparation(row: ReservedWorker) {
   if (row.state !== "outcome-unknown" || row.session || row.inputDigest || row.backgroundId) return false;
   const { source, checkout, launcher, launchKey, target } = row.reservation;
   return source.runtime === "codex" && target.kind === "execute" && launcher?.launchKey === launchKey
@@ -63,7 +63,7 @@ export async function recoverLaunches(root: string, deps: CrewDeps, text: string
     const scopes = [undefined, r.cwd].flatMap(cwd => launchScope(r.repository, r.target, cwd)?.scope ?? []);
     const owner = launcher?.launchKey === r.launchKey && launcher;
     const retired = owner && retireLauncher(r.repository, owner, deps.runner, unchanged, scopes);
-    if (row.state === "outcome-unknown" && (row.inputDigest || r.checkout?.bootstrap)) {
+    if (row.state === "outcome-unknown" && row.inputDigest) {
       const receipt = await recoverReceipt(ctx, row, deps, store.value, text, ended(title));
       if (receipt) {
         confirmed.add(title);

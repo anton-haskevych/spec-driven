@@ -129,7 +129,7 @@ test("a retained terminal hold stays quiet through restart and wakes on a local 
     ]);
     const wait = () => crewWait(root, ["w", "--interval", "7s", "--remote-interval", "10s", "--timeout", "21s"],
       { runner, clock: fakeClock(), env });
-    const { fake } = tickPorts({}, [job], { w: { kind: "missing", missing: ["handoff"] } });
+    const { fake } = tickPorts({}, [job]);
     const deps = fastCrewDeps(root, { env, gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "commit" }]] });
     expect(await wait()).toBe("w done");
     await crewTick(root, ["--spec", "alpha"], deps, fake);
