@@ -5,9 +5,13 @@ them as `gate: <name>`.
 
 ## Local development
 
+`bun run verify` is the gate. When it passes, commit, push and move on.
+
 Budget ten seconds of routine checks across a phase. Use Bun 1.5.0 and run `bun install` once in a new checkout.
 During edits, test the behavior you changed with an exact unit test path. Reuse results on unchanged inputs.
 Keep real Git replays, benchmarks, test debt scans and the full suite out of the routine commit, handoff and PR gates.
+Don't add timings, repeated runs to look for flakes or comparisons with `main`. If a test you didn't touch fails, rerun
+that test alone once, then check that one test on `main`. If it fails there too, report it and move on.
 
 Real Git tests are slow, some take minutes each. Run only the ones the phase names. `bun test` refuses more than three
 `*.git.test.ts` files at once. Don't split a wide sweep into several runs to get around it. `SPEC_GIT_SWEEP=1` allows
@@ -20,6 +24,9 @@ one, for a full audit or when Anton asks.
 ## pre-pr
 
 - [ ] Reuse the phase's passing `bun run verify` for the same candidate. Run it once if missing or the code changed. This is the entire routine PR gate for this repo.
+
+A spec's `pr-opening.md` may add a check that names an exact file or command and the risk it covers. Run it once per
+candidate. Older specs ask for full, fast or wide Git suites. Those lines no longer apply: `bun run verify` replaces them.
 
 `bun run verify` runs `bun check`, `bun lint` and focused `bun test`. It runs six test files at a time and should finish
 within ten seconds. If it takes longer, say so and name the slowest file. It selects edited unit tests, otherwise

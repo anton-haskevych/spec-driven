@@ -63,7 +63,7 @@ User input, API responses, file contents — validated once at the edge. Inside 
 
 ## 13. Tests at the right grain
 
-Name the regression and check existing coverage first. Use a small test for a decision or transformation. Spend real Git, database or browser setup on behavior that depends on it, such as a lost push response or competing writers. Exercise each distinct risk at the cheapest reliable level.
+Name the regression and check existing coverage first. Use a small test for a decision or transformation. Spend real Git, database or browser setup on behavior that depends on it, such as a lost push response or competing writers. Exercise each distinct risk at the cheapest reliable level. When the project's gate passes, stop testing and ship. More runs of the same code add time, not proof.
 
 Assert an observable outcome against an independent expectation. Check preserved state on refusal. Run changed cases alone and together. Prune tests of historical removals, mock answers, type guarantees and internal call order unless the order itself matters. Keep exact text checks for real contracts such as CLI syntax. Remove code left solely for deleted tests after checking callers.
 
