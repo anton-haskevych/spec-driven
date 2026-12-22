@@ -12,7 +12,21 @@
     {
       "id": "5.1",
       "text": "Offer a proven ended worker's unfinished phase again in its own folder, with or without a handoff note, and keep offering a done phase that has not landed until it is merged back",
-      "done": false
+      "done": true,
+      "evidence": "2be9692c7ec6d73fd96b74b9ae103544a4c2982f on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T09:57:40.886Z",
+      "doneBy": "1d46c728-e00b-4d16-9b3a-df740de1b0e0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1d46c728-e00b-4d16-9b3a-df740de1b0e0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     },
     {
       "id": "5.2",
