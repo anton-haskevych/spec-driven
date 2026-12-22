@@ -22,6 +22,12 @@ test("policy and shared runtime modules cannot reach native adapters through hel
   expect(readers).toEqual([]);
 });
 
+test("the liveness decision imports nothing, so no host or crew rule can leak into it", () => {
+  const source = readFileSync(join(tools, "runtime/liveness.ts"), "utf8");
+  expect(new Bun.Transpiler({ loader: "ts" }).scanImports(source)).toEqual([]);
+  expect(source).not.toMatch(/^import /m);
+});
+
 function moduleSpecifier(node: SgNode): boolean {
   const parent = node.parent();
   if (parent?.field("source")?.id() === node.id()) return true;
