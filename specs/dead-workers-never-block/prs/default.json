@@ -1,7 +1,7 @@
 {
   "group": "default",
   "branch": "feat/dead-workers-never-block",
-  "state": "open",
   "number": 136,
+  "state": "green",
   "headRefOid": "d8612b250cb8a57dcfa8f7202ee7541ff2366b0b"
 }
