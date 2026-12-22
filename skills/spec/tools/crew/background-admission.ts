@@ -112,7 +112,8 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   return {
     launchKey: saved.reservation.launchKey,
     unsent: () => markUnsent(saved),
-    cancel: async () => saved.state === "starting" ? withdraw() : refuse("the worker may already have started"),
+    // Once its folder is bound, only the sender knows whether anything went out.
+    cancel: async (nothingSent = false) => saved.state === "starting" || nothingSent ? withdraw() : refuse("the worker may already have started"),
     async bind(cwd: string, checkout?: ReservationRequest["checkout"]) {
       if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return refuse("the phase or its checkout is already taken");
       return replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } });

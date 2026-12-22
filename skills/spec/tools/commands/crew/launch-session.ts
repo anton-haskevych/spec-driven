@@ -190,12 +190,15 @@ type Prepared = Extract<Awaited<ReturnType<typeof prepareLaunch>>, { ok: true }>
 async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: RunFileStore, deps: CrewDeps,
   control: ReturnType<typeof launchControl>, blocker: () => Promise<string | undefined>, replaces: readonly LaunchedEntry[], review?: string): Promise<CrewLaunchResult> {
   const { title, start, brief, message, placement } = prepared;
+  let sent = false;
   try {
     const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
       const blocked = await blocker();
       const pending = !blocked && await control(async current => {
         if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return;
-        return attempt.current() ? { reply: issue() } : undefined;
+        if (!attempt.current()) return;
+        sent = true;
+        return { reply: issue() };
       });
       if (!pending) {
         if (boundary) attempt.unsent();
@@ -214,6 +217,7 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review, replaces))) return uncertain;
     return { text, launched };
   } catch (error) {
+    if (!sent) return cancellation(attempt, store, control)(error instanceof Error ? error.message : String(error), true);
     return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
   }
 }

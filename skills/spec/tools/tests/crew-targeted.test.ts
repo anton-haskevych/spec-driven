@@ -5,10 +5,11 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
+import { launchCrewSession } from "../commands/crew/launch-session";
 import { phaseInFlightFile } from "../core/in-flight";
 import { readReservations } from "../crew/machine-participants";
 import { crewStart } from "../commands/crew/overseer";
-import { newRunFile, parseRunFile } from "../crew/run-state";
+import { newRunFile, parseRunFile, transferOwner } from "../crew/run-state";
 import { readClaudeWorkers } from "../runtime/claude/workers";
 import { publishedBranch, strictRunner, stubRunner } from "./stub-runner";
 import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
@@ -290,6 +291,23 @@ test("a transport exception after intent cannot be treated as a failed preparati
   expect(await f.launch()).not.toContain("Launched:");
   expect(f.rows()).toEqual(unknown);
   expect(sends).toBe(1);
+});
+
+test("a launch refused after its folder was bound and before the send gives its reservation back", async () => {
+  const f = target();
+  const file = join(f.root, ".git/spec-board/crew/run.md");
+  const place = async () => ({ ok: true as const, value: { kind: "found" as const, branch: f.branch, path: f.path } });
+  const read = () => {
+    // Another overseer takes the crew over in between.
+    if (f.rows()?.[0]?.state === "outcome-unknown") writeFileSync(file, transferOwner(readFileSync(file, "utf8"), "b8777164-0d07-4950-a27e-f5187ba29739", "mac")!);
+    return readFileSync(file, "utf8");
+  };
+  const request = { subCommand: "execute" as const, spec: "alpha", target: "1", hold: false, notes: [] };
+  const result = await launchCrewSession(request, { path: file, projectDir: f.root, read, write: text => writeFileSync(file, text) }, f.deps, place);
+  expect(result.text).toContain("controller or assignment changed");
+  expect(result.uncertain).toBeUndefined();
+  expect(f.deps.runner.calls.some(c => c[1] === "--bg")).toBeFalse();
+  expect(f.rows()).toEqual([]);
 });
 
 test("a brief write failure is still unsent", async () => {
