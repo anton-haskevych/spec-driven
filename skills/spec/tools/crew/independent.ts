@@ -44,13 +44,17 @@ function context(projectDir: string, deps: CrewDeps, identity: Pick<ReservationC
 
 function attempt(ctx: ReservationContext, row: StartingWorker, deps: CrewDeps) {
   let current = row;
-  const cancel = async () => {
-    const result = await removeWorker(ctx, current, { kind: "withdrawn" });
+  const cancel = async (controlCurrent = ctx.controlCurrent) => {
+    const result = await removeWorker({ ...ctx, controlCurrent }, current, { kind: "withdrawn" });
     if (result.ok) recheckOffers(deps.machine!.directory(ctx.repository), { deps });
     return result;
   };
+  const free = (cwd: string) => canDispatch(ctx.repository, current.reservation.target, cwd)
+    && !!readReservations(ctx.repository)?.every(row => reservationOf(row).cwd !== cwd);
   return {
     cancel: async () => (await cancel()).ok,
+    // The session that opens in this checkout reserves the phase itself when it claims it.
+    withdrawFor: async (cwd: string) => (await cancel(() => free(cwd))).ok,
     async failedPlacement(reason: string) {
       const result = await cancel();
       return result.ok ? reason : reason + " · could not release the unstarted reservation: " + result.reason;

@@ -64,6 +64,11 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   }
   const placement = renderPlacement(placed);
   const cwd = placed.value.path;
+  // Orca names the chat itself, so an id reserved here would refuse the chat its own claim.
+  if (slot && brief === undefined && pickTerminal(env) === "orca") {
+    if (!await slot.withdrawFor(cwd)) return slot.failedPlacement("launch: checkout already reserved or changed");
+    return [placement, openTerminal(inCheckout(cwd, launch.value), env, runner)].join("\n");
+  }
   const session = slot && brief === undefined ? legacyClaudeRef(crypto.randomUUID()) : undefined;
   const command = session ? launch.value.command.replace(/^claude /, "claude --session-id " + session.id + " ") : launch.value.command;
   const inTree = inCheckout(cwd, { ...launch.value, command });
