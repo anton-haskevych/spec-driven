@@ -48,6 +48,11 @@
       "id": "3.8",
       "text": "Update the crew guide for held and cleared locks",
       "done": false
+    },
+    {
+      "id": "3.9",
+      "text": "Find why a docs publish killed after acceptance is refused with \"publication in progress or ownership changed\" (publish/save-attempt.ts) instead of recovering, and fix it. publish-commands.git.test.ts \"a packaged author interrupted after acceptance recovers once\" already fails on main 92235c2d, 3 of 3 runs alone, and must pass",
+      "done": false
     }
   ]
 }
