@@ -2,7 +2,7 @@ import { rowKey } from "../../board/phase-keys";
 import { approvalOf } from "../../questions/gate";
 import { hasUncommittedChanges } from "../../trees/uncommitted";
 import { EditInProgress } from "../../workspaces/edit-marker";
-import { sharedLaneProblem } from "../../crew/lane-close-out";
+import { sharedLaneProblem } from "../../crew/shared-lane";
 import { crewLeaseProblem } from "../../workspaces/coordination";
 import { launchScope } from "../../crew/pickup-scope";
 import { parkedPhases } from "../../crew/managed-tick-picks";

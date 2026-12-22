@@ -6,7 +6,6 @@ import { crewCandidates } from "../../board/lanes";
 import { splitKey } from "../../board/phase-keys";
 import { loadObservedBoardInputs, loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
-import { closeOut } from "../../crew/close-out-run";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { openSpecRuns } from "../../crew/scope";
 import { planShapeOf } from "../../plan/plan-diff";
@@ -36,9 +35,6 @@ export function systemTickPorts(projectDir: string, store: RunFileStore, deps: C
     lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
     overseen: () => openSpecRuns(projectDir, deps.runner),
     agents: () => deps.agents(),
-    closeOut: (entry, agents, world) => closeOut(entry, {
-      ...world, agents, report: crewRuntime(deps).report, runner: deps.runner,
-    }),
     lastWords: (id, session) => crewRuntime(deps).report(id, session),
     stop: crewRuntime(deps).stop,
     launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),

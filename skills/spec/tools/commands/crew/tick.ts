@@ -21,7 +21,6 @@ import type { UnlandedPhase } from "../../crew/landed-work";
 import type { RunLaunch } from "../../crew/settle-launch";
 import { settleOtherRuns } from "./settle-other-runs";
 import { ownControl, recoverRetirement, settleLaunches } from "./tick-settle";
-import type { CloseOut } from "../../crew/close-out";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { controllerProblem, withControl, changed } from "./controller";
 import { settleClaims } from "../../crew/settle-claims";
@@ -31,7 +30,7 @@ import { reservationOf } from "../../crew/reservations-document";
 import { deliveryNotices } from "./delivery";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { adoptLostReplies } from "../../crew/lost-reply";
-import { parseRunFile, withLaunched, withState, type LaunchedEntry, type RunFile } from "../../crew/run-state";
+import { parseRunFile, withLaunched, withState, type RunFile } from "../../crew/run-state";
 import { boardScope, inScope, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
 import type { Task } from "../../plan/docs/phase-doc";
 import type { SpecLayout } from "../../pr/groups";
@@ -48,19 +47,17 @@ export interface TickWorld {
   delegated?: boolean;
   claimSample?: import("../../board/inputs").ClaimSample;
   prFailure?: string;
-  prune?: import("../../crew/pruned-execution").PruneEvidence;
   handoffs?: ReadonlyMap<string, string>;
   joinedActivity?: import("../../board/inputs").BoardInputs["joinedActivity"];
   prs?: readonly import("../../pr/checks/rollup").PrRow[];
   plans?: import("../../plan/read-plans").PlanSource;
-  verified?: ReadonlyMap<string, import("../../crew/reservations-document").ReservedWorker>;
   sessions: Result<LiveSession[]>;
   claims: readonly HeldClaim[];
   ready: readonly ReadyRow[];
   nodes?: ReadonlyMap<string, SpecNode>;
   states: ReadonlyMap<string, SpecState>;
   layouts: ReadonlyMap<string, SpecLayout>;
-  // A joined phase's tasks: close-out reads a lane's recorded commit from them.
+  // A joined phase's tasks: they name the commits its work landed in.
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
   // Open questions of joined specs, from the record; parks of specs in files show as their phases leave ready.
   questions?: readonly QuestionRow[];
@@ -73,8 +70,6 @@ export interface TickPorts {
   // Open spec runs: the whole-board crew leaves their specs alone.
   overseen(): Result<RunFile[]>;
   agents(): Result<Agent[]>;
-  // Only for a folder the overseer removed on purpose (--verified-prune).
-  closeOut(entry: LaunchedEntry, agents: readonly Agent[], world: TickWorld): CloseOut | undefined;
   lastWords?(id: string, session: string): string | undefined;
   // `claude rm` keeps the transcript and the worktree: tick never removes a tree.
   stop(id: string): void;
@@ -104,8 +99,6 @@ export async function scheduleCrew(projectDir: string, args: readonly string[], 
   if (initial === undefined) return unavailable(spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first");
   const problem = deps.pass ? (!deps.pass.authorized(initial) && changed) : controllerProblem(initial, deps, flags.controller);
   if (problem) return unavailable(problem);
-  if (flags.prune && (!deps.machine?.automatic || !["paused", "stood-down"].includes(parseRunFile(initial).state ?? "")))
-    return unavailable("crew tick: pause the original run before reconciling a verified prune");
   const { path } = store.value;
   const pass = crewLock(join(dirname(dirname(path)), "schedule-" + basename(path)));
   if (!pass) return { kind: "busy", message: "Crew already scheduling this run. Recheck after the current pass." };
@@ -142,7 +135,6 @@ async function ownedTick({ initial, store, flags, deps, ports, projectDir }: Tic
   const agents = ports.agents();
   if (!agents.ok) return unavailable(`crew tick: ${agents.reason}`);
   const world = scopeWorld(loaded.value, scope.value.scope);
-  if (flags.prune) world.prune = { ...flags.prune, root: projectDir };
   const report: Report = { done: [...(world.planChange ? [world.planChange] : [])], forYou: overseenLines(scope.value.overseen, sessions, own) };
   return reconcileTick({ initial, store, flags, deps, ports, projectDir }, world, agents.value, scope.value.scope, run, original, report);
 }
@@ -160,19 +152,18 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const pending = pendingLaunches(store, original, deps, run, agents, at, codex);
   if (!pending) return unavailable("crew tick: cannot verify outstanding assignments");
   report.forYou.push(...pending.warnings);
-  const launches = pending.judged.filter(({ entry }) => (!flags.prune || flags.prune.job === entry.id) && !pending.replaced.includes(entry));
+  const launches = pending.judged.filter(({ entry }) => !pending.replaced.includes(entry));
   if (deps.pass?.grant.version === 1 && launches.length && !matchingAssignment(deps.pass.grant, launches))
     return unavailable("Keep the assignment for the overseer.");
-  const pruned = flags.prune ? prunedOnly(launches, { agents, world, ports, report }) : launches;
   run.launched = [...run.launched.filter(e => !pending.replaced.includes(e)), ...pending.recovered];
   const updated = consumePickup(withLaunched(original, run.launched), pending.recovered);
   if (original === updated ? store.read() !== original : !changeIfUnchanged(store.path, original, updated)) return unavailable(changed);
   const pass = { store, repository, deps, world, root: projectDir, ports, agents, codex, at };
-  const { settled, releasedClaim, edits, stopped } = await settleLaunches({ ...pass, control: ownControl(deps) }, pruned, report);
+  const { settled, releasedClaim, edits, stopped } = await settleLaunches({ ...pass, control: ownControl(deps) }, launches, report);
   if (stopped) return unavailable([...report.done, "crew tick: close-out not finished · " + stopped + ". The next tick tries again."].join("\n"));
-  const others = automatic && !flags.prune && deps.pass?.grant.version !== 1 && world.sessions.ok
+  const others = automatic && deps.pass?.grant.version !== 1 && world.sessions.ok
     ? await settleOtherRuns({ ...pass, sessions: world.sessions.value, own: ownSessionId(deps.env) }, report) : undefined;
-  const claims = automatic && !flags.prune && deps.pass?.grant.version !== 1 ? await settleClaims(projectDir, repository, deps, codex) : undefined;
+  const claims = automatic && deps.pass?.grant.version !== 1 ? await settleClaims(projectDir, repository, deps, codex) : undefined;
   report.done.push(...claims?.done ?? []);
   report.forYou.push(...claims?.waiting ?? []);
   if (releasedClaim || others?.releasedClaim || claims?.released) {
@@ -203,15 +194,6 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const delegatedHold = deps.pass?.grant.version === 1 && (blocked || report.forYou.length > 0 || !!remaining.length);
   return refill({ token: flags.controller, store, pending, codex, remaining, unlanded, agents, ports, report, world, run, next, projectDir, deps,
     complete: finished || run.state === "finished", closed: settled.length + (others?.settled.length ?? 0), edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope });
-}
-
-// The overseer attested that this folder was removed on purpose. Only that launch may settle, and only with full proof.
-function prunedOnly(launches: readonly RunLaunch[], { agents, world, ports, report }: { agents: readonly Agent[]; world: TickWorld; ports: TickPorts; report: Report }) {
-  return launches.filter(({ entry, worker }) => {
-    const verdict = ports.closeOut(entry, agents, { ...world, verified: new Map(worker ? [[entry.id, worker]] : []) });
-    if (verdict?.kind === "missing") report.forYou.push(entry.title + " held · " + verdict.missing.join(", "));
-    return verdict?.kind === "ok";
-  });
 }
 
 function tickScope(spec: string | undefined, ports: TickPorts, layouts: ReadonlyMap<string, SpecLayout>): Result<{ scope: CrewScope; overseen: readonly RunFile[] }> {

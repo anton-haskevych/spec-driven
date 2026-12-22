@@ -3,7 +3,7 @@ import { fullCommit } from "../../../../core/commit";
 import type { Git } from "../../../../core/git";
 import { samePhase } from "../../../../core/phase-title";
 import type { Result } from "../../../../core/result";
-import { completedFooter } from "../../../../crew/crew-line";
+import { completedFooter } from "../../crew/crew-line";
 import { managedWorldCovered } from "../../crew/managed-world";
 import { isRecord } from "../../../../core/frontmatter";
 import type { CheckHeldPr } from "../../crew/held-pr-close-out";

@@ -2,8 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
-import { sharedLaneProblem } from "../crew/lane-close-out";
-import type { CloseOut } from "../crew/close-out";
+import { sharedLaneProblem } from "../crew/shared-lane";
 import { parseRunFile } from "../crew/run-state";
 import type { SpecState } from "../core/spec-state";
 import { specLayout } from "../pr/groups";
@@ -14,8 +13,6 @@ import { heldClaim, liveSession, phaseState } from "./factories";
 import { questionDoc, task } from "./record-factories";
 import { publishedBranch, stubRunner } from "./stub-runner";
 
-const AGAIN = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
-const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, repeat: line === AGAIN });
 const question = (spec: string) => ({ ...questionDoc({ id: `q-${spec}`, about: `${spec}#1` }), spec, version: "v1" });
 const OTHER = "9a8b7c6d-0000-4000-8000-000000000000";
 const sessions = (...ids: string[]) => ({ ok: true as const, value: ids.map((sessionId) => liveSession({ sessionId })) });
@@ -164,7 +161,7 @@ describe("the whole-board tick beside a spec crew", () => {
     tree = crewTree();
     tree.run({ workers: 3, launched: [{ id: "a1", title: "alpha execute 3", at: "t0" }] });
     tree.run({ spec: "alpha", overseer: OTHER });
-    const { fake, calls } = tickPorts({ sessions: sessions(OWN, OTHER), ready: [readyRow({ spec: "alpha", phase: "4" }), readyRow({ spec: "beta", phase: "1" })], questions: [question("alpha")] }, [agent("a1", "done")], { a1: crewOk(AGAIN) });
+    const { fake, calls } = tickPorts({ sessions: sessions(OWN, OTHER), ready: [readyRow({ spec: "alpha", phase: "4" }), readyRow({ spec: "beta", phase: "1" })], questions: [question("alpha")] }, [agent("a1", "done")]);
     const lines = (await crewTick(tree.root, [], fastCrewDeps(tree.root, { env }), fake)).split("\n");
     expect(calls.launched).toEqual(["beta 1"]);
     expect(lines.some((line) => line.startsWith("Overseen:") || line.startsWith("Question:") || line.startsWith("Decide:"))).toBe(false);
@@ -207,7 +204,7 @@ describe("the whole-board tick beside a spec crew", () => {
     const questions = names.slice(0, 3).map(name => ({ ...question(name), id: "q1" }));
     questions.push({ ...question("ready"), id: "q1", answer: { by: "runner", at: "today", text: "Done" } });
     const ready = names.map(spec => readyRow({ spec, safe: spec !== "unsafe" }));
-    const { fake, calls } = tickPorts({ nodes, ready, questions }, [agent("a1", "done")], { a1: crewOk(AGAIN) });
+    const { fake, calls } = tickPorts({ nodes, ready, questions }, [agent("a1", "done")]);
     const result = await crewTick(tree.root, [], fastCrewDeps(tree.root, { env }), fake);
     expect(calls.launched).toEqual(["ready 1"]);
     const lines = result.split("\n").filter(line => line.startsWith("Decide:"));

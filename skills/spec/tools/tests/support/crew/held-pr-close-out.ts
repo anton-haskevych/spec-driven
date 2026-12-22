@@ -16,7 +16,7 @@ import { prState, summarizeChecks } from "../../../pr/checks/checks";
 import { specLayout } from "../../../pr/groups";
 import { sameSession, sameSource } from "../../../runtime/identity";
 import { ownerOf } from "../../../workspaces/owner";
-import type { CloseOut } from "../../../crew/close-out";
+import type { CloseOut } from "./close-out";
 import { reviewHold } from "./pr-progress";
 import { reviewBlocked } from "./managed-world-offers";
 import { managedWorldCovered, verifiedSpec, type ManagedWorldSample } from "./managed-world";

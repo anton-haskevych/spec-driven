@@ -52,9 +52,7 @@ test("short named ticks retain controller scope and pause flags", () => {
   expect(invoke("spec", "oversee xyz", ...tick, ...flags).args).toEqual(expanded);
   expect(command("spec-oversee-crew", "xyz", ...tick, "--controller", "current").args)
     .toEqual(["crew", "tick", "--spec", "xyz", "--controller", "current"]);
-  const proof = ["--verified-prune", "codex-worker@" + "a".repeat(40)];
-  expect(command("spec", "oversee xyz", ...tick, ...flags, ...proof).args).toEqual([...expanded, ...proof]);
-  for (const bad of [proof, ["--controller", "current", ...proof], [...flags, "--verified-prune", "codex-worker@HEAD"], ["--controller"], ["--controller", "stale", "--controller=current"], ["--spec=other"], ["--extra"]])
+  for (const bad of [["--controller"], ["--controller", "stale", "--controller=current"], ["--spec=other"], ["--extra"]])
     expect(() => command("spec", "oversee xyz", ...tick, ...bad)).toThrow();
   expect(command("spec", "oversee", "crew", "tick", "--no-launch").args).toEqual(["crew", "tick", "--no-launch"]);
   for (const request of ["oversee", "oversee other", "execute xyz 1"])

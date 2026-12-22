@@ -1,5 +1,4 @@
 import type { TickPorts, TickWorld } from "../commands/crew/tick";
-import type { CloseOut } from "../crew/close-out";
 import { newRunFile, withLaunched, type LaunchedEntry } from "../crew/run-state";
 import type { Agent } from "../sessions/agents";
 import { liveSession } from "./factories";
@@ -25,13 +24,12 @@ export function crewTree(): Tree & { run(setup?: RunSetup): string } {
   return { ...tree, run };
 }
 
-export function tickPorts(world: Partial<TickWorld>, agents: Agent[], verdicts: Record<string, CloseOut> = {}) {
+export function tickPorts(world: Partial<TickWorld>, agents: Agent[]) {
   const calls = { stopped: [] as string[], launched: [] as string[] };
   const fake: Omit<TickPorts, "overseen"> = {
     world: async () => ({ ok: true, value: { sessions: { ok: true, value: [liveSession({ sessionId: OWN })] }, claims: [], ready: [], states: new Map(), layouts: new Map(), ...world } }),
     agents: () => ({ ok: true, value: agents }),
     lookup: () => ({ kind: "none" }),
-    closeOut: (entry) => verdicts[entry.id],
     stop: (id) => void calls.stopped.push(id),
     launch: async (request) => {
       calls.launched.push(`${request.spec} ${request.target}`);

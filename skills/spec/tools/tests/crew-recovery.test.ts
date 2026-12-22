@@ -1,3 +1,4 @@
+import { readTextIfExists } from "../core/files";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
@@ -5,12 +6,11 @@ import { check } from "./pr-factories";
 import { summarizeChecks } from "../pr/checks/checks";
 import { delivered } from "../crew/completion";
 import { attemptClaim, loadClaims, releaseClaims } from "../claims/store";
-import { closeOut } from "../crew/close-out-run";
 import { unsentPreparation } from "../crew/launch-recovery";
 import { phaseProgress, recoveryProblem, startupResumeProblem } from "../crew/worker-progress";
 import { gitAt } from "../core/git";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { armPickup, attemptFile, beforePickup, recordPickup, refusedPickup } from "../crew/pickup-evidence";
+import { armPickup, attemptFile, beforePickup, recordPickup } from "../crew/pickup-evidence";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { planSourceOf } from "../plan/read-plans";
@@ -33,6 +33,8 @@ function assignment(repository: string, cwd: string): WorkerHandle {
     checkout: { branch: "lane", head, hold: false }, target: { kind: "execute", spec: "alpha", id: "1a" },
   } };
 }
+
+const refusedPickup = (r: Parameters<typeof attemptFile>[0]) => readTextIfExists(attemptFile(r)) === "refused";
 
 test("only a placed Codex execution before the first worker binding is unsent", () => {
   const { reservation, session } = assignment("/checkout/.git", "/lane");
@@ -160,40 +162,6 @@ test("a local startup merge can resume in place but cannot authorize retiring th
     expect(attemptClaim(claims, other, () => false).outcome.kind).toBe("taken");
     expect(startupResumeProblem(git(), r, original, merged)).toBeTruthy();
     expect(loadClaims(claims).claims).toEqual([other]);
-  } finally { tree.cleanup(); }
-});
-
-test("1a needs an untouched checkout, unchanged published phase and clear ownership", () => {
-  const tree = crewTree();
-  try {
-    const cwd = realpathSync(tree.root);
-    const common = join(cwd, ".git");
-    tree.run({ spec: "alpha" });
-    const handle = assignment(common, cwd);
-    const entry = { title: "alpha execute 1a", id: "codex-worker", at: "then" };
-    const job = { ...agent(entry.id, "done", entry.title), sessionId: "worker", cwd };
-    const docs = (done: boolean) => joinedDocs("alpha", [phaseDoc({ id: "1a", tasks: [task({ id: "1a.1", done })] })]);
-    function inspect({ dirty = "", remote = "", done = false, live = true, tip = head, sessionId = "worker" } = {}) {
-      const plans = planSourceOf({ kind: "read", live, view: viewOf(docs(done)) });
-      const runner = gitStub({ commonDir: common, branch: "lane", head: tip, answers: [
-        [["git", "ls-remote", "origin", "refs/spec-claims/alpha/1a"], { stdout: remote }],
-        [["git", "ls-remote", "origin", "refs/heads/lane"], { stdout: "" }],
-        [["git", "rev-list", "--no-merges", "HEAD", "--not", "--remotes=origin"], { stdout: "" }],
-        [["git", "status", "--porcelain"], { stdout: dirty }],
-      ] });
-      return closeOut(entry, { plans, runner, agents: [{ ...job, sessionId }], claims: [], report: () => "pickup refused",
-        verified: new Map([[entry.id, { state: "owned", handle }]]) });
-    }
-    handle.reservation.checkout!.progress = phaseProgress(planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) }), "alpha", "1a");
-    recordPickup(handle.reservation, "refused");
-    expect(inspect()).toMatchObject({ kind: "ok", failedStart: true });
-    for (const change of [{ sessionId: "replacement" }, { dirty: "?? work" }, { remote: "taken" }, { live: false }, { done: true }, { tip: "b".repeat(40) }])
-      expect(inspect(change)?.kind).toBe("missing");
-    const claims = join(common, "spec-board", "claims");
-    const replacement = { spec: "alpha", phase: "1a", sessionId: "other", workspace: cwd, claimedAt: new Date().toISOString() };
-    expect(attemptClaim(claims, replacement, () => false).outcome.kind).toBe("taken");
-    expect(inspect()?.kind).toBe("missing");
-    expect(loadClaims(claims).claims).toEqual([replacement]);
   } finally { tree.cleanup(); }
 });
 

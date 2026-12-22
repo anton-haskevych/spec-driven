@@ -71,7 +71,8 @@ export function dropFinished(text: string, plans: PlanSource | undefined, unland
 }
 
 export interface Retirement {
-  publication?: import("./close-out").Publication;
+  // Set when its work landed.
+  publication?: { head: string };
   entry: LaunchedEntry;
   log: string;
   repeat: boolean;

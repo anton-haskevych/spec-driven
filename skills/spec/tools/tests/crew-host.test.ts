@@ -1,6 +1,6 @@
 import { boardInputs, specFixture } from "./board-factories";
 import { phaseEdges, phaseState } from "./factories";
-import { realpathSync } from "node:fs";
+import { realpathSync, readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { admitBackground } from "../crew/background-admission";
 import { releaseWorker } from "../crew/release-worker";
@@ -9,7 +9,7 @@ import { crewLaunch } from "../commands/crew/launch";
 import { runFileStore } from "../crew/deps";
 import { beginRetirement, interruptedRetirement } from "../crew/retirement";
 import { parseRunFile, withLaunched } from "../crew/run-state";
-import { requestContinuation, requestsContinuation } from "../crew/pickup-evidence";
+import { attemptFile, requestContinuation } from "../crew/pickup-evidence";
 import { pickupFor } from "../crew/pickup";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { participant } from "../crew/machine-participants";
@@ -90,9 +90,7 @@ test("the same start and launch use the bound native identity, branch starter, p
         const caller = { ...deps, env: { CODEX_THREAD_ID: id } };
         expect(requestContinuation(lane, "alpha", "2", caller)).toBeFalse();
         expect(requestContinuation(lane, "alpha", "1", caller)).toBeTrue();
-        expect(requestsContinuation(r, head)).toBeTrue();
-        expect(requestsContinuation(r, "other")).toBeFalse();
-        expect(requestsContinuation({ ...r, launchKey: "later" }, head)).toBeFalse();
+        expect(readFileSync(attemptFile(r), "utf8")).toBe("continue " + head);
       });
       const resume = Promise.withResolvers<string>();
       const picking = Promise.withResolvers<void>();

@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../../../../core/frontmatter";
 import { fullCommit } from "../../../../core/commit";
-import { completedFooter } from "../../../../crew/crew-line";
+import { completedFooter } from "../../crew/crew-line";
 import { sameWorker, type WorkerHandle } from "../../../../crew/worker-ownership";
 import { sameSession, sameSource } from "../../../../runtime/identity";
 import type { RuntimeSession } from "../../../../runtime/sessions";

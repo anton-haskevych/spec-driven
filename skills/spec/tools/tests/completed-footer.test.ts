@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { completedFooter } from "../crew/crew-line";
+import { completedFooter } from "./support/crew/crew-line";
 
 const footer = "Crew: needs you 0 (in-flight.md) · say if wrong 1 · PR group ready no · next phase 2 · servers stopped none";
 
