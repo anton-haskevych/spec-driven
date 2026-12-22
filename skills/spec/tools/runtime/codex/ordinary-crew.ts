@@ -178,13 +178,12 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       return worker && (pickupFor(cwd, args, systemCrewDeps(), worker)
         ?? (worker.reservation.target.kind === "execute" ? { effect: worker.reservation } : undefined));
     };
-    const validate = () => {
-      if (worker) {
-        const fresh = loadWorkspaces(git);
-        const current = fresh.ok && fresh.value.find(t => t.path === cwd);
-        if (!current || current.branch !== tree.branch || current.head !== tree.head
-          || !isDeepStrictEqual(owned(repository).find(w => sameSession(w.session, own)), worker)) throw Error(invalid);
-      }
+    const changed = () => {
+      if (!worker) return;
+      const fresh = loadWorkspaces(git);
+      const current = fresh.ok && fresh.value.find(t => t.path === cwd);
+      return !current || current.branch !== tree.branch || current.head !== tree.head
+        || !isDeepStrictEqual(owned(repository).find(w => sameSession(w.session, own)), worker) ? invalid : undefined;
     };
     const dispatch = () => dispatchLegacy(cwd, args, deps.runner, async (assigned, reservation) => {
       if (worker && (handoff || resumedPr)) {
@@ -194,7 +193,8 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
           : resumedPr ? ownsPrClaim(git, worker) : recoverableClaim(git, { state: "owned", handle: worker }, tree.head);
         if (!current) throw Error("Worker ownership changed or could not be verified");
       }
-      validate();
+      const refused = changed();
+      if (refused) throw Error(refused);
       if (request.controller && args[0] === "crew" && args[1] === "message")
         return messageWorker(rpc, cwd, spec, args.slice(2), host, root, systemCrewDeps(), initial ? pauseIdentity(initial) : undefined);
       const result = await run(args, cwd, { assigned, worker: reservation });
@@ -207,7 +207,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
         if (store.ok && shutdown) await recordShutdown(store.value, systemCrewDeps(), worker, shutdown);
       }
       return result;
-    }, pickup(), undefined, validate);
+    }, { binding: pickup(), refusal: changed });
     const value = await withCrewHost(host, () => {
       if (request.controller && args[0] === "crew") {
         const scope = spec ?? "run.md:board";

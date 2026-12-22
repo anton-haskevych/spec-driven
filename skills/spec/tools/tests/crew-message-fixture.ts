@@ -85,7 +85,7 @@ export function messageFixture(root: string) {
     await host.refresh("wait");
     const args = [job, body];
     return withCrewHost(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
-      () => messageWorker(rpc, cwd, undefined, args, host, "/plugin", deps)));
+      () => messageWorker(rpc, cwd, undefined, args, host, "/plugin", deps), { refusal: "none" }));
   };
   return { handle, cwd, deps, saved, path, messages, frames, state, send, items, host, store: store.value };
 }
@@ -109,7 +109,7 @@ export async function verifyInterruptedMessage(root: string) {
   expect(jobs.ok && jobs.value[0]).toMatchObject({ state: "working" });
   const reserve = () => admitBackground(f.store, f.deps, f.store.read()!, { kind: "execute", spec: "beta", id: "1" });
   const result = await withCrewHost(f.host, () => dispatchLegacy(f.cwd, ["crew", "tick"], f.deps.runner,
-    async () => JSON.stringify(await reserve())));
+    async () => JSON.stringify(await reserve()), { refusal: "none" }));
   expect(JSON.parse(result)).toMatchObject({ ok: true });
   expect(f.messages()).toHaveLength(1);
 }
@@ -139,7 +139,7 @@ export async function resumeFixture(root: string) {
     const authority = { runner: f.deps.runner, controller: controllerToken(f.store.read()!),
       execution: { directory, store: f.store, deps: f.deps } };
     return dispatchLegacy(f.cwd, ["crew", "message"], f.deps.runner, () =>
-      deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority));
+      deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority), { refusal: "none" });
   };
   return { f, worker, handle, directory, send };
 }

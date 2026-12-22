@@ -69,7 +69,7 @@ describe("claim command (real git)", () => {
     const taking = dispatchLegacy(tree.dir, ["claim", "take", "a", "1"], runner, () => {
       entries++;
       return claimCommand(tree.dir, ["take", "a", "1"], actor);
-    });
+    }, { refusal: "none" });
     expect(entries).toBe(0);
     await finish();
     expect(await taking).toBe("claim: took a phase 1");
@@ -80,7 +80,7 @@ describe("claim command (real git)", () => {
     expect(reservations()).toHaveLength(1);
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD"));
     expect(await dispatchLegacy(tree.dir, ["claim", "release", "a"], runner,
-      () => claimCommand(tree.dir, ["release", "a"], actor))).toContain("released");
+      () => claimCommand(tree.dir, ["release", "a"], actor), { refusal: "none" })).toContain("released");
     expect(reservations()).toEqual([]);
     await checkInitialPublication(repo, tree, deps("s9"));
     repo.git("worktree", "remove", "--force", tree.dir);

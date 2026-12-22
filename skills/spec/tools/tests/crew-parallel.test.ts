@@ -80,7 +80,7 @@ test.each(["one", "two"])("a delayed %s placement never discards the other recei
     if (read().length) durable.resolve();
   });
   const pending = dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
-    crewTick(root, [], deps, { world: fake.world, agents: fake.agents }));
+    crewTick(root, [], deps, { world: fake.world, agents: fake.agents }), { refusal: "none" });
   try {
     try {
       await Promise.race([durable.promise, pending]);
@@ -170,7 +170,7 @@ async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: stri
         expect(await releaseBackground(store, deps, intent, { entry, agents: [job], expected: worker,
           recheck: () => store.read() === intent })).toBeTrue();
         return changeIfUnchanged(store.path, intent, finishRetirement(intent, outcome)) ? "retired" : "changed";
-      }));
+      }), { refusal: "none" });
     expect(retired).toBe("retired");
   } finally { watcher.close(); }
 }

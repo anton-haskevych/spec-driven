@@ -127,7 +127,6 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   if (mode === "review" && args[0] === "context" && args[1] === "review")
     return withSessionHost(host, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));
   const value = await withSessionHost(host, () => dispatchLegacy(cwd, args, deps.runner, () => {
-    if (assigned(repository, cwd, own)) throw Error("Crew assignment changed. Recheck the assigned work.");
     if (args[0] === "launch") {
       if (actor.nonRoot || actor.cwd !== cwd) throw Error("Launch review from the original project session");
       return launchReview(cwd, repository, own.id, spec, args.slice(3), observed.value.endpoint, deps);
@@ -143,9 +142,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
       }
     }
     return run(args, cwd);
-  }, undefined, undefined, () => {
-    if (assigned(repository, cwd, own)) throw Error("Crew assignment changed. Recheck the assigned work.");
-  }));
+  }, { refusal: () => assigned(repository, cwd, own) ? "Crew assignment changed. Recheck the assigned work." : undefined }));
   return { ok: true as const, value };
 }
 

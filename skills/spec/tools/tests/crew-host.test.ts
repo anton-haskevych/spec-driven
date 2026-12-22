@@ -96,7 +96,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       const picking = Promise.withResolvers<void>();
       const pending = withCrewHost({ ...host, own: worker.handle.session }, () => {
         const pickup = pickupFor(lane, args, { ...deps, env: { CODEX_THREAD_ID: id } }, worker.handle);
-        return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, pickup);
+        return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, { refusal: "none", binding: pickup });
       });
       await Promise.race([picking.promise, pending]);
       const sibling = await admitBackground(file.value, deps, text, { kind: "execute", spec: "alpha", id: "2" });

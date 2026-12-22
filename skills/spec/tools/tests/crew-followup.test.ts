@@ -132,7 +132,7 @@ test.each(["current", "legacy held", "legacy removed"])("resume charges once thr
   const authority = { runner: f.deps.runner, controller: controllerToken(f.store.read()!),
     execution: { directory, store: f.store, deps: f.deps } };
   const send = () => dispatchLegacy(f.cwd, ["crew", "message"], f.deps.runner, () =>
-    deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority));
+    deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority), { refusal: "none" });
   await expect(send()).rejects.toThrow("capacity");
   expect(starts).toBe(0);
   expect(existsSync(messageFile(handle))).toBeFalse();

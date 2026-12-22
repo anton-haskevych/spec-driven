@@ -122,6 +122,6 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
       planningBody(cwd, { mode, spec }), taxonomy(cwd, deps.assets.root),
       delegates?.ok ? delegates.value : "",
     ].filter(Boolean).join("\n\n");
-  }));
+  }, { refusal: "none" }));
   return { ok: true as const, value };
 }

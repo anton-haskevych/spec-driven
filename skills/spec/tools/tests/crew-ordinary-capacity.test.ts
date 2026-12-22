@@ -152,7 +152,7 @@ test("a failed design tab placement can retry after another writer blocked its c
         placing.resolve();
         await Promise.race([entered.promise, writer]);
         return { ok: true, value: { kind: "busy", path: root, branch: "feat/design", holder: "phase 10" } };
-      } }));
+      } }), { refusal: "none" });
     const failure = await launch(true);
     release.resolve();
     expect((await writer).ok).toBeTrue();

@@ -68,8 +68,9 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const common = gitCommonDir(gitAt(root, deps.runner));
   if (!common.ok) return { text: common.reason };
   const target = { kind: request.subCommand, spec: request.spec, id: normalizePhaseHint(request.target) };
-  const result = await betweenWrites(() => withPreparationWriter(common.value, () => legacyEffect(root, deps.runner, start, undefined,
-    () => preparationScope(common.value, target), "prepare " + request.spec + " " + request.target)));
+  const result = await betweenWrites(() => withPreparationWriter(common.value, () => legacyEffect(root, deps.runner, start, {
+    scope: () => preparationScope(common.value, target), operation: "prepare " + request.spec + " " + request.target,
+  })));
   return result.ok ? result.value : { text: result.reason };
 }
 

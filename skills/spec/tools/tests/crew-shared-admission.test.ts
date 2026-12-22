@@ -91,7 +91,7 @@ function manual() {
     return { ok: true as const, value: { kind: "found" as const, path: join(root, "gamma"), branch: "feat/gamma" } };
   };
   const args = ["launch", "execute", "gamma", "3"];
-  const launch = () => dispatchLegacy(cwd, ["crew", ...args], deps.runner, () => crewLaunch(cwd, args.slice(1), deps, deps.place ?? place));
+  const launch = () => dispatchLegacy(cwd, ["crew", ...args], deps.runner, () => crewLaunch(cwd, args.slice(1), deps, deps.place ?? place), { refusal: "none" });
   return { deps, machine, cwd, common, launch, place, calls, path };
 }
 
