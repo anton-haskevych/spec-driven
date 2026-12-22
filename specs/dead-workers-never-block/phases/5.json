@@ -11,7 +11,7 @@
   "tasks": [
     {
       "id": "5.1",
-      "text": "Offer a proven ended worker's unfinished phase again in its own folder, with or without a handoff note",
+      "text": "Offer a proven ended worker's unfinished phase again in its own folder, with or without a handoff note, and keep offering a done phase that has not landed until it is merged back",
       "done": false
     },
     {
@@ -26,7 +26,7 @@
     },
     {
       "id": "5.4",
-      "text": "Add the pure count of tries without progress, stop after two, print the last words and the next command, and let an explicit launch with a note continue",
+      "text": "Add the pure count of tries without an own commit or a newly done task, stop after two, print the last words and the next command, and let an explicit launch with a note continue",
       "done": false
     },
     {

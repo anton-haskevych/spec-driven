@@ -14,7 +14,7 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "Compute which done phases have not reached the shared branch from the board and Git, never from launch rows, and use it for dependents, finishing a run and the PR moment. Replay a worker that ticks its last task and dies before merge-back while origin is unreadable",
+      "text": "Take the containment check out of lane-close-out.ts and compute which done phases have not landed from every task commit and the closed launch's commits, for dependents, finishing a run and the PR moment. Replay a death before merge-back with origin unreadable, a fix after the last tick, ticks out of order and a done phase with no commit",
       "done": false
     },
     {
@@ -24,17 +24,17 @@
     },
     {
       "id": "4.3",
-      "text": "Add the settlement table and the one closing path in its fixed order, finishing through finishRetirement, with one table-driven test for a stop after each step that includes a Codex row whose reservation is gone",
+      "text": "Add the settlement table and the one closing path in its fixed order, keeping the closing journal and finishing through finishRetirement matched by launch key, with one table-driven test for a stop after each step that includes a Codex row whose reservation is gone and a phase another run restarted",
       "done": false
     },
     {
       "id": "4.4",
-      "text": "Replace the close-out loop in tick-retire.ts with the closing path, each launch on its own, in tick and before launch, so one failure prints one line and the rest continue",
+      "text": "Split releaseBackground so liveness is passed in and no endedJob check remains on the closing path, and replace the loop in tick-retire.ts, so a crashed job and a deleted job really close and one refusal prints one line while the rest continue",
       "done": false
     },
     {
       "id": "4.5",
-      "text": "Settle dead reservations and rows in every run of the repository, including runs that stood down",
+      "text": "Settle dead reservations and rows in the tick's own run and in every run of the repository with no live overseer, and leave a run with a live overseer to it",
       "done": false
     },
     {
@@ -44,7 +44,7 @@
     },
     {
       "id": "4.7",
-      "text": "Close or reopen a dead babysitter by the same rules, with its own claim release for the PR claim, and the Bun babysitter as the replay",
+      "text": "Close or reopen a dead babysitter by the same rules, with a release for the PR claim and for a claim with no receipt by exact match, and the Bun babysitter and a claim taken offline as the replays",
       "done": false
     },
     {

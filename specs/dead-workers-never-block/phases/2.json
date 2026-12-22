@@ -11,7 +11,7 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "Add the process probe and return dead and reused processes from the session check instead of dropping them, with ps failures still failing the read",
+      "text": "Add the process probe and move the seven repeated checks onto it, and return dead and reused processes from the session check instead of dropping them, with ps failures still failing the read",
       "done": false
     },
     {
@@ -21,17 +21,17 @@
     },
     {
       "id": "2.3",
-      "text": "Gather Claude facts: a job saved as working or blocked is ended once its process is gone or has no record in complete lists, a launch sent under two minutes ago holds, and one damaged file affects only its own worker",
+      "text": "Gather Claude facts: a job saved as working or blocked is ended once its process is gone or has no record in complete lists, a launch sent under two minutes ago by its row's time holds, one damaged file affects only its own worker, and a missing jobs or sessions folder ends nobody",
       "done": false
     },
     {
       "id": "2.4",
-      "text": "Gather Codex facts with a reason per worker, so unreadable, unloaded, unfinished and finished stay distinct",
+      "text": "Gather Codex facts with a reason per worker, so unreadable, unloaded, unfinished and finished stay distinct, and judge an old row with no reservation from its thread id or print a real next step",
       "done": false
     },
     {
       "id": "2.5",
-      "text": "Add the sanitized 40-row fixture and the holds list, with 4 held and 36 not holding, and dependents still waiting on today's list",
+      "text": "Add the sanitized 40-row fixture with the reason each of the 4 holds, and the holds list where everything holds unless ended, with 36 not holding, a running worker that only has a row still holding, and dependents still waiting on today's list",
       "done": false
     },
     {
@@ -47,6 +47,11 @@
     {
       "id": "2.8",
       "text": "Update the crew guide for the new lines and for rows as history",
+      "done": false
+    },
+    {
+      "id": "2.9",
+      "text": "Let a new launch replace an ended row with the same title in its receipt, tested through a full launch in the same run",
       "done": false
     }
   ]

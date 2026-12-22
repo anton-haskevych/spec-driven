@@ -1,6 +1,6 @@
 {
   "name": "dead-workers-never-block",
-  "planVersion": 2,
+  "planVersion": 3,
   "phases": [
     "1",
     "2",
@@ -13,5 +13,5 @@
   "joinedFrom": "2bfc6b5086885b1bac68dbef079ff7304a936297",
   "layout": 4,
   "status": "draft",
-  "lastRevision": "196096462cc77b26fb490f008fee366d9f5ae09016fe2e10f4d08d4e335a40fe"
+  "lastRevision": "8029d477a63d2e6011c455cd85980a7cf7826899b3ef8d6caa0cc7ebb79884e0"
 }

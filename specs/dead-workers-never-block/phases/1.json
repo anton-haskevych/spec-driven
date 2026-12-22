@@ -14,12 +14,12 @@
     },
     {
       "id": "1.2",
-      "text": "Make the reservation transaction refuse a removal with no declared cause, and write LaunchReleased just before the commit for closed crew launches only, never when a session releases its own phase or a claim is refused",
+      "text": "Make every removal from the reservation transaction return its cause, in place of beforeRemoval, and write the caller's LaunchReleased just before the commit for closed crew launches only, with folder, heads, own commits and done tasks, never when a session releases its own phase or a claim is refused",
       "done": false
     },
     {
       "id": "1.3",
-      "text": "Find the facts by the worker in the file name, and refuse only that worker when its file is damaged",
+      "text": "Add the one reader for release facts, found by the worker in the file name, and refuse only that worker when its file is damaged",
       "done": false
     },
     {
@@ -29,7 +29,7 @@
     },
     {
       "id": "1.5",
-      "text": "Add the refusal table per command, and refuse a released Claude worker at phase tick, phase note, merge-back, push and publish-docs, while newer work, claim release, session end and reads still go through",
+      "text": "Add the refusal table per command, and refuse a released Claude worker at phase tick, note, park and unpark, merge-back, push, publish-docs and the pr commands, also while its own closed reservation is still there, while newer work, claim release, session end and reads still go through",
       "done": false
     },
     {
@@ -45,6 +45,11 @@
     {
       "id": "1.8",
       "text": "Update the crew guide for the refusal and what a refused worker does",
+      "done": false
+    },
+    {
+      "id": "1.9",
+      "text": "Remove the three reservation functions that only tests call, moving any behavior test to the path production uses",
       "done": false
     }
   ]

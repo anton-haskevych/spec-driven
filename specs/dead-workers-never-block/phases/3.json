@@ -26,17 +26,17 @@
     },
     {
       "id": "3.4",
-      "text": "Write an owner file with the launcher identity and its peers beside each new lock, keep it through suspend, let others remove it only once its process is gone, and prove the frozen 2.96.0 lock scan ignores it",
+      "text": "Widen the pass-writer record to every lock, bound to the lock's name, token and inode and renewed after suspend, replace pass-writer.ts while still reading old pass files, and prove the frozen 2.96.0 lock scan ignores it. A failed process scan still takes the lock",
       "done": false
     },
     {
       "id": "3.5",
-      "text": "Add the pure lock decision with a table test, and clear an abandoned lock when it would refuse a write, for spec, edit, prepare and pickup scopes, naming the surviving process or missing evidence when it holds",
+      "text": "Add the pure lock decision with a table test, including an old record beside a live lock, the checker itself and a reused PID, and clear an abandoned lock when it would refuse a write, for spec, edit, prepare and pickup scopes, naming the surviving process or missing evidence when it holds",
       "done": false
     },
     {
       "id": "3.6",
-      "text": "Clear a stopped cleanup's running record by the same proof from its own owner file, with no new field in the record, so automatic cleanup works again",
+      "text": "Clear a stopped cleanup's running record and its running.lock by the same proof, with the record written by the child when it starts running and no new field in the job file, tested with a kill in each state",
       "done": false
     },
     {
