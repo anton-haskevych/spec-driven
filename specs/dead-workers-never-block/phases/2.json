@@ -69,7 +69,21 @@
     {
       "id": "2.4",
       "text": "Gather Codex facts with a reason per worker, so unreadable, unloaded, unfinished and finished stay distinct, and judge an old row with no reservation from its thread id or print a real next step",
-      "done": false
+      "done": true,
+      "evidence": "dc9a3055fcca8a302544488a15deea72c9bdfbcb on origin/feat/dead-workers-never-block-pr-a",
+      "doneAt": "2026-12-22T06:32:00.376Z",
+      "doneBy": "62446a69-4fe5-4306-843d-a818696d0aba",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "62446a69-4fe5-4306-843d-a818696d0aba"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-a"
     },
     {
       "id": "2.5",
