@@ -48,7 +48,21 @@
     {
       "id": "1.3",
       "text": "Add the one reader for release facts, found by the worker in the file name, and refuse only that worker when its file is damaged",
-      "done": false
+      "done": true,
+      "evidence": "45760ea2c8c177230a737451c53f573e9d9c5222 on origin/feat/dead-workers-never-block-pr-a",
+      "doneAt": "2026-12-22T05:32:45.372Z",
+      "doneBy": "5966e34a-88af-4c3c-ae7f-8b4b0e71a7e5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "5966e34a-88af-4c3c-ae7f-8b4b0e71a7e5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-a"
     },
     {
       "id": "1.4",
