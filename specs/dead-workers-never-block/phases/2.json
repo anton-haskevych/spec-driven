@@ -31,7 +31,21 @@
     {
       "id": "2.2",
       "text": "Add the pure liveness decision with proofs and reasons, tested as a full table that includes a launch not started yet and a finished Codex turn with unverified shutdown, and import rules that keep it free of host and crew code",
-      "done": false
+      "done": true,
+      "evidence": "a3b6eaea4a7c8581cc12c4defbdd8e939a0ddae2 on origin/feat/dead-workers-never-block-pr-a",
+      "doneAt": "2026-12-22T06:21:49.874Z",
+      "doneBy": "62446a69-4fe5-4306-843d-a818696d0aba",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "62446a69-4fe5-4306-843d-a818696d0aba"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-a"
     },
     {
       "id": "2.3",
