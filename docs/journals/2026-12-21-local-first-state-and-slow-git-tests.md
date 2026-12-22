@@ -1,6 +1,6 @@
 ---
 created: 2026-12-21T22:41:02-08:00
-updated: 2026-12-21T22:41:02-08:00
+updated: 2026-12-21T23:48:22-08:00
 status: active
 area: [tools, tests, runtime, crew]
 domain: [spec-workflow, runtime-integration]
@@ -116,6 +116,13 @@ What SQLite does and doesn't fix:
 | Waiting for a lock | Mostly, if no lock is held during a Git call |
 | Dead worker still listed as running | No, the adapter has to check |
 | Two machines claiming one phase | No, the remote still decides |
+
+### 2026-12-21 23:48 — Rejected: a spec only about loading the board
+Anton: "No, brief isn't right. It deviated from my original guidance." He wants "the most impactful spec we could write and do right now that would ensure the reliability and speed of work (including bugs of the plugin and silly timeouts)". Claude had put worker state out of scope, where most of the bugs are. The brief now covers one local record for all live state, one way to talk to Claude and Codex, and rules tested by random failures, shipped in small releases.
+
+### 2026-12-21 23:48 — Found: two more stalls the same evening
+- A finished worker counted as working while its idle process stayed open. The coordinator read a different source than `claude agents`, so two answers disagreed (fixed in 2.97.26).
+- CRM's Git file monitor could hang any Git command (fixed for the tools in 2.97.27, turned off in CRM by CRM-Dance/crm#1527).
 
 ## Proposal as it stands
 
