@@ -13,6 +13,8 @@ Today the facts about who is working, what is taken and what is next are spread 
 - When one spec changes something another spec depends on, the sessions working on that other spec are told, wherever they run.
 - The local main folder follows the team's main by itself. If local edits are in the way, it keeps them and says so.
 - Waits end the moment something happens. Time limits are only a backup.
+- An open question stops only the work that depends on it. Unrelated specs never hold each other up.
+- Closing a session is done for you: the spec is handed off, its status and documents agree, local leftovers are cleaned up, and you get one sentence saying it is safe or what is still open.
 - When a worker finishes or dies, its place frees up and its overseer knows right away.
 - One way to start, check and stop workers, the same for Claude and Codex.
 - The rules are tried against thousands of random crashes, lost replies and races in seconds, before each release.
@@ -39,6 +41,7 @@ The clean architecture is part of the result, and each release has to deliver it
 
 ## Out of scope
 - Working offline.
+- Replacing a tired overseer, and when a crew may merge its own PR. Other specs own those.
 - A server, our own replacement for Claude Code or Codex, or one big rewrite.
 - Moving code or spec documents out of Git, and CRM features.
 
