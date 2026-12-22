@@ -9,6 +9,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-commit-can-still-refuse.md` — [phase 4, 5, load-bearing] — A commit can still refuse after the last check
 
 ## Principles
+- `principle-no-wide-git-sweeps.md` — [general, load-bearing] — Run only the real-Git tests a phase names
 
 ## Domain
 
