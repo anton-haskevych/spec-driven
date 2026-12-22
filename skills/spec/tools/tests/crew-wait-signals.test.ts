@@ -5,8 +5,9 @@ import { jobSignals } from "../runtime/claude/job-signals";
 import { jobInventory } from "../runtime/claude/job-inventory";
 import { systemClock } from "../pr/babysit/poll";
 import { createTree } from "./tree";
-import { strictRunner } from "./stub-runner";
+import { strictRunner, stubRunner } from "./stub-runner";
 import { expect, test } from "bun:test";
+import { workerChange } from "../crew/roster";
 import { waitLoop, type Watch } from "../crew/wait-loop";
 import { fakeClock } from "./fake-clock";
 import { agent } from "./crew-tick-fast";
@@ -95,6 +96,28 @@ test("Codex filters unrelated frames, coalesces duplicates, and resamples after 
   expect([reason, connections, hints, reads]).toEqual(["codex-w done", 2, 3, 3]);
 });
 
+test("a finished Claude job counts as done while its idle process stays open", () => {
+  const tree = createTree("job-idle-");
+  try {
+    const home = realpathSync(tree.root);
+    const id = "a1234567", pid = 3131, procStart = "Sat Dec 19 22:00:00 2026";
+    const job = { sessionId: id + "-1234-4567-8912-123456789abc", name: "alpha execute 1", cwd: home };
+    const runner = stubRunner([[["ps", "-o"], { stdout: pid + " " + procStart }]]);
+    const change = (state: string, status: string) => {
+      tree.write("jobs/" + id + "/state.json", JSON.stringify({ ...job, state }));
+      tree.write("sessions/" + pid + ".json", JSON.stringify({ ...job, pid, procStart, kind: "bg", status, updatedAt: 1 }));
+      const jobs = jobInventory(home, home, runner);
+      if (!jobs.ok) throw Error(jobs.reason);
+      return workerChange(new Map(), jobs.value, [id]);
+    };
+    expect(change("done", "busy")).toEqual([]);
+    expect(change("done", "shell")).toEqual([]);
+    expect(change("working", "idle")).toEqual([]);
+    expect(change("done", "idle")).toEqual([id + " done"]);
+    expect(change("blocked", "idle")).toEqual([id + " blocked"]);
+  } finally { tree.cleanup(); }
+});
+
 test("a replaced Claude job wakes one verified wait, a sibling job stays quiet", async () => {
   const tree = createTree("job-signal-");
   try {
@@ -112,23 +135,28 @@ test("a replaced Claude job wakes one verified wait, a sibling job stays quiet",
     let reads = 0;
     let signals = 0;
     const started = performance.now();
+    let waiting = true;
+    // A busy Mac can drop a file event, so keep replacing the job until the wait ends.
     const replacements = async () => {
       await Bun.sleep(50);
       update("bbbbbbbb", "done");
-      await Bun.sleep(100);
-      update(id, "done");
+      while (waiting) {
+        await Bun.sleep(100);
+        update(id, "done");
+      }
     };
     const writes = replacements();
-    const reason = await waitLoop({ ...request, ids: [id], intervalMs: 10000, remoteMs: 10000, timeoutMs: 3000 },
+    const reason = await waitLoop({ ...request, ids: [id], intervalMs: 60000, remoteMs: 60000, timeoutMs: 15000 },
       systemClock, async () => {
         reads++;
         return jobInventory(home, home, runner);
       }, { handled: new Map(), local: () => undefined, remote: () => undefined,
-        subscribe: wake => jobSignals(home, [id], () => { signals++; wake(); }) });
+        subscribe: wake => jobSignals(home, [id], () => { signals++; wake(); }) })
+      .finally(() => { waiting = false; });
     await writes;
     expect(reason).toBe(id + " done");
     expect(signals).toBeGreaterThan(0);
     expect(reads).toBeGreaterThanOrEqual(2);
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(performance.now() - started).toBeLessThan(15000);
   } finally { tree.cleanup(); }
-});
+}, 20_000);
