@@ -12,18 +12,16 @@ describe("systemRunner", () => {
     expect(result).toEqual({ code: 0, stdout: "$HOME", stderr: "" });
   });
 
-  test("status reads bypass the filesystem monitor without changing other Git operations", async () => {
-    const tree = createTree("status-monitor-");
+  test("every Git command skips the file monitor and keeps its arguments and other settings", async () => {
+    const tree = createTree("git-monitor-");
     try {
       const git = join(tree.root, "git");
-      writeFileSync(git, '#!/bin/sh\nprintf "%s" "$*"\n', { mode: 0o755 });
-      const status = [git, "--no-optional-locks", "status", "--porcelain", "-z"];
+      writeFileSync(git, '#!/bin/sh\nprintf "%s" "$* | $GIT_CONFIG_COUNT $GIT_CONFIG_KEY_0=$GIT_CONFIG_VALUE_0 $GIT_CONFIG_KEY_1=$GIT_CONFIG_VALUE_1"\n', { mode: 0o755 });
+      const kept = { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "user.name", GIT_CONFIG_VALUE_0: "a" };
       for (const runner of [systemRunner, systemAsyncRunner]) {
-        const checked = await runner.run(status);
-        expect(checked.stdout).toContain("-c core.fsmonitor=false");
-        expect(checked.stdout).toEndWith("--no-optional-locks status --porcelain -z");
-        const other = await runner.run([git, "add", "--", "status", "--porcelain"]);
-        expect(other.stdout).toBe("add -- status --porcelain");
+        for (const command of ["--no-optional-locks status --porcelain -z", "add -- status --porcelain"])
+          expect((await runner.run([git, ...command.split(" ")], { env: kept })).stdout)
+            .toBe(command + " | 2 user.name=a core.fsmonitor=false");
       }
     } finally { tree.cleanup(); }
   });
