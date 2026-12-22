@@ -66,7 +66,21 @@
     {
       "id": "3.9",
       "text": "Find why a docs publish killed after acceptance is refused with \"publication in progress or ownership changed\" (publish/save-attempt.ts) instead of recovering, and fix it. publish-commands.git.test.ts \"a packaged author interrupted after acceptance recovers once\" already fails on main 92235c2d, 3 of 3 runs alone, and must pass",
-      "done": false
+      "done": true,
+      "evidence": "f1f5960dc72388f7e08daf4beb00a910e4508dc8 on origin/feat/dead-workers-never-block-pr-b",
+      "doneAt": "2026-12-22T07:44:27.899Z",
+      "doneBy": "e489d0e5-6d02-4284-a1c7-2dcd0b20383f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e489d0e5-6d02-4284-a1c7-2dcd0b20383f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-b"
     },
     {
       "id": "3.10",
