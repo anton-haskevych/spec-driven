@@ -5,12 +5,10 @@ import { join } from "node:path";
 import { readReservations } from "../crew/machine-participants";
 import { afterEach, describe, expect, test } from "bun:test";
 import { crewTick } from "../commands/crew/tick";
-import type { CloseOut } from "../crew/close-out";
 import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
 
-const AGAIN = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
 const others = (count: number) => Array.from({ length: count }, (_, index) => agent(`o${index}`, "working", `other execute ${index + 1}`));
 
 describe("crew tick under the machine limit", () => {
