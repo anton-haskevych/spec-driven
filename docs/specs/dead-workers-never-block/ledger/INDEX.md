@@ -10,6 +10,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-ended-is-not-yet-reusable.md` — [phase 2, 4, 6] — Ended frees no slot, target or folder by itself
 
 ## Principles
+- `principle-no-wide-git-sweeps.md` — [general, load-bearing] — Run only the real-Git tests a phase names
 
 ## Domain
 

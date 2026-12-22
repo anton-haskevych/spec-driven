@@ -25,5 +25,5 @@ if (import.meta.main) {
     console.log("No matching unit tests. Running project gate and settings smoke tests.");
     files.push("skills/spec/tools/tests/playbook.test.ts", "skills/spec/tools/tests/settings.test.ts");
   }
-  await $`bun test --bail ${files.map(path => "./" + path)}`;
+  await $`bun test --parallel=6 --bail ${files.map(path => "./" + path)}`;
 }

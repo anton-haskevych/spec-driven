@@ -1,4 +1,5 @@
 import type { ReadableStreamDefaultReader } from "node:stream/web";
+import { commonDirOnDisk, gitExecutable } from "./git-process";
 
 export interface RunResult {
   code: number;
@@ -63,6 +64,9 @@ const STATUS_TIMEOUT_MS = 10_000;
 export const systemRunner: Runner = {
   run(argv, options = {}) {
     try {
+      const known = commonDirOnDisk(argv, options);
+      if (known) return known;
+      argv = gitExecutable(argv, options);
       if (statusRead(argv)) {
         argv = statusCommand(argv);
         options = { ...options, timeoutMs: options.timeoutMs ?? STATUS_TIMEOUT_MS };
@@ -128,6 +132,9 @@ async function boundedProcess(argv: readonly string[], options: RunOptions, limi
 export const systemAsyncRunner: AsyncRunner = {
   async run(argv, options = {}) {
     try {
+      const known = commonDirOnDisk(argv, options);
+      if (known) return known;
+      argv = gitExecutable(argv, options);
       if (statusRead(argv)) return await boundedProcess(statusCommand(argv), options, options.timeoutMs ?? STATUS_TIMEOUT_MS);
       if (options.boundOutput && options.timeoutMs) return await boundedProcess(argv, options, options.timeoutMs);
       // Bun's async child.killed reports any exit. Only our own deadline marks a timeout.
