@@ -35,11 +35,12 @@ type Liveness =
   | { kind: "ended"; proof: EndProof }
   | { kind: "unknown"; reason: string };
 
+type Unread = { unread: string };                    // a failed read is never the same as finding nothing
 type WorkerFacts =
   | { runtime: "not-started" }                      // reserved, no worker id saved yet
-  | { runtime: "claude"; job?: { state: string; settled: boolean }; process?: "live" | "gone" | "reused";
-      justSent: boolean; listsComplete: boolean; problem?: string }
-  | { runtime: "codex"; turn?: "running" | "finished"; shutdown: "verified" | "unverified"; problem?: string }
+  | { runtime: "claude"; job: "settled" | "open" | "none" | Unread;
+      process: "live" | "gone" | "reused" | "none" | Unread; justSent: boolean }
+  | { runtime: "codex"; turn: "running" | Unread } | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread }
   | { runtime: "other-machine" };
 
 function livenessOf(facts: WorkerFacts): Liveness;
@@ -49,12 +50,12 @@ Rules, in order:
 
 1. Another machine is unknown. A launch with no saved worker id is unknown (`not started yet`). Only the existing unsent proof frees it.
 2. A live process, or a running Codex turn, is running, even beside a settled job: that job was resumed. Measured on December 21, 18 of 18 finished jobs had no process. A parked session (`parkedJobId`) is not a live process.
-3. Claude: a settled job is ended (`job-settled`). A saved process that is gone or reused is ended, even when the job file still says working or blocked.
-4. Claude: no process record, with the job and session lists both read in full, is ended (`not-running`), whether the job is missing or still says working or blocked. Measured on December 21: 5 of 5 blocked jobs had no process record and the running background job had one. `justSent` makes it unknown, because the job file can appear before the process record. It means under two minutes since the run row's `at`, which is written after the send, or a worker id with no row yet. `dispatchedAt` is set before placement and is too early.
+3. Claude: without a trusted process list nobody but a live worker is judged, not even a settled job, because it may have been resumed. Otherwise a settled job is ended (`job-settled`). A saved process that is gone or reused is ended, even when the job file still says working or blocked.
+4. Claude: no process record, with the job and session lists both read in full, is ended (`not-running`), whether the job is missing or still says working or blocked. Measured on December 21: 5 of 5 blocked jobs had no process record and the running background job had one. `justSent` makes it unknown, because the job file can appear before the process record. It means under two minutes since the run row's `at`, which is written after the send, or a worker id with no row yet. `dispatchedAt` is set before placement and is too early. An open job that changed under two minutes ago counts the same, because a resume looks like a first launch. An independent session never gets a row, so the missing row says nothing about it.
 5. Codex: ended only when the last turn finished and shutdown is `verified` (`turn-finished`). These are two separate reads today (`runtime/codex/worker-status.ts:63,83`), so the type keeps them apart.
 6. Everything else is unknown with its reason.
 
-`listsComplete` is false when an entry failed to read and cannot be tied to another worker, when the `jobs` or `sessions` folder is missing, or when a Claude caller does not find its own session in the list. Today a missing `sessions` folder reads as success with nobody alive (`runtime/claude/job-inventory.ts:48`). A Claude update that moves these files must not end every worker.
+**What makes a list unreadable** (`runtime/claude/workers.ts`, `crew/gather-liveness.ts`). The process list: a missing `sessions` folder, a failed `ps`, a damaged session file whose process (its file name is the PID) still exists, a Claude caller that does not find its own session, a home that differs from the machine index, or a caller without a Claude session and no confirmed home. The job list: a missing `jobs` folder or a damaged entry that names no job. A damaged job folder affects only its own worker. A parked session is answered by its job. Today a missing `sessions` folder reads as success with nobody alive (`runtime/claude/job-inventory.ts:48`). A Claude update that moves these files must not end every worker.
 
 The pure test is the full table of job × process × `justSent` × `listsComplete`, and turn × shutdown.
 
@@ -94,7 +95,8 @@ One list of what occupies work, replacing direct reads of `records.launches`.
 
 ```ts
 interface Hold { spec: string; target: string; source: "reservation" | "claim" | "row"; run?: string; workerId?: string; liveness: Liveness }
-function holdsOf(records: Participant, facts: FactsById, released: ReleasedLaunches): Hold[];
+function holdsOf(records: { workers; launches; claims? }, readings: WorkerReadings, released: ReleasedLaunch[]): Hold[];   // only records that hold
+function awaitingMergeBack(records): Pick[];   // what dependents wait on until phase 4: every row and reservation
 ```
 
 - **One rule: a reservation, claim or row holds unless its worker is ended.** No case for hosts or record kinds. Old Claude rows stop holding because their worker is ended (`not-running`), while a running worker that only has a row still holds.
@@ -103,7 +105,7 @@ function holdsOf(records: Participant, facts: FactsById, released: ReleasedLaunc
 
 **Old Codex rows with no reservation and no fact.** The row id contains the thread id (`runtime/crew-host.ts:66`). Read that thread. A matching title, a finished last turn and verified shutdown is ended. If shutdown cannot be verified without the lost handle, the row holds and its line gives a real next step with the thread id, never "Nothing to do".
 
-In phase 2 dependents keep today's input, "row still listed", passed separately from the holds.
+In phase 2 dependents keep today's input, every listed row and reservation (`awaitingMergeBack`), passed separately from the holds.
 
 ### LaunchReleased · `crew/launch-released.ts`
 
@@ -265,7 +267,7 @@ runtime/claude, runtime/codex
 
 - The entry points build the ownership check in `crew/` and pass it to `runtime/legacy-writer.ts`. That file already imports four crew modules (`:4-8`). Add no fifth.
 - `claims/`, `board/` and `trees/` receive a `Liveness` value from their callers. They never import the gatherer. Crew already imports claims, so that import would be a cycle.
-- `CrewHost.stopped` returns a reason per worker. Today an empty list means both "could not read" and "none finished" (`runtime/codex/worker-status.ts:106-122`).
+- `CrewDeps.workers` (`runtime/worker-readings.ts`) is the port: `claude()` and `codex(refs)`, one answer per ref. `systemCrewDeps(workers)` requires it and `commands/crew/worker-readers.ts` builds it. It replaced `stopped`. `crew/worker-facts.ts` joins what was read to one worker.
 - `tests/runtime-boundaries.test.ts` gains three rules: `runtime/liveness.ts` imports no other production module except types, `workspaces` cannot reach host folders, and only the modules named in section 3 may read `launches` from the crew records. The last one stops the next reader from inventing another answer.
 - Do not use `sessionPresence` as proof. It reports an unloaded Codex thread as absent.
 
