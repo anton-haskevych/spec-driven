@@ -1,0 +1,28 @@
+# Phase 6 — One sync per project
+
+**Goal:** One loop keeps the hub, the local main folder and the remote in step for each project.
+
+**Outcome:** your main folder stays current by itself, and Taras's changes show up within seconds while anyone works. Low to medium risk: it never touches a branch someone works on.
+
+**Files to touch** (under `skills/spec/tools/` unless noted):
+- `sync/project-sync.ts`, `sync/fetch.ts`, `sync/send.ts`, `sync/main-folder.ts`, `sync/rules.ts` (new)
+- `core/land-on-ref.ts`, `record/ref.ts`, `claims/origin-claims.ts`, `publish/sync-main.ts`
+- `page/refresh.ts`, `crew/wait-board.ts`, `commands/crew/monitor-batch.ts`
+
+## Implementation guidance
+
+Follow `technical.md` §3. The board page's 5-second refresh and the coordinator's shared remote read are today's closest pieces. Take the good parts and delete both loops.
+
+Start with fetch and apply, which are read-only toward the remote. Then the main folder. Sending comes in phase 8.
+
+The main folder moves only when no changed file has a local edit, or the edit equals main's version. On December 21 one identical file held CRM 451 commits behind. After a squash merge local main can hold commits that are already inside main: reset it only when the content matches (`workaround-squash-merge-leaves-local-main-diverged`).
+
+## Deliverables
+
+The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
+
+## Phase-local notes
+
+- After a timed-out fetch, don't start a second network call in the same round.
+- `publish-docs` pushes have no time limit today. Give every network call one.
+- A person's changes carry their name into the event, so the text can say who.
