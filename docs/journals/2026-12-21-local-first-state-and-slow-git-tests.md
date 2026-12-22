@@ -1,6 +1,6 @@
 ---
 created: 2026-12-21T22:41:02-08:00
-updated: 2026-12-21T23:48:22-08:00
+updated: 2026-12-22T15:47:18-08:00
 status: active
 area: [tools, tests, runtime, crew]
 domain: [spec-workflow, runtime-integration]
@@ -124,7 +124,21 @@ Anton: "No, brief isn't right. It deviated from my original guidance." He wants 
 - A finished worker counted as working while its idle process stayed open. The coordinator read a different source than `claude agents`, so two answers disagreed (fixed in 2.97.26).
 - CRM's Git file monitor could hang any Git command (fixed for the tools in 2.97.27, turned off in CRM by CRM-Dance/crm#1527).
 
-## Proposal as it stands
+### 2026-12-22 15:47 — Direction: the spec is written
+[fast-spec-operations](../specs/fast-spec-operations/CLAUDE.md) now holds the plan: 12 phases in 7 releases. It replaces the proposal below.
+
+Decided by Anton on the way:
+- One hub per machine as the central unit, not one per worktree. Sessions and specs must see each other's changes.
+- Clean architecture is part of the result: "There are no duplications, there is no different source of truth, and there are no code smells."
+- No offline mode: "If you don't have Codex or Claude Code because you don't have an internet connection, you just cannot be developing anything."
+- Two people don't work on one spec at once. They hand over through the remote branch, never main.
+- Old plugin versions are restarted, not bridged.
+- Closing a session is a workflow: handoff, status, documents and journals agree, local cleanup, then one sentence.
+- Out: replacing overseers, crews merging their own PRs, warnings about drifting branches.
+
+Corrected on the way: unused code is about 15,100 lines in 133 files that nothing refers to, and about 28,000 once borrowed types move. The first figure of 29,000 mixed the two. The file event service was not overloaded by Git's monitor: it stayed busy after the monitor was off.
+
+## Earlier proposal, replaced by the spec
 
 Each step is a normal release. Except for the measured `list` numbers, every benefit is an **estimate**.
 
