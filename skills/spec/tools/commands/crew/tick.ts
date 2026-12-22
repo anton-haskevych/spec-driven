@@ -150,7 +150,8 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const at = isoTimestamp(deps.now());
   const repository = repositoryOf(store);
   const automatic = !!deps.machine?.automatic;
-  const records = automatic && !flags.noLaunch && run.state === "running" && participant(repository, false);
+  // Also when nothing is launched or the crew is paused: an ended Codex worker is closed on every tick.
+  const records = automatic && participant(repository, false);
   const codex = records ? await askCodex(deps, repository, records) : [];
   const pending = pendingLaunches(store, original, deps, run, agents, at, codex);
   if (!pending) return unavailable("crew tick: cannot verify outstanding assignments");

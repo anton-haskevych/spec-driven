@@ -26,5 +26,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-extend-pass-writer-for-locks.md` — [phase 3+] — One owner record per lock, written before it
 - `decision-dead-workers-children-are-not-tracked.md` — [phase 2, 4, 5] — Commands left running by a dead worker are not tracked
 - `decision-ended-claims-match-exactly.md` — [phase 4+] — An ended worker's claim goes by exact match, no receipt
+- `decision-told-to-stop-is-not-offered-again.md` — [phase 4+] — A stop before the claim closes the launch and stands the phase down
 
 ## Workarounds

@@ -7,11 +7,32 @@ import { sectionLines, withSection, withoutSection } from "../core/markdown-sect
 import { parseLaunchTitle } from "../launch/title";
 import { receiptId, workerTitle, reservationOf, type ReservedWorker } from "./reservations-document";
 import type { UnlandedPhase } from "./landed-work";
+import type { Pick as Work } from "./pick";
 import { parseRunFile, withLaunched, withLog, type LaunchedEntry } from "./run-state";
 
 const CLOSING = "Closing worker";
 const AGAIN = "Continue phase";
 const DELIVERY = "Pending final PR";
+const STOOD_DOWN = "Stood down";
+
+const stoodDownPrefix = ({ spec, phase }: Work) => "- " + spec + " " + phase + " · tree ";
+
+// Phases a person stopped. Only a targeted launch starts them again.
+export function stoodDownRows(text: string, work: Work): string[] {
+  return sectionLines(text, STOOD_DOWN).filter(line => line.startsWith(stoodDownPrefix(work)));
+}
+
+export function stoodDownTree(row: string, work: Work): string | undefined {
+  return row.slice(stoodDownPrefix(work).length).split(" · ")[0] || undefined;
+}
+
+function standDown(text: string, title: string, tree: string): string {
+  const { spec, phase } = parseLaunchTitle(title) ?? {};
+  if (!spec || !phase) return text;
+  const old = stoodDownRows(text, { spec, phase });
+  return withSection(text, STOOD_DOWN, [...sectionLines(text, STOOD_DOWN).filter(line => line.trim() && !old.includes(line)),
+    stoodDownPrefix({ spec, phase }) + tree + " · told to stop before it claimed the phase"]);
+}
 
 export function continuations(text: string) {
   return sectionLines(text, AGAIN).flatMap(line => {
@@ -22,12 +43,12 @@ export function continuations(text: string) {
 
 export function consumePickup(text: string, entries: readonly LaunchedEntry[]) {
   const next = consumeContinuation(text, entries);
-  const saved = sectionLines(next, "Stood down");
-  if (!saved.length) return next;
-  const titles = entries.map(e => parseLaunchTitle(e.title));
-  const kept = saved.filter(line => !titles.some(t => t?.sub === "execute" && t.phase &&
-    line.startsWith("- " + t.spec + " " + t.phase + " · tree ")));
-  return kept.length === saved.length ? next : withSection(next, "Stood down", kept);
+  const saved = sectionLines(next, STOOD_DOWN);
+  const started = entries.flatMap(({ title }) => {
+    const { sub, spec, phase } = parseLaunchTitle(title) ?? {};
+    return sub === "execute" && spec && phase ? stoodDownRows(next, { spec, phase }) : [];
+  });
+  return started.length ? withSection(next, STOOD_DOWN, saved.filter(line => !started.includes(line))) : next;
 }
 
 export function consumeContinuation(text: string, entries: readonly Pick<LaunchedEntry, "title">[]) {
@@ -55,13 +76,16 @@ export interface Retirement {
   log: string;
   repeat: boolean;
   delivery?: "pending" | "delivered";
+  // The folder of a worker that a person stopped. Its phase is not offered again by itself.
+  stoodDown?: string;
 }
 
 export function finishRetirement(text: string, outcome: Retirement) {
-  const { entry, log, repeat, delivery } = outcome;
+  const { entry, log, repeat, delivery, stoodDown } = outcome;
   const run = parseRunFile(text);
   let next = withLog(withLaunched(withoutSection(text, CLOSING), run.launched.filter(e => e.id !== entry.id)), [log]);
   if (repeat) next = withSection(next, AGAIN, [...new Set([...sectionLines(next, AGAIN), entry.title])]);
+  if (stoodDown) next = standDown(next, entry.title, stoodDown);
   if (delivery === "pending" && run.spec) next = withSection(next, DELIVERY, [run.spec]);
   if (delivery === "delivered") next = withoutSection(next, DELIVERY);
   const grant = storedGrant(next);
@@ -98,5 +122,6 @@ export function interruptedRetirement(text: string, workers: readonly ReservedWo
     || workers.some(w => reservationOf(w).launchKey === row.launchKey || receiptId(w) === id)) return withdrawn;
   const delivery = row.delivery === "pending" || row.delivery === "delivered" ? row.delivery : undefined;
   const publication = isRecord(row.publication) && typeof row.publication.head === "string" ? { head: row.publication.head } : undefined;
-  return finishRetirement(text, { entry: { id, title, at }, publication, repeat: row.repeat, log: row.log, delivery });
+  const stoodDown = typeof row.stoodDown === "string" ? row.stoodDown : undefined;
+  return finishRetirement(text, { entry: { id, title, at }, publication, repeat: row.repeat, log: row.log, delivery, ...(stoodDown && { stoodDown }) });
 }

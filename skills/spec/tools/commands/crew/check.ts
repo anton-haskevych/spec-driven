@@ -64,10 +64,10 @@ export async function crewCheck(projectDir: string, args: readonly string[], dep
       const judged = judgeLaunch({ deps, root: projectDir, released: closedLaunches(repository),
         world: { states: new Map(state && [[title.spec, state]]), layouts, plans, phaseTasks } }, launch);
       if (typeof judged === "string") return answer(describeLiveness(launch.liveness) + ", but it waits: " + judged);
-      const { landed, again } = judged;
+      const { landed, again, stoodDown } = judged;
       const work = landed.kind === "landed" ? "Its work landed" : landed.kind === "unknown" ? "Cannot tell whether its work landed: " + landed.reason
         : landed.missing === "tasks" ? "Its work is not finished" : "Its work is not merged back";
-      return answer(describeLiveness(launch.liveness) + ". " + work + ". The next tick closes it" + (again ? " and offers the phase again" : ""));
+      return answer(describeLiveness(launch.liveness) + ". " + work + ". The next tick closes it" + (again ? " and offers the phase again" : stoodDown ? ". It was told to stop before it claimed the phase, so only a targeted launch starts it again" : ""));
     }
     const prune = { job: id, head, root: projectDir };
     const checked = closeOut(entry, { prune, agents: agents.value, claims, sessions, plans, layouts, verified: new Map(launch.worker ? [[id, launch.worker]] : []), phaseTasks,

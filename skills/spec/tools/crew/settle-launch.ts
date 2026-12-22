@@ -23,14 +23,16 @@ export interface RunLaunch {
   entry: LaunchedEntry;
   worker?: ReservedWorker;
   liveness: Liveness;
+  // Somebody wrote to it before it claimed its phase. That is a person's choice, so the phase is not restarted by itself.
+  toldToStop?: boolean;
 }
 
 export type Decision = { kind: "leave" } | { kind: "close"; again: boolean };
 
 // The whole policy: only an ended worker is closed, and whether its work landed decides what happens to the phase.
-export function settlementOf(liveness: Liveness, landed: LandedWork): Decision {
+export function settlementOf(liveness: Liveness, landed: LandedWork, toldToStop = false): Decision {
   if (liveness.kind !== "ended") return { kind: "leave" };
-  return { kind: "close", again: landed.kind === "unfinished" };
+  return { kind: "close", again: landed.kind === "unfinished" && !toldToStop };
 }
 
 export interface SettleWorld extends LandedWorld {
@@ -49,7 +51,7 @@ export interface SettleContext {
 }
 
 export type Settled =
-  | { kind: "settled"; landed: LandedWork; again: boolean; releasedClaim: boolean }
+  | { kind: "settled"; landed: LandedWork; again: boolean; stoodDown: boolean; releasedClaim: boolean }
   | { kind: "waiting"; reason: string }
   | { kind: "stop"; reason: string }
   | { kind: "edit"; edit: EditInProgress };
@@ -76,7 +78,7 @@ function launchLanded(ctx: Pick<SettleContext, "deps" | "world" | "root" | "rele
   return phaseLanded(worldOf(ctx.world, title.spec, worker && reservationOf(worker).cwd), work, closed, ctx.root, ctx.deps.runner);
 }
 
-type Judged = { landed: LandedWork; again: boolean; title: LaunchTitle; endHead?: string };
+type Judged = { landed: LandedWork; again: boolean; stoodDown: boolean; title: LaunchTitle; endHead?: string };
 
 // What the next pass would do with this launch, or why it waits.
 export function judgeLaunch(ctx: Pick<SettleContext, "deps" | "world" | "root" | "released">, launch: RunLaunch): Judged | string {
@@ -86,11 +88,12 @@ export function judgeLaunch(ctx: Pick<SettleContext, "deps" | "world" | "root" |
   const head = worker ? workerHead(ctx.root, ctx.deps.runner, reservationOf(worker)) : undefined;
   if (head && !head.ok) return "the commit in its folder cannot be read (" + head.reason + ")";
   const landed = launchLanded(ctx, title, launch, head?.value);
-  const decision = settlementOf(liveness, landed);
+  const decision = settlementOf(liveness, landed, launch.toldToStop);
   if (decision.kind === "leave") return "its worker has not ended";
   // The row is the only trace of a launch nobody can account for. Without it the phase would read as landed.
   if (!worker && landed.kind === "unknown" && title.phase && sharesLane(ctx.world, { spec: title.spec, phase: title.phase })) return landed.reason;
-  return { landed, title, again: decision.again && title.sub === "execute", ...(head?.value && { endHead: head.value }) };
+  const stoodDown = !!launch.toldToStop && title.sub === "execute" && landed.kind === "unfinished";
+  return { landed, title, stoodDown, again: decision.again && title.sub === "execute", ...(head?.value && { endHead: head.value }) };
 }
 
 // Closes one ended launch: its claim, the fact that it was closed, its reservation, then its row. The journal is
@@ -101,9 +104,10 @@ export async function settleLaunch(ctx: SettleContext, launch: RunLaunch): Promi
   const waiting = (reason: string) => ({ kind: "waiting", reason } as const);
   const judged = judgeLaunch(ctx, launch);
   if (typeof judged === "string") return waiting(judged);
-  const { landed, again, title, endHead } = judged;
+  const { landed, again, stoodDown, title, endHead } = judged;
   const outcome: Retirement = { entry, repeat: again,
-    log: at + " " + entry.title + " settled · " + (landed.kind === "landed" ? "work landed" : again ? "offered again" : "work not confirmed") + " · stopped " + entry.id,
+    log: at + " " + entry.title + " settled · " + (landed.kind === "landed" ? "work landed" : again ? "offered again" : stoodDown ? "told to stop, not offered again" : "work not confirmed") + " · stopped " + entry.id,
+    ...(stoodDown && worker && { stoodDown: reservationOf(worker).cwd }),
     ...(landed.kind === "landed" && { publication: { head: endHead ?? "" } }) };
   let releasedClaim = false;
   if (worker) {
@@ -121,7 +125,7 @@ export async function settleLaunch(ctx: SettleContext, launch: RunLaunch): Promi
     releasedClaim = released.value.claim === "released";
   }
   if (!finish(ctx, outcome)) return { kind: "stop", reason: "the run file could not be saved. The next tick finishes it" };
-  return { kind: "settled", landed, again, releasedClaim };
+  return { kind: "settled", landed, again, stoodDown, releasedClaim };
 }
 
 function finish({ store, control }: SettleContext, outcome: Retirement): boolean {

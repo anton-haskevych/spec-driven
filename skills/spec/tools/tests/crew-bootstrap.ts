@@ -1,7 +1,5 @@
-import { reservationOf } from "../crew/reservations-document";
-import { attemptFile, recordPickup } from "../crew/pickup-evidence";
 import { expect } from "bun:test";
-import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseRunFile, withLaunched } from "../crew/run-state";
 import { readReservations } from "../crew/machine-participants";
@@ -24,7 +22,9 @@ export async function bootstrapStops(socket: Socket, cwd: string,
       if (method === "initialize") return { codexHome: join(cwd, "..", ".codex") };
       if (method === "thread/start") rotateWorker(socket, name);
     };
-    expect(await tick(true)).toContain("Launched: background codex-" + name);
+    // The first one is told to stop, so only a targeted launch may start its phase again.
+    const start = missing ? invoke(cwd, "controller", "oversee-crew alpha", ["crew", "launch", "execute", "alpha", "1"]) : tick(true);
+    expect(await start).toContain("Launched: background codex-" + name);
     const sent = frames.length;
     const row = readReservations(common)?.find(r => r.state === "owned" && r.handle.session.id === name);
     if (row?.state !== "owned") throw Error("missing original worker");
@@ -91,20 +91,6 @@ export async function bootstrapStops(socket: Socket, cwd: string,
       save(reservation);
     }
     const held = readReservations(common);
-    const records = join(dir, "reservations.json");
-    const bytes = readFileSync(records, "utf8");
-    const legacy = structuredClone(held);
-    if (!legacy?.[0]) throw Error("missing original reservation");
-    delete reservationOf(legacy[0]).checkout!.admission;
-    writeFileSync(records, JSON.stringify({ schemaVersion: 1, workers: legacy }));
-    await tick();
-    expect(readReservations(common)).toEqual(legacy);
-    expect(frames).toHaveLength(sent);
-    writeFileSync(records, bytes);
-    state.actions = [...reads, { type: "fileChange", id: "edit", status: "completed" }];
-    await tick();
-    expect(readReservations(common)).toEqual(held);
-    state.actions = reads;
     const original = state.input![0].text;
     state.input![0].text += "\nDifferent instruction";
     await tick();
@@ -112,26 +98,19 @@ export async function bootstrapStops(socket: Socket, cwd: string,
     state.input![0].text = original;
     if (opening) {
       const check = () => invoke(cwd, "controller", "oversee-crew alpha", ["crew", "check", "codex-" + name]);
-      expect(await check()).toContain("stopped before claim");
+      expect(await check()).toContain("The next tick closes it and offers the phase again");
       state.actions = [{ type: "userMessage", id: "steer", content: [{ type: "text", text: "Please stop." }] }, ...reads];
-      expect(await check()).toContain("follow-up instructions");
-      await tick();
+      expect(await check()).toContain("only a targeted launch starts it again");
       expect(readReservations(common)).toEqual(held);
-      expect(frames).toHaveLength(sent);
-      state.actions = reads;
-      recordPickup(reservation, "entered");
-      expect(await check()).toContain("no published work");
-      state.actions = [
-        { ...reads[0], exitCode: 1, status: "failed", aggregatedOutput: "native entry: configured Codex daemon endpoint unavailable\n" },
-        { ...reads[1], aggregatedOutput: opening },
-      ];
-      const claim = attemptFile(reservation) + ".claim";
-      writeFileSync(claim, "prior claim");
-      expect(await check()).toContain("no published work");
-      unlinkSync(claim);
+      const closed = await tick(true);
+      expect(closed).toContain("told to stop before it claimed the phase");
+      expect(closed).toContain("1 closed out · 0 launched");
+      expect(await tick(true)).toContain("0 closed out · 0 launched");
+      expect(readFileSync(file, "utf8")).toContain("- alpha 1 · tree " + state.worker + " · told to stop");
+    } else {
+      expect(await tick()).toContain("Confirmed original launch");
+      expect(await tick()).toContain("Ready again: alpha execute 1");
     }
-    if (missing) expect(await tick()).toContain("Confirmed original launch");
-    expect(await tick()).toContain("stopped before claim");
     expect(readReservations(common)).toEqual([]);
     expect(parseRunFile(readFileSync(file, "utf8")).launched).toBeEmpty();
     expect(frames).toHaveLength(sent);

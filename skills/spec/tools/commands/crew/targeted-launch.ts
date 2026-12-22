@@ -14,6 +14,7 @@ import { askCodex, awaitedWork, heldWork, readRecords, readUnlanded } from "../.
 import type { UnlandedPhase } from "../../crew/landed-work";
 import { claimHold, describeHold, type Hold } from "../../crew/holds";
 import type { CodexReading } from "../../crew/worker-facts";
+import { stoodDownRows, stoodDownTree } from "../../crew/retirement";
 import { parseRunFile } from "../../crew/run-state";
 import { boardScope, inScope, openSpecRuns } from "../../crew/scope";
 import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
@@ -72,9 +73,8 @@ function evidence(board: BoardInputs, work: Work, notes: readonly string[], text
   const park = parkedPhases(board).get(rowKey(work));
   if (park && !answered(text, work, park.park.question, notes))
     return 'waits for an answer to "' + park.park.question + '". Next: launch with the saved answer as --note';
-  const prefix = "- " + work.spec + " " + work.phase + " · tree ";
-  const saved = sectionLines(text, "Stood down").filter(line => line.startsWith(prefix));
-  const tree = saved[0]?.slice(prefix.length).split(" · ")[0];
+  const saved = stoodDownRows(text, work);
+  const tree = saved[0] && stoodDownTree(saved[0], work);
   if (saved.length && (!tree || saved.length !== 1)) return "the run file does not name one folder for its stood-down work";
   const review = phase.done && layout.phases.every(p => p.done) && layout.phases.at(-1)?.id === phase.id
     ? reviewFor(root, deps, board, layout.branch, text, work) : undefined;

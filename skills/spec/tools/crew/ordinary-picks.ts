@@ -42,7 +42,8 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
   const workers = records ? records.workers : readReservations(repository) ?? [];
   const local = workers.filter(row => reservationOf(row).run === current?.run);
   const judge = (entry: LaunchedEntry, worker: ReservedWorker): RunLaunch =>
-    ({ entry, worker, liveness: livenessOf(reservationFacts(readings, worker, entry.at)) });
+    ({ entry, worker, liveness: livenessOf(reservationFacts(readings, worker, entry.at)),
+      ...(agents.some(a => a.id === entry.id && a.startupFollowUp) && { toldToStop: true }) });
   for (const entry of run.launched) {
     const worker = local.find(row => receiptId(row) === entry.id && workerTitle(reservationOf(row).target) === entry.title);
     judged.push(worker ? judge(entry, worker) : { entry, liveness: rowLiveness(entry, readings, released) });

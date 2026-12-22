@@ -25,8 +25,11 @@ export interface ClosedLaunch {
 export function workerHead(projectDir: string, runner: Runner, { cwd, checkout }: WorkerReservation): Result<string | undefined> {
   if (existsSync(cwd)) return gitAt(cwd, runner).out(["rev-parse", "HEAD"]);
   if (!checkout) return { ok: true, value: undefined };
-  const tip = gitAt(projectDir, runner).out(["rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + checkout.branch]);
-  return { ok: true, value: tip.ok ? tip.value : undefined };
+  // The branch outlives its folder and can hold commits that were never pushed.
+  const git = gitAt(projectDir, runner);
+  const [local, published] = ["heads/", "remotes/origin/"].map(place => git.out(["rev-parse", "--verify", "--quiet", "refs/" + place + checkout.branch]));
+  const tip = local?.ok ? local : published;
+  return { ok: true, value: tip?.ok ? tip.value : undefined };
 }
 
 // First parent, because a merge of main also brings in commits that are not merges.

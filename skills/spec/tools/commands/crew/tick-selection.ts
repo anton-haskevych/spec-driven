@@ -1,4 +1,3 @@
-import { sectionLines } from "../../core/markdown-sections";
 import { rowKey } from "../../board/phase-keys";
 import { approvalOf } from "../../questions/gate";
 import { hasUncommittedChanges } from "../../trees/uncommitted";
@@ -16,7 +15,7 @@ import { readySet } from "../../ready/ready-set";
 import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
-import { continuations } from "../../crew/retirement";
+import { continuations, stoodDownRows } from "../../crew/retirement";
 import { boardSpecOffered, inScope, isRunOpen, type CrewScope } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
 import { type RunFile } from "../../crew/run-state";
@@ -144,11 +143,10 @@ function eligibleWorld(world: TickWorld, run: RunFile, text: string, exceptional
     return !target.task || !tasks || tasks.some(t => t.id === target.task && !t.done);
   });
   const parked = parkedPhases({ states, run, questions: world.questions ?? [] });
-  const stoodDown = sectionLines(text, "Stood down");
   const available = (work: Pick, advise = false) => {
     const { spec, phase } = work;
     if (!open(spec) || parked.has(targetKey({ kind: "execute", spec, id: phase }))) return false;
-    if (!exceptional && stoodDown.some(line => line.startsWith("- " + spec + " " + phase + " · tree "))) return false;
+    if (!exceptional && stoodDownRows(text, work).length) return false;
     if (world.handoffs?.has(rowKey(work))) return run.spec === spec && (advise || canContinue(world, work));
     return true;
   };

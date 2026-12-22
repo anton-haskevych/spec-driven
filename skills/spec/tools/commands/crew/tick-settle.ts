@@ -98,7 +98,7 @@ function stopJob(pass: Pass, launch: RunLaunch): void {
   if (rowLiveness(entry, currentReadings(deps, repository, codex), []).kind === "ended") ports.stop(entry.id);
 }
 
-function settledLine(pass: Pass, launch: RunLaunch, { landed, again }: Extract<Settled, { kind: "settled" }>): string {
+function settledLine(pass: Pass, launch: RunLaunch, { landed, again, stoodDown }: Extract<Settled, { kind: "settled" }>): string {
   const { entry, worker, liveness } = launch;
   const title = parseLaunchTitle(entry.title)!;
   const state = landed.kind === "landed" ? "all work on origin"
@@ -108,8 +108,9 @@ function settledLine(pass: Pass, launch: RunLaunch, { landed, again }: Extract<S
   const edits = folder ? uncommittedCount(folder, pass.deps.runner) : 0;
   const left = edits ? edits + (edits === 1 ? " file" : " files") + " with unsaved edits in " + folder : undefined;
   const session = jobOf(pass, launch)?.sessionId;
+  const stopped = stoodDown ? "told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute " + title.spec + " " + title.phase : undefined;
   const words = session && pass.ports.lastWords?.(entry.id, session)?.trim().replace(/\s+/g, " ");
-  const parts = [(again ? "Ready again: " : "Settled: ") + entry.title, "worker " + describeLiveness(liveness), state.replace(/\.$/, ""), left].filter(Boolean);
+  const parts = [(again ? "Ready again: " : "Settled: ") + entry.title, "worker " + describeLiveness(liveness), state.replace(/\.$/, ""), stopped, left].filter(Boolean);
   return parts.join(" · ") + "." + (words ? " Last words: " + words : "");
 }
 

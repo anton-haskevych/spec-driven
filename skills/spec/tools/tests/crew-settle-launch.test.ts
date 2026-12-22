@@ -8,7 +8,7 @@ import { runFileStore } from "../crew/deps";
 import type { LandedWork } from "../crew/landed-work";
 import { readReleased, writeReleased } from "../crew/launch-released";
 import { readReservations } from "../crew/machine-participants";
-import { beginRetirement, interruptedRetirement } from "../crew/retirement";
+import { beginRetirement, consumePickup, interruptedRetirement, stoodDownRows } from "../crew/retirement";
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
 import { settlementOf } from "../crew/settle-launch";
 import type { ClaudeProcess } from "../runtime/worker-readings";
@@ -16,7 +16,7 @@ import { LOCAL_CODEX } from "../runtime/sessions";
 import type { Liveness } from "../runtime/liveness";
 import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
+import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { unwrap } from "./crew-tick-fixture";
 import { phaseEdges, phaseState } from "./factories";
 import { task } from "./record-factories";
@@ -40,6 +40,7 @@ test("only an ended worker is closed, and only unfinished work is offered again"
     expect(work.map(landed => settlementOf(liveness, landed))).toEqual(work.map(() => ({ kind: "leave" })));
   expect(work.map(landed => settlementOf(ended, landed))).toEqual([
     { kind: "close", again: false }, { kind: "close", again: true }, { kind: "close", again: false }]);
+  expect(settlementOf(ended, unfinished, true)).toEqual({ kind: "close", again: false });
 });
 
 const onShared = (commit: string, code: number): CannedRuns[number] =>
@@ -76,9 +77,10 @@ async function crashedCrew({ done = false, merged = false }: { done?: boolean; m
     phaseState({ id: "2", edges: phaseEdges({ declared: true, pr: "B" }) }),
     phaseState({ id: "3", edges: phaseEdges({ declared: true, pr: "C", needs: ["1"] }) })];
   const state = { spec: { name: "alpha", dir: "/specs/alpha" }, hasProgress: true, phases };
+  const ready = done ? [readyRow({ spec: "alpha", phase: "3" })] : [];
   const { fake, calls } = tickPorts({ states: new Map([["alpha", state]]), layouts: new Map([["alpha", specLayout(state, { cutFrom: "main", shipAlone: [] })]]),
     phaseTasks: (_, phase) => phase === "1" ? [task({ id: "1.1", done, evidence: TICKED + " on origin/feat/alpha-pr-1" })] : undefined,
-    ready: done ? [readyRow({ spec: "alpha", phase: "3" })] : [] }, []);
+    ready }, []);
   const claim = (phase: string, id: string) => {
     const file = claimFile(join(common, "spec-board/claims"), "alpha", phase);
     mkdirSync(dirname(file), { recursive: true });
@@ -88,7 +90,7 @@ async function crashedCrew({ done = false, merged = false }: { done?: boolean; m
   };
   const targets = () => readReservations(common)!.map(row => "reservation" in row && row.reservation.target.id);
   const tick = (...args: string[]) => crewTick(root, ["--spec", "alpha", ...args], deps, fake);
-  return { root, common, deps, store, jobs, processes, claim, targets, tick, calls, fake, run: () => parseRunFile(store.read()!) };
+  return { root, common, deps, store, jobs, processes, claim, targets, tick, calls, fake, offer: (row: ReturnType<typeof readyRow>) => { ready.push(row); }, run: () => parseRunFile(store.read()!) };
 }
 
 describe("a normal tick", () => {
@@ -105,6 +107,21 @@ describe("a normal tick", () => {
     expect(report.match(/^Waiting: alpha execute 2/gm)).toHaveLength(1);
     expect(f.store.read()).not.toContain("Closing worker");
     expect(f.store.read()).toContain("## Continue phase\nalpha execute 1\n");
+  });
+
+  test("does not restart a phase whose worker was told to stop before it claimed it", async () => {
+    const f = await crashedCrew();
+    f.fake.agents = () => ({ ok: true, value: [{ ...agent("dead0001", "done", "alpha execute 1"), startupFollowUp: true }] });
+    f.offer(readyRow({ spec: "alpha", phase: "1" }));
+    expect(await f.tick()).toContain("not offered again. To start it: crew launch execute alpha 1");
+    await f.tick();
+    expect(f.calls.launched).not.toContain("alpha 1");
+    const row = { id: "n1", title: "alpha execute 1", at: SENT };
+    expect(stoodDownRows(f.store.read()!, { spec: "alpha", phase: "1" })).toHaveLength(1);
+    // A targeted launch is the way back, and it uses the row up.
+    f.store.write(consumePickup(f.store.read()!, [row]));
+    await f.tick();
+    expect(f.calls.launched).toContain("alpha 1");
   });
 
   test("closes a worker whose job was deleted, and leaves one that is still running", async () => {
