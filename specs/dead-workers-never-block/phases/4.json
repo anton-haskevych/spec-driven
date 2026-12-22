@@ -183,20 +183,5 @@
       },
       "doneIn": "dead-workers-never-block-pr-c"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-22T01:25:34-08:00",
-    "by": "d245fd2a-728e-422b-b420-3bc888f07561",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-22\n**Active phase:** 4 — Settle dead workers and ended claims\n\n## Where things stand\n\nTasks 4.1–4.7 are done, committed and pushed. `bun run verify` passes. Open: 4.8 and 4.9.\n\n- The \"serial\" test in `crew-overseer-command.git.test.ts` passes. It covers releasing an execute claim and a babysitter's claim on a real origin, \"told to stop\", and a finished worker whose folder is gone.\n- The 13 \"crew tick\" tests, `crew-check.git.test.ts` and `claim-command.git.test.ts` pass.\n\n## Pick up from here\n\n**4.8, in this order.**\n1. Remove `--verified-prune`. A normal tick now closes a finished worker whose folder is gone, and reads its surviving local branch first, so nothing needs the flag. Delete `crew/pruned-execution.ts`, the flag in `crew/short-command.ts` and `commands/crew/check.ts`, `prune` and `prunedOnly` in `commands/crew/tick.ts`, `closeOut` in `tick-ports.ts`, and the paragraph \"A completed lane was pruned before close-out\" in `native-entry.md`. `crew-route.test.ts` has its flag cases.\n2. Then `crew/close-out-run.ts` serves only the non-automatic branch of `crew check`. It can go with `verified-handoff.ts`, `laneFacts`, `closeOutVerdict`, `babysitterVerdict` and `mergedBabysitter`, and their tests. Check `tests/support/crew/worker-reconcile.ts`, which still uses two of them. Keep `sharedLaneProblem`.\n3. Readers left: `claims/live.ts:33` (a Codex claim always reads as held in the context pack), `canContinue` in `tick-selection.ts` and `completion.ts` (any claim blocks. The tick now frees ended ones first, so confirm they need no change), `board/claim-index.ts:10`. Keep `prune-guard.ts:52` strict. `trees/find.ts` and `crew/independent.ts` are done.\n\n**4.9.** `oversee-crew.md` still describes \"Closed out\", \"is gone; close-out missing\" and `Close-out: ok`. New lines: `Settled:`, `Ready again:`, `Waiting:`, `Waiting for merge-back:`, `Confirmed original launch:`. Say that a told-to-stop phase needs `crew launch execute`. Add the line to the two older ledger entries named in `decision-everything-holds-unless-ended.md`.\n\n## Implicit context\n\n- After release, the first tick should close PR A's babysitter 648333d1 in `reservations.json` by itself. That is the live check of `crew/lost-reply.ts`. Do not edit the file by hand.\n- A Codex launch with a lost reply is matched only while its thread has one turn. If a person wrote to it as well, it still holds.\n- A terminal tab that nobody opened frees its phase after ten minutes.\n\n**Not mine:** 12 private worker lab tests in `crew-tick.git.test.ts` failed before this phase too, and were left out. The \"parallel\" test in `crew-overseer-command.git.test.ts` was reported failing on main by PR A's babysitter (one line in `crew-mixed-history.ts`). It was not run here.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "d245fd2a-728e-422b-b420-3bc888f07561"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
