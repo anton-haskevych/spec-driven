@@ -302,7 +302,7 @@ Done in 4.8. `close-out-run.ts`, `verified-handoff.ts`, `pruned-execution.ts` an
 
 Stay strict on purpose: `canDispatch`, the reservation transaction and `releaseBackground`'s compare-and-swap are write fences. `crew/machine-index.ts:163,209` asks whether a repository is fully drained before its enrolment changes, so any leftover row counts until settlement clears it. `crew/machine-accounting.ts:59,91` and `crew/worker-authority.ts:73` match rows to jobs for the same authority check. Phase 2 confirms none of these can refuse an ordinary launch because of an old row, and moves any that can.
 
-`endedLaunchKey` is an older mark for the same fact (`crew/ordinary-recovery.ts:83`, read in `pickup.ts:64`, `independent.ts:98`, `ordinary-capacity.ts:118`). Phase 6 replaces it or records why it stays.
+`endedLaunchKey` is an older mark for the same fact (`crew/ordinary-recovery.ts:83`, read in `pickup.ts:64`, `independent.ts:98`, `ordinary-capacity.ts:118`). It stays: it marks a launch whose reservation is still there (`ledger/decision-launch-repairs-that-stay.md`).
 
 ## 4. Compatibility
 
