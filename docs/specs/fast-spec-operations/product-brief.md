@@ -25,8 +25,19 @@ From every command working out the truth again and guarding against the others, 
 - It ships in small releases. Each is useful alone and removes the old code and tests it replaces.
 - Older versions keep working beside newer ones, and unfinished work is never lost.
 - No new commands or steps for Anton.
+- The team is always online. Taking work needs the remote. A short connection drop loses nothing: changes wait in the record and send themselves.
+
+## The code we leave behind
+The clean architecture is part of the result, and each release has to deliver its share of it.
+
+- Every fact has one home, and every question has one answer. "Is this worker running?" is decided in one place, for both hosts.
+- A rule exists once. Claude and Codex differ only inside their adapters.
+- Decisions are kept apart from files, Git and processes, so they are easy to read and quick to test.
+- What a release replaces is deleted in that same release, with its tests. No second path stays behind "for now".
+- Code that nothing runs is removed first, so nothing new is built around it.
 
 ## Out of scope
+- Working offline.
 - A server, our own replacement for Claude Code or Codex, or one big rewrite.
 - Moving code or spec documents out of Git, and CRM features.
 
