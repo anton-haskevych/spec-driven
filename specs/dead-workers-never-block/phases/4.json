@@ -110,7 +110,21 @@
     {
       "id": "4.6",
       "text": "Pass evidence into claim status so an ended Codex claim settles, while an unknown one still refuses and no longer suggests a command that will be refused",
-      "done": false
+      "done": true,
+      "evidence": "12bb7d8a025320e437cd46ccf342560d7b0a777b on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T09:19:06.852Z",
+      "doneBy": "d245fd2a-728e-422b-b420-3bc888f07561",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "d245fd2a-728e-422b-b420-3bc888f07561"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     },
     {
       "id": "4.7",
