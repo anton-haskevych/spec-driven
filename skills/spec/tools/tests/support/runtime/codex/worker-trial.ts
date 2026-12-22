@@ -2,7 +2,7 @@ import { gitAt } from "../../../../core/git";
 import type { Result } from "../../../../core/result";
 import type { ManagedTickContext } from "../../crew/managed-tick";
 import type { WorkerHandle } from "../../../../crew/worker-ownership";
-import type { WorkerObservation } from "../../../../crew/worker-reconcile";
+import type { WorkerObservation } from "../../../../crew/worker-observation";
 import { LOCAL_CODEX } from "../../../../hooks/codex-scope";
 import type { ManagedTarget } from "../../../../trees/managed-state";
 import type { Controller } from "./crew-entry-control";

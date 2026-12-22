@@ -83,7 +83,8 @@ function mergeIn(git: Git, name: string): number | Exclude<LaneMerge, { kind: "m
   const ref = `refs/remotes/origin/${name}`;
   const commits = count(git, `HEAD..${ref}`);
   if (commits === 0) return 0;
-  const merged = git.run(["merge", "-q", "--no-edit", ref]);
+  // Never a fast-forward: other lanes' commits would then look like this worker's own (crew/attempts.ts counts those).
+  const merged = git.run(["merge", "-q", "--no-ff", "--no-edit", ref]);
   if (merged.code === 0) return commits;
   const paths = conflictedPaths(git);
   if (paths.length > 0) return { kind: "conflict", with: name, paths };

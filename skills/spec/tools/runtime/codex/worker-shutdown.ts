@@ -1,19 +1,22 @@
 import { isRecord } from "../../core/frontmatter";
-import type { WorkerHandle } from "../../crew/worker-ownership";
+import type { WorkerHandle, WorkerReservation } from "../../crew/worker-ownership";
 import { spawnParent } from "./decode";
 import { descendants, helperActions, workerActions, type WorkerHistory } from "./worker-activity";
 
 type Row = Record<string, unknown>;
-type Inspection = { handle: WorkerHandle; read: WorkerHistory; signal: AbortSignal };
+// A thread whose reservation is gone has no launch key and no saved shutdown to compare.
+type Subject = Pick<WorkerHandle, "session" | "turn">
+  & { reservation: Pick<WorkerReservation, "cwd" | "target"> & Partial<Pick<WorkerReservation, "checkout" | "launchKey">> };
+type Inspection = { handle: Subject; read: WorkerHistory; signal: AbortSignal };
 
-function shutdownKey(handle: WorkerHandle, children: Map<string, Row>) {
+function shutdownKey(handle: Subject, children: Map<string, Row>) {
   const snapshot = [...children].map(([id, row]) => [id, row.parentThreadId, row.updatedAt]).sort();
   const { reservation, session, turn } = handle;
   return Bun.CryptoHasher.hash("sha256", JSON.stringify([reservation.launchKey, session.id, turn, snapshot]), "hex");
 }
 
 // Codex listings and unloaded reads can report the helper's ID where a loaded read reports the root session.
-function helperParent(handle: WorkerHandle, id: string, row: Row) {
+function helperParent(handle: Subject, id: string, row: Row) {
   if (row.id !== id || row.cwd !== handle.reservation.cwd || !Number.isSafeInteger(row.updatedAt)
     || (row.sessionId !== handle.session.id && row.sessionId !== id)) return;
   const origin = spawnParent(row, id);

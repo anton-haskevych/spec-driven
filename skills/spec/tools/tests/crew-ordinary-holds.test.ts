@@ -10,7 +10,8 @@ import { readReservations } from "../crew/machine-participants";
 import { controllerToken, parseRunFile, withLaunched } from "../crew/run-state";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
-import { liveSession } from "./factories";
+import { specFixture } from "./board-factories";
+import { liveSession, phaseState } from "./factories";
 import { lanes, unwrap } from "./crew-tick-fixture";
 
 test.each([false, true])("a missing run row holds the lane before slicing, receipt %s", async receipt => {
@@ -23,7 +24,7 @@ test.each([false, true])("a missing run row holds the lane before slicing, recei
     const store = unwrap(runFileStore(root, deps.runner, "alpha"));
     const saved = unwrap(await admitBackground(store, deps, store.read()!, { kind: "execute", spec: "alpha", id: "1a" }));
     const cwd = join(root, "lane");
-    expect(await saved.bind(cwd)).toBeTrue();
+    expect(await saved.bind(cwd)).toMatchObject({ ok: true });
     const job = { ...agent("job1", "working", "alpha execute 1a"), cwd };
     deps.agents = () => ({ ok: true, value: [job] });
     if (receipt) expect(await saved.receipt("job1")).toBeTrue();
@@ -50,7 +51,6 @@ test.each([false, true])("a missing run row holds the lane before slicing, recei
       deps.liveSessions = () => ({ ok: true, value: [liveSession({ sessionId: "next", cwd: root, status: "busy" })] });
       expect(await crewStart(root, ["--spec", "alpha", "--from", controllerToken(store.read()!)], deps, async () => ({ ok: true, lines: [] }))).toContain("taken over");
       job.state = "done";
-      fake.closeOut = () => ({ kind: "ok", report: "finished" });
       expect(await tick()).toContain("1 closed out");
       expect(calls.stopped).toEqual(["job1"]);
       expect(readReservations(join(root, ".git"))).toEqual([]);
@@ -74,7 +74,7 @@ test.each([false, true])("an uncertain or recovered independent sitter leaves fi
     const store = unwrap(runFileStore(root, deps.runner, "alpha"));
     const saved = unwrap(await admitBackground(store, deps, store.read()!, { kind: "babysit", spec: "alpha", id: "B" }));
     const cwd = join(root, "lane");
-    expect(await saved.bind(cwd)).toBeTrue();
+    expect(await saved.bind(cwd)).toMatchObject({ ok: true });
     const job = { ...agent("job1", "working", "alpha babysit B"), cwd };
     deps.agents = () => ({ ok: true, value: [job] });
     if (receipt) expect(await saved.receipt("job1")).toBeTrue();
@@ -93,18 +93,18 @@ test.each([false, true])("an uncertain or recovered independent sitter leaves fi
   } finally { tree.cleanup(); }
 });
 
-test("a reused short ID cannot authorize reading or stopping a different job", async () => {
+test("a reused short ID closes the old row without reading or stopping the other job", async () => {
   const tree = crewTree();
   try {
     const path = tree.run({ launched: [{ id: "old", title: "alpha babysit A", at: "then" }] });
     const root = realpathSync(tree.root);
     const deps = fastCrewDeps(root, { env, machine: { automatic: true, host: "mac", directory: () => join(root, "machine") } });
     const { fake, calls } = tickPorts({}, [agent("old", "done", "different babysit A")]);
-    fake.closeOut = () => { throw Error("read someone else's report"); };
-    const result = await crewTick(root, [], deps, fake);
-    expect(result).toContain("identity");
+    deps.agents = fake.agents;
+    const lastWords = () => { throw Error("read someone else's report"); };
+    expect(await crewTick(root, [], deps, { ...fake, lastWords })).toContain("1 closed out");
     expect(calls.stopped).toEqual([]);
-    expect(readFileSync(path, "utf8")).toContain("alpha babysit A");
+    expect(readFileSync(path, "utf8")).not.toContain("- old · alpha babysit A");
   } finally { tree.cleanup(); }
 });
 
@@ -120,12 +120,12 @@ test("a released partial phase survives restart, pause and a lost replacement re
     const job = { ...agent("j1", "done", "alpha execute 8b"), cwd: join(root, "lane") };
     deps.agents = () => ({ ok: true, value: [job] });
     const first = unwrap(await admitBackground(store, deps, store.read()!, target));
-    expect(await first.bind(job.cwd)).toBeTrue();
+    expect(await first.bind(job.cwd)).toMatchObject({ ok: true });
     expect(await first.receipt("j1")).toBeTrue();
     store.write(withLaunched(store.read()!, [{ id: "j1", title: job.name!, at: "then" }]));
     const raw = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
-    const ports = () => tickPorts({}, [job], { j1: { kind: "ok", report: raw,
-      repeat: true } }).fake;
+    const { node: _, state } = specFixture("alpha", { phases: [phaseState({ id: "8b" })] });
+    const ports = () => ({ ...tickPorts({ states: new Map([["alpha", state]]) }, [job]).fake, lastWords: () => raw });
     const tick = (extra = {}, args: string[] = []) => crewTick(root, ["--spec", "alpha", ...args], deps, { ...ports(), ...extra });
     await expect(tick({ stop() { throw Error("crash"); } })).rejects.toThrow("crash");
     expect(readReservations(join(root, ".git"))).toEqual([]);
@@ -133,7 +133,7 @@ test("a released partial phase survives restart, pause and a lost replacement re
     let sends = 0;
     const launch = async () => {
       const next = unwrap(await admitBackground(store, deps, store.read()!, target));
-      expect(await next.bind(job.cwd)).toBeTrue();
+      expect(await next.bind(job.cwd)).toMatchObject({ ok: true });
       sends++;
       return { text: "lost reply" };
     };

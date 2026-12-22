@@ -1,3 +1,4 @@
+import { workerReaders } from "../../commands/crew/worker-readers";
 import { pauseIdentity, pendingPause } from "../../crew/run-authority";
 import { inputHistory } from "./worker-inputs";
 import { reserveMessage, type Authority } from "./worker-message-receipt";
@@ -11,7 +12,8 @@ import { parseJson } from "../../core/json";
 import { checkoutProblem } from "../../crew/worker-progress";
 import { workerRpc } from "./worker-rpc";
 import { isDeepStrictEqual } from "node:util";
-import { join } from "node:path";
+import { realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
 import { ownsPrClaim, ownsExecutionClaim } from "../../crew/claim-recovery";
@@ -26,6 +28,9 @@ import { runFileStore, systemCrewDeps, type CrewDeps, type RunFileStore } from "
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
 import { sameWorker, type WorkerHandle, type OwnedWorker } from "../../crew/worker-ownership";
+import { LOCAL_CODEX } from "../sessions";
+import { readReleased } from "../../crew/launch-released";
+import { closedLaunch } from "../../crew/released-refusal";
 import { crewId, type CrewHost } from "../crew-host";
 import { assignmentTurns } from "./ordinary-history";
 import type { ProbeRpc } from "./probe-rpc";
@@ -58,12 +63,21 @@ export async function checkBabysitterUpdate(rpc: ProbeRpc, handle: WorkerHandle,
     throw Error("Use the package selected by the overseer for this babysitter continuation");
 }
 
-export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(), expectedAuthority?: string) {
+// By id, because the row that names the worker is gone once its launch is closed.
+function refuseClosedWorker(repository: string, id: string) {
+  const released = readReleased(realpathSync.native(repository), { source: LOCAL_CODEX, id: id.replace(/^codex-/, "") });
+  if (!released.length) return;
+  const fact = released.find(launch => launch.fact)?.fact;
+  throw Error("Refused: " + (fact ? closedLaunch(fact) : "this worker's launch was closed.") + " Start a new worker instead.");
+}
+
+export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | undefined, args: string[], host: CrewHost, root: string, deps = systemCrewDeps(workerReaders), expectedAuthority?: string) {
   const [id, text, option] = args;
   const resume = option === "--resume";
   if (!id || !text?.trim() || args.length !== (resume ? 3 : 2)) throw Error("crew message <job-id> <text> [--resume]");
   const store = runFileStore(cwd, deps.runner, spec);
   if (!store.ok) throw Error(store.reason);
+  if (resume) refuseClosedWorker(dirname(dirname(dirname(store.value.path))), id);
   const initial = store.value.read() ?? "";
   const controller = controllerToken(initial);
   const decision = pauseIdentity(initial);
@@ -77,7 +91,8 @@ export async function messageWorker(rpc: ProbeRpc, cwd: string, spec: string | u
     const run = saved && parseRunFile(saved);
     if (!run || run.overseer !== crewId(host.own) || run.spec !== spec || run.state !== "running" || pauseIdentity(saved) !== decision || pendingPause(store.value, saved))
       throw Error("Check the current overseer and run before messaging");
-    const row = pendingLaunches(store.value, saved, deps, run, jobs.value, deps.now().toISOString())?.verified.get(id);
+    const row = jobs.value.some(job => job.id === id)
+      ? pendingLaunches(store.value, saved, deps, run, jobs.value, deps.now().toISOString())?.judged.find(launch => launch.entry.id === id)?.worker : undefined;
     if (row?.state !== "owned" || row.handle.session.source.runtime !== "codex")
       throw Error("No matching Codex worker in this run");
     return row;
@@ -117,6 +132,7 @@ async function deliveryAuthority({ resume, row, deps, controller, host, store, i
     startupHead = head.value;
   }
   const check = () => {
+    if (resume) refuseClosedWorker(r.repository, id);
     if (prior !== readIfPresent(claim) || (prior && claimFromRecord(parseJson(prior))?.sessionId !== id))
       throw Error("Worker claim changed before delivery");
     if (resume && !sitter && !startup) {

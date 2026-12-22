@@ -1,10 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { CloseOut } from "../crew/close-out";
-import { findCrewLine } from "../crew/crew-line";
 import { INVALID_OWNER } from "../core/people";
 import { groupKey, pickRows, workKey } from "../crew/pick";
 import { specLayout, type SpecLayout } from "../pr/groups";
-import { actionLines, afterCloseOut, nextAction } from "../crew/tick-step";
+import { actionLines, nextAction } from "../crew/tick-step";
 import type { SpecState } from "../core/spec-state";
 import type { Agent } from "../sessions/agents";
 import { readyRow } from "./board-factories";
@@ -16,25 +14,14 @@ const agent = (state: Agent["state"], waitingFor?: string): Agent => ({ id: "a1"
 const entry = { id: "a1", title: "checkout execute 3", at: "2026-10-12T21:00:00-07:00" };
 
 describe("nextAction", () => {
-  test("a worker: done, stopped or gone → close-out; blocked on a prompt → attach; blocked on text → hand off; working → wait", () => {
-    expect(nextAction(worker, agent("done"), false)).toEqual({ kind: "close-out" });
-    expect(nextAction(worker, agent("stopped"), false)).toEqual({ kind: "close-out" });
-    expect(nextAction(worker, undefined, false)).toEqual({ kind: "close-out" });
-    expect(nextAction(worker, agent("blocked", "permission prompt"), true)).toEqual({ kind: "attach", waitingFor: "permission prompt" });
-    expect(nextAction(worker, agent("blocked"), true)).toEqual({ kind: "hand-off" });
-    expect(nextAction(worker, agent("working"), true)).toEqual({ kind: "wait" });
-    expect(nextAction(worker, agent("unknown"), false)).toEqual({ kind: "wait" });
+  test("a running worker: blocked on a prompt → attach; its turn ended → hand off; anything else → wait", () => {
+    expect(nextAction(worker, agent("blocked", "permission prompt"))).toEqual({ kind: "attach", waitingFor: "permission prompt" });
+    for (const state of ["blocked", "done"] as const) expect(nextAction(worker, agent(state))).toEqual({ kind: "hand-off" });
+    for (const job of [agent("working"), agent("unknown"), undefined]) expect(nextAction(worker, job)).toEqual({ kind: "wait" });
   });
 
-  test("a failed execute worker needs its work checked", () => {
-    expect(nextAction(worker, agent("failed"), false)).toEqual({ kind: "close-out" });
-  });
-
-  test("a babysitter holding its PR claim waits, even done or gone", () => {
-    expect(nextAction(babysitter, agent("done"), true)).toEqual({ kind: "wait" });
-    expect(nextAction(babysitter, undefined, true)).toEqual({ kind: "wait" });
-    expect(nextAction(babysitter, agent("done"), false)).toEqual({ kind: "close-out" });
-    expect(nextAction(babysitter, agent("blocked"), false)).toEqual({ kind: "close-out" });
+  test("a running babysitter that ended its turn waits for CI", () => {
+    expect(nextAction(babysitter, agent("blocked"))).toEqual({ kind: "wait" });
   });
 
   test("attach and hand-off print the line the overseer acts on", () => {
@@ -43,42 +30,12 @@ describe("nextAction", () => {
   });
 });
 
-describe("afterCloseOut", () => {
-  test("only structured continuation requests a repeat, even when the report asks to ship", () => {
-    const report = "Crew: needs you 2 · say if wrong 1 · PR group ready A · next same phase · servers stopped none";
-    const verdict = { kind: "ok", report, crewLine: findCrewLine(report) } as const;
-    const outcome = afterCloseOut(entry, worker, verdict, false, "T");
-    expect(outcome.remove).toBeTrue();
-    expect(outcome.lines).toEqual(["Closed out checkout execute 3 · a1 · " + report]);
-    expect(outcome.relaunch).toBeUndefined();
-    expect(afterCloseOut(entry, worker, { kind: "ok", report: "", repeat: true }, false, "T").relaunch)
-      .toEqual({ spec: "checkout", phase: "3" });
-  });
-
-  test("a lane's PR group ready starts no PR moment: its work ships in the final PR", () => {
-    const crew = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready A · next nothing · servers stopped none";
-    const lane: CloseOut = { kind: "ok", report: crew, crewLine: findCrewLine(crew), lane: true };
-    expect(afterCloseOut(entry, worker, lane, false, "T").lines.slice(1)).toEqual([]);
-  });
-
-  test("missing on a live session: report the hold; on a gone one: needs you; neither is removed", () => {
-    const missing: CloseOut = { kind: "missing", missing: ["claim still live"] };
-    expect(afterCloseOut(entry, worker, missing, false, "T")).toEqual({ remove: false, lines: ['checkout execute 3 · a1 held · claim still live'] });
-    expect(afterCloseOut(entry, worker, missing, true, "T").lines).toEqual(["Needs you: checkout execute 3 · a1 is gone; close-out missing claim still live"]);
-  });
-
-  test("a finished babysitter is reported and removed", () => {
-    const outcome = afterCloseOut({ ...entry, title: "checkout babysit B" }, babysitter, { kind: "ok", report: "Merged #31 checkout B" }, false, "T");
-    expect(outcome).toMatchObject({ remove: true, lines: ["Babysitter checkout babysit B · a1: Merged #31 checkout B"] });
-  });
-});
-
 describe("pickRows", () => {
   const states = new Map<string, SpecState>([["tasks", { spec: { name: "tasks", dir: "/s" }, hasProgress: true, phases: [phaseState({ id: "1", code: false })] }]]);
 
   test("takes execute rows in board order, one per spec, up to the free slots", () => {
     const ready = [readyRow({ spec: "a", phase: "1" }), readyRow({ spec: "a", phase: "2" }), readyRow({ spec: "b", phase: "4" }), readyRow({ spec: "c", phase: "1" })];
-    expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 2, me: "anton", layouts: new Map(), launched: [] })).toEqual([{ spec: "a", phase: "1" }, { spec: "b", phase: "4" }]);
+    expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 2, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "a", phase: "1" }, { spec: "b", phase: "4" }]);
   });
 
   test("skips prep rows, busy trees, worktree-only rows, task phases, specs with a worker and unanswered questions", () => {
@@ -92,7 +49,7 @@ describe("pickRows", () => {
       readyRow({ spec: "asked", phase: "5" }),
       readyRow({ spec: "free", phase: "7" }),
     ];
-    expect(pickRows({ ready, states, busy: new Set(["running"]), unanswered: [{ id: "q1", spec: "asked", phase: "5" }], slots: 5, me: "anton", layouts: new Map(), launched: [] })).toEqual([{ spec: "free", phase: "7" }]);
+    expect(pickRows({ ready, states, busy: new Set(["running"]), unanswered: [{ id: "q1", spec: "asked", phase: "5" }], slots: 5, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "free", phase: "7" }]);
   });
 
   test("takes only rows owned by the crew's runner or by nobody; a malformed owner goes to no one", () => {
@@ -102,7 +59,7 @@ describe("pickRows", () => {
       readyRow({ spec: "mine", phase: "2", owner: "anton" }),
       readyRow({ spec: "shared", phase: "3" }),
     ];
-    expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 5, me: "Anton Haskevych", layouts: new Map(), launched: [] })).toEqual([{ spec: "mine", phase: "2" }, { spec: "shared", phase: "3" }]);
+    expect(pickRows({ ready, states, busy: new Set(), unanswered: [], slots: 5, me: "Anton Haskevych", layouts: new Map(), awaited: [] })).toEqual([{ spec: "mine", phase: "2" }, { spec: "shared", phase: "3" }]);
   });
 });
 
@@ -122,7 +79,7 @@ describe("lanes in spec-branch mode", () => {
   const off: ReadonlyMap<string, SpecLayout> = new Map([["checkout", specLayout(lanes)]]);
   const ready = ["2", "3", "4"].map((phase) => readyRow({ spec: "checkout", phase }));
   const pick = (layouts: ReadonlyMap<string, SpecLayout>, busy: string[] = [], launched: Array<{ spec: string; phase: string }> = []) =>
-    pickRows({ ready, states, busy: new Set(busy), unanswered: [], slots: 5, me: "anton", layouts, launched }).map((row) => row.phase);
+    pickRows({ ready, states, busy: new Set(busy), unanswered: [], slots: 5, me: "anton", layouts, awaited: launched.map(row => ({ ...row, reason: "" })) }).map((row) => row.phase);
 
   test("groupKey is one per lane in the mode and one per spec outside it", () => {
     expect(groupKey("checkout", "B", on.get("checkout"))).toBe("checkout#B");

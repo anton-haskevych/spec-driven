@@ -14,7 +14,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "codex-packaged-entry.git.test.ts": "the copied Codex CLI reaches stored context in a real workspace",
   "commit-onto.git.test.ts": "commitOnto: builds a commit on another branch's tip with plumbing, leaving the checkout alone",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
-  "crew-check.git.test.ts": "pushed and unpushed commits, dirty trees, claims and handoff history",
   "crew-launch.git.test.ts": "independent receiver starts, lease checks and lost-response recovery",
   "crew-overseer-command.git.test.ts": "ordinary serial and parallel lane creation and claim publication on a file origin",
   "crew-tick.git.test.ts": "remote claims, independent lane histories and process restart receipts",
@@ -27,6 +26,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "join-command.git.test.ts": "joined banner, linked HEAD, concurrent joins and approved cross-host publication",
   "join-tidy.git.test.ts": "held files in linked and remote branches and recovery from a lost tidy publication",
   "land-on-main.git.test.ts": "landOnMain: commits onto a fetched origin tip and retries when it moved",
+  "landed-work.git.test.ts": "containment on the shared branch: short and missing commits, a snapshot merge and an unreachable origin",
   "mainline-base-cache.git.test.ts": "base cache: git archive of origin's default branch into the common dir",
   "mainline-load.git.test.ts": "loadMainline: fetches origin and reads its spec docs, not the checkout's",
   "mainline-record.git.test.ts": "the board's base reads joined specs from the record ref in one fetch",
@@ -75,7 +75,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 73;
+export const REAL_GIT_CAP = 74;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
@@ -87,7 +87,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "codex-packaged-entry.git.test.ts": "one repo per file in phase 9",
   "commit-onto.git.test.ts": "one repo per file in phase 9",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
-  "crew-check.git.test.ts": "pushed and unpushed commits, dirty trees, claims and handoff history",
   "crew-tick.git.test.ts": "remote claims, independent lane histories and process restart receipts",
   "deployed-land.git.test.ts": "deployed phase publication on main, idempotence and unchanged checkout",
   "focus-command.git.test.ts": "one repo per file in phase 9",

@@ -172,7 +172,7 @@ export async function refusedContext(state: State, runner: Runner) {
     rpc: { close() {}, async request() { throw Error("unexpected RPC"); } } });
   const args = ["context", "execute", "alpha", "1"];
   const held = await withWorkspaceLease(cwd, runner, async () => {
-    const run = () => dispatchLegacy(cwd, args, runner, async () => { throw Error("dispatched"); }, pickupFor(cwd, args, deps, handle));
+    const run = () => dispatchLegacy(cwd, args, runner, async () => { throw Error("dispatched"); }, { refusal: "none", binding: pickupFor(cwd, args, deps, handle) });
     await expect(withCrewHost(host, run)).rejects.toThrow("worker pickup refused before dispatch");
     return { ok: true, value: true };
   });

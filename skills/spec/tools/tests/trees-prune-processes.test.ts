@@ -70,7 +70,7 @@ describe("prune checks every process of a resumed Claude session", () => {
   }
 
   function effects() {
-    return git.calls.filter((argv) => argv[2] === "remove" || argv.includes("-d"));
+    return git.calls.filter((argv) => argv.includes("remove") || argv.includes("-d"));
   }
 
   test("a verified idle tree reaches both effects", async () => {

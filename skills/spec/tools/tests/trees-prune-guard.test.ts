@@ -49,7 +49,15 @@ describe("prune checks the target again before each change", () => {
       parkedJobId: "parked", cwd: join(candidate.path, "src"), status: "idle",
     }));
     expect(apply()[0]?.kept).toContain("open there");
-    expect(runner.calls.some((argv) => argv[2] === "remove")).toBeFalse();
+    expect(runner.calls.some((argv) => argv.includes("remove"))).toBeFalse();
+  });
+
+  test("a read that ran out of time stops the cleanup and names the folder", () => {
+    const { candidate, runner, guard } = fixture(head, undefined, { code: 124, stderr: "timed out after 10000 ms" });
+    const outcomes = applyPrune(gitAt("/main", runner), [candidate, { ...candidate, path: "/next" }], guard);
+    for (const { kept } of outcomes) expect(kept).toBe("prune stopped: Git did not finish reading the index of " + candidate.path);
+    expect(runner.calls.filter(argv => argv.includes("ls-files"))).toHaveLength(1);
+    expect(runner.calls.some(argv => argv.includes("remove"))).toBeFalse();
   });
 
   test("an unreadable session keeps the worktree", () => {

@@ -1,6 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { interruptPreparation } from "./crew-preparation";
 import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { stopUnsentLaunches } from "./crew-unsent";
 import { workerPassFixture } from "./crew-worker-lifecycle-fixture";
 import { gitStub } from "./stub-runner";
 
@@ -12,4 +14,5 @@ await f.approve();
 const result = await f.pass();
 if (!result.ok || result.value.kind !== "wait") throw Error("missing confirmed worker");
 writeFileSync(1, f.state.question);
+await stopUnsentLaunches(join(root, "unsent"));
 await interruptPreparation(root);

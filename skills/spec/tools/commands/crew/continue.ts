@@ -1,3 +1,4 @@
+import { workerReaders } from "./worker-readers";
 import { isDeepStrictEqual } from "node:util";
 import { claimRef, CLAIM_REFS } from "../../claims/remote-payload";
 import { fullCommit } from "../../core/commit";
@@ -11,8 +12,7 @@ import { runIdentity } from "../../crew/background-admission";
 import { recoverableClaim } from "../../crew/claim-recovery";
 import { runFileStore, systemCrewDeps, type CrewDeps, type RunFileStore } from "../../crew/deps";
 import { participant } from "../../crew/machine-participants";
-import { receiptId, workerTitle } from "../../crew/ordinary-capacity";
-import { reservationOf } from "../../crew/reservations-document";
+import { receiptId, workerTitle, reservationOf } from "../../crew/reservations-document";
 import { parseRunFile } from "../../crew/run-state";
 import { checkoutProblem, unpublishedPlan } from "../../crew/worker-progress";
 import { hasFinishedStatus } from "../../graph/nodes";
@@ -97,7 +97,7 @@ function continuationPort(port: RecordPort, git: Git, branch: string, base: stri
   } };
 }
 
-export async function continueCrew(root: string, args: readonly string[], deps = systemCrewDeps()) {
+export async function continueCrew(root: string, args: readonly string[], deps = systemCrewDeps(workerReaders)) {
   const [flag, spec, option, token] = args;
   if (flag !== "--spec" || !spec || !SPEC_NAME.test(spec) || option !== "--controller" || !token || args.length !== 4)
     return "usage: " + CONTINUE_USAGE;

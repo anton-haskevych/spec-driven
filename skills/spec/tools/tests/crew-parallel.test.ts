@@ -3,7 +3,8 @@ import { beginRetirement, finishRetirement } from "../crew/retirement";
 import type { CrewDeps, RunFileStore } from "../crew/deps";
 import { changeIfUnchanged } from "../claims/atomic-file";
 import { crewLaunch } from "../commands/crew/launch";
-import { recordShutdown, releaseBackground } from "../crew/background-admission";
+import { recordShutdown,  } from "../crew/background-admission";
+import { releaseWorker } from "../crew/release-worker";
 import { runFileStore } from "../crew/deps";
 import { withCrewHost, type CrewHost } from "../runtime/crew-host";
 import { LOCAL_CODEX } from "../runtime/sessions";
@@ -17,7 +18,7 @@ import { parseRunFile } from "../crew/run-state";
 import { readReservations } from "../crew/machine-participants";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
+import { crewTree, env, tickPorts } from "./crew-tick-fast";
 import { offer, unwrap, world } from "./crew-tick-fixture";
 
 test("refill prepares distinct lanes up to capacity and reports them in priority order", async () => {
@@ -78,7 +79,7 @@ test.each(["one", "two"])("a delayed %s placement never discards the other recei
   const durable = Promise.withResolvers<void>();
   const poll = setInterval(() => { if (read().length) durable.resolve(); }, 10);
   const pending = dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
-    crewTick(root, [], deps, { world: fake.world, agents: fake.agents }));
+    crewTick(root, [], deps, { world: fake.world, agents: fake.agents }), { refusal: "none" });
   try {
     try {
       await Promise.race([durable.promise, pending]);
@@ -120,6 +121,7 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
   const deps = fastCrewDeps(root, { env: { CODEX_THREAD_ID: own.id }, observeBoard: async () => ({ ok: true, value: board }),
     machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
     place: async spec => ({ ok: true, value: { kind: "found", branch: "feat/" + spec, path: join(root, spec) } }),
+    gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/first"], { code: 1 }]],
   });
   const store = unwrap(runFileStore(root, deps.runner));
   const launch = (spec: string) => crewLaunch(root, ["execute", spec, "1"], deps);
@@ -146,9 +148,9 @@ async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: stri
   const common = join(root, ".git");
   const text = store.read()!;
   const entry = parseRunFile(text).launched[0]!;
-  const job = { ...agent(entry.id, "done", entry.title), sessionId: "first", cwd: join(root, "first") };
   const worker = readReservations(common)?.[0];
   if (worker?.state !== "owned" || !worker.handle.reservation.checkout?.shutdown) throw Error("missing shutdown");
+  const codex = [{ ref: { thread: "first", title: entry.title, handle: worker.handle }, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } as const }];
   const outcome = { entry, log: "closed first", repeat: false };
   const intent = beginRetirement(text, worker, outcome);
   const durable = Promise.withResolvers<void>();
@@ -163,10 +165,9 @@ async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: stri
     const retired = await dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
       withControl(store, text, "busy", async () => {
         expect(changeIfUnchanged(store.path, text, intent)).toBeTrue();
-        expect(await releaseBackground(store, deps, intent, { entry, agents: [job], expected: worker,
-          recheck: () => store.read() === intent })).toBeTrue();
+        expect(await releaseWorker(store, deps, intent, { worker, codex, control: current => current === intent })).toMatchObject({ ok: true });
         return changeIfUnchanged(store.path, intent, finishRetirement(intent, outcome)) ? "retired" : "changed";
-      }));
+      }), { refusal: "none" });
     expect(retired).toBe("retired");
   } finally { clearInterval(poll); }
 }

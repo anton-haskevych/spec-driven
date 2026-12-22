@@ -1,3 +1,4 @@
+import { readTextIfExists } from "../core/files";
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
@@ -5,12 +6,10 @@ import { check } from "./pr-factories";
 import { summarizeChecks } from "../pr/checks/checks";
 import { delivered } from "../crew/completion";
 import { attemptClaim, loadClaims, releaseClaims } from "../claims/store";
-import { closeOut } from "../crew/close-out-run";
-import { unsentPreparation } from "../crew/launch-recovery";
 import { phaseProgress, recoveryProblem, startupResumeProblem } from "../crew/worker-progress";
 import { gitAt } from "../core/git";
 import type { WorkerHandle } from "../crew/worker-ownership";
-import { armPickup, attemptFile, beforePickup, recordPickup, refusedPickup } from "../crew/pickup-evidence";
+import { armPickup, attemptFile, beforePickup, recordPickup } from "../crew/pickup-evidence";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { planSourceOf } from "../plan/read-plans";
@@ -34,20 +33,7 @@ function assignment(repository: string, cwd: string): WorkerHandle {
   } };
 }
 
-test("only a placed Codex execution before the first worker binding is unsent", () => {
-  const { reservation, session } = assignment("/checkout/.git", "/lane");
-  const checkout = { ...reservation.checkout!, progress: "b".repeat(64) };
-  const launcher = { launchKey: reservation.launchKey, host: "mac", pid: 123, group: 123, started: "then",
-    peers: [], nonce: "test", instance: [] };
-  const pending = { state: "outcome-unknown", reservation: { ...reservation, checkout, launcher } } as const;
-  expect(unsentPreparation(pending)).toBeTrue();
-  expect(unsentPreparation({ ...pending, session, inputDigest: "e".repeat(64) })).toBeFalse();
-  for (const change of [{ launcher: undefined }, { launcher: { ...launcher, launchKey: "other" } },
-    { checkout: { ...checkout, bootstrap: "recorded" } }, { checkout: { ...checkout, admission: "admitted" } },
-    { source: { runtime: "claude", key: "home" } as const }]) {
-    expect(unsentPreparation({ ...pending, reservation: { ...pending.reservation, ...change } })).toBeFalse();
-  }
-});
+const refusedPickup = (r: Parameters<typeof attemptFile>[0]) => readTextIfExists(attemptFile(r)) === "refused";
 
 test("native admission is consumed before dispatch and a copied receipt cannot restore it", async () => {
   const tree = crewTree();
@@ -68,7 +54,7 @@ test("native admission is consumed before dispatch and a copied receipt cannot r
     const dispatch = () => dispatchLegacy(cwd, ["claim", "take", "alpha", "1a"], runner, async () => {
       expect(beforePickup(r)).toBeFalse();
       throw Error("lost claim response");
-    }, { effect: r });
+    }, { refusal: "none", binding: { effect: r } });
     await expect(dispatch()).rejects.toThrow("lost claim response");
     recordPickup(r, "refused");
     expect(refusedPickup(r)).toBeFalse();
@@ -90,7 +76,7 @@ test("a later pickup refusal cannot erase an earlier claim attempt and release",
     const r = assignment(join(cwd, ".git"), cwd).reservation;
     r.checkout!.progress = "e".repeat(64);
     const pickup = { reservation: r, overlap: { scope: "test", permits: () => false }, current: () => true };
-    const command = (args: string[], run = async () => "ok") => dispatchLegacy(cwd, args, runner, run, pickup);
+    const command = (args: string[], run = async () => "ok") => dispatchLegacy(cwd, args, runner, run, { refusal: "none", binding: pickup });
     const refused = () => withWorkspaceLease(cwd, runner, async () => {
       await expect(command(["context", "execute", "alpha", "1a"])).rejects.toThrow("before dispatch");
       return { ok: true, value: true };
@@ -163,40 +149,6 @@ test("a local startup merge can resume in place but cannot authorize retiring th
   } finally { tree.cleanup(); }
 });
 
-test("1a needs an untouched checkout, unchanged published phase and clear ownership", () => {
-  const tree = crewTree();
-  try {
-    const cwd = realpathSync(tree.root);
-    const common = join(cwd, ".git");
-    tree.run({ spec: "alpha" });
-    const handle = assignment(common, cwd);
-    const entry = { title: "alpha execute 1a", id: "codex-worker", at: "then" };
-    const job = { ...agent(entry.id, "done", entry.title), sessionId: "worker", cwd };
-    const docs = (done: boolean) => joinedDocs("alpha", [phaseDoc({ id: "1a", tasks: [task({ id: "1a.1", done })] })]);
-    function inspect({ dirty = "", remote = "", done = false, live = true, tip = head, sessionId = "worker" } = {}) {
-      const plans = planSourceOf({ kind: "read", live, view: viewOf(docs(done)) });
-      const runner = gitStub({ commonDir: common, branch: "lane", head: tip, answers: [
-        [["git", "ls-remote", "origin", "refs/spec-claims/alpha/1a"], { stdout: remote }],
-        [["git", "ls-remote", "origin", "refs/heads/lane"], { stdout: "" }],
-        [["git", "rev-list", "--no-merges", "HEAD", "--not", "--remotes=origin"], { stdout: "" }],
-        [["git", "status", "--porcelain"], { stdout: dirty }],
-      ] });
-      return closeOut(entry, { plans, runner, agents: [{ ...job, sessionId }], claims: [], report: () => "pickup refused",
-        verified: new Map([[entry.id, { state: "owned", handle }]]) });
-    }
-    handle.reservation.checkout!.progress = phaseProgress(planSourceOf({ kind: "read", live: true, view: viewOf(docs(false)) }), "alpha", "1a");
-    recordPickup(handle.reservation, "refused");
-    expect(inspect()).toMatchObject({ kind: "ok", failedStart: true });
-    for (const change of [{ sessionId: "replacement" }, { dirty: "?? work" }, { remote: "taken" }, { live: false }, { done: true }, { tip: "b".repeat(40) }])
-      expect(inspect(change)?.kind).toBe("missing");
-    const claims = join(common, "spec-board", "claims");
-    const replacement = { spec: "alpha", phase: "1a", sessionId: "other", workspace: cwd, claimedAt: new Date().toISOString() };
-    expect(attemptClaim(claims, replacement, () => false).outcome.kind).toBe("taken");
-    expect(inspect()?.kind).toBe("missing");
-    expect(loadClaims(claims).claims).toEqual([replacement]);
-  } finally { tree.cleanup(); }
-});
-
 test.each([3, 4])("8b after %i tasks resumes only published work with approval still open", async count => {
   const tree = crewTree();
   try {
@@ -207,11 +159,9 @@ test.each([3, 4])("8b after %i tasks resumes only published work with approval s
     const phase = phaseDoc({ id: "8b", tasks, handoff: { by: "j1", at: "2026-12-17T20:00:00Z", note: "Resume caller" } });
     const plans = planSourceOf({ kind: "read", live: true, view: viewOf(joinedDocs("alpha", [phase])) });
     const { node, state } = specFixture("alpha", { phases: [phaseState({ id: "8b" })] });
-    const report = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
     const { fake, calls } = tickPorts({ plans, nodes: new Map([["alpha", node]]), states: new Map([["alpha", state]]) },
-      [agent("j1", "done", title)], { j1: count === 3 ? { kind: "ok", report, repeat: true }
-        : { kind: "ok", report: "stopped before claim", failedStart: true } });
-    const tick = (...args: string[]) => crewTick(tree.root, ["--spec", "alpha", ...args], fastCrewDeps(tree.root, { env }), fake);
+      [agent("j1", "done", title)]);
+    const tick = (...args: string[]) => crewTick(tree.root, ["--spec", "alpha", ...args], fastCrewDeps(tree.root, { env, agents: fake.agents }), fake);
     await tick("--no-launch");
     const live = plans.record;
     plans.record = { kind: "read", live: false, view: viewOf(joinedDocs("alpha", [phase])) };

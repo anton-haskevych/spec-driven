@@ -35,7 +35,7 @@ async function setup(short = false) {
   const identity = runIdentity(file, run, "mac")!;
   const reserve = (id: string) => admitBackground(file, deps, run, { kind: "execute", spec: "alpha", id });
   const first = unwrap(await reserve("1"));
-  expect(await first.bind(lane)).toBeTrue();
+  expect(await first.bind(lane)).toMatchObject({ ok: true });
   expect(await first.receipt(job.id!)).toBeTrue();
   short = false;
   unwrap(await reserve("2"));
@@ -46,7 +46,7 @@ async function setup(short = false) {
     refresh: async () => ({ ok: true, value: { ...identity, capsAfterUnreservedWork: caps, otherMachineWorkers: 0 } }) };
   const worker = { ...deps, env: { CLAUDE_CODE_SESSION_ID: job.sessionId } };
   const pickup = async (args: string[], act = async () => "ready") =>
-    dispatchLegacy(lane, args, deps.runner, act, pickupFor(lane, args, worker));
+    dispatchLegacy(lane, args, deps.runner, act, { refusal: "none", binding: pickupFor(lane, args, worker) });
   const bind = (cwd = other) => updateBackground(ctx, two, { state: "outcome-unknown", reservation: { ...two.reservation, cwd } });
   return { worker, deps, root, rows, one, two, job, lane, other, ctx, pickup, bind, reserve };
 }
@@ -87,7 +87,7 @@ test("a verified pickup excludes writer transitions and competing binds but lets
     const third = unwrap(await f.reserve("3"));
     const path = join(f.root, "third");
     mkdirSync(path);
-    expect(await third.bind(path)).toBeTrue();
+    expect(await third.bind(path)).toMatchObject({ ok: true });
     expect(await third.receipt("abcdef34")).toBeTrue();
     expect(f.rows()[0]).toEqual(f.one);
     expect(f.rows()[2]).toMatchObject({ backgroundId: "abcdef34" });
@@ -133,7 +133,7 @@ test("a change of run generation after verification prevents entry", async () =>
   await expect(dispatchLegacy(f.lane, args, f.deps.runner, async () => {
     entered = true;
     return "wrong";
-  }, pickup)).rejects.toThrow("before dispatch");
+  }, { refusal: "none", binding: pickup })).rejects.toThrow("before dispatch");
   expect(entered).toBeFalse();
   expect(f.rows()).toEqual([f.one, f.two]);
 });

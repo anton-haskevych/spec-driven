@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { observeReservedWorker } from "../crew/reservations";
+import { observeReservedWorker } from "./support/crew/simulated-reservations";
 import { reconnectCodexWorker } from "./support/runtime/codex/worker-reconnect";
 import { reconnectFixture } from "./codex-worker-reconnect-fixture";
 import { unwrap } from "./crew-tick-fixture";

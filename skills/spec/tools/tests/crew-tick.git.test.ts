@@ -3,11 +3,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
-import type { CloseOut } from "../crew/close-out";
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
 import type { Agent } from "../sessions/agents";
-import { readyRow } from "./board-factories";
-import { claim, heldClaim, liveSession } from "./factories";
+import { readyRow, specFixture } from "./board-factories";
+import { claim, heldClaim, liveSession, phaseState } from "./factories";
 import { crewDepsOn, fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { workerReconnectChecks } from "./codex-worker-reconnect-git";
@@ -36,8 +35,9 @@ test("installed worker lab holds one receipt across process restart and archives
 test.each(["thread/start", "turn/start"] as const)("installed worker lab holds lost %s across restart", lost =>
   installedWorkerLab(isolatedRunner, lost), 90000);
 
-const crewOk = (line: string): CloseOut => ({ kind: "ok", report: line, repeat: line !== DONE });
 const DONE = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
+
+const open = new Map([["checkout", specFixture("checkout", { phases: [phaseState({ id: "3" })] }).state]]);
 
 describe("crew tick", () => {
   let tree: ReturnType<typeof crewTree>;
@@ -51,21 +51,24 @@ describe("crew tick", () => {
   test("close-out stops only the listed worker, keeps its tree and refills its slot from the board", async () => {
     const runPath = tree.run({ launched: [{ id: "a1", title: "checkout execute 1", at: "t0" }] });
     const ready = [readyRow({ spec: "checkout", phase: "2" }), readyRow({ spec: "billing", phase: "1" })];
-    const { fake, calls } = tickPorts({ ready }, [agent("a1", "done"), agent("zz", "done")], { a1: crewOk(DONE), zz: crewOk(DONE) });
+    const { fake, calls } = tickPorts({ ready }, [agent("a1", "done", "checkout execute 1"), agent("zz", "done")]);
+    deps.agents = fake.agents;
+    fake.lastWords = () => DONE;
     const { stop: _stop, ...ports } = fake;
     const result = await crewTick(tree.root, [], deps, ports);
     expect(deps.runner.calls.filter(([tool]) => tool === "claude")).toEqual([["claude", "stop", "a1"], ["claude", "rm", "a1"]]);
     expect(deps.runner.calls.some(args => args.includes("worktree") && args.includes("remove"))).toBeFalse();
     expect(calls.launched).toEqual(["checkout 2"]);
     expect(parseRunFile(readFileSync(runPath, "utf8")).launched).toEqual([]);
-    expect(readFileSync(runPath, "utf8")).toContain("checkout 1 done · close-out ok · stopped a1");
-    expect(result.split("\n")).toEqual([`Closed out checkout execute 1 · a1 · ${DONE}`, "Launched: background n1 · checkout execute 2", "Tick: 1 closed out · 1 launched · 0 for you"]);
+    expect(readFileSync(runPath, "utf8")).toContain("checkout execute 1 settled · work not confirmed · stopped a1");
+    expect(result.split("\n")).toEqual([expect.stringMatching(/^Settled: checkout execute 1 · worker not running \(job finished\).* Last words: Crew: needs you 0/), "Launched: background n1 · checkout execute 2", "Tick: 1 closed out · 1 launched · 0 for you"]);
   });
 
-  test("a babysitter holding its PR claim and a working worker are left alone; full slots launch nothing", async () => {
+  test("a running babysitter and a working worker are left alone; full slots launch nothing", async () => {
     tree.run({ launched: [{ id: "b1", title: "checkout babysit A", at: "t0" }, { id: "w1", title: "billing execute 2", at: "t0" }] });
     const claims = [heldClaim("live", { spec: "checkout", phase: "pr-A", sessionId: "stale-id" })];
-    const { fake, calls } = tickPorts({ claims, ready: [readyRow({ spec: "other", phase: "1" })] }, [agent("b1", "done"), agent("w1", "working")]);
+    const { fake, calls } = tickPorts({ claims, ready: [readyRow({ spec: "other", phase: "1" })] }, [agent("b1", "working"), agent("w1", "working")]);
+    deps.agents = fake.agents;
     expect(await crewTick(tree.root, [], deps, fake)).toBe("Tick: 0 closed out · 0 launched · 0 for you");
     expect(calls).toMatchObject({ stopped: [], launched: [] });
   });
@@ -81,15 +84,16 @@ describe("crew tick", () => {
     expect(summary).toContain("1 to decide · 1 approval open");
   });
 
-  test("blocked sessions print what the overseer does; a failed close-out is printed, not acted on", async () => {
+  test("blocked sessions print what the overseer does; one that just started is printed, not acted on", async () => {
     tree.run({ workers: 3, launched: [{ id: "p1", title: "a execute 1", at: "t0" }, { id: "t1", title: "b execute 1", at: "t0" }, { id: "d1", title: "c execute 1", at: "t0" }] });
     const blocked: Agent = { ...agent("p1", "blocked"), waitingFor: "permission prompt" };
-    const { fake, calls } = tickPorts({}, [blocked, agent("t1", "blocked"), agent("d1", "done")], { d1: { kind: "missing", missing: ["commits not on origin"] } });
+    const { fake, calls } = tickPorts({}, [blocked, agent("t1", "blocked"), agent("zz", "done")]);
+    deps.agents = fake.agents;
     const lines = (await crewTick(tree.root, [], deps, fake)).split("\n");
     expect(lines).toEqual([
       "Needs you: a execute 1 · p1 waits on permission prompt → claude attach p1",
       'Hand off now → SendMessage "b execute 1" (t1 ended its turn on text)',
-      'c execute 1 · d1 held · commits not on origin',
+      "Waiting: c execute 1 · cannot be judged: just started. Only this work waits. Checked again on the next tick. Nothing to do.",
       "Tick: 0 closed out · 0 launched · 3 for you",
     ]);
     expect(calls.stopped).toEqual([]);
@@ -97,16 +101,16 @@ describe("crew tick", () => {
 
   test("next same phase relaunches that phase, and its spec isn't picked twice", async () => {
     tree.run({ workers: 2, launched: [{ id: "a1", title: "checkout execute 3", at: "t0" }] });
-    const again = DONE.replace("next nothing", "next same phase");
-    const { fake, calls } = tickPorts({ ready: [readyRow({ spec: "checkout", phase: "4" }), readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done")], { a1: crewOk(again) });
+    const { fake, calls } = tickPorts({ states: open, ready: [readyRow({ spec: "checkout", phase: "4" }), readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done", "checkout execute 3")]);
+    deps.agents = fake.agents;
     await crewTick(tree.root, [], deps, fake);
     expect(calls.launched).toEqual(["checkout 3", "billing 1"]);
   });
 
   test("--no-launch explicitly reports skipped scheduling without treating a running crew as paused", async () => {
     tree.run({ workers: 2, launched: [{ id: "a1", title: "checkout execute 3", at: "t0" }] });
-    const again = DONE.replace("next nothing", "next same phase");
-    const { fake, calls } = tickPorts({ ready: [readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done")], { a1: crewOk(again) });
+    const { fake, calls } = tickPorts({ states: open, ready: [readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done", "checkout execute 3")]);
+    deps.agents = fake.agents;
     const lines = (await crewTick(tree.root, ["--no-launch"], deps, fake)).split("\n");
     expect(calls).toMatchObject({ stopped: ["a1"], launched: [] });
     expect(lines[1]).toContain("Scheduling skipped (--no-launch)");
@@ -124,8 +128,8 @@ describe("crew tick", () => {
   test("a run with no runner still closes out, but launches nothing and says why", async () => {
     const runPath = tree.run({ workers: 2, launched: [{ id: "a1", title: "checkout execute 3", at: "t0" }] });
     writeFileSync(runPath, readFileSync(runPath, "utf8").replace("runner: anton-haskevych\n", ""));
-    const again = DONE.replace("next nothing", "next same phase");
-    const { fake, calls } = tickPorts({ ready: [readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done")], { a1: crewOk(again) });
+    const { fake, calls } = tickPorts({ states: open, ready: [readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done", "checkout execute 3")]);
+    deps.agents = fake.agents;
     const lines = (await crewTick(tree.root, [], deps, fake)).split("\n");
     expect(calls).toMatchObject({ stopped: ["a1"], launched: [] });
     expect(lines.slice(1)).toEqual([
@@ -139,7 +143,7 @@ describe("crew tick", () => {
     const other = "9a8b7c6d-0000-4000-8000-000000000000";
     const runPath = tree.run({ overseer: other, launched: [{ id: "a1", title: "checkout execute 1", at: "t0" }] });
     const before = readFileSync(runPath);
-    const { fake, calls } = tickPorts({ sessions: { ok: true, value: [liveSession({ sessionId: other, name: "repo oversee-crew" })] } }, [agent("a1", "done")], { a1: crewOk(DONE) });
+    const { fake, calls } = tickPorts({ sessions: { ok: true, value: [liveSession({ sessionId: other, name: "repo oversee-crew" })] } }, [agent("a1", "done")]);
     expect(await crewTick(tree.root, [], deps, fake)).toContain(other);
     expect(readFileSync(runPath)).toEqual(before);
     expect(calls).toMatchObject({ stopped: [], launched: [] });
@@ -195,7 +199,8 @@ describe("crew tick with origin claims", () => {
     };
     publish("reserved", {});
     const before = readFileSync(runPath, "utf8");
-    const { fake, calls } = tickPorts({}, [agent("a1", "done")], { a1: crewOk(DONE) });
+    const { fake, calls } = tickPorts({}, [agent("a1", "done", "checkout execute 1")]);
+    deps.agents = fake.agents;
     const { world: _world, ...overrides } = fake;
     const qualified = { schemaVersion: 1, ref: { source: { runtime: "codex", key: "other" }, id: "same" }, sessionId: "same" };
     for (const fields of [{ phase: "2" }, qualified]) {

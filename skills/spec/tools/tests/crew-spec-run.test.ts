@@ -61,15 +61,18 @@ describe("a crew on one spec", () => {
     expect(calls).toEqual([]);
   });
 
-  test("crew start --spec refuses while the board crew has any session on that spec, live or not", async () => {
+  test("crew start --spec refuses only while a board worker may still run on that spec", async () => {
     tree = crewTree();
     tree.run({ launched: [{ id: "a1", title: "alpha execute 3", at: "t0" }, { id: "b1", title: "beta execute 1", at: "t0" }] });
     const deps = fastCrewDeps(tree.root, { env, claude });
     const { start, calls } = starter();
-    expect(await crewStart(tree.root, ["--spec", "alpha"], deps, start)).toBe("crew start: the board crew has alpha execute 3 · a1 on alpha; pause it first");
+    expect(await crewStart(tree.root, ["--spec", "alpha"], deps, start)).toBe("crew start: the board crew has alpha execute 3, cannot be judged: just started in run.md (worker a1)."
+      + " Next: pause the board crew or wait until this worker ends, then start again");
     expect(existsSync(crewFile("run-alpha.md"))).toBe(false);
     expect(calls).toEqual([]);
     expect(await crewStart(tree.root, ["--spec", "gamma"], deps, start)).toContain("Crew: started");
+    tree.run({ launched: [{ id: "a1", title: "alpha execute 3", at: "2026-10-01T10:00:00Z" }] });
+    expect(await crewStart(tree.root, ["--spec", "alpha"], deps, start)).toContain("Crew: started");
   });
 
   test("crew launch files a worker under its spec's open run, and under run.md otherwise", async () => {
@@ -85,12 +88,12 @@ describe("a crew on one spec", () => {
     expect(parseRunFile(readFileSync(crewFile("run.md"), "utf8")).launched.map((entry) => entry.title)).toEqual(["beta execute 1"]);
   });
 
-  test("crew check finds a session in whichever run launched it", () => {
+  test("crew check finds a session in whichever run launched it", async () => {
     tree = crewTree();
     tree.run();
     tree.run({ spec: "alpha", launched: [{ id: "a1", title: "alpha execute 3", at: "t0" }] });
     const deps = fastCrewDeps(tree.root, { env, claude: [[["claude", "agents"], { code: 1, stderr: "roster down" }]] });
-    expect(crewCheck(tree.root, ["zz"], deps)).toBe("crew check: zz is not in any run's ## Launched; the overseer closes out only its own sessions");
-    expect(crewCheck(tree.root, ["a1"], deps)).toBe("crew check: claude agents failed: roster down");
+    expect(await crewCheck(tree.root, ["zz"], deps)).toBe("crew check: zz is not in any run's ## Launched; the overseer closes out only its own sessions");
+    expect(await crewCheck(tree.root, ["a1"], deps)).toBe("crew check: claude agents failed: roster down");
   });
 });

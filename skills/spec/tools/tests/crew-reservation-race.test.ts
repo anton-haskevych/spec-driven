@@ -129,8 +129,8 @@ test("competing ticks re-read the sixth slot while its reply is outstanding and 
   expect(participant(a.ctx.repository)?.workers).toMatchObject([{ state: "outcome-unknown" }]);
 });
 
-test("the background babysitter holds on a mismatched close and releases only the assigned checkout", async () => {
-  const path = tree.write(".git/spec-board/crew/run.md", newRunFile({ overseer: OWN, runner: "anton", started: "then",
+test("the background babysitter closes and stops only the assigned job", async () => {
+  tree.write(".git/spec-board/crew/run.md", newRunFile({ overseer: OWN, runner: "anton", started: "then",
     caps: { workers: 1, babysitters: 1 } }));
   const deps = fastCrewDeps(tree.root, { env, claude: [[["claude", "--bg"], { stdout: "backgrounded · j1 · alpha babysit A" }]] });
   const cwd = join(tree.root, "review");
@@ -139,11 +139,9 @@ test("the background babysitter holds on a mismatched close and releases only th
   expect(await launch("A")).toContain("Launched:");
   expect(await launch("B")).toContain("crew capacity reached");
   const job = agent("j1", "done", "alpha babysit A");
-  const { fake } = tickPorts({}, [job], { j1: { kind: "ok", report: "Done" } });
-  const before = readFileSync(path, "utf8");
-  expect(await crewTick(tree.root, ["--no-launch"], deps, fake)).toContain("Preserve the reservation");
-  expect(readFileSync(path, "utf8")).toBe(before);
-  job.cwd = cwd;
+  const { fake, calls } = tickPorts({}, [job]);
+  deps.agents = fake.agents;
   expect(await crewTick(tree.root, ["--no-launch"], deps, fake)).toContain("1 closed out");
+  expect(calls.stopped).toEqual([]);
   expect(participant(realpathSync(join(tree.root, ".git")))?.workers).toEqual([]);
 });

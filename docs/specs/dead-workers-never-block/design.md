@@ -56,7 +56,7 @@ There is no "worker died" event, event bus or event history. A killed worker can
 | Store the answer? | Compute it on every read | Save the state with the record | The stored hold is the bug |
 | Launch rows | History. A row holds only while its worker is running or cannot be judged | Prove each old worker dead | 38 of 40 rows have no evidence left. Approved by Anton |
 | When a row still holds | The worker list cannot be read, or an old Codex thread cannot be verified from its id | Treat every missing worker as gone | An unloaded Codex thread can still be alive in the desktop app |
-| Proof for Claude | No live process, and one of: job settled, process gone or replaced by another with a different start time, or both lists read in full and nothing live belongs to it | Saved job state only | A crashed job stays "working" forever |
+| Proof for Claude | An idle process with nothing in flight, once the worker let go of its claim. Or no live process, and one of: job settled, process gone or replaced by another with a different start time, or both lists read in full and nothing live belongs to it | Saved job state only | A crashed job stays "working" forever |
 | Proof for Codex | Its last turn finished and its shutdown was checked | Missing from the loaded list | Unloaded reads as absent |
 | Blocked worker with no process | Ended once the process is confirmed gone | Keeps its slot | Nothing can wake it. Narrows an earlier rule. Approved by Anton |
 | Late workers | `LaunchReleased`, one file per launch, created once, with the worker in its name | A field in the pickup evidence, or `endedLaunchKey` in the reservation | The evidence file is overwritten. The reservation disappears when it is cleared |
@@ -67,7 +67,7 @@ There is no "worker died" event, event bus or event history. A killed worker can
 | Clearing records | One settlement step, inside the existing transaction | Let each reader clean up | Two cleaners race |
 | Several dead workers | Settle each on its own | Stop the tick on the first failure | One bad case blocks the crew today |
 | Work that needs another lane | Check that its commits reached the shared branch, passed to the picker as data | Keep using "row still listed" | That proof disappears when rows stop holding. An earlier decision keeps Git calls out of the picker |
-| Locks | Clear when the process and everything it started are gone. The record crew passes already keep (`pass-writer.ts`) is widened to every lock | Expire by age, a heartbeat, or a second kind of owner file | A sleeping Mac or a long test looks dead |
+| Locks | Clear when the process and everything it started are gone. The record crew passes kept is widened to every lock, named after it and written before it | Expire by age, a heartbeat, or a second kind of owner file | A sleeping Mac or a long test looks dead |
 | Stop hangs | Time limit and monitor bypass on the Git reads used in cleanup | A signal handler that releases locks | Git runs synchronously, so no handler runs while it hangs |
 | Counting tries | Count closed launches with no commit of their own and no newly done task | A counter in the run file | A counter can drift or count twice |
 | Unsaved edits | Stay in the folder. The next worker is told | Copy them to a rescue ref | They are already safe there |

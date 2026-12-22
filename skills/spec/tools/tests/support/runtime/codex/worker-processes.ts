@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { systemRunner, type Runner } from "../../../../core/run";
 import { sameWorker, type WorkerHandle } from "../../../../crew/worker-ownership";
-import type { WorkerObservation } from "../../../../crew/worker-reconcile";
+import type { WorkerObservation } from "../../../../crew/worker-observation";
 import { LOCAL_CODEX } from "../../../../hooks/codex-scope";
 import { checkoutPath, terminalWord } from "../../../../launch/request";
 import { validStart } from "../../../../sessions/proc-starts";

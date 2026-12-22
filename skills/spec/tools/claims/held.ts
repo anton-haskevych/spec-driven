@@ -16,12 +16,12 @@ function claimContext(worktrees: Result<Workspace[]>, sessions: Result<LiveSessi
   return { sessions, worktrees: new Set(paths), baseStates };
 }
 
-export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates: ReadonlyMap<string, SpecState>, worktrees?: Result<Workspace[]>): HeldClaim[] {
+export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates: ReadonlyMap<string, SpecState>, worktrees?: Result<Workspace[]>, evidence?: ClaimContext["evidence"]): HeldClaim[] {
   const dir = claimsDir(git);
   if (!dir.ok) return [];
   const { claims } = loadClaims(dir.value);
   if (claims.length === 0) return [];
-  const context = claimContext(worktrees ?? loadWorkspaces(git), sessions, baseStates, claims);
+  const context = { ...claimContext(worktrees ?? loadWorkspaces(git), sessions, baseStates, claims), ...(evidence && { evidence }) };
   return claims.map((claim) => ({ claim, status: claimStatus(claim, context) }));
 }
 

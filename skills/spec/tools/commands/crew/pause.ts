@@ -1,3 +1,4 @@
+import { workerReaders } from "./worker-readers";
 import { hostname } from "node:os";
 import { parseArgs } from "node:util";
 import { changeIfUnchanged, createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
@@ -23,7 +24,7 @@ function transition(store: RunFileStore, before: string, action: Transition, dep
   return "Controller: " + controllerToken(next) + "\nCrew: " + (run.spec ?? "board") + " " + state;
 }
 
-export async function setPaused(root: string, action: Transition, args: readonly string[], deps: CrewDeps = systemCrewDeps()) {
+export async function setPaused(root: string, action: Transition, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders)) {
   const usage = "usage: crew " + action + " [--spec <spec>] --controller <revision>";
   let values;
   try {

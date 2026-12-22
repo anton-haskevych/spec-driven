@@ -14,7 +14,7 @@ import { crewId, withCrewHost, type CrewHost } from "../runtime/crew-host";
 import { crewDepsOn } from "./crew-fake-deps";
 import { agent } from "./crew-tick-fast";
 
-export function retainedClaim(cwd: string, runner: Runner, worker: string, merged: boolean) {
+export async function retainedClaim(cwd: string, runner: Runner, worker: string, merged: boolean) {
   const common = gitCommonDir(gitAt(cwd, runner));
   if (!common.ok) throw Error(common.reason);
   const rows = readReservations(common.value);
@@ -29,9 +29,9 @@ export function retainedClaim(cwd: string, runner: Runner, worker: string, merge
     async launch() { throw Error("read only"); }, async refresh() {}, async confirm() { throw Error("read only"); },
   };
   const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: host.own.id },
-    machine: { automatic: true, host: r.machine, directory: () => { throw Error("unexpected capacity read"); } } });
-  const line = withCrewHost(host, () => crewCheck(cwd, [id], deps));
-  expect(line).toContain("local claim still present");
+    machine: { automatic: true, host: r.machine, directory: () => cwd + "/no-machine" } });
+  deps.workers.codex = async refs => refs.map(() => ({ runtime: "codex", turn: "finished", shutdown: "verified" }));
+  const line = await withCrewHost(host, () => crewCheck(cwd, [id], deps));
   expect(line.includes("not merged back"), line).toBe(!merged);
   expect(readReservations(common.value)).toEqual(rows);
   return merged ? claimRaces(row, runner) : undefined;
@@ -54,31 +54,25 @@ export function incidentHistory() {
     ...Array.from({ length: 258 }, (_, i) => ({ ...(i < 4 ? steering : { type: "reasoning" }), id: "step" + i }))];
 }
 
-export async function checkPrunedExecution(repo: TestRepo, root: string, lane: string, head: string,
+// The folder of a finished worker is gone. Its branch can still hold work that never reached origin.
+export async function closesWithoutFolder(repo: TestRepo, root: string, lane: string, head: string,
   invoke: (dir: string, id: string, request: string, args: string[]) => Promise<string>) {
   const dir = join(root, ".git/spec-board/crew");
   const run = () => readFileSync(join(dir, "run-alpha.md"), "utf8");
   const file = join(dir, "reservations.json");
-  const saved = readFileSync(file, "utf8");
   const crew = (...args: string[]) => invoke(root, "controller", "oversee-crew alpha", ["crew", ...args]);
   const job = "codex-second";
   const action = (name: string, ...args: string[]) => crew(name, "--spec", "alpha", "--controller", controllerToken(run()), ...args);
-  const recover = () => action("tick", "--no-launch", "--verified-prune", job + "@" + head);
-  expect(await crew("check", job)).toContain("Close-out: ok");
-  expect(await recover()).toContain("pause");
+  expect(await crew("check", job)).toContain("Its work landed. The next tick closes it");
   await action("pause");
-  // Model a verified removal by an older release. A surviving local branch
-  // can still contain work, even if all the phase's task commits are on origin.
   repo.git("worktree", "remove", lane);
-  expect(await recover()).toContain("branch present");
-  expect(readFileSync(file, "utf8")).toBe(saved);
-  repo.git("branch", "-D", "feat/alpha-pr-a");
-  expect(await action("tick", "--no-launch")).toContain("worker checkout changed");
-  expect(await crew("check", job, "--verified-prune", repo.git("rev-parse", head + "^"))).toContain("Close-out: missing");
-  expect(await crew("check", job, "--verified-prune", head)).toContain("Close-out: ok");
-  expect(readFileSync(file, "utf8")).toBe(saved);
-  expect(await recover()).toContain("1 closed out · 0 launched");
-  expect(await recover()).toContain("0 closed out · 0 launched");
+  const branch = "refs/heads/feat/alpha-pr-a";
+  repo.git("update-ref", branch, repo.git("commit-tree", head + "^{tree}", "-p", head, "-m", "never pushed"));
+  expect(await crew("check", job)).toContain("Its work is not merged back");
+  expect(existsSync(file)).toBeTrue();
+  repo.git("update-ref", branch, head);
+  expect(await action("tick", "--no-launch")).toContain("1 closed out · 0 launched");
+  expect(await action("tick", "--no-launch")).toContain("0 closed out · 0 launched");
   expect(existsSync(file)).toBeFalse();
   expect(parseRunFile(run())).toMatchObject({ state: "stood-down", launched: [] });
   expect(run().match(/stopped codex-second/g)).toHaveLength(1);

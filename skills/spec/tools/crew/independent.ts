@@ -1,4 +1,9 @@
 import { recheckOffers } from "./slot-recheck";
+import { releaseEndedClaim } from "./claim-recovery";
+import { currentReadings } from "./held-work";
+import { describeHold, reservationHold } from "./holds";
+import { tabGeneration } from "./worker-facts";
+import { workerLiveness } from "./release-worker";
 import { realpathSync } from "node:fs";
 import { gitAt, gitCommonDir, runnerName } from "../core/git";
 import type { Result } from "../core/result";
@@ -12,9 +17,9 @@ import { machineIndex, prepareMachine, unavailable } from "./machine-index";
 import { readReservations } from "./machine-participants";
 import { reserveOrdinary } from "./ordinary-recovery";
 import { MACHINE_WORKERS } from "./machine";
-import { canDispatch, workerTitle } from "./ordinary-capacity";
-import { updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
-import { reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
+import { canDispatch } from "./ordinary-capacity";
+import { removeWorker, updateBackground, type ReservationContext, type ReservationRequest } from "./reservations";
+import { workerTitle, reservationOf, targetKey, type ReservedWorker } from "./reservations-document";
 import type { StartingWorker } from "./worker-ownership";
 
 export function independent(row: ReservedWorker): row is StartingWorker {
@@ -39,24 +44,28 @@ function context(projectDir: string, deps: CrewDeps, identity: Pick<ReservationC
 
 function attempt(ctx: ReservationContext, row: StartingWorker, deps: CrewDeps) {
   let current = row;
-  const cancel = async () => {
-    const result = await updateBackground(ctx, current, undefined);
+  const cancel = async (controlCurrent = ctx.controlCurrent) => {
+    const result = await removeWorker({ ...ctx, controlCurrent }, current, { kind: "withdrawn" });
     if (result.ok) recheckOffers(deps.machine!.directory(ctx.repository), { deps });
     return result;
   };
+  const free = (cwd: string) => canDispatch(ctx.repository, current.reservation.target, cwd)
+    && !!readReservations(ctx.repository)?.every(row => reservationOf(row).cwd !== cwd);
   return {
     cancel: async () => (await cancel()).ok,
+    // The session that opens in this checkout reserves the phase itself when it claims it.
+    withdrawFor: async (cwd: string) => (await cancel(() => free(cwd))).ok,
     async failedPlacement(reason: string) {
       const result = await cancel();
       return result.ok ? reason : reason + " · could not release the unstarted reservation: " + result.reason;
     },
     async bind(cwd: string, session?: SessionRef, backgroundId?: string) {
       if (current.state === "starting" && current.reservation.cwd === ctx.repository
-        && !canDispatch(ctx.repository, current.reservation.target, cwd)) return false;
+        && !canDispatch(ctx.repository, current.reservation.target, cwd)) return held;
       const next: StartingWorker = { state: "outcome-unknown", reservation: { ...current.reservation, cwd }, ...(session && { session }), ...(backgroundId && { backgroundId }) };
-      if (!(await updateBackground(ctx, current, next)).ok) return false;
-      current = next;
-      return true;
+      const result = await updateBackground(ctx, current, next);
+      if (result.ok) current = next;
+      return result;
     },
   };
 }
@@ -74,7 +83,21 @@ export function releaseUnplacedTab(root: string, deps: CrewDeps, row: StartingWo
   const r = row.reservation;
   const ctx = context(root, deps, r);
   ctx.controlCurrent = () => (!current || current()) && canDispatch(r.repository, r.target, r.cwd);
-  return updateBackground(ctx, row, undefined);
+  return removeWorker(ctx, row, { kind: "withdrawn" });
+}
+
+// A session that took its phase itself and ended. A taker keeps the claim, to see whose work it takes over.
+export async function settleIndependent(projectDir: string, deps: CrewDeps, row: StartingWorker, scope: "claim too" | "reservation only"): Promise<Result<true>> {
+  const ctx = context(projectDir, deps, row.reservation);
+  ctx.controlCurrent = () => workerLiveness(deps, { worker: row, codex: [] }).kind === "ended";
+  let refused: string | undefined;
+  if (scope === "claim too") ctx.retireClaim = current => {
+    const released = releaseEndedClaim(gitAt(projectDir, deps.runner), row, current);
+    refused = released.kind === "refused" ? released.reason : undefined;
+    return !refused;
+  };
+  const removed = await removeWorker(ctx, row, { kind: "withdrawn" });
+  return removed.ok ? { ok: true, value: true } : refused ? { ok: false, reason: refused } : removed;
 }
 
 export async function startIndependent(projectDir: string, deps: CrewDeps, spec: string, id: string,
@@ -84,10 +107,15 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
   const common = gitCommonDir(git);
   if (!common.ok || !own || !deps.machine) return unavailable;
   const repository = realpathSync.native(common.value);
-  const rows = readReservations(repository);
+  let rows = readReservations(repository);
   if (!rows) return unavailable;
   const target = { kind: "execute", spec, id } as const;
-  const match = rows.find(row => targetKey(reservationOf(row).target) === targetKey(target));
+  let match = rows.find(row => targetKey(reservationOf(row).target) === targetKey(target));
+  if (match && independent(match) && match.session && !sameSession(match.session, own)
+    && workerLiveness(deps, { worker: match, codex: [] }).kind === "ended" && (await settleIndependent(projectDir, deps, match, "reservation only")).ok) {
+    rows = rows.filter(row => row !== match);
+    match = undefined;
+  }
   if (match && !taking && !crewHost() && unplacedTab(match)) {
     const runner = runnerName(git);
     const r = match.reservation;
@@ -95,6 +123,7 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
     const released = await releaseUnplacedTab(projectDir, deps, match);
     if (!released.ok) return released;
   } else if (match) {
+    const held = { ok: false, reason: describeHold(reservationHold(match, [], currentReadings(deps, repository))) } as const;
     if (!taking || reservationOf(match).endedLaunchKey || reservationOf(match).cwd !== projectDir) return held;
     if ("handle" in match) return crewHost() && sameSession(match.handle.session, own) ? { ok: true, value: undefined } : held;
     if (match.session) return sameSession(match.session, own) ? { ok: true, value: undefined } : held;
@@ -103,7 +132,8 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
     if (!roster.ok || !roster.value.some(a => a.sessionId === own.id && a.cwd === projectDir
       && a.id === match.backgroundId && a.name === workerTitle(target))) return held;
     const ctx = context(projectDir, deps, match.reservation);
-    return await attempt(ctx, match, deps).bind(projectDir, own, match.backgroundId) ? { ok: true, value: undefined } : held;
+    const bound = await attempt(ctx, match, deps).bind(projectDir, own, match.backgroundId);
+    return bound.ok ? { ok: true, value: undefined } : bound;
   }
   if (crewHost() || (taking && rows.some(row => reservationOf(row).cwd === projectDir))) return held;
   return reserveIndependent(projectDir, repository, deps, own, target, taking);
@@ -115,7 +145,7 @@ async function reserveIndependent(projectDir: string, repository: string, deps: 
   const root = directory(repository);
   const runner = runnerName(gitAt(projectDir, deps.runner));
   if (!runner.ok) return runner;
-  const generation = crypto.randomUUID();
+  const generation = taking ? crypto.randomUUID() : tabGeneration(deps.now());
   const identity = { repository, run: "independent/" + generation, generation, owner: { session, machine } };
   const enrollment = localEnrollment(root, identity, deps);
   const index = prepareMachine(root, repository, deps.runner, enrollment);
@@ -127,9 +157,10 @@ async function reserveIndependent(projectDir: string, repository: string, deps: 
     revision, cwd: taking ? projectDir : repository }, deps, caps, taking ? session : undefined);
   if (!row.ok) return row;
   const value = attempt(ctx, row.value, deps);
-  if (taking && !await value.bind(projectDir, session)) {
+  const bound = taking ? await value.bind(projectDir, session) : undefined;
+  if (bound && !bound.ok) {
     await value.cancel();
-    return held;
+    return bound;
   }
   return { ok: true, value };
 }

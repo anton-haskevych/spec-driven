@@ -2,9 +2,8 @@ import { linkSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from "no
 import { hostname } from "node:os";
 import { basename } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { probeProcess } from "../core/pid-file";
 import { writerInstance } from "../core/writer-instance";
-import { systemRunner } from "../core/run";
-import { psProcStarts } from "../sessions/proc-starts";
 
 export function crewLockPath(file: string) {
   return /\/crew\/briefs\/pickup-[a-f0-9]{64}\.message$/.test(file)
@@ -16,9 +15,7 @@ const physical = (path: string) => writerInstance(path).slice(0, 3);
 let started: string | undefined;
 
 function dead(pid: number) {
-  if (!Number.isSafeInteger(pid) || pid < 2 || pid === process.pid) return false;
-  try { process.kill(pid, 0); return false; }
-  catch (e) { return e instanceof Error && "code" in e && e.code === "ESRCH"; }
+  return Number.isSafeInteger(pid) && pid >= 2 && pid !== process.pid && probeProcess(pid) === "gone";
 }
 
 function matches(path: string, bytes: string, instance: string[]) {
@@ -49,8 +46,8 @@ function reclaim(path: string) {
 // Include the acquisition inode before publishing the token. Replaying even
 // identical bytes in a replacement lock is insufficient evidence of ownership.
 export function crewLock(path: string) {
-  started ??= psProcStarts(systemRunner)([process.pid]).get(process.pid)?.[0];
-  if (!started) return;
+  // For people reading the file. Only a missing PID proves that the holder is gone.
+  started ??= new Date(performance.timeOrigin).toUTCString();
   const nonce = crypto.randomUUID();
   const temp = path + ".tmp-" + nonce;
   writeFileSync(temp, "", { flag: "wx", mode: 0o600 });

@@ -5,10 +5,13 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, realpathSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
+import { launchCrewSession } from "../commands/crew/launch-session";
 import { phaseInFlightFile } from "../core/in-flight";
 import { readReservations } from "../crew/machine-participants";
 import { crewStart } from "../commands/crew/overseer";
-import { newRunFile } from "../crew/run-state";
+import { newRunFile, parseRunFile, transferOwner } from "../crew/run-state";
+import { readClaudeWorkers } from "../runtime/claude/workers";
+import { publishedBranch, strictRunner, stubRunner } from "./stub-runner";
 import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
@@ -178,7 +181,7 @@ test("a normal tick resumes a handed-off checkout after an answer, without a con
   publish(true);
   expect(await preview()).toContain("Crew picks 1 (resume)");
   expect(await tick("--no-launch")).toContain("Scheduling skipped");
-  expect(await tick()).toContain("target or checkout changed");
+  expect(await tick()).toContain("has an unanswered question");
   expect(f.rows()).toEqual([]);
   expect(sends()).toHaveLength(0);
   reopen = false;
@@ -209,7 +212,8 @@ test("a completed shared-file lane can unblock another lane only through verifie
     joinedActivity: new Map([["alpha#3b", activity]]) }));
   tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec, runner: "anton", started: "then",
     overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
-  const run = deps.runner.run;
+  const { run } = deps.runner;
+  const pinned = strictRunner(publishedBranch("feat/alpha", base));
   let merged = false, claimed = false, dirty = false, placed = false;
   deps.runner.run = (args, opts) => {
     const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
@@ -218,6 +222,7 @@ test("a completed shared-file lane can unblock another lane only through verifie
       if (claimed && args.includes("refs/spec-claims/alpha/3b")) refs.push(base + "\trefs/spec-claims/alpha/3b");
       return ok(refs.join("\n"));
     }
+    if (args.some(arg => arg.endsWith("/feat/alpha") || arg.endsWith("/feat/alpha^{commit}")) || args.at(-1) === base && args[1] === "fetch") return pinned.run(args, opts);
     if (args[2] === "merge-base") {
       const known = args[4] === recorded && [source, base].includes(args[5]!);
       return { ...ok(""), code: known || (merged && args[4] === source && args[5] === base) ? 0 : 1 };
@@ -288,11 +293,28 @@ test("a transport exception after intent cannot be treated as a failed preparati
   expect(sends).toBe(1);
 });
 
+test("a launch refused after its folder was bound and before the send gives its reservation back", async () => {
+  const f = target();
+  const file = join(f.root, ".git/spec-board/crew/run.md");
+  const place = async () => ({ ok: true as const, value: { kind: "found" as const, branch: f.branch, path: f.path } });
+  const read = () => {
+    // Another overseer takes the crew over in between.
+    if (f.rows()?.[0]?.state === "outcome-unknown") writeFileSync(file, transferOwner(readFileSync(file, "utf8"), "b8777164-0d07-4950-a27e-f5187ba29739", "mac")!);
+    return readFileSync(file, "utf8");
+  };
+  const request = { subCommand: "execute" as const, spec: "alpha", target: "1", hold: false, notes: [] };
+  const result = await launchCrewSession(request, { path: file, projectDir: f.root, read, write: text => writeFileSync(file, text) }, f.deps, place);
+  expect(result.text).toContain("controller or assignment changed");
+  expect(result.uncertain).toBeUndefined();
+  expect(f.deps.runner.calls.some(c => c[1] === "--bg")).toBeFalse();
+  expect(f.rows()).toEqual([]);
+});
+
 test("a brief write failure is still unsent", async () => {
   const f = target();
   const briefs = join(f.root, ".git/spec-board/crew/briefs");
   writeFileSync(briefs, "existing");
-  expect(await f.launch()).toContain("preparation failed");
+  expect(await f.launch()).toContain("cannot read the closed launches");
   expect(f.rows()).toEqual([]);
   unlinkSync(briefs);
   expect(await f.launch()).toContain("Launched:");
@@ -356,4 +378,71 @@ test("a targeted worker can coordinate a cross-spec code-map overlap while tick 
   expect(f.deps.runner.calls.filter(c => c[1] === "--bg")).toHaveLength(1);
   expect(readFileSync(join(f.root, ".git/spec-board/crew/briefs/alpha#1.md"), "utf8")).toContain(note);
   expect(tick).toContain(shared);
+});
+
+// The real reader on a temporary Claude home. `old` is a worker from an earlier launch, its process kept or gone.
+const OLD_WORKER = "a0000001";
+function claudeHome(f: ReturnType<typeof target>) {
+  const start = "Thu Oct  1 22:53:33 2026";
+  const home = join(f.root, "claude");
+  const session = (pid: number, sessionId: string) => tree.write(`claude/sessions/${pid}.json`,
+    JSON.stringify({ pid, sessionId, cwd: "/old", procStart: start, updatedAt: "2026-10-01T10:00:00Z", status: "busy" }));
+  session(1001, OWN);
+  session(1002, OLD_WORKER + "-1234-4567-8912-123456789abc");
+  tree.write(`claude/jobs/${OLD_WORKER}/state.json`, JSON.stringify({ sessionId: OLD_WORKER + "-1234-4567-8912-123456789abc",
+    name: "old", state: "working", updatedAt: "2026-10-01T10:00:00Z" }));
+  const alive = new Set([1001, 1002]);
+  f.deps.claudeHome = home;
+  f.deps.workers.claude = () => readClaudeWorkers(home, stubRunner([[["ps"], { stdout: [...alive].map(pid => `${pid} ${start}\n`).join("") }]]));
+  return { stop: () => { alive.delete(1002); }, resume: () => { alive.add(1002); } };
+}
+const oldRow = (title: string) => `- ${OLD_WORKER} · ${title} · 2026-10-01T10:00:00Z`;
+const runOf = (spec: string, title: string) => newRunFile({ spec, runner: "anton", started: "then", overseer: OWN,
+  caps: { workers: 1, babysitters: 1 } }).replace("## Launched\n", "## Launched\n" + oldRow(title) + "\n");
+const sends = (f: ReturnType<typeof target>) => f.deps.runner.calls.filter(c => c[1] === "--bg").length;
+
+test("an old row of another spec stops a launch on shared files only while its worker runs", async () => {
+  const f = target();
+  const claude = claudeHome(f);
+  const other = specFixture("directory", { phases: [phaseState()], codeMapPaths: ["src/shared.ts"] });
+  f.spec.node.codeMapPaths = ["src/shared.ts"];
+  Object.assign(f.board, boardInputs([f.spec, other], { sessions: { ok: true, value: [] } }));
+  tree.write(".git/spec-board/crew/run-directory.md", runOf("directory", "directory execute 1"));
+  expect(await f.launch()).toBe("crew launch: alpha 1 held · shares 1 file (src/shared.ts) with directory execute 1, still running"
+    + ` in run-directory.md (worker ${OLD_WORKER}). Tried again when it ends. Nothing to do.`);
+  expect([f.calls.placed, sends(f), f.rows()?.length]).toEqual([0, 0, 0]);
+  claude.stop();
+  const claimed = specFixture("invoices", { phases: [phaseState()], codeMapPaths: ["src/shared.ts"] });
+  Object.assign(f.board, boardInputs([f.spec, other, claimed], { sessions: { ok: true, value: [] },
+    claims: [heldClaim("live", { spec: "invoices", phase: "1", workspace: "/invoices" })] }));
+  const warning = await f.launch("");
+  expect(warning).toContain("overlaps invoices on src/shared.ts");
+  expect(warning).not.toContain("directory");
+  expect(await f.launch("Keep both changes.")).toContain("Launched:");
+});
+
+test("a new launch replaces its ended row in the same run file, and never one whose worker runs", async () => {
+  const f = target();
+  const claude = claudeHome(f);
+  const file = tree.write(".git/spec-board/crew/run-alpha.md", runOf("alpha", "alpha execute 1"));
+  const before = readFileSync(file, "utf8");
+  const running = await f.launch();
+  expect(running).toContain("alpha execute 1, still running");
+  expect([readFileSync(file, "utf8"), sends(f), f.calls.placed]).toEqual([before, 0, 0]);
+  claude.stop();
+  expect(await f.launch("resume", claude.resume), "it came back while the folder was placed").toContain("still running");
+  expect([readFileSync(file, "utf8"), sends(f), f.rows()?.length]).toEqual([before, 0, 0]);
+  claude.stop();
+  const job = { ...agent("abc", "working", "alpha execute 1"), cwd: f.path };
+  f.deps.agents = () => ({ ok: true, value: sends(f) ? [job] : [] });
+  expect(await f.launch()).toContain("Launched:");
+  const listed = () => parseRunFile(readFileSync(file, "utf8")).launched.map(entry => entry.id);
+  expect(listed()).toEqual(["abc"]);
+  expect(readFileSync(file, "utf8")).toContain("replaces " + OLD_WORKER);
+  // The process stopped after the send, before the row was written. The next tick writes it over the ended one.
+  writeFileSync(file, before);
+  const { fake } = tickPorts(selectionWorld(f.board, NOW), [job]);
+  await crewTick(f.root, ["--spec", "alpha"], f.deps, fake);
+  expect(listed()).toEqual(["abc"]);
+  expect(sends(f)).toBe(1);
 });

@@ -42,7 +42,7 @@ describe("markReadySafely", () => {
     clock.sleep = async () => { tree.write(".git/spec-board/writer-floor.json", "{}"); };
     try {
       const ready = () => markReadySafely(921, "abc", { reads, writes: fakeReady(undefined, log), clock });
-      await expect(dispatchLegacy(tree.root, ["pr", "open", "alpha"], runner, async () => JSON.stringify(await ready())))
+      await expect(dispatchLegacy(tree.root, ["pr", "open", "alpha"], runner, async () => JSON.stringify(await ready()), { refusal: "none" }))
         .rejects.toThrow("writer");
       expect(log).toEqual(["runs", "runs"]);
     } finally { tree.cleanup(); }

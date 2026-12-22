@@ -1,5 +1,5 @@
 import { delegateAfterSelection } from "./coordinator-start";
-import { readStoppedWorkers } from "../../runtime/codex/worker-capacity";
+import { workerReaders } from "./worker-readers";
 import { systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { launchRequest } from "../../launch/request";
 import { launchTitle } from "../../launch/title";
@@ -7,7 +7,7 @@ import { claudeCrew } from "../../runtime/claude/crew";
 import { crewHost, type CrewRuntime } from "../../runtime/crew-host";
 
 export function executionDeps(): CrewDeps {
-  return { ...systemCrewDeps(readStoppedWorkers), afterSelection: delegateAfterSelection };
+  return { ...systemCrewDeps(workerReaders), afterSelection: delegateAfterSelection };
 }
 
 export function crewRuntime({ runner, env, claudeHome, asyncRunner, scheduledRuntime, pass }: Pick<CrewDeps, "scheduledRuntime" | "pass" | "runner" | "asyncRunner" | "env" | "claudeHome">): CrewRuntime {

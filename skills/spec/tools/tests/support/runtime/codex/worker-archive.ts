@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../../../../core/frontmatter";
 import type { Result } from "../../../../core/result";
-import { completedFooter } from "../../../../crew/crew-line";
+import { completedFooter } from "../../crew/crew-line";
 import type { WorkerControlPort } from "../../crew/worker-control";
 import { sameWorker, type WorkerHandle } from "../../../../crew/worker-ownership";
-import type { WorkerObservation } from "../../../../crew/worker-reconcile";
+import type { WorkerObservation } from "../../../../crew/worker-observation";
 import { launchTitle } from "../../../../launch/title";
 import { pending } from "./crew-worker-read";
 import { nativeRoot } from "../../../../runtime/codex/decode";

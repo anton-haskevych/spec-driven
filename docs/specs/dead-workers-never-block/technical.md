@@ -29,7 +29,7 @@ function probeProcess(pid: number, probe?: Probe): ProcessState;   // gone only 
 Pure. Imports types only. Shape follows `close/verdict.ts:47-86`.
 
 ```ts
-type EndProof = "job-settled" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
+type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
 type Liveness =
   | { kind: "running" }
   | { kind: "ended"; proof: EndProof }
@@ -38,8 +38,8 @@ type Liveness =
 type Unread = { unread: string };                    // a failed read is never the same as finding nothing
 type WorkerFacts =
   | { runtime: "not-started" }                      // reserved, no worker id saved yet
-  | { runtime: "claude"; job: "settled" | "open" | "none" | Unread;
-      process: "live" | "gone" | "reused" | "none" | Unread; justSent: boolean }
+  | { runtime: "claude"; job: "settled" | "asking" | "open" | "none" | Unread;
+      process: "live" | "idle" | "gone" | "reused" | "none" | Unread; justSent: boolean; inFlight?: boolean; claim?: "held" | "released" | "none" }
   | { runtime: "codex"; turn: "running" | Unread } | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread }
   | { runtime: "other-machine" };
 
@@ -49,7 +49,7 @@ function livenessOf(facts: WorkerFacts): Liveness;
 Rules, in order:
 
 1. Another machine is unknown. A launch with no saved worker id is unknown (`not started yet`). Only the existing unsent proof frees it.
-2. A live process, or a running Codex turn, is running, even beside a settled job: that job was resumed. Measured on December 21, 18 of 18 finished jobs had no process. A parked session (`parkedJobId`) is not a live process.
+2. A live process that is busy, or a running Codex turn, is running, even beside a settled job: that job was resumed. Claude keeps the process of a job idle for an hour after its last turn. An idle one is ended when its job is settled and the worker holds no claim (`job-settled`), or when the worker took its claim and released it with nothing in flight (`handed-off`), whether its job is blocked on text or still says working. A job that says working and changed under two minutes ago may have woken up, so it counts as running, and so does a job that cannot be read. Anything still running or queued (`inFlight`) keeps either one running. An open artifact watch does not count. Otherwise it is running. A parked session (`parkedJobId`) is not a live process.
 3. Claude: without a trusted process list nobody but a live worker is judged, not even a settled job, because it may have been resumed. Otherwise a settled job is ended (`job-settled`). A saved process that is gone or reused is ended, even when the job file still says working or blocked.
 4. Claude: no process record, with the job and session lists both read in full, is ended (`not-running`), whether the job is missing or still says working or blocked. Measured on December 21: 5 of 5 blocked jobs had no process record and the running background job had one. `justSent` makes it unknown, because the job file can appear before the process record. It means under two minutes since the run row's `at`, which is written after the send, or a worker id with no row yet. `dispatchedAt` is set before placement and is too early. An open job that changed under two minutes ago counts the same, because a resume looks like a first launch. An independent session never gets a row, so the missing row says nothing about it.
 5. Codex: ended only when the last turn finished and shutdown is `verified` (`turn-finished`). These are two separate reads today (`runtime/codex/worker-status.ts:63,83`), so the type keeps them apart.
@@ -122,7 +122,7 @@ File: `crew/briefs/launch-released-<worker>-<launch>.json`. `<worker>` is a hash
 - The worker is in the name, so a lookup reads one worker's files. A damaged file still refuses that worker, for every target, and nobody else.
 - It stores no outcome. Whether the work landed can change later.
 - `ownCommits` counts non-merge commits between `startHead` and `endHead`. A startup merge of main is not work. `doneTasks` are task ids. `phaseProgress` is not used, because it also changes with a note or a question (`crew/worker-progress.ts:15`).
-- When the folder is gone, `endHead` is the published lane tip. Heads that cannot be read are left out.
+- When the folder is gone, `endHead` is the tip of its local branch, which can hold commits that were never pushed, else the published lane tip. Heads that cannot be read are left out.
 - An old row with no reservation gets no fact. Nothing would read it.
 - A launch with no saved worker id gets no fact. The unsent proof in `crew/launch-withdrawal.ts` still applies.
 
@@ -183,6 +183,14 @@ One path closes every ended crew launch, healthy or dead. It replaces the loop i
 | ended | unfinished | close and offer the phase again |
 | ended | unknown | close, dependents wait |
 
+**Told to stop.** A person who writes to a Codex worker before it claims its phase stops that phase. The launch closes, the phase gets a `## Stood down` row instead of an offer, and only `crew launch execute` starts it again.
+
+**Nobody's launches** (`crew/settle-claims.ts`). A tick also frees what ended ordinary sessions left: a reservation they took themselves, and a claim without any reservation. No run would close those, and `canDispatch` refuses every launch over them.
+
+**A worker without an id** (`crew/lost-reply.ts`). When the launch reply was lost, the worker is found by identity first: the one Claude job with that name and folder created after the reservation, or the Codex thread whose first input has the saved digest. Then it is judged like any other.
+
+Every tick asks Codex about its threads, also with `--no-launch` and while the crew is paused, because an ended worker closes then too.
+
 Order:
 
 1. Gather liveness and landed work. Stop unless ended.
@@ -212,43 +220,54 @@ Every step returns `Result` with a reason. A failed `Result` is truthy, so calle
 function attemptsWithoutProgress(attempts: LaunchReleased[]): number;   // pure, one phase, newest first by `at`
 ```
 
-Counts from the newest back until an attempt made progress: `ownCommits` above zero, or a done task the attempt before it did not have. A damaged file, or one with no heads, does not count and does not reset. Table cases: only a startup merge, only a note, a tick with no commit, and progress then nothing. An explicit `crew launch execute` with a note is not limited.
+Counts from the newest back until an attempt made progress: `ownCommits` above zero, or a done task the attempt before it did not have. A damaged file, or one with no commit count, does not count and does not reset. The oldest attempt has nothing to compare its done tasks with, so they count as progress. Table cases: only a startup merge, only a note, a tick with no commit, and progress then nothing. An explicit `crew launch execute` with a note is not limited.
+
+**Starting a phase again · `crew/closed-work.ts`.** One value built from the closed launches and the unlanded phases. The tick, the targeted launch and the preview all pass it to `selectWork`. It answers four things: the last launch of a phase, the last launch in a folder, whether retries stopped, and which finished phases need a merge back. Closed launches that cannot be read hold every pick.
+
+- A merge back is offered from the unlanded phases that have a closed crew launch, not from the `Continue phase` row. A close that could not tell writes no row. The pick, the request and the brief carry `mergeBack`, and `targeted-launch.ts` checks it again after placement. Such a pick does not wait for other unlanded phases.
+- `crew/left-work.ts` holds the words for the next worker and `foreignEdits`, which keeps another phase out of leftover edits. The startup text names edits only until the worker took its claim.
+- `trees/` gets a predicate for the idle sessions of the phase's own ended workers (`PlaceDeps.endedWorkers`). A busy one and a person's tab still hold the folder.
+- `trees/acquire.ts` fetches before it uses a kept local branch: behind is brought up to date, ahead is kept, diverged is kept and named in the brief. Only origin's own "no such branch" allows a new branch.
 
 ### Locks · `workspaces/abandoned-lock.ts`
 
-**This mostly exists.** `workspaces/pass-writer.ts` saves the launcher identity in a separate file beside a crew pass's lock, repeats it after each suspension and clears the lock once the launcher is gone. It covers passes and preparations only, and recovery looks at one run. Phase 3 widens it to every lock and moves it into `abandoned-lock.ts`. `pass-writer.ts` goes away in the same phase. Old `pass-*` files are still read.
+It replaced `pass-writer.ts`, which covered crew passes only. Its `pass-*` files are still read.
 
-The record is `spec-board/lock-owner-<fresh id>.json`: the existing `Launcher` fields (host, pid, group, start time, `peers`, nonce, instance), plus the lock's file name, its exact token and the command. `peers` are group members that were already running. Without them a dead lock waits for an unrelated shell to exit.
+**The record** is `spec-board/lock-owner-<nonce>.json`: host, pid, group, start time, `peers` and the command's first two words. `<nonce>` is the lock's own random id, which stands in its name or token. It is written **before** the lock and deleted after it. A nonce belongs to one process, so a dead process's record can only describe its own locks, whatever holds the shared name `workspace.lock` now. One record covers a nested crew lock, which reuses the nonce, and every suspension.
 
-**A record describes a lock only when file name, exact token and inode instance all match.** Every exclusive and crew lock shares the name `workspace.lock` (`workspaces/coordination.ts:191`), and a nested crew lock reuses the outer nonce (`:187`). Matching by name alone would let a dead process's old record clear a live lock, also one held by an older version that writes no record. No match means no record, and the lock holds.
+`peers` are the group members that were already running, without the process's own descendants and without orphans as young as it is.
 
 ```ts
 type LockState = { kind: "held"; reason: string } | { kind: "abandoned" };
-function lockState(record: LockRecord | undefined, processes: ProcessTable, self: { host: string; pid: number }): LockState;   // pure, table test
+function lockState(owner: Owner | undefined, rows: ProcessTable | undefined, checker: Self): LockState;   // pure, table test
 ```
 
-A lock is abandoned when its host is this machine, its process is gone or its PID has another start time, and no process has its group outside `peers` or has it as parent. The checking process and its children never count as survivors, and neither does a new process that reused the PID. `abandoned` in `interrupted-launch.ts` moves onto this function. Removal then checks that token and inode are unchanged.
+A lock is abandoned when its host is this machine, its process is gone or its PID has another start time, and nothing it started is left: no process in its group or with it as parent. Not counted are peers, the checker and its descendants, a process that reused the PID, and a newcomer started by a peer. `interrupted-launch.ts` uses the same function.
+
+On Linux start times come from the clock and an orphan can go to a member of the group. There a live PID always holds and every newcomer counts.
 
 | Moment | Lock | Record | If the process dies here |
 |---|---|---|---|
-| before | no | no | nothing left |
-| lock created | yes | not yet | holds, says there is no record. The process table is read before this step, so the gap is two file writes |
-| held | yes | yes | cleared by the next writer it would refuse |
-| suspended | no | old record, matches nothing | the record is removed once its process is gone |
-| resumed | new | new record | as held |
-| released | no | removed after the lock | the leftover record is removed the same way |
+| before the lock | no | yes | the spare record goes with the next lock that is cleared |
+| held, also after a suspension | yes | yes | cleared by the next writer it would refuse |
+| suspended | no | yes | spare record, as above |
+| released | no | removed after the lock | spare record, as above |
 
-- The process table is read once per process, about 35 ms. If it cannot be read, the lock is still taken, without a record.
-- `Launcher`, the process table and `lockState` import neither `coordination.ts` nor `interrupted-launch.ts`. `interrupted-launch.ts` already imports `coordination.ts` (`:9`), so anything else is a cycle.
-- Locks with no record hold and say so. Task 3.2 may prove a rule for them. No rule is assumed.
+- **Clearing** happens in `acquire` and `admit` (`workspaces/lease-admission.ts`). The process list is read twice. A preview (`crewLeaseProblem`) uses `leaseState`, which only looks.
+- **Side files.** A dead legacy lock takes its `.lock` and `.tmp-*` files with it. The guard of `workspace.lock` names its process (`claims/crew-lock.ts`), so a kill during a release cannot freeze it.
+- The process list for recording is read once per process, about 35 ms. If it cannot be read, the lock is taken without a record.
+- A lock with no record holds and says so. Task 3.2 proved that nothing can be known about it.
+- `runtime/writer-drained.ts` accepts these files in `spec-board/`.
 
-This covers `spec:`, `edit:`, `prepare:` and `pickup:` scopes and the crew lock. Sealed publications keep their own recovery.
+This covers every lease except sealed publications, which keep their own recovery.
 
-**The prune job record** stores only a token, state and PID, and older versions compare its exact text (`trees/prune-background.ts:65,88`). It gets a record of its own and no new field. A background cleanup passes from a parent to a child in another process group, so the child writes the record when it moves to `running`. In `pending` and `launched` the current rule stays. A `running.lock` folder left by a kill inside `transition` clears by the same proof. Its rule that a parent's exit alone proves nothing stays true.
+**The prune job** keeps its exact text. Its owner is recorded in the cleanup's folder under the job's token: the launching command while it is `pending`, the cleanup once it is `running`. In `launched` the old rule stays, because the launching command is expected to end. `running.lock` is now a file that names its process.
+
+**Reasons.** `releaseBackground`, `bind` and `cancel` return results. Callers must test `.ok`: a refused result is an object and reads as true.
 
 ### Bounded Git
 
-`trees/uncommitted.ts:7` passes the monitor bypass and a time limit on its own `git ls-files` call. `core/run.ts` stays as it is: about ten other callers list files and do not need it. `git worktree remove`, branch deletion and `ps` in the cleanup path get time limits. A timeout stops that cleanup, releases its lock and reports the folder it was reading.
+Since 2.97.27 the runner turns the file monitor off for every Git call. On top, `trees/uncommitted.ts` reads the index within 10 s. `git worktree remove` gets five minutes, because a removal stopped halfway leaves a tree that reads as edited. Deleting the branch gets 10 s and `ps` had 5 s already. A timeout stops the cleanup and names the folder.
 
 ## 2. Modules and direction
 
@@ -277,11 +296,13 @@ Phase 2 moves the crew readers: `commands/crew/targeted-launch.ts:64,101`, `crew
 
 Phase 4 moves the rest: `crew/tick-step.ts:17`, `crew/close-out-run.ts:51,80,156`, `crew/completion.ts:61,81`, `commands/crew/tick-selection.ts:163`, `crew/independent.ts:90-108`, `claims/rules.ts:40`, `commands/claim.ts:79`, `claims/live.ts:32`, `trees/find.ts:29,59,81`, `trees/prune-guard.ts:46-55`, `board/claim-index.ts:10`, and the `endedJob` checks in `crew/background-admission.ts:171,206` and `commands/crew/tick-retire.ts:69`.
 
+Done in 4.8. `close-out-run.ts`, `verified-handoff.ts`, `pruned-execution.ts` and `--verified-prune` are deleted, because the tick settles every ended launch itself. `claims/live.ts` asks for evidence about Codex claims. `canContinue` in `tick-selection.ts` and `completion.ts` still let any claim block, since the tick frees ended claims first and reads the board again. `board/claim-index.ts` and `trees/prune-guard.ts` stay as they are.
+
 **Rows in a run's own file.** Rows stay in the files until phase 4, so phase 2 must also let a new launch past an ended row with the same title. `crew/launch-receipt.ts:25,66` refuses it today, after the worker was sent, which leaves "Dispatch unconfirmed" and a held slot. The receipt replaces an ended row of that title in the same write. The row is chosen before the send (`commands/crew/replaceable-rows.ts`), and recovery of a lost receipt uses the same `endedRows`. `crew/ordinary-picks.ts:47-50` and `crew/launch-recovery.ts:65` compare titles the same way. `commands/crew/tick.ts:158` and `commands/crew/continue.ts:66` count rows on purpose, to finish or continue a run, and stay.
 
 Stay strict on purpose: `canDispatch`, the reservation transaction and `releaseBackground`'s compare-and-swap are write fences. `crew/machine-index.ts:163,209` asks whether a repository is fully drained before its enrolment changes, so any leftover row counts until settlement clears it. `crew/machine-accounting.ts:59,91` and `crew/worker-authority.ts:73` match rows to jobs for the same authority check. Phase 2 confirms none of these can refuse an ordinary launch because of an old row, and moves any that can.
 
-`endedLaunchKey` is an older mark for the same fact (`crew/ordinary-recovery.ts:83`, read in `pickup.ts:64`, `independent.ts:98`, `ordinary-capacity.ts:118`). Phase 6 replaces it or records why it stays.
+`endedLaunchKey` is an older mark for the same fact (`crew/ordinary-recovery.ts:83`, read in `pickup.ts:64`, `independent.ts:98`, `ordinary-capacity.ts:118`). It stays: it marks a launch whose reservation is still there (`ledger/decision-launch-repairs-that-stay.md`).
 
 ## 4. Compatibility
 
@@ -294,7 +315,7 @@ Stay strict on purpose: `canDispatch`, the reservation transaction and `releaseB
 
 Declared changes to earlier decisions: the capacity rule in `codex-runtime-support/ledger/decision-execution-capacity.md` (blocked workers keep their slot) and two rules in `overseer-delivery/ledger/decision-ordinary-admission.md` (an old row still holds a lane, a blocked job with no process stays charged). The phase that changes each one adds a line to that ledger entry.
 
-Older versions ignore the released fact and may still treat an old row as busy in their own launches. The reservation, run-file and crew-folder readers of 2.96.0 (`dc82465f`) are frozen in `tests/fixtures/runtime-2.96.0` and run by `tests/legacy-crew-readers.test.ts`. The lock scan in `workspaces/coordination.ts` is not frozen yet. Phase 3 adds it to the same folder before it writes `lock-owner-*` files.
+Older versions ignore the released fact and may still treat an old row as busy in their own launches. The reservation, run-file and crew-folder readers of 2.96.0 (`dc82465f`) are frozen in `tests/fixtures/runtime-2.96.0` and run by `tests/legacy-crew-readers.test.ts`. The lock scan in `workspaces/coordination.ts` is frozen in the same folder.
 
 ## 5. Tests
 

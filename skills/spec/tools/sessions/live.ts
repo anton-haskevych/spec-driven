@@ -37,7 +37,7 @@ export function defaultClaudeHome(env: Readonly<Record<string, string | undefine
 // Each pid's start time in every form this platform records it in.
 export type ProcStarts = ((pids: readonly number[]) => ReadonlyMap<number, string | readonly string[]>) & { verify?: ProcessCheck };
 export type StartDirs = (pids: readonly number[]) => ReadonlyMap<number, string>;
-export interface ProcessSession extends LiveSession { pid: number; procStart: string; kind?: string }
+export interface ProcessSession extends LiveSession { pid: number; procStart: string; kind?: string; jobId?: string }
 export type ProcessCheck = (sessions: readonly ProcessSession[]) => Result<ProcessSession[]>;
 
 export function parseSessionFile(text: string): ProcessSession | undefined {
@@ -52,6 +52,7 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
   if (pid === undefined || !sessionId || !cwd || !procStart || !updatedAt) return undefined;
   const name = stringField(data, "name");
   const kind = stringField(data, "kind");
+  const jobId = stringField(data, "jobId");
   const nameSource = toNameSource(stringField(data, "nameSource"));
   const parkedJobId = stringField(data, "parkedJobId");
   return {
@@ -59,6 +60,7 @@ export function parseSessionFile(text: string): ProcessSession | undefined {
     sessionId,
     cwd,
     ...(kind && { kind }),
+    ...(jobId && { jobId }),
     // A tab sent to the background keeps its process and this file, frozen at its last status; the
     // conversation goes on under a new session id, as the job with its own file.
     status: parkedJobId ? "idle" : toSessionStatus(stringField(data, "status")),
@@ -120,7 +122,7 @@ function withPaths(session: ProcessSession, startDir: string | undefined): Proce
 }
 
 // A file may be mid-write when read; it gets one retry. A file gone by then was a session ending.
-function readSession(path: string): ProcessSession | "unreadable" | undefined {
+export function readSession(path: string): ProcessSession | "unreadable" | undefined {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (!existsSync(path)) return undefined;
     const parsed = parseSessionFile(readFileSync(path, "utf8"));

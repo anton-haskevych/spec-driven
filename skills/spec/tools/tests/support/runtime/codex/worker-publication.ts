@@ -8,7 +8,7 @@ import { fullCommit } from "../../../../core/commit";
 import { gitAt, gitCommonDir, stateDirIn, type Git } from "../../../../core/git";
 import { parseJson } from "../../../../core/json";
 import type { Runner } from "../../../../core/run";
-import { completedFooter } from "../../../../crew/crew-line";
+import { completedFooter } from "../../crew/crew-line";
 import { joinedHandoffNote } from "../../../../plan/joined-handoff-note";
 import { recordedCommit } from "../../../../plan/docs/task-evidence";
 import { releaseReadback } from "../../../../runtime/codex/release-decision";

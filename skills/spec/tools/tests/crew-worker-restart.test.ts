@@ -1,4 +1,5 @@
 import { verifyReadmission } from "./crew-preparation";
+import { releasesUnsentLaunches } from "./crew-unsent";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -144,6 +145,7 @@ test("a fresh controller process can observe the original worker without the lau
   expect(first.stderr.toString()).toBe("");
   expect(first.exitCode).toBe(0);
   await verifyReadmission(tree.root);
+  await releasesUnsentLaunches(join(tree.root, "unsent"));
   const f = await restart(first.stdout.toString());
   const original = readIfPresent(f.marker);
   expect((await f.pass()).ok).toBeFalse();

@@ -14,6 +14,7 @@ import type { Runner } from "../core/run";
 import { checkoutPath } from "../launch/request";
 import { stableCheckout } from "../trees/managed-effects";
 import { verifiedIndexForRemoval } from "../trees/uncommitted";
+import { OWNER_FILE } from "../workspaces/abandoned-lock";
 import { withWorkspaceLease } from "../workspaces/coordination";
 import { loadProtectedWorkspaces } from "../workspaces/list";
 import { handoffHistory, type HandoffHistory } from "./handoff-history";
@@ -152,7 +153,7 @@ function quietState(common: string, release?: CompletedRelease, handoff?: Handof
   const intents = handoff?.intents ?? [];
   return readdirSync(dir, { withFileTypes: true }).every(entry => entry.isDirectory()
     ? folders.includes(entry.name) || (entry.name === "handoff-intents" && isDeepStrictEqual(readdirSync(join(dir, entry.name)).sort(), intents))
-    : entry.isFile() && files.includes(entry.name));
+    : entry.isFile() && (files.includes(entry.name) || OWNER_FILE.test(entry.name)));
 }
 
 export function quietWriterState(common: string) {

@@ -14,15 +14,15 @@ Use the same workflow on both hosts. In Claude, every command is `bun ${CLAUDE_S
 
 When handing off to an overseer, append the user's additional instructions verbatim to the standard request. Keep the sending agent's context separate. Preserve the intended audience and scope. Pass relevant guidance into affected worker and reviewer briefs alongside the base instructions. For a targeted launch use the existing `--note` option before the next tick. For an active Codex worker use the bound `crew message` once. Preserve outstanding guidance at controller handoff. A preference or recommendation grants no additional permissions.
 
-**Codex follow-ups.** After an uncertain send, keep the original assignment and use the next ordinary wait, tick or roster observation. Never repeat a message to check delivery. Report the failing method, elapsed wait, what remains unconfirmed and the next check. Acknowledgement establishes acceptance only. An uncertain execution resume also holds new capacity decisions for older installations until the new turn is verified. Keep checking other verified workers and authorized PRs independently. If discovery is incomplete, retain all reservations. A merged PR alone cannot settle a worker claim. Preserve the original hold and verify shutdown, publication and claim release separately.
+**Codex follow-ups.** After an uncertain send, keep the original assignment and use the next ordinary wait, tick or roster observation. Never repeat a message to check delivery. Report the failing method, elapsed wait, what remains unconfirmed and the next check. Acknowledgement establishes acceptance only. An uncertain execution resume also holds new capacity decisions for older installations until the new turn is verified. Keep checking other verified workers and authorized PRs independently. When the worker list cannot be read, only the work it belongs to waits and the next tick checks again. A merged PR does not close its babysitter. Tick does, once that worker has ended.
 
 ## The overseer's rules
 
 One request covers the run within its original scope. Recheck the controller, current work,
 capacity and project policy before each action. Fill eligible slots and recover owned turns
 without asking again. A worker records its own supported progress and handoff under its
-assignment. Verify publication, claim release and worker shutdown before reusing a slot. Leave completed Codex chats in history. Tick replaces a verified failed pickup and continues published work through ordinary selection.
-A pause stops new starts. Preserve unresolved dispatches, claims and genuine human decisions.
+assignment. Tick checks that a worker has ended before it frees the slot. Leave completed Codex chats in history. Tick replaces a verified failed pickup and continues published work through ordinary selection.
+A pause stops new starts. Unconfirmed launches, claims and open questions stay as they are, and ticks with `--no-launch` go on checking them.
 Status and orientation remain read-only. Scheduling grants no permission to ship.
 
 **Between overseers**, work independently. Use the scheduler and shared state for capacity and progress. Skip slot negotiations, courtesy updates and acknowledgements that change nothing. Contact another overseer for a concrete conflict, dependency, incident or requested handoff. State what is affected and what decision, evidence or action you need. Keep communicating with your own workers as needed.
@@ -71,7 +71,7 @@ When a normal tick confirms “Routine scheduling is on”, tell the user that e
 
 **Explaining a wait.** Read the existing overseer report for machine occupancy, waiting position or an outstanding offer, the last recorded launch or close-out, and the next local and remote checks. Queue position counts current waiters after existing offers. An open place can already be due to another crew. The readiness preview accounts for those turns. Only admission reserves a place.
 
-The coordinator shares matching reads during one sweep. Each run checks its own workers, claims, reviews and authority. An unavailable source keeps its last verification time until a successful read. After restart the new monitor starts without those times. If timing is unavailable, use the current controller’s normal tick to check the run. Preserve unresolved sends. A different access environment can prevent coordinator reuse. Keep the original home and Git access settings.
+The coordinator shares matching reads during one sweep. Each run checks its own workers, claims, reviews and authority. An unavailable source keeps its last verification time until a successful read. After restart the new monitor starts without those times. If timing is unavailable, use the current controller’s normal tick to check the run. A different access environment can prevent coordinator reuse. Keep the original home and Git access settings.
 
 The overseer still handles judgment and PRs. Only the authorized person can grant an approval. Respect all review holds. Pause or stop (pause the run), handoff and transfer revoke automatic starts. Resume requires a new confirmation. If confirmation is missing or starts are off, keep the ordinary single foreground wait while work remains. If another tick is scheduling, recheck the same run after it finishes. Never substitute a detached shell or an idle tick.
 
@@ -93,7 +93,7 @@ Use the original skill route. Keep the selected board or named scope. The comman
 2. **Observe** with `crew overseer` and apply *Controller changes* above. For an existing run proceed to §6 when resuming or §3 when running.
 3. **Read** `crew board --for me --json`, the host roster, `claim list`, `settings` and any standing caps. On Claude also read `claude --version`.
 4. **Resume?** A `run.md` with `state: stood-down` lists `## Stood down` rows: they go first (§6). Rows
-   in `## Launched` that are no longer in the roster are closed out before anything else (§3).
+   in `## Launched` whose worker has ended are closed by the first tick (§3).
 5. **Plan the slots** from the standing go. Caps from `run.md`, else settings `crew:` (3 workers and
    2 babysitters when unset). Pick rows by §2's rule. Ship mode per spec: its `ship:` field, else
    settings `pr.ship`; only a spec with neither is open.
@@ -126,7 +126,7 @@ Use the original skill route. Keep the selected board or named scope. The comman
 partial handoffs in the original checkout once ownership, questions and prerequisites are clear.
 An explicit continuation gets priority. Independent lanes can run in parallel. Keep shared-file
 declarations in the plan. Tick checks whether completed work reached the shared branch and is available
-to the next lane. Leave unverified merges, conflicting writers and approvals intact.
+to the next lane. What waits gets a line that names the next step.
 
 When tick reports a code-map overlap, compare actual edits, active assignments and the relevant phases. A shared path alone needs no message. If the work is compatible in separate trees, use a targeted launch with `--note` describing how to preserve the shared changes. Hold conflicting edits and ask the responsible owner to settle the order when needed. Leave ownership, same-file dependencies, review holds and approvals intact.
 
@@ -139,6 +139,9 @@ or a specific instruction that the phase record cannot convey. Use `crew launch 
 - `launch: <spec> is <owner>'s; this crew is <runner>'s. …` → leave it; its owner runs it. When the line
   names a branch and tree, that tree holds unmerged work: say so once in *Needs you*.
 - `crew launch: can't tell who runs this crew; run crew start again` → run `crew start`, then launch.
+- `crew launch: <spec> <phase> held · <reason>` → nothing was sent. The line names what is in the way and the
+  next step, or says there is nothing to do. `… still running …` and `… cannot be judged: …` clear on a later tick.
+  `Next: open Codex thread <id> …` needs that thread opened once, because only Codex can prove it stopped.
 - `launch: claude --bg failed: Workspace not trusted …` → *Needs you* (open `claude` in that folder once).
 
 ## 3. Wait and act
@@ -147,50 +150,79 @@ Start one `crew wait <every ## Launched id> --controller <value>` in background 
 after relevant signals. Timed checks still cover workers and local changes every 20 seconds and origin
 and held reviews every 60 seconds. On a worker or project change,
 run `crew tick`, act on its lines and start the next wait. Tick remembers handled changes. If observation
-is unavailable, preserve the affected assignments and use tick to recheck and continue independent work.
+is unavailable, tick again. Only the work that could not be read waits.
 On a PR review change or the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).
 
 When tick reports `Waiting for a board edit`, keep using that wait. A running crew with a verified
 tick can use `crew wait --controller <value>` even with no launched IDs, including when waiting
 on an external dependency or held review. On `Board edit changed`, tick again to verify the
-current work and ownership. Leave reservations and workspace files in place.
+current work and ownership.
 
-`crew tick` reconciles launched assignments and matching receipts. It verifies shutdown, work since assignment, a clean checkout, publication and release. A failed or interrupted worker may have delivered work. Read any available summary for context, including failed checks and restrictions. Keep actual blockers visible. Never ask for a report rewrite. Resume saved continuation requests only when eligible. A babysitter holding its PR claim remains assigned.
+`crew tick` settles every launch whose worker has ended, one at a time. It releases the worker's claim, records that the launch is closed, frees its slot and folder, and offers unfinished work again. It does this for its own run, for runs without a live overseer and for claims that ended ordinary sessions left. Missing paperwork, such as a `[handoff]` commit or a final report, never keeps a worker open. No repair command exists and none is needed. Never ask for a report rewrite. A live babysitter that holds its PR claim remains assigned.
 
-If a completed Codex lane was removed by earlier cleanup before close-out, follow [verified prune recovery](native-entry.md#ordinary-crew) while paused. An unexplained absence stays held.
+**When a worker has ended.** Its process is gone, its Codex turn finished with a verified shutdown, or its process is idle after it let go of its phase. Claude keeps an idle process for up to an hour, so an idle worker with nothing in flight counts as ended once its claim is released, whatever its last message says and whatever state Claude gives its job. One that waits on a permission prompt, runs a background command or still holds its claim is running.
 
-A tick can prepare several independent lanes at once. Read the result for each lane, even after another launch fails. Admission waits briefly for competing writers before any effect. If contention persists, check the named operation and its owner. Keep pending markers, claims and slots intact. A changed controller requires fresh observation. If dispatch or publication is uncertain, reconcile the original request and receipt before any further action. Elapsed time cannot prove a worker stopped.
+**A `## Launched` row is history, not proof of work.** Launches, picks, slots, `crew start`, `crew check` and status
+ask one question of every row, reservation and claim: does its worker still run? One that ended takes no slot,
+lane or shared file, whatever its saved job state says. One that cannot be judged holds, with the reason. Phases that
+depend on finished work wait until its commits are on `feat/<spec>`, whether its launch is closed or not. A new launch of the same target replaces the ended row in that run file and logs it. If
+an ended worker still has a reservation, its own target waits until a tick settles it. Never edit rows to free something.
 
-A stopped Codex worker can be retired before pickup when the original pending receipt, assignment, shutdown, checkout, published phase and claim checks agree. If an older launch has no receipt or the evidence changed, preserve the hold. An assets read or copied command output cannot establish that the worker never entered.
+**After close-out the worker is done for good.** Closing a launch records it, and its phase may go to someone else. If that session wakes up, the plugin refuses its claim, tick, note, question, merge-back, push, docs publication and PR commands for that work with `Refused: this worker's launch on <spec> execute <phase> was closed at <time> …`. `crew message --resume` refuses it too. Never work around this or take the claim over for it. Launch a new worker, which starts in the same folder. Reads, `claim release` and `session end` still work, and so does newer work the session holds. Ordinary sessions are not affected.
 
-If Codex stops during thread creation, preserve the checkout and use an ordinary tick from the same controller. Tick can release an unused execution slot once the launcher exits and the unchanged checkout, claims and published phase confirm the assignment never started. If it reports an unconfirmed dispatch, keep the slot and investigate. Never send the assignment a second time. A targeted launch with coordination notes can be repeated after verified release if normal scheduling still holds the phase.
+**Unfinished work starts again by itself.** The next free slot goes to the phase of an ended worker, in the same folder, with or without a handoff note. Edits it never committed stay there. The new worker's brief and startup text name them. A folder that cannot be read starts nothing.
 
-If a worker or PR babysitter failed to start, reconcile with the owning controller’s normal tick before any retry. Use `--no-launch` to recover without dispatch. The tick can release a reservation when the launcher has exited and the original assignment never reached dispatch. Check for a released preparation and verify the PR state. After a manual merge, follow the existing continuation procedure instead of starting another merge. Preserve uncertain sends, active claims and review holds. Never ask the user to edit the reservation file.
+- **A finished phase that never reached `feat/<spec>`** starts again only to be merged back. Its brief says so.
+- **Two tries in a row without a commit or a newly done task** stop the phase. The tick prints `No progress:` with the last words. Read them, then start it with a note that changes something.
+- **Another phase does not start among those edits.** It waits until their phase is finished. Edited files of a phase that landed also hold it, because nobody works on them any more. A targeted launch with `--note` goes ahead. Say in the note what to do with the edits.
+- **A deleted folder** is made again from its branch, and the brief says that uncommitted edits are gone.
 
-For an interactive Claude launch that failed before placement, the named crew's normal tick can release its own unbound start. Use `crew tick --spec <spec> --controller <value> --no-launch` to reconcile without starting a session, including before switching tools. Check the result and current assignment. A direct launch also retries an unplaced start. Never delete a reservation by hand or resend a possibly dispatched job.
+A folder that is already gone does not hold its launch. The tick reads the surviving local branch, or the lane on origin, and says when work there was never merged back.
+
+A tick can prepare several independent lanes at once. Read the result for each lane, even after another launch fails. Admission waits briefly for competing writers before any effect. If contention persists, check the named operation and its owner. After `Crew controller changed` observe the run again. Elapsed time cannot prove a worker stopped.
+
+**Locks left by a stopped command clear by themselves.** The next tick, launch or close-out that needs the lock checks the process that made it and everything that process started. When all of it is gone, the lock is removed and tick or launch prints `Lock cleared: <spec> · left by a stopped cleanup. Nothing to do.` Otherwise the refusal names what still holds it. Never delete a file in `spec-board/` yourself, and never stop a process only to free a lock.
+
+- `process <pid> is still running`: a command is at work. The next tick checks again.
+- `left by process <pid>, which has ended · process <pid> it started is still running (<command>)`: the lock clears once that command ends. Look at it when the same one shows on several ticks.
+- `nothing recorded what it started` or `no record of who left it`: an older plugin version left it, or the process list could not be read. It never clears by itself. Nobody can prove it is safe, so report it with the file name.
+- `a publication is running or was stopped`: repeat that publication command in its own session. Its recovery finishes it.
+
+A background cleanup recovers the same way at the next cleanup of that spec. When Git stops answering, the cleanup ends with `prune stopped: Git did not finish …` and the folder, and leaves the remaining trees for next time.
+
+A Codex worker that stopped before it claimed its phase closes the same way.
+
+**A launch that never started, or whose reply was lost,** has no worker to judge, so tick checks the launch itself. Run a normal tick with the current controller, or one with `--no-launch` to start nothing. It confirms the worker by its first input or its job, or frees the slot once the launcher has exited and nothing was sent. Never send the assignment again and never edit a reservation. After a failed babysitter launch also check the PR: when somebody merged it, follow [the continuation](#continue-a-named-run-after-its-integration-pr-merged) instead.
 
 | Line | Do |
 |---|---|
 | `Overseer: another live overseer …` | stop: say `Another overseer (<id>) is running this crew` |
 | `crew tick: can't tell who runs this crew; …` | run `crew start` (it records the runner); the held relaunches go at the next tick |
 | `Needs you: <title> · <id> waits on <waitingFor> → claude attach <id>` | *Needs you* (§5) plus a push notification |
-| `Hand off now → SendMessage "<title>" …` | SendMessage that title `Hand off now`; the next tick closes it out |
-| `<title> · <id> held · <reason>` | Resolve the named issue within your authority. Preserve the assignment while uncertain. Keep independent work moving. |
-| `Needs you: <title> · <id> is gone; close-out missing …` | *Needs you*, never a silent relaunch |
+| `Hand off now → SendMessage "<title>" …` | Its turn ended and it still holds its phase. SendMessage that title `Hand off now`; the next tick closes it |
+| `Settled: <title> · worker not running (…) · …` | Nothing. The launch is closed. `Last words:` is its final message: report it in one line, a babysitter's always (§4 step 6). `told to stop …` means a person wrote to it before it claimed the phase, so an ordinary tick does not offer that phase again. Start it with `crew launch execute <spec> <phase>` when they want it |
+| `Ready again: <title> · …` | Nothing. The worker ended with work left, and the phase starts again in the same folder. Its new worker is told about unsaved edits |
+| `No progress: <title> · 2 tries ended … Last words: … Next: …` | The phase is not started again by itself. Read the last words and the folder, decide what has to change, and run the command it names with that as `--note`. Commits or newly done tasks start the count again |
+| `<spec> <phase> held · N files with unsaved edits of <other> …` | Nothing while that other phase goes on. When it landed or shows `No progress`, look at the files, then use the targeted launch the line names |
+| `Waiting: <title> · <reason> …` | Nothing the first time. Only that work waits and the next tick checks again. When the same reason stays for several ticks, look into what it names |
+| `Waiting for merge-back: <spec> <phase> · …` | Finished work is not on `feat/<spec>` yet, so its dependents and the PR wait. When a crew worker did that phase, the crew starts one to merge it back, so leave it. Run the merge-back yourself only for work that no crew launch did, once nobody is in that folder |
+| `Confirmed original launch: <title>` | Nothing. The launch whose reply was lost did start |
+| `Released interrupted preparation: <title>` | Nothing. That launch never started, and its phase is free again. Repeat a targeted launch that carried a note |
+| `Dispatch unconfirmed. … <title>` | Tick again: a launcher may still be running. When it stays for several ticks nobody can tell whether the worker started. Look for a session with that title: hand it off if it exists, otherwise report the title and what you looked at. Other lanes go on |
+| `<title> held · <reason>` | A Codex worker waits on what the line names. Settle it within your authority, or ask (§5). Other lanes go on |
 | `PR group ready: <spec> <group> → the PR moment` | §4 |
-| `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions*. Check authority, keep independent work moving and resume only after verified close-out |
+| `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions*. Check authority, keep independent work moving and resume once its launch is settled |
 | `Question: <q-id> · … (approval) …` | a `Gate:` approval: §5 *Needs you*, once |
-| `Babysitter <title> · <id>: <final line>` | report it as one line (§4 step 6) |
 | `<spec> <phase> not launched: …` | as `crew launch`'s refusals above |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 
-`crew check <id>` runs one close-out by hand and prints `Close-out: ok · <summary>`, `Close-out:
-missing <what>` or `Close-out: waiting (pr-<group> claim live)`.
+`crew check <id>` changes nothing. It says whether that worker still runs, whether its work landed, and what the next
+tick will do with it.
 
 ## 4. The PR moment
 
 1. A group notice starts a PR gate. Verify that the phases in `ready <spec>` are complete. Check the current branch, head, unresolved decisions and assignments. A notice may recur after restart.
-2. Reconcile the PR, existing babysitter and any uncertain send before launching. A failed lookup holds the group. Never duplicate a send or reopen completed work. The assigned opener verifies pre-PR checks on this exact head.
+2. Reconcile the PR, existing babysitter and any uncertain send before launching. After a failed lookup the group waits for the next tick. Never duplicate a send or reopen completed work. The assigned opener verifies pre-PR checks on this exact head.
 3. **Ship mode**: the spec's `ship:`, else settings `pr.ship` (`crew launch` names either in the
    brief), else ask in the *Needs you* batch and launch once they answer.
    Their answer goes through `ship <spec> <mode>`; read its line (`ship: <spec> is <mode> (<sha>)`). A
@@ -239,7 +271,7 @@ entry with `spec`, `phase`, `question`, `recommend` and `since`, read from its t
 note; a worker whose tree isn't on this machine shows only once its branch's docs land, until then read
 `git show origin/<branch>:docs/specs/<spec>/in-flight/phase-<id>.md` (its `## Needs you`). A parked phase
 is not in the ready lane, so no slot picks it. Also: a session `blocked` on a prompt; a refused launch; a
-failed close-out; a babysitter's stop-and-ask; a ship mode to choose.
+babysitter's stop-and-ask; a ship mode to choose.
 
 **Worker questions.** Keep independent work moving from the first tick, including during review and notification.
 A `Decide:` line identifies a decision. Check its scope and authority before acting.
@@ -263,7 +295,7 @@ one leaves the other parked. During pause keep the occupied slots and defer new 
    edits to separate independent unfinished tasks. Prefer keeping the question, gate and blocked task on
    the original phase. Preserve completed evidence and all consumers, adding explicit edges for outputs
    they still need. Recheck the graph after each edit. If unsafe, leave the phase intact and work elsewhere.
-5. Keep a live worker, its claim, tree and slot together until verified close-out. Offer the verified native
+5. Keep a live worker, its claim, tree and slot together until it has ended. Offer the verified native
    session for a prompt. A waiting flag is attention only. Drop disconnected routes and never forward an
    earlier reply. After an answer refresh the plan, inputs, ownership and approvals. Resume only the matching
    remaining work once through normal scheduling. Reuse accepted commits.
@@ -293,11 +325,11 @@ one leaves the other parked. During pause keep the occupied slots and defer new 
 
 ## 6. Pause, resume, rotate
 
-**"Time to pause"** Run `crew pause` for this scope before requesting authorized handoffs. Continue waiting and use `crew tick --no-launch` for close-out. Preserve unresolved work, questions and babysitters. Report progress and held work. Keep saved checkout rows and the continuation requests recorded at handoff.
+**"Time to pause"** Run `crew pause` for this scope before requesting authorized handoffs. Continue waiting and use `crew tick --no-launch` for close-out. Leave babysitters running and questions open. Report progress and held work. Keep saved checkout rows and the continuation requests recorded at handoff.
 
 **Hand off control.** When asked to give the crew to a successor, run `crew handoff [--spec <spec>] --controller <value>` as the current overseer. It records relinquishment on disk and pauses scheduling. Stop issuing commands for this run. The successor observes, takes control with `--from` and keeps the run paused until resume is authorized.
 
-**"Resume"** After transfer, reconcile the selected run with `crew tick --no-launch` before placing work. Check saved targets against published progress, claims and the roster. With explicit resume intent, run `crew resume` for this scope and verify running state. Use `crew launch execute` in the original checkout only for eligible unfinished `## Stood down` targets. Never duplicate an active or uncertain assignment or replay delivered work. Then proceed to answered phases and normal tick selection. Each confirmed receipt consumes only its own saved row. Preserve unsent work. Never clear the list by hand or switch to the other run on refusal.
+**"Resume"** After transfer, reconcile the selected run with `crew tick --no-launch` before placing work. Check saved targets against published progress, claims and the roster. With explicit resume intent, run `crew resume` for this scope and verify running state. Use `crew launch execute` in the original checkout only for eligible unfinished `## Stood down` targets. Never duplicate an active or uncertain assignment or replay delivered work. Then proceed to answered phases and normal tick selection. Each confirmed receipt consumes only its own saved row. Never clear the list by hand or switch to the other run on refusal.
 
 **Rotate.** If this conversation has been compacted (a summary of earlier turns is present), don't act on
 the summary. `run.md`, the roster and the claims already hold the state, since every step writes as it
@@ -322,7 +354,7 @@ Every rule above holds, with these differences:
 3. **Existing run** After verified transfer use §6 for an authorized resume or §3 for running work. Skip steps 4–7. Keep tracking the remaining groups after the integration PR merges.
 4. **Read the order**: `ready <spec> --order` prints `Order:` (batches that run side by side), `Longest:`, `Lanes:`,
    and when they apply `Ships alone?`, `No lane:`, `Same files:` and `Waiting:`.
-   Use its crew prediction for immediate choices. Batches describe dependencies. Check a release loop before freezing groups and inspect the actual edits on shared paths. A held worker keeps its lane until close-out. Tick refreshes the evidence. Never reorganize a running plan from a prediction.
+   Use its crew prediction for immediate choices. Batches describe dependencies. Check a release loop before freezing groups and inspect the actual edits on shared paths. A running worker keeps its lane. Tick refreshes the evidence. Never reorganize a running plan from a prediction.
 5. **Plan the lanes yourself.** These are your calls, never questions:
    - Every open code phase needs a lane: give each `No lane:` phase one (all of them on `Lanes: none`) with
      `phase set <spec> <phase> --pr <group>`.
@@ -348,7 +380,7 @@ Every rule above holds, with these differences:
 
 When the user wants parallel execution to continue after a merged integration PR, keep the existing run. Verify the remaining phases, assignments, handoffs and current controller. Tell active workers to retain their assignments and finish via merge-back once the new destination is confirmed. Use `crew continue --spec <spec> --controller <current>` in the main checkout. This is separate from transferring control or resuming a pause.
 
-The command verifies the earlier merge on the default branch, keeps its history and the ship-alone choices, and creates a fresh integration branch from the published base together with the board change. It does not launch workers, change the plan, grant approval or move existing checkouts. If the reply is lost, the same command checks the published branch. Preserve any conflicting work. Do not reset branches or remove the run.
+The command verifies the earlier merge on the default branch, keeps its history and the ship-alone choices, and creates a fresh integration branch from the published base together with the board change. It does not launch workers, change the plan, grant approval or move existing checkouts. If the reply is lost, the same command checks the published branch. On a refusal settle the conflict it names and repeat the command. Do not reset branches or remove the run.
 
 After a verified result, use the printed integration branch throughout. Workers already running keep their pinned package and claims. Relay the destination to them and verify merge-back at handoff. Check `ready <spec> --order`, run an ordinary tick and follow §2 for any coordinated launches. Keep the original shipping policy. A historical merge never delivers the new work.
 
@@ -361,18 +393,16 @@ merge itself, by saying so: `ship <spec> auto`.
 ### Ticks
 
 `crew tick --spec <spec>` works this spec alone. It launches one worker per lane, holds a phase that needs another
-lane's work until that lane's worker closed out, and stops at the machine limit. Its lines, beside §3's table:
+lane's work until that work is on `feat/<spec>`, and stops at the machine limit. Its lines, beside §3's table:
 
 | Line | Do |
 |---|---|
 | `Machine full: <n> of 6` | Independent work and uncertain sends count too. Follow §3 for your workers or a pending board edit. A slot freed by another crew may not wake this wait. If neither wait applies, recheck capacity with a normal tick after a short delay. |
-| `Dispatch unconfirmed` | Preserve the assignment. Follow the original receipt on the next tick. Keep unrelated lanes moving when capacity allows. |
-| `Verify job identity before close-out` | Leave the job and reservation intact. Never use a short ID alone to read a report, stop or remove a job. |
 | `PR group ready: <spec> <group> → the PR moment` | only a ship-alone group prints it: §4, with this section's ship mode |
 | `PR moment: <spec> final PR` | `crew launch babysit <spec> default` (`hold` for hold-for-review). The babysitter opens the PR from its tree on `feat/<spec>`, merges main into it from then on, and in hold-for-review writes *How to review* one section per phase. Report its final line as §4 step 6 |
 | `Finished: <spec> has no open phase and no session out; run ended` | report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done |
 
-- **Lane close-out.** Use `crew check <id>` to inspect the same evidence as tick without retiring the worker. Confirm work reached the integration branch and any required documentation destination. Keep a retained claim held.
+- **Lane work landed** when every recorded task commit and every commit its worker made is on `feat/<spec>`. `crew check <id>` shows what the tick would decide for one launch.
 - **A plan change by another session** prints a `Notice:` there, and that session messages you. Re-read `ready
   <spec> --order` before the next launch; the writer already refuses a code phase with no lane.
 - **The final PR merged** (by its babysitter or on GitHub): its record write marks every lane merged and ends

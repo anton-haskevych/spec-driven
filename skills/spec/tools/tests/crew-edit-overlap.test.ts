@@ -47,7 +47,7 @@ function fixture() {
   const reserve = (id = "14") => admitBackground(store, deps, text, { kind: "execute", spec: "leads", id });
   const args = ["set", "--needs", "1", "alpha", "2"];
   const edit = () => dispatchLegacy(root, ["phase", ...args], deps.runner,
-    async () => phaseCommand(root, args, undefined, phaseDeps({ ...checkout, env: {}, runner: deps.runner })), undefined, checkout);
+    async () => phaseCommand(root, args, undefined, phaseDeps({ ...checkout, env: {}, runner: deps.runner })), { refusal: "none", ports: checkout });
   const rows = () => readReservations(identity.repository);
   const lane = join(root, "lane");
   mkdirSync(lane);
@@ -59,7 +59,7 @@ function fixture() {
       if (kind === "status") return specStatusCommand(root, args.slice(1), deps.runner, fieldWriteDeps(opts));
       if (kind === "progress") return phaseCommand(root, args.slice(1), undefined, phaseDeps(opts));
       return cardCommand(root, args.slice(1), phaseDeps(opts));
-    }, undefined, checkout);
+    }, { refusal: "none", ports: checkout });
   };
   return { root, deps, caps, identity, reserve, edit, write, rows, lane, record: checkout.record };
 }
@@ -75,11 +75,11 @@ test("a paused dependency edit allows unrelated admission, cancellation, bind an
     await Promise.race([paused.promise, editing.then(text => { throw Error(text); })]);
     expect((await f.reserve("15")).ok).toBeFalse();
     const first = unwrap(await f.reserve());
-    expect(await first.cancel()).toBeTrue();
+    expect(await first.cancel()).toMatchObject({ ok: true });
     expect(f.rows()).toEqual([]);
     const next = unwrap(await f.reserve());
-    expect(await next.bind(f.root)).toBeFalse();
-    expect(await next.bind(f.lane)).toBeTrue();
+    expect(await next.bind(f.root)).toMatchObject({ ok: false });
+    expect(await next.bind(f.lane)).toMatchObject({ ok: true });
     expect(await next.receipt("job")).toBeTrue();
     expect(f.rows()).toMatchObject([{ backgroundId: "job" }]);
   } finally { release.resolve(); await editing; }
@@ -152,7 +152,7 @@ test("two controller dispatchers yield competing markers before bounded admissio
     await both.promise;
     const result = await f.reserve(id);
     return result.ok ? "reserved" : result.reason;
-  });
+  }, { refusal: "none" });
   expect(await Promise.all([enter("10"), enter("11")])).toEqual(["reserved", "reserved"]);
   expect(arrivals).toBe(2);
   expect(f.rows()).toHaveLength(2);
@@ -165,7 +165,7 @@ test("a waiting reservation releases both locks before another project needs cap
   const writer = dispatchLegacy(f.root, ["record", "sync"], f.deps.runner, () => {
     held.resolve();
     return resume.promise;
-  });
+  }, { refusal: "none" });
   await held.promise;
   let calls = 0;
   let checked = false;
@@ -182,7 +182,7 @@ test("a waiting reservation releases both locks before another project needs cap
         return observe();
       }),
     }, async () => (await f.reserve()).ok ? "reserved" : "refused");
-  });
+  }, { refusal: "none" });
   try { await launch; }
   finally { resume.resolve("written"); await writer; }
   expect(checked).toBeTrue();
@@ -197,7 +197,7 @@ test("an unknown publisher stays intact and a failure after entry cannot replay 
   const run = () => dispatchLegacy(f.root, ["spec-status", "dependency-currency", "done"], f.deps.runner, async () => {
     calls++;
     throw Error("workspace lease held after remote write");
-  });
+  }, { refusal: "none" });
   await expect(run()).rejects.toThrow("spec-status dependency-currency");
   expect(calls).toBe(0);
   expect(readFileSync(path, "utf8")).toBe("publish-uncertain");
@@ -215,11 +215,11 @@ test.each(["trees prune --auto --wait --spec alpha", "crew tick --spec alpha", "
     const running = dispatchLegacy(f.root, args, f.deps.runner, async () => {
       held.resolve();
       return resume.promise;
-    });
+    }, { refusal: "none" });
     try {
       await held.promise;
       const other = unwrap(await f.reserve());
-      expect(await other.cancel()).toBeTrue();
+      expect(await other.cancel()).toMatchObject({ ok: true });
       const same = launchScope(f.identity.repository, { kind: "execute", spec: "alpha", id: "2" });
       const result = await withCrewLease(f.root, f.deps.runner, async verify => verify(), same);
       expect(result.ok).toBeFalse();

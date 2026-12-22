@@ -17,9 +17,12 @@ import { ownSessionId } from "../../sessions/own";
 import { boardCrewOn } from "./overseer";
 import { selectionWorld } from "./tick-ports";
 import { selectWork } from "./tick-selection";
+import { closedWork } from "../../crew/closed-work";
+import { readClosedLaunches } from "../../crew/gather-liveness";
+import { awaitedWork, readUnlanded } from "../../crew/held-work";
 
 async function startProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps) {
-  const busy = boardCrewOn(root, deps, spec);
+  const busy = await boardCrewOn(root, deps, spec);
   if (busy) return busy;
   const plan = inputs.plans.joined(spec);
   if (plan?.spec.specBranch || !plan) return;
@@ -98,11 +101,14 @@ interface Preview {
 
 function describeSelection({ root, spec, run, next, deps, world, room, inputs }: Preview) {
   const slots = Math.min(room.slots, room.available);
+  const unlanded = readUnlanded(deps, { projectDir: root, repository: room.repository, records: room.records, world, specs: [spec] });
+  const awaited = awaitedWork(room.holds, room.records, unlanded);
   const result = selectWork({ world, run, next: next ?? "", projectDir: root, deps, scope: { spec }, paused: false,
-    source: inputs.plans.published, out: room.out, slots: room.slots });
+    source: inputs.plans.published, holds: room.holds, awaited, slots: room.slots,
+    closed: closedWork(readClosedLaunches(room.repository), unlanded) });
   const eligible = result.picks.map(p => p.phase + ("relaunch" in p ? " (resume)" : ""));
   const picks = eligible.slice(0, slots);
-  const held = new Set([...room.out.filter(p => p.spec === spec).map(p => p.phase),
+  const held = new Set([...awaited.filter(p => p.spec === spec).map(p => p.phase),
     ...world.claims.flatMap(h => h.claim.spec === spec ? [h.claim.phase] : [])]);
   const reason = result.reasons[0] ?? (result.edits.size ? "waiting for a board edit" : undefined)
     ?? firstConflict(world, spec) ?? (!room.slots ? "crew capacity reached" : undefined);

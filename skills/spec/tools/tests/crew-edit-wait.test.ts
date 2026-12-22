@@ -1,3 +1,4 @@
+import { closedWork } from "../crew/closed-work";
 import { launchCrewSession } from "../commands/crew/launch-session";
 import * as selection from "../commands/crew/tick-selection";
 import { expect, test, spyOn } from "bun:test";
@@ -118,7 +119,7 @@ test("unknown and replaced markers remain actionable even alongside an ordinary 
     unlinkSync(transfer);
     writeFileSync(marker, "replaced");
     expect(await f.wait()).toBe("Board edit changed");
-    expect(await f.tick()).toContain("reconcile");
+    expect(await f.tick()).toContain("not a lock this plugin wrote");
     expect(readFileSync(marker, "utf8")).toBe("replaced");
     expect(f.sends()).toHaveLength(0);
   } finally { tree.cleanup(); }
@@ -164,7 +165,8 @@ test.each(["2", "alpha#2", "alpha#1-2"])("an open predecessor %s and human work 
     const marker = f.marker();
     const next = f.read() + "\n## Continue phase\nalpha execute 3\n";
     const select = (out: { spec: string; phase: string }[], slots = 1) => selectWork({ world: f.world, run: parseRunFile(next),
-      next, projectDir: f.root, deps: f.deps, scope: { spec }, paused: false, out, slots });
+      next, projectDir: f.root, deps: f.deps, scope: { spec }, paused: false, closed: closedWork({ ok: true, value: [] }, []), awaited: out.map(work => ({ ...work, reason: "still running" })), slots,
+      holds: out.map(work => ({ source: "row", target: { kind: "execute", spec: work.spec, id: work.phase }, liveness: { kind: "running" } })) });
     const busy = [{ spec, phase: "2" }];
     expect(f.world.ready.map(row => row.phase)).toContain("3");
     expect(select(busy).edits.size).toBe(0);

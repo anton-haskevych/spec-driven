@@ -12,13 +12,12 @@ import { activeGrant, storedGrant, witnessed } from "../../crew/run-authority";
 import { liveMonitor } from "../../crew/coordinator-process";
 import { parseRunFile, type RunFile } from "../../crew/run-state";
 import { legacyClaudeRef, ownSessionId } from "../../sessions/own";
-import { executions } from "./tick-selection";
 import { enrollmentScope } from "../../crew/background-enrollment";
 import { participants } from "../../crew/machine-participants";
-import { nativeStops } from "../../crew/ordinary-recovery";
+import { readCodex } from "../../crew/gather-liveness";
+import { heldWork, projectRecords } from "../../crew/held-work";
 import { capacityFrom } from "../../crew/ordinary-capacity";
 import { executionRoom } from "../../crew/reservations";
-import { reservationOf } from "../../crew/reservations-document";
 import { sessionHost } from "../../runtime/crew-host";
 
 export async function observeRoom(root: string, spec: string | undefined, run: RunFile, deps: CrewDeps, store: RunFileStore, text?: string) {
@@ -37,24 +36,21 @@ export async function observeRoom(root: string, spec: string | undefined, run: R
   const records = participants(scope, "ordinary");
   const generation = text && runIdentity(store, text, machine)?.generation;
   const current = { repository, run: runFileName(spec), generation: generation ?? "" };
-  const stopped = await nativeStops(deps, records);
+  const codex = await readCodex(deps, records);
   const enrolled = previous?.claudeHome ? { ...scope, epoch: previous.epoch } : scope;
-  const capacity = capacityFrom(enrolled, current, deps, run.caps, records, undefined, undefined, stopped);
+  const capacity = capacityFrom(enrolled, current, deps, run.caps, records, undefined, undefined, codex);
   if (!capacity.ok) throw Error(capacity.reason);
   if (!records) throw Error("assignments unavailable");
   const workers = records.workers.get(repository);
   if (!workers) throw Error("assignments unavailable");
   const room = executionRoom({ run: capacity.value, workers }, machine);
-  const out = executions([...records.launches.values()].filter(row => row.repository === repository));
-  for (const row of workers) {
-    const { target } = reservationOf(row);
-    if (target.kind === "execute") out.push({ spec: target.spec, phase: target.id });
-  }
+  const project = projectRecords(records, repository);
+  const { holds } = heldWork(deps, repository, project, codex);
   const rows = previous ? slotStore(previous, () => false).rows : [];
   const free = machineFree(room.machineBusy);
   const queue = rows.length ? queueRoom(rows, slotClock(), row => waiting(row, records), free, current)
     : { available: free, rank: undefined, offered: false };
-  return { ...room, ...queue, out, sources: capacity.value.sources };
+  return { ...room, ...queue, holds, repository, records: project, sources: capacity.value.sources };
 }
 
 export function capacityLine(room: Awaited<ReturnType<typeof observeRoom>>) {
@@ -74,7 +70,7 @@ export async function monitorStatus(root: string, store: RunFileStore, text: str
   const events = sectionLines(text, "Log").flatMap(line => {
     const at = /^- (\S+) /.exec(line)?.[1];
     if (!at || !Number.isFinite(Date.parse(at))) return [];
-    if (line.includes(" · close-out ok · ")) return ["closed out " + at];
+    if (line.includes(" settled · ") || line.includes(" · close-out ok · ")) return ["closed out " + at];
     return line.includes(" launched ") ? ["launched " + at] : [];
   });
   const last = events.at(-1);

@@ -87,6 +87,25 @@ describe("ghClient", () => {
     expect(runner.calls).toHaveLength(2);
   });
 
+  test("reads a job log that carries terminal colours, which gh refuses to print unless asked", () => {
+    const refusal = { code: 1, stderr: "the response contains terminal escape sequences; pass --allow-escape-sequences to output it anyway" };
+    const path = "repos/{owner}/{repo}/actions/jobs/7/logs";
+    const gh = ghClient("/repo", stubRunner([
+      [["gh", "api", path, "--allow-escape-sequences"], { stdout: "\u001b[31mboom\u001b[0m" }],
+      [["gh", "api", path], refusal],
+    ]));
+    expect(gh.jobLog(7)).toEqual({ ok: true, value: "\u001b[31mboom\u001b[0m" });
+  });
+
+  test("still reads a job log on a gh too old to know that flag", () => {
+    const path = "repos/{owner}/{repo}/actions/jobs/7/logs";
+    const gh = ghClient("/repo", stubRunner([
+      [["gh", "api", path, "--allow-escape-sequences"], { code: 1, stderr: "unknown flag: --allow-escape-sequences\n\nUsage:  gh api <endpoint> [flags]" }],
+      [["gh", "api", path], { stdout: "plain log" }],
+    ]));
+    expect(gh.jobLog(7)).toEqual({ ok: true, value: "plain log" });
+  });
+
   test("stops calling gh once the budget is spent", () => {
     const runner = stubRunner([[["gh", "api"], { stdout: "log" }]]);
     const gh = ghClient("/repo", runner, 2);

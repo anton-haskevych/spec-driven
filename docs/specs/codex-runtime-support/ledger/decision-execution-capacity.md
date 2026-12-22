@@ -25,4 +25,4 @@ Phase 3ga owns machine participation. Phase 3g consumes that result for native e
 
 ## Narrowed on December 21 by dead-workers-never-block, approved by Anton
 
-A blocked worker keeps its slot only while it can still be running. Once its process is confirmed gone, or its Codex turn finished with a verified shutdown, it has ended and its slot is free. See `../../dead-workers-never-block/ledger/decision-everything-holds-unless-ended.md`.
+A blocked worker keeps its slot only while it can still be running. Once its process is confirmed gone, or its Codex turn finished with a verified shutdown, it has ended and its slot is free. An idle Claude process ends the same way once the worker took its claim and released it. See `../../dead-workers-never-block/ledger/decision-everything-holds-unless-ended.md`.

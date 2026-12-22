@@ -1,0 +1,152 @@
+{
+  "revision": "dc82465fe67fef47e04475111e9a491d795d1436",
+  "version": "2.96.0",
+  "files": [
+    {
+      "path": "crew/reservations-document.ts",
+      "sha256": "a87fd45465c0fece7df3c9c90d27cc71cf21d6bb38597726f9e963d7d7485929",
+      "imports": [
+        {
+          "original": "../core/frontmatter",
+          "relocated": "../../../../core/frontmatter"
+        },
+        {
+          "original": "../core/json",
+          "relocated": "../../../../core/json"
+        },
+        {
+          "original": "../launch/request",
+          "relocated": "../../../../launch/request"
+        },
+        {
+          "original": "../runtime/identity",
+          "relocated": "../../../../runtime/identity"
+        }
+      ]
+    },
+    {
+      "path": "crew/worker-ownership.ts",
+      "sha256": "56730754485cf4812d7ea8783868e3f1a8950a02bdc4c71eefc9ae2273e446cd",
+      "imports": [
+        {
+          "original": "../workspaces/interrupted-launch",
+          "relocated": "../../../../workspaces/interrupted-launch"
+        },
+        {
+          "original": "../core/commit",
+          "relocated": "../../../../core/commit"
+        },
+        {
+          "original": "../core/frontmatter",
+          "relocated": "../../../../core/frontmatter"
+        },
+        {
+          "original": "../launch/request",
+          "relocated": "../../../../launch/request"
+        },
+        {
+          "original": "../runtime/identity",
+          "relocated": "../../../../runtime/identity"
+        },
+        {
+          "original": "../runtime/sessions",
+          "relocated": "../../../../runtime/sessions"
+        }
+      ]
+    },
+    {
+      "path": "crew/run-state.ts",
+      "sha256": "fea87868b5548f552963a2b54a0b46044e11a2a688a89371342be333eab084c5",
+      "imports": [
+        {
+          "original": "./wait-state",
+          "relocated": "../../../../crew/wait-state"
+        },
+        {
+          "original": "../core/frontmatter",
+          "relocated": "../../../../core/frontmatter"
+        },
+        {
+          "original": "../core/frontmatter-patch",
+          "relocated": "../../../../core/frontmatter-patch"
+        },
+        {
+          "original": "../playbook/settings",
+          "relocated": "../../../../playbook/settings"
+        },
+        {
+          "original": "../core/markdown-sections",
+          "relocated": "../../../../core/markdown-sections"
+        }
+      ]
+    },
+    {
+      "path": "crew/machine-participants.ts",
+      "sha256": "e8fa407eeeb0cf98eeb8568d4e7f76a02e1b402a76bafc51627230ce79d5deaf",
+      "imports": [
+        {
+          "original": "../claims/read-documents",
+          "relocated": "../../../../claims/read-documents"
+        },
+        {
+          "original": "../core/git",
+          "relocated": "../../../../core/git"
+        },
+        {
+          "original": "../core/markdown-sections",
+          "relocated": "../../../../core/markdown-sections"
+        },
+        {
+          "original": "../launch/request",
+          "relocated": "../../../../launch/request"
+        },
+        {
+          "original": "../launch/title",
+          "relocated": "../../../../launch/title"
+        },
+        {
+          "original": "../runtime/identity",
+          "relocated": "../../../../runtime/identity"
+        },
+        {
+          "original": "../sessions/own",
+          "relocated": "../../../../sessions/own"
+        },
+        {
+          "original": "../sessions/session-doc",
+          "relocated": "../../../../sessions/session-doc"
+        },
+        {
+          "original": "./worker-authority",
+          "relocated": "../../../../crew/worker-authority"
+        }
+      ]
+    },
+    {
+      "path": "workspaces/coordination.ts",
+      "sha256": "11a7d838c4c9f673d9b2a87de88ad80e8eba9ad76e78698332ea2faefa347c2f",
+      "imports": [
+        {
+          "original": "../claims/atomic-file",
+          "relocated": "../../../../claims/atomic-file"
+        },
+        {
+          "original": "../core/commit",
+          "relocated": "../../../../core/commit"
+        },
+        {
+          "original": "../core/git",
+          "relocated": "../../../../core/git"
+        },
+        {
+          "original": "../core/result",
+          "relocated": "../../../../core/result"
+        },
+        {
+          "original": "../core/run",
+          "relocated": "../../../../core/run"
+        }
+      ]
+    }
+  ]
+}

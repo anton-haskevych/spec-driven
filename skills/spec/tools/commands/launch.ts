@@ -64,15 +64,19 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   }
   const placement = renderPlacement(placed);
   const cwd = placed.value.path;
+  // Orca names the chat itself, so an id reserved here would refuse the chat its own claim.
+  if (slot && brief === undefined && pickTerminal(env) === "orca") {
+    if (!await slot.withdrawFor(cwd)) return slot.failedPlacement("launch: checkout already reserved or changed");
+    return [placement, openTerminal(inCheckout(cwd, launch.value), env, runner)].join("\n");
+  }
   const session = slot && brief === undefined ? legacyClaudeRef(crypto.randomUUID()) : undefined;
   const command = session ? launch.value.command.replace(/^claude /, "claude --session-id " + session.id + " ") : launch.value.command;
   const inTree = inCheckout(cwd, { ...launch.value, command });
-  if (slot && !await slot.bind(cwd, session)) {
-    return slot.failedPlacement("launch: checkout already reserved or changed");
-  }
+  const bound = slot && await slot.bind(cwd, session);
+  if (bound && !bound.ok) return slot.failedPlacement("launch: " + bound.reason);
   if (brief === undefined) return [placement, openTerminal(inTree, env, runner)].join("\n");
   const result = launchInBackground(inTree, brief, freshTreeNotes(placement), runner);
-  if (slot && (!result.ok || !await slot.bind(cwd, undefined, result.value.id)))
+  if (slot && (!result.ok || !(await slot.bind(cwd, undefined, result.value.id)).ok))
     return "launch: dispatch unconfirmed. Preserve the reservation.";
   return [placement, launchedLine(result, inTree.title)].join("\n");
 }

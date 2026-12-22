@@ -1,15 +1,15 @@
 import { boardInputs, specFixture } from "./board-factories";
 import { phaseEdges, phaseState } from "./factories";
-import { realpathSync } from "node:fs";
+import { realpathSync, readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
-import { releaseBackground, admitBackground } from "../crew/background-admission";
+import { admitBackground } from "../crew/background-admission";
+import { releaseWorker } from "../crew/release-worker";
 import { crewStart } from "../commands/crew/overseer";
 import { crewLaunch } from "../commands/crew/launch";
 import { runFileStore } from "../crew/deps";
 import { beginRetirement, interruptedRetirement } from "../crew/retirement";
-import { runIdentity } from "../crew/background-admission";
 import { parseRunFile, withLaunched } from "../crew/run-state";
-import { requestContinuation, requestsContinuation } from "../crew/pickup-evidence";
+import { attemptFile, requestContinuation } from "../crew/pickup-evidence";
 import { pickupFor } from "../crew/pickup";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { participant } from "../crew/machine-participants";
@@ -56,7 +56,9 @@ test("the same start and launch use the bound native identity, branch starter, p
   mkdirSync(directory);
   const common = join(repo.dir, ".git");
   enrolled(directory, [common], [CLAUDE_CODE_SOURCE]);
-  const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"), machine: { host: "mac", directory: () => directory, automatic: true } });
+  const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"),
+    gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/alpha-pr-a"], { code: 1 }]],
+    machine: { host: "mac", directory: () => directory, automatic: true } });
   try {
     await withCrewHost(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
@@ -88,38 +90,33 @@ test("the same start and launch use the bound native identity, branch starter, p
         const caller = { ...deps, env: { CODEX_THREAD_ID: id } };
         expect(requestContinuation(lane, "alpha", "2", caller)).toBeFalse();
         expect(requestContinuation(lane, "alpha", "1", caller)).toBeTrue();
-        expect(requestsContinuation(r, head)).toBeTrue();
-        expect(requestsContinuation(r, "other")).toBeFalse();
-        expect(requestsContinuation({ ...r, launchKey: "later" }, head)).toBeFalse();
+        expect(readFileSync(attemptFile(r), "utf8")).toBe("continue " + head);
       });
       const resume = Promise.withResolvers<string>();
       const picking = Promise.withResolvers<void>();
       const pending = withCrewHost({ ...host, own: worker.handle.session }, () => {
         const pickup = pickupFor(lane, args, { ...deps, env: { CODEX_THREAD_ID: id } }, worker.handle);
-        return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, pickup);
+        return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, { refusal: "none", binding: pickup });
       });
       await Promise.race([picking.promise, pending]);
       const sibling = await admitBackground(file.value, deps, text, { kind: "execute", spec: "alpha", id: "2" });
       resume.resolve("complete");
       expect(await pending).toBe("complete");
       if (!sibling.ok) throw Error(sibling.reason);
-      expect(await sibling.value.cancel()).toBeTrue();
+      expect(await sibling.value.cancel()).toMatchObject({ ok: true });
       rmdirSync(lane);
-      const close = (recheck?: () => boolean) => releaseBackground(file.value, deps, text, { entry, recheck, agents: [{
-        sessionId: id, cwd: lane, name: entry.title, id: entry.id, state: "done", kind: "background",
-      }] });
-      expect(await close()).toBe(false);
-      const changed = structuredClone(worker);
-      changed.handle.reservation.launchKey = "replacement";
-      const intent = beginRetirement(text, changed, { entry, log: "late release", repeat: true });
-      expect(interruptedRetirement(intent, runIdentity(file.value, text, "mac"))).toBeUndefined();
-      expect(participant(common)?.workers).toEqual([worker]);
-      const current = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
-      expect(interruptedRetirement(current, runIdentity(file.value, text, "mac"))).toBe(text);
+      let turn: "running" | "finished" = "finished";
+      const close = () => releaseWorker(file.value, deps, text, { worker, control: () => true, codex: [{ ref: { thread: id, title: entry.title, handle: worker.handle },
+        facts: turn === "running" ? { runtime: "codex", turn } : { runtime: "codex", turn, shutdown: "verified" } }] });
+      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("shutdown") });
+      const journal = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
+      expect(interruptedRetirement(journal, [worker])).toBe(text);
       confirmed = true;
-      expect(await close(() => false)).toBeFalse();
+      turn = "running";
+      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("still running") });
       expect(participant(common)?.workers).toEqual([worker]);
-      expect(await close()).toBe(true);
+      turn = "finished";
+      expect(await close()).toMatchObject({ ok: true });
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));
     });
@@ -158,7 +155,7 @@ test.each(["codex", "claude"])("the sixth slot admits only one competing ordinar
     expect(await retry()).toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
     if (first === "codex") {
       expect(await withSessionHost(host, () => releaseIndependent(cwd, native, "direct", ["1"]))).toBeTrue();
-    } else expect(await winner.value?.cancel()).toBeTrue();
+    } else expect(await winner.value?.cancel()).toMatchObject({ ok: true });
     expect((await retry()).ok).toBeTrue();
     expect(participant(common)?.workers).toHaveLength(1);
   } finally { tree.cleanup(); }

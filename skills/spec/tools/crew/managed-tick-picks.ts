@@ -112,7 +112,7 @@ export function managedPicks(
   });
   const local = reserved.filter(r => r.machine === machine && r.target.kind === "execute");
   const picks = pickRows({
-    ready, states, layouts, busy, launched, unanswered: run.unanswered, me,
+    ready, states, layouts, busy, awaited: launched.map(work => ({ ...work, reason: "its worker is not closed out yet" })), unanswered: run.unanswered, me,
     slots: Math.min(slots("execute", "workers"), machineFree(capacity.otherMachineWorkers + local.length)),
   });
   const selected: ManagedOffer[] = [];

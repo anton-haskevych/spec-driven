@@ -22,6 +22,9 @@ const RUN_FIELDS = "databaseId,conclusion,createdAt";
 const RUN_DETAIL_FIELDS = "status,conclusion,attempt,jobs";
 const COMMIT_RUN_FIELDS = "databaseId,status,conclusion";
 const COMMIT_RUN_LIMIT = "50";
+// gh refuses to print a log with terminal colours unless asked; one too old to refuse doesn't know the flag.
+const RAW_LOG = "--allow-escape-sequences";
+const UNKNOWN_RAW_LOG = `unknown flag: ${RAW_LOG}`;
 
 export function ghClient(cwd: string, runner: Runner, budget = GH_CALL_BUDGET): GhClient {
   let callsLeft = budget;
@@ -41,12 +44,16 @@ export function ghClient(cwd: string, runner: Runner, budget = GH_CALL_BUDGET): 
   }
 
   const json = <T>(convert: (value: unknown) => T | undefined) => (stdout: string) => convert(parseJson(stdout));
+  const jobLog = (jobId: number, ...flags: string[]) => call(["api", `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`, ...flags], (stdout) => stdout || undefined);
   return {
     prView: (target) => call(["pr", "view", ...(target === undefined ? [] : [String(target)]), "--json", PR_FIELDS], json(toPrView)),
     runWorkflowId: (runId) => call(["run", "view", String(runId), "--json", "workflowDatabaseId"], json(toWorkflowId), true),
     runJobs: (runId) => call(["run", "view", String(runId), "--json", "jobs"], json(toJobs), true),
     run: (runId) => call(["run", "view", String(runId), "--json", RUN_DETAIL_FIELDS], json((value) => toRunDetail(runId, value)), true),
-    jobLog: (jobId) => call(["api", `repos/{owner}/{repo}/actions/jobs/${jobId}/logs`], (stdout) => stdout || undefined),
+    jobLog: (jobId) => {
+      const log = jobLog(jobId, RAW_LOG);
+      return !log.ok && log.reason === UNKNOWN_RAW_LOG ? jobLog(jobId) : log;
+    },
     branchRuns: (branch, workflowId, limit) =>
       call(["run", "list", "--branch", branch, "--workflow", String(workflowId), "--limit", String(limit), "--json", RUN_FIELDS], json(toWorkflowRuns), true),
     commitRuns: (sha) => call(["run", "list", "--commit", sha, "--limit", COMMIT_RUN_LIMIT, "--json", COMMIT_RUN_FIELDS], json(toCommitRuns)),

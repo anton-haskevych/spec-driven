@@ -52,7 +52,8 @@ export function jobInventory(home: string, bound: string | undefined, runner: Ru
       const job = rows.find(a => a.sessionId === session.sessionId);
       if (job) {
         if (session.cwd !== job.cwd) return missing;
-        job.state = "working";
+        // A finished job keeps its process open and idle. Only one that is still busy overrides the job's own state.
+        if (session.status !== "idle") job.state = "working";
         continue;
       }
       rows.push({ sessionId: session.sessionId, name: session.name, cwd: session.cwd, kind: "interactive",

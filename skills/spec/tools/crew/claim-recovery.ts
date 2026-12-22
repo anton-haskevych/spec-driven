@@ -1,15 +1,16 @@
 import { isDeepStrictEqual } from "node:util";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { claimOrigin, claimOriginKey } from "../claims/managed-store";
-import { deleteClaim } from "../claims/remote";
+import { deleteClaim, fetchClaims, readHolder, remoteClaimOf } from "../claims/remote";
 import { validClaimSha } from "../claims/remote-documents";
-import { claimRef, decodeRemotePayload, sameHolder } from "../claims/remote-payload";
+import { claimRef, decodeRemotePayload, sameHolder, type Holder } from "../claims/remote-payload";
 import { prClaimId } from "../claims/pr-claim";
 import { claimFile, claimFromRecord, type Claim } from "../claims/store";
 import { stateDirIn, type Git } from "../core/git";
 import { parseJson } from "../core/json";
 import { NETWORK } from "../core/remote-push";
 import { crewId } from "../runtime/crew-host";
+import { claimedBy, reservedClaimFile } from "./claim-state";
 import { readReservations } from "./machine-participants";
 import { canDispatch } from "./ordinary-capacity";
 import { attemptFile } from "./pickup-evidence";
@@ -44,21 +45,6 @@ export function bindClaim(git: Git, r: WorkerReservation) {
     const id = identity(row, bytes, key, sha);
     if (id) changeIfUnchanged(attemptFile(r) + ".claim", undefined, sha + " " + id);
   };
-}
-
-// A released claim still has its acquisition receipt. Reconstruct the original
-// bytes from the local claim commit without taking or deleting a claim.
-export function matchesAcquisition(git: Git, row: ReservedWorker) {
-  const r = reservationOf(row);
-  const receipt = readIfPresent(attemptFile(r) + ".claim");
-  const sha = receipt?.split(" ")[0];
-  if (!sha || !validClaimSha(sha)) return false;
-  const origin = claimOriginKey(git);
-  const message = git.out(["--no-replace-objects", "show", "--no-patch", "--format=%B", sha]);
-  const remote = message.ok && decodeRemotePayload(message.value);
-  if (!origin.ok || !origin.value || !remote || !sameHolder(remote.holder, { user: r.user, host: r.machine })) return false;
-  const id = identity(row, JSON.stringify(remote.claim), origin.value, sha);
-  return !!id && receipt === sha + " " + id;
 }
 
 function remoteClaim(git: Git, destination: string, r: WorkerReservation, phase = r.target.id) {
@@ -118,17 +104,50 @@ export function recoverableClaim(git: Git, row: ReservedWorker, head: string) {
   return held(git, row, head)?.id;
 }
 
-export function releaseStoppedClaim(git: Git, row: ReservedWorker, head: string, id: string, current: () => boolean) {
+export type ClaimRelease = { kind: "released" | "none" } | { kind: "refused"; reason: string };
+
+// An ended worker's own claim, on this computer and on origin. No receipt is needed: a claim taken offline has none,
+// and a stop between the two deletes leaves only the local file, which still names the same session.
+export function releaseEndedClaim(git: Git, row: ReservedWorker, current: () => boolean): ClaimRelease {
   const r = reservationOf(row);
-  const match = () => held(git, row, head);
-  const initial = match();
-  if (!initial || initial.id !== id || !current()) return false;
-  const { path, pending, text, sha, file, bytes, destination } = initial;
-  if (text !== pending && !changeIfUnchanged(path, text, pending)) return false;
-  if (initial.remote) {
-    if (match()?.id !== id || !current()) return false;
-    deleteClaim(git, r.target.spec, r.target.id, sha, destination);
+  const file = reservedClaimFile(row);
+  const refused = (reason: string) => ({ kind: "refused", reason } as const);
+  const bytes = readIfPresent(file);
+  if (bytes === undefined) return { kind: "none" };
+  const claim = claimFromRecord(parseJson(bytes));
+  if (!claim) return refused("its claim file cannot be read: " + file);
+  // Somebody took the phase over. That claim is theirs.
+  if (!claimedBy(row, claim)) return { kind: "none" };
+  if (claim.workspace !== r.cwd || (r.checkout && claim.branch !== undefined && claim.branch !== r.checkout.branch))
+    return refused("its claim names another folder or branch: " + claim.workspace);
+  return releaseBytes(git, file, bytes, claim, { user: r.user, host: r.machine }, current);
+}
+
+// The claim of an ended session without a reservation. Its file and its copy on origin must both still name it.
+export function releaseExactClaim(git: Git, repository: string, claim: Claim, host: string, current: () => boolean): ClaimRelease {
+  const file = claimFile(stateDirIn(repository, "claims"), claim.spec, claim.phase);
+  const bytes = readIfPresent(file);
+  const now = bytes && claimFromRecord(parseJson(bytes));
+  if (!bytes || !now || !sameClaim(now, claim)) return { kind: "none" };
+  return releaseBytes(git, file, bytes, claim, readHolder(git, host), current);
+}
+
+function releaseBytes(git: Git, file: string, bytes: string, claim: Claim, holder: Holder, current: () => boolean): ClaimRelease {
+  const refused = (reason: string) => ({ kind: "refused", reason } as const);
+  if (git.out(["remote", "get-url", "origin"]).ok) {
+    const remote = fetchClaims(git);
+    if (!remote.ok) return refused("origin did not say who holds its claim (" + remote.reason + ")");
+    const published = remoteClaimOf(remote.value, claim.spec, claim.phase);
+    if (published && sameHolder(published.holder, holder) && sameClaim(published.claim, claim)) {
+      if (!current()) return refused("it changed while it was being closed");
+      const deleted = deleteClaim(git, claim.spec, claim.phase, published.sha);
+      if (deleted.kind !== "pushed") return refused("origin did not confirm that its claim was released");
+    }
   }
-  const after = match();
-  return after?.id === id && after.remote === null && current() && removeIfUnchanged(file, bytes);
+  if (!current() || !removeIfUnchanged(file, bytes)) return refused("its claim changed while it was being closed");
+  return { kind: "released" };
+}
+
+function sameClaim(a: Claim, b: Claim): boolean {
+  return a.sessionId === b.sessionId && a.workspace === b.workspace && a.claimedAt === b.claimedAt;
 }

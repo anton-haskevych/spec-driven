@@ -1,7 +1,7 @@
 import { isRecord } from "../../core/frontmatter";
 import type { Result } from "../../core/result";
 import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
-import type { WorkerObservation } from "../../crew/worker-reconcile";
+import type { WorkerObservation } from "../../crew/worker-observation";
 import { scanWorkerPages, workerToken as token } from "./worker-pages";
 import { launchTitle } from "../../launch/title";
 import type { RuntimeSession } from "../sessions";

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { PhaseActivity } from "../board/activity";
 import type { SpecState } from "../core/spec-state";
 import type { Result } from "../core/result";
+import type { Liveness } from "../runtime/liveness";
 import type { LiveSession } from "../sessions/live";
 import { claimStatus, isStale, takeRefusal, type ClaimContext } from "../claims/rules";
 import type { Claim } from "../claims/store";
@@ -45,6 +46,16 @@ describe("claimStatus", () => {
 
   test("closed when its session ended and the work is unfinished", () => {
     expect(claimStatus(holder, context())).toBe("closed");
+  });
+
+  test("evidence about a Codex session settles its claim, and without it nobody is judged", () => {
+    const codex = { ...holder, sessionId: "codex-t1" };
+    const judged = (liveness: Liveness, sessions?: LiveSession[]) => claimStatus(codex, { ...context(sessions && { sessions: { ok: true, value: sessions } }), evidence: new Map([["codex-t1", liveness]]) });
+    expect(claimStatus(codex, context())).toBe("unknown");
+    expect(judged({ kind: "unknown", reason: "no answer" })).toBe("unknown");
+    expect(judged({ kind: "running" })).toBe("live");
+    // An unloaded or idle chat can still be listed after its worker ended.
+    expect(judged({ kind: "ended", proof: "turn-finished" }, [sessionOf("codex-t1")])).toBe("closed");
   });
 
   test("only done, gone and closed claims are stale", () => {

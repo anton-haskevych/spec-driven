@@ -11,8 +11,10 @@ import { launchControl, serializeLaunch } from "./launch-control";
 export type Attempt = Extract<Awaited<ReturnType<typeof admitBackground>>, { ok: true }>["value"];
 
 export function cancellation(attempt: Attempt, store: RunFileStore, control: ReturnType<typeof launchControl>) {
-  return async (issue: string | EditInProgress) => {
-    if (!await serializeLaunch(store, attempt.cancel)) return { uncertain: true as const, text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
+  return async (issue: string | EditInProgress, nothingSent = false) => {
+    const first = typeof issue === "string" ? issue : issue.reason;
+    const freed = await serializeLaunch(store, () => attempt.cancel(nothingSent));
+    if (!freed.ok) return { uncertain: true as const, text: first + " · its slot is still reserved: " + freed.reason + ". The next tick checks it again." };
     await control(async current => {
       const grant = storedGrant(current);
       if (grant?.attempt !== attempt.launchKey) return;

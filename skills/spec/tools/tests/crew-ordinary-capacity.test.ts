@@ -4,7 +4,7 @@ import { LOCAL_CODEX } from "../runtime/sessions";
 import { withSessionHost } from "../runtime/crew-host";
 import { machineIndex } from "../crew/machine-index";
 import { jobInventory } from "../runtime/claude/job-inventory";
-import { mkdirSync, readFileSync, realpathSync, unlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readReservations } from "../crew/machine-participants";
 import { launchCommand } from "../commands/launch";
@@ -100,7 +100,7 @@ test("two idle Claude tabs with an old execution title leave room, while busy an
     const saved = await reserve("1");
     if (!saved.ok) throw Error(saved.reason);
     expect(await reserve("2")).toMatchObject(full);
-    expect(await saved.value.cancel()).toBeTrue();
+    expect(await saved.value.cancel()).toMatchObject({ ok: true });
     deps.agents = () => ordinaryRoster(JSON.stringify([...active, first, second]));
     expect((await reserve("1")).ok).toBeTrue();
   } finally { tree.cleanup(); }
@@ -125,6 +125,12 @@ test("targeted terminal launch reserves before placement and binds the new sessi
     const worker = { ...crew, env: { CLAUDE_CODE_SESSION_ID: session } };
     expect((await startIndependent(root, worker, "work", "2", true)).ok).toBeTrue();
     expect((await startIndependent(root, crew, "work", "2", true)).ok).toBeFalse();
+    // Nobody opened that tab: later its phase is free for the next session.
+    const later = { ...crew, now: () => new Date(crew.now().getTime() + 11 * 60_000) };
+    const before = readFileSync(join(root, ".git/spec-board/crew/reservations.json"), "utf8");
+    expect((await startIndependent(root, later, "work", "2", true)).ok).toBeTrue();
+    expect(file()).toMatchObject([{ session: { id: OWN } }]);
+    writeFileSync(join(root, ".git/spec-board/crew/reservations.json"), before);
     expect(await releaseIndependent(root, worker, "work", ["2"])).toBeTrue();
     expect(file()).toEqual([]);
   } finally { tree.cleanup(); }
@@ -152,7 +158,7 @@ test("a failed design tab placement can retry after another writer blocked its c
         placing.resolve();
         await Promise.race([entered.promise, writer]);
         return { ok: true, value: { kind: "busy", path: root, branch: "feat/design", holder: "phase 10" } };
-      } }));
+      } }), { refusal: "none" });
     const failure = await launch(true);
     release.resolve();
     expect((await writer).ok).toBeTrue();
@@ -160,11 +166,11 @@ test("a failed design tab placement can retry after another writer blocked its c
     const retry = await launch(false);
     expect(retry).toContain("--session-id");
     expect(failure).toContain("phase 10");
-    expect(failure).toContain("pending legacy work");
+    expect(failure).toContain("is still running");
     const session = retry.match(/--session-id ([a-f0-9-]+)/)?.[1];
     const bound = readReservations(common);
     expect(bound).toMatchObject([{ state: "outcome-unknown", session: { id: session } }]);
-    expect(await launch(false)).toContain("Assignment held");
+    expect(await launch(false)).toContain("just started");
     expect(readReservations(common)).toEqual(bound);
   } finally { release.resolve(); tree.cleanup(); }
 });
@@ -185,7 +191,7 @@ test("named reconciliation releases only its unsent tab and fences the delayed l
     };
     const other = await start("other", "12");
     const sent = await start(spec, "10");
-    expect(await sent.bind(root)).toBeTrue();
+    expect(await sent.bind(root)).toMatchObject({ ok: true });
     const before = readReservations(common);
     const old = await start(spec, "12");
     const { fake, calls } = tickPorts({}, []);
@@ -202,8 +208,8 @@ test("named reconciliation releases only its unsent tab and fences the delayed l
     expect(calls.launched).toBeEmpty();
     const replacement = await start(spec, "12");
     const lane = join(root, "G");
-    expect(await old.bind(lane)).toBeFalse();
-    expect(await replacement.bind(lane, { id: "replacement", source: { runtime: "claude", key: "claude-code" } })).toBeTrue();
+    expect(await old.bind(lane)).toMatchObject({ ok: false });
+    expect(await replacement.bind(lane, { id: "replacement", source: { runtime: "claude", key: "claude-code" } })).toMatchObject({ ok: true });
     const bound = readReservations(common);
     await old.cancel();
     await tick();
@@ -268,7 +274,7 @@ test("a claim arriving during placement prevents dispatch without changing the o
     if (!saved.ok) throw Error(saved.reason);
     const owner = JSON.stringify({ spec: "one", phase: "2", sessionId: "peer", workspace: root, claimedAt: "now" });
     const path = tree.write(".git/spec-board/claims/one#2.json", owner);
-    expect(await saved.value.bind(root)).toBeFalse();
+    expect(await saved.value.bind(root)).toMatchObject({ ok: false });
     expect(readFileSync(path, "utf8")).toBe(owner);
   } finally { tree.cleanup(); }
 });
@@ -309,7 +315,7 @@ test("a stopped worker frees the last crew and machine slot but its target and r
     const reserve = (spec: string) => admitBackground(store.value, deps, text, { kind: "execute", spec, id: "1" });
     const old = await reserve("held");
     if (!old.ok) throw Error(old.reason);
-    expect(await old.value.bind(job.cwd)).toBeTrue();
+    expect(await old.value.bind(job.cwd)).toMatchObject({ ok: true });
     jobs.push(job);
     expect(await old.value.receipt("old")).toBeTrue();
     text = withLaunched(text, [{ id: "old", title: "held execute 1", at: "then" }]);

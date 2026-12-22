@@ -41,11 +41,16 @@ function arena() {
       import { mock } from "bun:test";
       const path = ${JSON.stringify(join(import.meta.dir, "../claims/atomic-file.ts"))};
       const original = { ...await import(path) };
-      mock.module(path, () => ({ ...original, changeIfUnchanged(file, before, next) {
-        const saved = original.changeIfUnchanged(file, before, next);
+      const stop = (saved, file) => {
         if (saved && file.endsWith("/${after === "offer" ? "slot-queue" : "reservations"}.json")) process.exit(42);
         return saved;
-      }}));
+      };
+      mock.module(path, () => ({ ...original,
+        changeIfUnchanged: (file, before, next) => stop(original.changeIfUnchanged(file, before, next), file),
+        acquireClaimLock(file, before) {
+          const lock = original.acquireClaimLock(file, before);
+          return lock && { ...lock, change: next => stop(lock.change(next), file) };
+        } }));
     `);
     const child = Bun.spawnSync([process.execPath, "--preload", preload,
       join(import.meta.dir, "slot-contender.ts"), root, folder("a"), "a", "1"]);

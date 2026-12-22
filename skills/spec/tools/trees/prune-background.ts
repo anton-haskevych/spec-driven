@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process";
-import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, rmdirSync, rmSync } from "node:fs";
+import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { errorCode, tryLock } from "../claims/atomic-file";
+import { crewLock } from "../claims/crew-lock";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
-import { readText } from "../core/pid-file";
+import { probeProcess, readText } from "../core/pid-file";
 import type { Result } from "../core/result";
 import { writeAtomically } from "../core/session-state";
+import { forgetOwner, recordedState, recordOwner } from "../workspaces/abandoned-lock";
 
 export type Spawner = (argv: readonly string[], options: { cwd: string; logFile: string; pruneToken?: string }) => number | undefined;
 
@@ -30,7 +31,8 @@ export function backgroundPruneArgv(spec: string): string[] {
 }
 
 const BUSY = "Pruning merged trees: still running from an earlier handoff";
-const UNKNOWN = "trees: earlier prune state uncertain, check the job before retrying";
+const UNKNOWN = "trees: earlier prune state uncertain";
+const uncertain = (why: string) => UNKNOWN + " · " + why + ". This cleanup waits, nothing else does.";
 const STALE = "trees: prune reservation changed, stopping cleanup";
 const TOKEN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -43,15 +45,17 @@ function files(dir: string) {
 type Files = ReturnType<typeof files>;
 
 function transition<T>(dir: string, change: (paths: Files) => Result<T>): Result<T> {
-  const lock = join(dir, "running.lock");
+  const path = join(dir, "running.lock");
   try {
     mkdirSync(dir, { recursive: true });
-    for (let retry = 0; !tryLock(lock); retry++) {
-      if (retry >= 25) return { ok: false, reason: UNKNOWN };
+    // Names its process, so one stopped in here is taken back. Older versions make a folder of this name.
+    let lock = crewLock(path);
+    for (let retry = 0; !lock; retry++, lock = crewLock(path)) {
+      if (retry >= 25) return { ok: false, reason: uncertain("another command is changing " + path) };
       Bun.sleepSync(2);
     }
     try { return change(files(dir)); }
-    finally { rmdirSync(lock); }
+    finally { lock.release(); }
   } catch { return { ok: false, reason: UNKNOWN }; }
 }
 
@@ -70,31 +74,49 @@ function validPid(pid: number | undefined): pid is number {
   return pid !== undefined && Number.isInteger(pid) && pid > 0 && pid <= 2_147_483_647;
 }
 
-// After admission descendants can outlive their parent, so its exit cannot release the slot.
-function clearExitedLaunch(paths: Files): string | undefined {
+interface Job { token: string; state: string; pid?: number }
+
+// Older versions compare the exact text, so anything else is unknown.
+function readJob(raw: string): Job | undefined {
+  const saved = parseJson(raw);
+  if (!isRecord(saved) || typeof saved.token !== "string" || !TOKEN.test(saved.token)) return;
+  const pid = typeof saved.pid === "number" ? saved.pid : undefined;
+  const state = (["pending", "launched", "running"] as const).find(each => raw === job(saved.token as string, each, pid));
+  return state && { token: saved.token, state, pid };
+}
+
+// Whoever moved a job last recorded itself under the job's token: the launching command while it is pending, the
+// cleanup once it runs. After a launch that command is expected to end, so its exit says nothing there.
+function clearExitedJob(dir: string, paths: Files): string | undefined {
   const raw = receipt(paths.job);
+  const prior = raw === undefined ? undefined : readJob(raw);
+  const owner = prior && prior.state !== "launched" ? recordedState(dir, prior.token) : undefined;
+  if (prior && owner?.kind === "abandoned") {
+    rmSync(paths.job);
+    rmSync(paths.pid, { force: true });
+    forgetOwner(dir, prior.token);
+    return;
+  }
+  const unknown = owner?.kind === "held" ? uncertain(owner.reason) : UNKNOWN;
   const text = receipt(paths.pid)?.trim();
-  if (text === undefined) return raw === undefined ? undefined : UNKNOWN;
+  if (text === undefined) return raw === undefined ? undefined : unknown;
   const pid = Number(text);
   if (!validPid(pid) || String(pid) !== text) return UNKNOWN;
-  try {
-    process.kill(pid, 0);
-    return BUSY;
-  } catch (cause) {
-    if (errorCode(cause) !== "ESRCH") return UNKNOWN;
-  }
+  const state = probeProcess(pid);
+  if (state !== "gone") return state === "alive" ? BUSY : UNKNOWN;
   if (raw !== undefined) {
-    const prior = parseJson(raw);
-    if (!isRecord(prior) || typeof prior.token !== "string" || !TOKEN.test(prior.token) || raw !== job(prior.token, "launched", pid)) return UNKNOWN;
+    if (prior?.state !== "launched" || prior.pid !== pid) return unknown;
+    forgetOwner(dir, prior.token);
   }
   rmSync(paths.pid);
 }
 
 function reserve(dir: string, foreground: boolean): Result<PruneRun> {
   return transition(dir, (paths) => {
-    const reason = clearExitedLaunch(paths);
+    const reason = clearExitedJob(dir, paths);
     if (reason) return { ok: false, reason };
     const token = crypto.randomUUID();
+    recordOwner(dir, token);
     writeAtomically(paths.job, foreground ? job(token, "running", process.pid) : job(token, "pending"));
     if (foreground) writeAtomically(paths.pid, String(process.pid));
     return { ok: true, value: { dir, token } };
@@ -133,6 +155,7 @@ export function beginPruneRun(dir: string, token: string | undefined): Result<Pr
     const pending = raw === job(token, "pending") && pid === undefined;
     const launched = raw === job(token, "launched", process.pid) && pid === String(process.pid);
     if (!pending && !launched) return { ok: false, reason: STALE };
+    recordOwner(dir, token);
     writeAtomically(paths.job, job(token, "running", process.pid));
     if (pending) writeAtomically(paths.pid, String(process.pid));
     return { ok: true, value: { dir, token } };
@@ -159,5 +182,6 @@ export function recordPruneRun(run: PruneRun, summary: string): string {
     writeAtomically(paths.last, summary);
     rmSync(paths.pid);
     rmSync(paths.job);
+    forgetOwner(run.dir, run.token);
   }) ?? summary;
 }

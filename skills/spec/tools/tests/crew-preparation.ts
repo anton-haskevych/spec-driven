@@ -28,9 +28,8 @@ function fixture(root: string) {
     stdout: process.pid + " 100 1 " + stamp + (sample.child ? "\n123 100 1 " + stamp : "") } : run(argv, options);
   const store = unwrap(runFileStore(cwd, deps.runner));
   const reserve = (spec = "alpha") => admitBackground(store, deps, store.read()!, { kind: "execute", spec, id: "1" });
-  const preparing = (spec: string, act: () => Promise<never>) => legacyEffect(cwd, deps.runner, act, undefined,
-    () => preparationScope(common, { kind: "execute", spec, id: "1" }));
-  const command = (act: () => Promise<string>) => dispatchLegacy(cwd, ["crew", "tick"], deps.runner, act);
+  const preparing = (spec: string, act: () => Promise<never>) => legacyEffect(cwd, deps.runner, act, { scope: () => preparationScope(common, { kind: "execute", spec, id: "1" }) });
+  const command = (act: () => Promise<string>) => dispatchLegacy(cwd, ["crew", "tick"], deps.runner, act, { refusal: "none" });
   return { cwd, common, deps, store, reserve, preparing, command, sample };
 }
 
@@ -106,7 +105,7 @@ export async function verifyReadmission(root: string) {
   const { fake } = tickPorts({ ready: [readyRow()] }, []);
   const tick = () => f.command(() => crewTick(f.cwd, [], f.deps, { ...fake, launch: async () => {
     const saved = unwrap(await f.reserve());
-    expect(await saved.bind(join(f.cwd, "new"))).toBeTrue();
+    expect(await saved.bind(join(f.cwd, "new"))).toMatchObject({ ok: true });
     return { text: "lost response" };
   } }));
   f.sample.child = true;

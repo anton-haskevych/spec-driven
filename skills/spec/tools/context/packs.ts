@@ -107,7 +107,8 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     `${DELIVERY_CHECK} Resolve required gaps before acting.`,
     ...lifecycleLine(input),
     `Picked: Phase ${phase.id} — ${phase.name} (${pickNote})`,
-    ...optionalLine(status === "ready" ? undefined : `Stop execution: Phase ${phase.id} is ${status}. Inspection only.`),
+    ...optionalLine(status === "ready" ? undefined : worker && phase.done
+      ? `All tasks of phase ${phase.id} are done. Do only what your brief asks for, such as the merge back or a review. Without that, stop.` : `Stop execution: Phase ${phase.id} is ${status}. Inspection only.`),
     ...parkLine(state, phase.id, input.workflow, worker),
     ...staleLine(input.stale, input.workflow),
     ...optionalLine(input.settings),
