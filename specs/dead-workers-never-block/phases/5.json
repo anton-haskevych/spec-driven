@@ -56,7 +56,21 @@
     {
       "id": "5.7",
       "text": "Judge work in flight the same way for done and blocked idle jobs (runtime/liveness.ts, runtime/claude/workers.ts): an artifact watch alone does not hold a worker, a queued message, monitor, shell or subagent does, and a launch row without a reservation still respects a claim its session holds (crew/worker-facts.ts)",
-      "done": false
+      "done": true,
+      "evidence": "d73fd17b1b2899e5982e6e3703729eb7012524dc on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T09:49:05.249Z",
+      "doneBy": "1d46c728-e00b-4d16-9b3a-df740de1b0e0",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "1d46c728-e00b-4d16-9b3a-df740de1b0e0"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     }
   ]
 }
