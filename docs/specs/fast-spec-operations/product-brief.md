@@ -26,7 +26,7 @@ From every command working out the truth again and guarding against the others, 
 - Two people or sessions never take the same work. Taking work still checks with the team first.
 - It works in any repository, private company ones included, with no server and nothing to set up.
 - It ships in small releases. Each is useful alone and removes the old code and tests it replaces.
-- Older versions keep working beside newer ones, and unfinished work is never lost.
+- Moving to a new version is simple: old sessions are told to stop and get restarted. Unfinished work is never lost.
 - No new commands or steps for Anton.
 - The team is always online. Taking work needs the remote. A short connection drop loses nothing: changes wait in the record and send themselves.
 
