@@ -1,0 +1,53 @@
+{
+  "id": "2",
+  "title": "One answer to \"still running?\"",
+  "outcome": "crews are no longer blocked by workers that finished or died long ago, and a refused launch names what is in the way · replaces several separate checks with one · medium risk, it decides when work may start.",
+  "file": "phases/phase-2-one-answer.md",
+  "needs": [
+    "1"
+  ],
+  "pr": "A",
+  "code": true,
+  "tasks": [
+    {
+      "id": "2.1",
+      "text": "Add the process probe and return dead and reused processes from the session check instead of dropping them, with ps failures still failing the read",
+      "done": false
+    },
+    {
+      "id": "2.2",
+      "text": "Add the pure liveness decision with proofs and reasons, and import rules that keep it free of host and crew code",
+      "done": false
+    },
+    {
+      "id": "2.3",
+      "text": "Gather Claude facts: a crashed job saved as working or blocked is ended once its process is gone, and one damaged file affects only its own worker",
+      "done": false
+    },
+    {
+      "id": "2.4",
+      "text": "Gather Codex facts with a reason per worker, so unreadable, unloaded, unfinished and finished stay distinct",
+      "done": false
+    },
+    {
+      "id": "2.5",
+      "text": "Add the sanitized 40-row fixture and the holds list, with 34 delivered, 2 unfinished and 4 held, and busy kept apart from undelivered",
+      "done": false
+    },
+    {
+      "id": "2.6",
+      "text": "Move the launch check to the holds list and return a named blocker from every refusal",
+      "done": false
+    },
+    {
+      "id": "2.7",
+      "text": "Move picks, capacity including the target refusal by title, refill, status, crew start and crew check, deleting each old check",
+      "done": false
+    },
+    {
+      "id": "2.8",
+      "text": "Update the crew guide for the new lines and for rows as history",
+      "done": false
+    }
+  ]
+}

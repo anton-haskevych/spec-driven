@@ -1,0 +1,40 @@
+{
+  "id": "6",
+  "title": "Delete the old repairs",
+  "outcome": "nothing you'd notice, there is less code to break and fewer rules for agents to follow · about 200 to 300 lines plus tests and guidance · low risk, one repair at a time.",
+  "file": "phases/phase-6-delete-old-repairs.md",
+  "needs": [
+    "3",
+    "4",
+    "5"
+  ],
+  "pr": "D",
+  "code": true,
+  "tasks": [
+    {
+      "id": "6.1",
+      "text": "Replay the pruned-worktree incident on the new path, then delete pruned-execution, --verified-prune and their guidance",
+      "done": false
+    },
+    {
+      "id": "6.2",
+      "text": "Replay the unsent and lost-reply launches, then delete the parts of launch recovery, withdrawal and receipts that normal launch does not use",
+      "done": false
+    },
+    {
+      "id": "6.3",
+      "text": "Replay an interrupted close-out and an unplaced tab, then delete interruptedRetirement and releaseUnplacedTab where the new path covers them",
+      "done": false
+    },
+    {
+      "id": "6.4",
+      "text": "Reduce the preserve and reconcile guidance to real holds, each with a next step, and update docs/crew-lifecycle.md",
+      "done": false
+    },
+    {
+      "id": "6.5",
+      "text": "Record what stayed and why in the ledger, with the line count before and after",
+      "done": false
+    }
+  ]
+}

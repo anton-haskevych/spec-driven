@@ -1,0 +1,56 @@
+{
+  "id": "4",
+  "title": "Settle dead workers and ended claims",
+  "outcome": "finished work closes even when its paperwork is incomplete, and ended claims can be taken over · one place clears records instead of several · highest risk phase, it removes holds, so proof comes first.",
+  "file": "phases/phase-4-settle-dead-workers.md",
+  "needs": [
+    "2"
+  ],
+  "sameFilesAs": [
+    "3"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "4.1",
+      "text": "Compute whether each lane's recorded work is on the shared branch and use it for dependents, finishing a run and the PR moment",
+      "done": false
+    },
+    {
+      "id": "4.2",
+      "text": "Add the delivery answer from the existing publication checks, with no [handoff] or Crew: line required",
+      "done": false
+    },
+    {
+      "id": "4.3",
+      "text": "Add the settlement table and the single settle step in its fixed order, with a stop tested after each write",
+      "done": false
+    },
+    {
+      "id": "4.4",
+      "text": "Settle each launch on its own in tick and before launch, so one failure prints one line and the rest continue",
+      "done": false
+    },
+    {
+      "id": "4.5",
+      "text": "Settle dead reservations and rows in every run of the repository, including runs that stood down",
+      "done": false
+    },
+    {
+      "id": "4.6",
+      "text": "Pass evidence into claim status so an ended Codex claim settles, while an unknown one still refuses and no longer suggests a command that will be refused",
+      "done": false
+    },
+    {
+      "id": "4.7",
+      "text": "Close or reopen a dead babysitter by the same rules, with the Bun babysitter as the replay",
+      "done": false
+    },
+    {
+      "id": "4.8",
+      "text": "Move the remaining readers listed in technical.md and delete their old checks",
+      "done": false
+    }
+  ]
+}

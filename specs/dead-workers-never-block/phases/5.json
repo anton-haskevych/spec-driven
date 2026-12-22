@@ -1,0 +1,38 @@
+{
+  "id": "5",
+  "title": "Restart unfinished work",
+  "outcome": "unfinished work continues by itself, nobody is surprised by leftover edits, and endless retries stop · reuses the replaced files as the count · low risk.",
+  "file": "phases/phase-5-restart-unfinished-work.md",
+  "needs": [
+    "4"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5.1",
+      "text": "Offer a proven ended worker's unfinished phase again in its own folder, with or without a handoff note",
+      "done": false
+    },
+    {
+      "id": "5.2",
+      "text": "Tell the next worker about unsaved edits in its brief and startup text on both hosts, and do not launch when the folder cannot be read",
+      "done": false
+    },
+    {
+      "id": "5.3",
+      "text": "Recreate a missing folder from the published branch and say so in the brief",
+      "done": false
+    },
+    {
+      "id": "5.4",
+      "text": "Stop after two tries in a row with the same progress and head, print the last words and the next command, and let an explicit launch with a note continue",
+      "done": false
+    },
+    {
+      "id": "5.5",
+      "text": "Update the crew and execute guides for restarts, unsaved edits and the two-try stop",
+      "done": false
+    }
+  ]
+}
