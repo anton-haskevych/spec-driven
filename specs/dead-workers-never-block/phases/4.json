@@ -167,7 +167,21 @@
     {
       "id": "4.9",
       "text": "Update the crew guide for closed, ready again and waiting lines, and drop advice to preserve a worker that is proven ended",
-      "done": false
+      "done": true,
+      "evidence": "da759a0c4280d0894c69e43f027d809771f065b7 on origin/feat/dead-workers-never-block-pr-c",
+      "doneAt": "2026-12-22T09:35:24.934Z",
+      "doneBy": "99bbd9f1-7ad2-410b-bce0-aab172ab26d7",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "99bbd9f1-7ad2-410b-bce0-aab172ab26d7"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-c"
     }
   ],
   "handoff": {
