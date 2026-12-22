@@ -292,7 +292,7 @@ Stay strict on purpose: `canDispatch`, the reservation transaction and `releaseB
 
 Declared changes to earlier decisions: the capacity rule in `codex-runtime-support/ledger/decision-execution-capacity.md` (blocked workers keep their slot) and two rules in `overseer-delivery/ledger/decision-ordinary-admission.md` (an old row still holds a lane, a blocked job with no process stays charged). The phase that changes each one adds a line to that ledger entry.
 
-Older versions ignore the released fact and may still treat an old row as busy in their own launches. Freeze the reservation, run-file and crew-folder readers from 2.96.0 (`dc82465f`) the way `runtime-legacy-readers.git.test.ts` freezes 2.51.0.
+Older versions ignore the released fact and may still treat an old row as busy in their own launches. The reservation, run-file and crew-folder readers of 2.96.0 (`dc82465f`) are frozen in `tests/fixtures/runtime-2.96.0` and run by `tests/legacy-crew-readers.test.ts`. The lock scan in `workspaces/coordination.ts` is not frozen yet. Phase 3 adds it to the same folder before it writes `lock-owner-*` files.
 
 ## 5. Tests
 
