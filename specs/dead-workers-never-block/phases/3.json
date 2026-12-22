@@ -126,7 +126,21 @@
     {
       "id": "3.7",
       "text": "Carry the real reason from the lease through close-out, bind and launch to the printed line",
-      "done": false
+      "done": true,
+      "evidence": "daa530b39fbb2f322ef7d37e312c927ef2ff5db0 on origin/feat/dead-workers-never-block-pr-b",
+      "doneAt": "2026-12-22T07:58:00.292Z",
+      "doneBy": "e489d0e5-6d02-4284-a1c7-2dcd0b20383f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e489d0e5-6d02-4284-a1c7-2dcd0b20383f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "dead-workers-never-block-pr-b"
     },
     {
       "id": "3.8",
