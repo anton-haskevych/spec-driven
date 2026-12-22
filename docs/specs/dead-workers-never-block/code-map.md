@@ -13,7 +13,10 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/crew/write-command.ts` | What a command changes, from its arguments | 1 |
 | `skills/spec/tools/crew/ownership-check.ts` | The check every entry point passes to the writer | 1 |
 | `skills/spec/tools/runtime/liveness.ts` | Pure answer: running, ended or unknown | 2 |
-| `skills/spec/tools/crew/gather-liveness.ts` | Reads both hosts and passes on what it read | 2 |
+| `skills/spec/tools/runtime/worker-readings.ts` | The port: what each host says about its workers | 2 |
+| `skills/spec/tools/runtime/claude/workers.ts` | Reads the Claude job and session folders | 2 |
+| `skills/spec/tools/crew/worker-facts.ts` | Which reading belongs to which record | 2 |
+| `skills/spec/tools/crew/gather-liveness.ts` | Loads the readings and checks the Claude home | 2 |
 | `skills/spec/tools/crew/holds.ts` | The one list of what occupies work | 2 |
 | `skills/spec/tools/workspaces/abandoned-lock.ts` | Who made a lock and whether it is abandoned | 3 |
 | `skills/spec/tools/crew/landed-work.ts` | Whether work reached the shared branch, and what dependents wait on | 4 |

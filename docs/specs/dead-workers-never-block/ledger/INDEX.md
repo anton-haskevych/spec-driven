@@ -7,6 +7,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-old-gates-have-their-own-ended.md` — [phase 2, 4, load-bearing] — Old gates keep their own idea of ended or taken
 - `gotcha-workspace-lock-is-one-shared-name.md` — [phase 3] — workspace.lock is one name for many locks
 - `gotcha-a-commit-can-still-refuse.md` — [phase 4, 5, load-bearing] — A commit can still refuse after the last check
+- `gotcha-ended-is-not-yet-reusable.md` — [phase 2, 4, 6] — Ended frees no slot, target or folder by itself
 
 ## Principles
 

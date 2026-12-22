@@ -22,3 +22,7 @@ The plugin imposes no additional concurrency or tool-call quota on a worker's he
 4. **On recovery.** Follow the recorded owned turn. Do not require free reviewers to observe or recover a worker. Keep stale or ambiguous approval requests and uncertain ownership held. Never reuse a capability result as permission to send, release, approve or archive.
 
 Phase 3ga owns machine participation. Phase 3g consumes that result for native execution. Phase 3gb handles attention and [isolates blockers](decision-blocker-isolation.md) independently. The ban on Claude calls remains in effect. Never infer an empty roster from an unavailable host.
+
+## Narrowed on December 21 by dead-workers-never-block, approved by Anton
+
+A blocked worker keeps its slot only while it can still be running. Once its process is confirmed gone, or its Codex turn finished with a verified shutdown, it has ended and its slot is free. See `../../dead-workers-never-block/ledger/decision-everything-holds-unless-ended.md`.
