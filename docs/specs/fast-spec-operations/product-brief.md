@@ -7,8 +7,9 @@ Anton, his team and their agents want crews that keep moving on their own, answe
 Today the facts about who is working, what is taken and what is next are spread over many places. Those places disagree, so work stalls. On December 21 a finished worker was reported as still working, and its overseer sat waiting for over 20 minutes. Most recent releases repair stalls like this one by one. Each question also rebuilds the whole picture, which takes about 14 seconds in CRM.
 
 ## What we'll build
-- One central record on each Mac of workers, places, claims, plans and progress, for all projects. Every session, in every worktree, reads and updates that same record. No worktree keeps its own.
-- What one session changes, the others on that Mac see at once. Taras's Mac gets it within seconds through the project's own Git remote, and his changes arrive the same way.
+- One central record on each machine of workers, places, claims, plans and progress, for all projects. Every session, in every worktree, reads and updates that same record. No worktree keeps its own.
+- What one session changes, the others on that machine see at once. Taras's machine gets it within seconds through the project's own Git remote, and his changes arrive the same way.
+- One person can stop and another continue. Work reaches the remote feature branch as it is made, never main, along with progress, notes and open questions. Work left uncommitted is noticed before it is lost.
 - When one spec changes something another spec depends on, the sessions working on that other spec are told, wherever they run.
 - The local main folder follows the team's main by itself. If local edits are in the way, it keeps them and says so.
 - Waits end the moment something happens. Time limits are only a backup.
@@ -44,7 +45,7 @@ The clean architecture is part of the result, and each release has to deliver it
 ## How we'd build it
 This is the intended direction. Research checks it against the code before the spec is written. Nothing here is a measuring project.
 
-- **The hub:** one SQLite file per Mac, outside every worktree, with each project's data kept apart inside it. All commands go through it. Bun includes SQLite, so there is nothing to install. Its transactions replace our own locks, reservation files and most recovery code.
+- **The hub:** one SQLite file per machine, outside every worktree, with each project's data kept apart inside it. All commands go through it. Bun includes SQLite, so there is nothing to install. Its transactions replace our own locks, reservation files and most recovery code.
 - **Between sessions:** every change is also an entry in one ordered list of events. A session reads the entries since it last looked, so nothing is missed when it was busy or closed.
 - **Between machines:** one sync per project sends and fetches changes through the existing Git remote, soon after a change and on a short timer. Claims go to the remote at once. When both machines changed the same thing, the first to reach the remote wins and the other is told.
 - **Main:** the same sync brings the local main folder forward when that is safe. It never merges into a branch someone is working on. It tells that session what arrived and which of its phases need it.
