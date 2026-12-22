@@ -1,8 +1,10 @@
 import { specFiles } from "./join-fixtures";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { treesCommand } from "../commands/trees";
+import { gitAt } from "../core/git";
+import { applyPrune } from "../trees/prune";
 import { hasUncommittedChanges } from "../trees/uncommitted";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { cannedGh } from "./stub-runner";
@@ -34,6 +36,26 @@ describe("hasUncommittedChanges", () => {
     expect(hasUncommittedChanges(join(repo.root, "missing"), isolatedRunner)).toBe(true);
   });
 });
+
+test("a filesystem monitor that never answers cannot hang a removal", () => {
+  const repo = repoWithOrigin("spec-monitor-");
+  try {
+    repo.write("tracked", "base");
+    repo.commitAll("base");
+    const { dir } = repo.addWorktree("monitored", "feat/monitored");
+    const asked = join(repo.root, "asked");
+    const monitor = join(repo.root, "monitor");
+    writeFileSync(monitor, `#!/bin/sh\ntouch "${asked}"\nsleep 1\n`, { mode: 0o755 });
+    repo.git("config", "core.fsmonitor", monitor);
+    isolatedRunner.run(["git", "status"], { cwd: dir });
+    expect(existsSync(asked)).toBeTrue();
+    rmSync(asked);
+    const candidate = { path: realpathSync(dir), branch: "feat/monitored", head: repo.git("rev-parse", "feat/monitored"), evidence: "merged" };
+    expect(applyPrune(gitAt(repo.dir, isolatedRunner), [candidate], () => undefined)).toEqual([{ path: candidate.path, branch: candidate.branch }]);
+    expect(existsSync(asked)).toBeFalse();
+    expect(existsSync(dir)).toBeFalse();
+  } finally { repo.cleanup(); }
+}, 20_000);
 
 for (const mode of ["--apply", "--auto"]) {
   describe("trees prune " + mode, () => {

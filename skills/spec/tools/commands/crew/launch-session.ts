@@ -1,6 +1,5 @@
 import { recheckOffers } from "../../crew/slot-recheck";
 import { targetKey } from "../../crew/reservations-document";
-import { withPreparationWriter } from "../../workspaces/pass-writer";
 import { cancellation, reserveSelection, type Attempt } from "./launch-admission";
 import { storedGrant } from "../../crew/run-authority";
 import { betweenWrites } from "../../workspaces/admission";
@@ -69,9 +68,9 @@ export async function launchCrewSession(request: CrewLaunchRequest, store: RunFi
   const common = gitCommonDir(gitAt(root, deps.runner));
   if (!common.ok) return { text: common.reason };
   const target = { kind: request.subCommand, spec: request.spec, id: normalizePhaseHint(request.target) };
-  const result = await betweenWrites(() => withPreparationWriter(common.value, () => legacyEffect(root, deps.runner, start, {
+  const result = await betweenWrites(() => legacyEffect(root, deps.runner, start, {
     scope: () => preparationScope(common.value, target), operation: "prepare " + request.spec + " " + request.target,
-  })));
+  }));
   return result.ok ? result.value : { text: result.reason };
 }
 
@@ -122,10 +121,11 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       return cancel("crew launch: expected " + selected.branch + (selected.tree ? " in " + selected.tree : "") + " but placed " + branch + " in " + tree);
     const replaces = await replaceableRows(store, deps, root, prepared.title);
     if (typeof replaces === "string") return cancel("crew launch: " + replaces);
-    let blocked: EditInProgress | undefined;
     const pin = selected?.review && checkout ? { ...checkout, review: selected.review } : checkout;
-    const bound = await control(() => attempt.bind(tree, pin, edit => { blocked = edit; }));
-    if (!bound) return cancel(blocked ?? "crew launch: checkout or assignment changed before dispatch");
+    const bound = await control(() => attempt.bind(tree, pin));
+    if (!bound) return cancel("crew launch: the run or its controller changed before dispatch");
+    if (bound instanceof EditInProgress) return cancel(bound);
+    if (!bound.ok) return cancel("crew launch: not dispatched · " + bound.reason);
     const blocker = async () => {
       if (!deps.pass) return;
       if (!check || !deps.pass.currentPackage()) return "the plugin package changed";

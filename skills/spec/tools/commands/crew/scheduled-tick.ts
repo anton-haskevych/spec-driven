@@ -5,7 +5,6 @@ import { retryDue } from "../../crew/decisions";
 import { capacityTurns } from "../../crew/slot-recheck";
 import { basename } from "node:path";
 import { checkRun } from "./coordinator-signals";
-import { withPassWriters } from "../../workspaces/pass-writer";
 import { hostname } from "node:os";
 import { realpathSync } from "node:fs";
 import { readIfPresent } from "../../claims/atomic-file";
@@ -74,7 +73,7 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
         : result.pending.length ? "decision" : result.capacity ? "capacity" : result.prerequisite ? "prerequisite" : "verified";
     }
   };
-  await withPassWriters(binding.repository, spec ?? "run.md:board", () => legacyEffect(checkout, deps.runner, async () => {
+  await legacyEffect(checkout, deps.runner, async () => {
     if (runtime === "codex" && overseer.startsWith("codex-")) {
       const { launched } = parseRunFile(text);
       return withScheduledHost(pkg, grant, overseer.slice(6), pass, handle =>
@@ -85,7 +84,7 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
       deps.scheduledRuntime = claudeCrew(deps.runner, deps.env, deps.claudeHome, deps.asyncRunner);
       return pass();
     }
-  }));
+  });
   return sample;
 }
 

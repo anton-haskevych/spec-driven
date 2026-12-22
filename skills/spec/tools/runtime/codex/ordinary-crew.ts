@@ -1,5 +1,4 @@
 import { workerReaders } from "../../commands/crew/worker-readers";
-import { recoverPassWriters, withPassWriters } from "../../workspaces/pass-writer";
 import { pauseIdentity } from "../../crew/run-authority";
 import { betweenWrites } from "../../workspaces/admission";
 import { jobInventory } from "../claude/job-inventory";
@@ -211,14 +210,7 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       }
       return result;
     }, { binding: pickup(), refusal: dir => closed(dir) ?? changed() });
-    const value = await withCrewHost(host, () => {
-      if (request.controller && args[0] === "crew") {
-        const scope = spec ?? "run.md:board";
-        if (args[1] === "message") return withPassWriters(repository, scope, dispatch);
-        if (args[1] === "tick") recoverPassWriters(repository, scope);
-      }
-      return dispatch();
-    });
+    const value = await withCrewHost(host, dispatch);
     return { ok: true as const, value };
   } finally { rpc.close(); }
 }

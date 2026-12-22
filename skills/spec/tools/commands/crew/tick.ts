@@ -163,8 +163,8 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const updated = consumePickup(withLaunched(finished ? withState(text, "finished") : text, run.launched), pending.recovered);
   const saved = await saveRetirements({ store, ports, deps, world, agents },
     { original, updated, outcomes: passed, verified: pending.verified });
-  if (!saved) return unavailable("crew tick: close-out changed. Preserve the reservation and reconcile.");
-  const { text: next, completed, edits } = saved;
+  if (!saved.ok) return unavailable("crew tick: close-out not finished · " + saved.reason + ". The reservation is kept. The next tick tries again.");
+  const { text: next, completed, edits } = saved.value;
   const removed = new Set(completed.map(p => p.outcome.entry.id));
   for (const { lines, outcome } of completed) {
     report.done.push(lines[0] ?? `Closed out ${outcome.entry.title}`);

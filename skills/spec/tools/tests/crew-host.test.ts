@@ -105,12 +105,12 @@ test("the same start and launch use the bound native identity, branch starter, p
       resume.resolve("complete");
       expect(await pending).toBe("complete");
       if (!sibling.ok) throw Error(sibling.reason);
-      expect(await sibling.value.cancel()).toBeTrue();
+      expect(await sibling.value.cancel()).toMatchObject({ ok: true });
       rmdirSync(lane);
       const close = (recheck?: () => boolean) => releaseBackground(file.value, deps, text, { entry, recheck, agents: [{
         sessionId: id, cwd: lane, name: entry.title, id: entry.id, state: "done", kind: "background",
       }] });
-      expect(await close()).toBe(false);
+      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("shutdown") });
       const changed = structuredClone(worker);
       changed.handle.reservation.launchKey = "replacement";
       const intent = beginRetirement(text, changed, { entry, log: "late release", repeat: true });
@@ -119,9 +119,9 @@ test("the same start and launch use the bound native identity, branch starter, p
       const current = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
       expect(interruptedRetirement(current, runIdentity(file.value, text, "mac"))).toBe(text);
       confirmed = true;
-      expect(await close(() => false)).toBeFalse();
+      expect(await close(() => false)).toMatchObject({ ok: false, reason: expect.stringContaining("published work changed") });
       expect(participant(common)?.workers).toEqual([worker]);
-      expect(await close()).toBe(true);
+      expect(await close()).toMatchObject({ ok: true });
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));
     });
@@ -160,7 +160,7 @@ test.each(["codex", "claude"])("the sixth slot admits only one competing ordinar
     expect(await retry()).toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
     if (first === "codex") {
       expect(await withSessionHost(host, () => releaseIndependent(cwd, native, "direct", ["1"]))).toBeTrue();
-    } else expect(await winner.value?.cancel()).toBeTrue();
+    } else expect(await winner.value?.cancel()).toMatchObject({ ok: true });
     expect((await retry()).ok).toBeTrue();
     expect(participant(common)?.workers).toHaveLength(1);
   } finally { tree.cleanup(); }

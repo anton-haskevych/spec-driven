@@ -1,7 +1,7 @@
-import { readdirSync, rmSync } from "node:fs";
+import { existsSync, readdirSync, rmSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, join } from "node:path";
-import { readIfPresent } from "../claims/atomic-file";
+import { readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 import { probeProcess } from "../core/pid-file";
@@ -30,6 +30,11 @@ export interface Self { host: string; pid: number; exact: boolean }
 const PREFIX = "lock-owner-";
 const NONCE = "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 export const OWNER_FILE = new RegExp(`^${PREFIX}${NONCE}\\.json$`);
+
+export const EXCLUSIVE = "workspace.lock";
+export const LEGACY = "workspace.legacy-";
+const LEASE = new RegExp(`^(${LEGACY}([1-9]\\d*)-(${NONCE}))(\\.lock|\\.tmp-${NONCE})?$`);
+const TOKEN = new RegExp(`^(${NONCE})(?:\\||$)`);
 
 const self = (): Self => ({ host: hostname(), pid: process.pid, exact: process.platform === "darwin" });
 const held = (reason: string): LockState => ({ kind: "held", reason });
@@ -160,4 +165,69 @@ export function dropSpentRecords(dir: string, inUse: (nonce: string) => boolean)
     const owner = ownerOfLock(dir, id);
     if (owner?.host === hostname() && probeProcess(owner.pid) === "gone") rmSync(join(dir, name), { force: true });
   }
+}
+
+interface Lease { nonce: string; token?: string; pid?: number }
+
+// A lock made by one command carries that command's nonce in its name or its token. A sealed publication has neither.
+function leaseOf(dir: string, name: string): Lease | undefined {
+  const file = LEASE.exec(name);
+  if (file?.[4]) return { nonce: file[3]!, pid: Number(file[2]) };
+  const token = readIfPresent(join(dir, name));
+  const nonce = token === undefined ? undefined : TOKEN.exec(token)?.[1];
+  if (!nonce || (file && file[3] !== nonce)) return;
+  return { nonce, token, ...(file && { pid: Number(file[2]) }) };
+}
+
+// Whether a lock could be cleared. For checks that only look.
+export function leaseState(dir: string, name: string): LockState {
+  const lease = leaseOf(dir, name);
+  if (!lease && !existsSync(join(dir, name))) return { kind: "abandoned" };
+  if (!lease) return held(readIfPresent(join(dir, name))?.startsWith("publish-")
+    ? "a publication is running or was stopped, and its own recovery finishes it" : "its content is not a lock this plugin wrote");
+  const state = recordedState(dir, lease.nonce);
+  if (state.kind === "abandoned" || !lease.pid || ownerOfLock(dir, lease.nonce)) return state;
+  const alive = probeProcess(lease.pid) !== "gone";
+  return held(alive ? `made by process ${lease.pid}` : `left by process ${lease.pid}, which has ended · nothing recorded what it started`);
+}
+
+const notices: string[] = [];
+
+// What this process cleared since the last call, one line each.
+export function takeClearedNotices(): string[] {
+  return notices.splice(0);
+}
+
+function specIn(token = ""): string | undefined {
+  const [, prefix, rest] = /^[^|]*\|(?:([a-z]+):)?(.*)$/.exec(token) ?? [];
+  const fields = parseJson(rest ?? "");
+  const spec: unknown = Array.isArray(fields) ? fields[prefix === "edit" ? 2 : 1] : undefined;
+  return typeof spec === "string" ? spec : undefined;
+}
+
+// Clears a lock at the moment it would refuse a write. It is read twice, because a list of processes takes a while to read.
+export function clearLease(dir: string, name: string): LockState {
+  const state = leaseState(dir, name);
+  const lease = leaseOf(dir, name);
+  if (state.kind === "held" || !lease) return state;
+  const again = recordedState(dir, lease.nonce);
+  if (again.kind === "held") return again;
+  const command = ownerOfLock(dir, lease.nonce)?.command;
+  if (name === EXCLUSIVE) {
+    if (lease.token === undefined || !removeIfUnchanged(join(dir, name), lease.token)) return held("another command is changing it");
+  } else {
+    // Nobody else ever uses this name, so its side files go with it.
+    const base = LEASE.exec(name)![1]!;
+    for (const file of readdirSync(dir)) if (LEASE.exec(file)?.[1] === base) rmSync(join(dir, file), { recursive: true, force: true });
+  }
+  const who = command === "trees prune" ? "a stopped cleanup" : command ? "a stopped `" + command + "`" : "a stopped command";
+  notices.push(`Lock cleared: ${specIn(lease.token) ?? name} · left by ${who}. Nothing to do.`);
+  dropSpentLeases(dir);
+  return state;
+}
+
+export function dropSpentLeases(dir: string): void {
+  const names = readdirSync(dir);
+  const outer = readIfPresent(join(dir, EXCLUSIVE));
+  dropSpentRecords(dir, nonce => !!outer?.startsWith(nonce) || names.some(name => LEASE.exec(name)?.[3] === nonce));
 }

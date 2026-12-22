@@ -1,6 +1,6 @@
 import { crewLock, crewLockPath } from "./crew-lock";
 import { existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { writeAtomically } from "../core/session-state";
 
 const LOCK_SUFFIX = ".lock";
@@ -31,10 +31,11 @@ export function removeIfUnchanged(file: string, judgedText: string): boolean {
 
 export function changeIfUnchanged(file: string, judgedText: string | undefined, replacement?: string): boolean {
   const lock = `${file}${LOCK_SUFFIX}`;
-  if (crewLockPath(file)) {
-    const held = acquireClaimLock(file, judgedText);
+  // A process stopped in here must not leave a guard that nobody can take back.
+  if (crewLockPath(file) || basename(file) === "workspace.lock") {
+    const held = crewLock(lock);
     if (!held) return false;
-    try { return held.change(replacement); }
+    try { return held.current() && applyChange(file, judgedText, replacement); }
     finally { held.release(); }
   }
   if (!tryLock(lock)) return false;

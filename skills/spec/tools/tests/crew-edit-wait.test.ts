@@ -118,7 +118,7 @@ test("unknown and replaced markers remain actionable even alongside an ordinary 
     unlinkSync(transfer);
     writeFileSync(marker, "replaced");
     expect(await f.wait()).toBe("Board edit changed");
-    expect(await f.tick()).toContain("reconcile");
+    expect(await f.tick()).toContain("not a lock this plugin wrote");
     expect(readFileSync(marker, "utf8")).toBe("replaced");
     expect(f.sends()).toHaveLength(0);
   } finally { tree.cleanup(); }

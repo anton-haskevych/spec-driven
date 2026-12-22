@@ -216,39 +216,43 @@ Counts from the newest back until an attempt made progress: `ownCommits` above z
 
 ### Locks · `workspaces/abandoned-lock.ts`
 
-**This mostly exists.** `workspaces/pass-writer.ts` saves the launcher identity in a separate file beside a crew pass's lock, repeats it after each suspension and clears the lock once the launcher is gone. It covers passes and preparations only, and recovery looks at one run. Phase 3 widens it to every lock and moves it into `abandoned-lock.ts`. `pass-writer.ts` goes away in the same phase. Old `pass-*` files are still read.
+It replaced `pass-writer.ts`, which covered crew passes only. Its `pass-*` files are still read.
 
-The record is `spec-board/lock-owner-<fresh id>.json`: the existing `Launcher` fields (host, pid, group, start time, `peers`, nonce, instance), plus the lock's file name, its exact token and the command. `peers` are group members that were already running. Without them a dead lock waits for an unrelated shell to exit.
+**The record** is `spec-board/lock-owner-<nonce>.json`: host, pid, group, start time, `peers` and the command's first two words. `<nonce>` is the lock's own random id, which stands in its name or token. It is written **before** the lock and deleted after it. A nonce belongs to one process, so a dead process's record can only describe its own locks, whatever holds the shared name `workspace.lock` now. One record covers a nested crew lock, which reuses the nonce, and every suspension.
 
-**A record describes a lock only when file name, exact token and inode instance all match.** Every exclusive and crew lock shares the name `workspace.lock` (`workspaces/coordination.ts:191`), and a nested crew lock reuses the outer nonce (`:187`). Matching by name alone would let a dead process's old record clear a live lock, also one held by an older version that writes no record. No match means no record, and the lock holds.
+`peers` are the group members that were already running, without the process's own descendants and without orphans as young as it is.
 
 ```ts
 type LockState = { kind: "held"; reason: string } | { kind: "abandoned" };
-function lockState(record: LockRecord | undefined, processes: ProcessTable, self: { host: string; pid: number }): LockState;   // pure, table test
+function lockState(owner: Owner | undefined, rows: ProcessTable | undefined, checker: Self): LockState;   // pure, table test
 ```
 
-A lock is abandoned when its host is this machine, its process is gone or its PID has another start time, and no process has its group outside `peers` or has it as parent. The checking process and its children never count as survivors, and neither does a new process that reused the PID. `abandoned` in `interrupted-launch.ts` moves onto this function. Removal then checks that token and inode are unchanged.
+A lock is abandoned when its host is this machine, its process is gone or its PID has another start time, and nothing it started is left: no process in its group or with it as parent. Not counted are peers, the checker and its descendants, a process that reused the PID, and a newcomer started by a peer. `interrupted-launch.ts` uses the same function.
+
+On Linux start times come from the clock and an orphan can go to a member of the group. There a live PID always holds and every newcomer counts.
 
 | Moment | Lock | Record | If the process dies here |
 |---|---|---|---|
-| before | no | no | nothing left |
-| lock created | yes | not yet | holds, says there is no record. The process table is read before this step, so the gap is two file writes |
-| held | yes | yes | cleared by the next writer it would refuse |
-| suspended | no | old record, matches nothing | the record is removed once its process is gone |
-| resumed | new | new record | as held |
-| released | no | removed after the lock | the leftover record is removed the same way |
+| before the lock | no | yes | the spare record goes with the next lock that is cleared |
+| held, also after a suspension | yes | yes | cleared by the next writer it would refuse |
+| suspended | no | yes | spare record, as above |
+| released | no | removed after the lock | spare record, as above |
 
-- The process table is read once per process, about 35 ms. If it cannot be read, the lock is still taken, without a record.
-- `Launcher`, the process table and `lockState` import neither `coordination.ts` nor `interrupted-launch.ts`. `interrupted-launch.ts` already imports `coordination.ts` (`:9`), so anything else is a cycle.
-- Locks with no record hold and say so. Task 3.2 may prove a rule for them. No rule is assumed.
+- **Clearing** happens in `acquire` and `admit` (`workspaces/lease-admission.ts`). The process list is read twice. A preview (`crewLeaseProblem`) uses `leaseState`, which only looks.
+- **Side files.** A dead legacy lock takes its `.lock` and `.tmp-*` files with it. The guard of `workspace.lock` names its process (`claims/crew-lock.ts`), so a kill during a release cannot freeze it.
+- The process list for recording is read once per process, about 35 ms. If it cannot be read, the lock is taken without a record.
+- A lock with no record holds and says so. Task 3.2 proved that nothing can be known about it.
+- `runtime/writer-drained.ts` accepts these files in `spec-board/`.
 
-This covers `spec:`, `edit:`, `prepare:` and `pickup:` scopes and the crew lock. Sealed publications keep their own recovery.
+This covers every lease except sealed publications, which keep their own recovery.
 
-**The prune job record** stores only a token, state and PID, and older versions compare its exact text (`trees/prune-background.ts:65,88`). It gets a record of its own and no new field. A background cleanup passes from a parent to a child in another process group, so the child writes the record when it moves to `running`. In `pending` and `launched` the current rule stays. A `running.lock` folder left by a kill inside `transition` clears by the same proof. Its rule that a parent's exit alone proves nothing stays true.
+**The prune job** keeps its exact text. Its owner is recorded in the cleanup's folder under the job's token: the launching command while it is `pending`, the cleanup once it is `running`. In `launched` the old rule stays, because the launching command is expected to end. `running.lock` is now a file that names its process.
+
+**Reasons.** `releaseBackground`, `bind` and `cancel` return results. Callers must test `.ok`: a refused result is an object and reads as true.
 
 ### Bounded Git
 
-`trees/uncommitted.ts:7` passes the monitor bypass and a time limit on its own `git ls-files` call. `core/run.ts` stays as it is: about ten other callers list files and do not need it. `git worktree remove`, branch deletion and `ps` in the cleanup path get time limits. A timeout stops that cleanup, releases its lock and reports the folder it was reading.
+`trees/uncommitted.ts` reads the index without the file monitor and within 10 s. `git worktree remove` gets five minutes, also without the monitor, because a removal stopped halfway leaves a tree that reads as edited. Deleting the branch gets 10 s and `ps` had 5 s already. A timeout stops the cleanup and names the folder.
 
 ## 2. Modules and direction
 
@@ -294,7 +298,7 @@ Stay strict on purpose: `canDispatch`, the reservation transaction and `releaseB
 
 Declared changes to earlier decisions: the capacity rule in `codex-runtime-support/ledger/decision-execution-capacity.md` (blocked workers keep their slot) and two rules in `overseer-delivery/ledger/decision-ordinary-admission.md` (an old row still holds a lane, a blocked job with no process stays charged). The phase that changes each one adds a line to that ledger entry.
 
-Older versions ignore the released fact and may still treat an old row as busy in their own launches. The reservation, run-file and crew-folder readers of 2.96.0 (`dc82465f`) are frozen in `tests/fixtures/runtime-2.96.0` and run by `tests/legacy-crew-readers.test.ts`. The lock scan in `workspaces/coordination.ts` is not frozen yet. Phase 3 adds it to the same folder before it writes `lock-owner-*` files.
+Older versions ignore the released fact and may still treat an old row as busy in their own launches. The reservation, run-file and crew-folder readers of 2.96.0 (`dc82465f`) are frozen in `tests/fixtures/runtime-2.96.0` and run by `tests/legacy-crew-readers.test.ts`. The lock scan in `workspaces/coordination.ts` is frozen in the same folder.
 
 ## 5. Tests
 

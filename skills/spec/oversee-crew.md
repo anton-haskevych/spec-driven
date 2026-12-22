@@ -173,6 +173,15 @@ If a completed Codex lane was removed by earlier cleanup before close-out, follo
 
 A tick can prepare several independent lanes at once. Read the result for each lane, even after another launch fails. Admission waits briefly for competing writers before any effect. If contention persists, check the named operation and its owner. Keep pending markers, claims and slots intact. A changed controller requires fresh observation. If dispatch or publication is uncertain, reconcile the original request and receipt before any further action. Elapsed time cannot prove a worker stopped.
 
+**Locks left by a stopped command clear by themselves.** The next tick, launch or close-out that needs the lock checks the process that made it and everything that process started. When all of it is gone, the lock is removed and tick or launch prints `Lock cleared: <spec> · left by a stopped cleanup. Nothing to do.` Otherwise the refusal names what still holds it. Never delete a file in `spec-board/` yourself, and never stop a process only to free a lock.
+
+- `process <pid> is still running`: a command is at work. The next tick checks again.
+- `left by process <pid>, which has ended · process <pid> it started is still running (<command>)`: the lock clears once that command ends. Look at it when the same one shows on several ticks.
+- `nothing recorded what it started` or `no record of who left it`: an older plugin version left it, or the process list could not be read. It never clears by itself. Nobody can prove it is safe, so report it with the file name.
+- `a publication is running or was stopped`: repeat that publication command in its own session. Its recovery finishes it.
+
+A background cleanup recovers the same way at the next cleanup of that spec. When Git stops answering, the cleanup ends with `prune stopped: Git did not finish …` and the folder, and leaves the remaining trees for next time.
+
 A stopped Codex worker can be retired before pickup when the original pending receipt, assignment, shutdown, checkout, published phase and claim checks agree. If an older launch has no receipt or the evidence changed, preserve the hold. An assets read or copied command output cannot establish that the worker never entered.
 
 If Codex stops during thread creation, preserve the checkout and use an ordinary tick from the same controller. Tick can release an unused execution slot once the launcher exits and the unchanged checkout, claims and published phase confirm the assignment never started. If it reports an unconfirmed dispatch, keep the slot and investigate. Never send the assignment a second time. A targeted launch with coordination notes can be repeated after verified release if normal scheduling still holds the phase.

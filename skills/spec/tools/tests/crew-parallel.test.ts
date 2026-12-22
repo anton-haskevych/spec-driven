@@ -165,7 +165,7 @@ async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: stri
       withControl(store, text, "busy", async () => {
         expect(changeIfUnchanged(store.path, text, intent)).toBeTrue();
         expect(await releaseBackground(store, deps, intent, { entry, agents: [job], expected: worker,
-          recheck: () => store.read() === intent })).toBeTrue();
+          recheck: () => store.read() === intent })).toMatchObject({ ok: true });
         return changeIfUnchanged(store.path, intent, finishRetirement(intent, outcome)) ? "retired" : "changed";
       }), { refusal: "none" });
     expect(retired).toBe("retired");

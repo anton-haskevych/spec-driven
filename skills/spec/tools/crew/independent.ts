@@ -52,11 +52,11 @@ function attempt(ctx: ReservationContext, row: StartingWorker, deps: CrewDeps) {
     },
     async bind(cwd: string, session?: SessionRef, backgroundId?: string) {
       if (current.state === "starting" && current.reservation.cwd === ctx.repository
-        && !canDispatch(ctx.repository, current.reservation.target, cwd)) return false;
+        && !canDispatch(ctx.repository, current.reservation.target, cwd)) return held;
       const next: StartingWorker = { state: "outcome-unknown", reservation: { ...current.reservation, cwd }, ...(session && { session }), ...(backgroundId && { backgroundId }) };
-      if (!(await updateBackground(ctx, current, next)).ok) return false;
-      current = next;
-      return true;
+      const result = await updateBackground(ctx, current, next);
+      if (result.ok) current = next;
+      return result;
     },
   };
 }
@@ -103,7 +103,8 @@ export async function startIndependent(projectDir: string, deps: CrewDeps, spec:
     if (!roster.ok || !roster.value.some(a => a.sessionId === own.id && a.cwd === projectDir
       && a.id === match.backgroundId && a.name === workerTitle(target))) return held;
     const ctx = context(projectDir, deps, match.reservation);
-    return await attempt(ctx, match, deps).bind(projectDir, own, match.backgroundId) ? { ok: true, value: undefined } : held;
+    const bound = await attempt(ctx, match, deps).bind(projectDir, own, match.backgroundId);
+    return bound.ok ? { ok: true, value: undefined } : bound;
   }
   if (crewHost() || (taking && rows.some(row => reservationOf(row).cwd === projectDir))) return held;
   return reserveIndependent(projectDir, repository, deps, own, target, taking);
@@ -127,9 +128,10 @@ async function reserveIndependent(projectDir: string, repository: string, deps: 
     revision, cwd: taking ? projectDir : repository }, deps, caps, taking ? session : undefined);
   if (!row.ok) return row;
   const value = attempt(ctx, row.value, deps);
-  if (taking && !await value.bind(projectDir, session)) {
+  const bound = taking ? await value.bind(projectDir, session) : undefined;
+  if (bound && !bound.ok) {
     await value.cancel();
-    return held;
+    return bound;
   }
   return { ok: true, value };
 }

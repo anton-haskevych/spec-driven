@@ -4,9 +4,12 @@ import { join } from "node:path";
 import { writeReleased } from "../crew/launch-released";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { reserveWorker, type ReservationContext } from "../crew/reservations";
+import { forgetOwner, recordOwner } from "../workspaces/abandoned-lock";
+import { withLegacyLease } from "../workspaces/coordination";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { participant } from "./fixtures/runtime-2.96.0/crew/machine-participants";
 import { parseRunFile } from "./fixtures/runtime-2.96.0/crew/run-state";
+import { withLegacyLease as oldWriter, withWorkspaceLease as oldLease } from "./fixtures/runtime-2.96.0/workspaces/coordination";
 import manifest from "./fixtures/runtime-2.96.0/manifest.json";
 import { unwrap } from "./crew-tick-fixture";
 import { gitStub } from "./stub-runner";
@@ -40,4 +43,18 @@ test("2.96.0 reads a crew folder that holds a closed launch", async () => {
     session: "abcdef12-1", at: "2026-12-21T14:10:00-08:00" });
   expect(participant(repository, true)).toMatchObject({ workers: [worker], launches: [entry], claims: [] });
   expect(parseRunFile(run).launched).toEqual([entry]);
+});
+
+test("2.96.0 ignores lock records and still respects the locks", async () => {
+  tree = createTree("legacy-locks-");
+  const repository = realpathSync(tree.root);
+  const git = gitStub({ commonDir: repository });
+  const old = () => oldLease(repository, git, async verify => verify());
+  const inside = await withLegacyLease(repository, git, async () => ({ ok: true, value: (await old()).ok }));
+  expect(inside).toEqual({ ok: true, value: false });
+  const nonce = crypto.randomUUID();
+  recordOwner(join(repository, "spec-board"), nonce);
+  expect(await old()).toEqual({ ok: true, value: true });
+  expect(await oldWriter(repository, git, async () => ({ ok: true, value: true }))).toEqual({ ok: true, value: true });
+  forgetOwner(join(repository, "spec-board"), nonce);
 });

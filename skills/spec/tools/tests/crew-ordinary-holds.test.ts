@@ -23,7 +23,7 @@ test.each([false, true])("a missing run row holds the lane before slicing, recei
     const store = unwrap(runFileStore(root, deps.runner, "alpha"));
     const saved = unwrap(await admitBackground(store, deps, store.read()!, { kind: "execute", spec: "alpha", id: "1a" }));
     const cwd = join(root, "lane");
-    expect(await saved.bind(cwd)).toBeTrue();
+    expect(await saved.bind(cwd)).toMatchObject({ ok: true });
     const job = { ...agent("job1", "working", "alpha execute 1a"), cwd };
     deps.agents = () => ({ ok: true, value: [job] });
     if (receipt) expect(await saved.receipt("job1")).toBeTrue();
@@ -74,7 +74,7 @@ test.each([false, true])("an uncertain or recovered independent sitter leaves fi
     const store = unwrap(runFileStore(root, deps.runner, "alpha"));
     const saved = unwrap(await admitBackground(store, deps, store.read()!, { kind: "babysit", spec: "alpha", id: "B" }));
     const cwd = join(root, "lane");
-    expect(await saved.bind(cwd)).toBeTrue();
+    expect(await saved.bind(cwd)).toMatchObject({ ok: true });
     const job = { ...agent("job1", "working", "alpha babysit B"), cwd };
     deps.agents = () => ({ ok: true, value: [job] });
     if (receipt) expect(await saved.receipt("job1")).toBeTrue();
@@ -120,7 +120,7 @@ test("a released partial phase survives restart, pause and a lost replacement re
     const job = { ...agent("j1", "done", "alpha execute 8b"), cwd: join(root, "lane") };
     deps.agents = () => ({ ok: true, value: [job] });
     const first = unwrap(await admitBackground(store, deps, store.read()!, target));
-    expect(await first.bind(job.cwd)).toBeTrue();
+    expect(await first.bind(job.cwd)).toMatchObject({ ok: true });
     expect(await first.receipt("j1")).toBeTrue();
     store.write(withLaunched(store.read()!, [{ id: "j1", title: job.name!, at: "then" }]));
     const raw = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
@@ -133,7 +133,7 @@ test("a released partial phase survives restart, pause and a lost replacement re
     let sends = 0;
     const launch = async () => {
       const next = unwrap(await admitBackground(store, deps, store.read()!, target));
-      expect(await next.bind(job.cwd)).toBeTrue();
+      expect(await next.bind(job.cwd)).toMatchObject({ ok: true });
       sends++;
       return { text: "lost reply" };
     };

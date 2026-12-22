@@ -60,15 +60,15 @@ async function retire(ctx: Context, text: string, outcome: Retirement, expected?
   const { store, deps, agents, ports } = ctx;
   const { entry } = outcome;
   const intent = expected ? beginRetirement(text, expected, outcome) : text;
-  if (expected && !changeIfUnchanged(store.path, text, intent)) return;
+  if (expected && !changeIfUnchanged(store.path, text, intent)) return runChanged;
   const recheck = expected && (() => stillDelivered(ctx, outcome, expected));
   const doneTasks = expected && finishedTasks(ctx, outcome, reservationOf(expected));
   const release = await releaseBackground(store, deps, intent, { entry, agents, expected, recheck, publication: outcome.publication, doneTasks });
   if (release instanceof EditInProgress) {
     if (intent === text || changeIfUnchanged(store.path, intent, text)) return release;
-    return;
+    return runChanged;
   }
-  if (!release) return;
+  if (!release.ok) return { ok: false, reason: entry.title + ": " + release.reason } as const;
   const previous = agents.find(a => a.id === entry.id);
   if (!deps.machine?.automatic) ports.stop(entry.id);
   else if (previous && !entry.id.startsWith("codex-")) {
@@ -77,8 +77,10 @@ async function retire(ctx: Context, text: string, outcome: Retirement, expected?
       && a.sessionId === previous.sessionId && endedJob(a))) ports.stop(entry.id);
   }
   const next = finishRetirement(intent, outcome);
-  if (changeIfUnchanged(store.path, intent, next)) return next;
+  return changeIfUnchanged(store.path, intent, next) ? { ok: true, value: next } as const : runChanged;
 }
+
+const runChanged = { ok: false, reason: "the run file changed" } as const;
 
 interface Changes {
   original: string;
@@ -88,19 +90,19 @@ interface Changes {
 }
 
 export async function saveRetirements(ctx: Context, { original, updated, outcomes, verified }: Changes) {
-  if (original === updated ? ctx.store.read() !== original : !changeIfUnchanged(ctx.store.path, original, updated)) return;
+  if (original === updated ? ctx.store.read() !== original : !changeIfUnchanged(ctx.store.path, original, updated)) return runChanged;
   let text = updated;
   const edits = new Map<string, string>();
   const completed: ProposedClose[] = [];
   for (const proposal of outcomes) {
     const { outcome } = proposal;
     const saved = await retire(ctx, text, outcome, verified.get(outcome.entry.id));
-    if (!saved) return;
     if (saved instanceof EditInProgress) edits.set(saved.name, saved.fingerprint);
+    else if (!saved.ok) return saved;
     else {
       completed.push(proposal);
-      text = saved;
+      text = saved.value;
     }
   }
-  return { text, edits, completed };
+  return { ok: true, value: { text, edits, completed } } as const;
 }

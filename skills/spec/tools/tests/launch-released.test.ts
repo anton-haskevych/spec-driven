@@ -1,65 +1,32 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, rmdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { admitBackground, releaseBackground } from "../crew/background-admission";
 import { runFileStore } from "../crew/deps";
 import { releaseIndependent, startIndependent } from "../crew/independent";
 import { writeReleased } from "../crew/launch-released";
-import { readReservations } from "../crew/machine-participants";
-import { ownershipCheck } from "../crew/ownership-check";
-import { newRunFile, withLaunched } from "../crew/run-state";
+import { newRunFile } from "../crew/run-state";
 import { betweenWrites } from "../workspaces/admission";
-import { dispatchLegacy } from "../runtime/legacy-writer";
-import type { Agent } from "../sessions/agents";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import { closingCrew, END, SESSION, START } from "./closing-crew";
+import { launchCrewSession } from "../commands/crew/launch-session";
+import { saveRetirements } from "../commands/crew/tick-retire";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { agent, env, OWN } from "./crew-tick-fast";
+import { env, OWN, tickPorts } from "./crew-tick-fast";
 import { unwrap } from "./crew-tick-fixture";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
 afterEach(() => tree.cleanup());
 
-const SESSION = "abcdef12-1234-4567-8912-123456789abc";
-const START = "a".repeat(40);
-const END = "b".repeat(40);
-
-// A crew with a finished Claude worker on alpha 1 and a sibling reservation on alpha 2.
 async function crew() {
   tree = createTree("launch-released-");
-  const root = realpathSync(tree.root);
-  const lane = join(root, "inventory");
-  mkdirSync(lane);
-  const job: Agent = { ...agent("abcdef12", "working", "alpha execute 1"), cwd: lane, sessionId: SESSION };
-  const deps = fastCrewDeps(root, { env, agents: () => ({ ok: true, value: [job] }),
-    machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
-    gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: END }], [["git", "rev-list", "--count", "--first-parent", "--no-merges", START + ".." + END], { stdout: "2" }]] });
-  const store = unwrap(runFileStore(root, deps.runner));
-  const entry = { id: "abcdef12", title: "alpha execute 1", at: "then" };
-  const run = newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 4, babysitters: 1 } });
-  store.write(run);
-  const reserve = async (id: string) => unwrap(await admitBackground(store, deps, run, { kind: "execute", spec: "alpha", id }));
-  const first = await reserve("1");
-  expect(await first.bind(lane, { branch: "feat/alpha", head: START, hold: false })).toBeTrue();
-  expect(await first.receipt(entry.id)).toBeTrue();
-  await reserve("2");
-  const text = withLaunched(run, [entry]);
-  store.write(text);
-  job.state = "done";
-  const state = join(root, ".git/spec-board/crew");
-  const reservations = join(state, "reservations.json");
-  const facts = () => [...new Bun.Glob("**/launch-released-*").scanSync({ cwd: state })].map(file => join(state, file));
-  const close = () => releaseBackground(store, deps, text, { entry, agents: [job], doneTasks: ["1.1"] });
-  const targets = () => readReservations(join(root, ".git"))!.map(row => "reservation" in row && row.reservation.target.id);
-  const as = (id: string, args: string[], act = async () => "ran") => dispatchLegacy(lane, args, deps.runner, act,
-    { refusal: ownershipCheck(lane, args, { source: CLAUDE_CODE_SOURCE, id }, deps) });
-  return { root, lane, deps, close, facts, targets, as, reservations };
+  return closingCrew(tree);
 }
 
 test("a worker whose launch was closed cannot claim its phase again, and a new session can", async () => {
   const f = await crew();
   expect(await f.as(SESSION, ["claim", "take", "alpha", "1"])).toBe("ran");
-  expect(await f.close()).toBeTrue();
+  expect(await f.close()).toMatchObject({ ok: true });
   expect(f.targets()).toEqual(["2"]);
   const [file] = f.facts();
   expect(JSON.parse(readFileSync(file!, "utf8"))).toMatchObject({
@@ -77,7 +44,7 @@ test("a close refused at the last step leaves no fact and the worker keeps worki
   const f = await crew();
   const before = readFileSync(f.reservations, "utf8");
   mkdirSync(f.reservations + ".lock");
-  expect(await f.close()).toBeFalse();
+  expect(await f.close()).toMatchObject({ ok: false });
   rmdirSync(f.reservations + ".lock");
   expect(f.facts()).toEqual([]);
   expect(readFileSync(f.reservations, "utf8")).toBe(before);
@@ -87,12 +54,12 @@ test("a close refused at the last step leaves no fact and the worker keeps worki
 test("a stop between the fact and the removal refuses the worker, and the next close finishes", async () => {
   const f = await crew();
   const before = readFileSync(f.reservations, "utf8");
-  expect(await f.close()).toBeTrue();
+  expect(await f.close()).toMatchObject({ ok: true });
   writeFileSync(f.reservations, before);
   const [file] = f.facts();
   const fact = readFileSync(file!, "utf8");
   await expect(f.as(SESSION, ["push"])).rejects.toThrow("Refused");
-  expect(await f.close()).toBeTrue();
+  expect(await f.close()).toMatchObject({ ok: true });
   expect(f.targets()).toEqual(["2"]);
   expect(f.facts()).toEqual([file!]);
   expect(readFileSync(file!, "utf8")).toBe(fact);
@@ -102,7 +69,7 @@ test("a write that waited while its launch was closed is refused when it resumes
   const f = await crew();
   const written: string[] = [];
   const pending = f.as(SESSION, ["merge-back", "alpha"], async () => {
-    await betweenWrites(async () => { expect(await f.close()).toBeTrue(); });
+    await betweenWrites(async () => { expect(await f.close()).toMatchObject({ ok: true }); });
     written.push("merged");
     return "ran";
   });
@@ -126,7 +93,7 @@ test("a session that releases its own phase can take it again", async () => {
 describe("a damaged file", () => {
   test("refuses its worker everywhere and nobody else", async () => {
     const f = await crew();
-    expect(await f.close()).toBeTrue();
+    expect(await f.close()).toMatchObject({ ok: true });
     writeFileSync(f.facts()[0]!, "{");
     await expect(f.as(SESSION, ["claim", "take", "other", "9"])).rejects.toThrow("cannot be read");
     expect(await f.as("12345678-new", ["push"])).toBe("ran");
@@ -142,4 +109,37 @@ describe("a damaged file", () => {
     writeReleased(join(f.root, ".git"), fact);
     expect(readFileSync(file, "utf8")).toBe("{");
   });
+});
+
+test("a refused close-out names its reason and keeps the run and the reservation", async () => {
+  const f = await closingCrew(tree = createTree("refused-close-"));
+  const text = f.store.read()!;
+  const outcome = { entry: { id: "abcdef12", title: "alpha execute 1", at: "then" }, log: "closed", repeat: false };
+  const lock = join(f.root, ".git/spec-board/workspace.lock");
+  writeFileSync(lock, crypto.randomUUID());
+  const { fake } = tickPorts({}, []);
+  const context = { store: f.store, deps: f.deps, agents: [f.job], ports: { ...fake, overseen: () => ({ ok: true as const, value: [] }) }, world: unwrap(await fake.world()) };
+  const saved = await saveRetirements(context, { original: text, updated: text, outcomes: [{ outcome, lines: [] }], verified: new Map() });
+  expect(saved).toMatchObject({ ok: false, reason: expect.stringMatching(/^alpha execute 1: .*workspace lease held · no record of who left it/) });
+  expect(f.store.read()).toBe(text);
+  expect(f.targets()).toEqual(["1", "2"]);
+});
+
+test("a launch whose binding is refused starts no worker and says why, even when its slot cannot be freed", async () => {
+  tree = createTree("refused-bind-");
+  const root = realpathSync(tree.root);
+  const lane = join(root, "lane");
+  mkdirSync(lane);
+  const deps = fastCrewDeps(root, { env, machine: { automatic: true, host: "mac", directory: () => join(root, "machine") },
+    claude: [[["claude", "--version"], { stdout: "2.0" }], [["claude", "--bg"], { stdout: "backgrounded · abcdef12 · alpha execute 1" }]] });
+  const store = unwrap(runFileStore(root, deps.runner));
+  store.write(newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  const place = async () => {
+    writeFileSync(join(root, ".git/spec-board/workspace.lock"), crypto.randomUUID());
+    return { ok: true as const, value: { kind: "found" as const, branch: "feat/alpha", path: lane } };
+  };
+  const launched = await launchCrewSession({ subCommand: "babysit", spec: "alpha", target: "A", hold: false, notes: [] }, store, deps, place);
+  expect(launched.launched).toBeUndefined();
+  expect(launched.text).toMatch(/not dispatched · .*no record of who left it.* · its slot is still reserved: /s);
+  expect(deps.runner.calls.some(argv => argv.includes("--bg"))).toBeFalse();
 });

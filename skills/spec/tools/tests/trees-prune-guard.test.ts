@@ -22,12 +22,12 @@ function fixture(tip = head, attrs = "branch refs/heads/" + branch, index: Parti
   const stdout = ["worktree /main", "HEAD " + head, "branch refs/heads/main", "",
     "worktree " + path, "HEAD " + head, attrs, "", ""].join("\0");
   const runner = gitStub({ commonDir: realpathSync(tree.root), answers: [
-    [["git", "-C", path, "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], index],
+    [["git", "-C", path, "--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "--cached", "-v", "-z"], index],
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain", "-z"], { stdout }],
     [["git", "for-each-ref", "--format=%(refname)%09%(objectname)%09%(worktreepath)%09%(symref)", "refs/heads/" + branch],
       { stdout: "refs/heads/" + branch + "\t" + tip + "\t" + inUse + "\t\n" }],
     [["ps", "-o", "pid=,lstart=", "-p", String(process.pid)], { stdout: process.pid + " start\n" }],
-    [["git", "worktree", "remove", path], {}],
+    [["git", "-c", "core.fsmonitor=false", "worktree", "remove", path], {}],
     [["git", "update-ref", "--no-deref", "-d", "refs/heads/" + branch, head], {}],
   ] });
   const guard = pruneGuard("/main", { runner, claudeHome: tree.root });
@@ -49,7 +49,15 @@ describe("prune checks the target again before each change", () => {
       parkedJobId: "parked", cwd: join(candidate.path, "src"), status: "idle",
     }));
     expect(apply()[0]?.kept).toContain("open there");
-    expect(runner.calls.some((argv) => argv[2] === "remove")).toBeFalse();
+    expect(runner.calls.some((argv) => argv.includes("remove"))).toBeFalse();
+  });
+
+  test("a read that ran out of time stops the cleanup and names the folder", () => {
+    const { candidate, runner, guard } = fixture(head, undefined, { code: 124, stderr: "timed out after 10000 ms" });
+    const outcomes = applyPrune(gitAt("/main", runner), [candidate, { ...candidate, path: "/next" }], guard);
+    for (const { kept } of outcomes) expect(kept).toBe("prune stopped: Git did not finish reading the index of " + candidate.path);
+    expect(runner.calls.filter(argv => argv.includes("ls-files"))).toHaveLength(1);
+    expect(runner.calls.some(argv => argv.includes("remove"))).toBeFalse();
   });
 
   test("an unreadable session keeps the worktree", () => {

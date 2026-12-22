@@ -75,7 +75,7 @@ test("only the exact claimed branch and verified clean commit pass the local han
   const check = (index: string, ref = branch, commit = head, edits = "") => {
     const runner = gitStub({ commonDir: "/repo/.git", head: commit, answers: [
       [["git", "symbolic-ref", "-q", "HEAD"], { stdout: "refs/heads/" + ref }],
-      [["git", "--no-optional-locks", "ls-files", "--cached", "-v", "-z"], { stdout: index }],
+      [["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "ls-files", "--cached", "-v", "-z"], { stdout: index }],
       [["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"], { stdout: edits }],
     ] });
     return cleanHandoff(gitAt("/repo", runner), input).ok;

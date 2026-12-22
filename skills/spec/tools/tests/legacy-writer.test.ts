@@ -135,7 +135,7 @@ test("an interrupted legacy receipt blocks activation until explicitly reconcile
   const { dir, runner, commonDir } = project;
   const state = join(commonDir, "spec-board");
   const result = await legacyEffect(dir, runner, async () => {
-    const [name] = readdirSync(state);
+    const name = readdirSync(state).find(file => file.startsWith("workspace.legacy-"));
     if (!name) throw Error("receipt missing");
     const path = join(state, name);
     writeFileSync(path, "replacement");

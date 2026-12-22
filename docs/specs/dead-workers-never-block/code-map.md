@@ -20,7 +20,8 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/crew/holds.ts` | The one list of what occupies work | 2 |
 | `skills/spec/tools/crew/held-work.ts` | Every crew reader asks here for holds and waiting dependents | 2 |
 | `skills/spec/tools/commands/crew/not-offered.ts` | Names why the picker dropped the asked phase | 2 |
-| `skills/spec/tools/workspaces/abandoned-lock.ts` | Who made a lock and whether it is abandoned | 3 |
+| `skills/spec/tools/workspaces/abandoned-lock.ts` | Who made a lock, whether it is abandoned, and clearing it | 3 |
+| `skills/spec/tools/workspaces/lease-admission.ts` | Who may enter: conflicts between locks, and the reason for a refusal | 3 |
 | `skills/spec/tools/crew/landed-work.ts` | Whether work reached the shared branch, and what dependents wait on | 4 |
 | `skills/spec/tools/crew/settle-launch.ts` | The one path that closes an ended launch | 4 |
 | `skills/spec/tools/crew/attempts.ts` | Counts tries without progress | 5 |
@@ -38,13 +39,12 @@ needs to know exist to navigate the code — not every file that's touched.
 | `skills/spec/tools/commands/crew/tick-retire.ts` | Today's close-out loop, replaced in phase 4 | |
 | `skills/spec/tools/crew/retirement.ts` | Finishes the run file: row, grant, continuation | |
 | `skills/spec/tools/workspaces/coordination.ts` | Locks, including `suspend` | |
-| `skills/spec/tools/workspaces/pass-writer.ts` | Already records who made a crew pass's lock. Phase 3 widens and replaces it | |
 | `skills/spec/tools/crew/background-admission.ts` | `releaseBackground` has its own test for "ended". Split in phase 4 | |
 | `skills/spec/tools/crew/ordinary-capacity.ts` | `canDispatch` refuses any claim on the phase or folder | |
 | `skills/spec/tools/crew/launch-receipt.ts` | Replaces ended rows chosen before the send | |
 | `skills/spec/tools/crew/lane-close-out.ts` | Today's check that a lane reached the shared branch | |
 | `skills/spec/tools/workspaces/interrupted-launch.ts` | Existing proof that a launcher is gone | |
-| `skills/spec/tools/trees/prune-background.ts` | Cleanup record, compared as exact text by older versions | |
+| `skills/spec/tools/trees/prune-background.ts` | Cleanup record, compared as exact text by older versions. Its owner is recorded beside it | |
 
 ## External references
 
