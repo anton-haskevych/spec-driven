@@ -10,10 +10,10 @@
   "host": "Antons-Laptop.local",
   "tree": "dead-workers-never-block-pr-a",
   "mode": "execute",
-  "lastWriteAt": "2026-12-21T19:59:49-08:00",
+  "lastWriteAt": "2026-12-21T19:59:53-08:00",
   "spec": "dead-workers-never-block",
   "branch": "feat/dead-workers-never-block-pr-a",
-  "planVersion": 4,
+  "planVersion": 5,
   "ahead": 0,
   "edited": 1
 }

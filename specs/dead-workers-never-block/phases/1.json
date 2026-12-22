@@ -14,7 +14,7 @@
     },
     {
       "id": "1.2",
-      "text": "Make every removal from the reservation transaction return its cause, in place of beforeRemoval, and write the caller's LaunchReleased just before the commit for closed crew launches only, with folder, heads, own commits and done tasks, never when a session releases its own phase or a claim is refused",
+      "text": "Make every removal from the reservation transaction state its cause, in place of beforeRemoval, and write the caller's LaunchReleased under the reservations file lock for closed crew launches only, with folder, heads, own commits and done tasks, never when a session releases its own phase or a claim is refused",
       "done": false
     },
     {
