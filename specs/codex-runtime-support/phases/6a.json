@@ -49,5 +49,15 @@
       },
       "doneIn": "codex-runtime-support-pr-x"
     }
+  ],
+  "merges": [
+    {
+      "number": 90,
+      "head": "0d9eee8bb640a3d4523eb60b6299097c571bedef",
+      "mergedSha": "6b6c07ac8d5cef15590c7a0dfbe885be769fa8e6",
+      "tasks": [
+        "6a.4"
+      ]
+    }
   ]
 }
