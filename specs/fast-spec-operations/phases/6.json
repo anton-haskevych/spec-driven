@@ -90,7 +90,21 @@
     {
       "id": "6.5",
       "text": "The simulator covers two machines, two clones of one project, late rounds and a lost reply",
-      "done": false
+      "done": true,
+      "evidence": "c3f3bff636b47a3e0194f94330b7b003082740eb on origin/feat/fast-spec-operations-pr-d",
+      "doneAt": "2026-12-23T09:45:50.659Z",
+      "doneBy": "51b29b87-6227-4de8-8efd-d87ae4466b51",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "51b29b87-6227-4de8-8efd-d87ae4466b51"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-d"
     },
     {
       "id": "6.6",
