@@ -11,6 +11,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-an-unused-export-can-carry-a-live-test.md` — [general] — read the dropped cases, re-point live rules
 - `gotcha-dead-parameters-hide-behind-live-functions.md` — [general] — Knip misses unused parameters and branches, read the callers
 - `docs/specs/_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md` — [general] — raise a Codex hook change with Anton before merging
+- `docs/specs/_ledger/gotcha-claude-bg-resume-can-start-a-copy.md` — [general] — claude --bg --resume copies an idle session, compare the id
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
