@@ -1,0 +1,46 @@
+import { eligiblePicks, firstPicks, workKey } from "../../crew/pick";
+import { occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
+import { specLayout } from "../../pr/groups";
+import { readySet } from "../../ready/ready-set";
+import { readyRow, specFixture } from "../board-factories";
+import { phaseEdges, phaseState } from "../factories";
+
+export const PROJECT = "crm";
+
+export interface Phase {
+  spec: string;
+  id: string;
+  // Phases of one PR group share a folder.
+  group: string;
+  needs: string[];
+  done: boolean;
+  asked: boolean;
+  // Edits a dead worker left in its folder.
+  edits: number;
+}
+
+const phase = (spec: string, id: string, group: string, ...needs: string[]): Phase => ({ spec, id, group, needs, done: false, asked: false, edits: 0 });
+
+// Two specs that together want more than the six slots.
+export const newPlan = (): Phase[] => ["alpha", "beta"].flatMap((spec) =>
+  [phase(spec, "1", "A"), phase(spec, "2", "B"), phase(spec, "3", "C"), phase(spec, "4", "D"), phase(spec, "5", "E", "1"), phase(spec, "6", "A", "1", "2")]);
+
+export const titleOf = ({ spec, id }: Pick<Phase, "spec" | "id">) => `${spec} execute ${id}`;
+export const sitterTitle = (spec: string) => `${spec} babysit default`;
+export const folderOf = (plan: readonly Phase[], { spec, kind, target }: Pick<Worker, "spec" | "kind" | "target">) =>
+  `/trees/${spec}-${kind === "babysit" ? "final" : plan.find((each) => each.spec === spec && each.id === target)?.group}`;
+
+// What this crew would start next, asked the way the tick asks today.
+export function wanted(plan: readonly Phase[], { workers }: Crews, run: CrewRun): string[] {
+  const specs = new Map(["alpha", "beta"].map((spec) => [spec, specFixture(spec, { phases: plan.filter((each) => each.spec === spec).map(({ id, group, needs, done }) =>
+    phaseState({ id, done, edges: phaseEdges({ declared: true, pr: group, needs }) })) })]));
+  const states = new Map([...specs].map(([spec, { state }]) => [spec, state]));
+  const nodes = new Map([...specs].map(([spec, { node }]) => [spec, node]));
+  const layouts = new Map([...states].map(([spec, state]) => [spec, specLayout(state, { cutFrom: "c0ffee", shipAlone: [] })]));
+  const held = phasesHeldByQuestions(plan.filter(({ asked }) => asked).map(({ spec, id }) => ({ spec, phase: id })), states);
+  const spec = run.spec ?? "";
+  const ready = readySet(states.get(spec)!, nodes).ready.filter(({ id }) => !held.has(`${spec}#${id}`)).map(({ id }) => readyRow({ spec, phase: id }));
+  const busy = new Set(workers.filter((worker) => occupies(worker) && worker.kind === "execute").map((worker) => workKey({ spec: worker.spec, phase: worker.target }, states, layouts)));
+  return firstPicks(eligiblePicks({ ready, states, layouts, busy, awaited: [], unanswered: [], slots: 6, me: "anton" }), 6).map(({ phase }) => phase);
+}

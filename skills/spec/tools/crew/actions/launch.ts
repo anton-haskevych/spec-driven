@@ -1,0 +1,74 @@
+import type { Action, Answer, Gate } from "../../core/run-action";
+import type { Result } from "../../core/result";
+import type { RuntimeId } from "../../runtime/sessions";
+import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
+import type { Worker } from "../rules/crews";
+import { afterStartLookup, withdrawn } from "../rules/worker-life";
+
+export interface LaunchPorts {
+  // The process that runs this. It is the sender of what it starts.
+  me: string;
+  hosts: Record<RuntimeId, Pick<WorkerHost, "start" | "find">>;
+  // Finds the folder or makes it. A second time gives the same one.
+  place(worker: Worker): Promise<Result<string>>;
+  request(worker: Worker): Promise<Result<StartRequest>>;
+  // Whether that process and everything it started are gone.
+  isGone(sender: string): boolean;
+  now(): number;
+}
+
+const wait = (reason: string) => ({ kind: "wait", reason } as const);
+const next = (row: Worker) => ({ kind: "next", row } as const);
+
+// Folder, then start, then what came of it. Only the process that took the slot has what the worker is told, so another one
+// waits for it, or gives the slot back once it is gone.
+export function launch(ports: LaunchPorts): Action<Worker> {
+  return (worker) => {
+    if (worker.state === "uncertain") return () => lookUp(ports, worker);
+    if (worker.state !== "starting") return undefined;
+    if (worker.sender !== ports.me) return async () => takeOverLaunch(ports, worker);
+    return (gate) => worker.cwd === undefined ? place(ports, worker, gate) : start(ports, worker, gate);
+  };
+}
+
+function takeOverLaunch({ isGone, now }: LaunchPorts, worker: Worker): Answer<Worker> {
+  if (worker.sender !== undefined && !isGone(worker.sender)) return wait("the process that starts it is still at work");
+  return next(withdrawn(worker, "the process that started it stopped before anything was sent", now()));
+}
+
+async function place({ place, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
+  const folder = await place(worker);
+  if (!folder.ok) return next(withdrawn(worker, folder.reason, now()));
+  const placed = { ...worker, cwd: folder.value };
+  const refused = gate(placed, () => {});
+  return next(refused === undefined ? placed : withdrawn(worker, refused, now()));
+}
+
+async function start({ hosts, request, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
+  const prepared = await request(worker);
+  if (!prepared.ok) return next(withdrawn(worker, prepared.reason, now()));
+  let sent = worker;
+  const outcome = await hosts[worker.host].start(prepared.value, async ({ thread }, issue) => {
+    const row: Worker = { ...worker, state: "uncertain", sentAt: now(), ...(thread && { thread: thread.id, digest: thread.digest }) };
+    return gate(row, () => {
+      sent = row;
+      issue();
+    });
+  });
+  if (outcome.kind === "started") return next({ ...sent, state: "started", session: outcome.worker.id });
+  return outcome.kind === "not-started" ? next(withdrawn(sent, outcome.reason, now())) : wait(outcome.reason);
+}
+
+async function lookUp({ hosts, isGone, now }: LaunchPorts, worker: Worker): Promise<Answer<Worker>> {
+  const found = await hosts[worker.host].find(startOf(worker), worker.sender === undefined || isGone(worker.sender));
+  const after = afterStartLookup(worker, found, now());
+  if (after) return next(after);
+  return wait(found.kind === "unknown" ? found.reason : "it was sent a moment ago and can still arrive");
+}
+
+function startOf({ title, cwd, sentAt, thread, digest }: Worker): StartIdentity {
+  return {
+    title, cwd: cwd ?? "", ...(sentAt !== undefined && { sentAt: new Date(sentAt).toISOString() }),
+    ...(thread !== undefined && digest !== undefined && { thread: { id: thread, digest } }),
+  };
+}
