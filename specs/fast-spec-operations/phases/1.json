@@ -28,7 +28,7 @@
     },
     {
       "id": "1.2",
-      "text": "Move the borrowed types out of 14 files and delete the roughly 100 files that frees",
+      "text": "Move the borrowed types to the live files that own them, and delete the files and dead branches that frees",
       "done": false
     },
     {
