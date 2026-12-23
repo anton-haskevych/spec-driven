@@ -1,6 +1,6 @@
 {
   "id": "4",
-  "title": "Open one reviewed PR and resume after merge",
+  "title": "Hold other work while a release is open",
   "outcome": "Anton can ask for completed work once, leave the team to handle the review, and see the remaining work resume safely. Higher effort. A stray worker could restart checks.",
   "file": "phases/phase-4-open-wait-resume.md",
   "needs": [
