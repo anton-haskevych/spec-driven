@@ -19,7 +19,7 @@
     },
     {
       "id": "3.2",
-      "text": "Build the one function that reads PRs from GitHub: several numbers per call, runner passed in, missing and unknown kept apart, nothing written. Move the held-PR check onto it. Resolve numbered status, review, merge and external sightings against the actual integration PR and repository. Reject ambiguous identical heads and keep historical branches separate.",
+      "text": "Build the one function that reads PRs from GitHub: several numbers in one time-limited request, runner passed in, missing and unknown kept apart, everything a sighting needs in the answer, nothing written. Move the held-PR check onto it with the board's own row mapping. Resolve numbered status, review, merge and external sightings against the actual integration PR and repository. Reject ambiguous identical heads and keep historical branches separate.",
       "done": false
     },
     {
