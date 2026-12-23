@@ -71,6 +71,15 @@
           "phase": "2",
           "unfinished": true
         }
+      },
+      {
+        "from": "aa6a741374dd0c53b3de492019444cb330ef98e4",
+        "to": "c21121b1bc5ab1717ead9a7a47d97971e691f99b",
+        "by": {
+          "lane": "B",
+          "phase": "2",
+          "unfinished": true
+        }
       }
     ]
   }
