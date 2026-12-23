@@ -198,7 +198,21 @@
     {
       "id": "5.14",
       "text": "A pause belongs to the run, not to its overseer: one asked for around a takeover stays in force, and nothing it leaves behind blocks the next pause or handoff",
-      "done": false
+      "done": true,
+      "evidence": "bf9d3f0638da7627a45a6eac442e7e47b239bae5 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T13:14:35.214Z",
+      "doneBy": "4940ec72-7f66-4089-84f5-564f2a2328c5",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "4940ec72-7f66-4089-84f5-564f2a2328c5"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5.15",
