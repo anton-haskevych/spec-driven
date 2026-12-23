@@ -4,7 +4,8 @@
   "outcome": "when Taras goes to sleep you continue where he stopped, unsaved edits included, without asking for a briefing. Low to medium risk.",
   "file": "phases/phase-10-handing-over.md",
   "needs": [
-    "8"
+    "8",
+    "2a"
   ],
   "pr": "F",
   "code": true,
