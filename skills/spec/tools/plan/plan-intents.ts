@@ -4,6 +4,7 @@ import type { SessionActor } from "../sessions/session-doc";
 import { isGateKind } from "../core/gate";
 import { isPlainObject } from "../record/document";
 import type { RecordPlan } from "../record/write";
+import { branchPushPlan, type BranchPushIntent } from "./ops/branch-push";
 import { addEdit, type AddIntent } from "./ops/add";
 import { planChangePlan, phaseStatePlan, type ChangeSeen } from "./ops/change";
 import { moveEdit, type MoveIntent } from "./ops/move";
@@ -35,6 +36,7 @@ export interface PlanIntents {
   ask: PlanIntent<AskIntent>;
   answer: PlanIntent<AnswerIntent>;
   note: PlanIntent<NoteIntent>;
+  pushed: PlanIntent<BranchPushIntent>;
 }
 
 export type PlanCommand = keyof PlanIntents;
@@ -84,6 +86,10 @@ export const PLAN_INTENTS: PlanIntents = {
     read: (a) => withSpec(a, { phase: text(a.phase), note: optional(a.note, text), at: text(a.at), by: text(a.by) }),
     plan: (i, see, actor) => phaseStatePlan(i.spec, "note", i.phase, noteEdit(i, actor), see),
   },
+  pushed: {
+    read: (a) => withSpec(a, { cutFrom: text(a.cutFrom), from: text(a.from), to: text(a.to), by: pusher(a.by) }),
+    plan: (i) => branchPushPlan(i),
+  },
 };
 
 // What the outbox replays: a malformed entry plans a refusal rather than a guess.
@@ -112,6 +118,14 @@ function text(value: unknown): Read<string> {
 
 function optional<T>(value: unknown, read: (value: unknown) => Read<T>): Read<T | undefined> {
   return value === undefined ? undefined : read(value);
+}
+
+function pusher(value: unknown): Read<BranchPushIntent["by"]> {
+  if (value === "sitter") return value;
+  if (!isPlainObject(value)) return MISSING;
+  const lane = text(value.lane);
+  const phase = optional(value.phase, text);
+  return lane === MISSING || phase === MISSING ? MISSING : { lane, ...(phase === undefined ? {} : { phase }) };
 }
 
 function texts(value: unknown): Read<string[]> {

@@ -10,6 +10,7 @@ import { enclosingWriter } from "../workspaces/admission";
 import { identifyLauncher, retireLauncher, type Launcher } from "../workspaces/interrupted-launch";
 import type { Published } from "./publish";
 import type { Pushed } from "./push";
+import type { PushWatch } from "./push-watch";
 import { checkScope, commitAt, publicationScope, type SaveScope } from "./save-scope";
 
 export type Step = "branch" | "snapshot" | "final" | "resolution" | "catch-up";
@@ -36,6 +37,7 @@ export interface Save {
   git: Git;
   scope: SaveScope;
   state: Progress;
+  watch?: PushWatch;
   check(head?: string): void;
   record(): void;
   finish(): void;

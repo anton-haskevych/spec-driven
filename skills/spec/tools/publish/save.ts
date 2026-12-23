@@ -3,6 +3,7 @@ import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
 import { codeOnDefaultBranch, countCommits } from "./push";
 import { preparePublication } from "./publish";
+import type { PushWatch } from "./push-watch";
 import { publishLines, RESOLVE_DOCS_STEP, remoteLine } from "./render";
 import { openSave, type Save } from "./save-attempt";
 import { changedPaths, checkAuthorHistory, checkPaths, commitAt, requireValue } from "./save-scope";
@@ -38,11 +39,12 @@ function initial(save: Save, lines: string[]) {
   return base;
 }
 
-export function authorSave(git: Git, runner: Runner, main: string, command: string, spec?: string) {
+export function authorSave(git: Git, runner: Runner, main: string, command: string, spec?: string, watch?: PushWatch) {
   let save: Save | undefined;
   const lines: string[] = [];
   try {
     save = openSave(git, runner, main, command, spec);
+    save.watch = watch;
     reconcile(save);
     const base = save.state.accepted ? undefined : initial(save, lines);
     const { scope: { branch }, state } = save;

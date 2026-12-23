@@ -1,9 +1,10 @@
 import type { Git } from "../core/git";
 import { conflictedPaths } from "../core/git-status";
-import { leasePush, NETWORK } from "../core/remote-push";
+import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { Published } from "./publish";
 import { pushBranch, SAVE } from "./push";
+import type { PushWatch } from "./push-watch";
 
 export interface LaneRef {
   spec: string;
@@ -40,7 +41,7 @@ export function mergeLane(git: Git, lane: LaneRef): LaneMerge {
 
 // The lane goes to its own name first, so nothing is lost when the spec branch moved. The lease is a forced push;
 // checking HEAD holds the fetched tip first is what keeps it a fast-forward.
-export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Published>): LanePush {
+export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Published>, watch?: PushWatch): LanePush {
   const blocked = notReady(git);
   if (blocked) return { kind: "refused", reason: blocked };
   const fetched = git.out(["fetch", "-q", "origin", lane.specBranch], NETWORK);
@@ -52,8 +53,7 @@ export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Publish
   if (saved.kind !== "pushed") return { kind: "refused", reason: `pushing ${lane.branch} failed: ${saved.reason}` };
   const commits = count(git, `${tip.value}..HEAD`);
   if (commits > 0) {
-    const ref = `refs/heads/${lane.specBranch}`;
-    const landed = leasePush(git, ref, tip.value, `HEAD:${ref}`);
+    const landed = moveSpecBranch(git, lane, tip.value, watch);
     if (landed.kind === "refused") return { kind: "moved" };
     if (landed.kind === "offline") return { kind: "refused", reason: `pushing to ${lane.specBranch} failed (${landed.reason})` };
   }
@@ -62,20 +62,29 @@ export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Publish
   const docs = publish();
   if (!docs.ok || docs.value.kind !== "published") return { kind: "pushed", commits, docs };
   if (!landedHead.ok) return { kind: "pushed", commits, docs, unsaved: landedHead.reason };
-  return { kind: "pushed", commits, docs, ...savedAgain(git, lane, landedHead.value) };
+  return { kind: "pushed", commits, docs, ...savedAgain(git, lane, landedHead.value, watch) };
 }
 
 // Publishing merged the snapshot back here: without a second save that merge exists on this machine only. It goes
 // onto the spec branch too, because close-check and prune count a lane merged back only while origin/<lane> is
 // inside origin/feat/<spec>. The lease is the head this call just landed there.
-function savedAgain(git: Git, lane: LaneRef, landedHead: string): { unsaved?: string } {
+function savedAgain(git: Git, lane: LaneRef, landedHead: string, watch?: PushWatch): { unsaved?: string } {
   const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, SAVE);
   if (saved.kind !== "pushed") return { unsaved: saved.reason };
   if (count(git, `${landedHead}..HEAD`) === 0) return {};
-  const ref = `refs/heads/${lane.specBranch}`;
-  const landed = leasePush(git, ref, landedHead, `HEAD:${ref}`);
+  const landed = moveSpecBranch(git, lane, landedHead, watch);
   if (landed.kind === "refused") return { unsaved: `${lane.specBranch} moved` };
   return landed.kind === "offline" ? { unsaved: `pushing to ${lane.specBranch} failed (${landed.reason})` } : {};
+}
+
+function moveSpecBranch(git: Git, lane: LaneRef, from: string, watch: PushWatch | undefined): PushOutcome {
+  const head = git.out(["rev-parse", "HEAD"]);
+  if (!head.ok) return { kind: "offline", reason: head.reason };
+  const ref = `refs/heads/${lane.specBranch}`;
+  watch?.before(from, head.value);
+  const landed = leasePush(git, ref, from, `${head.value}:${ref}`);
+  if (landed.kind === "refused") watch?.refused(from, head.value);
+  return landed;
 }
 
 // How many commits came in, or why none did.
