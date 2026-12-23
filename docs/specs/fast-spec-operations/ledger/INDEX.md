@@ -4,13 +4,21 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-startup-refuses-when-a-listed-file-is-missing.md` — [general, load-bearing] — run the two startup-list tests after deleting files
+- `gotcha-a-worker-that-ended-can-run-again.md` — [phase 2, 4, 5] — take slot, target and folder again first
+- `gotcha-catch-up-does-not-move-an-open-folder.md` — [phase 2a, 6] — it fails silently, use a fast-forward merge
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
+- `principle-confirmed-and-unsent-stay-apart.md` — [phase 3+, load-bearing] — the visible value is computed from both
 
 ## Domain
 
 ## Decisions
+- `decision-saved-edits-in-every-repository.md` — [phase 10] — public ones too, the secrets filter protects
+- `decision-continue-takes-over-a-phase.md` — [phase 10] — a person's word is enough
+- `decision-the-app-is-no-reason-to-refuse-a-takeover.md` — [phase 2b, 5] — Codex and Claude crews can swap
+- `decision-order-with-overseer-continuity.md` — [phase 5] — OPEN, waits for Anton
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
 
 ## Workarounds

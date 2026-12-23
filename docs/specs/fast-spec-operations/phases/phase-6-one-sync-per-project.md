@@ -5,7 +5,7 @@
 **Outcome:** your main folder stays current by itself, and Taras's changes show up within seconds while anyone works. Low to medium risk: it never touches a branch someone works on.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `sync/project-sync.ts`, `sync/fetch.ts`, `sync/send.ts`, `sync/main-folder.ts`, `sync/rules.ts` (new)
+- `sync/round.ts`, `sync/fetch.ts`, `sync/send.ts`, `sync/rules.ts` (new)
 - `core/land-on-ref.ts`, `record/ref.ts`, `claims/origin-claims.ts`, `publish/sync-main.ts`
 - `page/refresh.ts`, `crew/wait-board.ts`, `commands/crew/monitor-batch.ts`
 
@@ -13,9 +13,13 @@
 
 Follow `technical.md` §3. The board page's 5-second refresh and the coordinator's shared remote read are today's closest pieces. Take the good parts and delete both loops.
 
-Start with fetch and apply, which are read-only toward the remote. Then the main folder. Sending comes in phase 8.
+Start with fetch and apply, which are read-only toward the remote. Then the main folder. Sending comes in phase 8. Until then a command that writes the record itself also puts the confirmed result into the hub, so its own change shows at once. The same goes for taking, releasing and settling a claim, with its event. The claim files stay the authority until phase 8.
 
-The main folder moves only when no changed file has a local edit, or the edit equals main's version. On December 21 one identical file held CRM 451 commits behind. After a squash merge local main can hold commits that are already inside main: reset it only when the content matches (`workaround-squash-merge-leaves-local-main-diverged`).
+Events come from the record's own commits, one per change, not from comparing documents. That is how the text knows who did it.
+
+The three guards in `technical.md` §3 belong to this phase. Test each with a round that slept: its lease expired, its record tip is old, and a claim was taken here after it fetched.
+
+The main folder uses `syncMain` with the tip already fetched, extended by two cases. It moves only when no changed file has a local edit, or the edit equals main's version. On December 21 one identical file held CRM 451 commits behind. After a squash merge local main can hold commits that are already inside main: reset it only when the content matches (`workaround-squash-merge-leaves-local-main-diverged`).
 
 ## Deliverables
 

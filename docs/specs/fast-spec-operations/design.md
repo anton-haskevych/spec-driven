@@ -32,8 +32,9 @@ The facts about who works on what live in many files, and the copies disagree. W
 
 | Workflow | What happens |
 |---|---|
-| **Taras stops, Anton continues** | Taras's commits are on the feature branch as he makes them. If he closes the laptop with edits, a saved copy is already on the remote. Anton says "continue the tags spec". His folder is brought up to date, and he sees who worked last and when, the note, open questions, and any saved edits with an offer to restore them. |
-| **A crew runs** | The overseer is told within a second when a worker finishes, asks something or dies. The place is free at once and the next phase starts. |
+| **Taras stops, Anton continues** | Taras's commits are on the feature branch as he makes them. His open edits are copied to the remote at the end of each turn, so at most the last few minutes stay on his laptop. Anton says "continue the tags spec". His folder is brought up to date, and he sees who worked last and when, the note, open questions, and any saved edits, with their time and an offer to restore them. Taras is told that Anton continued. |
+| **A crew runs** | The overseer is told within a few seconds when a worker finishes, asks something or dies. The slot is free at once and the next phase starts. |
+| **Anton moves a crew to the other app** | He says "take over". The crew continues there with its history, limits, holds and questions. The old overseer can start nothing more. |
 | **A crew runs while Anton is away** | A question parks its own phase and what depends on it. Everything else goes on. |
 | **Many specs at once** | A change touches only its own rows. No spec waits for another spec's save or launch. |
 | **One spec needs another** | When the needed phase lands or its plan changes, sessions on the waiting spec are told at their next step. |
@@ -46,12 +47,20 @@ The facts about who works on what live in many files, and the copies disagree. W
 
 | Situation | Text |
 |---|---|
-| Picking up someone's work | `Taras stopped here 6 h ago: phase 4, 5 of 8 tasks. Next: 4.6. Unsaved edits in 3 files were kept, say "restore them" to use them.` |
-| A dependency landed | `people-search#2 landed. Your phase 7 waited for it. Merge main when you reach a clean point.` |
+| Picking up someone's work | `Taras stopped here 6 h ago: phase 4, 5 of 8 tasks. Next: 4.6, the import test. Unsaved edits in 3 files were copied at 18:40, say "restore them" to use them.` |
+| First copy of someone's edits | `Your unsaved edits are copied to GitHub so the other person can continue. Left out: .env.local.` |
+| Your phase was continued | `Anton continued tags phase 4 at 09:10. The phase is theirs now.` |
+| A worker can't be reached | `Can't reach the worker on phase 4 since 14:10. Its slot stays taken until it answers or its end is proven.` |
+| Saved, not sent | `Phase 4, task 4.6 is done. Saved here, not sent yet.` |
+| A change was dropped | `Your rewording of task 5.3 was not kept: Taras closed that task at 10:20.` |
+| A dependency landed | `People search phase 2 is on main. Your phase 7 waited for it.` |
 | Someone changed your plan | `Taras changed phase 5 of tags: task 5.3 reworded.` |
-| The remote is unreachable, taking work | `Can't take tags 7: GitHub didn't answer. Nothing was taken. Try again in a moment.` |
+| The remote is unreachable, taking work | `Can't start phase 7 of tags: GitHub didn't answer. Nothing was taken. Try again in a moment.` |
+| It isn't clear whether it was taken | `Don't know yet whether phase 7 of tags is yours: GitHub stopped answering. It is checked again by itself.` |
+| A phase with work left behind | `Phase 4 is stopped, with 3 edited files on this machine. Say "continue" to pick it up.` |
+| A crew can't be taken over yet | `This crew belongs to a Codex session and phase 4 is still running. Pause it there, or wait for phase 4, then ask again.` |
 | Main folder can't move | `Main is 12 commits behind. Your edit in SKILL.md is in the way. It was left alone.` |
-| Safe to close | `Yes, you can close. Phase 4 is handed off, everything is on GitHub, and local leftovers are gone.` |
+| Safe to close | `Yes, you can close. Phase 4 is handed off, everything is on GitHub, and this folder is removed after you close.` |
 | Not yet | `Not yet: phase 4 has no hand-off note.` |
 | An old session after an update | `This session runs an older plugin. Restart it to continue.` |
 | Codex sandbox | `Codex can't write to ~/.spec-driven. Allow that folder in its permissions, then try again.` |
@@ -60,9 +69,9 @@ The facts about who works on what live in many files, and the copies disagree. W
 
 | Decision | Chosen | Strongest alternative | Why |
 |---|---|---|---|
-| Where the hub lives | One file per machine in `~/.spec-driven/`, each project's rows apart | One file per clone in the Git folder | Places are shared by all projects, and Anton asked for one central unit. The folder already exists |
+| Where the hub lives | One file per machine in `~/.spec-driven/`, each project's rows apart | One file per clone in the Git folder | Slots are shared by all projects, and Anton asked for one central unit. The folder already exists |
 | Store | SQLite through `bun:sqlite` | Keep JSON files with our own locks | Tested: 18 processes, no lost change. It replaces most of our lock and recovery code |
-| State or events as the truth | State in tables, events only say what changed | Rebuild state from events | Simpler, and a new event kind can't break old readers |
+| State or events as the truth | State in tables, events only say what changed. Remote state and unsent changes are kept apart, and what people see is computed from both | Rebuild state from events | Simpler, and a new event kind can't break old readers |
 | Waking a waiting process | Read the newest event number every 200 ms | File watches, a socket | Watches arrived seconds late or never. A socket needs a process to be running |
 | Keeping it running | No permanent process is required. A waiting command or the existing coordinator does the sync, one at a time | A service per machine | Correct without it. A service means setup and version trouble. Beads removed theirs |
 | Between machines | The board record and claim refs that exist today | A server, or a ref per machine | Works in any repository. One winner per claim is needed |
@@ -72,17 +81,23 @@ The facts about who works on what live in many files, and the copies disagree. W
 | Two people on one phase | One check on the remote when taking it | Conflict handling | It has not happened |
 | Telling a working session | A hook at its next step, from its own place in the event list | A message into the chat | Messages between permission modes are held for approval |
 | Telling an idle session | At its next prompt or when reopened. Only sessions that wait are woken | Wake every idle session | Waking costs tokens, and Codex hooks can't do it |
-| Unsaved edits | Copy them to a private ref on the remote, leave branch and folder alone | Commit them to the branch | No half-done commits in the history, and no CI run |
+| Unsaved edits | Copy them to a ref of their own on the remote, one per machine, in every repository. Leave branch and folder alone | Commit them to the branch. Or only in private repositories | No half-done commits in the history, and no CI run. Anton wants handover to work the same everywhere |
+| Taking over someone's phase | A person saying "continue" is enough, unless the other side showed life in the last hour | Always ask | Anton, December 22. A sleeping laptop can't be told from a busy one, so nothing takes it over by itself |
+| Where events of the other machine come from | The record's own commits, one per change | Compare the documents before and after | A comparison can't say who did what |
+| A damaged hub | A new numbered file beside it, the old one is left | Switch every open process over live | It has never happened, so the small version is enough |
 | Testing the rules | `fast-check` with random events on plain functions | More scripted cases | Finds orders nobody thought of, in seconds |
 | Unused code | Knip in `verify` | Bun's own rule | Bun's rule reports nothing without an old ESLint config |
 
 ## Edge cases
 
-- **Hub missing or damaged:** the damaged file is set aside and a new hub is filled from the remote record, the claim refs and the hosts' worker lists. Changes not yet sent are the only thing that can be lost, so every save is flushed to disk.
+- **Hub missing or damaged:** a new hub is filled from the remote record, the claim refs and the hosts' worker lists. Crew runs, their questions and unsent changes exist nowhere else, so they are copied from the damaged file as far as it can be read. What is lost is named. A full disk or a refused permission never starts this.
 - **A process dies in the middle of a change:** SQLite undoes it.
 - **A process dies while syncing:** its turn expires and the next one continues. A push without an answer is checked on the remote before it is sent again.
-- **A worker can't be reached:** its state is unknown and its place stays taken. Only proof of an end frees it.
+- **A worker can't be reached:** its state is unknown and its slot stays taken. Only proof of an end frees it, and people are told that it is held.
 - **A host gives no list:** nothing is judged dead from a failed read.
 - **Someone's edits conflict with the saved copy when restoring:** the copy is put in a separate folder, never over their files.
 - **The feature branch moved on both machines:** nothing is overwritten. The session says so and asks for a merge.
+- **A worker is messaged after it ended:** it takes its slot and folder again first. If they are taken, the message is refused.
+- **A terminal is closed with work in it:** the phase stays taken and shows as stopped. No crew starts on it.
+- **A laptop was closed:** its sessions look neither ended nor alive from here. Their claims move only when a person continues the work.
 - **A helper agent sees the news first:** each session has its own place in the event list, and it moves only after the main session was told.

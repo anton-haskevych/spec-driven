@@ -24,4 +24,5 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 ## Phase-local notes
 
 - `--json` of `board` is a contract for agents. Keep its shape.
-- An overlay of unsent changes exists today (`record/overlay.ts`). In the hub the document already holds the new value, so the overlay goes.
+- Name the tables for folder facts and for main's spec documents here. Both can be computed again, so losing them costs nothing.
+- `record/overlay.ts` becomes `visibleDocuments(confirmed, unsent, planners)`, and a change whose push got no answer still shows. In this phase the unsent part is still read from `outbox/`, in phase 8 from the hub. One queue at any time, and a queued tick never looks undone.

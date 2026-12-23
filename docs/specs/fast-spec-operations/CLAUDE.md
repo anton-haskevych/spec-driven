@@ -1,6 +1,6 @@
 ---
 created: 2026-12-20T22:50:26-08:00
-updated: 2026-12-22T15:44:29-08:00
+updated: 2026-12-22T16:24:44-08:00
 status: draft
 area: [tools, sub-commands, tests]
 domain: [spec-workflow, runtime-integration]
@@ -8,6 +8,8 @@ scope: [improvement, refactor, bugfix]
 related:
   - overseer-continuity: replaces an overseer and reads the crew run this spec moves into the hub in phase 5
   - codex-runtime-support: owns most of the unused Codex code, its phase 6 plans the same retirement
+  - overseers-never-stall: finished, its phase 5 kept crews in the app that started them, phase 2b lifts that
+  - overseer-delivery: finished, shares the crew files phases 2 and 5 change
   - dead-workers-never-block: finished, its liveness rule is the one phase 2 keeps
   - fast-tests: this spec deletes many of the slow tests its phase 9 lists
 ---

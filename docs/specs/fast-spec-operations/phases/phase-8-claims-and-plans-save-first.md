@@ -5,7 +5,7 @@
 **Outcome:** ticking a task or changing a plan is instant, and one spec's save never makes another wait. Medium risk: restart all sessions after this release.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `sync/send.ts`, `claims/claim-store.ts` (new), `plan/record-write.ts` and its callers
+- `sync/send.ts`, `claims/claim-store.ts` (new), `plan/record-send.ts`, `plan/record-tick.ts`, `plan/record-writer.ts` and their callers
 - `record/outbox.ts`, `record/replay.ts`, `claims/*`, `runtime/legacy-writer.ts`, `workspaces/coordination.ts`
 - `commands/{claim,phase,plan,question,card,record}.ts`
 
@@ -13,7 +13,9 @@
 
 The plan operations in `plan/ops/` stay as they are: they already work on a document and can be planned again on a newer one. Only where they read and write changes.
 
-A ticked code task still needs its commit on the remote as evidence. The tick saves at once, and the sync pushes the branch before it sends the tick.
+A ticked code task still needs its commit on the remote as evidence. The tick saves at once with its commit, and the sync pushes the branch before it sends the tick. Until then the board says `saved here, not sent yet`. A tick that waits holds only later changes that touch one of its documents.
+
+Today a tick is sent when its command returns. From here on a round sends it, so make sure one always follows (`technical.md` §3). Otherwise the last tick of someone working alone stays on their machine, which would be worse than today.
 
 Claims go the other way round: remote first, then hub. One create-only push, no offline path, no conflict handling beyond "taken by".
 
@@ -25,6 +27,9 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
-- CRM had 5 local claims and 78 on the remote on December 22. The first sync after this release cleans them up, with a list of what it released.
+- Publishing documents has its own queue (`publish/save-attempt.ts`) that finds the previous sender through the lease markers this phase deletes. Move it into `unsent` before deleting them.
+- `min_writer` stops the versions of PR C and D here. The floor file can't, because they don't read it.
+- "Writes are leased" in `AGENTS.md` becomes wrong. Change it.
+- CRM had 5 local claims and 78 on the remote on December 22. Only claims of this machine whose session provably ended and left nothing behind are released by themselves. The rest are listed once for a person to decide.
 - A server rule that rejects a push must not be retried as if the record had moved (`record/ref.ts:43`).
 - Older versions stop reading as well when the layout goes up. That is intended.

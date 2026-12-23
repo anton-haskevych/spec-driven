@@ -5,17 +5,19 @@
 **Outcome:** when Taras goes to sleep you continue where he stopped, unsaved edits included, without asking for a briefing. Low to medium risk.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `sync/branches.ts`, `sync/saved-edits.ts` (new)
-- `trees/place.ts`, `trees/acquire.ts`, `context/packs.ts`, `skills/spec/resume.md`, `execute.md`
+- `sync/branches.ts`, `sync/saved-edits.ts`, `sessions/saved-edits-rules.ts` (new)
+- `hooks/hooks.json`, `codex-hooks/hooks.json`, `context/packs.ts`, `skills/spec/resume.md`, `execute.md`
 - `commands/context.ts`, `sessions/*`
 
 ## Implementation guidance
 
-Follow `technical.md` §5. Build saved edits with a private index so the person's folder, index and branch stay untouched. Prove that with a real Git test, including an untracked file, a deleted file and an ignored one.
+Follow `technical.md` §5. Every machine writes only its own saved copy. With one shared place, the first turn of the person who continues would overwrite the edits of the one who stopped.
 
-`trees place` returns an existing folder without fetching today. `addTree` already has a safe catch-up (`trees/acquire.ts:68`). Use it for existing folders too, only when they are clean and only before work starts.
+Build saved edits with a private index, copied from the folder's real one, so the person's folder, index and branch stay untouched. Prove that with a real Git test, including an untracked file, a deleted file, an ignored one, a secret and one over 20 MB.
 
-The pack must read spec documents from the branch being continued, not from whatever the checkout holds, and show the remote claim. Both are missing today.
+Phase 2a already brings the folder up to date and shows who stopped. This phase adds what needs the sync.
+
+A closed lid sends nothing and ends nothing. So edits are saved at the end of each turn, and taking over another machine's claim is always a person's word, never a guess that their session ended.
 
 ## Deliverables
 
@@ -23,5 +25,4 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
-- Never move a lane forward while a worker is in it. Others' commits would then look like the worker's own (`publish/merge-back.ts:86`).
 - Example to replay: December 16, `tags` from Taras to Anton.

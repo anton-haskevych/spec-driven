@@ -14,6 +14,8 @@ After phases 1, 2, 8 and 9 look at what is left in `runtime/codex/`. Sort it int
 
 One feature per release: move Codex to the shared command, run it once in a real Codex session, delete the copy. Start with the one that caused the most fixes lately.
 
+`CallerContext` (what phase 2 left of the bound host) is passed openly here instead of being looked up.
+
 Then cut `native-entry.md`. Most of it explains differences that are gone.
 
 ## Deliverables

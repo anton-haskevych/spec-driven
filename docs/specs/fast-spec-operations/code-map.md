@@ -6,19 +6,43 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 
 | File | Role | Phase |
 |------|------|-------|
+| `runtime/worker-host.ts` | The one interface to workers, with one adapter per host beside it | 2 |
+| `crew/tell-worker.ts` | How a message reaches a worker | 2 |
+| `hub/open.ts`, `schema.ts`, `change.ts`, `events.ts`, `wait.ts`, `project-id.ts` | The SQLite file and the only ways to read and write it | 3 |
+| `hub/event-kinds.ts` | Every kind of event, typed | 3 |
+| `hub/replace.ts` | Replaces a damaged hub | 3 |
+| `crew/rules/slots.ts`, `worker-life.ts` | Crew decisions as plain functions | 4 |
+| `core/run-action.ts` | Carries out decisions, continues after a crash | 4 |
+| `crew/actions/launch.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
+| `tests/simulator/` | Random orders against rules, actions and tables | 4 |
+| `crew/worker-store.ts`, `run-store.ts` | Workers and runs in the hub | 5 |
+| `crew/import-old-state.ts` | Moves the old crew files in | 5 |
+| `sync/round.ts`, `fetch.ts`, `send.ts`, `rules.ts` | One round with the remote | 6, 8 |
+| `claims/claim-store.ts`, `settle.ts` | Claims in the hub, and releasing ended ones | 8 |
+| `hooks/hub-news.ts`, `after-step.ts`, `sessions/news-rules.ts` | Telling a session, and what concerns it | 9 |
+| `sync/branches.ts`, `saved-edits.ts`, `sessions/saved-edits-rules.ts` | Work on the remote as it is made | 10 |
+| `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |
+| `record/visible-documents.ts` | What people see, from confirmed and unsent | 7 |
 
 ## Existing files touched
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
+| `runtime/codex/candidate.ts` | Startup refuses when a file it names is missing | |
+| `crew/overseer.ts`, `commands/crew/overseer.ts` | Who may run a crew | |
+| `crew/independent.ts` | Ordinary sessions hold a row like workers | |
+| `crew/wait-scope.ts` | What a waiting spec depends on | |
+| `publish/sync-main.ts`, `publish/save-attempt.ts` | Moves main, second queue for documents | |
 | `runtime/liveness.ts` | The one rule for "is it running?" | |
 | `runtime/crew-host.ts` | Half-built worker interface the adapter replaces | |
 | `crew/reservation-transaction.ts` | Lease, lock and compare around every worker change | |
-| `crew/slot-queue.ts` | Pure rule for who gets the next place | |
+| `crew/slot-queue.ts` | Rule for who gets the next slot, makes a random id inside | |
 | `crew/wait-loop.ts` | Every wait goes through it | |
 | `crew/coordinator.ts` | The process that keeps crews moving | |
 | `record/ref.ts` | The board record on the remote | |
-| `record/outbox.ts` | Unsent board changes today | |
+| `record/outbox.ts`, `overlay.ts` | Unsent board changes today, and how they show | |
+| `tests/runtime-boundaries.test.ts` | Enforces who may import whom | |
+| `scripts/phase-tests.ts` (repo root) | Chooses what `verify` runs | |
 | `claims/store.ts` | Local claims today | |
 | `board/load.ts` | The slow step many commands share | |
 | `close/verdict.ts` | Decides whether it is safe to close | |

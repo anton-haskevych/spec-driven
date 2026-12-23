@@ -5,7 +5,7 @@
 **Outcome:** you stop asking about handoff, status, documents and cleanup: it is done, and you get one sentence. Low risk.
 
 **Files to touch** (under `skills/spec/tools/` unless noted):
-- `commands/finish.ts`, `close/*`
+- `commands/finish.ts`, `close/*`, `close/step-rules.ts` (new)
 - `trees/prune.ts`, `trees/prune-background.ts`, `publish/snapshot.ts`, `doctor/*`
 - `skills/spec/handoff.md`, `update.md`, `babysit.md`, `SKILL.md`
 
@@ -14,6 +14,8 @@
 Follow `technical.md` §6. `closeVerdict` is a plain function already. Extend its facts and let it return every open point instead of the first.
 
 Use one answer for each question wave 2 found answered several times: uncommitted work, commits on the remote, phase finished, PR state. Delete the others.
+
+`close-check` stays and only reads. Prep, create, review, idea and `update.md` call it while the session goes on. `finish` in those places would release the claim in the middle of the work.
 
 Then cut `handoff.md`. Steps the command does leave the prose. What stays is what only the agent can do: write the note, the lessons and the documents.
 

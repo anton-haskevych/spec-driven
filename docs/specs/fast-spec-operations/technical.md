@@ -2,11 +2,13 @@
 
 Paths start at `skills/spec/tools/` unless noted. Facts come from `research/` (waves 1 and 2, code at 2.97.31). Check them against the code when a phase starts.
 
+**Four words.** The *hub* is the SQLite file on this machine. The *record* is the shared board on the remote ref. The *board* is what people see, computed from both. A *slot* is one of the six worker places (`trees place` puts a session in a folder and has nothing to do with it).
+
 ## 1. The hub
 
 **File:** `~/.spec-driven/hub.sqlite`, next to today's `crew/` folder (`crew/machine-index.ts:16`). `SPEC_HUB` overrides it, for tests only.
 
-**One module opens it:** `hub/open.ts`. Nothing else imports `bun:sqlite`. A boundary test enforces that.
+**One module opens it:** `hub/open.ts`. Nothing else imports `bun:sqlite`.
 
 | Setting | Value | Reason |
 |---|---|---|
@@ -19,50 +21,80 @@ Paths start at `skills/spec/tools/` unless noted. Facts come from `research/` (w
 
 No Git, host or network call happens inside a transaction. Queries name their columns, never `SELECT *`.
 
+### Who may import whom
+
+| Code | May import | Never reaches |
+|---|---|---|
+| `hub/` | `core/` types and small helpers. The origin address and folder are passed in | Any domain folder, Git, a host |
+| Rules: `rules/`, `rules.ts`, `*-rules.ts` | Types, other rules, helpers without effects | Files, Git, processes, the bound host. Clock and random ids are passed in |
+| Stores (`crew/worker-store.ts`, `crew/run-store.ts`, `claims/claim-store.ts`) | `hub/`, rules | A host, the remote |
+| `runtime/{claude,codex}/worker-host.ts` | Host transport | `hub/`, `crew/`, `claims/` |
+| `sync/` | `hub/`, stores, rules, the Git ports. Plan and card planners are passed in | A host adapter, `commands/` |
+| Work that combines them: the rest of `crew/`, `claims/`, `close/`, `trees/`, `sessions/`, `plan/`, `board/` | All of the above, hosts only through `WorkerHost` | `commands/`, `hooks/` |
+| `commands/`, `hooks/` | Everything | |
+
+`tests/runtime-boundaries.test.ts` checks it with `importScanner.reaches`, which it already uses, so a helper can't hide a forbidden import. Today it covers only `claims`, `board`, `trees`, `crew` and `runtime/*.ts`. `claims/rules.ts` fails the rules row today: it reads the bound host and reaches files through `claims/remote-payload.ts`. Phase 2 fixes that.
+
 ### Tables
 
 ```sql
 meta      (key TEXT PRIMARY KEY, value TEXT)            -- hub_id, schema, min_writer
 projects  (id TEXT PRIMARY KEY, remote TEXT, main_tip TEXT, record_tip TEXT, fetched_at INTEGER)
 clones    (common_dir TEXT PRIMARY KEY, project TEXT, main_dir TEXT)
-sessions  (id TEXT PRIMARY KEY, host TEXT, project TEXT, cwd TEXT, spec TEXT, phase TEXT, mode TEXT,
+moves     (common_dir TEXT, move TEXT, stage TEXT, PRIMARY KEY (common_dir, move))   -- section 8
+sessions  (id TEXT PRIMARY KEY, host TEXT, project TEXT, cwd TEXT, spec TEXT, mode TEXT,
            person TEXT, machine TEXT, seen_at INTEGER, told_seq INTEGER)
 runs      (id TEXT PRIMARY KEY, project TEXT, spec TEXT, overseer TEXT, state TEXT,
            workers INTEGER, babysitters INTEGER, started_at INTEGER)
 workers   (id TEXT PRIMARY KEY, project TEXT, run TEXT, host TEXT, session TEXT, spec TEXT,
-           target TEXT, cwd TEXT, branch TEXT, state TEXT, place INTEGER,
-           launched_at INTEGER, ended_at INTEGER, ended_why TEXT)
-place_queue (position INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, run TEXT, spec TEXT, target TEXT, offered_until INTEGER)
+           target TEXT, cwd TEXT, branch TEXT, slot INTEGER CHECK (slot BETWEEN 1 AND 6),
+           state TEXT NOT NULL CHECK (state IN ('starting','uncertain','started','ended','released','withdrawn')),
+           title TEXT, digest TEXT, launched_at INTEGER, left_at INTEGER, left_why TEXT)
+messages  (id TEXT PRIMARY KEY, worker TEXT, digest TEXT, text TEXT, state TEXT, made_at INTEGER)
+slot_queue (position INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, run TEXT, spec TEXT, target TEXT, offered_until INTEGER)
 claims    (project TEXT, spec TEXT, phase TEXT, session TEXT, person TEXT, machine TEXT,
-           cwd TEXT, branch TEXT, taken_at INTEGER, PRIMARY KEY (project, spec, phase))
+           cwd TEXT, branch TEXT, taken_at INTEGER, remote_sha TEXT, PRIMARY KEY (project, spec, phase))
 documents (project TEXT, path TEXT, version TEXT, body TEXT, PRIMARY KEY (project, path))
-unsent    (id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, kind TEXT, target TEXT, body TEXT,
-           made_at INTEGER, sent_as TEXT, last_error TEXT)
+unsent    (id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, common_dir TEXT, kind TEXT, args TEXT,
+           actor TEXT, made_at INTEGER, attempt TEXT, last_error TEXT)   -- attempt: nonce, commit, earlier commits
 events    (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, project TEXT, spec TEXT, phase TEXT,
-           kind TEXT, person TEXT, session TEXT, text TEXT)
-turns     (name TEXT PRIMARY KEY, holder TEXT, until INTEGER)
+           kind TEXT, person TEXT, by_session TEXT, to_session TEXT, text TEXT)
+leases    (name TEXT PRIMARY KEY, holder TEXT, epoch INTEGER, until INTEGER)
 
-CREATE UNIQUE INDEX one_worker_per_target ON workers (project, spec, target) WHERE state <> 'ended';
-CREATE UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE state <> 'ended' AND cwd IS NOT NULL;
+CREATE UNIQUE INDEX one_worker_per_target ON workers (project, spec, target) WHERE state IN ('starting','uncertain','started');
+CREATE UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE state IN ('starting','uncertain','started') AND cwd IS NOT NULL;
+CREATE UNIQUE INDEX one_worker_per_slot   ON workers (slot) WHERE state IN ('starting','uncertain','started') AND slot IS NOT NULL;
 ```
 
-The final columns are settled in the phase that first uses each table. Three rules hold throughout.
+The final columns are settled in the phase that first uses each table. These rules hold throughout.
 
-1. **A change writes its state, its event and its unsent row in one transaction.** `hub/change.ts` offers the only way to write, so none can be forgotten.
-2. **`documents` mirrors the board record.** Paths and bodies are the ones on `refs/spec-board/record`. Domain code reads them through the readers it has today (`plan/docs/`, `cards/`, `questions/`).
-3. **The database enforces what must never happen:** two workers on one target, two in one folder. The limit of six places is counted in the same transaction that takes one.
+1. **There are two ways to write, both in `hub/change.ts`.** `change` is for facts that people or sessions care about: state, event and unsent row in one transaction, refused without an event. `bookkeeping` is a typed list of named operations without one (`renewLease`, `markFetched`, `recordAttempt`, `setMoveStage`, `advanceTold`, `pruneEvents`). Each phase adds its own names. Both check `min_writer` inside the transaction, so a process that was already running when it rose stops too.
+2. **`documents` holds only what the remote confirmed.** A local change is an operation in `unsent` (command, arguments, actor, as `record/outbox.ts` stores today). What people see is one function, `visibleDocuments(confirmed, unsent, planners)` in `record/visible-documents.ts`. It grows out of `overlayIntents` (`record/overlay.ts:12`) with one difference: that one leaves out a change whose push got no answer, so a tick would look undone. Here such a change is planned again over the confirmed version, and does nothing when it is already in it. A row leaves `unsent` in the transaction that stores the version containing it.
+3. **The database enforces what must never happen:** two workers on one target, in one folder or on one slot. Babysitters have no slot. A start also counts live execute workers, so a seventh is refused even if one has no slot (section 8).
+4. **A claim owns "who works on this phase".** `workers.target` says what was launched, `sessions.spec` what a session wants news about. Neither is read to answer who holds a phase.
+5. **`workers.state` is the launch lifecycle, not liveness.** Three states occupy: `starting`, `uncertain`, `started`. Three have left: `ended`, only from a proof `livenessOf` returned. `released`, when an open session gives its phase back. `withdrawn`, when nothing was sent or the start was refused. Ordinary sessions that take a phase have a row as well, as today (`crew/independent.ts`), with no run.
+6. **A worker that left can come back.** Before it is messaged or resumed, `resume` takes slot, target and folder again in one transaction, and refuses when one is taken. A worker resumed by hand is noticed by the 2 s check, which also covers workers that left in the last hour. It gets its row back when everything is free. Otherwise the overseer is told, and nothing new starts in that folder.
+7. **Event kinds are typed** in `hub/event-kinds.ts`, and each consumer handles every kind, checked by the compiler. `text` is for people and never parsed. `unsent` stores its kind and arguments untyped, because their types and readers already live in `plan/plan-intents.ts` and `cards/intents.ts`.
+8. **Events are kept for 14 days.** A cursor is a pair of `hub_id` and number. One from another hub, or older than the oldest event, gets a full reload.
+9. **Every table names in `schema.ts` where it comes back from** after damage: the remote, the hosts, or the damaged file. The compiler refuses a table without it.
 
 **Project identity:** the normalized `origin` address. Two clones of one project share its rows. A repository without an origin uses its common directory. `hub/project-id.ts` decides this once per process.
 
 **Schema changes** only add tables and columns. `min_writer` stops versions that would write wrongly. A version below it refuses with `This session runs an older plugin. Restart it to continue.`
 
-**Rebuild** (`hub/rebuild.ts`): `quick_check` fails or the file won't open → move it to `hub.damaged-<time>.sqlite`, create a new one with a new `hub_id`, load documents and claims from the remote and workers from the host lists. A session whose `told_seq` belongs to another `hub_id` gets a full reload instead of a list of events.
+**Rebuild** (`hub/replace.ts`, with each table's refill passed in)**.** We have never seen a damaged file, and killing 72 writers produced none, so this stays small.
+
+- Only on proven damage: `SQLITE_CORRUPT`, `SQLITE_NOTADB` or a failed `quick_check`. A full disk, a refused permission or a sandbox is an error to show, never a reason to rebuild.
+- The damaged file is not renamed, because another process may have it open. Under a lock file a new `hub-<n+1>.sqlite` with a new `hub_id` is written beside it, and every open takes the highest number. A process that has the older one open stops with `The hub was replaced. Run this again.` after its next write or poll, and a write that landed in the old file in that moment is reported as not saved.
+- `workers`, `runs`, `slot_queue`, a run's questions and log, `messages` and `unsent` are copied from the damaged file as far as it can be read. Documents and claims come from the remote. Hosts only check the workers: they don't know a worker's run, slot or target. A running worker without a row is named, and nothing starts in its folder.
+- Phase 3 delivers the replacement and the message. Each later phase adds the refill of its own tables.
+- `sessions` is gone too. The hook the skill registered adds its session again and gives it a full reload.
 
 ### Waiting
 
 `hub/wait.ts` keeps one connection and reads `max(seq)` every 200 ms. It returns the events after a given number that match a filter (project, specs, workers). Reading costs about 14 µs. All waits use it: `crew wait`, `pr wait`, the coordinator and the board page.
 
-The hub only knows what someone wrote. While a wait or the coordinator runs, it also asks the adapter for changes (section 2) and writes them as events. That is how a crash gets noticed.
+The hub only knows what someone wrote. A crash writes nothing. So `crew wait` and the coordinator pass a check into the wait: every 2 s it lists the watched workers through the adapter, judges them with `livenessOf` and writes what changed as events.
 
 ## 2. The worker adapter
 
@@ -71,43 +103,67 @@ The hub only knows what someone wrote. While a wait or the coordinator runs, it 
 ```ts
 export interface WorkerHost {
   readonly name: "claude" | "codex";
-  start(request: StartRequest): Promise<Started | StartUncertain>;
-  list(): Promise<Result<WorkerFacts[]>>;           // a failed read is never an empty list
-  message(session: string, text: string): Promise<Sent | SendUncertain>;
+  // onIdentity saves who it is before any work is sent. When saving fails, nothing is sent.
+  start(request: StartRequest, onIdentity: (id: StartIdentity) => Promise<boolean>): Promise<Started | NotStarted | StartUncertain>;
+  find(start: StartIdentity): Promise<Found | Absent | Unknown>;   // settles an uncertain start
+  list(known: string[]): Promise<Result<HostReading[]>>;           // a failed read is never an empty list
+  send(session: string, message: Message): Promise<Delivered | NotDelivered | SendUncertain>;
+  findSend(session: string, message: Message): Promise<Found | Absent | Unknown>;
   stop(session: string): Promise<Result<void>>;
-  changes(sessions: string[], wake: () => void): () => void;
+  hint?(sessions: string[], wake: () => void): () => void;         // may shorten a wait, never needed
 }
 ```
 
 | Action | Claude | Codex |
 |---|---|---|
 | start | `claude --bg …`, id read from its output | `thread/start` and `turn/start`, first input read back |
-| list | `~/.claude/jobs`, `~/.claude/sessions` and the process table, damage limited to one job (`runtime/claude/workers.ts:56`) | `thread/read` and turns, 5 s limit per thread, in parallel |
-| message | An event addressed to the session, delivered by its hook (section 4). An ended background session is reopened with `claude --bg --resume` | `turn/steer`, or `thread/resume` and `turn/start` |
+| find | By launch title and time (`crew/lost-reply.ts`) | By the thread id `onIdentity` saved, checked with the input digest (`recoverTurn`, `emptyRoot`). Without the id nothing can be found, so it is saved between `thread/start` and `turn/start`, as `saveRoot` does today (`runtime/codex/native-crew.ts:192`) |
+| list | `~/.claude/jobs`, `~/.claude/sessions` and the process table, damage limited to one job (`runtime/claude/workers.ts:56`) | The threads it is asked for, because Codex can't say which are ours: `thread/read` and turns, 5 s limit per thread, in parallel |
+| send | `claude --bg --resume <id>`, for an ended and for an idle session. Phase 2 tries both once for real | `turn/steer`, or `thread/resume` and `turn/start` |
 | stop | `claude stop`, `claude rm`, results checked | Interrupt, end background terminals, prove it |
-| changes | Compare `list()` every 2 s for the watched sessions | `thread/status/changed`, and compare after a reconnect |
+| hint | None | `thread/status/changed` |
 
-- **An uncertain send is never repeated.** It is looked up by identity first (`crew/lost-reply.ts`, input digest for Codex).
+- **`NotStarted` gives the slot back at once.** Only `StartUncertain` keeps it until `find` answers.
+- **The adapter returns `HostReading`:** a session id and what the host knows. Crew code adds the claim and builds the `WorkerFacts` that `livenessOf` takes. A host can't know a claim.
+- **Telling a worker is not an adapter action.** `crew/tell-worker.ts` decides: a session that is working gets an addressed event (from phase 9), an idle or ended one gets `send`. Until phase 9 a working Claude worker is told as today, by the `SendMessage` line the tick prints. If `send` can't reach an idle Claude session, that line stays for it too.
+- **An uncertain start or send is never repeated.** It is looked up first. An uncertain message keeps its worker from being closed.
+- **Only the worker half of the bound host goes** (`crewHost()`). `SessionHost` also carries who is calling and what a Codex planning session may publish (`publish/save-scope.ts:59`, `commands/plan.ts:86`, `sessions/own.ts:13`). It stays, renamed `CallerContext` and bound on Claude too. Phase 12 passes it openly.
 - **`livenessOf` (`runtime/liveness.ts`) is the only judge** of running, ended or unknown. Everything in wave 1's list of 11 other answers calls it or is deleted.
 - Hosts are chosen from the worker's row, so a Claude overseer can also close a Codex worker.
 
 ## 3. The sync
 
-`sync/project-sync.ts` does one round for one project. The caller must hold that project's turn (`turns`, 30 s, renewed while running). `crew wait`, `pr wait`, the coordinator, the board page and any command that finds the last fetch older than 15 s try to take the turn. If someone else has it, they read the hub.
+`sync/round.ts` does one round for one project. The caller must hold that project's lease (30 s, renewed while running). One holder serves every clone of the project on this machine: the record and claims are fetched once, branches, saved edits and the main folder are handled in each clone's own folder. `crew wait`, `pr wait`, the coordinator, the board page and any command that finds the last fetch older than 15 s try to take it. If someone else has it, they read the hub.
 
 One round:
 
-1. **Fetch once:** record ref, claim refs, main, and the feature branches of open specs on this machine.
-2. **Apply:** changed documents and claims replace the hub's rows. Each difference becomes an event in the same transaction, with the person who made it.
-3. **Send** what is in `unsent`: the board record with compare-and-swap (`core/land-on-ref.ts`), then branches, then saved edits. At most one push every 10 s per project. A claim doesn't wait for the round.
-4. **After a push without an answer,** read the remote before trying again (today's evidence check in `record/replay.ts:77`).
-5. **Main folder:** fast-forward when no changed file has a local edit, or the local content equals main's. Otherwise leave it and write one event that names the files.
+1. **Fetch once:** record ref, claim refs, main, and the feature branches of open specs on this machine. Note the newest event number before it starts.
+2. **Apply:** changed documents and claims replace the hub's confirmed rows, with their events in the same transaction. The record is already an ordered list with one commit per change. So the round walks the commits from the stored tip to the new one and writes one event for each, with its author and message. Comparing two tips can't say who did what. The documents are compared only for the wording (`plan/plan-diff.ts:34`).
+3. **Send** what is in `unsent`: branches first, then the board record with compare-and-swap (`core/land-on-ref.ts`), then saved edits. At most one push every 10 s per project. A claim doesn't wait for the round.
+4. **After a push without an answer,** read the remote before trying again (today's check in `record/replay.ts:77`, kept per change). A grouped send is several commits in one push, one per change, each with its own marker. So it is always known which ones landed.
+5. **Main folder:** `syncMain` with the tip already fetched (`publish/sync-main.ts:24`, its `pinned` argument). It also merges local commits that hold only spec documents, which are normal on main. Two cases are added: a local edit that equals main's version, and commits left by a squash merge. Otherwise it leaves the folder and writes one event that names what is in the way.
 
-A document changed on both sides: the change is planned again on the newer version, as today. If it no longer applies, the person's session is told and the change is dropped, not retried forever.
+**After every unsent row, a round follows.** Whoever writes one looks whether someone holds the lease. If nobody does, it starts a detached process that waits out the 10 s, runs one round and exits. So the last tick of a session that works alone still leaves, also when the terminal closes.
+
+Three guards make a slow or sleeping round harmless. Each is checked inside the apply transaction, the first also before every push and every new plan.
+
+- The lease still has this round's `epoch`. A holder that lost it writes nothing.
+- The fetched record tip descends from the stored one. A confirmed version never goes backwards.
+- A claim with an event newer than the one noted in step 1 is skipped. Someone took or released it here meanwhile.
+
+**Order is kept per document, not per project.** A tick whose commit isn't on the remote yet holds only later changes that touch one of its documents. The tick stores its commit when it is made, because `HEAD` has moved by the time the round runs. When that commit is no longer part of the branch, or the push is rejected, the session is told to tick again on the new commit. It never waits forever.
+
+A document changed on both sides: the operation is planned again on the newer version, as today. If it no longer applies, the person and the session are told and it is dropped, not retried forever.
+
+**A round only moves data.** Releasing claims of ended sessions (`claims/settle.ts`) and removing finished folders (`trees/prune.ts`) are their own steps with their own rules. The same callers run them after a round.
+
+**Publishing documents is an unsent change like any other.** Today it has a second queue with its own file and lost-reply check (`publish/save-attempt.ts`), which finds the previous sender through the lease markers phase 8 deletes. Its fields move into `attempt`, and its `reconcile` stays as the rule.
 
 Heartbeats leave the shared record. `sessions` in the hub holds them, and the record gets a session document only when work starts, stops or its unsaved counts change.
 
-**Taking a phase:** push the claim ref create-only, then write the hub. No answer from the remote → nothing taken. Releasing: delete the ref, then the row. Claims whose worker or session has ended are released by the sync, including claims with no local copy.
+**Taking a phase:** push the claim ref create-only, then write the hub. No answer → read the ref once more. Only when it isn't there does the text say `Nothing was taken`. If that read fails too, the attempt is kept in the hub, the text says `Don't know yet`, and the next round finishes or undoes it. A session that tries again accepts its own claim, as today (`claims/remote-take.ts:52`). Releasing: delete the ref by its exact `remote_sha`, then the row. If the process dies between the two, the next round sees the claim on the remote and adopts it. It is released only like any other claim, below.
+
+**When a claim ends without a release:** a claim of this machine is released when `livenessOf` proves its session ended and nothing is left behind: the folder is clean and its commits are on the remote. With work left it stays, shown as `stopped`, and no crew starts on it. A person continues it (section 5), and a reopened session finds its claim again or is told who has it. A claim of another machine is never released by itself, because nobody here can tell a sleeping laptop from an ended session. It moves when a person continues that work (section 5).
 
 ## 4. Telling sessions
 
@@ -118,21 +174,30 @@ Heartbeats leave the shared record. `sessions` in the hub holds them, and the re
 | Reopened | `SessionStart` with `resume` | `SessionStart` |
 | Waiting | the wait ends | the wait ends |
 
-- One script, `hooks/hub-news.ts`, reads events after the session's `told_seq` that concern its spec, the specs it needs, its claims, or messages to it. It prints at most five lines of plain facts, then moves `told_seq`.
+- One process per step. `hooks/after-step.ts` runs today's context budget (`hooks/context-budget.ts`, which already skips helper agents) and the news together.
+- `hooks/hub-news.ts` reads events after the session's `told_seq` that concern its spec, the specs it needs, its claims, or have its id in `to_session`. `sessions/news-rules.ts` decides that. It is taken out of `decisionScope` (`crew/wait-scope.ts:33`), which already works out the exact phases of other specs a spec waits for, and `crew wait` uses it too. It prints at most five lines of plain facts, then moves `told_seq`.
 - It does nothing inside a helper agent (`agent_id` set).
-- A session that never used `/spec` has no row in `sessions`. On Claude the hook is registered by the skill, so such a session pays nothing. `SessionStart` is registered by the plugin, because skill hooks are lost when a session is reopened. On Codex the existing `PostToolUse` process is reused.
+- A session that never used `/spec` has no row in `sessions`. On Claude the hook is registered by the skill, so such a session pays nothing. `SessionStart` and `UserPromptSubmit` are registered by the plugin, because skill hooks are lost when a session is reopened. They end at once when the session has no row. A reopened session hears news at each prompt, and between steps again once `/spec` has run in it. On Codex the existing `PostToolUse` process is reused.
 - It replaces `hooks/plan-changed.ts`, the Codex plan notice and the temp-folder memory.
 
 ## 5. Handing over and saved edits
 
-- **Commits:** a change of the branch tip makes an unsent row. The sync pushes it with today's limits (`publish/push.ts`, no prompts, no hooks). When the PR is ready for review, pushes wait for the task or chunk to end, so CI doesn't restart on every commit.
-- **Saved edits:** when a claimed folder has uncommitted changes and its session has been quiet for 10 minutes, ended or closed, build a commit of the folder's state with a private index (`GIT_INDEX_FILE`, `git add -A`, `git commit-tree`). Push it to `refs/spec-saved/<spec>/<phase>`. Branch, index and files stay untouched. Ignored files are never included. Files that look like secrets (`.env*`, keys) are left out and named.
+- **Commits:** at the end of a turn the `Stop` hook compares the branch tip and makes an unsent row when it moved. Until phase 10 agents push after each commit as today. The sync pushes it with today's limits (`publish/push.ts`, no prompts, no hooks). When the PR is ready for review, pushes wait for the task or chunk to end, so CI doesn't restart on every commit.
+- **Saved edits:** at the end of a turn, when a claimed folder has uncommitted changes and the last copy is older than 5 minutes, build a commit of the folder's state and push it to `refs/spec-saved/<spec>/<phase>/<machine>` in the background. The `Stop` hook both hosts have starts it. A quiet or ended session with a newer edit gets one more copy from the next round on that machine.
+  - **Each machine has its own ref,** pushed only over the version it wrote last. So the person who continues never overwrites the edits of the one who stopped. The pack lists every copy.
+  - Copy the folder's real index to a private one (`GIT_INDEX_FILE`), run `git add -A` there, then the `write-tree` and `commit-tree` half of `publish/commit-onto.ts`. An empty index would make Git read all 36,000 files of CRM each time. Branch, index and files stay untouched.
+  - Ignored files are never included. Files that look like secrets (`.env*`, keys) or are over 20 MB are left out and named to both people. GitHub refuses files over 100 MB, which would fail the whole copy.
+  - A copy that failed is an event, and the person sees it at the next prompt.
+  - This happens in every repository, public ones included (Anton, December 22). The secrets rule is the protection there, so it is tested with real key formats.
+- **What can't be saved:** edits made after the last copy, when the lid closes in the middle of a turn. The pack says when the copy was made, never that everything is there.
+- `sessions/saved-edits-rules.ts` decides when to save and what to leave out, as a plain function.
 - **Picking up:** `trees place` fetches the branch also for a folder that exists, and fast-forwards it when it is clean and behind. The pack shows the last person, time, tasks, note, questions and saved edits. Restoring applies the saved commit to the clean folder, or to a separate folder when it conflicts.
-- A saved-edits ref is deleted when the edits were committed, restored or the phase is done.
+- **Continuing someone's phase takes their claim.** A person saying "continue the tags spec" is enough (Anton, December 22). It asks first only when the other side showed life in the last hour: the newest of a commit, a tick, a note or a saved copy on the remote. A busy session leaves one of these with almost every turn. The claim is swapped by its exact `remote_sha`, and the other person is told. A crew never does this by itself. A session checks that it still holds its claim before it pushes.
+- A saved-edits ref is deleted when its edits were committed or restored, or the phase is done.
 
 ## 6. Closing
 
-`spec.ts finish <spec>` replaces `close-check`, `session end`, claim release and prune as separate steps an agent has to remember. The agent still writes the prose: note, lessons, documents. The command does and checks the rest, in this order:
+`spec.ts finish <spec>` replaces `session end`, claim release and prune as separate steps an agent has to remember. `close-check` stays as the reading half: the same checks and the same sentence, changing nothing. Prep, create, review, idea and a phase finished in the middle of a session need that, because the session goes on. The agent still writes the prose: note, lessons, documents. The command does and checks the rest, in this order:
 
 1. The phase's tasks, status and spec status agree.
 2. A hand-off note exists, or the phase is done with nothing open.
@@ -141,35 +206,50 @@ Heartbeats leave the shared record. `sessions` in the hub holds them, and the re
 5. Commits are on the remote, and nothing of this spec is unsent.
 6. The claim is released, the session is closed, and finished folders and branches are removed. The session's own folder is removed by the sync once the session is gone.
 
-It prints every open point at once, then the one sentence. The sentence states only what was checked.
+The order and what each step needs is a plain function, `close/step-rules.ts`. Every step can run twice, so a `finish` that died is simply run again.
 
-## 7. Rules and the simulator
+It prints every open point at once, then the one sentence. The sentence states only what was checked. The session's own folder still exists at that moment, so the sentence says it will be removed, not that it is gone.
 
-Rules are plain functions: state and a fact in, new state and actions out. No Git, files, processes, clock or random ids inside. They live with their domain: `crew/rules/places.ts`, `crew/rules/worker-life.ts`, `claims/rules.ts`, `sync/rules.ts`.
+## 7. Rules, actions and the simulator
 
-`tests/simulator/` runs them with `fast-check`: random orders of launch, lost reply, crash, finish, question, claim, two machines, late sync, restart. After every step it checks:
+**Rules** are plain functions: state and a fact in, new state and actions out. No Git, files, processes, clock or random ids inside (`allocate` makes a random id today, `crew/slot-queue.ts:56`). They live with their domain: `crew/rules/slots.ts`, `crew/rules/worker-life.ts`, `claims/rules.ts`, `sync/rules.ts`. `claims/rules.ts:49` reads the bound host today. Phase 2 passes that fact in.
 
-- never two live workers on one target or in one folder, never more than six on the machine
-- a worker that ended gives its place back, and a waiting crew with work gets it
-- a crew with ready work and a free place never stays idle
+**Actions** are carried out by one small runner, `core/run-action.ts`: save what is about to happen, do it, save the outcome. It works from any row it finds, so a process that died in the middle is continued by the next one. It gets its store passed in. What each action does stays with its domain: `crew/actions/launch.ts`, `crew/actions/close.ts`, `claims/release.ts`. Phase 4 defines the store as an interface with one in memory. Phase 5 adds the one in the hub.
+
+`tests/simulator/` runs both with `fast-check` and a fake host and remote: random orders of launch, lost reply, crash, finish, message after the end, resume by hand, question, claim, takeover between apps, two clones, two machines, late sync, restart, and a rising `min_writer` while a wait runs. A crash or an expired lease can fall between any two of fetch, apply, push, answer and save. After every step it checks:
+
+- never two live workers on one target, in one folder or on one slot
+- a worker that ended gives its slot back, and a start that was refused does too
 - a question holds only its own phase and what needs it
 - a phase never belongs to two people after both machines synced
-- every change is told to every session it concerns, at least once
-- nothing unsent disappears
+- a confirmed version never goes backwards, and a holder that lost its lease changes nothing
+- every unsent change lands once or is refused where its person sees it, and with the remote reachable it leaves without another command
+- one crew never has two overseers that act
+- every change is told to every session it concerns, at least once (from phase 9)
 
-The same steps also run against the real hub in a temporary file, so rules and tables can't drift apart. The whole run takes a few seconds inside `verify`. A failure prints its seed and shortest steps, and becomes a named case.
+After every tick it checks that no crew with ready work and a free slot stays idle.
+
+The same steps also run against the real hub in a temporary file, so rules and tables can't drift apart. `verify` always runs the simulator, whatever changed. Today `scripts/phase-tests.ts` runs only edited tests or direct importers, so it would skip it. Its limit is 3 s, because `verify` aims for ten. `verify` uses fixed seeds, so an unrelated change never fails by luck and a rerun can't hide a real bug. CI adds random ones. A failure prints its seed and shortest steps, and becomes a named case.
 
 ## 8. Moving to a new version
 
-A release that moves a store does this once per clone, inside one transaction for the hub part:
+**One gate.** `min_writer` is checked inside every hub write and lease (section 1), and by every changing command that still writes files. PR E raises it. `writer-floor.json` can't do that job twice: it stops versions from 2.74.0 up to PR C, and new code doesn't read it. Phase 5 removes every reader of it, `runtime/codex/record-status.ts:73` included, which would otherwise call each unsent change unverifiable. Versions before 2.74.0 don't know the floor. The raised record layout stops their board writes, and the `fifo-v1` marker and `crew-members.json.current` stay where they are so they can't start crews.
 
-1. Take today's exclusive writer lock, so nothing is mid-write.
-2. Import the old files. A row that can't be read is reported and left out, never guessed.
-3. Write `writer-floor.json`, which makes versions from 2.74.0 refuse to write. When the board changes, raise the record `layout` too.
-4. Move the old files to `spec-board/moved-to-hub/`, so no old reader takes them for current data. A later release deletes that folder.
-5. Print: `Moved to the hub. Restart the other open sessions.`
+**Two moves:** `crew` in PR C, `claims-and-unsent` in PR E. `moves` records the stage of each one per clone:
 
-If a step fails, the old files stay in use and the next command tries again. New code doesn't read the floor file.
+1. `fenced`: take today's exclusive writer lock, stop an old coordinator, then write `writer-floor.json` or raise `min_writer`. Older versions stop here, before anything moves. When the board changes, raise the record `layout` too.
+2. `imported`: read the old files into the hub in one transaction. A row that can't be read is reported and left out. A row that can be read is never dropped.
+3. `retired`: move the old files to `spec-board/moved-to-hub/` (machine files to `~/.spec-driven/moved-to-hub/`), so no old reader takes them for current data. A later release deletes that folder.
+
+Each stage can run again. A process that dies between two leaves older versions stopped, and the next command continues from the recorded stage. There is no going back to the old files.
+
+**Which clones.** Every command looks at its own clone and moves it on first use. The first start of a worker also moves the clones enrolled for crews (`crew-members.json` in PR C, the `clones` table in PR E), because the six slots are shared. A clone that can't be moved (folder gone, lock held, old workers running) is named and holds up only new workers. Ticks, notes and closing elsewhere go on.
+
+**Old workers finish first.** A clone is not fenced while a worker of an older version runs in it, because the floor would keep that worker from ticking, writing its note or releasing its claim. Until then crew starts there answer `3 workers of the older version still run here: … Let them finish, or say "move now".`
+
+**What the import changes.** Slots are numbered per run today (`crew/reservations.ts:52`), so two crews both have a slot 1. They get new numbers. Babysitters lose theirs. A start without a folder yet has the project's folder as `cwd` (`:107`) and gets none. More than six live workers are all kept, the extra ones without a slot.
+
+After a move it prints `Moved to the hub. Restart the other open sessions.` A session from before PR C shows its own words, `repository requires a verified managed writer`. The release note explains that this means "restart".
 
 The release note says the same. Taras restarts his sessions after updating.
 
@@ -179,14 +259,20 @@ The release note says the same. Taras restarts his sessions after updating.
 |---|---|
 | 1 | Unused production files, their tests, helpers and docs |
 | 2 | `CrewHost`, `CrewRuntime`, `WorkerReaders`, `jobInventory`, `endedJob`, `sessionPresence`, `observeWorker`, `job-signals.ts`, `wait-signals.ts` |
-| 5 | `reservations.json`, `crew-rows-*`, `slot-queue.json`, capacity locks, `crew-members.json`, `crew-machine.json`, launch and pickup receipts, `launch-released`, run witnesses, the tables inside run files, and the recovery code for each |
-| 7 | `spec-board/base` and `record` copies, `crew-wait`'s own remote reads, the board page's own sync |
-| 8 | `claims/*.json` with their takeover and release receipts, `outbox/`, `flush.lock`, `handoff-intents/`, workspace lease files, offline claims, `record sync`, `sync-main` |
+| 5 | `reservations.json`, `crew-rows-*`, `slot-queue.json`, capacity locks, `crew-members.json`, `crew-machine.json`, launch and pickup receipts, `launch-released`, run witnesses, every reader of `writer-floor.json`, the tables inside run files, and the recovery code for each |
+| 7 | `spec-board/base` and `record` copies (the overlay stays as `visibleDocuments`), `crew-wait`'s own remote reads, the board page's own sync |
+| 8 | `claims/*.json` with their takeover and release receipts, `outbox/`, `flush.lock`, `handoff-intents/`, workspace lease files, `publication-*.json`, offline claims, the commands `record sync` and `sync-main` (the function stays, the sync calls it) |
 | 9 | `plan-changed.ts`, `plan-version.ts` memory, "tell the overseer" texts |
-| 11 | `close-check`, `session end` and the prune call as separate steps |
+| 11 | `session end`, claim release and the prune call as separate steps |
 | 12 | Codex copies of shared features |
 
-## 10. Known limits
+## 10. Between the releases
+
+- **The startup list.** `runtime/codex/candidate.ts` names over 100 files as text and refuses to start when one is missing. That stops changing Codex commands and automatic crew starts on Claude. Knip can't see it, and `verify` may skip its tests. Phase 1 cuts it to what is live and derives it from the imports. Every phase that deletes files runs `codex-candidate.test.ts` and `codex-recovery-assets.test.ts`.
+- **PR D, claims.** The files stay the authority until phase 8. `claim take`, release and settling also write the confirmed result and its event into the hub in the same command, so the board and `ready` see it at once. Nothing decides from the hub's claims yet.
+- **PR D, unsent changes.** Still in `outbox/`, read by `visibleDocuments`. In the hub from phase 8.
+
+## 11. Known limits
 
 - **Codex sandbox:** a default sandbox can't write `~/.spec-driven`, `.git` or reach the network. The hub refuses with the text in `design.md`. Never widen permissions ourselves.
 - **Linux:** Taras works there. SQLite is Bun's own copy. Locks, the process table and file rights are checked by the hub's tests in CI, which runs on Linux.
