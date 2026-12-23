@@ -12,15 +12,20 @@
 
 ## Implementation guidance
 
-The branch `chore/remove-unused-code` already has Knip and a first `knip.jsonc`. Continue there.
+The recon, preflight and council notes in `research/phase-1/` hold the plan and its reasons. The council's *Adopted* table is binding, except its row about running every edited real Git file: that is a sweep, which `AGENTS.md` forbids. Run unit tests only.
 
-Work in two steps. First the 133 files `bunx knip --production --include files` lists. Nothing refers to them. Then move the types that live code borrows from 14 files (listed in wave 2, *Types to move first*) to where they are used, which frees about 100 more.
+**Done:** the retired crew scheduler under `tests/support`, the private request flows, and the unused PR-hold code (Anton, December 22). About 100 files stay only because live code borrows types from them.
 
-**Do the startup list first.** `runtime/codex/candidate.ts:16-62` names over 100 files as text and refuses to start when one is missing. Codex commands that change something and automatic crew starts on Claude both go through it (`codex.ts:15`, `commands/crew/coordinator-start.ts:4`). Knip can't see text, and `verify` skips the list's tests when you edited other tests. Many listed files belong to the pilot that task 1.6 removes. Derive the list from the imports of what is live, then run its two tests after every group.
+**Next, in this order.** Moving the borrowed types first would be wasted work, because most borrowers go too.
 
-Go group by group from wave 2's table. For each group read the tests that import it. Delete a case when the code it runs is gone. Keep a case that protects live code. Never weaken an assertion to make a file compile. Then let Knip and `bun check` point at helpers and fixtures nothing uses.
+1. **The pilot.** Remove `runCodexEntry`, `parseInvocation`, `parseIdeaInvocation` and the `--legacy-project` branch. Delete `LocalPilot` first and let `bun check` list the rest: the `workflow`, `context` and `runner` options of `dispatch.ts`, the branches in `commands/` and `context/`, `runtime/workflow-capabilities.ts`, `runtime/planning.ts` (keep `isPlanningMode`, `PlanningMode` and `prepLenses` in `context/planning.ts`). `codexIdentity`, `taxonomy`, a smaller `CodexEntryDeps` and `--observe` stay. One test keeps `--legacy-project` refused.
+2. **The Codex hook.** The pilot was the only writer of its scope. Keep `recordEdits`, the Stop notice and `endScope`, drop everything behind `readScope`. `codex-hooks/hooks.json` loses `PreToolUse`, and `PostToolUse` matches `^apply_patch$`.
+3. **Unused exports**, then the types that are still borrowed (homes are in the recon note), then the files that frees.
+4. **The startup check.** A text scan of every packaged file's relative imports takes 14 ms. Each target must be in the package. A short list names only what nothing imports: entries, `coordinator-main.ts`, `record-status.ts`, hooks, instructions, manifests. One rule for all: a regular file, not empty, inside the package. A test compares the scan with Bun's build graph from every live entry, both ways.
+5. **The gate.** `verify` runs Knip for files, exports and types (`ignoreExportsUsedInFile`, entry exports, stale config as errors) and `codex.ts --assets`. The manual CI audit runs Knip too. A test compares Knip's hook entries with the manifests and `SKILL.md`.
+6. **Guidance and lock.** Remove the pilot from `native-entry`, `native-review`, `installed-local-cycle`, `capabilities`, `execute`, `handoff`, `update`, `resume`, `review`, `prep` and `SKILL.md`. Prune `test-debt.lock.json` with `pruneLock`, set `REAL_GIT_CAP` to the real count, and mark the retired parts in `codex-runtime-support`.
 
-Delete the 11 PR-hold files in wave 2's group C with the 61 files only they need, in one commit of their own (Anton, December 22). Name that commit in `codex-runtime-support` phase 6. `runtime/codex/record-status.ts` is live: `native-entry.md` tells Codex to run it.
+`runtime/codex/record-status.ts` is live: `native-entry.md` tells Codex to run it. Readers of receipt files that an older session may still write stay.
 
 ## Deliverables
 
