@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
+import { placesInFiles } from "../commands/claim-files";
 import { noCodex, crewDepsOn } from "./crew-fake-deps";
 import { admitBackground } from "../crew/background-admission";
 import { claimStateOf } from "../crew/claim-state";
@@ -79,7 +80,7 @@ describe("claim command (real git)", () => {
     expect(await attempt.bind(cwd, { branch: "feat/lane-pr-a", head: tree.git("rev-parse", "HEAD"), hold: false })).toMatchObject({ ok: true });
     expect(await attempt.receipt(id)).toBeTrue();
     const state = () => claimStateOf(readReservations(common)!.find(row => reservationOf(row).target.kind === "babysit")!);
-    const claim = (action: string, who = session) => claimCommand(tree.dir, [action, "lane", "pr-A"], deps(who));
+    const claim = (action: string, who = session) => claimCommand(tree.dir, [action, "lane", "pr-A"], { ...deps(who), places: placesInFiles(cwd, crew) });
     expect(state()).toBe("none");
     expect(await claim("take", "someone-else")).toContain("claim: took");
     await claim("release", "someone-else");
@@ -98,9 +99,9 @@ describe("claim command (real git)", () => {
     tree.write("src/work.ts", "work\n");
     tree.commitAll("work");
     const actor = deps("s9");
-    actor.crew = crewDepsOn(runner, { env: actor.env, machine: {
+    actor.places = placesInFiles(realpathSync(tree.dir), crewDepsOn(runner, { env: actor.env, machine: {
       host: "laptop", automatic: true, directory: () => join(main, ".git", "machine"),
-    } });
+    } }));
     const reservations = () => readReservations(join(main, ".git"));
     const finish = await duringReservation(join(main, ".git"), runner);
     let entries = 0;
@@ -172,8 +173,9 @@ describe("claim command (real git)", () => {
       [{ id: "codex-t1", title: "a execute 1", at: "2026-10-01T00:00:00Z" }]));
     let shutdown: "verified" | { unread: string } = { unread: "a command is still running" };
     const taker = deps("s2");
-    taker.crew = crewDepsOn(runner, { env: taker.env, machine: { host: "laptop", automatic: true, directory: () => join(main, ".git", "machine") } });
-    taker.crew.hosts.codex = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown } })) };
+    const crew = crewDepsOn(runner, { env: taker.env, machine: { host: "laptop", automatic: true, directory: () => join(main, ".git", "machine") } });
+    taker.places = placesInFiles(main, crew);
+    crew.hosts.codex = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown } })) };
     const take = () => claimCommand(repo.dir, ["take", "a", "1"], taker);
     expect(await take()).toContain("a command is still running");
     shutdown = "verified";

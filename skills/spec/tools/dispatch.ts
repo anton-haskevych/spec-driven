@@ -95,7 +95,7 @@ export async function run(argv: readonly string[], projectDir: string, deps: Com
     const request = parseContextRequest(args, candidate => candidate === deps.worker?.target.spec);
     return contextPack(projectDir, request, { ...systemContextDeps(), worker: deps.worker });
   }
-  if (deps.worker && name === "claim") return claimCommand(projectDir, args, { ...systemClaimDeps(), assigned: true, worker: deps.worker });
+  if (deps.worker && name === "claim") return claimCommand(projectDir, args, { ...systemClaimDeps(projectDir, deps.worker), assigned: true });
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
   return command ? command.run(projectDir, args) : USAGE;
 }

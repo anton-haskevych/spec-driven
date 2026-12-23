@@ -14,7 +14,7 @@ import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended
 import { knownWorker } from "../../crew/worker-ports";
 import { launchRequest } from "../../launch/request";
 import { launchedLine, launchTitle } from "../../launch/title";
-import { codexThread } from "../../runtime/identity";
+import { appOf } from "../../runtime/identity";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import { ownSessionId } from "../../sessions/own";
 import { betweenWrites } from "../../workspaces/admission";
@@ -83,7 +83,7 @@ async function launchNamed(named: Named): Promise<string> {
     const review = finalPrReview(root, request, deps);
     if (review) told = { ...told, review };
   }
-  const choice: Choice = { project, host: codexThread(by) === undefined ? "claude" : "codex", kind, spec, target, title: launchTitle(spec, kind, target) };
+  const choice: Choice = { project, host: appOf(by), kind, spec, target, title: launchTitle(spec, kind, target) };
   const admission = take(store, (now) => admit(now, by, { ...choice, id: crypto.randomUUID(), run: run.id, sender: workers.me, previous: lastOn(seen, choice) }, workers.now()));
   if (admission.kind !== "admitted") return `crew launch: ${admission.reason}`;
   const ran = await runAction(workerRow(store, by, admission.worker.id), launch(workers));

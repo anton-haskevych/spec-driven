@@ -1,4 +1,4 @@
-import { codexThread } from "../../runtime/identity";
+import { appOf } from "../../runtime/identity";
 import { betweenWrites } from "../../workspaces/admission";
 import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
@@ -23,7 +23,7 @@ import { systemPlaceDeps } from "../trees";
 import { launchCrewSession } from "./launch-session";
 import type { TickPorts } from "./tick";
 
-const hostOf = (deps: CrewDeps, { id }: KnownWorker) => deps.hosts[codexThread(id) === undefined ? "claude" : "codex"];
+const hostOf = (deps: CrewDeps, { id }: KnownWorker) => deps.hosts[appOf(id)];
 
 // The board and GitHub as a tick reads them. A background look writes nothing.
 export function systemBoards(projectDir: string, deps: CrewDeps, background: boolean): Pick<TickPorts, "world"> & Required<Pick<TickPorts, "lookup">> {

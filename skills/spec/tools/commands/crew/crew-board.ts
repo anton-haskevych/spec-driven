@@ -18,7 +18,7 @@ import { inScope, scopeWorld, type CrewScope } from "../../crew/scope";
 import type { Seen } from "../../crew/worker-ports";
 import { launchTitle } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
-import { codexThread } from "../../runtime/identity";
+import { appOf } from "../../runtime/identity";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { askingCrew, factsOf, inspectionOf, scopeOf, termsOf, type CrewFacts } from "./asking-crew";
@@ -143,7 +143,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   function choiceOf(pick: Work): Choice {
     const { spec, phase } = pick;
     picks.set(rowKey(pick), pick);
-    return { project: crews.project, host: codexThread(by) === undefined ? "claude" : "codex", kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase) };
+    return { project: crews.project, host: appOf(by), kind: "execute", spec, target: phase, title: launchTitle(spec, "execute", phase) };
   }
 
   function finishIfDone({ run, questions }: CrewFacts, world: TickWorld, { unlanded }: AtWork): boolean {

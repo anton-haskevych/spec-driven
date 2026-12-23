@@ -1,13 +1,11 @@
 import { hostname } from "node:os";
-import { prClaimGroup } from "../claims/pr-claim";
-import { loadClaims, type Claim } from "../claims/store";
+import { loadClaims } from "../claims/store";
 import { gitAt, runnerName, stateDirIn } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
-import { launchTitle } from "../launch/title";
-import { codexThread } from "../runtime/identity";
 import type { Looked } from "./actions/tick";
+import { claimantOf } from "./claimant";
 import { releaseExactClaim } from "./claim-recovery";
 import { holdForRelease } from "./crew-store";
 import type { ProjectCrews } from "./project-crews";
@@ -43,7 +41,7 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers, lea
     const isTheirs = (worker: Worker) => worker.project === project && isSession(worker, sessionId);
     const rows = store.read().workers.filter(isTheirs);
     if (rows.some(occupies)) continue;
-    const worker = rows.at(-1) ?? unknownSession(project, claim);
+    const worker = claimantOf(rows, project, claim);
     if ((await workers.liveness(worker)).kind !== "ended") continue;
     const lease = holdForRelease(hub, { project, spec, phase, session: sessionId, person: name.ok ? name.value : "", machine: hostname(), cwd: workspace, takenAt: claimedAt }, by, workers.now());
     // It has its place again, or somebody else releases it at this moment.
@@ -57,13 +55,6 @@ export async function releaseEndedClaims({ crews, root, runner, by, workers, lea
     } finally { bookkeeping.giveBackLease(hub, lease.value); }
   }
   return result;
-}
-
-// Whoever took a phase without a row, as before the hub.
-function unknownSession(project: string, { spec, phase, sessionId, workspace }: Claim): Worker {
-  const group = prClaimGroup(phase);
-  const work = group === undefined ? { kind: "execute", target: phase } as const : { kind: "babysit", target: group } as const;
-  return { id: `claim ${spec} ${phase}`, project, spec, ...work, title: launchTitle(spec, work.kind, work.target), host: codexThread(sessionId) === undefined ? "claude" : "codex", session: sessionId, cwd: workspace, state: "ended", madeAt: 0 };
 }
 
 // Claude keeps a session that ended in its list, idle. Only whoever saw the end removes it, and not when a person resumed it

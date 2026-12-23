@@ -22,9 +22,9 @@
     "skills/spec/tools/hub/{wait,events}.ts",
     "skills/spec/tools/crew/actions/*.ts",
     "skills/spec/tools/crew/rules/{crews,entering,heard,slots,starting,takeover,worker-life}.ts",
-    "skills/spec/tools/crew/{at-work,crew-store,ended-work,run-notes,project-crews,settle-ended,worker-ports,launch-ports,worker-liveness}.ts",
+    "skills/spec/tools/crew/{at-work,claimant,crew-store,ended-work,run-notes,project-crews,settle-ended,worker-ports,launch-ports,worker-liveness}.ts",
     "skills/spec/tools/crew/move/*.ts",
-    "skills/spec/tools/commands/crew/{start-crew,tick-crew,launch-worker,message-worker,crew-board,crew-workers,asking-crew,second-look,leaderless-crews}.ts",
+    "skills/spec/tools/commands/crew/{phase-places,start-crew,tick-crew,launch-worker,message-worker,crew-board,crew-workers,asking-crew,second-look,leaderless-crews}.ts",
     "skills/spec/tools/{core/run-action,claims/release,claims/release-rules}.ts"
   ],
   // A name its own file still uses is live. Tests may import it.

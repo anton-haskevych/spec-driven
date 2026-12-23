@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { prClaimId } from "../claims/pr-claim";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
+import { placesInFiles } from "../commands/claim-files";
 import { continueCrew } from "../commands/crew/continue";
 import { launchCommand } from "../commands/launch";
 import { mergeBackReport } from "../commands/merge-back";
@@ -70,7 +71,7 @@ describe("a release holds its spec (real git)", () => {
     const env = codex ? { CODEX_THREAD_ID: id } : { CLAUDE_CODE_SESSION_ID: id };
     const common = join(realpathSync(repo.dir), ".git");
     return { runner: on, asyncRunner: isolatedAsyncRunner, claudeHome: claude.root, now: NOW, host: "laptop", env,
-      ...(cwd === second.dir ? {} : { crew: crewDepsOn(on, { env, machine: { host: "laptop", automatic: true, directory: () => join(common, "machine") } }) }) };
+      ...(cwd === second.dir ? {} : { places: placesInFiles(realpathSync(cwd), crewDepsOn(on, { env, machine: { host: "laptop", automatic: true, directory: () => join(common, "machine") } })) }) };
   };
   const take = (tree: WorkingCopy, spec: string, phase: string, id: string, on?: Runner) => claimCommand(realpathSync(tree.dir), ["take", spec, phase], deps(tree.dir, id, on));
   const originClaim = (spec: string, phase: string) => repo.git("ls-remote", "origin", `refs/spec-claims/${spec}/${phase}`);

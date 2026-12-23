@@ -2,6 +2,7 @@ import { expect } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { claimCommand } from "../commands/claim";
+import { placesInFiles } from "../commands/claim-files";
 import { run as dispatch } from "../dispatch";
 import { unlinkSync } from "node:fs";
 import { joinCommand } from "../commands/join";
@@ -45,6 +46,6 @@ export async function checkClaudePickup(root: string, cwd: string, deps: PlaceDe
     expect(await command(["join", "alpha"], () => joinCommand(cwd, ["alpha"], worker))).toContain("already on the board");
     const take = ["take", "alpha", "1"];
     expect(await command(["claim", ...take], () => claimCommand(cwd, take,
-      { ...deps, env: worker.env, crew: worker, now: worker.now(), host: "mac" }))).toContain("claim: took");
+      { ...deps, env: worker.env, places: placesInFiles(realpathSync(cwd), worker), now: worker.now(), host: "mac" }))).toContain("claim: took");
   } finally { await finish(); }
 }

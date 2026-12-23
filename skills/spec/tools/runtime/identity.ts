@@ -1,4 +1,4 @@
-import type { SessionRef, SourceRef } from "./sessions";
+import type { RuntimeId, SessionRef, SourceRef } from "./sessions";
 
 export function sourceKey(source: SourceRef): string {
   return JSON.stringify([source.runtime, source.key]);
@@ -26,3 +26,6 @@ export function crewId(ref: SessionRef): string {
 export function codexThread(id: string): string | undefined {
   return id.startsWith(CODEX_ID) ? id.slice(CODEX_ID.length) : undefined;
 }
+
+// The app a session runs in.
+export const appOf = (id: string): RuntimeId => codexThread(id) === undefined ? "claude" : "codex";
