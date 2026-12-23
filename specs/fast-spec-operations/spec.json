@@ -22,5 +22,11 @@
   "joinedFrom": "c2d82aa09ecc90e1a84b5bb8b7a33f6ac3786562",
   "layout": 5,
   "status": "active",
-  "lastRevision": "4b841c1085ac3b42bcb179a08f8b4d8e2e6d0153e9271b1f0baa461c456c2fae"
+  "lastRevision": "4b841c1085ac3b42bcb179a08f8b4d8e2e6d0153e9271b1f0baa461c456c2fae",
+  "specBranch": {
+    "cutFrom": "5572b2f7bffba7c9dff0a4669ee131402a3a420b",
+    "cutAt": "2026-12-23T06:51:18.951Z",
+    "shipAlone": [],
+    "isolated": true
+  }
 }
