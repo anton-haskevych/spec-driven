@@ -1,0 +1,25 @@
+{
+  "id": "5a",
+  "title": "Watched once on real crews",
+  "outcome": "",
+  "file": "phases/phase-5a-watched-once-on-real-crews.md",
+  "needs": [
+    "4"
+  ],
+  "needsMerged": [
+    "4"
+  ],
+  "code": false,
+  "tasks": [
+    {
+      "id": "5a.1",
+      "text": "A Claude crew moved twice by itself: the same workers, an early correction still followed, the new chat opened",
+      "done": false
+    },
+    {
+      "id": "5a.2",
+      "text": "A Codex crew did the same, and its new thread shows in Desktop",
+      "done": false
+    }
+  ]
+}
