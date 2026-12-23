@@ -23,6 +23,7 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
+- The board's own GitHub read (`syncPrDocs`) goes away here. PR state comes from the round (`technical.md` §3).
 - `--json` of `board` is a contract for agents. Keep its shape.
 - Name the tables for folder facts and for main's spec documents here. Both can be computed again, so losing them costs nothing.
 - `record/overlay.ts` becomes `visibleDocuments(confirmed, unsent, planners)`, and a change whose push got no answer still shows. In this phase the unsent part is still read from `outbox/`, in phase 8 from the hub. One queue at any time, and a queued tick never looks undone.

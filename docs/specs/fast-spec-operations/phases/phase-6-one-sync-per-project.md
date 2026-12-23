@@ -27,6 +27,7 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
+- Today a merge or approval on github.com is noticed by the board load (`board/pr-record.ts`) and by the held-PR check in `crew wait` (`crew/wait-pr.ts`). Delete those reads only once the round's PR step wakes a crew waiting on a held PR.
 - After a timed-out fetch, don't start a second network call in the same round.
 - `publish-docs` pushes have no time limit today. Give every network call one.
 - A person's changes carry their name into the event, so the text can say who.
