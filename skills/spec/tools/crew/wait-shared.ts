@@ -1,4 +1,4 @@
-import { confirmedClaims } from "../claims/claim-store";
+import { claimsOf } from "../claims/claim-store";
 import { digest } from "../core/digest";
 import type { Result } from "../core/result";
 import { bookkeeping } from "../hub/change";
@@ -52,9 +52,9 @@ export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: 
   }
 
   function claims(): Facts {
-    const rows = confirmedClaims(hub, project);
+    const rows = claimsOf(hub, project);
     if (!rows.ok) throw Error(rows.reason);
-    return new Map(rows.value.filter(({ spec, session }) => scope.specs.has(spec) && !isOurs(session)).map(({ spec, phase, sha }) => [`${spec} ${phase} remote ownership`, sha]));
+    return new Map(rows.value.filter(({ spec, session }) => scope.specs.has(spec) && !isOurs(session)).map(({ spec, phase, sha }) => [`${spec} ${phase} remote ownership`, sha ?? ""]));
   }
 
   function reviewed(): string | undefined {

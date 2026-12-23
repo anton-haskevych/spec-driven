@@ -2,6 +2,7 @@ import type { Database, SQLQueryBindings } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import type { ClaimRow } from "../claims/claim-row";
+import { claimsIn } from "../claims/claim-store";
 import type { Result } from "../core/result";
 import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
@@ -27,19 +28,16 @@ const WORKER: Record<keyof Worker, string> = {
 
 const KEPT_AS_TEXT = new Set(["launch", "message", "closing"]);
 
-// The claim files decide who holds a phase until phase 8, so the caller brings them.
-export function crewStore(hub: Hub, claims: () => readonly ClaimRow[], now: () => number = Date.now): CrewStore {
+export function crewStore(hub: Hub, now: () => number = Date.now): CrewStore {
   return {
     read() {
-      const held = claims();
-      const seen = read(hub, (db) => readCrews(db, held, now()));
+      const seen = read(hub, (db) => readCrews(db, now()));
       if (!seen.ok) throw Error(seen.reason);
       return seen.value;
     },
     change(edit) {
-      const held = claims();
       return change(hub, (db) => {
-        const before = readCrews(db, held, now());
+        const before = readCrews(db, now());
         const after = edit(before);
         return after.ok ? { ok: true, value: after.value, events: saveCrews(db, before, after.value) } : after;
       });
@@ -56,19 +54,19 @@ const RELEASE_MS = 45_000;
 // it has already: both are decided in the same change, whoever is first. Nobody can hold this for good.
 export function holdForRelease(hub: Hub, claim: ClaimRow, by: string, now: number): Result<Lease> {
   return change(hub, (db) => {
-    const { workers } = readCrews(db, [], now);
+    const { workers } = readCrews(db, now);
     if (workers.some((worker) => occupies(worker) && isSession(worker, claim.session))) return { ok: false, reason: "its worker has its place again" };
     const lease = take(db, releaseOf(claim), by, now, RELEASE_MS);
     return lease ? { ok: true, value: lease, events: "bookkeeping" } : { ok: false, reason: "somebody releases it already" };
   });
 }
 
-export function readCrews(db: Database, claims: readonly ClaimRow[], now: number): Crews {
+export function readCrews(db: Database, now: number): Crews {
   // The order says who was on a phase last.
   const workers = db.query<Worker, []>(`SELECT ${columns(WORKER)} FROM workers ORDER BY made_at, rowid`).all().map(asRow);
   const runs = db.query<CrewRun, []>(`SELECT ${columns(RUN)} FROM runs ORDER BY started_at, rowid`).all().map(asRow);
   const leases = new Set(db.query<{ name: string }, [number]>("SELECT name FROM leases WHERE until > ? AND name LIKE 'release %'").all(now).map(({ name }) => name));
-  const held = claims.map((claim) => leases.has(releaseOf(claim)) ? { ...claim, releasing: true as const } : claim);
+  const held = claimsIn(db).map((claim) => leases.has(releaseOf(claim)) ? { ...claim, releasing: true as const } : claim);
   return { runs, workers, claims: held, queue: readQueue(db) };
 }
 
@@ -77,7 +75,7 @@ export interface CrewAtWork extends CrewRun { overseer: string; mainDir: string 
 // Every crew that starts work by itself, with the main folder of its clone. In one that is gone nobody can work.
 export function crewsAtWork(db: Database): CrewAtWork[] {
   const folders = new Map(db.query<{ commonDir: string; mainDir: string }, []>("SELECT common_dir AS commonDir, main_dir AS mainDir FROM clones").all().map(({ commonDir, mainDir }) => [commonDir, mainDir]));
-  return readCrews(db, [], 0).runs.flatMap((run) => {
+  return readCrews(db, 0).runs.flatMap((run) => {
     const { overseer, state, commonDir } = run, mainDir = folders.get(commonDir);
     return state === "running" && overseer !== undefined && mainDir !== undefined && existsSync(commonDir) ? [{ ...run, overseer, mainDir }] : [];
   });

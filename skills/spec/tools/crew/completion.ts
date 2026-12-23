@@ -1,7 +1,7 @@
 import { CLAIM_REFS } from "../claims/remote-payload";
-import { readClaimDocuments } from "../claims/read-documents";
+import { knownClaims } from "../claims/on-this-computer";
 import type { HeldClaim } from "../claims/rules";
-import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
+import { gitAt } from "../core/git";
 import { openPark } from "../core/park";
 import { NETWORK } from "../core/remote-push";
 import type { SpecState } from "../core/spec-state";
@@ -14,7 +14,6 @@ import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { RECORD_REF } from "../record/layout";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
 import { unlandedReason, type UnlandedPhase } from "./landed-work";
 import { unpublishedPlan } from "./worker-progress";
@@ -89,10 +88,8 @@ export function completionProblem(spec: string, world: Evidence, root: string, d
   if (plan.phases.some(p => p.tasks.some(t => t.unpushed) || (!p.retired && !phaseDocDone(p)))) return "unfinished publication";
   const delivery = deliveryProblem(state, plans, world.prs ?? []);
   if (delivery) return delivery;
-  const common = gitCommonDir(git);
-  if (!common.ok) return common.reason;
-  const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);
-  if (!local.ok || local.value.some(r => r.claim.spec === spec)) return "local ownership unresolved";
+  const known = knownClaims(git);
+  if (!known.ok || known.value.some(claim => claim.spec === spec)) return "local ownership unresolved";
   const tip = plans.record.kind === "read" && plans.record.view.tip;
   const remote = git.out(["ls-remote", "--refs", "origin", RECORD_REF, CLAIM_REFS + "/" + spec + "/*"], NETWORK);
   if (!tip || tip.kind !== "at" || !remote.ok || remote.value !== tip.sha + "\t" + RECORD_REF)

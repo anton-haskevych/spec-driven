@@ -58,7 +58,7 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | --- | --- |
 | Spec documents | `docs/specs/<spec>/`, ordinary files |
 | Plans, cards, questions and sessions for specs on the board | JSON on `refs/spec-board/record` at origin, a ref that is not a branch (`record/`, `plan/docs/`) |
-| Claims on phases | The Git common directory, mirrored to refs on origin (`claims/`) |
+| Claims on phases | Refs on origin, taken there first. The hub has what origin confirmed, and attempts without an answer (`claims/`). `claims/on-this-computer.ts` is how commands read them |
 | Crews, their workers, the six slots, the line for them and questions that are on no board, for every project on this machine | The hub, `~/.spec-driven/hub.sqlite` (`hub/`). Only here: `crew/crew-store.ts` and `crew/run-notes.ts` read and write it |
 | What the remote last said about each project (board documents, claims, main and its spec documents, open PRs), what each folder holds, and what changed | The hub too. Whoever waits and every command that shows the board keeps it current (`sync/bring-up-to-date.ts`). The board, plans and waits read it. Claiming, releases and record writes still ask the remote |
 | Board changes of this computer that are not sent yet | The hub (`record/unsent.ts`). Commands save them through `record/changes-here.ts`, and `sync/sender-main.ts` sends them |

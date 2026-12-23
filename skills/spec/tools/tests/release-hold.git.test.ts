@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, realpathSync, rmSync } from "node:fs";
+import { realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { prClaimId } from "../claims/pr-claim";
-import { pushClaim } from "../claims/remote";
+import { roundFor } from "./after-round";
+import { heldInHub, pushClaim } from "./claims-in-hub";
+import { phaseDeps } from "./command-deps";
+import { sendHere } from "./send-here";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
 import { placesInHub } from "../commands/crew/phase-places";
 import { continueShipping } from "../commands/crew/ship-crew";
@@ -81,7 +84,7 @@ describe("a release holds its spec (real git)", () => {
   const take = (tree: WorkingCopy, spec: string, phase: string, id: string, on?: Runner) => claimCommand(realpathSync(tree.dir), ["take", spec, phase], deps(tree.dir, id, on));
   const originClaim = (spec: string, phase: string) => repo.git("ls-remote", "origin", `refs/spec-claims/${spec}/${phase}`);
   const originTip = (branch: string) => repo.git("ls-remote", "origin", `refs/heads/${branch}`).split("\t")[0];
-  const localClaim = (tree: WorkingCopy, spec: string, phase: string) => existsSync(join(realpathSync(repo.dir), tree.dir === second.dir ? "../second" : ".", ".git/spec-board/claims", `${spec}#${phase}.json`));
+  const localClaim = (_: WorkingCopy, spec: string, phase: string) => heldInHub(gitAt(repo.dir, isolatedRunner)).some((claim) => claim.spec === spec && claim.phase === phase);
   // A document written synchronously, from the other clone, as the overseer's machine does it.
   const request = (work: ReleaseSpec, release: unknown) => {
     second.git("fetch", "-q", "origin", "+refs/spec-board/record:refs/other-machine");
@@ -146,9 +149,9 @@ describe("a release holds its spec (real git)", () => {
     const silent: Runner = { run: (argv, options) => (argv.includes("ls-remote") && argv.some((arg) => arg.includes("spec-claims")) ? { code: 128, stdout: "", stderr: "fatal: no answer" } : gone.run(argv, options)) };
     const reply = await take(lane, "lost", "1", SESSION, silent);
     expect(reply).toStartWith("claim refused:");
-    expect(reply).toContain("claim release lost 1");
+    expect(reply).toContain("Don't know yet");
     expect(originClaim("lost", "1")).not.toBe("");
-    expect(localClaim(lane, "lost", "1")).toBeTrue();
+    expect(localClaim(lane, "lost", "1"), "not before a release was asked for").toBeFalse();
     request(work, sealedFor(work));
     expect(await take(lane, "lost", "1", SESSION)).toStartWith("claim refused:");
     expect(originClaim("lost", "1")).toBe("");
@@ -212,10 +215,11 @@ describe("a release holds its spec (real git)", () => {
     request(work, sealedFor(work));
 
     // A tick made offline on the shared branch itself.
+    await roundFor(shared.dir, new Date());
     const offline: Runner = { run: (argv, options) => (["fetch", "push", "ls-remote"].some((verb) => argv.includes(verb)) ? { code: 128, stdout: "", stderr: "fatal: unable to access origin" } : runner.run(argv, options)) };
     work.commit(shared, "src/gap/2.1.ts");
     const env = { CLAUDE_CODE_SESSION_ID: SESSION };
-    expect(await phaseCommand(shared.dir, ["tick", "gap", "2", "2.1"], { ...work.deps, runner: offline, env })).toContain("kept on this machine");
+    expect(await phaseCommand(shared.dir, ["tick", "gap", "2", "2.1"], phaseDeps({ ...work.deps, runner: offline, env }))).toContain("saved here, not sent yet");
 
     repo.git("fetch", "-q", "origin");
     const headRefOid = repo.git("rev-parse", `origin/${work.branch}`);
@@ -227,8 +231,11 @@ describe("a release holds its spec (real git)", () => {
 
     expect(await take(work.lane("B"), "gap", "2", SESSION)).toStartWith("claim refused:");
     expect(originClaim("gap", "2")).toBe("");
-    const sync = () => recordCommand(shared.dir, ["sync"], { ...systemRecordDeps(), runner, env, now: work.deps.now });
-    expect(await sync()).toContain("waits and is sent later");
+    // A remote that didn't answer is asked again after a minute.
+    const send = () => sendHere({ commonDir: join(realpathSync(repo.dir), ".git") }, runner, () => Date.now() + 61_000);
+    const status = () => recordCommand(shared.dir, ["status"], { ...systemRecordDeps(), runner, env, now: work.deps.now });
+    await send();
+    expect(await status()).toContain("is closed for PR #42");
     for (const [name, run] of Object.entries(pushesFrom(shared, work))) {
       await run();
       expect(originTip(work.branch), name).toBe("");
@@ -241,7 +248,8 @@ describe("a release holds its spec (real git)", () => {
     const next = /Spec branch: (crew\/gap-\S+)/.exec(reply)?.[1];
     expect(next, reply).toBeString();
 
-    expect(await sync()).toContain("refused");
+    await send();
+    expect(await status()).toContain("was not kept");
     await pushReport(shared.dir, [], runner);
     expect(originTip(work.branch)).toBe("");
     expect(await mergeBackReport(work.lane("B").dir, ["gap"], { ...work.deps, runner })).toContain("Merged");

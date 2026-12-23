@@ -1,5 +1,6 @@
-import { loadClaims } from "../../claims/store";
-import { stateDirIn } from "../../core/git";
+import { claimOfRow } from "../../claims/claim-row";
+import { claimsOf } from "../../claims/claim-store";
+import { isHere } from "../../claims/on-this-computer";
 import type { Result } from "../../core/result";
 import { lookAfterOne } from "../../crew/actions/tick";
 import { workerRow } from "../../crew/actions/worker-row";
@@ -10,7 +11,6 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, nameOf, occupies, sameWork, withWorker, type Work, type Worker } from "../../crew/rules/crews";
 import { givenUp } from "../../crew/rules/worker-life";
 import { releaseEndedClaims } from "../../crew/settle-ended";
-import { legacyEffect } from "../../runtime/legacy-writer";
 import { ownSessionId } from "../../sessions/own";
 import { betweenWrites } from "../../workspaces/admission";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
@@ -35,14 +35,17 @@ async function giveUp(asked: GivingUp): Promise<Result<string>> {
   const workers = crewWorkers(crews, root, deps);
   const ended = await endIt(asked, workers);
   if (!ended.ok) return ended;
-  const { waiting } = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers, leased: (release) => legacyEffect(root, deps.runner, release, { operation: "crew give-up" }) });
+  const { waiting } = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
   const what = work.kind === "execute" ? "its slot and its folder" : "its folder";
   if (claimOn(crews, work)) return { ok: true, value: `${nameOf(work)} was given up. ${what.replace("its", "Its")} are free. Its claim is still there, and every crew tick here tries again.\n${waiting.join("\n")}` };
   return { ok: true, value: `${nameOf(work)} is free again, with ${what}. A running crew starts what is left of it on its next tick` };
 }
 
-const claimOn = ({ commonDir, project }: ProjectCrews, work: Work) =>
-  loadClaims(stateDirIn(commonDir, "claims")).claims.find((claim) => sameWork(claimedWork(project, claim), work));
+function claimOn({ hub, project }: ProjectCrews, work: Work) {
+  const claims = claimsOf(hub, project);
+  const found = claims.ok ? claims.value.find((claim) => isHere(claim) && sameWork(claimedWork(project, claim), work)) : undefined;
+  return found && claimOfRow(found);
+}
 
 // Whoever is on it, or left and still has the claim. One that took its phase without a place has no row yet.
 function whoIsOn(crews: ProjectCrews, work: Work): Worker | undefined {

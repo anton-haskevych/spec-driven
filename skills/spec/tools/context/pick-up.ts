@@ -2,7 +2,6 @@ import { remoteHeldClaims, type RemoteHeld } from "../claims/held";
 import { remoteHolderName } from "../claims/holder";
 import type { HeldPhases } from "../claims/live";
 import type { HeldClaim } from "../claims/rules";
-import { claimsDir, loadClaims } from "../claims/store";
 import { authorName, gitAt, type Git } from "../core/git";
 import { phaseInFlightFile } from "../core/in-flight";
 import { NETWORK } from "../core/remote-push";
@@ -32,11 +31,7 @@ export interface OriginReads {
 
 export function systemOriginReads(runner: Runner): OriginReads {
   return {
-    claims: (projectDir) => outsideWrites(async () => {
-      const git = gitAt(projectDir, runner);
-      const dir = claimsDir(git);
-      return dir.ok ? remoteHeldClaims(git, loadClaims(dir.value).claims.map((claim) => ({ claim }))) : dir;
-    }),
+    claims: (projectDir) => outsideWrites(async () => remoteHeldClaims(gitAt(projectDir, runner))),
     branch: (projectDir, branch) => outsideWrites(async () => pinDefault(gitAt(projectDir, runner), branch, NETWORK)),
   };
 }

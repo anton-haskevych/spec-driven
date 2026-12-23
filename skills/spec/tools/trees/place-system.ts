@@ -1,9 +1,9 @@
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { phaseActivity, type PhaseActivity } from "../board/activity";
 import { joinedActivity } from "../board/joined-activity";
 import { repoName } from "../board/load";
 import { heldClaims } from "../claims/held";
-import { claimsDir, loadClaims } from "../claims/store";
+import { claimsHere } from "../claims/on-this-computer";
 import { gitAt, gitCommonDir, gitFailureReason } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -98,15 +98,16 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   if (views.length === 0) return { ok: false, reason: typeof own === "string" ? own : `no spec named ${spec}` };
   const baseMeta = nodes.get(spec)?.meta;
   const owner = baseMeta ? ownerOf(baseMeta) : typeof own === "string" ? undefined : ownerOf(readSpecFields(own.dir, plans.fields(spec)).meta);
-  const dir = claimsDir(git);
-  const evidence = dir.ok ? await deps.evidence?.(dirname(dirname(dir.value)), loadClaims(dir.value).claims) : undefined;
+  const common = gitCommonDir(git), here = claimsHere(git);
+  if (!common.ok) return common;
+  const evidence = here.ok ? await deps.evidence?.(common.value, here.value) : undefined;
   const { endedWorkers } = deps;
-  const ended = dir.ok && endedWorkers ? (phase: string, tree: string) => endedWorkers(dirname(dirname(dir.value)), { spec, phase }, tree) : undefined;
+  const ended = endedWorkers && ((phase: string, tree: string) => endedWorkers(common.value, { spec, phase }, tree));
   const occupants = () => {
     const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
     return { sessions, claims: heldClaims(git, sessions, states, worktrees, evidence) };
   };
-  const startingWorker = (tree: string) => dir.ok ? deps.startingWorker?.(dirname(dirname(dir.value)), tree) : undefined;
+  const startingWorker = (tree: string) => deps.startingWorker?.(common.value, tree);
   const layout = views[0] && specLayout(views[0], nodes.get(spec)?.specBranch);
   return {
     ok: true,

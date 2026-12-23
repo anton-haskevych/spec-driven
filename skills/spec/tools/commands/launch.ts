@@ -10,7 +10,7 @@ import { pickTerminal, terminalPlan } from "../launch/terminal";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { renderPlacement } from "../trees/render-placement";
-import { startHold } from "./claim-hold";
+import { startHold } from "../plan/release-request";
 import type { CrewsAtHand } from "./crew/open-crews";
 import { tabsInHub } from "./crew/phase-places";
 import { executionDeps } from "./crew/runtime";
@@ -43,7 +43,7 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   const { subCommand, spec, target } = request.value;
   if (target === undefined) return openTerminal(inCheckout(projectDir, launch.value), env, runner);
 
-  const held = subCommand === "execute" ? startHold(projectDir, { runner }, { spec, phase: target, claim: "new", published: true }) : undefined;
+  const held = subCommand === "execute" ? startHold(projectDir, { runner }, { spec, phase: target, claim: "new" }) : undefined;
   if (held) return `launch: ${spec} phase ${target}: ${held.reason}`;
   const opening = subCommand === "execute" ? await deps.tabs?.open(spec, target) : undefined;
   if (opening && !opening.ok) return "launch: " + opening.reason;

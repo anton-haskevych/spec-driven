@@ -1,3 +1,5 @@
+import { gitAt } from "../core/git";
+import { forgetClaims, holdInHub } from "./claims-in-hub";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +23,7 @@ import { joinedFiles, withSettings } from "./tree";
 
 let tree: ReturnType<typeof crewTree>, hub: ReturnType<typeof hubFolder>;
 beforeEach(() => { tree = crewTree(); hub = hubFolder(); });
-afterEach(() => { tree.cleanup(); hub[Symbol.dispose](); });
+afterEach(() => { forgetClaims(gitAt(tree.root, crew().runner)); tree.cleanup(); hub[Symbol.dispose](); });
 
 // The check of the live service sits in the phase that has to ship first, with its approval and the switch behind it.
 const PHASES = [
@@ -73,7 +75,7 @@ test("the current overseer moves a deployed check out of the release it blocks, 
 });
 
 test("an approval never moves apart from its work, its wait or the people waiting for it", async () => {
-  const { started, revise, record } = crew();
+  const { started, revise, record, runner } = crew();
   started();
   expect(await revise([MOVE])).toContain("phase 12 waited for it");
   expect(await revise([{ moveTasks: { ...MOVE.moveTasks, tasks: ["11.3"] } }, RETARGET])).toContain("11.3, 11.4 must move with it");
@@ -83,7 +85,7 @@ test("an approval never moves apart from its work, its wait or the people waitin
   seedRecord(record, { [questionDocPath("alpha", "q2")]: questionDoc({ id: "q2", about: "alpha#11", answer: { text: "ok", by: "A", at: "now" } }),
     [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", answer: { text: "Yes", by: "Anton", at: "now" } }) });
   expect(await revise([MOVE, RETARGET])).toContain("answered approval");
-  tree.write(".git/spec-board/claims/alpha#11.json", JSON.stringify(claim({ phase: "11" })));
+  holdInHub(gitAt(tree.root, runner), claim({ phase: "11" }));
   expect(await revise([{ changeTask: { phase: "11", action: "add", texts: ["More"] } }])).toContain("assigned");
   expect((docOf(record, specDocPath("alpha")) as { planVersion: number }).planVersion).toBe(1);
 });

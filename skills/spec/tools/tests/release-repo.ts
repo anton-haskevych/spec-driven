@@ -1,6 +1,4 @@
-import { mkdirSync, rmSync } from "node:fs";
-import { dirname } from "node:path";
-import { attemptClaim, claimFile, claimsDir } from "../claims/store";
+import { forgetClaims, holdInHub } from "./claims-in-hub";
 import { mergeBackReport } from "../commands/merge-back";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
@@ -54,8 +52,6 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
     return tree;
   };
   const lane = (group: string) => treeOn(`feat/${spec}-pr-${group.toLowerCase()}`, `origin/${branch}`);
-  const claims = claimsDir(gitAt(repo.dir, runner));
-  if (!claims.ok) throw new Error(claims.reason);
 
   const api = {
     spec, branch, cutFrom, deps, lane, write,
@@ -87,12 +83,11 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
       return commit;
     },
     async holding<T>(tree: WorkingCopy, phase: string, act: () => Promise<T>): Promise<T> {
-      mkdirSync(claims.value, { recursive: true });
-      attemptClaim(claims.value, { spec, phase, sessionId: SESSION, workspace: tree.git("rev-parse", "--show-toplevel"), claimedAt: "2026-12-22T09:00:00Z" }, () => false);
+      holdInHub(gitAt(repo.dir, runner), { spec, phase, sessionId: SESSION, workspace: tree.git("rev-parse", "--show-toplevel"), claimedAt: "2026-12-22T09:00:00Z" });
       try {
         return await act();
       } finally {
-        rmSync(claimFile(claims.value, spec, phase), { force: true });
+        forgetClaims(gitAt(repo.dir, runner));
       }
     },
     // The worker of `phase` hands off: merge-back, then merge-back --push.
@@ -111,7 +106,6 @@ export async function releaseSpec(repo: TestRepo, runner: Runner, spec: string, 
       return repo.git("diff", "--name-only", "--no-renames", "origin/main", tree).split("\n").filter(Boolean);
     },
   };
-  mkdirSync(dirname(claims.value), { recursive: true });
   return api;
 }
 

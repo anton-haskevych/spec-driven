@@ -1,13 +1,27 @@
-import type { ConfirmedClaim } from "./claim-store";
+import type { Claim } from "./claim";
+import type { Holder } from "./holder";
 
 // Who works on a phase, as this computer's hub keeps it.
-export interface ClaimRow extends Omit<ConfirmedClaim, "sha"> {
+export interface ClaimRow {
   project: string;
+  spec: string;
+  phase: string;
+  session: string;
+  sessionName?: string;
+  person: string;
+  machine: string;
   cwd: string;
   branch?: string;
   takenAt: string;
-  // The commit its ref on origin points to. Without one nobody knows whether origin has it.
+  takenFrom?: string;
+  // The commit its ref on origin points to. Absent: this repository has no origin.
   sha?: string;
   // Its ref is being deleted. Its worker can't come back meanwhile.
   releasing?: true;
 }
+
+export function claimOfRow({ spec, phase, session, sessionName, cwd, branch, takenAt, takenFrom }: ClaimRow): Claim {
+  return { spec, phase, sessionId: session, ...(sessionName !== undefined && { sessionName }), workspace: cwd, ...(branch !== undefined && { branch }), claimedAt: takenAt, ...(takenFrom !== undefined && { takenFrom }) };
+}
+
+export const holderOfRow = ({ person, machine }: ClaimRow): Holder => ({ user: person, host: machine });

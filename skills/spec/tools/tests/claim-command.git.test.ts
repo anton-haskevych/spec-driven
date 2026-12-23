@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { checkInitialPublication } from "./claim-startup";
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { pushClaim } from "../claims/remote";
+import { realpathSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { forgetClaims, heldInHub, holdInHub, pushClaim, putClaim } from "./claims-in-hub";
+import { roundFor } from "./after-round";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
 import { placesInHub } from "../commands/crew/phase-places";
 import { projectCrews } from "../crew/project-crews";
@@ -50,7 +51,7 @@ describe("claim command (real git)", () => {
   });
 
   afterEach(() => {
-    rmSync(join(main, ".git", "spec-board", "claims"), { recursive: true, force: true });
+    forgetClaims(gitAt(main, isolatedRunner));
     for (const ref of repo.git("--git-dir", repo.origin, "for-each-ref", "--format=%(refname)", "refs/spec-claims").split("\n").filter(Boolean)) {
       repo.git("--git-dir", repo.origin, "update-ref", "-d", ref);
     }
@@ -99,7 +100,7 @@ describe("claim command (real git)", () => {
     const taken = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), "claim", "take", "a", "1"], { cwd: main, stdin: "ignore",
       env: { PATH: process.env.PATH, HOME: claude.root, SPEC_HUB: crews.hub.folder, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", CLAUDE_CODE_SESSION_ID: "abcdef12-worker" } });
     expect(taken.stdout.toString()).toContain("launch on a execute 1 was closed");
-    expect(existsSync(join(main, ".git/spec-board/claims"))).toBeFalse();
+    expect(heldInHub(gitAt(main, isolatedRunner))).toEqual([]);
   }, 15_000);
 
   test("takes a free phase, then answers the same session that it already holds it", async () => {
@@ -132,14 +133,16 @@ describe("claim command (real git)", () => {
   test("takes over a Codex worker's claim once its thread is proven finished", async () => {
     claude = createTree("spec-claim-claude-");
     liveSession("s2", "mine");
-    const file = join(main, ".git/spec-board/claims/a#1.json");
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ spec: "a", phase: "1", sessionId: "codex-t1", workspace: main, claimedAt: NOW.toISOString() }));
     let shutdown: "verified" | { unread: string } = { unread: "a command is still running" };
     const taker = deps("s2");
-    const { places, crew } = inHub(main, "s2");
+    const { places, crew, crews } = inHub(main, "s2");
     taker.places = places;
     crew.hosts.codex = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown } })) };
+    const old = { spec: "a", phase: "1", sessionId: "codex-t1", workspace: main, claimedAt: NOW.toISOString() }, holder = { user: "spec-tests", host: "laptop" };
+    const pushed = pushClaim(gitAt(main, isolatedRunner), { claim: old, holder }, { kind: "absent" });
+    if (pushed.kind !== "pushed") throw Error();
+    putClaim(crews.hub, crews.project, old, { ...holder, sha: pushed.sha });
+    holdInHub(gitAt(main, isolatedRunner), old, { ...holder, sha: pushed.sha });
     const take = () => claimCommand(repo.dir, ["take", "a", "1"], taker);
     expect(await take()).toContain("a command is still running");
     shutdown = "verified";
@@ -165,28 +168,27 @@ describe("claim command (real git)", () => {
     claude = createTree("spec-claim-claude-");
     liveSession("s1", "a execute 1");
     await claimCommand(repo.dir, ["take", "a", "1"], deps("s1"));
-    const file = join(main, ".git/spec-board/claims/a#1.json");
-    const local = readFileSync(file, "utf8");
+    const local = heldInHub(gitAt(main, isolatedRunner));
     const remote = originClaims();
     expect(remote).toContain(`refs/spec-claims/a/1 {"spec":"a","phase":"1","sessionId":"s1"`);
     liveSession("s2", "other");
     expect(await claimCommand(repo.dir, ["release", "a"], deps("s2"))).toBe("claim: nothing to release for a");
-    expect(readFileSync(file, "utf8")).toBe(local);
+    expect(heldInHub(gitAt(main, isolatedRunner))).toEqual(local);
     expect(originClaims()).toBe(remote);
+    const silent = { run: (argv: readonly string[], options?: RunOptions) => argv.includes("push") || argv.includes("ls-remote") ? { code: 1, stdout: "", stderr: "no answer" } : runner.run(argv, options) };
+    expect(await claimCommand(repo.dir, ["release", "a"], { ...deps("s1"), runner: silent })).toContain("claim refused: phase 1 stays yours");
+    expect(heldInHub(gitAt(main, isolatedRunner))).toEqual(local);
     const lostReply = { run(argv: readonly string[], options?: RunOptions) {
       const result = runner.run(argv, options);
       return argv.includes(":refs/spec-claims/a/1") ? { code: 1, stdout: "", stderr: "lost reply" } : result;
     } };
-    expect(await claimCommand(repo.dir, ["release", "a"], { ...deps("s1"), runner: lostReply })).toContain("claim refused:");
-    expect(originClaims()).toBe("");
-    expect(readFileSync(file, "utf8")).toBe(local);
-    expect(await claimCommand(repo.dir, ["release", "a"], deps("s1"))).toBe("claim: released a phase 1");
-    expect(existsSync(file)).toBeFalse();
+    expect(await claimCommand(repo.dir, ["release", "a"], { ...deps("s1"), runner: lostReply })).toBe("claim: released a phase 1");
+    expect(heldInHub(gitAt(main, isolatedRunner))).toEqual([]);
     expect(originClaims()).toBe("");
     expect(await claimCommand(repo.dir, ["list"], deps("s1"))).toBe("claim: no claims");
   });
 
-  test("a phase claimed from another machine is refused, and the local claim is rolled back", async () => {
+  test("a phase claimed from another machine is refused, and nothing is claimed here", async () => {
     claude = createTree("spec-claim-claude-");
     const desktop = gitAt(repo.clone(`desktop-${Date.now()}`).dir, isolatedRunner);
     const theirs = { spec: "a", phase: "1", sessionId: "t1", sessionName: "a execute 1", workspace: "/Users/taras/crm", claimedAt: NOW.toISOString() };
@@ -196,7 +198,7 @@ describe("claim command (real git)", () => {
     expect(await claimCommand(repo.dir, ["take", "a", "1"], deps("s1"))).toBe(
       'claim refused: a phase 1 is claimed by spec-tests@desktop (a execute 1) <1m ago; say "take it over" to take it anyway',
     );
-    expect(existsSync(join(main, ".git/spec-board/claims/a#1.json"))).toBeFalse();
+    expect(heldInHub(gitAt(main, isolatedRunner))).toEqual([]);
     expect(originClaims()).toBe(remote);
     expect(await claimCommand(repo.dir, ["list"], deps("s1"))).toBe("claim: no claims");
   });
@@ -211,7 +213,7 @@ describe("claim command (real git)", () => {
     return sha;
   }
 
-  test("a namesake on another machine owns its ref even after local stale takeover or release", async () => {
+  test("a namesake on another machine owns its ref also when a session of that name is gone here", async () => {
     claude = createTree("spec-claim-claude-");
     liveSession("s1", "a execute 1");
     const holder = { user: "spec-tests", host: "desktop" };
@@ -220,23 +222,9 @@ describe("claim command (real git)", () => {
     expect(await claimCommand(repo.dir, ["take", "a", "1"], deps("s1"))).toContain("claimed by spec-tests@desktop");
     await claimCommand(repo.dir, ["release", "a"], deps("s1"));
     expect(originClaims()).toBe(before);
-    repo.write(".git/spec-board/claims/a#1.json", JSON.stringify({
-      spec: "a", phase: "1", sessionId: "s1", claimedAt: NOW.toISOString(), workspace: main,
-    }));
     rmSync(join(claude.root, "sessions", `${process.pid}.json`));
     expect(await claimCommand(repo.dir, ["take", "a", "1"], deps("s2"))).toContain("claimed by spec-tests@desktop");
     expect(originClaims()).toBe(before);
-  });
-
-  test.each(["s1", "s2"])("a refused take preserves the original local bytes for %s", async (id) => {
-    claude = createTree("spec-claim-claude-");
-    liveSession("s1", "a execute 1");
-    const file = ".git/spec-board/claims/a#1.json";
-    const original = JSON.stringify({ spec: "a", phase: "1", sessionId: "s1", workspace: main, claimedAt: NOW.toISOString(), keep: 7 }, null, 2);
-    repo.write(file, original);
-    installClaim({ schemaVersion: 42 });
-    expect(await claimCommand(repo.dir, ["take", "a", "1", "--take-over"], deps(id))).toContain("claim refused:");
-    expect(readFileSync(join(main, file), "utf8")).toBe(original);
   });
 
   test("even explicit takeover cannot adopt qualified, malformed or mismatched remote claims", async () => {
@@ -250,7 +238,6 @@ describe("claim command (real git)", () => {
       expect(result).toContain("claim refused:");
       expect(result).not.toContain("take it over");
       expect(await claimCommand(repo.dir, ["list"], deps("s1"))).toBe("claim: no claims");
-      expect(await claimCommand(repo.dir, ["release", "a"], deps("s1"))).toContain("claim refused:");
       expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/spec-claims/a/1")).toBe(sha);
     }
   }, 20_000);
@@ -272,6 +259,7 @@ describe("claim command (real git)", () => {
     const desktop = gitAt(repo.clone(`desktop-${Date.now()}`).dir, isolatedRunner);
     const theirs = { spec: "a", phase: "1", sessionId: "t1", workspace: "/Users/taras/crm", claimedAt: NOW.toISOString(), takenFrom: "s1" };
     pushClaim(desktop, { claim: theirs, holder: { user: "spec-tests", host: "desktop" } }, { kind: "at", sha });
+    await roundFor(main, new Date());
     expect(await claimCommand(repo.dir, ["release", "a"], deps("s1"))).toBe("claim: phase 1 was taken over by spec-tests@desktop <1m ago; your work is on main");
     expect(originClaims()).toContain(`"sessionId":"t1"`);
   });
@@ -289,6 +277,7 @@ describe("claim command (real git)", () => {
     const desktop = gitAt(repo.clone(`desktop-${Date.now()}`).dir, isolatedRunner);
     const theirs = { spec: "a", phase: "1", sessionId: "t1", sessionName: "a execute 1", workspace: "/Users/taras/crm", branch: "feat/taras", claimedAt: NOW.toISOString() };
     pushClaim(desktop, { claim: theirs, holder: { user: "spec-tests", host: "desktop" } }, { kind: "absent" });
+    await roundFor(main, new Date());
     expect(await claimCommand(repo.dir, ["take", "a", "1", "--take-over"], deps("s1"))).toBe(
       "claim: took over a phase 1 from spec-tests@desktop (a execute 1)\nclaim: their work is on feat/taras (not on origin)",
     );
@@ -301,12 +290,11 @@ describe("claim command (real git)", () => {
     expect(await claimCommand(repo.dir, ["take", "a", "9", "--take-over"], deps("s1"))).toBe("claim refused: phase 9 is not in a");
   });
 
-  test("an unreachable origin keeps the local claim and says so", async () => {
+  test("an unreachable origin gives no claim, and nobody has to guess", async () => {
     claude = createTree("spec-claim-claude-");
     const stray = repo.clone(`stray-${Date.now()}`);
     stray.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
-    expect(await claimCommand(stray.dir, ["take", "a", "1"], deps("s1"))).toBe("claim: took a phase 1\nclaim: origin unreachable; claimed locally only");
-    expect(await claimCommand(stray.dir, ["release", "a"], deps("s1"))).toContain("claim refused:");
-    expect(existsSync(join(stray.dir, ".git/spec-board/claims/a#1.json"))).toBeTrue();
+    expect(await claimCommand(stray.dir, ["take", "a", "1"], deps("s1"))).toStartWith("claim refused: Don't know yet whether a phase 1 is yours");
+    expect(heldInHub(gitAt(stray.dir, isolatedRunner))).toEqual([]);
   });
 });

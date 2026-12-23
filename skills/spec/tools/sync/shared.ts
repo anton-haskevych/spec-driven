@@ -1,5 +1,5 @@
-import { claimListing } from "../claims/claim-store";
-import type { RemoteClaimListing } from "../claims/remote-read";
+import type { ClaimRow } from "../claims/claim-row";
+import { claimsOf } from "../claims/claim-store";
 import { gitCommonDir, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { read } from "../hub/open";
@@ -19,7 +19,7 @@ export interface Shared {
   // Why the last try to read it failed.
   problem?: string;
   record: SharedRecord;
-  claims: Result<RemoteClaimListing>;
+  claims: Result<readonly ClaimRow[]>;
   main?: { name: string; tip: string };
   // The newest commit of each branch it saw.
   tips: readonly string[];
@@ -51,17 +51,9 @@ export function readShared(git: Git): Shared | undefined {
       const readAt = Math.min(record?.readAt ?? 0, times?.claims ?? 0, times?.main ?? 0);
       if (!record || !main.ok || !lists.ok || !readAt) return undefined;
       const pulls = { readAt: times?.prs ?? 0, lists: lists.value, ...(times?.problem && { problem: times.problem }) };
-      return { readAt, record, pulls, claims: claimListing(hub, project), tips: tips.ok ? [...tips.value.values()] : [], ...(mainFolder && { mainFolder }), ...(main.value && { main: main.value }), ...(record.problem !== undefined && { problem: record.problem }) };
+      return { readAt, record, pulls, claims: claimsOf(hub, project), tips: tips.ok ? [...tips.value.values()] : [], ...(mainFolder && { mainFolder }), ...(main.value && { main: main.value }), ...(record.problem !== undefined && { problem: record.problem }) };
     });
     return found.ok ? found.value : undefined;
-  });
-}
-
-// Who holds what elsewhere, for a question that needs nothing else. Undefined: no round has read this project yet.
-export function sharedClaims(git: Git): Result<RemoteClaimListing> | undefined {
-  return fromHub(git, (hub, project) => {
-    const asked = read(hub, (db) => db.query<{ at: number | null }, [string]>("SELECT claims_at AS at FROM synced WHERE project = ?").get(project));
-    return asked.ok && asked.value?.at ? claimListing(hub, project) : undefined;
   });
 }
 

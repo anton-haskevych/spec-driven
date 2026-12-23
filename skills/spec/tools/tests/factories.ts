@@ -1,6 +1,6 @@
 import type { BacklogItem } from "../backlog/items";
 import type { HeldClaim } from "../claims/rules";
-import type { Claim } from "../claims/store";
+import type { Claim } from "../claims/claim";
 import type { PhaseEdges } from "../core/phase-edges";
 import type { PhaseLine } from "../core/progress";
 import type { SpecMeta } from "../core/spec-meta";

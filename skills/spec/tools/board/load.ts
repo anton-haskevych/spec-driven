@@ -10,9 +10,9 @@ import { fetchPrLists, type PrLists } from "../pr/gh-lists";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { linkedPrNumbers } from "../pr/resolve";
 import { toPrRows, type PrRow } from "../pr/checks/rollup";
-import { heldClaims, heldElsewhere, withoutTakenOver } from "../claims/held";
+import { heldClaims, knownElsewhere } from "../claims/held";
 import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
-import { remoteClaims } from "../claims/remote";
+import { remoteDocuments } from "../claims/on-this-computer";
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaimInputs } from "./runtime-claim-inputs";
 import { hostname } from "node:os";
 import { lookAtFolders, startReads, type FolderLook, type SeenSession, type StartedReads } from "./folder-look";
@@ -93,7 +93,7 @@ export async function loadRuntimeBoardInputs(
     localSources: local ? [] : [...registeredSources(record, now), ...(runners.localSources ?? [])],
     readers: local ? [] : runners.readers,
     // Without a hub nobody else's claims are known, and the board says so.
-    remote: request.from ? runners.remote : shared && runners.remote && { ...runners.remote, read: async () => shared.claims },
+    remote: request.from ? runners.remote : shared && runners.remote && { ...runners.remote, known: remoteDocuments(shared.claims, runners.remote.legacySource) },
     readBaseStates: async () => ({ ok: true, value: mainline.states }),
     now: () => now.toISOString(),
   });
@@ -148,12 +148,9 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   const { asyncRunner } = localGitReaders(runners);
   const { git, shared, mainline: { states } } = start.value;
   const trees = loadWorkspaces(git);
-  const ownFiles = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees);
-  const listed = shared && (shared.claims.ok ? remoteClaims(shared.claims.value) : shared.claims);
-  const remote = listed ? heldElsewhere(git, ownFiles, listed) : { ok: true as const, value: [] };
-  if (!remote.ok) return remote;
-  const claimSample = { local: ownFiles.map(row => row.claim), ...(listed?.ok && { remote: listed.value }) };
-  const local = withoutTakenOver(ownFiles, remote.value);
+  const local = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees);
+  if (shared && !shared.claims.ok) return shared.claims;
+  const known = shared?.claims.ok ? shared.claims.value : [];
   const forceLive = new Set(local.map((held) => held.claim.workspace));
   const seen = sessions === "local" || !sessions.ok ? undefined : sessions.value.map(({ cwd, status, updatedAt }) => ({ cwd, busy: status === "busy", at: updatedAt.getTime() }));
   const folders = trees.ok ? await foldersOf(start.value, trees.value, forceLive, seen, asyncRunner) : { ok: true as const, value: NO_FOLDERS };
@@ -162,7 +159,7 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   return { ok: true, value: {
     ...project,
     sessions,
-    claimSample, claims: [...remote.value, ...local],
+    ...(shared && { knownClaims: known }), claims: [...knownElsewhere(known), ...local],
     ...(request.ownSessionId ? { ownSessionId: request.ownSessionId } : {}),
   } };
 }

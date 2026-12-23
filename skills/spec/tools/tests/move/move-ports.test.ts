@@ -30,7 +30,7 @@ test("a clone waits for the worker its host still shows, and moves with the lock
       [["git", "rev-list", "--count", "--first-parent", "--no-merges", "c".repeat(40) + ".." + "e".repeat(40)], { stdout: "3\n" }],
     ] });
     const hub = home.open();
-    const store = crewStore(hub, () => []);
+    const store = crewStore(hub);
     const move = () => moveCrews(movePorts(hub, { deps, store, folderOf: () => root, doneTasks: () => ["2.1"] }, { machineFolder: join(root, "home") }), common, "own clone");
 
     expect(valueOf(await move()).heldUp).toStartWith("1 worker of the older version still runs here: phase 1 of tags.");

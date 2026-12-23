@@ -189,7 +189,7 @@ test("somebody elsewhere who gives a phase back while a tick decides ends the ne
   using shared = sharedBoard(f);
   const { sha } = shared.origin.take("peer", "alpha", "2")!;
   const peer = heldClaim("remote", { spec: "alpha", phase: "2", workspace: "/peer" });
-  Object.assign(f.extra, { claims: [peer], claimSample: { local: [], remote: [{ claim: peer.claim, sha }] } });
+  Object.assign(f.extra, { claims: [peer], knownClaims: [{ project: "", spec: "alpha", phase: "2", session: "peer", person: "peer", machine: "peer-mac", cwd: "/peer", takenAt: "", sha }] });
   await f.tick();
   f.waiting.upkeep = shared.upkeep(f.clock);
   expect(await f.wait("--timeout", "20s")).toBe("heartbeat");

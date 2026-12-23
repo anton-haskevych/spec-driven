@@ -10,7 +10,7 @@ import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { board } from "./board-factories";
 import { cannedGh } from "./stub-runner";
 import { gitAt } from "../core/git";
-import { pushClaim } from "../claims/remote";
+import { pushClaim } from "./claims-in-hub";
 const codex = { runtime: "codex", key: "fixture-daemon" } as const;
 let repo: TestRepo;
 let claimsDir: string;

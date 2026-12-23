@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { confirmedClaims, storeReleased, storeTaken } from "../claims/claim-store";
+import { claimsOf, storeReleased, storeTaken } from "../claims/claim-store";
 import { bookkeeping } from "../hub/change";
 import { eventsAfter, newestEvent } from "../hub/events";
 import type { Hub } from "../hub/open";
@@ -12,9 +12,10 @@ import { hubFolder, valueOf } from "./hub-fixture";
 
 const PROJECT = "p";
 const LEASE = 45_000;
+const row = { project: PROJECT, spec: "tags", phase: "4", session: "", person: "", machine: "", cwd: "", takenAt: "" };
 
 const eventsOf = (hub: Hub, seq = 0) => valueOf(eventsAfter(hub, { hub: hub.id, seq })).events.map(({ seq: _seq, at: _at, project: _project, ...event }) => event);
-const holders = (hub: Hub) => valueOf(confirmedClaims(hub, PROJECT)).map(({ spec, phase, person }) => `${spec} ${phase} ${person}`);
+const holders = (hub: Hub) => valueOf(claimsOf(hub, PROJECT)).map(({ spec, phase, person }) => `${spec} ${phase} ${person}`);
 const readAt = (hub: Hub, part: "record" | "claims") =>
   hub.db.query<{ at: number }, []>(`SELECT ${part}_at AS at FROM synced`).get()?.at;
 
@@ -141,8 +142,8 @@ test("what happened to a claim here after the remote was read wins over what was
   const round = begin(10);
   const seq = valueOf(newestEvent(hub));
   // Phase 4 is given back, although the hub never had it. Phase 6 is taken.
-  storeReleased(hub, PROJECT, { spec: "tags", phase: "4" }, origin.free("tags", "4")!, seq);
-  storeTaken(hub, PROJECT, origin.take("anton", "tags", "6")!, seq);
+  storeReleased(hub, { ...row, sha: origin.free("tags", "4")! }, seq);
+  storeTaken(hub, PROJECT, origin.take("anton", "tags", "6")!, seq, true);
   round.store();
   round.end();
   expect(holders(hub)).toEqual(["tags 5 taras", "tags 6 anton"]);
@@ -159,7 +160,7 @@ test("a command that slept after giving a claim back doesn't free the next holde
   const sha = origin.free("tags", "4")!;
   origin.take("taras", "tags", "4");
   whole(20);
-  storeReleased(hub, PROJECT, { spec: "tags", phase: "4" }, sha, seq);
+  storeReleased(hub, { ...row, sha: sha }, seq);
   expect(holders(hub)).toEqual(["tags 4 taras"]);
   expect(eventsOf(hub).at(-1)?.kind).toBe("claim-taken");
 });
@@ -172,7 +173,7 @@ test("a command that slept after taking a phase doesn't take it from the next ho
   origin.free("tags", "4");
   origin.take("taras", "tags", "4");
   whole(20);
-  storeTaken(hub, PROJECT, slept, seq);
+  storeTaken(hub, PROJECT, slept, seq, true);
   expect(holders(hub)).toEqual(["tags 4 taras"]);
 });
 

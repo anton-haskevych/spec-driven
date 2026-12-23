@@ -1,7 +1,6 @@
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { isRecord } from "../core/frontmatter";
 import type { Result } from "../core/result";
-import { parseJson } from "../core/json";
 import type { ClaudeSource, SessionRef } from "../runtime/sessions";
 
 export interface StoredSessionClaim {
@@ -25,10 +24,6 @@ const IDENTITY_ALIASES = ["runtime", "source", "version", "session", "sessionRef
 export function isLegacyClaimRecord(record: Record<string, unknown>): boolean {
   return ![...IDENTITY_ALIASES, "schemaVersion", "ref"].some((field) => Object.hasOwn(record, field))
     && (!Object.hasOwn(record, "takenFrom") || typeof record.takenFrom === "string");
-}
-
-export function decodeClaimDocument(text: string, legacySource?: ClaudeSource): Result<ClaimDocument> {
-  return decodeClaimRecord(parseJson(text), legacySource);
 }
 
 export function decodeClaimRecord(record: unknown, legacySource?: ClaudeSource): Result<ClaimDocument> {

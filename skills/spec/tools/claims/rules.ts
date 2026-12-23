@@ -10,7 +10,7 @@ import type { LiveSession } from "../sessions/live";
 import { inactiveClaimStatus } from "./inactive-status";
 import { prClaimGroup } from "./pr-claim";
 import { remoteHolderName, type Holder } from "./holder";
-import type { Claim } from "./store";
+import type { Claim } from "./claim";
 
 // "remote": another machine's claim, read from origin. claimStatus never returns it: liveness can't be
 // checked across machines.

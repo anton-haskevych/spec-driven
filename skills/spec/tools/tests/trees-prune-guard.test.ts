@@ -1,10 +1,11 @@
+import { forgetClaims, holdInHub } from "./claims-in-hub";
 import type { Worker } from "../crew/rules/crews";
 import { openHub } from "../hub/open";
 import { crewsAt, valueOf } from "./hub-fixture";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import type { Claim } from "../claims/store";
+import type { Claim } from "../claims/claim";
 import { gitAt } from "../core/git";
 import type { RunResult } from "../core/run";
 import { applyPrune } from "../trees/prune";
@@ -41,7 +42,10 @@ describe("prune checks the target again before each change", () => {
     mkdirSync(join(tree.root, "target"));
     mkdirSync(join(tree.root, "sessions"));
   });
-  afterEach(() => tree.cleanup());
+  afterEach(() => {
+    forgetClaims(gitAt(tree.root, fixture().runner));
+    tree.cleanup();
+  });
 
   test("a parked session inside the candidate holds it", () => {
     const { candidate, apply, runner } = fixture();
@@ -81,11 +85,11 @@ describe("prune checks the target again before each change", () => {
   });
 
   test("an ordinary claim through another spelling of the checkout is enough", () => {
-    const { candidate, apply } = fixture();
+    const { candidate, apply, runner } = fixture();
     const alias = join(tree.root, "alias");
     symlinkSync(candidate.path, alias, "dir");
     const claim: Claim = { spec: "a", phase: "1", claimedAt: "now", workspace: alias, sessionId: "late" };
-    tree.write("spec-board/claims/a#1.json", JSON.stringify(claim));
+    holdInHub(gitAt(tree.root, runner), claim);
     expect(apply()[0]?.kept).toContain("now claimed");
   });
 
@@ -113,9 +117,9 @@ describe("prune checks the target again before each change", () => {
   });
 
   test("a late claim against the branch blocks deletion even in another checkout", () => {
-    const { candidate, guard } = fixture();
+    const { candidate, guard, runner } = fixture();
     const claim: Claim = { spec: "a", phase: "1", claimedAt: "now", workspace: "/other", branch, sessionId: "late" };
-    tree.write("spec-board/claims/a#1.json", JSON.stringify(claim));
+    holdInHub(gitAt(tree.root, runner), claim);
     expect(guard(candidate, "delete-branch")).toContain("now claimed");
   });
 });

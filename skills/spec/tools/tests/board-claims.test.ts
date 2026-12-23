@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { buildBoard } from "../board/lanes";
 import { renderBoard } from "../board/render";
 import type { ClaimStatus, HeldClaim } from "../claims/rules";
-import type { Claim } from "../claims/store";
+import type { Claim } from "../claims/claim";
 import type { LiveSession } from "../sessions/live";
 import type { PhaseState } from "../core/spec-state";
 import { boardInputs, NOW, specFixture, workspaceView } from "./board-factories";

@@ -1,6 +1,14 @@
 import { gitCommonDir, type Git } from "../core/git";
+import type { Result } from "../core/result";
 import { openHub, type Hub } from "../hub/open";
 import { projectOf } from "../hub/project-id";
+
+// Without an origin the clone itself is the project.
+export function cloneHere(git: Git): Result<{ project: string; commonDir: string }> {
+  const common = gitCommonDir(git);
+  const origin = git.out(["remote", "get-url", "origin"]);
+  return common.ok ? { ok: true, value: { project: projectOf(origin.ok ? origin.value : undefined, common.value).id, commonDir: common.value } } : common;
+}
 
 // Undefined: this clone has no origin.
 export function projectHere(git: Git): { project: string; commonDir: string } | undefined {

@@ -15,11 +15,15 @@ import { psProcStarts } from "../sessions/proc-starts";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { scanListedWorkspaces } from "../workspaces/scan";
 import { workspaceStates } from "../workspaces/views";
-import { readHolder } from "./remote";
+import type { Hub } from "../hub/open";
+import { cloneHere } from "../workspaces/clone-hub";
+import { gitRemotePort, readHolder, type RemotePort } from "./remote";
 import type { Holder } from "./holder";
-import { gitRemotePort, type RemotePort } from "./remote-take";
+import { claimOfRow, type ClaimRow } from "./claim-row";
+import { claimsOf } from "./claim-store";
+import { isHere } from "./on-this-computer";
 import type { ClaimContext } from "./rules";
-import { claimsDir, loadClaims, type Claim } from "./store";
+import type { Claim } from "./claim";
 
 interface Readers {
   runner: Runner;
@@ -37,35 +41,40 @@ interface ClaimInputs {
 }
 
 export interface ClaimWorld extends Omit<ClaimInputs, "baseStates"> {
-  dir: string;
+  git: Git;
+  hub: Hub;
+  project: string;
+  // Every claim of the project, and those whose sessions this computer can judge.
+  claims: ClaimRow[];
+  previous: Claim[];
   context: ClaimContext;
   currentPath: string;
   branch?: string;
   remote?: RemotePort;
   holder: Holder;
   now: Date;
-  previous: Claim[];
-  released?: string[];
-  refused?: boolean;
 }
 
 type Request = { action: string; spec?: string };
 
-export async function loadClaimWorld(projectDir: string, deps: Readers, request: Request): Promise<Result<ClaimWorld>> {
+export async function loadClaimWorld(projectDir: string, hub: Hub, deps: Readers, request: Request): Promise<Result<ClaimWorld>> {
   const git = gitAt(projectDir, deps.runner);
-  const dir = claimsDir(git);
-  if (!dir.ok) return dir;
+  const here = cloneHere(git);
+  if (!here.ok) return here;
+  const { project } = here.value;
   const trees = loadWorkspaces(git);
   if (!trees.ok) return trees;
   const root = git.out(["rev-parse", "--show-toplevel"]);
   const currentPath = canonicalPath(root.ok ? root.value : projectDir);
-  const previous = loadClaims(dir.value).claims;
+  const claims = claimsOf(hub, project);
+  if (!claims.ok) return claims;
+  const previous = claims.value.filter((claim) => isHere(claim, deps.host)).map(claimOfRow);
   const inputs = await claimInputs({ projectDir, git, currentPath, previous, trees: trees.value }, deps, request);
   if (!inputs.ok) return inputs;
   const { baseStates, ...view } = inputs.value;
   const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
   return { ok: true, value: {
-    ...view, dir: dir.value, previous, currentPath,
+    ...view, git, hub, project, claims: claims.value, previous, currentPath,
     context: { sessions, unlistedMayRun: !!callerContext(), worktrees: new Set(trees.value.map(t => t.path)), baseStates },
     branch: trees.value.find(t => t.path === currentPath)?.branch,
     remote: gitRemotePort(git), holder: readHolder(git, deps.host), now: deps.now,

@@ -15,7 +15,7 @@ export function crewsOf(commonDir: string, folder?: string): Result<Pick<Crews, 
     const found = read(hub.value, (db) => {
       const project = db.query<{ project: string }, [string]>("SELECT project FROM clones WHERE common_dir = ?").get(commonDir)?.project;
       const isMoved = db.query("SELECT 1 FROM moves WHERE common_dir = ? AND move = 'crew'").get(commonDir) !== null;
-      const { runs, workers } = readCrews(db, [], 0);
+      const { runs, workers } = readCrews(db, 0);
       return { isMoved, runs: runs.filter((run) => run.project === project), workers: workers.filter((worker) => worker.project === project) };
     });
     if (!found.ok) return found;

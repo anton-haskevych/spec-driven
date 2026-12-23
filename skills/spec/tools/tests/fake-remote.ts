@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import type { RemoteClaim } from "../claims/remote";
-import type { RemotePort } from "../claims/remote-take";
+import { encodeRemotePayload, type RemoteClaim, type RemotePayload } from "../claims/remote-payload";
+import type { Lease, RemotePort } from "../claims/remote";
 
 export interface FakeRemote extends RemotePort {
   refs: Map<string, RemoteClaim>;
@@ -18,14 +18,14 @@ export function fakeRemote(initial: readonly RemoteClaim[] = [], branches: reado
     refs: new Map(initial.map((claim) => [key(claim.claim.spec, claim.claim.phase), claim])),
     branches: new Set(branches),
     offline: false,
-    push(payload, lease) {
+    prepare: (payload) => ({ ok: true, value: { ...payload, sha: createHash("sha1").update(`${++pushes}`).digest("hex"), body: encodeRemotePayload(payload.claim, payload.holder) } }),
+    push({ claim, holder, sha }, lease) {
       if (remote.offline) return UNREACHABLE;
-      const at = key(payload.claim.spec, payload.claim.phase);
+      const at = key(claim.spec, claim.phase);
       const current = remote.refs.get(at)?.sha;
       if ((lease.kind === "absent" && current) || (lease.kind === "at" && current !== lease.sha)) return { kind: "refused" };
-      const sha = createHash("sha1").update(`${at}\0${++pushes}`).digest("hex");
-      remote.refs.set(at, { ...payload, sha });
-      return { kind: "pushed", sha };
+      remote.refs.set(at, { claim, holder, sha });
+      return { kind: "pushed" };
     },
     remove(spec, phase, sha) {
       if (remote.offline) return UNREACHABLE;
@@ -37,4 +37,12 @@ export function fakeRemote(initial: readonly RemoteClaim[] = [], branches: reado
     hasBranch: (branch) => (remote.offline ? undefined : remote.branches.has(branch)),
   };
   return remote;
+}
+
+// Both halves at once, with the commit it pushed.
+export function pushTo(port: Pick<RemotePort, "prepare" | "push">, payload: RemotePayload, lease: Lease) {
+  const ready = port.prepare(payload);
+  if (!ready.ok) throw Error(ready.reason);
+  const pushed = port.push(ready.value, lease);
+  return pushed.kind === "pushed" ? { ...pushed, sha: ready.value.sha } : pushed;
 }

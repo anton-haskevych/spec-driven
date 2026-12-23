@@ -1,5 +1,7 @@
+import { storeReleased } from "../claims/claim-store";
+import { putClaim } from "./claims-in-hub";
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { withCrews } from "../commands/crew/open-crews";
@@ -36,16 +38,15 @@ async function inOldFiles(overseer = OWN) {
 }
 // The old worker as Claude shows it once it stopped to ask something and kept its phase.
 function stopsWithItsPhase(f: Awaited<ReturnType<typeof inOldFiles>>) {
-  const cwd = join(f.root, "elsewhere"), id = OLD.slice(0, 8), file = join(f.common, "spec-board/claims/beta#3.json");
+  const cwd = join(f.root, "elsewhere"), id = OLD.slice(0, 8);
   f.old.close();
   const process = { sessionId: OLD, jobId: id, state: "idle" as "idle" | "live", name: "beta execute 3", cwd };
   const job = { sessionId: OLD, settled: false, asking: true, updatedAt: "2026-10-01T00:00:00Z", name: "beta execute 3", cwd };
   f.processes.push(process);
   f.jobs.set(id, job);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify({ spec: "beta", phase: "3", sessionId: OLD, workspace: cwd, claimedAt: "2026-10-01T00:00:00.000Z" }));
+  putClaim(f.crews.hub, f.crews.project, { spec: "beta", phase: "3", sessionId: OLD, workspace: cwd, claimedAt: "2026-10-01T00:00:00.000Z" });
   f.later();
-  return { process, handsOff() { rmSync(file); job.settled = true; } };
+  return { process, handsOff() { storeReleased(f.crews.hub, f.crews.store.read().claims[0]!, Infinity); job.settled = true; } };
 }
 // The overseer's wait, with something that happens at each of its looks.
 const waits = (f: Awaited<ReturnType<typeof inOldFiles>>, timeout: string, meanwhile: (look: number) => void = () => {}) => withCrews(f.root, f.deps, "nothing", (crews) => {

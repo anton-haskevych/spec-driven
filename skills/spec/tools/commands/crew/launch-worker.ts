@@ -16,7 +16,6 @@ import { knownWorker } from "../../crew/worker-ports";
 import { launchRequest } from "../../launch/request";
 import { launchedLine, launchTitle } from "../../launch/title";
 import { appOf } from "../../runtime/identity";
-import { legacyEffect } from "../../runtime/legacy-writer";
 import { ownSessionId } from "../../sessions/own";
 import { betweenWrites } from "../../workspaces/admission";
 import { EditInProgress } from "../../workspaces/edit-marker";
@@ -100,7 +99,7 @@ const editLine = ({ reason }: EditInProgress) => `${reason} · run crew tick to 
 // Somebody who ended a moment ago is not in the way. The next tick says what became of them.
 async function settleFirst({ crews, root, deps, by }: Named, workers: CrewWorkers): Promise<void> {
   await removeEndedSessions(await lookAfterAll({ store: crews.store, by, workers }), workers);
-  await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers, leased: (work) => legacyEffect(root, deps.runner, work, { operation: "crew launch" }) });
+  await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
 }
 
 async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewWorkers): Promise<Selection | EditInProgress | string> {

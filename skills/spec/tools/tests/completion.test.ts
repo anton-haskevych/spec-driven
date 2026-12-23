@@ -1,3 +1,4 @@
+import { forgetClaims, holdInHub } from "./claims-in-hub";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -53,8 +54,10 @@ test("a change that is still on its way, a claim here and a board that moved kee
   clearUnsent(git);
   expect(problem(docs)).toBeUndefined();
   expect(problem(docs, { moved: "b".repeat(40) })).toContain("published board or ownership changed");
-  tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify(claim({ spec: "alpha", phase: "1", workspace: root })));
+  const runner = gitStub({ commonDir: join(root, ".git") });
+  holdInHub(gitAt(root, runner), claim({ spec: "alpha", phase: "1", workspace: root }));
   expect(problem(docs)).toBe("local ownership unresolved");
+  forgetClaims(gitAt(root, runner));
 });
 
 test("finished code has to be delivered first", () => {

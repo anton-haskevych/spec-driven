@@ -2,48 +2,25 @@ import { awaitAdmission } from "../workspaces/admission";
 import type { Seamed } from "../core/git-seams";
 import { specScope } from "../crew/spec-scope";
 import { editScope } from "../crew/edit-scope";
-import { lstatSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import type { StoredSessionClaim } from "../claims/document";
-import { readClaimDocuments } from "../claims/read-documents";
+import { lstatSync } from "node:fs";
+import type { Claim } from "../claims/claim";
+import { claimsHere } from "../claims/on-this-computer";
 import { gitAt, stateDir } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { gitRoot } from "../core/spec-folders";
 import { olderThanHub } from "../hub/open";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { takeClearedNotices } from "../workspaces/abandoned-lock";
 import { withLegacyLease, type LeaseOverlap } from "../workspaces/coordination";
 
-const UNSAFE = "unsafe or unreadable writer state; preserve work and restart with a compatible installation";
-
-type ClaimGuard = (claim: StoredSessionClaim) => boolean;
-
-function checkState(dir: string, protectedClaim?: ClaimGuard): string | undefined {
-  const old = olderThanHub();
-  if (old) return old;
-  const path = join(dir, "claims");
-  const folder = lstatSync(path, { throwIfNoEntry: false });
-  if (!folder) return;
-  if (!folder.isDirectory() || readdirSync(path, { withFileTypes: true }).some((file) => file.name.endsWith(".json") && !file.isFile())) {
-    return UNSAFE;
-  }
-  const claims = readClaimDocuments(path, CLAUDE_CODE_SOURCE);
-  if (!claims.ok) return claims.reason;
-  if (claims.value.some(({ record }) => Object.hasOwn(record, "schemaVersion"))) {
-    return "qualified claims remain here, restart through the managed entry";
-  }
-  if (protectedClaim && claims.value.some(({ claim }) => protectedClaim(claim))) return "worktree or branch now claimed";
-}
-
-function stateRefusal(dir: string, protectedClaim?: ClaimGuard): string | undefined {
-  try { return checkState(dir, protectedClaim); }
-  catch { return UNSAFE; }
-}
+type ClaimGuard = (claim: Claim) => boolean;
 
 export function legacyWriterRefusal(cwd: string, runner: Runner, protectedClaim?: ClaimGuard): string | undefined {
-  const dir = stateDir(gitAt(cwd, runner));
-  return dir.ok ? stateRefusal(dir.value, protectedClaim) : dir.reason;
+  const old = olderThanHub();
+  if (old || !protectedClaim) return old;
+  const claims = claimsHere(gitAt(cwd, runner));
+  if (!claims.ok) return claims.reason;
+  return claims.value.some(protectedClaim) ? "worktree or branch now claimed" : undefined;
 }
 
 // Why the caller may not write now. It runs under the lease, on entry and again when a suspended writer resumes.
@@ -64,15 +41,15 @@ export async function legacyEffect<T>(cwd: string, runner: Runner, action: () =>
   return awaitAdmission(operation, () => {
     const overlap = scope();
     const recheck = () => {
-      const refusal = stateRefusal(dir.value);
+      const refusal = olderThanHub();
       if (refusal || overlap?.scope !== scope()?.scope)
         throw Error(refusal ?? "writer scope changed");
       const refused = refuse?.(dir.value);
       if (refused) throw Error(refused);
     };
     return withLegacyLease<T>(cwd, runner, async (leased) => {
-      const reason = stateRefusal(leased);
-      if (reason) return { ok: false, reason };
+      const newer = olderThanHub();
+      if (newer) return { ok: false, reason: newer };
       const refused = refuse?.(leased);
       if (refused) return { ok: false, reason: refused };
       return { ok: true, value: await action() };

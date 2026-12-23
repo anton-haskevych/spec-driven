@@ -14,17 +14,20 @@ export interface SenderPorts {
   project: string;
   pid: number;
   send(): Promise<Sent>;
+  // Looks after claims whose push got no answer. Answers with why one is still open.
+  settleClaims(): string | undefined;
   now(): number;
   pause(ms: number): Promise<void>;
 }
 
 // Sends a project's changes until none is left, then ends. The first one leaves at once.
-export async function sendUntilNothingIsLeft({ hub, project, pid, send, now, pause }: SenderPorts, turn: Lease): Promise<void> {
+export async function sendUntilNothingIsLeft({ hub, project, pid, send, settleClaims, now, pause }: SenderPorts, turn: Lease): Promise<void> {
   for (let failures = 0; keepsSending(hub, turn, pid, now());) {
     const sent = await send();
     failures = sent.kind === "problem" ? failures + 1 : 0;
-    if (sent.kind === "sent") await pause(BETWEEN_PUSHES_MS);
-    if (leavesSending(hub, project, turn) || failures === MOST_FAILURES) return;
+    const open = settleClaims();
+    if (sent.kind === "sent" || open !== undefined) await pause(BETWEEN_PUSHES_MS);
+    if (leavesSending(hub, project, turn, now()) || failures === MOST_FAILURES) return;
     if (sent.kind === "problem") await pause(RETRY_MS);
   }
 }

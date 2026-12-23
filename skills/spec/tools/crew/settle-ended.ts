@@ -1,15 +1,19 @@
-import { hostname } from "node:os";
-import { loadClaims } from "../claims/store";
-import { gitAt, runnerName, stateDirIn } from "../core/git";
-import type { Result } from "../core/result";
+import { existsSync } from "node:fs";
+import { claimOfRow } from "../claims/claim-row";
+import { claimsOf } from "../claims/claim-store";
+import { isHere } from "../claims/on-this-computer";
+import { releaseClaim } from "../claims/release";
+import { releaseOfEnded, type LeftBehind } from "../claims/release-rules";
+import { gitRemotePort } from "../claims/remote";
+import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { bookkeeping } from "../hub/change";
 import type { Looked } from "./actions/tick";
 import { claimantOf, claimedWork } from "./claimant";
-import { releaseExactClaim } from "./claim-recovery";
 import { holdForRelease } from "./crew-store";
 import type { ProjectCrews } from "./project-crews";
 import { isSession, occupies, sameWork, type Worker } from "./rules/crews";
+import { commitsOnNoRemote, uncommittedPaths } from "../workspaces/changes";
 import { waitingLine } from "./tick-step";
 import { knownWorker, type WorkerPorts } from "./worker-ports";
 
@@ -27,37 +31,47 @@ interface Settling {
   // Who releases. Only to tell two of them apart.
   by: string;
   workers: Pick<WorkerPorts, "liveness" | "now">;
-  // Holds the clone's writer lease, because a claim is still a file.
-  leased<T>(work: () => Promise<T>): Promise<Result<T>>;
 }
 
-export async function releaseEndedClaims({ crews, root, runner, by, workers, leased }: Settling): Promise<Released> {
-  const { hub, store, project, commonDir } = crews;
+// A person's claim stays while their work is only in its folder. That of a crew's worker goes, because its crew goes on there.
+export async function releaseEndedClaims({ crews, root, runner, by, workers }: Settling): Promise<Released> {
+  const { hub, store, project } = crews;
   const result: Released = { done: [], waiting: [] };
-  const git = gitAt(root, runner);
-  const name = runnerName(git);
-  for (const claim of loadClaims(stateDirIn(commonDir, "claims")).claims) {
-    const { spec, phase, sessionId, workspace, claimedAt } = claim;
-    const isTheirs = (worker: Worker) => worker.project === project && isSession(worker, sessionId);
+  const origin = gitRemotePort(gitAt(root, runner));
+  const claims = claimsOf(hub, project);
+  for (const claim of claims.ok ? claims.value.filter((each) => isHere(each)) : []) {
+    const isTheirs = (worker: Worker) => worker.project === project && isSession(worker, claim.session);
     const rows = store.read().workers.filter(isTheirs);
     if (rows.some(occupies)) continue;
-    const worker = claimantOf(rows, project, claim);
-    const { kind } = await workers.liveness(worker);
+    const worker = claimantOf(rows, project, claimOfRow(claim));
+    const liveness = await workers.liveness(worker);
     // One that was given up and runs all the same keeps its claim.
-    const isGivenUp = kind === "unknown" && rows.some((row) => row.closing?.givenUp && sameWork(row, claimedWork(project, claim)));
-    if (kind !== "ended" && !isGivenUp) continue;
-    const lease = holdForRelease(hub, { project, spec, phase, session: sessionId, person: name.ok ? name.value : "", machine: hostname(), cwd: workspace, takenAt: claimedAt }, by, workers.now());
+    const isGivenUp = liveness.kind === "unknown" && rows.some((row) => row.closing?.givenUp && sameWork(row, claimedWork(project, claim)));
+    if (liveness.kind !== "ended" && !isGivenUp) continue;
+    const crewGoesOn = isGivenUp || store.read().runs.some(({ id, state }) => id === worker.run && state !== "finished");
+    const verdict = releaseOfEnded(claim, { machine: claim.machine, liveness: { kind: "ended" }, left: crewGoesOn ? NOTHING_LEFT : leftIn(claim.cwd, runner), returning: false, crewGoesOn });
+    if (!verdict.ok) continue;
+    const lease = holdForRelease(hub, claim, by, workers.now());
     // It has its place again, or somebody else releases it at this moment.
     if (!lease.ok) continue;
     try {
-      const outcome = await leased(async () => releaseExactClaim(git, commonDir, claim, hostname(), () => !store.read().workers.some((row) => isTheirs(row) && occupies(row))));
-      const released = outcome.ok ? outcome.value : { kind: "refused", reason: outcome.reason } as const;
-      if (released.kind === "refused") result.waiting.push(waitingLine(worker, released.reason));
+      const released = releaseClaim(hub, origin, claim);
+      if (released.kind === "stays") result.waiting.push(waitingLine(worker, released.reason));
       // The end of a crew's worker is told by its crew.
-      if (released.kind === "released" && worker.run === undefined) result.done.push(`Settled: ${worker.title} · its session ended. The phase is free again.`);
+      else if (worker.run === undefined) result.done.push(`Settled: ${worker.title} · its session ended. The phase is free again.`);
     } finally { bookkeeping.giveBackLease(hub, lease.value); }
   }
   return result;
+}
+
+const NOTHING_LEFT: LeftBehind = { files: 0, commits: 0 };
+
+function leftIn(cwd: string, runner: Runner): LeftBehind {
+  if (!existsSync(cwd)) return NOTHING_LEFT;
+  const git = gitAt(cwd, runner), edited = uncommittedPaths(git), ahead = commitsOnNoRemote(git);
+  if (!edited.ok) return { unread: edited.reason };
+  if (!ahead.ok) return { unread: ahead.reason };
+  return { files: edited.value.length, commits: ahead.value.kind === "count" ? ahead.value.commits : 0 };
 }
 
 // Claude keeps a session that ended in its list, idle. Only whoever saw the end removes it, and not when a person resumed it

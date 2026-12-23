@@ -1,3 +1,5 @@
+import { gitAt } from "../core/git";
+import { forgetClaims, holdInHub } from "./claims-in-hub";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -20,7 +22,10 @@ import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree(); });
-afterEach(() => tree.cleanup());
+afterEach(() => {
+  forgetClaims(gitAt(tree.root, fixture().runner));
+  tree.cleanup();
+});
 
 function fixture() {
   withSettings(tree);
@@ -45,7 +50,7 @@ function fixture() {
 }
 
 test("show distinguishes answered and pending gates and finds incoming deployment waits without expanding unrelated work", async () => {
-  const { run, record } = fixture();
+  const { run, record, runner } = fixture();
   const consumer = phaseDoc({ needsDeployed: ["alpha#1"], tasks: [task({ gate: true, text: "Gate: Other" })] });
   joinedFiles(tree, [consumer], "beta");
   const question = questionDoc({ about: "alpha#1:1.1", kind: "gate", question: "Publish?" });
@@ -55,7 +60,7 @@ test("show distinguishes answered and pending gates and finds incoming deploymen
     [questionDocPath("beta", "q1")]: { ...question, about: "beta#1:1.1", answer: { text: "Yes", by: "Editor", at: question.askedAt } },
   });
   tree.write("docs/specs/alpha/phases/phase-1.md", "- [x] Gate: Publish\n");
-  tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify(claim()));
+  holdInHub(gitAt(tree.root, runner), claim());
   const result = await run("show", "alpha", "--phase", "1", "--json");
   expect(result).toContain("beta Phase 1 needs-deployed alpha#1");
   expect(result).not.toContain("Hidden implementation detail");
@@ -179,13 +184,13 @@ test("a lost reply followed by a fresh apply confirms the one batch without repe
 });
 
 test("a late assignment blocks a reviewed edit and malformed priorities never change the plan", async () => {
-  const { run, record } = fixture();
+  const { run, record, runner } = fixture();
   const tip = record.tip;
   const preview = (draft: object) => run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, ...draft })));
   expect(await preview({ preferredOrder: [{ phases: ["2","2"] }] })).toContain("Duplicate");
   expect(await preview({ preferredOrder: [{ phases: ["other"] }] })).toContain("known phase");
   const reviewed = await preview({ changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] });
-  tree.write(".git/spec-board/claims/alpha#2.json", JSON.stringify(claim({ phase: "2" })));
+  holdInHub(gitAt(tree.root, runner), claim({ phase: "2" }));
   expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
   expect(record.tip).toBe(tip);
 });
@@ -199,7 +204,7 @@ test("show has other machines' claims from the last round, and a change asks ori
     const elsewhere = fakeOrigin(), hub = home.open();
     const project = valueOf(bookkeeping.rememberClone(hub, { commonDir, mainDir: tree.root, origin: STUB_ORIGIN }));
     const lease = valueOf(bookkeeping.takeLease(hub, "sync", "me", 1, 1_000))!;
-    storeTaken(hub, project, { ...elsewhere.take("taras", "alpha", "1")!, sha: "a".repeat(40) }, 0);
+    storeTaken(hub, project, { ...elsewhere.take("taras", "alpha", "1")!, sha: "a".repeat(40) }, 0, true);
     bookkeeping.markRead(hub, project, { claims: 1 }, lease);
     expect(await run("show", "alpha")).toMatch(/^1 .* at taras@taras-mac/m);
     expect(onOrigin.asked).toBe(0);

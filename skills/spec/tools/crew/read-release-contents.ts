@@ -1,6 +1,5 @@
 import { fetchClaims } from "../claims/remote";
-import { readClaimDocuments } from "../claims/read-documents";
-import { gitAt, gitCommonDir, stateDirIn, type Git } from "../core/git";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { isGateItem } from "../core/gate";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
@@ -17,7 +16,6 @@ import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { originTip, pinDefault } from "../publish/snapshot";
 import { aboutOf } from "../questions/question-doc";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { workersOf } from "./read-workers";
 import { readCandidate, type Candidate } from "./read-branch-changes";
 import { contains } from "./read-landed-work";
@@ -183,11 +181,9 @@ function readWriters(git: Git, spec: string, phases: readonly PhaseDoc[]): Resul
   if (!remote.ok) return { ok: false, reason: `can't read who holds a phase (${remote.reason})` };
   const common = gitCommonDir(git);
   if (!common.ok) return common;
-  const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);
-  if (!local.ok) return { ok: false, reason: `can't read the claims on this machine (${local.reason})` };
   const workers = workersOf(common.value);
   if (!workers.ok) return workers;
-  const claimed = [...remote.value, ...local.value].filter(({ claim }) => claim.spec === spec).map(({ claim }) => ({ phase: claim.phase, session: `session ${"sessionId" in claim ? claim.sessionId : claim.ref.id}` }));
+  const claimed = remote.value.filter(({ claim }) => claim.spec === spec).map(({ claim }) => ({ phase: claim.phase, session: `session ${claim.sessionId}` }));
   const started = workers.value.filter((worker) => occupies(worker) && worker.kind === "execute" && worker.spec === spec).map(({ target }) => ({ phase: target, session: "a worker started here" }));
   const lanes = new Set(phases.map(({ id }) => id));
   const writers = new Map([...started, ...claimed].filter(({ phase }) => lanes.has(phase)).map((writer) => [writer.phase, writer]));

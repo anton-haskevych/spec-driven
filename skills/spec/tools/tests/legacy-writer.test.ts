@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { realpathSync, symlinkSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Runner } from "../core/run";
-import { dispatchLegacy, legacyEffect, legacyWriterRefusal } from "../runtime/legacy-writer";
+import { dispatchLegacy, legacyEffect } from "../runtime/legacy-writer";
 import { newerPlugin } from "./newer-plugin";
 import { gitStub, notARepoRunner } from "./stub-runner";
-import { claimDocument } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
@@ -14,17 +13,6 @@ beforeEach(() => { newer = newerPlugin(); });
 afterEach(() => {
   tree.cleanup();
   newer[Symbol.dispose]();
-});
-
-test("a legacy operation cannot enter unknown or upgraded ownership state", () => {
-  tree = createTree();
-  const dir = realpathSync(tree.root);
-  const runner = gitStub({ commonDir: dir });
-  expect(legacyWriterRefusal(dir, runner)).toBeUndefined();
-  tree.write("spec-board/claims/alpha#1.json", JSON.stringify(claimDocument().record));
-  expect(legacyWriterRefusal(dir, runner)).toContain("managed");
-  tree.write("spec-board/claims/alpha#1.json", JSON.stringify({ spec: "alpha", phase: "1", workspace: dir, sessionId: "s", claimedAt: "now" }));
-  expect(legacyWriterRefusal(dir, runner)).toBeUndefined();
 });
 
 function fixture() {
@@ -77,13 +65,10 @@ test("file-only work outside a Git repository remains available", async () => {
   }
 });
 
-test("a broken repository or symlinked claim directory never looks like a standalone folder", async () => {
-  const { dir, runner } = fixture();
+test("a broken repository never looks like a standalone folder", async () => {
+  const { dir } = fixture();
   tree.write(".git/config", "");
   await expect(dispatchLegacy(dir, ["context"], notARepoRunner, async () => "unexpected", { refusal: "none" })).rejects.toThrow();
-  tree.write(".git/spec-board/other/empty", "");
-  symlinkSync("other", join(dir, ".git/spec-board/claims"));
-  await expect(dispatchLegacy(dir, ["crew", "tick"], runner, async () => "unexpected", { refusal: "none" })).rejects.toThrow();
 });
 
 test("detached maintenance checks current protection even if scheduling succeeded", async () => {
@@ -94,7 +79,7 @@ test("detached maintenance checks current protection even if scheduling succeede
   await expect(dispatchLegacy(dir, [...args, "--wait"], runner, async () => "removed", { refusal: "none" })).rejects.toThrow("older plugin");
 });
 
-test("a detached page rechecks every answer, including after a qualified claim arrives", async () => {
+test("a detached page rechecks every answer, including after a newer plugin arrived", async () => {
   const { dir, runner } = fixture();
   const send = () => legacyEffect(dir, runner, async () => "recorded");
   await dispatchLegacy(dir, ["crew", "tick"], runner, async () => {
@@ -102,6 +87,6 @@ test("a detached page rechecks every answer, including after a qualified claim a
     return "tick";
   }, { refusal: "none" });
   expect((await send()).ok).toBe(true);
-  tree.write(".git/spec-board/claims/alpha#1.json", JSON.stringify(claimDocument().record));
+  newer.start();
   expect((await send()).ok).toBe(false);
 });

@@ -1,10 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 import type { RuntimeBoardInputs } from "../board/load";
-import { readClaimDocuments } from "../claims/read-documents";
+import { claimDocumentsHere } from "../claims/on-this-computer";
 import { joinRemoteClaims } from "../claims/remote-joins";
 import { remoteHolderName, sameHolder, type Holder } from "../claims/holder";
 import { heldClaimsFromSnapshot } from "../claims/snapshot-status";
-import { claimsDir } from "../claims/store";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import { sameSession, sameSource } from "../runtime/identity";
@@ -24,11 +23,9 @@ export function statusClaims(
   actor: { own: SessionRef; holder: Holder }, origin: string,
 ): Result<string[]> {
   const { documents, remoteDocuments, baseStates, worktrees } = inputs;
-  const dir = claimsDir(git);
-  if (!dir.ok) return dir;
   const claude = snapshot.coverage.filter(({ source }) => source.runtime === "claude");
   const key = claude.length === 1 && claude[0]?.source.key;
-  const current = readClaimDocuments(dir.value, key ? { runtime: "claude", key } : undefined);
+  const current = claimDocumentsHere(git, key ? { runtime: "claude", key } : undefined);
   if (!current.ok || !remoteDocuments || !isDeepStrictEqual(current.value, documents))
     return { ok: false, reason: "claim evidence changed or unavailable, refresh status" };
   const local = heldClaimsFromSnapshot(documents, {

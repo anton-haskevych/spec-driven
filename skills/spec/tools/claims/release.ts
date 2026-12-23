@@ -1,25 +1,27 @@
-import type { Action, Answer } from "../core/run-action";
-import { sameHolder } from "./holder";
+import { newestEvent } from "../hub/events";
+import type { Hub } from "../hub/open";
 import type { ClaimRow } from "./claim-row";
-import { remoteClaimOf } from "./remote";
-import type { RemotePort } from "./remote-take";
+import { storeReleased } from "./claim-store";
+import { remoteClaimOf, type RemotePort } from "./remote";
 
-// Deletes the claim's ref by its exact commit, then the row. Deleting that commit twice does no harm, and a ref that
-// moved on belongs to somebody else. The real `remove` tells the hub as well, so the row can be gone before this removes it.
-export function releaseClaim(origin: Pick<RemotePort, "remove" | "fetch">): Action<ClaimRow> {
-  return (claim) => claim.releasing ? async () => release(origin, claim) : undefined;
-}
+export type Release = { kind: "gone" } | { kind: "stays"; reason: string };
 
-const GONE = { kind: "next", row: undefined } as const;
-
-function release(origin: Pick<RemotePort, "remove" | "fetch">, claim: ClaimRow): Answer<ClaimRow> {
-  const { spec, phase, session, person, machine, sha } = claim;
-  if (sha && origin.remove(spec, phase, sha).kind === "pushed") return GONE;
+// Deletes the claim's ref by its exact commit. Deleting that commit twice does no harm, and a ref that moved on belongs to
+// somebody else.
+export function releaseOnRemote(origin: Pick<RemotePort, "remove" | "fetch">, { spec, phase, sha }: Pick<ClaimRow, "spec" | "phase" | "sha">): Release {
+  if (sha === undefined || origin.remove(spec, phase, sha).kind === "pushed") return { kind: "gone" };
   // Refused, or the answer got lost. What origin has now says which.
   const claims = origin.fetch();
-  if (!claims.ok) return { kind: "wait", reason: "origin didn't confirm that the claim is gone: " + claims.reason };
-  const there = remoteClaimOf(claims.value, spec, phase);
-  if (sha) return there?.sha === sha ? { kind: "wait", reason: "origin still has the claim" } : GONE;
-  const own = there?.claim.sessionId === session && sameHolder(there.holder, { user: person, host: machine });
-  return own ? { kind: "next", row: { ...claim, sha: there.sha } } : GONE;
+  if (!claims.ok) return { kind: "stays", reason: `origin didn't confirm that the claim is gone: ${claims.reason}` };
+  return remoteClaimOf(claims.value, spec, phase)?.sha === sha ? { kind: "stays", reason: "origin still has the claim" } : { kind: "gone" };
+}
+
+// Origin first, then the hub. When a process dies in between, the next round sees that the claim is gone.
+export function releaseClaim(hub: Hub, origin: Pick<RemotePort, "remove" | "fetch"> | undefined, claim: ClaimRow): Release {
+  const newest = newestEvent(hub);
+  if (!newest.ok) return { kind: "stays", reason: newest.reason };
+  const released = origin ? releaseOnRemote(origin, claim) : { kind: "gone" } as const;
+  if (released.kind !== "gone") return released;
+  const stored = storeReleased(hub, claim, newest.value);
+  return stored.ok ? released : { kind: "stays", reason: stored.reason };
 }

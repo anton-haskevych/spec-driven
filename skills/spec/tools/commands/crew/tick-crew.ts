@@ -21,7 +21,6 @@ import { knownWorker } from "../../crew/worker-ports";
 import { loadBoardInputs } from "../../board/load";
 import { launchedLine } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
-import { legacyEffect } from "../../runtime/legacy-writer";
 import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
 import { betweenWrites } from "../../workspaces/admission";
@@ -79,7 +78,7 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
     by, store, workers, newId: () => crypto.randomUUID(), atOnce: factsOf(crews, pass.run).run.workers,
     async settle(looked) {
       listed = await removeEndedSessions(looked, workers);
-      const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers, leased: (work) => legacyEffect(root, deps.runner, work, { operation: "crew tick" }) });
+      const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
       report.done.push(...released.done);
       report.forYou.push(...released.waiting);
     },

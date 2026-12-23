@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { SessionRef } from "../sessions";
 import { normalizePhaseHint } from "../../context/request";
 import { samePhase } from "../../core/phase-title";
-import { checkoutPaths, gitAt, stateDirIn } from "../../core/git";
+import { checkoutPaths, gitAt, type Git } from "../../core/git";
 import { ownershipCheck } from "../../crew/ownership-check";
 import { lookAfterOne } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
@@ -12,7 +12,7 @@ import { crewWorkers } from "../../commands/crew/crew-workers";
 import { reachOf } from "../../commands/crew/arriving-worker";
 import { withCrews } from "../../commands/crew/open-crews";
 import { executionDeps } from "../../commands/crew/runtime";
-import { readClaimDocuments } from "../../claims/read-documents";
+import { claimDocumentsHere } from "../../claims/on-this-computer";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { run } from "../../dispatch";
@@ -128,7 +128,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const { sessions, sessionScope } = observed.value;
   const actor = sessions.find(s => sameSession(s.ref, own));
   if (!actor || actor.parent || actor.status !== "busy" || actor.attention) throw Error("An active Codex root session is required");
-  const checkPhase = phaseGuard(repository, cwd, own, spec, words.slice(1));
+  const checkPhase = phaseGuard(gitAt(cwd, deps.runner), cwd, own, spec, words.slice(1));
   const caller = { own, revision: input.revision, sessions: sessions.map(liveSession), sessionScope, checkPhase,
     ...(mode === "review" && { reviewSpec: spec }) };
   if (mode === "review" && args[0] === "context" && args[1] === "review")
@@ -160,13 +160,13 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   return { ok: true as const, value };
 }
 
-function phaseGuard(repository: string, cwd: string, own: SessionRef, spec: string, hint: string[]) {
+function phaseGuard(git: Git, cwd: string, own: SessionRef, spec: string, hint: string[]) {
   const target = normalizePhaseHint(hint.join(" "));
   return (name: string, phase: string | undefined) => {
     const id = phase && normalizePhaseHint(phase);
     if (name !== spec || (target && target !== "next" && (!id || !samePhase(target, id)))) throw Error(invalid);
     if (!id) return;
-    const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
+    const claims = claimDocumentsHere(git, CLAUDE_CODE_SOURCE);
     if (!claims.ok) throw Error(claims.reason);
     for (const { claim } of claims.value) {
       if (claim.spec === spec && samePhase(claim.phase, id) && (!sameSession(claim.ref, own) || claim.workspace !== cwd))

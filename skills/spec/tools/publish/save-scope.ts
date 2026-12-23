@@ -1,11 +1,10 @@
-import { readClaimDocuments } from "../claims/read-documents";
 import { claimOriginKey } from "../claims/managed-store";
 import { fullCommit } from "../core/commit";
-import { checkoutPaths, stateDirIn, type Git } from "../core/git";
+import { checkoutPaths, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { isSpecDocPath } from "../core/spec-folders";
 import { callerContext } from "../runtime/caller-context";
-import { CLAUDE_CODE_SOURCE, ownSessionId } from "../sessions/own";
+import { ownSessionId } from "../sessions/own";
 import { enclosingWriter } from "../workspaces/admission";
 
 export function requireValue<T>(result: Result<T>): T {
@@ -32,9 +31,7 @@ export function publicationScope(git: Git, main: string, command: string, spec?:
   if (!paths || !origin) throw Error("cannot verify checkout and origin");
   const caller = callerContext();
   const owner = caller?.own ?? ownSessionId(process.env);
-  const claims = requireValue(readClaimDocuments(stateDirIn(paths.common, "claims"), CLAUDE_CODE_SOURCE))
-    .filter(({ claim }) => claim.workspace === paths.top || claim.branch === branch).map(({ claim }) => claim);
-  const identity = { ...paths, branch, main, origin, command, spec, owner, claims, revision: caller?.revision,
+  const identity = { ...paths, branch, main, origin, command, spec, owner, revision: caller?.revision,
     plan: caller?.planPaths, review: caller?.reviewSpec };
   return { ...paths, branch, main, origin, command, spec, key: Bun.CryptoHasher.hash("sha256", JSON.stringify(identity), "hex") };
 }

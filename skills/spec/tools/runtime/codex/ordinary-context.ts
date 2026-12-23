@@ -1,11 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { readClaimDocuments } from "../../claims/read-documents";
+import { claimDocumentsHere } from "../../claims/on-this-computer";
 import type { ClaimDocument } from "../../claims/document";
 import { loadWorkspaces } from "../../workspaces/list";
 import { unsavedPaths } from "../../workspaces/changes";
-import { claimsDir } from "../../claims/store";
 import { contextPack, inferContextTarget } from "../../commands/context";
 import { localListWithFallback, localStatus, observationRequest, observeProject, planProblem } from "../../commands/observe";
 import { localGit } from "../../core/local-git";
@@ -29,12 +28,6 @@ import type { CommittedDocs } from "../../core/spec-docs";
 type Request = ReturnType<typeof parseOrdinary>;
 export function simpleRead({ mode, words, positionals }: Request) {
   return !positionals.length && ["resume", "status", "list"].includes(mode) && !words.includes("--published");
-}
-
-function localClaims(dir: string, runner: Runner) {
-  const folder = claimsDir(gitAt(dir, runner));
-  if (!folder.ok) return folder;
-  return readClaimDocuments(folder.value, CLAUDE_CODE_SOURCE);
 }
 
 function pendingWork(cwd: string, spec: string, docs: readonly ClaimDocument[], cached: boolean, runner: Runner) {
@@ -111,7 +104,7 @@ export function ordinarySelection({ mode, words }: Request, cwd: string) {
 
 export async function ordinaryContext(input: Request, cwd: string, root: string, runner: Runner, own: SessionRef, parsed = ordinarySelection(input, cwd)) {
   const { mode } = input;
-  const claims = localClaims(cwd, runner);
+  const claims = claimDocumentsHere(gitAt(cwd, runner), CLAUDE_CODE_SOURCE);
   if (!claims.ok && mode !== "resume") throw Error(claims.reason);
   const readClaimsHere = () => claims.ok ? claims.value.flatMap(({ claim }) => claim.workspace === cwd ? [claim] : []) : [];
   const target = parsed.name ? { name: parsed.name, hint: parsed.hint } : inferContextTarget(cwd, parsed, { runner, readClaimsHere });

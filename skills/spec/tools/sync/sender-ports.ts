@@ -16,6 +16,9 @@ import type { RecordView } from "../record/view";
 import { stampOps } from "../sessions/stamp";
 import type { Upkeep } from "./keep-current";
 import type { SendPorts } from "./send";
+import type { SettlePorts } from "./settle-attempts";
+import { gitRemotePort } from "../claims/remote";
+import { startHold } from "../plan/release-request";
 
 // Longer than a round of somebody else takes.
 const PATIENCE_MS = 30_000;
@@ -42,6 +45,12 @@ export function senderPorts(upkeep: Upkeep, commonDir: string, { runner }: { run
       return value?.problem?.text ?? "the remote could not be read";
     },
   };
+}
+
+// The commits of claims need no folder, so any clone can look after them.
+export function claimPorts({ hub, project }: Upkeep, commonDir: string, runner: Runner, now: () => number): SettlePorts | undefined {
+  const remote = gitRemotePort(gitAt(commonDir, runner));
+  return remote && { hub, project, remote, now, mayKeep: ({ claim: { claim } }) => startHold(existsSync(claim.workspace) ? claim.workspace : commonDir, { runner }, { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes" };
 }
 
 // On the board a task says that its commit is still missing only until it is sent.

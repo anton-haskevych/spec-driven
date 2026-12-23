@@ -4,7 +4,7 @@ import type { SpecNode } from "../graph/nodes";
 import type { SpecState } from "../core/spec-state";
 import type { SpecLayout } from "../pr/groups";
 import type { HeldClaim } from "../claims/rules";
-import type { ClaimSample } from "../board/inputs";
+import type { ClaimRow } from "../claims/claim-row";
 import type { PrRow } from "../pr/checks/rollup";
 import type { PlanSource } from "../plan/read-plans";
 import { boardSpecOffered, inScope, type CrewScope, type CrewTerms } from "./scope";
@@ -15,7 +15,7 @@ export interface DecisionInputs {
   ready: readonly { spec: string }[];
   layouts: ReadonlyMap<string, SpecLayout>;
   claims: readonly HeldClaim[];
-  claimSample?: ClaimSample;
+  knownClaims?: readonly ClaimRow[];
   plans?: PlanSource;
   prs?: readonly PrRow[];
   prFailure?: string;

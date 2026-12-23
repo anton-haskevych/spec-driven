@@ -5,7 +5,7 @@ import type { Result } from "../core/result";
 import type { Liveness } from "../runtime/liveness";
 import type { LiveSession } from "../sessions/live";
 import { claimStatus, isStale, takeRefusal, type ClaimContext } from "../claims/rules";
-import type { Claim } from "../claims/store";
+import type { Claim } from "../claims/claim";
 import { specLayout } from "../pr/groups";
 import { claim, liveSession, phaseEdges, phaseState } from "./factories";
 

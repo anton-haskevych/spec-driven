@@ -2,7 +2,7 @@ import { buildRuntimeBoard } from "../board/runtime-board";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { pushClaim } from "../claims/remote";
+import { pushClaim } from "./claims-in-hub";
 import { contextPack } from "../commands/context";
 import { systemOriginReads } from "../context/pick-up";
 import type { ContextRequest } from "../context/request";

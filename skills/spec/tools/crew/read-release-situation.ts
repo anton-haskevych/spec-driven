@@ -1,7 +1,6 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import { fetchClaims } from "../claims/remote";
-import { readClaimDocuments } from "../claims/read-documents";
-import { gitAt, gitCommonDir, stateDirIn, type Git } from "../core/git";
+import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { isRecord } from "../core/frontmatter";
 import type { Result } from "../core/result";
 import { defaultBranch } from "../core/run";
@@ -17,7 +16,6 @@ import { HOLD_LABEL } from "../pr/checks/rollup";
 import { ghClient, prLookup } from "../pr/gh";
 import { observePrs, type PrReading } from "../pr/observe";
 import { unsentHere } from "../record/changes-here";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
 import { workersOf } from "./read-workers";
 import { checkRelease } from "./read-release-contents";
@@ -64,11 +62,9 @@ export function finalPrWorker(git: Git, spec: string): Result<boolean> {
   if (!claims.ok) return { ok: false, reason: `can't read who works on the PR (${claims.reason})` };
   const common = gitCommonDir(git);
   if (!common.ok) return common;
-  const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);
-  if (!local.ok) return { ok: false, reason: `can't read the claims on this machine (${local.reason})` };
   const workers = workersOf(common.value);
   if (!workers.ok) return workers;
-  return { ok: true, value: [...claims.value, ...local.value].some(({ claim }) => claim.spec === spec && isFinal(prClaimGroup(claim.phase)))
+  return { ok: true, value: claims.value.some(({ claim }) => claim.spec === spec && isFinal(prClaimGroup(claim.phase)))
     || workers.value.some((worker) => occupies(worker) && worker.kind === "babysit" && worker.spec === spec && isFinal(worker.target)) };
 }
 

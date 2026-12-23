@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 8;
+export const SCHEMA = 9;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
@@ -13,7 +13,7 @@ interface Table {
   comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the folders" | "the damaged file";
 }
 
-type TableName = "meta" | "projects" | "clones" | "events" | "unsent"
+type TableName = "meta" | "projects" | "clones" | "events" | "unsent" | "claim_attempts"
   | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
   | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
@@ -47,10 +47,17 @@ const TABLES: Record<TableName, Table> = {
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
   // `body` is the text of the claim's commit. A row from before it was kept has none, and the next round reads it again.
+  // Without an origin `remote_sha` is empty, and the row is all there is.
   claims: {
     comesBackFrom: "the remote",
     columns: `project TEXT, spec TEXT, phase TEXT, session TEXT NOT NULL, person TEXT NOT NULL, machine TEXT NOT NULL, cwd TEXT NOT NULL,
       branch TEXT, taken_at TEXT NOT NULL, remote_sha TEXT NOT NULL, body TEXT, PRIMARY KEY (project, spec, phase)`,
+  },
+  // Claims whose push got no answer yet, saved by claims/claim-attempts.ts. `sender` is the process that tried.
+  claim_attempts: {
+    comesBackFrom: "the damaged file",
+    columns: `project TEXT, spec TEXT NOT NULL, phase TEXT NOT NULL, sha TEXT, session TEXT NOT NULL, body TEXT NOT NULL, wanted INTEGER NOT NULL,
+      sender TEXT NOT NULL, made_at INTEGER NOT NULL, PRIMARY KEY (project, sha)`,
   },
   // A row without a state is a PR somebody waits for and nobody has read yet. `answer` is what GitHub said, CI included.
   pulls: {

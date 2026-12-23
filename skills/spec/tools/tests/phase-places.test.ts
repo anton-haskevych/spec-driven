@@ -1,6 +1,5 @@
+import { putClaim } from "./claims-in-hub";
 import { afterEach, expect, test } from "bun:test";
-import { writeFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
 import { launchCommand } from "../commands/launch";
 import { tabsInHub } from "../commands/crew/phase-places";
 import type { PlaceFn } from "../launch/place-for-launch";
@@ -102,8 +101,7 @@ test("a tab that never opened, or that nobody used, holds nobody up", async () =
 test("a tab opens for a phase whose session ended with its claim, not for one that is still claimed", async () => {
   const f = await newCrew();
   const held = f.session("holder", "/elsewhere");
-  mkdirSync(join(f.common, "spec-board/claims"), { recursive: true });
-  writeFileSync(join(f.common, "spec-board/claims/alpha#1.json"), JSON.stringify(claim({ spec: "alpha", phase: "1", sessionId: "holder", workspace: "/elsewhere" })));
+  putClaim(f.crews.hub, f.crews.project, claim({ spec: "alpha", phase: "1", sessionId: "holder", workspace: "/elsewhere" }));
   expect(await openTab(f)).toBe("launch: phase 1 of alpha is claimed by session holder in /elsewhere");
   held.close();
   expect(await openTab(f)).toContain("run this");

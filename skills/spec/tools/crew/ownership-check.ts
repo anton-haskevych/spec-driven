@@ -1,7 +1,8 @@
 import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
-import { readClaimDocuments } from "../claims/read-documents";
-import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
+import { claimDocumentsHere } from "../claims/on-this-computer";
+import { gitAt, gitCommonDir } from "../core/git";
+import type { Runner } from "../core/run";
 import { readLocalPlans, type PlanReadDeps, type PlanSource } from "../plan/read-plans";
 import { ghClient } from "../pr/gh";
 import { crewId, sameSession } from "../runtime/identity";
@@ -24,8 +25,8 @@ function workersBy(repository: string, own: SessionRef, { workers: read = worker
 const hasEnded = ({ state }: Worker) => state === "ended";
 
 // A claim can outlive its worker for a moment. It is no work the caller holds then.
-function currentWork(repository: string, own: SessionRef, workers: readonly Worker[]): CurrentWork[] {
-  const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
+function currentWork(repository: string, own: SessionRef, workers: readonly Worker[], runner: Runner): CurrentWork[] {
+  const claims = claimDocumentsHere(gitAt(repository, runner), CLAUDE_CODE_SOURCE);
   const claimed = (claims.ok ? claims.value : []).filter(({ claim }) => sameSession(claim.ref, own))
     .map(({ claim }) => ({ spec: claim.spec, id: claim.phase, cwd: claim.workspace }));
   const placed = workers.filter(occupies).map((worker) => ({ spec: worker.spec, id: claimIdOf(worker), cwd: worker.cwd ?? "" }));
@@ -60,7 +61,7 @@ export function ownEndInTheWay(cwd: string, args: readonly string[], own: Sessio
     const ended = workers.filter(hasEnded);
     if (!ended.length) return;
     const command = writeCommand(target, savedPlans(cwd, deps), cwd, branch);
-    return endInTheWay(ended, command, currentWork(repository, own, workers), cwd);
+    return endInTheWay(ended, command, currentWork(repository, own, workers, deps.runner), cwd);
   };
 }
 

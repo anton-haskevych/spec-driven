@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { buildBoard } from "../board/lanes";
 import { bringUpToDate } from "../sync/bring-up-to-date";
 import { boardMe, loadBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
-import { pushClaim } from "../claims/remote";
+import { pushClaim } from "./claims-in-hub";
 import { gitAt } from "../core/git";
 import { renderBoard } from "../board/render";
 import { NOW } from "./board-factories";

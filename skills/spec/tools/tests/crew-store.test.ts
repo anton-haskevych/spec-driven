@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import type { ClaimRow } from "../claims/claim-row";
+import { claimOfRow, holderOfRow, type ClaimRow } from "../claims/claim-row";
+import { takeHere } from "../claims/claim-store";
 import { workerRow } from "../crew/actions/worker-row";
 import { crewStore, holdForRelease } from "../crew/crew-store";
 import type { Crews, CrewRun, Worker } from "../crew/rules/crews";
@@ -20,7 +21,7 @@ const added = (given: Partial<Pick<Crews, "runs" | "workers">>) => (crews: Crews
 
 function opened(home: ReturnType<typeof hubFolder>, workers: Worker[] = [worker]) {
   const hub = home.open();
-  const store = crewStore(hub, () => []);
+  const store = crewStore(hub);
   valueOf(store.change(added({ runs: [run], workers })));
   return { hub, store };
 }
@@ -86,7 +87,8 @@ test("a claim is given back or its worker comes back, never both, and a release 
   const hub = home.open();
   const claim: ClaimRow = { project: "crm", spec: "tags", phase: "2", session: "codex-t1", person: "anton", machine: "mac", cwd: "/trees/tags", takenAt: "" };
   let now = 1000;
-  const store = crewStore(hub, () => [claim], () => now);
+  valueOf(takeHere(hub, "crm", { claim: claimOfRow(claim), holder: holderOfRow(claim), sha: "", body: "" }, () => true));
+  const store = crewStore(hub, () => now);
   const { astray: _, ...left } = worker;
   valueOf(store.change(added({ runs: [run], workers: [left] })));
   const { leftAt: __, leftWhy: ___, closing: ____, ...place } = left;

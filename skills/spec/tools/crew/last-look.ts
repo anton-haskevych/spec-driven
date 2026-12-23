@@ -47,14 +47,13 @@ interface Look {
 export function lookOf({ facts, workers, world, scope, edits, at, before }: Look): LastLook {
   const { specs, producers, excluded, ...rest } = decisionScope(termsOf(facts), ownWorkers(facts).map(({ spec }) => spec), world, scope);
   const isOurs = sessionsHere(facts.crews, facts.run.project);
-  const remote = world.claimSample && world.claimSample.remote;
   return {
     at, specs, producers, excluded, edits,
     needs: workerFacts(workers),
     here: factsHere(facts, specs),
     board: world.plans ? boardFacts(world.plans.published ?? world.plans, { specs, producers, excluded, ...rest }) : new Map(),
     // What could not be read is compared with what was known before.
-    claims: remote ? new Map(remote.filter(({ claim }) => specs.has(claim.spec) && !isOurs(claim.sessionId)).map(({ claim, sha }) => [remoteClaim(claim.spec, claim.phase), sha])) : before?.claims ?? new Map(),
+    claims: world.knownClaims ? new Map(world.knownClaims.filter(({ spec, session }) => specs.has(spec) && !isOurs(session)).map(({ spec, phase, sha }) => [remoteClaim(spec, phase), sha ?? ""])) : before?.claims ?? new Map(),
     reviews: world.prFailure ? before?.reviews ?? new Map() : reviewFacts(world, specs),
   };
 }
