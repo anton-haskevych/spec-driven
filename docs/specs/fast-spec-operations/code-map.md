@@ -31,6 +31,10 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/project-crews.ts` | Opens the crews for one command, with the claims of every clone | 5 |
 | `crew/at-work.ts`, `closed-work.ts` | Who holds a phase, and what ended workers say about trying again | 5 |
 | `commands/crew/start-check.ts` | Whether one phase may start now, from values | 5 |
+| `commands/crew/tick-crew.ts`, `crew-board.ts` | The tick on rows: its report, and what the board says to one crew | 5 |
+| `commands/crew/launch-worker.ts`, `message-worker.ts` | One worker the overseer names, or writes to | 5 |
+| `commands/crew/crew-workers.ts`, `asking-crew.ts`, `second-look.ts` | What every command on rows needs: all ports, the crew's terms, the check in the folder | 5 |
+| `crew/settle-ended.ts`, `ended-work.ts`, `rules/heard.ts` | Claims and sessions of who ended, the line about it, and what the overseer heard | 5 |
 | `commands/crew/start-crew.ts` | Start, takeover, pause, resume and hand-off on rows | 5 |
 | `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
