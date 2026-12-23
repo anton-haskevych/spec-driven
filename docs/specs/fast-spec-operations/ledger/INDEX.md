@@ -8,6 +8,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-worker-that-ended-can-run-again.md` — [phase 2, 4, 5] — take slot, target and folder again first
 - `gotcha-catch-up-does-not-move-an-open-folder.md` — [phase 2a, 6] — it fails silently, use a fast-forward merge
 - `gotcha-verify-tests-almost-nothing-for-a-deletion.md` — [general] — run affected unit tests by name, no real Git sweep
+- `gotcha-an-unused-export-can-carry-a-live-test.md` — [general] — read the dropped cases, re-point live rules
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone

@@ -1,0 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs"; const { parseSync } = await import(process.cwd()+"/node_modules/oxc-parser");
+const out=Bun.spawnSync(["bun","lint"]);const t=out.stdout.toString()+out.stderr.toString();let n=0;
+for(const m of t.matchAll(/<warning file="([^"]+)" line="(\d+)"[^>]*no-unused-vars">\n'(\w+)' is (?:defined|assigned)/g)){const[,f,l,name]=m as any;if(f.includes("/tests/"))continue;let s=readFileSync(f,"utf8");
+ for(const st of parseSync(f,s).program.body as any[]){const d=st;const nm=d.id?.name??(d.type==="VariableDeclaration"&&d.declarations.length===1?d.declarations[0].id.name:undefined);if(nm!==name||st.type.startsWith("Export"))continue;let b=st.end;while(s[b]==="\n")b++;s=s.slice(0,st.start)+s.slice(b);writeFileSync(f,s.trimEnd()+"\n");n++;console.log("cut",f,name);break}}
+process.exitCode=n?0:3;

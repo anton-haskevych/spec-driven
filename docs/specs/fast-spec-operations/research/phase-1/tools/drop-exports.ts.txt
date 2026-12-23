@@ -1,0 +1,32 @@
+// loop: ask knip what is unused, delete those declarations and files, then what only they used
+import { readFileSync, writeFileSync, rmSync } from "node:fs"; import { join } from "node:path";
+const root=process.cwd(); const { parseSync } = await import(join(root,"node_modules/oxc-parser")); const T="skills/spec/tools/";
+const deleted:string[]=[], names:string[]=[];
+const knip=()=>JSON.parse(Bun.spawnSync(["bunx","knip","--production","--no-progress","--include-entry-exports","--include","files,exports,types","--reporter","json"]).stdout.toString()).issues as any[];
+const parse=(f:string,s:string)=>{const r=parseSync(f,s);if(r.errors.length)throw Error(f+": "+r.errors[0].message);return{body:r.program.body as any[],comments:r.comments as any[]}};
+const pat=(p:any):string[]=>!p?[]:p.type==="Identifier"?[p.name]:p.type==="ObjectPattern"?p.properties.flatMap((q:any)=>pat(q.type==="RestElement"?q.argument:q.value)):p.type==="ArrayPattern"?p.elements.flatMap(pat):p.type==="AssignmentPattern"?pat(p.left):p.type==="RestElement"?pat(p.argument):[];
+const decl=(d:any):string[]=>d.type==="VariableDeclaration"?d.declarations.flatMap((x:any)=>pat(x.id)):d.id?[d.id.name]:[];
+function ids(n:any,out:Set<string>){if(!n||typeof n!=="object")return;if(Array.isArray(n)){n.forEach(x=>ids(x,out));return}
+ if(n.type==="Identifier")out.add(n.name);
+ if(n.type==="MemberExpression"&&!n.computed){ids(n.object,out);return}
+ if(n.type==="Property"&&!n.computed&&!n.shorthand){ids(n.value,out);return}
+ if((n.type==="TSPropertySignature"||n.type==="TSMethodSignature"||n.type==="PropertyDefinition"||n.type==="MethodDefinition")&&!n.computed){for(const k in n)if(k!=="key"&&typeof n[k]==="object")ids(n[k],out);return}
+ for(const k in n)if(k!=="type"&&typeof n[k]==="object")ids(n[k],out)}
+const span=(s:string,c:any[],st:any):[number,number]=>{let a=st.start,b=st.end;for(;;){const p=c.find(x=>x.end<=a&&/^[ \t]*\n[ \t]*$/.test(s.slice(x.end,a))&&/(^|\n)$/.test(s.slice(0,x.start)));if(!p)break;a=p.start}while(s[b]===";"||s[b]===" ")b++;if(s[b]==="\n")b++;if(s[b]==="\n"&&(a===0||s.slice(0,a).endsWith("\n\n")))b++;return[a,b]};
+const cut=(s:string,ops:[number,number,string][])=>{for(const[a,b,t]of ops.sort((x,y)=>y[0]-x[0]))s=s.slice(0,a)+t+s.slice(b);return s};
+const spec=(s:string,st:any,keep:any[])=>{const kw=st.type==="ImportDeclaration"?"import ":"export ";const ty=(st.importKind??st.exportKind)==="type"?"type ":"";const d=keep.filter(x=>x.type==="ImportDefaultSpecifier"||x.type==="ImportNamespaceSpecifier").map(x=>s.slice(x.start,x.end));const n=keep.filter(x=>x.type==="ImportSpecifier"||x.type==="ExportSpecifier").map(x=>s.slice(x.start,x.end));return kw+ty+[...d,n.length?"{ "+n.join(", ")+" }":""].filter(Boolean).join(", ")+(st.source?" from "+s.slice(st.source.start,st.source.end):"")+";"};
+function drop(f:string,gone:Set<string>){let s=readFileSync(f,"utf8");const{body,comments}=parse(f,s);const ops:[number,number,string][]=[];
+ for(const st of body){if(st.type!=="ExportNamedDeclaration")continue;
+  if(st.declaration){const n=decl(st.declaration);if(n.length&&n.every(x=>gone.has(x)))ops.push([...span(s,comments,st),""] as any);else if(n.some(x=>gone.has(x)))console.log("MIXED",f,n.join())}
+  else{const keep=st.specifiers.filter((x:any)=>!gone.has(x.exported.name));if(keep.length===st.specifiers.length)continue;ops.push(keep.length?[st.start,st.end,spec(s,st,keep)]:[...span(s,comments,st),""] as any)}}
+ writeFileSync(f,cut(s,ops))}
+function tidy(f:string,before:string){for(;;){const s=readFileSync(f,"utf8");const{body,comments}=parse(f,s);const ops:[number,number,string][]=[];
+  const usedBy=(skip:any)=>{const o=new Set<string>();for(const st of body)if(st!==skip&&st.type!=="ImportDeclaration")ids(st.type==="ExportNamedDeclaration"&&st.source?null:st,o);return o};const all=usedBy(null);
+  for(const st of body){if(st.type==="ImportDeclaration"&&st.specifiers.length){const keep=st.specifiers.filter((x:any)=>all.has(x.local.name));if(keep.length<st.specifiers.length)ops.push(keep.length?[st.start,st.end,spec(s,st,keep)]:[...span(s,[],st),""] as any)}
+   else if(/Declaration$/.test(st.type)&&!st.type.startsWith("Export")&&st.type!=="ImportDeclaration"){const n=decl(st);if(!n.length)continue;const o=usedBy(st);if(!n.some(x=>o.has(x)))ops.push([...span(s,comments,st),""] as any)}}
+  if(!ops.length)return;writeFileSync(f,cut(s,ops))}}
+for(let i=0;i<40;i++){const issues=knip();let n=0;
+ for(const x of issues){if(!x.file.startsWith(T))continue;if((x.files??[]).length){rmSync(x.file);deleted.push(x.file);n++;continue}
+  const gone=new Set<string>([...(x.exports??[]),...(x.types??[])].map((e:any)=>e.name));if(!gone.size)continue;const b=readFileSync(x.file,"utf8");drop(x.file,gone);if(readFileSync(x.file,"utf8")===b){console.log("STUCK",x.file,[...gone].join());continue}tidy(x.file,b);names.push(...[...gone].map(g=>x.file.replace(T,"")+"#"+g));n++}
+ console.log("round",i,"changes",n);if(!n)break}
+await Bun.write(process.argv[2]!,deleted.join("\n")+"\n");await Bun.write(process.argv[2]!+".names",names.join("\n"));console.log(deleted.length,"files",names.length,"names");

@@ -1,0 +1,8 @@
+// unit tests touched or reached (tests side) by uncommitted changes, plus direct importers of changed production files
+const { indexSources } = await import(process.cwd() + "/skills/spec/tools/tests/real-git/debt-scan-imports");
+const { tests, reverse } = indexSources(process.cwd());
+const ch=Bun.spawnSync(["git","diff","HEAD","--name-only","--diff-filter=AMR","--","skills","scripts"]).stdout.toString().trim().split("\n");
+const seen=new Set(ch.filter(f=>f.includes("/tests/")));
+for(const f of ch.filter(f=>!f.includes("/tests/")))for(const i of reverse.get(f)??[])if(tests.has(i))seen.add(i);
+for(const f of seen)for(const i of reverse.get(f)??[])if(i.includes("/tests/"))seen.add(i);
+console.log([...seen].filter(f=>tests.has(f)&&!f.endsWith(".git.test.ts")).map(f=>"./"+f).join("\n"));
