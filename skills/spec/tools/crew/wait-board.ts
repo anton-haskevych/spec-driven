@@ -6,12 +6,14 @@ import { validClaimSha } from "../claims/remote-documents";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import { planSourceOf, type PlanSource } from "../plan/read-plans";
+import { phaseMerged } from "../plan/delivery-history";
 import { completePlan, phaseDocDone } from "../plan/state-source";
 import { questionsFolder, specDocPath } from "../plan/kinds";
 import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { directRecordTip, gitRecordPort } from "../record/ref";
 import { readRecordSnapshot, recordLayout } from "../record/view";
-import { digest, type Facts } from "./wait-state";
+import { digest } from "../core/digest";
+import { type Facts } from "./wait-state";
 
 export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
   const facts: Facts = new Map();
@@ -35,17 +37,24 @@ export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
       continue;
     }
     const { planVersion, status, owner, ship } = plan.spec;
+    // A push onto the branch changes nothing a worker could be started for.
+    const specBranch = plan.spec.specBranch && { ...plan.spec.specBranch, pushes: undefined };
     const required = scope.producers.get(name);
     if (required) {
       facts.set(name + " dependency", digest([status, plan.phases.filter(p => required.has("*") || required.has(p.id)).map(p => [p.id, p.retired])]));
       for (const phase of plan.phases) if ((required.has("*") || required.has(phase.id)) && phaseDocDone(phase))
         facts.set(name + " " + phase.id + " complete", digest(phase.deployed ?? true));
+      for (const phase of plan.phases) if (phase.code && (required.has("*") || required.has(phase.id)) && phaseMerged(phase))
+        facts.set(name + " " + phase.id + " merge", "verified");
       continue;
     }
     for (const q of plan.questions ?? []) {
       facts.set(name + " " + q.id + " question", digest([q.kind, q.about, q.question, q.recommend, q.answer?.by, q.answer?.text]));
     }
-    facts.set(name + " plan", digest([planVersion, status, owner, ship, plan.spec.stale, plan.spec.specBranch]));
+    // The PR's own worker moves the head all the time. Who asked, what is sealed and which PR it is are news.
+    const { release } = plan.spec;
+    if (release) facts.set(name + " release", digest([release.id, release.finish, release.sealed && [release.sealed.head, release.sealed.phases], release.pr]));
+    facts.set(name + " plan", digest([planVersion, status, owner, ship, plan.spec.stale, specBranch]));
     for (const phase of plan.phases) {
       if (phase.retired) continue;
       const key = name + " " + phase.id;
@@ -53,6 +62,7 @@ export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
       if (phase.parks?.length) facts.set(key + " decision", digest(phase.parks.map(p => [p.question, p.answer?.text])));
       if (phase.tasks.some(t => t.unpushed)) facts.set(key + " pending push", digest(phase.tasks.filter(t => t.unpushed).map(t => t.id)));
       if (phaseDocDone(phase)) facts.set(key + " complete", digest(phase.deployed ?? true));
+      if (phase.code && phaseMerged(phase)) facts.set(key + " merge", "verified");
     }
     for (const pr of plans.prs(name) ?? []) {
       if (pr.state !== "not-opened") facts.set(name + " PR " + pr.group, digest([pr.number, pr.state, pr.headRefOid]));

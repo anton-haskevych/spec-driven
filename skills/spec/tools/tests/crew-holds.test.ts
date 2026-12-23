@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import { awaitedWork } from "../crew/held-work";
 import { describeHold, holdsOf } from "../crew/holds";
+import { snapshotOf } from "../runtime/claude/snapshot";
 import type { CodexFacts } from "../runtime/liveness";
 import type { CodexReading, WorkerReadings } from "../crew/worker-facts";
+import type { WorkerHandle } from "../crew/worker-ownership";
 import type { ReleasedLaunch } from "../crew/launch-released";
 import { heldClaim } from "./factories";
 import { launches, OLD_THREAD, RESERVED_RUNNING, RESERVED_UNFINISHED, ROW_ONLY_RUNNING, workers } from "./crew-orphan-rows";
@@ -11,14 +13,17 @@ const unread = (reason: string): CodexFacts => ({ runtime: "codex", turn: { unre
 const finished = (shutdown: "verified" | { unread: string }): CodexFacts => ({ runtime: "codex", turn: "finished", shutdown });
 
 const [running, unfinished] = workers;
-const old: CodexReading = { ref: { thread: OLD_THREAD, title: "invoices execute 4" }, facts: finished({ unread: "worker terminal shutdown unverified" }) };
+const read = (thread: string, facts: CodexFacts, handle?: WorkerHandle, title = ""): CodexReading =>
+  ({ known: { id: "codex-" + thread, title }, ...(handle && { handle }), reading: { id: "codex-" + thread, facts } });
+const old = read(OLD_THREAD, finished({ unread: "worker terminal shutdown unverified" }), undefined, "invoices execute 4");
+const NOW = new Date("2026-12-21T12:00:00Z");
 
 function readings(codex: CodexReading[] = [
-  { ref: { thread: RESERVED_RUNNING, title: "", handle: running!.handle }, facts: { runtime: "codex", turn: "running" } },
-  { ref: { thread: RESERVED_UNFINISHED, title: "", handle: unfinished!.handle }, facts: unread("its last turn never finished") }, old,
+  read(RESERVED_RUNNING, { runtime: "codex", turn: "running" }, running!.handle),
+  read(RESERVED_UNFINISHED, unread("its last turn never finished"), unfinished!.handle), old,
 ]): WorkerReadings {
-  return { codex, messageNow: () => undefined, claimNow: () => "none", holdsClaim: () => false, now: new Date("2026-12-21T12:00:00Z"), host: "mac",
-    claude: { jobs: new Map(), processes: [{ sessionId: ROW_ONLY_RUNNING + "-x", state: "live" }] } };
+  return { codex, messageNow: () => undefined, claimNow: () => "none", holdsClaim: () => false, now: NOW, host: "mac",
+    claude: snapshotOf({ jobs: new Map(), processes: [{ sessionId: ROW_ONLY_RUNNING + "-x", state: "live" }] }, NOW) };
 }
 const names = (list: ReturnType<typeof holdsOf>) => list.map(hold => [hold.source, hold.target.spec, hold.liveness.kind === "unknown" ? hold.liveness.reason : hold.liveness.kind]);
 
@@ -41,14 +46,14 @@ test("dependents wait on work somebody may still push and on unlanded phases, no
 
 test("a reservation read before a new message or for another launch keeps holding", () => {
   const facts = finished("verified");
-  const reading = { ref: { thread: RESERVED_RUNNING, title: "", handle: running!.handle }, facts };
+  const reading = read(RESERVED_RUNNING, facts, running!.handle);
   const holds = (codex: CodexReading[], more: Partial<WorkerReadings> = {}) => holdsOf({ workers: [running!], launches: [] }, { ...readings(codex), ...more }, []).length;
   expect(holds([reading])).toBe(0);
   expect(holds([reading], { messageNow: () => null })).toBe(1);
   expect(holds([reading], { messageNow: () => "observed later" })).toBe(1);
   const replaced = structuredClone(running!.handle);
   replaced.reservation.launchKey = "earlier";
-  expect(holds([{ ...reading, ref: { ...reading.ref, handle: replaced } }])).toBe(1);
+  expect(holds([{ ...reading, handle: replaced }])).toBe(1);
   expect(holds([])).toBe(1);
 });
 

@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { launchCommand } from "../commands/launch";
-import { parseBackgrounded } from "../launch/background";
+import { parseBackgrounded } from "../runtime/claude/background";
 import type { RunOptions, RunResult, Runner } from "../core/run";
 import type { Placement } from "../trees/place";
 
@@ -49,9 +49,9 @@ describe("launch --bg --brief", () => {
 
     expect(report.split("\n").at(-1)).toBe("Launched: background 8b25966f · spec-board execute 6");
     expect(report).toStartWith("Tree: /trees/spec-board-pr-b · feat/spec-board-pr-b · new branch from origin\n");
-    expect(runner.calls).toEqual([{
+    expect(runner.calls.filter(({ argv }) => argv[0] === "claude")).toEqual([{
       argv: ["claude", "--bg", "-n", "spec-board execute 6", "--permission-mode", "bypassPermissions", "--append-system-prompt-file", brief, "/spec-driven:spec execute spec-board 6"],
-      options: { cwd: "/trees/spec-board-pr-b", env: { CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF: "1" } },
+      options: { cwd: "/trees/spec-board-pr-b", env: { CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF: "1" }, timeoutMs: 60_000 },
     }]);
     expect(readFileSync(brief, "utf8")).toBe([
       "You are a crew worker.",

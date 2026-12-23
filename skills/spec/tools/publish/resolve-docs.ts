@@ -5,7 +5,7 @@ import { conflictedPaths } from "../core/git-status";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { RESOLVE_DOCS_BRANCH_PREFIX } from "../workspaces/list";
-import { pathsOutsideSpecDocs } from "./push";
+import { pathsOutsideSpecDocs, type PushGate } from "./push";
 import { readRound, reapStaleTrees, removeTree, writeRound, type Round } from "./resolve-docs-tree";
 import { systemRunner, type Runner } from "../core/run";
 import { openSave, pendingSave, type Save } from "./save-attempt";
@@ -35,6 +35,7 @@ export interface ResolveSetup {
   treesRoot: string;
   session: string;
   side: DocsSide;
+  gate: PushGate;
   now: Date;
 }
 
@@ -93,7 +94,7 @@ export function pushResolution(setup: ResolveSetup): Resolution {
   if (!round) return { kind: "refused", reason: "cannot verify the original resolve-docs tree for this session" };
   let save: Save | undefined;
   try {
-    save = openSave(setup.git, setup.runner ?? systemRunner, setup.defaultBranch, "resolve-docs", setup.spec);
+    save = openSave(setup.git, setup.runner ?? systemRunner, setup.defaultBranch, "resolve-docs", setup.gate, setup.spec);
     if (save.scope.key !== round.owner || save.state.source !== round.source) throw Error("resolution owner or source changed");
     reconcile(save);
     const head = commitAt(tree.git);

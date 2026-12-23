@@ -1,5 +1,5 @@
 import type { PhaseActivity } from "../board/activity";
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import { holderName, type HeldClaim } from "../claims/rules";
 import type { Result } from "../core/result";
 import { sessionsByWorkspace } from "../sessions/by-workspace";

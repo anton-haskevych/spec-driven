@@ -1,4 +1,5 @@
 import { compareSchedule } from "../core/schedule";
+import { prerequisiteRefs } from "../core/phase-edges";
 import type { SpecState } from "../core/spec-state";
 import { isFinished, type SpecNode } from "../graph/nodes";
 import { inFlightOverlaps } from "../graph/overlap";
@@ -6,7 +7,8 @@ import { isLaneGroup } from "../plan/docs/spec-branch-rules";
 import { phaseNeeds, shareFiles } from "../ready/ready-set";
 import type { FlightRow, ReadyRow } from "./model";
 import type { BoardInputs } from "./inputs";
-import { resolvedPhaseKeys, rowKey } from "./phase-keys";
+import { resolvedPhaseKeys } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 
 // Focus rows first, by lane position (ledger: decision-focus-is-not-priority); then urgency.
 export function rankReady(rows: readonly ReadyRow[]): ReadyRow[] {
@@ -28,7 +30,7 @@ export function unblockCounts(states: ReadonlyMap<string, SpecState>, nodes: Rea
     if (node && isFinished(node)) continue;
     state.phases.forEach((phase, index) => {
       if (phase.done) return;
-      const refs = [...phaseNeeds(state, phase, index), ...phase.edges.needsDeployed];
+      const refs = prerequisiteRefs(phase.edges, phaseNeeds(state, phase, index));
       const keys = new Set(resolvedPhaseKeys(refs, state, nodes).map((target) => target.key));
       for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
     });

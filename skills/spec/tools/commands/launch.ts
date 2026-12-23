@@ -1,16 +1,18 @@
 import { executionDeps } from "./crew/runtime";
 import { type CrewDeps } from "../crew/deps";
+import { startHold } from "./claim-hold";
 import { startIndependent } from "../crew/independent";
 import { legacyClaudeRef } from "../sessions/own";
-import { lstatSync } from "node:fs";
+import { appendFileSync, lstatSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import type { Result } from "../core/result";
 import { ranOutOfTime, systemRunner, type Runner } from "../core/run";
-import { sessionLaunch, type SessionLaunch } from "../launch/command-line";
+import { type SessionLaunch } from "../launch/command-line";
 import { checkoutPath, launchRequest, LAUNCH_USAGE, terminalWord } from "../launch/request";
 import { inCheckout, prepareClaude } from "../runtime/claude/launch";
-import { launchedLine, launchInBackground } from "../launch/background";
+import { launchedLine } from "../launch/title";
+import { claudeOn } from "./crew/worker-hosts";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../launch/place-for-launch";
 import type { Env } from "../core/env";
 import { pickTerminal, terminalPlan } from "../launch/terminal";
@@ -18,9 +20,7 @@ import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { renderPlacement, systemPlaceDeps } from "./trees";
 
-export { LAUNCH_USAGE } from "../launch/command-line";
-
-export type { PlaceFn } from "../launch/place-for-launch";
+export { LAUNCH_USAGE } from "../launch/request";
 
 interface LaunchArgs {
   positionals: string[];
@@ -52,6 +52,8 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   const { subCommand, spec, target } = request.value;
   if (target === undefined) return openTerminal(inCheckout(projectDir, launch.value), env, runner);
 
+  const held = subCommand === "execute" ? startHold(projectDir, { runner }, { spec, phase: target, claim: "new", published: true }) : undefined;
+  if (held) return `launch: ${spec} phase ${target}: ${held.reason}`;
   const reserved = deps.crew && subCommand === "execute"
     ? await startIndependent(projectDir, deps.crew, spec, target, false) : undefined;
   if (reserved && !reserved.ok) return "launch: " + reserved.reason;
@@ -75,10 +77,14 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   const bound = slot && await slot.bind(cwd, session);
   if (bound && !bound.ok) return slot.failedPlacement("launch: " + bound.reason);
   if (brief === undefined) return [placement, openTerminal(inTree, env, runner)].join("\n");
-  const result = launchInBackground(inTree, brief, freshTreeNotes(placement), runner);
-  if (slot && (!result.ok || !(await slot.bind(cwd, undefined, result.value.id)).ok))
-    return "launch: dispatch unconfirmed. Preserve the reservation.";
-  return [placement, launchedLine(result, inTree.title)].join("\n");
+  const notes = freshTreeNotes(placement);
+  if (notes.length > 0) appendFileSync(brief, `\n${notes.join("\n")}\n`);
+  const { title, prompt } = launch.value;
+  const outcome = await claudeOn(runner, env).start({ cwd, title, prompt, permissions: "bypass", brief }, async (_, issue) => void issue());
+  if (outcome.kind === "not-started" && slot) return slot.failedPlacement("launch: " + outcome.reason);
+  if (outcome.kind !== "started") return slot ? "launch: dispatch unconfirmed. Preserve the reservation." : placement + "\nlaunch: " + outcome.reason;
+  if (slot && !(await slot.bind(cwd, undefined, outcome.worker.id)).ok) return "launch: dispatch unconfirmed. Preserve the reservation.";
+  return [placement, launchedLine(outcome.worker.id, title)].join("\n");
 }
 
 function parseLaunchArgs(projectDir: string, args: readonly string[]): Result<LaunchArgs> {
@@ -106,12 +112,6 @@ function parseLaunchArgs(projectDir: string, args: readonly string[]): Result<La
 function regularFile(path: string): boolean {
   try { return lstatSync(path).isFile(); }
   catch { return false; }
-}
-
-export function launchReport(projectDir: string, args: readonly string[], env: Env = process.env, runner: Runner = systemRunner): string {
-  const launch = sessionLaunch(projectDir, args, env);
-  if (!launch.ok) return `launch: ${launch.reason}`;
-  return openTerminal(launch.value, env, runner);
 }
 
 function openTerminal(launch: SessionLaunch, env: Env, runner: Runner): string {

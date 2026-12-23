@@ -9,7 +9,9 @@ import { betweenWrites } from "../workspaces/admission";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { closingCrew, END, SESSION, START } from "./closing-crew";
 import { launchCrewSession } from "../commands/crew/launch-session";
+import { currentReadings } from "../crew/held-work";
 import { settleLaunch } from "../crew/settle-launch";
+import { readingOf } from "../crew/worker-facts";
 import { readReservations } from "../crew/machine-participants";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { env, OWN } from "./crew-tick-fast";
@@ -118,7 +120,7 @@ test("a refused close names its reason and keeps the run and the reservation", a
   writeFileSync(join(f.root, ".git/spec-board/workspace.lock"), crypto.randomUUID());
   const worker = readReservations(join(f.root, ".git"))!.find(row => "backgroundId" in row && row.backgroundId)!;
   const settled = await settleLaunch({ store: f.store, deps: f.deps, root: f.root, codex: [], released: [], at: "now", control: () => true,
-    world: { states: new Map(), layouts: new Map() } }, { entry: f.entry, worker, liveness: { kind: "ended", proof: "job-settled" } });
+    world: { states: new Map(), layouts: new Map() } }, { entry: f.entry, worker, reading: readingOf(currentReadings(f.deps, join(f.root, ".git")), f.entry.id), liveness: { kind: "ended", proof: "job-settled" } });
   expect(settled).toMatchObject({ kind: "waiting", reason: expect.stringMatching(/workspace lease held · no record of who left it/) });
   expect(f.store.read()).toBe(text);
   expect(f.targets()).toEqual(["1", "2"]);

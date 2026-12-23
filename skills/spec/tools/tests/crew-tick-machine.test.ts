@@ -29,7 +29,7 @@ describe("crew tick under the machine limit", () => {
         return { ok: true, value: { kind: "busy", path: "/lane", branch: "b", holder: "another worker" } };
       },
     });
-    const report = await crewTick(root, [], deps, { world: fake.world, agents: fake.agents });
+    const report = await crewTick(root, [], deps, { world: fake.world });
     expect(placements, report).toBe(busy === 5 ? 1 : 0);
     expect(readReservations(join(root, ".git"))).toEqual([]);
   });

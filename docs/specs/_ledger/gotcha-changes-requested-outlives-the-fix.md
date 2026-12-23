@@ -2,7 +2,7 @@
 kind: gotcha
 paths: [skills/spec/tools/board/**, skills/spec/tools/pr/**, skills/spec/oversee-crew.md, skills/spec/babysit.md]
 created: 2026-10-12T22:45:30-07:00
-seen-in: [oversee-crew-spec]
+seen-in: [oversee-crew-spec, ship-completed-phases]
 ---
 
 # A PR's `reviewDecision` stays `CHANGES_REQUESTED` after the fix is pushed: act once per review, by its REST id
@@ -15,3 +15,6 @@ comments carry as `pull_request_review_id`. `gh pr view --json reviews` gives Gr
 nothing in the REST comments.
 
 Found while building the overseer's after-review step (oversee-crew-spec phase 2, `oversee-crew.md` §4).
+
+`APPROVED` stays the same way. Unless the repository dismisses stale approvals, GitHub keeps it after a push nobody
+reviewed. Before acting on it, compare the review's `commit_id` with the PR's head (`reviewAt` in `crew/review-launches.ts`).

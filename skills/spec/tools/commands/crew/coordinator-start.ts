@@ -1,6 +1,6 @@
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 import { join } from "node:path";
-import { crewHost } from "../../runtime/crew-host";
+import { callerContext } from "../../runtime/caller-context";
 import { inspectCandidate } from "../../runtime/codex/candidate";
 import { runFileStore, systemCrewDeps } from "../../crew/deps";
 import { localEnrollment } from "../../crew/background-enrollment";
@@ -8,7 +8,7 @@ import { prepareMachine } from "../../crew/machine-index";
 import { runIdentity } from "../../crew/background-admission";
 import { ensureCoordinator } from "../../crew/coordinator-process";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
-import { controllerProblem, withControl } from "./controller";
+import { controllerProblem, withControl } from "../../crew/controller";
 import { activeGrant, issueGrant, pauseIdentity, pendingPause, storedGrant, witnessed } from "../../crew/run-authority";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 
@@ -23,15 +23,15 @@ export function coordinatorEnv() {
 }
 
 export async function prepareCoordinator(root: string, spec: string | undefined, token: string) {
-  const deps = systemCrewDeps(workerReaders);
+  const deps = systemCrewDeps(workerHosts);
   const selected = runFileStore(root, deps.runner, spec);
   if (!selected.ok || !deps.machine) return;
   const store = selected.value;
   const text = store.read();
   const assets = inspectCandidate(join(import.meta.dir, "../../../../.."));
-  const host = crewHost();
+  const caller = callerContext();
   if (!text || controllerProblem(text, deps, token) || controllerToken(text) !== token
-    || parseRunFile(text).state !== "running" || !assets.ok || (host && host.revision !== assets.value.revision)) return;
+    || parseRunFile(text).state !== "running" || !assets.ok || (caller && caller.revision !== assets.value.revision)) return;
   const run = runIdentity(store, text, deps.machine.host);
   if (!run || run.spec !== (spec ?? null)) return;
   const dir = deps.machine.directory(run.repository);

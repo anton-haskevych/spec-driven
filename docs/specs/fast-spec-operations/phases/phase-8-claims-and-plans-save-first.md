@@ -27,6 +27,8 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
+- Releases follow `technical.md` §3: `release` never goes through `unsent`, `mayStart` is asked after every claim push, and `mayPush` before a tick's branch push. A commit that waits gets its own ref on the remote.
+- The new record layout must be above the per-spec ones. `ship-completed-phases` takes 6 (`RELEASE_LAYOUT`).
 - Publishing documents has its own queue (`publish/save-attempt.ts`) that finds the previous sender through the lease markers this phase deletes. Move it into `unsent` before deleting them.
 - `min_writer` stops the versions of PR C and D here. The floor file can't, because they don't read it.
 - "Writes are leased" in `AGENTS.md` becomes wrong. Change it.

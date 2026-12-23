@@ -40,4 +40,10 @@ describe("boardPrDocs", () => {
     expect(sightings).toEqual([]);
     expect(shown.get("checkout")).toEqual(final);
   });
+
+  test("a merged shared PR stays off the lanes that carry its number, and off an archive of the same branch", () => {
+    const lanes = [prDoc({ number: 20, state: "merged", mergedSha: "fff" }), prDoc({ group: "pr19", branch: "feat/checkout", number: 19, state: "merged", headRefOid: "aaa111" })];
+    const rows = [row({ number: 20, branch: "feat/renamed", state: "MERGED", mergeCommit: "fff" }), row({ number: 25, branch: "feat/checkout" }), row({ number: 26, fork: true })];
+    expect(boardPrDocs(["checkout"], () => lanes, rows, () => false).sightings).toEqual([]);
+  });
 });

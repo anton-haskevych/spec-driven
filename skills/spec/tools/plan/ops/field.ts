@@ -1,4 +1,4 @@
-import { RECORD_LAYOUT } from "../../record/layout";
+import { supportsSpecLayout } from "../../record/layout";
 import { isPlainObject } from "../../record/document";
 import type { RecordPlan } from "../../record/write";
 import { readSpecDoc, type SpecDoc } from "../docs/spec-doc";
@@ -29,7 +29,7 @@ export function missingFocus(spec: string) {
 export function fieldPlan(intent: FieldIntent): RecordPlan {
   return (view) => {
     const spec = readSpecDoc(view.doc(specDocPath(intent.spec))).doc;
-    if (!spec || spec.name !== intent.spec || spec.layout > RECORD_LAYOUT) return { refused: `${intent.spec} is not on the board` };
+    if (!spec || spec.name !== intent.spec || !supportsSpecLayout(spec.layout)) return { refused: `${intent.spec} is not on the board` };
     const current = spec[intent.key];
     const refusal = intent.focus ? focusRefusal(intent, spec) : undefined;
     if (refusal) return { refused: refusal };

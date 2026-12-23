@@ -16,7 +16,7 @@ import { publishedBranch, stubRunner } from "./stub-runner";
 const question = (spec: string) => ({ ...questionDoc({ id: `q-${spec}`, about: `${spec}#1` }), spec, version: "v1" });
 const OTHER = "9a8b7c6d-0000-4000-8000-000000000000";
 const sessions = (...ids: string[]) => ({ ok: true as const, value: ids.map((sessionId) => liveSession({ sessionId })) });
-const lanePhase = (id: string, pr: string, needs: string[] = []) => phaseState({ id, edges: { declared: true, needs, needsDeployed: [], sameFilesAs: [], pr } });
+const lanePhase = (id: string, pr: string, needs: string[] = []) => phaseState({ id, edges: { declared: true, needs, needsMerged: [], needsDeployed: [], sameFilesAs: [], pr } });
 function lanes(spec: string, phases: ReturnType<typeof lanePhase>[]) {
   const state: SpecState = { spec: { name: spec, dir: `/specs/${spec}` }, hasProgress: true, phases };
   return { states: new Map([[spec, state]]), layouts: new Map([[spec, specLayout(state, { cutFrom: "c0ffee", shipAlone: [] })]]) };

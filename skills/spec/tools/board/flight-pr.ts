@@ -1,14 +1,16 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import type { ClaimStatus } from "../claims/rules";
 import type { Result } from "../core/result";
-import { HOLD_LABEL } from "../pr/actions/hold";
-import type { PrRow } from "../pr/checks/rollup";
+import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
+import type { PrDoc } from "../plan/docs/pr-doc";
 import type { FlightNext, FlightRow, PrCell } from "./model";
 
 export interface FlightPrInputs {
   prs: Result<readonly PrRow[]> | "local";
   workspaces: readonly { path: string; branch?: string }[];
   prLinks: ReadonlyMap<string, readonly number[]>;
+  // Absent: no spec is on the board.
+  prDocs?: ReadonlyMap<string, readonly PrDoc[]>;
   claims: readonly { status: ClaimStatus; claim: { spec: string; phase: string } }[];
 }
 
@@ -22,7 +24,9 @@ export function flightPrFor(inputs: FlightPrInputs): (row: FlightRow) => FlightR
     const branch = inputs.workspaces.find((workspace) => workspace.path === row.workspace)?.branch;
     const cell = byBranch(prs.value, branch) ?? byLinks(prs.value, inputs.prLinks.get(row.spec) ?? []);
     if (!cell) return { ...row };
-    if (!cell.state && row.prGroup && babysat.has(groupKey(row.spec, row.prGroup))) return { ...row, pr: { ...cell, babysitting: true }, next: "babysitting" };
+    // A lane's PR is the shared one, so its sitter holds the shared group.
+    const groups = [...(row.prGroup ? [row.prGroup] : []), ...(inputs.prDocs?.get(row.spec) ?? []).filter((doc) => doc.number === cell.number).map((doc) => doc.group)];
+    if (!cell.state && groups.some((group) => babysat.has(groupKey(row.spec, group)))) return { ...row, pr: { ...cell, babysitting: true }, next: "babysitting" };
     return { ...row, pr: cell, next: prNext(cell) ?? row.next };
   };
 }
@@ -65,7 +69,7 @@ function reviewState(pr: PrRow): Pick<PrCell, "held" | "review"> {
 
 function byBranch(prs: readonly PrRow[], branch: string | undefined): PrCell | undefined {
   if (!branch) return undefined;
-  const newestFirst = prs.filter((pr) => pr.branch === branch).toSorted((a, b) => b.number - a.number);
+  const newestFirst = prs.filter((pr) => pr.branch === branch && !pr.fork).toSorted((a, b) => b.number - a.number);
   const chosen = newestFirst.find((pr) => pr.state === "OPEN") ?? newestFirst[0];
   return chosen && toPrCell(chosen);
 }

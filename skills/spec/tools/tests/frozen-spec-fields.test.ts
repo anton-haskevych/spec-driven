@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { changedSpecFields, movedFieldsProblem } from "../hooks/frozen-plan-edits";
+import { changedSpecFields, movedFieldsProblem } from "../plan/frozen-plan-edits";
 
 const BEFORE = "---\nstatus: active\nowner: Taras\nupdated: 2026-11-01T00:00:00Z\n---\n# Alpha\n";
 

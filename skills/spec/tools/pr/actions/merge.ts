@@ -29,6 +29,8 @@ export interface MergeDeps {
   runner: Runner;
   now: () => Date;
   env?: Env;
+  // Why a requested release doesn't let this PR merge as it is now.
+  unsealed?: (spec: string, pr: { branch: string; number: number; head: string }) => string | undefined;
 }
 
 interface Merged {
@@ -57,6 +59,9 @@ export async function mergePr(projectDir: string, request: MergeRequest, deps: M
   const blocker = request.now ? undefined : notGreen(gh, view, settings, deps.now());
   if (blocker) return `pr merge: not green — ${blocker}`;
   if (!method) return NO_METHOD;
+  const spec = specOfTarget(request.target, view);
+  const unsealed = spec && deps.unsealed?.(spec, { branch: view.headRefName, number: view.number, head: view.headRefOid });
+  if (unsealed) return `pr merge: ${unsealed}`;
 
   const merged = ghWrites(projectDir, deps.runner).merge(view.number, method, view.headRefOid);
   if (!merged.merged) return `pr merge: ${merged.status ? `GitHub refused (${merged.status}) — ` : ""}${merged.message}`;
@@ -82,13 +87,13 @@ async function recordMerge(projectDir: string, request: MergeRequest, deps: Merg
 
   const record: MergeRecord = { pr: view.number, date: localDate(deps.now()), sha, ...(method ? { method } : {}) };
   const joined = plans.joined(spec);
-  if (joined) return [result, ...(await recordPr(projectDir, joined, mergedSeen(view, record), "pr merge", { runner: deps.runner, env: deps.env ?? {}, now: deps.now }))].join("\n");
+  if (joined) return [result, ...(await recordPr(projectDir, joined, mergedSeen(view, record, view.closedAt ?? deps.now().toISOString()), "pr merge", { runner: deps.runner, env: deps.env ?? {}, now: deps.now }))].join("\n");
   const landing = await landOnMain(gitAt(projectDir, deps.runner), branch, (dir) => mergeLineEdit(dir, branch, spec, record));
   return landing.kind === "landed" || landing.kind === "unchanged" ? result : `${result}\npr merge: merged; merge line not landed — ${landing.reason}`;
 }
 
-function mergedSeen(view: PrView, { date, sha, method }: MergeRecord): PrObserved {
-  return { number: view.number, branch: view.headRefName, state: "merged", headRefOid: view.headRefOid, mergedAt: date, mergedSha: sha, ...(method ? { method } : {}) };
+function mergedSeen(view: PrView, { date, sha, method }: MergeRecord, endedAt: string): PrObserved {
+  return { endedAt, number: view.number, branch: view.headRefName, base: view.baseRefName, ...(view.fork ? { fork: true } : {}), state: "merged", headRefOid: view.headRefOid, mergedAt: date, mergedSha: sha, ...(method ? { method } : {}) };
 }
 
 function mergeLineEdit(projectDir: string, branch: string, spec: string, record: MergeRecord): MainEditPlan<number> {

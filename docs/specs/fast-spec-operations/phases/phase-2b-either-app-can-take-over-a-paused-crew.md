@@ -1,6 +1,4 @@
 ---
-needs: []
-pr: H
 ---
 
 # Phase 2b — Either app can take over a paused crew

@@ -2,11 +2,11 @@ import { crewWait } from "../commands/crew/wait";
 import { fakeClock } from "./fake-clock";
 import { controllerToken, transferOwner, withLaunched } from "../crew/run-state";
 import { ownerPending } from "../crew/decisions";
-import { crewRuntime } from "../commands/crew/runtime";
 import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { withControl } from "../commands/crew/controller";
+import { withControl } from "../crew/controller";
+import { parkedPhases } from "../crew/managed-tick-picks";
 import { crewTick, scheduleCrew } from "../commands/crew/tick";
 import { runFileStore } from "../crew/deps";
 import { activeGrant, issueGrant } from "../crew/run-authority";
@@ -14,6 +14,15 @@ import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, OWN, tickPorts } from "./crew-tick-fast";
 import { lanes, offer, unwrap, world } from "./crew-tick-fixture";
 import { questionDoc } from "./record-factories";
+
+test("a parked phase holds what waits for it and nothing else", () => {
+  const parked = (about: string, answer?: { text: string }) => {
+    const question = { ...questionDoc({ about }), spec: "alpha", version: "v1", ...(answer && { answer: { ...questionDoc().answer!, ...answer } }) };
+    return [...parkedPhases({ ...lanes(), questions: [question] })].length;
+  };
+  // Phase 4 needs 1a.
+  expect([parked("alpha#1a"), parked("alpha#4"), parked("alpha#1a", { text: "yes" })]).toEqual([2, 1, 0]);
+});
 
 test.each([true, false])("a routine pass fills independent work beside a parked phase, named=%s", async named => {
   const tree = crewTree();
@@ -29,7 +38,6 @@ test.each([true, false])("a routine pass fills independent work beside a parked 
     const text = issueGrant(transferOwner(before, OWN, "mac")!, binding);
     await withControl(store, before, undefined, () => store.write(text));
     const grant = activeGrant(text, binding)!;
-    deps.scheduledRuntime = crewRuntime(deps);
     deps.pass = { grant, currentPackage: () => true, authorized: value => activeGrant(value, binding)?.id === grant.id };
     const inputs = named ? lanes() : world(offer("alpha"), offer("beta"), offer("gamma"));
     const q = { ...questionDoc({ about: named ? "alpha#4" : "alpha#1" }), spec: "alpha", version: "v1" };

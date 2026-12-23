@@ -1,27 +1,27 @@
 ---
 ---
 
-# Phase 3 · Remember each release and recover the next branch
+# Phase 3 · Remember which release shipped each phase
 
-**Goal:** Keep phase attribution correct and restore the original crew’s working destination after each merge.
+**Goal:** Read PRs in one place and keep every phase credited to the release that shipped it.
 
-**Outcome:** The same crew can continue after a merge and tell which release shipped each phase. Higher effort. Misattribution could hide work or repeat a release.
+**Outcome:** the board tells which release shipped each phase, also after the next one. Moderate effort. Misattribution could hide work or ship it twice.
 
-**Start with the [second release failure](../research/2026-12-20-wave-3-wait-and-resume.md).** Use the candidate from phase 2. A PR made from the new branch must survive numbered reconciliation, closure and a later release. Follow [contract 3](../technical.md).
+**Start with the [second release failure](../research/2026-12-20-wave-3-wait-and-resume.md).** Follow [contract 3](../technical.md), *Reading GitHub* and *Identity and transitions*.
 
 **Files to touch** (relative to `skills/spec/tools/` unless otherwise specified)
 
-- `plan/docs/pr-doc.ts`, `plan/{delivery-history,pr-sync,phase-stage}.ts`, `plan/ops/{spec-branch,continue-branch}.ts`
-- `board/{pr-sync,joined-activity,card-rows,flight-pr,attention}.ts`, `pr/resolve.ts`, `commands/pr/status.ts`, `pr/actions/{hold,merge}.ts`
-- `commands/crew/continue.ts`, `crew/{branch-history,completion}.ts`, `trees/{place,acquire,prune-rules}.ts` and `close/gather.ts`
+- `pr/observe.ts` (new), `crew/wait-pr.ts`, `pr/{gh-lists,resolve}.ts`, `pr/checks/rollup.ts`, `pr/actions/{hold,merge}.ts`, `commands/pr/status.ts`
+- `plan/{delivery-history,merge-proof,pr-sync,pr-sync-send,phase-stage}.ts`, `plan/docs/pr-doc.ts`, `crew/{read-landed-work,completion}.ts`
+- `board/{pr-sync,pr-record,joined-activity,card-rows,flight-pr,attention}.ts`
 
 ## Implementation guidance
 
-Bind actual membership when a candidate is submitted. Resolve by repository, number, base, branch and head. Support both initial and continued branch names. Require fresh lookup for ambiguity. Protect historical PRs from stale sightings and another PR that happens to point at the same commit.
+Follow [the hub decision](../ledger/decision-fit-the-hub.md). Build `observePrs` first, with the board's own row mapping, and move the held-PR check onto it.
 
-Project delivery by phase and covered tasks. Keep the old phase credited while its lane is reused. Avoid marking untouched work merged. Handle old records lacking the new fields and preserve unrelated data through read, replacement and archive. Cover the online board writer as well as direct commands. A stale installed writer cannot silently rewrite active release history.
+Bind membership when a candidate is submitted. Resolve by repository, number, base, branch and head, for both `feat/<spec>` and `crew/<spec>-<sha>`. An ambiguous match needs a fresh lookup. Proof exists already for merges a phase waits for (`plan/merge-proof.ts`). Extend it to every phase a release carried. Protect historical PRs from stale sightings, from another PR at the same commit, and from a sighting of an archived number.
 
-Extend the existing continuation transaction. Verify a merge on the default branch, use exact merged-head evidence for a squash, preserve the old checkout when necessary, and protect outstanding changes and claims. Exercise lost replies at each publication boundary. Recover the same branch on retry. Respect an intentional pause and skip empty continuation.
+Project delivery by phase and covered tasks. Keep the old phase credited while its lane is reused. Avoid marking untouched work merged. The landed check gets one more reason to say yes and loses none. Handle old records without the new fields and keep unrelated data through read, replacement and archive. Cover the board's online writer as well as direct commands.
 
 ## Deliverables
 
@@ -29,8 +29,8 @@ The tasks are on the board: `phase tick ship-completed-phases 3 <task-id>` close
 
 ## Proof and handoff
 
-Replay phases in lanes A, B, A, C, A across three releases. Assert the original phase retains its first PR throughout, and compare actual second PR contents and review sections. Test the deleted, retained, missing-tree and diverged cases through `tests/continue-branch.test.ts`, `plan-pr-sync.test.ts`, `pr-merge.git.test.ts` and the ordinary Git fixture. Confirm an unchanged earlier delivery cannot finish the current run.
+Replay phases in lanes A, B, A, C, A across three releases. The original phase keeps its first PR throughout. Extend `plan-pr-sync.test.ts` and `pr-merge.git.test.ts`.
 
-Extend the existing collision case with live lane `pr23` and integration PR #23. Keep stale-plan refusal, preserve the lane and archive once on a fresh retry. Include an external rebase under a squash default and an unknown method with an extra unreviewed lane commit. Distinguish work added after merge from a deployed phase with a contradictory open task. Preserve both the old evidence and the outstanding work.
+Three cases decide whether “landed” is right: a phase shipped by squash and read after a continuation, the same phase with a new task on the next branch, and a ship-alone phase merged by an older version with one task that has no commit.
 
-Hand phase 4 a working observation-to-continuation path with the new opening action still disabled.
+Hand phase 3a the proof and the reader.

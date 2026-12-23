@@ -1,0 +1,70 @@
+import { expect, test } from "bun:test";
+import { chmodSync, readdirSync } from "node:fs";
+import { openHub, read } from "../hub/open";
+import { sqliteProblem } from "../hub/problems";
+import { waitForEvents } from "../hub/wait";
+import { change } from "../hub/change";
+import { event, hubFolder, say, valueOf } from "./hub-fixture";
+
+const OLD_PLUGIN = { ok: false as const, reason: "This session runs an older plugin. Restart it to continue." };
+
+test("a hub is durable, shared by every opener, and writable only through its two ways", () => {
+  using home = hubFolder();
+  const [first, second] = [home.open(), home.open()];
+  expect(second.id).toBe(first.id);
+  expect(second.db.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
+  expect(second.db.query("PRAGMA synchronous").get()).toEqual({ synchronous: 2 });
+  valueOf(say(first, "one"));
+  expect(() => first.db.run("DELETE FROM events")).toThrow("readonly");
+});
+
+test("an SQLite that can damage the file is refused with what to update", () => {
+  for (const version of ["3.44.6", "3.44.9", "3.50.7", "3.51.3", "3.54.0", "4.0.0"]) expect(sqliteProblem(version, "linux"), version).toBeUndefined();
+  for (const version of ["3.43.9", "3.44.5", "3.46.0", "3.50.6", "3.51.2"]) expect(sqliteProblem(version, "linux"), version).toContain("Bun");
+  expect(sqliteProblem("3.51.0", "darwin")).toContain("Update macOS");
+});
+
+test("an older plugin can't open the hub, and one that was waiting when the limit rose can't write", async () => {
+  using home = hubFolder();
+  const [old, other] = [home.open(), home.open()];
+  const waiting = waitForEvents(old, { hub: old.id, seq: 0 }, { everyMs: 1 });
+  valueOf(say(other, "news"));
+  home.raw((db) => db.run("UPDATE meta SET value = '99' WHERE key = 'min_writer'"));
+  expect(valueOf(await waiting).events).toHaveLength(1);
+  expect(say(old, "wrong")).toEqual(OLD_PLUGIN);
+  expect(openHub(home.root)).toEqual(OLD_PLUGIN);
+  expect(home.raw((db) => db.query("SELECT text FROM events").all())).toEqual([{ text: "news" }]);
+});
+
+test("a full disk says so, keeps what was there and starts no replacement", () => {
+  using home = hubFolder();
+  const hub = home.open();
+  valueOf(say(hub, "before"));
+  hub.db.run("PRAGMA max_page_count = 1");
+  const full = change(hub, () => ({ ok: true, value: 0, events: Array.from({ length: 50 }, () => event("x".repeat(2000))) }));
+  expect(full).toEqual({ ok: false, reason: expect.stringContaining("disk is full") });
+  hub.db.run("PRAGMA max_page_count = 100000");
+  valueOf(say(hub, "after"));
+  expect(valueOf(read(hub, (db) => db.query("SELECT text FROM events").all()))).toEqual([{ text: "before" }, { text: "after" }]);
+  expect(readdirSync(home.root)).not.toContain("hub-2.sqlite");
+});
+
+test("a folder that can't be written is named, for a new hub and an existing one", () => {
+  using home = hubFolder();
+  const refusal = { ok: false as const, reason: `Can't write to ${home.root}. In Codex, allow that folder in its permissions, then try again.` };
+  const locked = <T>(work: () => T) => {
+    for (const file of readdirSync(home.root)) chmodSync(home.file(file), 0o444);
+    chmodSync(home.root, 0o555);
+    try { return work(); } finally {
+      chmodSync(home.root, 0o755);
+      for (const file of readdirSync(home.root)) chmodSync(home.file(file), 0o644);
+    }
+  };
+  expect(locked(() => openHub(home.root))).toEqual(refusal);
+  valueOf(openHub(home.root)).close();
+  const opened = locked(() => openHub(home.root));
+  const written = opened.ok ? locked(() => say(opened.value, "no")) : opened;
+  if (opened.ok) opened.value.close();
+  expect(written).toEqual(refusal);
+  expect(readdirSync(home.root)).not.toContain("hub-2.sqlite");
+});

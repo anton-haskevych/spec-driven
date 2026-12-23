@@ -1,10 +1,9 @@
 import { parseArgs } from "node:util";
 import { gitAt } from "../core/git";
-import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { BAND_CHOICES, FOCUS_BANDS, focusBand } from "../core/spec-meta";
 import { landFocus, type LandOutcome } from "../focus/land";
 import type { FocusAction } from "../focus/plan";
-import { NO_DEFAULT_BRANCH } from "./push";
 import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, type FieldWritten } from "./spec-field-write";
 
 type FocusVerb = FocusAction["kind"];

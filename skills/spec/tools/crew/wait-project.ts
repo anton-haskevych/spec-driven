@@ -1,17 +1,17 @@
 import { ownerPending } from "./decisions";
 import { activeGrant, storedGrant, witnessed } from "./run-authority";
 import { reviewChange, reviewFacts } from "./wait-pr";
-import { repositorySignals } from "./wait-signals";
-import { workerFacts } from "./roster";
+import { crewFilesStamp } from "./file-stamps";
+import { workerFacts, watchedNow } from "./watched-workers";
+import type { CodexReading } from "./worker-facts";
 import { basename } from "node:path";
 import { hostname } from "node:os";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { gitAt, stateDirIn } from "../core/git";
-import { isAlive } from "../core/pid-file";
-import type { Runner } from "../core/run";
+import { probeProcess } from "../core/pid-file";
+import type { AsyncRunner, Runner } from "../core/run";
 import { decisionScope, restoredScope, saveScope, type DecisionInputs } from "./wait-scope";
 import type { CrewScope } from "./scope";
-import type { Agent } from "../sessions/agents";
 import { activeEdit } from "../workspaces/edit-marker";
 import { runIdentity } from "./background-admission";
 import { listRunFiles, type CrewDeps, type RunFileStore } from "./deps";
@@ -19,7 +19,8 @@ import { controllerToken, parseRunFile, type LaunchedEntry } from "./run-state";
 import { boardFacts, boardReader, advertisement, originSample } from "./wait-board";
 import { localFacts, watchedSpecs, type Project } from "./wait-local";
 import type { Watch } from "./wait-loop";
-import { changeReason, digest, handledChanges, withHandledChanges, type Facts } from "./wait-state";
+import { digest } from "../core/digest";
+import { changeReason, handledChanges, withHandledChanges, type Facts } from "./wait-state";
 
 function projectOf(store: RunFileStore, runner: Runner, text: string, bound?: Project["identity"]): Project {
   const identity = bound ?? runIdentity(store, text, hostname());
@@ -54,21 +55,22 @@ export function withPendingEdits(store: RunFileStore, text: string, edits: Facts
   return withHandledChanges(text, identity.generation, saved);
 }
 
-export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string, agents: readonly Agent[],
+export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string, codex: readonly CodexReading[],
   world: DecisionInputs, scope: CrewScope, recovered: readonly LaunchedEntry[]) {
   try {
     const project = projectOf(store, deps.runner, text);
     const { run, identity } = project;
     const watch = decisionScope(run, world, scope);
     project.specs = watch.specs;
-    const ids = run.launched.map(e => e.id).filter(id => !recovered.some(e => e.id === id));
-    const saved = workerFacts(agents, ids).facts;
+    const entries = run.launched.filter(({ id }) => !recovered.some(e => e.id === id));
+    const workers = watchedNow(deps, { ...identity, entries }, codex);
+    const saved = workerFacts(workers);
     saveScope(saved, watch);
     saved.set("controller", controllerToken(text));
-    for (const entry of run.launched) if (ids.includes(entry.id)) saved.set("launch " + entry.id, digest(entry));
+    for (const entry of entries) saved.set("launch " + entry.id, digest(entry));
     const claims = world.claimSample;
     const local = claims?.local ?? world.claims.filter(row => row.status !== "remote").map(row => row.claim);
-    put(saved, "local ", localFacts(project, agents, text, local));
+    put(saved, "local ", localFacts(project, workers, text, local));
     if (world.plans) put(saved, "board ", boardFacts(world.plans.published ?? world.plans, watch));
     if (world.prFailure && (group(handledChanges(text, identity.generation), "review ").size ||
       [...watch.specs].some(name => world.plans?.prs(name)?.some(pr => pr.state === "open" || pr.state === "green"))))
@@ -87,7 +89,7 @@ export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string
   }
 }
 
-export function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[], bound?: Project["identity"],
+export function watchProject(store: RunFileStore, runner: Runner, github: AsyncRunner, text: string, ids: string[], bound?: Project["identity"],
   readOrigin: (git: ReturnType<typeof gitAt>) => string | Promise<string> = advertisement): Watch {
   const project = projectOf(store, runner, text, bound);
   const { identity, run } = project;
@@ -108,15 +110,16 @@ export function watchProject(store: RunFileStore, runner: Runner, text: string, 
   return {
     handled,
     grant: storedGrant(text)?.id,
-    subscribe: repositorySignals(identity.repository, identity.run, scope.specs),
-    reviews: () => reviewChange(group(handled, "review "), root, runner),
-    local(agents) {
+    watched: { ...identity, entries },
+    stamp: () => crewFilesStamp(identity.repository, identity.run, scope.specs),
+    reviews: () => reviewChange(group(handled, "review "), root, github),
+    local(workers) {
       if (handled.has("controller") && handled.get("controller") !== controllerToken(text)) return "Crew controller changed";
       if (store.read() !== text) return "Crew run changed";
       for (const [name, fingerprint] of edits) {
         if (activeEdit(stateDirIn(identity.repository), name)?.fingerprint !== fingerprint) return "Board edit changed";
       }
-      const facts = localFacts(project, agents, text);
+      const facts = localFacts(project, workers, text);
       if (facts.has("Closing worker")) return "Interrupted worker close-out";
       // Refill appends new launches after the checked tick. Their initial receipts are expected.
       if (first) for (const entry of entries) {
@@ -143,7 +146,7 @@ function ownerWatch(store: RunFileStore, text: string): Watch | undefined {
   const { repository, revision } = grant.binding;
   return {
     routine: { revision }, handled: new Map(),
-    subscribe: repositorySignals(repository, basename(store.path), new Set()),
+    stamp: () => crewFilesStamp(repository, basename(store.path), new Set()),
     remote: () => undefined,
     local() {
       const next = store.read();
@@ -153,7 +156,14 @@ function ownerWatch(store: RunFileStore, text: string): Watch | undefined {
   };
 }
 
-export async function withProjectWait(root: string, runner: Runner, own: string | undefined, ids: string[],
+interface WaitRunners {
+  runner: Runner;
+  asyncRunner?: AsyncRunner;
+}
+
+const asyncOf = (runner: Runner): AsyncRunner => ({ run: async (...args) => runner.run(...args) });
+
+export async function withProjectWait(root: string, { runner, asyncRunner = asyncOf(runner) }: WaitRunners, own: string | undefined, ids: string[],
   wait: (watch: Watch) => Promise<string>, tokenSeen?: string, scope?: { spec?: string }) {
   const list = listRunFiles(root, runner);
   if (!list.ok) return "Observation unavailable · " + list.reason;
@@ -181,9 +191,9 @@ export async function withProjectWait(root: string, runner: Runner, own: string 
   const path = stateDirIn(identity.repository, "wait-" + digest(own));
   const prior = readIfPresent(path);
   const token = String(process.pid);
-  if ((prior && (!/^[1-9]\d*$/.test(prior) || isAlive(Number(prior)))) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
+  if ((prior && (!/^[1-9]\d*$/.test(prior) || probeProcess(Number(prior)) !== "gone")) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
   try {
-    const result = await wait(match.routine ?? watchProject(store, runner, match.text, ids));
+    const result = await wait(match.routine ?? watchProject(store, runner, asyncRunner, match.text, ids));
     const latest = store.read();
     return !latest || controllerToken(latest) !== controllerToken(match.text) ? "Crew controller changed. Observe again." : result;
   } finally { removeIfUnchanged(path, token); }

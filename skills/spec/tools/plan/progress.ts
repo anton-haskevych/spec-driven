@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { hasBoardBanner } from "./banner";
 import { completePlan } from "./state-source";
-import { RECORD_LAYOUT } from "../record/layout";
+import { supportsSpecLayout } from "../record/layout";
 import { loadSettings } from "../playbook/settings";
 import type { SpecFolder } from "../core/spec-folders";
 import type { PlanSource } from "./read-plans";
@@ -15,7 +15,7 @@ export function planProblem(plans: PlanSource, specs: readonly SpecFolder[]): st
   for (const { name, dir } of specs) {
     if (record.kind === "read" && record.view.version(specDocPath(name))) {
       const plan = plans.joined(name);
-      if (plan && plan.spec.layout > RECORD_LAYOUT) return `unsupported board layout ${plan.spec.layout} for ${name}`;
+      if (plan && !supportsSpecLayout(plan.spec.layout)) return `unsupported board layout ${plan.spec.layout} for ${name}`;
       if (!plan || !completePlan(plan, name)) {
         return `unreadable board plan for ${name}`;
       }

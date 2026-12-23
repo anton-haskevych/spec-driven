@@ -1,16 +1,25 @@
 import { parseArgs } from "node:util";
 import { systemRunner } from "../../core/run";
 import { systemClock } from "../../pr/babysit/poll";
+import { checkRelease } from "../../crew/read-release-contents";
+import { unfinishedReleaseLines } from "../../crew/release-lines";
+import { sealedOpening } from "../../crew/open-sealed-release";
+import { pushGate } from "../../plan/push-gate";
 import { openPr, type OpenDeps } from "../../pr/actions/open";
 
 export const PR_OPEN_USAGE = "pr open <spec-name> [<group>] [--draft]";
 
-const systemDeps: OpenDeps = { runner: systemRunner, clock: systemClock, now: () => new Date(), env: process.env };
+type PrOpenDeps = Omit<OpenDeps, "gate" | "unfinished" | "release">;
 
-export async function prOpen(projectDir: string, args: readonly string[], deps: OpenDeps = systemDeps): Promise<string> {
+const systemDeps: PrOpenDeps = { runner: systemRunner, clock: systemClock, now: () => new Date(), env: process.env };
+
+export async function prOpen(projectDir: string, args: readonly string[], deps: PrOpenDeps = systemDeps): Promise<string> {
   const parsed = parseOpenArgs(args);
   if (!parsed) return `usage: ${PR_OPEN_USAGE}`;
-  return openPr(projectDir, parsed, deps);
+  return openPr(projectDir, parsed, { ...deps, gate: pushGate(projectDir, deps), release: (spec) => sealedOpening(projectDir, spec, deps), unfinished: (spec) => {
+    const check = checkRelease(projectDir, spec, deps, { sends: true });
+    return check && check.open.length > 0 ? unfinishedReleaseLines(check) : undefined;
+  } });
 }
 
 function parseOpenArgs(args: readonly string[]): { spec: string; group?: string; draft: boolean } | undefined {

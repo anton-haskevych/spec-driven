@@ -44,7 +44,7 @@ Resolve the target folder `docs/specs/<name>/` in this order. If board authority
 - **Research without a brief** → read the saved snapshots and preserve the user's original words and decisions. If an idea also exists, resolve its ownership before proceeding. Draft only the missing brief in Stage 2.2, keep the stub and snapshots intact, and stop at 2.3 for approval.
 - **Saved brief** → read it and the snapshots. Report `prep in progress — brief ✓, N research snapshot(s)`. Confirm the exact brief in this session before continuing. Reuse completed research and fill only the gaps. Start at Stage 3 for missing implementation waves, Stage 5 for missing craft findings, or Stage 6 when both lenses are covered. Creation requires a separate decision on the design and phases.
 
-**Explicit saved-idea prep.** The request identifies the source. Recheck the original wording, version, actor and destination before promotion. Ask only about real ambiguity. In the private file pilot select the open idea and write the brief in this same turn. In the separate managed card path, frame the brief from the current uncovered idea and its origin at the selected board revision. This draft grants no coverage, plan or publication rights. Keep the brief stop in §2.3.
+**Explicit saved-idea prep.** The request identifies the source. Recheck the original wording, version, actor and destination before promotion. Ask only about real ambiguity. Keep the brief stop in §2.3.
 
 ## Stage 0 — Frame the ask
 
@@ -311,7 +311,7 @@ Then offer create — a soft offer, not a gate: *"Ready to write the spec? I'll 
 
 A session works one spec (SKILL.md → *Session lifecycle*). When it needs a new spec B (prep asked for B here, `create` needs a spec that doesn't exist, or execute/update finds work that is its own spec), it hands B to a fresh session instead of prepping it on a full context. Work that can wait goes to `/spec idea`; spin off what should be prepped now. When the user asks for B ("make a spec for X"), that is not a spin-off: prep and write B here (SKILL.md → *Session lifecycle*).
 
-**Codex boundary.** Ordinary planning does not launch a spin-off. Preserve the seed and report the deferred launch. Never fall back to a Claude terminal. In the private recording workflow, include the sending thread in `from-session` and verify the published seed, inherited findings and waiting edges in the launch question. Use one free, separate author clone. If delivery is uncertain, preserve both reservations and reconcile the original thread. Never resend. Only that fresh author continues with `prep <B>` and the selected skill, then creation in the same session after research and design approval.
+**Codex boundary.** Ordinary planning does not launch a spin-off. Preserve the seed and report the deferred launch. Never fall back to a Claude terminal.
 
 1. **Name and check.** Kebab-case name for the intent (Stage 2.1). Run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts list <key words>`; if an open spec or idea already covers it, point there instead. Without Bun, list `docs/specs/` and `docs/specs/_backlog/`.
 2. **Stub.** `mkdir -p docs/specs/<B>` and write the Stage 2.1 stub `CLAUDE.md`, with the body line `Seeded from <A>: see seed.md. /spec prep <B> continues.` and a `related:` entry `- <A>: <what A needs from it>`. Carry `priority`; add `due:` only when A's date really binds B.

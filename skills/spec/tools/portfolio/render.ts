@@ -1,3 +1,4 @@
+import { counted } from "../core/counted";
 import type { BacklogItem } from "../backlog/items";
 import { isOverdue } from "../core/schedule";
 import type { SpecRow } from "./rows";
@@ -64,14 +65,10 @@ function cells(values: ReadonlyArray<string | undefined>): string {
 
 function summaryLine(view: PortfolioView): string {
   const overdue = view.specs.filter((row) => row.overdue).length + view.backlog.filter((item) => isOverdue(item.due, view.today)).length;
-  const counts = [plural(view.specs.length, view.showFinished ? "spec" : "open spec"), plural(view.backlog.length, "idea")].join(", ");
+  const counts = [counted(view.specs.length, view.showFinished ? "spec" : "open spec"), counted(view.backlog.length, "idea")].join(", ");
   const stale = view.specs.filter((row) => row.stale && !row.finished).length;
   const late = `${overdue > 0 ? ` ${overdue} overdue.` : ""}${stale > 0 ? ` ${stale} stale.` : ""}`;
-  const hidden = view.hiddenFinished > 0 ? ` ${plural(view.hiddenFinished, "finished spec")} hidden; \`/spec list all\` shows them.` : "";
-  const cut = view.notShown > 0 ? ` ${plural(view.notShown, "more open spec")} not shown; filter by priority, domain, area or name to see them.` : "";
+  const hidden = view.hiddenFinished > 0 ? ` ${counted(view.hiddenFinished, "finished spec")} hidden; \`/spec list all\` shows them.` : "";
+  const cut = view.notShown > 0 ? ` ${counted(view.notShown, "more open spec")} not shown; filter by priority, domain, area or name to see them.` : "";
   return `**${counts}.${late}**${hidden}${cut}`;
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }

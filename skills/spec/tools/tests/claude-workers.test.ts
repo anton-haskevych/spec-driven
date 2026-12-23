@@ -7,7 +7,7 @@ import type { RunResult } from "../core/run";
 import { readWorkers } from "../crew/gather-liveness";
 import { readClaudeWorkers } from "../runtime/claude/workers";
 import { livenessOf, type WorkerFacts } from "../runtime/liveness";
-import { crewDepsOn } from "./crew-fake-deps";
+import { claudeIn, crewDepsOn } from "./crew-fake-deps";
 import { env, OWN } from "./crew-tick-fast";
 import { stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
@@ -39,7 +39,7 @@ const gone = (pid: number) => { if (pid !== 4004) throw Object.assign(Error("gon
 
 function read(confirmed?: string, claudeHome = home.root) {
   const deps = crewDepsOn(stubRunner([]), { env, now: () => NOW, claudeHome });
-  deps.workers.claude = () => readClaudeWorkers(home.root, stubRunner([[["ps"], ps]]), gone);
+  deps.hosts.claude = claudeIn(() => deps, () => readClaudeWorkers(home.root, stubRunner([[["ps"], ps]]), NOW, gone));
   return readWorkers(deps, home.root, confirmed);
 }
 function answer(facts: WorkerFacts) {
@@ -177,4 +177,22 @@ test("a reservation holds until its worker is known, and one that took its phase
   expect(reserved(session)).toBe("? just started");
   expect(reserved(session, { run: "independent/x" })).toBe("not-running");
   expect(reserved(session, { machine: "other" })).toBe("? runs on another computer");
+});
+
+test("the list tells tabs from jobs, limits a damaged job to its own row, and says when it hides somebody", () => {
+  const list = () => readClaudeWorkers(home.root, stubRunner([[["ps"], ps]]), NOW, gone);
+  home.write("sessions/1002.json", session(1002, "c1234567-tab", { name: "alpha execute 2" }));
+  live(1001, 1002);
+  const about = ({ id, title, tab, facts }: ReturnType<typeof list>["listed"][number]) => [id, title, tab, livenessOf(facts).kind];
+  expect(list().listed.map(about)).toEqual([[WORKER, "alpha execute 1", undefined, "ended"], [OWN.split("-")[0], undefined, true, "running"], ["c1234567", "alpha execute 2", true, "running"]]);
+  home.write(`jobs/${OTHER}/state.json`, "{");
+  const damaged = list();
+  expect(damaged.incomplete).toBeUndefined();
+  expect(about(damaged.of(OTHER))).toEqual([OTHER, undefined, undefined, "unknown"]);
+  expect(about(damaged.of(WORKER))).toEqual([WORKER, "alpha execute 1", undefined, "ended"]);
+  home.write("jobs/not-an-id/state.json", "{");
+  expect(list().incomplete).toContain("not-an-id");
+  rmSync(join(home.root, "jobs"), { recursive: true });
+  rmSync(join(home.root, "sessions"), { recursive: true });
+  expect([list().listed, list().incomplete], "a home nobody used yet hides nobody").toEqual([[], undefined]);
 });

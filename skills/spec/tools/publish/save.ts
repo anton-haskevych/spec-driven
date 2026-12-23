@@ -1,8 +1,10 @@
+import { fastForward } from "../core/fast-forward";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
-import { codeOnDefaultBranch, countCommits } from "./push";
+import { codeOnDefaultBranch, countCommits, type PushGate } from "./push";
 import { preparePublication } from "./publish";
+import type { PushWatch } from "./push-watch";
 import { publishLines, RESOLVE_DOCS_STEP, remoteLine } from "./render";
 import { openSave, type Save } from "./save-attempt";
 import { changedPaths, checkAuthorHistory, checkPaths, commitAt, requireValue } from "./save-scope";
@@ -38,11 +40,12 @@ function initial(save: Save, lines: string[]) {
   return base;
 }
 
-export function authorSave(git: Git, runner: Runner, main: string, command: string, spec?: string) {
+export function authorSave(git: Git, runner: Runner, main: string, command: string, gate: PushGate, spec?: string, watch?: PushWatch) {
   let save: Save | undefined;
   const lines: string[] = [];
   try {
-    save = openSave(git, runner, main, command, spec);
+    save = openSave(git, runner, main, command, gate, spec);
+    save.watch = watch;
     reconcile(save);
     const base = save.state.accepted ? undefined : initial(save, lines);
     const { scope: { branch }, state } = save;
@@ -87,7 +90,7 @@ export function mergeIntoCheckout(save: Save, target: string) {
   const head = commitAt(git);
   if (head !== target) {
     save.check(state.source);
-    const result = git.out(["merge", "-q", "--ff-only", "--no-autostash", target]);
+    const result = fastForward(git, target);
     if (!result.ok) throw Error("snapshot merge failed: " + result.reason);
   }
   save.check(target);

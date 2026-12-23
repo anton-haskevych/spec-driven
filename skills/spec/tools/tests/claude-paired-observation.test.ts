@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { planProblem } from "../commands/observe";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { planSourceOf } from "../plan/read-plans";
-import { RECORD_LAYOUT } from "../record/layout";
-import type { ClaudePairedDeps } from "../runtime/claude/paired-entry";
+import { RECORD_LAYOUT, RELEASE_LAYOUT } from "../record/layout";
+import type { ClaudePairedDeps } from "../runtime/claude/paired-context";
 import { routeClaudeObservation } from "../runtime/claude/paired-observation";
 import { dispatchClaude } from "../runtime/claude/published-status";
 import { viewOf } from "./fake-record";
@@ -55,8 +55,8 @@ test("only supported joined layouts with a complete and unique phase list can be
     const plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs) });
     return planProblem(plans, [{ name, dir: "/fixture" }]);
   };
-  for (let layout = 1; layout <= RECORD_LAYOUT; layout++) expect(problem(layout)).toBeUndefined();
-  expect(problem(RECORD_LAYOUT + 1)).toContain("unsupported board layout");
+  for (let layout = 1; layout <= RELEASE_LAYOUT; layout++) expect(problem(layout)).toBeUndefined();
+  expect(problem(RELEASE_LAYOUT + 1)).toContain("unsupported board layout");
   expect(problem(RECORD_LAYOUT, ["1", "1"])).toContain("unreadable board plan");
   expect(problem(RECORD_LAYOUT, ["1", "2"])).toContain("unreadable board plan");
 });

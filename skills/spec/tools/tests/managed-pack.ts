@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { OwnershipDeps } from "../commands/managed-ownership";
+import type { PickupDeps } from "../commands/managed-pickup";
 import { managedPack } from "../context/managed-pack";
 import { gitAt } from "../core/git";
 import type { AsyncRunner, Runner } from "../core/run";
@@ -229,7 +229,7 @@ function lateChecks(fixture: () => Fixture, runner: Runner, asyncRunner: AsyncRu
     const cwd = realpathSync(repo.dir);
     const target = { ...publish(repo, runner, false), mode: "execute" } as const;
     let prepared = false;
-    const deps: OwnershipDeps = readers(repo, { run(argv, options) {
+    const deps: PickupDeps = readers(repo, { run(argv, options) {
       if (argv.includes("check-attr")) {
         prepared = true;
         if (change === "session") deps.own = { ...claimant, id: "different" };

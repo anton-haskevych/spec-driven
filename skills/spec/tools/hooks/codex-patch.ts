@@ -1,5 +1,4 @@
-import { lstatSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { isRecord } from "../core/frontmatter";
 
 export interface PatchPaths {
@@ -43,15 +42,4 @@ export function patchPaths(input: unknown, cwd: string): PatchPaths | undefined 
     if (action === "Update" && start === i && !move) return undefined;
   }
   return { changed: [...changed], removed: [...removed] };
-}
-
-export function projectPath(root: string, file: string): string | undefined {
-  const path = relative(root, file);
-  if (!path || path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path)) return undefined;
-  let current = root;
-  for (const segment of path.split(sep)) {
-    current = join(current, segment);
-    if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) return undefined;
-  }
-  return path;
 }

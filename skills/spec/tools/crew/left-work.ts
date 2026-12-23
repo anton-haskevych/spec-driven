@@ -21,8 +21,7 @@ export function recreatedNotice(placement: Placement): string | undefined {
   if (placement.kind !== "added" || placement.how === "created") return;
   const source = placement.how === "took-over" ? "the published branch " : "the branch ";
   return "This folder was made again from " + source + placement.branch + ". Its commits are here. Edits that an earlier worker never committed are gone."
-    + (placement.offline ? " Origin could not be read, so newer commits may be missing." : "")
-    + (placement.diverged ? " The branch on origin has commits that this folder lacks. Merge origin/" + placement.branch + " before you change anything." : "");
+    + (placement.offline ? " Origin could not be read, so newer commits may be missing." : "");
 }
 
 // Why this phase may not start in that folder: the last worker there was on another phase and left edits. Untracked

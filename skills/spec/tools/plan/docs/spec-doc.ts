@@ -3,6 +3,8 @@ import { optionalText, requiredText, stringArray, wholeNumber, withoutUndefined 
 import { readFocusFields, readLifecycleFields, readShipField, type FocusBand, type ShipMode } from "../../core/spec-meta";
 import { readObject, type DocRead } from "./read";
 import { preferredGroups } from "../revision/priority";
+import { readAttributions, readBranchPushes, type Attribution, type BranchPush } from "./branch-push";
+import { readReleaseRequest, type ReleaseRequest } from "./release-doc";
 
 // Crew state of a spec in spec-branch mode (oversee-one-spec): where feat/<spec> was cut from, and the
 // groups that ship alone from the default branch. Record only; never in CLAUDE.md.
@@ -12,6 +14,9 @@ export interface SpecBranch {
   // Absent on a spec branch cut before 2.70.0.
   cutAt?: string;
   shipAlone: string[];
+  // Every known move of the branch since it was cut. It ends with the branch.
+  pushes?: BranchPush[];
+  attributed?: Attribution[];
 }
 
 // A spec on the record. Fields from `focus` on are read with the same readers as CLAUDE.md, so a value
@@ -34,6 +39,8 @@ export interface SpecDoc {
   stale?: string;
   dropped?: string;
   specBranch?: SpecBranch;
+  // Its presence is the hold. It outlives the shared branch, and the write that publishes the next one removes it.
+  release?: ReleaseRequest;
 }
 
 export function readSpecDoc(value: unknown): DocRead<SpecDoc> {
@@ -62,6 +69,7 @@ function readSpecFields(fields: FrontmatterData, problems: string[]): SpecDoc {
     ship: ship.ship,
     ...notes,
     specBranch: readSpecBranch(fields.specBranch, problems),
+    release: readReleaseRequest(fields.release, problems),
   });
 }
 
@@ -74,7 +82,9 @@ function readSpecBranch(value: unknown, problems: string[]): SpecBranch | undefi
   const cutFrom = requiredText(value.cutFrom, "specBranch.cutFrom", problems);
   const cutAt = optionalText(value.cutAt, "specBranch.cutAt", problems);
   const shipAlone = stringArray(value.shipAlone, "specBranch.shipAlone", problems);
+  const pushes = readBranchPushes(value.pushes, problems);
+  const attributed = readAttributions(value.attributed, problems);
   if (value.isolated !== undefined && (value.isolated !== true || !cutFrom || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(cutFrom)))
     problems.push("Invalid isolated spec branch");
-  return cutFrom === undefined ? undefined : withoutUndefined({ cutFrom, cutAt, shipAlone, ...(value.isolated === true && { isolated: true as const }) });
+  return cutFrom === undefined ? undefined : withoutUndefined({ cutFrom, cutAt, shipAlone, pushes, attributed, ...(value.isolated === true && { isolated: true as const }) });
 }

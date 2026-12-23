@@ -14,29 +14,29 @@ import { ownSessionId } from "../../sessions/own";
 import { launchControl, serializeLaunch } from "./launch-control";
 import { launchCheck } from "./targeted-launch";
 import { phaseProgress } from "../../crew/worker-progress";
-import { crewRuntime } from "./runtime";
-import { crewHost } from "../../runtime/crew-host";
+import { workerStart } from "../../crew/start-request";
+import { launchRequest, type LaunchRequest } from "../../launch/request";
+import type { StartIdentity } from "../../runtime/worker-host";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { prClaimId } from "../../claims/pr-claim";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
-import { findSpecs } from "../../core/spec-folders";
 import { recreatedNotice, unsavedNotice } from "../../crew/left-work";
 import { unsavedEdits } from "../../trees/uncommitted";
 import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
-import { readSpecFields } from "../../graph/spec-fields";
-import { launchedLine } from "../../launch/background";
+import { launchedLine, launchTitle } from "../../launch/title";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
 import { readLocalPlans } from "../../plan/read-plans";
-import { loadSettings } from "../../playbook/settings";
 import { laneSpecBranch } from "../../pr/groups";
 import { loadSpecLayout } from "../../pr/load-layout";
 import { renderPlacement } from "../trees";
+import { shipOf } from "./launch-ship-mode";
+import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 export interface CrewLaunchRequest {
   subCommand: "execute" | "babysit";
@@ -44,6 +44,8 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
+  // The changes request the PR's worker is started for, so it is not started for it twice.
+  review?: number;
   picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true };
 }
 
@@ -83,8 +85,10 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   if (run.state !== "running") return { text: "crew launch: resume the selected run first" };
   if (run.runner === undefined) return { text: "crew launch: can't tell who runs this crew; run crew start again" };
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
-  const valid = crewRuntime(deps).prepare(".", positionals);
+  const valid = launchRequest(positionals);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
+  const unfinished = unfinishedFinal(root, request, deps);
+  if (unfinished) return { text: unfinished };
   const check = request.subCommand === "execute" && deps.machine?.automatic && !deps.machine.observe
     ? launchCheck(root, deps, request, deps.observeBoard ?? (() => loadObservedBoardInputs(root,
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()))) : undefined;
@@ -102,8 +106,10 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     if (candidate instanceof EditInProgress) return waiting(candidate);
     mergeBack = candidate.mergeBack;
   }
-  const admission = await reserveSelection(request, store, deps, control);
-  if (!admission) return { text: "crew launch: selected run changed or named setup in progress" };
+  const reserved = await reserveSelection(request, store, deps, control);
+  if (!reserved.ok) return { text: "crew launch: " + reserved.reason };
+  const admission = reserved.value;
+  if (!admission) return { text: "crew launch: the run's automatic start was already used or changed" };
   if (admission instanceof EditInProgress) return waiting(admission);
   if (!admission.ok) {
     if (admission.reason.startsWith("machine capacity reached")) {
@@ -115,7 +121,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   const attempt = admission.value;
   const cancel = cancellation(attempt, store, control);
   try {
-    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals, mergeBack });
+    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, words: valid.value, codex: attempt.runtime === "codex", mergeBack });
     if (!prepared.ok) return cancel(prepared.reason);
     const { tree, branch, checkout } = prepared;
     const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey, tree);
@@ -125,9 +131,11 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       return cancel("crew launch: expected " + selected.branch + (selected.tree ? " in " + selected.tree : "") + " but placed " + branch + " in " + tree);
     const replaces = await replaceableRows(store, deps, root, prepared.title);
     if (typeof replaces === "string") return cancel("crew launch: " + replaces);
-    const pin = selected?.review && checkout ? { ...checkout, review: selected.review } : checkout;
-    const bound = await control(() => attempt.bind(tree, pin));
-    if (!bound) return cancel("crew launch: the run or its controller changed before dispatch");
+    const review = selected?.review ?? finalPrReview(root, request, deps);
+    const pin = review && checkout ? { ...checkout, review } : checkout;
+    const held = await control(() => attempt.bind(tree, pin));
+    if (!held.ok) return cancel("crew launch: not dispatched · " + held.reason);
+    const bound = held.value;
     if (bound instanceof EditInProgress) return cancel(bound);
     if (!bound.ok) return cancel("crew launch: not dispatched · " + bound.reason);
     const blocker = async () => {
@@ -138,7 +146,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       if (fresh instanceof EditInProgress) return fresh.reason;
       return fresh.branch === branch ? undefined : "its branch changed to " + fresh.branch;
     };
-    return dispatchPrepared(prepared, attempt, store, deps, control, blocker, replaces, selected?.review);
+    return dispatchPrepared(prepared, attempt, store, deps, control, blocker, replaces, review);
   } catch (error) {
     return cancel("crew launch: preparation failed: " + String(error));
   }
@@ -151,12 +159,12 @@ interface Preparation {
   place: PlaceFn;
   overseer: string;
   runner: string;
-  positionals: string[];
+  words: LaunchRequest;
+  codex: boolean;
   mergeBack?: true;
 }
 
-async function prepareLaunch({ request, store, deps, place, overseer, runner, positionals, mergeBack }: Preparation) {
-  const runtime = crewRuntime(deps);
+async function prepareLaunch({ request, store, deps, place, overseer, runner, words, codex, mergeBack }: Preparation) {
   const failure = (reason: string) => ({ ok: false as const, reason });
   const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: runner }, place);
   if (!placed.ok) return failure(`launch: ${placed.reason}`);
@@ -165,9 +173,7 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
   const edits = unsavedEdits(tree, deps.runner);
   if (!edits.ok) return failure("crew launch: " + edits.reason);
   const left = [recreatedNotice(placed.value), unsavedNotice(edits.value.paths)].filter(line => line !== undefined);
-  const inTree = runtime.prepare(tree, positionals);
-  if (!inTree.ok) return failure(`crew launch: ${inTree.reason}`);
-  const capture = crewHost() || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
+  const capture = codex || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
   const head = capture ? gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]) : undefined;
   if (head && !head.ok) return failure("crew launch: missing worker commit");
   const progress = capture && !(placed.value.kind === "added" && placed.value.offline) && request.subCommand === "execute" && existsSync(tree)
@@ -181,43 +187,40 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
   const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), ...(mergeBack && { mergeBack }),
     notes: [...request.notes, ...freshTreeNotes(placement), ...left] });
   writeFileSync(brief, message);
-
-  return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, ...inTree.value };
+  return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, words, title: launchTitle(words.spec, words.subCommand, words.target) };
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof prepareLaunch>>, { ok: true }>;
 
 async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: RunFileStore, deps: CrewDeps,
   control: ReturnType<typeof launchControl>, blocker: () => Promise<string | undefined>, replaces: readonly LaunchedEntry[], review?: string): Promise<CrewLaunchResult> {
-  const { title, start, brief, message, placement } = prepared;
-  let sent = false;
+  const { title, tree, words, brief, message, placement } = prepared;
+  const changed = "its assignment changed";
+  // Everything that can still stop the launch is checked, and who the worker is gets saved, before the send goes out.
+  const gate = async ({ thread }: StartIdentity, issue: () => void) => {
+    const blocked = await blocker();
+    if (blocked) return blocked;
+    const held = await control(async current => {
+      if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return changed;
+      if (!attempt.current()) return changed;
+      if (thread && !await attempt.saveRoot(thread.id, thread.digest)) return "its new session could not be saved";
+      if (attempt.current()) return void issue();
+      attempt.unsent();
+      return changed;
+    });
+    return held.ok ? held.value : held.reason;
+  };
+  const outcome = await deps.hosts[attempt.runtime].start(workerStart({ runtime: attempt.runtime, cwd: tree, title, request: words, brief: { text: message, file: brief }, revision: attempt.revision }), gate);
+  if (outcome.kind === "not-started") return cancellation(attempt, store, control)("crew launch: " + outcome.reason, true);
+  if (outcome.kind === "uncertain") return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + placement + "\nlaunch: " + outcome.reason };
+  const { id, sessionId, firstTurn } = outcome.worker;
+  const launched = { id, title, at: isoTimestamp(deps.now()) };
   try {
-    const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
-      const blocked = await blocker();
-      const pending = !blocked && await control(async current => {
-        if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return;
-        if (!attempt.current()) return;
-        sent = true;
-        return { reply: issue() };
-      });
-      if (!pending) {
-        if (boundary) attempt.unsent();
-        throw Error("crew launch: " + (blocked ?? "controller or assignment changed"));
-      }
-      return pending.reply;
-    };
-    const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));
-    const session = await send(() => start(brief, message, save, send));
-    const text = [placement, launchedLine(session, title)].join("\n");
-    if (!session.ok) return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
-    const at = isoTimestamp(deps.now());
-    const launched = { id: session.value.id, title, at };
-    const { thread, turn } = session.value;
-    if (!await serializeLaunch(store, () => attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined))) return uncertain;
-    if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review, replaces))) return uncertain;
-    return { text, launched };
+    if (!await serializeLaunch(store, () => attempt.receipt(id, sessionId && firstTurn ? { thread: sessionId, turn: firstTurn } : undefined))) return uncertain;
+    const receipt = await control(async current => attempt.recorded(id) && appendReceipt(store, current, launched, review, replaces));
+    if (!receipt.ok) return { uncertain: true, text: "crew launch: started " + id + " but its receipt is not saved · " + receipt.reason + ". Preserve the slot and reconcile before retrying." };
+    return receipt.value ? { text: placement + "\n" + launchedLine(id, title), launched } : uncertain;
   } catch (error) {
-    if (!sent) return cancellation(attempt, store, control)(error instanceof Error ? error.message : String(error), true);
     return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
   }
 }
@@ -233,16 +236,4 @@ function laneOfLaunch(tree: string, spec: string, branch: string, deps: CrewDeps
 function briefPath(runPath: string, request: CrewLaunchRequest): string {
   const target = request.subCommand === "babysit" ? prClaimId(request.target) : normalizePhaseHint(request.target);
   return join(dirname(runPath), "briefs", `${request.spec}#${target}.md`);
-}
-
-// The placed tree's copy: a fresh tree is cut from origin's default branch, where `spec.ts ship` lands.
-// The spec's ship: wins; settings pr.ship is the project's default.
-// An upgraded spec's ship mode is on the record, as last fetched: the overseer's tick fetched it.
-function shipOf(tree: string, spec: string, deps: CrewDeps): BriefRequest["ship"] {
-  if (!existsSync(tree)) return undefined;
-  const [folder] = findSpecs(tree, spec);
-  const own = folder ? readSpecFields(folder.dir, readLocalPlans(tree, deps, deps.now()).fields(spec)).meta.ship : undefined;
-  if (own) return { mode: own, from: "spec" };
-  const fallback = loadSettings(tree).pr.ship;
-  return fallback ? { mode: fallback, from: "settings" } : undefined;
 }

@@ -3,7 +3,8 @@ import { relative } from "node:path";
 import type { SpecFolder } from "../core/spec-folders";
 import { parseArgs } from "node:util";
 import { gitAt } from "../core/git";
-import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { pushGate } from "../plan/push-gate";
+import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
 import { laneRefusal } from "../pr/load-layout";
 import { localSyncWork } from "../publish/managed-sync";
@@ -12,7 +13,6 @@ import { resolutionLines } from "../publish/resolve-docs-render";
 import { branchSide, mainSide } from "../publish/resolve-docs-sides";
 import { ownSessionId } from "../sessions/own";
 import { placementRoot } from "../trees/prune";
-import { NO_DEFAULT_BRANCH } from "./push";
 
 export const RESOLVE_DOCS_USAGE = "resolve-docs [<spec-name>] [--push]";
 
@@ -46,7 +46,7 @@ function setupHere(projectDir: string, spec: string | undefined, deps: ResolveDo
   if (!treesRoot) return "resolve-docs: can't find git's common dir — nothing done";
   const side = head.value === main ? mainSide(git, main) : branchSide(git, head.value, main, spec);
   const session = (ownSessionId(deps.env) ?? "local").replace(/[^A-Za-z0-9-]/g, "-");
-  return { git, runner: deps.runner, spec, gitIn: (dir) => gitAt(dir, deps.runner), defaultBranch: main, treesRoot, session, side, now: deps.now };
+  return { git, runner: deps.runner, spec, gitIn: (dir) => gitAt(dir, deps.runner), defaultBranch: main, treesRoot, session, side, gate: pushGate(projectDir, deps), now: deps.now };
 }
 
 function parseRequest(args: readonly string[]): { spec?: string; push: boolean } | string {

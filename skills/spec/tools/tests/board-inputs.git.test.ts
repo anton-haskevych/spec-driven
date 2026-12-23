@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { loadBoard, loadBoardInputs, loadObservedBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
+import { buildBoard } from "../board/lanes";
+import { boardMe, loadBoardInputs, loadObservedBoardInputs, loadRuntimeBoardInputs, repoName, type BoardRunners } from "../board/load";
 import { pushClaim } from "../claims/remote";
 import { gitAt } from "../core/git";
 import { renderBoard } from "../board/render";
@@ -12,9 +13,6 @@ import { anonymousRunner, isolatedAsyncRunner, isolatedRunner, repoWithOrigin, t
 import { cannedGh } from "./stub-runner";
 import { createTree } from "./tree";
 import { joinedRepo } from "./joined-repo";
-import { checkManagedPage } from "./managed-page-remote";
-import { pairedPageCases } from "./paired-page-remote";
-import { nativePageCases } from "./native-page-remote";
 import { sessionCommand } from "../commands/session";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import { gitRecordPort } from "../record/ref";
@@ -25,6 +23,11 @@ import { FIELD_COMMAND, type FieldIntent } from "../plan/ops/field";
 import { prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 
 const runners: BoardRunners = { runner: isolatedRunner, asyncRunner: isolatedAsyncRunner, claudeHome: "/no/claude/home" };
+
+async function loadBoard(...[dir, request, readers, now = new Date()]: Parameters<typeof loadBoardInputs>) {
+  const inputs = await loadBoardInputs(dir, request, readers, now);
+  return inputs.ok ? { ok: true as const, value: buildBoard(inputs.value, now, boardMe(dir, readers.runner)) } : inputs;
+}
 
 describe("loadBoardInputs (real git)", () => {
   let repo: TestRepo;
@@ -289,32 +292,7 @@ describe("board load on a joined spec (real git)", () => {
   }, 30_000);
 });
 
-describe("native read-only page (real git)", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("native-page-"); });
-  afterAll(() => repo?.cleanup());
-  test("native board snapshot verifies pending owners and cache freshness with no writes",
-    () => nativePageCases(repo, isolatedRunner), 90_000);
-});
-
 describe("session documents in the board's inputs (real git)", () => {
-  test("paired page reads from each installed host without sync or a server", async () => {
-    const repo = joinedRepo("spec-paired-page-");
-    try {
-      await pairedPageCases(repo, isolatedRunner, isolatedAsyncRunner);
-    } finally {
-      repo.cleanup();
-    }
-  }, 60_000);
-
-  test("a managed page observes a joined board without launching or publishing", async () => {
-    const repo = joinedRepo("spec-managed-page-");
-    try {
-      await checkManagedPage(repo, isolatedRunner, isolatedAsyncRunner);
-    } finally {
-      repo.cleanup();
-    }
-  }, 30_000);
 
   test("a registered session is read from the record, with this machine's name; a week-old one is not", async () => {
     const repo = joinedRepo("spec-board-sessions-");

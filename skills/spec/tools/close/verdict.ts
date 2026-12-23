@@ -7,7 +7,7 @@ export type Origin = { kind: "fresh" } | { kind: "slow" | "offline"; reason: str
 
 export type PrFact =
   | { kind: "failed"; reason: string }
-  | { kind: "none"; branch: string; group?: { openPhases: string[] } }
+  | { kind: "none"; branch: string; group?: { openPhases: string[]; shipped?: boolean } }
   | { kind: "found"; branch: string; number: number; state: "open" | "merged" | "closed"; base: string; codeAfterMerge: Result<boolean> };
 
 export interface CloseFacts {
@@ -156,7 +156,7 @@ function prProblem({ pr, defaultBranch }: CloseFacts): CloseBlocker | undefined 
 function noPr({ pr, spec }: CloseFacts): CloseBlocker | undefined {
   if (pr?.kind !== "none") return undefined;
   if (pr.group === undefined) return blocker("no-pr-group", `${pr.branch} has no PR and carries none of ${spec}'s PR groups`, "say where this work goes");
-  if (pr.group.openPhases.length > 0) return undefined;
+  if (pr.group.openPhases.length > 0 || pr.group.shipped) return undefined;
   return blocker("pr-not-opened", `every phase on ${pr.branch} is done and its PR isn't open`, "that's the PR question (execute §10)");
 }
 

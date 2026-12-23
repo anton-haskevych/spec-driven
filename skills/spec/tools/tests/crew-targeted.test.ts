@@ -13,15 +13,15 @@ import { newRunFile, parseRunFile, transferOwner } from "../crew/run-state";
 import { readClaudeWorkers } from "../runtime/claude/workers";
 import { publishedBranch, strictRunner, stubRunner } from "./stub-runner";
 import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
-import { fastCrewDeps } from "./crew-fake-deps";
+import { claudeIn, fastCrewDeps } from "./crew-fake-deps";
 import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
 import { startIndependent } from "../crew/independent";
 import { heldClaim, phaseState } from "./factories";
 import { createTree, type Tree } from "./tree";
 import { planSourceOf } from "../plan/read-plans";
 import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
-import { questionDocPath } from "../plan/kinds";
+import { joinedDocs, phaseDoc, questionDoc, releaseRequest, task } from "./record-factories";
+import { questionDocPath, specDocPath } from "../plan/kinds";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree("targets-"); });
@@ -118,6 +118,17 @@ test("a completed group requires an unconsumed changes request on its held head"
   expect(f.rows()).toEqual([]);
   f.seed();
   expect(await f.launch()).toContain("Launched:");
+});
+
+test("a lane whose phase is done sends a review of the final PR to that PR's worker", async () => {
+  const f = target();
+  f.phase.done = true;
+  f.phase.edges.pr = "A";
+  f.spec.node.specBranch = { cutFrom: "main", shipAlone: [] };
+  tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  expect(await f.launch()).toContain("crew launch babysit alpha default hold --review");
+  expect(f.calls.placed).toBe(0);
+  expect(f.rows()).toEqual([]);
 });
 
 test("a named crew can resume a published partial handoff left in flight after the launch row was retired", async () => {
@@ -217,6 +228,8 @@ test("a completed shared-file lane can unblock another lane only through verifie
   let merged = false, claimed = false, dirty = false, placed = false;
   deps.runner.run = (args, opts) => {
     const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
+    // The board lives in this test's world, not on an origin.
+    if (args[1] === "remote") return { ...ok(""), code: 2 };
     if (args[1] === "ls-remote" && args.includes("refs/heads/feat/alpha-pr-c")) {
       const refs = [source + "\trefs/heads/feat/alpha-pr-c", base + "\trefs/heads/feat/alpha"];
       if (claimed && args.includes("refs/spec-claims/alpha/3b")) refs.push(base + "\trefs/spec-claims/alpha/3b");
@@ -253,6 +266,16 @@ test("a completed shared-file lane can unblock another lane only through verifie
   expect(f.rows()).toEqual([]);
   expect(await preview()).toContain("Crew picks none");
   claimed = false;
+  // A release was asked for: neither the crew's own pick nor a launch by name gets as far as a folder.
+  const { plans } = board;
+  const { place } = deps;
+  deps.place = async () => { throw Error("placed"); };
+  board.plans = planSourceOf({ kind: "read", live: true, view: viewOf({ ...plan, [specDocPath(spec)]: { ...plan[specDocPath(spec)], release: releaseRequest() } }) });
+  for (const held of [await tick(), await crewLaunch(root, ["execute", spec, "3c", "--note", "go"], deps)])
+    expect(held).toContain("asked for by Anton");
+  expect(f.rows()).toEqual([]);
+  Object.assign(board, { plans });
+  deps.place = place;
   expect(await tick()).toContain("1 launched");
   expect(await tick()).toContain("0 launched");
   expect(deps.runner.calls.filter(call => call[1] === "--bg")).toHaveLength(1);
@@ -293,6 +316,22 @@ test("a transport exception after intent cannot be treated as a failed preparati
   expect(sends).toBe(1);
 });
 
+test.each(["placement", "dispatch"])("a run replaced during %s keeps the reservation and never writes into the new run", async stage => {
+  const f = target();
+  const file = join(f.root, ".git/spec-board/crew/run.md");
+  const next = readFileSync(file, "utf8").replace(/^started: .*$/m, "started: later");
+  const replaceAt = (at: string) => { if (at === stage) writeFileSync(file, next); };
+  const run = f.deps.runner.run;
+  f.deps.runner.run = (argv, options) => {
+    if (argv[1] === "--bg") replaceAt("dispatch");
+    return run(argv, options);
+  };
+  expect(await f.launch("go", () => replaceAt("placement"))).not.toContain("Launched:");
+  expect(readFileSync(file, "utf8")).toBe(next);
+  expect(f.rows()).toHaveLength(1);
+  expect(f.deps.runner.calls.filter(c => c[1] === "--bg")).toHaveLength(stage === "placement" ? 0 : 1);
+});
+
 test("a launch refused after its folder was bound and before the send gives its reservation back", async () => {
   const f = target();
   const file = join(f.root, ".git/spec-board/crew/run.md");
@@ -304,7 +343,7 @@ test("a launch refused after its folder was bound and before the send gives its 
   };
   const request = { subCommand: "execute" as const, spec: "alpha", target: "1", hold: false, notes: [] };
   const result = await launchCrewSession(request, { path: file, projectDir: f.root, read, write: text => writeFileSync(file, text) }, f.deps, place);
-  expect(result.text).toContain("controller or assignment changed");
+  expect(result.text).toContain("the run or its controller changed");
   expect(result.uncertain).toBeUndefined();
   expect(f.deps.runner.calls.some(c => c[1] === "--bg")).toBeFalse();
   expect(f.rows()).toEqual([]);
@@ -338,7 +377,7 @@ test("named setup and board placement exclude each other for the same spec only"
 });
 
 test("an uncertain board dispatch holds named setup before a run entry exists", async () => {
-  const f = target({ code: 1, stdout: "" });
+  const f = target({ code: 0, stdout: "" });
   expect(await f.launch()).toContain("unconfirmed");
   const before = f.rows();
   expect(before).toMatchObject([{ state: "outcome-unknown" }]);
@@ -385,16 +424,22 @@ const OLD_WORKER = "a0000001";
 function claudeHome(f: ReturnType<typeof target>) {
   const start = "Thu Oct  1 22:53:33 2026";
   const home = join(f.root, "claude");
-  const session = (pid: number, sessionId: string) => tree.write(`claude/sessions/${pid}.json`,
-    JSON.stringify({ pid, sessionId, cwd: "/old", procStart: start, updatedAt: "2026-10-01T10:00:00Z", status: "busy" }));
+  const session = (pid: number, sessionId: string, cwd = "/old") => tree.write(`claude/sessions/${pid}.json`,
+    JSON.stringify({ pid, sessionId, cwd, procStart: start, updatedAt: "2026-10-01T10:00:00Z", status: "busy" }));
   session(1001, OWN);
   session(1002, OLD_WORKER + "-1234-4567-8912-123456789abc");
-  tree.write(`claude/jobs/${OLD_WORKER}/state.json`, JSON.stringify({ sessionId: OLD_WORKER + "-1234-4567-8912-123456789abc",
-    name: "old", state: "working", updatedAt: "2026-10-01T10:00:00Z" }));
+  const job = (id: string, name: string, cwd = "/old") => tree.write(`claude/jobs/${id}/state.json`,
+    JSON.stringify({ sessionId: id + "-1234-4567-8912-123456789abc", name, cwd, state: "working", updatedAt: "2026-10-01T10:00:00Z" }));
+  job(OLD_WORKER, "old");
   const alive = new Set([1001, 1002]);
   f.deps.claudeHome = home;
-  f.deps.workers.claude = () => readClaudeWorkers(home, stubRunner([[["ps"], { stdout: [...alive].map(pid => `${pid} ${start}\n`).join("") }]]));
-  return { stop: () => { alive.delete(1002); }, resume: () => { alive.add(1002); } };
+  f.deps.hosts.claude = claudeIn(() => f.deps, () => readClaudeWorkers(home, stubRunner([[["ps"], { stdout: [...alive].map(pid => `${pid} ${start}\n`).join("") }]]), f.deps.now()));
+  return { stop: () => { alive.delete(1002); }, resume: () => { alive.add(1002); },
+    start(id: string, cwd: string) {
+      job(id, "alpha execute 1", cwd);
+      session(1003, id + "-1234-4567-8912-123456789abc", cwd);
+      alive.add(1003);
+    } };
 }
 const oldRow = (title: string) => `- ${OLD_WORKER} · ${title} · 2026-10-01T10:00:00Z`;
 const runOf = (spec: string, title: string) => newRunFile({ spec, runner: "anton", started: "then", overseer: OWN,
@@ -422,7 +467,8 @@ test("an old row of another spec stops a launch on shared files only while its w
 });
 
 test("a new launch replaces its ended row in the same run file, and never one whose worker runs", async () => {
-  const f = target();
+  const started = "abc12345";
+  const f = target({ stdout: "backgrounded · " + started + " · alpha execute 1", code: 0 });
   const claude = claudeHome(f);
   const file = tree.write(".git/spec-board/crew/run-alpha.md", runOf("alpha", "alpha execute 1"));
   const before = readFileSync(file, "utf8");
@@ -433,16 +479,19 @@ test("a new launch replaces its ended row in the same run file, and never one wh
   expect(await f.launch("resume", claude.resume), "it came back while the folder was placed").toContain("still running");
   expect([readFileSync(file, "utf8"), sends(f), f.rows()?.length]).toEqual([before, 0, 0]);
   claude.stop();
-  const job = { ...agent("abc", "working", "alpha execute 1"), cwd: f.path };
-  f.deps.agents = () => ({ ok: true, value: sends(f) ? [job] : [] });
+  const { asyncRunner } = f.deps;
+  f.deps.asyncRunner = { run(argv, options) {
+    if (argv[1] === "--bg") claude.start(started, f.path);
+    return asyncRunner.run(argv, options);
+  } };
   expect(await f.launch()).toContain("Launched:");
   const listed = () => parseRunFile(readFileSync(file, "utf8")).launched.map(entry => entry.id);
-  expect(listed()).toEqual(["abc"]);
+  expect(listed()).toEqual([started]);
   expect(readFileSync(file, "utf8")).toContain("replaces " + OLD_WORKER);
   // The process stopped after the send, before the row was written. The next tick writes it over the ended one.
   writeFileSync(file, before);
-  const { fake } = tickPorts(selectionWorld(f.board, NOW), [job]);
+  const { fake } = tickPorts(selectionWorld(f.board, NOW), []);
   await crewTick(f.root, ["--spec", "alpha"], f.deps, fake);
-  expect(listed()).toEqual(["abc"]);
+  expect(listed()).toEqual([started]);
   expect(sends(f)).toBe(1);
 });

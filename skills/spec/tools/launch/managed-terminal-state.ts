@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { createExclusive } from "../claims/atomic-file";
-import { isPrGroup } from "../claims/pr-claim";
+import { isPrGroup } from "./title";
 import { fullCommit } from "../core/commit";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
@@ -12,8 +11,6 @@ import type { Result } from "../core/result";
 import { prBranch } from "../plan/docs/pr-doc";
 import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
-import type { VerifyLease } from "../workspaces/coordination";
-import { canonicalPath } from "../workspaces/list";
 import { interactiveSelection, type InteractiveTarget } from "./interactive";
 import { checkoutPath, terminalWord } from "./request";
 
@@ -101,37 +98,3 @@ export function pendingInteractiveLaunches(state: string): Result<PendingInterac
   } catch { return pending; }
 }
 
-export function verifyNoPendingLaunch(state: string, target: { branch: string; path: string }): Result<true> {
-  try {
-    const records = pendingInteractiveLaunches(state);
-    const path = canonicalPath(target.path);
-    if (!records.ok || records.value.some(r => overlaps(r.target, target.branch, path)
-      || overlaps(r.target, target.branch, target.path))) return pending;
-    return { ok: true, value: true };
-  } catch { return pending; }
-}
-
-export function reserveInteractiveLaunch(
-  state: string, target: InteractiveTarget, verifyLease: VerifyLease,
-): Result<{ id: string; current: VerifyLease }> {
-  try {
-    const held = verifyLease();
-    if (!held.ok) return held;
-    const records = pendingInteractiveLaunches(state);
-    if (!validTarget(target) || !records.ok || records.value.some(r => conflicts(r.target, target))) return pending;
-    const dir = join(state, "interactive");
-    mkdirSync(dir, { recursive: true });
-    if (!lstatSync(dir).isDirectory()) return pending;
-    const id = crypto.randomUUID();
-    const file = interactiveFile(state, target.branch);
-    const text = JSON.stringify({ schemaVersion: 1, id, target });
-    if (!verifyLease().ok || !createExclusive(file, text, id)) return pending;
-    const current: VerifyLease = () => {
-      try {
-        return verifyLease().ok && lstatSync(dir).isDirectory() && lstatSync(file).isFile()
-          && readFileSync(file, "utf8") === text ? { ok: true, value: true } : pending;
-      } catch { return pending; }
-    };
-    return { ok: true, value: { id, current } };
-  } catch { return pending; }
-}

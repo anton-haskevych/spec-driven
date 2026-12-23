@@ -6,7 +6,6 @@ import { outboxDir, queueIntent } from "../record/outbox";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { nativeRecordStatus } from "./native-record-status";
 
 const LIST = "specs/alpha/list.json";
 const NOW = new Date("2026-11-11T20:00:00Z");
@@ -30,9 +29,6 @@ describe("spec.ts record (real git)", () => {
     outbox = outboxDir(common.value);
   });
   afterEach(() => repo.cleanup());
-
-  test("private native record status never fetches, flushes or writes and keeps qualified owners separate",
-    () => nativeRecordStatus(repo, isolatedRunner), 90_000);
 
   const record = (...args: string[]) => recordCommand(repo.dir, args, deps);
   const landFromHere = async () => {

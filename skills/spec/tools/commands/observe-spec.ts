@@ -1,5 +1,5 @@
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaim } from "../board/runtime-claim-inputs";
-import { remoteHolderName } from "../claims/remote-payload";
+import { remoteHolderName } from "../claims/holder";
 import { inFlightBlock } from "../context/in-flight";
 import { exactPhase } from "../context/select-phase";
 import { renderStatusTable } from "../context/status-table";

@@ -6,9 +6,11 @@ import { unsavedEdits } from "../trees/uncommitted";
 import { shareFiles } from "../ready/ready-set";
 import type { ReadyRow } from "../board/model";
 import type { BoardInputs } from "../board/inputs";
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import { claimRef } from "../claims/remote-payload";
 import { prClaimId } from "../claims/pr-claim";
+import { uncoveredTasks } from "../plan/delivery-history";
+import type { PlanSource } from "../plan/read-plans";
 import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
 import type { SpecLayout } from "../pr/groups";
@@ -16,6 +18,7 @@ import { containsCommit } from "./read-landed-work";
 
 interface LaneWorld extends Pick<BoardInputs, "claims">, Partial<Pick<BoardInputs, "joinedActivity">> {
   layouts?: ReadonlyMap<string, SpecLayout>;
+  plans?: PlanSource;
   phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
 }
 
@@ -84,7 +87,8 @@ export function sharedLaneProblem(row: ReadyRow, world: LaneWorld, runner: Runne
   for (const source of prior) {
     const tip = tips.get(source.branch);
     if (!tip || !contains(base, tip)) return "phase " + source.id + " has not reached the shared feature branch";
-    const tasks = world.phaseTasks?.(row.spec, source.id);
+    const doc = world.plans?.joined(row.spec)?.phases.find(p => p.id === source.id);
+    const tasks = doc ? uncoveredTasks(doc) : world.phaseTasks?.(row.spec, source.id);
     const commits = new Set(tasks?.flatMap(t => recordedCommit([t]) ?? []));
     if (!commits.size || tasks?.some(t => t.unpushed || !t.done)) return "cannot verify shared work from phase " + source.id;
     for (const commit of commits) {

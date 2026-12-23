@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { resolvedPhaseKeys, rowKey, splitKey } from "../board/phase-keys";
+import { resolvedPhaseKeys } from "../board/phase-keys";
+import { rowKey, splitKey } from "../core/row-key";
 import { phaseState } from "./factories";
 import { boardInputs, specFixture } from "./board-factories";
 
@@ -10,9 +11,9 @@ describe("resolvedPhaseKeys", () => {
     const { nodes } = boardInputs([alpha, beta]);
 
     expect(resolvedPhaseKeys(["1", "beta", "alpha#2", "nope#1"], alpha.state, nodes)).toEqual([
-      { key: "alpha#1", done: true, deployed: false },
-      { key: "beta", done: false, deployed: false },
-      { key: "alpha#2", done: false, deployed: false },
+      { key: "alpha#1", done: true, deployed: false, merged: false },
+      { key: "beta", done: false, deployed: false, merged: false },
+      { key: "alpha#2", done: false, deployed: false, merged: false },
     ]);
   });
 });

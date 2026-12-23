@@ -6,7 +6,7 @@ import { phaseDocPath, prDocPath, specDocPath, validateRecordDoc } from "../plan
 import { specBranchPlan } from "../plan/ops/spec-branch";
 import { planWrites } from "../record/plan-writes";
 import { viewOf } from "./fake-record";
-import { phaseDoc, prDoc, specDoc } from "./record-factories";
+import { phaseDoc, prDoc, releaseRequest, specDoc } from "./record-factories";
 
 const SPEC = "checkout";
 const CUT = "c0ffee1234567890";
@@ -45,6 +45,15 @@ describe("specBranchPlan", () => {
     expect(plan(["A"])(view({ spec: { specBranch: { cutFrom: "old", shipAlone: ["D"] } } }))).toEqual({ unchanged: true });
   });
 
+  test("only a continuation ends a release: a start leaves somebody's request alone", () => {
+    const asked = view({ spec: { release: releaseRequest() } });
+    expect(plan()(asked)).toMatchObject({ refused: expect.stringContaining("release under way") });
+    const continued = specBranchPlan({ spec: SPEC, cutFrom: CUT, shipAlone: ["D"] }, { endsRelease: true })(asked);
+    const written = "ops" in continued ? planWrites(asked, continued.ops, validateRecordDoc) : undefined;
+    const doc = written?.kind === "planned" && written.changes.find(({ path }) => path === specDocPath(SPEC))?.text;
+    expect(JSON.parse(doc || "{}")).not.toHaveProperty("release");
+  });
+
   test("a spec off the record is refused with the way on", () => {
     expect(specBranchPlan({ spec: "other", cutFrom: CUT, shipAlone: [] })(view())).toEqual({ refused: "other is not on the board; spec-branch mode needs the record (spec.ts join other)" });
   });
@@ -80,9 +89,12 @@ describe("specBranchPlan", () => {
     expect("ops" in result && planWrites(record, result.ops, validateRecordDoc).kind).toBe("planned");
   });
 
-  test("a shipped default document no phase reads any more is only reset", () => {
-    const shippedDoc = prDoc({ group: "default", branch: "feat/checkout", state: "merged", number: 1201, mergedSha: "a3ff7fb" });
-    const result = plan()(view({ defaultDoc: shippedDoc }));
-    expect("ops" in result && result.ops.slice(1)).toEqual([{ op: "replace", path: prDocPath(SPEC, "default"), doc: { group: "default", branch: "feat/checkout", state: "not-opened" } }]);
+  test.each(["merged", "closed"] as const)("a %s PR no phase reads any more is filed, and its document starts over", (state) => {
+    const old = prDoc({ group: "default", branch: "feat/checkout", state, number: 1201, ...(state === "merged" && { mergedSha: "a3ff7fb" }) });
+    const result = plan()(view({ defaultDoc: old }));
+    expect("ops" in result && result.ops.slice(1)).toEqual([
+      { op: "create", path: prDocPath(SPEC, "pr1201"), doc: { ...old, group: "pr1201", branch: "feat/checkout-pr-pr1201" } },
+      { op: "replace", path: prDocPath(SPEC, "default"), doc: { group: "default", branch: "feat/checkout", state: "not-opened" } },
+    ]);
   });
 });

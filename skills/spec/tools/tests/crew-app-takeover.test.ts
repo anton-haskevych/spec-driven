@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewOverseer, crewStart } from "../commands/crew/overseer";
-import { crewRuntime } from "../commands/crew/runtime";
 import { setPaused } from "../commands/crew/pause";
 import { crewTick, scheduleCrew } from "../commands/crew/tick";
 import { crewWait } from "../commands/crew/wait";
@@ -10,10 +9,10 @@ import { admitBackground } from "../crew/background-admission";
 import { runFileStore } from "../crew/deps";
 import { readReservations } from "../crew/machine-participants";
 import { activeGrant, issueGrant } from "../crew/run-authority";
-import { controllerToken, parseRunFile, withState } from "../crew/run-state";
-import { withCrewHost, type CrewHost } from "../runtime/crew-host";
+import { controllerToken, newRunFile, parseRunFile, withOverseer, withState } from "../crew/run-state";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { fastCrewDeps } from "./crew-fake-deps";
+import { fastCrewDeps, noCodex, stoppedCodex } from "./crew-fake-deps";
 import { agent, crewTree, tickPorts, type RunSetup } from "./crew-tick-fast";
 import { unwrap } from "./crew-tick-fixture";
 import { liveSession } from "./factories";
@@ -29,10 +28,9 @@ type App = "Claude" | "Codex";
 const idIn = { Claude: CLAUDE, Codex: CODEX };
 const other = { Claude: "Codex", Codex: "Claude" } as const;
 
-const codexHost: CrewHost = {
+const codexHost: CallerContext = {
   own: { source: LOCAL_CODEX, id: THREAD }, sessions: [], revision: "sha256:" + "a".repeat(64),
-  agents: () => ({ ok: true, value: [] }), refresh: async () => {}, lastTurn: () => undefined,
-  confirm: async () => false, launch: async () => { throw Error("unexpected launch"); },
+  crew: true, refresh: async () => {},
 };
 
 function pausedCrew(owner: App, setup: RunSetup = {}) {
@@ -46,10 +44,11 @@ function pausedCrew(owner: App, setup: RunSetup = {}) {
   // Claude lists its own sessions only. Codex lists its own and Claude's.
   const depsIn = (app: App) => fastCrewDeps(root, { machine,
     env: app === "Claude" ? { CLAUDE_CODE_SESSION_ID: CLAUDE } : { CODEX_THREAD_ID: THREAD },
+    gitAnswers: ["heads/", "remotes/origin/"].map(place => [["git", "rev-parse", "--verify", "--quiet", "refs/" + place + "feat/alpha"], { code: 1 }] as const),
     observeBoard: async () => ({ ok: false, reason: "offline" }),
     sessions: [liveSession({ sessionId: idIn[app], cwd: root, status: "busy" })] });
   const as = <T>(app: App, act: (deps: ReturnType<typeof depsIn>) => Promise<T>) =>
-    app === "Codex" ? withCrewHost(codexHost, () => act(depsIn(app))) : act(depsIn(app));
+    app === "Codex" ? withCaller(codexHost, () => act(depsIn(app))) : act(depsIn(app));
   const take = (app: App, flag: "--replace" | "--from" = "--replace") => as(app, async deps => {
     const token = /^Observed controller: (\S+)$/m.exec(await crewOverseer(root, ["--spec", "alpha"], deps))![1]!;
     return crewStart(root, ["--spec", "alpha", flag, token], deps);
@@ -97,7 +96,6 @@ test.each(["Claude", "Codex"] as const)("the old %s overseer can start nothing a
   await crew.as(from, async deps => {
     expect(await crewTick(crew.root, args, deps, fake)).toContain("controller changed");
     expect(await wait(deps, old)).toContain("verify the overseer");
-    deps.scheduledRuntime = crewRuntime(deps);
     deps.pass = { grant, currentPackage: () => true, authorized: text => activeGrant(text, binding)?.id === grant.id };
     expect(await scheduleCrew(crew.root, ["--spec", "alpha"], deps, fake)).toMatchObject({ message: expect.stringContaining("controller changed") });
   });
@@ -127,21 +125,77 @@ test.each([
   expect(crew.read()).toBe(before);
 });
 
-test("an ended worker that was never closed out keeps the crew in its app, even without a row in the run file", async () => {
-  using crew = pausedCrew("Claude");
+const worker = { Claude: "job1", Codex: "codex-worker" };
+
+// A crew with one worker of its own app that works on phase 4, and has no row in the run file yet.
+async function crewWithWorker(from: App) {
+  const crew = pausedCrew(from);
   const paused = crew.read();
-  writeFileSync(crew.path, withState(paused, "running"));
-  const deps = crew.depsIn("Claude");
   const cwd = join(crew.root, "lane");
-  const job = { ...agent("job1", "working", "alpha execute 4"), cwd };
-  deps.agents = () => ({ ok: true, value: [job] });
-  const saved = unwrap(await admitBackground(crew.store, deps, crew.read(), { kind: "execute", spec: "alpha", id: "4" }));
-  await saved.bind(cwd);
-  expect(await saved.receipt("job1")).toBeTrue();
+  const claudeHome = join(crew.root, "home");
+  mkdirSync(claudeHome);
+  let running = true;
+  const depsIn = (app: App) => {
+    const deps = Object.assign(crew.depsIn(app), { claudeHome });
+    deps.agents = () => ({ ok: true, value: from === "Claude" ? [{ ...agent("job1", running ? "working" : "done", "alpha execute 4"), cwd }] : [] });
+    deps.hosts.codex = { ...noCodex, list: async known => (running ? known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "running" } })) : stoppedCodex.list(known)) };
+    return deps;
+  };
+  writeFileSync(crew.path, withState(paused, "running"));
+  await crew.as(from, async () => {
+    const saved = unwrap(await admitBackground(crew.store, depsIn(from), crew.read(), { kind: "execute", spec: "alpha", id: "4" }));
+    await saved.bind(cwd, { branch: "feat/alpha", head: "a".repeat(40), hold: false });
+    if (from === "Codex") expect(await saved.saveRoot("worker", "d".repeat(64))).toBeTrue();
+    expect(await saved.receipt(worker[from], from === "Codex" ? { thread: "worker", turn: "first" } : undefined)).toBeTrue();
+  });
   writeFileSync(crew.path, paused);
-  expect(parseRunFile(paused).launched).toEqual([]);
-  expect(await crew.take("Codex")).toContain("phase 4 of alpha");
+  return { ...crew, depsIn, end: () => { running = false; } };
+}
+
+test.each(["Claude", "Codex"] as const)("a %s worker keeps its crew in that app while it runs. Once it ended, the other app takes the crew and closes it", async from => {
+  using crew = await crewWithWorker(from);
+  const to = other[from];
+  const paused = crew.read();
+  const take = () => crew.as(to, async () => crewStart(crew.root, ["--spec", "alpha", "--replace", controllerToken(paused)], crew.depsIn(to)));
+  expect(await take()).toContain("phase 4 of alpha is still running");
   expect(crew.read()).toBe(paused);
+
+  crew.end();
+  expect(await take()).toContain("taken over from " + idIn[from]);
+  const deps = crew.depsIn(to);
+  const { fake, calls } = tickPorts({ sessions: deps.liveSessions() }, []);
+  const report = await crew.as(to, () => crewTick(crew.root, ["--spec", "alpha", "--no-launch", "--controller", controllerToken(crew.read())], deps, fake));
+  expect(report).toContain("alpha execute 4 · worker not running");
+  expect(readReservations(join(crew.root, ".git"))).toEqual([]);
+  // A Codex worker that ended has nothing left to stop.
+  expect(calls.stopped).toEqual(from === "Claude" ? ["job1"] : []);
+});
+
+test("a Codex crew closes what a Claude overseer left behind, once that overseer is gone", async () => {
+  using crew = await crewWithWorker("Claude");
+  crew.end();
+  const board = crew.path.replace("run-alpha.md", "run.md");
+  writeFileSync(board, newRunFile({ runner: "spec-tests", started: "then", overseer: CODEX, caps: { workers: 1, babysitters: 1 } }));
+  const deps = crew.depsIn("Codex");
+  const own = unwrap(deps.liveSessions());
+  const tick = (sessions: typeof own) => {
+    const { fake, calls } = tickPorts({ sessions: { ok: true, value: sessions } }, []);
+    return crew.as("Codex", () => crewTick(crew.root, ["--no-launch", "--controller", controllerToken(readFileSync(board, "utf8"))], deps, fake)).then(() => calls.stopped);
+  };
+  expect(await tick([...own, liveSession({ sessionId: CLAUDE, cwd: crew.root })])).toEqual([]);
+  expect(readReservations(join(crew.root, ".git"))).toHaveLength(1);
+  expect(await tick(own)).toEqual(["job1"]);
+  expect(readReservations(join(crew.root, ".git"))).toEqual([]);
+});
+
+test("a crew that moved apps in an older version keeps the identity its workers were reserved with", () => {
+  const moved = "---\nspec: alpha\noverseer: " + CODEX + "\nrunner: me\nstarted: then\ngeneration-owner: " + CLAUDE + "\n---\n";
+  expect(parseRunFile(moved).identity).toBe("codex");
+  expect(parseRunFile(withOverseer(moved, "another-claude")).identity).toBe("codex");
+  const fresh = moved.replace(/generation-owner: .*\n/, "");
+  const chain = [CLAUDE, "another-claude", CODEX, "third-claude"];
+  const first = fresh.replace(CODEX, "first-claude");
+  expect(new Set(chain.map((_, i) => parseRunFile(chain.slice(0, i + 1).reduce(withOverseer, first)).identity))).toEqual(new Set(["first-claude"]));
 });
 
 test("Codex reads the conversation of the Claude overseer it replaces", async () => {

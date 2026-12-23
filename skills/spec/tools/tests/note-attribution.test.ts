@@ -39,7 +39,7 @@ test("a direct Claude note binds its source and machine even with the same nativ
   seedRecord(checkout.record, docs);
   const deps = phaseDeps({ ...checkout, env: { CLAUDE_CODE_SESSION_ID: actor.ref.id }, now: () => now });
   const file = tree.write("note.md", args.note);
-  const result = await phaseCommand(tree.root, ["note", spec, phase, "--file", file], undefined, deps);
+  const result = await phaseCommand(tree.root, ["note", spec, phase, "--file", file], deps);
   expect(result).toContain("hand-off note on the board");
   expect(docOf(checkout.record, path)).toMatchObject({ handoff: { actor, by: args.by, note: args.note } });
 });

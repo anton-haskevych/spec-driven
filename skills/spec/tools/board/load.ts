@@ -30,14 +30,10 @@ import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/lis
 import { loadWorkspaceViews } from "../workspaces/views";
 import type { BoardInputs, WorkspaceView } from "./inputs";
 import { joinedActivity } from "./joined-activity";
-import { boardPrDocs, type BoardPrDocs } from "./pr-sync";
-import { validateRecordDoc } from "../plan/kinds";
-import { prSyncPlan, staleForDoc, type IsAncestor, type PrObserved, type PrSighting } from "../plan/pr-sync";
+import { observedPrDocs, syncPrDocs, withProvenMerges, type SyncPrs } from "./pr-record";
+import { isArchivedPr } from "../plan/pr-sync";
 import { gitAncestry } from "../plan/pr-sync-send";
-import { gitRecordPort } from "../record/ref";
-import { writeRecord } from "../record/write";
-import { buildBoard } from "./lanes";
-import type { Board } from "./model";
+import { gitMergeEvidence, owedMerges } from "../plan/merge-proof";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
@@ -63,12 +59,6 @@ interface BoardBase {
 const LOCAL_LIVENESS: Result<LiveSession[]> = { ok: false, reason: "--local skips sessions" };
 const NO_SCAN: WorkspaceScanResult = { scans: [], counts: { merged: 0, unknownBase: 0, unreadable: 0 } };
 
-export async function loadBoard(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date): Promise<Result<Board>> {
-  const inputs = await loadBoardInputs(projectDir, request, runners, now);
-  if (!inputs.ok) return inputs;
-  return { ok: true, value: buildBoard(inputs.value, now, boardMe(projectDir, runners.runner)) };
-}
-
 // Board.me: the configured git name, absent when git has none.
 export function boardMe(projectDir: string, runner: Runner): string | undefined {
   const me = runnerName(gitAt(projectDir, runner));
@@ -76,7 +66,7 @@ export function boardMe(projectDir: string, runner: Runner): string | undefined 
 }
 
 export function loadBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date = new Date()): Promise<Result<BoardInputs>> {
-  return readBoardInputs(projectDir, request, runners, now, syncPrDocs);
+  return withProvenMerges(sync => readBoardInputs(projectDir, request, runners, now, sync));
 }
 
 export function loadObservedBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date = new Date()): Promise<Result<BoardInputs>> {
@@ -102,11 +92,11 @@ export async function loadClaudeDisplayInputs(
   if (!start.ok) return start;
   const { fetch } = start.value.mainline.base;
   const available = fetch !== "local" && fetch.ok;
-  return runtimeInputs(start.value, request.local, available ? runners : { ...runners, remote: undefined }, syncPrDocs);
+  return runtimeInputs(start.value, request.local, available ? runners : { ...runners, remote: undefined }, async (...args) => { await syncPrDocs(...args); });
 }
 
 async function runtimeInputs(
-  start: BoardBase, local: boolean, runners: RuntimeBoardRunners, sync?: typeof syncPrDocs,
+  start: BoardBase, local: boolean, runners: RuntimeBoardRunners, sync?: SyncPrs,
 ): Promise<Result<RuntimeBoardInputs>> {
   const { git, mainline, projectDir, now } = start;
   const { record } = mainline.plans;
@@ -149,7 +139,7 @@ async function loadBoardBase(projectDir: string, { local, purpose, reviews }: Ru
   return mainline.ok ? { ok: true, value: { projectDir, git, runner: runners.runner, now, mainline: mainline.value, prLists } } : mainline;
 }
 
-async function readBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date, sync?: typeof syncPrDocs): Promise<Result<BoardInputs>> {
+async function readBoardInputs(projectDir: string, request: BoardRequest, runners: BoardRunners, now: Date, sync?: SyncPrs): Promise<Result<BoardInputs>> {
   if (request.local) runners = localGitReaders(runners);
   const start = await loadBoardBase(projectDir, request, runners, now);
   if (!start.ok) return start;
@@ -175,7 +165,7 @@ async function readBoardInputs(projectDir: string, request: BoardRequest, runner
 
 async function projectInputs(
   { projectDir, git, runner, mainline, prLists, now }: BoardBase,
-  { scans, counts }: WorkspaceScanResult, trees?: readonly Workspace[], sync?: typeof syncPrDocs,
+  { scans, counts }: WorkspaceScanResult, trees?: readonly Workspace[], sync?: SyncPrs,
 ): Promise<ProjectInputs> {
   const { base, commonDir, nodes, states, stages, backlog, settings, duplicates, plans } = mainline;
   const ahead = mainAhead(git, base);
@@ -183,8 +173,11 @@ async function projectInputs(
   const paths = trees?.map((tree) => tree.path);
   const prs = prLists ? prRows(await prLists, settings.checks.external) : "local";
   const isAncestor = gitAncestry(git);
-  const { docs: prDocs, sightings } = observedPrDocs([...states.keys()], plans, prs, isAncestor);
-  if (sync && sightings.length > 0) await legacyEffect(projectDir, runner, () => sync(git, sightings, isAncestor, plans));
+  const { docs: prDocs, sightings } = observedPrDocs([...states.keys()], plans, prs, isAncestor, base.branch);
+  const evidence = gitMergeEvidence(git, base.branch, true);
+  const endedAt = (number: number) => prs !== "local" && prs.ok ? prs.value.find(row => row.number === number)?.closedAt : undefined;
+  const merged = prs !== "local" ? owedMerges({ states, nodes, joined: plans.joined, prs: spec => withReplacedMerges(prDocs.get(spec), plans.prs(spec)) }, evidence, endedAt) : [];
+  if (sync && (sightings.length > 0 || merged.length > 0)) await legacyEffect(projectDir, runner, () => sync(git, { sightings, merged, isAncestor, evidence }, plans));
   const thisHost = hostname();
   return {
     repo: repoName(commonDir),
@@ -195,12 +188,18 @@ async function projectInputs(
     worktreePaths: paths ?? workspaces.map((workspace) => workspace.path),
     counts: { ...counts, duplicates },
     backlogCount: backlog.length,
-    prs, prDocs,
-    prLinks: prLinks(states, workspaces, (spec) => prDocs.get(spec) ?? plans.prs(spec)),
+    prs, prDocs, owedMerges: merged,
+    prLinks: prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
     sessionDocs: withLocalWork(recentSessionDocs(plans, now), thisHost, paths ?? [], runner),
     thisHost,
     ...(ahead ? { mainAhead: ahead } : {}),
   };
+}
+
+// A newer PR's number replaces a merged one's on the same document. Until that is written, the older merge can be proven.
+function withReplacedMerges(seen: readonly PrDoc[] | undefined, recorded: readonly PrDoc[] = []): readonly PrDoc[] {
+  if (!seen) return recorded;
+  return [...seen, ...recorded.filter((doc) => doc.state === "merged" && !seen.some(({ number }) => number === doc.number))];
 }
 
 // Documents from the record that wrote within the week; what each board section does with their age is its own.
@@ -223,19 +222,6 @@ function prLinks(states: ReadonlyMap<string, SpecState>, workspaces: readonly Wo
     }
   }
   return links;
-}
-
-function observedPrDocs(specs: readonly string[], plans: PlanSource, prs: BoardInputs["prs"], isAncestor: IsAncestor): BoardPrDocs {
-  const stale = (spec: string, doc: PrDoc, seen: PrObserved) => {
-    const joined = plans.joined(spec);
-    return joined !== undefined && staleForDoc(joined.spec, doc, seen, isAncestor);
-  };
-  return boardPrDocs(specs, plans.prs, prs !== "local" && prs.ok ? prs.value : [], stale);
-}
-
-async function syncPrDocs(git: Git, sightings: readonly PrSighting[], isAncestor: IsAncestor, plans: ProjectInputs["plans"]): Promise<void> {
-  const port = gitRecordPort(git);
-  if (port) await writeRecord(port, prSyncPlan(sightings, isAncestor, recordViewOf(plans.record)), { validate: validateRecordDoc });
 }
 
 // Resolved like worktree paths, so the board can match it against them.

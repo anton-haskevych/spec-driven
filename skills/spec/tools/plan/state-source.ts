@@ -5,8 +5,9 @@ import { allTasksDone, countTasks, summarizePhaseEntry, type PhaseEntrySummary }
 import type { SpecFolder } from "../core/spec-folders";
 import { diskReader, loadSpecStateFromFiles, type PhaseState, type ReadSpecFile, type SpecState } from "../core/spec-state";
 import type { PhaseMark } from "../graph/nodes";
-import { RECORD_LAYOUT } from "../record/layout";
+import { supportsSpecLayout } from "../record/layout";
 import type { RecordView } from "../record/view";
+import { phaseMerged, uncoveredTasks } from "./delivery-history";
 import { readPhaseDoc, type PhaseDoc, type Task } from "./docs/phase-doc";
 import { readSpecDoc, type SpecDoc } from "./docs/spec-doc";
 import { deliverablesSection, isCheckboxLine, linesOutsideFences } from "./deliverables";
@@ -15,7 +16,8 @@ import { joinedNotes } from "./phase-notes";
 import type { QuestionDoc } from "../questions/question-doc";
 import { readSpecQuestions } from "../questions/read";
 
-export type SpecSource = (spec: SpecFolder) => SpecState;
+// `read` replaces the folder on disk, for documents of another branch.
+export type SpecSource = (spec: SpecFolder, read?: ReadSpecFile) => SpecState;
 
 export interface JoinedPlan {
   spec: SpecDoc;
@@ -27,10 +29,10 @@ export interface JoinedPlan {
 const RUN_LIMIT = 5;
 
 export function stateSourceFor(view: RecordView | undefined, lookup = (name: string) => view && readJoinedPlan(view, name)): SpecSource {
-  return (spec) => {
+  return (spec, read) => {
     const plan = lookup(spec.name);
-    if (!plan) return loadSpecStateFromFiles(spec);
-    return { ...joinedSpecState(spec, diskReader(spec.dir), plan), reviewed: existsSync(join(spec.dir, "reviews")) };
+    if (!plan) return loadSpecStateFromFiles(spec, read);
+    return { ...joinedSpecState(spec, read ?? diskReader(spec.dir), plan), reviewed: existsSync(join(spec.dir, "reviews")) };
   };
 }
 
@@ -48,7 +50,7 @@ export function readJoinedPlan(view: RecordView, name: string): JoinedPlan | und
 
 export function completePlan(plan: JoinedPlan, name: string): boolean {
   const { spec, phases } = plan;
-  return spec.name === name && spec.layout <= RECORD_LAYOUT && spec.phases.length === phases.length
+  return spec.name === name && supportsSpecLayout(spec.layout) && spec.phases.length === phases.length
     && new Set(spec.phases).size === phases.length && phases.every((phase, i) => phase.id === spec.phases[i]);
 }
 
@@ -64,7 +66,16 @@ export function joinedSpecState(spec: SpecFolder, read: ReadSpecFile, plan: Join
 
 export function joinedPhaseMarks(plan: JoinedPlan): PhaseMark[] {
   return plan.phases.map((doc) => ({ id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
-    ...(doc.retired && { retired: true as const }) }));
+    ...(phaseMerged(doc) && { merged: true }), ...(awaitsNextRelease(doc) && { unshipped: true }), ...(openAfterDeploy(doc) && { openAfterDeploy: true }), ...(doc.retired && { retired: true as const }) }));
+}
+
+// A release carried part of it and finished work is still to follow.
+function awaitsNextRelease(doc: PhaseDoc): boolean {
+  return !!doc.merges?.length && uncoveredTasks(doc).some(task => task.done);
+}
+
+function openAfterDeploy(doc: PhaseDoc): boolean {
+  return doc.deployed !== undefined && doc.tasks.some(task => !task.done);
 }
 
 export function phaseDocDone(doc: PhaseDoc): boolean {
@@ -84,9 +95,11 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     done: phaseDocDone(doc),
     ...(allTasksDone(count) && doc.tasks.some(t => t.unpushed) && { pendingPush: true }),
     deployed: doc.deployed !== undefined,
+    ...(phaseMerged(doc) && { merged: true }), ...(awaitsNextRelease(doc) && { unshipped: true }),
+    ...(openAfterDeploy(doc) && { openAfterDeploy: true }),
     ...(doc.deployed ? { deployedOn: doc.deployed } : {}),
     pointer: doc.file,
-    edges: { declared: true, needs: doc.needs, needsDeployed: doc.needsDeployed ?? [], sameFilesAs: doc.sameFilesAs ?? [], ...(doc.pr ? { pr: doc.pr } : {}) },
+    edges: { declared: true, needs: doc.needs, needsMerged: doc.needsMerged ?? [], needsDeployed: doc.needsDeployed ?? [], sameFilesAs: doc.sameFilesAs ?? [], ...(doc.pr ? { pr: doc.pr } : {}) },
     entry,
     liveTasks: { record: phaseDocPath(spec, doc.id), end: composed?.end, lines, prose: composed?.prose },
     summary: { ...fromProse, deliverables: count, nextRun: firstOpenRun(doc.tasks) },
@@ -97,11 +110,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
   };
 }
 
-export function withLiveTasks(body: string, tasks: readonly Task[]): string {
-  return composePhase(body, tasks.map(taskLine)).entry;
-}
-
-function composePhase(body: string, tasks: readonly string[]) {
+export function composePhase(body: string, tasks: readonly string[]) {
   const lines = body.split("\n");
   const section = deliverablesSection(lines);
   const live = ["## Deliverables", "", ...tasks];

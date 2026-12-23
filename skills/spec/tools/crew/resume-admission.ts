@@ -9,6 +9,7 @@ import { executionRoom } from "./reservations";
 import { pendingPause } from "./run-authority";
 import { controllerToken, parseRunFile } from "./run-state";
 import { slotAdmission } from "./slot-admission";
+import { handleOf } from "./reservations-document";
 import { sameWorker, type WorkerHandle } from "./worker-ownership";
 
 export interface ResumeContext { directory: string; store: RunFileStore; deps: CrewDeps }
@@ -30,7 +31,7 @@ export async function prepareResume({ directory, deps, store }: ResumeContext, h
         && store.read() === text && !pendingPause(store, text);
       const records = participants(index, "ordinary");
       const workers = records?.workers.get(r.repository);
-      const own = workers?.find(row => row.state === "owned" && sameWorker(handle, row.handle));
+      const own = workers?.find(row => { const saved = handleOf(row); return saved && sameWorker(handle, saved); });
       if (!records || !workers || !own || !current()) throw Error("Resume reservation changed");
       const counted = capacityFrom(index, r, deps, parseRunFile(text).caps, records, undefined, undefined, codex);
       if (!counted.ok) throw Error(counted.reason);

@@ -4,7 +4,7 @@ import { closedLaunches, readCodex, readWorkers } from "./gather-liveness";
 import { describeHold, executePicks, holdsOf, recordedWork, unaccountedRows, type Hold } from "./holds";
 import { machineIndex } from "./machine-index";
 import { participant, type participants, type RecordedLaunch } from "./machine-participants";
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import { unlandedReason, type UnlandedPhase } from "./landed-work";
 import type { AwaitedWork } from "./pick";
 import { unlandedWork, type LandedWorld } from "./read-landed-work";

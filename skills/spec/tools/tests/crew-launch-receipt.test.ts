@@ -1,7 +1,6 @@
-import { withControl } from "../commands/crew/controller";
+import { withControl } from "../crew/controller";
 import { launchCrewSession } from "../commands/crew/launch-session";
 import { activeGrant, issueGrant, writeGrant } from "../crew/run-authority";
-import { attemptFile } from "../crew/pickup-evidence";
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, realpathSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,12 +8,13 @@ import { crewLaunch } from "../commands/crew/launch";
 import { crewTick } from "../commands/crew/tick";
 import { readReservations } from "../crew/machine-participants";
 import { parseRunFile, transferOwner } from "../crew/run-state";
-import { nativeCrew } from "../runtime/codex/native-crew";
+import { crewCaller } from "../runtime/codex/caller-sessions";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
-import { withCrewHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, specFixture } from "./board-factories";
 import { nativeThread } from "./codex-fixture";
+import { codexOn } from "./crew-native-fixture";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, tickPorts } from "./crew-tick-fast";
 import { phaseState } from "./factories";
@@ -50,9 +50,8 @@ function lostTurn(cwd: string, lane: string) {
       default: throw Error(method);
     }
   }};
-  const workers = () => (readReservations(join(cwd, ".git")) ?? []).flatMap(row => "handle" in row ? [row.handle] : []);
-  const host = () => nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "a".repeat(64), rpc, workers });
-  return { state, calls, host };
+  const host = () => crewCaller({ own, cwd, revision: "sha256:" + "a".repeat(64), rpc });
+  return { state, calls, host, codex: codexOn(rpc) };
 }
 
 test.each([true, false])("native dispatch retains the original root through lost replies and takeover (transfer %s)", async transfer => {
@@ -74,26 +73,27 @@ test.each([true, false])("native dispatch retains the original root through lost
       observeBoard: async () => ({ ok: true, value: boardInputs([specFixture("alpha", { phases: [phaseState()] })],
         { sessions: { ok: true, value: [] } }) }),
       place: async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } }) });
+    deps.hosts.codex = f.codex;
     const rows = () => readReservations(common);
     const launches = () => parseRunFile(readFileSync(path, "utf8")).launched;
-    const launch = () => withCrewHost(f.host(), () => crewLaunch(cwd, ["execute", "alpha", "1"], deps));
-    const tick = () => withCrewHost(f.host(), () => crewTick(cwd, [], deps, tickPorts({}, []).fake));
+    const launch = () => withCaller(f.host(), () => crewLaunch(cwd, ["execute", "alpha", "1"], deps));
+    const tick = () => withCaller(f.host(), () => crewTick(cwd, [], deps, tickPorts({}, []).fake));
     if (transfer) f.state.afterName = () => {
       const moved = transferOwner(readFileSync(path, "utf8"), "codex-new", "mac")!;
       writeFileSync(path, transferOwner(moved, "codex-controller", "mac")!);
     };
-    expect(await launch()).toContain("unconfirmed");
-    const held = rows();
-    expect(held).toMatchObject([{ state: "outcome-unknown", session: { id: "worker" } }]);
-    const row = held?.[0];
-    if (row?.state !== "outcome-unknown") throw Error("missing original attempt");
-    expect(existsSync(attemptFile(row.reservation) + ".unsent")).toBe(transfer);
     if (transfer) {
+      // Nothing was sent yet, so the slot is free again at once.
+      expect(await launch()).toContain("controller changed");
       expect(f.calls).toContain("thread/name/set");
       expect(f.calls).not.toContain("turn/start");
+      expect(rows()).toEqual([]);
       expect(launches()).toEqual([]);
       return;
     }
+    expect(await launch()).toContain("unconfirmed");
+    const held = rows();
+    expect(held).toMatchObject([{ state: "outcome-unknown", session: { id: "worker" } }]);
     await tick();
     expect(rows()).toEqual(held);
     expect(launches()).toEqual([]);
@@ -128,13 +128,13 @@ test.each(["PR merged", ""])("a babysitter whose launch reply was lost is found 
         [["git", "rev-list", "--count", "--first-parent", "--no-merges", "a".repeat(40) + ".." + "b".repeat(40)], { stdout: "1" }],
       ],
       place: async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } }) });
-    deps.workers.codex = refs => f.host().workers!(refs);
+    deps.hosts.codex = f.codex;
     const tick = async () => {
       const host = f.host();
-      await host.refresh("roster");
-      return withCrewHost(host, () => crewTick(cwd, ["--spec", "alpha"], deps, tickPorts({}, []).fake));
+      await host.refresh("caller");
+      return withCaller(host, () => crewTick(cwd, ["--spec", "alpha"], deps, tickPorts({}, []).fake));
     };
-    expect(await withCrewHost(f.host(), () => crewLaunch(cwd, ["babysit", "alpha", "A"], deps))).toContain("unconfirmed");
+    expect(await withCaller(f.host(), () => crewLaunch(cwd, ["babysit", "alpha", "A"], deps))).toContain("unconfirmed");
     // It worked anyway: it claimed its PR, committed, reported and was unloaded.
     const claim = tree.write(".git/spec-board/claims/alpha#pr-A.json", JSON.stringify({ spec: "alpha", phase: "pr-A",
       sessionId: "codex-worker", workspace: lane, branch: "feat/alpha", claimedAt: "2026-10-12T22:00:00-07:00" }));
@@ -149,7 +149,7 @@ test.each(["PR merged", ""])("a babysitter whose launch reply was lost is found 
   } finally { tree.cleanup(); }
 });
 
-test.each([true, false])("a sibling cannot spend a pending allowance (held after naming %s)", async park => {
+test("a sibling cannot spend a pending allowance", async () => {
   const tree = crewTree();
   try {
     const cwd = realpathSync(tree.root);
@@ -169,25 +169,24 @@ test.each([true, false])("a sibling cannot spend a pending allowance (held after
     if (successor?.version !== 1) throw Error("Expected a one-shot grant");
     const grant = { ...successor, stage: "ready" as const };
     await withControl(store, before, undefined, () => store.write(writeGrant(initial, grant)));
-    let held = false;
-    f.state.afterName = () => { held = park; };
     const deps = fastCrewDeps(cwd, {
       pass: { grant, currentPackage: () => true, authorized: text => activeGrant(text, binding)?.id === grant.id },
       machine: { automatic: true, host: "mac", directory: () => join(cwd, "machine") },
       gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "a".repeat(40) }]],
-      observeBoard: async () => ({ ok: true, value: boardInputs([specFixture("alpha", { phases: [phaseState({ deployed: held })] })],
+      observeBoard: async () => ({ ok: true, value: boardInputs([specFixture("alpha", { phases: [phaseState()] })],
         { sessions: { ok: true, value: [] } }) }),
     });
-    const launch = (target: string) => withCrewHost(host, () => launchCrewSession({
+    deps.hosts.codex = f.codex;
+    const launch = (target: string) => withCaller(host, () => launchCrewSession({
       subCommand: "execute", spec: "alpha", target, hold: false, notes: [], picked: { edges: phaseState().edges },
     }, store, deps, async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } })));
     await launch("1");
     expect(f.calls).toContain("thread/name/set");
-    expect(f.calls.includes("turn/start")).toBe(!park);
+    expect(f.calls).toContain("turn/start");
     const rows = readReservations(common);
     expect(rows).toHaveLength(1);
     await launch("2");
-    expect(f.calls.filter(method => method.endsWith("/start"))).toEqual(park ? ["thread/start"] : ["thread/start", "turn/start"]);
+    expect(f.calls.filter(method => method.endsWith("/start"))).toEqual(["thread/start", "turn/start"]);
     expect(readReservations(common)).toEqual(rows);
   } finally { tree.cleanup(); }
 });

@@ -3,21 +3,27 @@ import { gitAt, type Git } from "../../core/git";
 import { resolveSpec } from "../../core/spec-folders";
 import { defaultBranch, type Runner } from "../../core/run";
 import type { Result } from "../../core/result";
-import { pushBranch, pushResult } from "../../publish/push";
+import { pushBranch, pushResult, type PushGate } from "../../publish/push";
 import { legacyWriterRefusal } from "../../runtime/legacy-writer";
 import { babysitLogger, type BabysitLogger } from "../babysit/log";
 import type { PollClock } from "../babysit/poll";
 import type { PrView } from "../checks/types";
 import { ghClient, prLookup } from "../gh";
-import { groupBranch, pickGroup, specLayout, type PrGroup } from "../groups";
+import { groupBranch, phasesOnBranch, pickGroup, specLayout, type PrGroup } from "../groups";
+import { isFinalPrGroup } from "../../plan/docs/default-pr-group";
 import { laneHeadRefusal } from "./lane-head";
 import { ghWrites } from "./gh-writes";
+import { nextPrProblem } from "./next-pr";
 import { prBody, prTitle } from "./pr-text";
 import { markReadySafely, type ReadyOutcome } from "./ready-race";
 import { readPlansAt } from "../../plan/read-plans";
 import type { Env } from "../../core/env";
 import { prObservedOf } from "../../plan/pr-observed";
-import type { PrObserved } from "../../plan/pr-sync";
+import { isArchivedPr, isFiledClosedPr, type PrObserved } from "../../plan/pr-sync";
+import type { DeliveredPhase } from "../../plan/docs/delivery-doc";
+import { deliveryOf, phasesToShip, uncoveredTasks } from "../../plan/delivery-history";
+import { gitMergeEvidence } from "../../plan/merge-proof";
+import type { JoinedPlan } from "../../plan/state-source";
 import { recordPr, type PrSyncDeps } from "../../plan/pr-sync-send";
 
 export interface OpenRequest {
@@ -31,6 +37,21 @@ export interface OpenDeps {
   clock: PollClock;
   now: () => Date;
   env?: Env;
+  gate: PushGate;
+  // What keeps the final PR of a spec with open phases from being opened. Asked only for such a PR.
+  unfinished?: (spec: string) => string[] | undefined;
+  // A release somebody asked for. Undefined: nobody did, and the final PR waits for every phase.
+  release?: (spec: string) => SealedOpening | { refused: string } | undefined;
+}
+
+// What was checked and sealed is what the PR carries. Nothing is pushed: the commit is on origin already.
+export interface SealedOpening {
+  phases: readonly DeliveredPhase[];
+  accepts(head: string): boolean;
+  // The last look before a PR is created. A reason: nothing may be created.
+  problem(): Promise<string | undefined>;
+  // Keeps the number with the release. A reason: it isn't kept yet.
+  opened(number: number): Promise<string | undefined>;
 }
 
 const SHORT_SHA = 7;
@@ -39,28 +60,60 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   const spec = resolveSpec(projectDir, request.spec);
   if (typeof spec === "string") return `pr open: ${spec}`;
   const plans = readPlansAt(projectDir, deps, deps.now());
-  const joined = plans.joined(spec.name);
+  let joined = plans.joined(spec.name);
+  let docs = plans.prs(spec.name);
   const state = plans.state(spec);
   const layout = specLayout(state, joined?.spec.specBranch);
   const group = pickGroup(state, request.group, layout);
   if (!group.ok) return `pr open: ${group.reason}`;
 
+  const release = isFinalPrGroup(layout, group.value.name) ? deps.release?.(spec.name) : undefined;
+  if (release && "refused" in release) return `pr open: ${release.refused}`;
   const branch = groupBranch(layout, group.value);
   const laneHead = laneHeadRefusal(layout, branch);
   if (laneHead) return laneHead;
   const git = gitAt(projectDir, deps.runner);
   const log = babysitLogger(git, deps.now);
-  const existing = prLookup(ghClient(projectDir, deps.runner), branch);
+  const seen = prLookup(ghClient(projectDir, deps.runner), branch);
+  const existing = seen.kind === "found" && isFiledClosedPr(docs, seen.view) ? { kind: "none" as const } : seen;
   if (existing.kind === "failed") return "pr open: " + existing.reason;
-  if (existing.kind === "found" && existing.view.state !== "OPEN")
-    return "pr open: reconcile " + existing.view.state + " PR #" + existing.view.number + " before opening";
-  const prior = plans.prs(spec.name)?.find(p => p.branch === branch && p.number);
+  const shipping = phasesOnBranch(layout, branch);
+  const ended = existing.kind === "found" && existing.view.state !== "OPEN" ? existing.view : undefined;
+  if (ended) {
+    const notes: string[] = [];
+    if (joined && ended.state === "MERGED") {
+      notes.push(...await recordPr(projectDir, joined, prObservedOf(ended), "pr open", recordDeps(deps)));
+      const now = readPlansAt(projectDir, deps, deps.now());
+      [joined, docs] = [now.joined(spec.name), now.prs(spec.name)];
+    }
+    const problem = nextPrProblem(git, ended, { spec: spec.name, branch, base: ended.baseRefName, phases: shipping, plan: joined, docs });
+    if (problem) return [...notes, `pr open: ${problem}`].join("\n");
+  }
+  const prior = docs?.find(p => p.branch === branch && p.number && !isArchivedPr(p));
   if (prior && (existing.kind !== "found" || prior.number !== existing.view.number))
     return "pr open: reconcile recorded PR #" + prior.number + " before opening";
-  const recorded = async (line: string, seen: PrObserved) => (joined ? [...(await recordPr(projectDir, joined, seen, "pr open", recordDeps(deps))), line].join("\n") : line);
-  if (existing.kind === "found" && existing.view.state === "OPEN") return reportOrMarkReady(existing.view, request.draft, projectDir, deps, log, recorded);
+  const opens = existing.kind !== "found" || !!ended || (existing.view.isDraft && !request.draft);
+  const unfinished = opens && !release && isFinalPrGroup(layout, group.value.name) && group.value.phases.some((phase) => !phase.done) ? deps.unfinished?.(spec.name) : undefined;
+  if (unfinished) return ["pr open: nothing pushed or opened.", ...unfinished].join("\n");
+  const ships = new Set(shipping.map((phase) => phase.id));
+  const plan = joined;
+  // The phases finished when this PR was submitted, kept with it: work ticked later was not in it.
+  const recorded = async (line: string, seen: PrObserved) => {
+    if (!plan) return line;
+    const unkept = await release?.opened(seen.number);
+    if (unkept) line = `pr open: PR #${seen.number} is not kept with the release yet: ${unkept}. The next crew tick finds it by its branch\n${line}`;
+    const base = defaultBranch(projectDir, deps.runner);
+    const delivery = !base || !seen.headRefOid ? undefined : release ? { number: seen.number, base, head: seen.headRefOid, phases: [...release.phases] } : deliveryOf(plan.phases.filter((phase) => ships.has(phase.id)), { number: seen.number, base, head: seen.headRefOid }, gitMergeEvidence(git, base));
+    return [...(await recordPr(projectDir, plan, seen, "pr open", recordDeps(deps), delivery)), line].join("\n");
+  };
+  if (existing.kind === "found" && existing.view.state === "OPEN") {
+    const { headRefOid: head, number } = existing.view;
+    if (release && !release.accepts(head)) return `pr open: PR #${number} is at ${head.slice(0, SHORT_SHA)}, which is not what the release checked. The overseer's next crew tick says what to do`;
+    return reportOrMarkReady(existing.view, request.draft, projectDir, release ? { ...deps, gate: () => undefined } : deps, log, recorded);
+  }
 
-  const opened = createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: group.value }, request.draft, deps.runner);
+  const inRelease = group.value.phases.filter((phase) => !release || release.phases.some(({ id }) => id === phase.id));
+  const opened = await createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: { ...group.value, phases: phasesToShip(inRelease, plan, docs) }, newTasks: newTasks(plan) }, request.draft, deps, release);
   if (!opened.ok) return `pr open: ${opened.reason}`;
   const { number, url, head } = opened.value;
   const sha = head.slice(0, SHORT_SHA);
@@ -80,6 +133,8 @@ function publicationRefusal(projectDir: string, runner: Runner): string | undefi
 async function reportOrMarkReady(view: PrView, keepDraft: boolean, projectDir: string, deps: OpenDeps, log: BabysitLogger, recorded: Recorded): Promise<string> {
   if (!view.isDraft) return recorded(`PR: #${view.number} already open · ${view.url}`, prObservedOf(view));
   if (keepDraft) return recorded(`PR: #${view.number} already open as a draft · ${view.url}`, prObservedOf(view));
+  const hold = deps.gate(view.headRefName);
+  if (hold) return `pr open: ${hold.reason}`;
   const reads = ghClient(projectDir, deps.runner);
   const writes = ghWrites(projectDir, deps.runner);
   const ready = (pr: number): Result<void> => {
@@ -113,19 +168,29 @@ interface SpecForPr {
   path: string;
   name: string;
   group: PrGroup;
+  newTasks: ReadonlyMap<string, string[]>;
 }
 
-function createPr(projectDir: string, git: Git, branch: string, spec: SpecForPr, draft: boolean, runner: Runner): Result<{ number: number; url: string; head: string }> {
+// Of a phase an earlier PR carried, only what came later is news.
+function newTasks(plan: JoinedPlan | undefined): Map<string, string[]> {
+  return new Map(plan?.phases.flatMap((phase) => (phase.merges?.length ? [[phase.id, uncoveredTasks(phase).map(({ text }) => text)] as const] : [])));
+}
+
+async function createPr(projectDir: string, git: Git, branch: string, spec: SpecForPr, draft: boolean, { runner, gate }: OpenDeps, release?: SealedOpening): Promise<Result<{ number: number; url: string; head: string }>> {
   const current = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   if (current.ok && current.value !== branch) return { ok: false, reason: `this tree is on ${current.value}, not ${branch} — run it in that branch's tree` };
   const base = defaultBranch(projectDir, runner);
   if (!base) return { ok: false, reason: "no default branch (origin/HEAD unset and gh repo view failed)" };
   const beforePush = () => publicationRefusal(projectDir, runner);
-  const pushed = pushResult(pushBranch(git, { defaultBranch: base }, { beforePush }));
-  if (!pushed.ok) return { ok: false, reason: `push failed — ${pushed.reason}` };
+  if (!release) {
+    const pushed = pushResult(pushBranch(git, { defaultBranch: base }, { gate, beforePush }));
+    if (!pushed.ok) return { ok: false, reason: `push failed — ${pushed.reason}` };
+  }
   const head = git.out(["rev-parse", "HEAD"]);
   const refusal = publicationRefusal(projectDir, runner);
   if (refusal) return { ok: false, reason: `branch pushed, PR creation stopped — ${refusal}` };
-  const created = ghWrites(projectDir, runner).create({ base, head: branch, title: prTitle(spec.name, spec.group), body: prBody(spec.path, spec.group), draft });
+  const changed = await release?.problem();
+  if (changed) return { ok: false, reason: `nothing opened — ${changed}` };
+  const created = ghWrites(projectDir, runner).create({ base, head: branch, title: prTitle(spec.name, spec.group), body: prBody(spec.path, spec.group, spec.newTasks), draft });
   return created.ok ? { ok: true, value: { ...created.value, head: head.ok ? head.value : "" } } : created;
 }

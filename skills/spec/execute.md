@@ -26,11 +26,11 @@ For both routes honor these stops within Stage B. Follow only permitted operatio
 
 ### 0.3. Load Stage B context
 
-Follow [resume.md Stage B](resume.md#stage-b--deep-context-load) with the supplied result. After verifying the pick, announce `Executing Phase <N> — <name>` in one line. Skip the orientation table and confirmation prompt.
+Follow [resume.md Stage B](resume.md#stage-b--deep-context-load) with the supplied result. After verifying the pick, announce `Executing Phase <N> — <name>` in one line. Under it print the lines of the pack's `### Picked up from` that say who stopped or holds a phase, word for word. When one names another phase than yours, say so: the user may have meant that one. “Take it over” then goes for that phase (§1 → *Claim the phase*), with its own pack. Skip the orientation table and confirmation prompt.
 
 ## 1. Load the principles
 
-Apply the entry's [workflow capabilities](capabilities.md) before any automatic action below. `local-pilot` skips placement, claims, PR lookup/push and every later push/launch/PR gate; it retains the local work loop and reports those unavailable actions honestly. This applies on both direct and resume entry. Finish recon, preflight and the execution council for code work. Let delegates finish before requesting a [fresh local pickup](native-entry.md#local-pickup) through handoff.
+Apply the entry's [workflow capabilities](capabilities.md) before any automatic action below. This applies on both direct and resume entry. Finish recon, preflight and the execution council for code work.
 
 At every change of checkout or plan (including placement, joining, takeover and merges), apply [Stage B refresh](resume.md#b3-hand-off-to-execute-mode) before the next operation. Check any new file scope before editing.
 
@@ -38,6 +38,9 @@ At every change of checkout or plan (including placement, joining, takeover and 
 
 **Place the session in its tree first**, since the claim records the tree it's taken in: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase>` (*Tools* → Trees). Run it as a command of its own, never chained with `claim take`: its answer decides whether to claim at all.
 - `Tree: <path> · … · existing`, where `<path>` is the session's working directory: stay here.
+- `… · brought up to date (+N commits)`: the folder now holds the newest published work. Pass it on, and refresh Stage B before anything else, because the pack you loaded is older than the files.
+- `Not up to date: …`: newer commits are missing here and the line says why. Tell the user before claiming. For `it also has N commits of its own`, merge `origin/<branch>` here first. For unsaved edits, ask whose they are and never delete them. A crew worker settles edits of its own phase as *Crew worker* says, then merges `origin/<branch>`. When the line says someone works or starts there, leave the folder alone.
+- `Not checked for newer commits: …`: pass it on in one line and carry on.
 - Any other `Tree: <path> …`: switch with `EnterWorktree` and `{ path: "<path>" }`, then carry on with §1 there. Pass on, in one line each, a `Trees:` line (the tree root it just detected for this person) and a `Setup failed:` line.
 - `EnterWorktree` refuses (a session already inside another worktree can only switch into `.claude/worktrees/`): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch execute <spec> <phase>`, which opens a session in that tree. Pass on its last line and stop here.
 - `trees: <path> is busy, <reason>`: another session is working there: it holds a claim (`after <spec> <phase> (<session>)`), is mid-task, or sits idle with uncommitted changes. Never share a tree, and don't claim. Tell the user which session and why, and stop. A session left open after its handoff, idle in a clean tree, doesn't hold it, so the tab you launched from never blocks you.
@@ -206,7 +209,7 @@ Without Bun, open the PR off the feature branch with `gh pr create` (draft unles
 
 Without Bun, read `docs/specs/_playbook/settings.md` for these keys and `gates.md` for the named section. No settings file → draft first, no after-merge gate, ask for the merge method.
 
-Never invent a "verification" or "open PR" phase to hold this — that's what `pr-opening.md` is for.
+Never invent a "verification" or "open PR" phase to hold this — that's what `pr-opening.md` is for. A deliverable that turns out to need this PR merged or deployed is different: don't tick it, and don't hold the PR for it. Move it to a follow-up that waits for the release ([update.md](update.md) → *New work*). A crew worker can't change the plan: hand off naming the task and what it needs, and the overseer moves it.
 
 ## Crew worker
 
@@ -225,6 +228,7 @@ Once admitted, these rules win over §10's question, *Next sessions* and any ste
 - **`Only the merge back is left`** in the brief: every task is done. Skip §2 to §7. Settle unsaved edits, claim the phase, run `merge-back`, its gates and `merge-back --push`, then hand off. The pack says `All tasks of phase <id> are done`, which is no stop for you.
 - **After two launches in a row without a commit or a newly done task** the crew stops starting this phase. When you cannot go on, say exactly why in your last message, because the overseer sees it.
 - Relaunched with an answer (`<name> answered …` in the brief): `phase unpark` first (§0.2 → *A parked phase*).
+- **`claim refused: … it waits for the release` or `… it waits for PR #<n>`**: the user asked to ship what is finished. This phase starts after that merge. Hand off untouched. A phase you already hold goes on to its normal handoff.
 - Leave the PR to the overseer: no §10 question, no `pr open`, no babysitter launch.
 - Before handing off, stop every server, watcher and background shell you started. Preserve required check failures and holds with the work. Use the handoff release step for an explicit same-phase continuation. Ordinary reports have no required wording.
 - "Hand off now" (a message from the overseer): finish the current step at a clean boundary, then run `/spec handoff`.

@@ -1,5 +1,5 @@
 import { renderWritten } from "../../plan/phase-writer";
-import { parseFlags } from "./args";
+import { parseFlags } from "../../phases/args";
 import type { PhaseContext } from "./context";
 
 export const MOVE_USAGE = "phase move <spec> <task-id|#N|prefix>… --to <phase> [--from <phase>]";

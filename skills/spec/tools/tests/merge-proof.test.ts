@@ -1,0 +1,102 @@
+import { expect, test } from "bun:test";
+import { deliveryOf, phaseMerged, withDelivery, type MergeEvidence } from "../plan/delivery-history";
+import type { PhaseDoc } from "../plan/docs/phase-doc";
+import type { PrDoc } from "../plan/docs/pr-doc";
+import { phaseDocPath, prDocPath, validateRecordDoc } from "../plan/kinds";
+import { mergeProofPlan, owedMerges } from "../plan/merge-proof";
+import { prSyncPlan } from "../plan/pr-sync";
+import { planSourceOf } from "../plan/read-plans";
+import { planWrites } from "../record/plan-writes";
+import { mergePatch } from "../record/document";
+import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
+import { specNode } from "./factories";
+import { viewOf } from "./fake-record";
+
+const work = "a".repeat(40);
+const head = "b".repeat(40);
+const fixed = "c".repeat(40);
+const merged = "d".repeat(40);
+const done = (id: string, extra = {}) => task({ id, done: true, evidence: `${work} on origin/feat/checkout-pr-a`, doneAt: "2026-12-20T09:00:00Z", ...extra });
+
+// What each head contains, and what reached the default branch.
+function evidence(contents: Record<string, string[]> = { [head]: [work] }, onMain = [merged]): MergeEvidence {
+  return {
+    onDefault: (sha) => (onMain.includes(sha) ? "yes" : "no"),
+    inHead: (sha, pr) => (sha === pr.head || contents[pr.head]?.includes(sha) ? "yes" : contents[pr.head] ? "no" : "unknown"),
+  };
+}
+
+const producer = (tasks = [done("1.1"), done("1.2")]) => phaseDoc({ id: "1", pr: "A", tasks });
+const submitted = (phases = [producer()]): PrDoc =>
+  withDelivery(prDoc({ number: 7, state: "open", headRefOid: head }), deliveryOf(phases, { number: 7, head, base: "main" }, evidence()));
+
+function prove(phases: PhaseDoc[], docs: PrDoc[], facts = evidence(), endedAt?: string) {
+  const view = viewOf({ ...joinedDocs("checkout", phases, { layout: 5 }), ...Object.fromEntries(docs.map((doc) => [prDocPath("checkout", doc.group), doc])) });
+  const plan = mergeProofPlan([{ spec: "checkout", number: 7, ...(endedAt && { endedAt }) }], facts)(view);
+  const ops = "ops" in plan ? plan.ops : [];
+  expect(planWrites(view, ops, validateRecordDoc).kind).toBe("planned");
+  return phases.map((phase) => {
+    const op = ops.find(({ path }) => path === phaseDocPath("checkout", phase.id));
+    return op?.op === "update" ? mergePatch(phase, op.patch) as PhaseDoc : phase;
+  });
+}
+
+const landed = (doc: PrDoc, overrides: Partial<PrDoc> = {}): PrDoc => ({ ...doc, state: "merged", mergedSha: merged, ...overrides });
+
+test("a squash merge of the submitted head proves exactly the submitted tasks", () => {
+  const [phase] = prove([producer()], [landed(submitted())]);
+  expect(phase?.merges).toEqual([{ number: 7, head, mergedSha: merged, tasks: ["1.1", "1.2"] }]);
+  expect(phase && phaseMerged(phase)).toBe(true);
+});
+
+test("work added after the submission is not covered by its merge", () => {
+  const [phase] = prove([producer([done("1.1"), done("1.2"), done("1.3")])], [landed(submitted())]);
+  expect(phase?.merges).toHaveLength(1);
+  expect(phase && phaseMerged(phase)).toBe(false);
+});
+
+test("a green PR, a merge outside the default branch and a rewritten head prove nothing", () => {
+  expect(prove([producer()], [{ ...submitted(), state: "green" }])[0]?.merges).toBeUndefined();
+  expect(prove([producer()], [landed(submitted())], evidence(undefined, []))[0]?.merges).toBeUndefined();
+  expect(prove([producer()], [landed(submitted(), { headRefOid: fixed })], evidence({ [fixed]: [] }))[0]?.merges).toBeUndefined();
+  expect(prove([producer()], [landed(submitted(), { headRefOid: fixed })], evidence({}))[0]?.merges).toBeUndefined();
+});
+
+test("a fix pushed during review keeps the proof while the head still holds the work", () => {
+  expect(prove([producer()], [landed(submitted(), { headRefOid: fixed })], evidence({ [fixed]: [work] }))[0]?.merges).toMatchObject([{ head: fixed }]);
+});
+
+test("an unfinished phase in the same group is not part of the delivery", () => {
+  const open = phaseDoc({ id: "2", pr: "A", tasks: [done("2.1"), task({ id: "2.2" })] });
+  expect(submitted([producer(), open]).delivery?.phases.map(({ id }) => id)).toEqual(["1"]);
+});
+
+test("a merge recorded without membership counts only work closed before it", () => {
+  const doc = landed(prDoc({ number: 7, headRefOid: head }));
+  expect(prove([producer()], [doc], evidence(), "2026-12-21T00:00:00Z")[0]?.merges).toMatchObject([{ tasks: ["1.1", "1.2"] }]);
+  expect(prove([producer()], [doc], evidence(), "2026-12-19T00:00:00Z")[0]?.merges).toBeUndefined();
+  expect(prove([producer()], [doc])[0]?.merges).toBeUndefined();
+});
+
+test("a membership left behind by another PR number is ignored and then dropped", () => {
+  const reused = { ...submitted(), number: 9, state: "merged" as const, mergedSha: merged };
+  const view = viewOf({ ...joinedDocs("checkout", [producer()]), [prDocPath("checkout", "A")]: reused });
+  expect(mergeProofPlan([{ spec: "checkout", number: 9 }], evidence())(view)).toEqual({ unchanged: true });
+  const next = prSyncPlan([{ spec: "checkout", seen: { number: 11, branch: reused.branch, state: "open", headRefOid: fixed } }], () => false)(view);
+  expect("ops" in next && next.ops[0]).not.toHaveProperty("doc.delivery");
+});
+
+test("an open phase of another spec asks for the proof an older plugin didn't write, once", () => {
+  const consumer = phaseDoc({ id: "4", needsMerged: ["checkout#1"] });
+  const board = (phase: PhaseDoc) => {
+    const view = viewOf({ ...joinedDocs("checkout", [phase], { layout: 4 }), ...joinedDocs("billing", [consumer], { layout: 5 }), [prDocPath("checkout", "A")]: landed(submitted()) });
+    const plans = planSourceOf({ kind: "read", view, live: true });
+    const folders = ["checkout", "billing"].map((name) => ({ name, dir: `/nowhere/${name}` }));
+    const states = new Map(folders.map((folder) => [folder.name, plans.state(folder)]));
+    const nodes = new Map(folders.map((spec) => [spec.name, specNode({ spec, phases: plans.marks(spec.name) ?? [] })]));
+    return owedMerges({ states, nodes, joined: plans.joined, prs: plans.prs }, evidence(), () => undefined);
+  };
+  expect(board(producer())).toEqual([{ spec: "checkout", number: 7, phases: ["1"] }]);
+  const [proven] = prove([producer()], [landed(submitted())]);
+  expect(proven && board(proven)).toEqual([]);
+});

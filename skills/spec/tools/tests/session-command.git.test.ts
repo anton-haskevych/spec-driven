@@ -22,8 +22,6 @@ import { claudeSessionRef, sessionDocPath, type SessionDoc } from "../sessions/s
 import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
-import { pairedSessionChecks } from "./paired-session-remote";
-import { phaseDoc, task } from "./record-factories";
 import { prepareRoundTrip } from "./session-handoff";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
@@ -46,14 +44,6 @@ describe("fresh joined handoffs in both directions", () => {
   }, 550_000);
 });
 
-describe("paired session attribution and current plan receipts", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("spec-paired-session-", [phaseDoc()]); });
-  afterAll(() => repo.cleanup());
-  test("same-ID callers see each plan edit once and only update or end their own current session",
-    () => pairedSessionChecks(repo, isolatedRunner), 150_000);
-});
-
 describe("session register (real git)", () => {
   let repo: TestRepo;
   let tree: WorkingCopy;
@@ -72,7 +62,7 @@ describe("session register (real git)", () => {
   test("a review session registers its mode, spec and title and a later write keeps them", async () => {
     expect(await run("s1", "register", "review", "alpha", "--title", "review alpha")).toBe("session: review alpha registered (s1 in pr-a)");
     expect(doc("s1")).toMatchObject({ mode: "review", spec: "alpha", title: "review alpha", tree: "pr-a", who: "spec-tests" });
-    const parked = await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], undefined, deps("s1"));
+    const parked = await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], deps("s1"));
     expect(parked).toContain('open on phase 3 — "Ship?"');
     expect(doc("s1")).toMatchObject({ mode: "review", spec: "alpha", title: "review alpha" });
   }, REAL_GIT_MS);
@@ -113,7 +103,7 @@ describe("the pack lists the other sessions on its spec (real git)", () => {
     repo = joinedRepo("spec-session-pack-");
     tree = repo.clone("pr-a");
     await sessionCommand(tree.dir, ["register", "review", "alpha"], as("rev"));
-    await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], undefined, as("exe"));
+    await phaseCommand(tree.dir, ["park", "alpha", "3", "Ship?"], as("exe"));
   }, REAL_GIT_MS);
   afterAll(() => repo.cleanup());
 
@@ -223,24 +213,3 @@ describe("entry session identities on a joined Git record", () => {
   }, 20_000);
 });
 
-describe("native PR status sync", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("native-sync-", [
-    phaseDoc({ gate: "design", tasks: [task({ text: "Gate: confirm design", gate: true })] }),
-  ]); });
-  afterAll(() => repo?.cleanup());
-  test("only an approved linked observation updates the PR, retaining the hold, gate and registration", async () => {
-    const { nativePrSync } = await import("./native-pr-sync-remote");
-    await nativePrSync(repo, isolatedRunner);
-  }, 210_000);
-});
-
-describe("private paired PR observations", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("spec-paired-pr-", [phaseDoc()]); });
-  afterAll(() => repo.cleanup());
-  test("registered callers publish only the exact approved PR changes and leave held work intact", async () => {
-    const { pairedPrSyncChecks } = await import("./paired-pr-sync-remote");
-    await pairedPrSyncChecks(repo, isolatedRunner);
-  }, 150_000);
-});

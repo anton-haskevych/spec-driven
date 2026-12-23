@@ -5,7 +5,7 @@ import { loadObservedBoardInputs } from "../../board/load";
 import type { CrewDeps } from "../../crew/deps";
 import { parseRunFile } from "../../crew/run-state";
 import { parseLaunchTitle } from "../../launch/title";
-import { crewHost } from "../../runtime/crew-host";
+import { callerContext } from "../../runtime/caller-context";
 import { claudeHistory } from "../../runtime/claude/controller-history";
 import { ownSessionId } from "../../sessions/own";
 
@@ -25,7 +25,7 @@ function savedWork(board: BoardInputs, text: string) {
     const state = board.states.get(name);
     const node = board.nodes.get(name);
     if (!state) lines.push("Missing plan for " + name);
-    lines.push(JSON.stringify({ name, ship: node?.meta.ship, branch: node?.specBranch, prs: board.prDocs.get(name),
+    lines.push(JSON.stringify({ name, ship: node?.meta.ship, branch: node?.specBranch && { ...node.specBranch, pushes: undefined }, prs: board.prDocs.get(name),
       phases: state?.phases.map(p => [p.id, p.name, p.done ? "done" : "open"]),
       claims: board.claims.filter(row => row.claim.spec === name),
       questions: board.plans.joined(name)?.questions, handoffs: state?.inFlight }));
@@ -47,9 +47,9 @@ export async function transferContext(root: string, deps: CrewDeps, text: string
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()));
     lines.push(...(observed.ok ? savedWork(observed.value, text) : ["Board unavailable · " + observed.reason]));
   } catch (error) { lines.push("Board unavailable · " + String(error)); }
-  const host = crewHost();
+  const caller = callerContext();
   try {
-    const messages = await host?.history?.(owner, root) ?? claudeHistory(deps.claudeHome, owner, root);
+    const messages = await caller?.history?.(owner, root) ?? claudeHistory(deps.claudeHome, owner, root);
     if (messages?.length) return [...lines, "Conversation excerpts for " + owner + " (may be incomplete)",
       ...messages.slice(-30).map(line => JSON.stringify(line.slice(0, 2000)))].join("\n");
   } catch (error) { lines.push("History unavailable · " + String(error)); }

@@ -29,7 +29,7 @@ function copyCandidate(tree: Tree) {
   return assets.value;
 }
 
-export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingCopy) {
+export function packagedFixture(tree: Tree, pilot: WorkingCopy) {
   const stops: (() => void)[] = [];
   const { root, revision, version } = copyCandidate(tree);
 
@@ -41,10 +41,6 @@ export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingC
     });
     const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
     return { stdout, stderr, code };
-  }
-
-  function options(mode = "execute"): string[] {
-    return ["--request", `${mode} checkout 2`, "--revision", revision, "--legacy-project", legacy.dir];
   }
 
   function fixtureDaemon(threadId = "package-own", home = homedir(), status = "idle", cwd = pilot.dir) {
@@ -72,5 +68,5 @@ export function packagedFixture(tree: Tree, pilot: WorkingCopy, legacy: WorkingC
     return { methods, bin, env: { PATH: `${bin}:${process.env.PATH}`, CODEX_THREAD_ID: threadId } };
   }
 
-  return { root, revision, version, cli, options, fixtureDaemon, stop: () => stops.splice(0).forEach((stop) => stop()) };
+  return { root, revision, version, cli, fixtureDaemon, stop: () => stops.splice(0).forEach((stop) => stop()) };
 }

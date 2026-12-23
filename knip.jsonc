@@ -1,0 +1,24 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "entry": [
+    "skills/spec/tools/{spec,codex}.ts!",
+    // skills/spec/native-entry.md tells Codex to run this file.
+    "skills/spec/tools/runtime/codex/record-status.ts!",
+    // The hooks the manifests and skills/spec/SKILL.md register.
+    "skills/spec/tools/hooks/{spec-writes,unsaved-work,codex,lesson-recall,plan-changed,spec-file-check,context-budget}.ts!",
+    // crew/coordinator-process.ts starts this file by path.
+    "skills/spec/tools/commands/crew/coordinator-main.ts!",
+    "scripts/*.ts"
+  ],
+  "project": [
+    "skills/**/*.{ts,tsx}!",
+    "scripts/**/*.ts",
+    "!skills/**/tests/**!",
+    "!**/fixtures/**"
+  ],
+  // Nothing opens the hub before the crew stores do. Phase 5 of fast-spec-operations removes this.
+  "ignore": ["skills/spec/tools/hub/**"],
+  // A name its own file still uses is live. Tests may import it.
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["@types/bun"]
+}

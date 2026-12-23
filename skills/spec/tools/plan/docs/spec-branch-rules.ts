@@ -1,6 +1,6 @@
 import { phaseDocDone } from "../state-source";
 import type { PhaseDoc } from "./phase-doc";
-import { DEFAULT_PR_GROUP } from "./pr-doc";
+import { DEFAULT_PR_GROUP } from "./default-pr-group";
 import type { SpecBranch, SpecDoc } from "./spec-doc";
 
 // What keeps specLayout whole in spec-branch mode (ledger: principle-one-spec-layout): every open code phase has a
@@ -12,7 +12,7 @@ export function specBranchProblems(spec: SpecDoc, phases: readonly PhaseDoc[]): 
   const open = phases.filter((phase) => !phase.retired && !phaseDocDone(phase));
   return [
     ...open.filter((phase) => phase.code && phase.pr === undefined).map((phase) => `phase ${phase.id} has no pr: group; spec-branch mode needs one (phase set ${spec.name} ${phase.id} --pr <g>)`),
-    ...phases.filter((phase) => phase.code && shipsAlone(phase)).flatMap((phase) => crossGroupNeeds(phase, open)),
+    ...phases.filter((phase) => phase.code && shipsAlone(phase)).flatMap((phase) => crossGroupNeeds(phase, open, shipsAlone)),
   ];
 }
 
@@ -29,7 +29,7 @@ export function shipAloneMoves(spec: SpecDoc, before: readonly PhaseDoc[], after
 }
 
 // Group names match ignoring case, as `pr:` values do everywhere.
-export function shipsAloneIn(specBranch: SpecBranch | undefined, group: string | undefined): boolean {
+export function shipsAloneIn(specBranch: Pick<SpecBranch, "shipAlone"> | undefined, group: string | undefined): boolean {
   return group !== undefined && (specBranch?.shipAlone ?? []).some((name) => name.toLowerCase() === group.toLowerCase());
 }
 
@@ -42,10 +42,12 @@ function shipAloneTest(spec: SpecDoc): (phase: PhaseDoc) => boolean {
   return (phase) => shipsAloneIn(spec.specBranch, phase.pr);
 }
 
-function crossGroupNeeds(phase: PhaseDoc, open: readonly PhaseDoc[]): string[] {
+// Waiting for another ship-alone group's release is sound: that release puts its code on the default branch.
+function crossGroupNeeds(phase: PhaseDoc, open: readonly PhaseDoc[], shipsAlone: (phase: PhaseDoc) => boolean): string[] {
   const group = phase.pr?.toLowerCase();
-  const needed = [...phase.needs, ...(phase.needsDeployed ?? [])];
+  const released = [...(phase.needsMerged ?? []), ...(phase.needsDeployed ?? [])];
   return open
-    .filter((other) => needed.includes(other.id) && other.code && other.pr?.toLowerCase() !== group)
-    .map((other) => `ship-alone PR group ${phase.pr} can't need phase ${other.id} of ${other.pr === undefined ? "no group" : `PR group ${other.pr}`}: its code reaches main only with the final PR`);
+    .filter((other) => other.code && other.pr?.toLowerCase() !== group && (phase.needs.includes(other.id) || (released.includes(other.id) && !shipsAlone(other))))
+    .map((other) => `ship-alone PR group ${phase.pr} can't need phase ${other.id} of ${other.pr === undefined ? "no group" : `PR group ${other.pr}`}: ${
+      shipsAlone(other) ? "a finished phase is not on main yet. Use needs-merged" : "its code reaches main only with the final PR"}`);
 }

@@ -1,6 +1,6 @@
-import { withCrewHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { nativeCrew } from "../runtime/codex/native-crew";
+import { crewCaller } from "../runtime/codex/caller-sessions";
 import { join } from "node:path";
 import { preparationScope } from "../crew/pickup-scope";
 import { legacyEffect } from "../runtime/legacy-writer";
@@ -32,7 +32,7 @@ const contend = async () => {
   } else if (!result.reason.includes("capacity reached")) throw Error(result.reason);
 };
 if (folder === "first") await contend();
-else await withCrewHost(nativeCrew({
-  own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, root, revision: "sha256:" + "c".repeat(64),
-  rpc: { close() {}, async request(method) { throw Error(method); } }, workers: () => [],
+else await withCaller(crewCaller({
+  own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, revision: "sha256:" + "c".repeat(64),
+  rpc: { close() {}, async request(method) { throw Error(method); } },
 }), contend);

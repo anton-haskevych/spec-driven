@@ -6,8 +6,8 @@ import { NOW, boardInputs, prRow, specFixture } from "./board-factories";
 import { heldClaim, liveSession, phaseState } from "./factories";
 
 const ME = "spec-tests";
-const open = (id: string, needs: string[] = []) => phaseState({ id, edges: { declared: true, needs, needsDeployed: [], sameFilesAs: [] } });
-const done = (id: string) => phaseState({ id, done: true, edges: { declared: true, needs: [], needsDeployed: [], sameFilesAs: [] } });
+const open = (id: string, needs: string[] = []) => phaseState({ id, edges: { declared: true, needs, needsMerged: [], needsDeployed: [], sameFilesAs: [] } });
+const done = (id: string) => phaseState({ id, done: true, edges: { declared: true, needs: [], needsMerged: [], needsDeployed: [], sameFilesAs: [] } });
 const owned = (name: string, owner: string, phases = [open("1")], status = "active") => specFixture(name, { phases, status, meta: { owner, ...(owner === "?" ? { ownerInvalid: true as const } : {}) }, reviewed: true });
 const remote = (spec: string, phase: string, user: string): HeldClaim => ({ ...heldClaim("remote", { spec, phase, sessionId: `${spec}-${phase}` }), holder: { user, host: "thinkpad" } });
 

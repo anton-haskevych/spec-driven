@@ -1,0 +1,129 @@
+import { Database } from "bun:sqlite";
+import { mkdirSync } from "node:fs";
+import type { Result } from "../core/result";
+import { hubFile, hubFolder, newestNumber, wasReplaced } from "./files";
+import { isBusy, isDamage, OLD_PLUGIN, Refusal, refused, REPLACED, sqliteProblem } from "./problems";
+import { copyFromDamaged, refuseNewerFile } from "./replace";
+import { addMissingTables, readMeta, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
+
+const BUSY_MS = 5000;
+
+export interface Hub {
+  readonly id: string;
+  readonly folder: string;
+  readonly number: number;
+  // Refuses every write outside change.ts (PRAGMA query_only).
+  readonly db: Database;
+  close(): void;
+}
+
+export function openHub(folder = hubFolder()): Result<Hub> {
+  try {
+    const problem = sqliteProblem(sqliteVersion(), process.platform);
+    if (problem) throw new Refusal(problem);
+    mkdirSync(folder, { recursive: true });
+    const number = newestNumber(folder);
+    return { ok: true, value: replacingDamage(folder, number, () => connect(folder, number)) ?? connect(folder, number + 1) };
+  } catch (error) {
+    return refused(error, folder);
+  }
+}
+
+function sqliteVersion(): string {
+  const db = new Database(":memory:");
+  try {
+    return db.query<{ version: string }, []>("SELECT sqlite_version() AS version").get()?.version ?? "0";
+  } finally {
+    db.close();
+  }
+}
+
+function connect(folder: string, number: number): Hub {
+  const db = new Database(hubFile(folder, number), { create: true });
+  try {
+    db.run(`PRAGMA busy_timeout = ${BUSY_MS}`);
+    useWal(db);
+    db.run("PRAGMA synchronous = FULL");
+    if (schemaOf(db) < SCHEMA) db.transaction(() => bringUpToDate(db, folder, number)).immediate();
+    refuseOldPlugin(db);
+    const id = readMeta(db, "hub_id");
+    if (!id) throw Error(`${hubFile(folder, number)} has no hub_id`);
+    db.run("PRAGMA query_only = ON");
+    return { id, folder, number, db, close: () => db.close(true) };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+// SQLite doesn't wait for this one switch, whatever the busy timeout says. It matters only while the file is new.
+function useWal(db: Database): void {
+  for (const deadline = Date.now() + BUSY_MS; ;) {
+    try {
+      db.run("PRAGMA journal_mode = WAL");
+      return;
+    } catch (error) {
+      if (!isBusy(error) || Date.now() > deadline) throw error;
+      Bun.sleepSync(5);
+    }
+  }
+}
+
+// Another process may have done it while this one waited for the lock. A new file is filled here too, so whoever opens
+// one that its creator didn't finish finishes it.
+function bringUpToDate(db: Database, folder: string, number: number): void {
+  const schema = schemaOf(db);
+  if (schema >= SCHEMA) return;
+  addMissingTables(db);
+  if (schema > 0) return;
+  writeMeta(db, "hub_id", crypto.randomUUID());
+  writeMeta(db, "min_writer", String(WRITER));
+  if (number > 1) withDamaged(folder, number - 1, (damaged) => copyFromDamaged(damaged, db));
+}
+
+function withDamaged(folder: string, number: number, look: (damaged: Database) => void): void {
+  const damaged = new Database(hubFile(folder, number), { readwrite: true });
+  try {
+    damaged.run(`PRAGMA busy_timeout = ${BUSY_MS}`);
+    look(damaged);
+  } finally {
+    damaged.close();
+  }
+}
+
+export function refuseOldPlugin(db: Database): void {
+  if (Number(readMeta(db, "min_writer")) > WRITER) throw new Refusal(OLD_PLUGIN);
+}
+
+export function refuseReplaced({ folder, number }: Hub): void {
+  if (wasReplaced(folder, number)) throw new Refusal(REPLACED);
+}
+
+// Only proven damage starts a replacement, always with the number after the file that failed. Then the answer is undefined.
+function replacingDamage<T>(folder: string, number: number, work: () => T): T | undefined {
+  try {
+    return work();
+  } catch (error) {
+    if (!isDamage(error)) throw error;
+    withDamaged(folder, number, refuseNewerFile);
+    connect(folder, number + 1).close();
+    return undefined;
+  }
+}
+
+// Everything that touches an open hub goes through here. Damage can show on any statement, long after opening.
+export function onHub<T>(hub: Hub, work: () => Result<T>): Result<T> {
+  try {
+    return replacingDamage(hub.folder, hub.number, work) ?? { ok: false, reason: `The hub was damaged. ${REPLACED}` };
+  } catch (error) {
+    return refused(error, hub.folder);
+  }
+}
+
+// One consistent look, also across several queries.
+export function read<T>(hub: Hub, look: (db: Database) => T): Result<T> {
+  return onHub(hub, () => {
+    refuseReplaced(hub);
+    return { ok: true, value: hub.db.transaction(() => look(hub.db)).deferred() };
+  });
+}

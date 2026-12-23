@@ -3,7 +3,7 @@ import { realpathSync, rmSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { heldByOthers } from "../claims/live";
-import { claimsDir, takeClaim, type Claim } from "../claims/store";
+import { claimsDir, attemptClaim, type Claim } from "../claims/store";
 import { gitAt } from "../core/git";
 import type { RunOptions } from "../core/run";
 import type { Liveness } from "../runtime/liveness";
@@ -11,30 +11,9 @@ import { managedReaders } from "../runtime/codex/managed";
 import { sessionKey } from "../runtime/identity";
 import { legacyClaudeRef } from "../sessions/own";
 import { claudePublished, codexPublished, featurePublished, nativeHosts } from "./managed-host-fixture";
-import { recoveryChecks } from "./entry-recovery";
 import { claim as claimOf } from "./factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
-import { cycleRefreshChecks } from "./cycle-refresh";
-import { joinedCycleChecks } from "./joined-cycle";
-import { nativePickupChecks } from "./native-pickup";
-import { crossHostChecks } from "./cross-host-trial";
-import { parallelHandoffChecks } from "./parallel-handoff";
-import { publicationChecks } from "./native-handoff";
-import { entryChecks } from "./managed-entry";
-import { managedEditChecks } from "./managed-edit";
-import { sharedCycleChecks } from "./shared-cycle";
 import { createTree, type Tree } from "./tree";
-
-entryChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-cycleRefreshChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-joinedCycleChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-nativePickupChecks(repoWithOrigin, isolatedRunner);
-crossHostChecks(repoWithOrigin, isolatedRunner);
-parallelHandoffChecks(repoWithOrigin, isolatedRunner);
-publicationChecks(repoWithOrigin, isolatedRunner);
-managedEditChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-sharedCycleChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-recoveryChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 
 describe("heldByOthers", () => {
   const progress = "docs/specs/alpha/progress.md";
@@ -106,7 +85,7 @@ describe("heldByOthers", () => {
     expect(state.prLists).toEqual(new Set(["open", "all"]));
     expect(first.value.prs).toMatchObject({ ok: false, reason: "GitHub unavailable" });
     state.threads = [];
-    takeClaim(dir, claim("a", "1", "another"), () => false);
+    attemptClaim(dir, claim("a", "1", "another"), () => false);
     const next = await read();
     if (!next.ok) throw new Error(next.reason);
     expect(next.value.snapshot.sessions.map((s) => s.ref)).toEqual([own]);
@@ -156,9 +135,9 @@ describe("heldByOthers", () => {
   test("lists phases held by another live session, not the caller's own or a closed session's", async () => {
     claude = createTree("spec-claims-live-claude-");
     live("s-other");
-    takeClaim(dir, claim("a", "1", "s-other", "a execute 1"), () => false);
-    takeClaim(dir, claim("a", "2", "s-me"), () => false);
-    takeClaim(dir, claim("a", "3", "s-closed"), () => false);
+    attemptClaim(dir, claim("a", "1", "s-other", "a execute 1"), () => false);
+    attemptClaim(dir, claim("a", "2", "s-me"), () => false);
+    attemptClaim(dir, claim("a", "3", "s-closed"), () => false);
     const held = await heldByOthers(repo.dir, { runner, claudeHome: claude.root, env: { CLAUDE_CODE_SESSION_ID: "s-me" } });
     if ("ok" in held) throw new Error(held.reason);
     expect([...held]).toEqual([["a#1", "a execute 1"]]);
@@ -166,7 +145,7 @@ describe("heldByOthers", () => {
 
   test("when liveness is unknown every other session's claim counts as held", async () => {
     claude = createTree("spec-claims-live-claude-");
-    takeClaim(dir, claim("a", "1", "s-other"), () => false);
+    attemptClaim(dir, claim("a", "1", "s-other"), () => false);
     const held = await heldByOthers(repo.dir, { runner, claudeHome: join(claude.root, "missing"), env: {} });
     if ("ok" in held) throw new Error(held.reason);
     expect([...held]).toEqual([["a#1", "session s-other"]]);
@@ -189,7 +168,7 @@ describe("heldByOthers", () => {
   test("a Codex session holds its claim until there is evidence that it ended", async () => {
     claude = createTree("spec-claims-live-claude-");
     const id = "codex-0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee";
-    takeClaim(dir, claim("a", "1", id), () => false);
+    attemptClaim(dir, claim("a", "1", id), () => false);
     const deps = { runner, claudeHome: claude.root, env: {} };
     const held = new Map([["a#1", expect.any(String)]]);
     const known = (liveness: Liveness) => heldByOthers(repo.dir, { ...deps, evidence: async () => new Map([[id, liveness]]) });

@@ -1,7 +1,7 @@
 import { gitAt } from "../core/git";
-import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
+import { pushGate } from "../plan/push-gate";
 import { loadSettings } from "../playbook/settings";
-import { NO_DEFAULT_BRANCH } from "./push";
 import { laneRefusal } from "../pr/load-layout";
 import { authorSave } from "../publish/save";
 
@@ -14,5 +14,5 @@ export function publishDocsReport(projectDir: string, args: readonly string[], r
   const lane = laneRefusal(projectDir, runner, "publish-docs");
   if (lane) return lane;
 
-  return authorSave(gitAt(projectDir, runner), runner, branch, "publish-docs", args[0]);
+  return authorSave(gitAt(projectDir, runner), runner, branch, "publish-docs", pushGate(projectDir, { runner }), args[0]);
 }

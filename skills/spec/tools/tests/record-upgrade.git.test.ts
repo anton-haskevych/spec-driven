@@ -13,7 +13,7 @@ const REAL_GIT_MS = 30_000;
 describe("a spec joined under layout 1 (real git)", () => {
   let repo: TestRepo;
   const onRecord = (path: string) => JSON.parse(repo.git("--git-dir", repo.origin, "show", `${RECORD_REF}:${path}`));
-  const phase = (...args: string[]) => phaseCommand(repo.dir, args, undefined, { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW });
+  const phase = (...args: string[]) => phaseCommand(repo.dir, args, { runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: "s1" }, now: () => NOW });
 
   beforeEach(() => {
     repo = joinedRepo("spec-record-upgrade-");

@@ -55,7 +55,7 @@ describe("published plan attribution (real git)", () => {
     const deps = (id: string) => ({ runner: isolatedRunner, env: { CLAUDE_CODE_SESSION_ID: id }, now: () => NOW });
     expect(await read()).toContain("Board: live · plan v1");
     const edit = ["task", "alpha", "2", "--edit", "2.3"];
-    expect(await phaseCommand(repo.dir, [...edit, "Shared task"], undefined, deps("writer"))).toContain("plan v2");
+    expect(await phaseCommand(repo.dir, [...edit, "Shared task"], deps("writer"))).toContain("plan v2");
     expect(await sessionCommand(repo.dir, ["end"], deps("writer"))).toContain("ended");
     const line = `Last plan change: v2 by spec-tests on ${hostname()} · claude/claude-code · session writer`;
     const ended = await read();
@@ -84,7 +84,7 @@ describe("published plan attribution (real git)", () => {
     expect(cached).toContain("Board: local copy");
     expect(cached).not.toContain("Last plan change:");
     peer.git("remote", "set-url", "origin", repo.origin);
-    expect(await phaseCommand(repo.dir, [...edit, "by writer"], undefined, { ...deps("writer"), env: {} })).toContain("plan v3");
+    expect(await phaseCommand(repo.dir, [...edit, "by writer"], { ...deps("writer"), env: {} })).toContain("plan v3");
     expect(await sessionCommand(repo.dir, ["register", "review", "alpha"], deps("peer"))).toContain("registered");
     expect(repo.git("--git-dir", repo.origin, "log", "-1", "--format=%s", RECORD_REF)).toContain("review session");
     const unstamped = await read();
@@ -147,7 +147,7 @@ describe("a pack tells the session the plan changed since its last pack (real gi
 
     const other = repo.clone("pr-b");
     const add = { runner: isolatedRunner, env: {}, now: () => NOW };
-    expect(await phaseCommand(other.dir, ["add", "alpha", "Polish", "--needs", "3"], undefined, add)).toStartWith("add: phase 4 — Polish");
+    expect(await phaseCommand(other.dir, ["add", "alpha", "Polish", "--needs", "3"], add)).toStartWith("add: phase 4 — Polish");
 
     expect(await pack()).toEqual(["Board: live · plan v2", "Plan changed since this session loaded it (v1 → v2): phase 4 added"]);
     expect(await pack()).toEqual(["Board: live · plan v2", ""]);

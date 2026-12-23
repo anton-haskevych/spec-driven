@@ -65,8 +65,12 @@ export function send(save: Save, proposal: Proposal, head: string) {
     credit(save, step);
     return "accepted";
   }
+  const hold = save.gate(branch);
+  if (hold) throw Error(hold.reason);
+  const watch = branch === save.scope.branch ? save.watch : undefined;
   save.state.pending = proposal;
   save.record();
+  watch?.before(expected, commit);
   const noHooks = step === "resolution" || step === "catch-up";
   const result = save.git.run(["push", "--porcelain", ...(noHooks ? ["--no-verify"] : []),
     "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : undefined);
@@ -76,6 +80,7 @@ export function send(save: Save, proposal: Proposal, head: string) {
     save.check();
     credit(save, step);
   } else {
+    watch?.refused(expected, commit);
     delete save.state.pending;
     save.record();
     if (outcome === "race") return outcome;

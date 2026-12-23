@@ -18,6 +18,11 @@ export interface PhaseState {
   name: string;
   done: boolean;
   deployed: boolean;
+  // Every current task is in a delivery verified on the default branch. Only the record can say so.
+  merged?: boolean;
+  // An earlier release carried part of it, and finished work waits for the next one.
+  unshipped?: boolean;
+  openAfterDeploy?: boolean;
   deployedOn?: string;
   pointer: string;
   edges: PhaseEdges;
@@ -44,8 +49,8 @@ export interface SpecState {
 
 export type ReadSpecFile = (pathInSpec: string) => string | undefined;
 
-export function loadSpecStateFromFiles(spec: SpecFolder): SpecState {
-  return { ...specStateFrom(spec, diskReader(spec.dir)), reviewed: existsSync(join(spec.dir, "reviews")) };
+export function loadSpecStateFromFiles(spec: SpecFolder, read = diskReader(spec.dir)): SpecState {
+  return { ...specStateFrom(spec, read), reviewed: existsSync(join(spec.dir, "reviews")) };
 }
 
 export function diskReader(specDir: string): ReadSpecFile {
@@ -81,6 +86,3 @@ function loadPhase(read: ReadSpecFile, line: PhaseLine, index: number): PhaseSta
   };
 }
 
-export function firstOpenPhase(state: SpecState): PhaseState | undefined {
-  return state.phases.find((phase) => !phase.done);
-}

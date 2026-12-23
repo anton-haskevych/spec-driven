@@ -8,6 +8,8 @@ import type { RecordPort } from "../../record/ref";
 import { readRecordSnapshot, type RecordView } from "../../record/view";
 import { writeRecord } from "../../record/write";
 import { boardStamp } from "../../sessions/facts";
+import { guardedSpec, guardProblem } from "../docs/release-checks";
+import { pushGate } from "../push-gate";
 import { questionDocPath, specDocPath, validateRecordDoc } from "../kinds";
 import { docPatch, newGroupOps, phaseOps } from "../ops/change";
 import { planSourceOf, readLocalPlans, type PlanReadDeps } from "../read-plans";
@@ -37,7 +39,9 @@ function changes(view: RecordView, revision: Revision, key: string) {
     const name = plan.spec.name;
     const next = revision.after.get(name)!;
     if (isDeepStrictEqual(plan, next)) throw Error("No change to " + name);
-    const spec = { ...next.spec, planVersion: plan.spec.planVersion + 1, lastRevision: key };
+    const spec = guardedSpec({ ...next.spec, planVersion: plan.spec.planVersion + 1, lastRevision: key }, next.phases, plan.phases);
+    const unguarded = guardProblem(plan.spec, spec);
+    if (unguarded) throw Error(unguarded);
     ops.push({ op: "update", path: specDocPath(name), patch: docPatch(plan.spec, spec) },
       ...phaseOps(name, plan.phases, next.phases), ...newGroupOps(view, plan, next.phases), ...questionOps(plan, next));
   }
@@ -76,7 +80,7 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
   const initial = prepareRevision(root, spec, preview.draft, deps, also);
   verify(initial, preview);
   const base = initial.preview.publication;
-  const docs = base && stage(git, base, initial.files, key);
+  const docs = base && stage(git, base, initial.files, key, pushGate(root, deps));
   if (!names.length && docs) {
     verify(prepareRevision(root, spec, preview.draft, deps, also), preview);
     publish(git, docs);

@@ -47,7 +47,7 @@ export async function pausedPlacement(repo: { dir: string; root: string }, stage
   const durable = Promise.withResolvers<void>();
   const poll = setInterval(() => { if (read().includes("job-two")) durable.resolve(); }, 10);
   const tick = dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
-    crewTick(root, [], deps, { world: fake.world, agents: fake.agents }), { refusal: "none" });
+    crewTick(root, [], deps, { world: fake.world }), { refusal: "none" });
   try {
     await Promise.race([Promise.all([paused.promise, durable.promise]), tick.then(text => { throw Error(text); })]);
     expect(read()).toEqual(["job-two"]);

@@ -35,7 +35,7 @@ test("without a live host, only the admitted server can answer", async () => {
   let child: ReturnType<typeof Bun.spawn> | undefined;
   try {
     const env = pageEnvironment(repo.root);
-    const ask = await questionCommand(repo.dir, ["ask", "alpha", "3", "Ship?"], undefined, { runner: isolatedRunner, env, now: () => new Date() });
+    const ask = await questionCommand(repo.dir, ["ask", "alpha", "3", "Ship?"], { runner: isolatedRunner, env, now: () => new Date() });
     expect(ask).toContain("q1 open");
     const blob = () => repo.git("rev-parse", "refs/spec-board-remote/record:specs/alpha/questions/q1.json");
     const ifVersion = blob();

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { hostname } from "node:os";
@@ -17,7 +17,6 @@ import { gitRecordPort } from "../record/ref";
 import { contextDeps } from "./context-fixture";
 import { isolatedRunner, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo, recordPhase } from "./joined-repo";
-import { managedFirstPush, managedReplay } from "./managed-replay-remote";
 import { ghPrViewJson } from "./pr-factories";
 import { phaseDoc, task } from "./record-factories";
 import { routeGh, stubRunner } from "./stub-runner";
@@ -27,38 +26,6 @@ const REAL_GIT_MS = 30_000;
 const ENV = { CLAUDE_CODE_SESSION_ID: "s-offline" };
 const BRANCH = "feat/alpha-pr-a";
 
-describe("managed replay (real git)", () => {
-  let repo: TestRepo;
-  let other: WorkingCopy;
-  let initial: string;
-  beforeAll(() => {
-    repo = joinedRepo("spec-managed-replay-");
-    initial = repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
-    other = repo.clone("other");
-  });
-  beforeEach(() => { repo.git("--git-dir", repo.origin, "update-ref", RECORD_REF, initial); });
-  afterAll(() => repo.cleanup());
-
-  for (const scenario of ["interrupted", "lost", "stale", "conflict", "delayed"] as const) {
-    let local: WorkingCopy;
-    beforeAll(() => { local = repo.clone(scenario); });
-    test(`first managed push is ${scenario}`, () => managedFirstPush(local.dir, isolatedRunner, scenario), REAL_GIT_MS);
-  }
-
-  test("Claude reconciles Codex's interrupted addition after another origin commit under the verified generation", async () => {
-    await managedReplay(repo.dir, isolatedRunner, () => {
-      expect(recordPhase(repo, "2").tasks).toHaveLength(4);
-      const port = gitRecordPort(gitAt(other.dir, isolatedRunner));
-      const base = port?.fetchTip();
-      if (!port || base?.kind !== "at") throw Error("no record");
-      const commit = port.commit(base, [{ path: "other.json", text: "{}" }], "another writer");
-      if (!commit.ok) throw Error(commit.reason);
-      expect(port.push(commit.value, base)).toEqual({ kind: "pushed" });
-    });
-    expect(recordPhase(repo, "2").tasks.map((task) => task.text)).toEqual(["three", "four", "five", "Offline task"]);
-  }, REAL_GIT_MS);
-});
-
 describe("ticks made while origin is unreachable (real git)", () => {
   let repo: TestRepo;
   let tree: WorkingCopy;
@@ -67,7 +34,7 @@ describe("ticks made while origin is unreachable (real git)", () => {
     tree.commitAll(file);
     return tree.git("rev-parse", "HEAD");
   };
-  const tick = (task: string) => phaseCommand(tree.dir, ["tick", "alpha", task.split(".")[0] ?? "", task], undefined, { runner: isolatedRunner, env: ENV, now: () => NOW });
+  const tick = (task: string) => phaseCommand(tree.dir, ["tick", "alpha", task.split(".")[0] ?? "", task], { runner: isolatedRunner, env: ENV, now: () => NOW });
   const sync = () => recordCommand(tree.dir, ["sync"], { ...systemRecordDeps(), runner: isolatedRunner, env: ENV, now: () => NOW });
   const offline = () => tree.git("remote", "set-url", "origin", join(repo.root, "nowhere.git"));
   const online = () => tree.git("remote", "set-url", "origin", repo.origin);
@@ -221,7 +188,7 @@ describe("handoff reads the published plan (real git)", () => {
     const file = join(repo.root, "handoff.md");
     const note = (text: string) => {
       writeFileSync(file, text);
-      return phaseCommand(reader.dir, ["note", "alpha", "1", "--file", file], undefined, { runner: isolatedRunner, env: ENV, now: () => NOW });
+      return phaseCommand(reader.dir, ["note", "alpha", "1", "--file", file], { runner: isolatedRunner, env: ENV, now: () => NOW });
     };
     expect(await note("Earlier note")).toContain("hand-off note on the board");
     const before = remoteTip();

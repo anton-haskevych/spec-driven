@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { changeIfUnchanged, removeIfUnchanged } from "../claims/atomic-file";
 import { claimOriginKey } from "../claims/managed-store";
-import type { Holder } from "../claims/remote-payload";
+import type { Holder } from "../claims/holder";
 import { fullCommit } from "../core/commit";
 import { isRecord } from "../core/frontmatter";
 import { gitAt, gitCommonDir, stateDirIn, type Git } from "../core/git";
@@ -154,10 +154,6 @@ function quietState(common: string, release?: CompletedRelease, handoff?: Handof
   return readdirSync(dir, { withFileTypes: true }).every(entry => entry.isDirectory()
     ? folders.includes(entry.name) || (entry.name === "handoff-intents" && isDeepStrictEqual(readdirSync(join(dir, entry.name)).sort(), intents))
     : entry.isFile() && (files.includes(entry.name) || OWNER_FILE.test(entry.name)));
-}
-
-export function quietWriterState(common: string) {
-  return quietState(common);
 }
 
 export async function transitionDrained(request: DrainedRequest, deps: Dependencies): Promise<Result<string | true>> {

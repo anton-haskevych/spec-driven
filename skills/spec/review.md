@@ -10,8 +10,6 @@ Launch a collegium review panel to evaluate the spec from five independent lense
 
 See `SKILL.md` for layout rules and the extraction-step discipline.
 
-For the [private review receiver](native-review.md#private-review-receiver), keep the review sequence and synthesis rules below. Follow the receiver limits for evidence, commands, changes and commit scope.
-
 ## 0. Preconditions
 
 For ordinary plan review, include the readiness line from `plan show <name>` in the panel’s context. Check a reported overlap against the actual edits and a release wait against the group that must ship first. Use the revised prediction when applying a checked correction. Preserve ownership and approvals.
@@ -318,7 +316,7 @@ Concrete changes to `design.md`, `technical.md`, a phase entry's prose, or `code
 
 Changes to the plan itself go through the commands (SKILL.md → *Plan changes*), after `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts join <spec>` (pass on its line when it joins): a deliverable reworded, dropped or added is `phase task`; an edge, PR group, gate, title or Outcome is `phase set`; a new phase is `phase add`, a phase with two jobs `phase split`, tasks that belong elsewhere `phase move`. Report each command's line.
 
-A task phase (`code: false`) that only checks our own work — QA, verification, opening a PR — is a spec correction too: move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
+A task phase (`code: false`) that only checks our own work — QA, verification, opening a PR — is a spec correction too, unless it has `needs-merged` or `needs-deployed`: a check only the release makes possible is a real phase, so keep it, its criteria and its waits (SKILL.md → *Per-phase entry rules*). The reverse is a correction as well: a deliverable that needs this phase merged, published or deployed moves to such a follow-up in one `plan revise`, with its approval and the phases that relied on it. Otherwise move its content into `pr-opening.md` and delete the phase. On the board no command removes a phase yet: drop its open tasks with `phase task --drop` and retitle it with `phase set --title "Dropped: <why>"`.
 
 Respect supersession annotations: when a substitution finding replaces or deletes a component, apply the substitution and skip the mitigation findings marked `superseded-if-accepted` for that component (they stay preserved in the review file).
 

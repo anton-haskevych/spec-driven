@@ -2,7 +2,7 @@ import { lstatSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readIfPresent } from "../claims/atomic-file";
 import { parseJson } from "../core/json";
-import { isAlive } from "../core/pid-file";
+import { probeProcess } from "../core/pid-file";
 
 export function editDetails(scope: string, repository: string) {
   if (!scope.startsWith("edit:")) return;
@@ -23,7 +23,7 @@ export class EditInProgress {
 
 export function activeEdit(dir: string, name: string, observed?: string) {
   const match = /^workspace\.legacy-([1-9]\d*)-([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.exec(name);
-  if (!match || !isAlive(Number(match[1]))) return;
+  if (!match || probeProcess(Number(match[1])) === "gone") return;
   const file = join(dir, name);
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (!stat?.isFile() || stat.nlink !== 1) return;

@@ -1,0 +1,9 @@
+import { readFileSync } from "node:fs"; import { posix, join } from "node:path";
+const root=process.cwd();const files=[...new Bun.Glob("{skills,scripts}/**/*.{ts,tsx}").scanSync({cwd:root})];const set=new Set(files);
+const txt=new Map(files.map(f=>[f,readFileSync(join(root,f),"utf8")]));
+const helpers=files.filter(f=>f.includes("/tests/")&&!/\.test\.tsx?$/.test(f)&&!f.includes("/fixtures/runtime-"));
+const roots=files.filter(f=>!helpers.includes(f));const seen=new Set(roots);
+for(const f of seen){const s=txt.get(f)!;
+  for(const m of s.matchAll(/["'`](\.{1,2}\/[^"'`]+)["'`]/g)){const p=posix.normalize(posix.join(posix.dirname(f),m[1]!));for(const c of [p,p+".ts",p+".tsx"])if(set.has(c))seen.add(c)}
+  if(f.includes("/tests/")||f.startsWith("scripts/"))for(const h of helpers)if(!seen.has(h)&&s.includes(posix.basename(h)))seen.add(h)}
+console.log(helpers.filter(h=>!seen.has(h)).join("\n"));

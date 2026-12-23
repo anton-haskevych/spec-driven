@@ -3,8 +3,9 @@ import { gitAt, gitCommonDir } from "../core/git";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
 import { sameSource, sessionKey } from "../runtime/identity";
-import type { SourceCoverage, SessionRef, SourceRef } from "../runtime/sessions";
-import type { Agent } from "../sessions/agents";
+import type { SourceCoverage, SessionRef } from "../runtime/sessions";
+import { livenessOf } from "../runtime/liveness";
+import type { HostSnapshot } from "../runtime/worker-host";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { unavailable, type MachineIndex } from "./machine-index";
 import { participants } from "./machine-participants";
@@ -16,27 +17,25 @@ export interface BackgroundObservation {
   jobs: Array<{ ref: SessionRef; job: CapacityJob }>;
 }
 
-function agentJobs(agents: Agent[], runner: Runner, source: SourceRef) {
+const source = CLAUDE_CODE_SOURCE;
+
+function listedJobs({ listed, incomplete }: HostSnapshot, runner: Runner) {
+  if (incomplete) return;
   const result: BackgroundObservation["jobs"] = [];
-  const seen = new Set<string>();
-  for (const agent of agents) {
-    if (agent.kind === "interactive" && !/\b(execute|babysit)\b/.test(agent.name ?? "")) continue;
-    if (!agent.sessionId || (agent.kind !== "interactive" && agent.kind !== "background")) return;
-    if (agent.kind === "background" && (!agent.id || seen.has(agent.id) || !agent.state)) return;
-    if (agent.id) seen.add(agent.id);
-    const common = gitCommonDir(gitAt(agent.cwd, runner));
-    if (!common.ok) return;
-    result.push({ ref: { source, id: agent.sessionId }, job: {
-      repository: realpathSync.native(common.value), cwd: agent.cwd, jobId: agent.id, name: agent.name,
-      state: agent.state ?? "unknown", background: agent.kind === "background",
+  for (const { id, sessionId, title, cwd, tab, facts } of listed) {
+    if (tab && !/\b(execute|babysit)\b/.test(title ?? "")) continue;
+    const common = cwd ? gitCommonDir(gitAt(cwd, runner)) : undefined;
+    if (!sessionId || !cwd || !common?.ok) return;
+    result.push({ ref: { source, id: sessionId }, job: {
+      repository: realpathSync.native(common.value), cwd, ...(!tab && { jobId: id }), name: title,
+      state: livenessOf(facts).kind, background: !tab,
     } });
   }
   return result;
 }
 
-export function rosterObservation(index: MachineIndex, sample: string, agents: Result<Agent[]>, runner: Runner, source: SourceRef = CLAUDE_CODE_SOURCE): Result<BackgroundObservation> {
-  if (!agents.ok) return agents;
-  const jobs = agentJobs(agents.value, runner, source);
+export function rosterObservation(index: MachineIndex, sample: string, claude: HostSnapshot, runner: Runner): Result<BackgroundObservation> {
+  const jobs = listedJobs(claude, runner);
   if (!jobs) return unavailable;
   const repositories = index.repositories.map(repository => ({
     repository, launches: [], claims: [], registrations: [],

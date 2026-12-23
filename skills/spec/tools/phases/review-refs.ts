@@ -5,6 +5,7 @@ import type { SpecSource } from "../plan/state-source";
 
 const EDGE_FIELDS = [
   ["needs", "needs"],
+  ["needs-merged", "needsMerged"],
   ["needs-deployed", "needsDeployed"],
   ["same-files-as", "sameFilesAs"],
 ] as const;

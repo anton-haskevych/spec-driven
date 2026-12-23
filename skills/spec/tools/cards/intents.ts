@@ -74,10 +74,6 @@ function checkCard(view: RecordView, id: string, cardVersion: string, expectedTi
   return { matched };
 }
 
-export function pinnedCardProblem(view: RecordView, id: string, cardVersion: string, expectedTip: string): string | undefined {
-  return checkCard(view, id, cardVersion, expectedTip).refused;
-}
-
 export function managedSourcePlan({ source, cardVersion, actor, expectedTip }: ManagedSourceIntent, see?: See): RecordPlan {
   const attributed = { ...source, actor };
   const plan = cardSourcePlan(attributed, see);

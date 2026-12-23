@@ -1,0 +1,13 @@
+#!/bin/bash
+# unit tests edited in the index, plus unit tests that import an edited non-test helper (transitively)
+cd "$(git rev-parse --show-toplevel)"
+bun -e '
+import { indexSources } from "./skills/spec/tools/tests/real-git/debt-scan-imports";
+const { tests, reverse } = indexSources(process.cwd());
+const changed = Bun.spawnSync(["git","diff","--cached","--name-only","--diff-filter=AMR","--","skills"]).stdout.toString().trim().split("\n");
+const seen = new Set(changed.filter(f => f.includes("/tests/") || process.env.PROD));
+for (const f of seen) for (const i of reverse.get(f) ?? []) if (i.includes("/tests/")) seen.add(i);
+const out=[...seen].filter(f => tests.has(f) && !f.endsWith(".git.test.ts"));
+console.error(out.length + " unit test files; git: " + [...seen].filter(f=>f.endsWith(".git.test.ts")).map(f=>f.split("/").pop()).join(" "));
+console.log(out.map(f=>"./"+f).join("\n"));' > /tmp/aff.txt
+xargs bun test --parallel=6 < /tmp/aff.txt 2>&1 | grep -v '^(pass\|^$\|test\.ts:$' | tail -${1:-40}

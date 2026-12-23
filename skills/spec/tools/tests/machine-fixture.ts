@@ -1,8 +1,7 @@
 import { realpathSync } from "node:fs";
 import type { Runner } from "../core/run";
 import { machineIndex, registerMachine } from "../crew/machine-index";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
-import type { SourceRef } from "../runtime/sessions";
+import { LOCAL_CODEX, type SourceRef } from "../runtime/sessions";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { gitStub } from "./stub-runner";
 
@@ -13,10 +12,10 @@ export const commonRunner: Runner = {
   },
 };
 
-export function enrolled(root: string, repositories: string[], configured: SourceRef[] = [LOCAL_CODEX, CLAUDE_CODE_SOURCE], machine = "mac") {
+export function enrolled(root: string, repositories: string[], configured: SourceRef[] = [LOCAL_CODEX, CLAUDE_CODE_SOURCE], machine = "mac", claudeHome?: string) {
   const directory = realpathSync(root);
   const prior = machineIndex(directory);
-  const scope = { machine, configured, repositories: [...new Set([...(prior?.repositories ?? []), ...repositories.map(p => realpathSync(p))])] };
+  const scope = { machine, configured, repositories: [...new Set([...(prior?.repositories ?? []), ...repositories.map(p => realpathSync(p))])], ...(claudeHome && { claudeHome }) };
   const result = registerMachine(directory, { scope, runner: commonRunner, verify: () => "reconciled" });
   if (!result.ok) throw Error(result.reason);
   return result.value;

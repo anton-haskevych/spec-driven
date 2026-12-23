@@ -47,7 +47,7 @@ function fixture() {
   const reserve = (id = "14") => admitBackground(store, deps, text, { kind: "execute", spec: "leads", id });
   const args = ["set", "--needs", "1", "alpha", "2"];
   const edit = () => dispatchLegacy(root, ["phase", ...args], deps.runner,
-    async () => phaseCommand(root, args, undefined, phaseDeps({ ...checkout, env: {}, runner: deps.runner })), { refusal: "none", ports: checkout });
+    async () => phaseCommand(root, args, phaseDeps({ ...checkout, env: {}, runner: deps.runner })), { refusal: "none", ports: checkout });
   const rows = () => readReservations(identity.repository);
   const lane = join(root, "lane");
   mkdirSync(lane);
@@ -57,7 +57,7 @@ function fixture() {
     const opts = { ...checkout, env: {}, runner: deps.runner };
     return dispatchLegacy(root, args, deps.runner, async () => {
       if (kind === "status") return specStatusCommand(root, args.slice(1), deps.runner, fieldWriteDeps(opts));
-      if (kind === "progress") return phaseCommand(root, args.slice(1), undefined, phaseDeps(opts));
+      if (kind === "progress") return phaseCommand(root, args.slice(1), phaseDeps(opts));
       return cardCommand(root, args.slice(1), phaseDeps(opts));
     }, { refusal: "none", ports: checkout });
   };

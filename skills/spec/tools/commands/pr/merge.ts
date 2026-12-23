@@ -1,15 +1,18 @@
 import { parseArgs } from "node:util";
 import { systemRunner } from "../../core/run";
 import { MERGE_METHODS, type MergeMethod } from "../../playbook/settings";
+import { unsealedMerge } from "../../crew/merge-sealed-release";
 import { mergePr, type MergeDeps, type MergeRequest } from "../../pr/actions/merge";
 
 export const PR_MERGE_USAGE = "pr merge [<pr> | <spec-name> [<group>]] [--now] [--method squash|merge|rebase]";
 
-const systemDeps: MergeDeps = { runner: systemRunner, now: () => new Date(), env: process.env };
+type PrMergeDeps = Omit<MergeDeps, "unsealed">;
 
-export async function prMerge(projectDir: string, args: readonly string[], deps: MergeDeps = systemDeps): Promise<string> {
+const systemDeps: PrMergeDeps = { runner: systemRunner, now: () => new Date(), env: process.env };
+
+export async function prMerge(projectDir: string, args: readonly string[], deps: PrMergeDeps = systemDeps): Promise<string> {
   const request = parseMergeArgs(args);
-  return typeof request === "string" ? request : mergePr(projectDir, request, deps);
+  return typeof request === "string" ? request : mergePr(projectDir, request, { ...deps, unsealed: (spec, pr) => unsealedMerge(projectDir, spec, pr, { ...deps, env: deps.env ?? {} }) });
 }
 
 function parseMergeArgs(args: readonly string[]): MergeRequest | string {

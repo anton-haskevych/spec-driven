@@ -2,24 +2,23 @@ import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { cardFlags, isSupportCase } from "../../commands/card/flags";
 import { isCardId } from "../../cards/paths";
-import { planningBody } from "../../context/planning";
+import { planningBody, type PlanningMode } from "../../context/planning";
 import { loadSettings } from "../../playbook/settings";
 import { gitAt } from "../../core/git";
 import { isRecord } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
 import { run } from "../../dispatch";
 import { SPEC_NAME } from "../../launch/title";
-import { jobInventory } from "../claude/job-inventory";
-import { withSessionHost } from "../crew-host";
+import { withCaller } from "../caller-context";
 import { sameSession } from "../identity";
 import { ownershipCheck } from "../../crew/ownership-check";
 import { dispatchLegacy } from "../legacy-writer";
-import type { PlanningMode } from "../workflow-capabilities";
+
 import { codexIdentity, taxonomy, type CodexEntryDeps } from "./entry";
 import { inspectCandidate } from "./candidate";
 import { commandSessions } from "./verify-session";
 import type { OrdinaryRequest } from "./invocation";
-import { liveSession } from "./native-crew";
+import { liveSession } from "./caller-sessions";
 import { personaBindings } from "./personas";
 
 // Planning takes no phase claim. Keep execution, crew control, bulk imports and
@@ -106,9 +105,9 @@ export async function ordinaryPlanning(input: OrdinaryRequest, mode: PlanningMod
   if (mode === "support" && (author.nonRoot || author.attention)) throw Error("Spec Support requires an active root session");
   const top = git.out(["rev-parse", "--show-toplevel"]);
   if (!top.ok || top.value !== cwd || realpathSync.native(cwd) !== cwd) throw Error("Start planning in the project checkout root");
-  const host = { own, inventory: (home: string, bound?: string) => jobInventory(home, bound, deps.runner), revision, sessions: sessions.map(liveSession), sessionScope, planningSpec: spec,
+  const caller = { own, revision, sessions: sessions.map(liveSession), sessionScope, planningSpec: spec,
     planPaths: ["docs/specs/_backlog/", ...(spec ? ["docs/specs/" + spec + "/"] : [])] };
-  const value = await withSessionHost(host, () => dispatchLegacy(cwd, args.length ? args : ["context"], deps.runner, async () => {
+  const value = await withCaller(caller, () => dispatchLegacy(cwd, args.length ? args : ["context"], deps.runner, async () => {
     const [command] = args;
     if (command === "push") {
       const settings = loadSettings(cwd);

@@ -7,6 +7,8 @@ import { syncLine, syncMain } from "../publish/sync-main";
 import { pushReport } from "../commands/push";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
+const open = () => undefined;
+
 describe("pathsOutsideSpecDocs", () => {
   test("lists each non-spec path once, in order", () => {
     expect(pathsOutsideSpecDocs(["docs/specs/a/x.md", "src/a.ts", "README.md", "src/a.ts"])).toEqual(["src/a.ts", "README.md"]);
@@ -22,7 +24,7 @@ describe("pushBranch (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
-  const push = () => pushResult(pushBranch(gitAt(repo.dir, isolatedRunner), { defaultBranch: "main" }));
+  const push = () => pushResult(pushBranch(gitAt(repo.dir, isolatedRunner), { defaultBranch: "main" }, { gate: open }));
   const onOrigin = (ref: string) => repo.git("--git-dir", repo.origin, "rev-parse", "--verify", "-q", ref);
 
   test("pushes a new branch to its own name, sets the upstream and counts the commits", () => {
@@ -115,9 +117,9 @@ describe("pushBranch (real git)", () => {
     other.git("push", "-q", "origin", "feat");
     const git = gitAt(repo.dir, isolatedRunner);
 
-    expect(pushBranch(git, { defaultBranch: "main" }, SAVE)).toMatchObject({ kind: "rejected", branch: "feat" });
+    expect(pushBranch(git, { defaultBranch: "main" }, { ...SAVE, gate: open })).toMatchObject({ kind: "rejected", branch: "feat" });
     repo.git("remote", "set-url", "origin", join(repo.root, "nowhere.git"));
-    expect(pushBranch(git, { defaultBranch: "main" }, SAVE)).toMatchObject({ kind: "offline", branch: "feat" });
+    expect(pushBranch(git, { defaultBranch: "main" }, { ...SAVE, gate: open })).toMatchObject({ kind: "offline", branch: "feat" });
   });
 
   test("a lane counts its commits and how far behind it is against its base, not the default branch", () => {
@@ -135,7 +137,7 @@ describe("pushBranch (real git)", () => {
     other.git("push", "-q", "origin", "feat/s");
 
     const git = gitAt(repo.dir, isolatedRunner);
-    expect(pushBranch(git, { defaultBranch: "main", base: "feat/s" }, SAVE)).toEqual({ kind: "pushed", branch: "feat/s-pr-a", commits: 1, behind: 1 });
+    expect(pushBranch(git, { defaultBranch: "main", base: "feat/s" }, { ...SAVE, gate: open })).toEqual({ kind: "pushed", branch: "feat/s-pr-a", commits: 1, behind: 1 });
   });
 
   test("a save skips pre-push hooks; a plain push still runs them", () => {
@@ -146,11 +148,11 @@ describe("pushBranch (real git)", () => {
     repo.commitAll("mine");
     const git = gitAt(repo.dir, isolatedRunner);
 
-    expect(pushBranch(git, { defaultBranch: "main" }, SAVE)).toEqual({ kind: "pushed", branch: "feat", commits: 1, behind: 0 });
+    expect(pushBranch(git, { defaultBranch: "main" }, { ...SAVE, gate: open })).toEqual({ kind: "pushed", branch: "feat", commits: 1, behind: 0 });
     expect(existsSync(join(repo.dir, "hook-ran"))).toBe(false);
     repo.write("src/b.ts", "b\n");
     repo.commitAll("two");
-    expect(pushBranch(git, { defaultBranch: "main" })).toMatchObject({ kind: "rejected", branch: "feat" });
+    expect(pushBranch(git, { defaultBranch: "main" }, { gate: open })).toMatchObject({ kind: "rejected", branch: "feat" });
   });
 });
 

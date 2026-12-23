@@ -1,6 +1,6 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { WorkspaceView } from "./inputs";
-import { rowKey } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 
 export interface PhaseActivity {
   tickedIn: string[];

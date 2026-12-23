@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
-import { managedRunFile } from "../crew/run-state";
+import { newRunFile } from "../crew/run-state";
 import type { WorkerHandle } from "../crew/worker-ownership";
 import { writerJobRefusal, type CrewWriter } from "../runtime/writer-state";
 import { createTree } from "./tree";
@@ -17,7 +17,7 @@ test("only the recorded live execute worker may verify its writer during an acti
         machine: "host", user: "runner", cwd: "/work/alpha", revision: "sha256:" + "b".repeat(64) },
     };
     const writer: CrewWriter = { handle, runFile: "run-alpha.md", current: () => true };
-    tree.write("crew/run-alpha.md", managedRunFile({ spec: "alpha", runner: "runner", started: "now",
+    tree.write("crew/run-alpha.md", newRunFile({ overseer: "", spec: "alpha", runner: "runner", started: "now",
       caps: { workers: 1, babysitters: 1 } }));
     tree.write("crew/reservations.json", JSON.stringify({ schemaVersion: 1, workers: [{ state: "owned", handle }] }));
     expect(writerJobRefusal(dir, "verify")).toBeDefined();

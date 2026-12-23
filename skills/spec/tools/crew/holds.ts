@@ -1,3 +1,4 @@
+import { codexThread } from "../runtime/identity";
 import type { HeldClaim } from "../claims/rules";
 import { prClaimGroup } from "../claims/pr-claim";
 import { parseLaunchTitle } from "../launch/title";
@@ -7,7 +8,7 @@ import type { RecordedLaunch } from "./machine-participants";
 import type { Pick as Work } from "./pick";
 import type { LaunchedEntry } from "./run-state";
 import { receiptId, reservationOf, workerTitle, type ReservedWorker } from "./reservations-document";
-import { claimFacts, codexThread, launchFacts, reservationFacts, type WorkerReadings } from "./worker-facts";
+import { claimFacts, launchFacts, reservationFacts, type WorkerReadings } from "./worker-facts";
 import type { WorkerReservation } from "./worker-ownership";
 
 type Target = WorkerReservation["target"];

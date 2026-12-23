@@ -1,0 +1,7 @@
+// production files no entry reaches, counting type imports as use
+import { posix } from "node:path"; import { readFileSync } from "node:fs";
+const T="skills/spec/tools/"; const all=[...new Bun.Glob("{skills,scripts}/**/*.{ts,tsx}").scanSync(".")].filter(f=>!f.includes("/tests/")); const set=new Set(all);
+const ents=["spec","codex","runtime/codex/record-status","commands/crew/coordinator-main",...["spec-writes","unsaved-work","codex","lesson-recall","plan-changed","spec-file-check","context-budget"].map(h=>"hooks/"+h)].map(p=>T+p+".ts").concat(all.filter(f=>f.startsWith("scripts/")));
+const g=(f:string)=>[...readFileSync(f,"utf8").matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)].flatMap(m=>{const b=posix.normalize(posix.join(posix.dirname(f),m[1]!));const r=[b,b+".ts",b+".tsx",b+"/index.ts"].find(c=>set.has(c));if(!r&&!/\.(json|md)$/.test(b))console.error("missing",f,m[1]);return r?[r]:[]});
+const seen=new Set(ents);for(const f of seen)for(const i of g(f))seen.add(i);
+console.log(all.filter(f=>!seen.has(f)).join("\n"));

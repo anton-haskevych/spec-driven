@@ -4,7 +4,7 @@ import { fullCommit } from "../core/commit";
 import { checkoutPaths, stateDirIn, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { isSpecDocPath } from "../core/spec-folders";
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { CLAUDE_CODE_SOURCE, ownSessionId } from "../sessions/own";
 import { enclosingWriter } from "../workspaces/admission";
 
@@ -30,12 +30,12 @@ export function publicationScope(git: Git, main: string, command: string, spec?:
   const branch = branchHere(git);
   const origin = requireValue(claimOriginKey(git));
   if (!paths || !origin) throw Error("cannot verify checkout and origin");
-  const host = sessionHost();
-  const owner = host?.own ?? ownSessionId(process.env);
+  const caller = callerContext();
+  const owner = caller?.own ?? ownSessionId(process.env);
   const claims = requireValue(readClaimDocuments(stateDirIn(paths.common, "claims"), CLAUDE_CODE_SOURCE))
     .filter(({ claim }) => claim.workspace === paths.top || claim.branch === branch).map(({ claim }) => claim);
-  const identity = { ...paths, branch, main, origin, command, spec, owner, claims, revision: host?.revision,
-    plan: host?.planPaths, review: host?.reviewSpec };
+  const identity = { ...paths, branch, main, origin, command, spec, owner, claims, revision: caller?.revision,
+    plan: caller?.planPaths, review: caller?.reviewSpec };
   return { ...paths, branch, main, origin, command, spec, key: Bun.CryptoHasher.hash("sha256", JSON.stringify(identity), "hex") };
 }
 
@@ -56,14 +56,14 @@ export function changedPaths(git: Git, from: string, to: string) {
 }
 
 export function checkPaths(paths: string[], docsOnly: boolean) {
-  const allowed = sessionHost()?.planPaths;
+  const allowed = callerContext()?.planPaths;
   if (allowed && paths.some(path => !allowed.some(root => path.startsWith(root))))
     throw Error("Cannot publish unrelated work with this plan");
   if (docsOnly && paths.some(path => !isSpecDocPath(path))) throw Error("not pushing code to the default branch");
 }
 
 export function checkAuthorHistory(git: Git, source: string) {
-  if (!sessionHost()?.planPaths) return;
+  if (!callerContext()?.planPaths) return;
   const changes = git.run(["log", "--root", "--name-only", "--no-renames", "--format=", "-z", source, "--not", "--remotes=origin"]);
   if (changes.code) throw Error("Cannot verify work for this plan");
   checkPaths(changes.stdout.split("\0").filter(Boolean), false);

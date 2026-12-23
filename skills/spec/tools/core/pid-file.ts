@@ -25,14 +25,3 @@ export function probeProcess(pid: number, probe: Probe = signalZero): ProcessSta
   }
 }
 
-// Reads an unclear error as dead. A pid can be reused, so callers that can also ask the
-// process itself (a health route) should.
-export function isAlive(pid: number): boolean {
-  return probeProcess(pid) === "alive";
-}
-
-// The pid a pid file names, when that process is still running.
-export function livePid(path: string): number | undefined {
-  const pid = Number(readText(path));
-  return Number.isInteger(pid) && pid > 0 && isAlive(pid) ? pid : undefined;
-}

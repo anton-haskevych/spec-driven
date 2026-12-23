@@ -4,36 +4,14 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewTick } from "../commands/crew/tick";
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
-import type { Agent } from "../sessions/agents";
+import type { Agent } from "./crew-fake-deps";
 import { readyRow, specFixture } from "./board-factories";
 import { claim, heldClaim, liveSession, phaseState } from "./factories";
 import { crewDepsOn, fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
-import { workerReconnectChecks } from "./codex-worker-reconnect-git";
-import { workerLifecycleChecks } from "./worker-lifecycle-git";
-import { crewWorkerLifecycleChecks } from "./crew-worker-lifecycle-git";
-import { crewRegistryChecks } from "./crew-registry-git";
-import { crewSetupChecks } from "./crew-worker-setup-git";
-import { installedWorkerLab } from "./worker-installed-lab";
-import { checkCrewSeed, checkWorkerSeed } from "./fixtures/codex-lifecycle/crew-setup";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
-import { scheduledWorkerChecks } from "./crew-worker-schedule";
-import { worldScheduleChecks } from "./crew-world-schedule-git";
-import { crewEntryChecks } from "./crew-entry-git";
 import { cannedGh } from "./stub-runner";
 
-scheduledWorkerChecks(repoWithOrigin, isolatedRunner);
-worldScheduleChecks(repoWithOrigin, isolatedRunner);
-crewEntryChecks(repoWithOrigin, isolatedRunner);
-workerReconnectChecks(repoWithOrigin, isolatedRunner);
-workerLifecycleChecks(repoWithOrigin, isolatedRunner);
-crewWorkerLifecycleChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-crewRegistryChecks(repoWithOrigin, isolatedRunner);
-crewSetupChecks(checkCrewSeed, checkWorkerSeed, isolatedRunner, isolatedAsyncRunner);
-test("installed worker lab holds one receipt across process restart and archives only that exact turn", () =>
-  installedWorkerLab(isolatedRunner), 180000);
-test.each(["thread/start", "turn/start"] as const)("installed worker lab holds lost %s across restart", lost =>
-  installedWorkerLab(isolatedRunner, lost), 90000);
 
 const DONE = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
 
@@ -53,7 +31,7 @@ describe("crew tick", () => {
     const ready = [readyRow({ spec: "checkout", phase: "2" }), readyRow({ spec: "billing", phase: "1" })];
     const { fake, calls } = tickPorts({ ready }, [agent("a1", "done", "checkout execute 1"), agent("zz", "done")]);
     deps.agents = fake.agents;
-    fake.lastWords = () => DONE;
+    fake.lastWords = async () => DONE;
     const { stop: _stop, ...ports } = fake;
     const result = await crewTick(tree.root, [], deps, ports);
     expect(deps.runner.calls.filter(([tool]) => tool === "claude")).toEqual([["claude", "stop", "a1"], ["claude", "rm", "a1"]]);
@@ -84,7 +62,7 @@ describe("crew tick", () => {
     expect(summary).toContain("1 to decide · 1 approval open");
   });
 
-  test("blocked sessions print what the overseer does; one that just started is printed, not acted on", async () => {
+  test("blocked sessions print what the overseer does; one that just started is left alone", async () => {
     tree.run({ workers: 3, launched: [{ id: "p1", title: "a execute 1", at: "t0" }, { id: "t1", title: "b execute 1", at: "t0" }, { id: "d1", title: "c execute 1", at: "t0" }] });
     const blocked: Agent = { ...agent("p1", "blocked"), waitingFor: "permission prompt" };
     const { fake, calls } = tickPorts({}, [blocked, agent("t1", "blocked"), agent("zz", "done")]);
@@ -93,8 +71,7 @@ describe("crew tick", () => {
     expect(lines).toEqual([
       "Needs you: a execute 1 · p1 waits on permission prompt → claude attach p1",
       'Hand off now → SendMessage "b execute 1" (t1 ended its turn on text)',
-      "Waiting: c execute 1 · cannot be judged: just started. Only this work waits. Checked again on the next tick. Nothing to do.",
-      "Tick: 0 closed out · 0 launched · 3 for you",
+      "Tick: 0 closed out · 0 launched · 2 for you",
     ]);
     expect(calls.stopped).toEqual([]);
   });
@@ -158,13 +135,13 @@ describe("crew tick", () => {
     expect(readFileSync(runPath)).toEqual(before);
   });
 
-  test("an unreadable roster acts on nothing and writes nothing", async () => {
+  test("a session list that cannot be read closes and stops nothing", async () => {
     const runPath = tree.run({ launched: [{ id: "a1", title: "checkout execute 1", at: "t0" }] });
     const before = readFileSync(runPath, "utf8");
     const { fake, calls } = tickPorts({}, []);
-    const result = await crewTick(tree.root, [], deps, { ...fake, agents: () => ({ ok: false, reason: "claude agents failed: down" }) });
-    expect(result).toBe("crew tick: claude agents failed: down");
-    expect(readFileSync(runPath, "utf8")).toBe(before);
+    deps.agents = () => ({ ok: false, reason: "sessions unreadable" });
+    expect(await crewTick(tree.root, [], deps, fake)).toContain("Waiting: checkout execute 1 · cannot be judged: sessions unreadable");
+    expect(parseRunFile(readFileSync(runPath, "utf8")).launched).toEqual(parseRunFile(before).launched);
     expect(calls.stopped).toEqual([]);
   });
 });

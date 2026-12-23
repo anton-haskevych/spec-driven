@@ -4,9 +4,19 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
-- `gotcha-startup-refuses-when-a-listed-file-is-missing.md` — [general, load-bearing] — run the two startup-list tests after deleting files
+- `gotcha-startup-refuses-when-a-listed-file-is-missing.md` — [general, load-bearing] — startup follows imports, list only what nobody imports
 - `gotcha-a-worker-that-ended-can-run-again.md` — [phase 2, 4, 5] — take slot, target and folder again first
-- `gotcha-catch-up-does-not-move-an-open-folder.md` — [phase 2a, 6] — it fails silently, use a fast-forward merge
+- `gotcha-a-run-identity-comes-from-its-file.md` — [phase 4, 5] — use runIdentity, older cross-app runs differ
+- `gotcha-catch-up-does-not-move-an-open-folder.md` — [phase 6, 10] — move a folder only through core/fast-forward.ts
+- `gotcha-who-stopped-comes-from-record-commits.md` — [phase 7, 9, 10] — session documents are gone after a hand-off
+- `gotcha-verify-tests-almost-nothing-for-a-deletion.md` — [general] — run affected unit tests by name, no real Git sweep
+- `gotcha-an-unused-export-can-carry-a-live-test.md` — [general] — read the dropped cases, re-point live rules
+- `gotcha-dead-parameters-hide-behind-live-functions.md` — [general] — Knip misses unused parameters and branches, read the callers
+- `docs/specs/_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md` — [general] — raise a Codex hook change with Anton before merging
+- `docs/specs/_ledger/gotcha-claude-bg-resume-can-start-a-copy.md` — [general] — claude --bg --resume copies an idle session, compare the id
+- `gotcha-sqlite-facts-the-hub-rests-on.md` — [phase 3+, load-bearing] — files in place, WAL retry, damage anywhere, sync edits
+- `gotcha-import-exceptions-must-match-exactly.md` — [general] — fixing a listed import means deleting its line
+- `docs/specs/_ledger/gotcha-a-real-crew-test-also-runs-its-coordinator.md` — [general] — own tick and background tick must decide the same
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
@@ -15,10 +25,11 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-delete-the-pr-hold-code.md` — [phase 1] — PR-hold files go now, commit noted in codex-runtime-support
 - `decision-saved-edits-in-every-repository.md` — [phase 10] — public ones too, the secrets filter protects
 - `decision-continue-takes-over-a-phase.md` — [phase 10] — a person's word is enough
 - `decision-the-app-is-no-reason-to-refuse-a-takeover.md` — [phase 2b, 5] — Codex and Claude crews can swap
-- `decision-order-with-overseer-continuity.md` — [phase 5] — OPEN, waits for Anton
+- `decision-order-with-overseer-continuity.md` — [phase 5] — that spec waits for this whole one
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
 
 ## Workarounds

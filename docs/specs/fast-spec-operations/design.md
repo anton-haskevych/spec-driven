@@ -48,6 +48,8 @@ The facts about who works on what live in many files, and the copies disagree. W
 | Situation | Text |
 |---|---|
 | Picking up someone's work | `Taras stopped here 6 h ago: phase 4, 5 of 8 tasks. Next: 4.6, the import test. Unsaved edits in 3 files were copied at 18:40, say "restore them" to use them.` |
+| Someone still holds the phase | `Taras still holds phase 4 on tmac, last sign 6h ago: 5 of 8 tasks. Next: 4.6 the import test. Say "take it over" to take it anyway.` |
+| A folder that stays behind | `Not up to date: 3 commits on origin/feat/tags are missing here, because it has unsaved edits. The folder was left alone.` |
 | First copy of someone's edits | `Your unsaved edits are copied to GitHub so the other person can continue. Left out: .env.local.` |
 | Your phase was continued | `Anton continued tags phase 4 at 09:10. The phase is theirs now.` |
 | A worker can't be reached | `Can't reach the worker on phase 4 since 14:10. Its slot stays taken until it answers or its end is proven.` |
@@ -63,7 +65,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 | Safe to close | `Yes, you can close. Phase 4 is handed off, everything is on GitHub, and this folder is removed after you close.` |
 | Not yet | `Not yet: phase 4 has no hand-off note.` |
 | An old session after an update | `This session runs an older plugin. Restart it to continue.` |
-| Codex sandbox | `Codex can't write to ~/.spec-driven. Allow that folder in its permissions, then try again.` |
+| Codex sandbox | `Can't write to ~/.spec-driven. In Codex, allow that folder in its permissions, then try again.` |
 
 ## Decisions
 

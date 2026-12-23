@@ -15,9 +15,10 @@ Use Bun 1.5.0. Run `bun install` once in each new worktree. There is no build st
 ```bash
 bun test ./skills/spec/tools/tests/ready.test.ts            # one test file
 bun test ./skills/spec/tools/tests/ready.test.ts -t "name"  # one test
-bun run verify                                              # the gate: types, lint, tests tied to your changes
+bun run verify                                              # the gate: types, lint, unused code, startup, tests tied to your changes
 bun check --incremental                                     # types only
 bun lint                                                    # lint only
+bun run unused                                              # production files, exports and types nothing uses
 bun skills/spec/tools/spec.ts <command>                     # run a tool from this branch
 bun scripts/version.ts --set <version>                      # set all three version declarations
 ```
@@ -30,6 +31,7 @@ bun scripts/version.ts --set <version>                      # set all three vers
 - **Before handoff or a PR:** run `bun run verify` once. It aims for under ten seconds.
 - **When it passes, you are done.** Commit, push and move on. Rerun it only if the code changed.
 - **Skip everything else** unless Anton or the phase asks for it by name: the full suite, `test:fast`, real Git sweeps, repeated runs to look for flakes, timings, benchmarks and comparisons with `main`.
+- **It names unused code:** delete it. A new entry file or hook goes in `knip.jsonc` and in `REQUIRED` in `runtime/codex/candidate.ts`.
 - **A test fails that you didn't cause:** rerun that one test alone, once. If it still fails, check that one test on `main`. If it fails there too, say so and move on.
 - **A real Git test is named by the phase:** run that file, three files at most. `bun test` refuses more.
 
@@ -41,6 +43,15 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 
 **Two entries, shared rules.** Claude uses `tools/spec.ts`, whose command table is `COMMANDS` in `dispatch.ts`. Codex uses `tools/codex.ts`. Host-specific code stays in `runtime/claude/` and `runtime/codex/`. Put new rules in the shared folders. `runtime-boundaries.test.ts` fails when shared code reaches a host adapter.
 
+**Who may import whom.** `runtime-boundaries.test.ts` checks this for every folder, new ones too. What breaks it today is listed there by name, and that list only gets shorter.
+
+| Code | Never imports |
+| --- | --- |
+| `hub/` | Anything but `core/`, and there no Git. Only `hub/open.ts` opens SQLite |
+| Rules (`rules/`, `rules.ts`, `*-rules.ts`) | Files, Git, processes, a host. Time and random ids are passed in |
+| The hub's stores and `sync/` | A host adapter. Stores no Git, `sync/` no `commands/` |
+| Every other folder | `commands/`, `hooks/`, a host adapter |
+
 **Where state lives.** Git is the database, so the plugin works in any repository without a server.
 
 | State | Home |
@@ -49,6 +60,7 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | Plans, cards, questions and sessions for specs on the board | JSON on `refs/spec-board/record` at origin, a ref that is not a branch (`record/`, `plan/docs/`) |
 | Claims on phases | The Git common directory, mirrored to refs on origin (`claims/`) |
 | Crew runs, worker reservations and caches | `spec-board/` in the Git common directory, shared by all worktrees of a clone (`crew/`) |
+| The hub: projects, events and changes to send, for every project on this machine | `~/.spec-driven/hub.sqlite` (`hub/`). Nothing uses it yet, `fast-spec-operations` moves live work into it |
 
 A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`.
 

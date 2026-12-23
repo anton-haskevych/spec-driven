@@ -159,12 +159,19 @@ async function verifyInput(ctx: NativeStart, threadId: string, turnId: string, d
   for (const spans of [text_elements, textElements]) check(spans === undefined || (Array.isArray(spans) && !spans.length));
 }
 
-export async function sendWorkerTask(ctx: NativeStart, threadId: string, name: string, input: WorkerInput) {
+export function issueTask(ctx: NativeStart, threadId: string, input: WorkerInput) {
   ctx.stage = "turn/start and acknowledgement";
-  const reply = await call(ctx, { method: "turn/start", threadId, input });
-  const { turn } = reply;
+  return call(ctx, { method: "turn/start", threadId, input });
+}
+
+export async function acknowledgeTask(ctx: NativeStart, threadId: string, name: string, digest: string, reply: ReturnType<typeof issueTask>) {
+  const { turn } = await reply;
   check(isRecord(turn) && token(turn.id) && turn.status === "inProgress");
-  return confirmTask(ctx, threadId, name, turn.id, assignmentDigest(input));
+  return confirmTask(ctx, threadId, name, turn.id, digest);
+}
+
+export function sendWorkerTask(ctx: NativeStart, threadId: string, name: string, input: WorkerInput) {
+  return acknowledgeTask(ctx, threadId, name, assignmentDigest(input), issueTask(ctx, threadId, input));
 }
 
 export async function recoverTask(ctx: NativeStart, threadId: string, name: string, digest: string) {

@@ -16,6 +16,7 @@ import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, env, tickPorts } from "./crew-tick-fast";
 import { heldClaim, phaseEdges, phaseState } from "./factories";
 import { fakeClock } from "./fake-clock";
+import { waitDeps } from "./wait-deps";
 import { stubRunner } from "./stub-runner";
 
 const spec = "alpha";
@@ -56,7 +57,7 @@ function fixture(tree: ReturnType<typeof crewTree>, phases = [phase("2", "B")]) 
   const wait = (token = controller, clock = fakeClock()) => {
     const runner = stubRunner([[["git", "rev-parse"], { stdout: common }], [["git", "symbolic-ref"], { code: 1 }],
       [["git", "for-each-ref"], {}], [["git", "ls-remote"], {}]]);
-    return crewWait(root, ["--controller", token, "--timeout", "1m"], { env, runner, clock });
+    return crewWait(root, ["--controller", token, "--timeout", "1m"], waitDeps(root, { runner, clock }));
   };
   return { marker, deps, tick, read, wait, root, inputs, world, sends: () => deps.runner.calls.filter(a => a[1] === "--bg"),
     preview: () => crewPreview(root, spec, deps, inputs), rows: () => readReservations(common) };
@@ -96,7 +97,7 @@ test.each(["selection", "reservation", "placement"])("an edit during %s holds no
       clock.sleep = async ms => { await sleep(ms); unlinkSync(marker); };
     } else unlinkSync(marker);
     expect(await f.wait(undefined, clock)).toBe("Board edit changed");
-    expect(clock.now()).toBe(stage === "selection" ? 20_000 : 0);
+    expect(clock.now()).toBe(stage === "selection" ? 2_000 : 0);
     expect(await f.wait()).toBe("Board edit changed");
     expect(f.read()).toBe(held);
     expect(await f.preview()).toContain("Crew picks 2");
@@ -202,9 +203,9 @@ test("a remote blocker released between selection and saving wakes an empty crew
     };
     const path = join(f.root, ".git/spec-board/crew/run-alpha.md");
     const wait = () => crewWait(f.root, ["--controller", controllerToken(f.read()), "--timeout", "1s"],
-      { env, clock: fakeClock(), runner: stubRunner([[["git", "rev-parse"], { stdout: join(f.root, ".git") }],
+      waitDeps(f.root, { runner: stubRunner([[["git", "rev-parse"], { stdout: join(f.root, ".git") }],
         [["git", "symbolic-ref"], { code: 1 }], [["git", "for-each-ref"], {}],
-        [["git", "ls-remote"], { stdout: held ? sha + "\trefs/spec-claims/alpha/2" : "" }]]) });
+        [["git", "ls-remote"], { stdout: held ? sha + "\trefs/spec-claims/alpha/2" : "" }]]) }));
     await tick();
     expect(f.sends()).toHaveLength(0);
     expect(await wait()).toBe("heartbeat");

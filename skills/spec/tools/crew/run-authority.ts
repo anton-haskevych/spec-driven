@@ -4,7 +4,7 @@ import { readIfPresent } from "../claims/atomic-file";
 import { isRecord, parseFrontmatter } from "../core/frontmatter";
 import type { RunFileStore } from "./deps";
 import { controllerToken, parseRunFile } from "./run-state";
-import { digest } from "./wait-state";
+import { digest } from "../core/digest";
 import { isDeepStrictEqual } from "node:util";
 import { sectionLines, withSection } from "../core/markdown-sections";
 import { parseJson } from "../core/json";

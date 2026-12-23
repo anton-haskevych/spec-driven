@@ -185,34 +185,3 @@ export function prepareMachine(directory: string, repository: string, runner: Ru
   return registered.ok ? registered.value : undefined;
 }
 
-// Restore only the exact predecessor of a disposable enrollment. The installer
-// supplies its frozen baseline. A torn transition leaves evidence for recovery.
-export async function retireMachineMember(
-  index: MachineIndex, prior: MachineIndex | "initial", repository: string,
-  drain: (commit: () => boolean) => Promise<boolean>,
-): Promise<boolean> {
-  const { directory, epoch, revision } = index;
-  const path = pathFor(directory);
-  const lock = capacityLock(directory);
-  if (!lock) return false;
-  try {
-    const before = prior === "initial" ? undefined : prior;
-    if (before && (before.directory !== directory || before.epoch !== epoch || before.machine !== index.machine
-      || before.repositories.includes(repository) || encode(before, directory, epoch).revision !== before.revision)) return false;
-    const restored = before && encode(before, directory, epoch);
-    const expected = encode({ machine: index.machine, configured: before?.configured ?? index.configured,
-      repositories: [...(before?.repositories ?? []), repository] }, directory, epoch);
-    if (revision !== expected.revision || machineIndex(directory)?.revision !== revision) return false;
-    return await drain(() => {
-      if (!lock.current() || machineIndex(directory)?.revision !== revision) return false;
-      const records = participants(index);
-      if (!records || records.workers.get(repository)?.length || records.claims.length || records.launches.size) return false;
-      const receipt = stateDirIn(repository, "crew-machine.json");
-      return lock.current() && changeIfUnchanged(path, expected.text, restored?.text)
-        && lock.current() && changeIfUnchanged(path + ".current", revision, restored?.revision)
-        && lock.current() && changeIfUnchanged(receipt, binding(directory, epoch, repository))
-        && lock.current() && (restored ? machineIndex(directory)?.revision === restored.revision
-          : !lstatSync(path, { throwIfNoEntry: false }) && !lstatSync(path + ".current", { throwIfNoEntry: false }));
-    });
-  } finally { lock.release(); }
-}

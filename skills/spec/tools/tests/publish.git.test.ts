@@ -165,7 +165,7 @@ describe("resolveDocs (real git): a docs conflict lands on main from a throwaway
     const git = gitAt(repo.dir, runner);
     const branch = repo.git("branch", "--show-current");
     const side = branch === "main" ? mainSide(git, "main") : branchSide(git, branch, "main", "a");
-    return { git, gitIn: (dir: string) => gitAt(dir, runner), defaultBranch: "main", treesRoot: join(repo.root, "trees"), session: "s1", side, now: new Date() };
+    return { git, gitIn: (dir: string) => gitAt(dir, runner), defaultBranch: "main", treesRoot: join(repo.root, "trees"), session: "s1", side, gate: () => undefined, now: new Date() };
   };
   const conflictIn = (resolution: Resolution) => {
     if (resolution.kind !== "conflict") throw new Error(JSON.stringify(resolution));

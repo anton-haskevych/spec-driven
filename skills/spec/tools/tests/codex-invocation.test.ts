@@ -2,17 +2,15 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import { realpathSync } from "node:fs";
 import { SUB_COMMANDS } from "../context/request";
-import { parseInvocation, parseObservationInvocation } from "../runtime/codex/invocation";
+import { parseObservationInvocation, parseOrdinary } from "../runtime/codex/invocation";
 import { observationRequest } from "../commands/observe";
 
 const root = realpathSync(join(import.meta.dir, "../../../.."));
-const base = ["--revision", "sha256:test", "--legacy-project", "/original"];
 const skill = (name: string) => join(root, "skills", name, "SKILL.md");
-const parse = (...args: string[]) => parseInvocation([...base, ...args], root, (name) => name === "2fa");
 
 const observation = (...args: string[]) => parseObservationInvocation(["--revision", "expected", ...args], root);
 
-test("observation binds a structured read request or a read-only alias without a pilot grant", () => {
+test("observation binds a structured read request or a read-only alias and rejects write options", () => {
   expect(observation("--skill", skill("spec-list"), "--").command).toEqual(["list"]);
   expect(observation("--skill", skill("spec-status"), "--", "items", "phase", "3a").command).toEqual(["status", "items", "phase", "3a"]);
   expect(observation("--", "board", "--who", "A Person").command).toEqual(["board", "--who", "A Person"]);
@@ -36,49 +34,32 @@ test("observation limits named reads and lane filters before probing", () => {
   });
 });
 
-test("all packaged aliases supply only their mode and use the canonical chunk grammar", () => {
-  for (const mode of SUB_COMMANDS) {
-    expect(parse("--skill", skill("spec-" + mode), "--request", "2fa Phase 3a!")).toMatchObject({
-      request: { mode, name: "2fa", hint: "Phase 3a" },
-    });
+test("every packaged alias supplies its mode and a trailing mode is read from the request", () => {
+  for (const mode of SUB_COMMANDS)
+    expect(parseOrdinary(["--skill", skill("spec-" + mode), "--request", "items 3a"], root)).toMatchObject({ mode, words: ["items", "3a"] });
+  expect(parseOrdinary(["--skill", skill("spec"), "--request", "items 3a EXECUTE!"], root)).toMatchObject({ mode: "execute" });
+});
+
+test("an old pilot prompt is refused instead of becoming an ordinary claim", () => {
+  for (const words of ["execute items 3a", "resume items 3a", "handoff items 3a"]) {
+    const args = ["--skill", skill("spec"), "--request", words, "--revision", "sha256:test"];
+    expect(parseOrdinary(args, root)).toMatchObject({ revision: "sha256:test" });
+    expect(() => parseOrdinary([...args, "--legacy-project", "/original"], root)).toThrow("legacy-project");
   }
 });
 
-test("main skill and direct requests keep trailing modes and literal command arguments", () => {
-  const command = ["phase", "park", "items", "3a", "literal $HOME --request ?"];
-  const args = ["--request", "items phase-3a EXECUTE!", "--", ...command];
-  for (const prefix of [[], ["--skill", skill("spec")]]) {
-    expect(parse(...prefix, ...args)).toMatchObject({ request: { mode: "execute", name: "items", hint: "phase-3a" }, command });
-  }
-});
-
-test("a free-form idea binds its slug separately and only create accepts a prep thread", () => {
-  const words = "Keep   both discounts! $HOME";
-  for (const args of [["--request", "idea " + words], ["--skill", skill("spec-idea"), "--request", words]]) {
-    expect(parse(...args, "--idea-slug", "cart")).toMatchObject({ request: { mode: "idea", name: "cart" } });
-  }
-  expect(parse("--request", "create cart", "--from-prep", "own")).toMatchObject({ fromPrep: "own" });
-  for (const option of ["--from-prep", "--idea-slug"]) {
-    expect(() => parse("--request", "execute cart 2", option, "cart")).toThrow();
-    expect(() => observation(option, "cart", "--", "list")).toThrow();
-  }
-});
-
-test("ambiguous options, implicit command tails, and aliases from another root stop before binding", () => {
+test("ambiguous options, implicit command tails and skills from another root are refused", () => {
   for (const extra of [
-    ["--request", "status items 3a"], ["--revision", "other"], ["doctor", "items"],
-    ["--skill", "/another/skills/spec-execute/SKILL.md"], ["--skill", skill("spec-nope")],
-    ["--skill", skill("spec"), "--skill", skill("spec-status")],
-  ]) expect(() => parse("--request", "execute items 3a", ...extra)).toThrow();
+    ["--request", "status items 3a"], ["doctor", "items"], ["--skill", skill("spec-status")],
+  ]) expect(() => parseOrdinary(["--skill", skill("spec"), "--request", "execute items 3a", ...extra], root)).toThrow();
+  expect(() => parseOrdinary(["--skill", "/another/skills/spec/SKILL.md", "--request", "execute items 3a"], root)).toThrow();
 });
 
-test("a handoff can explicitly request one local pickup at a pinned commit, never a generic launch", () => {
-  const head = "a".repeat(40);
-  const args = ["--request", "handoff checkout 2", "--continue-at", head];
-  expect(parse(...args)).toMatchObject({ continueAt: head, request: { mode: "handoff", name: "checkout", hint: "2" } });
-  for (const malformed of [
-    [...args, "--", "doctor", "checkout"], [...args, "--confirmed"], [...args, "--continue-at", head],
-    ["--request", "execute checkout 2", "--continue-at", head], ["--request", "handoff checkout 2", "--continue-at", "HEAD"],
-  ]) expect(() => parse(...malformed)).toThrow();
-  expect(() => observation("--continue-at", head, "--", "status", "checkout")).toThrow();
+test("raw spec executable refuses Codex before invoking legacy commands", () => {
+  const child = Bun.spawnSync([process.execPath, `${import.meta.dir}/../spec.ts`, "claim", "take", "checkout", "2"], {
+    cwd: import.meta.dir, env: { ...process.env, CODEX_THREAD_ID: "fixture-thread", CLAUDE_CODE_SESSION_ID: "" },
+  });
+  expect(child.exitCode).toBe(1);
+  expect(child.stdout.toString()).toContain("Codex requires the packaged native entry");
+  expect(child.stdout.toString()).not.toContain("claim:");
 });

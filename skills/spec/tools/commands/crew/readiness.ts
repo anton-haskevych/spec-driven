@@ -9,6 +9,8 @@ import { machineFree } from "../../crew/machine";
 import { overseerLine, whoseRun } from "../../crew/overseer";
 import { parseRunFile, type RunFile } from "../../crew/run-state";
 import { boardSpecOffered, scopeWorld } from "../../crew/scope";
+import { proposedShipAlone } from "../../ready/independent-groups";
+import { neighborsOf } from "../../ready/neighbors";
 import { existingSpecBranches, specBranchRefusal } from "../../crew/spec-branch-start";
 import { inFlightOverlaps } from "../../graph/overlap";
 import { planWriteProblem } from "../../plan/read-plans";
@@ -21,7 +23,7 @@ import { closedWork } from "../../crew/closed-work";
 import { readClosedLaunches } from "../../crew/gather-liveness";
 import { awaitedWork, readUnlanded } from "../../crew/held-work";
 
-async function startProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps) {
+async function startProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps, shipAlone: string[]) {
   const busy = await boardCrewOn(root, deps, spec);
   if (busy) return busy;
   const plan = inputs.plans.joined(spec);
@@ -32,7 +34,8 @@ async function startProblem(root: string, spec: string, inputs: BoardInputs, dep
   const cutFrom = inputs.base.sha;
   const history = await branchHistory(git, root, deps.asyncRunner, cutFrom, spec, existing.value);
   if ("reason" in history) return history.reason;
-  return specBranchRefusal({ spec, plan, specBranch: { cutFrom, shipAlone: [], isolated: history.isolated }, existing: existing.value });
+  return specBranchRefusal({ spec, plan, specBranch: { cutFrom, shipAlone, isolated: history.isolated }, existing: existing.value,
+    graph: { nodes: inputs.nodes, neighbors: neighborsOf(inputs.nodes, folder => inputs.states.get(folder.name) ?? inputs.plans.state(folder)) } });
 }
 
 function firstConflict(world: ReturnType<typeof selectionWorld>, spec: string) {
@@ -73,10 +76,13 @@ export async function crewPreview(root: string, spec: string, deps: CrewDeps, ob
     if (!boardSpecOffered(node, run.runner)) return "Crew picks none · " + (node.meta.stale ?? "check owner or status") + " · " + (ownerOf(node.meta) ?? node.status);
     const missing = !node.specBranch && inputs.states.get(spec)?.phases.find(p => p.code && !p.done && !p.edges.pr);
     if (missing) return "Crew picks none · assign a lane to " + missing.id + " before starting";
-    const issue = next === undefined ? await startProblem(root, spec, inputs, deps) : undefined;
+    const state = inputs.states.get(spec);
+    const shipAlone = next === undefined && state && !node.specBranch ? proposedShipAlone(state, inputs.nodes, proposed?.get(spec) ?? inputs.plans.joined(spec),
+      neighborsOf(inputs.nodes, folder => inputs.states.get(folder.name) ?? inputs.plans.state(folder))) : [];
+    const issue = next === undefined ? await startProblem(root, spec, inputs, deps, shipAlone) : undefined;
     if (issue) return "Crew picks none · " + issue;
     const nodes = new Map(inputs.nodes);
-    if (next === undefined && !node.specBranch) nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone: [] } });
+    if (next === undefined && !node.specBranch) nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone } });
     const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed), { spec });
     if (!world.sessions.ok) return unavailable(world.sessions.reason);
     const room = await observeRoom(root, spec, run, deps, store.value, next);
@@ -113,11 +119,13 @@ function describeSelection({ root, spec, run, next, deps, world, room, inputs }:
   const reason = result.reasons[0] ?? (result.edits.size ? "waiting for a board edit" : undefined)
     ?? firstConflict(world, spec) ?? (!room.slots ? "crew capacity reached" : undefined);
   const question = result.questions[0];
+  const unread = result.unread.filter(({ phase }) => !held.has(phase));
   return ["Crew picks " + (picks.join(", ") || "none"),
     run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)", capacityLine(room),
     eligible.length > slots ? "waiting for machine capacity · eligible " + eligible.slice(slots).join(", ") : undefined,
     !machineFree(room.machineBusy) ? room.sources?.join(" · ") : undefined,
     held.size ? "assigned " + [...held].join(", ") + " until close-out" : undefined, reason,
+    unread.length ? "read before they start · " + unread.map(({ phase, changed }) => phase + ": " + changed.join("; ")).join(" · ") : undefined,
     question && (question.kind === "gate" ? "approval " : "decision ") + question.about,
     !inputs.plans.isJoined(spec) ? "conditional on board enrollment" : undefined].filter(Boolean).join(" · ");
 }

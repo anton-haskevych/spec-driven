@@ -4,8 +4,9 @@ import { cutSpecBranch, existingSpecBranches, isSpecBranchName, specBranchRefusa
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
+import { boardGraph } from "../ready/board-graph";
 import { viewOf } from "./fake-record";
-import { phaseDoc, specDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, specDoc } from "./record-factories";
 import { strictRunner } from "./stub-runner";
 
 const SPEC = "checkout";
@@ -21,7 +22,7 @@ function record(spec: Partial<SpecDoc> = {}, phases: PhaseDoc[] = [phaseDoc({ id
 }
 
 describe("specBranchRefusal", () => {
-  const world = { spec: SPEC, specBranch: { cutFrom: CUT, shipAlone: ["D"] }, existing: [] };
+  const world = { spec: SPEC, specBranch: { cutFrom: CUT, shipAlone: ["D"] }, existing: [], graph: boardGraph(record()) };
 
   test("a spec off the record can't start the mode", () => {
     expect(specBranchRefusal({ ...world, plan: undefined })).toBe(`${SPEC} is not on the board; spec-branch mode needs the record (spec.ts join ${SPEC})`);
@@ -52,6 +53,25 @@ describe("startPlan", () => {
     const { result, seen } = run(record());
     expect(seen).toEqual([{ kind: "started", cutFrom: CUT }]);
     expect("ops" in result && result.ops.length).toBe(2);
+  });
+
+  test("refuses the layout that causes a loop only while another one avoids it", () => {
+    const start = (shipAlone: string[], phases: PhaseDoc[]) => startPlan({ ...INTENT, shipAlone }, [], () => {})(record({ layout: 5 }, phases));
+    const check = phaseDoc({ id: "1a", code: false, needsMerged: ["1"] });
+    const waiting = [phaseDoc({ id: "1", pr: "A" }), check, phaseDoc({ id: "2", pr: "B", needs: ["1a"] })];
+    expect(start([], waiting)).toEqual({ refused: expect.stringMatching(/merge 1 .*--ship-alone A instead/) });
+    expect(start(["A"], waiting)).toHaveProperty("ops");
+    // The check and its producer share one group, so no choice helps: the rest of the plan still starts.
+    const stuck = [phaseDoc({ id: "1", pr: "A" }), phaseDoc({ id: "1b", pr: "A", needsMerged: ["1"] }), phaseDoc({ id: "2", pr: "B" })];
+    expect(start([], stuck)).toHaveProperty("ops");
+  });
+
+  test("a loop through another plan on the board is found at the start", () => {
+    const own = [phaseDoc({ id: "1", pr: "A" }), phaseDoc({ id: "2", pr: "B", needs: ["billing#4"] })];
+    const billing = joinedDocs("billing", [phaseDoc({ id: "4", pr: "Z", needsMerged: ["checkout#1"] })], { layout: 5 });
+    const view = viewOf({ ...joinedDocs(SPEC, own), ...billing });
+    expect(startPlan({ ...INTENT, shipAlone: [] }, [], () => {})(view)).toEqual({ refused: expect.stringContaining("billing#4") });
+    expect(startPlan({ ...INTENT, shipAlone: ["A"] }, [], () => {})(view)).toHaveProperty("ops");
   });
 
   test("mode on: a takeover, with the recorded cut and no checks", () => {

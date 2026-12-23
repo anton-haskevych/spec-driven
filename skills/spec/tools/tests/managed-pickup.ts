@@ -4,8 +4,7 @@ import { join } from "node:path";
 import { loadRuntimeBoardInputs } from "../board/load";
 import { pushClaim } from "../claims/remote";
 import { readOriginClaims } from "../claims/remote-read";
-import type { OwnershipDeps } from "../commands/managed-ownership";
-import { managedPickup, type PickupRequest } from "../commands/managed-pickup";
+import { managedPickup, type PickupDeps, type PickupRequest } from "../commands/managed-pickup";
 import { gitAt } from "../core/git";
 import type { AsyncRunner, Runner } from "../core/run";
 import { SETTINGS_FILE } from "../playbook/settings";
@@ -64,7 +63,7 @@ function publish(repo: Fixture, docs: PickupRequest["docs"], joined: boolean) {
   return { ...target, docs, defaultBranch: "main", branch, head: repo.git("rev-parse", "HEAD") };
 }
 
-export function readers(repo: Fixture, runner: Runner, asyncRunner: AsyncRunner, claude: boolean): OwnershipDeps {
+export function readers(repo: Fixture, runner: Runner, asyncRunner: AsyncRunner, claude: boolean): PickupDeps {
   const cwd = realpathSync(repo.dir);
   const own = claude ? { ...claimant, source: claudeSource } : claimant;
   return {
@@ -152,7 +151,7 @@ function lateChecks(fixture: () => Fixture, runner: Runner, asyncRunner: AsyncRu
     const input = { ...publish(repo, "branch", false), mode: "execute" } as const;
     const cwd = realpathSync(repo.dir);
     const deps = readers(repo, runner, asyncRunner, false);
-    const interrupted: OwnershipDeps = { ...deps, async read() {
+    const interrupted: PickupDeps = { ...deps, async read() {
       const observed = await deps.read();
       repo.write(claimPath, JSON.stringify(claim({ ...target, workspace: cwd })));
       return observed;
@@ -167,7 +166,7 @@ function lateChecks(fixture: () => Fixture, runner: Runner, asyncRunner: AsyncRu
     publishRecord(repo, runner);
     const cwd = realpathSync(repo.dir);
     const deps = readers(repo, runner, asyncRunner, true);
-    const interrupted: OwnershipDeps = { ...deps, async read() {
+    const interrupted: PickupDeps = { ...deps, async read() {
       const observed = await deps.read();
       const queued = outboxDir(join(cwd, ".git"));
       queueIntent(queued, { session: "earlier", command: "field", args: { spec: target.spec } }, new Date());
@@ -182,7 +181,7 @@ function lateChecks(fixture: () => Fixture, runner: Runner, asyncRunner: AsyncRu
     publishRecord(repo, runner);
     const cwd = realpathSync(repo.dir);
     const deps = readers(repo, runner, asyncRunner, true);
-    const interrupted: OwnershipDeps = { ...deps, async read() {
+    const interrupted: PickupDeps = { ...deps, async read() {
       const observed = await deps.read();
       const result = pushClaim(gitAt(cwd, runner), { holder, claim: claim({ ...target, workspace: cwd }) }, { kind: "absent" });
       if (result.kind !== "pushed") throw Error("cannot seed origin claim");

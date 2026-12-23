@@ -1,4 +1,4 @@
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import type { HeldPhases } from "../claims/live";
 import type { PhaseState } from "../core/spec-state";
 

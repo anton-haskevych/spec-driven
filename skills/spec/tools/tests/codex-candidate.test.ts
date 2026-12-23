@@ -36,7 +36,7 @@ test("same catalog version cannot hide changed candidate code or canonical workf
   const before = inspectCandidate(tree.root);
   if (!before.ok) throw new Error(before.reason);
   for (const path of ["hooks/hooks.json", "codex-hooks/hooks.json", "skills/spec/tools/hooks/codex.ts", "skills/spec/tools/spec.ts",
-    "skills/spec/execute.md", "skills/spec/installed-local-cycle.md", "agents/principal-engineer.md", "skills/spec/scripts/spec-bump.sh"]) {
+    "skills/spec/execute.md", "agents/principal-engineer.md", "skills/spec/scripts/spec-bump.sh"]) {
     const original = readFileSync(join(tree.root, path), "utf8");
     writeFileSync(join(tree.root, path), `${original}\nchanged\n`);
     const after = inspectCandidate(tree.root);
@@ -49,7 +49,7 @@ test("same catalog version cannot hide changed candidate code or canonical workf
 
 test("missing assets refuse and packaging metadata stays in the existing version gate", () => {
   rmSync(join(tree.root, "skills/spec/taxonomy.md"));
-  expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("missing or unreadable") });
+  expect(inspectCandidate(tree.root)).toMatchObject({ ok: false, reason: expect.stringContaining("taxonomy.md") });
   expect(inspectCandidate("/missing").ok).toBe(false);
   const manifestPath = join(tree.root, ".codex-plugin/plugin.json");
   const native = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -88,13 +88,12 @@ test("the installed workflow requires its instructions, agents, handlers and pla
     ...[...SUB_COMMANDS].map(mode => `skills/spec/${mode}.md`),
     ...PERSONAS.map(role => `agents/${role}.md`),
     ...handlers.map(name => `skills/spec/tools/hooks/${name}.ts`),
-    "hooks/hooks.json", "codex-hooks/hooks.json", "skills/spec/native-review.md",
+    "hooks/hooks.json", "codex-hooks/hooks.json",
     "skills/spec/principles.md", "skills/spec/archetypes.md", "skills/persona-council/references/code.md",
     "skills/explore-waves/agents/openai.yaml", "skills/spec/tools/runtime/legacy-writer.ts",
-    "skills/spec/tools/runtime/writer-protection.ts", "skills/spec/tools/runtime/planning.ts",
+    "skills/spec/tools/runtime/writer-protection.ts",
     "skills/spec/tools/context/planning.ts", "skills/spec/tools/runtime/codex/personas.ts",
-    "skills/spec/tools/runtime/codex/review-commit.ts",
-    ...["ordinary-context", "ordinary-work", "native-crew", "worker-start-native"].map(name => `skills/spec/tools/runtime/codex/${name}.ts`),
+    ...["ordinary-context", "ordinary-work", "caller-sessions", "worker-start-native"].map(name => `skills/spec/tools/runtime/codex/${name}.ts`),
   ];
   for (const path of files) {
     const file = join(tree.root, path);
@@ -108,7 +107,7 @@ test("the installed workflow requires its instructions, agents, handlers and pla
 test("a native module cannot disappear, redirect or change at the same catalog version", () => {
   const before = inspectCandidate(tree.root);
   if (!before.ok) throw Error(before.reason);
-  for (const name of ["probe", "pickup", "pickup-native", "pickup-state", "record-status", "page-summary", "ordinary-planning", "ordinary-crew"]) {
+  for (const name of ["probe", "pickup-native", "record-status", "page-summary", "ordinary-planning", "ordinary-crew"]) {
     const path = `skills/spec/tools/runtime/codex/${name}.ts`;
     const file = join(tree.root, path);
     const original = readFileSync(file);
@@ -117,7 +116,7 @@ test("a native module cannot disappear, redirect or change at the same catalog v
     symlinkSync(join(source, path), file);
     expect(readFileSync(file)).toEqual(original);
     expect(inspectCandidate(tree.root), path).toMatchObject({
-      ok: false, reason: `candidate asset is linked outside its packaged path: ${path}`,
+      ok: false, reason: expect.stringContaining(path),
     });
     rmSync(file);
     const changed = Buffer.from(original);

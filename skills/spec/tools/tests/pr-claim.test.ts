@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { isPrGroup, prClaimGroup, prClaimId } from "../claims/pr-claim";
+import { prClaimGroup, prClaimId } from "../claims/pr-claim";
+import { isPrGroup } from "../launch/title";
 
 describe("PR claim ids", () => {
   test("a PR group's claim is pr-<group>, and reads back to the group", () => {

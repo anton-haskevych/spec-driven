@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { sessionLaunch } from "../launch/command-line";
+import { sessionLaunch } from "./session-launch";
 import { launchTitle, parseLaunchTitle, type LaunchTitle } from "../launch/title";
 
 describe("launchTitle", () => {

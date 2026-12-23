@@ -1,3 +1,4 @@
+import { DEAD_END, repairsRunningPlan } from "./crew-dead-end-git";
 import { bootstrapStops } from "./crew-bootstrap";
 import { closesWithoutFolder, checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { refusesClosedWorker } from "./crew-closed-worker";
@@ -45,7 +46,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       }
       joinedFiles(repo, phases);
       if (parallel) {
-        const plan = specFiles([{ id: "1", edges: "pr: A", tasks: ["First"] }, { id: "2", edges: "pr: B", tasks: ["Second"] }]);
+        const plan = specFiles([{ id: "1", edges: "pr: A", tasks: ["First"] }, { id: "2", edges: "pr: B", tasks: ["Second"] }, ...DEAD_END]);
         for (const [file, text] of plan) repo.write("docs/specs/alpha/" + file, text);
       }
       repo.write("docs/specs/alpha/design.md", "## Goal\nCollect once.");
@@ -73,7 +74,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       mkdirSync(bin);
       installedCommand(bin, "codex", socket.daemon);
       writeFileSync(join(bin, "gh"), '#!/bin/sh\n[ "$1 $2" = "pr list" ] || { echo "no pull requests found" >&2; exit 1; }\necho "[]"\n', { mode: 0o755 });
-      writeFileSync(join(bin, "claude"), '#!/bin/sh\ntouch "$HOME/claude-called"\nexit 98\n', { mode: 0o755 });
+      writeFileSync(join(bin, "claude"), '#!/bin/sh\necho "$@" >> "$HOME/claude-called"\nexit 98\n', { mode: 0o755 });
       socket.hooks.native = method => method === "initialize" ? { codexHome: join(home, ".codex") } : undefined;
       async function invoke(dir: string, id: string, request: string, args: string[]) {
         const assets = id === "controller" ? selected : assignedPackage(socket.state.input, selected, request);
@@ -90,7 +91,6 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       const history = parallel ? mixedHistory(cwd, home) : undefined;
       const controller = (action: string) => invoke(cwd, "controller", "oversee-crew alpha", ["crew", action, "--spec", "alpha"]);
       expect(await invoke(cwd, "controller", "oversee-crew alpha", [])).toContain("Overseer: this session");
-      expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "roster"])).toBe("[]\n");
       expect(await controller("start")).toContain("Spec branch: " + destination + " cut from main");
       if (parallel) {
         expect(repo.git("--git-dir", repo.origin, "show", "main:docs/specs/alpha/progress.md")).toContain("On the board");
@@ -185,7 +185,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
           if (method === "thread/start" && socket.state.workerId === "worker") rotateWorker(socket, "second");
         };
         expect(await invoke(cwd, "controller", "oversee-crew alpha", ["crew", "wait", "codex-worker", "--timeout", "1s"]))
-          .toContain("codex-worker done");
+          .toContain("codex-worker alpha execute 1 · not running (last turn finished)");
         expect(await controller("tick")).toContain("1 closed out");
         preserved();
         expect(socket.frames).toHaveLength(5);
@@ -202,7 +202,9 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(socket.frames).toHaveLength(2);
         for (const [path, bytes] of history!.preserved) expect(readFileSync(path, "utf8")).toBe(bytes);
         expect(existsSync(history!.deadClaim)).toBeFalse();
-        expect(existsSync(join(home, "claude-called"))).toBeFalse();
+        await repairsRunningPlan({ cwd, home, socket, published, oversee: (...args) => invoke(cwd, "controller", "oversee-crew alpha", args) });
+        // It starts no Claude worker. It only stops the ones that ended and that nobody oversees.
+        expect(readFileSync(join(home, "claude-called"), "utf8")).toBe(history!.endedJobs.map(id => "stop " + id + "\nrm " + id + "\n").join(""));
         return;
       }
       await second("merge-back", "alpha");

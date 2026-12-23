@@ -2,6 +2,9 @@ import { booleanField, isRecord, numberField, stringField, type FrontmatterData 
 import { actionsJob, summarizeChecks, type CheckSummary } from "./checks";
 import type { Bucket, Check } from "./types";
 
+// `pr hold` sets it: green, and a person reviews before the merge.
+export const HOLD_LABEL = "hold-for-review";
+
 export type PrListState = "OPEN" | "MERGED" | "CLOSED";
 export type PrReview = "approved" | "changes-requested" | "review-required";
 
@@ -12,6 +15,9 @@ export interface PrRow {
   draft: boolean;
   url: string;
   headRefOid?: string;
+  base?: string;
+  // Its branch lives in another repository, whatever the branch is called.
+  fork?: true;
   // Only the all-states list asks for these.
   mergedAt?: string;
   closedAt?: string;
@@ -105,6 +111,7 @@ function toPrRow(record: FrontmatterData): PrRow | undefined {
   }).sort();
   const labels = labelNames(record.labels);
   const headRefOid = stringField(record, "headRefOid");
+  const base = stringField(record, "baseRefName");
   const mergedAt = state === "MERGED" ? stringField(record, "mergedAt") : undefined;
   const closedAt = state === "OPEN" ? undefined : stringField(record, "closedAt");
   const mergeCommit = isRecord(record.mergeCommit) ? stringField(record.mergeCommit, "oid") : undefined;
@@ -115,6 +122,8 @@ function toPrRow(record: FrontmatterData): PrRow | undefined {
     draft: booleanField(record, "isDraft") ?? false,
     url: stringField(record, "url") ?? "",
     ...(headRefOid ? { headRefOid } : {}),
+    ...(base ? { base } : {}),
+    ...(record.isCrossRepository === true ? { fork: true } : {}),
     ...(mergedAt ? { mergedAt } : {}),
     ...(closedAt ? { closedAt } : {}),
     ...(mergeCommit ? { mergeCommit } : {}),

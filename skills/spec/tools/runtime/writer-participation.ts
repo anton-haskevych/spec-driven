@@ -2,7 +2,7 @@ import { isAbsolute, resolve, sep } from "node:path";
 import type { ClaimDocument } from "../claims/document";
 import { validHolder } from "../claims/managed-owner";
 import type { RemoteClaimDocument } from "../claims/remote-documents";
-import { sameHolder, type Holder } from "../claims/remote-payload";
+import { sameHolder, type Holder } from "../claims/holder";
 import type { Result } from "../core/result";
 import { sameHost, type SessionActor } from "../sessions/session-doc";
 import type { Workspace } from "../workspaces/list";

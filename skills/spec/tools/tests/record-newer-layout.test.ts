@@ -23,7 +23,7 @@ test("a phase write refuses a newer record and leaves the phase file alone", asy
   const { checkout, tip } = newerRecord();
   const file = join(tree.root, "docs/specs/alpha/phases/phase-3.md");
   const before = readFileSync(file, "utf8");
-  const line = await phaseCommand(tree.root, ["set", "alpha", "3", "--title", "Renamed"], undefined, phaseDeps(checkout));
+  const line = await phaseCommand(tree.root, ["set", "alpha", "3", "--title", "Renamed"], phaseDeps(checkout));
   expect(line).toBe(`phase set: ${OLDER_PLUGIN}`);
   expect(readFileSync(file, "utf8")).toBe(before);
   expect(checkout.record.tip).toBe(tip);

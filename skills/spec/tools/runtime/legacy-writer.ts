@@ -97,6 +97,7 @@ function observation(args: readonly string[]): boolean {
   if (name === "page") return args.includes("--json") && !args.includes("--serve");
   if (name === "card" && (action === "list" || action === "check")) return true;
   if (name === "question" && action === "list") return true;
+  if (name === "crew" && action === "direct") return args[2] === "--spec" && args[5] === "plan" && observation(args.slice(5));
   if (name === "crew" && ["wait", "board", "check", "overseer"].includes(action ?? "")) return true;
   return name === "record" && action === "status";
 }
@@ -110,7 +111,7 @@ function standalone(cwd: string, runner: Runner): boolean {
 // People read what these print. Other commands' output is parsed.
 function clearedLocks([name, action]: readonly string[]): string[] {
   const cleared = takeClearedNotices();
-  return name === "crew" && ["start", "continue", "resume", "tick", "launch"].includes(action ?? "") ? cleared : [];
+  return name === "crew" && ["start", "continue", "release", "resume", "tick", "launch"].includes(action ?? "") ? cleared : [];
 }
 
 interface Dispatch {

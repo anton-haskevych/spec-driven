@@ -2,7 +2,7 @@ import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { readIfPresent } from "../claims/atomic-file";
 import { validClaimSha } from "../claims/remote-documents";
-import type { Holder } from "../claims/remote-payload";
+import type { Holder } from "../claims/holder";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
 

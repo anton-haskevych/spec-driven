@@ -2,10 +2,12 @@ import type { Git } from "../core/git";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RecordPlan } from "../record/write";
-import { DEFAULT_PR_GROUP, deliveryBranch, prBranch } from "../plan/docs/pr-doc";
+import { deliveryBranch, prBranch } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecBranch } from "../plan/docs/spec-doc";
 import { specBranchPlan, specBranchStartProblems, type SpecBranchIntent } from "../plan/ops/spec-branch";
 import { readWritablePlan, type JoinedPlan } from "../plan/state-source";
+import { avoidableLoop, boardGraph, type BoardGraph } from "../ready/board-graph";
 import { loadWorkspaces } from "../workspaces/list";
 
 export type BranchPlace = "origin" | "local branch" | "tree";
@@ -20,6 +22,7 @@ export interface StartWorld {
   plan: JoinedPlan | undefined;
   specBranch: SpecBranch;
   existing: readonly ExistingBranch[];
+  graph: BoardGraph;
 }
 
 // An old feat/<spec>-pr-* would be reused on its old base (trees/acquire.ts), and an old feat/<spec> would become
@@ -34,10 +37,11 @@ export function specBranchRefusal(world: StartWorld): string | undefined {
       lane.some(p => !p.tasks.length || p.tasks.some(t => !t.done));
   });
   const problems = [...specBranchStartProblems(plan, world.specBranch), ...collisions.map(existingProblem)];
-  return problems.length > 0 ? problems.join("; ") : undefined;
+  if (problems.length > 0) return problems.join("; ");
+  return avoidableLoop(plan, world.specBranch.shipAlone, world.graph);
 }
 
-export type StartSeen = { kind: "started" | "taken-over"; cutFrom: string; isolated?: true };
+export type StartSeen = { kind: "started" | "taken-over"; cutFrom: string; isolated?: true; release?: true };
 
 // Read at the tip: the mode already on is a takeover, which skips every check.
 export function startPlan(intent: SpecBranchIntent, existing: readonly ExistingBranch[], see: (seen: StartSeen) => void): RecordPlan {
@@ -45,10 +49,10 @@ export function startPlan(intent: SpecBranchIntent, existing: readonly ExistingB
     const plan = readWritablePlan(view, intent.spec);
     const on = plan?.spec.specBranch;
     if (on) {
-      see({ kind: "taken-over", cutFrom: on.cutFrom, ...(on.isolated && { isolated: on.isolated }) });
+      see({ kind: "taken-over", cutFrom: on.cutFrom, ...(on.isolated && { isolated: on.isolated }), ...(plan.spec.release && { release: true }) });
       return { unchanged: true };
     }
-    const refused = specBranchRefusal({ spec: intent.spec, plan, specBranch: intent, existing });
+    const refused = specBranchRefusal({ spec: intent.spec, plan, specBranch: intent, existing, graph: boardGraph(view) });
     if (refused) return { refused };
     see({ kind: "started", cutFrom: intent.cutFrom, ...(intent.isolated && { isolated: intent.isolated }) });
     return specBranchPlan(intent)(view);

@@ -1,7 +1,5 @@
-import { workerChange } from "./roster";
-import type { Result } from "../core/result";
 import { systemClock, type PollClock } from "../pr/babysit/poll";
-import type { Agent } from "../sessions/agents";
+import { workerChange, type WatchedRun, type WatchedWorker } from "./watched-workers";
 import type { Facts } from "./wait-state";
 
 export interface WaitRequest {
@@ -13,14 +11,25 @@ export interface WaitRequest {
 
 export type Subscribe = (wake: () => void) => () => void;
 export type WakeReason = { kind: "worker" | "local" | "remote" | "reviews" | "unavailable" | "heartbeat"; message: string };
-type Roster = () => Promise<Result<Agent[]>>;
+// Workers are compared this often. A worker is read again before one bad read counts.
+const WORKER_POLL_MS = 2000;
+const UNREAD_FOR_MS = 5000;
+
+export interface Workers {
+  read(): Promise<readonly WatchedWorker[]>;
+  // The next read asks slow hosts again.
+  renew?(): void;
+}
 
 export type Source = "worker" | "local" | "remote" | "reviews";
 export interface Watch {
   observed?(kind: Source, ok: boolean): void;
   handled: Facts;
-  local(agents: Agent[]): string | undefined;
-  reviews?(): string | undefined;
+  watched?: WatchedRun;
+  local(workers: readonly WatchedWorker[]): string | undefined;
+  // Changes when a file behind `local` changed.
+  stamp?(): string;
+  reviews?(): string | undefined | Promise<string | undefined>;
   remote(): string | undefined | Promise<string | undefined>;
   subscribe?: Subscribe;
   grant?: string;
@@ -45,65 +54,71 @@ function pendingCheck(clock: PollClock) {
   };
 }
 
-export function observations(ids: string[], roster: Roster, watch?: Watch) {
-  const failed = new Map<string, string>();
-  let agents: Agent[] | undefined;
-  async function workers() {
-    agents = undefined;
-    const sample = await roster();
-    if (!sample.ok) throw Error(sample.reason);
-    agents = sample.value;
-    const unknown = agents.filter(a => a.id && ids.includes(a.id) && (a.identityUnverified || !a.state || a.state === "unknown"));
-    const lines = workerChange(watch?.handled ?? new Map(), agents, ids.filter(id => !unknown.some(a => a.id === id)));
-    if (lines.length) return lines.join("\n");
-    if (unknown[0]) throw Error(unknown[0].waitingFor ?? "unverified worker " + unknown[0].id);
+interface Due { worker?: boolean; local?: boolean; remote?: boolean }
+
+export function observations({ read }: Workers, watch?: Watch) {
+  const failedAt = new Map<string, number>();
+  let workers: readonly WatchedWorker[] | undefined;
+  async function changedWorkers() {
+    workers = undefined;
+    workers = await read();
+    return workerChange(watch?.handled ?? new Map(), workers).join("\n");
   }
-  const sources = { worker: workers, local: () => agents && watch?.local(agents), remote: () => watch?.remote(), reviews: () => watch?.reviews?.() };
-  return async (local: boolean, remote: boolean, final: boolean): Promise<WakeReason | undefined> => {
+  const sources = { worker: changedWorkers, local: () => workers && watch?.local(workers), remote: () => watch?.remote(), reviews: () => watch?.reviews?.() };
+  return async (due: Due, now: number, final: boolean): Promise<WakeReason | undefined> => {
     let warning: string | undefined;
     for (const kind of ["worker", "local", "remote", "reviews"] as const) {
-      if (!(kind === "worker" || kind === "local" ? local : remote)) continue;
+      if (!due[kind === "reviews" ? "remote" : kind] || (kind === "local" && !workers)) continue;
       try {
-        if (kind === "local" && !agents) continue;
         const message = await sources[kind]();
         watch?.observed?.(kind, true);
         if (message) return { kind, message };
-        failed.delete(kind);
+        failedAt.delete(kind);
       } catch (error) {
         watch?.observed?.(kind, false);
-        const reason = "Observation unavailable · " + (error instanceof Error ? error.message : "crew read failed");
-        if (failed.has(kind)) warning ??= reason;
-        failed.set(kind, reason);
+        const since = failedAt.get(kind) ?? now;
+        failedAt.set(kind, since);
+        if (final || now - since >= UNREAD_FOR_MS) warning ??= "Observation unavailable · " + (error instanceof Error ? error.message : "crew read failed");
       }
     }
-    if (final) warning ??= failed.values().next().value;
     if (warning) return { kind: "unavailable", message: warning };
   };
 }
 
-export async function waitReason(request: WaitRequest, clock: PollClock, roster: Roster, watch?: Watch): Promise<WakeReason> {
-  const { ids, intervalMs, remoteMs, timeoutMs } = request;
+export async function waitReason(request: WaitRequest, clock: PollClock, workers: Workers, watch?: Watch): Promise<WakeReason> {
+  const { intervalMs, remoteMs, timeoutMs } = request;
   const check = pendingCheck(clock);
   const dispose = watch?.subscribe?.(check.hint);
   try {
-    const sample = observations(ids, roster, watch);
-    let local = clock.now();
-    let remote = watch ? local : Infinity;
-    const deadline = local + timeoutMs;
+    const sample = observations(workers, watch);
+    const workerMs = Math.min(WORKER_POLL_MS, intervalMs);
+    let worker = clock.now();
+    let local = worker;
+    let remote = watch ? worker : Infinity;
+    let stamp = watch?.stamp?.();
+    const deadline = worker + timeoutMs;
     for (;;) {
       const now = clock.now();
-      const localDue = check.take() || now >= local || now >= deadline;
+      const last = now >= deadline;
+      const latest = watch?.stamp?.();
+      const hinted = check.take();
+      const renewed = hinted || last || now >= local;
+      const localDue = renewed || latest !== stamp;
+      const workerDue = localDue || now >= worker;
       const remoteDue = now >= remote;
+      stamp = latest;
+      if (renewed) workers.renew?.();
       if (now >= local) local = now + intervalMs;
+      if (now >= worker) worker = now + workerMs;
       if (remoteDue) remote = now + remoteMs;
-      const reason = await sample(localDue, remoteDue, now >= deadline);
+      const reason = await sample({ worker: workerDue, local: localDue, remote: remoteDue }, now, last);
       if (reason) return reason;
-      if (now >= deadline) return { kind: "heartbeat", message: "heartbeat" };
-      await check.sleep(Math.max(0, Math.min(deadline, local, remote) - clock.now()));
+      if (last) return { kind: "heartbeat", message: "heartbeat" };
+      await check.sleep(Math.max(0, Math.min(deadline, worker, local, remote) - clock.now()));
     }
   } finally { dispose?.(); }
 }
 
-export async function waitLoop(request: WaitRequest, clock: PollClock, roster: Roster, watch?: Watch) {
-  return (await waitReason(request, clock, roster, watch)).message;
+export async function waitLoop(request: WaitRequest, clock: PollClock, workers: Workers, watch?: Watch) {
+  return (await waitReason(request, clock, workers, watch)).message;
 }

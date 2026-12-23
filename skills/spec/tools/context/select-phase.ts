@@ -36,6 +36,12 @@ export function selectExecutePhase(input: SelectionInput, hint?: string): Result
   return { ok: true, value: { phase, note } };
 }
 
+// The phase a pack is about: the one it picks for work, else the one it suggests.
+export function phaseInView(input: SelectionInput, hint?: string): PhaseState | undefined {
+  const selected = selectExecutePhase(input, hint);
+  return selected.ok ? selected.value.phase : undefined;
+}
+
 function noPhaseReady(input: SelectionInput): string {
   if (input.ready.waiting.length === 0) return "All phases complete — see pr-opening.md for the PR gate.";
   return `No phase is ready to start.\n${renderReadySet(input.ready)}\nTell the user what blocks the spec and stop.`;

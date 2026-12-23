@@ -5,6 +5,7 @@ status: draft
 area: [tools, sub-commands, tests]
 domain: [spec-workflow, runtime-integration]
 scope: [improvement, refactor, bugfix]
+needs: [ship-completed-phases]
 related:
   - overseer-continuity: replaces an overseer and reads the crew run this spec moves into the hub in phase 5
   - codex-runtime-support: owns most of the unused Codex code, its phase 6 plans the same retirement

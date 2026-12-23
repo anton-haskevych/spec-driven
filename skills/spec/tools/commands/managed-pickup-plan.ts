@@ -1,7 +1,7 @@
-import { lstatSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { phaseActivity } from "../board/activity";
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import type { RuntimeBoardInputs } from "../board/load";
 import { prClaimId } from "../claims/pr-claim";
 import { takeRefusal } from "../claims/rules";
@@ -11,14 +11,14 @@ import { notesForPhase, phaseInFlightFile } from "../core/in-flight";
 import { isOffered, ownerOf } from "../core/people";
 import { samePhase } from "../core/phase-title";
 import type { Result } from "../core/result";
-import { resolveSpec, type SpecFolder } from "../core/spec-folders";
+import { type SpecFolder } from "../core/spec-folders";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { hasFinishedStatus, type SpecNode } from "../graph/nodes";
 import { isOpen } from "../graph/neighborhood";
 import { phasesInRef } from "../graph/relations";
 import { readSpecFields } from "../graph/spec-fields";
 import { launchLayout } from "../launch/published";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { laneOf, phasesOnBranch } from "../pr/groups";
 import { openQuestionOn } from "../questions/on-phase";
 import { readySet } from "../ready/ready-set";
@@ -67,7 +67,7 @@ function covered(inputs: RuntimeBoardInputs, request: PickupTarget, own: Session
 function validEdges(phase: PhaseState): boolean {
   const parsed = parseFrontmatter(phase.entry ?? "");
   if (parsed.kind !== "ok") return parsed.kind === "none";
-  return ["needs", "needs-deployed", "same-files-as"].every((key) => {
+  return ["needs", "needs-merged", "needs-deployed", "same-files-as"].every((key) => {
     if (!(key in parsed.data)) return true;
     const raw = parsed.data[key];
     return (Array.isArray(raw) ? raw : [raw]).every((ref) =>
@@ -136,18 +136,6 @@ export function readyPlan(
   const refusal = takeRefusal(spec, id, { layout, currentPath, ownState: state, baseState: baseStates.get(spec), activity });
   if (refusal) return { ok: false, reason: refusal };
   return { ok: true, value: { phase, state, active: activity.has(rowKey(request)) } };
-}
-
-export async function laterStart(cwd: string, target: PickupTarget, git: Git, actor: { own: SessionRef; user: string },
-  read: () => Promise<Result<RuntimeBoardInputs>>) {
-  if (target.docs !== "main") return;
-  const folder = resolveSpec(cwd, target.spec);
-  if (typeof folder === "string" || lstatSync(join(folder.dir, phaseInFlightFile(target.phase)), { throwIfNoEntry: false })) return;
-  const board = await read();
-  if (!board.ok || board.value.base.sha === target.head) return;
-  const fresh = { ...target, fresh: true } as const;
-  const plan = pickupPlan(board.value, fresh, actor, git);
-  if (plan.ok && plan.value.after) return { target: fresh, prior: plan.value.after.phase, main: board.value.base.sha };
 }
 
 export function pickupPlan(

@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { landSpecField, planSpecField, type SpecFieldEdit, type SpecFieldPlan } from "../core/land-spec-field";
+import { landSpecField, type SpecFieldEdit } from "../core/land-spec-field";
 import { systemRunner, type Runner } from "../core/run";
 import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps } from "./spec-field-write";
 import { SHIP_MODES, shipMode, type ShipMode } from "../core/spec-meta";
@@ -32,11 +32,7 @@ export async function shipCommand(projectDir: string, args: readonly string[], r
   return outcome.kind === "landed" ? landed(outcome.sha.slice(0, 7)) : `ship: ${outcome.reason}`;
 }
 
-export function planShip(request: ShipRequest, claudeMd: string): SpecFieldPlan {
-  return planSpecField(shipEdit(request), claudeMd);
-}
-
-function shipEdit({ spec, mode }: ShipRequest): SpecFieldEdit {
+export function shipEdit({ spec, mode }: ShipRequest): SpecFieldEdit {
   return { spec, key: SHIP_KEY, value: mode, same: (current) => shipMode(current) === mode, already: `${spec} is already ${mode}`, message: `[ship] ${spec} ${mode}` };
 }
 

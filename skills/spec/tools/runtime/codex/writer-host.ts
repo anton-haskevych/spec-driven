@@ -1,11 +1,10 @@
 import { isAbsolute, join } from "node:path";
 import type { Result } from "../../core/result";
 import type { AsyncRunner } from "../../core/run";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type SessionRef, type SourceRef } from "../sessions";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { readClaudeInstallation } from "../claude/installation";
 import { sameSession, sameSource, sessionKey } from "../identity";
-import type { SessionRef, SourceRef } from "../sessions";
 import { readCodexInstallation, type CodexInstallationReader } from "./installation";
 import { ALIASES } from "./invocation";
 import type { ProjectWriterPort, WriterPairPort, WriterSourceEvidence } from "./writer-pair";

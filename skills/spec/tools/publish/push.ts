@@ -20,14 +20,25 @@ export type BranchPush =
   | { kind: "rejected"; branch: string; reason: string }
   | { kind: "refused"; reason: string };
 
+// Why a branch may not move now. `unread`: nobody could tell, so it counts as offline. `movedTo`: the branch that took over.
+export interface PushHold {
+  reason: string;
+  unread?: true;
+  movedTo?: string;
+}
+
+export type PushGate = (branch: string) => PushHold | undefined;
+
 export interface PushOptions {
+  // Required: a push that forgot to ask could restart the checks of a PR in review.
+  gate: PushGate;
   network?: Omit<RunOptions, "cwd">;
   verify?: boolean;
   beforePush?: () => string | undefined;
 }
 
 // A save while working: never waits on a credential prompt or a slow origin, never runs pre-push hooks.
-export const SAVE: PushOptions = { network: NETWORK, verify: false };
+export const SAVE: Omit<PushOptions, "gate"> = { network: NETWORK, verify: false };
 
 const STOPPED_LOCALLY = /failed to push some refs/;
 const FATAL = /^fatal:/m;
@@ -50,7 +61,7 @@ export interface PushBases {
 }
 
 // An explicit refspec: a bare `git push` from a worktree branch created off origin/main pushes to main.
-export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: PushBases, options: PushOptions = {}): BranchPush {
+export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: PushBases, options: PushOptions): BranchPush {
   const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   if (!branch.ok || !branch.value) return { kind: "refused", reason: "detached HEAD — check out a branch before pushing" };
   git.run(["fetch", "-q", "origin", base], options.network);
@@ -71,6 +82,8 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   const ref = `refs/heads/${branch.value}`;
   const refusal = options.beforePush?.();
   if (refusal) return { kind: "refused", reason: refusal };
+  const hold = options.gate(branch.value);
+  if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason };
   const result = git.run(["push", "--porcelain", ...flags, "origin", `HEAD:${ref}`], options.network);
   if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
   const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;

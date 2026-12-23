@@ -1,10 +1,12 @@
 import { phaseStage } from "../plan/phase-stage";
-import { DEFAULT_PR_GROUP, prGroupOf, type PrDoc } from "../plan/docs/pr-doc";
-import type { PhaseDoc } from "../plan/docs/phase-doc";
+import { prGroupOf, type PrDoc } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
+import { uncoveredTasks } from "../plan/delivery-history";
+import type { Task } from "../plan/docs/phase-doc";
 import { isLaneGroup } from "../plan/docs/spec-branch-rules";
 import type { JoinedPlan } from "../plan/state-source";
 import type { PhaseActivity } from "./activity";
-import { rowKey } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 
 export interface BranchTree {
   path: string;
@@ -27,13 +29,13 @@ export function joinedActivity(plans: readonly JoinedPlan[], trees: readonly Bra
       if (phase.retired) continue;
       const group = prGroupOf(phase);
       const pr = docs?.find((doc) => doc.group === group);
-      const stage = phaseStage(phase, pr, false);
+      const stage = phaseStage(phase, docs, false);
       const key = rowKey({ spec: spec.name, phase: phase.id });
       if (stage === "doing") {
-        const paths = treesOfTasks(phase, pathOf);
+        const paths = treesOfTasks(uncoveredTasks(phase), pathOf);
         if (paths.length > 0) activity.set(key, { tickedIn: [], wipIn: paths });
       }
-      if (stage === "built" && pr && (pr.state !== "not-opened" || pushedOnABranch(phase, defaultBranch))) {
+      if (stage === "built" && pr && (pr.state !== "not-opened" || pushedOnABranch(uncoveredTasks(phase), defaultBranch))) {
         const path = pathOf.get(pr.branch);
         const prNotOpened = pr.state === "not-opened" && !isLaneGroup(spec.specBranch, group);
         activity.set(key, { tickedIn: path ? [path] : [], wipIn: [], built: { prGroup: group, prNotOpened } });
@@ -47,16 +49,16 @@ export function shownPrGroup(group: string): string | undefined {
   return group === DEFAULT_PR_GROUP ? undefined : group;
 }
 
-function pushedOnABranch(phase: PhaseDoc, defaultBranch?: string): boolean {
+function pushedOnABranch(tasks: readonly Task[], defaultBranch?: string): boolean {
   // A task recorded on the default branch has no outstanding feature PR.
-  return phase.tasks.some(task => {
+  return tasks.some(task => {
     const branch = ON_BRANCH.exec(task.evidence ?? "")?.[1];
     return branch && branch !== defaultBranch;
   });
 }
 
-function treesOfTasks(phase: PhaseDoc, pathOf: ReadonlyMap<string, string>): string[] {
-  const paths = phase.tasks.flatMap((task) => {
+function treesOfTasks(tasks: readonly Task[], pathOf: ReadonlyMap<string, string>): string[] {
+  const paths = tasks.flatMap((task) => {
     const branch = task.done ? ON_BRANCH.exec(task.evidence ?? "")?.[1] : undefined;
     const path = branch === undefined ? undefined : pathOf.get(branch);
     return path === undefined ? [] : [path];

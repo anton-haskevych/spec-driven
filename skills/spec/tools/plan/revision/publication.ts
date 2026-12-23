@@ -1,5 +1,7 @@
+import { fastForward } from "../../core/fast-forward";
 import type { Git } from "../../core/git";
 import type { FileChange, Tip } from "../../core/land-on-ref";
+import type { PushGate } from "../../publish/push";
 import { staleSpecLease } from "../../publish/lane-rejection";
 import { NETWORK, type PushOutcome } from "../../core/remote-push";
 import { fullCommit } from "../../core/commit";
@@ -34,14 +36,16 @@ function clean(git: Git, paths: string[]) {
   if (!status.ok || status.value) throw Error("Conflicting file or staged change");
 }
 
-export function stage(git: Git, base: Publication, files: FileChange[], key: string) {
+export function stage(git: Git, base: Publication, files: FileChange[], key: string, gate: PushGate) {
   const { branch, head, remote } = checkout(git);
+  const hold = remote && gate(branch);
+  if (hold) throw Error(hold.reason);
   if (branch !== base.branch || head !== base.head || remote !== base.remote) throw Error("Checkout changed");
   const paths = files.map(f => f.path);
   if (!paths.length || paths.some(path => !/^(?:[^/]+\/)?docs\/specs\/[\w.-]+\//.test(path))) throw Error("Unsafe revision scope");
   clean(git, paths);
   const ref = "refs/heads/" + branch;
-  if (remote && tipOf(git, ref) !== head) throw Error("Published branch changed");
+  if (remote && tipOf(git, ref) !== head) throw Error("Published branch changed, nothing written. Bring this checkout up to origin (sync-main on the default branch), then preview again");
   const commit = commitChanges(git, { kind: "at", sha: head }, files, "plan revision " + key);
   if (!commit.ok) throw Error(commit.reason);
   return { ref, commit: commit.value, paths, ...base };
@@ -92,6 +96,6 @@ export function reconcile(git: Git, base: Publication, key: string, outputs: unk
   if (!proof.ok || proof.value !== base.head + " plan revision " + key || !matches(git, base.head, tip, outputs))
     return "plan: branch changed, reconcile the preview";
   if (current.head === tip) return "plan: revision confirmed at " + tip;
-  if (current.head !== base.head || !git.out(["merge", "--ff-only", tip]).ok) return "plan: revision " + tip + " checkout pending";
+  if (current.head !== base.head || !fastForward(git, tip).ok) return "plan: revision " + tip + " checkout pending";
   return "plan: revision confirmed at " + tip;
 }

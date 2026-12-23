@@ -6,11 +6,17 @@ import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-
 import type { RecordPort } from "./ref";
 import { openRecordView, readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
-export type RecordPlan = (view: RecordView) => { ops: RecordOp[]; alongside?: RecordOp[]; message?: string } | { refused: string } | { unchanged: true };
+export type RecordPlan = (view: RecordView) => { ops: RecordOp[]; alongside?: RecordOp[]; message?: string } | Refusal | { unchanged: true };
+
+// `waits`: nothing is wrong with the change. It is tried again until what holds it ends.
+interface Refusal {
+  refused: string;
+  waits?: true;
+}
 
 type Interrupted = { kind: "failed"; reason: string } | { kind: "offline"; reason: string };
-type Stopped = { kind: "unchanged" } | { kind: "refused"; reason: string } | Conflict | { kind: "invalid"; problems: string[] } | Interrupted;
-type PreparedPlan = (view: RecordView) => ReturnType<RecordPlan> | Interrupted;
+type Stopped = { kind: "unchanged" } | { kind: "refused"; reason: string; waits?: true } | Conflict | { kind: "invalid"; problems: string[] } | Interrupted;
+export type PreparedPlan = (view: RecordView) => ReturnType<RecordPlan> | Interrupted;
 
 // `offline` never reaches a caller as is: the outbox turns it into `queued`.
 export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped;
@@ -46,7 +52,7 @@ function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, ma
 
   const intent = plan(view.value);
   if ("kind" in intent) return stop(intent);
-  if ("refused" in intent) return stop({ kind: "refused", reason: intent.refused });
+  if ("refused" in intent) return stop({ kind: "refused", reason: intent.refused, ...(intent.waits && { waits: intent.waits }) });
   if ("unchanged" in intent) return stop({ kind: "unchanged" });
   const planned = planWrites(view.value, intent.ops, validate, intent.alongside, maxOps);
   if (planned.kind !== "planned") return stop(planned);

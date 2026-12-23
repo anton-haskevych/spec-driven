@@ -7,6 +7,10 @@ const LEADING_SHA = /^([0-9a-f]{7,40})(?:\s|$)/;
 export function recordedCommit(tasks: readonly Task[]): string | undefined {
   return tasks
     .filter((task) => task.done)
-    .map((task) => LEADING_SHA.exec(task.evidence ?? "")?.[1])
+    .map(taskCommit)
     .findLast((sha) => sha !== undefined);
+}
+
+export function taskCommit(task: Pick<Task, "evidence">): string | undefined {
+  return LEADING_SHA.exec(task.evidence ?? "")?.[1];
 }

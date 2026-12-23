@@ -1,6 +1,7 @@
 import type { Git } from "../core/git";
 import { branchOnOrigin, deleteClaim, fetchClaims, pushClaim, remoteClaimOf, type ClaimRead, type Lease, type PushedClaim, type RemoteClaim } from "./remote";
-import { sameHolder, type Holder, type PushOutcome, type RemotePayload } from "./remote-payload";
+import { type PushOutcome, type RemotePayload } from "./remote-payload";
+import { sameHolder, type Holder } from "./holder";
 import type { Claim } from "./store";
 
 export interface RemotePort {

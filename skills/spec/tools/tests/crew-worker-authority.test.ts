@@ -1,9 +1,10 @@
+import { readWorkerReservations } from "./worker-reservations";
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import type { Result } from "../core/result";
 import { MACHINE_WORKERS } from "../crew/machine";
-import { readWorkerReservations, removeWorker, reserveWorker, updateBackground, type ReservationContext, type ReservationRequest } from "../crew/reservations";
+import { removeWorker, reserveWorker, updateBackground, type ReservationContext, type ReservationRequest } from "../crew/reservations";
 import { workerAuthority, type WorkerAuthorityEvidence, type WorkerRun } from "../crew/worker-authority";
 import type { WorkerReservation } from "../crew/worker-ownership";
 import { gitStub } from "./stub-runner";
@@ -37,7 +38,7 @@ function request(id = "3b", kind: "execute" | "babysit" = "execute"): Reservatio
 type Legacy = WorkerAuthorityEvidence["legacy"][number];
 
 function legacy(title: string, overrides: Partial<Legacy> = {}): Legacy {
-  return { title, repository: run.repository, machine: "mac", run: "board", state: "working", ...overrides };
+  return { title, repository: run.repository, machine: "mac", run: "board", state: "running", ...overrides };
 }
 
 function other(slot: number, overrides: Partial<WorkerReservation> = {}): WorkerReservation {
@@ -135,10 +136,10 @@ test("legacy titles block duplicate targets across runs and reduce the latest ca
 test("machine capacity includes local legacy jobs, foreign repositories and this repository exactly once", async () => {
   const delta = {
     legacy: [
-      legacy("alpha execute 3b", { repository: "/other", state: "blocked" }),
+      legacy("alpha execute 3b", { repository: "/other", state: "running" }),
       legacy("beta execute 2", { run: "other", state: "unknown" }),
-      legacy("beta execute 3", { run: "other", state: "done" }),
-      legacy("beta execute 4", { run: "other", state: "stopped" }),
+      legacy("beta execute 3", { run: "other", state: "ended" }),
+      legacy("beta execute 4", { run: "other", state: "ended" }),
       legacy("beta babysit B", { run: "other" }),
     ],
     otherRepositoryReservations: [

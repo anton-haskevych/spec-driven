@@ -8,7 +8,7 @@ const row = (overrides: Partial<PrRow> = {}): PrRow => ({ number: 7, branch: "fe
 describe("prObservedOf", () => {
   test("a ready PR is green only when pr status says so", () => {
     const view = prView({ number: 7, state: "OPEN", isDraft: false, headRefName: "feat/checkout-pr-a", headRefOid: "aaa111" });
-    expect(prObservedOf(view, true)).toEqual({ number: 7, branch: "feat/checkout-pr-a", state: "green", headRefOid: "aaa111" });
+    expect(prObservedOf(view, true)).toEqual({ number: 7, branch: "feat/checkout-pr-a", base: "main", state: "green", headRefOid: "aaa111" });
     expect(prObservedOf(view, false).state).toBe("open");
     expect(prObservedOf(view).state).toBe("ready");
   });

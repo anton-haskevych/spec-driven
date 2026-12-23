@@ -39,6 +39,7 @@ function needsCycles(phases: readonly PhaseDoc[]): string[] {
 function unresolvedEdges(phase: PhaseDoc, listed: ReadonlySet<string>, spec: string): string[] {
   const edges: [string, readonly string[]][] = [
     ["needs", phase.needs],
+    ["needs-merged", phase.needsMerged ?? []],
     ["needs-deployed", phase.needsDeployed ?? []],
     ["same-files-as", phase.sameFilesAs ?? []],
   ];

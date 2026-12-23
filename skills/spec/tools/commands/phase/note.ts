@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { isoTimestamp } from "../../core/schedule";
 import { renderWritten } from "../../plan/phase-writer";
-import { parseFlags } from "./args";
+import { parseFlags } from "../../phases/args";
 import type { PhaseContext } from "./context";
 
 export const NOTE_USAGE = "phase note <spec> <phase> --file <note.md> | --clear";

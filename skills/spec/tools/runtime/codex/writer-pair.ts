@@ -2,14 +2,13 @@ import { realpathSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Result } from "../../core/result";
-import { LOCAL_CODEX } from "../../hooks/codex-scope";
+import { LOCAL_CODEX, type RuntimeId, type SessionRef, type SessionSnapshot, type SourceRef } from "../sessions";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sameSession, sameSource, sessionKey } from "../identity";
-import type { RuntimeId, SessionRef, SessionSnapshot, SourceRef } from "../sessions";
 import type { WriterContext } from "../writer-contract";
 import { writerParticipation, writerRequirements, type WriterParticipationInput } from "../writer-participation";
 import { ALIASES } from "./invocation";
-import { installedPair, type OwnershipEntryRequest } from "./ownership-entry";
+import { installedPair, type InstalledPairRequest } from "./ownership-entry";
 
 type LoadedWriter = { kind: "claude-init" | "claude-entry" | "codex-skill"; path: string; revisionAtLoad: string };
 
@@ -59,7 +58,7 @@ interface Observation {
   signal: AbortSignal;
 }
 
-export type WriterPair = Omit<OwnershipEntryRequest, "operation"> & { own: SessionRef };
+export type WriterPair = InstalledPairRequest & { own: SessionRef };
 const sources = [CLAUDE_CODE_SOURCE, LOCAL_CODEX];
 const UNKNOWN = { ok: false, reason: "verify both native installations and live session selections before mixed use" } as const;
 const CHANGED = { ok: false, reason: "writer evidence changed or incompatible; preserve work and restart older spec sessions" } as const;
@@ -221,19 +220,6 @@ export function discoverProjectWriterPair(cwd: string, runtime: RuntimeId, port:
     completed: port.completed, inspectCandidate: port.inspectCandidate,
     prepareHost: port.prepareHost.bind(port), sessions: port.sessions.bind(port), readProject: port.readProject.bind(port),
   }, cancel);
-}
-
-export function discoverWriterPair(cwd: string, runtime: RuntimeId, port: WriterPairPort & Checks, cancel?: AbortSignal) {
-  const host: WriterPairPort["readHost"] & Partial<Pick<ProjectWriterPort, "prepareHost">> = port.readHost;
-  if (typeof host !== "function") return Promise.resolve(UNKNOWN);
-  if ("prepareHost" in host) {
-    if (!port.sessions || !port.readProject || !host.prepareHost) return Promise.resolve(UNKNOWN);
-    return discoverProjectWriterPair(cwd, runtime, {
-      completed: port.completed, inspectCandidate: port.inspectCandidate,
-      sessions: port.sessions.bind(port), readProject: port.readProject.bind(port), prepareHost: host.prepareHost.bind(host),
-    }, cancel);
-  }
-  return boundedDiscovery(cwd, runtime, port, cancel);
 }
 
 async function boundedDiscovery(cwd: string, runtime: RuntimeId, port: Discovery,

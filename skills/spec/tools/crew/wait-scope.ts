@@ -1,3 +1,4 @@
+import { prerequisiteRefs } from "../core/phase-edges";
 import { parseRef, phasesInRef } from "../graph/relations";
 import type { SpecNode } from "../graph/nodes";
 import type { SpecState } from "../core/spec-state";
@@ -54,7 +55,7 @@ export function decisionScope(run: RunFile, world: DecisionInputs, scope: CrewSc
     }
     for (const phase of world.states.get(name)?.phases ?? []) {
       if (phase.done) continue;
-      for (const ref of [...phase.edges.needs, ...phase.edges.needsDeployed]) {
+      for (const ref of prerequisiteRefs(phase.edges)) {
         const { target, phases } = parseRef(ref.replace(/^phase\s+/i, ""));
         if (phases || world.nodes?.has(target)) include(target, phases);
       }

@@ -4,9 +4,9 @@ import { parseJson } from "../core/json";
 
 export const GH_TIMEOUT_MS = 10_000;
 const PR_LIST_LIMIT = "100";
-const OPEN_FIELDS = "number,headRefName,headRefOid,isDraft,url,statusCheckRollup,author,reviewDecision,labels";
-export const REVIEW_FIELDS = OPEN_FIELDS + ",latestReviews";
-const RECENT_FIELDS = "number,headRefName,headRefOid,state,mergedAt,closedAt,mergeCommit,url";
+const OPEN_FIELDS = "number,headRefName,headRefOid,baseRefName,isCrossRepository,isDraft,url,statusCheckRollup,author,reviewDecision,labels";
+const REVIEW_FIELDS = OPEN_FIELDS + ",latestReviews";
+const RECENT_FIELDS = "number,headRefName,headRefOid,baseRefName,isCrossRepository,state,mergedAt,closedAt,mergeCommit,url";
 
 export interface PrLists {
   open: unknown[];

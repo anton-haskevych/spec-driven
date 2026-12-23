@@ -1,17 +1,21 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { BACKLOG_DIR, CLOSED_DIR } from "../backlog/items";
-import { settingsReport } from "../commands/settings";
-import { markdownFilesIn } from "../core/files";
+import { settingsReport } from "../playbook/settings-report";
+import { markdownFilesIn, readTextIfExists } from "../core/files";
+import { parseFrontmatter } from "../core/frontmatter";
 import { playbooksForSpec } from "../playbook/playbooks";
 import { renderPlaybooks } from "../playbook/render";
-import { prepLenses } from "../runtime/planning";
-import type { PlanningMode, PlanningPilot } from "../runtime/workflow-capabilities";
 import { projectGuidance } from "./project-guidance";
 
-export function planningBody(root: string, target: PlanningPilot | { mode: PlanningMode; spec?: string }): string {
-  const { mode, spec } = target;
-  const pilot = "kind" in target;
+const MODES = ["idea", "prep", "create"] as const;
+export type PlanningMode = typeof MODES[number];
+
+export function isPlanningMode(mode: string): mode is PlanningMode {
+  return MODES.some((name) => name === mode);
+}
+
+export function planningBody(root: string, { mode, spec }: { mode: PlanningMode; spec?: string }): string {
   if (!spec) return settingsReport(root);
   const path = join("docs/specs", spec);
   const dir = join(root, path);
@@ -24,13 +28,11 @@ export function planningBody(root: string, target: PlanningPilot | { mode: Plann
   const files = ["CLAUDE.md", "seed.md", "product-brief.md", ...snapshots.map((name) => join("research", name))];
   const existing = files.filter((file) => existsSync(join(dir, file)));
   return [
-    pilot && `File-backed local planning only. Follow ${mode}.md and native-entry.md → Local planning.`,
     "Check duplicates with list table <keywords> and overlap with graph files <paths>. Keep the user's words and approval stops.",
     exists(idea) ? `Read ${idea} first. Preserve its wording, priority and due date.` :
       exists(closed) ? `Already closed at ${closed}. Preserve the resolution and do not recreate the idea.` : `No open idea at ${idea}.`,
     mode !== "idea" && existing.length ? `Read and preserve prep evidence in ${path}/: ${existing.join(", ")}.` : "",
     mode === "prep" && existing.includes("product-brief.md") ? resumedPrep(research, snapshots) : planningSteps(mode),
-    pilot && "Check each changed file. Report the actual local commit and pending publication. No sync, registration, board writes, pushes or launches.",
     settingsReport(root),
     projectGuidance(path, exists),
     books.length ? renderPlaybooks(books) : "",
@@ -48,10 +50,21 @@ function resumedPrep(research: string, snapshots: string[]): string {
   ].join(" ");
 }
 
-function planningSteps(mode: PlanningPilot["mode"]): string {
+function planningSteps(mode: PlanningMode): string {
   switch (mode) {
     case "idea": return "Capture, close with evidence or drop with a reason. Use prep for promotion. Check the backlog file with doctor <slug>.";
     case "prep": return "Agree on the name and scope. Commit the product brief and stop for user confirmation before recon. A resumed brief still needs that approval. Preserve seed and wave 0. Commit implementation and craft findings, then offer create in this same session.";
     case "create": return "Use approved prep findings in this session when present. A thread ID does not prove approval. Brief approval covers recon only. Obtain explicit agreement on design and phasing before writing. Check graph, doctor, gates and ready. Leave independent review pending.";
   }
+}
+
+function prepLenses(research: string, snapshots: string[]): ReadonlySet<"implementation" | "craft"> {
+  const lenses = new Set<"implementation" | "craft">();
+  for (const name of snapshots) {
+    const parsed = parseFrontmatter(readTextIfExists(join(research, name)) ?? "");
+    if (parsed.kind !== "ok" || !parsed.body.trim()) continue;
+    const { lens, wave } = parsed.data;
+    if (lens === "craft" || (lens === "implementation" && typeof wave === "number" && Number.isInteger(wave) && wave > 0)) lenses.add(lens);
+  }
+  return lenses;
 }

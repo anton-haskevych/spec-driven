@@ -15,3 +15,14 @@ export function sameSource(first: SourceRef, second: SourceRef): boolean {
 export function sameSession(first: SessionRef, second: SessionRef): boolean {
   return sessionKey(first) === sessionKey(second);
 }
+
+const CODEX_ID = "codex-";
+
+// How run files, claims and rows name a session: one token that is safe as an argument.
+export function crewId(ref: SessionRef): string {
+  return ref.source.runtime === "claude" ? ref.id : CODEX_ID + ref.id;
+}
+
+export function codexThread(id: string): string | undefined {
+  return id.startsWith(CODEX_ID) ? id.slice(CODEX_ID.length) : undefined;
+}

@@ -1,17 +1,9 @@
 import { isRecord, stringField } from "../core/frontmatter";
 import { parseJson } from "../core/json";
+import type { Holder } from "./holder";
 import { claimFromRecord, type Claim } from "./store";
 
-export { pushOutcome, type PushOutcome } from "../core/remote-push";
-
-export interface Holder {
-  user: string;
-  host: string;
-}
-
-export function sameHolder(first: Holder, second: Holder): boolean {
-  return first.host === second.host && first.user === second.user;
-}
+export { type PushOutcome } from "../core/remote-push";
 
 export interface RemotePayload {
   claim: Claim;
@@ -22,11 +14,6 @@ export const CLAIM_REFS = "refs/spec-claims";
 
 export function claimRef(spec: string, phase: string): string {
   return `${CLAIM_REFS}/${spec}/${phase}`;
-}
-
-export function remoteHolderName(remote: { holder: Holder; claim: { sessionName?: string } }): string {
-  const who = `${remote.holder.user}@${remote.holder.host}`;
-  return remote.claim.sessionName ? `${who} (${remote.claim.sessionName})` : who;
 }
 
 export function encodeRemotePayload(claim: Claim, holder: Holder): string {

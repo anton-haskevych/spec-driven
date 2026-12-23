@@ -7,8 +7,16 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | File | Role | Phase |
 |------|------|-------|
 | `runtime/worker-host.ts` | The one interface to workers, with one adapter per host beside it | 2 |
-| `crew/tell-worker.ts` | How a message reaches a worker | 2 |
+| `runtime/claude/snapshot.ts` | Which process belongs to which Claude job, as a pure function over the files | 2 |
+| `runtime/gated-send.ts` | Runs the caller's last check and the send in one step, for starts and messages | 2 |
+| `crew/start-request.ts`, `known-worker.ts` | What a worker gets, and what its host needs to recognize it | 2 |
+| `crew/tell-worker.ts`, `message-receipt.ts`, `settle-messages.ts` | How a message reaches a worker, and finding one whose reply got lost | 2 |
+| `core/fast-forward.ts` | The one way to move the branch that is open in a folder | 2a |
+| `trees/freshness.ts` | How a folder stands against its published branch, and the words for it | 2a |
+| `context/pick-up.ts`, `last-work.ts`, `branch-documents.ts` | Who worked on a phase last, and the newest documents. Phase 7 changes where the facts come from | 2a |
+| `crew/sent-worker.ts` | Whether a crew worker still needs a folder as it was at launch | 2a |
 | `hub/open.ts`, `schema.ts`, `change.ts`, `events.ts`, `wait.ts`, `project-id.ts` | The SQLite file and the only ways to read and write it | 3 |
+| `hub/files.ts`, `problems.ts` | Which file is the hub, and what each SQLite error means for a person | 3 |
 | `hub/event-kinds.ts` | Every kind of event, typed | 3 |
 | `hub/replace.ts` | Replaces a damaged hub | 3 |
 | `crew/rules/slots.ts`, `worker-life.ts` | Crew decisions as plain functions | 4 |
@@ -28,13 +36,14 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
-| `runtime/codex/candidate.ts` | Startup refuses when a file it names is missing | |
+| `runtime/codex/candidate.ts` | Startup refuses when a file it lists, or any module's import, is missing | |
 | `crew/overseer.ts`, `commands/crew/overseer.ts` | Who may run a crew | |
 | `crew/independent.ts` | Ordinary sessions hold a row like workers | |
 | `crew/wait-scope.ts` | What a waiting spec depends on | |
 | `publish/sync-main.ts`, `publish/save-attempt.ts` | Moves main, second queue for documents | |
 | `runtime/liveness.ts` | The one rule for "is it running?" | |
-| `runtime/crew-host.ts` | Half-built worker interface the adapter replaces | |
+| `runtime/caller-context.ts` | Who is calling, on a host that has to be asked | |
+| `crew/run-state.ts` | The run file, and the identity its workers are reserved with | `gotcha-a-run-identity-comes-from-its-file.md` |
 | `crew/reservation-transaction.ts` | Lease, lock and compare around every worker change | |
 | `crew/slot-queue.ts` | Rule for who gets the next slot, makes a random id inside | |
 | `crew/wait-loop.ts` | Every wait goes through it | |

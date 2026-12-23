@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readdirSync, readFileSync, utimesSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createExclusive, readIfPresent, removeIfUnchanged, sweepLeftovers } from "../claims/atomic-file";
+import { createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { createTree, type Tree } from "./tree";
 
 let tree: Tree;
@@ -56,18 +56,3 @@ describe("readIfPresent", () => {
   });
 });
 
-describe("sweepLeftovers", () => {
-  test("removes temp files and locks older than a minute, keeps fresh ones and claims", () => {
-    tree = createTree("spec-claims-");
-    const now = new Date("2026-10-01T20:00:00Z");
-    const old = new Date(now.getTime() - 120_000);
-    utimesSync(tree.write("a#1.json.tmp-s1", "x"), old, old);
-    mkdirSync(join(tree.root, "a#2.json.lock"));
-    utimesSync(join(tree.root, "a#2.json.lock"), old, old);
-    utimesSync(tree.write("a#4.json.tmp-s4", "x"), now, now);
-    mkdirSync(join(tree.root, "a#6.json.lock"));
-    utimesSync(tree.write("a#5.json", "x"), old, old);
-    sweepLeftovers(tree.root, now);
-    expect(readdirSync(tree.root).sort()).toEqual(["a#4.json.tmp-s4", "a#5.json", "a#6.json.lock"]);
-  });
-});

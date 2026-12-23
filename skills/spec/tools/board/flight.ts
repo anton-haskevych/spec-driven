@@ -7,9 +7,10 @@ import { indexBoardClaims } from "./claim-index";
 import type { BoardInputs, HeldClaim } from "./inputs";
 import type { FlightRow } from "./model";
 import { flightTargets } from "./flight-targets";
-import { resolvedPhaseKeys, rowKey, splitKey } from "./phase-keys";
+import { resolvedPhaseKeys } from "./phase-keys";
+import { rowKey, splitKey } from "../core/row-key";
 
-export { specNode, isOnBoard } from "./flight-targets";
+export { isOnBoard } from "./flight-targets";
 
 export interface WorkspaceReady {
   workspace: string;

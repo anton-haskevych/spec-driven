@@ -5,6 +5,7 @@ import { flag, oneOf, optionalText, requiredText, stringArray, withoutUndefined 
 import { isCalendarDay, readSchedule } from "../../core/schedule";
 import type { ParkEntry } from "../../core/park";
 import { readActor, type SessionActor } from "../../sessions/session-doc";
+import { readMerges, type PhaseMerge } from "./delivery-doc";
 import { readParks } from "./parks";
 import { readObject, type DocRead } from "./read";
 
@@ -33,6 +34,7 @@ export interface PhaseDoc {
   outcome: string;
   file: string;
   needs: string[];
+  needsMerged?: string[];
   needsDeployed?: string[];
   sameFilesAs?: string[];
   pr?: string;
@@ -42,6 +44,7 @@ export interface PhaseDoc {
   gate?: GateKind;
   shape?: string;
   deployed?: string;
+  merges?: PhaseMerge[];
   tasks: Task[];
   // Questions parked before layout 3, which moves them to question documents.
   parks?: ParkEntry[];
@@ -69,6 +72,7 @@ function readPhaseFields(fields: FrontmatterData, problems: string[]): PhaseDoc 
     outcome: typeof fields.outcome === "string" ? fields.outcome : (problems.push("outcome must be a string"), ""),
     file: requiredText(fields.file, "file", problems) ?? "",
     needs: requiredList(fields.needs, "needs", problems),
+    needsMerged: optionalList(fields.needsMerged, "needsMerged", problems),
     needsDeployed: optionalList(fields.needsDeployed, "needsDeployed", problems),
     sameFilesAs: optionalList(fields.sameFilesAs, "sameFilesAs", problems),
     pr: optionalText(fields.pr, "pr", problems),
@@ -78,6 +82,7 @@ function readPhaseFields(fields: FrontmatterData, problems: string[]): PhaseDoc 
     gate: oneOf(fields.gate, GATE_KINDS, "gate", problems),
     shape: optionalText(fields.shape, "shape", problems),
     deployed: deployedDay(fields.deployed, problems),
+    merges: readMerges(fields.merges, problems),
     tasks: readTasks(fields.tasks, problems),
     parks: readParks(fields.parks, problems),
     handoff: readHandoff(fields.handoff, problems),

@@ -5,7 +5,8 @@ import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
 import type { SpecBranch } from "../plan/docs/spec-doc";
 import { specLayout } from "../pr/groups";
-import { buildOrder, shipAloneSuggestions } from "../ready/build-order";
+import { buildOrder } from "../ready/build-order";
+import { shipAloneSuggestions } from "../ready/independent-groups";
 import { renderBuildOrder } from "../ready/render";
 import { parseReadyArgs, READY_USAGE } from "../commands/ready";
 import { phaseState, specNode } from "./factories";
@@ -175,7 +176,7 @@ describe("renderBuildOrder", () => {
   });
 
   test("outside the mode it suggests the groups that may ship alone; task phases are no lane", () => {
-    expect(render()).toContain("Lanes: A 2,4 · D 3a · P 6 · J 9\nShips alone? D (3a is a needs-deployed target)\n");
+    expect(render()).toContain("Lanes: A 2,4 · D 3a · P 6 · J 9\nShips alone? D (3a is a release target)\n");
   });
 
   test("a spec with no groups has no lanes, and a cycle replaces the order", () => {

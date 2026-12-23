@@ -3,11 +3,12 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { RuntimeBoardInputs } from "../board/load";
-import { validHolder } from "../claims/managed-owner";
+import { validHolder, type ClaimCaller } from "../claims/managed-owner";
 import { claimOriginKey } from "../claims/managed-store";
 import { readClaimDocuments } from "../claims/read-documents";
 import { validClaimSha } from "../claims/remote-documents";
-import { CLAIM_REFS, claimRef, type Holder } from "../claims/remote-payload";
+import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
+import type { Holder } from "../claims/holder";
 import { claimsDir } from "../claims/store";
 import { pendingBoardChange } from "../close/board";
 import { isPhaseId, normalizePhaseHint } from "../context/request";
@@ -24,8 +25,7 @@ import { NOTES_LAYOUT, RECORD_REF } from "../record/layout";
 import { recordViewOf } from "../record/read";
 import type { SessionRef } from "../runtime/sessions";
 import { verifiedIndexForRemoval } from "../trees/uncommitted";
-import { withWorkspaceLease } from "../workspaces/coordination";
-import type { OwnershipDeps } from "./managed-ownership";
+import { withWorkspaceLease, type VerifyLease } from "../workspaces/coordination";
 import { freshNotes, noPriorNotes, notesAbsent } from "./managed-pickup-fresh";
 import { pickupPlan, type PickupEvidence, type PickupTarget } from "./managed-pickup-plan";
 
@@ -49,6 +49,12 @@ export type Pickup = PickupEvidence & { title: string } & (
   | { kind: "orientation"; confirmation: PickupConfirmation; syncRequired?: never }
   | { kind: "ready"; mode: "execute" | "resume"; entry: string; pointer: string }
 );
+
+export interface PickupDeps extends ClaimCaller {
+  verifyWriter(verifyLease: VerifyLease): Result<true>;
+  read(): Promise<Result<RuntimeBoardInputs>>;
+  now(): string;
+}
 
 export type PreparePickup = (
   pickup: Pickup, plan: { state: SpecState; phase: PhaseState }, inputs: RuntimeBoardInputs,
@@ -204,19 +210,8 @@ function inspect(context: Context, request: PickupRequest, inputs: RuntimeBoardI
   return fresh.ok ? { ok: true, value: pickup } : fresh;
 }
 
-// A preview cannot issue a ready entry. The leased path checks the pin again before execution.
-export function previewPickup(context: Context, target: PickupTarget, inputs: RuntimeBoardInputs) {
-  const request = { ...target, mode: "resume", confirmation: undefined } as const;
-  const { git, cwd, holder } = context;
-  if (!validRequest(request, git) || !validHolder(holder) || !cleanCheckout(git, cwd, target)) return;
-  let state: SpecState | undefined;
-  const result = inspect(context, request, inputs, (_, selected) => { state = selected.state; });
-  if (state && result.ok && result.value.kind === "orientation" && result.value.confirmation)
-    return { preview: result.value, state };
-}
-
 export async function managedPickup(
-  cwd: string, input: PickupRequest, deps: OwnershipDeps, prepare?: PreparePickup,
+  cwd: string, input: PickupRequest, deps: PickupDeps, prepare?: PreparePickup,
 ): Promise<Result<Pickup>> {
   try {
     const request = structuredClone(input);
