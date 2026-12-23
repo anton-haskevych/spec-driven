@@ -19,7 +19,7 @@
     },
     {
       "id": "2.2",
-      "text": "Assess every integrating phase against the complete published plan and ownership before selecting new completed work. Reject partial, unpublished, active, unknown and empty candidates with specific reasons.",
+      "text": "Assess every integrating phase against the complete published plan and ownership, as a plain function over facts already read from Git, where unknown means reconcile and is never left out. Block on unfinished or unexplained work in the candidate, report lane-only work as left out, and reject unpublished, active and empty candidates with specific reasons.",
       "done": false
     },
     {
