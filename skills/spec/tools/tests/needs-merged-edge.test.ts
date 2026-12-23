@@ -2,14 +2,19 @@ import { expect, test } from "bun:test";
 import { parsePhaseEdges } from "../core/phase-edges";
 import { parseFrontmatter } from "../core/frontmatter";
 import { planApply } from "../plan/apply";
+import { guardedSpec } from "../plan/docs/release-checks";
 import { specPlanProblems } from "../plan/docs/spec-plan";
 import { planExport } from "../plan/export";
+import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { addEdit } from "../plan/ops/add";
 import { setEdit } from "../plan/ops/set";
 import { splitEdit } from "../plan/ops/split";
 import { PLAN_INTENTS } from "../plan/plan-intents";
+import { tickPlan } from "../plan/ops/tick";
+import { planSourceOf } from "../plan/read-plans";
 import { joinedPhaseMarks } from "../plan/state-source";
-import { phaseDoc, specDoc, task } from "./record-factories";
+import { viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, specDoc, task } from "./record-factories";
 
 const plan = (phases = [phaseDoc(), phaseDoc({ id: "2", needsMerged: ["1"], tasks: [task({ id: "2.1" }), task({ id: "2.2" })] })]) =>
   ({ spec: specDoc({ phases: phases.map(p => p.id) }), phases });
@@ -54,4 +59,28 @@ test("an unknown producer is named instead of dropped", () => {
 test("a deployment date does not hide a task added afterwards", () => {
   const [mark] = joinedPhaseMarks(plan([phaseDoc({ deployed: "2026-12-01" })]));
   expect(mark).toMatchObject({ deployed: true, openAfterDeploy: true });
+});
+
+function specPatch(intent: { spec: string; phase: string; fields: object } | { spec: string; tasks: string[]; to: string }, phases = [phaseDoc(), phaseDoc({ id: "2" })], layout = 4) {
+  const row = "fields" in intent ? PLAN_INTENTS.set.plan(intent) : PLAN_INTENTS.move.plan(intent);
+  const planned = row(viewOf(joinedDocs("checkout", phases, { layout })));
+  if (!("ops" in planned)) return planned;
+  return planned.ops.find(op => op.path === specDocPath("checkout"));
+}
+
+test("only the spec that waits for a merge moves above the layout older plugins read", () => {
+  expect(specPatch({ spec: "checkout", phase: "2", fields: { needsMerged: ["1"] } })).toMatchObject({ patch: { layout: 5 } });
+  expect(specPatch({ spec: "checkout", phase: "2", fields: { needsDeployed: ["1"] } })).not.toHaveProperty("patch.layout");
+  // A code task that becomes a release check: an older clone could still replay its commit into it.
+  const check = phaseDoc({ id: "2", code: false, needsDeployed: ["1"], tasks: [] });
+  expect(specPatch({ spec: "checkout", tasks: ["1.1"], to: "2" }, [phaseDoc(), check])).toMatchObject({ patch: { layout: 5 } });
+  expect(specPatch({ spec: "checkout", phase: "2", fields: { needsMerged: ["1"] } }, undefined, 1)).toEqual({ refused: expect.stringContaining("still on board layout 1") });
+  expect(guardedSpec(specDoc({ layout: 5 }), [phaseDoc()]).layout).toBe(5);
+});
+
+test("this version reads and writes a spec at the raised layout", () => {
+  const view = viewOf(joinedDocs("checkout", [phaseDoc(), phaseDoc({ id: "2", needsMerged: ["1"] })], { layout: 5 }));
+  expect(planSourceOf({ kind: "read", view, live: true }).marks("checkout")).toHaveLength(2);
+  const tick = tickPlan({ spec: "checkout", phase: "1", task: "1.1", evidence: "abc1234", at: "2026-12-22T09:00:00Z", tree: "t" })(view);
+  expect(tick).toMatchObject({ ops: [{ path: phaseDocPath("checkout", "1") }] });
 });

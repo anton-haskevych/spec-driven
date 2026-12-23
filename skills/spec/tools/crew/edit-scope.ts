@@ -10,7 +10,7 @@ import { parseRef } from "../graph/relations";
 import { findPhase } from "../phases/find-phase";
 import { readLocalPlans, sourceProblem, type PlanReadDeps } from "../plan/read-plans";
 import { prerequisiteRefs } from "../core/phase-edges";
-import { RECORD_LAYOUT } from "../record/layout";
+import { currentSpecLayout } from "../record/layout";
 import { listOutbox, outboxDir } from "../record/outbox";
 import type { LeaseOverlap } from "../workspaces/coordination";
 import { editDetails } from "../workspaces/edit-marker";
@@ -56,7 +56,7 @@ export function editScope(cwd: string, args: readonly string[], deps: PlanReadDe
     if (typeof folder === "string") return;
     const plan = plans.joined(folder.name);
     if (!plan && !("fields" in edit)) return;
-    if (plans.pending || sourceProblem(cwd, plans, folder.name) || (plan && plan.spec.layout !== RECORD_LAYOUT)) return;
+    if (plans.pending || sourceProblem(cwd, plans, folder.name) || (plan && !currentSpecLayout(plan.spec.layout))) return;
     const state = plans.state(folder);
     const phase = edit.phase && findPhase(state, edit.phase);
     if (typeof phase === "string") return;

@@ -5,6 +5,7 @@ import { flag, oneOf, optionalText, requiredText, stringArray, withoutUndefined 
 import { isCalendarDay, readSchedule } from "../../core/schedule";
 import type { ParkEntry } from "../../core/park";
 import { readActor, type SessionActor } from "../../sessions/session-doc";
+import { readMerges, type PhaseMerge } from "./delivery-doc";
 import { readParks } from "./parks";
 import { readObject, type DocRead } from "./read";
 
@@ -43,6 +44,7 @@ export interface PhaseDoc {
   gate?: GateKind;
   shape?: string;
   deployed?: string;
+  merges?: PhaseMerge[];
   tasks: Task[];
   // Questions parked before layout 3, which moves them to question documents.
   parks?: ParkEntry[];
@@ -80,6 +82,7 @@ function readPhaseFields(fields: FrontmatterData, problems: string[]): PhaseDoc 
     gate: oneOf(fields.gate, GATE_KINDS, "gate", problems),
     shape: optionalText(fields.shape, "shape", problems),
     deployed: deployedDay(fields.deployed, problems),
+    merges: readMerges(fields.merges, problems),
     tasks: readTasks(fields.tasks, problems),
     parks: readParks(fields.parks, problems),
     handoff: readHandoff(fields.handoff, problems),

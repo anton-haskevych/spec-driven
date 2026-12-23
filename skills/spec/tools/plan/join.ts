@@ -6,6 +6,7 @@ import { withoutUndefined } from "../core/read-fields";
 import type { PhaseDoc } from "./docs/phase-doc";
 import { missingPrDocs, type PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
+import { guardedSpec } from "./docs/release-checks";
 import { specPlanProblems } from "./docs/spec-plan";
 import { entryTasks } from "./entry-tasks";
 import { matchPhaseTasks, type TaskCopy } from "./join-tasks";
@@ -78,7 +79,7 @@ export function planJoin(input: JoinInput): JoinPlan | { refused: string } {
   const copied = input.copy?.(phases);
   left.push(...(copied?.left ?? []));
   const fields = copied?.fields ?? {};
-  const spec: SpecDoc = { name: input.spec, planVersion: 1, phases: phases.map((phase) => phase.id), joinedAt: input.joinedAt, joinedFrom: input.base.head, layout: RECORD_LAYOUT, ...fields };
+  const spec: SpecDoc = guardedSpec({ name: input.spec, planVersion: 1, phases: phases.map((phase) => phase.id), joinedAt: input.joinedAt, joinedFrom: input.base.head, layout: RECORD_LAYOUT, ...fields }, phases);
   if (history) {
     spec.planVersion = history.version;
     if (history.order) spec.preferredOrder = history.order;

@@ -6,4 +6,16 @@ export const REVISION_LAYOUT = 5;
 export const FIELDS_LAYOUT = 2;
 export const NOTES_LAYOUT = 3;
 export const CARDS_LAYOUT = 4;
+// One spec's own layout, above the board's. A plugin that can't read merge waits refuses that spec alone.
+export const MERGE_WAIT_LAYOUT = 5;
+
+export function supportsSpecLayout(layout: number): boolean {
+  return layout <= MERGE_WAIT_LAYOUT;
+}
+
+// Every home the record has for a spec's data is in use, so nothing is read from its files.
+export function currentSpecLayout(layout: number): boolean {
+  return layout >= RECORD_LAYOUT && supportsSpecLayout(layout);
+}
+
 export const META_PATH = "meta.json";

@@ -12,7 +12,7 @@ import { loadSettings } from "../playbook/settings";
 import type { FieldsSource, MarksSource, ScheduleSource } from "../graph/nodes";
 import { cardSchedules, type CardSchedule } from "../cards/spec-card";
 import type { RecordFields } from "../graph/spec-fields";
-import { CARDS_LAYOUT, FIELDS_LAYOUT, RECORD_LAYOUT } from "../record/layout";
+import { CARDS_LAYOUT, FIELDS_LAYOUT, supportsSpecLayout } from "../record/layout";
 import type { PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
 import { readSpecPrDocs } from "./pr-sync";
@@ -46,7 +46,7 @@ export function planWriteProblem(projectDir: string, plans: PlanSource, spec: st
   if (record.kind === "none" && record.problem) return record.problem;
   const joined = plans.joined(spec);
   if (joined) {
-    if (joined.spec.layout > RECORD_LAYOUT) return OLDER_PLUGIN;
+    if (!supportsSpecLayout(joined.spec.layout)) return OLDER_PLUGIN;
     if (!completePlan(joined, spec)) {
       return `incomplete or mismatched board plan for ${spec}`;
     }

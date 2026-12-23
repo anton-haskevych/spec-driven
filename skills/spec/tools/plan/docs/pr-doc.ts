@@ -2,6 +2,7 @@ import type { FrontmatterData } from "../../core/frontmatter";
 import { oneOf, optionalText, requiredText, wholeNumber, withoutUndefined } from "../../core/read-fields";
 import { MERGE_METHODS, type MergeMethod } from "../../playbook/settings";
 import { treeName, type TreeName } from "../../trees/naming";
+import { readDelivery, type Delivery } from "./delivery-doc";
 import type { PhaseDoc } from "./phase-doc";
 import { readObject, type DocRead } from "./read";
 
@@ -21,6 +22,7 @@ export interface PrDoc {
   mergedAt?: string;
   mergedSha?: string;
   method?: MergeMethod;
+  delivery?: Delivery;
 }
 
 export function readPrDoc(value: unknown): DocRead<PrDoc> {
@@ -37,6 +39,7 @@ function readPrFields(fields: FrontmatterData, problems: string[]): PrDoc {
     mergedAt: optionalText(fields.mergedAt, "mergedAt", problems),
     mergedSha: optionalText(fields.mergedSha, "mergedSha", problems),
     method: oneOf(fields.method, MERGE_METHODS, "method", problems),
+    delivery: readDelivery(fields.delivery, problems),
   });
   if (problems.length === 0 && doc.state !== "not-opened" && doc.number === undefined) problems.push(`${doc.state === "open" ? "an" : "a"} ${doc.state} PR needs its number`);
   return doc;

@@ -48,6 +48,17 @@ describe("specBranchProblems", () => {
     ]);
   });
 
+  test("a ship-alone group may wait for another one's release, not for its unmerged code", () => {
+    const both = { specBranch: { cutFrom: "base", shipAlone: ["D", "E"] } };
+    const waits = (edges: Partial<PhaseDoc>) => {
+      const list = [phaseDoc({ id: "1", pr: "E" }), phaseDoc({ id: "2", pr: "D", ...edges })];
+      return specBranchProblems(spec(both, list), list);
+    };
+    expect(waits({ needsMerged: ["1"] })).toEqual([]);
+    expect(waits({ needsDeployed: ["1"] })).toEqual([]);
+    expect(waits({ needs: ["1"] })).toEqual([expect.stringContaining("Use needs-merged")]);
+  });
+
   test("a ship-alone group may need its own phases and phases already done", () => {
     const list = [phaseDoc({ id: "1", pr: "A", tasks: done("1") }), phaseDoc({ id: "2", pr: "D" }), phaseDoc({ id: "3", pr: "D", needs: ["1", "2"] })];
     expect(specBranchProblems(spec(MODE, list), list)).toEqual([]);

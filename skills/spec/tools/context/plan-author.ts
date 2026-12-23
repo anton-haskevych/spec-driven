@@ -8,7 +8,7 @@ import { phaseDocPath, specDocPath } from "../plan/kinds";
 import type { PlanSource } from "../plan/read-plans";
 import { completePlan, type JoinedPlan } from "../plan/state-source";
 import { isPlainObject, parseDoc } from "../record/document";
-import { RECORD_LAYOUT } from "../record/layout";
+import { currentSpecLayout } from "../record/layout";
 import { gitRecordPort } from "../record/ref";
 import { viewOfTexts, type RecordView } from "../record/view";
 import { sessionLabel } from "../sessions/label";
@@ -24,7 +24,7 @@ export function planAuthorLine(dir: string, runner: Runner, plans: PlanSource, n
   if (pending || record.kind !== "read" || !record.live || record.view.tip.kind !== "at") return;
   const tip = record.view.tip.sha;
   const plan = plans.joined(name);
-  if (!plan || !completePlan(plan, name) || plan.spec.layout !== RECORD_LAYOUT || !fullCommit(tip)
+  if (!plan || !completePlan(plan, name) || !currentSpecLayout(plan.spec.layout) || !fullCommit(tip)
     || !Number.isSafeInteger(plan.spec.planVersion) || plan.spec.planVersion < 2) return;
 
   const git = gitAt(dir, { run: (args, opts) => runner.run(args, {
