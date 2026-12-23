@@ -56,5 +56,20 @@
       "text": "The startup list in `runtime/codex/candidate.ts` is derived from what is live, and its tests run after each deleted group",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-22T17:07:22-08:00",
+    "by": "02e38191-d9b4-43fc-8c1d-16c99313aac4",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-22\n**Active phase:** 1 — Remove unused code and keep it out\n\n## Where things stand\n\n- Task 1.1 is done, in three code commits: the retired crew scheduler in tests (`a79fe146`), the private request flows (`a6035308`), the PR-hold code (`5f803455`). About 72,000 lines gone, tests included. Types, lint and unit tests are green.\n- The pilot (1.6) is read and planned, not started. No code is half done.\n- Tasks 1.2 to 1.7 are open. The phase file has the order and the design of each step.\n\n## Implicit context\n\n- Anton decided on December 22: delete the PR-hold code now. Exploration agents may run on Sonnet.\n- **Don't run the edited real Git test files.** 21 were edited, one batch of 3 took 9 minutes (79 passed), and Anton stopped the rest. The other 18 have not run since the edits. Say so in the PR.\n- Live helpers whose tests went with a dead flow: `cards/idea`, `runtime/native-claim-archive`, `board/parked`, `commands/record-export`, `plan/phase-notes`, `claims/origin-claims`, `questions/on-phase`, `runtime/managed-edit-checks`. Once the pilot and unused exports are gone, check which still exist and whether a remaining unit test covers them.\n- `test-debt.lock.json` is stale until step 6, so `test:fast` fails.\n\n## Pick up from here\n\n- Start with step 1 in the phase file: delete `LocalPilot` and follow `bun check`.\n- The tools are in `research/phase-1/tools/` as `.txt`. Copy them to a scratch folder and drop `.txt`. `prune-tests.ts <root> <list of removed files> [--write]` removes only the test cases that use removed files. Run it without `--write` first and read its report. `runtime-reach.ts` counts what runs (drop its PR-hold list), `orphan-helpers.ts` lists test helpers nothing reaches, `affected-tests.sh` runs the affected unit tests.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "02e38191-d9b4-43fc-8c1d-16c99313aac4"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
