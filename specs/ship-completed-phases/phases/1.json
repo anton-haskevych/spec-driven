@@ -141,20 +141,5 @@
       },
       "doneIn": "ship-completed-phases-pr-a"
     }
-  ],
-  "handoff": {
-    "at": "2026-12-22T18:23:45-08:00",
-    "by": "86820e54-2b41-4ed2-aa1b-d8232da45c7c",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-22\n**Active phase:** 1 — Catch release loops before assigning work\n\n## Where things stand\n\n- Done: 1.2, 1.3, 1.5, 1.6.\n  - 1.2: `needs-merged` ends when a merge is proven. `pr open` saves membership, the proof goes on the phase, and specs with the edge move to spec layout 5. A real Git test covers a squash merge seen from a clone without the branch.\n  - 1.5: `crew direct --spec X <controller> plan show|revise …`, and `--before-start` in place of the controller when no run exists. The Codex request check accepts both.\n  - 1.6: a pending approval moves only with its later tasks, question, wait and consumers. Single edits refuse to strand a question or add work to a deployed phase. A queued commit can't close a moved release check.\n- Partly done: 1.4. `crew start` refuses an avoidable loop. Every tick of a named crew prints loops and ready release checks, and a proven merge wakes an empty crew. Missing: the inspection of changed wording before a pick (step 1 below).\n- Not started: 1.1 and 1.7.\n- `bun run verify` passed on 423c621. The Git-free crew, plan, record, board, phase and PR tests passed too, except `crew-worker-message.test.ts` \"a pre-upgrade held babysitter…\", which also fails in the main checkout (15 commits behind origin/main).\n\n## Implicit context\n\n- Recon, preflight and council for the whole phase are in `research/phase-1/`. The council note's *Adopted* table is still the plan. Do not repeat them.\n- The two `*.git.test.ts` files changed are `pr-merge` and `pr-open`. Both pass.\n- The older-clone behavior of layout 5 is only covered by unit tests of our own reader. The installed 2.97.33 package has not been run against it (step 5).\n- Release lines and loops appear only for a named crew. A whole-board crew keeps its current behavior, as `technical.md` says.\n- Phase 2 stays parked on q1 until the overseer verifies A's merge.\n- The version is not bumped. The PR that ships A needs `bun scripts/version.ts --set <version>`.\n\n## Pick up from here\n\n1. Finish 1.4, the inspection. A named run keeps a digest per phase over open task wording, edges, gate, layout and open question. A changed digest defers that pick in the same tick and in `launchCheck`, and prints the changed inputs with a short code. `crew tick --inspected <code>` accepts exactly those. The next tick alone never does. Delegated passes hold and never accept. A run with no record, or one taken over, shows only the phases whose open tasks mention a release and records the rest silently. Put the decision in a new file beside `crew/release-check.ts`. `selectWork` in `commands/crew/tick-selection.ts` (200 lines) and `crew/short-command.ts` (tick flags) are the two callers to touch.\n2. Doctor: name a deployed phase with an open task (`openAfterDeploy`), and let a task phase with a release wait through `doctor/task-phases.ts`, which still calls every verification phase a mistake.\n3. Prose for both hosts (1.1, 1.7): `SKILL.md`, `create.md`, `review.md`, `update.md`, `execute.md`, `oversee-crew.md`, `native-entry.md`, README. Cover local Playwright and a branch-ready sandbox staying in the phase, the deployed-only check moving out, `--needs-merged`, `plan revise` through `crew direct`, `--before-start`, `Release check:` lines and who records them. Keep the five reviewers.\n4. 1.7: the bound overseer in the ordinary crew fixture (`tests/crew-ordinary-git.ts`), with a clean small plan and a stuck running plan that is repaired without a restart, then an external squash merge that wakes the empty crew and starts the consumer once.\n5. Run the installed 2.97.33 package from a second clone against a disposable origin holding a layout 5 spec: scheduler, claim, tick, PR sync. Expect a refusal for that spec only.\n",
-    "actor": {
-      "ref": {
-        "source": {
-          "runtime": "claude",
-          "key": "claude-code"
-        },
-        "id": "86820e54-2b41-4ed2-aa1b-d8232da45c7c"
-      },
-      "host": "Antons-Laptop.local"
-    }
-  }
+  ]
 }
