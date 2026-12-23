@@ -8,12 +8,12 @@
   },
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
-  "tree": "fast-spec-operations-pr-h",
+  "tree": "fast-spec-operations-fit-release",
   "mode": "execute",
-  "lastWriteAt": "2026-12-22T18:04:07-08:00",
+  "lastWriteAt": "2026-12-22T19:05:23-08:00",
   "spec": "fast-spec-operations",
-  "branch": "feat/fast-spec-operations-pr-h",
-  "planVersion": 14,
+  "branch": "docs/fast-spec-operations-fit-release",
+  "planVersion": 15,
   "ahead": 0,
-  "edited": 0
+  "edited": 7
 }

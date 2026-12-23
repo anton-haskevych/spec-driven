@@ -11,7 +11,7 @@
   "tasks": [
     {
       "id": "6.1",
-      "text": "One round fetches the record, claims, main and active branches once, writes one event per change with its author, and changes nothing when it lost its lease or its data is older",
+      "text": "One round fetches the record, claims, main, active branches and the state of open PRs once, writes one event per change with its author, and changes nothing when it lost its lease or its data is older. A crew waiting on a held PR wakes when it is approved, merged or closed on github.com",
       "done": false
     },
     {
