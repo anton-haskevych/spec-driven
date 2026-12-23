@@ -5,6 +5,7 @@ import { parseLaunchTitle } from "../../launch/title";
 import { phaseInFlightFile } from "../../core/in-flight";
 import { phasesToShip } from "../../plan/delivery-history";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
+import { shipsAloneIn } from "../../plan/docs/spec-branch-rules";
 import { isFiledClosedPr } from "../../plan/pr-sync";
 import { phaseDocDone } from "../../plan/state-source";
 import type { RunFile } from "../../crew/run-state";
@@ -35,7 +36,10 @@ export function deliveryNotices({ world, run, scope, remaining, pending, unlande
     if (node && (!run.runner || !boardSpecOffered(node, run.runner))) continue;
     const plan = plans?.joined(spec);
     if (plan && (plans?.record.kind !== "read" || !plans.record.live)) continue;
+    const release = plan?.spec.release;
     for (const { group, branch, phases, final } of deliveryGroups(layout)) {
+      // A requested release speaks for the shared branch and its lanes, also while the merge has taken the branch away.
+      if (release && !shipsAloneIn(plan.spec.specBranch ?? release.sealed, group)) continue;
       if (!phases.length || phases.some(p => !p.done || p.pendingPush)) continue;
       const phase = (id?: string) => phases.some(p => p.id === id);
       const matches = (id?: string) => group.toLowerCase() === id?.toLowerCase();

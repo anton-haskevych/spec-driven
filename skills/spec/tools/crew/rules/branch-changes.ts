@@ -1,4 +1,4 @@
-import type { BranchPush, LanePusher } from "../../plan/docs/branch-push";
+import type { Attribution, BranchPush, LanePusher } from "../../plan/docs/branch-push";
 
 // One commit the default branch lacks. A merge lists only what its author changed beyond the automatic result.
 export interface BranchCommit {
@@ -21,6 +21,7 @@ export interface BranchHistory {
   // Paths that would differ on the default branch after a merge.
   differs: ReadonlySet<string>;
   pushes: readonly BranchPush[];
+  attributed: readonly Attribution[];
   ticks: readonly { phase: string; commit: string }[];
   lanes: readonly LaneHistory[];
 }
@@ -84,6 +85,8 @@ function ownersOf(commit: string, history: BranchHistory, graph: Graph, ranges: 
   // A recorded task commit is exact. Everything else is judged by who pushed it.
   const ticked = [...new Set(history.ticks.filter((tick) => tick.commit === commit).map(({ phase }) => phase))];
   if (ticked.length > 0) return ticked.map((phase) => ({ phase }));
+  const settled = history.attributed.findLast((each) => each.commit === commit);
+  if (settled) return [settled.by];
   const range = ranges.find(({ commits }) => commits.has(commit));
   if (!range?.by || !range.line.has(commit)) return [laneOwner(commit, history)];
   if (range.by === "sitter") return ["sitter"];

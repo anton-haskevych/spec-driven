@@ -6,9 +6,10 @@ import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { defaultBranch } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
-import { phaseMerged } from "../plan/delivery-history";
+import { phaseMerged, phaseShipped } from "../plan/delivery-history";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP, type PrDoc } from "../plan/docs/pr-doc";
+import type { ReleaseRequest } from "../plan/docs/release-doc";
 import { taskCommit } from "../plan/docs/task-evidence";
 import { readPlansAt, type PlanReadDeps } from "../plan/read-plans";
 import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
@@ -27,6 +28,7 @@ import { unpublishedPlan } from "./worker-progress";
 export interface ReleaseCheck {
   spec: string;
   branch: string;
+  release?: ReleaseRequest;
   // Phases of this branch that are still open.
   open: string[];
   // The PR the board knows for this branch.
@@ -41,6 +43,7 @@ interface Source {
   plan: JoinedPlan;
   layout: SpecLayout;
   phases: PhaseDoc[];
+  docs: readonly PrDoc[];
 }
 
 // What a PR from the spec's shared branch would carry right now. It reads and fetches only.
@@ -56,7 +59,7 @@ export function checkRelease(projectDir: string, spec: string, deps: PlanReadDep
   const lanes = new Set(layout.finalPr.phases.map(({ id }) => id));
   const phases = plan.phases.filter(({ id }) => lanes.has(id));
   const pr = published.prs(spec)?.find(({ group, branch }) => group === DEFAULT_PR_GROUP && branch === layout.finalPr?.head);
-  const check = { spec, branch: layout.finalPr.head, open: phases.filter((phase) => !phaseDocDone(phase)).map(({ id }) => id), ...(pr?.number && { number: pr.number }) };
+  const check = { spec, ...(plan.spec.release && { release: plan.spec.release }), branch: layout.finalPr.head, open: phases.filter((phase) => !phaseDocDone(phase)).map(({ id }) => id), ...(pr?.number && { number: pr.number }) };
   const git = gitAt(projectDir, deps.runner);
   const unshared = unpublishedPlan(plans, git, projectDir, spec);
   if (unshared) return { ...check, contents: { kind: "reconcile", reason: `${unshared}; run record sync, then check again` } };
@@ -64,7 +67,7 @@ export function checkRelease(projectDir: string, spec: string, deps: PlanReadDep
   if (!tips.ok) return { ...check, contents: { kind: "reconcile", reason: tips.reason } };
   const here = sends ? git.out(["rev-parse", "HEAD"]) : undefined;
   if (here && (!here.ok || here.value !== tips.value.head)) return { ...check, contents: { kind: "reconcile", reason: `this folder is not at ${check.branch} on origin; push or update it first` } };
-  const facts = readFacts({ git, plan, layout, phases }, tips.value);
+  const facts = readFacts({ git, plan, layout, phases, docs: published.prs(spec) ?? [] }, tips.value);
   const pinned = { ...tips.value, planVersion: plan.spec.planVersion };
   if (!facts.ok) return { ...check, pinned, contents: { kind: "reconcile", reason: facts.reason } };
   return { ...check, pinned, contents: releaseContents({ ...facts.value, ...(pr?.number && { known: { number: pr.number, state: pr.state } }) }) };
@@ -82,7 +85,7 @@ function pinTips(git: Git, main: string | undefined, branch: string, spec: strin
 }
 
 function readFacts(source: Source, { base, head }: { base: string; head: string }): Result<ReleaseFacts> {
-  const { git, plan, phases } = source;
+  const { git, plan, phases, docs } = source;
   const cut = plan.spec.specBranch;
   if (!cut) return { ok: false, reason: "the spec has no shared branch" };
   if (contains(git, head, cut.cutFrom) !== true) return { ok: false, reason: `the branch no longer holds ${cut.cutFrom.slice(0, 7)}, the commit it was cut from` };
@@ -98,11 +101,11 @@ function readFacts(source: Source, { base, head }: { base: string; head: string 
   const lanes = laneHistories(source, head, [`^${base}`, ...delivered.map((sha) => `^${sha}`)]);
   const recorded = phases.map((phase) => recordedWork(phase, commits.map(({ id }) => id), git));
   const ticks = recorded.flatMap(({ id, commits: made }) => made.map((commit) => ({ phase: id, commit })));
-  const changes = branchChanges({ head, cutFrom: cut.cutFrom, commits, differs, pushes: cut.pushes ?? [], ticks, lanes });
+  const changes = branchChanges({ head, cutFrom: cut.cutFrom, commits, differs, pushes: cut.pushes ?? [], attributed: cut.attributed ?? [], ticks, lanes });
   const changed = new Set(changes.flatMap(({ owner }) => (typeof owner === "object" && "phase" in owner ? [owner.phase] : [])));
   const late = new Set(lanes.filter(({ phases: all, own }) => all.every(({ done }) => done) && own.length > 0).flatMap(({ phases: all }) => all.map(({ id }) => id)));
   return { ok: true, value: {
-    phases: phases.map((phase, at) => releasePhase(phase, recorded[at]!, { plan, git, head, candidate: candidate.value, changed, late })),
+    phases: phases.map((phase, at) => releasePhase(phase, recorded[at]!, { plan, docs, git, head, candidate: candidate.value, changed, late })),
     changes, unexplained, dropped, writers: writers.value } };
 }
 
@@ -130,6 +133,7 @@ function fullSha(git: Git, sha: string): string {
 
 interface PhaseWorld {
   plan: JoinedPlan;
+  docs: readonly PrDoc[];
   git: Git;
   head: string;
   candidate: Candidate;
@@ -142,8 +146,10 @@ function releasePhase(phase: PhaseDoc, work: Recorded, world: PhaseWorld): Relea
   const parked = phase.parks?.find((park) => !park.answer)?.question;
   const question = about ?? parked;
   const done = phaseDocDone(phase);
-  return { id: phase.id, tasks: work.tasks, commits: work.commits, done, shipped: phaseMerged(phase) || phase.deployed !== undefined,
-    onBranch: done ? finishedOnBranch(phase.id, work, world) : world.changed.has(phase.id) ? "some" : "none", ...(question && { question }) };
+  const onBranch = done ? finishedOnBranch(phase.id, work, world) : world.changed.has(phase.id) ? "some" : "none";
+  // An older merge left no proof on the phase. Its work isn't missing from the branch, it is on the default branch.
+  const shipped = phaseMerged(phase) || phase.deployed !== undefined || (done && onBranch === "none" && phaseShipped(phase, world.docs));
+  return { id: phase.id, tasks: work.tasks, commits: work.commits, done, shipped, onBranch, ...(question && { question }) };
 }
 
 function finishedOnBranch(id: string, { commits, bare }: Recorded, { git, head, candidate, late }: PhaseWorld): ReleasePhase["onBranch"] {

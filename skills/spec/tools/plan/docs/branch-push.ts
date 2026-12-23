@@ -45,3 +45,25 @@ function readPusher(value: unknown, problems: string[]): BranchPush["by"] {
     beside: fields.beside === undefined ? undefined : stringArray(fields.beside, "push beside", problems),
   });
 }
+
+// Commits of the integration branch nobody accounted for, settled by the overseer who looked at them.
+export interface Attribution {
+  commit: string;
+  by: { phase: string } | "sitter";
+}
+
+export function readAttributions(value: unknown, problems: string[]): Attribution[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) {
+    problems.push("specBranch.attributed must be a list");
+    return undefined;
+  }
+  return value.map((each: unknown) => {
+    const fields = isRecord(each) ? each : {};
+    const phase = isRecord(fields.by) ? fields.by.phase : undefined;
+    return {
+      commit: requiredText(fields.commit, "attributed commit", problems) ?? "",
+      by: fields.by === "sitter" ? "sitter" : { phase: requiredText(phase, "attributed phase", problems) ?? "" },
+    };
+  });
+}

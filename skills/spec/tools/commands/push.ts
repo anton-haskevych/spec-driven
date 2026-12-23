@@ -20,7 +20,7 @@ export const NO_DEFAULT_BRANCH = "can't tell the default branch (no origin/HEAD,
 export function pushReport(projectDir: string, _args: readonly string[], runner: Runner = systemRunner, watch?: PushWatch): string {
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return "push: " + NO_DEFAULT_BRANCH;
-  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), runner, branch, "push", pushGate(projectDir, { runner }), undefined, watch);
+  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), runner, branch, "push", pushGate(projectDir, { runner }, { fix: true }), undefined, watch);
 }
 
 export async function pushCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): Promise<string> {

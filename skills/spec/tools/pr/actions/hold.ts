@@ -5,6 +5,7 @@ import { HOLD_LABEL } from "../checks/rollup";
 import { resolvePr } from "../resolve";
 import { ghWrites } from "./gh-writes";
 import { phasesToShip, uncoveredTasks } from "../../plan/delivery-history";
+import { carriedPhases } from "../../plan/release-phases";
 import { plansOnDemandAt, type SpecPlans } from "../../plan/read-plans";
 import { resolveSpec } from "../../core/spec-folders";
 import { specOfBranch } from "../../trees/naming";
@@ -47,8 +48,8 @@ function branchPhases(projectDir: string, plans: SpecPlans, branch: string): Rev
   const spec = name === undefined ? undefined : resolveSpec(projectDir, name);
   if (spec === undefined || typeof spec === "string") return [];
   const joined = plans.joined(spec.name);
-  const state = plans.state(spec);
-  return phasesToShip(phasesOnBranch(specLayout(state, joined?.spec.specBranch), branch), joined, plans.prs(spec.name)).map((phase) => {
+  const layout = specLayout(plans.state(spec), joined?.spec.specBranch);
+  return phasesToShip(carriedPhases(phasesOnBranch(layout, branch), layout.finalPr?.head === branch ? joined?.spec : undefined), joined, plans.prs(spec.name)).map((phase) => {
     const doc = joined?.phases.find((each) => each.id === phase.id);
     return reviewPhase(phase, doc?.merges?.length ? uncoveredTasks(doc) : (doc?.tasks ?? []));
   });

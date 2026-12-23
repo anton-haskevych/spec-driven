@@ -105,7 +105,7 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
     case "open-pr":
       return [`built, PR not opened${advice("open it")}`, `${row.spec}${row.prGroup ? ` PR ${row.prGroup}` : ""} · phases ${row.phases.join(", ")}`];
     case "final-pr-closed":
-      return [`#${row.pr} final PR closed${advice(`reopen it or open a new one from feat/${row.spec}`)}`, row.spec];
+      return [`#${row.pr} final PR closed${advice(`reopen it, or carry on without it: tell the overseer which`)}`, row.spec];
     case "fix":
       return [`#${row.pr} ${row.failing} ${row.failing === 1 ? "check" : "checks"} failing${advice("fix")}`, rowName(row)];
     case "pr-review":

@@ -172,6 +172,15 @@ describe("a release holds its spec (real git)", () => {
       expect(await run(), name).toBeTruthy();
       expect(originTip(work.branch), name).toBe(tip);
     }
+    // Neither does the PR's own worker from a stale folder, unless it says so with a push.
+    const { push: _onPurpose, ...rest } = pushesFrom(shared, work);
+    const claimed = await take(shared, "closed", prClaimId("default"), SESSION);
+    expect(claimed).toContain("claim: took");
+    expect(claimed).toContain("lacks");
+    for (const [name, run] of Object.entries(rest)) {
+      await run();
+      expect(originTip(work.branch), name).toBe(tip);
+    }
     expect(work.phase("2").tasks[0]?.done).toBeFalse();
     // Marking the draft ready would start its checks. `gh pr ready` has no answer here.
     expect(await open(shared, "closed", { stdout: ghPrViewJson({ number: 42, state: "OPEN", isDraft: true, headRefName: work.branch }) })).toContain("closed for PR #42");

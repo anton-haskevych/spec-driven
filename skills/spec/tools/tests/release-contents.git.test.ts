@@ -93,7 +93,7 @@ describe("what the shared branch would ship (real git)", () => {
     const ready = await open();
     expect(ready).toContain("Finished and ready to ship: 1 (");
     expect(ready).toContain("Left out, work kept: 2");
-    expect(ready).toContain("isn't available yet");
+    expect(ready).toContain("crew release --spec early");
     gamma.commit(tree, "src/early/local.ts");
     expect(await open()).toContain("push or update it first");
     expect(repo.git("ls-remote", "origin")).toBe(refs);

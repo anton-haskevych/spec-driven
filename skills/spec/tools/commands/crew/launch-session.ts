@@ -37,7 +37,7 @@ import { loadSettings } from "../../playbook/settings";
 import { laneSpecBranch } from "../../pr/groups";
 import { loadSpecLayout } from "../../pr/load-layout";
 import { renderPlacement } from "../trees";
-import { unfinishedFinal } from "./unfinished-final";
+import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 export interface CrewLaunchRequest {
   subCommand: "execute" | "babysit";
@@ -45,6 +45,8 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
+  // The changes request the PR's worker is started for, so it is not started for it twice.
+  review?: number;
   picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true };
 }
 
@@ -128,7 +130,8 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       return cancel("crew launch: expected " + selected.branch + (selected.tree ? " in " + selected.tree : "") + " but placed " + branch + " in " + tree);
     const replaces = await replaceableRows(store, deps, root, prepared.title);
     if (typeof replaces === "string") return cancel("crew launch: " + replaces);
-    const pin = selected?.review && checkout ? { ...checkout, review: selected.review } : checkout;
+    const review = selected?.review ?? finalPrReview(root, request, deps);
+    const pin = review && checkout ? { ...checkout, review } : checkout;
     const bound = await control(() => attempt.bind(tree, pin));
     if (!bound) return cancel("crew launch: the run or its controller changed before dispatch");
     if (bound instanceof EditInProgress) return cancel(bound);
@@ -141,7 +144,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       if (fresh instanceof EditInProgress) return fresh.reason;
       return fresh.branch === branch ? undefined : "its branch changed to " + fresh.branch;
     };
-    return dispatchPrepared(prepared, attempt, store, deps, control, blocker, replaces, selected?.review);
+    return dispatchPrepared(prepared, attempt, store, deps, control, blocker, replaces, review);
   } catch (error) {
     return cancel("crew launch: preparation failed: " + String(error));
   }

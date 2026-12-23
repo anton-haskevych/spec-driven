@@ -28,6 +28,7 @@ import { askCodex, readUnlanded } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
 import { deliveryNotices } from "./delivery";
+import { releaseIn, releaseTurn } from "./tick-release";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { adoptLostReplies } from "../../crew/lost-reply";
 import { parseRunFile, withLaunched, withState, type RunFile } from "../../crew/run-state";
@@ -168,11 +169,14 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const claims = automatic && deps.pass?.grant.version !== 1 ? await settleClaims(projectDir, repository, deps, codex) : undefined;
   report.done.push(...claims?.done ?? []);
   report.forYou.push(...claims?.waiting ?? []);
-  if (releasedClaim || others?.releasedClaim || claims?.released) {
+  const release = await releaseTurn({ root: projectDir, spec, store, deps, world, running: run.state === "running" });
+  report.done.push(...release.done);
+  report.forYou.push(...release.forYou);
+  if (releasedClaim || others?.releasedClaim || claims?.released || release.wrote) {
     const before = store.read();
     const fresh = await ports.world(spec);
     if (!fresh.ok || !fresh.value.sessions.ok || store.read() !== before)
-      return unavailable([...report.done, "Claim released. Refresh readiness before launching."].join("\n"));
+      return unavailable([...report.done, "The board changed. Refresh readiness before launching."].join("\n"));
     world = scopeWorld(fresh.value, scope);
   }
   const text = store.read();
@@ -184,7 +188,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const unlanded = readUnlanded(deps, { projectDir, repository, records: left, world, specs: inPlay });
   const blocked = pending.warnings.length > 0 || pending.recovered.length > 0 || pending.extra.some(p => p.spec === spec);
   const offered = dropFinished(text, world.plans, unlanded);
-  const finished = deps.pass?.grant.version !== 1 && run.state === "running" && !!spec && !blocked && !launches.length && !remaining.length
+  const finished = !releaseIn(world, spec) && deps.pass?.grant.version !== 1 && run.state === "running" && !!spec && !blocked && !launches.length && !remaining.length
     && !run.unanswered.length && finishRun(spec, offered, { ...world, unlanded }, projectDir, deps, report);
   const next = finished ? withState(offered, "finished") : offered;
   if (next === text ? store.read() !== text : !changeIfUnchanged(store.path, text, next)) return unavailable(changed);

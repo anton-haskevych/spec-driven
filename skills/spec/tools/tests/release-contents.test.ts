@@ -9,7 +9,7 @@ const line = (...ids: string[]) => new Set(ids);
 function history(overrides: Partial<BranchHistory> = {}): BranchHistory {
   const commits = ["a3", "a2", "a1"].map((id, at, all) => ({ id, parents: [all[at + 1] ?? "c0"], paths: [id] }));
   return {
-    head: "a3", cutFrom: "c0", commits, differs: new Set(["a1", "a2", "a3"]), pushes: [], ticks: [],
+    head: "a3", cutFrom: "c0", commits, differs: new Set(["a1", "a2", "a3"]), pushes: [], attributed: [], ticks: [],
     lanes: [{ lane: "A", phases: [{ id: "1", done: true }, { id: "3", done: false }], line: line("a1", "a2", "a3") }],
     ...overrides,
   };
@@ -30,6 +30,11 @@ describe("whose a change is", () => {
   test("a gap stays open after a later push, and an entry whose push never landed is ignored", () => {
     const found = owners(history({ pushes: [push("c0", "a1", { lane: "A", phase: "1" }), push("a2", "a3", { lane: "A", phase: "1" }), push("a1", "never-landed", { lane: "A", phase: "1" })] }));
     expect(found).toEqual({ a1: { phase: "1" }, a2: unclear("A"), a3: { phase: "1" } });
+  });
+
+  test("what the overseer settled closes a gap, for a phase or for the PR's worker", () => {
+    const attributed = [{ commit: "a1", by: "sitter" as const }, { commit: "a2", by: { phase: "1" } }];
+    expect(owners(history({ attributed }))).toEqual({ a1: "sitter", a2: { phase: "1" }, a3: unclear("A") });
   });
 
   test("a push without a phase belongs to the only phase of its lane", () => {
@@ -83,8 +88,8 @@ describe("what a release would contain", () => {
       phases: [{ id: "1", tasks: ["1.1"], commits: ["sha-1"] }, { id: "2", tasks: ["2.1"], commits: ["sha-2"] }] });
   });
 
-  test("a finished phase that was never merged back is left out; a shipped one isn't mentioned", () => {
-    expect(releaseContents(with3(phase("3", { onBranch: "none" })))).toMatchObject({ kind: "eligible", leftOut: ["3"] });
+  test("a finished phase that was never merged back is brought in first; a shipped one isn't mentioned", () => {
+    expect(releaseContents(with3(phase("3", { onBranch: "none" })))).toMatchObject({ kind: "blocked", ready: ["1", "2"], by: [{ phase: "3", why: "unmerged" }] });
     expect(releaseContents(with3(phase("3", { shipped: true })))).toMatchObject({ kind: "eligible", leftOut: [] });
   });
 

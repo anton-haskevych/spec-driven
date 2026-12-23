@@ -3,8 +3,6 @@ import type { BoardInputs } from "../../board/inputs";
 import { parkedPhases } from "../../board/parked";
 import { rowKey } from "../../board/phase-keys";
 import { normalizePhaseHint } from "../../context/request";
-import { isRecord } from "../../core/frontmatter";
-import { parseJson } from "../../core/json";
 import { childLines, sectionLines } from "../../core/markdown-sections";
 import type { PhaseEdges } from "../../core/phase-edges";
 import type { Result } from "../../core/result";
@@ -16,6 +14,7 @@ import { readClosedLaunches } from "../../crew/gather-liveness";
 import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
 import { claimHold, describeHold, type Hold } from "../../crew/holds";
 import type { CodexReading } from "../../crew/worker-facts";
+import { newChangesRequest, reviewMarker } from "../../crew/review-launches";
 import { stoodDownRows, stoodDownTree } from "../../crew/retirement";
 import { parseRunFile } from "../../crew/run-state";
 import { boardScope, inScope, openSpecRuns } from "../../crew/scope";
@@ -47,16 +46,8 @@ function reviewFor(root: string, deps: CrewDeps, board: BoardInputs, branch: str
   const open = board.prs.value.filter(pr => pr.state === "OPEN" && pr.branch === branch);
   const pr = open[0];
   if (open.length !== 1 || !pr?.headRefOid || pr.review !== "changes-requested" || !pr.labels?.includes(HOLD_LABEL)) return;
-  const result = deps.runner.run(["gh", "api", "repos/{owner}/{repo}/pulls/" + pr.number + "/reviews", "--paginate", "--slurp"], { cwd: root });
-  const pages = result.code === 0 && parseJson(result.stdout);
-  if (!Array.isArray(pages)) return;
-  const rows = pages.flat();
-  if (!rows.every(isRecord)) return;
-  const latest = rows.findLast(row => row.state === "CHANGES_REQUESTED");
-  if (!latest || !Number.isSafeInteger(latest.id) || latest.commit_id !== pr.headRefOid) return;
-  const marker = "relaunched for review " + latest.id + " · #" + pr.number;
-  if (["Review launches", "Log"].some(section => sectionLines(text, section).some(line => line.includes(marker)))) return;
-  return marker + " · " + work.spec + " " + work.phase;
+  const review = newChangesRequest(root, deps.runner, { number: pr.number, head: pr.headRefOid }, text);
+  return review === undefined ? undefined : reviewMarker(review, pr.number, work.spec + " " + work.phase);
 }
 
 type Evidence = { world: ReturnType<typeof selectionWorld>; exceptional: boolean; finished: boolean; selection: Selection };

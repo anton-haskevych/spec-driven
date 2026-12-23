@@ -217,6 +217,8 @@ test("a completed shared-file lane can unblock another lane only through verifie
   let merged = false, claimed = false, dirty = false, placed = false;
   deps.runner.run = (args, opts) => {
     const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
+    // The board lives in this test's world, not on an origin.
+    if (args[1] === "remote") return { ...ok(""), code: 2 };
     if (args[1] === "ls-remote" && args.includes("refs/heads/feat/alpha-pr-c")) {
       const refs = [source + "\trefs/heads/feat/alpha-pr-c", base + "\trefs/heads/feat/alpha"];
       if (claimed && args.includes("refs/spec-claims/alpha/3b")) refs.push(base + "\trefs/spec-claims/alpha/3b");

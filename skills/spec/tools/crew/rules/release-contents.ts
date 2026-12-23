@@ -23,9 +23,17 @@ export interface ReleaseFacts {
   known?: { number: number; state: string };
 }
 
+// `writer`: someone can still push. `unfinished`, `unmerged`: the branch needs more of its work. `question`: a person decides.
+export interface Blocker {
+  phase: string;
+  why: "writer" | "unfinished" | "unmerged" | "question";
+  reason: string;
+}
+
 export type ReleaseContents =
   | { kind: "eligible"; phases: DeliveredPhase[]; leftOut: string[] }
-  | { kind: "blocked"; by: { phase: string; reason: string }[] }
+  // `ready`: the phases nothing is wrong with.
+  | { kind: "blocked"; ready: string[]; by: Blocker[] }
   | { kind: "nothing-new" }
   | { kind: "reconcile"; reason: string; lane?: string };
 
@@ -34,10 +42,10 @@ export function releaseContents(facts: ReleaseFacts): ReleaseContents {
   const { phases, changes, known } = facts;
   if (known) return { kind: "reconcile", reason: `PR #${known.number} (${known.state}) already covers this branch` };
   const by = blockers(facts);
-  if (by.length > 0) return { kind: "blocked", by };
+  const ships = phases.filter((phase) => phase.done && !phase.shipped && phase.onBranch === "all");
+  if (by.length > 0) return { kind: "blocked", ready: ships.map(({ id }) => id).filter((id) => !by.some(({ phase }) => phase === id)), by };
   const unclear = unclearIn(facts);
   if (unclear) return unclear;
-  const ships = phases.filter((phase) => phase.done && !phase.shipped && phase.onBranch === "all");
   if (ships.length === 0 || changes.length === 0) return { kind: "nothing-new" };
   return {
     kind: "eligible",
@@ -46,14 +54,15 @@ export function releaseContents(facts: ReleaseFacts): ReleaseContents {
   };
 }
 
-function blockers({ phases, writers }: ReleaseFacts): { phase: string; reason: string }[] {
+function blockers({ phases, writers }: ReleaseFacts): Blocker[] {
   return [
-    ...writers.map(({ phase, session }) => ({ phase, reason: `${session} can still push to the branch; wait for its handoff` })),
-    ...phases.filter(({ shipped }) => !shipped).flatMap(({ id, done, onBranch, question }) => {
-      if (onBranch === "none" || typeof onBranch === "object") return [];
-      if (!done) return [{ phase: id, reason: "it is unfinished and part of it is on the branch; finish it first" }];
-      if (onBranch === "some") return [{ phase: id, reason: "it is finished, but part of it was never merged back" }];
-      return question ? [{ phase: id, reason: `it waits for an answer to "${question}"` }] : [];
+    ...writers.map(({ phase, session }): Blocker => ({ phase, why: "writer", reason: `${session} can still push to the branch; wait for its handoff` })),
+    ...phases.filter(({ shipped }) => !shipped).flatMap(({ id, done, onBranch, question }): Blocker[] => {
+      if (typeof onBranch === "object" || (onBranch === "none" && !done)) return [];
+      if (!done) return [{ phase: id, why: "unfinished", reason: "it is unfinished and part of it is on the branch; finish it first" }];
+      if (onBranch === "none") return [{ phase: id, why: "unmerged", reason: "it is finished, but it was never merged back" }];
+      if (onBranch === "some") return [{ phase: id, why: "unmerged", reason: "it is finished, but part of it was never merged back" }];
+      return question ? [{ phase: id, why: "question", reason: `it waits for an answer to "${question}"` }] : [];
     }),
   ];
 }

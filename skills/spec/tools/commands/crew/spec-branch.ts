@@ -47,6 +47,9 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
   const view = openRecordView(port, current);
   if (!view.ok) return refused(view.reason);
   const prior = readWritablePlan(view.value, spec);
+  // Someone asked for a release, here or on another machine. Whoever starts a crew carries on with it: after its merge
+  // there is no shared branch until crew continue publishes the next one.
+  if (prior?.spec.release) return { ok: true, lines: [`Release of ${spec} · asked for by ${prior.spec.release.askedBy} at ${prior.spec.release.askedAt}. This run carries on with it: crew tick`] };
   const history = prior?.spec.specBranch ? undefined :
     await branchHistory(git, projectDir, systemAsyncRunner, base.value.tip, spec, existing.value);
   if (history && "reason" in history) return refused(history.reason);

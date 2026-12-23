@@ -1,4 +1,6 @@
+import { prClaimGroup } from "../claims/pr-claim";
 import type { AsyncRunner } from "../core/run";
+import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
 import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import { observePrs } from "../pr/observe";
 import { deliveryGroups } from "./completion";
@@ -11,14 +13,19 @@ function review(row: Omit<PrRow, "checks">) {
 
 export function reviewFacts(world: DecisionInputs, specs: Set<string>) {
   const branches = new Set<string>();
+  // A release waits for its PR also when it isn't labelled. While its worker is at work, the worker watches it.
+  const released = new Set<number>();
   for (const spec of specs) {
     const layout = world.layouts.get(spec);
     if (layout) for (const group of deliveryGroups(layout)) branches.add(group.branch);
     for (const pr of world.plans?.prs(spec) ?? []) branches.add(pr.branch);
+    const number = (world.plans?.published ?? world.plans)?.joined(spec)?.spec.release?.pr;
+    const claimed = world.claims.some(({ claim }) => claim.spec === spec && prClaimGroup(claim.phase)?.toLowerCase() === DEFAULT_PR_GROUP);
+    if (number !== undefined && !claimed) released.add(number);
   }
   const facts: Facts = new Map();
   for (const row of world.prs ?? []) {
-    if (row.state === "OPEN" && branches.has(row.branch) && row.labels?.includes(HOLD_LABEL))
+    if (row.state === "OPEN" && (released.has(row.number) || (branches.has(row.branch) && row.labels?.includes(HOLD_LABEL))))
       facts.set(String(row.number), review(row));
   }
   return facts;

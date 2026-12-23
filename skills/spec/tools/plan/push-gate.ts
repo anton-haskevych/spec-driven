@@ -10,12 +10,14 @@ import type { PlanReadDeps } from "./read-plans";
 import { readRelease } from "./release-request";
 
 // Asked before every push. Only a spec's shared branch can be closed, and only its name costs a look at origin.
-export function pushGate(projectDir: string, deps: PlanReadDeps): PushGate {
+// `fix`: the PR's worker sends a fix on purpose. A claim, a save or a tick from the same folder moves a sealed branch
+// no more than anybody else's.
+export function pushGate(projectDir: string, deps: PlanReadDeps, { fix = false } = {}): PushGate {
   return (branch) => {
     const spec = sharedBranchSpec(branch);
     if (spec === undefined) return undefined;
     const read = readRelease(projectDir, gitAt(projectDir, deps.runner), deps, spec);
-    return holdOn(read, branch, () => (read.plan && sitsOn(projectDir, read.plan.spec, branch) ? "sitter" : "other"));
+    return holdOn(read, branch, () => (fix && read.plan && sitsOn(projectDir, read.plan.spec, branch) ? "sitter" : "other"));
   };
 }
 

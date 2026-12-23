@@ -3,7 +3,8 @@ import type { ReleaseCheck } from "./read-release-contents";
 // Why no PR is opened or prepared while phases of the shared branch are open.
 export function unfinishedReleaseLines(check: ReleaseCheck): string[] {
   const phases = check.open.length === 1 ? `Phase ${check.open[0]} of ${check.spec} is` : `Phases ${check.open.join(", ")} of ${check.spec} are`;
-  return [...releaseLines(check), `${phases} still open. A PR for the finished work alone isn't available yet.`];
+  const next = check.release ? "A release was asked for and isn't sealed yet; the next crew tick goes on with it." : `To ship the finished work alone, the overseer asks for it: crew release --spec ${check.spec} --controller <current>`;
+  return [...releaseLines(check), `${phases} still open. ${next}`];
 }
 
 // The check in the overseer's words: what would ship, what waits, or what is in the way.

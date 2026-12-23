@@ -50,6 +50,9 @@ export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
     for (const q of plan.questions ?? []) {
       facts.set(name + " " + q.id + " question", digest([q.kind, q.about, q.question, q.recommend, q.answer?.by, q.answer?.text]));
     }
+    // The PR's own worker moves the head all the time. Who asked, what is sealed and which PR it is are news.
+    const { release } = plan.spec;
+    if (release) facts.set(name + " release", digest([release.id, release.finish, release.sealed && [release.sealed.head, release.sealed.phases], release.pr]));
     facts.set(name + " plan", digest([planVersion, status, owner, ship, plan.spec.stale, specBranch]));
     for (const phase of plan.phases) {
       if (phase.retired) continue;

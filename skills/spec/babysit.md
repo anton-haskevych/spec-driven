@@ -190,6 +190,15 @@ Everything above applies, with these differences:
   onto every lane's PR document and spec-branch mode ends. **Closed**: the mode stays and the board lists it under
   *Needs you*; report it and end.
 
+## A requested release
+
+The pack says *A requested release* and lists only the phases this PR ships. Everything under *The final PR* applies, with these differences:
+
+- **Your folder has to be at the checked commit.** The claim says when it holds other commits. Read those before any push. Only `spec.ts push` moves the branch, as this PR's own fix.
+- **A failed pre-PR check is yours to fix** before the PR exists: fix, commit, `spec.ts push`, check again, then `pr open <spec> default`. It opens nothing when the branch holds something else than what was checked.
+- **`pr open: … End here`** means the release has to be checked again. Release the claim and end. The overseer's next tick goes on, and you do nothing by hand.
+- **Never add another phase**, not even a finished one. Mark only the listed phases deployed.
+
 ## 4. Stop and ask
 
 `pr log <n> --stopped "<why>"`, `claim release <spec> pr-<group>`, then one message: what it needs, the
