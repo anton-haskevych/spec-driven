@@ -15,7 +15,7 @@ The plan operations in `plan/ops/` stay as they are: they already work on a docu
 
 A ticked code task still needs its commit on the remote as evidence. The tick saves at once with its commit, and the sync pushes the branch before it sends the tick. Until then the board says `saved here, not sent yet`. A tick that waits holds only later changes that touch one of its documents.
 
-Today a tick is sent when its command returns. From here on a round sends it, so make sure one always follows (`technical.md` §3). Otherwise the last tick of someone working alone stays on their machine, which would be worse than today.
+Today a tick is sent when its command returns. From here on the sender does it (`sync/sender-main.ts`, `technical.md` §3). Otherwise the last tick of someone working alone stays on their machine, which would be worse than today.
 
 Claims go the other way round: remote first, then hub. One create-only push, no offline path, no conflict handling beyond "taken by".
 
@@ -24,6 +24,8 @@ With state in the hub, the repository-wide writer lease has nothing left to prot
 ## Deliverables
 
 The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `phase task`, `phase add --task` and `phase move` change them.
+
+**The plan was changed after preflight and council** (`research/phase-8/`, the *Adopted* table of the council note). Where this file and `technical.md` §3 differ from it, the note wins.
 
 ## Phase-local notes
 

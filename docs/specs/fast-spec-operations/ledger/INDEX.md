@@ -4,6 +4,9 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-a-release-can-overtake-its-own-changes.md` — [phase 8, 10, 11, load-bearing] — a claim goes only after its session's changes left
+- `gotcha-record-layout-means-two-things.md` — [phase 8] — the board needs a layout name of its own
+- `gotcha-min-writer-has-to-be-stored.md` — [phase 8] — only the move raises it, older versions need the old lease
 - `gotcha-a-finished-phase-of-a-file-plan-looks-open.md` — [phase 5, 7, 9] — read ended work in the worker's own folder
 - `gotcha-run-the-real-commands-once-with-a-fake-claude.md` — [phase 5+] — coordinator and ticks need real processes once
 - `gotcha-startup-refuses-when-a-listed-file-is-missing.md` — [general, load-bearing] — startup follows imports, list only what nobody imports
@@ -53,6 +56,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Domain
 
 ## Decisions
+- `decision-one-sender-and-rounds-that-only-read.md` — [phase 8+, load-bearing] — markers, the sender's turn, what a round never does
 - `decision-a-merge-base-is-kept.md` — [phase 7+] — stored with head and main tip, up to 0.36 s each in CRM
 - `decision-a-read-names-its-source.md` — [phase 7+] — hub for showing, origin for releasing, clone for hooks
 - `decision-delete-the-pr-hold-code.md` — [phase 1] — PR-hold files go now, commit noted in codex-runtime-support
