@@ -71,7 +71,10 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `commands/take-claim.ts`, `release-claim.ts` | The two commands: places, release hold, words | 8 |
 | `sync/settle-attempts.ts` | The sender finishes or undoes attempts whose command is gone | 8 |
 | `publish/held-commits.ts` | Commits that wait for a release, under refs of their own | 8 |
-| `crew/settle-ended.ts`, `claims/release-rules.ts` | Releasing the claims of ended sessions, and why one stays | 8 |
+| `crew/settle-ended.ts`, `claims/release-rules.ts`, `claims/left-behind.ts` | Releasing the claims of ended sessions, why one stays, and what is left in its folder | 8 |
+| `commands/crew/release-left.ts` | The same for people without a crew, when they open a spec | 8 |
+| `publish/publications.ts` | How far publishing a branch's documents got | 8 |
+| `workspaces/main-folder-turn.ts`, `publish/bring-main-folder.ts` | One at a time in the main folder, and moving it before a session reads | 8 |
 | `record/unsent.ts` | The changes that wait, and how they stop waiting | 8 |
 | `record/save-change.ts`, `with-unsent.ts` | Plans and saves one change, and what people see with it | 8 |
 | `record/changes-here.ts` | How every command reaches them: save, what waits, let them leave, what was not kept. Swapped by tests through `seams` | 8 |
