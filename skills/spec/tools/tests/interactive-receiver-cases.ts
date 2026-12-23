@@ -27,7 +27,7 @@ async function dispatched(prepare: Fixture, lose = "", standalone = false) {
   return continuationReceiver(project, target, control, candidate, "alpha execute 1", lose, standalone);
 }
 
-export async function continuationReceiver(
+async function continuationReceiver(
   project: string, target: ManagedTarget, control: ReturnType<typeof continuationFixture>, candidate: CandidateAssets,
   name: string, lose = "", standalone = false,
 ) {
@@ -87,7 +87,7 @@ function observeReceiver(workspace: ManagedTreeDeps, proof: ReturnType<typeof te
   return receiver;
 }
 
-export function receiverTransport(codex: ReturnType<typeof continuationFixture>["codex"],
+function receiverTransport(codex: ReturnType<typeof continuationFixture>["codex"],
   proof: ReturnType<typeof terminalProofFixture>, target: ManagedTarget) {
   const { endpoint } = codex;
   const requests: string[] = [];

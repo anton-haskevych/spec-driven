@@ -7,7 +7,7 @@ import type { ClaudeEntryReceipt } from "../runtime/claude/active-capture";
 type Row = Record<string, unknown>;
 type Turn = { id: string; text: string; events: Map<string, Row>; final?: string };
 export type Stream = { current: Turn; prior?: Turn; turns: Turn[]; file: string };
-export type Action = "resume" | "sync" | "start" | "file-note" | "handoff" | "retry" | "publish" | "reconcile" | "update" | "retry-feature";
+type Action = "resume" | "sync" | "start" | "file-note" | "handoff" | "retry" | "publish" | "reconcile" | "update" | "retry-feature";
 export const answer = { resume: "Yes, resume", "file-note": "Yes, write the local note", handoff: "Yes, publish and hand off",
   retry: "Yes, retry and hand off", publish: "Yes, publish and hand off", reconcile: "Yes, reconcile and hand off",
   update: "Yes, update the board", sync: "Yes, sync", start: "Yes, start", "retry-feature": "Yes, retry the feature push" };
@@ -26,11 +26,6 @@ export function load(path: string, max: number) {
       throw Error("changed approval file");
     return { text: new TextDecoder("utf-8", { fatal: true }).decode(raw), id: [path, before.dev, before.ino].join("|") };
   } finally { closeSync(file); }
-}
-
-export function proofText(root: string, name: string) {
-  if (!/^claude-(?:init|resume|sync|synced|start|file-note|handoff|retry|publish|reconcile|update|retry-feature)\.json$|^claude-note\.md$/.test(name)) throw Error("unknown QA file");
-  return load(join(root, name), 1024 * 1024).text;
 }
 
 export function validInit(input: unknown, caller: ClaudeEntryReceipt) {
@@ -92,7 +87,7 @@ export function readStream(home: string, caller: ClaudeEntryReceipt): Stream | u
   if (current && !current.final) return { current, prior: turns.at(-2), turns, file: file.id };
 }
 
-export function user(row: unknown, text: string, session: string) {
+function user(row: unknown, text: string, session: string) {
   return isRecord(row) && row.type === "user" && (row.session_id === undefined || row.session_id === session)
     && isRecord(row.message) && row.message.role === "user" && row.message.content === text;
 }

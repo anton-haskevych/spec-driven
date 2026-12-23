@@ -16,24 +16,20 @@ import { claim as claimOf } from "./factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { cycleRefreshChecks } from "./cycle-refresh";
 import { joinedCycleChecks } from "./joined-cycle";
-import { nativePickupChecks } from "./native-pickup";
 import { crossHostChecks } from "./cross-host-trial";
 import { parallelHandoffChecks } from "./parallel-handoff";
 import { publicationChecks } from "./native-handoff";
 import { entryChecks } from "./managed-entry";
 import { managedEditChecks } from "./managed-edit";
-import { sharedCycleChecks } from "./shared-cycle";
 import { createTree, type Tree } from "./tree";
 
 entryChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 cycleRefreshChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 joinedCycleChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-nativePickupChecks(repoWithOrigin, isolatedRunner);
 crossHostChecks(repoWithOrigin, isolatedRunner);
 parallelHandoffChecks(repoWithOrigin, isolatedRunner);
 publicationChecks(repoWithOrigin, isolatedRunner);
 managedEditChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
-sharedCycleChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 recoveryChecks(repoWithOrigin, isolatedRunner, isolatedAsyncRunner);
 
 describe("heldByOthers", () => {

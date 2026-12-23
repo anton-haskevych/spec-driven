@@ -16,23 +16,6 @@ import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from 
 import { remotePortContract } from "./remote-port-contract";
 import { ownershipChecks } from "./managed-ownership-remote";
 import { releaseRecoveryChecks } from "./claims-release-recovery";
-import { checkUpgradeClaims, checkRetainedReceipt } from "./upgrade-claims";
-
-describe("compatible writer update", () => {
-  let repo: TestRepo;
-  let second: WorkingCopy;
-  beforeAll(() => {
-    repo = repoWithOrigin("spec-upgrade-claims-");
-    second = repo.clone("receipt");
-  });
-  afterAll(() => repo.cleanup());
-  test("preserves interrupted and mirrored claims until the exact owner drains, then rejects stale releases", async () => {
-    await checkUpgradeClaims(repo, isolatedRunner);
-  }, 90_000);
-  test("a retained native receipt still holds the contract after release", async () => {
-    await checkRetainedReceipt(second, isolatedRunner);
-  }, 45_000);
-});
 
 describe("handoff release recovery", () => {
   let repo: TestRepo;

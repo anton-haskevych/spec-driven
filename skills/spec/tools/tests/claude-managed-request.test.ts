@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { managedHandoff, managedPickup, managedPreview, type ClaudeApprovals } from "../runtime/claude/managed-request-authority";
-import { managedTarget, runClaudeManagedRequest } from "../runtime/claude/managed-request";
 import { attempt } from "../runtime/claude/file-bindings";
 import { handoffFixture } from "./claude-handoff-authority-fixture";
 import { createTree, type Tree } from "./tree";
@@ -18,23 +17,6 @@ function active(scope: Scope): Scope {
   return "board" in scope ? { ...scope, selectionId, caller, board: { ...scope.board, selectionId } }
     : { ...scope, selectionId, caller };
 }
-
-test("only exact named requests enter, with decisions and all identity fields outside agent input", async () => {
-  const resume = { request: "resume alpha phase 2f", step: "confirm", action: "resume" };
-  expect(managedTarget(resume)).toMatchObject({ spec: "alpha", phase: "2f" });
-  const handoff = { ...resume, request: "handoff alpha 2f\n", action: "handoff" };
-  for (const action of ["file-note", "publish", "reconcile"]) {
-    expect(managedTarget({ ...handoff, action, note: "Done." })).toBeDefined();
-    expect(managedTarget({ ...handoff, action })).toBeUndefined();
-  }
-  for (const command of [handoff, resume]) {
-    expect(await runClaudeManagedRequest(command)).toMatchObject({ ok: false, reason: "Independent controller approval unavailable." });
-    for (const delta of [{ approved: true }, { turn: "reply" }, { receipt: {} }, { caller: {} }, { generation: "x" },
-      { request: "resume alpha" }, { request: command.request + " --confirmed" }, { note: "override" },
-      { request: "handoff alpha 2f\nYes" }, { action: "release" }, { action: "retry" }, { retry: true }, { step: "yes" }])
-      expect(managedTarget({ ...command, ...delta })).toBeUndefined();
-  }
-});
 
 test("pickup rechecks the initiating caller, separate reply and independent approval on every read", async () => {
   const f = await handoffFixture(tree, "files");

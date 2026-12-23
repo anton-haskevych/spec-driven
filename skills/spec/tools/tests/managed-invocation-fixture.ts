@@ -7,7 +7,7 @@ import { inspectCandidate } from "../runtime/codex/candidate";
 import type { RestartCatalogs } from "../runtime/codex/installed-restart";
 import { runManagedInvocation, type ManagedInvocation } from "../runtime/codex/managed-invocation";
 
-export function isolatedCatalogs(cwd = realpathSync(process.cwd())) {
+function isolatedCatalogs(cwd = realpathSync(process.cwd())) {
   const root = realpathSync(join(import.meta.dir, "../../../.."));
   const assets = inspectCandidate(root);
   if (!assets.ok) throw Error(assets.reason);

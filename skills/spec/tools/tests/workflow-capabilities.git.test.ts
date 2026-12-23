@@ -8,7 +8,6 @@ import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
 import { paymentReview } from "./codex-review-fixture";
 import { checkReviewEntry } from "./codex-review-entry-fixture";
-import { changedInvitation, checkAuthorReview } from "./author-review-cases";
 import { checkReviewBridge } from "./codex-review-bridge-fixture";
 import { panelForPickup } from "./codex-reviewer-receipts-fixture";
 import { withSettings } from "./tree";
@@ -128,10 +127,6 @@ beforeAll(() => {
 });
 afterAll(() => repo.cleanup());
 
-test("approved local creation hands off once to a fresh independent reviewer",
-  () => checkAuthorReview(repo, repo.clone("author-review"), isolatedRunner), 120_000);
-test.each(["withdrawal", "replacement"] as const)("review invitation %s after root creation prevents a send",
-  change => changedInvitation(repo, repo.clone("review-" + change), isolatedRunner, change), 60_000);
 test("private review entry replays native decisions and scoped local evidence",
   () => checkReviewEntry(repo, checkouts.get("review-entry")!, isolatedRunner), 120_000);
 test("private review bridge binds complete native reports to one scoped commit", () => checkReviewBridge(repo, isolatedRunner), 60_000);

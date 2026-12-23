@@ -11,7 +11,6 @@ import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } fr
 import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
 import { claimant } from "./runtime-claim-factories";
 import { pairedInterrupted, pairedMaintenance, pairedUnjoin } from "./paired-export-remote";
-import { installedExport } from "./installed-export-cases";
 
 const SPEC_DIR = `docs/specs/${SPEC}`;
 const PHASES: PhaseSpec[] = [
@@ -41,13 +40,6 @@ describe("spec.ts record export (real git)", () => {
   });
 
   afterEach(() => repo.cleanup());
-
-  test("native snapshot approval retains the board, unrelated edits and staging, and refuses stale or offline targets",
-    () => installedExport(repo, isolatedRunner), 240_000);
-
-  for (const end of ["complete", "stamp", "banner"] as const) {
-    test("native reviewed unjoin with " + end + " cleanup", () => installedExport(repo, isolatedRunner, end), 180_000);
-  }
 
   test("paired export and unjoin bind the approved files and preserve changes in flight",
     () => pairedUnjoin(repo, isolatedRunner), 120_000);

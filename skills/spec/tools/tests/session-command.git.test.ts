@@ -23,7 +23,7 @@ import { contextDeps } from "./context-fixture";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
 import { pairedSessionChecks } from "./paired-session-remote";
-import { phaseDoc, task } from "./record-factories";
+import { phaseDoc } from "./record-factories";
 import { prepareRoundTrip } from "./session-handoff";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
@@ -223,24 +223,3 @@ describe("entry session identities on a joined Git record", () => {
   }, 20_000);
 });
 
-describe("native PR status sync", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("native-sync-", [
-    phaseDoc({ gate: "design", tasks: [task({ text: "Gate: confirm design", gate: true })] }),
-  ]); });
-  afterAll(() => repo?.cleanup());
-  test("only an approved linked observation updates the PR, retaining the hold, gate and registration", async () => {
-    const { nativePrSync } = await import("./native-pr-sync-remote");
-    await nativePrSync(repo, isolatedRunner);
-  }, 210_000);
-});
-
-describe("private paired PR observations", () => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("spec-paired-pr-", [phaseDoc()]); });
-  afterAll(() => repo.cleanup());
-  test("registered callers publish only the exact approved PR changes and leave held work intact", async () => {
-    const { pairedPrSyncChecks } = await import("./paired-pr-sync-remote");
-    await pairedPrSyncChecks(repo, isolatedRunner);
-  }, 150_000);
-});

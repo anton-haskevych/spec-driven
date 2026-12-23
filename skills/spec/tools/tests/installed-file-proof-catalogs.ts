@@ -2,7 +2,6 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { claimOriginKey } from "../claims/managed-store";
-import { fullCommit } from "../core/commit";
 import type { Env } from "../core/env";
 import { gitAt } from "../core/git";
 import { systemAsyncRunner, systemRunner, type Runner } from "../core/run";
@@ -17,7 +16,7 @@ import { cannedGh, routeGh, stubRunner } from "./stub-runner";
 
 export const marker = "spec-driven private file proof v1\n";
 export const parallelMarker = "spec-driven private parallel proof v1\n";
-export const firstStartMarker = "spec-driven private first-start proof v1\n";
+const firstStartMarker = "spec-driven private first-start proof v1\n";
 type PairMode = "parallel" | "first-start";
 export class ProofRefusal extends Error {}
 
@@ -66,7 +65,7 @@ function pairedCheckouts(root: string, origin: string, key: string, runner: Runn
   return paths;
 }
 
-export function markedProject(root: string, launch = false) {
+function markedProject(root: string, launch = false) {
   const flag = join(root, launch ? ".spec-driven-launch-proof" : ".spec-driven-file-proof");
   const expected = launch ? "spec-driven private launch proof v1\n" : marker;
   return lstatSync(flag, { throwIfNoEntry: false })?.isFile() && readFileSync(flag, "utf8") === expected;
@@ -166,23 +165,3 @@ export function noPullRequests() {
   systemAsyncRunner.run = queries.run;
 }
 
-export function guardPublication(root: string, key: string, stop: boolean, mode: boolean | PairMode = false) {
-  const run = systemRunner.run.bind(systemRunner);
-  systemRunner.run = (argv, options) => {
-    if (argv[0] !== "git" || argv[1] !== "push") return run(argv, options);
-    const checked = project(root, mode);
-    if (checked.key !== key || options?.cwd !== checked.cwd || (!argv.includes("origin") && !argv.includes(checked.origin)))
-      throw Error("publication outside the disposable project");
-    const result = run(argv, options);
-    if (stop && argv.includes("--atomic") && !result.code) {
-      const specs = argv.slice(argv.indexOf("origin") + 1);
-      if (specs.length === 2 && specs[1]?.endsWith(":refs/heads/main") && specs.every(spec => {
-        const [sha, ref] = spec.split(":");
-        return !!sha && fullCommit(sha) && ref?.startsWith("refs/heads/")
-          && argv.some(arg => arg.startsWith("--force-with-lease=" + ref + ":"))
-          && result.stdout.split("\n").some(line => line.startsWith(" \t" + spec + "\t"));
-      })) process.exit(86);
-    }
-    return result;
-  };
-}

@@ -13,7 +13,7 @@ export const approved = { ok: true, value: true } as const;
 export const denied = { ok: false, reason: "declined" } as const;
 export const owner = { action: "field", intent: { spec: "alpha", key: "owner", value: "Sam" }, prior: null } as const;
 
-export function decisionDeps(cwd: string, port: RecordPort): BoardChangeDeps {
+function decisionDeps(cwd: string, port: RecordPort): BoardChangeDeps {
   return {
     cwd, common: join(cwd, ".git"), port, env: { CODEX_THREAD_ID: claimant.id },
     generation: crypto.randomUUID(),

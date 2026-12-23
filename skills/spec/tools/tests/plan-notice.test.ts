@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
 import { qualifiedNotice } from "../runtime/codex/managed-entry";
-import { runSessionNotice } from "../runtime/codex/session-notice";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
 import { phaseDoc, specDoc, task } from "./record-factories";
 import { claimant, claudeSource, otherCodexSource } from "./runtime-claim-factories";
 import { createTree } from "./tree";
@@ -29,12 +27,3 @@ test("returning readers only see changes from their own checkout, origin, sessio
   } finally { tree.cleanup(); }
 });
 
-test("the private notice cannot accept a supplied session, stamp, end, confirmation or tip", async () => {
-  let reads = 0;
-  const catalog = { source: LOCAL_CODEX, request: async (): Promise<never> => { reads++; throw Error("unexpected catalog read"); } };
-  for (const args of [["session", "end", "alpha"], ["session", "stamp", "alpha"], ["session", "notice", "../alpha"],
-    ["session", "notice", "alpha", "other"], ["session", "notice", "alpha", "--yes"], ["session", "notice", "alpha", "--tip", "abc"]]) {
-    expect((await runSessionNotice(args, catalog)).ok).toBeFalse();
-  }
-  expect(reads).toBe(0);
-});

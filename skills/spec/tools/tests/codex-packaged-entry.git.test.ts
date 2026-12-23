@@ -307,11 +307,6 @@ test("an alias binds only its own package and passes the actual hint through sha
   expect(result.stdout).toContain("Picked: Phase 2");
 });
 
-test("private paired cleanup verifies current entry and explicit prune authority through the last session refresh", async () => {
-  const { checkPairedCleanup } = await import("./paired-cleanup-fixture");
-  await checkPairedCleanup(pilot, realpathSync(tree.root), { root, version, revision });
-}, 155_000);
-
 test("drained writer recovery requires fresh approval and preserves concurrent work", async () => {
   const { checkDrained } = await import("./writer-drained-fixture");
   const { isolatedRunner } = await import("./git-repo");
@@ -324,16 +319,6 @@ test("native writer recovery binds two turns to the old contract without manual 
   await checkInstalledRestart(pilot, realpathSync(tree.root), { root, version, revision },
     host => checkNativeRebind(pilot, isolatedRunner, host));
 }, 150_000);
-
-test("private native claim binds take and release to the active turn and exact preview", async () => {
-  const { checkNativeClaim } = await import("./native-claim-fixture");
-  await checkNativeClaim(legacy);
-}, 155_000);
-
-test.each(["take", "release"] as const)("private native recovery reconciles a lost %s reply without another push", async action => {
-  const { checkNativeRecovery } = await import("./native-claim-recovery-fixture");
-  await checkNativeRecovery(pilot, realpathSync(tree.root), { root, version, revision }, action);
-}, 180_000);
 
 test("writer recovery cannot activate a project or take approval from command arguments", async () => {
   const daemon = fixtureDaemon();

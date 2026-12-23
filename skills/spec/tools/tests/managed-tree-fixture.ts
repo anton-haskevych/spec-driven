@@ -70,7 +70,7 @@ export function afterClaimListing(runner: Runner, effect: (listing: number) => v
   } };
 }
 
-export function snapshotFixture(repo: { root: string; cleanup(): void }) {
+function snapshotFixture(repo: { root: string; cleanup(): void }) {
   const snapshot = mkdtempSync(join(tmpdir(), "managed-tree-backup-"));
   cpSync(repo.root, snapshot, { recursive: true });
   return {

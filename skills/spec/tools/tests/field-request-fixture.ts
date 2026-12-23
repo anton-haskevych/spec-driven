@@ -1,5 +1,5 @@
 import { expect } from "bun:test";
-import { existsSync, realpathSync, writeFileSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { basename, join } from "node:path";
 import { claimOriginKey } from "../claims/managed-store";
@@ -14,10 +14,7 @@ import { listOutbox, outboxDir } from "../record/outbox";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { inspectCandidate } from "../runtime/codex/candidate";
-import type { applyFieldRequest, FieldRequest } from "../runtime/codex/field-request";
-import { fieldText } from "../runtime/codex/field-request-target";
 import { CLAUDE_CODE_SOURCE, sessionDocPath } from "../sessions/session-doc";
-import { nativeThread } from "./codex-fixture";
 import type { TestRepo, WorkingCopy } from "./git-repo";
 import type { checkHostRestart } from "./host-restart-fixture";
 import { checkInstalledRestart } from "./installed-restart-fixture";
@@ -26,49 +23,6 @@ import { sessionDoc } from "./record-factories";
 import { createTree } from "./tree";
 
 type Host = Parameters<typeof checkHostRestart>[0];
-type Mode = "standalone" | "registered" | "offline" | "lost";
-
-function fixture(host: Host, isolated: boolean) {
-  const { cwd, home, sessionId, bin, replies, codexRoot: root } = host;
-  const skill = { type: "skill", name: "spec-driven:spec", path: join(root, "skills/spec/SKILL.md") };
-  const text = { type: "text", text: "" };
-  const input = { type: "userMessage", id: "input", content: [skill, text] };
-  const original = { id: "original", status: "inProgress", items: [input] };
-  const thread = { ...nativeThread(sessionId, cwd).thread, status: { type: "active", activeFlags: [] }, threadSource: null, ephemeral: false };
-  if (isolated) {
-    writeFileSync(join(home, "wrong-version"), "");
-    writeFileSync(join(bin, "claude"), "#!/bin/sh\nexit 99\n");
-  }
-  const tool = join(root, "skills/spec/tools");
-  const script = 'const api = await import(process.argv[1]); const catalogs = process.argv[3] ? (await import(process.argv[3])).isolatedCatalogs() : undefined;'
-    + 'console.log(JSON.stringify(await (api.runFieldCommand ?? api.runRecordSync)(JSON.parse(process.argv[2]), catalogs)))';
-  let command = "";
-  const invoke = async (request?: FieldRequest, message?: string) => {
-    if (request) {
-      original.id = crypto.randomUUID();
-      command = fieldText(request);
-      text.text = message ?? command;
-    }
-    const turns = [original];
-    replies["thread/read"] = { thread: { ...thread, turns } };
-    replies["thread/turns/list"] = { data: turns.map(({ id, status }) => ({ id, status })).reverse(), nextCursor: null };
-    const child = Bun.spawn([process.execPath, "-e", script, join(tool, "runtime/codex", command === "record sync" ? "record-sync.ts" : "field-command.ts"),
-      JSON.stringify(command.split(" ")), isolated ? join(tool, "tests/managed-invocation-fixture.ts") : ""], {
-      cwd, stdout: "pipe", stderr: "pipe", timeout: 60_000, env: {
-        HOME: home, TMPDIR: home, PATH: bin + ":" + process.env.PATH, CODEX_THREAD_ID: sessionId,
-        GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_ALLOW_PROTOCOL: "file",
-        GIT_AUTHOR_NAME: "spec-tests", GIT_AUTHOR_EMAIL: "fixture@example.com",
-        GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "fixture@example.com",
-      },
-    });
-    const [out, errors, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited]);
-    expect(code, errors + out).toBe(0);
-    expect(existsSync(join(cwd, ".git/spec-board/workspace.lock"))).toBeFalse();
-    const result: Awaited<ReturnType<typeof applyFieldRequest>> = JSON.parse(out);
-    return result;
-  };
-  return { invoke };
-}
 
 function network(bin: string) {
   const git = Bun.which("git");
@@ -126,13 +80,6 @@ async function setup(repo: TestRepo, peer: WorkingCopy, runner: Runner, host: Ho
   return { queue, dir, read, remote, tip, advance, register, own, path, session, ...network(bin) };
 }
 
-type Scenario = Awaited<ReturnType<typeof setup>> & ReturnType<typeof fixture>;
-export async function fieldFixture(repo: TestRepo, runner: Runner, mode: Mode, check: (f: Scenario) => Promise<void>) {
-  return fieldHostFixture(repo, runner, async (session, host) => {
-    if (mode === "registered") await session.register();
-    await check({ ...session, ...fixture(host, mode === "offline") });
-  });
-}
 
 export async function fieldHostFixture(repo: TestRepo, runner: Runner,
   check: (session: Awaited<ReturnType<typeof setup>>, host: Host) => Promise<void>) {

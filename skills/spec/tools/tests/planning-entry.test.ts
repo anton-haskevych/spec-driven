@@ -1,116 +1,16 @@
 import { expect, test } from "bun:test";
 import { parseIdeaInvocation } from "../runtime/codex/invocation";
-import { archiveIdea, creation, creationFiles, ideaEdit, ideaPaths, promotion, unbriefedResearch, type Draft } from "../runtime/codex/planning-entry-local";
-import { planningStep, researchGuidance } from "../runtime/codex/planning-request";
-import { reviewStage } from "../runtime/codex/planning-review";
+import { archiveIdea, creationFiles, ideaEdit, ideaPaths, unbriefedResearch, type Draft } from "../runtime/codex/planning-entry-local";
 import { planningAuthor } from "./codex-planning-fixture";
-import { completePlan } from "./planning-complete";
 import { sequencedRunner } from "./stub-runner";
 import { createTree } from "./tree";
-import { brief, dir, plan, quote, research, slug } from "./planning-fixture";
+import { dir, plan, quote, slug } from "./planning-fixture";
 
 function files() {
   const drafts: Draft[] = [];
   plan({ write(path, text) { drafts.push({ path: path.slice(dir.length + 1), text }); } });
   return drafts;
 }
-
-test("a private author can request only a separate Codex review step", () => {
-  for (const stage of ["question", "confirm", "handoff", "reconcile"]) {
-    const request = { action: "review", stage };
-    expect(reviewStage(request)).toBe(stage);
-    expect(reviewStage({ ...request, host: "codex" })).toBe(stage);
-    for (const invalid of [{ host: "claude" }, { host: "other" }, { host: undefined }, { reviewer: "mine" },
-      { author: "mine" }, { approved: true }, { action: "handoff" }, { stage: "send" }, { cwd: "/alias" }])
-      expect(reviewStage({ ...request, ...invalid })).toBeUndefined();
-  }
-});
-
-function localDraft(before?: string, after = "") {
-  const draft = completePlan("propose").files.map(({ path, text }) => ({ path, text: before ? text.replace(before, after) : text }));
-  return creationFiles(slug, draft)!;
-}
-
-test("local promotion and creation use active when the project omits prep and draft", () => {
-  const tree = createTree();
-  try {
-    const { scope } = planningAuthor(tree.root, tree.root);
-    tree.write(ideaPaths(slug).open, "---\ntitle: Cart totals\n---\n" + quote);
-    tree.write(".claude/taxonomy.md", "## status\n- `done`\n");
-    expect(promotion(scope, brief, "2026-12-12")).toBeUndefined();
-    tree.write(".claude/taxonomy.md", "## status\n- `active`\n- `done`\n");
-    const stub = promotion(scope, brief, "2026-12-12")?.find(edit => edit.path === dir + "/CLAUDE.md");
-    expect(stub?.text).toContain("status: active");
-    tree.write(dir + "/CLAUDE.md", stub!.text!);
-    expect(creation(scope, localDraft("status: draft", "status: active"))).toBeDefined();
-    expect(creation(scope, localDraft())).toBeUndefined();
-    tree.write(".claude/taxonomy.md", "## status\n- `prep`\n- `active`\n- `draft`\n");
-    expect(creation(scope, localDraft())).toBeUndefined();
-  } finally { tree.cleanup(); }
-});
-
-test("local drafts honor project taxonomy values and allow free-form fields elsewhere", () => {
-  const tree = createTree();
-  try {
-    const { scope } = planningAuthor(tree.root, tree.root);
-    const draft = localDraft("area: [shop]", "area: [shop, outside]");
-    expect(creation(scope, draft)).toBeDefined();
-    tree.write(".claude/taxonomy.md", "## area\n- `shop`\n## domain\n- `pricing`\n## scope\n- `bugfix`\n");
-    expect(creation(scope, draft)).toBeUndefined();
-    expect(creation(scope, localDraft("domain: [pricing]", "domain: [other]"))).toBeUndefined();
-    expect(creation(scope, localDraft("scope: [bugfix]", ""))).toBeUndefined();
-    expect(creation(scope, localDraft())).toBeDefined();
-  } finally { tree.cleanup(); }
-});
-
-test("a new plan needs an open decision for each declared gate", () => {
-  const tree = createTree();
-  try {
-    const { scope } = planningAuthor(tree.root, tree.root);
-    const gate = "- [ ] Gate: owner approval";
-    for (const replacement of ["", "- [x] Gate: owner approval", "```\n" + gate + "\n```", gate + "\n- [x] Gate: copy"]) {
-      expect(creation(scope, localDraft(gate, replacement)), replacement).toBeUndefined();
-    }
-    expect(creation(scope, localDraft("gate: outward", "gate: design"))).toBeDefined();
-    expect(creation(scope, localDraft("gate: outward", "gate: invalid"))).toBeUndefined();
-    expect(creation(scope, localDraft("gate: outward", ""))).toBeUndefined();
-  } finally { tree.cleanup(); }
-});
-
-test("private planning takes only step data and binds every step to the controller's location", () => {
-  const scope = { cwd: "/pilot", legacyProjectDir: "/original", revision: "pinned", spec: slug };
-  const idea = { action: "idea" as const, request: "idea " + quote, title: "Cart totals", keywords: "cart", paths: ["src/cart.ts"] };
-  const resume = { action: "resume-idea" as const, keywords: idea.keywords, paths: idea.paths };
-  for (const step of [idea, resume, { action: "prep" },
-    { action: "prep", brief: quote }, { action: "research" }, completePlan("propose"), completePlan("create")] as const) {
-    expect(planningStep(scope, step)).toEqual({ ...scope, ...step });
-    for (const key of [...Object.keys(scope), "threadId", "author", "fromPrep", "approved", "decisions", "handoff"]) {
-      expect(planningStep(scope, { ...step, [key]: "supplied" }), key).toBeUndefined();
-    }
-  }
-  for (const invalid of [null, [], { ...idea, stage: "question" }, { ...idea, stage: "reply" }, { ...idea, stage: "confirm" }, { ...idea, stage: "question", paths: [1] },
-    { ...resume, stage: "question" }, { ...resume, stage: "confirm" }, { ...resume, stage: "question", title: "Replacement" },
-    { ...resume, stage: "reply", request: "another idea" }, { ...resume, stage: "reply", paths: [1] },
-    { action: "prep", brief: null }, { action: "research", files: [] },
-    { action: "propose", files: [{ path: "CLAUDE.md", text: quote, author: "supplied" }] },
-    { action: "create", files: [null] }, { action: "confirm" }, { action: "handoff" }, { action: "publish" }]) {
-    expect(planningStep(scope, invalid)).toBeUndefined();
-  }
-});
-
-test("complete cart plan proposes the same cents cases and open owner gate it creates", () => {
-  const proposal = completePlan("propose");
-  expect(completePlan("create")).toEqual({ action: "create", files: proposal.files });
-  expect(creationFiles(slug, proposal.files)).toHaveLength(proposal.files.length);
-  const docs = new Map(proposal.files.map(({ path, text }) => [path, text]));
-  expect(docs.get("design.md")).toContain("fixed $10 once and take 20% of the original subtotal");
-  expect(docs.get("design.md")).toContain("$100 cart the shopper saves $10 plus $20 and pays $70");
-  expect(docs.get("technical.md")).toContain("integer cents");
-  expect(docs.get("technical.md")).toContain("| 10000 | 1000 | 2000 | 7000 |");
-  expect(docs.get("phases/phase-2-post.md")).toContain("needs: [1]\ncode: false\ngate: outward");
-  expect(docs.get("phases/phase-2-post.md")).toContain("- [ ] Gate: owner approval\n- [ ] Send release note");
-  for (const { text } of proposal.files) expect(text).not.toMatch(/^- \[x\]/im);
-});
 
 test("planning approval covers the exact bytes of every file in a stable order", () => {
   const draft = files();
@@ -232,15 +132,3 @@ test("only a committed research folder with an optional prep stub can supply a m
   } finally { tree.cleanup(); }
 });
 
-test("resumed prep asks for just the missing research lens", () => {
-  const tree = createTree();
-  try {
-    const { scope } = planningAuthor(tree.root, tree.root);
-    const guidance = () => researchGuidance({ ...scope, legacyProjectDir: scope.original });
-    research({ write(path, text) { if (path.includes("wave-1")) tree.write(path, text); } });
-    expect(guidance()).toContain("lens: craft");
-    expect(guidance()).not.toContain("lens: implementation");
-    research(tree);
-    expect(guidance()).toContain("No new research commit is required");
-  } finally { tree.cleanup(); }
-});

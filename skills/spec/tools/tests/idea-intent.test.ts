@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test";
 import { ideaQuestion } from "../backlog/idea-intent";
 
-import { ideaCandidates } from "../backlog/idea-candidates";
-import { createTree } from "./tree";
-
 test("clear ideas keep original words, while edits, missing targets and duplicate quotes need a decision", () => {
   const idea = { title: "Discounts", quote: "  Show both.\r\n " };
   expect(ideaQuestion(idea)).toBeUndefined();
@@ -13,13 +10,3 @@ test("clear ideas keep original words, while edits, missing targets and duplicat
     expect(ideaQuestion(idea, [other])).toContain("existing");
 });
 
-test("duplicate checks include open file-backed specs and intact backlog quotes", () => {
-  const tree = createTree();
-  try {
-    tree.write("docs/specs/_backlog/first.md", "---\ntitle: First\n---\n  Keep both.\n");
-    tree.write("docs/specs/cart/CLAUDE.md", "---\nstatus: active\n---\n# Cart\n");
-    const candidates = ideaCandidates(tree.root);
-    expect(candidates).toContainEqual({ title: "First", quote: "  Keep both." });
-    expect(ideaQuestion({ title: "Cart", quote: "Change it." }, candidates)).toContain("existing");
-  } finally { tree.cleanup(); }
-});

@@ -1,8 +1,6 @@
-import { afterAll, beforeAll } from "bun:test";
 import { copyFileSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { requiredCandidateFiles } from "../runtime/codex/candidate";
-import { createTree, type Tree } from "./tree";
 
 const source = realpathSync(join(import.meta.dir, "../../../.."));
 
@@ -23,12 +21,3 @@ export async function copyTestPackage(root: string, entries: string[]) {
   }
 }
 
-export function reviewProjects() {
-  let installation: Tree;
-  beforeAll(async () => {
-    installation = createTree("review-installation-");
-    await copyTestPackage(installation.root, ["codex/managed-review-assignment.ts", "codex/review-assignment.ts"]);
-  });
-  afterAll(() => installation?.cleanup());
-  return () => ({ ...createTree("review-"), reviewRoot: realpathSync(installation.root) });
-}

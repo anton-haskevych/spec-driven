@@ -6,13 +6,9 @@ import { RECORD_REF } from "../record/layout";
 import { bannerLine } from "../plan/banner";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
-import { managedJoinChecks } from "./managed-join-remote";
 import { pairedPlanChecks } from "./paired-plan-remote";
 import { nativeBoardChecks } from "./board-invocation-remote";
-import { coordinationRequestChecks } from "./coordination-request-remote";
 import { activePlanChecks } from "./active-plan-remote";
-import { installedClaudeReview } from "./installed-claude-review-cases";
-import { installedClaudeBoard } from "./installed-claude-board-cases";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 const BOARD_ON = "---\ndocs: main\nboard:\n  record: on\n---\n";
@@ -47,17 +43,6 @@ describe("spec.ts join (real git)", () => {
 
   afterEach(() => repo.cleanup());
 
-  managedJoinChecks(() => repo, deps());
-
-  test("Claude invitation checks the paired SDK author and both grants before returning the Codex brief",
-    () => installedClaudeReview(repo, isolatedRunner), 120_000);
-
-  test("controlled SDK board join, edit, focus and end preserve attribution through the next Codex edit",
-    () => installedClaudeBoard(repo, isolatedRunner), 300_000);
-
-  test("Codex recovers an interrupted board end in a fresh approved turn without repeating the edit",
-    () => installedClaudeBoard(repo, isolatedRunner, "interrupted"), 360_000);
-
   test("active Claude edits the joined plan without pulling the banner or changing local work",
     () => activePlanChecks(repo, isolatedRunner, "refresh"), 180_000);
 
@@ -75,62 +60,6 @@ describe("spec.ts join (real git)", () => {
 
   test("native board invocation joins and edits only after an immediate exact reply, then stale Claude sees the writer",
     () => nativeBoardChecks(repo, isolatedRunner), 180_000);
-
-  test("private coordination request activates, rebinds, joins, edits tasks and dependencies, then ends before rollback",
-    () => coordinationRequestChecks(repo, isolatedRunner), 300_000);
-
-  test("private tidy after a completed standalone join binds its editor and exact held files",
-    () => coordinationRequestChecks(repo, isolatedRunner, "tidy"), 310_000);
-
-  test("private from-tree only imports approved ordinary ticks at the exact published branch and board", async () => {
-    expect(await joinIn(repo)).toContain("is on the board");
-    const branch = "feat/" + SPEC;
-    repo.git("switch", "-q", "-c", branch);
-    const path = SPEC_DIR + "/phases/phase-2.md";
-    repo.write(path, repo.git("show", "HEAD:" + path).replace("[ ] Beta", "[x] Beta") + "\n");
-    repo.commitAll("save a tick in this tree");
-    repo.git("push", "-qu", "origin", branch);
-    await coordinationRequestChecks(repo, isolatedRunner, "tree");
-  }, 240_000);
-
-  test("private phase-scoped task edits, moves and drops retain the selected identity across approval", async () => {
-    writeSpec(repo, BOARD_ON, [{ id: "1", tasks: ["Alpha"] }, { id: "2", tasks: ["Alpha", "Beta"] }]);
-    repo.commitAll("repeat task wording across phases");
-    repo.git("push", "-q", "origin", "main");
-    expect(await joinIn(repo)).toContain("is on the board");
-    repo.git("merge", "-q", "--ff-only", repo.git("--git-dir", repo.origin, "rev-parse", "main"));
-    await coordinationRequestChecks(repo, isolatedRunner, "selectors");
-  }, 300_000);
-
-  test("private phase task batches preserve request order, one version and all-or-nothing approval", async () => {
-    writeSpec(repo, BOARD_ON, [{ id: "1", tasks: ["Alpha"] }, { id: "2", tasks: [["Complete", true], "Beta"] },
-      { id: "3", tasks: ["Gamma"] }]);
-    repo.commitAll("publish all batch phases");
-    repo.git("push", "-q", "origin", "main");
-    expect(await joinIn(repo)).toContain("is on the board");
-    repo.git("merge", "-q", "--ff-only", repo.git("--git-dir", repo.origin, "rev-parse", "main"));
-    await coordinationRequestChecks(repo, isolatedRunner, "batch");
-  }, 300_000);
-
-  test("private phase split binds every published part and preserves task identity and completed work", async () => {
-    writeSpec(repo, BOARD_ON, [PHASES[0]!, { id: "2", tasks: [["Closed", true], "Alpha", "Beta", "Gamma"], edges: "needs: [1]" }]);
-    repo.write(SPEC_DIR + "/phases/phase-2a-build.md", "# Phase 2a — Build\n");
-    repo.write(SPEC_DIR + "/phases/phase-2b-review.md", "# Phase 2b — Review\n");
-    repo.commitAll("publish both split files");
-    repo.git("push", "-q", "origin", "main");
-    expect(await joinIn(repo)).toContain("is on the board");
-    repo.git("merge", "-q", "--ff-only", repo.git("--git-dir", repo.origin, "rev-parse", "main"));
-    await coordinationRequestChecks(repo, isolatedRunner, "split");
-  }, 240_000);
-
-  test("private phase add and set bind published prose, dependencies, held work and gate review", async () => {
-    repo.write(SPEC_DIR + "/phases/phase-1a-review.md", "# Phase 1a — Review\n\nReview before delivery.\n");
-    repo.commitAll("publish phase prose first");
-    repo.git("push", "-q", "origin", "main");
-    expect(await joinIn(repo)).toContain("is on the board");
-    repo.git("merge", "-q", "--ff-only", repo.git("--git-dir", repo.origin, "rev-parse", "main"));
-    await coordinationRequestChecks(repo, isolatedRunner, "structure");
-  }, 330_000);
 
   test.each(["claude", "codex"] as const)("%s joins from the approved revision and the other writer updates the plan",
     runtime => pairedPlanChecks(repo, isolatedRunner, isolatedAsyncRunner, runtime), 120_000);

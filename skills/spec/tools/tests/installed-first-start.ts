@@ -1,10 +1,6 @@
-import { isDeepStrictEqual } from "node:util";
 import { fullCommit } from "../core/commit";
-import { isRecord } from "../core/frontmatter";
-import { parseJson } from "../core/json";
 import type { StageB } from "../runtime/claude/handoff-authority-question";
-import { validClaudePickup } from "../runtime/claude/paired-confirm";
-import { answer, explicitGrant, proofText, type Stream } from "./installed-claude-file-stream";
+import { answer } from "./installed-claude-file-stream";
 
 type Approval = StageB["pickup"];
 type Scope = Approval["scope"];
@@ -26,39 +22,3 @@ export function startPrompt(scope: Scope, pin: unknown[]) {
   ].join("\n");
 }
 
-function originalGrant(root: string, stream: Stream, value: Approval, before: number) {
-  const { scope, turn, completed } = value;
-  const { selectionId, ...caller } = scope.receipt;
-  const index = stream.turns.findIndex(row => row.id === turn);
-  const prior = stream.turns[index - 1], current = stream.turns[index];
-  const record = prior?.final && prior.events.get(prior.final);
-  if (!selectionId || !scope.firstStart || !validClaudePickup(scope, value) || index >= before
-    || !current || !prior || prior.id !== completed || !isRecord(record) || !isRecord(record.message)
-    || !Array.isArray(record.message.content)) return false;
-  const question = startPrompt(scope, [caller, stream.file, completed, scope.request]);
-  const final = record.message.content[0]?.text;
-  if (!question || typeof final !== "string") return false;
-  const suffix = "\n\n" + question;
-  const action = scope.firstStart.step;
-  return final.endsWith(suffix) && hash(final.slice(0, -suffix.length)) === scope.packDigest
-    && explicitGrant(parseJson(proofText(root, "claude-" + action + ".json")), caller.ref.id, action,
-      scope.confirmation.head, scope.request, final, { ...stream, prior, current });
-}
-
-export function syncProof(root: string, stream: Stream, scope: Scope, before: number) {
-  const saved: { head: string; approval: Approval } = JSON.parse(proofText(root, "claude-synced.json"));
-  const prior = saved.approval.scope;
-  return prior.firstStart?.step === "sync" && scope.firstStart?.step === "start"
-    && scope.confirmation.head === saved.head && prior.confirmation.head !== saved.head
-    && prior.generation === scope.generation && scope.request === prior.request && isDeepStrictEqual(prior.codex, scope.codex)
-    && isDeepStrictEqual({ ...prior.receipt, selectionId: scope.receipt.selectionId }, scope.receipt)
-    && isDeepStrictEqual({ ...prior.confirmation, head: saved.head }, scope.confirmation)
-    && originalGrant(root, stream, saved.approval, before);
-}
-
-export function verifiedStart(root: string, stream: Stream, ready: StageB, before: number) {
-  const prior = stream.turns.findIndex(row => row.id === ready.pickup.completed);
-  return ready.pickup.scope.firstStart?.step === "start" && prior > 0
-    && syncProof(root, stream, ready.pickup.scope, prior)
-    && originalGrant(root, stream, ready.pickup, before);
-}

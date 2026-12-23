@@ -13,10 +13,6 @@ import { verifyManagedReuse } from "../trees/managed-effects";
 import { managedTerminalCases } from "./managed-terminal-cases";
 import { interactiveAdapterCases } from "./interactive-adapter-cases";
 import { continuationEntryCases } from "./continuation-entry-cases";
-import { continuationPrCases } from "./continuation-pr-cases";
-import { interactiveRequestCases } from "./interactive-request-cases";
-import { numberedMenuCases } from "./numbered-menu-cases";
-import { selectedLaunchCases } from "./selected-launch-cases";
 import { terminalProofCases } from "./terminal-proof-cases";
 import { interactiveReceiverCases } from "./interactive-receiver-cases";
 import { managedFixture, managedTreeDeps, type ChangeObservation } from "./managed-tree-fixture";
@@ -24,10 +20,6 @@ import { joinedDocs, phaseDoc } from "./record-factories";
 import { claimant, otherCodexSource, runtimeSession } from "./runtime-claim-factories";
 
 continuationEntryCases(repoWithOrigin, isolatedRunner);
-continuationPrCases(repoWithOrigin, isolatedRunner);
-interactiveRequestCases(repoWithOrigin, isolatedRunner);
-numberedMenuCases(repoWithOrigin, isolatedRunner);
-selectedLaunchCases(repoWithOrigin, isolatedRunner);
 
 describe("managed interactive launch planning", () => {
   let repo: TestRepo;

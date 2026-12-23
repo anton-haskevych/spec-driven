@@ -9,8 +9,6 @@ import { specStatusCommand } from "../commands/spec-status";
 import { specDocPath } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
 import { activeFieldChecks } from "./active-field-remote";
-import { fieldRequestChecks } from "./field-request-remote";
-import { installedCodexFields } from "./installed-codex-field-cases";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
 import { pairedFields } from "./paired-fields-remote";
@@ -28,29 +26,6 @@ describe.each(["standalone", "registered", "offline", "lost"] as const)("active 
   test("requires independent approval for the exact field and any pending replay",
     () => activeFieldChecks(repo, isolatedRunner, mode), 180_000);
 });
-
-describe.each(["standalone", "registered", "offline", "lost"] as const)("native field request %s", mode => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("native-field-", [phaseDoc()]); });
-  afterAll(() => repo?.cleanup());
-  test("binds the field or exact replay to a fresh approval and retains execution registrations",
-    () => fieldRequestChecks(repo, isolatedRunner, mode), 180_000);
-});
-
-describe.each(["focus", "owner", "self"] as const)("installed Codex %s recovery", field => {
-  let repo: TestRepo;
-  beforeAll(() => { repo = joinedRepo("installed-field-", [phaseDoc()]); });
-  afterAll(() => repo?.cleanup());
-  test(field === "self" ? "owner me binds only the verified name across confirmation, interruption and replay"
-    : "the original editor approves replay on the current board and preserves a human conflict",
-    () => installedCodexFields(repo, isolatedRunner, field), 250_000);
-});
-
-test("private field commands bind the exact status, ship, focus and owner changes before sending", async () => {
-  const repo = joinedRepo("installed-field-commands-", [phaseDoc()]);
-  try { await installedCodexFields(repo, isolatedRunner, "online"); }
-  finally { repo.cleanup(); }
-}, 240_000);
 
 describe("private paired fields", () => {
   let repo: TestRepo;

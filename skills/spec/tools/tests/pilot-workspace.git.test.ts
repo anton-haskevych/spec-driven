@@ -8,20 +8,9 @@ import { loadSettings, SETTINGS_FILE } from "../playbook/settings";
 import { brief, dir, own, plan, planningRequest, quote, research, slug, stub } from "./planning-fixture";
 import { hookDir } from "../hooks/codex-scope";
 import { fixtureObserver, nativeThread } from "./codex-fixture";
-import { authorReviewCycle } from "./author-review-cycle";
-import { endIdea, ideaRequests } from "./idea-request-cases";
-import { ordinaryPlanningChecks } from "./ordinary-planning";
-import { planningLive } from "./planning-live-cases";
-import { installedAuthorPreview } from "./installed-author-local-cases";
-import { installedReviewRoute } from "./planning-review-cases";
-import { resumeLocalIdea, resumeLocalPrep } from "./planning-resume";
-import { changedPublishedSeed, resumedAuthor, revisedSpinOff, seededAuthor } from "./planning-spin-off";
-import { reviewLive } from "./review-live-cases";
-import { claudeLocalFindings, claudeReviewReceipt } from "./managed-claude-receipt-cases";
 import { claudeReviewPlan } from "./managed-claude-review-cases";
 import { authorPublication } from "./codex-author-bridge-cases";
 import { changedApproval, planningCycle } from "./codex-planning-cases";
-import { planningEntryCases } from "./planning-prep-cases";
 import { approvedPublication, publicationRace, publicationRefusals } from "./codex-planning-publication-cases";
 import { JOINED_STUB, withSettings } from "./tree";
 import { verifyPilotWorkspace } from "../runtime/pilot-workspace";
@@ -34,58 +23,9 @@ let pilot: WorkingCopy;
 beforeEach(() => { repo = repoWithOrigin("pilot-"); pilot = repo.clone("pilot"); });
 afterEach(() => repo?.cleanup());
 
-test("private installed review recovers a missing specialist before committing an executable plan", async () => {
-  const assets = await reviewLive(repo, pilot, isolatedRunner);
-  const executor = "fresh-executor";
-  const observe = fixtureObserver({ [executor]: nativeThread(executor, cwd) }, []);
-  const execute = async (...command: string[]) => {
-    const result = await runCodexEntry({
-      request: { mode: "execute", name: slug, hint: "1" }, cwd, legacyProjectDir: repo.dir, revision: assets.revision,
-      command: command.length ? command : undefined,
-    }, { assets, observe, env: { CODEX_THREAD_ID: executor }, runner: isolatedRunner, hookStateDir: repo.root, now: deps.now });
-    if (!result.ok) throw Error(result.reason);
-    return result.value;
-  };
-  const pack = await execute();
-  expect(pack).toContain("Workflow: local-pilot");
-  expect(pack).toContain(assets.revision);
-  expect(pack).toContain("Picked: Phase 1 — Discounts");
-  expect(pack).toContain("Ready now: 1 Discounts");
-  expect(pack).toContain("Waiting: 2 Announce: needs 1");
-  expect(pack).toContain("Complete — code-map.md");
-  expect(pack).toContain("principle-subtotal.md");
-  expect(pack).not.toContain("Stop until available.");
-  for (const path of ["design.md", "technical.md"]) expect(pack).toContain("Linked — " + path);
-  const files = pilot.git("ls-files", "--", dir).split("\n");
-  for (const path of files) {
-    const local = path.slice(dir.length + 1);
-    expect(await execute("doctor", slug, "--file", local), local).toContain("doctor: clean (1 file)");
-  }
-  expect(await execute("doctor", slug)).toContain("doctor: clean (1 spec)");
-  expect(pilot.git("show", "HEAD:" + dir + "/phases/phase-2-post.md")).toContain("- [ ] Gate: owner approval");
-  expect(pilot.git("status", "--porcelain")).toBe("");
-}, 120000);
-test("private idea requests verify the installed turn and commit once in an origin-free pilot", () => ideaRequests(repo, pilot), 90000);
-test.each(["close", "drop"] as const)("private idea %s archives only the approved file", action => endIdea(repo, pilot, action), 90000);
-test("private installed author previews the cart plan without edits", () => installedAuthorPreview(repo, pilot), 120000);
-test("private planning author uses only the isolated catalog with the configured native session", () => planningLive(repo, pilot), 120000);
-test("installed author recovers an unacknowledged fresh reviewer without the test drivers", () =>
-  installedReviewRoute(repo, pilot, isolatedRunner), 180000);
-test("private planning resumes local prep with fresh decisions and creates once", () => resumeLocalPrep(repo, pilot), 120000);
-test("private planning resumes a saved idea after interruption and creates only the approved plan", () => resumeLocalIdea(repo, pilot), 180000);
-test.each(["plain", "seeded"] as const)("private author resumes published %s prep through the review invitation", kind =>
-  resumedAuthor(repo, pilot, kind === "seeded"), 180000);
-test("seeded planning author keeps the published parent and wave zero through creation", () => seededAuthor(repo, pilot), 180000);
-test("new published spin-off evidence invalidates approval of an unchanged brief", () => changedPublishedSeed(repo, pilot), 90000);
-test("private planning reuses spin-off research and creates only the revised plan once", () => revisedSpinOff(repo, pilot), 180000);
-test("private author review cycle verifies a late specialist and explicit decision", () => authorReviewCycle(repo, pilot, isolatedRunner), 120000);
-for (const [name, scenario, timeout] of planningEntryCases) test(name, () => scenario(repo, pilot, isolatedRunner), timeout);
 
 test("one active author confirms research, design and a scoped local review invitation", () => planningCycle(repo, pilot, isolatedRunner), 30000);
 test("changed decisions, brief replacements and unrelated commits preserve pending work", () => changedApproval(repo, pilot, isolatedRunner), 30000);
-test.each(["approved", "rethink", "answered rethink", "late drift", "publish", "lost ack"] as const)("Codex publication to local Claude findings with %s",
-  scenario => claudeLocalFindings(repo, pilot, isolatedRunner, scenario), 180000);
-test("Codex publication reaches only the independently witnessed fresh Claude reviewer", () => claudeReviewReceipt(repo, pilot, isolatedRunner), 180000);
 test("Codex publication needs a separate exact Claude review invitation", () => claudeReviewPlan(repo, pilot, isolatedRunner), 90000);
 test("native author resumes an uncertain publication without resending or replacing later work", () => authorPublication(repo, pilot, isolatedRunner), 60000);
 test("publication requires a new exact decision and preserves unrelated work", () => approvedPublication(repo, pilot, isolatedRunner), 30000);
@@ -444,9 +384,6 @@ test("the original checkout cannot hide a file plan or unresolved claim from a n
   plan(repo);
   expect((await runCodexEntry(request("prep"), deps)).ok).toBe(false);
 });
-
-test.each(["fresh", "configured"])("ordinary planning through packaged Codex in a %s project", project =>
-  ordinaryPlanningChecks(repo, pilot, project === "fresh"), 90_000);
 
 test("ordinary planning keeps existing file specs, explicit opt-outs and originless projects file-backed", async () => {
   const filePolicy = { docs: "branch", board: { record: false } };

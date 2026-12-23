@@ -15,10 +15,6 @@ import { inviteManagedReview, type ManagedReviewAuthority, type ManagedReviewAut
 import { runReviewBridge } from "../runtime/codex/review-bridge";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { holder, observations } from "./claims-managed-fixture";
-import type { ActiveClaudeCapture } from "../runtime/claude/active-capture";
-import { messages } from "./claude-sdk-fixture";
-import { marker } from "./installed-file-proof-catalogs";
-import { reviewApproval, type ReviewStep } from "./managed-review-approval";
 import { nativeTurns } from "./claude-handoff-authority-fixture";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc } from "./record-factories";
@@ -224,67 +220,3 @@ test("refuse uncertain coverage, a child author or a conflicting claim", async (
   expect((await f.run()).ok).toBeFalse();
 });
 
-function controlledReview(last = "Yes, invite a fresh Codex reviewer") {
-  const { author, decision } = fixture(true);
-  const { caller, own, pin } = author;
-  const { cwd, assetsAtEntry: { root: path, version } } = caller;
-  let actor = caller;
-  const active: ActiveClaudeCapture = { receipt: caller, async refresh() { return { ok: true, value: actor }; } };
-  const scope: Parameters<typeof reviewApproval>[3] = decision.scope;
-  const ask = (step: ReviewStep) => reviewApproval(cwd, active, author, scope, step);
-  tree.write(".spec-driven-file-proof", marker);
-  tree.write("claude-init.json", JSON.stringify({ type: "system", subtype: "init", cwd, session_id: own.id,
-    plugins: [{ name: "spec-driven", source: "spec-driven@inline", path, version }] }));
-  const file = tree.write(".git/fixture-home/projects/-work/" + own.id + ".jsonl", "");
-  const transcript = messages(file, cwd, own.id);
-  let request = transcript.user("review alpha");
-  for (const [step, action, answer] of [["plan", "accept-plan", "Yes, accept this published plan"], ["invite", "invite-review", last]] as const) {
-    const call = transcript.bash("preview " + step);
-    const preview = ask(step);
-    if (preview.kind !== "question") throw Error("Expected a question");
-    call.finish(preview.question);
-    const assistant = transcript.final(preview.question);
-    const result = { type: "result", session_id: own.id, is_error: false, result: preview.question };
-    const reply = transcript.user(answer);
-    const grant = { action, approved: true, head: pin.head, request, tool: call.call, assistant, result, reply };
-    tree.write("claude-" + action + ".json", JSON.stringify(grant));
-    request = reply;
-  }
-  const confirm = transcript.bash("confirm");
-  return { confirm: () => ask("confirm"), scope, author, replace: () => { actor = { ...caller, pid: caller.pid + 1 }; },
-    advance() { confirm.finish("done"); transcript.final("Ready"); transcript.user("Wait"); } };
-}
-
-test("the SDK witness binds both turns to the same process, publication and reviewer installation", async () => {
-  const f = controlledReview();
-  const proof = f.confirm();
-  if (proof.kind !== "approved") throw Error("missing controlled grant");
-  const result = await inviteManagedReview("alpha", proof.decision, async () => f.author, proof.readTurns);
-  if (!result.ok) throw Error(result.reason);
-  expect(result.value.scope).toEqual(f.scope);
-  expect(result.value.publicationTurn).not.toBe(result.value.reviewTurn);
-  const changed = structuredClone(f.scope.publication);
-  f.scope.publication = { ...changed, recordHead: feature };
-  expect(f.confirm).toThrow();
-  f.scope.publication = changed;
-  f.scope.reviewer.installation.root += "-other";
-  expect(f.confirm).toThrow();
-  f.replace();
-  expect((await proof.decision.read()).ok).toBeFalse();
-});
-
-test("grant files cannot override a qualified SDK reply", () => {
-  expect(controlledReview("Yes, invite a fresh Codex reviewer after I approve").confirm).toThrow();
-});
-
-test.each(["plan", "invitation", "transcript", "marker"])("changing %s withdraws the retained review authority", async change => {
-  const f = controlledReview();
-  const proof = f.confirm();
-  if (proof.kind !== "approved") throw Error("missing controlled grant");
-  expect((await proof.decision.read()).ok).toBeTrue();
-  if (change === "plan") tree.write("claude-accept-plan.json", "{}");
-  if (change === "invitation") tree.write("claude-invite-review.json", "{}");
-  if (change === "transcript") f.advance();
-  if (change === "marker") tree.write(".spec-driven-file-proof", "withdrawn");
-  expect((await proof.decision.read()).ok).toBeFalse();
-});

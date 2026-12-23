@@ -24,7 +24,7 @@ import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { createTree } from "./tree";
 
-export function treeState(dir: string) {
+function treeState(dir: string) {
   if (!existsSync(dir)) return null;
   return readdirSync(dir, { recursive: true, encoding: "utf8" }).sort().map(name => {
     const file = join(dir, name);

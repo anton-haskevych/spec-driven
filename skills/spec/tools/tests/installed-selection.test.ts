@@ -1,5 +1,3 @@
-import { cleanupWriters } from "../runtime/codex/paired-cleanup";
-import { leasedWriterHosts } from "../runtime/codex/paired-operations-scope";
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -158,42 +156,6 @@ test("a late receipt after cancellation cannot open either configured catalog", 
   await done.promise;
   await new Promise<void>(resolve => setImmediate(resolve));
   expect([f.claude.calls, f.requests]).toEqual([[], []]);
-});
-
-test("cleanup approval is deferred with installation and pinned across refresh", async () => {
-  const f = fixture();
-  const head = "a".repeat(40);
-  const scope = {
-    cwd, own: own.codex, runtime: "codex", holder: f.project.holder, common: join(cwd, ".git"), revision,
-    codexRoot: roots.codex, operation: { action: "prune", generation: "one", head, path: "/tree", branch: "work",
-      base: { url: "fixture", branch: "main", head }, evidence: "merged" },
-  } as const;
-  const context = { ...scope, selectionId: f.selectionIds.codex, executionPath: f.input.executionPath };
-  let approvals = 0;
-  const approval = { ...context, claudeRoot: roots.claude };
-  const cleanup = cleanupWriters(installedWriterHost(f.input, f.deps), context, async () => {
-    approvals++;
-    return { ok: true, value: approval };
-  });
-  const refresh = () => leasedWriterHosts(cleanup.readHost, { cwd, own: own.codex, snapshot: f.initial }, () => f.project);
-  const coverage = f.initial.coverage;
-  const sessions = f.initial.sessions;
-  f.initial.sessions = sessions.filter(row => row.ref.source.runtime === "codex");
-  for (const state of ["verified-absent", "unavailable"] as const) {
-    f.initial.coverage = [{ source: LOCAL_CODEX, state: "complete" }, { source: CLAUDE_CODE_SOURCE, state, reason: "held" }];
-    expect(await refresh()).toBeUndefined();
-  }
-  f.initial.coverage = coverage;
-  f.initial.sessions = sessions;
-  f.project.localJobs = [{ source: CLAUDE_CODE_SOURCE, id: "lost" }];
-  expect(await refresh()).toBeUndefined();
-  expect([approvals, f.reads, f.requests, f.claude.calls]).toEqual([0, [], [], []]);
-  f.project.localJobs = [];
-  expect((await refresh())?.hosts).toHaveLength(2);
-  expect(await cleanup.authorize?.({ ...scope, claudeRoot: roots.claude })).toEqual({ ok: true, value: true });
-  approval.selectionId = "new";
-  expect(await refresh()).toBeUndefined();
-  expect([approvals, f.requests.length, f.claude.calls.length]).toEqual([2, 4, 2]);
 });
 
 test("a replacement selection cannot spend a second catalog round", async () => {

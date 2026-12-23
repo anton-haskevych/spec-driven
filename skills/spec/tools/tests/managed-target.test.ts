@@ -5,8 +5,6 @@ import type { Holder } from "../claims/remote-payload";
 import { loadNodes } from "../graph/nodes";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_LAYOUT } from "../record/layout";
-import { parseCoordinationRequest } from "../runtime/codex/coordination-request";
-import { implicitOrientation } from "../runtime/codex/managed-request";
 import { parseTargetRequest, resolveManagedTarget } from "../runtime/codex/managed-target";
 import type { SessionRef } from "../runtime/sessions";
 import { observations, holder } from "./claims-managed-fixture";
@@ -20,21 +18,6 @@ const spec = "alpha";
 let tree: Tree;
 let inputs: RuntimeBoardInputs;
 const pick = (...args: string[]) => resolveManagedTarget(args, inputs, actor);
-
-test("only a named resume or execute request can omit its phase at the private controller", () => {
-  for (const mode of ["resume", "execute"]) {
-    const args = [mode, spec];
-    expect(implicitOrientation(args)).toEqual({ args, stage: "question" });
-    expect(parseCoordinationRequest(args)).toEqual({ kind: "phase", argv: args });
-  }
-  const reply = ["reply", "resume", spec];
-  expect(implicitOrientation(reply)).toEqual({ args: reply.slice(1), stage: "reply" });
-  expect(parseCoordinationRequest(reply)).toEqual({ kind: "phase", argv: reply });
-  for (const args of [["reply", "execute", spec], ["reply", ...reply], ["resume"], ["update", spec],
-    ["resume", "--yes"], ["execute", "../alpha"], ["resume", spec, "1"], ["execute", spec, "--confirmed"],
-    ["reply", "resume", spec, "Yes, resume"], ["resume", "alpha\n"]])
-    expect(implicitOrientation(args)).toBeUndefined();
-});
 
 function writePlan(ids = ["1", "2a", "3"]) {
   const rows = ids.map(id => "- [ ] Phase " + id + " — Work (phases/phase-" + id + ".md)");

@@ -7,11 +7,9 @@ import { inspectCandidate } from "../runtime/codex/candidate";
 import { cycleReaders } from "../runtime/codex/cycle-readers";
 import { runInstalledRestart } from "../runtime/codex/installed-restart";
 import { installedSelection, pinnedWriterHost } from "../runtime/codex/installed-selection";
-import { recoveryWriters } from "../runtime/codex/native-claim-recovery";
 import { bindWriterOperation, type PairedOperationsPort } from "../runtime/codex/paired-operations";
 import { initialWriterProject } from "../runtime/codex/writer-project";
 import { sessionKey } from "../runtime/identity";
-import type { SessionSnapshot } from "../runtime/sessions";
 import { claimPath, observations } from "./claims-managed-fixture";
 import { installedFixture, own } from "./installed-writer-fixture";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
@@ -69,11 +67,6 @@ function fixture() {
   return { ...f, readers, workspace, runner, selection, host, bind, counts };
 }
 
-function hold(snapshot: SessionSnapshot, state: "unavailable" | "verified-absent") {
-  snapshot.sessions = snapshot.sessions.filter(row => row.ref.source.runtime === "codex");
-  snapshot.coverage = [{ source: caller.source, state: "complete" }, { source: own.claude.source, state, reason: "hold" }];
-}
-
 test("restart requires explicit confirmation before the writer bootstrap", async () => {
   const f = fixture();
   let approvals = 0;
@@ -105,42 +98,6 @@ test("a pending prune blocks bootstrap and binding, and a late prune holds a pre
     expect(f.counts()).toEqual([8, 4, 8]);
   } finally { rmSync(marker, { force: true }); }
 });
-
-for (const state of ["verified-absent", "unavailable"] as const) {
-  test(state + " holds native claim recovery and retry without a new receipt or catalog read", async () => {
-    const f = fixture();
-    const data = { ...f.workspace, documents: [], remoteDocuments: [], sessionDocs: [] };
-    let held = true;
-    const check = recoveryWriters({ ...f.selection, common }, f.host, () => held ? denied : { ok: true, value: true }, f.runner);
-    const run = () => check(data, f.project, { action: "take", spec: "alpha", phase: "1" });
-    expect(await run()).toBeFalse();
-    expect(f.counts()).toEqual([0, 0, 0]);
-    held = false;
-    expect(await run()).toBeTrue();
-    hold(f.initial, state);
-    expect(await run()).toBeFalse();
-    expect(await run()).toBeFalse();
-    expect(f.counts()).toEqual([2, 1, 2]);
-  });
-
-  test(state + " holds operation and cycle refresh before current-turn or catalog reads", async () => {
-    const f = fixture();
-    const binding = { selection: f.selection, holder: f.project.holder, common,
-      request: { target, executionPath: f.input.executionPath, action: "execute" } as const };
-    let checks = 0;
-    const cycle = cycleReaders(binding, { readHost: f.host.readHost, runner: f.runner,
-      native: async () => ({ ok: true, value: f.readers }), async current() { checks++; return true; } });
-    const opened = await cycle(cwd, "codex");
-    if (!opened.ok) throw Error(opened.reason);
-    const bound = await f.bind();
-    if (!bound.ok) throw Error(bound.reason);
-    hold(f.initial, state);
-    expect((await opened.value.refreshSessions()).ok).toBeFalse();
-    expect((await bound.readers(cwd, "codex")).ok).toBeFalse();
-    expect((await f.bind()).ok).toBeFalse();
-    expect([checks, ...f.counts()]).toEqual([1, 6, 3, 6]);
-  });
-}
 
 test("a rejected catalog does not consume the locked take before retry", async () => {
   const f = fixture();

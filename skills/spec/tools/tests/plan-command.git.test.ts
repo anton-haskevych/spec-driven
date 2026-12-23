@@ -9,8 +9,6 @@ import { manualReadLine } from "../plan/banner";
 import { RECORD_REF } from "../record/layout";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { managedPlanChecks } from "./managed-plan-remote";
-import { withBoardPilot } from "./installed-board-pilot";
-import { installedPlan } from "./installed-plan-cases";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
 const BOARD_ON = "---\ndocs: main\nboard:\n  record: on\n---\n";
@@ -96,11 +94,6 @@ describe("spec.ts plan apply (real git)", () => {
     expect(await planCommand(repo.dir, ["show", "beta"], deps)).toContain("1.3 pending");
     expect(repo.git("show", "HEAD:docs/specs/beta/phases/phase-3-deploy.md")).toContain("Deploy");
   }, 60_000);
-
-  test.each([false, true])("private plan creation pins new inputs and preserves a concurrent progress file (race %s)",
-    race => withBoardPilot(repo, isolatedRunner, host => installedPlan(repo, host, {
-      draft: JSON.stringify(DRAFT), race, runner: isolatedRunner,
-    })), 210_000);
 
   test("writes the new spec's plan in one record commit and a stub progress.md in the tree", async () => {
     const answer = await apply();

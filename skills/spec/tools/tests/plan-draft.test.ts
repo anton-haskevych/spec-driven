@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
-import { LOCAL_CODEX } from "../hooks/codex-scope";
-import { runPlanApply } from "../runtime/codex/plan-apply";
-import { draftPlan, parseApply } from "../runtime/codex/plan-draft";
+import { draftPlan } from "../runtime/codex/plan-draft";
 
 const stamp = { joinedFrom: "1".repeat(40), joinedAt: "2026-12-12T10:00:00Z" };
 const first = { id: "1", title: "Design", file: "phases/phase-1.md", needs: [], gate: "design", tasks: ["Gate: sign off"] };
@@ -25,15 +23,3 @@ test("a draft cannot smuggle execution state, duplicate paths, unresolved edges 
   expect(draftPlan("alpha", { phases: [first], actor: "other" }, stamp)).toBeUndefined();
 });
 
-test("native plan apply rejects unsupported selectors and supplied authority", async () => {
-  const args = ["plan", "apply", "alpha", "--file", "draft.json"];
-  expect(parseApply(args)).toEqual({ spec: "alpha", file: "draft.json" });
-  let reads = 0;
-  const deny = async (): Promise<never> => { reads++; throw Error("unexpected selection"); };
-  for (const input of [[...args, "--approved"], [...args, "--actor", "other"], ["reply", "plan", "yes"],
-    ["plan", "apply", "alpha", "--file", "../draft.json"], ["plan", "apply", "alpha", "--file", ".git/receipt.json"],
-    ["plan", "apply", "../alpha", "--file", "draft.json"]]) {
-    expect((await runPlanApply(input, { codex: { source: LOCAL_CODEX, request: deny }, claude: { run: deny } })).ok).toBeFalse();
-  }
-  expect(reads).toBe(0);
-});

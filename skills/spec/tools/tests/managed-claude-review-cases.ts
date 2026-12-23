@@ -12,7 +12,7 @@ import type { TestRepo, WorkingCopy } from "./git-repo";
 import { slug } from "./planning-fixture";
 import { asyncStubRunner } from "./stub-runner";
 
-export async function approvedInvitation(repo: TestRepo, pilot: WorkingCopy, runner: Runner) {
+async function approvedInvitation(repo: TestRepo, pilot: WorkingCopy, runner: Runner) {
   const f = await preparedAuthor(repo, pilot, runner);
   const { host, transition, author, turn, publish, receipt } = f;
   const { root, version } = host.assets;
