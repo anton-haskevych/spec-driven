@@ -19,9 +19,11 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `hub/files.ts`, `problems.ts` | Which file is the hub, and what each SQLite error means for a person | 3 |
 | `hub/event-kinds.ts` | Every kind of event, typed | 3 |
 | `hub/replace.ts` | Replaces a damaged hub | 3 |
-| `crew/rules/slots.ts`, `worker-life.ts` | Crew decisions as plain functions | 4 |
+| `crew/rules/crews.ts` | The rows of crews, workers and the queue, and what two workers may never share | 4 |
+| `crew/rules/slots.ts`, `slot-queue.ts`, `worker-life.ts`, `takeover.ts`, `held-by-questions.ts`, `worker-need.ts` | Crew decisions as plain functions | 4 |
 | `core/run-action.ts` | Carries out decisions, continues after a crash | 4 |
-| `crew/actions/launch.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
+| `crew/actions/launch.ts`, `wake.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
+| `crew/actions/look-after.ts`, `worker-row.ts` | What anybody may do about a worker they find, and `CrewStore`, which phase 5 puts in the hub | 4 |
 | `tests/simulator/` | Random orders against rules, actions and tables | 4 |
 | `crew/worker-store.ts`, `run-store.ts` | Workers and runs in the hub | 5 |
 | `crew/import-old-state.ts` | Moves the old crew files in | 5 |
@@ -52,7 +54,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `runtime/caller-context.ts` | Who is calling, on a host that has to be asked | |
 | `crew/run-state.ts` | The run file, and the identity its workers are reserved with | `gotcha-a-run-identity-comes-from-its-file.md` |
 | `crew/reservation-transaction.ts` | Lease, lock and compare around every worker change | |
-| `crew/slot-queue.ts` | Rule for who gets the next slot, makes a random id inside | |
+| `crew/slot-store.ts` | The queue's file, with its boot and offer ids, around the rule | |
 | `crew/wait-loop.ts` | Every wait goes through it | |
 | `crew/coordinator.ts` | The process that keeps crews moving | |
 | `record/ref.ts` | The board record on the remote | |

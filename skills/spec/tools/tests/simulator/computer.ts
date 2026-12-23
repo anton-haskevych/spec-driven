@@ -41,9 +41,10 @@ export function computer() {
   // Judged from the sessions that really exist, not from our rows.
   function wrongToSend(by: string, { title, cwd, wakes }: Sent): string[] {
     const run = runOf(title.split(" ")[0]!);
-    const { workers, queue } = store.read();
+    const { workers, queue, runs } = store.read();
     const placed = workers.filter((worker) => worker.kind === "execute" && ["starting", "uncertain", "started"].includes(worker.state));
-    const promised = queue.places.filter(({ demand, offeredUntil }) => demand.crew !== run.id && (offeredUntil ?? 0) > now).length;
+    const canTake = ({ id, state, overseer, workers: most }: CrewRun) => state === "running" && overseer !== undefined && placed.filter((worker) => worker.run === id).length < most;
+    const promised = queue.places.filter(({ demand, offeredUntil }) => (offeredUntil ?? 0) > now && runs.some((other) => other.id === demand.crew && other.id !== run.id && canTake(other))).length;
     // What a person resumes takes a slot whatever we promised or allowed.
     const everByHand = hosts.sessions.some(({ resumed }) => resumed);
     const phase = phaseOf(title);
