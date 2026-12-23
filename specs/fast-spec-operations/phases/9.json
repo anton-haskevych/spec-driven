@@ -12,7 +12,21 @@
     {
       "id": "9.1",
       "text": "What concerns a session, as one plain function: it compares what the session last heard with the board",
-      "done": false
+      "done": true,
+      "evidence": "2fa5a527d7a0554ce5007152b2f425f8899bda13 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T23:29:56.125Z",
+      "doneBy": "c7afea54-eb30-4238-9614-245f3f31163f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "c7afea54-eb30-4238-9614-245f3f31163f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "9.2",
