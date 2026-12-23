@@ -71,7 +71,7 @@ export function trackPush(port: RecordPort, intent: Intent & { attempt?: Attempt
 
 // The earlier push can win its lease during a retry whose own response is lost.
 // Each trailer binds the preceding commit so dropping a receipt cannot authorize a duplicate.
-export function reconcileAttempt(port: RecordPort, tip: Tip, intent: Intent, attempt: Attempt) {
+export function reconcileAttempt(port: Pick<RecordPort, "includesAttempt">, tip: Tip, intent: Intent, attempt: Attempt) {
   const failed = { kind: "failed", reason: "cannot verify previous record push" } as const;
   if (!validAttempt(attempt)) return failed;
   const previous = [...(attempt.previous ?? [])];
@@ -88,3 +88,7 @@ export function reconcileAttempt(port: RecordPort, tip: Tip, intent: Intent, att
   if (landed) return { unchanged: true } as const;
 }
 
+// For whoever only shows it. False also when nobody can tell.
+export function hasLanded(port: Pick<RecordPort, "includesAttempt">, tip: Tip, { attempt, ...intent }: Intent & { attempt?: Attempt }): boolean {
+  return attempt !== undefined && "unchanged" in (reconcileAttempt(port, tip, intent, attempt) ?? {});
+}

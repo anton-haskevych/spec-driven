@@ -4,7 +4,8 @@ import { gitAt } from "../core/git";
 import { INTENT_PLANNERS, intentRunners } from "../plan/intents";
 import { phaseDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { dropEntry, flushOutbox, listOutbox, queueIntent, sendIntent } from "../record/outbox";
-import { overlayIntents } from "../record/overlay";
+import { hasLanded } from "../record/replay";
+import { visibleDocuments, type UnsentChange } from "../record/visible-documents";
 import { viewOfTexts } from "../record/view";
 import type { BoardSession } from "../sessions/board-writer";
 import { legacyClaudeRef } from "../sessions/own";
@@ -73,10 +74,34 @@ test.each(["first send", "drain"])("lost response during %s cannot append the ta
   expect(docOf(record, path)).toMatchObject({ tasks: [task(), task({ id: "1.2", text: "Offline task" })] });
   expect(pending()[0]?.actor).toEqual(actor);
   const view = viewOfTexts(record.filesAt(tip), tip ? { kind: "at", sha: tip } : { kind: "absent" });
-  expect(overlayIntents(view, pending(), INTENT_PLANNERS, { validate: validateRecordDoc, sources })).toBe(view);
+  const landed = (change: UnsentChange) => hasLanded(record, view.tip, change);
+  expect(visibleDocuments(view, pending(), INTENT_PLANNERS, { validate: validateRecordDoc, sources, landed })).toBe(view);
   expect(await flush()).toMatchObject({ sent: 1, pending: 0 });
   expect(record.tip).toBe(tip);
   expect(docOf(record, sessionDocPath(own))).toBeUndefined();
+});
+
+test("a push that got no answer shows its change once, whether it arrived or not", async () => {
+  const shown = () => {
+    const confirmed = viewOfTexts(record.filesAt(record.tip), { kind: "at", sha: record.tip! });
+    return visibleDocuments(confirmed, pending(), INTENT_PLANNERS, { validate: validateRecordDoc, sources, landed: (change) => hasLanded(record, confirmed.tip, change) }).doc(path);
+  };
+  const push = record.push;
+  record.push = () => ({ kind: "offline", reason: "no answer" });
+  expect(await send()).toMatchObject({ kind: "queued" });
+  record.push = push;
+  expect(pending()[0]?.attempt).toBeDefined();
+  const withTask = { tasks: [task(), { text: "Offline task" }] };
+  expect(docOf(record, path)).toMatchObject({ tasks: [task()] });
+  expect(shown()).toMatchObject(withTask);
+  loseResponse();
+  expect(await flush()).toMatchObject({ kind: "offline" });
+  expect(docOf(record, path)).toMatchObject(withTask);
+  expect(shown()).toMatchObject(withTask);
+  // Nobody can tell whether it arrived: it shows.
+  record.includesAttempt = () => ({ ok: false, reason: "shallow" });
+  expect(pending()).toHaveLength(1);
+  expect(shown()).toMatchObject({ tasks: expect.arrayContaining([expect.objectContaining({ text: "Offline task" })]) });
 });
 
 test.each(["actor", "arguments", "commit", "branch"])("interrupted evidence cannot authorize a changed %s", async (field) => {

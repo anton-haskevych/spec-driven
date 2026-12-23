@@ -6,7 +6,7 @@ import { META_PATH, RECORD_LAYOUT } from "./layout";
 import { directRecordTip, fetchRecordTip, gitRecordPort, type RecordPort } from "./ref";
 import { readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
-export interface RecordReadPort extends Pick<RecordPort, "blobIdsByPath" | "readBlobs"> {
+export interface RecordReadPort extends Pick<RecordPort, "blobIdsByPath" | "readBlobs" | "includesAttempt"> {
   fetchTip(): TipRead;
   trackingTip(): string | undefined;
   lastFetched(): Date | undefined;
@@ -73,6 +73,7 @@ export function recordReadPortOn(git: Git, port: RecordPort, fetchTimeoutMs?: nu
     fetchTip: () => fetchRecordTip(git, fetchTimeoutMs),
     blobIdsByPath: port.blobIdsByPath,
     readBlobs: port.readBlobs,
+    includesAttempt: port.includesAttempt,
     trackingTip() {
       const tip = directRecordTip(git);
       return tip?.kind === "at" ? tip.sha : undefined;

@@ -6,7 +6,7 @@ import { INTENT_PLANNERS } from "../plan/intents";
 import { validateRecordDoc } from "../plan/kinds";
 import { joinedSpecState, readJoinedPlan } from "../plan/state-source";
 import type { Intent } from "../record/outbox";
-import { overlayIntents } from "../record/overlay";
+import { visibleDocuments } from "../record/visible-documents";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 
@@ -19,7 +19,7 @@ const edit = { command: "task", session: "s1", args: { ...target, action: "edit"
 function joined(prose?: string, intents: Intent[] = [], handoff?: string) {
   const doc = phaseDoc({ handoff: handoff ? { note: handoff, by: "s0", at: "2026-11-10T00:00:00Z" } : undefined, gate: "outward", playbook: "release", tasks: [task({ text: "tracking task" })] });
   const view = viewOf(joinedDocs(spec.name, [doc], { layout: 4 }));
-  const plan = readJoinedPlan(overlayIntents(view, [edit, ...intents], INTENT_PLANNERS, validateRecordDoc), spec.name);
+  const plan = readJoinedPlan(visibleDocuments(view, [edit, ...intents], INTENT_PLANNERS, { validate: validateRecordDoc }), spec.name);
   if (!plan) throw new Error("Missing joined plan");
   expect(plan.phases[0]?.tasks[0]?.text).toBe("queued change");
   const state = joinedSpecState(spec, (file) => file === doc.file ? prose : file === "in-flight/phase-1.md" ? "stale local note" : undefined, plan);
@@ -118,7 +118,7 @@ test("inventory gets the CI boundary, hosting and its consumer get the complete 
     { ...ask, args: { ...ask.args, phase: "8b", question } },
     { ...answer, args: { ...answer.args, phase: "8b" } },
   ];
-  const plan = readJoinedPlan(overlayIntents(view, queued, INTENT_PLANNERS, validateRecordDoc), spec.name)!;
+  const plan = readJoinedPlan(visibleDocuments(view, queued, INTENT_PLANNERS, { validate: validateRecordDoc }), spec.name)!;
   const state = joinedSpecState(spec, file => file === "in-flight/pr-H.md" ? "group details" : file === "in-flight.md" ? "legacy details"
     : file.startsWith("phases/") ? "**Goal:** Change `collector.ts`." : undefined, plan);
   const refs = loadPackReferences(file => file === "code-map.md" ? "| File | Why |\n| `collector.ts` | inventory |\n| `ci.yml` | 1a owns collector CI with 8b |" : undefined);

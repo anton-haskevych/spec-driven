@@ -17,7 +17,8 @@ import type { PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
 import { readSpecPrDocs } from "./pr-sync";
 import { listOutbox, outboxDir, type OutboxEntry } from "../record/outbox";
-import { overlayIntents } from "../record/overlay";
+import { hasLanded } from "../record/replay";
+import { visibleDocuments } from "../record/visible-documents";
 import { gitRecordReadPort, readRecord, recordViewOf, type RecordRead, type RecordReadOptions, type RecordReadPort } from "../record/read";
 import { INTENT_PLANNERS } from "./intents";
 import { aboutOf } from "../questions/question-doc";
@@ -83,10 +84,11 @@ export interface PlanReadDeps extends Seamed, BoardBinding {
 export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutMs?: number; read?: RecordReadPort; sources?: readonly SourceRef[] }): PlanSource {
   const port = options.read ?? gitRecordReadPort(git, options.fetchTimeoutMs);
   const read: RecordRead = port ? readRecord(port, options) : { kind: "none" };
-  if (read.kind !== "read") return planSourceOf(read);
+  if (!port || read.kind !== "read") return planSourceOf(read);
   const queued = queuedIntents(git, options.sources);
   if (!queued.length) return planSourceOf(read);
-  const plans = planSourceOf({ ...read, view: overlayIntents(read.view, queued, INTENT_PLANNERS, { validate: validateRecordDoc, sources: options.sources }) }, queued.length);
+  const view = visibleDocuments(read.view, queued, INTENT_PLANNERS, { validate: validateRecordDoc, sources: options.sources, landed: (change) => hasLanded(port, read.view.tip, change) });
+  const plans = planSourceOf({ ...read, view }, queued.length);
   return { ...plans, published: planSourceOf(read) };
 }
 

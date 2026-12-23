@@ -6,7 +6,7 @@ import { gitAt } from "../core/git";
 import { INTENT_PLANNERS, intentRunners } from "../plan/intents";
 import { phaseDocPath, questionDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { flushOutbox, listOutbox, queueIntent, type Intent } from "../record/outbox";
-import { overlayIntents } from "../record/overlay";
+import { visibleDocuments } from "../record/visible-documents";
 import { legacyClaudeRef } from "../sessions/own";
 import { docOf, fakeRecord, seedRecord, viewOf, viewOfTexts } from "./fake-record";
 import { cardDoc, joinedDocs, phaseDoc, sourceDoc } from "./record-factories";
@@ -51,7 +51,7 @@ for (const entry of [
     const dir = join(tree.root, "queue");
     queueIntent(dir, entry, now);
     const view = viewOf(docs);
-    expect(overlayIntents(view, listOutbox(dir), INTENT_PLANNERS, validateRecordDoc)).toBe(view);
+    expect(visibleDocuments(view, listOutbox(dir), INTENT_PLANNERS, { validate: validateRecordDoc })).toBe(view);
     const runners = intentRunners(gitAt(tree.root, strictRunner([])));
     expect(await flushOutbox(record, dir, runners, options)).toMatchObject({ sent: 0, pending: 1 });
     expect(record.tip).toBe(tip);
@@ -62,7 +62,7 @@ for (const entry of [
 test("a pending edit preserves untouched versions, including noncanonical JSON", () => {
   const path = cardDocPath("c96");
   const view = viewOfTexts(new Map(Object.entries(docs).map(([name, doc]) => [name, JSON.stringify(doc)])), { kind: "at", sha: "t" });
-  const edited = overlayIntents(view, [local("set", set)], INTENT_PLANNERS, validateRecordDoc);
+  const edited = visibleDocuments(view, [local("set", set)], INTENT_PLANNERS, { validate: validateRecordDoc });
   expect(edited.version(path)).toBe(view.version(path));
   expect(edited.doc(phaseDocPath(spec, phase))).toMatchObject({ title: "Edit" });
 });
@@ -77,7 +77,7 @@ test("plan, questions, notes, source and fields replay exactly as shown offline,
     local("field", owner), local("field", { spec, key: "focus", value: "must", focus: "add" }),
     local("field", { spec, key: "ship", value: "hold-for-review" }),
   ]) queueIntent(dir, entry, now);
-  const overlay = overlayIntents(viewOf(docs), listOutbox(dir), INTENT_PLANNERS, validateRecordDoc);
+  const overlay = visibleDocuments(viewOf(docs), listOutbox(dir), INTENT_PLANNERS, { validate: validateRecordDoc });
   const runners = intentRunners(gitAt(tree.root, strictRunner([])));
   expect(await flushOutbox(record, dir, runners, options)).toMatchObject({ sent: 8, pending: 0 });
   for (const path of overlay.paths()) expect(docOf(record, path)).toEqual(overlay.doc(path));
