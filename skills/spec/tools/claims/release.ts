@@ -19,7 +19,7 @@ function release(origin: Pick<RemotePort, "remove" | "fetch">, claim: ClaimRow):
   const claims = origin.fetch();
   if (!claims.ok) return { kind: "wait", reason: "origin didn't confirm that the claim is gone: " + claims.reason };
   const there = remoteClaimOf(claims.value, spec, phase);
-  const own = there?.claim.sessionId === session && sameHolder(there.holder, { user: person, host: machine }) ? there : undefined;
-  if (!own || (remoteSha && own.sha !== remoteSha)) return GONE;
-  return remoteSha ? { kind: "wait", reason: "origin still has the claim" } : { kind: "next", row: { ...claim, remoteSha: own.sha } };
+  if (remoteSha) return there?.sha === remoteSha ? { kind: "wait", reason: "origin still has the claim" } : GONE;
+  const own = there?.claim.sessionId === session && sameHolder(there.holder, { user: person, host: machine });
+  return own ? { kind: "next", row: { ...claim, remoteSha: there.sha } } : GONE;
 }
