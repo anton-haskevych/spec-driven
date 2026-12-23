@@ -6,6 +6,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Gotchas
 - `gotcha-startup-refuses-when-a-listed-file-is-missing.md` — [general, load-bearing] — startup follows imports, list only what nobody imports
 - `gotcha-a-worker-that-ended-can-run-again.md` — [phase 2, 4, 5] — take slot, target and folder again first
+- `gotcha-a-run-identity-comes-from-its-file.md` — [phase 4, 5] — use runIdentity, older cross-app runs differ
 - `gotcha-catch-up-does-not-move-an-open-folder.md` — [phase 6, 10] — move a folder only through core/fast-forward.ts
 - `gotcha-who-stopped-comes-from-record-commits.md` — [phase 7, 9, 10] — session documents are gone after a hand-off
 - `gotcha-verify-tests-almost-nothing-for-a-deletion.md` — [general] — run affected unit tests by name, no real Git sweep
@@ -15,6 +16,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `docs/specs/_ledger/gotcha-claude-bg-resume-can-start-a-copy.md` — [general] — claude --bg --resume copies an idle session, compare the id
 - `gotcha-sqlite-facts-the-hub-rests-on.md` — [phase 3+, load-bearing] — files in place, WAL retry, damage anywhere, sync edits
 - `gotcha-import-exceptions-must-match-exactly.md` — [general] — fixing a listed import means deleting its line
+- `docs/specs/_ledger/gotcha-a-real-crew-test-also-runs-its-coordinator.md` — [general] — own tick and background tick must decide the same
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone

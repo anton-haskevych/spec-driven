@@ -42,7 +42,8 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/wait-scope.ts` | What a waiting spec depends on | |
 | `publish/sync-main.ts`, `publish/save-attempt.ts` | Moves main, second queue for documents | |
 | `runtime/liveness.ts` | The one rule for "is it running?" | |
-| `runtime/crew-host.ts` | Who is calling. Becomes `CallerContext` | |
+| `runtime/caller-context.ts` | Who is calling, on a host that has to be asked | |
+| `crew/run-state.ts` | The run file, and the identity its workers are reserved with | `gotcha-a-run-identity-comes-from-its-file.md` |
 | `crew/reservation-transaction.ts` | Lease, lock and compare around every worker change | |
 | `crew/slot-queue.ts` | Rule for who gets the next slot, makes a random id inside | |
 | `crew/wait-loop.ts` | Every wait goes through it | |
