@@ -14,7 +14,7 @@ const finished = (shutdown: "verified" | { unread: string }): CodexFacts => ({ r
 
 const [running, unfinished] = workers;
 const read = (thread: string, facts: CodexFacts, handle?: WorkerHandle, title = ""): CodexReading =>
-  ({ known: { id: "codex-" + thread, title, ...(handle && { handle }) }, reading: { id: "codex-" + thread, facts } });
+  ({ known: { id: "codex-" + thread, title }, ...(handle && { handle }), reading: { id: "codex-" + thread, facts } });
 const old = read(OLD_THREAD, finished({ unread: "worker terminal shutdown unverified" }), undefined, "invoices execute 4");
 const NOW = new Date("2026-12-21T12:00:00Z");
 
@@ -53,7 +53,7 @@ test("a reservation read before a new message or for another launch keeps holdin
   expect(holds([reading], { messageNow: () => "observed later" })).toBe(1);
   const replaced = structuredClone(running!.handle);
   replaced.reservation.launchKey = "earlier";
-  expect(holds([{ ...reading, known: { ...reading.known, handle: replaced } }])).toBe(1);
+  expect(holds([{ ...reading, handle: replaced }])).toBe(1);
   expect(holds([])).toBe(1);
 });
 

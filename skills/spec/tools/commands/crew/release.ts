@@ -16,7 +16,7 @@ import { recordWorld } from "../../plan/record-send";
 import { upgradeIfBehind } from "../../plan/upgrade-send";
 import { writeRelease } from "../../plan/write-release";
 import { advanceRelease, type Advance } from "./advance-release";
-import { changed, controllerProblem, withControl } from "./controller";
+import { changed, controllerProblem, withControl } from "../../crew/controller";
 import { workerHosts } from "./worker-hosts";
 
 export const CREW_RELEASE_USAGE = "crew release --spec <spec> --controller <current> [--stop | --attribute <commit | from..to> --by <phase | pr>]";

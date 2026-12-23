@@ -22,7 +22,7 @@ import type { RunLaunch } from "../../crew/settle-launch";
 import { settleOtherRuns } from "./settle-other-runs";
 import { ownControl, recoverRetirement, settleLaunches } from "./tick-settle";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
-import { controllerHolder, controllerProblem, withControl, changed } from "./controller";
+import { controllerHolder, controllerProblem, withControl, changed } from "../../crew/controller";
 import { settleClaims } from "../../crew/settle-claims";
 import { askCodex, readUnlanded } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
@@ -30,11 +30,13 @@ import { reservationOf } from "../../crew/reservations-document";
 import { deliveryNotices } from "./delivery";
 import { releaseIn, releaseTurn } from "./tick-release";
 import { pendingLaunches } from "../../crew/ordinary-picks";
+import { settleMessages } from "../../crew/settle-messages";
 import { adoptLostReplies } from "../../crew/lost-reply";
 import { parseRunFile, withLaunched, withState, type RunFile } from "../../crew/run-state";
 import { boardScope, inScope, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
 import type { Task } from "../../plan/docs/phase-doc";
 import type { SpecLayout } from "../../pr/groups";
+import type { KnownWorker } from "../../runtime/worker-host";
 import type { LiveSession } from "../../sessions/live";
 import { ownSessionId } from "../../sessions/own";
 import type { CrewLaunchRequest, CrewLaunchResult } from "./launch-session";
@@ -71,9 +73,9 @@ export interface TickPorts {
   world(spec?: string): Promise<Result<TickWorld>>;
   // Open spec runs: the whole-board crew leaves their specs alone.
   overseen(): Result<RunFile[]>;
-  lastWords?(id: string, session: string): string | undefined;
+  lastWords?(worker: KnownWorker): Promise<string | undefined>;
   // `claude rm` keeps the transcript and the worktree: tick never removes a tree.
-  stop(id: string): void;
+  stop(worker: KnownWorker): Promise<Result<true>>;
   launch(request: CrewLaunchRequest): Promise<CrewLaunchResult>;
   lookup?(branch: string): import("../../pr/gh").PrLookup;
 }
@@ -155,6 +157,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const automatic = !!deps.machine?.automatic;
   // Also when nothing is launched or the crew is paused: an ended Codex worker is closed on every tick.
   const records = automatic && participant(repository, false);
+  if (records) await settleMessages(deps, store, original);
   const codex = records ? await askCodex(deps, repository, records) : [];
   if (automatic) await adoptLostReplies(store, deps, original, repository);
   const pending = pendingLaunches(store, original, deps, run, at, codex);

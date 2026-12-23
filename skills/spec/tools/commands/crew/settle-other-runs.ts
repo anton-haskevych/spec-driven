@@ -6,7 +6,7 @@ import { pendingLaunches } from "../../crew/ordinary-picks";
 import { whoseRun } from "../../crew/overseer";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
 import type { LiveSession } from "../../sessions/live";
-import { withControl } from "./controller";
+import { withControl } from "../../crew/controller";
 import { recoverRetirement, settleLaunches, type Pass, type SettledLaunches } from "./tick-settle";
 import type { Report } from "./tick";
 

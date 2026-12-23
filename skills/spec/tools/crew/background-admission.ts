@@ -112,6 +112,8 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
   }
   return {
     launchKey: saved.reservation.launchKey,
+    runtime: saved.reservation.source.runtime,
+    revision: saved.reservation.revision,
     unsent: () => markUnsent(saved),
     // Once its folder is bound, only the sender knows whether anything went out.
     cancel: async (nothingSent = false) => saved.state === "starting" || nothingSent ? withdraw() : refuse("the worker may already have started"),
@@ -119,8 +121,8 @@ function backgroundAttempt(ctx: ReservationContext, starting: StartingWorker, de
       if (!canDispatch(ctx.repository, saved.reservation.target, cwd)) return refuse("the phase or its checkout is already taken");
       return replace({ state: "outcome-unknown", reservation: { ...saved.reservation, cwd, ...(checkout && { checkout }) } });
     },
-    async saveRoot(session: NonNullable<StartingWorker["session"]>, digest: string) {
-      const result = await recordNativeRoot(ctx, saved, session, digest);
+    async saveRoot(thread: string, digest: string) {
+      const result = await recordNativeRoot(ctx, saved, { id: thread, source: saved.reservation.source }, digest);
       if (result.ok) saved = result.value;
       return result.ok;
     },

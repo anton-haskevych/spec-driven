@@ -5,19 +5,14 @@ import { assignmentTurns } from "../runtime/codex/ordinary-history";
 import { handoffCaller, handoffOperation } from "../runtime/codex/worker-handoff";
 import { crewRequest } from "../runtime/codex/ordinary-crew";
 import { ordinaryRequest } from "../runtime/codex/invocation";
+import { knownWorker } from "../crew/known-worker";
 import { nativeThread } from "./codex-fixture";
 import { codexAnswer, assignedWorker, completedWorker, helperFixture, worker } from "./crew-native-fixture";
 
-test("wait and roster use recorded workers without scanning unrelated loaded threads", async () => {
+test("workers are read by their own threads, without scanning unrelated loaded ones", async () => {
   const f = await completedWorker();
   f.calls.length = 0;
-  await f.host.refresh("wait");
-  expect(f.host.agents().ok).toBeFalse();
-  const sample = await f.host.observe!(["codex-worker"]);
-  expect(sample.ok && sample.value[0]?.state).toBe("done");
-  await f.host.refresh("roster");
-  const roster = f.host.agents();
-  expect(roster.ok && roster.value[0]?.state).toBe("done");
+  expect(await f.closes(f.original)).toBeTrue();
   expect(f.calls).not.toContain("thread/loaded/list");
   await f.host.refresh();
   expect(f.calls).toContain("thread/loaded/list");
@@ -28,10 +23,10 @@ test("completed native sleeps let the worker and its helper close without hiding
   const sleep = { type: "sleep", id: "pause", durationMs: 900000, startedAtMs: 1000, completedAtMs: 901012 };
   f.rootActions.push(sleep);
   f.actions.push({ ...sleep, id: "helper-pause", completedAtMs: 5000 });
-  expect(await f.host.confirm(f.original)).toBeTrue();
+  expect(await f.closes(f.original)).toBeTrue();
   for (const fault of [{ completedAtMs: null }, { completedAtMs: 999 }, { durationMs: -1 }, { type: "unknown" }]) {
     f.actions.push({ ...sleep, ...fault, id: "next" });
-    expect(await f.host.confirm(f.original)).toBeFalse();
+    expect(await f.closes(f.original)).toBeFalse();
     f.actions.pop();
   }
 });
@@ -42,10 +37,10 @@ test("settled browser calls in a worker and its helpers allow close-out, outstan
     status: "completed", result: { content: [] }, error: null };
   f.rootActions.push(call);
   f.actions.push({ ...call, id: "helper-call", tool: "close_page" });
-  expect(await f.host.confirm(f.original)).toBeTrue();
+  expect(await f.closes(f.original)).toBeTrue();
   for (const history of [f.rootActions, f.actions]) {
     history.push({ ...call, id: "working", status: "inProgress", result: null });
-    expect(await f.host.confirm(f.original)).toBeFalse();
+    expect(await f.closes(f.original)).toBeFalse();
     history.pop();
   }
 });
@@ -54,7 +49,7 @@ test("a helper may interact with its direct parent without claiming it as a chil
   const f = await completedWorker();
   const interaction = { id: "message", type: "subAgentActivity", kind: "interacted", agentThreadId: "worker" };
   f.actions.push(interaction);
-  expect(await f.host.confirm(f.original)).toBeTrue();
+  expect(await f.closes(f.original)).toBeTrue();
   for (const fault of [
     { ...interaction, agentThreadId: "unrelated" },
     { ...interaction, agentThreadId: "legacy" },
@@ -63,29 +58,28 @@ test("a helper may interact with its direct parent without claiming it as a chil
       receiverThreadIds: ["worker"], agentsStates: {} },
   ]) {
     f.actions.push({ ...fault, id: "conflict" });
-    expect(await f.host.confirm(f.original), JSON.stringify(fault)).toBeFalse();
+    expect(await f.closes(f.original), JSON.stringify(fault)).toBeFalse();
     f.actions.pop();
   }
 });
 
 test("a resumed execution retains the original assignment and checks shutdown across turns", async () => {
   const f = await completedWorker("interrupted");
+  const lastTurn = async () => (await f.codex.list([knownWorker(f.original)]))[0]?.lastTurn;
+  const before = await lastTurn();
   f.followups.push({ id: "continued", status: "completed" });
-  expect(await f.host.confirm(f.original)).toBeFalse();
-  await f.host.refresh();
-  expect(await f.host.confirm(f.original)).toBeTrue();
+  expect(await lastTurn()).not.toBe(before);
+  expect(await f.closes(f.original)).toBeTrue();
   f.history.wrong = true;
-  expect(await f.host.confirm(f.original)).toBeFalse();
+  expect(await f.closes(f.original)).toBeFalse();
   f.history.wrong = false;
   f.followups.unshift({ id: "again", status: "completed" });
-  expect(await f.host.confirm(f.original)).toBeFalse();
-  await f.host.refresh();
-  expect(await f.host.confirm(f.original)).toBeTrue();
+  expect(await f.closes(f.original)).toBeTrue();
   f.followups[1]!.actions = [{ type: "commandExecution", id: "still-running", status: "inProgress" }];
-  expect(await f.host.confirm(f.original)).toBeFalse();
+  expect(await f.closes(f.original)).toBeFalse();
   f.followups[1]!.actions = [];
   f.followups[0]!.status = "inProgress";
-  expect(await f.host.confirm(f.original)).toBeFalse();
+  expect(await f.closes(f.original)).toBeFalse();
 });
 
 const desktopInput = { type: "functionCallOutput", id: "fco_delegate", namespace: "codex_app", name: "send_message_to_thread",
@@ -97,14 +91,14 @@ test("a Desktop handoff requires the retained assignment and active caller in th
   f.followups.push({ id: "desktop", status: "interrupted", completedAt: null, input: desktopInput });
   const caller = { ref: f.original.session, cwd: f.lane, status: "busy", observedAt: "now",
     changedAt: "now", changedFrom: "updatedAt" } as const;
-  const verify = async (open: boolean) => handoffCaller(f.rpc, f.original, await assignmentTurns(f.rpc, f.original),
+  const verify = async (open: boolean) => handoffCaller(f.rpc, knownWorker(f.original), await assignmentTurns(f.rpc, knownWorker(f.original)),
     async (_, id, cwd) => {
       expect([id, cwd]).toEqual(["worker", f.lane]);
       if (open) return caller;
     });
   expect(await verify(true)).toEqual(caller);
-  const host = nativeCrew({ own: f.original.session, cwd: f.lane, root: "/updated", revision: f.original.reservation.revision,
-    desktopWorker: caller, rpc: f.rpc, workers: () => [f.original] });
+  const host = nativeCrew({ own: f.original.session, cwd: f.lane, revision: f.original.reservation.revision,
+    desktopWorker: caller, rpc: f.rpc });
   await host.refresh("sessions");
   expect(host.sessions.find(s => s.sessionId === "codex-worker")?.status).toBe("busy");
   await expect(verify(false)).rejects.toThrow("client that owns");
@@ -134,26 +128,23 @@ test("an idle daemon can verify a settled Desktop follow-up but cannot claim a r
   const f = await completedWorker();
   const input = desktopInput;
   f.followups.push({ id: "desktop", status: "completed", input });
-  await f.host.refresh();
-  expect(await f.host.confirm(f.original)).toBeTrue();
+  expect(await f.closes(f.original)).toBeTrue();
   const latest = f.followups[0]!;
   for (const change of [{ completedAtMs: null }, { name: "other" }, { namespace: "other" }, { output: "some tool output" }]) {
     latest.input = { ...input, ...change };
-    expect(await f.host.confirm(f.original)).toBeFalse();
+    expect(await f.closes(f.original)).toBeFalse();
   }
   latest.input = input;
   latest.status = "interrupted";
   latest.completedAt = null;
-  await f.host.refresh();
-  expect(await f.host.confirm(f.original)).toBeFalse();
-  expect(await codexAnswer(f.host, f.original)).toBe("? Worker may still be active in another Codex client. Verify its turn there.");
+  expect(await f.closes(f.original)).toBeFalse();
+  expect(await codexAnswer(f.rpc, f.original)).toBe("? its last turn may still be active in another Codex client");
   latest.status = "completed";
   latest.completedAt = 3;
   f.followups.unshift({ id: "daemon-resume", status: "completed" });
-  await f.host.refresh();
-  expect(await f.host.confirm(f.original)).toBeTrue();
+  expect(await f.closes(f.original)).toBeTrue();
   f.history.wrong = true;
-  expect(await f.host.confirm(f.original)).toBeFalse();
+  expect(await f.closes(f.original)).toBeFalse();
 });
 
 test("a normal native worker receives the same project brief and only its recorded assignment may close", async () => {
@@ -161,37 +152,31 @@ test("a normal native worker receives the same project brief and only its record
   const { original } = f;
   for (const key of ["active", "terminal", "missing", "wrong", "changedRoot", "omitted", "extra"] as const) {
     f.history[key] = true;
-    expect(await f.host.confirm(original), key).toBeFalse();
+    expect(await f.closes(original), key).toBeFalse();
     f.history[key] = false;
   }
   for (const side of ["listed", "detail"] as const) {
     for (const fault of [{ sessionId: "unrelated" }, { source: null }, { cwd: "/other" },
       { updatedAt: 42 }, { status: { type: "notLoaded" } }, nativeThread("idle", f.lane, "other").thread]) {
       f.change[side] = fault;
-      expect(await f.host.confirm(original), side + " " + JSON.stringify(fault)).toBeFalse();
+      expect(await f.closes(original), side + " " + JSON.stringify(fault)).toBeFalse();
     }
     f.change[side] = {};
   }
   f.change.detail = { id: "legacy" };
-  expect(await f.host.confirm(original)).toBeFalse();
+  expect(await f.closes(original)).toBeFalse();
   f.change.detail = {};
-  expect(await f.host.confirm(original)).toBeTrue();
-  f.handles[0] = { ...original, reservation: { ...original.reservation, launchKey: "replacement" } };
-  expect(await f.host.confirm(original)).toBeFalse();
-  f.handles[0] = original;
+  expect(await f.closes(original)).toBeTrue();
   f.replace();
-  expect(await f.host.confirm(original)).toBeFalse();
+  expect(await f.closes(original)).toBeFalse();
   expect(f.calls).not.toContain("thread/archive");
   expect(f.calls.filter(m => m === "turn/start")).toHaveLength(1);
-  await f.host.refresh();
-  const jobs = f.host.agents();
-  expect(jobs.ok && jobs.value[0]?.state).toBe("blocked");
 });
 
 test("shutdown capture accepts an idle self-ID listing only with verified spawn evidence", async () => {
   const handle = worker("/lane");
   const f = helperFixture(handle.reservation.cwd);
-  const capture = () => captureShutdown({ handle, signal: new AbortController().signal,
+  const capture = () => captureShutdown({ worker: { id: handle.session.id, cwd: handle.reservation.cwd, turn: handle.turn }, signal: new AbortController().signal,
     read: async ({ method, ...params }) => f.read(method, params) ?? { ok: false, reason: "unexpected request" } });
   expect(await capture()).toBeUndefined();
   f.unloaded.status.type = "idle";
@@ -206,21 +191,21 @@ test("only verified shutdown frees a retained native attempt without a usable ha
   const reasons = { active: "x", terminal: "x", missing: "x", wrong: "x", changedRoot: "x" };
   for (const key of ["active", "terminal", "missing", "wrong", "changedRoot"] as const) {
     f.history[key] = true;
-    reasons[key] = await codexAnswer(f.host, f.original);
+    reasons[key] = await codexAnswer(f.rpc, f.original);
     f.history[key] = false;
   }
   expect(reasons).toEqual({ active: "? helper still active or unknown: idle", terminal: "? running terminal for legacy",
     missing: "? incomplete helper history for idle", wrong: "? original worker assignment changed",
-    changedRoot: "? Crew worker identity changed. Preserve its reservation." });
-  expect(await codexAnswer(f.host, f.original)).toBe("turn-finished");
-  expect(await f.host.confirm(f.original)).toBeTrue();
+    changedRoot: "? the thread no longer matches this launch" });
+  expect(await codexAnswer(f.rpc, f.original)).toBe("turn-finished");
+  expect(await f.closes(f.original)).toBeTrue();
   f.replace();
-  expect(await codexAnswer(f.host, f.original)).toBe("? Worker turn changed. Preserve the original assignment.");
+  expect(await codexAnswer(f.rpc, f.original)).toBe("? Worker turn changed. Preserve the original assignment.");
 });
 
 test("an old row with no reservation is judged by its own thread, never by its absence", async () => {
   const f = await completedWorker();
-  const orphan = (handle = f.original) => codexAnswer(f.host, handle, false);
+  const orphan = (handle = f.original) => codexAnswer(f.rpc, handle, false);
   expect(await orphan()).toBe("turn-finished");
   f.history.terminal = true;
   expect(await orphan()).toBe("? running terminal for legacy");
@@ -239,12 +224,12 @@ test.each(["completed", "failed", "interrupted"])("%s execute shutdown is indepe
     const f = await completedWorker(status, root, helper);
     f.history.finals = 2 - root;
     f.history.helperFinals = 2 - helper;
-    expect(await f.host.confirm(f.original)).toBeTrue();
+    expect(await f.closes(f.original)).toBeTrue();
     f.history.terminal = true;
-    expect(await f.host.confirm(f.original)).toBeFalse();
+    expect(await f.closes(f.original)).toBeFalse();
     f.history.terminal = false;
     f.complete("inProgress");
     f.history.unloaded = false;
-    expect(await f.host.confirm(f.original)).toBeFalse();
+    expect(await f.closes(f.original)).toBeFalse();
   }
 });

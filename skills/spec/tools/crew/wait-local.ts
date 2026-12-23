@@ -19,7 +19,8 @@ import { readReservations } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf } from "./reservations-document";
 import type { RunFile } from "./run-state";
 import type { WorkerRun } from "./worker-authority";
-import { digest, type Facts } from "./wait-state";
+import { digest } from "../core/digest";
+import { type Facts } from "./wait-state";
 
 export function watchedSpecs(run: RunFile) {
   return new Set(run.spec ? [run.spec] : run.launched.flatMap(e => parseLaunchTitle(e.title)?.spec ?? []));

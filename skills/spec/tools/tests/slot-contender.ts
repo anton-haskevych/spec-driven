@@ -33,6 +33,6 @@ const contend = async () => {
 };
 if (folder === "first") await contend();
 else await withSessionHost(nativeCrew({
-  own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, root, revision: "sha256:" + "c".repeat(64),
-  rpc: { close() {}, async request(method) { throw Error(method); } }, workers: () => [],
+  own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, revision: "sha256:" + "c".repeat(64),
+  rpc: { close() {}, async request(method) { throw Error(method); } },
 }), contend);

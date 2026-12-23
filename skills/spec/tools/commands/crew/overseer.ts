@@ -7,10 +7,10 @@ import type { CodexReading } from "../../crew/worker-facts";
 import { existsSync, realpathSync, mkdirSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
-import { withControl, changed } from "./controller";
+import { withControl, changed } from "../../crew/controller";
 import { transferContext } from "./transfer-context";
 import { monitorStatus } from "./monitor-status";
-import { crewRuntime, executionDeps } from "./runtime";
+import { executionDeps } from "./runtime";
 import { parseArgs } from "node:util";
 import { hostname } from "node:os";
 import { gitAt, runnerName } from "../../core/git";
@@ -79,7 +79,7 @@ export async function crewStart(projectDir: string, args: readonly string[], dep
     if (!branch.ok) return branch.lines.join("\n");
 
     const created = newRunFile({ ...(spec ? { spec } : {}), overseer: own, runner: runner.value,
-      started: isoTimestamp(deps.now()), caps: { ...settingsCaps(projectDir), ...caps }, ...cliVersion(deps) });
+      started: isoTimestamp(deps.now()), caps: { ...settingsCaps(projectDir), ...caps }, ...(own.startsWith("codex-") ? {} : cliVersion(deps)) });
     const text = transferOwner(created, own, deps.machine?.host ?? hostname());
     if (!text) return "crew start: cannot record controller";
     mkdirSync(dirname(store.value.path), { recursive: true });
@@ -174,7 +174,7 @@ function runVerdict(projectDir: string, deps: CrewDeps, text: string | undefined
 }
 
 function cliVersion(deps: CrewDeps): { cli?: string } {
-  const version = crewRuntime(deps).version();
+  const version = deps.hosts.claude.version?.();
   return version ? { cli: version } : {};
 }
 

@@ -18,7 +18,6 @@ import type { Enrollment, MachineIndex } from "./machine-index";
 
 export interface CrewDeps {
   pass?: { grant: import("./run-authority").Grant; authorized(text: string): boolean; currentPackage(): boolean };
-  scheduledRuntime?: import("../runtime/crew-host").CrewRuntime;
   afterSelection?(root: string, spec: string | undefined, token: string, expected: string): Promise<string>;
   machine?: {
     host: string;

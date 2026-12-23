@@ -1,4 +1,4 @@
-import { withControl } from "../commands/crew/controller";
+import { withControl } from "../crew/controller";
 import { beginRetirement, finishRetirement } from "../crew/retirement";
 import type { CrewDeps, RunFileStore } from "../crew/deps";
 import { changeIfUnchanged } from "../claims/atomic-file";
@@ -17,7 +17,8 @@ import { crewTick, scheduleCrew } from "../commands/crew/tick";
 import { parseRunFile } from "../crew/run-state";
 import { readReservations } from "../crew/machine-participants";
 import { dispatchLegacy } from "../runtime/legacy-writer";
-import { fastCrewDeps } from "./crew-fake-deps";
+import type { WorkerHost } from "../runtime/worker-host";
+import { fastCrewDeps, stoppedCodex } from "./crew-fake-deps";
 import { crewTree, env, tickPorts } from "./crew-tick-fast";
 import { offer, unwrap, world } from "./crew-tick-fixture";
 
@@ -106,15 +107,14 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
   const own = { id: "owner", source: LOCAL_CODEX };
   const host: CrewHost = {
     own, sessions: [], revision: "sha256:" + "a".repeat(64),
-    agents: () => ({ ok: true, value: [] }), refresh: async () => {}, lastTurn: () => undefined,
-    confirm: async handle => handle.session.id === "first",
-    async launch({ title, args }) {
-      const thread = args[1]!;
-      calls.push(thread);
-      if (thread === "second") { paused.resolve(); await resume.promise; }
-      return { ok: true, value: { id: "codex-" + thread, name: title, thread, turn: "turn" } };
-    },
+    crew: true, refresh: async () => {},
   };
+  const codex: WorkerHost = { ...stoppedCodex, async start({ title, cwd }, gate) {
+    const thread = title.split(" ")[0]!;
+    expect(await gate({ title, cwd, thread: { id: thread, digest: "d".repeat(64) } }, () => calls.push(thread))).toBeUndefined();
+    if (thread === "second") { paused.resolve(); await resume.promise; }
+    return { kind: "started", worker: { id: "codex-" + thread, sessionId: thread, firstTurn: "turn" } };
+  } };
   tree.run({ workers: 2, overseer: "codex-owner" });
   const board = boardInputs(["first", "second"].map(spec => specFixture(spec, { phases: [phaseState()] })),
     { sessions: { ok: true, value: [] } });
@@ -123,6 +123,7 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
     place: async spec => ({ ok: true, value: { kind: "found", branch: "feat/" + spec, path: join(root, spec) } }),
     gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/first"], { code: 1 }]],
   });
+  deps.hosts.codex = codex;
   const store = unwrap(runFileStore(root, deps.runner));
   const launch = (spec: string) => crewLaunch(root, ["execute", spec, "1"], deps);
   try {
@@ -134,7 +135,7 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
         const first = readReservations(common)?.[0];
         if (first?.state !== "owned") throw Error("missing first worker");
         expect(await recordShutdown(store, deps, first.handle, "b".repeat(64))).toMatchObject({ ok: true });
-        await retireDuringReply(store, deps, root, host, resume.resolve);
+        await retireDuringReply(store, deps, root, resume.resolve);
       } finally { resume.resolve(); await pending; }
       expect(await pending).toContain("Launched:");
       expect(parseRunFile(store.read()!).launched).toMatchObject([{ id: "codex-second" }]);
@@ -144,23 +145,23 @@ test("a stopped native assignment saves shutdown and retires while a sibling rep
   } finally { tree.cleanup(); }
 });
 
-async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: string, host: CrewHost, reply: () => void) {
+async function retireDuringReply(store: RunFileStore, deps: CrewDeps, root: string, reply: () => void) {
   const common = join(root, ".git");
   const text = store.read()!;
   const entry = parseRunFile(text).launched[0]!;
   const worker = readReservations(common)?.[0];
   if (worker?.state !== "owned" || !worker.handle.reservation.checkout?.shutdown) throw Error("missing shutdown");
-  const codex = [{ known: { id: entry.id, title: entry.title, handle: worker.handle }, reading: { id: entry.id, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } as const } }];
+  const codex = [{ known: { id: entry.id, title: entry.title }, handle: worker.handle, reading: { id: entry.id, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } as const } }];
   const outcome = { entry, log: "closed first", repeat: false };
   const intent = beginRetirement(text, worker, outcome);
   const durable = Promise.withResolvers<void>();
   const poll = setInterval(() => { if (readReservations(common)?.[1]?.state === "owned") durable.resolve(); }, 10);
-  const confirm = host.confirm;
-  host.confirm = async handle => {
+  const { codex: host } = deps.hosts;
+  deps.hosts.codex = { ...host, async list(known) {
     reply();
     await durable.promise;
-    return confirm(handle);
-  };
+    return host.list(known);
+  } };
   try {
     const retired = await dispatchLegacy(root, ["crew", "tick"], deps.runner, () =>
       withControl(store, text, "busy", async () => {

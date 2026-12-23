@@ -10,7 +10,7 @@ import { reservationOf } from "../crew/reservations-document";
 import type { WorkerHandle } from "../crew/worker-ownership";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { boardInputs, readyRow, specFixture } from "./board-factories";
-import { claudeHostOf, fastCrewDeps, stoppedCodex } from "./crew-fake-deps";
+import { claudeIn, fastCrewDeps, stoppedCodex, type FakeCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { readClaudeWorkers } from "../runtime/claude/workers";
 import type { WorkerHost } from "../runtime/worker-host";
@@ -27,7 +27,7 @@ function native(repository: string, spec: string, id: string, slot: number): Wor
 }
 
 const allStopped = stoppedCodex.list;
-const codexThat = (list: WorkerHost["list"]): WorkerHost => ({ name: "codex", list });
+const codexThat = (list: WorkerHost["list"]): WorkerHost => ({ ...stoppedCodex, list });
 
 const STARTED = "Thu Oct  1 22:53:33 2026";
 const processFile = (pid: number, sessionId: string) =>
@@ -74,9 +74,9 @@ test("after restart a blocked job costs a slot only while its process lives", as
     const inputs = boardInputs(ready.map(r => specFixture(r.spec, { phases: [phaseState()] })),
       { sessions: { ok: true, value: [] } });
     const { fake } = tickPorts({ ready, states: inputs.states }, stale);
-    const deps = fastCrewDeps(root, { env, observeBoard: async () => ({ ok: true, value: inputs }),
+    const deps: FakeCrewDeps = fastCrewDeps(root, { env, observeBoard: async () => ({ ok: true, value: inputs }),
       now: () => now, claudeHome: home,
-      hosts: { claude: claudeHostOf(() => readClaudeWorkers(home, ps(), now)), codex: stoppedCodex },
+      hosts: { claude: claudeIn(() => deps, () => readClaudeWorkers(home, ps(), now)), codex: stoppedCodex },
       machine: { host: "mac", automatic: true, directory: () => directory },
       claude: ready.map(({ spec }, i) => [["claude", "--bg", "-n", spec + " execute 1"],
         { stdout: "backgrounded · a1" + i + " · " + spec + " execute 1" }]),

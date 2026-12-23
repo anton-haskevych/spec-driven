@@ -1,4 +1,4 @@
-import { digest } from "../../../../crew/wait-state";
+import { digest } from "../../../../core/digest";
 import { numberField, parseFrontmatter, stringField } from "../../../../core/frontmatter";
 import { setFrontmatterLine } from "../../../../core/frontmatter-patch";
 import { DEFAULT_SETTINGS } from "../../../../playbook/settings";

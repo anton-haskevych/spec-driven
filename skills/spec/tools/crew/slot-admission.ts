@@ -56,7 +56,7 @@ export function unused(row: Waiter, records: Records) {
   const match = workers.find(w => targetKey(reservationOf(w).target) === row.target);
   if (!row.resume) return !match && !workers.some(w => reservationOf(w).launchKey === row.key);
   if (match?.state !== "owned" || match.handle.reservation.launchKey !== row.resume) return false;
-  const receipt = observedMessage(match.handle);
+  const receipt = observedMessage(match.handle.reservation);
   return receipt !== null && receipt !== "observed " + row.key;
 }
 

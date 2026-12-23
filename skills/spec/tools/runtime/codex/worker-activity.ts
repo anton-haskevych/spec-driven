@@ -1,11 +1,15 @@
 import { isRecord } from "../../core/frontmatter";
+import type { Result } from "../../core/result";
 import { PAGE_SIZE } from "./decode";
-import type { WorkerReads } from "./worker-observe";
 import { scanWorkerPages, workerToken } from "./worker-pages";
 
 type Row = Record<string, unknown>;
 type Thread = { id: string; cwd: string };
-type Read = Parameters<WorkerReads["read"]>[0];
+type Read = { threadId: string; limit: number; cursor?: string } & (
+  | { method: "thread/turns/list"; sortDirection: "desc" }
+  | { method: "thread/items/list"; turnId: string; sortDirection: "desc" }
+  | { method: "thread/backgroundTerminals/list" }
+) | { method: "thread/read"; threadId: string; includeTurns: false };
 
 export const workerSources = ["cli", "vscode", "exec", "appServer", "subAgent", "subAgentReview",
   "subAgentCompact", "subAgentThreadSpawn", "subAgentOther", "unknown"];
@@ -13,7 +17,7 @@ export const workerSources = ["cli", "vscode", "exec", "appServer", "subAgent", 
 export type WorkerHistory = (request: Read | ({ method: "thread/list"; archived: boolean; limit: number;
   sourceKinds: string[]; modelProviders: string[]; cursor?: string } & (
     { ancestorThreadId: string } | { includedThreadIds: string[] }
-  )), signal: AbortSignal) => ReturnType<WorkerReads["read"]>;
+  )), signal: AbortSignal) => Promise<Result<unknown>>;
 
 function exited(item: Row, cwd: string) {
   return item.cwd === cwd && typeof item.command === "string" && !!item.command.trim()
@@ -75,32 +79,23 @@ export async function descendants(read: WorkerHistory, id: string, signal: Abort
   return rows;
 }
 
-export async function helperActions(read: WorkerHistory, threadId: string, signal: AbortSignal, purpose: "shutdown" | "result") {
+export async function helperActions(read: WorkerHistory, threadId: string, signal: AbortSignal) {
   const turns = await scanWorkerPages(async cursor => {
     const result = await read({ method: "thread/turns/list", threadId, sortDirection: "desc", limit: PAGE_SIZE, cursor }, signal);
     if (result.ok) return result.value;
   }, PAGE_SIZE, row => row.status === "completed" && row.error == null && row.id);
-  return turns.size ? turnActions(read, threadId, turns, signal, purpose) : undefined;
-}
-
-export async function turnActions(read: WorkerHistory, threadId: string, turns: Iterable<string>, signal: AbortSignal, purpose: "shutdown" | "result") {
   const items: Row[] = [];
   for (const turnId of turns) {
-    let final = false, invalid = false;
     const seen = await scanWorkerPages(async cursor => {
       const result = await read({ method: "thread/items/list", threadId, turnId, sortDirection: "desc", limit: PAGE_SIZE, cursor }, signal);
       if (result.ok) return result.value;
     }, PAGE_SIZE, row => {
       if (row.turnId !== turnId || !isRecord(row.item)) throw Error("invalid helper history");
-      const { type, phase, text } = row.item;
-      if (type === "agentMessage" && phase === "final_answer") {
-        if (final || typeof text !== "string" || !text.trim()) invalid = true;
-        final = true;
-      } else if (type !== "userMessage" && type !== "agentMessage" && type !== "reasoning") items.push(row.item);
+      const { type } = row.item;
+      if (type !== "userMessage" && type !== "agentMessage" && type !== "reasoning") items.push(row.item);
       return row.item.id;
     });
-    if (!seen.size || (purpose === "result" && (!final || invalid))) return;
+    if (!seen.size) return;
   }
-  return items;
+  return turns.size ? items : undefined;
 }
-

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import type { Runner } from "../core/run";
 import type { CrewDeps } from "../crew/deps";
 import type { Result } from "../core/result";
+import { claudeHost, type ClaudeHostDeps } from "../runtime/claude/worker-host";
 import { snapshotOf } from "../runtime/claude/snapshot";
 import type { HostSnapshot, WorkerHost } from "../runtime/worker-host";
 import type { LiveSession } from "../sessions/live";
@@ -28,12 +29,21 @@ export interface Agent {
 export interface FakeCrewDeps extends CrewDeps { agents: () => Result<Agent[]> }
 export type CrewDepsOverrides = Partial<FakeCrewDeps> & { sessions?: LiveSession[] };
 
-export const noCodex: WorkerHost = { name: "codex", list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: { unread: "no Codex in this test" } } })) };
-export const stoppedCodex: WorkerHost = { name: "codex", list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } })) };
+const silent = { start: async () => ({ kind: "not-started" as const, reason: "no Codex in this test" }), find: async () => ({ kind: "unknown" as const, reason: "no Codex in this test" }),
+  send: async () => ({ kind: "not-delivered" as const, reason: "no Codex in this test" }), findSend: async () => ({ kind: "unknown" as const, reason: "no Codex in this test" }),
+  stop: async () => ({ ok: true as const, value: true as const }), lastWords: async () => undefined };
+export const noCodex: WorkerHost = { ...silent, name: "codex", list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: { unread: "no Codex in this test" } } })) };
+export const stoppedCodex: WorkerHost = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown: "verified" } })) };
 
-export function claudeHostOf(listNow: () => HostSnapshot): WorkerHost {
-  return { name: "claude", listNow, list: async known => known.map(({ id }) => listNow().of(id)) };
+// The real Claude adapter over a list the test gives it. Every `claude` command goes to `runner`.
+export function claudeHostOf(listNow: () => HostSnapshot, runner: () => Pick<Runner, "run"> = () => stubRunner([]), more: Partial<ClaudeHostDeps> = {}): WorkerHost {
+  return claudeHost({ home: "/nonexistent-claude-home", env: {}, now: () => CREW_NOW, run: async (argv, options) => runner().run(argv, options), listNow,
+    version: () => runner().run(["claude", "--version"]).stdout.trim() || undefined, ...more });
 }
+
+// The same, with the commands and the clock of these deps.
+export const claudeIn = (deps: () => Pick<CrewDeps, "runner" | "asyncRunner" | "now">, listNow: () => HostSnapshot) =>
+  claudeHostOf(listNow, () => deps().runner, { now: () => deps().now(), run: (argv, options) => deps().asyncRunner.run(argv, options) });
 
 export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): FakeCrewDeps {
   const { sessions = [], ...rest } = overrides;
@@ -47,7 +57,7 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): F
     now: () => CREW_NOW,
     liveSessions: () => ({ ok: true, value: sessions }),
     agents: () => ({ ok: true, value: [] }),
-    hosts: { claude: claudeHostOf(() => listedBy(deps)), codex: noCodex },
+    hosts: { claude: claudeIn(() => deps, () => listedBy(deps)), codex: noCodex },
     ...rest,
   };
   return deps;

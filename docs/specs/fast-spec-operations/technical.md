@@ -105,32 +105,37 @@ The hub only knows what someone wrote. A crash writes nothing. So `crew wait` an
 ```ts
 export interface WorkerHost {
   readonly name: "claude" | "codex";
-  // The gate checks, saves who the worker is and issues the send, all inside the caller's lock. When it refuses, nothing is sent.
-  start(request: StartRequest, gate: SendGate<StartIdentity>): Promise<Started | NotStarted | StartUncertain>;
-  find(start: StartIdentity): Promise<Found | Absent | Unknown>;   // settles an uncertain start
-  list(known: KnownWorker[]): Promise<HostReading[]>;              // one per known worker, a failed read says so in its reading
+  // The gate checks, saves who the worker is and calls `issue`, all inside the caller's lock. When it gives a reason, nothing was sent.
+  start(request: StartRequest, gate: SendGate<StartIdentity>): Promise<StartOutcome>;   // started, not-started, uncertain
+  find(start: StartIdentity, launcherExited: boolean): Promise<StartLookup>;            // found, absent, unknown
+  list(known: readonly KnownWorker[]): Promise<HostReading[]>;     // one per known worker, a failed read says so in its reading
   listNow?(): HostSnapshot;                                        // for a decision under a lock, only where the host can answer at once
-  send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>): Promise<Delivered | NotDelivered | SendUncertain>;
-  findSend(worker: KnownWorker, attempt: SendAttempt): Promise<Found | Absent | Unknown>;
-  stop(worker: KnownWorker): Promise<Result<void>>;
+  send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>): Promise<SendOutcome>;  // delivered, not-delivered, uncertain
+  findSend(worker: KnownWorker, attempt: SendAttempt): Promise<SendLookup>;
+  stop(worker: KnownWorker): Promise<Result<true>>;
   lastWords(worker: KnownWorker): Promise<string | undefined>;
-  hint?(sessions: string[], wake: () => void): () => void;         // may shorten a wait, never needed
+  hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };  // may shorten a wait, never needed
 }
+type SendGate<About> = (about: About, issue: () => void) => Promise<string | undefined>;
 ```
 
 | Action | Claude | Codex |
 |---|---|---|
-| start | `claude --bg …`, id read from its output | `thread/start` and `turn/start`, first input read back |
-| find | By launch title and time (`crew/lost-reply.ts`) | By the thread id `onIdentity` saved, checked with the input digest (`recoverTurn`, `emptyRoot`). Without the id nothing can be found, so the gate saves it right before `turn/start`. An empty thread alone doesn't prove that nothing was sent, so a slot is freed only with the launcher's `.unsent` mark as well |
+| start | `claude --bg …`, id read from its output | `thread/start`, name it, then the gate with `turn/start`, first input read back. Everything before the gate is `not-started`, because an empty thread is no work |
+| find | By title, folder and time (`startedJob`) | By the thread id the gate saved right before `turn/start`, checked with the input digest (`runtime/codex/worker-start.ts`). An empty thread alone doesn't prove that nothing was sent, so a slot is freed only with the launcher's `.unsent` mark as well |
 | list | `~/.claude/jobs`, `~/.claude/sessions` and the process table, damage limited to one job (`runtime/claude/workers.ts:56`) | The threads it is asked for, because Codex can't say which are ours: `thread/read` and turns, 5 s limit per thread, in parallel |
 | send | `claude --bg --resume <full session id>` without any flag, for an ended session that is still listed | `turn/steer`, or `thread/resume` and `turn/start` |
-| stop | `claude stop`, `claude rm`, results checked | Interrupt, end background terminals, prove it |
+| stop | `claude stop`, `claude rm`, results checked | Interrupt, end background terminals, prove it. Closing an ended worker doesn't call it: nothing is left to stop, and a person may have resumed it |
 | hint | None | `thread/status/changed` |
 
 - **What `claude --bg --resume` does** (tried for real on December 22 with 2.1.357). A stopped session that is still listed wakes under its own id with its saved name, model and permissions. An idle one gets a **copy** under a new id and never sees the text. A short id or any flag makes a copy too. A removed session comes back without its name and permissions. So only an ended, listed worker is sent to this way. An id in the output that isn't the worker's own means a copy: it is stopped and removed, and the send counts as `NotDelivered` only when that is confirmed.
 - **A question in Claude's own dialog** leaves the job file at `working`. Only the session file says `waitingFor`.
 - **One answer to "what does this worker need?"** `needOf` (`crew/watched-workers.ts`) says nothing, a person, turn ended, ended or unknown. The wait, the coordinator and the tick use it. A live process that hangs counts as running.
-- **`NotStarted` gives the slot back at once.** Only `StartUncertain` keeps it until `find` answers.
+- **`not-started` gives the slot back at once.** Only `uncertain` keeps it until `find` answers.
+- **`find` never says absent while the launcher may still run.** The crew says whether it has exited (`exitedPreparation`, from the launcher in the reservation). Until then a start that is not listed yet is unknown, so nobody starts it twice.
+- **`StartRequest` holds plain values:** title, folder, prompt, optional skill file, permissions and brief file. The crew decides them in `crew/start-request.ts`. A host adds nothing of its own except the model and effort the person set for launches.
+- **`KnownWorker` holds a plain `assignment`** (`crew/known-worker.ts` builds it from the reservation): what the first message said, the folder and the saved shutdown. Without one only the thread itself can answer.
+- **Closing reads the worker once more through its own host** and needs the same `lastTurn` that was judged (`crew/release-worker.ts`).
 - **`listNow` returns a `HostSnapshot`** (done for Claude, `runtime/claude/snapshot.ts`): `of(id)` answers for any id, listed or not, `listed` holds every session the host has, and `incomplete` says that the list hides somebody. Capacity counts sessions no record names, so it needs the whole list. A damaged job takes one slot and stops nothing else.
 - **The adapter returns `HostReading`:** a session id and what the host knows. Crew code adds the claim and builds the `WorkerFacts` that `livenessOf` takes. A host can't know a claim.
 - **Telling a worker is not an adapter action.** `crew/tell-worker.ts` decides: a session that is working gets an addressed event (from phase 9), an idle or ended one gets `send`. Until phase 9 a working Claude worker is told as today, by the `SendMessage` line the tick prints. An idle one is told by that line too, because `send` can't reach it.

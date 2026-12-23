@@ -1,4 +1,3 @@
-import { crewId } from "../../runtime/crew-host";
 import { observedMessage } from "../../crew/worker-followup";
 import { readReservations } from "../../crew/machine-participants";
 import { retryDue } from "../../crew/decisions";
@@ -10,7 +9,6 @@ import { realpathSync } from "node:fs";
 import { readIfPresent } from "../../claims/atomic-file";
 import { scheduleCrew } from "./tick";
 import { executionDeps } from "./runtime";
-import { claudeCrew } from "../../runtime/claude/crew";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import { runIdentity } from "../../crew/background-admission";
 import { type Grant, activeGrant, pendingPause, storedGrant, witnessed } from "../../crew/run-authority";
@@ -74,16 +72,8 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
     }
   };
   await legacyEffect(checkout, deps.runner, async () => {
-    if (runtime === "codex" && overseer.startsWith("codex-")) {
-      const { launched } = parseRunFile(text);
-      return withScheduledHost(pkg, grant, overseer.slice(6), pass, handle =>
-        handle.reservation.run === basename(path) && launched.filter(row => row.id === crewId(handle.session)).length === 1
-        && verified() && currentPackage());
-    }
-    if (runtime === "claude" && !overseer.startsWith("codex-")) {
-      deps.scheduledRuntime = claudeCrew(deps.runner, deps.env, deps.claudeHome, deps.asyncRunner);
-      return pass();
-    }
+    if (runtime === "codex" && overseer.startsWith("codex-")) return withScheduledHost(pkg, grant, overseer.slice(6), pass);
+    if (runtime === "claude" && !overseer.startsWith("codex-")) return pass();
   });
   return sample;
 }
@@ -97,7 +87,7 @@ async function needsPass(deps: CrewDeps, store: RunFileStore, text: string, gran
   const queued = waiter && waiter.generation === binding.generation && waiter.repository === binding.repository && waiter.run === basename(path);
   const pending = timer && runtime === "codex" && readReservations(binding.repository)?.some(row =>
     row.state === "owned" && row.handle.reservation.run === basename(path)
-    && row.handle.reservation.generation === binding.generation && observedMessage(row.handle) === null);
+    && row.handle.reservation.generation === binding.generation && observedMessage(row.handle.reservation) === null);
   if (!pending && (grant.stage === "watch" || (grant.stage === "routine" && !queued && !(timer && retryDue(text))))) {
     const reason = await checkRun(store, text, grant, remote, (kind, ok) => { sample.sources[kind] = ok; }, deps);
     if (!reason || (reason.kind === "unavailable" && (grant.version === 1 || !timer)) || store.read() !== text) return false;

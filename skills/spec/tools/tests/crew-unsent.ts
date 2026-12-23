@@ -4,7 +4,13 @@ import { dirname, join } from "node:path";
 import { crewLaunch } from "../commands/crew/launch";
 import { crewTick } from "../commands/crew/tick";
 import { readReservations } from "../crew/machine-participants";
-import { controllerToken, newRunFile, transferOwner } from "../crew/run-state";
+import { admitBackground } from "../crew/background-admission";
+import { runFileStore } from "../crew/deps";
+import { phaseProgress } from "../crew/worker-progress";
+import { readLocalPlans } from "../plan/read-plans";
+import { codexOn } from "./crew-native-fixture";
+import { unwrap } from "./crew-tick-fixture";
+import { controllerToken, newRunFile } from "../crew/run-state";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { nativeCrew } from "../runtime/codex/native-crew";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
@@ -21,7 +27,7 @@ import { joinedDocs, phaseDoc } from "./record-factories";
 import { withSettings } from "./tree";
 
 // "placed": the launcher died while it asked Codex for a thread.
-// "named": it had the thread, and control changed before the first message.
+// "named": it had saved the thread, and stopped before the first message.
 const STAGES = ["placed", "named"] as const;
 type StoppedAt = typeof STAGES[number];
 
@@ -77,16 +83,27 @@ function unsentCrew(path: string, stoppedAt: StoppedAt, revision: string) {
     if (method === "turn/start") state.inputs++;
     return ok({ data: [], nextCursor: null });
   } };
-  const host = () => nativeCrew({ own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, root: "/plugin", revision, rpc, workers: () => [] });
+  const host = () => nativeCrew({ own: { source: LOCAL_CODEX, id: "controller" }, cwd: root, revision, rpc });
+  deps.hosts.codex = codexOn(rpc);
   const command = (words: string[], act: () => Promise<string>) => withSessionHost(host(), () => dispatchLegacy(root, words, deps.runner, act, { refusal: "none" }));
   const ports = tickPorts({ ready: [readyRow()] }, []);
   return { file, common, lane, state, launched: ports.calls.launched, rows: () => readReservations(common),
-    launch: () => command(["crew", "launch"], () => crewLaunch(root, ["execute", "alpha", "1"], deps,
+    launch: () => command(["crew", "launch"], () => stoppedAt === "named" ? stopAfterSaving(root, deps, lane) : crewLaunch(root, ["execute", "alpha", "1"], deps,
       async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha", path: lane } }))),
     tick: () => command(["crew", "tick"], () => {
       const control = controllerToken(readFileSync(file, "utf8"));
       return crewTick(root, control ? ["--controller", control] : [], deps, ports.fake);
     }) };
+}
+
+// The session was saved, then somebody took the phase before the first message went out.
+async function stopAfterSaving(root: string, deps: ReturnType<typeof fastCrewDeps>, lane: string) {
+  const store = unwrap(runFileStore(root, deps.runner));
+  const attempt = unwrap(await admitBackground(store, deps, store.read()!, { kind: "execute", spec: "alpha", id: "1" }));
+  const progress = phaseProgress(readLocalPlans(lane, deps, deps.now()), "alpha", "1");
+  const saved = unwrap(await attempt.bind(lane, { head: HEAD, branch: "feat/alpha", hold: false, progress })) && await attempt.saveRoot("worker", "d".repeat(64));
+  attempt.unsent();
+  return saved ? "stopped" : "not saved";
 }
 
 // Runs in the process that stops.
@@ -96,11 +113,7 @@ export async function stopUnsentLaunches(root: string) {
     mkdirSync(dirname(crew.file), { recursive: true });
     writeFileSync(crew.file, newRunFile({ runner: "anton", started: "then", overseer: "codex-controller", caps: { workers: 1, babysitters: 1 } }));
     const stopped = Promise.withResolvers<string>();
-    crew.state.stop = () => {
-      if (stage === "placed") return stopped.resolve("no reply");
-      const moved = transferOwner(readFileSync(crew.file, "utf8"), "codex-other", "mac")!;
-      writeFileSync(crew.file, transferOwner(moved, "codex-controller", "mac")!);
-    };
+    crew.state.stop = () => stopped.resolve("no reply");
     const text = await Promise.race([crew.launch(), stopped.promise]);
     if (crew.state.inputs || crew.rows()?.length !== 1) throw Error("not an unsent launch: " + text);
   }

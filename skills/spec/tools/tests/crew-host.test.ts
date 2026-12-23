@@ -20,7 +20,8 @@ import { newRunFile } from "../crew/run-state";
 import { withSessionHost, type CrewHost } from "../runtime/crew-host";
 import { boardWriter } from "../sessions/board-writer";
 import { ownSessionId } from "../sessions/own";
-import { fastCrewDeps } from "./crew-fake-deps";
+import type { HostReading } from "../runtime/worker-host";
+import { fastCrewDeps, noCodex } from "./crew-fake-deps";
 import { createTree } from "./tree";
 import { mkdirSync, rmdirSync } from "node:fs";
 import { enrolled } from "./machine-fixture";
@@ -40,17 +41,9 @@ test("the same start and launch use the bound native identity, branch starter, p
     specFixture(name, { phases: [phaseState({ edges: phaseEdges({ pr: "A" }) })] }),
   ], { sessions: { ok: true, value: [] } }) });
   const calls: string[] = [];
-  let confirmed = false;
+  let seen: HostReading = { id: "codex-" + id, lastTurn: "one:completed", facts: { runtime: "codex", turn: { unread: "silent" } } };
   const host: CrewHost = {
-    own: ref, revision: "sha256:" + "a".repeat(64), sessions: [], agents: () => ({ ok: true, value: [] }),
-    async refresh() {}, async confirm() { return confirmed; },
-    lastTurn: () => undefined,
-    async launch({ cwd, title, brief }) {
-      expect(cwd).toBe(lane);
-      expect(brief).toContain("Spec alpha");
-      calls.push(title);
-      return { ok: true, value: { id: "codex-" + id, name: title, thread: id, turn: "one" } };
-    },
+    own: ref, revision: "sha256:" + "a".repeat(64), sessions: [], crew: true, async refresh() {},
   };
   const directory = join(repo.dir, ".metadata");
   mkdirSync(directory);
@@ -59,6 +52,12 @@ test("the same start and launch use the bound native identity, branch starter, p
   const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"),
     gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/alpha-pr-a"], { code: 1 }]],
     machine: { host: "mac", directory: () => directory, automatic: true } });
+  deps.hosts.codex = { ...noCodex, list: async () => [seen], async start({ cwd, title, prompt }, gate) {
+    expect(cwd).toBe(lane);
+    expect(prompt).toContain("Spec alpha");
+    expect(await gate({ title, cwd, thread: { id, digest: "d".repeat(64) } }, () => calls.push(title))).toBeUndefined();
+    return { kind: "started", worker: { id: "codex-" + id, sessionId: id, firstTurn: "one" } };
+  } };
   try {
     await withSessionHost(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
@@ -105,17 +104,18 @@ test("the same start and launch use the bound native identity, branch starter, p
       if (!sibling.ok) throw Error(sibling.reason);
       expect(await sibling.value.cancel()).toMatchObject({ ok: true });
       rmdirSync(lane);
-      let turn: "running" | "finished" = "finished";
-      const close = () => releaseWorker(file.value, deps, text, { worker, control: () => true, codex: [{ known: { id: entry.id, title: entry.title, handle: worker.handle },
-        reading: { id: entry.id, facts: turn === "running" ? { runtime: "codex", turn } : { runtime: "codex", turn, shutdown: "verified" } } }] });
-      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("shutdown") });
+      const stopped = { runtime: "codex", turn: "finished", shutdown: "verified" } as const;
+      const judged = { ...seen, facts: stopped };
+      const close = () => releaseWorker(file.value, deps, text, { worker, control: () => true, codex: [{ known: { id: entry.id, title: entry.title }, handle: worker.handle, reading: judged }] });
+      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("silent") });
       const journal = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
       expect(interruptedRetirement(journal, [worker])).toBe(text);
-      confirmed = true;
-      turn = "running";
+      seen = { ...seen, facts: { runtime: "codex", turn: "running" } };
       expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("still running") });
+      seen = { ...judged, lastTurn: "two:completed" };
+      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("went on") });
       expect(participant(common)?.workers).toEqual([worker]);
-      turn = "finished";
+      seen = judged;
       expect(await close()).toMatchObject({ ok: true });
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));

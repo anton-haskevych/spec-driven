@@ -4,7 +4,7 @@ import { claudeSnapshot } from "../runtime/claude/sessions";
 import { hookResponse } from "../hooks/spec-file-check";
 import { ownSessionId } from "../sessions/own";
 import { parseSessionFile } from "../sessions/live";
-import { sessionLaunch } from "../launch/command-line";
+import { sessionLaunch } from "./session-launch";
 import { liveSession } from "./factories";
 import { createTree, type Tree } from "./tree";
 

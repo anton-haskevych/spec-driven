@@ -8,7 +8,7 @@ import { pauseFile, pendingPause, pauseIdentity } from "../../crew/run-authority
 import { setFrontmatterLine } from "../../core/frontmatter-patch";
 import { awaitAdmission, contention, yieldWriter } from "../../workspaces/admission";
 import { SPEC_NAME } from "../../launch/title";
-import { changed, controllerProblem, withControl } from "./controller";
+import { changed, controllerProblem, withControl } from "../../crew/controller";
 
 type Transition = "pause" | "resume" | "handoff";
 

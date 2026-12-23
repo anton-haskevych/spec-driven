@@ -77,8 +77,7 @@ export async function settleLaunches(pass: Pass, launches: readonly RunLaunch[],
     if (outcome.kind !== "settled") continue;
     result.settled.push(entry);
     result.releasedClaim ||= outcome.releasedClaim;
-    report.done.push(settledLine(pass, launch, outcome));
-    stopJob(pass, launch);
+    report.done.push(await settledLine(pass, launch, outcome, await stopJob(pass, launch)));
   }
   return result;
 }
@@ -86,16 +85,18 @@ export async function settleLaunches(pass: Pass, launches: readonly RunLaunch[],
 // A short id can be used again, so its title and folder have to match as well.
 const isItsJob = ({ entry, worker, reading: { title, cwd } }: RunLaunch) => title === entry.title && (!worker || cwd === reservationOf(worker).cwd);
 
-// Only the job of this very launch is stopped, and only while it is still ended.
-function stopJob(pass: Pass, launch: RunLaunch): void {
+// Only the job of this very launch is stopped, and only while it is still ended. A Codex worker that ended has nothing
+// left to stop and stays in its history.
+async function stopJob(pass: Pass, launch: RunLaunch): Promise<string | undefined> {
   const { deps, repository, codex, ports } = pass;
   const { entry, worker } = launch;
   if (entry.id.startsWith("codex-") || !isItsJob(launch)) return;
   const liveness = worker ? workerLiveness(deps, { worker, at: entry.at, codex }) : rowLiveness(entry, currentReadings(deps, repository, codex), []);
-  if (liveness.kind === "ended") ports.stop(entry.id);
+  const stopped = liveness.kind === "ended" ? await ports.stop(entry) : undefined;
+  return stopped && !stopped.ok ? "its session is still listed (" + stopped.reason + ")" : undefined;
 }
 
-function settledLine(pass: Pass, launch: RunLaunch, { landed, again, stoodDown }: Extract<Settled, { kind: "settled" }>): string {
+async function settledLine(pass: Pass, launch: RunLaunch, { landed, again, stoodDown }: Extract<Settled, { kind: "settled" }>, listed: string | undefined): Promise<string> {
   const { entry, worker, liveness } = launch;
   const title = parseLaunchTitle(entry.title)!;
   const stopped = again && closedWork(readClosedLaunches(pass.repository), []).stopped({ spec: title.spec, phase: title.phase ?? "" });
@@ -108,8 +109,8 @@ function settledLine(pass: Pass, launch: RunLaunch, { landed, again, stoodDown }
   const left = edits ? edits + (edits === 1 ? " file" : " files") + " with unsaved edits in " + folder : undefined;
   const session = isItsJob(launch) ? launch.reading.sessionId : undefined;
   const told = stoodDown ? "told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute " + title.spec + " " + title.phase : undefined;
-  const words = session && pass.ports.lastWords?.(entry.id, session)?.trim().replace(/\s+/g, " ");
-  const parts = [(again && !stopped ? "Ready again: " : "Settled: ") + entry.title, "worker " + describeLiveness(liveness), state.replace(/\.$/, ""), told, left].filter(Boolean);
+  const words = session && (await pass.ports.lastWords?.(entry))?.trim().replace(/\s+/g, " ");
+  const parts = [(again && !stopped ? "Ready again: " : "Settled: ") + entry.title, "worker " + describeLiveness(liveness), state.replace(/\.$/, ""), told, left, listed].filter(Boolean);
   return parts.join(" · ") + "." + (words ? " Last words: " + words : "");
 }
 

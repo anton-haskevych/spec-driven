@@ -42,7 +42,6 @@ export function workerSignals(ids: readonly string[], wake: () => void, open = c
   }
   return {
     ready: ids.length ? listen(true) : Promise.resolve(),
-    current: () => socket,
     subscribe, remove,
     empty: () => !subscribers.size,
     close() {

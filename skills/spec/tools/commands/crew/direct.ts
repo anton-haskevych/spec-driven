@@ -4,7 +4,7 @@ import { readPlansAt } from "../../plan/read-plans";
 import { revisionScope } from "../../plan/revision/scope";
 import { withControllerWrite } from "../../record/controller-write";
 import { ownSessionId } from "../../sessions/own";
-import { changed, controllerProblem, inRunScope, withControl } from "./controller";
+import { changed, controllerProblem, inRunScope, withControl } from "../../crew/controller";
 import { boardCrewOn } from "./overseer";
 
 const BEFORE_START = "--before-start";

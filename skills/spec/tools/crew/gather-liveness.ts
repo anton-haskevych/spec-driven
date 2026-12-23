@@ -1,9 +1,10 @@
 import type { Result } from "../core/result";
 import type { HostReading, HostSnapshot } from "../runtime/worker-host";
-import { crewId, sessionHost } from "../runtime/crew-host";
+import { sessionHost } from "../runtime/crew-host";
 import { ownSessionId } from "../sessions/own";
 import { claimStateOf, sessionHoldsClaim } from "./claim-state";
 import type { CrewDeps } from "./deps";
+import { knownWorker } from "./known-worker";
 import { readReleased, type ReleasedLaunch } from "./launch-released";
 import type { participants, RecordedLaunch } from "./machine-participants";
 import { receiptId, workerTitle, reservationOf } from "./reservations-document";
@@ -65,8 +66,7 @@ export async function readCodex(deps: CrewDeps, records: Records | undefined,
   if (!records) return [];
   const reserved: Omit<CodexReading, "reading">[] = [...records.workers.values()].flat().flatMap(row => row.state === "owned"
     && row.handle.session.source.runtime === "codex" && row.handle.reservation.checkout && relevant(row.handle.reservation)
-    ? [{ known: { id: crewId(row.handle.session), title: workerTitle(row.handle.reservation.target), handle: row.handle },
-      observedMessage: observedMessage(row.handle) }] : []);
+    ? [{ known: knownWorker(row.handle), handle: row.handle, observedMessage: observedMessage(row.handle.reservation) }] : []);
   const orphans = [...records.launches.values()].filter(entry => relevant(entry) && unreservedThread(entry, records))
     .map(({ id, title }) => ({ known: { id, title } }));
   const asked: typeof reserved = [...reserved, ...orphans];

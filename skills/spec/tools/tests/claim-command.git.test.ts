@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
-import { crewDepsOn } from "./crew-fake-deps";
+import { noCodex, crewDepsOn } from "./crew-fake-deps";
 import { admitBackground } from "../crew/background-admission";
 import { claimStateOf } from "../crew/claim-state";
 import { runFileStore } from "../crew/deps";
@@ -173,7 +173,7 @@ describe("claim command (real git)", () => {
     let shutdown: "verified" | { unread: string } = { unread: "a command is still running" };
     const taker = deps("s2");
     taker.crew = crewDepsOn(runner, { env: taker.env, machine: { host: "laptop", automatic: true, directory: () => join(main, ".git", "machine") } });
-    taker.crew.hosts.codex = { name: "codex", list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown } })) };
+    taker.crew.hosts.codex = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown } })) };
     const take = () => claimCommand(repo.dir, ["take", "a", "1"], taker);
     expect(await take()).toContain("a command is still running");
     shutdown = "verified";

@@ -8,7 +8,7 @@ import { launchTitle } from "../../launch/title";
 import { LOCAL_CODEX } from "../sessions";
 import { nativeRoot } from "./decode";
 import type { CodexEntryDeps } from "./entry";
-import { reader } from "./native-crew";
+import { reader } from "./worker-status";
 import type { ProbeRpc } from "./probe-rpc";
 import { workerToken } from "./worker-pages";
 import { assignmentDigest, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, recoverTask, sendWorkerTask, type WorkerInput } from "./worker-start-native";

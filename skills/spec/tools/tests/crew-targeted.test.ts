@@ -13,7 +13,7 @@ import { newRunFile, parseRunFile, transferOwner } from "../crew/run-state";
 import { readClaudeWorkers } from "../runtime/claude/workers";
 import { publishedBranch, strictRunner, stubRunner } from "./stub-runner";
 import { boardInputs, NOW, readyRow, specFixture, workspaceView } from "./board-factories";
-import { claudeHostOf, fastCrewDeps } from "./crew-fake-deps";
+import { claudeIn, fastCrewDeps } from "./crew-fake-deps";
 import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
 import { startIndependent } from "../crew/independent";
 import { heldClaim, phaseState } from "./factories";
@@ -377,7 +377,7 @@ test("named setup and board placement exclude each other for the same spec only"
 });
 
 test("an uncertain board dispatch holds named setup before a run entry exists", async () => {
-  const f = target({ code: 1, stdout: "" });
+  const f = target({ code: 0, stdout: "" });
   expect(await f.launch()).toContain("unconfirmed");
   const before = f.rows();
   expect(before).toMatchObject([{ state: "outcome-unknown" }]);
@@ -433,7 +433,7 @@ function claudeHome(f: ReturnType<typeof target>) {
   job(OLD_WORKER, "old");
   const alive = new Set([1001, 1002]);
   f.deps.claudeHome = home;
-  f.deps.hosts.claude = claudeHostOf(() => readClaudeWorkers(home, stubRunner([[["ps"], { stdout: [...alive].map(pid => `${pid} ${start}\n`).join("") }]]), f.deps.now()));
+  f.deps.hosts.claude = claudeIn(() => f.deps, () => readClaudeWorkers(home, stubRunner([[["ps"], { stdout: [...alive].map(pid => `${pid} ${start}\n`).join("") }]]), f.deps.now()));
   return { stop: () => { alive.delete(1002); }, resume: () => { alive.add(1002); },
     start(id: string, cwd: string) {
       job(id, "alpha execute 1", cwd);

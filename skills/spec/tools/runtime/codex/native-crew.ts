@@ -1,10 +1,7 @@
-import { workerSignals } from "./worker-signals";
 import { workerRpc } from "./worker-rpc";
-import { join } from "node:path";
-import type { Agent } from "../crew-host";
 import type { LiveSession } from "../../sessions/live";
 import { crewId, type CrewHost } from "../crew-host";
-import { sameSession, sameSource } from "../identity";
+import { sameSession } from "../identity";
 import { LOCAL_CODEX, type RuntimeSession, type SessionRef } from "../sessions";
 import { loadedSession, PAGE_SIZE } from "./decode";
 import { codexHistory } from "./controller-history";
@@ -13,21 +10,15 @@ import type { ProbeRpc } from "./probe-rpc";
 import { readSession, scanLoaded } from "./scan";
 import { workerSources } from "./worker-activity";
 import { scanWorkerPages } from "./worker-pages";
-import { sameWorker, type WorkerHandle } from "../../crew/worker-ownership";
-import { verifyUnsentRoot, assignmentDigest, recoverTask, checkEmptyRoot, createWorkerRoot, launchWindow, nameWorker, sendWorkerTask, type WorkerInput } from "./worker-start-native";
-import { codexReadings, inspect, reader, unverified, workerStatus } from "./worker-status";
-export { reader };
 
 interface Context {
   own: SessionRef;
   cwd: string;
-  root: string;
   revision: string;
   controller?: boolean;
   delegation?: import("../../crew/run-authority").Grant;
   desktopWorker?: RuntimeSession;
   rpc: ProbeRpc;
-  workers(): WorkerHandle[];
 }
 
 export function liveSession(session: RuntimeSession): LiveSession {
@@ -36,7 +27,7 @@ export function liveSession(session: RuntimeSession): LiveSession {
     status: session.status, updatedAt: new Date(session.changedAt), updatedFrom: session.changedFrom };
 }
 
-type Scope = "caller" | "checkout" | "sessions" | "wait" | "roster" | "full";
+type Scope = "caller" | "checkout" | "sessions";
 
 async function checkoutPeers({ rpc, own, cwd }: Context, now: string) {
   const peers: LiveSession[] = [];
@@ -61,7 +52,7 @@ async function checkoutPeers({ rpc, own, cwd }: Context, now: string) {
 async function liveInventory(context: Context, scope: Scope) {
   const { rpc, own, cwd, controller, desktopWorker } = context;
   const now = new Date().toISOString();
-  const all = scope === "full" || scope === "sessions";
+  const all = scope === "sessions";
   const sessions: LiveSession[] = [];
   let me: RuntimeSession | undefined;
   if (all) {
@@ -90,125 +81,27 @@ async function liveInventory(context: Context, scope: Scope) {
   return { me, sessions, all, peers };
 }
 
-type NativeCrew = CrewHost & { refresh(scope: Scope): Promise<void>; recovery?: (handle: WorkerHandle) => boolean };
+type NativeCrew = CrewHost & { refresh(scope?: Scope): Promise<void> };
 
 export function nativeCrew(context: Context): NativeCrew {
-  const { own, root, cwd } = context;
+  const { own, cwd } = context;
   const rpc = workerRpc(context.rpc);
-  const readerForStart = reader(context.rpc);
   const sessions: LiveSession[] = [];
-  const rows = new Map<string, { agent: Agent; text?: string; handle?: WorkerHandle; terminal?: string }>();
-  const workers = () => context.workers().filter(handle => sameSource(handle.session.source, LOCAL_CODEX));
-  const current = (handle: WorkerHandle) => () => !!host.recovery?.(handle) && workers().some(row => sameWorker(handle, row));
-  let complete = false;
-  let signals: ReturnType<typeof workerSignals> | undefined;
-  const pinned = new Map<string, WorkerHandle>();
-  const host: NativeCrew = {
-    own, sessions, revision: context.revision,
-    // A long wait can outlive the command's own connection.
-    workers: known => codexReadings(signals?.current() ?? rpc, known),
+  return {
+    crew: true, own, sessions, revision: context.revision,
     history: (owner, root) => codexHistory(rpc, owner, root),
-    lastTurn: id => rows.get(id)?.text,
-    agents: () => complete ? { ok: true, value: Array.from(rows.values(), row => row.agent) }
-      : { ok: false, reason: "Full crew inventory required" },
-    async refresh(scope: Scope = "full") {
-      complete = false;
+    async refresh(scope: Scope = "sessions") {
       if (context.delegation) {
         const scan = await scanLoaded(workerRpc(context.rpc, true), LOCAL_CODEX, new Date().toISOString());
-        if (scan.reason || scope !== "full") throw Error("Cannot verify scheduled inventory");
+        if (scan.reason) throw Error("Cannot verify scheduled inventory");
         sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(liveSession));
-      } else {
-        const { me, sessions: live, all, peers } = await liveInventory(context, scope);
-        if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
-          throw Error("Crew requires the active root Codex session in this checkout");
-        sessions.splice(0, sessions.length, ...live);
-        this.sessionScope = all ? undefined : peers ? "checkout" : "caller";
+        return;
       }
-      rows.clear();
-      pinned.clear();
-      if (scope === "sessions" || scope === "caller" || scope === "checkout") return;
-      for (const handle of workers()) {
-        if (!sameSession(own, handle.session)) pinned.set(crewId(handle.session), handle);
-      }
-      if (scope === "wait") return;
-      const inspected = await Promise.all(Array.from(pinned, async ([id, handle]) => {
-        try { return [id, await inspect(rpc, handle, current(handle))] as const; }
-        catch (error) { return [id, { agent: unverified(handle, error) }] as const; }
-      }));
-      for (const [id, row] of inspected) rows.set(id, row);
-      complete = scope === "full" || scope === "roster";
-    },
-    subscribe(ids, wake) {
-      signals = workerSignals(ids, wake);
-      return () => { signals?.close(); signals = undefined; };
-    },
-    async observe(ids) {
-      const agents = await Promise.all(ids.flatMap(id => {
-        const handle = pinned.get(id);
-        if (!handle) return [];
-        return [workerStatus(rpc, handle, current(handle)).then(row => row.agent, error => unverified(handle, error))];
-      }));
-      return { ok: true, value: agents };
-    },
-    async emptyRoot(session, cwd, title) {
-      if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return false;
-      const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
-      try { return await verifyUnsentRoot(window.native, session.id, title); }
-      catch { return false; }
-      finally { window.close(); }
-    },
-    async recoverTurn(session, cwd, title, digest) {
-      if (!sameSource(session.source, LOCAL_CODEX) || sameSession(own, session)) return;
-      const window = launchWindow({ source: LOCAL_CODEX, request: readerForStart }, LOCAL_CODEX, cwd, false);
-      try { return await recoverTask(window.native, session.id, title, digest); }
-      catch { return; }
-      finally { window.close(); }
-    },
-    async launch(input) {
-      const window = launchWindow({ source: LOCAL_CODEX, request: (request, signal) => {
-        const issue = () => readerForStart(request, signal);
-        return input.send && (request.method === "thread/name/set" || request.method === "turn/start")
-          ? input.send(issue, request.method) : issue();
-      } }, LOCAL_CODEX, input.cwd, true);
-      try {
-        const native = window.native;
-        const session = await createWorkerRoot(native, sessions.map(s => s.sessionId.replace(/^codex-/, "")));
-        const id = session.id;
-        const skill = join(root, "skills/spec/SKILL.md");
-        const assignment: WorkerInput = [{ type: "text", text: [
-          "Assigned crew member. Use the ordinary crew section in native-entry.md.",
-          "Request: " + input.args.join(" "), "Expected package revision: " + context.revision, input.brief,
-          "Assigned skill: " + skill,
-          "Open this exact file first, even if discovery lists a newer alias. Use its sibling native-entry.md and its tools/codex.ts.",
-          "Keep the Expected package revision. If the assigned package is missing or mismatched, stop and preserve the assignment.",
-        ].join("\n") }, { type: "skill", name: "spec", path: skill }];
-        native.stage = "saving the worker before dispatch";
-        if (input.saveRoot && !await input.saveRoot(session, assignmentDigest(assignment))) throw Error("root changed");
-        await checkEmptyRoot(native, id);
-        await nameWorker(native, id, input.title);
-        await checkEmptyRoot(native, id, input.title);
-        const turn = await sendWorkerTask(native, id, input.title, assignment).catch(error => {
-          if (!input.saveRoot || native.stage !== "turn/start and acknowledgement") throw error;
-          return recoverTask(native, id, input.title, assignmentDigest(assignment));
-        });
-        rows.set(crewId(session), { agent: { id: crewId(session), name: input.title, cwd: input.cwd,
-          sessionId: id, kind: "background", state: "working" } });
-        return { ok: true, value: { id: crewId(session), name: input.title, thread: id, turn } };
-      } catch {
-        return { ok: false, reason: window.held().reason };
-      } finally { window.close(); }
-    },
-    async confirm(handle) {
-      const id = crewId(handle.session);
-      const prior = rows.get(id);
-      if (!prior?.handle || !sameWorker(prior.handle, handle) || sameSession(own, handle.session)) return false;
-      try {
-        const final = await inspect(rpc, handle);
-        return !!final.terminal && final.terminal === prior.terminal
-          && (handle.reservation.target.kind === "execute" || final.text === prior.text)
-          && workers().some(h => sameWorker(handle, h));
-      } catch { return false; }
+      const { me, sessions: live, all, peers } = await liveInventory(context, scope);
+      if (me.parent || (context.controller && me.nonRoot) || me.cwd !== cwd || me.status !== "busy" || me.attention === "error" || !sameSession(me.ref, own))
+        throw Error("Crew requires the active root Codex session in this checkout");
+      sessions.splice(0, sessions.length, ...live);
+      this.sessionScope = all ? undefined : peers ? "checkout" : "caller";
     },
   };
-  return host;
 }

@@ -30,7 +30,7 @@ export function tickPorts(world: Partial<TickWorld>, agents: Agent[]) {
     world: async () => ({ ok: true, value: { sessions: { ok: true, value: [liveSession({ sessionId: OWN })] }, claims: [], ready: [], states: new Map(), layouts: new Map(), ...world } }),
     agents: () => ({ ok: true, value: agents }),
     lookup: () => ({ kind: "none" }),
-    stop: (id) => void calls.stopped.push(id),
+    stop: async ({ id }) => { calls.stopped.push(id); return { ok: true, value: true }; },
     launch: async (request) => {
       calls.launched.push(`${request.spec} ${request.target}`);
       const id = `n${calls.launched.length}`;

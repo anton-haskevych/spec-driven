@@ -1,6 +1,6 @@
 import type { Env } from "../../core/env";
 import type { Result } from "../../core/result";
-import { terminalWord, type LaunchRequest } from "../../launch/request";
+import { launchPrompt, terminalWord, type LaunchRequest } from "../../launch/request";
 import { launchTitle } from "../../launch/title";
 
 export interface ClaudeCommand {
@@ -16,17 +16,15 @@ export interface SessionLaunch extends ClaudeCommand {
   shellLine: string;
 }
 
-const QUALIFIED_SKILL = "/spec-driven:spec";
-
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
 export function prepareClaude(request: LaunchRequest, env: Env): Result<ClaudeCommand> {
-  const { subCommand, spec, target, hold } = request;
+  const { subCommand, spec, target } = request;
   const settings = launchSettings(env);
   if (!settings.ok) return settings;
 
   const title = launchTitle(spec, subCommand, target);
-  const prompt = [QUALIFIED_SKILL, subCommand, spec, target, hold ? "hold" : undefined].filter(Boolean).join(" ");
+  const prompt = launchPrompt(request);
   const flags = claudeFlags(settings.value).map((word, index) => index % 2 === 0 ? word : shellQuote(word));
   const command = ["claude", "-n", shellQuote(title), ...flags, shellQuote(prompt)].join(" ");
   return { ok: true, value: { title, prompt, command, ...settings.value } };
@@ -36,7 +34,7 @@ export function inCheckout(projectDir: string, launch: ClaudeCommand): SessionLa
   return { ...launch, projectDir, shellLine: `cd ${shellQuote(projectDir)} && ${launch.command}` };
 }
 
-function launchSettings(env: Env): Result<Pick<SessionLaunch, "model" | "effort">> {
+export function launchSettings(env: Env): Result<Pick<SessionLaunch, "model" | "effort">> {
   const model = env.SPEC_LAUNCH_MODEL?.trim();
   if (model && (model.startsWith("-") || !terminalWord(model))) return { ok: false, reason: "invalid SPEC_LAUNCH_MODEL" };
   const effort = env.SPEC_LAUNCH_EFFORT?.trim().toLowerCase();

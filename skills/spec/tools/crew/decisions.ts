@@ -1,7 +1,7 @@
 import { sectionLines, withSection, withoutSection } from "../core/markdown-sections";
 import type { QuestionRow } from "../questions/list";
 import { controllerToken } from "./run-state";
-import { digest } from "./wait-state";
+import { digest } from "../core/digest";
 
 const heading = "Scheduling decisions";
 

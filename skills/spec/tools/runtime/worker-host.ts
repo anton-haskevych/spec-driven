@@ -1,6 +1,6 @@
-import type { WorkerHandle } from "../crew/worker-ownership";
+import type { Result } from "../core/result";
 import type { ClaudeFacts, CodexFacts } from "./liveness";
-import type { RuntimeId } from "./sessions";
+import type { RuntimeId, SourceRef } from "./sessions";
 
 // What one host knows about one session. A failed read says so in its facts. Whether the worker runs is livenessOf's
 // answer, and which claim it holds is something no host can know.
@@ -21,6 +21,8 @@ export interface HostReading {
   turnEnded?: true;
   // Somebody wrote to it after its first message.
   followedUp?: true;
+  // Which turn this reading saw at its end, and how that turn ended. Another turn makes another worker of it.
+  lastTurn?: string;
 }
 
 // One look at everything a host lists.
@@ -32,20 +34,114 @@ export interface HostSnapshot {
   incomplete?: string;
 }
 
-// Without a handle only the thread itself can answer: its reservation is gone.
+// What its first message said, where it was sent from, and what the worker left when it handed off.
+export interface Assignment {
+  source: SourceRef;
+  cwd: string;
+  firstTurn: string;
+  words: readonly string[];
+  revision: string;
+  // The line of the brief that names its work and its folder.
+  headline: string;
+  launchKey: string;
+  shutdown?: string;
+  // Whether a first message with this digest is the one that was sent.
+  accepts(digest: string): boolean;
+}
+
+// Without an assignment only the session itself can answer: the record of its launch is gone.
 export interface KnownWorker {
   id: string;
   title: string;
-  handle?: WorkerHandle;
+  assignment?: Assignment;
 }
+
+// Plain values. Whoever starts a session decides what it gets, the host only passes it on.
+export interface StartRequest {
+  cwd: string;
+  title: string;
+  prompt: string;
+  // The skill file the prompt refers to, for a host that attaches it.
+  skill?: string;
+  // Without it the host's own default applies.
+  permissions?: "bypass";
+  // A file whose text stays with the session for its whole life.
+  brief?: string;
+}
+
+// What finds a start again when its reply got lost.
+export interface StartIdentity {
+  title: string;
+  cwd: string;
+  sentAt?: string;
+  // Codex names the session before its first message goes out. The digest is that message's.
+  thread?: { id: string; digest: string };
+  // Ids that are known to belong to other work.
+  others?: ReadonlySet<string>;
+}
+
+// The caller's last check before a write that can't be taken back. `issue` sends at once and never waits, so it can run
+// under the caller's lock. A reason means that nothing was sent.
+export type SendGate<About> = (about: About, issue: () => void) => Promise<string | undefined>;
+
+export interface FoundStart {
+  id: string;
+  sessionId?: string;
+  firstTurn?: string;
+  createdAt?: string;
+}
+export type StartOutcome =
+  | { kind: "started"; worker: FoundStart }
+  | { kind: "not-started"; reason: string }
+  // It may run. Look it up before anything is started again.
+  | { kind: "uncertain"; reason: string };
+export type StartLookup =
+  | { kind: "found"; worker: FoundStart }
+  | { kind: "absent" }
+  | { kind: "unknown"; reason: string };
+
+export interface Message {
+  text: string;
+  // It wakes a worker that stopped. Without it only a running turn takes the message.
+  resume: boolean;
+  // The skill file a resumed worker has to open.
+  skill?: string;
+}
+
+// What finds a message again when its reply got lost. Every value is a digest, never the text.
+export interface SendAttempt {
+  resume: boolean;
+  turns: string;
+  // What the worker had been told before it.
+  boundary: string;
+  input: string;
+  // The turn the host named when it took the message.
+  accepted?: string;
+}
+export type SendOutcome =
+  | { kind: "delivered"; turn?: string }
+  | { kind: "not-delivered"; reason: string }
+  // It may have arrived. Never send it again before it was looked up.
+  | { kind: "uncertain"; reason: string };
+export type SendLookup = { kind: "found" } | { kind: "absent" } | { kind: "unknown"; reason: string };
 
 // Everything the crew does to workers of one host. It knows nothing of crews, claims or reservations.
 export interface WorkerHost {
   readonly name: RuntimeId;
+  version?(): string | undefined;
+  start(request: StartRequest, gate: SendGate<StartIdentity>): Promise<StartOutcome>;
+  // While the process that sent it may still run, a start that is not there yet is unknown, never absent.
+  find(start: StartIdentity, launcherExited: boolean): Promise<StartLookup>;
   // One reading per known worker, in the same order.
   list(known: readonly KnownWorker[]): Promise<HostReading[]>;
   // For a decision under a lock. Only a host that answers at once has it.
   listNow?(): HostSnapshot;
+  send(worker: KnownWorker, message: Message, gate: SendGate<SendAttempt>): Promise<SendOutcome>;
+  findSend(worker: KnownWorker, attempt: SendAttempt): Promise<SendLookup>;
+  stop(worker: KnownWorker): Promise<Result<true>>;
+  lastWords(worker: KnownWorker): Promise<string | undefined>;
+  // Calls back when one of these workers may have changed. It only shortens a wait, nothing depends on it.
+  hint?(ids: readonly string[], wake: () => void): { ready: Promise<void>; close(): void };
 }
 
 export type WorkerHosts = Record<RuntimeId, WorkerHost>;

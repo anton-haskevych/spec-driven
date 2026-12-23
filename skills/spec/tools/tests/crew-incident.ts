@@ -24,8 +24,7 @@ export async function retainedClaim(cwd: string, runner: Runner, worker: string,
   const id = crewId(session);
   const host: CrewHost = {
     own: { id: "controller", source: session.source }, revision: r.revision, sessions: [],
-    agents: () => ({ ok: true, value: [] }), lastTurn: () => "All work finished",
-    async launch() { throw Error("read only"); }, async refresh() {}, async confirm() { throw Error("read only"); },
+    crew: true, async refresh() {},
   };
   const deps = crewDepsOn(runner, { env: { CODEX_THREAD_ID: host.own.id }, hosts: { claude: claudeHostOf(() => snapshotOf({ jobs: new Map(), processes: [] }, new Date())), codex: stoppedCodex },
     machine: { automatic: true, host: r.machine, directory: () => cwd + "/no-machine" } });

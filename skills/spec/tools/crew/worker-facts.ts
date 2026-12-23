@@ -5,14 +5,16 @@ import type { HostReading, HostSnapshot, KnownWorker } from "../runtime/worker-h
 import { sameHost } from "../sessions/session-doc";
 import type { RecordedLaunch } from "./machine-participants";
 import { reservationOf, type ReservedWorker } from "./reservations-document";
-import type { WorkerHandle } from "./worker-ownership";
+import type { WorkerHandle, WorkerReservation } from "./worker-ownership";
 
 const TAB_OPENS_MS = 10 * 60_000;
 const INDEPENDENT = "independent/";
 const CODEX_ID = "codex-";
 
 export interface CodexReading {
-  known: KnownWorker;
+  known: Pick<KnownWorker, "id" | "title">;
+  // Without it the record of its launch is gone.
+  handle?: WorkerHandle;
   reading: HostReading;
   // The follow-up message this reading had seen. Null when that could not be read.
   observedMessage?: string | null;
@@ -22,7 +24,7 @@ export interface CodexReading {
 export interface WorkerReadings {
   claude: HostSnapshot;
   codex: readonly CodexReading[];
-  messageNow(handle: WorkerHandle): string | null | undefined;
+  messageNow(reservation: WorkerReservation): string | null | undefined;
   claimNow(row: ReservedWorker): ClaimFact;
   // Whether this Claude worker still holds any claim of the project.
   holdsClaim(worker: string): boolean;
@@ -57,11 +59,11 @@ export function readingOf({ claude, codex }: WorkerReadings, worker: string): Ho
 const unreadCodex = (unread: string): CodexFacts => ({ runtime: "codex", turn: { unread } });
 
 function handleFacts({ codex, messageNow }: WorkerReadings, handle: WorkerHandle): WorkerFacts {
-  const entry = codex.find(({ known }) => known.handle?.reservation.launchKey === handle.reservation.launchKey);
+  const entry = codex.find((entry) => entry.handle?.reservation.launchKey === handle.reservation.launchKey);
   if (!entry) return unreadCodex("the Codex worker was not read");
   // A message sent since the reading may have woken the worker.
-  const seen = messageNow(handle);
-  const same = isDeepStrictEqual(entry.known.handle, handle) && seen !== null && seen === entry.observedMessage;
+  const seen = messageNow(handle.reservation);
+  const same = isDeepStrictEqual(entry.handle, handle) && seen !== null && seen === entry.observedMessage;
   return same ? entry.reading.facts : unreadCodex("the Codex worker changed since it was read");
 }
 
@@ -79,7 +81,7 @@ export function reservationFacts(readings: WorkerReadings, row: ReservedWorker, 
 export function launchFacts(readings: WorkerReadings, { id, at }: Pick<RecordedLaunch, "id" | "at">): WorkerFacts {
   if (codexThread(id) === undefined)
     return claudeFacts(readings, id, momentsAgo(at, readings.now), readings.holdsClaim(readings.claude.of(id).id) ? "held" : undefined);
-  return readings.codex.find(({ known }) => !known.handle && known.id === id)?.reading.facts
+  return readings.codex.find(({ known, handle }) => !handle && known.id === id)?.reading.facts
     ?? unreadCodex("the Codex thread was not read");
 }
 
@@ -88,5 +90,5 @@ export function claimFacts(readings: WorkerReadings, { claim, status }: { claim:
   if (codexThread(claim.sessionId) === undefined) return claudeFacts(readings, claim.sessionId, false, "held");
   const entry = readings.codex.find(({ known }) => known.id === claim.sessionId);
   if (!entry) return unreadCodex("the Codex session was not read");
-  return entry.known.handle ? handleFacts(readings, entry.known.handle) : entry.reading.facts;
+  return entry.handle ? handleFacts(readings, entry.handle) : entry.reading.facts;
 }

@@ -2,7 +2,6 @@ import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crewOverseer, crewStart } from "../commands/crew/overseer";
-import { crewRuntime } from "../commands/crew/runtime";
 import { setPaused } from "../commands/crew/pause";
 import { crewTick, scheduleCrew } from "../commands/crew/tick";
 import { crewWait } from "../commands/crew/wait";
@@ -31,8 +30,7 @@ const other = { Claude: "Codex", Codex: "Claude" } as const;
 
 const codexHost: CrewHost = {
   own: { source: LOCAL_CODEX, id: THREAD }, sessions: [], revision: "sha256:" + "a".repeat(64),
-  agents: () => ({ ok: true, value: [] }), refresh: async () => {}, lastTurn: () => undefined,
-  confirm: async () => false, launch: async () => { throw Error("unexpected launch"); },
+  crew: true, refresh: async () => {},
 };
 
 function pausedCrew(owner: App, setup: RunSetup = {}) {
@@ -97,7 +95,6 @@ test.each(["Claude", "Codex"] as const)("the old %s overseer can start nothing a
   await crew.as(from, async deps => {
     expect(await crewTick(crew.root, args, deps, fake)).toContain("controller changed");
     expect(await wait(deps, old)).toContain("verify the overseer");
-    deps.scheduledRuntime = crewRuntime(deps);
     deps.pass = { grant, currentPackage: () => true, authorized: text => activeGrant(text, binding)?.id === grant.id };
     expect(await scheduleCrew(crew.root, ["--spec", "alpha"], deps, fake)).toMatchObject({ message: expect.stringContaining("controller changed") });
   });

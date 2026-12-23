@@ -7,6 +7,7 @@ import type { CrewDeps, RunFileStore } from "./deps";
 import { closedLaunches } from "./gather-liveness";
 import { currentReadings, heldWork } from "./held-work";
 import { endedRows, executePicks, rowLiveness, type Hold } from "./holds";
+import { beforePickup } from "./pickup-evidence";
 import type { RunLaunch } from "./settle-launch";
 import { readingOf, reservationFacts, type CodexReading } from "./worker-facts";
 import { participant, readReservations } from "./machine-participants";
@@ -39,9 +40,10 @@ export function pendingLaunches(store: RunFileStore, text: string, deps: CrewDep
   const released = closedLaunches(repository).filter(({ fact }) => fact?.run === basename(store.path));
   const workers = records ? records.workers : readReservations(repository) ?? [];
   const local = workers.filter(row => reservationOf(row).run === current?.run);
+  const untouched = (worker: ReservedWorker) => "handle" in worker ? beforePickup(reservationOf(worker)) : readings.claimNow(worker) === "none";
   const judge = (entry: LaunchedEntry, worker: ReservedWorker): RunLaunch => {
     const reading = readingOf(readings, entry.id);
-    return { entry, worker, reading, liveness: livenessOf(reservationFacts(readings, worker, entry.at)), ...(reading.followedUp && { toldToStop: true }) };
+    return { entry, worker, reading, liveness: livenessOf(reservationFacts(readings, worker, entry.at)), ...(reading.followedUp && untouched(worker) && { toldToStop: true }) };
   };
   for (const entry of run.launched) {
     const worker = local.find(row => receiptId(row) === entry.id && workerTitle(reservationOf(row).target) === entry.title);

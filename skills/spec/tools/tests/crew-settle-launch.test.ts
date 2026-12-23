@@ -18,7 +18,7 @@ import { snapshotOf, type ClaudeJob, type ClaudeProcess } from "../runtime/claud
 import { LOCAL_CODEX } from "../runtime/sessions";
 import type { Liveness } from "../runtime/liveness";
 import { readyRow } from "./board-factories";
-import { claudeHostOf, fastCrewDeps, noCodex } from "./crew-fake-deps";
+import { claudeHostOf, claudeIn, fastCrewDeps, noCodex } from "./crew-fake-deps";
 import { crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
 import { unwrap } from "./crew-tick-fixture";
 import { liveSession, phaseEdges, phaseState } from "./factories";
@@ -115,7 +115,7 @@ describe("a normal tick", () => {
   test("does not restart a phase whose worker was told to stop before it claimed it", async () => {
     const f = await crashedCrew();
     const { listNow } = f.deps.hosts.claude;
-    f.deps.hosts.claude = claudeHostOf(() => { const { of, ...rest } = listNow!(); return { ...rest, of: id => ({ ...of(id), followedUp: true }) }; });
+    f.deps.hosts.claude = claudeIn(() => f.deps, () => { const { of, ...rest } = listNow!(); return { ...rest, of: id => ({ ...of(id), followedUp: true }) }; });
     f.offer(readyRow({ spec: "alpha", phase: "1" }));
     expect(await f.tick()).toContain("not offered again. To start it: crew launch execute alpha 1");
     await f.tick();

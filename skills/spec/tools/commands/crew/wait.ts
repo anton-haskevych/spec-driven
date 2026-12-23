@@ -41,7 +41,7 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
         const watched = watch.watched ?? { repository: "", run: "", entries: [] };
         const codex = watched.entries.filter(({ id }) => id.startsWith("codex-")).map(({ id }) => id);
         const reason = await waitReason(request.value, deps.clock, runWatcher(deps, watched), {
-          ...watch, ...(real && codex.length && host?.subscribe && { subscribe: wake => host.subscribe!(codex, wake) }),
+          ...watch, ...(real && codex.length && { subscribe: wake => deps.hosts.codex.hint?.(codex, wake).close ?? (() => {}) }),
         });
         if (watch.grant && real && reason.kind !== "heartbeat" && reason.kind !== "unavailable")
           await sendRecheck(machineDirectory(), { grant: watch.grant, kind: reason.kind === "worker" ? "worker" : "project" });

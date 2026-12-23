@@ -1,6 +1,7 @@
 import { sharedRead } from "./monitor-batch";
 import { advertisement } from "../../crew/wait-board";
-import { digest, handledChanges } from "../../crew/wait-state";
+import { digest } from "../../core/digest";
+import { handledChanges } from "../../crew/wait-state";
 import { restoredScope } from "../../crew/wait-scope";
 import { readIfPresent } from "../../claims/atomic-file";
 import { basename } from "node:path";
@@ -14,21 +15,6 @@ import type { Grant } from "../../crew/run-authority";
 import { parseRunFile } from "../../crew/run-state";
 import { observations } from "../../crew/wait-loop";
 import { watchProject } from "../../crew/wait-project";
-import { workerSignals } from "../../runtime/codex/worker-signals";
-
-let stream: ReturnType<typeof workerSignals> | undefined;
-function watchThreads(ids: string[], wake: () => void) {
-  const active = stream ?? workerSignals(ids, wake);
-  const remove = stream ? active.subscribe(ids, wake) : active.remove;
-  stream = active;
-  return { ready: active.ready, close() {
-    remove();
-    if (stream === active && active.empty()) {
-      active.close();
-      stream = undefined;
-    }
-  } };
-}
 
 const POLL_MS = 2000;
 
@@ -50,7 +36,7 @@ export function subscribe(target: Target, hint: (kind: Recheck) => void) {
   };
   const poll = changePoller([[files, () => hint("project")], [workers, () => hint("worker")]]);
   const timer = setInterval(poll, POLL_MS);
-  const signals = codex.length ? watchThreads(codex, () => hint("worker")) : undefined;
+  const signals = codex.length ? deps.hosts.codex.hint?.(codex, () => hint("worker")) : undefined;
   return { ready: signals?.ready, dispose() { clearInterval(timer); signals?.close(); } };
 }
 

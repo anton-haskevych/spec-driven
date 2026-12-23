@@ -7,7 +7,7 @@ import type { RunResult } from "../core/run";
 import { readWorkers } from "../crew/gather-liveness";
 import { readClaudeWorkers } from "../runtime/claude/workers";
 import { livenessOf, type WorkerFacts } from "../runtime/liveness";
-import { claudeHostOf, crewDepsOn } from "./crew-fake-deps";
+import { claudeIn, crewDepsOn } from "./crew-fake-deps";
 import { env, OWN } from "./crew-tick-fast";
 import { stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
@@ -39,7 +39,7 @@ const gone = (pid: number) => { if (pid !== 4004) throw Object.assign(Error("gon
 
 function read(confirmed?: string, claudeHome = home.root) {
   const deps = crewDepsOn(stubRunner([]), { env, now: () => NOW, claudeHome });
-  deps.hosts.claude = claudeHostOf(() => readClaudeWorkers(home.root, stubRunner([[["ps"], ps]]), NOW, gone));
+  deps.hosts.claude = claudeIn(() => deps, () => readClaudeWorkers(home.root, stubRunner([[["ps"], ps]]), NOW, gone));
   return readWorkers(deps, home.root, confirmed);
 }
 function answer(facts: WorkerFacts) {

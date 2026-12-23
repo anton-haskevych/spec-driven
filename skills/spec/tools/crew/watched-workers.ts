@@ -6,7 +6,8 @@ import { askCodex, currentReadings, readRecords, type Records } from "./held-wor
 import { launchRowOf, reservationHold, rowLiveness } from "./holds";
 import { reservationOf } from "./reservations-document";
 import type { LaunchedEntry } from "./run-state";
-import { digest, type Facts } from "./wait-state";
+import { digest } from "../core/digest";
+import { type Facts } from "./wait-state";
 import type { HostReading } from "../runtime/worker-host";
 import { readingOf, type CodexReading, type WorkerReadings } from "./worker-facts";
 

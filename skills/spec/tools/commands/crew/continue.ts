@@ -35,7 +35,7 @@ import { RECORD_REF } from "../../record/layout";
 import { gitRecordPort, type RecordPort } from "../../record/ref";
 import { writeRecord } from "../../record/write";
 import { stampedBy } from "../../sessions/facts";
-import { changed, controllerProblem, withControl } from "./controller";
+import { changed, controllerProblem, withControl } from "../../crew/controller";
 
 export const CONTINUE_USAGE = "crew continue --spec <spec> --controller <current>";
 const uncertain = "Publication unconfirmed. Recheck this run with crew continue before launching.";

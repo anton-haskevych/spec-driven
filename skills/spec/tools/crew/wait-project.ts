@@ -19,7 +19,8 @@ import { controllerToken, parseRunFile, type LaunchedEntry } from "./run-state";
 import { boardFacts, boardReader, advertisement, originSample } from "./wait-board";
 import { localFacts, watchedSpecs, type Project } from "./wait-local";
 import type { Watch } from "./wait-loop";
-import { changeReason, digest, handledChanges, withHandledChanges, type Facts } from "./wait-state";
+import { digest } from "../core/digest";
+import { changeReason, handledChanges, withHandledChanges, type Facts } from "./wait-state";
 
 function projectOf(store: RunFileStore, runner: Runner, text: string, bound?: Project["identity"]): Project {
   const identity = bound ?? runIdentity(store, text, hostname());

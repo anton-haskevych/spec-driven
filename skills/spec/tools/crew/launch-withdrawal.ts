@@ -1,4 +1,3 @@
-import { workerTitle } from "./reservations-document";
 import { checkoutPaths, gitAt } from "../core/git";
 import { readPlansAt } from "../plan/read-plans";
 import type { CrewDeps } from "./deps";
@@ -6,24 +5,20 @@ import { canDispatch } from "./ordinary-capacity";
 import type { ReservationContext } from "./reservations";
 import { recoveryProblem } from "./worker-progress";
 import { createExclusive, readIfPresent } from "../claims/atomic-file";
-import { crewHost } from "../runtime/crew-host";
 import type { StartingWorker, WorkerReservation } from "./worker-ownership";
 import { attemptFile, beforePickup } from "./pickup-evidence";
-import { digest } from "./wait-state";
+import { digest } from "../core/digest";
 
 export function markUnsent(row: StartingWorker) {
   if (row.session?.source.runtime !== "codex" || !row.inputDigest || row.state !== "outcome-unknown") return;
   createExclusive(attemptFile(row.reservation) + ".unsent", digest(row), crypto.randomUUID());
 }
 
-export async function confirmedNonSend(row: StartingWorker) {
-  const { reservation, session } = row;
-  const host = crewHost();
-  if (!host?.emptyRoot || !session || !row.inputDigest
-    || reservation.target.kind !== "execute" || row.backgroundId || reservation.checkout?.shutdown) return false;
-  const current = () => beforePickup(reservation)
-    && readIfPresent(attemptFile(reservation) + ".unsent") === digest(row);
-  return current() && await host.emptyRoot(session, reservation.cwd, workerTitle(reservation.target)) && current();
+// The launcher left this mark when it was stopped after the session was saved and before anything was sent.
+export function markedUnsent(row: StartingWorker) {
+  const { reservation } = row;
+  return !!row.inputDigest && reservation.target.kind === "execute" && !row.backgroundId && !reservation.checkout?.shutdown
+    && beforePickup(reservation) && readIfPresent(attemptFile(reservation) + ".unsent") === digest(row);
 }
 
 function sameCheckout(r: WorkerReservation, deps: CrewDeps) {

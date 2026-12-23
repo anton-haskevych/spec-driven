@@ -14,8 +14,9 @@ import { ownSessionId } from "../../sessions/own";
 import { launchControl, serializeLaunch } from "./launch-control";
 import { launchCheck } from "./targeted-launch";
 import { phaseProgress } from "../../crew/worker-progress";
-import { crewRuntime } from "./runtime";
-import { crewHost } from "../../runtime/crew-host";
+import { workerStart } from "../../crew/start-request";
+import { launchRequest, type LaunchRequest } from "../../launch/request";
+import type { StartIdentity } from "../../runtime/worker-host";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { prClaimId } from "../../claims/pr-claim";
@@ -28,7 +29,7 @@ import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
-import { launchedLine } from "../../launch/background";
+import { launchedLine, launchTitle } from "../../launch/title";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
 import { readLocalPlans } from "../../plan/read-plans";
 import { laneSpecBranch } from "../../pr/groups";
@@ -84,7 +85,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   if (run.state !== "running") return { text: "crew launch: resume the selected run first" };
   if (run.runner === undefined) return { text: "crew launch: can't tell who runs this crew; run crew start again" };
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
-  const valid = crewRuntime(deps).prepare(".", positionals);
+  const valid = launchRequest(positionals);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
   const unfinished = unfinishedFinal(root, request, deps);
   if (unfinished) return { text: unfinished };
@@ -120,7 +121,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   const attempt = admission.value;
   const cancel = cancellation(attempt, store, control);
   try {
-    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, positionals, mergeBack });
+    const prepared = await prepareLaunch({ request, store, deps, place, overseer: run.overseer ?? "unknown", runner: run.runner, words: valid.value, codex: attempt.runtime === "codex", mergeBack });
     if (!prepared.ok) return cancel(prepared.reason);
     const { tree, branch, checkout } = prepared;
     const selected = await check?.(store.read() ?? runText, repository, attempt.launchKey, tree);
@@ -158,12 +159,12 @@ interface Preparation {
   place: PlaceFn;
   overseer: string;
   runner: string;
-  positionals: string[];
+  words: LaunchRequest;
+  codex: boolean;
   mergeBack?: true;
 }
 
-async function prepareLaunch({ request, store, deps, place, overseer, runner, positionals, mergeBack }: Preparation) {
-  const runtime = crewRuntime(deps);
+async function prepareLaunch({ request, store, deps, place, overseer, runner, words, codex, mergeBack }: Preparation) {
   const failure = (reason: string) => ({ ok: false as const, reason });
   const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: runner }, place);
   if (!placed.ok) return failure(`launch: ${placed.reason}`);
@@ -172,9 +173,7 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
   const edits = unsavedEdits(tree, deps.runner);
   if (!edits.ok) return failure("crew launch: " + edits.reason);
   const left = [recreatedNotice(placed.value), unsavedNotice(edits.value.paths)].filter(line => line !== undefined);
-  const inTree = runtime.prepare(tree, positionals);
-  if (!inTree.ok) return failure(`crew launch: ${inTree.reason}`);
-  const capture = crewHost() || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
+  const capture = codex || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
   const head = capture ? gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]) : undefined;
   if (head && !head.ok) return failure("crew launch: missing worker commit");
   const progress = capture && !(placed.value.kind === "added" && placed.value.offline) && request.subCommand === "execute" && existsSync(tree)
@@ -188,43 +187,40 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
   const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), ...(mergeBack && { mergeBack }),
     notes: [...request.notes, ...freshTreeNotes(placement), ...left] });
   writeFileSync(brief, message);
-  return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, ...inTree.value };
+  return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, words, title: launchTitle(words.spec, words.subCommand, words.target) };
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof prepareLaunch>>, { ok: true }>;
 
 async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: RunFileStore, deps: CrewDeps,
   control: ReturnType<typeof launchControl>, blocker: () => Promise<string | undefined>, replaces: readonly LaunchedEntry[], review?: string): Promise<CrewLaunchResult> {
-  const { title, start, brief, message, placement } = prepared;
-  let sent = false;
+  const { title, tree, words, brief, message, placement } = prepared;
+  const changed = "its assignment changed";
+  // Everything that can still stop the launch is checked, and who the worker is gets saved, before the send goes out.
+  const gate = async ({ thread }: StartIdentity, issue: () => void) => {
+    const blocked = await blocker();
+    if (blocked) return blocked;
+    const held = await control(async current => {
+      if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return changed;
+      if (!attempt.current()) return changed;
+      if (thread && !await attempt.saveRoot(thread.id, thread.digest)) return "its new session could not be saved";
+      if (attempt.current()) return void issue();
+      attempt.unsent();
+      return changed;
+    });
+    return held.ok ? held.value : held.reason;
+  };
+  const outcome = await deps.hosts[attempt.runtime].start(workerStart({ runtime: attempt.runtime, cwd: tree, title, request: words, brief: { text: message, file: brief }, revision: attempt.revision }), gate);
+  if (outcome.kind === "not-started") return cancellation(attempt, store, control)("crew launch: " + outcome.reason, true);
+  if (outcome.kind === "uncertain") return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + placement + "\nlaunch: " + outcome.reason };
+  const { id, sessionId, firstTurn } = outcome.worker;
+  const launched = { id, title, at: isoTimestamp(deps.now()) };
   try {
-    const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
-      const blocked = await blocker();
-      const held = blocked ? { ok: false as const, reason: blocked } : await control(async current => {
-        if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return;
-        if (!attempt.current()) return;
-        sent = true;
-        return { reply: issue() };
-      });
-      if (!held.ok || !held.value) {
-        if (boundary) attempt.unsent();
-        throw Error("crew launch: " + (held.ok ? "its assignment changed" : held.reason));
-      }
-      return held.value.reply;
-    };
-    const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));
-    const session = await send(() => start(brief, message, save, send));
-    const text = [placement, launchedLine(session, title)].join("\n");
-    if (!session.ok) return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying.\n" + text };
-    const at = isoTimestamp(deps.now());
-    const launched = { id: session.value.id, title, at };
-    const { thread, turn } = session.value;
-    if (!await serializeLaunch(store, () => attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined))) return uncertain;
-    const receipt = await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review, replaces));
-    if (!receipt.ok) return { uncertain: true, text: "crew launch: started " + launched.id + " but its receipt is not saved · " + receipt.reason + ". Preserve the slot and reconcile before retrying." };
-    return receipt.value ? { text, launched } : uncertain;
+    if (!await serializeLaunch(store, () => attempt.receipt(id, sessionId && firstTurn ? { thread: sessionId, turn: firstTurn } : undefined))) return uncertain;
+    const receipt = await control(async current => attempt.recorded(id) && appendReceipt(store, current, launched, review, replaces));
+    if (!receipt.ok) return { uncertain: true, text: "crew launch: started " + id + " but its receipt is not saved · " + receipt.reason + ". Preserve the slot and reconcile before retrying." };
+    return receipt.value ? { text: placement + "\n" + launchedLine(id, title), launched } : uncertain;
   } catch (error) {
-    if (!sent) return cancellation(attempt, store, control)(error instanceof Error ? error.message : String(error), true);
     return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
   }
 }

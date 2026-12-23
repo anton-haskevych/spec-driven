@@ -20,7 +20,7 @@ import { withSessionHost, type CrewHost } from "../runtime/crew-host";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { directCrew } from "../commands/crew/direct";
 import { phaseCommand } from "../commands/phase";
-import { parseBackgrounded } from "../launch/background";
+import { parseBackgrounded } from "../runtime/claude/background";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { prDocPath, specDocPath } from "../plan/kinds";
@@ -46,8 +46,7 @@ export function codexRoute(request: string, ...command: string[]): string[] {
 export const CODEX = { env: { CODEX_THREAD_ID: SESSION }, sessions: [liveSession({ sessionId: `codex-${SESSION}`, status: "busy" })] };
 const codexHost: CrewHost = {
   own: { source: LOCAL_CODEX, id: SESSION }, sessions: CODEX.sessions, revision: PACKAGE,
-  agents: () => ({ ok: true, value: [] }), refresh: async () => {}, lastTurn: () => undefined, confirm: async () => false,
-  launch: async () => { throw new Error("no Codex session is started here"); },
+  crew: true, refresh: async () => {},
 };
 const SITTER_JOB = parseBackgrounded(BACKGROUND)?.id ?? "";
 

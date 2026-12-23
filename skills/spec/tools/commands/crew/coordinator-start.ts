@@ -8,7 +8,7 @@ import { prepareMachine } from "../../crew/machine-index";
 import { runIdentity } from "../../crew/background-admission";
 import { ensureCoordinator } from "../../crew/coordinator-process";
 import { controllerToken, parseRunFile } from "../../crew/run-state";
-import { controllerProblem, withControl } from "./controller";
+import { controllerProblem, withControl } from "../../crew/controller";
 import { activeGrant, issueGrant, pauseIdentity, pendingPause, storedGrant, witnessed } from "../../crew/run-authority";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 

@@ -1,7 +1,6 @@
 import { ownerPending } from "../crew/decisions";
 import { issueGrant, activeGrant, type Grant } from "../crew/run-authority";
-import { withControl } from "../commands/crew/controller";
-import { crewRuntime } from "../commands/crew/runtime";
+import { withControl } from "../crew/controller";
 import { OWN } from "./crew-tick-fast";
 import { HOLD_LABEL, toPrRows } from "../pr/checks/rollup";
 import { ghPrsAnswer } from "./pr-factories";
@@ -214,7 +213,6 @@ test("a second review at the same held head wakes the idle owner without a board
     const bound = issueGrant(transferOwner(store.read(), OWN, "mac")!, binding);
     await withControl(store, store.read(), undefined, () => store.write(bound));
     const deps = fastCrewDeps(root);
-    deps.scheduledRuntime = crewRuntime(deps);
     deps.pass = { grant: activeGrant(bound, binding)!, currentPackage: () => true, authorized: () => true };
     await tick("second");
     await tick("third", deps);

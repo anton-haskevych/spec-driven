@@ -1,12 +1,12 @@
-import { observeControl } from "../../crew/run-authority";
+import { observeControl } from "./run-authority";
 import { mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
-import { probeProcess } from "../../core/pid-file";
-import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
-import { controllerToken, parseRunFile } from "../../crew/run-state";
-import { SPEC_NAME } from "../../launch/title";
-import { ownSessionId } from "../../sessions/own";
+import { createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
+import { probeProcess } from "../core/pid-file";
+import { runFileStore, type CrewDeps, type RunFileStore } from "./deps";
+import { controllerToken, parseRunFile } from "./run-state";
+import { SPEC_NAME } from "../launch/title";
+import { ownSessionId } from "../sessions/own";
 
 export const changed = "Crew controller changed. Observe the selected run again.";
 

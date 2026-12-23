@@ -12,7 +12,8 @@ import { questionsFolder, specDocPath } from "../plan/kinds";
 import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { directRecordTip, gitRecordPort } from "../record/ref";
 import { readRecordSnapshot, recordLayout } from "../record/view";
-import { digest, type Facts } from "./wait-state";
+import { digest } from "../core/digest";
+import { type Facts } from "./wait-state";
 
 export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
   const facts: Facts = new Map();

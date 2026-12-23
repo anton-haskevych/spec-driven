@@ -74,8 +74,7 @@ test.each(["codex", "claude"])("only the selected run resumes with both files pr
     else {
       const host: CrewHost = {
         own: { source: LOCAL_CODEX, id: OWN }, sessions: [], revision: "test",
-        agents: () => ({ ok: true, value: [] }), refresh: async () => {}, lastTurn: () => undefined,
-        confirm: async () => false, launch: async () => { throw Error("unexpected launch"); },
+        crew: true, refresh: async () => {},
       };
       await withSessionHost(host, check);
     }

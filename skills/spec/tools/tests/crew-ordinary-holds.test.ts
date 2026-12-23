@@ -123,9 +123,9 @@ test("a released partial phase survives restart, pause and a lost replacement re
     store.write(withLaunched(store.read()!, [{ id: "j1", title: job.name!, at: "then" }]));
     const raw = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
     const { node: _, state } = specFixture("alpha", { phases: [phaseState({ id: "8b" })] });
-    const ports = () => ({ ...tickPorts({ states: new Map([["alpha", state]]) }, [job]).fake, lastWords: () => raw });
+    const ports = () => ({ ...tickPorts({ states: new Map([["alpha", state]]) }, [job]).fake, lastWords: async () => raw });
     const tick = (extra = {}, args: string[] = []) => crewTick(root, ["--spec", "alpha", ...args], deps, { ...ports(), ...extra });
-    await expect(tick({ stop() { throw Error("crash"); } })).rejects.toThrow("crash");
+    await expect(tick({ async stop() { throw Error("crash"); } })).rejects.toThrow("crash");
     expect(readReservations(join(root, ".git"))).toEqual([]);
     await tick({}, ["--no-launch"]);
     let sends = 0;
