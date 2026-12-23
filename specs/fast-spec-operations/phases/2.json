@@ -12,7 +12,21 @@
     {
       "id": "2.1",
       "text": "The `WorkerHost` interface of `technical.md` §2, implemented for Claude",
-      "done": false
+      "done": true,
+      "evidence": "f0b5ee457fdf76c9c2395e1d7ad429af81720d3a on origin/feat/fast-spec-operations-pr-b",
+      "doneAt": "2026-12-23T08:03:15.832Z",
+      "doneBy": "a4fb7a29-0cef-4187-b605-fa9c6865313a",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "a4fb7a29-0cef-4187-b605-fa9c6865313a"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-b"
     },
     {
       "id": "2.2",
