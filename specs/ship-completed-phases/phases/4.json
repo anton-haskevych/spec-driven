@@ -4,12 +4,13 @@
   "outcome": "Anton can ask for completed work once, leave the team to handle the review, and see the remaining work resume safely. Higher effort. A stray worker could restart checks.",
   "file": "phases/phase-4-open-wait-resume.md",
   "needs": [
-    "3"
+    "3a"
   ],
   "sameFilesAs": [
     "1",
     "2",
-    "3"
+    "3",
+    "3a"
   ],
   "pr": "B",
   "code": true,
