@@ -11,7 +11,7 @@
   "tasks": [
     {
       "id": "9.1",
-      "text": "Which events concern a session, as one plain function",
+      "text": "What concerns a session, as one plain function: it compares what the session last heard with the board",
       "done": false
     },
     {
