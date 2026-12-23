@@ -27,6 +27,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-an-open-session-is-no-end-and-no-start.md` — [phase 5, 8, 9, 11] — hand-off keeps the row, a fresh wake-up can look ended
 - `gotcha-a-failed-start-is-an-event-too.md` — [phase 5, 8] — a pass woken by its own failed start would never stop
 - `gotcha-a-look-is-saved-as-it-was-before-the-board.md` — [phase 5, 7, 9] — or a change during the tick is lost
+- `gotcha-a-watch-is-passed-on-whole.md` — [phase 5, 7, 9] — a spread freezes its getter, looks go stale
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
