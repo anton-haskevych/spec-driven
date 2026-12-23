@@ -50,7 +50,21 @@
     {
       "id": "5b.3",
       "text": "Only a crew that had automatic starts on, and whose overseer has an open session, comes in running. Every other old run comes in paused and starts nobody",
-      "done": false
+      "done": true,
+      "evidence": "35aaae4003f6bbf41c535197e06edc9a68dee983 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T15:27:48.228Z",
+      "doneBy": "117560af-1c73-4808-b733-80a60dc1b744",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "117560af-1c73-4808-b733-80a60dc1b744"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5b.4",
