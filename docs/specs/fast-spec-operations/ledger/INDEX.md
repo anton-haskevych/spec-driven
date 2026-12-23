@@ -28,6 +28,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `docs/specs/_ledger/gotcha-a-real-crew-test-also-runs-its-coordinator.md` — [general] — own tick and background tick must decide the same
 - `gotcha-an-older-copy-looks-like-news.md` — [phase 6+, load-bearing] — compare only what was read after the tick
 - `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
+- `gotcha-a-copied-hub-still-names-real-folders.md` — [general, load-bearing] — rewrite common_dir in a copy before rehearsing a move
 - `gotcha-a-trial-run-moves-the-crew-files.md` — [general, load-bearing] — never run the branch in a real clone, `ready` moves files
 - `gotcha-one-status-uses-every-core.md` — [phase 7+] — folders take turns, act only on what was read now
 - `gotcha-tests-of-a-command-need-a-round-first.md` — [phase 7+] — use roundFor before and sendHere after a command in tests
@@ -40,7 +41,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-a-failed-start-is-an-event-too.md` — [phase 5, 8] — a pass woken by its own failed start would never stop
 - `gotcha-a-look-is-saved-as-it-was-before-the-board.md` — [phase 5, 7, 9] — or a change during the tick is lost
 - `gotcha-a-watch-is-passed-on-whole.md` — [phase 5, 7, 9] — a spread freezes its getter, looks go stale
-- `gotcha-only-reservations-used-the-crew-lock.md` — [phase 5, 8] — changing commands run side by side, scopes decide nothing
+- `gotcha-only-reservations-used-the-crew-lock.md` — [phase 5, 8] — changing commands run side by side, scopes decide nothing [superseded → decision-commands-run-side-by-side.md]
 - `gotcha-look-only-at-the-end-in-the-way.md` — [phase 5, 8] — not at all ended rows of a session, or it loses its next phase
 - `gotcha-a-move-is-met-half-way.md` — [phase 8] — not moved looks empty, import row by row, looks move nothing
 - `gotcha-a-second-look-needs-newer-data.md` — [phase 7+, load-bearing] — confirming a decision needs a read after it
@@ -67,6 +68,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-continue-takes-over-a-phase.md` — [phase 10] — a person's word is enough
 - `decision-the-app-is-no-reason-to-refuse-a-takeover.md` — [phase 2b, 5] — Codex and Claude crews can swap
 - `decision-order-with-overseer-continuity.md` — [phase 5] — that spec waits for this whole one
+- `decision-commands-run-side-by-side.md` — [phase 8, 9, 10, 11, load-bearing] — no writer lease, use a hub transaction or lease
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
 - `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
 - `decision-the-coordinator-needs-only-a-lease.md` — [phase 5, 8, 9] — no socket, supervisor or grant any more

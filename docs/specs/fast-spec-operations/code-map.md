@@ -52,6 +52,9 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `commands/crew/crew-commands.ts`, `launch-request.ts` | The new `crew` command, and which worker an overseer asks for | 5 |
 | `crew/assignment.ts`, `context/worker-startup.ts` | What a crew's worker was sent to do, as its first commands need it | 5 |
 | `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
+| `old-files/` | The second move: claims, unsent changes and publishing files of versions up to 2.101, and the lock those stop at. Goes with `crew/move/` | 8 |
+| `runtime/write-guard.ts` | What stops a changing command. Took the place of the writer lease | 8 |
+| `workspaces/process-owner.ts`, `owner-record.ts` | Whether the process that left something is gone, and the record beside a file that has to end with its process | 8 |
 | `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place and which crew goes on, `move-*` are the steps, `older-workers.ts` and `news.ts` are its words. A later release deletes it, together with `spec-board/base` and `record` | 5, 5ba |
 | `commands/crew/give-up-worker.ts` | Ends a worker nobody can read, on a person's word. `closing.givenUp` lets every tick finish it | 5ba |
 | `commands/claim-answers.ts` | What `claim take` says about whoever has a phase | 5ba |

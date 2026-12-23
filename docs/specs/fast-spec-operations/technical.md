@@ -305,9 +305,9 @@ The same steps also run against the real hub in a temporary file (`tests/simulat
 
 ## 8. Moving to a new version
 
-**One gate.** `min_writer` is checked inside every hub write and lease (section 1), and by every changing command that still writes files (`olderThanHub` in `hub/open.ts`, asked by `runtime/legacy-writer.ts` before, under and after each pause of its lease). It reads a hub that is there and never makes one. One that can't be read stops nobody. PR E raises it. `writer-floor.json` can't do that job twice: it stops versions from 2.74.0 up to PR C, and since phase 5 no code reads it. Versions before 2.74.0 don't know the floor. The raised record layout stops their board writes, and the `fifo-v1` marker and `crew-members.json.current` stay where they are so they can't start crews.
+**One gate.** `min_writer` is checked inside every hub write and lease (section 1), and by every changing command that still writes files (`olderThanHub` in `hub/open.ts`, asked by `runtime/write-guard.ts` right before a command writes). It reads a hub that is there and never makes one. One that can't be read stops nobody. PR E raises it, and only its move does (`stopOlderPlugins`). `writer-floor.json` can't do that job twice: it stops versions from 2.74.0 up to PR C, and since phase 5 no code reads it. Versions before 2.74.0 don't know the floor. The raised record layout stops their board writes, and the `fifo-v1` marker and `crew-members.json.current` stay where they are so they can't start crews.
 
-**Two moves:** `crew` in PR C, `claims-and-unsent` in PR E. What is on disk says how far a clone is, so there is no stage to save: the floor file means older versions are stopped, a row in `moves` means its rows are in the hub (written in the same transaction), and missing old files mean they were put away. Each step can run again, and the next command goes on where one died. There is no going back.
+**Two moves:** `crew` in PR C, `claims-and-unsent` in PR E (`old-files/claims-and-changes.ts`). What is on disk says how far a clone is, so there is no stage to save: the floor file means older versions are stopped, a row in `moves` means its rows are in the hub (written in the same transaction), and missing old files mean they were put away. Each step can run again, and the next command goes on where one died. There is no going back.
 
 **The crew's move, in this order.**
 
@@ -318,6 +318,16 @@ The same steps also run against the real hub in a temporary file (`tests/simulat
 5. **Put away:** the old files go to `spec-board/moved-to-hub/`, `crew-machine.json` last. `crew-rows-*` are deleted. While one of them is there, the next command that changes something finishes this. A file that was kept is never replaced.
 
 **Which clones.** Every command looks at its own clone. The first start of a worker also moves the others in `clones`, because the six slots are shared. Another one whose workers still run holds up only new workers. One that can't be moved is named and holds up nothing, or a broken clone nobody uses would stop every start. One whose folder is gone holds up nothing either: nobody can work there.
+
+**The second move, `claims-and-unsent`,** runs right after the first one, in the first command that changes something. It raises `min_writer` first, which stops 2.100 and 2.101 on the whole computer, and then brings in every known clone at once. A clone whose crews still wait for older workers is left out until they moved, because those workers can't read that number. In each clone it takes the lock file older versions stop at (`old-files/older-writers.ts`), saves everything together with its row in `moves` and puts the files away.
+
+- **Unsent changes** keep their order, their author and their clone. One that was refused for good, is on the board already or can't be read is named and stays in `moved-to-hub/outbox/`. One that waited for a release, or that an older version couldn't judge, comes in.
+- **Claims:** the remote decides. A file without a claim there is named and never pushed. Without an origin the file becomes the row.
+- **Publishing files** are only put away. An unfinished one is named by its commit, and publishing again compares with main first.
+- **Workers of the older version** are named once, not waited for. They can't tick any more and would keep a slot unseen.
+- **A lock nobody can account for** holds the move for an hour at most.
+
+**The board's layout** is a number of its own now (`BOARD_LAYOUT` 7 in `meta.json`), above every spec's. The first write of this version raises it. From then on older versions neither read nor write that board, on any computer. That is intended: everybody restarts after updating.
 
 **Looking moves nothing.** `reachOf` says what is moved before a command, for both hosts. Commands on the `onlyLooks` list, `context` and `lessons` leave the old files as they are, because people and agents try new code in real projects. They say that a clone was not moved yet and which command moves it, never that it has no workers. `--help` and unknown commands open nothing.
 
@@ -348,7 +358,7 @@ The release note says the same. Taras restarts his sessions after updating.
 | 2 | `CrewHost`, `CrewRuntime`, `WorkerReaders`, `jobInventory`, `endedJob`, `sessionPresence`, `observeWorker`, `job-signals.ts`, `wait-signals.ts` |
 | 5 | `reservations.json`, `crew-rows-*`, `slot-queue.json`, capacity locks, `crew-members.json`, `crew-machine.json`, launch and pickup receipts, `launch-released`, run witnesses, every reader of `writer-floor.json`, the tables inside run files, and the recovery code for each |
 | 7 | The code for `spec-board/base` and `record` (the overlay stays as `visibleDocuments`), `crew-wait`'s own remote reads, the board page's own sync. The folders themselves stay for sessions of older versions. The release that deletes `crew/move/` removes them |
-| 8 | `claims/*.json` with their takeover and release receipts, `outbox/`, `flush.lock`, `handoff-intents/`, workspace lease files, `publication-*.json`, offline claims, the commands `record sync` and `sync-main` (the function stays, the sync calls it) |
+| 8 | `claims/*.json` with their takeover and release receipts, `outbox/`, `flush.lock`, `handoff-intents/`, the writer lease with its board-edit scopes, `publication-*.json`, offline claims, the commands `record sync` and `sync-main` (the function stays, the sync calls it) |
 | 9 | `plan-changed.ts`, `plan-version.ts` memory, "tell the overseer" texts |
 | 11 | `session end`, claim release and the prune call as separate steps |
 | 12 | Codex copies of shared features |
@@ -356,8 +366,6 @@ The release note says the same. Taras restarts his sessions after updating.
 ## 10. Between the releases
 
 - **The startup check.** `runtime/codex/candidate.ts` refuses to start Codex commands and automatic crew starts when a packaged file is missing. Modules are found from their importers. Only entries, hooks, instructions and manifests are listed by name.
-- **PR D, claims.** The files stay the authority until phase 8. `claim take`, release and settling also write the confirmed result and its event into the hub in the same command, so the board and `ready` see it at once. Nothing decides from the hub's claims yet.
-- **PR D, unsent changes.** Still in `outbox/`, read by `visibleDocuments`. In the hub from phase 8.
 
 ## 11. Known limits
 

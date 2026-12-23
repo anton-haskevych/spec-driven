@@ -2,6 +2,7 @@
 kind: gotcha
 applies-to: [phase 5, 8]
 created: 2026-12-23T04:49:04-08:00
+superseded-by: decision-commands-run-side-by-side.md
 ---
 
 # Changing commands never shut each other out
