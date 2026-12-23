@@ -73,6 +73,11 @@
       "id": "5.14",
       "text": "A pause belongs to the run, not to its overseer: one asked for around a takeover stays in force, and nothing it leaves behind blocks the next pause or handoff",
       "done": false
+    },
+    {
+      "id": "5.15",
+      "text": "Every start of a crew gets a new run id, also under the same name, and the run keeps the time it finished",
+      "done": false
     }
   ]
 }
