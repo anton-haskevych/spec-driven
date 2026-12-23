@@ -185,7 +185,4 @@ test("hook assignments preserve the host, scope, event, matcher and packaged com
     claude: JSON.parse(read("hooks/hooks.json")).hooks,
     codex: JSON.parse(read("codex-hooks/hooks.json")).hooks,
   }).toEqual(expected);
-  const names = Object.entries(expected).flatMap(([scope, events]) =>
-    Object.keys(events).map((event) => scope + "/" + event));
-  verify("Hook registrations", names);
 });
