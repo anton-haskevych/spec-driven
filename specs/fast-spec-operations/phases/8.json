@@ -110,7 +110,21 @@
     {
       "id": "8.6",
       "text": "The offline queue, offline claims, their receipts and the writer lease are deleted",
-      "done": false
+      "done": true,
+      "evidence": "4c3005689adedbdbbab4278458809b28ecc57710 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T21:50:29.042Z",
+      "doneBy": "260eb90c-1590-4e07-9761-8250ed14ed67",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "260eb90c-1590-4e07-9761-8250ed14ed67"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8.7",
