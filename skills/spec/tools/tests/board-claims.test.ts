@@ -41,6 +41,9 @@ describe("claims on the board", () => {
     expect(board.lanes.inFlight[0]).toMatchObject({ phase: "2", holder: "alpha execute 2", session: { status: "closed" } });
     expect(board.lanes.needsYou).toEqual([{ kind: "claim", spec: "alpha", phase: "2", holder: "alpha execute 2" }]);
     expect(renderBoard(board, { lane: "you" }).split("\n").slice(3)).toEqual(["NEEDS YOU", "  claim by a closed session  alpha · 2 → resume or release"]);
+    const stopped = boardWith([{ ...held("2", "closed"), left: { files: 3, commits: 1 } }]);
+    expect(renderBoard(stopped, { lane: "you" })).toContain("stopped, with 3 edited files and 1 unsent commit  alpha · 2 → continue it");
+    expect(stopped.lanes.ready.map((row) => row.phase), "no crew starts on it").toEqual(["3"]);
   });
 
   test("gone and done claims stay off the board", () => {

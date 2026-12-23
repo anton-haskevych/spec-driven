@@ -51,7 +51,7 @@ import { recordViewOf } from "../record/read";
 const DOCTOR_LINES = 6;
 const PACK_MODES = new Set(["resume", "status", "execute", "route", "babysit"]);
 // The modes that lead into work somebody may have started.
-const CONTINUING_MODES = new Set(["resume", "execute", "route"]);
+export const CONTINUING_MODES = new Set(["resume", "execute", "route"]);
 const INFERRING_MODES = new Set(["resume", "status", "execute"]);
 const CONVERSATION_FIRST = "If this conversation already resumed or executed another spec, use that one instead (re-run `spec.ts context <mode> <that spec>`).";
 const NOTHING_HERE = "No spec named, and nothing in this tree points at one (no claim here, no changed spec files).";

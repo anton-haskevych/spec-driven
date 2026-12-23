@@ -120,7 +120,7 @@ export function attentionCells(row: AttentionRow, now: Date, readOnly = false): 
     case "overdue":
       return [`⚠ overdue (due ${monthDay(row.due)})`, rowName(row)];
     case "claim":
-      return ["claim by a closed session", `${rowName(row)}${readOnly ? ` · ${row.holder}` : advice("resume or release")}`];
+      return [row.left ? `stopped, with ${row.left}` : "claim by a closed session", `${rowName(row)}${readOnly ? ` · ${row.holder}` : advice(row.left ? "continue it" : "resume or release")}`];
     case "main-ahead":
       if (readOnly) return [`${row.branch} has ${counted(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago${row.conflict ? " · conflicts with origin" : ""}`];
       return [`${row.branch} has ${counted(row.commits, "commit")} not on origin`, `since ${ago(new Date(row.since), now)} ago → ${row.conflict ? "origin changed the same lines: spec.ts resolve-docs" : "push them: spec.ts push"}, in the ${row.branch} checkout`];

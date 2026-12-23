@@ -1,3 +1,4 @@
+import { counted } from "../core/counted";
 import type { Result } from "../core/result";
 import type { ClaimRow } from "./claim-row";
 
@@ -15,7 +16,12 @@ export interface EndedHolder {
 }
 
 const refuse = (reason: string) => ({ ok: false, reason } as const);
-const counted = (count: number, what: string) => `${count} ${what}${count === 1 ? "" : "s"}`;
+
+// Undefined: nothing that anybody could still need.
+export function describeLeft(left: LeftBehind): string | undefined {
+  if ("unread" in left) return undefined;
+  return [...(left.files ? [counted(left.files, "edited file")] : []), ...(left.commits ? [counted(left.commits, "unsent commit")] : [])].join(" and ") || undefined;
+}
 
 // The claim of a session that ended goes back when nothing is left behind. With work left it stays, and a person
 // continues it. Whether a session on another computer ended is something nobody here can know.
@@ -26,7 +32,7 @@ export function releaseOfEnded(claim: ClaimRow, { machine, liveness, left, retur
   if (liveness.kind === "unknown") return refuse(liveness.reason);
   if (crewGoesOn) return { ok: true, value: { ...claim, releasing: true } };
   if ("unread" in left) return refuse(left.unread);
-  const work = [...(left.files ? [counted(left.files, "edited file")] : []), ...(left.commits ? [counted(left.commits, "unsent commit")] : [])];
-  if (work.length) return refuse(`it is stopped, with ${work.join(" and ")}`);
+  const work = describeLeft(left);
+  if (work) return refuse(`it is stopped, with ${work}`);
   return { ok: true, value: { ...claim, releasing: true } };
 }

@@ -11,6 +11,7 @@ import { inactiveClaimStatus } from "./inactive-status";
 import { prClaimGroup } from "./pr-claim";
 import { remoteHolderName, type Holder } from "./holder";
 import type { Claim } from "./claim";
+import type { LeftBehind } from "./release-rules";
 
 // "remote": another machine's claim, read from origin. claimStatus never returns it: liveness can't be
 // checked across machines.
@@ -20,6 +21,8 @@ export interface HeldClaim {
   claim: Claim;
   status: ClaimStatus;
   holder?: Holder;
+  // Of a closed one: what its session left in its folder.
+  left?: LeftBehind;
 }
 
 export interface ClaimContext {

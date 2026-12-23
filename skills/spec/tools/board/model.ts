@@ -108,7 +108,8 @@ export type AttentionRow =
   | { kind: "fix"; spec: string; phase?: string; prGroup?: string; pr: number; failing: number }
   // A held PR: waiting for the user's review, approved (merge it), or sent back (relaunch execute).
   | { kind: "pr-review" | "pr-approved" | "pr-changes"; spec: string; phase?: string; prGroup?: string; pr: number }
-  | { kind: "claim"; spec: string; phase: string; holder: string }
+  // Its session ended. `left`: what is only in its folder, so nothing gives the phase back by itself.
+  | { kind: "claim"; spec: string; phase: string; holder: string; left?: string }
   | { kind: "remote-claim"; spec: string; phase: string; holder: string; since: string }
   // A live session holding claims has been idle since `since`: the user switches to it or takes it over.
   | { kind: "idle-claim"; spec: string; phases: string[]; session: string; since: string }

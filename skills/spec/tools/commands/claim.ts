@@ -1,4 +1,6 @@
 import { hostname } from "node:os";
+import { withLeftWork } from "../claims/left-behind";
+import { describeLeft } from "../claims/release-rules";
 import { claimStatus, holderName } from "../claims/rules";
 import type { PhasePlaces } from "../claims/phase-places";
 import { loadClaimWorld, type ClaimWorld } from "../claims/world";
@@ -43,7 +45,7 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
     const loaded = await loadClaimWorld(projectDir, hub.value, deps, { action, spec });
     if (!loaded.ok) return refused + loaded.reason;
     const world = loaded.value;
-    if (!spec) return listClaims(world);
+    if (!spec) return listClaims(world, deps);
     const session = ownSessionId(deps.env);
     return action === "take" && phase ? await takeCommand(projectDir, world, { spec, phase, session, takeOver }, deps)
       : await releaseCommand(world, { spec, phase, session }, deps);
@@ -52,7 +54,11 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
   }
 }
 
-function listClaims({ previous, context }: ClaimWorld): string {
-  const lines = previous.map((claim) => `${claim.spec}#${claim.phase}  ${claimStatus(claim, context)}  ${holderName(claim)}  ${claim.workspace}`);
+function listClaims({ previous, context }: ClaimWorld, { runner }: Pick<ClaimDeps, "runner">): string {
+  const held = withLeftWork(previous.map((claim) => ({ claim, status: claimStatus(claim, context) })), runner);
+  const lines = held.map(({ claim, status, left }) => {
+    const work = left && describeLeft(left);
+    return `${claim.spec}#${claim.phase}  ${work ? `stopped, with ${work}` : status}  ${holderName(claim)}  ${claim.workspace}`;
+  });
   return lines.length > 0 ? lines.join("\n") : "claim: no claims";
 }

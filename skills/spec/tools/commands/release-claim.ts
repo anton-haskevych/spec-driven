@@ -7,8 +7,7 @@ import { isHere } from "../claims/on-this-computer";
 import { releaseClaim } from "../claims/release";
 import type { ClaimWorld } from "../claims/world";
 import { recordPortsOf } from "../core/git-seams";
-import { aboutSpec } from "../plan/send-first";
-import { crewId } from "../runtime/identity";
+import { madeBy } from "../plan/send-first";
 import type { ClaimDeps } from "./claim";
 import { settleLater, STILL_IN_PLACE } from "./take-claim";
 
@@ -42,8 +41,7 @@ export async function releaseCommand(world: ClaimWorld, { spec, phase, session }
 // A claim that goes before its session's own changes would show its phase as free and undone. What waits for the board is
 // no reason to stay, because that hold keeps others out as well.
 async function ownChangesLeft({ git }: ClaimWorld, spec: string, session: string, deps: ClaimDeps): Promise<string | undefined> {
-  const isAbout = aboutSpec(spec);
-  const left = await recordPortsOf(git, deps)?.changes?.letLeave((change) => isAbout(change) && change.actor !== undefined && crewId(change.actor.ref) === session) ?? [];
+  const left = await recordPortsOf(git, deps)?.changes?.letLeave(madeBy(session, spec)) ?? [];
   const unsent = left.filter(({ held }) => !held), [first] = unsent;
   return first && `${unsent.length} of your changes ${unsent.length === 1 ? "is" : "are"} not on the board yet (#${first.id} ${first.command}${first.problem === undefined ? "" : `: ${first.problem}`})`;
 }

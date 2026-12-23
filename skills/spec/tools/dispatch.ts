@@ -2,7 +2,7 @@ import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
 import type { Assignment } from "./crew/assignment";
 import type { CrewDeps } from "./crew/deps";
-import { contextPack, systemContextDeps } from "./commands/context";
+import { CONTINUING_MODES, contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
 import { doctorCommand, DOCTOR_USAGE } from "./commands/doctor";
 import { GATES_USAGE, gatesReport } from "./commands/gates";
@@ -15,6 +15,7 @@ import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
 import { dispatchForSession } from "./commands/crew/arriving-worker";
 import type { CrewsAtHand } from "./commands/crew/open-crews";
+import { releaseLeftClaims } from "./commands/crew/release-left";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
 import { OWNER_USAGE, ownerCommand } from "./commands/owner";
@@ -58,8 +59,11 @@ export const COMMANDS: Record<string, Command> = {
   context: {
     board: always,
     usage: "context <sub-command> <spec-name> [hint]",
-    run: (dir, args, { assignment }) => contextPack(dir, parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0),
-      { ...systemContextDeps(), ...(assignment && { worker: assignment }) }),
+    async run(dir, args, given) {
+      const { assignment } = given, request = parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0);
+      if (!assignment && CONTINUING_MODES.has(request.mode)) await releaseLeftClaims(dir, given);
+      return contextPack(dir, request, { ...systemContextDeps(), ...(assignment && { worker: assignment }) });
+    },
   },
   lessons: { usage: "lessons …", run: lessonsCommand },
   graph: { usage: "graph …", run: graphCommand },

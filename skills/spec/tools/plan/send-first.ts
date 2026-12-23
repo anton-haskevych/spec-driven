@@ -2,6 +2,11 @@ import type { Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
 import { isPlainObject } from "../record/document";
 import type { UnsentChange } from "../record/unsent";
+import { crewId } from "../runtime/identity";
+
+// Those of one session about one spec. As long as they wait, others would see that work as undone.
+export const madeBy = (session: string, spec: string) => (change: UnsentChange) =>
+  aboutSpec(spec)(change) && change.actor !== undefined && crewId(change.actor.ref) === session;
 
 export const aboutSpec = (spec: string) => ({ args }: UnsentChange) => isPlainObject(args) && args.spec === spec;
 

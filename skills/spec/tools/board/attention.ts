@@ -2,6 +2,7 @@ import { olderThanDays } from "../core/age";
 import { isOverdue, isoDay } from "../core/schedule";
 import type { SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
+import { describeLeft } from "../claims/release-rules";
 import { heldName, type HeldClaim } from "../claims/rules";
 import { legacyClaudeRef } from "../sessions/own";
 import { sessionKey } from "../runtime/identity";
@@ -71,7 +72,10 @@ function closedClaims(inputs: BoardView, inFlight: readonly FlightRow[]): Attent
   const shown = new Set(inFlight.map(rowKey));
   return inputs.claims
     .filter((held) => held.status === "closed" && shown.has(rowKey(held.claim)))
-    .map((held) => ({ kind: "claim", spec: held.claim.spec, phase: held.claim.phase, holder: holder(held) }));
+    .map((held) => {
+      const left = held.left && describeLeft(held.left);
+      return { kind: "claim", spec: held.claim.spec, phase: held.claim.phase, holder: holder(held), ...(left && { left }) };
+    });
 }
 
 // No liveness across machines, so age is the only signal that a remote holder went silent.

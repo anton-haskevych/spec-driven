@@ -11,6 +11,7 @@ import type { PrDoc } from "../plan/docs/pr-doc";
 import { linkedPrNumbers } from "../pr/resolve";
 import { toPrRows, type PrRow } from "../pr/checks/rollup";
 import { heldClaims, knownElsewhere } from "../claims/held";
+import { withLeftWork } from "../claims/left-behind";
 import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
 import { remoteDocuments } from "../claims/on-this-computer";
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaimInputs } from "./runtime-claim-inputs";
@@ -148,7 +149,7 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   const { asyncRunner } = localGitReaders(runners);
   const { git, shared, mainline: { states } } = start.value;
   const trees = loadWorkspaces(git);
-  const local = heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees);
+  const local = withLeftWork(heldClaims(git, sessions === "local" ? LOCAL_LIVENESS : sessions, states, trees), localGitReaders(runners).runner);
   if (shared && !shared.claims.ok) return shared.claims;
   const known = shared?.claims.ok ? shared.claims.value : [];
   const forceLive = new Set(local.map((held) => held.claim.workspace));

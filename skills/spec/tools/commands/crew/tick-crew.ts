@@ -13,7 +13,7 @@ import { resumeStep, strangerRefusal } from "../../crew/rules/takeover";
 import { giveUpStep } from "../../crew/rules/worker-life";
 import { needOf } from "../../crew/rules/worker-need";
 import { remember } from "../../crew/run-notes";
-import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
+import { releaseEndedClaims, removeEndedSessions, type Released } from "../../crew/settle-ended";
 import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
 import { needLines, waitingLine } from "../../crew/tick-step";
 import { watchedWorker } from "../../crew/watch-crew";
@@ -80,7 +80,7 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
       listed = await removeEndedSessions(looked, workers);
       const released = await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
       report.done.push(...released.done);
-      report.forYou.push(...released.waiting);
+      report.forYou.push(...released.waiting, ...stoppedFor(crews, pass.run, released));
     },
     choose: (rows) => board.choose(rows, { seen: workers.seen, wordsOf }),
   }, pass.run);
@@ -117,6 +117,12 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   const pending = [...decided.questions];
   return { kind: "scheduled", report, started, reconciled: ends.length, capacity, uncertain, pending, complete: decided.finished,
     questions: background ? [] : pending.filter((row) => fresh.has(questionKey(row))), prerequisite: !decided.finished && !started.length && !capacity };
+}
+
+// A crew names those it would work on otherwise.
+function stoppedFor(crews: ProjectCrews, id: string, { stopped }: Released): string[] {
+  const { run, crews: all } = factsOf(crews, id), others = new Set(specCrewsBeside(all, run).map(({ spec }) => spec));
+  return stopped.filter(({ spec }) => run.spec === undefined ? !others.has(spec) : run.spec === spec).map(({ line }) => line);
 }
 
 const questionKey = ({ spec, id, version }: QuestionRow) => digest([spec, id, version]);
