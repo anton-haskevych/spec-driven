@@ -11,7 +11,7 @@
 
 **Files to touch** (relative to `skills/spec/tools/` unless otherwise specified)
 
-- `crew/rules/release-hold.ts` and `plan/release-request.ts` (new, the reader), `plan/docs/spec-doc.ts`, `plan/ops/{spec-branch,continue-branch}.ts`
+- `plan/{push-gate,push-hold}.ts`, `commands/claim-hold.ts` and `plan/docs/release-doc.ts` (new), `crew/rules/release-hold.ts` and `plan/release-request.ts` (new, the reader), `plan/docs/spec-doc.ts`, `plan/ops/{spec-branch,continue-branch}.ts`
 - `commands/{claim,claim-push,push,merge-back}.ts`, `claims/{world,remote-take,remote}.ts`, `claims/rules.ts`
 - `publish/{push,push-commit,merge-back,save,save-send}.ts`, `plan/{record-tick,intents}.ts`, `record/outbox.ts`, `pr/actions/open.ts`
 - `commands/crew/{launch-session,tick,tick-refill,targeted-launch}.ts`, `crew/{independent,claim-recovery}.ts`, `runtime/codex/ordinary-crew.ts`
