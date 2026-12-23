@@ -81,6 +81,11 @@
         "host": "Antons-Laptop.local"
       },
       "doneIn": "fast-spec-operations-pr-b"
+    },
+    {
+      "id": "2.10",
+      "text": "A start is described by plain values (title, prompt, folder, permissions, optional brief) that crew code fills in, and `find` answers unknown, never absent, while the launching process may still run",
+      "done": false
     }
   ],
   "handoff": {
