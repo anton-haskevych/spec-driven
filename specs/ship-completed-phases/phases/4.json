@@ -16,7 +16,7 @@
   "tasks": [
     {
       "id": "4.1",
-      "text": "Bind an explicit interim release request to the named run before refill. Coordinate hold acquisition with competing reservations and writers. Preserve completed work when a request is blocked or cancelled.",
+      "text": "Keep an explicit interim release request and its hold on the board, bound to the named run before refill. Settle hold against claim by writing first and then reading the other side, and refuse older versions by the spec's layout. Preserve completed work when a request is blocked or cancelled.",
       "done": false
     },
     {
