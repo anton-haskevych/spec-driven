@@ -28,7 +28,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 
 | File | Why we care | Ledger |
 |------|-------------|--------|
-| `runtime/codex/candidate.ts` | Startup refuses when a file it names is missing | |
+| `runtime/codex/candidate.ts` | Startup refuses when a file it lists, or any module's import, is missing | |
 | `crew/overseer.ts`, `commands/crew/overseer.ts` | Who may run a crew | |
 | `crew/independent.ts` | Ordinary sessions hold a row like workers | |
 | `crew/wait-scope.ts` | What a waiting spec depends on | |
