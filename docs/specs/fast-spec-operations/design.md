@@ -63,7 +63,7 @@ The facts about who works on what live in many files, and the copies disagree. W
 | Safe to close | `Yes, you can close. Phase 4 is handed off, everything is on GitHub, and this folder is removed after you close.` |
 | Not yet | `Not yet: phase 4 has no hand-off note.` |
 | An old session after an update | `This session runs an older plugin. Restart it to continue.` |
-| Codex sandbox | `Codex can't write to ~/.spec-driven. Allow that folder in its permissions, then try again.` |
+| Codex sandbox | `Can't write to ~/.spec-driven. In Codex, allow that folder in its permissions, then try again.` |
 
 ## Decisions
 
