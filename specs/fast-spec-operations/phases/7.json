@@ -51,7 +51,21 @@
     {
       "id": "7.3",
       "text": "Main's spec documents are read once per new main tip",
-      "done": false
+      "done": true,
+      "evidence": "1e28528a5b80ccb840391d075aed169640e3e757 on origin/feat/fast-spec-operations-pr-d",
+      "doneAt": "2026-12-23T15:03:30.118Z",
+      "doneBy": "2a9ea18d-6fae-4872-b704-1e5fff0b6b68",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2a9ea18d-6fae-4872-b704-1e5fff0b6b68"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-d"
     },
     {
       "id": "7.4",
