@@ -21,7 +21,7 @@
     },
     {
       "id": "5.3",
-      "text": "Every enrolled clone moves in repeatable stages, old versions stopped first, tested with a kill after each stage",
+      "text": "Every enrolled clone moves in repeatable stages once its old workers finished, tested with two crews on slot 1 and a kill after each stage",
       "done": false
     },
     {
@@ -51,12 +51,27 @@
     },
     {
       "id": "5.9",
-      "text": "Every changing command checks `min_writer` first",
+      "text": "Every hub write and every changing command checks `min_writer`, and nothing reads `writer-floor.json` any more",
       "done": false
     },
     {
       "id": "5.10",
       "text": "Taking over a crew is one change to its run row, whichever app started it, with its running workers",
+      "done": false
+    },
+    {
+      "id": "5.11",
+      "text": "A worker takes slot, target and folder again before it is messaged or resumed after its end, and one resumed by hand is noticed",
+      "done": false
+    },
+    {
+      "id": "5.12",
+      "text": "A phase given back by an open session frees its folder and slot at once",
+      "done": false
+    },
+    {
+      "id": "5.13",
+      "text": "Unconfirmed messages are kept in the hub and block closing",
       "done": false
     }
   ]

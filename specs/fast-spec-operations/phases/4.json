@@ -42,7 +42,7 @@
     },
     {
       "id": "4.7",
-      "text": "`crew/run-actions.ts` carries out actions and continues from any row a crash left behind",
+      "text": "`core/run-action.ts` carries out actions and continues from any row a crash left behind, with launch, close and claim release built on it",
       "done": false
     },
     {

@@ -17,12 +17,12 @@
     },
     {
       "id": "10.2",
-      "text": "Edits are copied to the remote at the end of a turn without touching the folder, and the time of the copy is shown",
+      "text": "Edits are copied to the remote at the end of a turn, one copy per machine, without touching the folder, and the time of the copy is shown",
       "done": false
     },
     {
       "id": "10.3",
-      "text": "Likely secrets are left out of a saved copy and named to both people",
+      "text": "Likely secrets and files over 20 MB are left out of a saved copy and named to both people, and a failed copy is reported",
       "done": false
     },
     {
@@ -37,12 +37,12 @@
     },
     {
       "id": "10.7",
-      "text": "Continuing someone's phase takes their claim by its exact version, and tells them",
+      "text": "Saying \"continue\" takes the other person's phase and tells them, and asks first only when they showed life in the last hour",
       "done": false
     },
     {
       "id": "10.8",
-      "text": "December 16 replayed on two folders with one remote: Taras stops with open edits, Anton continues",
+      "text": "December 16 replayed on two folders with one remote: Taras stops with open edits, Anton continues without restoring them, Taras comes back, and nobody's edits are lost",
       "done": false
     }
   ]

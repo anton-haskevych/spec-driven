@@ -17,7 +17,7 @@
     },
     {
       "id": "8.2",
-      "text": "A tick is sent only after its commit is on the remote",
+      "text": "A tick is sent only after its commit is on the remote, and is handed back when that commit left the branch",
       "done": false
     },
     {
@@ -32,7 +32,7 @@
     },
     {
       "id": "8.5",
-      "text": "Claims of this machine whose session provably ended are released, on the remote too. Another machine's claims never are",
+      "text": "Claims of this machine are released when their session provably ended and left nothing behind, on the remote too. With work left they show as stopped. Another machine's claims never are",
       "done": false
     },
     {
@@ -42,12 +42,22 @@
     },
     {
       "id": "8.7",
-      "text": "Import of unsent changes and claims, record layout raised, restart message",
+      "text": "Import of unsent changes, claims and unfinished document publishing from every known clone, record layout raised, restart message",
       "done": false
     },
     {
       "id": "8.8",
       "text": "The simulator covers two people, grouped sending and lost replies",
+      "done": false
+    },
+    {
+      "id": "8.9",
+      "text": "Every unsent change is followed by a round, also when nothing else runs and the terminal closes",
+      "done": false
+    },
+    {
+      "id": "8.10",
+      "text": "A claim whose push got no answer is looked up, finished or undone, never reported as not taken by guess",
       "done": false
     }
   ]

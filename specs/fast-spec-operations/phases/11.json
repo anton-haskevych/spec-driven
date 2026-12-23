@@ -16,7 +16,7 @@
     },
     {
       "id": "11.2",
-      "text": "`finish` does the mechanical steps in order and lists every open point at once",
+      "text": "`finish` does the mechanical steps in order and lists every open point at once, and `close-check` stays as its reading half",
       "done": false
     },
     {

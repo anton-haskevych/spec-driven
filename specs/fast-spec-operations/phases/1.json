@@ -36,6 +36,11 @@
       "id": "1.6",
       "text": "Remove the old `--legacy-project` pilot, last used December 16, and what only it reaches",
       "done": false
+    },
+    {
+      "id": "1.7",
+      "text": "The startup list in `runtime/codex/candidate.ts` is derived from what is live, and its tests run after each deleted group",
+      "done": false
     }
   ]
 }

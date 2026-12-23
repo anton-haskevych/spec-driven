@@ -11,17 +11,17 @@
   "tasks": [
     {
       "id": "2.1",
-      "text": "The `WorkerHost` interface with start, find, list, send and stop, implemented for Claude",
+      "text": "The `WorkerHost` interface of `technical.md` §2, implemented for Claude",
       "done": false
     },
     {
       "id": "2.2",
-      "text": "The same interface implemented for Codex, with a 5-second limit per silent thread",
+      "text": "The same interface implemented for Codex, with the thread id saved before any work is sent and a 5-second limit per silent thread",
       "done": false
     },
     {
       "id": "2.3",
-      "text": "Every caller asks the adapter, and the ambient 'no host means Claude' branches are gone",
+      "text": "Every caller asks the adapter for workers, `crewHost()` is gone, and what is left of the bound host is called `CallerContext`",
       "done": false
     },
     {
@@ -51,7 +51,7 @@
     },
     {
       "id": "2.9",
-      "text": "`claims/rules.ts` gets the host's facts passed in",
+      "text": "`claims/rules.ts` is a plain function: no bound host, no way to files",
       "done": false
     }
   ]

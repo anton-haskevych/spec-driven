@@ -31,7 +31,7 @@
     },
     {
       "id": "3.5",
-      "text": "A proven damaged file is replaced while other processes have it open, and what exists nowhere else is copied out of it",
+      "text": "A proven damaged file is replaced by a new numbered one, and processes that have the old one open stop with a message",
       "done": false
     },
     {

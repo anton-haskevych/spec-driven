@@ -21,7 +21,7 @@
     },
     {
       "id": "9.3",
-      "text": "Reopened sessions and the next prompt catch up on what was missed",
+      "text": "The next prompt and a reopened session catch up on what was missed, tried with a real `claude --resume`",
       "done": false
     },
     {
@@ -47,6 +47,11 @@
     {
       "id": "9.8",
       "text": "The simulator checks that every session is told, also after a rebuild and a pruned event list",
+      "done": false
+    },
+    {
+      "id": "9.9",
+      "text": "One rule says what a spec depends on, for `crew wait` and the hook, and one process per step runs budget and news",
       "done": false
     }
   ]
