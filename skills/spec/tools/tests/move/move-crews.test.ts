@@ -31,7 +31,7 @@ function world() {
   };
   write("app", "alpha");
   write("site", "beta");
-  tree.write("home/crew/crew-members.json", JSON.stringify({ repositories: [clone("app"), clone("site"), clone("deleted")] }));
+  tree.write("home/crew/crew-members.json", JSON.stringify({ claudeHome: "/home/.claude", repositories: [clone("app"), clone("site"), clone("deleted")] }));
   tree.write("home/crew/crew-members.json.current", "revision");
   tree.write("home/crew/slot-queue.json", "{}");
   const judged = new Map<string, Judged>();
@@ -55,6 +55,8 @@ test("the crews of every clone move once, with two workers on slot 1, and their 
   expect(runs.map(({ spec, commonDir, project }) => [spec, commonDir, project])).toEqual([["alpha", at.clone("app"), "github.com/org/app"], ["beta", at.clone("site"), "github.com/org/site"]]);
   expect(workers.map(({ id, state, slot }) => [id, state, slot]).sort()).toEqual([["k-alpha", "started", 1], ["k-beta", "started", 2], ["old-alpha", "ended", undefined], ["old-beta", "ended", undefined]]);
   expect(valueOf(questionsOf(hub, runs[0]!.id))).toMatchObject([{ number: 1, phase: "3" }]);
+  // Asked in another Claude folder, all of them would look ended.
+  expect(workers.filter(({ launch }) => launch?.home !== "/home/.claude")).toEqual([]);
   for (const path of ["app/.git/spec-board/crew/reservations.json", "app/.git/spec-board/crew/run-alpha.md", "app/.git/spec-board/crew-machine.json", "app/.git/spec-board/crew-rows-aa.json", "home/crew/crew-members.json", "home/crew/slot-queue.json"])
     expect(at.there(path), path).toBeFalse();
   for (const path of ["app/.git/spec-board/moved-to-hub/crew/run-alpha.md", "app/.git/spec-board/moved-to-hub/crew-machine.json", "app/.git/spec-board/writer-floor.json", "app/.git/spec-board/crew/keep-me.md", "home/moved-to-hub/crew-members.json", "home/crew/crew-members.json.current"])
@@ -94,7 +96,7 @@ test("a move that dies at any write goes on with the next command and ends the s
   using whole = world();
   const expected = whole.home.open();
   valueOf(await moveCrews(whole.ports(expected), whole.clone("app"), "every clone"));
-  const summary = (hub: Hub) => crews(hub).workers.map(({ id, state, slot }) => [id, state, slot]).sort();
+  const summary = (hub: Hub) => crews(hub).workers.map(({ id, state, slot, launch }) => [id, state, slot, launch?.home]).sort();
   let deaths = 0;
   for (let step = 1; ; step++) {
     using at = world();

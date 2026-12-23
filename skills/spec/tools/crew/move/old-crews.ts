@@ -11,6 +11,8 @@ export interface OldFiles {
   commonDir: string;
   // By their path in the clone's crew folder.
   files: ReadonlyMap<string, string>;
+  // Claude's folder that all of them were started from. The old files name it once for the computer.
+  claudeHome?: string;
   // When they were read. A row that doesn't say when it was made is from now.
   at: number;
 }
@@ -32,7 +34,7 @@ export interface OldCrews {
 
 const RELEASED = /^briefs\/launch-released-.+\.json$/;
 
-export function crewsInFiles({ files, project, commonDir, at }: OldFiles): OldCrews {
+export function crewsInFiles({ files, project, commonDir, claudeHome, at }: OldFiles): OldCrews {
   const named = [...files].filter(([name]) => RUN_FILE.test(name)).sort(([a], [b]) => a < b ? -1 : 1);
   const notes = named.map(([name, note]) => ({ name, note: oldRun(name, note, { project, commonDir }) }));
   const inItsCrew = ({ runFile, worker }: OldRow): Worker => {
@@ -51,11 +53,14 @@ export function crewsInFiles({ files, project, commonDir, at }: OldFiles): OldCr
   const from = (worker: Worker): OldWorker["from"] => history.includes(worker) ? "history" : reservations.includes(worker) ? "reservation" : "run note";
   return {
     runs: crews.map(({ run }) => run),
-    workers: [...workers.map((worker) => ({ worker, from: from(worker) })), ...crews.flatMap((crew) => decided(crew, workers, at)).map((worker) => ({ worker, from: "history" as const }))],
+    workers: [...workers.map((worker) => ({ worker: startedIn(claudeHome, worker), from: from(worker) })), ...crews.flatMap((crew) => decided(crew, workers, at)).map((worker) => ({ worker, from: "history" as const }))],
     questions: crews.flatMap(({ run, questions }) => questions.map((question) => ({ run: run.id, ...question }))),
     unread: [...notes.flatMap(({ name, note }) => note ? [] : [name]), ...closed.flatMap(({ name, row }) => row ? [] : [name]), ...reserved.unread],
   };
 }
+
+const startedIn = (home: string | undefined, worker: Worker): Worker =>
+  home !== undefined && worker.host === "claude" ? { ...worker, launch: { ...worker.launch, home } } : worker;
 
 const uniqueById = (rows: readonly Worker[]) => [...new Map(rows.map((row) => [row.id, row])).values()];
 

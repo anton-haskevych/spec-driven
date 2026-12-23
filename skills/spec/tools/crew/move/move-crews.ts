@@ -6,7 +6,7 @@ import type { Result } from "../../core/result";
 import { bookkeeping } from "../../hub/change";
 import { read } from "../../hub/open";
 import { moveClone, type Moved, type MovePorts } from "./move-clone";
-import { keep } from "./old-folder";
+import { keep, KEPT } from "./old-folder";
 
 // The move for the whole computer. The six slots are shared, so a start waits for every clone. Everything else only looks
 // at its own.
@@ -36,6 +36,14 @@ export function stopOlderStarts({ hub, machineFolder, cloneAt }: Pick<MachinePor
   return { ok: true, value: undefined };
 }
 
+// Which of a person's Claude folders the older version worked with. Read from where the file is put away, so a move that
+// died can still tell.
+function homeOfOlderCrews(machineFolder: string): string | undefined {
+  const path = join(machineFolder, KEPT, MEMBERS);
+  const members = parseJson(existsSync(path) ? readFileSync(path, "utf8") : "");
+  return isRecord(members) && typeof members.claudeHome === "string" ? members.claudeHome : undefined;
+}
+
 export interface MoveReport {
   // What a person should read.
   lines: string[];
@@ -49,10 +57,11 @@ export async function moveCrews(ports: MachinePorts, own: string, which: "own cl
   const clones = read(ports.hub, (db) => db.query<{ commonDir: string; project: string; mainDir: string }, []>(
     "SELECT common_dir AS commonDir, project, main_dir AS mainDir FROM clones ORDER BY common_dir").all());
   if (!clones.ok) return clones;
+  const claudeHome = homeOfOlderCrews(ports.machineFolder);
   const lines: string[] = [], heldUp: string[] = [];
   // Nobody can work in a folder that is gone, so it holds nothing up.
   for (const clone of clones.value.filter(({ commonDir }) => (which === "every clone" || commonDir === own) && existsSync(commonDir))) {
-    const moved = await moveClone(clone, ports);
+    const moved = await moveClone(clone, { ...ports, claudeHome });
     if (!moved.ok) heldUp.push(`The crews in ${clone.mainDir} can't be moved to the hub yet: ${moved.reason}.`);
     else if (moved.value.kind === "waits") heldUp.push(waiting(moved.value.running, clone.commonDir === own ? "here" : "in " + clone.mainDir));
     else lines.push(...told(moved.value));

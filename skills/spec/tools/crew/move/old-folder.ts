@@ -6,7 +6,8 @@ import { RUN_FILE } from "./old-runs";
 
 // The files of one clone that the hub replaces, and where they are kept afterwards.
 
-const CREW = "crew", MACHINE = "crew-machine.json", KEPT = "moved-to-hub";
+const CREW = "crew", MACHINE = "crew-machine.json";
+export const KEPT = "moved-to-hub";
 const RECEIPT = /^(pickup|launch-released)-/;
 
 const namesIn = (dir: string): string[] => {

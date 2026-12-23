@@ -20,6 +20,7 @@ export interface MovePorts {
   hub: Hub;
   // The session that asks. It runs this version already, so it holds nothing up.
   self?: string;
+  claudeHome?: string;
   // Asks the hosts. A worker they were not asked about is missing in the answer.
   judge(workers: readonly Worker[]): Promise<ReadonlyMap<string, Judged>>;
   // Under the lock that keeps every older writer of this clone out.
@@ -48,7 +49,7 @@ export async function moveClone(clone: Clone, ports: MovePorts): Promise<Result<
     return { ok: true, value: { kind: "done" } };
   }
   const files = oldCrewFiles(clone.commonDir);
-  const old = crewsInFiles({ ...clone, files, at: ports.now() });
+  const old = crewsInFiles({ ...clone, files, claudeHome: ports.claudeHome, at: ports.now() });
   const judged = await ports.judge(old.workers.flatMap(({ worker, from }) => from === "history" ? [] : [worker]));
   const running = old.workers.filter(({ worker, from }) => from !== "history" && judged.get(worker.id)?.liveness.kind === "running" && !(ports.self !== undefined && isSession(worker, ports.self)));
   if (running.length) return { ok: true, value: { kind: "waits", running: running.map(({ worker }) => nameOf(worker)) } };
