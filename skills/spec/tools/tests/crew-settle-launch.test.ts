@@ -5,7 +5,6 @@ import { claimFile } from "../claims/store";
 import { crewTick } from "../commands/crew/tick";
 import { admitBackground } from "../crew/background-admission";
 import { runFileStore, type CrewDeps } from "../crew/deps";
-import type { LandedWork } from "../crew/landed-work";
 import { readReleased, writeReleased } from "../crew/launch-released";
 import { readReservations } from "../crew/machine-participants";
 import { attemptFile } from "../crew/pickup-evidence";
@@ -13,10 +12,8 @@ import { reservationOf } from "../crew/reservations-document";
 import { beginRetirement, consumePickup, interruptedRetirement, stoodDownRows } from "../crew/retirement";
 import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
 import { startIndependent } from "../crew/independent";
-import { settlementOf } from "../crew/settle-launch";
 import { snapshotOf, type ClaudeJob, type ClaudeProcess } from "../runtime/claude/snapshot";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import type { Liveness } from "../runtime/liveness";
 import { readyRow } from "./board-factories";
 import { claudeHostOf, claudeIn, fastCrewDeps, noCodex } from "./crew-fake-deps";
 import { crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
@@ -33,18 +30,6 @@ const session = (id: string) => id + "-1234-4567-8912-123456789abc";
 
 let tree: Tree | undefined;
 afterEach(() => { tree?.cleanup(); });
-
-const ended: Liveness = { kind: "ended", proof: "process-gone" };
-const unfinished: LandedWork = { kind: "unfinished", missing: "tasks" };
-
-test("only an ended worker is closed, and only unfinished work is offered again", () => {
-  const work: LandedWork[] = [{ kind: "landed" }, unfinished, { kind: "unknown", reason: "origin" }];
-  for (const liveness of [{ kind: "running" }, { kind: "unknown", reason: "unread" }] as Liveness[])
-    expect(work.map(landed => settlementOf(liveness, landed))).toEqual(work.map(() => ({ kind: "leave" })));
-  expect(work.map(landed => settlementOf(ended, landed))).toEqual([
-    { kind: "close", again: false }, { kind: "close", again: true }, { kind: "close", again: false }]);
-  expect(settlementOf(ended, unfinished, true)).toEqual({ kind: "close", again: false });
-});
 
 const onShared = (commit: string, code: number): CannedRuns[number] =>
   [["git", "--no-replace-objects", "merge-base", "--is-ancestor", commit, SHARED], { code }];

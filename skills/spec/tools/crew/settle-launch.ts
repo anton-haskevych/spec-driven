@@ -10,7 +10,7 @@ import { EditInProgress } from "../workspaces/edit-marker";
 import { workerHead, doneTaskIds } from "./build-launch-released";
 import { delivered } from "./completion";
 import type { CrewDeps, RunFileStore } from "./deps";
-import type { LandedWork } from "./landed-work";
+import { offerAgain, type LandedWork } from "./landed-work";
 import type { ReleasedLaunch } from "./launch-released";
 import { lastLaunch, phaseLanded, sharesLane, type LandedWorld } from "./read-landed-work";
 import { releaseWorker } from "./release-worker";
@@ -27,14 +27,6 @@ export interface RunLaunch {
   reading: HostReading;
   // Somebody wrote to it before it claimed its phase. That is a person's choice, so the phase is not restarted by itself.
   toldToStop?: boolean;
-}
-
-export type Decision = { kind: "leave" } | { kind: "close"; again: boolean };
-
-// The whole policy: only an ended worker is closed, and whether its work landed decides what happens to the phase.
-export function settlementOf(liveness: Liveness, landed: LandedWork, toldToStop = false): Decision {
-  if (liveness.kind !== "ended") return { kind: "leave" };
-  return { kind: "close", again: landed.kind === "unfinished" && !toldToStop };
 }
 
 export interface SettleWorld extends LandedWorld {
@@ -87,15 +79,14 @@ export function judgeLaunch(ctx: Pick<SettleContext, "deps" | "world" | "root" |
   const { entry, worker, liveness } = launch;
   const title = parseLaunchTitle(entry.title);
   if (!title) return "its title names no phase or PR group";
+  if (liveness.kind !== "ended") return "its worker has not ended";
   const head = worker ? workerHead(ctx.root, ctx.deps.runner, reservationOf(worker)) : undefined;
   if (head && !head.ok) return "the commit in its folder cannot be read (" + head.reason + ")";
   const landed = launchLanded(ctx, title, launch, head?.value);
-  const decision = settlementOf(liveness, landed, launch.toldToStop);
-  if (decision.kind === "leave") return "its worker has not ended";
   // The row is the only trace of a launch nobody can account for. Without it the phase would read as landed.
   if (!worker && landed.kind === "unknown" && title.phase && sharesLane(ctx.world, { spec: title.spec, phase: title.phase })) return landed.reason;
   const stoodDown = !!launch.toldToStop && title.sub === "execute" && landed.kind === "unfinished";
-  return { landed, title, stoodDown, again: decision.again && title.sub === "execute", ...(head?.value && { endHead: head.value }) };
+  return { landed, title, stoodDown, again: title.sub === "execute" && offerAgain(landed, launch.toldToStop), ...(head?.value && { endHead: head.value }) };
 }
 
 // Closes one ended launch: its claim, the fact that it was closed, its reservation, then its row. The journal is

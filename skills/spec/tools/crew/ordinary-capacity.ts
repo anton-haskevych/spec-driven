@@ -14,7 +14,7 @@ import { receiptId, reservationOf, targetKey, workerTitle, type ReservedWorker }
 import { describeLiveness, livenessOf, type Liveness } from "../runtime/liveness";
 import { closedLaunches, readWorkers } from "./gather-liveness";
 import { describeHold, launchRowOf, reservationHold, rowHolds } from "./holds";
-import { describeNeed, needOf } from "./watched-workers";
+import { describeNeed, needOf } from "./rules/worker-need";
 import { readingOf, reservationFacts, type CodexReading, type WorkerReadings } from "./worker-facts";
 import type { ReservationContext, ReservationRequest, RunCapacity } from "./reservations";
 import type { Caps } from "./run-state";

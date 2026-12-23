@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { crewWait } from "../commands/crew/wait";
 import { waitLoop } from "../crew/wait-loop";
-import { needOf, workerChange, workerFacts, type WatchedWorker } from "../crew/watched-workers";
+import { needOf } from "../crew/rules/worker-need";
+import { workerChange, workerFacts, type WatchedWorker } from "../crew/watched-workers";
 import type { Liveness } from "../runtime/liveness";
 import { fakeClock } from "./fake-clock";
 import { strictRunner } from "./stub-runner";

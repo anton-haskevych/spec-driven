@@ -1,6 +1,6 @@
 import type { LaunchTitle } from "../launch/title";
 import type { LaunchedEntry } from "./run-state";
-import type { Need } from "./watched-workers";
+import type { Need } from "./rules/worker-need";
 
 export function waitingLine({ title }: LaunchedEntry, reason: string): string {
   return "Waiting: " + title + " · " + reason + ". Only this work waits. Checked again on the next tick. Nothing to do.";

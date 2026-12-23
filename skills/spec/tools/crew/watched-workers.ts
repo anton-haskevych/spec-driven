@@ -1,10 +1,11 @@
 import { basename } from "node:path";
-import { describeLiveness, type Liveness } from "../runtime/liveness";
+import type { Liveness } from "../runtime/liveness";
 import type { CrewDeps } from "./deps";
 import { closedLaunches } from "./gather-liveness";
 import { askCodex, currentReadings, readRecords, type Records } from "./held-work";
 import { launchRowOf, reservationHold, rowLiveness } from "./holds";
 import { reservationOf } from "./reservations-document";
+import { describeNeed, needOf } from "./rules/worker-need";
 import type { LaunchedEntry } from "./run-state";
 import { digest } from "../core/digest";
 import { type Facts } from "./wait-state";
@@ -17,26 +18,6 @@ export interface WatchedWorker extends WorkerDetails {
   id: string;
   title: string;
   liveness: Liveness;
-}
-
-export type Need =
-  | { kind: "nothing" }
-  | { kind: "person"; waitingFor: string }
-  | { kind: "turn-ended" }
-  | { kind: "ended" | "unknown"; text: string };
-
-// What a worker needs from its overseer. The tick, the wait and the coordinator all decide from this answer.
-export function needOf({ liveness, waitingFor, turnEnded }: Pick<WatchedWorker, "liveness" | "waitingFor" | "turnEnded">): Need {
-  if (liveness.kind === "ended") return { kind: "ended", text: describeLiveness(liveness) };
-  if (liveness.kind === "unknown") return liveness.starting ? { kind: "nothing" } : { kind: "unknown", text: describeLiveness(liveness) };
-  if (waitingFor) return { kind: "person", waitingFor };
-  return turnEnded ? { kind: "turn-ended" } : { kind: "nothing" };
-}
-
-export function describeNeed(need: Need): string {
-  if (need.kind === "person") return "waits for " + need.waitingFor;
-  if (need.kind === "turn-ended") return "ended its turn and still holds its work";
-  return need.kind === "nothing" ? "working" : need.text;
 }
 
 // A worker that needs nothing leaves no fact. The reason of an unknown one is left out: it can hold elapsed times.

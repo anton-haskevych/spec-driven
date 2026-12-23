@@ -12,7 +12,7 @@ import { interruptedRetirement } from "../../crew/retirement";
 import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
 import { settleLaunch, type RunLaunch, type SettleContext, type Settled } from "../../crew/settle-launch";
 import { needLines, waitingLine } from "../../crew/tick-step";
-import { needOf } from "../../crew/watched-workers";
+import { needOf } from "../../crew/rules/worker-need";
 import type { CodexReading } from "../../crew/worker-facts";
 import { parseLaunchTitle } from "../../launch/title";
 import { describeLiveness } from "../../runtime/liveness";

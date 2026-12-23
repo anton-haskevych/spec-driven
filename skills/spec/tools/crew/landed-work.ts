@@ -40,6 +40,11 @@ export function hasLanded(phase: PhaseCommits, reached: ReachedCommits): LandedW
   return { kind: "landed" };
 }
 
+// Whether a phase whose worker ended is started again. A worker that was told to stop is a person's choice.
+export function offerAgain(landed: LandedWork, toldToStop = false): boolean {
+  return landed.kind === "unfinished" && !toldToStop;
+}
+
 export interface UnlandedPhase {
   spec: string;
   phase: string;

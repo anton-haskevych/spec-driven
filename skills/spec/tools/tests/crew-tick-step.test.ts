@@ -3,7 +3,7 @@ import { INVALID_OWNER } from "../core/people";
 import { eligiblePicks, firstPicks, groupKey, workKey, type PickInputs } from "../crew/pick";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { needLines } from "../crew/tick-step";
-import { needOf } from "../crew/watched-workers";
+import { needOf } from "../crew/rules/worker-need";
 import type { SpecState } from "../core/spec-state";
 import { readyRow } from "./board-factories";
 import { phaseState } from "./factories";
