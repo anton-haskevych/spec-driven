@@ -1,18 +1,18 @@
 import { questionCommand, QUESTION_USAGE } from "./commands/question";
 import { CARD_USAGE, cardCommand } from "./commands/card";
-import type { WorkerReservation } from "./crew/worker-ownership";
+import type { Assignment } from "./crew/assignment";
 import { contextPack, systemContextDeps } from "./commands/context";
 import { parseContextRequest } from "./context/request";
 import { doctorCommand, DOCTOR_USAGE } from "./commands/doctor";
 import { GATES_USAGE, gatesReport } from "./commands/gates";
 import { JOIN_USAGE, joinCommand } from "./commands/join";
 import { graphCommand } from "./commands/graph";
-import { LAUNCH_USAGE, launchCommand } from "./commands/launch";
+import { LAUNCH_USAGE, launchCommand, systemLaunchDeps } from "./commands/launch";
 import { lessonsCommand } from "./commands/lessons";
 import { BOARD_USAGE, boardCommand, systemBoardDeps } from "./commands/board";
-import { assignmentIn } from "./crew/pickup";
 import { CLAIM_USAGE, claimCommand, systemClaimDeps } from "./commands/claim";
 import { CREW_USAGE, crewCommand } from "./commands/crew";
+import type { CrewsAtHand } from "./commands/crew/open-crews";
 import { FOCUS_USAGE, focusCommand } from "./commands/focus";
 import { LIST_USAGE, listCommand } from "./commands/list";
 import { OWNER_USAGE, ownerCommand } from "./commands/owner";
@@ -38,23 +38,24 @@ import { findSpecs } from "./core/spec-folders";
 
 export interface Command {
   usage: string;
-  run(projectDir: string, args: readonly string[]): string | Promise<string>;
+  run(projectDir: string, args: readonly string[], given: CommandDeps): string | Promise<string>;
 }
 
-export interface CommandDeps {
-  assigned?: string;
-  worker?: WorkerReservation;
+export interface CommandDeps extends CrewsAtHand {
+  // What the crew sent this session here for. Only its first commands have it.
+  assignment?: Assignment;
 }
 
 export const COMMANDS: Record<string, Command> = {
   doctor: { usage: DOCTOR_USAGE, run: (dir, args) => doctorCommand(dir, args) },
   context: {
     usage: "context <sub-command> <spec-name> [hint]",
-    run: (dir, args) => contextPack(dir, parseContextRequest(args, (name) => findSpecs(dir, name).length > 0)),
+    run: (dir, args, { assignment }) => contextPack(dir, parseContextRequest(args, (name) => name === assignment?.spec || findSpecs(dir, name).length > 0),
+      { ...systemContextDeps(), ...(assignment && { worker: assignment }) }),
   },
   lessons: { usage: "lessons …", run: lessonsCommand },
   graph: { usage: "graph …", run: graphCommand },
-  ready: { usage: READY_USAGE, run: readyCommand },
+  ready: { usage: READY_USAGE, run: (dir, args) => readyCommand(dir, args) },
   gates: { usage: GATES_USAGE, run: gatesReport },
   list: { usage: LIST_USAGE, run: (dir, args) => listCommand(dir, args, systemBoardDeps()) },
   board: { usage: BOARD_USAGE, run: (dir, args) => boardCommand(dir, args) },
@@ -68,15 +69,15 @@ export const COMMANDS: Record<string, Command> = {
   "resolve-docs": { usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
   "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckReport(dir, args) },
-  claim: { usage: CLAIM_USAGE, run: (dir, args) => claimCommand(dir, args) },
-  crew: { usage: CREW_USAGE, run: (dir, args) => crewCommand(dir, args, command => run(command, dir)) },
+  claim: { usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
+  crew: { usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
   focus: { usage: FOCUS_USAGE, run: (dir, args) => focusCommand(dir, args) },
   ship: { usage: SHIP_USAGE, run: (dir, args) => shipCommand(dir, args) },
   session: { usage: SESSION_USAGE, run: (dir, args) => sessionCommand(dir, args) },
   owner: { usage: OWNER_USAGE, run: (dir, args) => ownerCommand(dir, args) },
   "spec-status": { usage: SPEC_STATUS_USAGE, run: (dir, args) => specStatusCommand(dir, args) },
-  launch: { usage: LAUNCH_USAGE, run: (dir, args) => launchCommand(dir, args) },
-  trees: { usage: TREES_USAGE, run: (dir, args) => treesCommand(dir, args) },
+  launch: { usage: LAUNCH_USAGE, run: (dir, args, given) => launchCommand(dir, args, systemLaunchDeps(dir, given)) },
+  trees: { usage: TREES_USAGE, run: (dir, args, { assignment }) => treesCommand(dir, args, { ...systemPlaceDeps(), ...(assignment && { assigned: assignment.cwd }) }) },
   record: { usage: RECORD_USAGE, run: (dir, args) => recordCommand(dir, args) },
   join: { usage: JOIN_USAGE, run: (dir, args) => joinCommand(dir, args) },
   plan: { usage: PLAN_USAGE, run: (dir, args) => planCommand(dir, args) },
@@ -91,12 +92,6 @@ export const USAGE = `usage: bun spec.ts ${Object.values(COMMANDS)
 
 export async function run(argv: readonly string[], projectDir: string, deps: CommandDeps = {}): Promise<string> {
   const [name, ...args] = argv;
-  if (name === "trees" && deps.assigned) return treesCommand(projectDir, args, { ...systemPlaceDeps(), assigned: deps.assigned });
-  if (deps.worker && name === "context") {
-    const request = parseContextRequest(args, candidate => candidate === deps.worker?.target.spec);
-    return contextPack(projectDir, request, { ...systemContextDeps(), worker: assignmentIn(deps.worker) });
-  }
-  if (deps.worker && name === "claim") return claimCommand(projectDir, args, { ...systemClaimDeps(projectDir, deps.worker), assigned: true });
   const command = name !== undefined && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : undefined;
-  return command ? command.run(projectDir, args) : USAGE;
+  return command ? command.run(projectDir, args, deps) : USAGE;
 }

@@ -16,6 +16,7 @@ import { inspectCandidate } from "../../runtime/codex/candidate";
 import { withScheduledHost } from "../../runtime/codex/scheduled-crew";
 import { codexThread } from "../../runtime/identity";
 import { defaultClaudeHome } from "../../sessions/live";
+import { withCrews } from "./open-crews";
 import { executionDeps } from "./runtime";
 import { crewBoards, crewPass } from "./tick-crew";
 
@@ -82,25 +83,28 @@ export function coordinatorPorts(hub: Hub, turn: Lease, { tick, clock, deps }: M
 // In a process of its own, with the Claude folder of that crew's overseer.
 async function tickInBackground({ id, overseer, home, mainDir }: CrewAtWork): ReturnType<CoordinatorPorts["tick"]> {
   const child = Bun.spawn([process.execPath, ENTRY, "--tick", id, overseer], { cwd: mainDir, env: coordinatorEnv(home), detached: true, stdin: "ignore", stdout: "pipe", stderr: "ignore", timeout: TICK_MS });
-  const [code, said] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+  const [code, said] = await Promise.all([child.exited, child.stdout.text()]);
   return code ? "failed" : said.trim() === "looked" ? "looked" : "unread";
 }
 
 export async function tickOnce(id: string, by: string): Promise<"looked" | "unread"> {
-  const hub = openHub();
-  if (!hub.ok) throw Error(hub.reason);
-  try {
-    const crew = atWork(hub.value).find((each) => each.id === id && each.overseer === by);
-    // It was paused or changed hands meanwhile.
-    if (!crew) return "looked";
-    const root = crew.mainDir, deps = executionDeps();
-    const crews = projectCrews(hub.value, root, deps.runner, Date.now);
-    if (!crews.ok) throw Error(crews.reason);
-    const tick = () => crewPass({ root, crews: crews.value, deps, run: id, by, background: true, noLaunch: false, boards: crewBoards(root, deps, true) });
+  const root = folderOf(id, by);
+  // It was paused or changed hands meanwhile.
+  if (root === undefined) return "looked";
+  const deps = executionDeps();
+  return withCrews(root, deps, "every clone", async (crews) => {
+    const tick = () => crewPass({ root, crews, deps, run: id, by, background: true, noLaunch: false, boards: crewBoards(root, deps, true) });
     const thread = codexThread(by);
     const result = thread === undefined ? await tick() : await asCodex(thread, root, tick);
     return result?.kind === "scheduled" ? "looked" : "unread";
-  } finally { hub.value.close(); }
+  });
+}
+
+function folderOf(id: string, by: string): string | undefined {
+  const hub = openHub();
+  if (!hub.ok) throw Error(hub.reason);
+  try { return atWork(hub.value).find((each) => each.id === id && each.overseer === by)?.mainDir; }
+  finally { hub.value.close(); }
 }
 
 async function asCodex<T>(thread: string, checkout: string, tick: () => Promise<T>): Promise<T | undefined> {

@@ -13,7 +13,7 @@ import { claimedBy } from "./claim-state";
 import { withControl } from "./controller";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { knownWorker } from "./known-worker";
-import { workersOf } from "./read-workers";
+import { workersOf } from "./old-workers";
 import { isSession } from "./rules/crews";
 import { readReservations } from "./machine-participants";
 import { reserveMessage } from "./message-receipt";

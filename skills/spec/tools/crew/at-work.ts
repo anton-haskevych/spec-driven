@@ -1,10 +1,13 @@
 import type { HeldClaim } from "../claims/rules";
 import { prClaimGroup } from "../claims/pr-claim";
 import type { Runner } from "../core/run";
+import type { Result } from "../core/result";
 import { livenessOf, type Liveness } from "../runtime/liveness";
 import { closedWork } from "./closed-work";
+import { worldOf } from "./ended-work";
 import { awaitedWork, type AtWork } from "./held-work";
 import type { Hold } from "./holds";
+import type { Pick } from "./pick";
 import { unlandedWork, type LandedWorld } from "./read-landed-work";
 import { isSession, occupies, type Worker } from "./rules/crews";
 
@@ -23,8 +26,17 @@ interface Now {
 export function atWorkNow({ workers, seen, world, specs, root, runner }: Now): AtWork {
   const holds = workers.filter(occupies).map((worker) => holdOf(worker, seen));
   const unlanded = unlandedWork(world, specs, { workers }, root, runner);
+  const closed = closedWork({ ok: true, value: workers }, unlanded);
+  // The board shows a phase of a plan in files as open until its branch is merged.
+  const isFinished = ({ spec, phase }: Pick) => worldOf(world, spec, closed.last({ spec, phase })?.cwd).states.get(spec)?.phases.some(({ id, done }) => id === phase && done) === true;
   return { holds, claims: world.claims.map((held) => claimHoldOf(held, workers)), unlanded, awaited: awaitedWork(holds, { workers: [] }, unlanded),
-    closed: closedWork({ ok: true, value: workers }, unlanded) };
+    closed: { ...closed, again: closed.again.filter((work) => !isFinished(work)) } };
+}
+
+// A crew's worker that was sent to this folder and may still need it as it was. No session or claim shows it at first.
+export function workerSentTo(workers: Result<readonly Worker[]>, folder: string): string | undefined {
+  if (!workers.ok) return "nobody can tell whether a crew worker starts here";
+  return workers.value.some((worker) => occupies(worker) && worker.run !== undefined && worker.cwd === folder) ? "a crew worker was sent here" : undefined;
 }
 
 function holdOf({ id, kind, spec, target, session, state }: Worker, seen: ReadonlyMap<string, { liveness: Liveness }>): Hold {

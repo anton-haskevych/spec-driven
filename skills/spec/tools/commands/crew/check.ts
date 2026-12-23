@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { dirname } from "node:path";
 import { resolveSpec } from "../../core/spec-folders";
 import { listRunFiles, systemCrewDeps, type CrewDeps } from "../../crew/deps";
-import { workersOf } from "../../crew/read-workers";
+import { workersOf } from "../../crew/old-workers";
 import { askCodex, readRecords } from "../../crew/held-work";
 import type { LandedWork } from "../../crew/landed-work";
 import { pendingLaunches } from "../../crew/ordinary-picks";

@@ -90,6 +90,9 @@ export async function legacyEffect<T>(cwd: string, runner: Runner, action: () =>
   });
 }
 
+// Whether a command only looks. Whoever runs one needs no lease and no crews.
+export const changesNothing = (cwd: string, args: readonly string[], runner: Runner) => observation(args) || standalone(cwd, runner);
+
 function observation(args: readonly string[]): boolean {
   const [name, action] = args;
   if (!name || ["doctor", "graph", "ready", "gates", "settings", "playbooks", "board", "list", "close-check"].includes(name)) return true;
@@ -125,7 +128,7 @@ export async function dispatchLegacy(cwd: string, args: readonly string[], runne
   dispatch: (assigned?: string, worker?: WorkerReservation) => Promise<string>, { refusal, binding, ports }: Dispatch): Promise<string> {
   const pickup = binding && "overlap" in binding ? binding : undefined;
   const attempt = binding && ("effect" in binding ? binding.effect : binding.reservation);
-  if (!pickup && !attempt && (observation(args) || standalone(cwd, runner))) return dispatch();
+  if (!pickup && !attempt && changesNothing(cwd, args, runner)) return dispatch();
   let entered = false;
   const result = await legacyEffect(cwd, runner, () => {
     if (attempt && !(attempt.source.runtime === "codex" && args[0] === "context" && args[1] === "execute"))

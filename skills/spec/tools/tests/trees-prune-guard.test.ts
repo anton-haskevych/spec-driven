@@ -1,8 +1,9 @@
+import type { Worker } from "../crew/rules/crews";
+import { openHub } from "../hub/open";
+import { crewsAt, valueOf } from "./hub-fixture";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import type { StartingWorker } from "../crew/worker-ownership";
-import { LOCAL_CODEX } from "../runtime/sessions";
 import type { Claim } from "../claims/store";
 import { gitAt } from "../core/git";
 import type { RunResult } from "../core/run";
@@ -67,19 +68,15 @@ describe("prune checks the target again before each change", () => {
 
   test("a reservation between placement and claim protects just its checkout", () => {
     const { candidate, apply, runner } = fixture();
-    const pending: StartingWorker = { state: "outcome-unknown", reservation: {
-      source: LOCAL_CODEX, run: "run-late.md", machine: "mac", user: "anton", slot: 1,
-      repository: realpathSync(tree.root), cwd: candidate.path, target: { kind: "execute", spec: "late", id: "5" },
-      generation: "one", launchKey: "pending", revision: "sha256:" + "a".repeat(64),
-      checkout: { branch, head, hold: false },
-    } };
-    const save = () => tree.write("spec-board/crew/reservations.json", JSON.stringify({ schemaVersion: 1, workers: [pending] }));
-    save();
+    const hub = valueOf(openHub());
+    const { store, project } = crewsAt(hub, realpathSync(tree.root));
+    const save = (more: Partial<Worker>) => valueOf(store.change((all) => ({ ok: true, value: { ...all, workers: [...all.workers.filter(({ id }) => id !== "pending"),
+      { id: "pending", project, run: "late", host: "codex", kind: "execute", spec: "late", target: "5", title: "late execute 5", madeAt: 1, state: "uncertain", slot: 1, ...more }] } })));
+    save({ cwd: candidate.path, branch });
     expect(apply()[0]?.kept).toContain("phase 5 of late");
     expect(runner.calls.some(argv => argv.includes("remove"))).toBeFalse();
-    pending.reservation.cwd = "/unrelated";
-    pending.reservation.checkout = { branch: "feat/other", head, hold: false };
-    save();
+    save({ cwd: "/unrelated", branch: "feat/other" });
+    hub.close();
     expect(apply()[0]).toEqual({ path: candidate.path, branch });
   });
 

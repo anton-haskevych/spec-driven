@@ -27,8 +27,8 @@ import { deliveryNotices } from "./delivery";
 import { releasingCrew } from "./releasing-crew";
 import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
-import type { ObserveBoard } from "./targeted-launch";
-import type { Report, TickPorts, TickWorld } from "./tick";
+import type { ObserveBoard } from "./tick-world";
+import type { Report, TickBoards, TickWorld } from "./tick-world";
 import { releaseIn, releaseTurn } from "./tick-release";
 import { selectWork } from "./tick-selection";
 
@@ -38,7 +38,7 @@ export interface CrewPass {
   root: string;
   crews: ProjectCrews;
   deps: CrewDeps;
-  boards: Pick<TickPorts, "world" | "lookup"> & { observe: ObserveBoard };
+  boards: TickBoards & { observe: ObserveBoard };
   run: string;
   by: string;
   // Not the overseer's own tick. It starts work and tells nobody anything.

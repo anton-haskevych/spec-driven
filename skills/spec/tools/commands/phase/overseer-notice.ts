@@ -1,8 +1,10 @@
 import type { Env } from "../../core/env";
 import type { Result } from "../../core/result";
 import type { Runner } from "../../core/run";
-import { whoseRun } from "../../crew/overseer";
-import { specRun } from "../../crew/scope";
+import { crewOn } from "../../crew/project-crews";
+import { crewsOf } from "../../crew/read-workers";
+import { whoDirects } from "../../crew/who-directs";
+import { gitAt, gitCommonDir } from "../../core/git";
 import { appendNotice, type PhaseOutcome, type PhaseWriter, type Written } from "../../plan/phase-writer";
 import { defaultClaudeHome, loadLiveSessions, type LiveSession } from "../../sessions/live";
 import { ownSessionId } from "../../sessions/own";
@@ -34,15 +36,17 @@ function withNotice(outcome: PhaseOutcome, spec: string, overseerOf: OverseerOf)
   return overseer ? appendNotice(outcome, `Notice: ${spec} is overseen by ${overseer}; tell it about this change (SendMessage "${spec} oversee-crew")`) : outcome;
 }
 
-// Liveness is read only once a run file is found; whoseRun follows an overseer's tab parked into a new session.
+// Liveness is read only once a crew is found. whoDirects follows an overseer's tab parked into a new session.
 export function overseerNoticeFor(projectDir: string, deps: { runner: Runner; env: Env }, liveSessions: () => Result<LiveSession[]> = () => loadLiveSessions(defaultClaudeHome(), psProcStarts(deps.runner))): OverseerOf {
   return (spec) => {
-    const run = specRun(projectDir, deps.runner, spec);
-    const overseer = run.ok ? run.value?.overseer : undefined;
+    const common = gitCommonDir(gitAt(projectDir, deps.runner));
+    const crews = common.ok ? crewsOf(common.value) : common;
+    const run = common.ok && crews.ok ? crewOn(crews.value, { commonDir: common.value }, spec) : undefined;
+    const overseer = run && run.state !== "finished" ? run.overseer : undefined;
     if (overseer === undefined) return undefined;
     const sessions = liveSessions();
     if (!sessions.ok) return undefined;
-    const verdict = whoseRun(overseer, sessions.value, ownSessionId(deps.env));
+    const verdict = whoDirects(overseer, sessions.value, ownSessionId(deps.env));
     return verdict.kind === "other" ? verdict.id : undefined;
   };
 }

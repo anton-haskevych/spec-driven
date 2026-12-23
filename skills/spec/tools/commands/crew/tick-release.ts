@@ -5,7 +5,7 @@ import type { ReleaseRequest } from "../../plan/docs/release-doc";
 import { readySet } from "../../ready/ready-set";
 import { advanceRelease, type Advanced } from "./advance-release";
 import type { ReleasingCrew } from "./releasing-crew";
-import type { TickWorld } from "./tick";
+import type { TickWorld } from "./tick-world";
 
 const STILL: Advanced = { done: [], forYou: [], wrote: false };
 

@@ -5,11 +5,16 @@ import { normalizePhaseHint } from "../../context/request";
 import { samePhase } from "../../core/phase-title";
 import { checkoutPaths, gitAt, stateDirIn } from "../../core/git";
 import { ownershipCheck } from "../../crew/ownership-check";
-import { independent } from "../../crew/independent";
-import { readReservations } from "../../crew/machine-participants";
+import { lookAfterOne } from "../../crew/actions/tick";
+import type { CrewDeps } from "../../crew/deps";
+import { workersOf } from "../../crew/read-workers";
+import { crewWorkers } from "../../commands/crew/crew-workers";
+import { reachOf } from "../../commands/crew/arriving-worker";
+import { withCrews } from "../../commands/crew/open-crews";
+import { executionDeps } from "../../commands/crew/runtime";
 import { readClaimDocuments } from "../../claims/read-documents";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
-import { reservationOf } from "../../crew/reservations-document";
+import type { ProjectCrews } from "../../crew/project-crews";
 import { run } from "../../dispatch";
 import { SPEC_NAME } from "../../launch/title";
 import { ghClient } from "../../pr/gh";
@@ -17,8 +22,9 @@ import { parsePrNumber } from "../../pr/resolve";
 import { revisionScope } from "../../plan/revision/scope";
 import { loadWorkspaces } from "../../workspaces/list";
 import { withCaller } from "../caller-context";
-import { sameSession } from "../identity";
-import { dispatchLegacy } from "../legacy-writer";
+import { crewId, sameSession } from "../identity";
+import { changesNothing, dispatchLegacy } from "../legacy-writer";
+import { isAssigned, leftRow } from "./crew-row";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import type { OrdinaryRequest } from "./invocation";
 import { liveSession } from "./caller-sessions";
@@ -30,17 +36,17 @@ import { commandSessions } from "./verify-session";
 
 const invalid = "Command outside the requested spec and operation";
 
-function assigned(common: string, cwd: string, own: SessionRef) {
-  const workers = readReservations(common);
-  if (!workers) throw Error("Cannot verify existing work. Preserve assignments.");
-  return workers.some(row => {
-    const session = "handle" in row ? row.handle.session : row.session;
-    if (independent(row)) {
-      if (session && sameSession(session, own) && row.reservation.cwd === cwd) return false;
-      if (row.reservation.cwd === cwd || (session && sameSession(session, own))) throw Error(invalid);
-      return false;
-    }
-    return (session && sameSession(session, own)) || reservationOf(row).cwd === cwd;
+// Whether a crew sent this session or somebody else here. One that was given up and that somebody resumed gets its place
+// back first.
+async function assigned(common: string, cwd: string, own: SessionRef, deps: CrewDeps) {
+  const seen = workersOf(common);
+  // Without the hub a command that changes something says why it can't run.
+  if (!seen.ok) return false;
+  const left = leftRow(seen.value, own, cwd);
+  if (!left || left.state === "released") return isAssigned(seen.value, own, cwd);
+  return withCrews(cwd, deps, "own clone", async (crews) => {
+    await lookAfterOne({ store: crews.store, by: crewId(own), workers: crewWorkers(crews, cwd, deps) }, left);
+    return isAssigned(crews.store.read().workers.filter(({ project }) => project === crews.project), own, cwd);
   });
 }
 
@@ -101,7 +107,8 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
   const paths = checkoutPaths(git);
   if (!paths || paths.top !== cwd || realpathSync.native(cwd) !== cwd) throw Error("Use the project checkout root");
   const repository = realpathSync.native(paths.common);
-  if (assigned(repository, cwd, own)) return ordinaryCrew(input, cwd, deps);
+  const crewDeps: CrewDeps = { ...executionDeps(), runner: deps.runner, env: deps.env };
+  if (await assigned(repository, cwd, own, crewDeps)) return ordinaryCrew(input, cwd, deps);
   const selected = ordinarySelection(input, cwd);
   if ((selected.name && !SPEC_NAME.test(selected.name)) || (!selected.name && mode !== "execute")) throw Error(invalid);
   if (!positionals.length) return ordinaryContext(input, cwd, deps.assets.root, deps.runner, own, selected);
@@ -126,8 +133,13 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
     ...(mode === "review" && { reviewSpec: spec }) };
   if (mode === "review" && args[0] === "context" && args[1] === "review")
     return withCaller(caller, () => ordinaryContext(input, cwd, deps.assets.root, deps.runner, own));
-  const closed = ownershipCheck(cwd, args, own, { runner: deps.runner });
-  const value = await withCaller(caller, () => dispatchLegacy(cwd, args, deps.runner, () => {
+  const dispatch = (crews?: ProjectCrews) => {
+    const workers = () => crews ? { ok: true as const, value: crews.store.read().workers.filter(({ project }) => project === crews.project) } : workersOf(repository);
+    const closed = ownershipCheck(cwd, args, own, { runner: deps.runner, workers });
+    const isSentByCrew = () => { const now = workers(); return now.ok && isAssigned(now.value, own, cwd); };
+    return dispatchLegacy(cwd, args, deps.runner, () => act(crews), { refusal: dir => closed(dir) ?? (isSentByCrew() ? "Crew assignment changed. Recheck the assigned work." : undefined) });
+  };
+  const act = (crews?: ProjectCrews) => {
     if (args[0] === "launch") {
       if (actor.nonRoot || actor.cwd !== cwd) throw Error("Launch review from the original project session");
       return launchReview(cwd, repository, own.id, spec, args.slice(3), observed.value.endpoint, deps);
@@ -142,8 +154,9 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
           throw Error("PR does not match this checkout");
       }
     }
-    return run(args, cwd);
-  }, { refusal: dir => closed(dir) ?? (assigned(repository, cwd, own) ? "Crew assignment changed. Recheck the assigned work." : undefined) }));
+    return run(args, cwd, { deps: crewDeps, ...(crews && { crews }) });
+  };
+  const value = await withCaller(caller, () => changesNothing(cwd, args, deps.runner) ? dispatch() : withCrews(cwd, crewDeps, reachOf(args), dispatch));
   return { ok: true as const, value };
 }
 

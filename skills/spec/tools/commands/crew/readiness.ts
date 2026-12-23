@@ -19,7 +19,7 @@ import { branchProblem, firstConflict } from "./before-start";
 import { selectionWorld } from "./tick-ports";
 import { selectWork } from "./tick-selection";
 import { closedWork } from "../../crew/closed-work";
-import { workersOf } from "../../crew/read-workers";
+import { workersOf } from "../../crew/old-workers";
 import { awaitedWork, readUnlanded } from "../../crew/held-work";
 
 async function startProblem(root: string, spec: string, inputs: BoardInputs, deps: CrewDeps, shipAlone: string[]) {

@@ -12,7 +12,8 @@ import { proposedShipAlone } from "../../ready/independent-groups";
 import { neighborsOf } from "../../ready/neighbors";
 import { ownSessionId } from "../../sessions/own";
 import type { JoinDeps } from "../join";
-import { crewPreview } from "./readiness";
+import { inCrews } from "./open-crews";
+import { previewCrew } from "./preview-crew";
 
 type Changes = ReadonlyMap<string, JoinedPlan>;
 
@@ -67,11 +68,12 @@ export async function planReadiness(root: string, spec: string, deps: JoinDeps, 
     const read = await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, crew, deps.now());
     if (!read.ok) return ["Crew conditional · " + read.reason, ...findings].join(" · ");
     const board = after.size ? proposedBoard(read.value, nodes, states, after) : read.value;
-    const picks = [];
-    for (const name of after.size ? after.keys() : [spec]) {
-      const result = await crewPreview(root, name, crew, board, after);
-      picks.push((after.size > 1 ? name + " · " : "") + result);
-    }
+    const picks = await inCrews(root, { deps: crew }, async (crews) => {
+      const lines = [];
+      for (const name of after.size ? after.keys() : [spec])
+        lines.push((after.size > 1 ? name + " · " : "") + await previewCrew(root, name, crews, crew, { board, proposed: after }));
+      return lines;
+    });
     return [...picks, ...findings].join(" · ");
   } catch (error) { return ["Crew conditional · " + String(error), ...findings].join(" · "); }
 }

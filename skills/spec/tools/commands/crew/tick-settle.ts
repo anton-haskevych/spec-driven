@@ -3,7 +3,7 @@ import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { currentReadings } from "../../crew/held-work";
 import { unlandedReason } from "../../crew/landed-work";
 import { closedWork } from "../../crew/closed-work";
-import { workersOf } from "../../crew/read-workers";
+import { workersOf } from "../../crew/old-workers";
 import { rowLiveness } from "../../crew/holds";
 import { readReservations } from "../../crew/machine-participants";
 import { workerLiveness } from "../../crew/release-worker";

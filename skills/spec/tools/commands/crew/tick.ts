@@ -8,14 +8,9 @@ import { awaitAdmission, betweenWrites, contention, yieldWriter } from "../../wo
 import { executionDeps } from "./runtime";
 import { completionProblem } from "../../crew/completion";
 import { refill } from "./tick-refill";
-import type { QuestionRow } from "../../questions/list";
 import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
-import type { ReadyRow } from "../../board/model";
-import type { HeldClaim } from "../../claims/rules";
-import type { SpecNode } from "../../graph/nodes";
 import type { Result } from "../../core/result";
 import { isoTimestamp } from "../../core/schedule";
-import type { SpecState } from "../../core/spec-state";
 import { consumePickup, continuations, dropFinished, unfinishedIn } from "../../crew/retirement";
 import type { UnlandedPhase } from "../../crew/landed-work";
 import type { RunLaunch } from "../../crew/settle-launch";
@@ -36,57 +31,33 @@ import { settleMessages } from "../../crew/settle-messages";
 import { adoptLostReplies } from "../../crew/lost-reply";
 import { parseRunFile, withLaunched, withState, type RunFile } from "../../crew/run-state";
 import { boardScope, inScope, overseenLines, scopeWorld, type CrewScope } from "../../crew/scope";
-import type { Task } from "../../plan/docs/phase-doc";
 import type { SpecLayout } from "../../pr/groups";
 import type { KnownWorker } from "../../runtime/worker-host";
-import type { LiveSession } from "../../sessions/live";
 import { ownSessionId } from "../../sessions/own";
 import type { CrewLaunchRequest } from "./launch-request";
 import type { CrewLaunchResult } from "./launch-session";
-import { systemTickPorts } from "./tick-ports";
+import { systemBoards } from "./tick-ports";
+import type { Report, TickBoards, TickWorld } from "./tick-world";
+import { appOf } from "../../runtime/identity";
+import { openSpecRuns } from "../../crew/scope";
+import { placeTree } from "../../trees/place";
+import { placeDepsFor } from "../../trees/place-system";
+import { systemPlaceDeps } from "../trees";
+import { launchCrewSession } from "./launch-session";
 
 export { CREW_TICK_USAGE };
+export type { TickWorld, Report } from "./tick-world";
 
 
-export interface TickWorld {
-  delegated?: boolean;
-  claimSample?: import("../../board/inputs").ClaimSample;
-  prFailure?: string;
-  // Merges a waiting phase needs that this read could prove but did not write: a background pass writes nothing.
-  owedMerges?: import("../../board/inputs").BoardInputs["owedMerges"];
-  handoffs?: ReadonlyMap<string, string>;
-  joinedActivity?: import("../../board/inputs").BoardInputs["joinedActivity"];
-  prs?: readonly import("../../pr/checks/rollup").PrRow[];
-  plans?: import("../../plan/read-plans").PlanSource;
-  sessions: Result<LiveSession[]>;
-  claims: readonly HeldClaim[];
-  ready: readonly ReadyRow[];
-  nodes?: ReadonlyMap<string, SpecNode>;
-  states: ReadonlyMap<string, SpecState>;
-  layouts: ReadonlyMap<string, SpecLayout>;
-  // A joined phase's tasks: they name the commits its work landed in.
-  phaseTasks?: (spec: string, phase: string) => readonly Task[] | undefined;
-  // Open questions of joined specs, from the record; parks of specs in files show as their phases leave ready.
-  questions?: readonly QuestionRow[];
-  // A spec crew's plan moved since its last tick (joined specs only).
-  planChange?: string;
-}
-
-export interface TickPorts {
-  world(spec?: string): Promise<Result<TickWorld>>;
+export interface TickPorts extends TickBoards {
   // Open spec runs: the whole-board crew leaves their specs alone.
   overseen(): Result<RunFile[]>;
   lastWords?(worker: KnownWorker): Promise<string | undefined>;
   // `claude rm` keeps the transcript and the worktree: tick never removes a tree.
   stop(worker: KnownWorker): Promise<Result<true>>;
   launch(request: CrewLaunchRequest): Promise<CrewLaunchResult>;
-  lookup?(branch: string): import("../../pr/gh").PrLookup;
 }
 
-export interface Report {
-  done: string[];
-  forYou: string[];
-}
 
 export async function crewTick(projectDir: string, args: readonly string[], deps: CrewDeps = executionDeps(), overrides: Partial<TickPorts> = {}): Promise<string> {
   return renderTick(await scheduleCrew(projectDir, args, deps, overrides));
@@ -242,3 +213,15 @@ function matchingAssignment(grant: import("../../crew/run-authority").Grant, lau
 }
 
 const repositoryOf = (store: RunFileStore) => realpathSync.native(dirname(dirname(dirname(store.path))));
+
+const hostOf = (deps: CrewDeps, { id }: KnownWorker) => deps.hosts[appOf(id)];
+
+function systemTickPorts(projectDir: string, store: RunFileStore, deps: CrewDeps): TickPorts {
+  return {
+    ...systemBoards(projectDir, deps, !!deps.pass),
+    overseen: () => openSpecRuns(projectDir, deps.runner),
+    lastWords: worker => hostOf(deps, worker).lastWords(worker),
+    stop: worker => hostOf(deps, worker).stop(worker),
+    launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),
+  };
+}

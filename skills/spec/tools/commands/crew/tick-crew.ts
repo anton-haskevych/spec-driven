@@ -26,7 +26,7 @@ import { betweenWrites } from "../../workspaces/admission";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
 import { leaderlessLines } from "./leaderless-crews";
-import type { Report } from "./tick";
+import type { Report } from "./tick-world";
 import { systemBoards } from "./tick-ports";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
 

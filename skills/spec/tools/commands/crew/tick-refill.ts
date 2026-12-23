@@ -2,7 +2,7 @@ import { recheckOffers } from "../../crew/slot-recheck";
 import { realpathSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { closedWork, type ClosedWork } from "../../crew/closed-work";
-import { workersOf } from "../../crew/read-workers";
+import { workersOf } from "../../crew/old-workers";
 import { awaitedWork, heldWork } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
 import type { Worker } from "../../crew/rules/crews";

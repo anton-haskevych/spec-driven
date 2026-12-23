@@ -1,9 +1,9 @@
 import type { Entering, PhasePlaces, TabPlaces } from "../../claims/phase-places";
-import type { Claim } from "../../claims/store";
 import type { Result } from "../../core/result";
 import { lookAfterAll, take } from "../../crew/actions/tick";
 import { workerRow } from "../../crew/actions/worker-row";
-import { claimantOf, claimedWork } from "../../crew/claimant";
+import { judgeClaims } from "../../crew/claim-evidence";
+import { claimedWork } from "../../crew/claimant";
 import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, sameWork, type Crews, type Work, type Worker } from "../../crew/rules/crews";
@@ -13,7 +13,7 @@ import { withdrawn } from "../../crew/rules/worker-life";
 import { launchTitle } from "../../launch/title";
 import { callerContext } from "../../runtime/caller-context";
 import { appOf } from "../../runtime/identity";
-import { describeLiveness, type Liveness } from "../../runtime/liveness";
+import { describeLiveness } from "../../runtime/liveness";
 import { ownSessionId } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
 
@@ -77,7 +77,7 @@ export function tabsInHub(crews: ProjectCrews, root: string, deps: CrewDeps): Ta
       return { ok: true, value: {
         async placedIn(cwd, branch) {
           const refused = save((worker) => ({ ...worker, cwd, ...(branch && { branch }) }));
-          return refused === undefined ? { ok: true, value: {} } : { ok: false, reason: refused };
+          return refused === undefined ? DONE : { ok: false, reason: refused };
         },
         async giveUp(why) {
           const refused = save((worker) => withdrawn(worker, why, workers.now()));
@@ -89,16 +89,11 @@ export function tabsInHub(crews: ProjectCrews, root: string, deps: CrewDeps): Ta
 }
 
 function asking(crews: ProjectCrews, root: string, deps: CrewDeps) {
-  const { store, project } = crews;
+  const { store } = crews;
   const workers = crewWorkers(crews, root, deps);
   return {
     workers,
-    async judge(claims: readonly Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">[]) {
-      const rows = store.read().workers;
-      const known = new Map<string, Liveness>();
-      for (const claim of claims) known.set(claim.sessionId, await workers.liveness(claimantOf(rows, project, claim)));
-      return known;
-    },
+    judge: (claims: Parameters<typeof judgeClaims>[1]) => judgeClaims(crews, claims, (worker) => workers.liveness(worker)),
     // Somebody who ended may be in the way, and nobody has noticed yet.
     async askTwice(work: Work & Pick<Worker, "session">, ask: (rows: Crews) => Admission): Promise<Result<Worker>> {
       let answer = take(store, ask);

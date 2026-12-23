@@ -25,7 +25,7 @@ import { crewWorkers, type CrewWorkers } from "./crew-workers";
 import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
 import { secondLook } from "./second-look";
 import { startCheck, type Selection } from "./start-check";
-import type { ObserveBoard } from "./targeted-launch";
+import type { ObserveBoard } from "./tick-world";
 import { crewBoards } from "./tick-crew";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 

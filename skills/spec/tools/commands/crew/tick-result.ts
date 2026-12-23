@@ -1,6 +1,6 @@
 import type { LaunchedEntry } from "../../crew/run-state";
 import { questionLine, type QuestionRow } from "../../questions/list";
-import type { Report } from "./tick";
+import type { Report } from "./tick-world";
 
 export type SchedulingResult = {
   kind: "unavailable" | "busy";

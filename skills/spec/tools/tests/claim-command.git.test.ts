@@ -1,25 +1,16 @@
-import { dispatchLegacy } from "../runtime/legacy-writer";
-import { duringReservation } from "./crew-pickup-hold";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { checkInitialPublication } from "./claim-startup";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { newRunFile, withLaunched } from "../crew/run-state";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
-import { placesInFiles } from "../commands/claim-files";
+import { placesInHub } from "../commands/crew/phase-places";
+import { projectCrews } from "../crew/project-crews";
+import { change } from "../hub/change";
+import { hubFolder, valueOf } from "./hub-fixture";
 import { noCodex, crewDepsOn } from "./crew-fake-deps";
-import { admitBackground } from "../crew/background-admission";
-import { claimStateOf } from "../crew/claim-state";
-import { runFileStore } from "../crew/deps";
-import { readReservations } from "../crew/machine-participants";
-import { reservationOf } from "../crew/reservations-document";
-import { env, OWN } from "./crew-tick-fast";
-import { unwrap } from "./crew-tick-fixture";
 import { gitAt } from "../core/git";
 import type { RunOptions } from "../core/run";
-import { writeReleased } from "../crew/launch-released";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import { NOW } from "./board-factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { createTree, type Tree } from "./tree";
@@ -64,34 +55,18 @@ describe("claim command (real git)", () => {
       repo.git("--git-dir", repo.origin, "update-ref", "-d", ref);
     }
     claude?.cleanup();
+    hub?.[Symbol.dispose]();
+    hub = undefined;
   });
-  afterAll(() => repo.cleanup());
 
-  test("a babysitter that released its PR claim is told apart from one that never took it", async () => {
-    claude = createTree("spec-claim-claude-");
-    const tree = repo.addWorktree("sitter", "feat/lane-pr-a");
-    const common = join(main, ".git");
-    const id = "abcdef12", session = id + "-1234-4567-8912-123456789abc";
-    const crew = crewDepsOn(runner, { env, machine: { host: "laptop", automatic: true, directory: () => join(common, "machine") } });
-    const store = unwrap(runFileStore(main, runner));
-    store.write(newRunFile({ runner: "spec-tests", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
-    const attempt = unwrap(await admitBackground(store, crew, store.read()!, { kind: "babysit", spec: "lane", id: "A" }));
-    const cwd = realpathSync(tree.dir);
-    expect(await attempt.bind(cwd, { branch: "feat/lane-pr-a", head: tree.git("rev-parse", "HEAD"), hold: false })).toMatchObject({ ok: true });
-    expect(await attempt.receipt(id)).toBeTrue();
-    const state = () => claimStateOf(readReservations(common)!.find(row => reservationOf(row).target.kind === "babysit")!);
-    const claim = (action: string, who = session) => claimCommand(tree.dir, [action, "lane", "pr-A"], { ...deps(who), places: placesInFiles(cwd, crew) });
-    expect(state()).toBe("none");
-    expect(await claim("take", "someone-else")).toContain("claim: took");
-    await claim("release", "someone-else");
-    expect(state(), "another session's claim says nothing about this worker").toBe("none");
-    expect(await claim("take")).toContain("claim: took");
-    expect(state()).toBe("held");
-    expect(await claim("release")).toContain("released");
-    expect(state()).toBe("released");
-    rmSync(join(common, "spec-board", "crew"), { recursive: true });
-    repo.git("worktree", "remove", "--force", tree.dir);
-  });
+  let hub: ReturnType<typeof hubFolder> | undefined;
+  function inHub(cwd: string, session: string) {
+    hub = hubFolder();
+    const crew = crewDepsOn(runner, { env: { CLAUDE_CODE_SESSION_ID: session } });
+    const crews = valueOf(projectCrews(hub.open(), main, runner, () => NOW.getTime()));
+    return { crew, crews, places: placesInHub(crews, cwd, crew), workers: () => crews.store.read().workers };
+  }
+  afterAll(() => repo.cleanup());
 
   test("taking a claim in a tree pushes its branch so it exists on origin", async () => {
     claude = createTree("spec-claim-claude-");
@@ -99,41 +74,32 @@ describe("claim command (real git)", () => {
     tree.write("src/work.ts", "work\n");
     tree.commitAll("work");
     const actor = deps("s9");
-    actor.places = placesInFiles(realpathSync(tree.dir), crewDepsOn(runner, { env: actor.env, machine: {
-      host: "laptop", automatic: true, directory: () => join(main, ".git", "machine"),
-    } }));
-    const reservations = () => readReservations(join(main, ".git"));
-    const finish = await duringReservation(join(main, ".git"), runner);
-    let entries = 0;
-    const taking = dispatchLegacy(tree.dir, ["claim", "take", "a", "1"], runner, () => {
-      entries++;
-      return claimCommand(tree.dir, ["take", "a", "1"], actor);
-    }, { refusal: "none" });
-    expect(entries).toBe(0);
-    await finish();
-    expect(await taking).toBe("claim: took a phase 1");
-    expect(entries).toBe(1);
-    expect(reservations()).toMatchObject([{ session: { id: "s9" } }]);
+    const { places, workers } = inHub(realpathSync(tree.dir), "s9");
+    actor.places = places;
+    expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toBe("claim: took a phase 1");
+    expect(workers()).toMatchObject([{ session: "s9", state: "started", slot: 1, claimedAt: expect.any(Number) }]);
     expect(await claimCommand(tree.dir, ["take", "a", "1"], actor)).toContain("already yours");
     expect(await claimCommand(repo.dir, ["release", "a"], actor)).toContain("original checkout");
-    expect(reservations()).toHaveLength(1);
+    expect(workers()).toMatchObject([{ state: "started" }]);
     expect(repo.git("--git-dir", repo.origin, "rev-parse", "refs/heads/feat/fresh")).toBe(tree.git("rev-parse", "HEAD"));
-    expect(await dispatchLegacy(tree.dir, ["claim", "release", "a"], runner,
-      () => claimCommand(tree.dir, ["release", "a"], actor), { refusal: "none" })).toContain("released");
-    expect(reservations()).toEqual([]);
+    expect(await claimCommand(tree.dir, ["release", "a"], actor)).toContain("released");
+    expect(workers()).toMatchObject([{ state: "released" }]);
     await checkInitialPublication(repo, tree, deps("s9"));
     repo.git("worktree", "remove", "--force", tree.dir);
   }, 15_000);
 
   test("spec.ts refuses a worker whose crew launch was closed", () => {
     claude = createTree("spec-claim-claude-");
-    writeReleased(join(main, ".git"), { schemaVersion: 1, launchKey: "closed", target: { kind: "execute", spec: "a", id: "1" }, run: "run.md",
-      cwd: main, source: CLAUDE_CODE_SOURCE, session: "abcdef12-worker", at: "2026-12-21T14:10:00-08:00" });
+    const { crews } = inHub(main, "overseer");
+    const run = { id: "r", project: crews.project, commonDir: crews.commonDir, overseer: "overseer", runner: "spec-tests", state: "running", workers: 1, babysitters: 1, startedAt: 1 } as const;
+    const phase = { project: crews.project, host: "claude", kind: "execute", spec: "a", target: "1", title: "a execute 1", madeAt: 1, cwd: main } as const;
+    valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [run], workers: [
+      { ...phase, id: "closed", run: "r", session: "abcdef12-worker", state: "ended", leftAt: 2, closing: {} }, { ...phase, id: "next", run: "r", session: "somebody", state: "started", slot: 1 }] } })));
+    valueOf(change(crews.hub, (db) => { db.run("INSERT INTO moves (common_dir, move, at) VALUES (?, 'crew', 1)", [crews.commonDir]); return { ok: true, value: true, events: "bookkeeping" }; }));
     const taken = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), "claim", "take", "a", "1"], { cwd: main, stdin: "ignore",
-      env: { PATH: process.env.PATH, HOME: claude.root, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", CLAUDE_CODE_SESSION_ID: "abcdef12-worker" } });
+      env: { PATH: process.env.PATH, HOME: claude.root, SPEC_HUB: crews.hub.folder, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", CLAUDE_CODE_SESSION_ID: "abcdef12-worker" } });
     expect(taken.stdout.toString()).toContain("launch on a execute 1 was closed");
     expect(existsSync(join(main, ".git/spec-board/claims"))).toBeFalse();
-    rmSync(join(main, ".git/spec-board/crew"), { recursive: true });
   }, 15_000);
 
   test("takes a free phase, then answers the same session that it already holds it", async () => {
@@ -166,22 +132,19 @@ describe("claim command (real git)", () => {
   test("takes over a Codex worker's claim once its thread is proven finished", async () => {
     claude = createTree("spec-claim-claude-");
     liveSession("s2", "mine");
-    const files = { claim: join(main, ".git/spec-board/claims/a#1.json"), run: join(main, ".git/spec-board/crew/run.md") };
-    for (const file of Object.values(files)) mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(files.claim, JSON.stringify({ spec: "a", phase: "1", sessionId: "codex-t1", workspace: main, claimedAt: NOW.toISOString() }));
-    writeFileSync(files.run, withLaunched(newRunFile({ overseer: "gone", runner: "spec-tests", started: "then", caps: { workers: 1, babysitters: 1 } }),
-      [{ id: "codex-t1", title: "a execute 1", at: "2026-10-01T00:00:00Z" }]));
+    const file = join(main, ".git/spec-board/claims/a#1.json");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ spec: "a", phase: "1", sessionId: "codex-t1", workspace: main, claimedAt: NOW.toISOString() }));
     let shutdown: "verified" | { unread: string } = { unread: "a command is still running" };
     const taker = deps("s2");
-    const crew = crewDepsOn(runner, { env: taker.env, machine: { host: "laptop", automatic: true, directory: () => join(main, ".git", "machine") } });
-    taker.places = placesInFiles(main, crew);
+    const { places, crew } = inHub(main, "s2");
+    taker.places = places;
     crew.hosts.codex = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown } })) };
     const take = () => claimCommand(repo.dir, ["take", "a", "1"], taker);
     expect(await take()).toContain("a command is still running");
     shutdown = "verified";
     expect(await take()).toContain("claim: took over a phase 1 from session codex-t1 (closed)");
     expect(await claimCommand(repo.dir, ["release", "a"], taker)).toContain("released");
-    rmSync(join(main, ".git/spec-board/crew"), { recursive: true });
   }, 15_000);
 
   test("refuses an unknown phase and a phase in progress in another worktree", async () => {

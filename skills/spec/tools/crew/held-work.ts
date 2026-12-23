@@ -2,7 +2,7 @@ import type { HeldClaim } from "../claims/rules";
 import type { CrewDeps } from "./deps";
 import { closedLaunches, readCodex, readWorkers } from "./gather-liveness";
 import type { ClosedWork } from "./closed-work";
-import { workersOf } from "./read-workers";
+import { workersOf } from "./old-workers";
 import { describeHold, executePicks, holdsOf, recordedWork, unaccountedRows, type Hold } from "./holds";
 import { machineIndex } from "./machine-index";
 import { participant, type participants, type RecordedLaunch } from "./machine-participants";

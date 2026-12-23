@@ -1,4 +1,5 @@
-import type { BoardInputs } from "../../board/inputs";
+import type { ObserveBoard } from "./tick-world";
+export type { ObserveBoard } from "./tick-world";
 import { childLines, sectionLines } from "../../core/markdown-sections";
 import type { Result } from "../../core/result";
 import { closedWork } from "../../crew/closed-work";
@@ -7,7 +8,7 @@ import { askCodex, awaitedWork, heldWork, readRecords, readUnlanded, type AtWork
 import { claimHold } from "../../crew/holds";
 import type { UnlandedPhase } from "../../crew/landed-work";
 import { uninspected } from "../../crew/plan-inspection";
-import { workersOf } from "../../crew/read-workers";
+import { workersOf } from "../../crew/old-workers";
 import { reservationOf } from "../../crew/reservations-document";
 import { decidedIn } from "../../crew/retirement";
 import { sentForIn } from "../../crew/review-launches";
@@ -17,7 +18,6 @@ import type { CodexReading } from "../../crew/worker-facts";
 import type { CrewLaunchRequest } from "./launch-request";
 import { startCheck, type AskingCrew, type Checked, type SelectionWorld, type Work } from "./start-check";
 
-export type ObserveBoard = () => Promise<Result<BoardInputs>>;
 
 function answered(text: string, work: Work, question: string, notes: readonly string[]) {
   const lines = sectionLines(text, "Questions");

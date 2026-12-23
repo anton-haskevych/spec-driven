@@ -63,7 +63,8 @@ export async function moveClone(clone: Clone, ports: MovePorts): Promise<Result<
     const saved = save(ports.hub, clone, old, judged, ports.now());
     if (!saved.ok) return saved;
     putAway(clone.commonDir);
-    return { ok: true, value: { kind: "moved", unread: old.unread } };
+    // Nobody has to hear about a clone that never had a crew.
+    return { ok: true, value: files.size ? { kind: "moved", unread: old.unread } : { kind: "done" } };
   });
 }
 

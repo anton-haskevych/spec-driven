@@ -1,4 +1,3 @@
-import { appOf } from "../../runtime/identity";
 import { betweenWrites } from "../../workspaces/admission";
 import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
@@ -6,27 +5,19 @@ import { crewCandidates } from "../../board/lanes";
 import { splitKey } from "../../core/row-key";
 import { loadObservedBoardInputs, loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
-import type { CrewDeps, RunFileStore } from "../../crew/deps";
-import { openSpecRuns } from "../../crew/scope";
+import type { CrewDeps } from "../../crew/deps";
 import { planShapeOf } from "../../plan/plan-diff";
 import { noticePlanChange, planMemoryFor } from "../../plan/plan-version";
 import type { PlanSource } from "../../plan/read-plans";
 import { specLayout } from "../../pr/groups";
 import { questionRows } from "../../questions/list";
 import { recordViewOf } from "../../record/read";
-import type { KnownWorker } from "../../runtime/worker-host";
 import type { LiveSession } from "../../sessions/live";
 import { ownSessionId } from "../../sessions/own";
-import { placeTree } from "../../trees/place";
-import { placeDepsFor } from "../../trees/place-system";
-import { systemPlaceDeps } from "../trees";
-import { launchCrewSession } from "./launch-session";
-import type { TickPorts } from "./tick";
-
-const hostOf = (deps: CrewDeps, { id }: KnownWorker) => deps.hosts[appOf(id)];
+import type { TickBoards } from "./tick-world";
 
 // The board and GitHub as a tick reads them. A background look writes nothing.
-export function systemBoards(projectDir: string, deps: CrewDeps, background: boolean): Pick<TickPorts, "world"> & Required<Pick<TickPorts, "lookup">> {
+export function systemBoards(projectDir: string, deps: CrewDeps, background: boolean): Required<TickBoards> {
   return {
     async world(spec) {
       const own = ownSessionId(deps.env);
@@ -37,16 +28,6 @@ export function systemBoards(projectDir: string, deps: CrewDeps, background: boo
       return { ok: true, value: { ...world, ...(planChange ? { planChange } : {}) } };
     },
     lookup: branch => prLookup(ghClient(projectDir, deps.runner), branch),
-  };
-}
-
-export function systemTickPorts(projectDir: string, store: RunFileStore, deps: CrewDeps): TickPorts {
-  return {
-    ...systemBoards(projectDir, deps, !!deps.pass),
-    overseen: () => openSpecRuns(projectDir, deps.runner),
-    lastWords: worker => hostOf(deps, worker).lastWords(worker),
-    stop: worker => hostOf(deps, worker).stop(worker),
-    launch: (request) => launchCrewSession(request, store, deps, deps.place ?? ((spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps())))),
   };
 }
 

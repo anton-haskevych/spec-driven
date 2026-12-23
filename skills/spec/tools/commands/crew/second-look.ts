@@ -6,7 +6,7 @@ import type { Worker } from "../../crew/rules/crews";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { askingCrew } from "./asking-crew";
 import type { startCheck } from "./start-check";
-import type { ObserveBoard } from "./targeted-launch";
+import type { ObserveBoard } from "./tick-world";
 
 interface Look {
   root: string;

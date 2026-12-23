@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import type { OpeningTab, TabPlaces } from "../claims/phase-places";
-import { ranOutOfTime, systemRunner, type Runner } from "../core/run";
+import { ranOutOfTime, type Runner } from "../core/run";
 import { type SessionLaunch } from "../launch/command-line";
 import { checkoutPath, launchRequest, LAUNCH_USAGE } from "../launch/request";
 import { inCheckout, prepareClaude } from "../runtime/claude/launch";
@@ -10,8 +10,9 @@ import { pickTerminal, terminalPlan } from "../launch/terminal";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { renderPlacement } from "../trees/render-placement";
-import { tabsInFiles } from "./claim-files";
 import { startHold } from "./claim-hold";
+import type { CrewsAtHand } from "./crew/open-crews";
+import { tabsInHub } from "./crew/phase-places";
 import { executionDeps } from "./crew/runtime";
 import { systemPlaceDeps } from "./trees";
 
@@ -24,10 +25,10 @@ interface LaunchDeps {
   runner: Runner;
 }
 
-function systemLaunchDeps(projectDir: string): LaunchDeps {
+export function systemLaunchDeps(projectDir: string, { crews, deps = executionDeps() }: CrewsAtHand = {}): LaunchDeps {
   const place: PlaceFn = (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(projectDir, systemPlaceDeps()));
-  const { env } = process;
-  return { place, env, runner: systemRunner, tabs: tabsInFiles(projectDir, executionDeps(), pickTerminal(env) === "orca") };
+  const { env, runner } = deps;
+  return { place: deps.place ?? place, env, runner, ...(crews && { tabs: tabsInHub(crews, projectDir, deps) }) };
 }
 
 export async function launchCommand(projectDir: string, args: readonly string[], deps: LaunchDeps = systemLaunchDeps(projectDir)): Promise<string> {
@@ -52,10 +53,8 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   const { path, branch } = placed.value;
   const tab = await opening?.value.placedIn(path, branch);
   if (tab && !tab.ok) return givenUp(opening?.value, tab.reason);
-  const session = tab?.value.session;
-  const command = session ? launch.value.command.replace(/^claude /, "claude --session-id " + session + " ") : launch.value.command;
   // Without a terminal the user opens the tab by hand, so its place stays as well.
-  return [renderPlacement(placed), openTerminal(inCheckout(path, { ...launch.value, command }), env, runner)].join("\n");
+  return [renderPlacement(placed), openTerminal(inCheckout(path, launch.value), env, runner)].join("\n");
 }
 
 async function givenUp(tab: OpeningTab | undefined, reason: string): Promise<string> {

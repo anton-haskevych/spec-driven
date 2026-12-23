@@ -26,7 +26,7 @@ import { mayStart } from "../../crew/rules/release-hold";
 import { startOf } from "../../plan/release-request";
 import { boardSpecOffered, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
-import type { TickWorld } from "./tick";
+import type { TickWorld } from "./tick-world";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
 

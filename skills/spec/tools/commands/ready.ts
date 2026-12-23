@@ -1,5 +1,6 @@
 import { deliveryFinding } from "../ready/delivery";
-import { crewPreview } from "./crew/readiness";
+import { inCrews } from "./crew/open-crews";
+import { previewCrew } from "./crew/preview-crew";
 import { executionDeps } from "./crew/runtime";
 import { parseArgs } from "node:util";
 import { listSpecs } from "../core/spec-folders";
@@ -36,7 +37,7 @@ export async function readyCommand(projectDir: string, args: readonly string[], 
   if (!request.order) return readyFor(projectDir, request.spec, { runner }, new Date());
   const order = orderReport(projectDir, request.spec, runner);
   if (order.startsWith("ready:")) return order;
-  return order + "\n" + await crewPreview(projectDir, request.spec, { ...executionDeps(), runner });
+  return order + "\n" + await inCrews(projectDir, { deps: { ...executionDeps(), runner } }, (crews, deps) => previewCrew(projectDir, request.spec, crews, deps));
 }
 
 function readyFor(projectDir: string, specName: string | undefined, deps: PlanReadDeps, now: Date): string {

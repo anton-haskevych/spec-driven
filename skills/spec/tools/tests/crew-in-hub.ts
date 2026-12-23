@@ -14,7 +14,7 @@ import type { Assignment } from "../crew/assignment";
 import type { CrewDeps } from "../crew/deps";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
-import type { TickPorts, TickWorld } from "../commands/crew/tick";
+import type { TickBoards, TickWorld } from "../commands/crew/tick-world";
 import { notesOf } from "../crew/run-notes";
 import { crewBoards, crewPass, tickCrew } from "../commands/crew/tick-crew";
 import { projectCrews } from "../crew/project-crews";
@@ -23,7 +23,7 @@ import type { CrewRun, Worker } from "../crew/rules/crews";
 import { ended } from "../crew/rules/worker-life";
 import { NOW } from "./board-factories";
 import { OWN } from "./crew-tick-fast";
-import { claim, liveSession } from "./factories";
+import { liveSession } from "./factories";
 import { hubFolder, valueOf } from "./hub-fixture";
 import { laneWorld } from "./lane-world";
 
@@ -50,7 +50,7 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
   const waiting: { upkeep: OpenUpkeep } = { upkeep: () => ({ ok: false, reason: NO_ORIGIN }) };
   // What a test adds to the board.
   const extra: Partial<TickWorld> = {};
-  const boards: Pick<TickPorts, "world" | "lookup"> = {
+  const boards: TickBoards = {
     world: async () => ({ ok: true, value: { ...selectionWorld(board(), NOW), sessions: deps.liveSessions(), ...extra } }),
     lookup: () => ({ kind: "none" }),
   };
@@ -97,7 +97,7 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
         judge: places.judge,
         run: (args: string, act: (assignment?: Assignment) => Promise<string> = async () => "ran") => dispatchWithCrews(crews, cwd, args.split(" "), own, act),
         enter: async (phase: string) => { const entered = await places.enter(who(phase)); return entered.ok ? "in" : entered.reason; },
-        claimed: (phase: string) => valueOf(places.claimed(who(phase), { record: claim({ spec: "alpha", phase, sessionId: session, workspace: cwd }) })),
+        claimed: (phase: string) => valueOf(places.claimed(who(phase))),
         leave: (...phases: string[]) => places.leave(session, "alpha", phases),
         close() { processes.splice(processes.findIndex((each) => each.sessionId === session), 1); },
       };

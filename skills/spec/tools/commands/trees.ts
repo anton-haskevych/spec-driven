@@ -1,6 +1,6 @@
 import { claimEvidence } from "../crew/claim-evidence";
 import { endedWorkers } from "../crew/closed-work";
-import { workerSentTo } from "../crew/sent-worker";
+import { workerSentTo } from "../crew/at-work";
 import { workersOf } from "../crew/read-workers";
 import { systemCrewDeps } from "../crew/deps";
 import { workerHosts } from "./crew/worker-hosts";
@@ -32,7 +32,7 @@ export function systemPlaceDeps(): PlaceDeps {
   return { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome(), env: process.env, home: homedir(),
     evidence: (commonDir, claims) => claimEvidence(systemCrewDeps(workerHosts), commonDir, claims),
     endedWorkers: (commonDir, work, tree) => endedWorkers(workersOf(commonDir), work, tree),
-    startingWorker: (commonDir, tree) => workerSentTo(systemCrewDeps(workerHosts), commonDir, tree) };
+    startingWorker: (commonDir, tree) => workerSentTo(workersOf(commonDir), tree) };
 }
 
 export async function treesCommand(projectDir: string, args: readonly string[], deps: TreesDeps = systemPlaceDeps()): Promise<string> {

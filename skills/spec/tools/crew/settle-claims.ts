@@ -1,15 +1,15 @@
 import { stateDirIn, gitAt } from "../core/git";
 import { loadClaims, type Claim } from "../claims/store";
 import { prClaimGroup } from "../claims/pr-claim";
-import { describeLiveness } from "../runtime/liveness";
-import { judgeClaims } from "./claim-evidence";
+import { describeLiveness, livenessOf } from "../runtime/liveness";
+import { currentReadings } from "./held-work";
 import { releaseExactClaim } from "./claim-recovery";
 import type { CrewDeps } from "./deps";
 import { independent, settleIndependent } from "./independent";
 import { readReservations } from "./machine-participants";
 import { reservationOf, targetKey, workerTitle, type ReservedWorker } from "./reservations-document";
 import { workerLiveness } from "./release-worker";
-import type { CodexReading } from "./worker-facts";
+import { claimFacts, type CodexReading } from "./worker-facts";
 import type { WorkerReservation } from "./worker-ownership";
 
 export interface SettledClaims {
@@ -36,7 +36,10 @@ export async function settleClaims(root: string, repository: string, deps: CrewD
   const left = readReservations(repository);
   if (!left) return result;
   const loose = loadClaims(stateDirIn(repository, "claims")).claims.filter(claim => !left.some(row => holds(row, claim)));
-  const judge = (claims: readonly Claim[]) => judgeClaims(deps, repository, claims, codex);
+  const judge = (claims: readonly Claim[]) => {
+    const readings = currentReadings(deps, repository, codex);
+    return new Map(claims.map((claim) => [claim.sessionId, livenessOf(claimFacts(readings, { claim, status: "unknown" }))]));
+  };
   const judged = judge(loose);
   for (const claim of loose) {
     const liveness = judged.get(claim.sessionId);

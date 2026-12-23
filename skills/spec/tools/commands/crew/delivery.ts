@@ -10,7 +10,7 @@ import { phaseDocDone } from "../../plan/state-source";
 import { boardSpecOffered, inScope, type CrewScope, type CrewTerms } from "../../crew/scope";
 import { deliveryGroups, groupDelivered } from "../../crew/completion";
 import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
-import type { TickWorld } from "./tick";
+import type { TickWorld } from "./tick-world";
 import type { PrLookup } from "../../pr/gh";
 import type { Worker } from "../../crew/rules/crews";
 

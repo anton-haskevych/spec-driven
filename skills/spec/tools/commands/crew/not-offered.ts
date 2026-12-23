@@ -6,7 +6,7 @@ import { workKey, type PassedOver, type Pick } from "../../crew/pick";
 import { boardSpecOffered, type CrewTerms } from "../../crew/scope";
 import { ownerOf } from "../../core/people";
 import { readySet } from "../../ready/ready-set";
-import type { TickWorld } from "./tick";
+import type { TickWorld } from "./tick-world";
 
 export function describePassedOver(why: PassedOver, holds: readonly Hold[], { states, layouts }: TickWorld): string {
   switch (why.kind) {

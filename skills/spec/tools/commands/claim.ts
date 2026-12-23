@@ -10,15 +10,17 @@ import { remoteClaimOf, type RemoteClaim } from "../claims/remote";
 import { remoteHolderName } from "../claims/holder";
 import { mirrorRelease, mirrorTake, sameHolder } from "../claims/remote-take";
 import { ownSessionId } from "../sessions/own";
-import type { WorkerReservation } from "../crew/worker-ownership";
-import { systemBoardDeps, type BoardDeps } from "./board";
-import { placesInFiles } from "./claim-files";
+import type { BoardDeps } from "./board";
 import { startHold, takeBack } from "./claim-hold";
 import { pushAfterTake } from "./claim-push";
+import type { CrewsAtHand } from "./crew/open-crews";
+import { placesInHub } from "./crew/phase-places";
 import { executionDeps } from "./crew/runtime";
 import type { Held, Start } from "../crew/rules/release-hold";
 
 const TAKE_OVER_FLAG = "--take-over";
+// A crew goes on with an unfinished phase anyway. An older hand-off still asks for it.
+const CONTINUE_FLAG = "--continue";
 const TAKE_OVER_HINT = 'say "take it over" to take it anyway';
 const OFFLINE_TAKE = "claim: origin unreachable; claimed locally only";
 
@@ -31,14 +33,14 @@ export interface ClaimDeps extends BoardDeps {
   assigned?: boolean;
 }
 
-export function systemClaimDeps(root: string, worker?: WorkerReservation): ClaimDeps {
-  return { ...systemBoardDeps(), host: hostname(), places: placesInFiles(root, executionDeps(), worker) };
+export function systemClaimDeps(root: string, { crews, deps = executionDeps() }: CrewsAtHand = {}): ClaimDeps {
+  const { runner, asyncRunner, claudeHome, env, now } = deps;
+  return { runner, asyncRunner, claudeHome, env, now: now(), host: hostname(), ...(crews && { places: placesInHub(crews, root, deps) }) };
 }
 
 export async function claimCommand(projectDir: string, args: readonly string[], deps: ClaimDeps = systemClaimDeps(projectDir)): Promise<string> {
-  const passOn = args[0] === "release" && args.length === 4 && args[3] === "--continue";
   const takeOver = args.includes(TAKE_OVER_FLAG);
-  const [action, spec, phase, ...extra] = (passOn ? args.slice(0, 3) : args).filter((arg) => arg !== TAKE_OVER_FLAG);
+  const [action, spec, phase, ...extra] = args.filter((arg) => arg !== TAKE_OVER_FLAG && arg !== CONTINUE_FLAG);
   const list = action === "list" && !spec;
   const valid = spec && !extra.length && ((action === "take" && phase) || (action === "release" && !takeOver));
   if (!action || (!list && !valid)) return `usage: ${CLAIM_USAGE}`;
@@ -47,17 +49,16 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
   const world = loaded.value;
   if (!spec) return listClaims(world);
   const session = ownSessionId(deps.env);
-  if (action === "release") return releaseCommand(world, { spec, phase, session, passOn }, deps.places);
+  if (action === "release") return releaseCommand(world, { spec, phase, session }, deps.places);
   return phase ? takeCommand(projectDir, world, { spec, phase, session, takeOver }, deps) : CLAIM_USAGE;
 }
 
 const STILL_IN_PLACE = "Its place on this computer is still held. Check the original checkout before you go on.";
 
-async function releaseCommand(world: ClaimWorld, { spec, phase, session, passOn }: { spec: string; phase: string | undefined; session: string | undefined; passOn: boolean }, places: PhasePlaces | undefined): Promise<string> {
+async function releaseCommand(world: ClaimWorld, { spec, phase, session }: { spec: string; phase: string | undefined; session: string | undefined }, places: PhasePlaces | undefined): Promise<string> {
   const { currentPath: cwd } = world;
   const own = world.previous.filter((claim) => claim.spec === spec && claim.sessionId === session && (!phase || claim.phase === phase));
   if (places && session && !(phase && prClaimGroup(phase)) && own.some((claim) => claim.workspace !== cwd)) return "claim refused: use the original checkout";
-  if (passOn && !(session && phase && own.length && (places?.passOn?.({ spec, phase, session, cwd }) ?? true))) return "claim refused: continuation assignment changed";
   const line = release(world, spec, phase, session);
   const left = !places || !session || !world.released || await places.leave(session, spec, phase ? [phase] : world.released);
   return left ? line : `${line}\n${STILL_IN_PLACE}`;
@@ -83,7 +84,7 @@ async function takeCommand(projectDir: string, world: ClaimWorld, { spec, phase,
     const held = startHold(projectDir, deps, starting);
     if (held) return refuseHeld(held, () => takeBack(world, starting, who.session), starting, leave);
     // Only an admitted claim is noted.
-    const noted = places?.claimed(who, taken);
+    const noted = places?.claimed(who);
     if (noted && !noted.ok) notes.push(`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`);
   }
   return pushAfterTake(projectDir, deps.runner, [line, ...notes].join("\n"), deps.assigned && publication === "initial" ? world.layout : undefined);
@@ -100,10 +101,7 @@ async function refuseHeld(held: Held, withdraw: () => string | undefined, { spec
 
 interface Taken {
   claim: Start["claim"];
-  record: Claim;
   published: boolean;
-  // Absent when origin already had this session's claim.
-  sha?: string;
 }
 
 function take(world: ClaimWorld, spec: string, phase: string, sessionId: string | undefined, takeOver: boolean): { line: string; publication?: "save" | "initial"; taken?: Taken } {
@@ -119,7 +117,7 @@ function take(world: ClaimWorld, spec: string, phase: string, sessionId: string 
   if (outcome.kind === "held") return { line };
   const displaced = outcome.kind === "took-over" ? outcome.from : undefined;
   const kind = outcome.kind === "already-yours" ? "own" : displaced ? "take-over" : "new";
-  if (!world.remote) return { line: withTheirBranch(line, displaced), publication: "save", taken: { claim: kind, record: claim, published: false } };
+  if (!world.remote) return { line: withTheirBranch(line, displaced), publication: "save", taken: { claim: kind, published: false } };
   const payload = { claim: displaced ? { ...claim, takenFrom: displaced.sessionId } : claim, holder: world.holder };
   const mirrored = mirrorTake(world.remote, payload, (existing, holder) =>
     (!!authorized && sameHolder(authorized.holder, holder) && isDeepStrictEqual(authorized.claim, existing)) ||
@@ -130,10 +128,10 @@ function take(world: ClaimWorld, spec: string, phase: string, sessionId: string 
     world.refused = outcome.kind !== "already-yours";
     return { line: remoteRefusal(mirrored.by, spec, phase, world.now) };
   }
-  if (mirrored.kind === "offline") return { line: line + "\n" + OFFLINE_TAKE, publication: "save", taken: { claim: kind, record: claim, published: false } };
+  if (mirrored.kind === "offline") return { line: line + "\n" + OFFLINE_TAKE, publication: "save", taken: { claim: kind, published: false } };
   const fresh = outcome.kind === "taken" && mirrored.kind === "mirrored" && !takeOver;
   const remoteFrom = mirrored.kind === "took-over" ? mirrored.from : undefined;
-  const taken: Taken = { claim: kind === "new" && remoteFrom ? "take-over" : kind, record: payload.claim, published: true, ...(outcome.kind !== "already-yours" && mirrored.sha && { sha: mirrored.sha }) };
+  const taken: Taken = { claim: kind === "new" && remoteFrom ? "take-over" : kind, published: true };
   const told = displaced || !remoteFrom ? line : `claim: took over ${spec} phase ${phase} from ${remoteHolderName(remoteFrom)}`;
   return { line: withTheirBranch(told, remoteFrom?.claim ?? displaced, world.remote), publication: fresh ? "initial" : "save", taken };
 }

@@ -4,10 +4,24 @@ import { movePorts } from "../../crew/move/move-ports";
 import { projectCrews, type ProjectCrews } from "../../crew/project-crews";
 import { openHub } from "../../hub/open";
 import { ownSessionId } from "../../sessions/own";
+import { betweenWrites } from "../../workspaces/admission";
 import { workerWorld } from "./crew-workers";
+import { executionDeps } from "./runtime";
 
 // The six slots belong to the whole computer, so whoever starts somebody waits for every clone.
 export type Reach = Parameters<typeof moveCrews>[2];
+
+// What an entry already opened, for the commands it dispatches.
+export interface CrewsAtHand {
+  crews?: ProjectCrews;
+  deps?: CrewDeps;
+}
+
+// A command that only looks is dispatched without crews and opens them itself. It may still be the first one that finds the
+// old files, and moving them waits for every writer, also for the one around it.
+export function inCrews<T>(root: string, { crews, deps = executionDeps() }: CrewsAtHand, work: (crews: ProjectCrews, deps: CrewDeps) => Promise<T>): Promise<T> {
+  return crews ? work(crews, deps) : betweenWrites(() => withCrews(root, deps, "own clone", (found) => work(found, deps)));
+}
 
 // The crews for one command, moved out of their old files first when that is still to do. It must not hold the writer
 // lease yet, because the move keeps every other writer of the clone out. What the move did is told beside the command's own

@@ -1,4 +1,4 @@
-import type { TickWorld } from "../commands/crew/tick";
+import type { TickWorld } from "../commands/crew/tick-world";
 import type { BranchPush } from "../plan/docs/branch-push";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";

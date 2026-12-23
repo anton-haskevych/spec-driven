@@ -16,7 +16,7 @@ import { placeTree, type PlaceDeps } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDoc, prDoc, specDoc, task } from "./record-factories";
-import { checkClaudePickup } from "./crew-claude-pickup";
+import { checkFirstCommands } from "./crew-first-commands";
 import { createTree, type Tree } from "./tree";
 
 describe("trees place for a joined spec (real git)", () => {
@@ -71,7 +71,7 @@ describe("trees place for a joined spec (real git)", () => {
     const placed = await placeTree({ spec: "alpha", phase: "1" }, placeDepsFor(repo.dir, deps()));
     expect(placed).toMatchObject({ ok: true, value: { branch: "feat/alpha-pr-b" } });
     if (!placed.ok) throw Error(placed.reason);
-    await checkClaudePickup(repo.dir, placed.value.path, deps());
+    await checkFirstCommands(repo.dir, placed.value.path, deps());
   });
 
   test("an unreadable PR cannot make a frozen phase available", async () => {

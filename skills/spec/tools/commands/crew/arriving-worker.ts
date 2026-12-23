@@ -10,10 +10,12 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
 import { isTheirs } from "../../crew/rules/entering";
 import { appOf } from "../../runtime/identity";
-import { dispatchLegacy } from "../../runtime/legacy-writer";
+import { changesNothing, dispatchLegacy } from "../../runtime/legacy-writer";
 import { ownSessionId, sessionRefOf } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
+import { withCrews, type CrewsAtHand, type Reach } from "./open-crews";
 import { placesInHub } from "./phase-places";
+import { executionDeps } from "./runtime";
 
 // The first commands of a worker that its crew sent to this folder. It has no claim yet, and mostly its own row doesn't
 // know its session.
@@ -51,6 +53,18 @@ export function arrivingWorker(crews: ProjectCrews, cwd: string, args: readonly 
 function nameOf(session: string, { liveSessions }: CrewDeps): string | undefined {
   const sessions = liveSessions();
   return sessions.ok ? sessions.value.find(({ sessionId }) => sessionId === session)?.name : undefined;
+}
+
+// Whoever starts somebody shares the six slots with every clone.
+const STARTS = [["crew", "start"], ["crew", "resume"], ["crew", "tick"], ["crew", "launch"], ["launch", "execute"], ["claim", "take"]];
+
+export const reachOf = ([command, action]: readonly string[]): Reach =>
+  STARTS.some(([starts, by]) => command === starts && action === by) ? "every clone" : "own clone";
+
+// Every command of a Claude session. One that only looks opens the crews itself when it needs them.
+export function dispatchForSession(root: string, args: readonly string[], act: (given: CrewsAtHand & { assignment?: Assignment }) => Promise<string>, deps: CrewDeps = executionDeps(), options?: Parameters<typeof withCrews>[4]): Promise<string> {
+  if (changesNothing(root, args, deps.runner)) return act({ deps });
+  return withCrews(root, deps, reachOf(args), (crews) => dispatchWithCrews(crews, root, args, deps, (assignment) => act({ crews, deps, ...(assignment && { assignment }) })), options);
 }
 
 // Runs a command that may change something. A worker that was given up and goes on, because somebody resumed it or its

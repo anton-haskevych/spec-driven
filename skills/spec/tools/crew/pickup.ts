@@ -9,7 +9,7 @@ import { livenessOf } from "../runtime/liveness";
 import { startsOn, type Assignment } from "./assignment";
 import { tookClaim } from "./claim-state";
 import { endedWorkers } from "./closed-work";
-import { workersOf } from "./read-workers";
+import { workersOf } from "./old-workers";
 import { runIdentity } from "./background-admission";
 import { currentReadings } from "./held-work";
 import { runFileName, runFileStore, type CrewDeps } from "./deps";
