@@ -51,5 +51,20 @@
       },
       "doneIn": "ship-completed-phases-pr-b"
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-22T20:32:10-08:00",
+    "by": "89f8c1cb-19eb-4cbd-9ed5-f63a23216fb7",
+    "note": "**Phase 3a is done. For the phase 4 worker.**\n\n**How the next branch works now:** after a squash or rebase, `crew continue` starts it at a join commit (`crew/join-release.ts`): main's content, parents main and the shipped head. Every old lane then merges with an ordinary `merge-back`. Why, and what was dropped: `ledger/decision-the-next-branch-knows-what-shipped.md`.\n\n**What changed for you**\n- `specBranch.cutFrom` can be a commit that isn't on main. Never ask whether main contains it.\n- `crew continue` reads no claims or assignments. The hold you build is what keeps new work away until the branch exists. `release` has to go in `specBranchPlan`, which it calls.\n- `publishNext` in `commands/crew/continue.ts` is one path: merge verified, proof on the phases, join, one atomic push. `verified` is the answer for a fresh branch and for a lost reply.\n- `merge-back` between the merge and the next branch says the work is safe and what it waits for (`noSpecBranch`).\n- Its reply can have two more lines: `Kept as they are:` (lanes) and `Not in PR #N:` (late pushes to the old branch).\n\n**For 4a**\n- A closed PR counts as history once it is filed (`isFiledClosedPr` in `plan/pr-sync.ts`). `pr open` and the tick accept it. Today only `crew start` files one. \"Carry on without it\" has to write that, through `archiveGroup`.\n- A filed PR is called `pr<N>`, or `pr<N>b` when a live group has that name. Use `isArchivedPr`, not the name.\n- The next PR's commit list, and GitHub's default squash message, repeat the shipped commits. Pass your own message if that matters.\n\n**Not tested:** a second PR rebase-merged on GitHub after a join. It would replay shipped commits and likely be refused. Squash, merge commit, and a rebase of the first PR are tested. Nothing ran against GitHub itself.\n\n**Fixtures:** `releasesOf`, `place` and the \"goes on\" cases in `tests/release-contents.git.test.ts` (whole file about 90 s). `moveLane` and `takeIn` are new in `tests/release-repo.ts`.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "89f8c1cb-19eb-4cbd-9ed5-f63a23216fb7"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
