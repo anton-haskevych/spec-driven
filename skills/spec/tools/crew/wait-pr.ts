@@ -1,6 +1,6 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import type { AsyncRunner } from "../core/run";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import { observePrs } from "../pr/observe";
 import { deliveryGroups } from "./completion";

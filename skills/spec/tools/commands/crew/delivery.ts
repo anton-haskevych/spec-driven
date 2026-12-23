@@ -4,7 +4,7 @@ import { prClaimId } from "../../claims/pr-claim";
 import { parseLaunchTitle } from "../../launch/title";
 import { phaseInFlightFile } from "../../core/in-flight";
 import { phasesToShip } from "../../plan/delivery-history";
-import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { shipsAloneIn } from "../../plan/docs/spec-branch-rules";
 import { isFiledClosedPr } from "../../plan/pr-sync";
 import { phaseDocDone } from "../../plan/state-source";

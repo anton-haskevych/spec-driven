@@ -13,7 +13,7 @@ import { ownerField } from "./people";
 import type { BaseRef, BoardInputs, WorkspaceView } from "./inputs";
 import { observedFlights, type BoardView } from "./observed";
 import { BOARD_VERSION, type Board, type BlockedRow, type NextStep, type ReadyRow } from "./model";
-import { rowKey } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 import { markSafe, rankReady, unblockCounts } from "./rank";
 import { applyPreferences } from "../plan/revision/priority";
 import { treeTarget, workspaceTarget, type TreeTarget } from "./tree-target";

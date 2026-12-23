@@ -5,7 +5,7 @@ import type { LiveSession } from "../sessions/live";
 import { claimsOnBoard } from "./flight";
 import { flightPrFor } from "./flight-pr";
 import type { BoardInputs } from "./inputs";
-import { rowKey } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 import type { FlightRow, SessionCell } from "./model";
 
 export { linkedPrs, toPrCell } from "./flight-pr";

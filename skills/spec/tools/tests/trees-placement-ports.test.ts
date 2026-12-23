@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import { specLayout } from "../pr/groups";
 import { placeTree, type PlacementDeps, type PlaceWorld } from "../trees/place";
 import { phaseEdges, phaseState, liveSession } from "./factories";

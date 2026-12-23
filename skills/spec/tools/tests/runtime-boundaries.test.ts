@@ -68,8 +68,8 @@ function impurities(source: string): string[] {
   return patterns.flatMap((pattern) => root.findAll(pattern).map((node) => node.text()));
 }
 
-test("a crew rule decides from its arguments: no package, Git, file, process, host, clock or random id, through any import", () => {
-  const rules = files("crew/rules/**/*." + extensions);
+test("a rule decides from its arguments: no package, Git, file, process, host, clock or random id, through any import", () => {
+  const rules = [...files("crew/rules/**/*." + extensions), join(tools, "claims/rules.ts")];
   expect(rules).not.toBeEmpty();
   const reached = rules.flatMap(loadedBy);
   expect(reached.flatMap(({ file, imports }) => imports.filter((path) => !path.startsWith(".")).map((path) => relative(tools, file) + " imports " + path))).toEqual([]);

@@ -19,9 +19,10 @@ function specState(name: string, phases: SpecState["phases"]): SpecState {
   return { spec: { name, dir: `/base/docs/specs/${name}` }, hasProgress: true, phases };
 }
 
-function context(overrides: { sessions?: Result<LiveSession[]>; worktrees?: string[]; done?: boolean } = {}): ClaimContext {
+function context(overrides: { sessions?: Result<LiveSession[]>; worktrees?: string[]; done?: boolean; unlistedMayRun?: boolean } = {}): ClaimContext {
   return {
     sessions: overrides.sessions ?? { ok: true, value: [] },
+    unlistedMayRun: overrides.unlistedMayRun ?? false,
     worktrees: new Set(overrides.worktrees ?? ["/wt/alpha"]),
     baseStates: new Map([["alpha", specState("alpha", [phaseState({ id: "4", done: overrides.done ?? false })])]]),
   };
@@ -46,6 +47,7 @@ describe("claimStatus", () => {
 
   test("closed when its session ended and the work is unfinished", () => {
     expect(claimStatus(holder, context())).toBe("closed");
+    expect(claimStatus(holder, context({ unlistedMayRun: true })), "a list that may be incomplete ends nobody").toBe("unknown");
   });
 
   test("evidence about a Codex session settles its claim, and without it nobody is judged", () => {

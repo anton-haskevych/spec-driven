@@ -3,7 +3,8 @@ import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/a
 import { claimOrigin, claimOriginKey } from "../claims/managed-store";
 import { deleteClaim, fetchClaims, readHolder, remoteClaimOf } from "../claims/remote";
 import { validClaimSha } from "../claims/remote-documents";
-import { claimRef, decodeRemotePayload, sameHolder, type Holder } from "../claims/remote-payload";
+import { claimRef, decodeRemotePayload } from "../claims/remote-payload";
+import { sameHolder, type Holder } from "../claims/holder";
 import { prClaimId } from "../claims/pr-claim";
 import { claimFile, claimFromRecord, type Claim } from "../claims/store";
 import { stateDirIn, type Git } from "../core/git";

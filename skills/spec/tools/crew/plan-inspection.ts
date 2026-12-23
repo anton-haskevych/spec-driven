@@ -2,7 +2,7 @@ import { sectionLines, withSection } from "../core/markdown-sections";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { Task } from "../plan/docs/phase-doc";
 import { waitsForRelease } from "../plan/docs/release-checks";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import type { Hold } from "./holds";
 import { controllerToken } from "./run-state";

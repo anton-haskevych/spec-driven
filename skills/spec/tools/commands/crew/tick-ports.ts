@@ -3,7 +3,7 @@ import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
 import { crewRuntime } from "./runtime";
 import { crewCandidates } from "../../board/lanes";
-import { splitKey } from "../../board/phase-keys";
+import { splitKey } from "../../core/row-key";
 import { loadObservedBoardInputs, loadBoardInputs } from "../../board/load";
 import type { Result } from "../../core/result";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";

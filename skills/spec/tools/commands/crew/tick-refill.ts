@@ -16,7 +16,7 @@ import { recoverLaunches } from "../../crew/launch-recovery";
 import { sampleDecision, withPendingEdits } from "../../crew/wait-project";
 import { withControl } from "./controller";
 import { changeIfUnchanged } from "../../claims/atomic-file";
-import { rowKey } from "../../board/phase-keys";
+import { rowKey } from "../../core/row-key";
 import { unavailable, type SchedulingResult } from "./tick-result";
 import type { pendingLaunches } from "../../crew/ordinary-picks";
 import type { CrewScope } from "../../crew/scope";

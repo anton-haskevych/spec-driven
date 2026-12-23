@@ -3,7 +3,8 @@ import type { Result } from "../core/result";
 import { parseJson } from "../core/json";
 import type { ClaudeSource } from "../runtime/sessions";
 import { decodeClaimRecord, type ClaimDocument } from "./document";
-import { holderFromRecord, type Holder } from "./remote-payload";
+import { holderFromRecord } from "./remote-payload";
+import type { Holder } from "./holder";
 
 export interface RemoteClaimDocument {
   document: ClaimDocument;

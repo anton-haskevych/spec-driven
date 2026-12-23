@@ -2,7 +2,7 @@ import type { Result } from "../core/result";
 import { sameSession } from "../runtime/identity";
 import { matchingMirror } from "./managed-owner";
 import type { RemoteClaimDocument } from "./remote-documents";
-import { sameHolder, type Holder } from "./remote-payload";
+import { sameHolder, type Holder } from "./holder";
 import type { SnapshotHeldClaim } from "./snapshot-status";
 
 export interface RemoteHeldClaimDocument extends RemoteClaimDocument {

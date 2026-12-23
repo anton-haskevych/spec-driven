@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
-import { DEFAULT_PR_GROUP, notOpenedPrDoc, prBranch, type PrDoc } from "../docs/pr-doc";
+import { notOpenedPrDoc, prBranch, type PrDoc } from "../docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../docs/default-pr-group";
 import { shipsAloneIn } from "../docs/spec-branch-rules";
 import { phaseShipped, unprovenShipped } from "../delivery-history";
 import type { PhaseDoc } from "../docs/phase-doc";

@@ -1,3 +1,4 @@
+import { DEFAULT_PR_GROUP } from "./default-pr-group";
 import type { FrontmatterData } from "../../core/frontmatter";
 import { oneOf, optionalText, requiredText, wholeNumber, withoutUndefined } from "../../core/read-fields";
 import { MERGE_METHODS, type MergeMethod } from "../../playbook/settings";
@@ -8,9 +9,6 @@ import { readObject, type DocRead } from "./read";
 
 export const PR_STATES = ["not-opened", "draft", "open", "green", "merged", "closed"] as const;
 export type PrState = (typeof PR_STATES)[number];
-
-// The group of a spec whose code phases declare no `pr:`; its branch is feat/<spec>.
-export const DEFAULT_PR_GROUP = "default";
 
 // One PR group of a joined spec. An outside open or merge is matched by its branch, then its number.
 export interface PrDoc {

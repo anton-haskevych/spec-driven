@@ -1,4 +1,4 @@
-import { remoteHolderName, type Holder } from "../claims/remote-payload";
+import { remoteHolderName, type Holder } from "../claims/holder";
 import type { ClaimStatus } from "../claims/rules";
 import { sessionLabel } from "../sessions/label";
 import type { PhaseActivity } from "./activity";

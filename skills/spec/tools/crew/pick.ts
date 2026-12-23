@@ -1,9 +1,10 @@
 import type { ReadyRow } from "../board/model";
-import { resolvedPhaseKeys, rowKey } from "../board/phase-keys";
+import { resolvedPhaseKeys } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import { isOffered } from "../core/people";
 import type { SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import { phaseNeeds, shareFiles } from "../ready/ready-set";
 import type { OpenQuestion } from "./run-state";

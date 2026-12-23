@@ -10,13 +10,14 @@ import { prDocsFolder } from "../plan/kinds";
 import { planWriteProblem, readPlans, sourceProblem, type PlanSource } from "../plan/read-plans";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { originTip } from "../publish/snapshot";
+import { sessionHost } from "../runtime/crew-host";
 import { loadLiveSessions } from "../sessions/live";
 import { psProcStarts } from "../sessions/proc-starts";
 import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
 import { scanListedWorkspaces } from "../workspaces/scan";
 import { workspaceStates } from "../workspaces/views";
 import { readHolder } from "./remote";
-import type { Holder } from "./remote-payload";
+import type { Holder } from "./holder";
 import { gitRemotePort, type RemotePort } from "./remote-take";
 import type { ClaimContext } from "./rules";
 import { claimsDir, loadClaims, type Claim } from "./store";
@@ -66,7 +67,7 @@ export async function loadClaimWorld(projectDir: string, deps: Readers, request:
   const sessions = loadLiveSessions(deps.claudeHome, psProcStarts(deps.runner));
   return { ok: true, value: {
     ...view, dir: dir.value, previous, currentPath,
-    context: { sessions, worktrees: new Set(trees.value.map(t => t.path)), baseStates },
+    context: { sessions, unlistedMayRun: !!sessionHost(), worktrees: new Set(trees.value.map(t => t.path)), baseStates },
     branch: trees.value.find(t => t.path === currentPath)?.branch,
     remote: gitRemotePort(git), holder: readHolder(git, deps.host), now: deps.now,
   } };

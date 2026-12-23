@@ -1,7 +1,8 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { phasesToShip } from "../plan/delivery-history";
 import { carriedPhases } from "../plan/release-phases";
-import { DEFAULT_PR_GROUP, prBranch, type PrDoc } from "../plan/docs/pr-doc";
+import { prBranch, type PrDoc } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { JoinedPlan } from "../plan/state-source";
 import { branchOf, type SpecLayout } from "../pr/groups";
 

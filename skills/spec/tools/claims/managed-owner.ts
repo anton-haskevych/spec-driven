@@ -5,7 +5,7 @@ import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { type ClaimDocument } from "./document";
 import { validClaimSha, type RemoteClaimDocument } from "./remote-documents";
-import { sameHolder, type Holder } from "./remote-payload";
+import { sameHolder, type Holder } from "./holder";
 
 export interface Reservation {
   originKey?: string;

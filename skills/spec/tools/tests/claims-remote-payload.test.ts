@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { claimRef, decodeRemotePayload, encodeRemotePayload, remoteHolderName } from "../claims/remote-payload";
+import { claimRef, decodeRemotePayload, encodeRemotePayload } from "../claims/remote-payload";
+import { remoteHolderName } from "../claims/holder";
 import { pushOutcome } from "../core/remote-push";
 import type { Claim } from "../claims/store";
 

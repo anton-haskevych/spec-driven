@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { gitAt } from "../core/git";
 import { defaultBranch, type Runner } from "../core/run";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { loadSettings } from "../playbook/settings";
 import { branchOf, laneOf } from "../pr/groups";
 import { loadSpecLayout } from "../pr/load-layout";

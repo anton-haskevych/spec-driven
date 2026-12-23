@@ -16,7 +16,7 @@ import type { BlockedRow, FlightRow, FocusNow, FocusRow, FocusSession, ReadyRow 
 import { docOf, localClaim, remoteWork } from "./session-docs";
 import { legacyClaudeRef } from "../sessions/own";
 import { focusWork } from "./people";
-import { splitKey } from "./phase-keys";
+import { splitKey } from "../core/row-key";
 
 const DROPPED = new Set(["abandoned", "good-enough"]);
 
