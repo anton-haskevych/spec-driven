@@ -125,7 +125,21 @@
     {
       "id": "1.7",
       "text": "Exercise the real overseer flow with a clean small plan and a stuck existing plan, including the optional independent inspection and a new blocker mid-run. Update both hosts and the operator guidance.",
-      "done": false
+      "done": true,
+      "evidence": "34eda886f1d095a2873f53f0e452ba16aa7d885c on origin/feat/ship-completed-phases-pr-a",
+      "doneAt": "2026-12-23T02:44:06.355Z",
+      "doneBy": "05aff143-222b-480a-9007-b6795d06f264",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "05aff143-222b-480a-9007-b6795d06f264"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-a"
     }
   ],
   "handoff": {
