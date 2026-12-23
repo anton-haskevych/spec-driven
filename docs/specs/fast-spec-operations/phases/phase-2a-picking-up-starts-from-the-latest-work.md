@@ -1,6 +1,4 @@
 ---
-needs: [1]
-pr: B
 ---
 
 # Phase 2a — Picking up starts from the latest work

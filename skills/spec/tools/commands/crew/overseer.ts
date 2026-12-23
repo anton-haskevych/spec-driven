@@ -1,11 +1,11 @@
 import { workerReaders } from "./worker-readers";
 import { ownerPending } from "../../crew/decisions";
 import { betweenWrites } from "../../workspaces/admission";
-import { askCodex, heldWork, readRecords } from "../../crew/held-work";
+import { askCodex, heldWork, readRecordedWork, readRecords } from "../../crew/held-work";
 import { describeHolder } from "../../crew/holds";
 import type { CodexReading } from "../../crew/worker-facts";
 import { existsSync, realpathSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { basename, dirname } from "node:path";
 import { changeIfUnchanged } from "../../claims/atomic-file";
 import { withControl, changed } from "./controller";
 import { transferContext } from "./transfer-context";
@@ -17,7 +17,7 @@ import { gitAt, runnerName } from "../../core/git";
 import type { Result } from "../../core/result";
 import { isoTimestamp } from "../../core/schedule";
 import { type RunFileStore, runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
-import { overseerLine, whoseRun, type OverseerVerdict } from "../../crew/overseer";
+import { appMoveRefusal, overseerLine, whoseRun, type App, type OverseerVerdict } from "../../crew/overseer";
 import { controllerToken, newRunFile, parseRunFile, transferOwner, type Caps } from "../../crew/run-state";
 import { SPEC_NAME } from "../../launch/title";
 import { loadSettings } from "../../playbook/settings";
@@ -93,7 +93,7 @@ function crewLine(action: string, run: ReturnType<typeof parseRunFile>) {
   return `Crew: ${action} for ${run.runner} · overseer ${run.overseer} · ${run.caps.workers} workers, ${run.caps.babysitters} babysitters`;
 }
 
-function transfer(root: string, store: RunFileStore, text: string, deps: CrewDeps, own: string, flags: Record<string, string | undefined>) {
+async function transfer(root: string, store: RunFileStore, text: string, deps: CrewDeps, own: string, flags: Record<string, string | undefined>) {
   const run = parseRunFile(text);
   const machine = deps.machine?.host ?? hostname();
   if (!run.runner || !run.overseer || run.spec !== flags.spec || (run.controllerMachine && run.controllerMachine !== machine))
@@ -107,7 +107,12 @@ function transfer(root: string, store: RunFileStore, text: string, deps: CrewDep
     return "crew start: controller changed. Observe again.";
   if (verdict.kind === "own") return run.handedOff ? "crew start: this session handed off control"
     : "Controller: " + controllerToken(text) + "\n" + crewLine("already owned", run);
-  if (verdict.kind === "other") {
+  if (verdict.kind === "other" && verdict.otherApp) {
+    const owner = sessions.value.find(s => s.sessionId === verdict.id);
+    if (owner && owner.cwd !== root) return `crew start: This crew's ${verdict.otherApp} session works in ${owner.cwd}. Next: take it over from there.`;
+    const refusal = await appMoveProblem(store, deps, verdict.otherApp, text, flags.replace !== undefined);
+    if (refusal) return "crew start: " + refusal;
+  } else if (verdict.kind === "other") {
     if ((verdict.problem && !verdict.unseen) || (!flags.replace && !run.handedOff && !verdict.idle))
       return "crew start: " + overseerLine(verdict).slice("Overseer: ".length);
   }
@@ -118,6 +123,18 @@ function transfer(root: string, store: RunFileStore, text: string, deps: CrewDep
   const next = transferOwner(text, own, machine);
   if (!next || !changeIfUnchanged(store.path, text, next)) return "crew start: run changed. Check the current controller.";
   return "Controller: " + controllerToken(next) + "\n" + crewLine("taken over from " + effective, parseRunFile(next));
+}
+
+async function appMoveProblem(store: RunFileStore, deps: CrewDeps, from: App, text: string, asked: boolean): Promise<string | undefined> {
+  const { repository, records } = projectCrew(store);
+  if (typeof records === "string") return records;
+  const open = await readRecordedWork(deps, repository, basename(store.path), records);
+  return appMoveRefusal({ from, run: parseRunFile(text), open, asked });
+}
+
+function projectCrew(store: RunFileStore) {
+  const repository = realpathSync.native(dirname(dirname(dirname(store.path))));
+  return { repository, records: readRecords(repository) };
 }
 
 // Ship-alone is chosen when the spec branch is cut, so it means nothing without --spec.
@@ -138,10 +155,8 @@ function settingsCaps(projectDir: string): Caps {
 export async function boardCrewOn(projectDir: string, deps: CrewDeps, spec: string): Promise<string | undefined> {
   const board = runFileStore(projectDir, deps.runner);
   if (!board.ok) return "crew start: " + board.reason;
-  const folder = dirname(board.value.path);
-  if (!existsSync(folder)) return;
-  const repository = realpathSync.native(dirname(dirname(folder)));
-  const records = readRecords(repository);
+  if (!existsSync(dirname(board.value.path))) return;
+  const { repository, records } = projectCrew(board.value);
   if (typeof records === "string") return "crew start: " + records;
   const holder = (codex: readonly CodexReading[] = []) => heldWork(deps, repository, records, codex).holds
     .find(({ run, target }) => run === "run.md" && target.spec === spec);
