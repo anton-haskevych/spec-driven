@@ -12,6 +12,7 @@ import { bookkeeping } from "../hub/change";
 import { claim } from "./factories";
 import { fakeOrigin } from "./fake-origin";
 import { hubFolder, valueOf } from "./hub-fixture";
+import { STUB_ORIGIN } from "./stub-runner";
 import { seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
@@ -27,7 +28,6 @@ function fixture() {
   // What origin has. Another machine's claim is a commit of its own there.
   const onOrigin = { listed: "", commits: "", asked: 0 };
   const checkout = fakeCheckout({ commonDir, answers: [
-    [["git", "remote", "get-url", "origin"], { stdout: ORIGIN }],
     [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], { get stdout() { onOrigin.asked++; return onOrigin.listed; } }],
     [["git", "fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin"], {}],
     [["git", "--no-replace-objects", "cat-file", "--batch"], { get stdout() { return onOrigin.commits; } }],
@@ -41,8 +41,6 @@ function fixture() {
   const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
   return { ...checkout, run, phases, commonDir, onOrigin };
 }
-
-const ORIGIN = "https://example.test/o/r.git";
 
 test("show distinguishes answered and pending gates and finds incoming deployment waits without expanding unrelated work", async () => {
   const { run, record } = fixture();
@@ -184,7 +182,7 @@ test("show has other machines' claims from the last round, and a change asks ori
   try {
     const { run, record, commonDir, onOrigin } = fixture();
     const elsewhere = fakeOrigin(), hub = home.open();
-    const project = valueOf(bookkeeping.rememberClone(hub, { commonDir, mainDir: tree.root, origin: ORIGIN }));
+    const project = valueOf(bookkeeping.rememberClone(hub, { commonDir, mainDir: tree.root, origin: STUB_ORIGIN }));
     const lease = valueOf(bookkeeping.takeLease(hub, "sync", "me", 1, 1_000))!;
     storeTaken(hub, project, { ...elsewhere.take("taras", "alpha", "1")!, sha: "a".repeat(40) }, 0);
     bookkeeping.markRead(hub, project, { claims: 1 }, lease);
