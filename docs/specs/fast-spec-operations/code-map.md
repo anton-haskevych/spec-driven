@@ -9,6 +9,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `runtime/worker-host.ts` | The one interface to workers, with one adapter per host beside it | 2 |
 | `crew/tell-worker.ts` | How a message reaches a worker | 2 |
 | `hub/open.ts`, `schema.ts`, `change.ts`, `events.ts`, `wait.ts`, `project-id.ts` | The SQLite file and the only ways to read and write it | 3 |
+| `hub/files.ts`, `problems.ts` | Which file is the hub, and what each SQLite error means for a person | 3 |
 | `hub/event-kinds.ts` | Every kind of event, typed | 3 |
 | `hub/replace.ts` | Replaces a damaged hub | 3 |
 | `crew/rules/slots.ts`, `worker-life.ts` | Crew decisions as plain functions | 4 |

@@ -14,9 +14,9 @@ Follow `technical.md` §1. Start with `open.ts` and a test that runs several rea
 
 `change.ts` takes a function that edits state and returns the events and unsent rows, and refuses to commit without an event. `bookkeeping` beside it is a typed list of named operations. Nothing else is exported for writing. Both check `min_writer` inside the transaction. Test that with a wait that runs while it rises.
 
-Replacing a damaged file stays small: detect it, open a new numbered file, tell whoever has the old one open. Each later phase brings the refill of its own tables. Test that a full disk or a refused permission does not start it.
+Replacing a damaged file stays small: detect it, open a new numbered file, tell whoever has the old one open. `schema.ts` marks the tables whose rows are copied from it, and each later phase marks its own. Test that a full disk or a refused permission does not start it.
 
-Keep the tables to what phases 4 and 5 need. Later phases add theirs.
+Only the tables this phase uses exist: `meta`, `projects`, `clones`, `events`, `unsent`. Later phases add theirs and raise `SCHEMA`.
 
 ## Deliverables
 
