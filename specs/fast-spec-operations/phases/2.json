@@ -117,7 +117,21 @@
     {
       "id": "2.8",
       "text": "`crew/tell-worker.ts` tells a worker, and one real try shows whether `claude --bg --resume` reaches an idle and an ended session",
-      "done": false
+      "done": true,
+      "evidence": "19cfc8726e954b8bb634770c2eacf73b9a5b3654 on origin/feat/fast-spec-operations-pr-b",
+      "doneAt": "2026-12-23T08:49:17.905Z",
+      "doneBy": "18f6abc1-b4b5-4723-b66c-6e43e958d801",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "18f6abc1-b4b5-4723-b66c-6e43e958d801"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-b"
     },
     {
       "id": "2.9",
