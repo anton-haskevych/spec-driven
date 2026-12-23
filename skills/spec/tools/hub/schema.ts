@@ -1,18 +1,23 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 2;
+export const SCHEMA = 3;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
 interface Table {
   columns: string;
+  // Limits across rows, by name.
+  indexes?: Record<string, string>;
   // Where the rows come from after the file was damaged.
   comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the damaged file";
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent"
-  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders";
+  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders"
+  | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
+
+const LIVE = "state IN ('starting', 'uncertain', 'started')";
 
 const TABLES: Record<TableName, Table> = {
   meta: { comesBackFrom: "a new hub", columns: "key TEXT PRIMARY KEY, value TEXT NOT NULL" },
@@ -52,6 +57,37 @@ const TABLES: Record<TableName, Table> = {
   branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
   main_folders: { comesBackFrom: "the remote", columns: "common_dir TEXT PRIMARY KEY, judged TEXT NOT NULL, in_the_way TEXT NOT NULL, behind INTEGER NOT NULL" },
+  // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
+  runs: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, common_dir TEXT NOT NULL, spec TEXT, overseer TEXT, runner TEXT NOT NULL,
+      state TEXT NOT NULL CHECK (state IN ('running', 'paused', 'finished')), workers INTEGER NOT NULL, babysitters INTEGER NOT NULL,
+      started_at INTEGER NOT NULL, finished_at INTEGER`,
+    indexes: { one_open_run: "UNIQUE INDEX one_open_run ON runs (common_dir, coalesce(spec, '')) WHERE state <> 'finished'" },
+  },
+  workers: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, run TEXT, host TEXT NOT NULL, kind TEXT NOT NULL, spec TEXT NOT NULL, target TEXT NOT NULL,
+      title TEXT NOT NULL, made_at INTEGER NOT NULL,
+      state TEXT NOT NULL CHECK (state IN ('starting', 'uncertain', 'started', 'ended', 'released', 'withdrawn')),
+      slot INTEGER CHECK (slot BETWEEN 1 AND 6), cwd TEXT, branch TEXT, launch TEXT, sender TEXT, sent_at INTEGER, thread TEXT, digest TEXT,
+      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER`,
+    indexes: {
+      one_worker_per_target: `UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE ${LIVE}`,
+      one_worker_per_folder: `UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE ${LIVE} AND cwd IS NOT NULL`,
+      one_worker_per_slot: `UNIQUE INDEX one_worker_per_slot ON workers (slot) WHERE ${LIVE} AND slot IS NOT NULL`,
+    },
+  },
+  slot_queue: { comesBackFrom: "the damaged file", columns: "position INTEGER PRIMARY KEY, run TEXT NOT NULL UNIQUE, target TEXT NOT NULL, offered_until INTEGER" },
+  // What a crew remembers from one tick to the next, saved by crew/run-notes.ts.
+  run_notes: { comesBackFrom: "the damaged file", columns: "run TEXT PRIMARY KEY, seen TEXT, told TEXT, plan TEXT" },
+  crew_questions: {
+    comesBackFrom: "the damaged file",
+    columns: `run TEXT, number INTEGER, spec TEXT, phase TEXT, text TEXT NOT NULL, asked_at INTEGER NOT NULL, answer TEXT, answered_at INTEGER,
+      PRIMARY KEY (run, number)`,
+  },
+  // Which clone's old files are in the hub. Written together with their rows.
+  moves: { comesBackFrom: "the damaged file", columns: "common_dir TEXT, move TEXT, at INTEGER NOT NULL, PRIMARY KEY (common_dir, move)" },
 };
 
 export const copiedTables = Object.entries(TABLES).filter(([, table]) => table.comesBackFrom === "the damaged file").map(([name]) => name);
@@ -61,7 +97,10 @@ export function schemaOf(db: Database): number {
 }
 
 export function addMissingTables(db: Database): void {
-  for (const [name, { columns }] of Object.entries(TABLES)) db.run(`CREATE TABLE IF NOT EXISTS ${name} (${columns})`);
+  for (const [name, { columns, indexes }] of Object.entries(TABLES)) {
+    db.run(`CREATE TABLE IF NOT EXISTS ${name} (${columns})`);
+    for (const index of Object.values(indexes ?? {})) db.run(`CREATE ${index.replace("INDEX", "INDEX IF NOT EXISTS")}`);
+  }
   db.run(`PRAGMA user_version = ${SCHEMA}`);
 }
 

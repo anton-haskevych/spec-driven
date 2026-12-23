@@ -2,6 +2,7 @@ import { pause, resumeCrew, takeOver } from "../../crew/rules/takeover";
 import type { Computer } from "./computer";
 import { act, apply } from "./events";
 import { wrongNow } from "./checks";
+import { names } from "./fake-hosts";
 
 const CREWS = ["crew-alpha", "crew-beta"] as const;
 
@@ -26,7 +27,7 @@ export async function calmDown(computer: Computer): Promise<string[]> {
   const problems = [
     ...wrongNow(computer),
     ...workers.filter(({ state }) => state === "starting" || state === "uncertain").map(({ id }) => `nobody ever finds out what became of ${id}`),
-    ...workers.filter((worker) => worker.state === "started" && !hosts.sessions.some((session) => session.id === worker.session && hosts.alive(session))).map(({ id }) => `${id} keeps its place although its session ended`),
+    ...workers.filter((worker) => worker.state === "started" && !hosts.sessions.some((session) => names(worker.session, session.id) && hosts.alive(session))).map(({ id }) => `${id} keeps its place although its session ended`),
     ...claims.filter((claim) => !hosts.sessions.some((session) => session.id === claim.session && hosts.alive(session)) && !plan.some(({ spec, id, edits }) => spec === claim.spec && id === claim.phase && edits > 0)).map(({ spec, phase }) => `the claim on ${spec} ${phase} is kept for no reason`),
     ...[...origin.refs.values()].filter(({ claim: { sessionId } }) => !claims.some(({ session }) => session === sessionId)).map(({ claim: { spec, phase } }) => `origin keeps the claim on ${spec} ${phase} for nobody`),
     ...runs.filter(({ id, state }) => paused.includes(id) && state !== "paused").map(({ id }) => `the pause of ${id} got lost`),

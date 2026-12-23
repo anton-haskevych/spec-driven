@@ -55,8 +55,9 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
     }
     case "crash": return jobs.kill(pick(jobs.waiting(), event.which)?.id ?? "");
     case "wake": {
-      const asleep = store.read().workers.findLast((worker) => worker.run === event.crew && worker.state === "ended");
-      if (asleep) await computer.message(event.crew, asleep.id);
+      const known = store.read().workers.filter((worker) => worker.run === event.crew);
+      const worker = known.findLast(({ state }) => state === "ended") ?? known.findLast(({ state, host }) => state === "started" && host === "codex");
+      if (worker) await computer.message(event.crew, worker.id, worker.state === "ended");
       return;
     }
     case "pause": return void computer.editRun(event.crew, pause);
@@ -125,12 +126,12 @@ function ownSession(computer: Computer, crew: Crew): void {
   const cwd = folderOf(plan, work);
   const taken = computer.take((crews) => enroll(crews, { id, project: PROJECT, host: "claude", title, session: id, cwd, ...work }, computer.now()));
   if (!taken.ok) return;
-  hosts.sessions.push({ id, host: "claude", title, cwd, life: "working", turns: 1, createdAt: computer.now(), changedAt: computer.now() });
+  hosts.sessions.push({ id, host: "claude", title, cwd, life: "working", told: [], turns: 1, createdAt: computer.now(), changedAt: computer.now() });
 }
 
 function giveBack({ store, hosts, now, giveClaimBack }: Computer, id: string): void {
   const session = hosts.sessions.find((each) => each.id === id)!;
   giveClaimBack(session);
   store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((worker) => worker.session === id && worker.state === "started" ? { ...worker, state: "released", leftAt: now(), leftWhy: "gave its phase back" } : worker) } }));
-  session.title = "a talk about something else";
+  Object.assign(session, { title: "a talk about something else", gaveBack: true });
 }

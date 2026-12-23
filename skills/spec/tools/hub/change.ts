@@ -13,8 +13,8 @@ export interface Unsent {
   actor: string;
 }
 
-// A refusal undoes everything the edit did.
-export type Edit<T> = { ok: true; value: T; events: readonly NewEvent[]; unsent?: readonly Unsent[] } | { ok: false; reason: string };
+// A refusal undoes everything the edit did. "bookkeeping" says openly that nobody needs to hear about this one.
+export type Edit<T> = { ok: true; value: T; events: readonly NewEvent[] | "bookkeeping"; unsent?: readonly Unsent[] } | { ok: false; reason: string };
 
 // For facts that people or sessions care about: the state, its events and what to send, all or nothing.
 // The edit is synchronous and calls no Git, host or network, because every other writer waits for it.
@@ -24,9 +24,10 @@ export function change<T>(hub: Hub, edit: (db: Database) => Edit<T>): Result<T> 
     const result = edit(db);
     if (result instanceof Promise) throw Error("a hub change must be synchronous");
     if (!result.ok) return result;
-    if (!result.events.length && (result.unsent?.length || changesOf(db) !== before)) throw Error("a hub change needs an event");
+    const events = result.events === "bookkeeping" ? [] : result.events;
+    if (result.events !== "bookkeeping" && !events.length && (result.unsent?.length || changesOf(db) !== before)) throw Error("a hub change needs an event");
     const at = Date.now();
-    for (const event of result.events) addEvent(db, event, at);
+    for (const event of events) addEvent(db, event, at);
     for (const row of result.unsent ?? []) addUnsent(db, row, at);
     return { ok: true, value: result.value };
   });

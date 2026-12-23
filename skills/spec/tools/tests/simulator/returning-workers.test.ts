@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import type { Worker } from "../../crew/rules/crews";
+import { fateOfMessage } from "../../crew/rules/worker-life";
 import { ALPHA, BETA, story } from "./story";
 
 describe("a worker that left and runs again", () => {
@@ -30,7 +32,7 @@ describe("a worker that left and runs again", () => {
     const launching = await it.until(/^place alpha execute 1/);
     await it.happens({ what: "by hand", which: 0 });
     await it.tick(BETA);
-    expect(it.store.read().workers.find(({ session }) => session === "c1")).toMatchObject({ state: "ended", astray: true });
+    expect(it.store.read().workers.find(({ session }) => session === "c0000001")).toMatchObject({ state: "ended", astray: true });
     await launching.finish();
     expect(it.rows("1")).toEqual(["ended", "withdrawn"]);
     // Nobody has its place any more, so it gets that back.
@@ -85,4 +87,16 @@ describe("a worker that left and runs again", () => {
     await it.tick(ALPHA);
     expect(it.rows("1")).toEqual(["started"]);
   });
+});
+
+test.each([
+  ["it woke the worker, which runs now", "uncertain", "unknown", "running", 1, "arrived"],
+  ["the worker ran already, so that it runs says nothing", "started", "unknown", "running", 200, undefined],
+  ["its host is sure that it isn't there", "started", "absent", "running", 200, "never arrived"],
+  ["it isn't there yet and may still come", "started", "absent", "running", 1, undefined],
+  ["the worker ended, and nobody can say", "started", "unknown", "ended", 200, "ended without it"],
+] as const)("a message: %s", (_, state, lookup, kind, seconds, fate) => {
+  const worker: Worker = { id: "w", project: "crm", host: "codex", kind: "execute", spec: "tags", target: "1", title: "tags execute 1", madeAt: 0, state, sentAt: 0 };
+  const liveness = kind === "ended" ? { kind, proof: "process-gone" } as const : { kind };
+  expect(fateOfMessage(worker, { lookup, liveness }, seconds * 1000)).toBe(fate);
 });

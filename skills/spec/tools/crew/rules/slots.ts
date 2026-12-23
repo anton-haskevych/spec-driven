@@ -27,7 +27,7 @@ const EVERY_SLOT = "every slot is taken or promised to a crew that asked first";
 
 export function admit(crews: Crews, by: string, { previous, ...start }: Start, now: number): Admission {
   const run = crews.runs.find(({ id }) => id === start.run);
-  const worker: Worker = { ...start, state: "starting" };
+  const worker: Worker = { ...start, state: "starting", madeAt: now };
   const refused = startRefusal(run, by) ?? clashWith(crews, worker) ?? claimedBy(crews, start)
     ?? (lastOn(crews, start) !== previous ? `another worker was on ${nameOf(start)} since it was chosen` : undefined) ?? (run && fullCrew(crews, run, start.kind));
   if (refused) return { kind: "refused", reason: refused };
@@ -42,8 +42,8 @@ export function admit(crews: Crews, by: string, { previous, ...start }: Start, n
 }
 
 // An ordinary session that takes a phase itself. It is running already and stands in no line.
-export function enroll(crews: Crews, session: Omit<Worker, "state" | "slot" | "run">, now: number): Admission {
-  const worker: Worker = { ...session, state: "started" };
+export function enroll(crews: Crews, session: Omit<Worker, "state" | "slot" | "run" | "madeAt">, now: number): Admission {
+  const worker: Worker = { ...session, state: "started", madeAt: now };
   const clash = clashWith(crews, worker) ?? claimedBy(crews, session);
   const slot = unpromisedSlot(crews, now);
   if (clash || slot === undefined) return { kind: "refused", reason: clash ?? EVERY_SLOT };
@@ -60,7 +60,7 @@ export function wokenUp(crews: Crews, left: Worker, now: number): Result<Worker>
 }
 
 function inPlaceAgain(left: Worker): Worker {
-  const { leftAt: _, leftWhy: __, astray: ___, slot: ____, ...rest } = left;
+  const { leftAt: _, leftWhy: __, closing: ___, astray: ____, slot: _____, ...rest } = left;
   return rest;
 }
 

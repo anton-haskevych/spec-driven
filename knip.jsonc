@@ -17,11 +17,12 @@
     "!**/fixtures/**"
   ],
   // Waiting on events and reading them after a place in the list start with phases 5 and 9 of fast-spec-operations.
-  // The crew's rules and actions get their callers in phase 5.
+  // The crew's rules, actions and stores get their callers when phase 5 switches the commands to the hub.
   "ignore": [
     "skills/spec/tools/hub/{wait,events}.ts",
     "skills/spec/tools/crew/actions/*.ts",
     "skills/spec/tools/crew/rules/{crews,slots,takeover,worker-life}.ts",
+    "skills/spec/tools/crew/{crew-store,run-notes}.ts",
     "skills/spec/tools/{core/run-action,claims/release,claims/release-rules}.ts"
   ],
   // A name its own file still uses is live. Tests may import it.

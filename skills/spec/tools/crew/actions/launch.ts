@@ -3,14 +3,16 @@ import type { Result } from "../../core/result";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
 import type { Worker } from "../rules/crews";
-import { afterStartLookup, withdrawn } from "../rules/worker-life";
+import { afterStartLookup, arrived, withdrawn } from "../rules/worker-life";
+
+export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "launch">;
 
 export interface LaunchPorts {
   // The process that runs this. It is the sender of what it starts.
   me: string;
   hosts: Record<RuntimeId, Pick<WorkerHost, "start" | "find">>;
   // Finds the folder or makes it. A second time gives the same one.
-  place(worker: Worker): Promise<Result<string>>;
+  place(worker: Worker): Promise<Result<Place>>;
   request(worker: Worker): Promise<Result<StartRequest>>;
   // Whether that process and everything it started are gone.
   isGone(sender: string): boolean;
@@ -39,7 +41,7 @@ function takeOverLaunch({ isGone, now }: LaunchPorts, worker: Worker): Answer<Wo
 async function place({ place, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
   const folder = await place(worker);
   if (!folder.ok) return next(withdrawn(worker, folder.reason, now()));
-  const placed = { ...worker, cwd: folder.value };
+  const placed = { ...worker, ...folder.value };
   const refused = gate(placed, () => {});
   return next(refused === undefined ? placed : withdrawn(worker, refused, now()));
 }
@@ -55,7 +57,7 @@ async function start({ hosts, request, now }: LaunchPorts, worker: Worker, gate:
       issue();
     });
   });
-  if (outcome.kind === "started") return next({ ...sent, state: "started", session: outcome.worker.id });
+  if (outcome.kind === "started") return next(arrived(sent, outcome.worker));
   return outcome.kind === "not-started" ? next(withdrawn(sent, outcome.reason, now())) : wait(outcome.reason);
 }
 

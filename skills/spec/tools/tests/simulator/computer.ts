@@ -5,9 +5,9 @@ import type { Result } from "../../core/result";
 import { runAction, type RowStore } from "../../core/run-action";
 import { launch } from "../../crew/actions/launch";
 import { lookAfter, type LookAfterPorts } from "../../crew/actions/look-after";
-import { wake } from "../../crew/actions/wake";
-import { workerRow } from "../../crew/actions/worker-row";
-import { nameOf, occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
+import { tell } from "../../crew/actions/message";
+import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
+import { isSession, nameOf, occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
 import { admit, lastOn, type Admission } from "../../crew/rules/slots";
 import { livenessOf, type ClaimFact, type Liveness } from "../../runtime/liveness";
 import { fakeRemote } from "../fake-remote";
@@ -20,13 +20,14 @@ const HOUR = 3_600_000;
 const HERE = "mac", PERSON = "anton";
 
 export const newRuns = (): CrewRun[] => ["alpha", "beta"].map((spec, at) =>
-  ({ id: "crew-" + spec, project: PROJECT, spec, overseer: `o${at + 1}`, state: "running", workers: 4 - at, babysitters: 1 }));
+  ({ id: "crew-" + spec, project: PROJECT, commonDir: "/crm/.git", spec, overseer: `o${at + 1}`, runner: PERSON, state: "running", workers: 4 - at, babysitters: 1, startedAt: at }));
 
 // One computer with two crews: real rules and actions, everything around them made up. `violations` holds what was seen
 // going wrong at the moment it happened.
-export function computer() {
+export function computer(crewsOf: (initial: { runs: CrewRun[] }, claims: () => readonly ClaimRow[]) => CrewStore = crewsInMemory) {
   const plan = newPlan();
-  const store = crewsInMemory({ runs: newRuns() });
+  let claims: readonly ClaimRow[] = [];
+  const store = crewsOf({ runs: newRuns() }, () => claims);
   const origin = fakeRemote();
   const jobs = processes();
   const violations: string[] = [];
@@ -39,8 +40,9 @@ export function computer() {
   const runOf = (spec: string) => store.read().runs.find((run) => run.spec === spec)!;
 
   // Judged from the sessions that really exist, not from our rows.
-  function wrongToSend(by: string, { title, cwd, wakes }: Sent): string[] {
+  function wrongToSend(by: string, { title, cwd, wakes, tells }: Sent): string[] {
     const run = runOf(title.split(" ")[0]!);
+    if (tells) return run.overseer === by ? [] : [`${by} told ${title} something, and ${run.overseer ?? "nobody"} directs that crew`];
     const { workers, queue, runs } = store.read();
     const placed = workers.filter((worker) => worker.kind === "execute" && ["starting", "uncertain", "started"].includes(worker.state));
     const canTake = ({ id, state, overseer, workers: most }: CrewRun) => state === "running" && overseer !== undefined && placed.filter((worker) => worker.run === id).length < most;
@@ -63,7 +65,7 @@ export function computer() {
   }
 
   function claimFact(worker: Worker): ClaimFact {
-    const claim = store.read().claims.find(({ session }) => session === worker.session);
+    const claim = claims.find(({ session }) => isSession(worker, session));
     return claim ? "held" : phaseOf(worker.title)?.done || phaseOf(worker.title)?.asked ? "released" : "none";
   }
 
@@ -78,9 +80,13 @@ export function computer() {
     return {
       me: self.id, hosts: { claude, codex }, isGone: jobs.isGone, now: () => now, crews: () => store.read(),
       liveness: (worker) => liveness(self, worker),
+      async measure({ title }) {
+        await self.outside(`measure ${title}`);
+        return { doneTasks: phaseOf(title)?.done ? ["1"] : [] };
+      },
       known: ({ session, title }) => ({ id: session ?? "", title }),
       async place(worker) {
-        return await self.outside(`place ${worker.title}`) === "good" ? { ok: true, value: folderOf(plan, worker) } : { ok: false, reason: "its folder can't be made" };
+        return await self.outside(`place ${worker.title}`) === "good" ? { ok: true, value: { cwd: folderOf(plan, worker), branch: "feat/" + worker.spec, launch: { head: "c0ffee" } } } : { ok: false, reason: "its folder can't be made" };
       },
       request: async ({ title, cwd }) => ({ ok: true, value: { title, cwd: cwd ?? "", prompt: title } }),
       async lateSession({ host, title, cwd, sentAt, thread, digest }) {
@@ -101,22 +107,22 @@ export function computer() {
   const claimRow = ({ spec, phase }: ClaimRow): RowStore<ClaimRow> => {
     const same = (claim: ClaimRow) => claim.spec === spec && claim.phase === phase;
     return {
-      read: () => store.read().claims.find(same),
+      read: () => claims.find(same),
       save(from, to) {
-        const saved = store.change((crews) => (to || crews.claims.some(same)) && JSON.stringify(crews.claims.find(same)) !== JSON.stringify(from) ? { ok: false, reason: "changed" }
-          : { ok: true, value: { ...crews, claims: [...crews.claims.filter((claim) => !same(claim)), ...(to ? [to] : [])] } });
-        return saved.ok ? undefined : saved.reason;
+        if ((to || claims.some(same)) && JSON.stringify(claims.find(same)) !== JSON.stringify(from)) return "changed";
+        claims = [...claims.filter((claim) => !same(claim)), ...(to ? [to] : [])];
+        return undefined;
       },
     };
   };
 
   async function settleClaims(self: Process) {
-    for (const claim of store.read().claims) {
+    for (const claim of claims) {
       const session = hosts.sessions.find(({ id }) => id === claim.session);
       if (!session) continue;
       const seen = claim.releasing ? undefined : await liveness(self, { session: session.id, host: session.host, title: session.title } as Worker);
       const luck = await self.outside(`release ${session.title}`);
-      const returning = store.read().workers.some((worker) => occupies(worker) && worker.session === session.id);
+      const returning = store.read().workers.some((worker) => occupies(worker) && isSession(worker, session.id));
       const release = releaseOfEnded(claim, { machine: HERE, liveness: seen ?? { kind: "unknown", reason: "" }, left: { files: phaseOf(session.title)?.edits ?? 0, commits: 0 }, returning });
       const row = claimRow(claim);
       if (release.ok && (claim.releasing || row.save(claim, release.value) === undefined)) await runAction(row, releaseClaim(originWith(luck)));
@@ -158,25 +164,25 @@ export function computer() {
     await startWork(self, runId);
   });
 
-  const message = (runId: string, workerId: string) => {
+  const message = (runId: string, workerId: string, resume: boolean) => {
     const by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody";
-    return jobs.start(by, async (self) => { await runAction(workerRow(store, by, workerId), wake(ports(self), { text: "go on", resume: true })); });
+    return jobs.start(by, async (self) => { await runAction(workerRow(store, by, workerId), tell(ports(self), { text: "go on", resume })); });
   };
 
   // What a session does with the claim on its phase, on origin and here.
   function takeClaim(session: Session): boolean {
     const phase = phaseOf(session.title);
     if (!phase || origin.offline) return false;
-    if (store.read().claims.some((claim) => claim.session === session.id && !claim.releasing)) return true;
+    if (claims.some((claim) => claim.session === session.id && !claim.releasing)) return true;
     const pushed = origin.push({ claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, { kind: "absent" });
     if (pushed.kind !== "pushed") return false;
-    store.change((crews) => ({ ok: true, value: { ...crews, claims: [...crews.claims.filter((claim) => claim.spec !== phase.spec || claim.phase !== phase.id),
-      { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }] } }));
+    claims = [...claims.filter((claim) => claim.spec !== phase.spec || claim.phase !== phase.id),
+      { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }];
     return true;
   }
 
   function giveClaimBack(session: Session) {
-    const claim = store.read().claims.find((each) => each.session === session.id);
+    const claim = claims.find((each) => each.session === session.id);
     if (!claim) return;
     if (claim.sha) origin.remove(claim.spec, claim.phase, claim.sha);
     claimRow(claim).save(claim, undefined);

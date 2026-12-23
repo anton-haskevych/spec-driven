@@ -7,16 +7,23 @@ import type { SlotQueue } from "./slot-queue";
 // The crews of one computer, as the hub keeps them. The rules beside this file say how they may change.
 
 export interface CrewRun {
+  // New for every start, also under the same name.
   id: string;
   project: string;
+  // The clone it works in. Two clones of one project share the project.
+  commonDir: string;
   // Without one it runs the whole board.
   spec?: string;
   // The session that directs it. None after it was handed off.
   overseer?: string;
+  // Whose work it takes, beside work that nobody owns.
+  runner: string;
   state: "running" | "paused" | "finished";
   // How many of each it may have at a time.
   workers: number;
   babysitters: number;
+  startedAt: number;
+  finishedAt?: number;
 }
 
 export type WorkerState =
@@ -32,6 +39,28 @@ export type WorkerState =
   // It never started.
   | "withdrawn";
 
+// What a worker was given when it was sent. No rule looks inside.
+export interface LaunchFacts {
+  head?: string;
+  // A digest of the phase's tasks as they stood.
+  progress?: string;
+  hold?: true;
+  // Which review of its PR it was sent for.
+  review?: string;
+  // Of the plugin.
+  revision?: string;
+  person?: string;
+}
+
+// What was found in its folder and on the board when its end was proven. It decides how often a phase is tried again.
+export interface Closing {
+  endHead?: string;
+  ownCommits?: number;
+  doneTasks?: readonly string[];
+  // Somebody told it to stop before it claimed its phase. That was a person's choice, so nothing starts it again by itself.
+  stoodDown?: true;
+}
+
 // One launch, or an ordinary session that took a phase. One field per column.
 export interface Worker {
   id: string;
@@ -44,23 +73,33 @@ export interface Worker {
   // The phase, or a babysitter's PR group.
   target: string;
   title: string;
+  madeAt: number;
   state: WorkerState;
   // Only for phases.
   slot?: number;
   // Its folder, once it was placed.
   cwd?: string;
-  // The process that sends its start or its wake-up. Nobody can say "it never arrived" while that one may still run.
+  branch?: string;
+  launch?: LaunchFacts;
+  // The process that sends its start or a message. Nobody can say "it never arrived" while that one may still run.
   sender?: string;
   sentAt?: number;
   // What finds a Codex start again: the thread it was sent to and the digest of the message.
   thread?: string;
   digest?: string;
-  // How its host names it.
+  // How its host names it. Claude says the short id when it starts one, everything else names it by the full one.
   session?: string;
-  // What finds a wake-up again. Kept as text.
-  wake?: SendAttempt;
+  // The turn its first message started.
+  turn?: string;
+  enteredAt?: number;
+  claimedAt?: number;
+  // A message on its way, as what finds it again.
+  message?: SendAttempt;
+  // What proves that a Codex worker ended by itself.
+  shutdown?: string;
   leftAt?: number;
   leftWhy?: string;
+  closing?: Closing;
   // It left, somebody resumed it, and its place was taken. It keeps others out of its folder.
   astray?: true;
 }
@@ -86,6 +125,12 @@ export function sameWork(a: Work, b: Work): boolean {
 
 export function nameOf({ kind, spec, target }: Work): string {
   return kind === "execute" ? `phase ${target} of ${spec}` : `PR group ${target} of ${spec}`;
+}
+
+const SHORT_ID = /^[\da-f]{8}$/;
+
+export function isSession({ session }: Pick<Worker, "session">, id: string): boolean {
+  return session === id || (session !== undefined && SHORT_ID.test(session) && id.startsWith(session + "-"));
 }
 
 // Two workers never share a target, a folder or a slot.
@@ -115,9 +160,9 @@ export function fullCrew({ workers }: Crews, run: CrewRun, kind: Worker["kind"])
 const claimOf = ({ claims }: Crews, { project, spec, kind, target }: Work) =>
   claims.find((claim) => claim.project === project && claim.spec === spec && claim.phase === (kind === "execute" ? target : prClaimId(target)));
 
-export function claimedBy(crews: Crews, work: Work & { session?: string }): string | undefined {
+export function claimedBy(crews: Crews, work: Work & Pick<Worker, "session">): string | undefined {
   const claim = claimOf(crews, work);
-  return claim && claim.session !== work.session ? `${nameOf(work)} is claimed by session ${claim.session} in ${claim.cwd}` : undefined;
+  return claim && !isSession(work, claim.session) ? `${nameOf(work)} is claimed by session ${claim.session} in ${claim.cwd}` : undefined;
 }
 
 export function releasing(crews: Crews, work: Work): string | undefined {

@@ -5,6 +5,6 @@ import * as fc from "fast-check";
 const SEED = 20261223;
 export const sameOrdersEveryTime = !process.env.SIM_SEED;
 
-export async function holdsInEveryOrder<Steps>(steps: fc.Arbitrary<Steps>, holds: (steps: Steps) => void | Promise<void>, runs: number): Promise<void> {
-  await fc.assert(fc.asyncProperty(steps, async (given) => { await holds(given); }), { seed: Number(process.env.SIM_SEED) || SEED, numRuns: runs });
+export async function holdsInEveryOrder<Steps>(steps: fc.Arbitrary<Steps>, holds: (steps: Steps) => void | Promise<void>, runs: number, { shortest = true } = {}): Promise<void> {
+  await fc.assert(fc.asyncProperty(steps, async (given) => { await holds(given); }), { seed: Number(process.env.SIM_SEED) || SEED, numRuns: runs, endOnFailure: !shortest });
 }

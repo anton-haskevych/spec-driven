@@ -1,28 +1,32 @@
 import type { CrewStore } from "../../crew/actions/worker-row";
-import type { Crews, Worker } from "../../crew/rules/crews";
+import type { ClaimRow } from "../../claims/release-rules";
+import type { Crews, CrewRun, Worker } from "../../crew/rules/crews";
 
 // The hub's tables as text. It knows the tables' own limits and nothing of the rules, so a rule that forgets one is found
 // out here, as it would be by SQLite.
-export function crewsInMemory(initial: Pick<Crews, "runs">): CrewStore {
-  const throughText = (crews: Crews): Crews => JSON.parse(JSON.stringify(crews));
+export function crewsInMemory(initial: { runs: readonly CrewRun[]; workers?: readonly Worker[] }, claims: () => readonly ClaimRow[]): CrewStore {
+  const throughText = ({ claims: _, ...crews }: Crews): Omit<Crews, "claims"> => JSON.parse(JSON.stringify(crews));
   let saved = throughText({ workers: [], claims: [], queue: { tail: 0, places: [] }, ...initial });
+  const read = () => ({ ...saved, claims: claims() });
   return {
-    read: () => saved,
+    read,
     change(edit) {
-      const changed = edit(saved);
+      const before = read();
+      const changed = edit(before);
       if (!changed.ok) return changed;
+      if (changed.value.claims !== before.claims) throw Error("the crews' store doesn't save claims");
       const next = throughText(changed.value);
       const broken = brokenIndex(next);
       if (broken) throw Error(`the tables refuse this: ${broken}`);
       saved = next;
-      return { ok: true, value: saved };
+      return { ok: true, value: read() };
     },
   };
 }
 
 const LIVE = ["starting", "uncertain", "started"];
 
-function brokenIndex({ workers, claims, runs }: Crews): string | undefined {
+function brokenIndex({ workers, runs }: Omit<Crews, "claims">): string | undefined {
   const live = workers.filter(({ state }) => LIVE.includes(state));
   const twice = (keys: readonly (string | number | undefined)[]) => {
     const given = keys.filter((key) => key !== undefined);
@@ -34,8 +38,8 @@ function brokenIndex({ workers, claims, runs }: Crews): string | undefined {
     one_worker_per_folder: live.map(({ cwd }) => cwd),
     one_worker_per_slot: live.map(({ slot }) => slot),
     workers: workers.map(({ id }) => id),
-    claims: claims.map(({ project, spec, phase }) => [project, spec, phase].join("/")),
     runs: runs.map(({ id }) => id),
+    one_open_run: runs.filter(({ state }) => state !== "finished").map(({ commonDir, spec }) => [commonDir, spec].join("/")),
   };
   for (const [name, keys] of Object.entries(checks)) {
     const key = twice(keys);

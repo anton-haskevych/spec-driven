@@ -20,19 +20,30 @@ export interface Session {
   byHand?: true;
   // The same, and it stays.
   resumed?: true;
+  // It gave its phase back and goes on with something else.
+  gaveBack?: true;
   thread?: string;
+  // The messages it saw.
+  told: string[];
 }
+
+// Claude answers a start with the first part of the id. Everybody else says all of it.
+const shortId = ({ id, host }: Session) => host === "claude" ? id.split("-")[0]! : id;
+export const names = (known: string | undefined, id: string) => known !== undefined && (known === id || id.startsWith(known + "-"));
 
 export interface Sent {
   title: string;
   cwd: string;
-  // A message to a session that is there already.
+  // A message to a session that is there already, asleep or at work.
   wakes?: true;
+  tells?: true;
 }
 
 // Accepted by the host and not there yet. It arrives within two minutes, also when its sender died.
 interface OnItsWay extends Sent {
   acceptedAt: number;
+  // Of a message.
+  input?: string;
   arrive(): Session;
 }
 
@@ -49,6 +60,7 @@ export function fakeHosts(world: HostWorld) {
   let onItsWay: OnItsWay[] = [];
   let arrivesWithin = 110_000;
   let made = 0;
+  const find = (known: string) => sessions.find(({ id }) => names(known, id));
   const alive = ({ life }: Session) => life === "working" || life === "waits for a person";
 
   function arrive(which: OnItsWay): Session {
@@ -91,7 +103,7 @@ export function fakeHosts(world: HostWorld) {
         const identity: StartIdentity = { title, cwd, sentAt: new Date(world.now()).toISOString(), ...(thread && { thread }) };
         const sent = await sendThrough(gate, identity, () => send(self, luck, { title, cwd, arrive() {
           const now = world.now();
-          const session: Session = { id: name === "codex" ? "codex-" + thread!.id : `c${++made}`, host: name, title, cwd, life: "working", turns: 1, createdAt: now, changedAt: now, ...(thread && { thread: thread.id }) };
+          const session: Session = { id: name === "codex" ? "codex-" + thread!.id : `c${String(++made).padStart(7, "0")}-claude`, host: name, title, cwd, life: "working", told: [], turns: 1, createdAt: now, changedAt: now, ...(thread && { thread: thread.id }) };
           sessions.push(session);
           return session;
         } }));
@@ -99,7 +111,7 @@ export function fakeHosts(world: HostWorld) {
         const which = await sent.reply;
         const result = answer(which, await self.outside(`answer to start ${title}`));
         if (result === "refused") return { kind: "not-started", reason: "its host refused" };
-        return result === "lost" ? { kind: "uncertain", reason: "no answer" } : { kind: "started", worker: { id: result.id } };
+        return result === "lost" ? { kind: "uncertain", reason: "no answer" } : { kind: "started", worker: { id: shortId(result) } };
       },
       async find(start, senderGone) {
         if (await self.outside(`find ${start.title}`) !== "good") return { kind: "unknown", reason: "its host didn't answer" };
@@ -112,16 +124,22 @@ export function fakeHosts(world: HostWorld) {
         const luck = await self.outside(`list ${known.map(({ id }) => id).join()}`);
         return known.map(({ id }) => luck === "good" ? readingOf(id) : unreadable(id, name));
       },
-      async send({ id, title }, _, gate) {
+      async send({ id, title }, { resume }, gate) {
         const luck = await self.outside(`wake ${title}`);
-        const asleep = sessions.find((session) => session.id === id);
-        const turns = asleep?.turns;
-        if (luck === "refused" || !asleep || alive(asleep)) return { kind: "not-delivered", reason: "it can't be woken" };
-        const sent = await sendThrough(gate, { resume: true, turns: "", boundary: "", input: `m${++made}` }, () => send(self, luck, { title, cwd: asleep.cwd, wakes: true, arrive() {
+        const session = find(id);
+        const turns = session?.turns;
+        const runs = session !== undefined && alive(session);
+        // Claude can only wake one that ended.
+        if (luck === "refused" || !session || (runs ? name === "claude" : !resume)) return { kind: "not-delivered", reason: "it can't be told" };
+        const input = `m${++made}`;
+        const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input }, () => send(self, luck, { title, cwd: session.cwd, input, ...(runs ? { tells: true } : { wakes: true }), arrive() {
+          if (runs && alive(session)) session.told.push(input);
+          if (runs) return session;
           // It lived again meanwhile and ended again. Then this counts like a person's resume: nobody expects it any more.
-          Object.assign(asleep, { life: "working", changedAt: world.now(), ...(asleep.turns !== turns && { byHand: true }) });
-          asleep.turns++;
-          return asleep;
+          Object.assign(session, { life: "working", changedAt: world.now(), ...(session.turns !== turns && { byHand: true }) });
+          session.told.push(input);
+          session.turns++;
+          return session;
         } }));
         if ("refused" in sent) return { kind: "not-delivered", reason: sent.refused };
         const which = await sent.reply;
@@ -129,22 +147,23 @@ export function fakeHosts(world: HostWorld) {
         if (result === "refused") return { kind: "not-delivered", reason: "its host refused" };
         return result === "lost" ? { kind: "uncertain", reason: "no answer" } : { kind: "delivered" };
       },
-      // Like Claude: it can say that a message arrived, never that it didn't.
-      async findSend({ id }) {
-        await self.outside(`find the message to ${id}`);
-        const session = sessions.find((each) => each.id === id);
-        return session && alive(session) ? { kind: "found" } : { kind: "unknown", reason: "its conversation does not show it" };
+      // Claude can say that a message arrived, never that it didn't.
+      async findSend({ id }, { input }) {
+        const luck = await self.outside(`find the message to ${id}`);
+        if (luck !== "good") return { kind: "unknown", reason: "its host didn't answer" };
+        if (find(id)?.told.includes(input)) return { kind: "found" };
+        return name === "codex" ? { kind: "absent" } : { kind: "unknown", reason: "its conversation does not show it" };
       },
     };
   }
 
   const listed = (host: RuntimeId) => sessions.filter((session) => session.host === host).map(({ id }) => readingOf(id));
 
-  function readingOf(id: string): HostReading {
-    const session = sessions.find((each) => each.id === id);
-    if (!session) return { id, facts: { runtime: "claude", job: "none", process: "none", justSent: false } };
+  function readingOf(known: string): HostReading {
+    const session = find(known);
+    if (!session) return { id: known, facts: { runtime: "claude", job: "none", process: "none", justSent: false } };
     const { title, cwd, createdAt } = session;
-    return { id, title, cwd, sessionId: id, createdAt: new Date(createdAt).toISOString(), facts: factsOf(session) };
+    return { id: shortId(session), title, cwd, sessionId: session.id, createdAt: new Date(createdAt).toISOString(), facts: factsOf(session) };
   }
 
   function factsOf(session: Session): ClaudeFacts | CodexFacts {
