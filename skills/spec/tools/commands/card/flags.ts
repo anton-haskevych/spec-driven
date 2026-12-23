@@ -3,7 +3,7 @@ import { PRIORITIES, type Priority } from "../../core/schedule";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import { COMMITMENTS, type Commitment } from "../../cards/card-doc";
 import type { OriginQuote } from "../../cards/plans";
-import { parseFlags } from "../phase/args";
+import { parseFlags } from "../../phases/args";
 import { quoteDefaults } from "./send";
 
 const TEXT = { type: "string" } as const;

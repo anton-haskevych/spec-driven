@@ -1,4 +1,4 @@
-import { describeSettings, loadSettings, SETTINGS_FILE } from "../playbook/settings";
+import { describeSettings, loadSettings, SETTINGS_FILE } from "./settings";
 
 export function settingsReport(projectDir: string): string {
   const settings = loadSettings(projectDir);

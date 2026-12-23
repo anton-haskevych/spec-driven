@@ -4,7 +4,7 @@ import type { SpecFolder } from "../core/spec-folders";
 import { parseArgs } from "node:util";
 import { gitAt } from "../core/git";
 import { pushGate } from "../plan/push-gate";
-import { defaultBranch, systemRunner, type Runner } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
 import { laneRefusal } from "../pr/load-layout";
 import { localSyncWork } from "../publish/managed-sync";
@@ -13,7 +13,6 @@ import { resolutionLines } from "../publish/resolve-docs-render";
 import { branchSide, mainSide } from "../publish/resolve-docs-sides";
 import { ownSessionId } from "../sessions/own";
 import { placementRoot } from "../trees/prune";
-import { NO_DEFAULT_BRANCH } from "./push";
 
 export const RESOLVE_DOCS_USAGE = "resolve-docs [<spec-name>] [--push]";
 

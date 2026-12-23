@@ -3,7 +3,7 @@ import { basename, resolve } from "node:path";
 import { LOAD_MAX_OPS, loadPlan } from "../../cards/load";
 import { readLoadFile } from "../../cards/load-file";
 import type { PhaseDeps } from "../../plan/phase-writer";
-import { parseFlags } from "../phase/args";
+import { parseFlags } from "../../phases/args";
 import { landNow } from "./land";
 import { refusedLine } from "./send";
 

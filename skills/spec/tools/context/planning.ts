@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { BACKLOG_DIR, CLOSED_DIR } from "../backlog/items";
-import { settingsReport } from "../commands/settings";
+import { settingsReport } from "../playbook/settings-report";
 import { markdownFilesIn, readTextIfExists } from "../core/files";
 import { parseFrontmatter } from "../core/frontmatter";
 import { playbooksForSpec } from "../playbook/playbooks";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { changedPlanParts, joinedEditProblem } from "../hooks/frozen-plan-edits";
+import { changedPlanParts, joinedEditProblem } from "../plan/frozen-plan-edits";
 
 const phase = (frontmatter: string, boxes: string, prose = "Prose.") => `---\n${frontmatter}\n---\n# Phase 2\n\n${prose}\n\n## Deliverables\n\n${boxes}\n`;
 

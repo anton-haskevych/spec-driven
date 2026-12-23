@@ -28,7 +28,7 @@ import { CLOSE_CHECK_USAGE, closeCheckReport } from "./commands/close-check";
 import { READY_USAGE, readyCommand } from "./commands/ready";
 import { PLAN_USAGE, planCommand } from "./commands/plan";
 import { RECORD_USAGE, recordCommand } from "./commands/record";
-import { settingsReport } from "./commands/settings";
+import { settingsReport } from "./playbook/settings-report";
 import { SESSION_USAGE, sessionCommand } from "./commands/session";
 import { SHIP_USAGE, shipCommand } from "./commands/ship";
 import { SPEC_STATUS_USAGE, specStatusCommand } from "./commands/spec-status";

@@ -1,6 +1,6 @@
 import { authorName, gitAt } from "../core/git";
 import { recordPortsOf } from "../core/git-seams";
-import { defaultBranch } from "../core/run";
+import { NO_DEFAULT_BRANCH, defaultBranch } from "../core/run";
 import { boardBase } from "../plan/board-base";
 import { validateRecordDoc } from "../plan/kinds";
 import type { PhaseDeps } from "../plan/phase-writer";
@@ -10,8 +10,7 @@ import { boardWriter } from "../sessions/board-writer";
 import { sessionDocPath, SESSION_MODES, type SessionMode } from "../sessions/session-doc";
 import { canStamp, STAMP_CONFLICT, stampSession, type SessionChange } from "../sessions/stamp";
 import { hostname } from "node:os";
-import { NO_DEFAULT_BRANCH } from "./push";
-import { parseFlags } from "./phase/args";
+import { parseFlags } from "../phases/args";
 import { systemPhaseDeps } from "./phase/context";
 
 export const SESSION_USAGE = 'session register <prep|create|review|execute|babysit|overseer> <spec> [--title "<text>"] | end';

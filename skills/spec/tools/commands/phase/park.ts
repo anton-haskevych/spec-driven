@@ -1,7 +1,7 @@
 import { isoTimestamp } from "../../core/schedule";
 import { sessionHost } from "../../runtime/crew-host";
 import { renderWritten } from "../../plan/phase-writer";
-import { parseFlags } from "./args";
+import { parseFlags } from "../../phases/args";
 import type { PhaseContext } from "./context";
 
 export const PARK_USAGE = 'phase park <spec> <phase> "<question>" [--recommend "<answer>"]';

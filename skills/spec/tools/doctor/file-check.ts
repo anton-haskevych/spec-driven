@@ -18,7 +18,7 @@ import { hasBoardBanner } from "../plan/banner";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { specFieldsFromFiles } from "../plan/upgrade";
 import { FIELDS_LAYOUT } from "../record/layout";
-import { changedPlanParts, changedSpecFields, joinedEditProblem, movedFieldsProblem } from "../hooks/frozen-plan-edits";
+import { changedPlanParts, changedSpecFields, joinedEditProblem, movedFieldsProblem } from "../plan/frozen-plan-edits";
 import { phaseEdgeIssues } from "./phase-edges";
 import { phaseGateIssues } from "./phase-gates";
 import { phaseScheduleIssues } from "./schedule";

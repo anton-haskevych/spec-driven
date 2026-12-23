@@ -3,7 +3,7 @@ import { readPlansAt } from "../plan/read-plans";
 import { questionLine, questionRows, questionsSummary } from "../questions/list";
 import { recordViewOf } from "../record/read";
 import { phaseCommand } from "./phase";
-import { parseFlags } from "./phase/args";
+import { parseFlags } from "../phases/args";
 import { systemPhaseDeps } from "./phase/context";
 import { answerById } from "./question/answer";
 

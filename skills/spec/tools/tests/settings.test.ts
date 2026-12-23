@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { DEFAULT_SETTINGS, describeSettings, loadSettings, parseSettings, SETTINGS_FILE } from "../playbook/settings";
-import { settingsReport } from "../commands/settings";
+import { settingsReport } from "../playbook/settings-report";
 import { createTree, type Tree } from "./tree";
 
 const CRM = `---
