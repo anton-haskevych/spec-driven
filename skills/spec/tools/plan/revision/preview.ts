@@ -139,7 +139,7 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
     return effect;
   });
   const affected = effects.flatMap(e => e.affected);
-  const { rows, warnings } = readAssignments(gitAt(root, deps.runner));
+  const { rows, warnings } = readAssignments(gitAt(root, deps.runner), "origin");
   const assignments = rows.filter(r => before.has(r.spec));
   if (assignments.some(r => affected.some(a => a.spec === r.spec && a.phase.toLowerCase() === r.phase.toLowerCase()))) throw Error("Cannot change assigned work");
   const sources = inputs.map(({ plan, folder, ...fields }) => ({ name: folder.name, ...fields }));

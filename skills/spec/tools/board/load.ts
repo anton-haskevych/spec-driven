@@ -15,7 +15,7 @@ import type { StoredRuntimeClaimDeps } from "../claims/read-stored-runtime";
 import { remoteClaims } from "../claims/remote";
 import { loadRuntimeBoardClaimInputs, type RuntimeBoardClaimInputs } from "./runtime-claim-inputs";
 import { hostname } from "node:os";
-import { lookAtFolders, type FolderLook, type SeenSession } from "./folder-look";
+import { lookAtFolders, startReads, type FolderLook, type SeenSession, type StartedReads } from "./folder-look";
 import { mainAhead } from "./main-ahead";
 import { mainBehind } from "./main-behind";
 import { readSessions, registeredSources, SESSION_KEPT_DAYS } from "../sessions/list";
@@ -57,6 +57,8 @@ interface BoardBase {
   now: Date;
   mainline: Mainline;
   shared?: Shared;
+  // Absent: this board remembers nothing about folders.
+  started?: StartedReads;
   // Absent: nobody asked for PRs.
   lists?: Promise<Lists>;
 }
@@ -97,7 +99,7 @@ export async function loadRuntimeBoardInputs(
   });
   if (!observed.ok) return observed;
   const { worktrees, claimedWorktreePaths, snapshot } = observed.value;
-  // Edits of an app that can't be asked show like edits by hand: when its document reports work, or when their folder's turn comes.
+  // An app that can't be asked shows by its document, or when its folder's turn comes.
   const seen = !snapshot.coverage.some(({ state }) => state !== "unavailable") ? undefined
     : snapshot.sessions.map(({ cwd, status, changedAt }) => ({ cwd, busy: status === "busy", at: Date.parse(changedAt) }));
   const folders = await foldersOf(start.value, worktrees, claimedWorktreePaths, seen, runners.asyncRunner);
@@ -117,13 +119,19 @@ async function loadBoardBase(projectDir: string, { local, from: asked, purpose }
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return { ok: false, reason: local ? "local board requires a cached origin/HEAD" : "no default branch (origin/HEAD is unset and gh did not answer)" };
   const git = gitAt(projectDir, runner);
+  const started = from === "hub" ? startedReads(git, projectDir, localGitReaders({ runner, asyncRunner }).asyncRunner, now) : undefined;
   const shared = from === "hub" ? readShared(git) : undefined;
   const lists = local || purpose ? undefined : from === "hub" ? Promise.resolve(sharedLists(shared?.pulls)) : fetchPrLists(projectDir, asyncRunner);
   const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, ...(shared && { shared }) });
   if (!mainline.ok) return mainline;
   // From here on a partial clone would fetch behind everybody's back.
   const reading = asked ? git : gitAt(projectDir, localGitReaders({ runner, asyncRunner }).runner);
-  return { ok: true, value: { projectDir, git: reading, now, mainline: mainline.value, ...(shared && { shared }), ...(lists && { lists }) } };
+  return { ok: true, value: { projectDir, git: reading, now, mainline: mainline.value, ...(started && { started }), ...(shared && { shared }), ...(lists && { lists }) } };
+}
+
+function startedReads(git: Git, projectDir: string, asyncRunner: AsyncRunner, now: Date): StartedReads | undefined {
+  const trees = loadWorkspaces(git);
+  return trees.ok ? startReads({ git, asyncRunner, now, trees: trees.value, own: checkoutRoot(git, projectDir) }) : undefined;
 }
 
 // What GitHub said last stays good without a new answer. The board then says from when it is.
@@ -159,9 +167,9 @@ export async function loadBoardInputs(projectDir: string, request: BoardRequest,
   } };
 }
 
-function foldersOf({ projectDir, git, now, mainline: { base, plans }, shared }: BoardBase, trees: readonly Workspace[], forceLive: ReadonlySet<string>, sessions: readonly SeenSession[] | undefined, asyncRunner: AsyncRunner): Promise<Result<FolderLook>> {
-  return lookAtFolders({ git, asyncRunner, now, trees, forceLive, sessions, baseSha: base.sha, own: checkoutRoot(git, projectDir), thisHost: hostname(),
-    docs: recentSessionDocs(plans, now), tips: shared?.tips ?? [], remembers: shared !== undefined });
+function foldersOf({ git, now, mainline: { base, plans }, shared, started }: BoardBase, trees: readonly Workspace[], forceLive: ReadonlySet<string>, sessions: readonly SeenSession[] | undefined, asyncRunner: AsyncRunner): Promise<Result<FolderLook>> {
+  return lookAtFolders({ git, asyncRunner, now, trees, forceLive, sessions, baseSha: base.sha, thisHost: hostname(),
+    docs: recentSessionDocs(plans, now), tips: shared?.tips ?? [], ...(started && { started }) });
 }
 
 async function projectInputs({ projectDir, git, mainline, shared, lists: asked, now }: BoardBase, { scans, counts, sessionDocs, oldestCheck }: FolderLook, trees: readonly Workspace[] | undefined): Promise<ProjectInputs> {

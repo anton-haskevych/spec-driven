@@ -185,6 +185,12 @@ describe("the shared Git folder read from disk", () => {
     expect(commonDirOnDisk(ASK, { cwd: copy.dir })).toBeUndefined();
   });
 
+  test.skipIf(process.platform !== "darwin")("the git behind Apple's wrapper is started directly, also when nobody chose an Xcode", () => {
+    const env = { PATH: "/usr/bin:/bin", DEVELOPER_DIR: undefined, TOOLCHAINS: undefined };
+    const behind = Bun.spawnSync(["/usr/bin/xcrun", "-f", "git"], { env: { PATH: env.PATH } }).stdout.toString().trim();
+    expect(gitExecutable(ASK, { env })).toEqual([behind, ...ASK.slice(1)]);
+  });
+
   test("a git placed earlier on PATH is still the one that runs", () => {
     const bin = join(repo.root, "bin");
     mkdirSync(bin);

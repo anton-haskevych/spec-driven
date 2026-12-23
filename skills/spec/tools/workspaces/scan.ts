@@ -3,7 +3,7 @@ import type { Result } from "../core/result";
 import { limited, ranOutOfTime, timedOutAfter, type AsyncRunner } from "../core/run";
 import { classifyWorkspace, type ClassifiedWorkspace, type WorkspaceKind } from "./classify";
 import { committedSpecs, editedFiles, editedSpecs, mergeBaseOf, type FolderFacts, type FolderFiles } from "./folders";
-import { foldersToCheck, type CheckRequest, type FolderToCheck } from "./folder-rules";
+import { changedSince, maybeAtWork, type Activities, type FolderToCheck } from "./folder-rules";
 import { loadWorkspaces, type Workspace } from "./list";
 
 export interface WorkspaceScan {
@@ -18,9 +18,13 @@ export interface WorkspaceScanResult {
   folders: ReadonlyMap<string, FolderFacts>;
 }
 
-// What earlier scans found, and what to look at again. `always` also reads folders whose commits are all on main.
-export interface ScanMemory extends CheckRequest {
+// What is known already. Only what changed since is read again.
+export interface ScanMemory {
   known: ReadonlyMap<string, FolderFacts>;
+  now: number;
+  activity: Activities;
+  // Folders to keep an eye on although all their commits are on main.
+  evenWhenMerged: ReadonlySet<string>;
   // Also called when time ran out, so the next scan carries on from there.
   keep(folders: ReadonlyMap<string, FolderFacts>): void;
 }
@@ -42,7 +46,7 @@ export async function scanListedWorkspaces(runner: AsyncRunner, baseSha: string,
     const files = known?.head === workspace.head ? known.files : undefined;
     return { ...classifyWorkspace(workspace, base, forceLive), path: workspace.path, mergeBase: typeof base === "string" ? undefined : base.commit, known, ...(files && { files }) };
   }));
-  const check = memory && foldersToCheck(listed.filter(({ kind, path }) => kind === "live" || memory.always.has(path)), memory);
+  const check = memory && changedSince(listed.filter(({ kind, path }) => kind === "live" || memory.evenWhenMerged.has(path)), memory.now, memory.activity);
   const read = await Promise.all(listed.map((folder) => readFolder(bounded, folder, baseSha, memory, check)));
   const folders = new Map(read.flatMap(({ workspace: { path }, facts }) => (facts ? [[path, facts] as const] : [])));
   memory?.keep(folders);
@@ -76,15 +80,15 @@ async function readFolder(runner: AsyncRunner, { workspace, kind, mergeBase, kno
   const { path, head } = workspace;
   const unread = { workspace, kind, specs: [] };
   if (mergeBase === undefined) return unread;
-  const facts: FolderFacts = { head, main, mergeBase, committed: [], ...(files && { files }) };
-  if (kind !== "live" && !memory?.always.has(path)) return { ...unread, facts };
+  const facts: FolderFacts = { head, main, mergeBase, committed: [] };
+  if (kind !== "live" && !memory?.evenWhenMerged.has(path)) return { ...unread, facts };
   if (!memory) {
     const [committed, edited] = await Promise.all([committedSpecs(runner, workspace, mergeBase, known), editedSpecs(runner, path)]);
     return committed.ok && edited.ok ? { workspace, kind, facts, specs: together(committed.value, edited.value) } : unread;
   }
   const [committed, read] = await Promise.all([committedSpecs(runner, workspace, mergeBase, known), check?.has(path) ? editedFiles(runner, workspace) : undefined]);
   if (!committed.ok || read?.ok === false) return unread;
-  const now = read ? { ...read.value, at: memory.now, busy: !memory.activity || !!memory.activity.get(path)?.busy } : files;
+  const now = read ? { ...read.value, at: memory.now, busy: maybeAtWork(memory.activity, path) } : files;
   return { workspace, kind, facts: { ...facts, committed: committed.value, ...(now && { files: now }) }, specs: together(committed.value, now?.specs ?? []) };
 }
 

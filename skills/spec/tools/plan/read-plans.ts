@@ -8,6 +8,7 @@ import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
+import type { SpecState } from "../core/spec-state";
 import type { FieldsSource, MarksSource, ScheduleSource } from "../graph/nodes";
 import { cardSchedules, type CardSchedule } from "../cards/spec-card";
 import type { RecordFields } from "../graph/spec-fields";
@@ -132,6 +133,17 @@ export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
     record,
     pending,
   };
+}
+
+// For a command that looks at every spec more than once and writes nothing: each folder is read once.
+export function keepingStates(plans: PlanSource): PlanSource {
+  const kept = new Map<string, SpecState<AnySpec>>();
+  return { ...plans, state(spec, read) {
+    if (read || spec.dir === undefined) return plans.state(spec, read);
+    const state = kept.get(spec.dir) ?? plans.state(spec);
+    kept.set(spec.dir, state);
+    return { ...state, spec };
+  } };
 }
 
 // Through the command's seams: a checkout they give no record port reads its files only.

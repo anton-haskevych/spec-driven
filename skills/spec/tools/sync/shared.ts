@@ -56,3 +56,11 @@ export function readShared(git: Git): Shared | undefined {
     return found.ok ? found.value : undefined;
   });
 }
+
+// Who holds what elsewhere, for a question that needs nothing else. Undefined: no round has read this project yet.
+export function sharedClaims(git: Git): Result<RemoteClaimListing> | undefined {
+  return fromHub(git, (hub, project) => {
+    const asked = read(hub, (db) => db.query<{ at: number | null }, [string]>("SELECT claims_at AS at FROM synced WHERE project = ?").get(project));
+    return asked.ok && asked.value?.at ? claimListing(hub, project) : undefined;
+  });
+}

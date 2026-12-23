@@ -17,25 +17,29 @@ export interface FolderToCheck {
   files?: FilesChecked;
 }
 
-export interface CheckRequest {
-  now: number;
-  // Undefined: nobody knows who is at work, so every folder counts as busy.
-  activity: ReadonlyMap<string, Activity> | undefined;
-  always: ReadonlySet<string>;
-}
+// Undefined: nobody knows who is at work, so it may be anybody.
+export type Activities = ReadonlyMap<string, Activity> | undefined;
 
 const LOOK_AGAIN_MS = 60_000;
-const OLDEST_PER_LOOK = 2;
+const TURNS_PER_LOOK = 2;
 
-// Whose files to read now. An edit by hand leaves no trace, so each look also takes the folders nobody checked for longest.
-export function foldersToCheck(folders: readonly FolderToCheck[], { now, activity, always }: CheckRequest): Set<string> {
-  const chosen = new Set<string>();
-  const others: { path: string; at: number }[] = [];
-  for (const { path, files } of folders) {
-    const seen = activity?.get(path);
-    if (!activity || !files || always.has(path) || files.busy || files.at > now || seen?.busy || (seen && seen.at >= files.at)) chosen.add(path);
-    else if (now - files.at >= LOOK_AGAIN_MS) others.push({ path, at: files.at });
-  }
-  for (const { path } of others.toSorted((a, b) => a.at - b.at).slice(0, OLDEST_PER_LOOK)) chosen.add(path);
-  return chosen;
+export const maybeAtWork = (activity: Activities, path: string) => !activity || !!activity.get(path)?.busy;
+
+// Whose files to read in this look whatever anybody says. An edit leaves no trace, and one read keeps every core busy, so
+// folders take turns, whoever waited longest first. Only the folder the command runs in doesn't wait: whoever just edited
+// something there wants to see it.
+export function turnsNow(folders: readonly FolderToCheck[], now: number, own: string): Set<string> {
+  const read = folders.flatMap(({ path, files }) => (files ? [{ path, at: files.at }] : []));
+  const waiting = read.filter(({ path, at }) => path !== own && now - at >= LOOK_AGAIN_MS).toSorted((a, b) => a.at - b.at);
+  return new Set([...read.filter(({ path }) => path === own), ...waiting.slice(0, TURNS_PER_LOOK)].map(({ path }) => path));
+}
+
+// The others that can't wait: nobody read them at their commit, or work there stopped since.
+export function changedSince(folders: readonly FolderToCheck[], now: number, activity: Activities): Set<string> {
+  return new Set(folders.filter(({ path, files }) => !files || files.at > now || (files.at < now && (!activity || stoppedSince(files, activity.get(path))))).map(({ path }) => path));
+}
+
+// Nothing more follows, and what came last nobody saw. A session that closed leaves only `busy` behind.
+function stoppedSince(files: FilesChecked, seen: Activity | undefined): boolean {
+  return !seen?.busy && (files.busy || (seen !== undefined && seen.at >= files.at));
 }

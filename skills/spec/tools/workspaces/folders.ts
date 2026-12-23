@@ -27,7 +27,7 @@ export interface FolderFiles extends FilesChecked {
   specs: readonly string[];
 }
 
-type FilesRead = Pick<FolderFiles, "edited" | "specs">;
+export type FilesRead = Pick<FolderFiles, "edited" | "specs">;
 
 const NO_MERGE_BASE_EXIT = 1;
 const COMMITTED_SPEC_DOCS = ["docs/specs", ":(glob)*/docs/specs/**"];
@@ -52,7 +52,7 @@ export async function committedSpecs(runner: AsyncRunner, { path, head }: Worksp
 }
 
 // Every uncommitted path and the specs among them, from one status.
-export async function editedFiles(runner: AsyncRunner, { path }: Workspace): Promise<Result<FilesRead>> {
+export async function editedFiles(runner: AsyncRunner, { path }: Pick<Workspace, "path">): Promise<Result<FilesRead>> {
   const status = await runner.run([...GIT, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=normal"], { cwd: path });
   if (status.code !== 0) return failed("status", status);
   const edited = parsePorcelainZ(status.stdout);

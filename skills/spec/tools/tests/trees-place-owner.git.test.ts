@@ -27,6 +27,7 @@ describe("trees place onlyFor: the crew's owner gate (real git)", () => {
     writeSpec("theirs", "taras");
     writeSpec("mine", "anton");
     writeSpec("shared");
+    writeSpec("shared-too");
     writeSpec("broken", "[taras]");
     repo.commitAll("specs on base");
     repo.git("push", "-q", "origin", "main");
@@ -63,6 +64,12 @@ describe("trees place onlyFor: the crew's owner gate (real git)", () => {
       ok: false,
       reason: "branchy is taras's; this crew is anton's. Open it in your own session instead",
     });
+  });
+
+  test("work that nobody committed yet is found in a folder with another branch name", async () => {
+    const other = repo.addWorktree("elsewhere", "someones-branch");
+    other.write("docs/specs/shared-too/phases/phase-1.md", "---\nneeds: []\npr: A\n---\n- [x] item\n- [ ] another\n");
+    expect(await placeTree({ spec: "shared-too", phase: "1" }, placeDepsFor(repo.dir, deps()))).toMatchObject({ ok: true, value: { kind: "found", branch: "someones-branch", path: realpathSync(other.dir) } });
   });
 
   test("when the group's tree exists, the refusal names its branch and path", async () => {

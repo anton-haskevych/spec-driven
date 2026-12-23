@@ -87,7 +87,7 @@ describe("trees place for a joined spec (real git)", () => {
     const compare = async (queued: boolean) => {
       const board = unwrap(await loadBoardInputs(repo.dir, { local: true }, deps(), now));
       const scoped = unwrap(await loadClaimWorld(repo.dir, { ...deps(), now, host: "mac" }, { action: "take", spec: "alpha" }));
-      expect(scoped.context.baseStates.get("alpha")).toEqual(board.states.get("alpha"));
+      expect(scoped.context.baseStates.get("alpha")?.phases).toEqual(board.states.get("alpha")!.phases);
       for (const phase of ["1", "2", "3", "4"]) {
         const busy = phase === "2" || phase === "3" || (queued && phase === "4");
         const expected = busy ? "phase " + phase + " is in progress in " + elsewhere : undefined;

@@ -170,6 +170,6 @@ function sourceWarnings({ generatedAt, footer: { prs, prsNote, sessions, folders
     ...(prs ? [`PRs unavailable: ${prs}`] : []),
     ...(prsNote ? [`PRs ${prsNote}`] : []),
     ...(sessions ? [`sessions unavailable: ${sessions}`] : []),
-    ...(foldersCheckedAt ? [`edits by hand checked up to ${ago(new Date(foldersCheckedAt), new Date(generatedAt))} ago`] : []),
+    ...(foldersCheckedAt ? [`new edits in other folders checked up to ${ago(new Date(foldersCheckedAt), new Date(generatedAt))} ago`] : []),
   ];
 }

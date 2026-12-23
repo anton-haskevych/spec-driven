@@ -15,7 +15,7 @@ import { phaseNeeds, readySet } from "../../ready/ready-set";
 import { hasBoardBanner } from "../banner";
 import type { Task } from "../docs/phase-doc";
 import { entryTasks } from "../entry-tasks";
-import { sourceProblem, readPlansAt, type PlanReadDeps, type PlanSource } from "../read-plans";
+import { keepingStates, sourceProblem, readPlansAt, type PlanReadDeps, type PlanSource } from "../read-plans";
 import type { JoinedPlan } from "../state-source";
 import { readAssignments } from "./assignments";
 import { fileHistory, restoreIds } from "./history";
@@ -29,7 +29,7 @@ export async function showPlan(root: string, name: string, args: string[], deps:
   } catch { return usage; }
   const folder = resolveSpec(root, name);
   if (typeof folder === "string") return "plan: " + folder;
-  const plans = readPlansAt(root, deps, new Date());
+  const plans = keepingStates(readPlansAt(root, deps, new Date()));
   const problem = sourceProblem(root, plans, name);
   if (problem) return "plan: " + problem;
   const view = planView(root, folder, plans, deps, options.phase);
@@ -72,7 +72,7 @@ function planView(root: string, folder: SpecFolder, plans: PlanSource, deps: Pla
   const stored = !plan ? fileHistory(diskReader(folder.dir)) : undefined;
   const nodes = loadNodes(root, plans);
   const { waiting } = readySet(state, nodes);
-  const { rows, warnings } = readAssignments(gitAt(root, deps.runner));
+  const { rows, warnings } = readAssignments(gitAt(root, deps.runner), "hub");
   const ahead = plan && treeAheadLine(plan, diskReader(folder.dir), true);
   if (ahead) warnings.push(ahead);
   const states = new Map([[name, state]]);
