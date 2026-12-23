@@ -1,8 +1,7 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import type { ClaimStatus } from "../claims/rules";
 import type { Result } from "../core/result";
-import { HOLD_LABEL } from "../pr/actions/hold";
-import type { PrRow } from "../pr/checks/rollup";
+import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import type { FlightNext, FlightRow, PrCell } from "./model";
 
 export interface FlightPrInputs {

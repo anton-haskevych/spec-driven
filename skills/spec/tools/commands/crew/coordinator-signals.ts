@@ -4,7 +4,7 @@ import { digest, handledChanges } from "../../crew/wait-state";
 import { restoredScope } from "../../crew/wait-scope";
 import { readIfPresent } from "../../claims/atomic-file";
 import { basename } from "node:path";
-import { systemRunner } from "../../core/run";
+import { systemAsyncRunner, systemRunner } from "../../core/run";
 import type { Target } from "../../crew/coordinator";
 import type { Recheck } from "../../crew/coordinator-process";
 import type { RunFileStore } from "../../crew/deps";
@@ -74,7 +74,7 @@ async function sampleWorkers(grant: Grant, ids: string[], run: string) {
 export function checkRun(store: RunFileStore, text: string, grant: Grant, remote: boolean, observed: import("../../crew/wait-loop").Watch["observed"]) {
   const run = basename(store.path);
   const ids = parseRunFile(text).launched.map(entry => entry.id);
-  const watch = watchProject(store, systemRunner, text, ids, { ...grant.binding, run }, git => {
+  const watch = watchProject(store, systemRunner, systemAsyncRunner, text, ids, { ...grant.binding, run }, git => {
     if (!process.connected) return advertisement(git);
     const config = git.out(["config", "--null", "--list", "--includes"]);
     if (!config.ok) return advertisement(git);

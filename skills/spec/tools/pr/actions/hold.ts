@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import type { Runner } from "../../core/run";
 import { ghClient } from "../gh";
+import { HOLD_LABEL } from "../checks/rollup";
 import { resolvePr } from "../resolve";
 import { ghWrites } from "./gh-writes";
 import { plansOnDemandAt, type SpecPlans } from "../../plan/read-plans";
@@ -9,7 +10,6 @@ import { specOfBranch } from "../../trees/naming";
 import { phasesOnBranch, specLayout } from "../groups";
 import { reviewPhase, withPhaseSections, type ReviewPhase } from "../how-to-review";
 
-export const HOLD_LABEL = "hold-for-review";
 const HOLD_LABEL_DESCRIPTION = "Green; waiting for a human review before merge";
 const SECTION_HEADING = "## How to review";
 

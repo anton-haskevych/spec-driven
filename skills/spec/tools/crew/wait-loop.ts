@@ -20,7 +20,7 @@ export interface Watch {
   observed?(kind: Source, ok: boolean): void;
   handled: Facts;
   local(agents: Agent[]): string | undefined;
-  reviews?(): string | undefined;
+  reviews?(): string | undefined | Promise<string | undefined>;
   remote(): string | undefined | Promise<string | undefined>;
   subscribe?: Subscribe;
   grant?: string;

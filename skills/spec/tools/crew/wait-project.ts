@@ -8,7 +8,7 @@ import { hostname } from "node:os";
 import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { gitAt, stateDirIn } from "../core/git";
 import { isAlive } from "../core/pid-file";
-import type { Runner } from "../core/run";
+import type { AsyncRunner, Runner } from "../core/run";
 import { decisionScope, restoredScope, saveScope, type DecisionInputs } from "./wait-scope";
 import type { CrewScope } from "./scope";
 import type { Agent } from "../sessions/agents";
@@ -87,7 +87,7 @@ export function sampleDecision(store: RunFileStore, deps: CrewDeps, text: string
   }
 }
 
-export function watchProject(store: RunFileStore, runner: Runner, text: string, ids: string[], bound?: Project["identity"],
+export function watchProject(store: RunFileStore, runner: Runner, github: AsyncRunner, text: string, ids: string[], bound?: Project["identity"],
   readOrigin: (git: ReturnType<typeof gitAt>) => string | Promise<string> = advertisement): Watch {
   const project = projectOf(store, runner, text, bound);
   const { identity, run } = project;
@@ -109,7 +109,7 @@ export function watchProject(store: RunFileStore, runner: Runner, text: string, 
     handled,
     grant: storedGrant(text)?.id,
     subscribe: repositorySignals(identity.repository, identity.run, scope.specs),
-    reviews: () => reviewChange(group(handled, "review "), root, runner),
+    reviews: () => reviewChange(group(handled, "review "), root, github),
     local(agents) {
       if (handled.has("controller") && handled.get("controller") !== controllerToken(text)) return "Crew controller changed";
       if (store.read() !== text) return "Crew run changed";
@@ -153,7 +153,14 @@ function ownerWatch(store: RunFileStore, text: string): Watch | undefined {
   };
 }
 
-export async function withProjectWait(root: string, runner: Runner, own: string | undefined, ids: string[],
+interface WaitRunners {
+  runner: Runner;
+  asyncRunner?: AsyncRunner;
+}
+
+const asyncOf = (runner: Runner): AsyncRunner => ({ run: async (...args) => runner.run(...args) });
+
+export async function withProjectWait(root: string, { runner, asyncRunner = asyncOf(runner) }: WaitRunners, own: string | undefined, ids: string[],
   wait: (watch: Watch) => Promise<string>, tokenSeen?: string, scope?: { spec?: string }) {
   const list = listRunFiles(root, runner);
   if (!list.ok) return "Observation unavailable · " + list.reason;
@@ -183,7 +190,7 @@ export async function withProjectWait(root: string, runner: Runner, own: string 
   const token = String(process.pid);
   if ((prior && (!/^[1-9]\d*$/.test(prior) || isAlive(Number(prior)))) || !changeIfUnchanged(path, prior, token)) return "crew wait: already waiting for this overseer";
   try {
-    const result = await wait(match.routine ?? watchProject(store, runner, match.text, ids));
+    const result = await wait(match.routine ?? watchProject(store, runner, asyncRunner, match.text, ids));
     const latest = store.read();
     return !latest || controllerToken(latest) !== controllerToken(match.text) ? "Crew controller changed. Observe again." : result;
   } finally { removeIfUnchanged(path, token); }

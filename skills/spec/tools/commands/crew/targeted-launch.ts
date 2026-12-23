@@ -20,7 +20,7 @@ import { stoodDownRows, stoodDownTree } from "../../crew/retirement";
 import { parseRunFile } from "../../crew/run-state";
 import { boardScope, inScope, openSpecRuns } from "../../crew/scope";
 import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
-import { HOLD_LABEL } from "../../pr/actions/hold";
+import { HOLD_LABEL } from "../../pr/checks/rollup";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
 import type { CrewLaunchRequest } from "./launch-session";
 import { EditInProgress } from "../../workspaces/edit-marker";
