@@ -20,7 +20,7 @@ Done: every command works on the rows, on both hosts, and the first one that cha
    - Read the tests before they go. `crew-targeted`, `crew-edit-wait`, `crew-tick-scope`, `crew-readiness`, `crew-completion`, `crew-ordinary-holds`, `plan-inspection`, `release-schedule` and `crew-recovery` reach live rules (`selectWork`, `startCheck`, delivery) through the old tick. Give those cases the rows (`crewInHub` with `extra`) or the rule itself. `crew-ordinary-git` with its helpers, and whatever only counts reservations, receipts or grants, goes without a replacement.
    - Then `crew/old-workers.ts`, `SlotQueue.tail`, `binding` in `dispatchLegacy`, and `CrewDeps` without `pass`, `afterSelection` and `machine`. `selectWork` still asks `deps.machine?.automatic` for the look at the folder's lock and for the next choices.
 2. **5.5** has its parts tested (`crew overseer`, waking an ended worker), not the whole story: all sessions closed, one look, one resume.
-3. **5.7** `oversee-crew.md`, `crew-brief.md`, and the `crew` part of `SKILL.md` and `native-entry.md`: no `Controller:` line, no `--controller`, no run file. `handoff.md` can drop `--continue`. Then "Where state lives" in `AGENTS.md`.
+3. **5.7** `oversee-crew.md`, `crew-brief.md`, and the `crew` part of `SKILL.md` and `native-entry.md`: no `Controller:` line, no `--controller`, no run file. `handoff.md` can drop `--continue`, which `claim release` accepts and ignores. Then "Where state lives" in `AGENTS.md`.
 4. `verify`, and the real commands once with a fake Claude (`ledger/gotcha-run-the-real-commands-once-with-a-fake-claude.md`).
 
 **Rules the commands follow.**
