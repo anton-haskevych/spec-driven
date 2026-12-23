@@ -1,5 +1,3 @@
-import { scopedLegacyWriter } from "../workspaces/coordination";
-import { RECORD_LAYOUT } from "../record/layout";
 import type { RecordView } from "../record/view";
 import { crewId } from "../runtime/identity";
 import { planShapeOf } from "./plan-diff";
@@ -20,8 +18,6 @@ export async function withPlanNotice(
   const world = recordWorld(projectDir, deps);
   if (world.identityProblem) return { kind: "refused", reason: world.identityProblem };
   const { memory } = deps;
-  if (joined.spec.layout < RECORD_LAYOUT && scopedLegacyWriter()?.startsWith("edit:"))
-    return { kind: "refused", reason: "plan layout changed before edit" };
   const lines = [...await upgradeIfBehind(world, projectDir, joined, deps.runner), ...world.changes?.notKept(world.actor && crewId(world.actor.ref), true) ?? []];
   let seen: RecordView | undefined, saved: RecordView | undefined;
   const outcome = withLines(await write({ ...world, watch: (view) => (seen = view), onSaved: (view) => (saved = view) }), lines);

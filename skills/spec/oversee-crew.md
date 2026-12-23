@@ -92,7 +92,7 @@ Use a targeted launch only for work the tick doesn't start by itself: an answere
 
 After every start, wake, answer or handover: `crew tick`, act on its lines, then `crew wait` in background Bash. `--no-launch` makes one tick that starts nothing, for a look right after a takeover.
 
-The wait ends when a worker ended, asks or stopped its turn, when a slot, board edit, claim or review changed, or when something is left for you. While routine scheduling is on, only the last of these ends it. It works with no worker at all, for a crew that waits for a review, a merge or a slot. Whatever it says, tick next. `Crew changed: another session took this crew over` means stop. `Crew changed: this crew is finished` means that routine scheduling ended a one-spec crew: read its PR with `pr status`, report the `Finished` line of §7 and stop. Don't start it again. On `heartbeat` (30 minutes) and on a changed review also read `crew board --for me --json` (§4, *After review*). An unreachable remote doesn't end it: the heartbeat says since when.
+The wait ends when a worker ended, asks or stopped its turn, when a slot, claim or review changed, or when something is left for you. While routine scheduling is on, only the last of these ends it. It works with no worker at all, for a crew that waits for a review, a merge or a slot. Whatever it says, tick next. `Crew changed: another session took this crew over` means stop. `Crew changed: this crew is finished` means that routine scheduling ended a one-spec crew: read its PR with `pr status`, report the `Finished` line of §7 and stop. Don't start it again. On `heartbeat` (30 minutes) and on a changed review also read `crew board --for me --json` (§4, *After review*). An unreachable remote doesn't end it: the heartbeat says since when.
 
 **When a worker has ended.** Its process is gone, its Codex turn finished, or it sits idle after it let go of its phase. What it said last doesn't matter, and no missing note or report keeps it open. One that waits on a prompt, runs a background command or still holds its claim is at work. The tick closes the ended ones, frees slot, folder and claim, and removes the session. There is no repair command and none is needed.
 
@@ -119,7 +119,6 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, board 
 | `… waits for an answer to "<question>" …` | A parked phase of a spec in files. §5 → *An answer* |
 | `<spec> <phase> held · <reason>`, `… not launched: <reason>` | The reason says what clears it, as in §2. Nothing to do while it only waits for other work |
 | `<spec> <phase> waits for a slot …` | Nothing. The crew keeps its place in line |
-| `Waiting for a board edit · crew wait` | Wait. It ends with `Board edit changed` |
 | `Waiting for merge-back: <spec> <phase> · …` | The crew sends a worker when one of its own did that phase. For anybody else's work: `crew launch execute <spec> <phase>`, once nobody is in that folder. It only merges back |
 | `PR group ready: <spec> <group> → the PR moment` | §4 |
 | `<spec> <group> · reconcile PR #<n> …` | A PR is there already. §4 step 2 |
@@ -127,14 +126,13 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, board 
 | `Decide: <q-id> · <spec> · phase <id> — "<question>" …` | §5 → *Worker questions* |
 | `Question: <q-id> · … (approval) …` | A `Gate:` approval: *Needs you*, once |
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
-| `Lock cleared: …` | Nothing. A stopped command had left it |
 | `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user, also what the lines below it name |
 | `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until those workers end. For one that `stopped and still has its phase`: answer it or send `Hand off now` yourself, or ask the user to close it there. Then `crew wait`, and tick when it ends |
 | `Paused by the update …` | Printed once. Tell the user which crews. One goes on only when they say so, with the commands the line names |
 | `Nobody can tell whether the worker on … still runs …`, or the same `Waiting: … cannot be judged` for several ticks | *Needs you*, once: is that session over? `crew give-up …` only on their yes to exactly that. It frees the slot, the folder and the phase |
 | `This crew is paused …` | §6. Also a crew that worked before the update can come in paused |
 
-A refusal that names a lock says who holds it. `process <pid> is still running`: try again. A process it started still runs: look at that one when it stays. `no record of who left it` or `nothing recorded what it started`: report it with the file name. `a publication is running or was stopped`: repeat that publication command in its own session. Never delete a file in `spec-board/`, and never stop a process only to free a lock.
+`a command of an older version is still writing here · <file>: <why>` comes from a move out of old files. Try again, and restart that session if it stays. Never delete a file in `spec-board/`, and never stop a process only to free a lock.
 
 `crew check <id>` changes nothing. It says whether that worker still runs, whether its work landed, and what the next tick will say about it.
 

@@ -4,7 +4,7 @@ import { resolveSpec } from "../../core/spec-folders";
 import { defaultBranch, type Runner } from "../../core/run";
 import type { Result } from "../../core/result";
 import { pushBranch, pushResult, type PushGate } from "../../publish/push";
-import { legacyWriterRefusal } from "../../runtime/legacy-writer";
+import { writeRefusal } from "../../runtime/write-guard";
 import { babysitLogger, type BabysitLogger } from "../babysit/log";
 import type { PollClock } from "../babysit/poll";
 import type { PrView } from "../checks/types";
@@ -126,7 +126,7 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
 type Recorded = (line: string, seen: PrObserved) => Promise<string>;
 
 function publicationRefusal(projectDir: string, runner: Runner): string | undefined {
-  const reason = legacyWriterRefusal(projectDir, runner);
+  const reason = writeRefusal(projectDir, runner);
   return reason && `writer protection: ${reason}`;
 }
 

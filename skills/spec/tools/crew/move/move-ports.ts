@@ -1,13 +1,11 @@
-import { gitAt } from "../../core/git";
 import type { Hub } from "../../hub/open";
-import { awaitAdmission } from "../../workspaces/admission";
-import { withWorkspaceLease } from "../../workspaces/coordination";
 import type { Worker } from "../rules/crews";
 import { needOf } from "../rules/worker-need";
-import { cloneAt, mainFolder } from "../project-crews";
+import { cloneAt } from "../project-crews";
 import { appOf } from "../../runtime/identity";
 import { workerPorts, type WorkerWorld } from "../worker-ports";
 import type { MachinePorts } from "./move-crews";
+import { withoutOlderWriters } from "./older-writers";
 import type { Judged } from "./settle";
 
 // A session that directs a crew, as its host is asked about a worker.
@@ -30,10 +28,7 @@ export function movePorts(hub: Hub, world: WorkerWorld, { machineFolder, self }:
     judge: async (workers) => new Map(await Promise.all(workers.map(async (worker) =>
       [worker.id, await judge(worker).catch((error: unknown): Judged => ({ liveness: { kind: "unknown", reason: String(error) } }))] as const))),
     isOpen: async (session, home) => (await liveness(directing(session, home))).kind === "running",
-    exclusively: ({ commonDir }, work) => awaitAdmission("move", () => withWorkspaceLease(mainFolder(commonDir, gitAt(commonDir, deps.runner)), deps.runner, async (verify) => {
-      const held = verify();
-      return held.ok ? work() : held;
-    })),
+    exclusively: ({ commonDir }, work) => withoutOlderWriters(commonDir, work),
     cloneAt: (commonDir) => cloneAt(commonDir, deps.runner),
   };
 }

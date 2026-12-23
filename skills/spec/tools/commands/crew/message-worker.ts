@@ -15,7 +15,6 @@ import { SPEC_NAME } from "../../launch/title";
 import { describeLiveness } from "../../runtime/liveness";
 import type { Message } from "../../runtime/worker-host";
 import { ownSessionId } from "../../sessions/own";
-import { betweenWrites } from "../../workspaces/admission";
 import { crewWorkers } from "./crew-workers";
 
 // `crew message`: the overseer writes to one of its workers, and wakes one that ended when it says so.
@@ -34,7 +33,7 @@ export async function messageWorker(root: string, args: readonly string[], crews
   if (!run || refused) return `crew message: ${refused}`;
   const worker = workersOfRun(rows, run).findLast((each) => each.session !== undefined && (isSession(each, id) || knownWorker(each).id === id));
   if (!worker) return `crew message: ${id} is no worker of this crew`;
-  return betweenWrites(() => send({ root, crews, deps, by, worker, resume, text, plugin }));
+  return send({ root, crews, deps, by, worker, resume, text, plugin });
 }
 
 interface Sending {

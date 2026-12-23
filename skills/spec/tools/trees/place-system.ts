@@ -8,7 +8,7 @@ import { gitAt, gitCommonDir, gitFailureReason } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { defaultBranch, type Runner } from "../core/run";
-import { legacyWriterRefusal } from "../runtime/legacy-writer";
+import { writeRefusal } from "../runtime/write-guard";
 import { ownerOf } from "../core/people";
 import { resolveSpec } from "../core/spec-folders";
 import { readSpecFields } from "../graph/spec-fields";
@@ -22,7 +22,6 @@ import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/lis
 import { workspaceStates } from "../workspaces/views";
 import { specLayout } from "../pr/groups";
 import { pinBranch } from "../publish/snapshot";
-import { outsideWrites } from "../workspaces/admission";
 import { addTree } from "./acquire";
 import { bringForward } from "./freshness";
 import { treeRoot } from "./local-settings";
@@ -32,7 +31,7 @@ import { hasUncommittedChanges } from "./uncommitted";
 import { PLACE_FETCH_TIMEOUT_MS, type PlaceDeps, type Placement, type PlacementDeps, type PlaceWorld } from "./place";
 
 export function treeWriterRefusal(projectDir: string, runner: Runner): string | undefined {
-  const refusal = legacyWriterRefusal(projectDir, runner);
+  const refusal = writeRefusal(projectDir, runner);
   return refusal && "writer protection: " + refusal;
 }
 
@@ -41,10 +40,10 @@ export function placeDepsFor(projectDir: string, deps: PlaceDeps): PlacementDeps
     loadWorld: (spec) => loadPlaceWorld(projectDir, spec, deps),
     addTree: (name, base, world) => addPlacedTree(projectDir, name, base, world, deps),
     hasUncommittedChanges: (path) => hasUncommittedChanges(path, deps.runner),
-    fetchPublished: (branch) => outsideWrites(() => pinBranch(gitAt(projectDir, deps.runner), branch, async (args) => {
+    fetchPublished: (branch) => pinBranch(gitAt(projectDir, deps.runner), branch, async (args) => {
       const result = await deps.asyncRunner.run(["git", ...args], { ...NETWORK, cwd: projectDir });
       return result.code === 0 ? { ok: true, value: result.stdout.trim() } : { ok: false, reason: gitFailureReason(result.stderr) || "git " + args[0] + " exit " + result.code };
-    })),
+    }),
     bringForward: (folder, published, stay) => bringForward(folder, published, () => treeWriterRefusal(projectDir, deps.runner) ?? stay(), deps.runner),
   };
 }

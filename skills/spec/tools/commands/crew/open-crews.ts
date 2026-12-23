@@ -5,7 +5,6 @@ import { movePorts } from "../../crew/move/move-ports";
 import { projectCrews, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
 import { openHub } from "../../hub/open";
 import { ownSessionId } from "../../sessions/own";
-import { betweenWrites } from "../../workspaces/admission";
 import { workerWorld } from "./crew-workers";
 import { executionDeps } from "./runtime";
 
@@ -19,10 +18,9 @@ export interface CrewsAtHand {
   deps?: CrewDeps;
 }
 
-// A command that only looks is dispatched without crews and opens them itself. Asking hosts takes a while, and others may
-// write meanwhile.
+// A command that only looks is dispatched without crews and opens them itself.
 export function inCrews<T>(root: string, { crews, deps = executionDeps() }: CrewsAtHand, work: (crews: ProjectCrews, deps: CrewDeps) => Promise<T>): Promise<T> {
-  return crews ? work(crews, deps) : betweenWrites(() => withCrews(root, deps, "nothing", (found) => work(found, deps)));
+  return crews ? work(crews, deps) : withCrews(root, deps, "nothing", (found) => work(found, deps));
 }
 
 interface Told {
@@ -32,9 +30,8 @@ interface Told {
   folder?: string;
 }
 
-// The crews for one command, moved out of their old files first when that is still to do. It must not hold the writer
-// lease yet, because the move keeps every other writer of the clone out. What the move did is told beside the command's own
-// output, which may be parsed.
+// The crews for one command, moved out of their old files first when that is still to do. What the move did is told beside
+// the command's own output, which may be parsed.
 export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, work: (crews: ProjectCrews) => T | Promise<T>, { tell = console.error, folder, unread }: Told = {}): Promise<T> {
   const hub = openHub(folder);
   if (!hub.ok) throw Error(hub.reason);

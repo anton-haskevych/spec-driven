@@ -12,7 +12,6 @@ import { isSession, nameOf, occupies, sameWork, withWorker, type Work, type Work
 import { givenUp } from "../../crew/rules/worker-life";
 import { releaseEndedClaims } from "../../crew/settle-ended";
 import { ownSessionId } from "../../sessions/own";
-import { betweenWrites } from "../../workspaces/admission";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
 
 // `crew give-up`: ends a worker nobody can read, because a person said that it is over. It may belong to a crew or to
@@ -26,7 +25,7 @@ export async function giveUpWorker(root: string, args: readonly string[], crews:
   const [kind, spec, target, ...extra] = args;
   if ((kind !== "execute" && kind !== "babysit") || !spec || !target || extra.length) return `usage: ${GIVE_UP_USAGE}`;
   const work: Work = { project: crews.project, kind, spec, target };
-  const said = await betweenWrites(() => giveUp({ root, crews, deps, work, by: ownSessionId(deps.env) ?? "" }));
+  const said = await giveUp({ root, crews, deps, work, by: ownSessionId(deps.env) ?? "" });
   return `crew give-up: ${said.ok ? said.value : said.reason}`;
 }
 

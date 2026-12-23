@@ -18,7 +18,6 @@ import { pinDefault, type Pin } from "../publish/snapshot";
 import { recordViewOf } from "../record/read";
 import { readSessions } from "../sessions/list";
 import { sameHost } from "../sessions/session-doc";
-import { outsideWrites } from "../workspaces/admission";
 import { branchDocuments, type BranchDocuments } from "./branch-documents";
 import { lastWorkLine, type LastWork } from "./last-work";
 import type { SpecFolder } from "../core/spec-folders";
@@ -31,8 +30,8 @@ export interface OriginReads {
 
 export function systemOriginReads(runner: Runner): OriginReads {
   return {
-    claims: (projectDir) => outsideWrites(async () => remoteHeldClaims(gitAt(projectDir, runner))),
-    branch: (projectDir, branch) => outsideWrites(async () => pinDefault(gitAt(projectDir, runner), branch, NETWORK)),
+    claims: (projectDir) => Promise.resolve(remoteHeldClaims(gitAt(projectDir, runner))),
+    branch: (projectDir, branch) => Promise.resolve(pinDefault(gitAt(projectDir, runner), branch, NETWORK)),
   };
 }
 

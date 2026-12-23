@@ -1,4 +1,3 @@
-import { betweenWrites } from "../../workspaces/admission";
 import { ghClient, prLookup } from "../../pr/gh";
 import type { BoardInputs } from "../../board/inputs";
 import { crewCandidates } from "../../board/lanes";
@@ -22,10 +21,8 @@ export function systemBoards(projectDir: string, deps: CrewDeps): Required<TickB
   return {
     async world(spec) {
       const own = ownSessionId(deps.env);
-      const inputs = await betweenWrites(async () => {
-        await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime() });
-        return loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps, deps.now());
-      });
+      await bringUpToDate(projectDir, deps, { now: () => deps.now().getTime() });
+      const inputs = await loadBoardInputs(projectDir, { local: false, ...(own ? { ownSessionId: own } : {}) }, deps, deps.now());
       if (!inputs.ok) return inputs;
       const world = selectionWorld(inputs.value, deps.now());
       const planChange = spec === undefined ? undefined : planChangeOf(spec, inputs.value.plans, deps);

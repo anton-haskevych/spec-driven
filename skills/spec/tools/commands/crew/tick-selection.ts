@@ -6,16 +6,13 @@ import { TRIES } from "../../crew/attempts";
 import type { ClosedWork } from "../../crew/closed-work";
 import { foreignEdits } from "../../crew/left-work";
 import type { Worker } from "../../crew/rules/crews";
-import { EditInProgress } from "../../workspaces/edit-marker";
 import { sharedLaneProblem } from "../../crew/shared-lane";
-import { crewLeaseProblem } from "../../workspaces/coordination";
-import { launchScope } from "../../crew/pickup-scope";
 import { askedPhases } from "../../crew/asked-phases";
 import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
 import { aboutOf } from "../../questions/question-doc";
 import { parseRef } from "../../core/phase-ref";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
-import { gitAt, gitCommonDir } from "../../core/git";
+import { gitAt } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
 import type { Uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
@@ -46,7 +43,6 @@ interface Selection {
   deps: CrewDeps;
   paused: boolean;
   scope: CrewScope;
-  edits?: Map<string, string>;
   holds: readonly Hold[];
   awaited: readonly AwaitedWork[];
   slots: number;
@@ -60,7 +56,7 @@ interface Selection {
   lastWords?(worker: Worker): string | undefined;
 }
 
-export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords, edits = new Map<string, string>() }: Selection) {
+export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords }: Selection) {
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
   const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
@@ -99,10 +95,8 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     const own = (path: string, head?: string) => !!last && (closed.lastIn(path) === last || (!!head && last.closing?.endHead === head));
     const issue = closed.problem ?? handoffProblem(world, work, deps, own, placed)
       ?? (folder && !noted ? foreignEdits(work, folder, closed, unfinished, deps.runner) : undefined)
-      ?? workspaceProblem(projectDir, deps, work)
       ?? (row && sharedLaneProblem(row, world, deps.runner, projectDir, placed, own));
-    if (issue instanceof EditInProgress) edits.set(issue.name, issue.fingerprint);
-    else if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
+    if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
   const passedOver = (work: Pick, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
@@ -117,7 +111,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
   const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, awaited,
     continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner });
   const selection = queue ? firstPicks(queue, slots) : [];
-  if (target && !selection.length && !reasons.length && !edits.size) why(target, loops.find(({ phases }) => phases.has(target.phase))?.line ?? whyNotOffered(world, run, target));
+  if (target && !selection.length && !reasons.length) why(target, loops.find(({ phases }) => phases.has(target.phase))?.line ?? whyNotOffered(world, run, target));
   if (!held && !target && slots > selection.length) {
     for (const row of world.ready) {
       if (!inScope(row.spec, scope) || !row.phase || !row.coordination) continue;
@@ -128,7 +122,7 @@ export function selectWork({ world, run, unread, projectDir, deps, scope, paused
     }
   }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
-  return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], edits, fallback: queue };
+  return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], fallback: queue };
 }
 
 function noProgress({ spec, phase }: Pick, words?: string): string {
@@ -206,10 +200,4 @@ function canContinue(world: TickWorld, work: Pick) {
   if (!state || !world.nodes || world.claims.some(h => h.claim.spec === work.spec && h.claim.phase === work.phase)) return false;
   return (work.mergeBack || readySet(state, world.nodes).ready.some(p => p.id === work.phase && p.code))
     && !world.ready.some(r => r.spec === work.spec && r.phase === work.phase && (!r.safe || r.stale || r.treeBusy || r.readyIn || r.onlyOn));
-}
-
-function workspaceProblem(projectDir: string, deps: CrewDeps, work: Pick) {
-  const common = gitCommonDir(gitAt(projectDir, deps.runner));
-  if (!common.ok) return common.reason;
-  return crewLeaseProblem(common.value, launchScope(common.value, work));
 }

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { pageCommand, systemPageDeps, type PageDeps } from "../commands/page";
 import { questionCommand } from "../commands/question";
 import { clearPageState, ensurePageServer, mainCheckoutOf, pagePort, PORT_BASE, type Health, type PageState, type ProcessDeps } from "../page/process";
-import { withWorkspaceLease } from "../workspaces/coordination";
 import { newerPlugin } from "./newer-plugin";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin } from "./git-repo";
 import { joinedRepo } from "./joined-repo";
@@ -22,13 +21,6 @@ function pageEnvironment(root: string) {
     GIT_COMMITTER_NAME: "spec-tests", GIT_COMMITTER_EMAIL: "spec-tests@example.com",
     CLAUDE_CODE_SESSION_ID: "ended",
   };
-}
-
-async function checkBlockedAnswer(dir: string, post: () => Promise<Response>) {
-  expect(await withWorkspaceLease(dir, isolatedRunner, async (verifyLease) => {
-    expect(await (await post()).text()).toContain("workspace lease held");
-    return verifyLease();
-  })).toEqual({ ok: true, value: true });
 }
 
 test("without a live host, only the admitted server can answer", async () => {
@@ -66,7 +58,6 @@ test("without a live host, only the admitted server can answer", async () => {
     if (launch.kind !== "started") throw Error(JSON.stringify(launch));
     const { port } = launch.state;
     expect(await started).toContain("page: serving");
-    await checkBlockedAnswer(repo.addWorktree("linked", "feat/lease").dir, () => post(port));
     writeFileSync(path, JSON.stringify({ ...launch.state, token: crypto.randomUUID() }));
     expect((await post(port)).status).toBe(409);
     expect(blob()).toBe(ifVersion);

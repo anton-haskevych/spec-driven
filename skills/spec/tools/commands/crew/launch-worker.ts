@@ -17,8 +17,6 @@ import { launchRequest } from "../../launch/request";
 import { launchedLine, launchTitle } from "../../launch/title";
 import { appOf } from "../../runtime/identity";
 import { ownSessionId } from "../../sessions/own";
-import { betweenWrites } from "../../workspaces/admission";
-import { EditInProgress } from "../../workspaces/edit-marker";
 import { askingCrew } from "./asking-crew";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
 import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
@@ -44,7 +42,7 @@ export async function launchWorker(root: string, args: readonly string[], crews:
   if (crews.heldUp !== undefined) return `crew launch: ${crews.heldUp}`;
   const valid = launchRequest([request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])]);
   if (!valid.ok) return `crew launch: ${valid.reason}`;
-  return unfinishedFinal(root, request, deps) ?? betweenWrites(() => launchNamed({ root, crews, deps, observe, by, run, request }));
+  return unfinishedFinal(root, request, deps) ?? launchNamed({ root, crews, deps, observe, by, run, request });
 }
 
 interface Named {
@@ -66,10 +64,7 @@ async function launchNamed(named: Named): Promise<string> {
   const since = deps.now().getTime();
   const launches: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: () => told,
-    async objection(worker) {
-      const against = kind === "execute" ? await secondLook({ root, crews, deps, observe, check, since }, worker) : undefined;
-      return against instanceof EditInProgress ? editLine(against) : against;
-    },
+    objection: async (worker) => kind === "execute" ? secondLook({ root, crews, deps, observe, check, since }, worker) : undefined,
   };
   const workers = crewWorkers(crews, root, deps, launches);
   await settleFirst(named, workers);
@@ -77,7 +72,6 @@ async function launchNamed(named: Named): Promise<string> {
   const seen = store.read();
   if (kind === "execute") {
     const first = await firstLook(named, check, workers);
-    if (first instanceof EditInProgress) return editLine(first);
     if (typeof first === "string") return `crew launch: ${first}`;
     told = { ...told, ...(first.mergeBack && { mergeBack: true }), ...(first.review && { review: first.review }) };
   } else {
@@ -94,15 +88,13 @@ async function launchNamed(named: Named): Promise<string> {
   return ran.kind === "waiting" ? `crew launch: nobody knows yet whether ${choice.title} started (${ran.reason}). Its slot is kept and the next tick checks it again. Don't launch it again` : `crew launch: ${row?.leftWhy}`;
 }
 
-const editLine = ({ reason }: EditInProgress) => `${reason} · run crew tick to reassess`;
-
 // Somebody who ended a moment ago is not in the way. The next tick says what became of them.
 async function settleFirst({ crews, root, deps, by }: Named, workers: CrewWorkers): Promise<void> {
   await removeEndedSessions(await lookAfterAll({ store: crews.store, by, workers }), workers);
   await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
 }
 
-async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewWorkers): Promise<Selection | EditInProgress | string> {
+async function firstLook({ root, crews, deps, observe, run, request }: Named, check: ReturnType<typeof startCheck>, { seen }: CrewWorkers): Promise<Selection | string> {
   const answer = check(await observe(), askingCrew(factsOf(crews, run.id)));
   if (typeof answer === "string") return answer;
   const workers = crews.store.read().workers.filter(({ project }) => project === crews.project);

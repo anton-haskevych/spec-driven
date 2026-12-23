@@ -283,13 +283,6 @@ describe("board load on a joined spec (real git)", () => {
       expect(waitingHere(git)).toEqual(saved);
       expect(recordTip()).toBe(tip);
 
-      // The write waits for the clone's other writers. A later round does it.
-      const lease = join(repo.dir, ".git/spec-board/workspace.lock");
-      writeFileSync(lease, "publish-interrupted", { flag: "wx" });
-      try {
-        await round();
-        expect(recordTip()).toBe(tip);
-      } finally { rmSync(lease); }
       await round();
       expect(JSON.parse(repo.git("--git-dir", repo.origin, "show", `${RECORD_REF}:${prDocPath("alpha", "default")}`))).toEqual(expected);
       const written = recordTip();

@@ -2,7 +2,7 @@ import type { Env } from "../core/env";
 import type { Git } from "../core/git";
 import type { Runner } from "../core/run";
 import { writeRecord, type StoreWrite } from "../record/write";
-import { legacyEffect } from "../runtime/legacy-writer";
+import { guardedWrite } from "../runtime/write-guard";
 import type { Delivery } from "./docs/delivery-doc";
 import { validateRecordDoc } from "./kinds";
 import { gitMergeEvidence, mergeProofPlan } from "./merge-proof";
@@ -23,7 +23,7 @@ export interface PrSyncDeps {
 // A direct write, never queued: a pr command has just reached GitHub, and the next pr status or board load
 // repeats a sync that didn't land. The lines returned are upgrade notes and a write that didn't land.
 export async function recordPr(projectDir: string, joined: JoinedPlan, seen: PrObserved, command: string, deps: PrSyncDeps, delivery?: Delivery): Promise<string[]> {
-  const result = await legacyEffect(projectDir, deps.runner, async () => {
+  const result = await guardedWrite(async () => {
     const spec = joined.spec.name;
     const world = recordWorld(projectDir, deps);
     if (world.identityProblem) return [`${command}: PR #${seen.number} not recorded: ${world.identityProblem}`];

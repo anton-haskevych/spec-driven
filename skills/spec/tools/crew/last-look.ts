@@ -25,8 +25,6 @@ export interface LastLook {
   board: Facts;
   claims: Facts;
   reviews: Facts;
-  // Board edits it waits for.
-  edits: Facts;
   // It found no slot when so many were free.
   slotsFree?: number;
   // Nobody knew what came of a start.
@@ -39,16 +37,15 @@ interface Look {
   workers: readonly WatchedWorker[];
   world: DecisionInputs;
   scope: CrewScope;
-  edits: Facts;
   at: number;
   before: LastLook | undefined;
 }
 
-export function lookOf({ facts, workers, world, scope, edits, at, before }: Look): LastLook {
+export function lookOf({ facts, workers, world, scope, at, before }: Look): LastLook {
   const { specs, producers, excluded, ...rest } = decisionScope(termsOf(facts), ownWorkers(facts).map(({ spec }) => spec), world, scope);
   const isOurs = sessionsHere(facts.crews, facts.run.project);
   return {
-    at, specs, producers, excluded, edits,
+    at, specs, producers, excluded,
     needs: workerFacts(workers),
     here: factsHere(facts, specs),
     board: world.plans ? boardFacts(world.plans.published ?? world.plans, { specs, producers, excluded, ...rest }) : new Map(),
@@ -89,7 +86,7 @@ export function withOwnStarts(look: LastLook, facts: CrewFacts, now: Facts): Las
   return { ...look, here: new Map([...look.here, ...theirs]) };
 }
 
-const MAPS = ["needs", "here", "board", "claims", "reviews", "edits"] as const;
+const MAPS = ["needs", "here", "board", "claims", "reviews"] as const;
 
 export function lookText({ specs, excluded, producers, ...look }: LastLook): string {
   const maps = Object.fromEntries(MAPS.map((name) => [name, Object.fromEntries(look[name])]));
@@ -105,7 +102,7 @@ export function lookIn(text: string | undefined): LastLook | undefined {
   const facts = (value: unknown): Facts => new Map(isRecord(value) ? Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string") : []);
   return { at, specs: names(saved.specs), excluded: names(saved.excluded),
     producers: new Map(isRecord(saved.producers) ? Object.entries(saved.producers).map(([spec, phases]) => [spec, names(phases)]) : []),
-    needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews), edits: facts(saved.edits),
+    needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews),
     ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }) };
 }
 

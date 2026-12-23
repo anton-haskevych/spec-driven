@@ -23,7 +23,6 @@ import { launchedLine } from "../../launch/title";
 import type { QuestionRow } from "../../questions/list";
 import { ownSessionId } from "../../sessions/own";
 import { bringUpToDate } from "../../sync/bring-up-to-date";
-import { betweenWrites } from "../../workspaces/admission";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { crewWorkers, workerWorld, type CrewWorkers } from "./crew-workers";
 import { leaderlessLines } from "./leaderless-crews";
@@ -63,10 +62,8 @@ export async function tickCrew(root: string, args: readonly string[], crews: Pro
   return renderTick(await crewPass(pass));
 }
 
-// One pass for one crew. It takes the clone's writer lease only for the moments it writes to the clone.
-export const crewPass = (pass: CrewPass): Promise<SchedulingResult> => betweenWrites(() => passOver(pass));
-
-async function passOver(pass: CrewPass): Promise<SchedulingResult> {
+// One pass for one crew.
+export async function crewPass(pass: CrewPass): Promise<SchedulingResult> {
   const { root, crews, deps, by, background, noLaunch } = pass;
   const { store, heldUp } = crews;
   const report: Report = { done: [], forYou: heldUp === undefined ? [] : [heldUp] };
@@ -103,13 +100,12 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   }
   report.forYou.push(...own.flatMap((worker) => needsOf(worker, looked, workers)));
   if (run.spec === undefined && decided.world.sessions.ok) report.forYou.push(...leaderlessLines(facts.crews, specCrewsBeside(facts.crews, run), decided.world.sessions.value, by));
-  const starts = startReport(tried, own, decided.calledOff);
+  const starts = startReport(tried, own);
   report.done.push(...starts.done);
   report.forYou.push(...starts.forYou, ...decided.waits());
   if (starts.capacity) report.forYou.push(...silentElsewhere(looked, run.id, workers.seen, workerWorld(crews, deps).folderOf));
   if (run.state === "paused") report.done.push(`This crew is paused, so nothing new starts. ${resumeStep(run)}`);
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
-  if (decided.edits.size) report.done.push("Waiting for a board edit · crew wait");
   const { capacity, uncertain, started } = starts;
   const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, capacity, unanswered: own.some((worker) => occupies(worker) && (worker.state === "uncertain" || worker.message !== undefined)), tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
@@ -139,11 +135,11 @@ interface Telling {
 }
 
 function remembered({ crews, by, background, run }: CrewPass, { before, decided, left, open, capacity, unanswered, tried, workers }: Telling) {
-  const { world, scope, questions, finished, facts, at, edits } = decided;
+  const { world, scope, questions, finished, facts, at } = decided;
   const known = new Set(facts.crews.workers.map(({ id }) => id));
   const started = tried.flatMap(({ ran }) => "row" in ran && ran.row && !known.has(ran.row.id) ? [ran.row] : []);
   const seen = workersOfRun(facts.crews, facts.run).flatMap((worker) => { const answer = workers.seen.get(worker.id); return occupies(worker) && worker.session && answer ? [watchedWorker(worker, answer)] : []; });
-  const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, edits: new Map(edits), at, before: lookIn(facts.notes.seen) }),
+  const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, at, before: lookIn(facts.notes.seen) }),
     ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined;
@@ -172,7 +168,7 @@ function silentElsewhere(looked: readonly Looked[], own: string, seen: CrewWorke
     .map((worker) => `Nobody can tell whether the worker on ${nameOf(worker)} still runs, and it keeps a slot. ${giveUpStep(worker, folderOf(worker))}.`);
 }
 
-function startReport(tried: readonly Tried[], own: readonly Worker[], calledOff: ReadonlySet<string>) {
+function startReport(tried: readonly Tried[], own: readonly Worker[]) {
   const result = { done: [] as string[], forYou: [] as string[], started: [] as { id: string; title: string }[], uncertain: [] as string[], capacity: false };
   for (const { choice: { title, spec, target }, ran } of tried) {
     const row = "row" in ran ? ran.row : undefined;
@@ -184,7 +180,7 @@ function startReport(tried: readonly Tried[], own: readonly Worker[], calledOff:
       result.capacity = true;
       result.done.push(`${spec} ${target} waits for a slot: ${ran.reason}`);
     } else if (row?.state === "withdrawn") {
-      if (!calledOff.has(row.id)) result.forYou.push(`${spec} ${target} not launched: ${row.leftWhy}`);
+      result.forYou.push(`${spec} ${target} not launched: ${row.leftWhy}`);
     } else if (ran.kind === "waiting") {
       result.uncertain.push(`${spec}#${target}`);
       result.forYou.push(waitingLine({ title }, `nobody knows yet whether its start arrived (${ran.reason}). Its slot is kept`));

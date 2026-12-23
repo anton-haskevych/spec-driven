@@ -5,7 +5,7 @@ import type { Runner } from "../core/run";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import type { Liveness } from "../runtime/liveness";
 import type { HostReading, HostSnapshot, KnownWorker, WorkerHost } from "../runtime/worker-host";
-import { isOwner, ownerIn, ownerNow, processTable } from "../workspaces/abandoned-lock";
+import { isOwner, ownerIn, ownerNow, processTable } from "../workspaces/process-owner";
 import type { ClosePorts } from "./actions/close";
 import { startOf, type LaunchPorts } from "./actions/launch";
 import type { MessagePorts } from "./actions/message";

@@ -1,6 +1,5 @@
 import { releaseEndedClaims, lookAfterPeople } from "../../crew/settle-ended";
 import { ownSessionId } from "../../sessions/own";
-import { betweenWrites } from "../../workspaces/admission";
 import { crewWorkers } from "./crew-workers";
 import type { CrewsAtHand } from "./open-crews";
 import { executionDeps } from "./runtime";
@@ -10,8 +9,8 @@ import { executionDeps } from "./runtime";
 export async function releaseLeftClaims(root: string, { crews, deps = executionDeps() }: CrewsAtHand): Promise<void> {
   if (!crews || crews.notMoved) return;
   const by = ownSessionId(deps.env) ?? "", workers = crewWorkers(crews, root, deps);
-  await betweenWrites(async () => {
+  try {
     await lookAfterPeople({ crews, by, workers });
     await releaseEndedClaims({ crews, root, runner: deps.runner, by, workers });
-  }).catch(() => undefined);
+  } catch { /* asked again the next time */ }
 }

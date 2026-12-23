@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { lockState, type Owner, type ProcessTable } from "../workspaces/abandoned-lock";
+import { ownerState, type Owner, type ProcessTable } from "../workspaces/process-owner";
 
 const at = (second: number) => `Mon Dec 21 10:00:${String(second).padStart(2, "0")} 2026`;
 const row = (group: number, parent: number, second: number, command = "git") => ({ group, parent, started: at(second), command });
@@ -11,9 +11,9 @@ const checker = row(50, 50, 40, "bun");
 const owner: Owner = { host: "mac", pid: 100, group: 50, started: at(10), peers: ["50:" + at(1)] };
 const leader: Owner = { ...owner, group: 100, peers: [] };
 
-const state = (rows: Rows, of: Owner | undefined = owner, exact = true) => {
+const state = (rows: Rows, of: Owner = owner, exact = true) => {
   const table: ProcessTable = new Map(Object.entries({ 1: row(1, 0, 0, "launchd"), 50: shell, 200: checker, ...rows }).map(([pid, value]) => [Number(pid), value]));
-  const result = lockState(of, table, { host: "mac", pid: 200, exact });
+  const result = ownerState(of, table, { host: "mac", pid: 200, exact });
   return result.kind === "held" ? result.reason : result.kind;
 };
 
@@ -42,8 +42,7 @@ test("where start times and orphans cannot be trusted, a live PID and any newcom
   expect(state({}, owner, false)).toBe("abandoned");
 });
 
-test("no record or no process list proves nothing", () => {
+test("no process list proves nothing", () => {
   const checker = { host: "mac", pid: 200, exact: true };
-  expect(lockState(undefined, new Map(), checker)).toMatchObject({ kind: "held", reason: "no record of who left it" });
-  expect(lockState(owner, undefined, checker)).toMatchObject({ kind: "held", reason: "the process list cannot be read" });
+  expect(ownerState(owner, undefined, checker)).toMatchObject({ kind: "held", reason: "the process list cannot be read" });
 });

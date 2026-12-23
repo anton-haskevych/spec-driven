@@ -1,6 +1,4 @@
 import { afterEach, expect, test } from "bun:test";
-import { withWorkspaceLease } from "../workspaces/coordination";
-import { betweenWrites } from "../workspaces/admission";
 import { crewWorkers } from "../commands/crew/crew-workers";
 import { lookAfterAll } from "../crew/actions/tick";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
@@ -30,21 +28,6 @@ test("a worker whose start was never confirmed enters with its first command", a
     return "";
   });
   expect(await worker.run("claim take alpha 2", async (assignment) => String(assignment))).toBe("undefined");
-});
-
-test("a worker that is closed while it waits for the lock does not enter", async () => {
-  const f = await newCrew();
-  await f.tick();
-  const worker = f.session(FULL, f.lane, TITLE);
-  let entering: Promise<string> | undefined;
-  await withWorkspaceLease(f.root, f.deps.runner, async () => {
-    entering = worker.run(FIRST[0]!);
-    entering.catch(() => {});
-    await Bun.sleep(20);
-    f.close(FULL);
-    return { ok: true, value: true };
-  });
-  await expect(entering).rejects.toThrow("gave this work to somebody else");
 });
 
 const WRITES = ["claim take alpha 1", "claim take alpha 1 --take-over", "push", "merge-back alpha --push"];
@@ -86,17 +69,4 @@ test("a start that was given up and arrives after all gets its place back", asyn
   f.jobs.set("dead0001", { sessionId: FULL, settled: false, updatedAt: new Date(f.now()).toISOString(), createdAt: new Date(f.now()).toISOString(), name: TITLE, cwd: f.lane });
   expect(await worker.run(FIRST[0]!)).toBe("ran");
   expect(f.workers()).toMatchObject([{ state: "started" }]);
-});
-
-test("a write that waited while its worker was given up is refused when it goes on", async () => {
-  const f = await newCrew();
-  await f.tick();
-  const worker = f.session(FULL, f.lane, TITLE);
-  const written: string[] = [];
-  await expect(worker.run("merge-back alpha", async () => {
-    await betweenWrites(async () => f.close(FULL));
-    written.push("merged");
-    return "ran";
-  })).rejects.toThrow("was closed");
-  expect(written).toEqual([]);
 });

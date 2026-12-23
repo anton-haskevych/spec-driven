@@ -1,8 +1,3 @@
-import { dispatchLegacy } from "../runtime/legacy-writer";
-import { newerPlugin } from "./newer-plugin";
-import { createTree } from "./tree";
-import { gitStub } from "./stub-runner";
-import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import type { Result } from "../core/result";
 import { markReadySafely, READY_RACE_TIMINGS, type RaceReads } from "../pr/actions/ready-race";
@@ -35,21 +30,6 @@ function fakeReady(result: Result<void> = { ok: true, value: undefined }, log: s
 const PUSH_RUNS = [run(100, "completed", "success")];
 
 describe("markReadySafely", () => {
-  test("a newer plugin that starts during run discovery prevents the ready effect", async () => {
-    using newer = newerPlugin();
-    const tree = createTree();
-    const runner = gitStub({ commonDir: join(tree.root, ".git") });
-    const { reads, log } = fakeReads([[], PUSH_RUNS]);
-    const clock = fakeClock();
-    clock.sleep = async () => { newer.start(); };
-    try {
-      const ready = () => markReadySafely(921, "abc", { reads, writes: fakeReady(undefined, log), clock });
-      await expect(dispatchLegacy(tree.root, ["pr", "open", "alpha"], runner, async () => JSON.stringify(await ready()), { refusal: "none" }))
-        .rejects.toThrow("older plugin");
-      expect(log).toEqual(["runs", "runs"]);
-    } finally { tree.cleanup(); }
-  });
-
   test("waits for the push's runs to register before marking ready", async () => {
     const { reads, log } = fakeReads([[], [], PUSH_RUNS, [...PUSH_RUNS, run(200)]]);
     const clock = fakeClock();

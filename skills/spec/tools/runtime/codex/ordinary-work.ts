@@ -23,7 +23,7 @@ import { revisionScope } from "../../plan/revision/scope";
 import { loadWorkspaces } from "../../workspaces/list";
 import { withCaller } from "../caller-context";
 import { crewId, sameSession } from "../identity";
-import { changesNothing, dispatchLegacy } from "../legacy-writer";
+import { changesNothing, dispatchGuarded } from "../write-guard";
 import { isAssigned, leftRow } from "./crew-row";
 import { codexIdentity, type CodexEntryDeps } from "./entry";
 import type { OrdinaryRequest } from "./invocation";
@@ -137,7 +137,7 @@ export async function ordinaryWork(input: OrdinaryRequest, cwd: string, deps: Co
     const workers = () => crews ? { ok: true as const, value: crews.store.read().workers.filter(({ project }) => project === crews.project) } : workersOf(repository);
     const closed = ownershipCheck(cwd, args, own, { runner: deps.runner, workers });
     const isSentByCrew = () => { const now = workers(); return now.ok && isAssigned(now.value, own, cwd); };
-    return dispatchLegacy(cwd, args, deps.runner, () => act(crews), { refusal: dir => closed(dir) ?? (isSentByCrew() ? "Crew assignment changed. Recheck the assigned work." : undefined) });
+    return dispatchGuarded(cwd, args, deps.runner, () => act(crews), { refusal: dir => closed(dir) ?? (isSentByCrew() ? "Crew assignment changed. Recheck the assigned work." : undefined) });
   };
   const act = (crews?: ProjectCrews) => {
     if (args[0] === "launch") {

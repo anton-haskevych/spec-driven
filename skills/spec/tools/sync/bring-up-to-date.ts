@@ -1,5 +1,4 @@
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
-import { betweenWrites } from "../workspaces/admission";
 import { openUpkeep, type Need } from "./keep-current";
 
 // Commands read what the hub has. It is at most this old when a command begins.
@@ -21,7 +20,7 @@ export async function bringUpToDate(projectDir: string, { runner, asyncRunner }:
   const upkeep = openUpkeep(projectDir, runner, asyncRunner, now);
   if (!upkeep.ok) return false;
   try {
-    return await betweenWrites(() => upkeep.value.refresh({ every: EVERY_MS, pulls: PULLS_EVERY_MS, patience: PATIENCE_MS, ...need }));
+    return await upkeep.value.refresh({ every: EVERY_MS, pulls: PULLS_EVERY_MS, patience: PATIENCE_MS, ...need });
   } finally {
     upkeep.value.close();
   }

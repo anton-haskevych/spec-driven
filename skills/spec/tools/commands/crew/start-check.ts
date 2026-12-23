@@ -16,7 +16,6 @@ import { inScope, type CrewScope, type CrewTerms } from "../../crew/scope";
 import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { HOLD_LABEL } from "../../pr/checks/rollup";
-import { EditInProgress } from "../../workspaces/edit-marker";
 import type { CrewLaunchRequest } from "./launch-request";
 import { selectionWorld } from "./tick-ports";
 import { coordinationAdvice, selectWork } from "./tick-selection";
@@ -38,7 +37,7 @@ export interface AskingCrew {
   passesOnAnswer(work: Work, question: string, notes: readonly string[]): boolean;
 }
 
-export type Checked = Selection | EditInProgress | string;
+export type Checked = Selection | string;
 
 interface StartOf {
   root: string;
@@ -48,7 +47,7 @@ interface StartOf {
 
 const heldOf = ({ spec, phase }: Work) => (reason: string) => spec + " " + phase + " held · " + reason;
 
-// Answers with the checked selection, a board edit to wait for, or the reason nothing is launched. A later answer has to
+// Answers with the checked selection or the reason nothing is launched. A later answer has to
 // name the same branch, dependencies and shared files as the first.
 export function startCheck({ root, deps, request }: StartOf) {
   const work = { spec: request.spec, phase: normalizePhaseHint(request.target) };
@@ -67,7 +66,7 @@ export function startCheck({ root, deps, request }: StartOf) {
     if (!inScope(work.spec, scope)) return held(crew.run.spec ? "this crew works on " + crew.run.spec + " only" : "its spec has a crew of its own");
     return { world, decide(others) {
       const checked = checkOne({ work, crew, scope, found, others, placed, start: { root, deps, request } });
-      if (typeof checked === "string" || checked instanceof EditInProgress) return checked;
+      if (typeof checked === "string") return checked;
       if (prior && !isDeepStrictEqual(prior, checked)) return held("its branch, dependencies or shared files changed while it was being prepared. Try again");
       prior = structuredClone(checked);
       return checked;
@@ -163,10 +162,9 @@ function checkOne({ work, crew, scope, found, others, placed, start }: Question)
   // The overseer inspected these other specs. Only their map warning can
   // be cleared. Placement must still see the same specs and shared paths.
   const ready = coordinated ? world.ready.map(candidate => candidate === row ? { ...candidate, safe: true } : candidate) : world.ready;
-  const { picks, edits, reasons } = selectWork({ world: { ...world, ready }, run: crew.run, unread: crew.unread(world), projectDir: root, deps, scope, paused: false,
+  const { picks, reasons } = selectWork({ world: { ...world, ready }, run: crew.run, unread: crew.unread(world), projectDir: root, deps, scope, paused: false,
     holds: holds.filter(({ source }) => source !== "claim"), awaited, slots: 1, target: finished ? { ...work, mergeBack: true } : work,
     exceptional: exceptional && !request.picked, placed, closed, noted });
-  for (const [name, fingerprint] of edits) return new EditInProgress(name, fingerprint);
   if (!picks.some(p => rowKey(p) === rowKey(work))) return reasons[0] ?? held("the board does not offer it");
   return { ...selection, ...(coordinated && { coordination: coordinated }) };
 }

@@ -7,7 +7,7 @@ import { parseJson } from "../core/json";
 import { probeProcess, readText } from "../core/pid-file";
 import type { Result } from "../core/result";
 import { writeAtomically } from "../core/session-state";
-import { forgetOwner, recordedState, recordOwner } from "../workspaces/abandoned-lock";
+import { forgetOwner, recordedState, recordOwner } from "../workspaces/owner-record";
 
 export type Spawner = (argv: readonly string[], options: { cwd: string; logFile: string; pruneToken?: string }) => number | undefined;
 

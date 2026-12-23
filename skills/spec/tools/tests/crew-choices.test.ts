@@ -1,5 +1,5 @@
-import { afterEach, expect, test } from "bun:test";
-import { realpathSync, unlinkSync } from "node:fs";
+import { expect, onTestFinished, test } from "bun:test";
+import { realpathSync } from "node:fs";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import type { ClosedWork } from "../crew/closed-work";
 import { closedWork } from "../crew/closed-work";
@@ -8,14 +8,10 @@ import type { Worker } from "../crew/rules/crews";
 import { planSourceOf } from "../plan/read-plans";
 import { boardInputs, NOW, readyRow, specFixture } from "./board-factories";
 import { crewChoices } from "./crew-choices";
-import { editMarker } from "./edit-markers";
 import { phaseEdges, phaseState } from "./factories";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
-import { createTree, type Tree } from "./tree";
-
-let tree: Tree | undefined;
-afterEach(() => { tree?.cleanup(); tree = undefined; });
+import { createTree } from "./tree";
 
 const question = (spec: string) => ({ ...questionDoc({ id: "q1", about: `${spec}#1` }), spec, version: "v1" });
 const ended = (target: string): Worker => ({ id: "w" + target, project: "crm", run: "r", host: "claude", kind: "execute", spec: "alpha", target, title: "alpha execute " + target, madeAt: 0, state: "ended", closing: {} });
@@ -46,20 +42,16 @@ test("a phase that was given back half done goes on only from a published plan, 
   expect(from(true)).toEqual(["alpha 8b"]);
 });
 
-test.each(["2", "alpha#2", "alpha#1-2"])("a board edit is waited for only by work that could start (needs %s)", (need) => {
-  const files = tree = createTree("crew-choices-");
+test.each(["2", "alpha#2", "alpha#1-2"])("a phase starts again once what it needs is no longer worked on (needs %s)", (need) => {
+  const files = createTree("crew-choices-");
+  onTestFinished(files.cleanup);
   const phase = (id: string, pr: string, needs: string[] = [], done = false, code = true) => phaseState({ id, code, done, edges: phaseEdges({ declared: true, pr, needs }) });
   const spec = specFixture("alpha", { phases: [phase("1", "A", [], true), phase("2", "A", [], true), phase("3", "B", [need]), phase("4", "C", [], false, false)] });
   spec.node.specBranch = { cutFrom: "main", shipAlone: [] };
   const world = selectionWorld(boardInputs([spec], { sessions: { ok: true, value: [] } }), NOW);
-  const marker = editMarker(files, "alpha", "1");
-  const choose = (busy: string[], slots = 1) => crewChoices(world, { spec: "alpha", root: realpathSync(files.root), slots, closed: after(ended("3")),
+  const choose = (busy: string[]) => crewChoices(world, { spec: "alpha", root: realpathSync(files.root), slots: 1, closed: after(ended("3")),
     awaited: busy.map((id) => ({ spec: "alpha", phase: id, reason: "still running" })),
     holds: busy.map((id): Hold => ({ source: "worker", target: { kind: "execute", spec: "alpha", id }, liveness: { kind: "running" } })) });
-  expect(choose(["2"]).edits.size).toBe(0);
-  expect(choose([], 0).edits.size).toBe(0);
-  expect(choose([]).edits.size).toBe(1);
-  unlinkSync(marker);
   expect(choose(["2"]).starts).toEqual([]);
   expect(choose([]).starts).toEqual(["alpha 3"]);
 });

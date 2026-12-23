@@ -26,7 +26,7 @@ import { loadWorkspaces, type Workspace } from "../../workspaces/list";
 import { ownerOf } from "../../workspaces/owner";
 import { withCaller } from "../caller-context";
 import { crewId } from "../identity";
-import { dispatchLegacy } from "../legacy-writer";
+import { dispatchGuarded } from "../write-guard";
 import { crewCaller } from "./caller-sessions";
 import { crewRequest, invalid } from "./crew-request";
 import { claimsOn, rowFor, saveShutdown, type Here, type Placed } from "./crew-row";
@@ -174,7 +174,7 @@ async function inCrew({ request, handoff, here, crews, crewDeps, root }: InCrew)
     };
     const ending = (args[0] === "session" && args[1] === "end") || (resumedPr && args[0] === "close-check");
     const closed = ownershipCheck(cwd, args, own, { runner, workers: () => ({ ok: true, value: workersHere() }) });
-    const dispatch = () => dispatchLegacy(cwd, args, runner, async () => {
+    const dispatch = () => dispatchGuarded(cwd, args, runner, async () => {
       if (worker && known && (handoff || resumedPr)) {
         if (!isDeepStrictEqual(turns, await assignmentTurns(rpc, known))) throw Error("Worker turn changed before dispatch");
         const claims = claimsOn(crews, worker);

@@ -1,8 +1,6 @@
-import { stateDirIn } from "../core/git";
 import type { Result } from "../core/result";
 import { newestEvent } from "../hub/events";
 import type { Upkeep } from "../sync/keep-current";
-import { activeEdit } from "../workspaces/edit-marker";
 import { factsOf, type CrewFacts } from "./crew-facts";
 import type { CrewDeps } from "./deps";
 import { filesStamp } from "./file-stamps";
@@ -29,7 +27,7 @@ export interface CrewWatch extends Watch, Workers {
 }
 
 export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkeep: Result<Upkeep>): CrewWatch {
-  const { hub, store, commonDir } = crews;
+  const { hub, store } = crews;
   const reader = workerReader(crews, deps);
   let text: string | undefined;
   let last: { look: LastLook; shared: SharedWatch } | undefined;
@@ -51,9 +49,9 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
     read: () => reader.read(atWork(now())),
     stamp() {
       const facts = now();
-      const { look, shared } = current(facts);
+      const { shared } = current(facts);
       const news = newestEvent(hub);
-      return [filesStamp(commonDir, atWork(facts), look.specs), news.ok ? news.value : "", facts.notes.told, shared.stamp()].join("\n");
+      return [filesStamp(atWork(facts)), news.ok ? news.value : "", facts.notes.told, shared.stamp()].join("\n");
     },
     local() {
       const facts = now();
@@ -61,8 +59,6 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
       const here = factsHere(facts, last!.look.specs);
       last = { shared, look: withOwnStarts(last!.look, facts, here) };
       const { look } = last;
-      const edited = [...look.edits].some(([name, fingerprint]) => activeEdit(stateDirIn(commonDir), name)?.fingerprint !== fingerprint);
-      if (edited) return "Board edit changed";
       if (look.slotsFree !== undefined && freeSlots(store.read()).length > look.slotsFree) return "A slot is free again";
       if (look.unanswered && deps.now().getTime() - look.at > ANSWERED_BY_MS) return "A start without an answer can be settled now";
       return changeReason(look.here, here) ?? shared.change();

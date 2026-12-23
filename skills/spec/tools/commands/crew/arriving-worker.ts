@@ -10,7 +10,7 @@ import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
 import { isTheirs } from "../../crew/rules/entering";
 import { appOf } from "../../runtime/identity";
-import { changesNothing, dispatchLegacy, onlyLooks } from "../../runtime/legacy-writer";
+import { changesNothing, dispatchGuarded, onlyLooks } from "../../runtime/write-guard";
 import { ownSessionId, sessionRefOf } from "../../sessions/own";
 import { crewWorkers } from "./crew-workers";
 import { withCrews, type CrewsAtHand, type Reach } from "./open-crews";
@@ -21,7 +21,7 @@ import { executionDeps } from "./runtime";
 // know its session.
 export interface Arrival {
   assignment: Assignment;
-  // Still what it was sent for. Asked under the lease.
+  // Still what it was sent for. Asked right before it writes.
   current(): boolean;
   enter(): Promise<Result<void>>;
 }
@@ -84,7 +84,7 @@ export async function dispatchWithCrews(crews: ProjectCrews, cwd: string, args: 
   if (session && givenUp) await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, givenUp);
   const arrival = arrivingWorker(crews, cwd, args, deps);
   const refuses = ownershipCheck(cwd, args, own, reads);
-  return dispatchLegacy(cwd, args, deps.runner, async () => {
+  return dispatchGuarded(cwd, args, deps.runner, async () => {
     const entered = await arrival?.enter();
     if (entered && !entered.ok) throw Error(`writer protection: ${args.slice(0, 2).join(" ")} · ${entered.reason}`);
     return act(arrival?.assignment);
