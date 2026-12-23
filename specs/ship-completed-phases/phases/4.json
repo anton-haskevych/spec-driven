@@ -21,7 +21,7 @@
     },
     {
       "id": "4.2",
-      "text": "Apply the hold as two plain rules at automatic, targeted and independent starts, at every claim outcome in the contract's table and at every push to the integration branch it lists. Lanes, other specs and the PR's sitter stay free. Make the push check a required argument. Race a claim against the hold in both orders, with lost answers and an older version.",
+      "text": "Apply the hold as two plain rules at automatic, targeted and independent starts, at every claim outcome in the contract's table and at every push it lists, a tick sent later from the queue included. Lanes, phases that ship alone, other specs and the PR's sitter stay free. Make the push check required. Race a claim against the request and against the seal in both orders, with lost answers and an older version.",
       "done": false
     }
   ]
