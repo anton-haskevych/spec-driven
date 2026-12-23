@@ -27,7 +27,7 @@
     },
     {
       "id": "8.4",
-      "text": "Taking and releasing a phase: remote first, then the release hold is read and the claim withdrawn when there is one, clear refusal without an answer",
+      "text": "Taking and releasing a phase: remote first, then the spec's release is read and the claim withdrawn when its rule refuses it, clear refusal without an answer",
       "done": false
     },
     {
