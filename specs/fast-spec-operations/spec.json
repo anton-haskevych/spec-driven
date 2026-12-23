@@ -20,7 +20,7 @@
   ],
   "joinedAt": "2026-12-22T15:46:50-08:00",
   "joinedFrom": "c2d82aa09ecc90e1a84b5bb8b7a33f6ac3786562",
-  "layout": 5,
+  "layout": 6,
   "status": "active",
   "lastRevision": "4b841c1085ac3b42bcb179a08f8b4d8e2e6d0153e9271b1f0baa461c456c2fae",
   "specBranch": {
@@ -151,6 +151,73 @@
     "id": "9937c01c-627c-48a7-a8fc-9324509e78af",
     "askedBy": "anton-haskevych",
     "askedAt": "2026-12-23T00:54:48-08:00",
-    "finish": []
+    "finish": [],
+    "sealed": {
+      "branch": "crew/fast-spec-operations-5572b2f7bffb",
+      "base": "c6cb47589654cbdb1a8dab844f0ebeab2a6d45ed",
+      "head": "354994396328861b5b94e8152d254dfa1ece986b",
+      "planVersion": 27,
+      "shipAlone": [],
+      "phases": [
+        {
+          "id": "2",
+          "tasks": [
+            "2.1",
+            "2.2",
+            "2.3",
+            "2.4",
+            "2.5",
+            "2.6",
+            "2.7",
+            "2.8",
+            "2.9",
+            "2.10"
+          ],
+          "commits": [
+            "f0b5ee457fdf76c9c2395e1d7ad429af81720d3a",
+            "19cfc8726e954b8bb634770c2eacf73b9a5b3654",
+            "f6a52a394df4c76dd1bd6e8cb86b7c54df1903da",
+            "953d2fcab63b05400652ba8e76ae5190abea0346"
+          ]
+        },
+        {
+          "id": "2a",
+          "tasks": [
+            "2a.1",
+            "2a.2",
+            "10.4"
+          ],
+          "commits": [
+            "189f4c71a7cbba5aaff0e08c4671bbaa67df8d65",
+            "ee4cfa2c29e1ce2817b6f6eef69c918338874fea"
+          ]
+        },
+        {
+          "id": "2b",
+          "tasks": [
+            "2b.5"
+          ],
+          "commits": [
+            "b0e3972b24a0fc1779f4375a2b1682e713323ea3"
+          ]
+        },
+        {
+          "id": "3",
+          "tasks": [
+            "3.1",
+            "3.2",
+            "3.3",
+            "3.4",
+            "3.5",
+            "3.6",
+            "3.7"
+          ],
+          "commits": [
+            "9fbbf2cbecd03b806d6e5b4238a21cf353c83859",
+            "33d838414a1b4bc90dde3803389aa76d5b81c26f"
+          ]
+        }
+      ]
+    }
   }
 }
