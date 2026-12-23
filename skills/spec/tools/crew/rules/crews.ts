@@ -16,6 +16,8 @@ export interface CrewRun {
   spec?: string;
   // The session that directs it. None after it was handed off.
   overseer?: string;
+  // The Claude folder of its overseer, where its new workers start too.
+  home?: string;
   // Whose work it takes, beside work that nobody owns.
   runner: string;
   state: "running" | "paused" | "finished";

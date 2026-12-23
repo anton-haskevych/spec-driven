@@ -71,7 +71,7 @@ export async function scheduledTick(pkg: CandidateAssets, path: string, id: stri
     }
   };
   await legacyEffect(checkout, deps.runner, async () => {
-    if (runtime === "codex" && overseer.startsWith("codex-")) return withScheduledHost(pkg, grant, overseer.slice(6), pass);
+    if (runtime === "codex" && overseer.startsWith("codex-")) return withScheduledHost({ checkout, revision: pkg.revision }, overseer.slice(6), pass);
     if (runtime === "claude" && !overseer.startsWith("codex-")) return pass();
   });
   return sample;

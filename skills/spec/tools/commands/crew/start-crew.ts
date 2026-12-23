@@ -47,7 +47,7 @@ async function startNew(root: string, { store, project, commonDir }: ProjectCrew
   const branch = spec === undefined ? { ok: true, lines: [] } : await cutBranch(root, spec, shipAlone);
   if (!branch.ok) return { ok: false, reason: branch.lines.join("\n") };
   const { workers, babysitters } = loadSettings(root).crew;
-  const run: CrewRun = { id: crypto.randomUUID(), project, commonDir, ...(spec !== undefined && { spec }), overseer: own, runner: runner.value, state: "running",
+  const run: CrewRun = { id: crypto.randomUUID(), project, commonDir, ...(spec !== undefined && { spec }), overseer: own, home: deps.claudeHome, runner: runner.value, state: "running",
     workers, babysitters, ...limits, startedAt: deps.now().getTime() };
   const saved = store.change((crews) => startCrew(crews, run));
   return saved.ok ? { ok: true, value: [...branch.lines, describe("started", run)].join("\n") } : saved;
@@ -62,7 +62,7 @@ function lead({ store }: ProjectCrews, run: CrewRun, own: string, { replace, lim
   const saved = store.change((crews) => changeRun(crews, run.id, (now) => {
     if (now.overseer !== before) return { ok: false, reason: "somebody else took this crew over meanwhile" };
     const taken = takeOver(now, { by: own, asked: replace !== undefined, overseer });
-    return taken.ok ? { ok: true, value: { ...taken.value, ...limits } } : taken;
+    return taken.ok ? { ok: true, value: { ...taken.value, home: deps.claudeHome, ...limits } } : taken;
   }));
   if (!saved.ok) return saved;
   const now = saved.value.runs.find(({ id }) => id === run.id) ?? run;

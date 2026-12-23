@@ -3,13 +3,20 @@ import { confirmedCoordinator, serveCoordinator, supervise } from "../../crew/co
 import { coordinate } from "../../crew/coordinator";
 import { machineDirectory } from "../../crew/machine-index";
 import { inspectCandidate } from "../../runtime/codex/candidate";
+import { runCoordinator, tickOnce } from "./background-ticks";
 import { subscribe } from "./coordinator-signals";
 import { scheduledTick } from "./scheduled-tick";
 
 const assets = inspectCandidate(join(import.meta.dir, "../../../../.."));
 const [, , nonce, revision, path, grant, check, trigger] = Bun.argv;
 const dir = machineDirectory();
-if (assets.ok && nonce && assets.value.revision === revision) {
+if (nonce === "--coordinate" && revision) {
+  await runCoordinator(JSON.parse(revision));
+  // A crew it still watched has nobody to report to.
+  process.exit();
+} else if (nonce === "--tick" && revision && path) {
+  console.log(await tickOnce(revision, path));
+} else if (assets.ok && nonce && assets.value.revision === revision) {
   const pkg = assets.value;
   if (path === "--supervise") {
     await supervise(dir, pkg, nonce, Number(check), Number(grant));

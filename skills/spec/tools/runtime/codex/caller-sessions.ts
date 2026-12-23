@@ -16,7 +16,8 @@ interface Context {
   cwd: string;
   revision: string;
   controller?: boolean;
-  delegation?: import("../../crew/run-authority").Grant;
+  // Nobody's own turn: the coordinator acts for this overseer.
+  scheduled?: true;
   desktopWorker?: RuntimeSession;
   rpc: ProbeRpc;
 }
@@ -91,7 +92,7 @@ export function crewCaller(context: Context): CrewCaller {
     crew: true, own, sessions, revision: context.revision,
     history: (owner, root) => codexHistory(rpc, owner, root),
     async refresh(scope: Scope = "sessions") {
-      if (context.delegation) {
+      if (context.scheduled) {
         const scan = await scanLoaded(workerRpc(context.rpc, true), LOCAL_CODEX, new Date().toISOString());
         if (scan.reason) throw Error("Cannot verify scheduled inventory");
         sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(liveSession));

@@ -78,6 +78,11 @@ test("a crew without a free slot, or with a start nobody answered, looks again w
   const began = f.clock.now();
   expect(await f.wait()).toBe("A start without an answer can be settled now");
   expect(f.clock.now() - began).toBeGreaterThan(100_000);
+  // The next tick starts nothing, and still nobody knows.
+  f.later(-10);
+  await f.tick("--no-launch");
+  expect(f.workers()).toMatchObject([{ state: "uncertain" }]);
+  expect(await f.wait()).toBe("A start without an answer can be settled now");
 });
 
 test("while the coordinator looks after the crew only its findings end a wait, and without it the wait looks itself", async () => {
@@ -90,6 +95,10 @@ test("while the coordinator looks after the crew only its findings end a wait, a
   valueOf(remember(f.crews.hub, OWN, f.runs()[0]!.id, { told: JSON.stringify({ ...JSON.parse(told!), news: true }) }));
   expect(await f.wait()).toBe("Something waits for you. Run crew tick");
   valueOf(remember(f.crews.hub, OWN, f.runs()[0]!.id, { told: told! }));
+  // The coordinator leaves a paused crew alone.
+  f.change({ state: "paused" });
+  expect(await f.wait()).toBe("crew changed");
+  f.change({ state: "running" });
   expect(await f.wait()).toContain("not running");
 });
 

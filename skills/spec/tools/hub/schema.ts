@@ -60,7 +60,7 @@ const TABLES: Record<TableName, Table> = {
   // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
   runs: {
     comesBackFrom: "the damaged file",
-    columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, common_dir TEXT NOT NULL, spec TEXT, overseer TEXT, runner TEXT NOT NULL,
+    columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, common_dir TEXT NOT NULL, spec TEXT, overseer TEXT, home TEXT, runner TEXT NOT NULL,
       state TEXT NOT NULL CHECK (state IN ('running', 'paused', 'finished')), workers INTEGER NOT NULL, babysitters INTEGER NOT NULL,
       started_at INTEGER NOT NULL, finished_at INTEGER`,
     indexes: { one_open_run: "UNIQUE INDEX one_open_run ON runs (common_dir, coalesce(spec, '')) WHERE state <> 'finished'" },

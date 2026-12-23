@@ -1,19 +1,20 @@
 import { withCaller } from "../caller-context";
 import { LOCAL_CODEX } from "../sessions";
-import type { Grant } from "../../crew/run-authority";
-import type { CandidateAssets } from "./candidate";
 import { connectCrew } from "./ordinary-crew";
 import { crewCaller } from "./caller-sessions";
 
-export async function withScheduledHost(pkg: CandidateAssets, grant: Grant, owner: string, pass: () => Promise<void>, connect = connectCrew) {
+interface Crew { checkout: string; revision: string }
+
+// Acts for a Codex overseer whose own turn is over. Nothing when Codex can't be reached.
+export async function withScheduledHost<T>({ checkout, revision }: Crew, owner: string, pass: () => Promise<T>, connect = connectCrew): Promise<T | undefined> {
   const connected = await connect();
   if (!connected.ok) return;
   const rpc = connected.value;
   try {
-    const caller = crewCaller({ own: { id: owner, source: LOCAL_CODEX }, cwd: grant.binding.checkout, revision: pkg.revision, rpc, delegation: grant });
+    const caller = crewCaller({ own: { id: owner, source: LOCAL_CODEX }, cwd: checkout, revision, rpc, scheduled: true });
     return await withCaller(caller, async () => {
       await caller.refresh();
-      await pass();
+      return pass();
     });
   } finally { rpc.close(); }
 }

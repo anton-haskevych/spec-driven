@@ -17,6 +17,16 @@ export function take(db: Database, name: string, holder: string, now: number, ms
   return taken ? { name, holder, epoch: taken.epoch } : undefined;
 }
 
+// Who has it now.
+export function holding(db: Database, name: string, now: number): Lease | undefined {
+  return db.query<Lease, [string, number]>("SELECT name, holder, epoch FROM leases WHERE name = ? AND until > ?").get(name, now) ?? undefined;
+}
+
+// Also for one that ran out, as long as nobody took it or gave it back.
+export function renew(db: Database, { name, epoch }: Lease, now: number, ms: number): boolean {
+  return db.run("UPDATE leases SET until = ? WHERE name = ? AND epoch = ? AND until > 0", [now + ms, name, epoch]).changes > 0;
+}
+
 export function giveBack(db: Database, { name, epoch }: Lease): void {
   db.run("UPDATE leases SET until = 0 WHERE name = ? AND epoch = ?", [name, epoch]);
 }

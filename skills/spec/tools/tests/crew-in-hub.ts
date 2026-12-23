@@ -1,4 +1,8 @@
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { coordinatorPorts } from "../commands/crew/background-ticks";
+import { coordinateCrews } from "../crew/coordinate-crews";
+import type { Lease } from "../hub/lease";
 import { waitForCrew } from "../commands/crew/wait-crew";
 import { NO_ORIGIN, type OpenUpkeep } from "../sync/keep-current";
 import { fakeClock } from "./fake-clock";
@@ -9,8 +13,9 @@ import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import type { TickPorts, TickWorld } from "../commands/crew/tick";
 import { notesOf } from "../crew/run-notes";
-import { crewBoards, crewPass, heardIn, tickCrew } from "../commands/crew/tick-crew";
+import { crewBoards, crewPass, tickCrew } from "../commands/crew/tick-crew";
 import { projectCrews } from "../crew/project-crews";
+import { heardIn } from "../crew/heard-note";
 import type { CrewRun, Worker } from "../crew/rules/crews";
 import { NOW } from "./board-factories";
 import { OWN } from "./crew-tick-fast";
@@ -26,6 +31,7 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
   const world = laneWorld(options);
   const { root, lane, processes, deps, board, later, tree } = world;
   const { run } = deps.runner;
+  mkdirSync(join(root, ".git"), { recursive: true });
   const answers: Record<string, string> = { "git config user.name": "anton", "git --no-optional-locks worktree list --porcelain": `worktree ${root}\nHEAD ${"a".repeat(40)}\nbranch refs/heads/main\n` };
   deps.runner.run = (argv, given) => {
     const known = argv[0] === "ps" ? PS_SELF : answers[argv.join(" ")];
@@ -59,6 +65,16 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
       later();
       const { id, overseer = "" } = runs()[0]!;
       return crewPass({ root, crews, deps, run: id, by: overseer, background: true, noLaunch: false, boards: { ...crewBoards(root, deps, true), ...boards } });
+    },
+    // The coordinator with this crew's clock. The test makes its nth tick.
+    coordinate(turn: Lease, tick: (n: number) => Promise<"looked" | "failed">) {
+      let ticks = 0;
+      const began = clock.now(), now = () => world.now() + clock.now() - began;
+      return coordinateCrews(coordinatorPorts(crews.hub, turn, {
+        clock: { now, sleep: async (ms) => { await clock.sleep(ms); await Bun.sleep(0); } },
+        deps: { ...deps, now: () => new Date(now()), upkeep: (...given) => waiting.upkeep(...given) },
+        tick: () => tick(++ticks),
+      }));
     },
     launch: (...words: string[]) => launchWorker(root, words, crews, deps),
     // The overseer's wait. Each one goes on where the clock stands.

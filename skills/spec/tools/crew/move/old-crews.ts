@@ -52,7 +52,7 @@ export function crewsInFiles({ files, project, commonDir, claudeHome, at }: OldF
   const workers = [...history, ...reservations, ...launched].sort((a, b) => a.madeAt - b.madeAt);
   const from = (worker: Worker): OldWorker["from"] => history.includes(worker) ? "history" : reservations.includes(worker) ? "reservation" : "run note";
   return {
-    runs: crews.map(({ run }) => run),
+    runs: crews.map(({ run }) => ({ ...run, ...(claudeHome !== undefined && { home: claudeHome }) })),
     workers: [...workers.map((worker) => ({ worker: startedIn(claudeHome, worker), from: from(worker) })), ...crews.flatMap((crew) => decided(crew, workers, at)).map((worker) => ({ worker, from: "history" as const }))],
     questions: crews.flatMap(({ run, questions }) => questions.map((question) => ({ run: run.id, ...question }))),
     unread: [...notes.flatMap(({ name, note }) => note ? [] : [name]), ...closed.flatMap(({ name, row }) => row ? [] : [name]), ...reserved.unread],

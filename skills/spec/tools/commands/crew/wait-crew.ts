@@ -9,6 +9,7 @@ import { isCoordinated } from "../../crew/coordinator-turn";
 import { factsOf } from "../../crew/crew-facts";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { CrewRun } from "../../crew/rules/crews";
+import { heardIn } from "../../crew/heard-note";
 import { strangerRefusal } from "../../crew/rules/takeover";
 import { waitLoop, type WaitRequest } from "../../crew/wait-loop";
 import { upkeepFor } from "../../crew/wait-project";
@@ -16,7 +17,6 @@ import { watchCrew, type CrewWatch } from "../../crew/watch-crew";
 import { SPEC_NAME } from "../../launch/title";
 import { callerContext } from "../../runtime/caller-context";
 import { ownSessionId } from "../../sessions/own";
-import { heardIn } from "./tick-crew";
 import type { CrewWaitDeps } from "./wait";
 
 // `crew wait`: ends when the overseer has something to do.
@@ -46,11 +46,12 @@ function crewOf({ store, commonDir }: ProjectCrews, by: string, spec: string | u
   return another ? { ok: false, reason: "you direct several crews. Name one with --spec" } : { ok: true, value: run };
 }
 
-// While the coordinator looks after this crew, the overseer hears only what is left for it.
+// While the coordinator looks after this crew, the overseer hears only what is left for it. It leaves a paused crew alone.
 function forOverseer(watch: CrewWatch, { crews, run, by, deps }: { crews: ProjectCrews; run: string; by: string; deps: CrewWaitDeps }): CrewWatch {
-  const isLookedAfter = () => isCoordinated(crews.hub, deps.now().getTime());
+  const isLookedAfter = () => isCoordinated(crews.hub, deps.now().getTime()) && factsOf(crews, run).run.state === "running";
   return {
     get handled() { return watch.handled; },
+    isNew: watch.isNew,
     renew: watch.renew,
     stamp: watch.stamp,
     read: async () => isLookedAfter() ? [] : watch.read(),

@@ -1,4 +1,5 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
+import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import type { ClaimRow } from "../claims/claim-row";
 import type { Result } from "../core/result";
@@ -13,7 +14,7 @@ import type { SlotQueue } from "./rules/slot-queue";
 // The crews of this computer in the hub. It reads, lets a rule decide and saves the difference. It decides nothing itself.
 
 const RUN: Record<keyof CrewRun, string> = {
-  id: "id", project: "project", commonDir: "common_dir", spec: "spec", overseer: "overseer", runner: "runner", state: "state",
+  id: "id", project: "project", commonDir: "common_dir", spec: "spec", overseer: "overseer", home: "home", runner: "runner", state: "state",
   workers: "workers", babysitters: "babysitters", startedAt: "started_at", finishedAt: "finished_at",
 };
 
@@ -69,6 +70,17 @@ export function readCrews(db: Database, claims: readonly ClaimRow[], now: number
   const leases = new Set(db.query<{ name: string }, [number]>("SELECT name FROM leases WHERE until > ? AND name LIKE 'release %'").all(now).map(({ name }) => name));
   const held = claims.map((claim) => leases.has(releaseOf(claim)) ? { ...claim, releasing: true as const } : claim);
   return { runs, workers, claims: held, queue: readQueue(db) };
+}
+
+export interface CrewAtWork extends CrewRun { overseer: string; mainDir: string }
+
+// Every crew that starts work by itself, with the main folder of its clone. In one that is gone nobody can work.
+export function crewsAtWork(db: Database): CrewAtWork[] {
+  const folders = new Map(db.query<{ commonDir: string; mainDir: string }, []>("SELECT common_dir AS commonDir, main_dir AS mainDir FROM clones").all().map(({ commonDir, mainDir }) => [commonDir, mainDir]));
+  return readCrews(db, [], 0).runs.flatMap((run) => {
+    const { overseer, state, commonDir } = run, mainDir = folders.get(commonDir);
+    return state === "running" && overseer !== undefined && mainDir !== undefined && existsSync(commonDir) ? [{ ...run, overseer, mainDir }] : [];
+  });
 }
 
 const columns = (names: Record<string, string>) => Object.entries(names).map(([field, column]) => `${column} AS ${field}`).join(", ");

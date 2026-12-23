@@ -1,6 +1,4 @@
 import { digest } from "../../core/digest";
-import { isRecord, stringField } from "../../core/frontmatter";
-import { parseJson } from "../../core/json";
 import { factsOf, specCrewsBeside } from "../../crew/crew-facts";
 import { tick, type Looked, type Tried } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
@@ -8,6 +6,7 @@ import { endLine } from "../../crew/ended-work";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
 import { occupies, type Worker } from "../../crew/rules/crews";
 import { lookIn, lookOf, lookText, type LastLook } from "../../crew/last-look";
+import { heardIn } from "../../crew/heard-note";
 import { hear, leftMark, type Heard } from "../../crew/rules/heard";
 import { freeSlots } from "../../crew/rules/slots";
 import { strangerRefusal } from "../../crew/rules/takeover";
@@ -100,7 +99,7 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   if (decided.edits.size) report.done.push("Waiting for a board edit · crew wait");
   const { capacity, uncertain, started } = starts;
-  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, capacity, unanswered: uncertain.length > 0, tried, workers });
+  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, capacity, unanswered: own.some((worker) => occupies(worker) && (worker.state === "uncertain" || worker.message !== undefined)), tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);
   const pending = [...decided.questions];
@@ -134,14 +133,6 @@ function remembered({ crews, by, background, run }: CrewPass, { before, decided,
   // A finished crew hears nothing more.
   const saved = finished ? undefined : remember(crews.hub, by, run, { told: JSON.stringify(heard), seen: lookText(look) });
   return { fresh, reviewsChanged, saved: saved && !saved.ok ? saved.reason : undefined };
-}
-
-export function heardIn(text: string | undefined): Heard | undefined {
-  const saved = text === undefined ? undefined : parseJson(text);
-  if (!isRecord(saved)) return undefined;
-  const list = (key: string) => { const value = saved[key]; return Array.isArray(value) ? value.filter((each) => typeof each === "string") : []; };
-  const reviews = stringField(saved, "reviews");
-  return { by: stringField(saved, "by") ?? "", left: list("left"), open: list("open"), ...(reviews !== undefined && { reviews }), ...(saved.news === true && { news: true }), ...(saved.retry === true && { retry: true }) };
 }
 
 function needsOf(worker: Worker, looked: readonly Looked[], { seen }: Pick<CrewWorkers, "seen">): string[] {

@@ -24,6 +24,8 @@ const ANSWERED_BY_MS = 2 * 60_000;
 
 export interface CrewWatch extends Watch, Workers {
   stamp(): string;
+  // Nobody has looked at this crew's work yet, so there is nothing to compare with.
+  isNew(): boolean;
 }
 
 export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkeep: Result<Upkeep>): CrewWatch {
@@ -43,6 +45,7 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
   const now = () => factsOf(crews, id);
 
   return {
+    isNew: () => lookIn(now().notes.seen) === undefined,
     get handled() { return current(now()).look.needs; },
     renew: reader.renew,
     read: () => reader.read(atWork(now())),
