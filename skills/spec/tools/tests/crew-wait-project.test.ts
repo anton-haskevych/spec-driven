@@ -224,6 +224,8 @@ test("a second review at the same held head wakes the idle owner without a board
 });
 
 const DIED = "a1234567", STARTED = "Sat Dec 19 22:00:00 2026";
+// Above every real pid. Linux also reads the real /proc, where a small number is somebody's live process.
+const WORKER_PID = 20_000_001;
 
 // One worker in a real Claude home. Its job file says it works and changed just now, as when a worker crashes.
 function busyWorker() {
@@ -237,11 +239,11 @@ function busyWorker() {
   tree.write("home/jobs/" + DIED + "/state.json", JSON.stringify({ ...job, state: "working", updatedAt: now().toISOString() }));
   const session = (pid: number, more: object) => tree.write("home/sessions/" + pid + ".json", JSON.stringify({ pid, procStart: STARTED, status: "busy", updatedAt: at, cwd: root, ...more }));
   session(1, { sessionId: OWN });
-  session(2, { ...job, jobId: DIED });
+  session(WORKER_PID, { ...job, jobId: DIED });
   let crashAt = Infinity;
   const crashed = () => clock.now() >= crashAt;
-  const probe = (pid: number) => { if (pid === 2 && crashed()) throw Object.assign(Error("gone"), { code: "ESRCH" }); };
-  const ps = { run: () => ({ code: 0, stderr: "", stdout: "1 " + STARTED + "\n" + (crashed() ? "" : "2 " + STARTED + "\n") }) };
+  const probe = (pid: number) => { if (pid === WORKER_PID && crashed()) throw Object.assign(Error("gone"), { code: "ESRCH" }); };
+  const ps = { run: () => ({ code: 0, stderr: "", stdout: "1 " + STARTED + "\n" + (crashed() ? "" : WORKER_PID + " " + STARTED + "\n") }) };
   const runner = stubRunner([[["git", "rev-parse"], { stdout: root + "/.git" }], [["git", "symbolic-ref"], { code: 1 }],
     [["git", "for-each-ref"], {}], [["git", "ls-remote"], {}]]);
   const deps = { ...waitDeps(root, { runner, clock }), now,
@@ -261,7 +263,7 @@ test("a worker that dies while its job file still says working ends the wait wit
 
 test("a worker that asks in a dialog ends the wait, although its job file says working", async () => {
   using crew = busyWorker();
-  crew.session(2, { ...crew.job, jobId: DIED, status: "waiting", waitingFor: "input needed" });
+  crew.session(WORKER_PID, { ...crew.job, jobId: DIED, status: "waiting", waitingFor: "input needed" });
   expect(await crewWait(crew.root, [DIED], crew.deps)).toContain("waits for input needed");
 });
 
@@ -274,7 +276,7 @@ test("the coordinator's check sees the same death", async () => {
   const check = () => checkRun(store, text, { version: 2, id: "g", stage: "routine", controller: "c", binding } as Grant, false, undefined, crew.deps);
   expect(await check()).toBeUndefined();
   crew.crash(0);
-  expect(await check()).toMatchObject({ kind: "worker", message: expect.stringContaining(DIED) });
+  expect(await check()).toMatchObject({ kind: "worker", message: expect.stringMatching(new RegExp(DIED + ".*stopped")) });
 });
 
 test("a poller tells only what changed since its last look", () => {
