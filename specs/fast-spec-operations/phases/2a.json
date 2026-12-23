@@ -22,7 +22,21 @@
     {
       "id": "10.4",
       "text": "Picking up brings an existing folder up to date when it is clean, and says so when it can't",
-      "done": false
+      "done": true,
+      "evidence": "ee4cfa2c29e1ce2817b6f6eef69c918338874fea on origin/feat/fast-spec-operations-pr-b",
+      "doneAt": "2026-12-23T08:17:27.356Z",
+      "doneBy": "e8e8fda8-c1e4-4374-a31e-fcd1c34b347f",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e8e8fda8-c1e4-4374-a31e-fcd1c34b347f"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-b"
     }
   ]
 }
