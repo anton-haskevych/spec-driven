@@ -1,4 +1,4 @@
 [test]
 root = "skills"
-preload = ["./skills/spec/tools/tests/real-git/sweep-guard.ts"]
+preload = ["./skills/spec/tools/tests/real-git/sweep-guard.ts", "./skills/spec/tools/tests/hub-home.ts"]
 pathIgnorePatterns = ["**/fixtures/**"]

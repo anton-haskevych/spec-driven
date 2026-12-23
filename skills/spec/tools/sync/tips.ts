@@ -1,0 +1,39 @@
+import type { Result } from "../core/result";
+import { change } from "../hub/change";
+import type { NewEvent } from "../hub/event-kinds";
+import { isHeld, LEASE_LOST, type Lease } from "../hub/lease";
+import { read, type Hub } from "../hub/open";
+import type { NewestCommit } from "./fetch";
+
+export function storedMain(hub: Hub, project: string): Result<{ name: string; tip: string } | undefined> {
+  return read(hub, (db) => {
+    const row = db.query<{ name: string | null; tip: string | null }, [string]>("SELECT main_name AS name, main_tip AS tip FROM synced WHERE project = ?").get(project);
+    return row?.name && row.tip ? { name: row.name, tip: row.tip } : undefined;
+  });
+}
+
+// Main and the branches people work on. Only rounds write these, one at a time, so a tip never goes back.
+export function storeTips(hub: Hub, project: string, main: NewestCommit | undefined, branches: readonly NewestCommit[], lease: Lease): Result<void> {
+  return change(hub, (db) => {
+    if (!isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
+    const events: NewEvent[] = [];
+    if (main) {
+      const stored = db.query<{ tip: string | null }, [string]>("SELECT main_tip AS tip FROM synced WHERE project = ?").get(project)?.tip;
+      if (stored !== main.tip) {
+        db.run(`INSERT INTO synced (project, main_name, main_tip) VALUES (?, ?, ?)
+          ON CONFLICT (project) DO UPDATE SET main_name = excluded.main_name, main_tip = excluded.main_tip`, [project, main.name, main.tip]);
+        events.push(tipEvent(project, "main-moved", main));
+      }
+    }
+    for (const branch of branches) {
+      const { changes } = db.run(`INSERT INTO branches (project, name, tip) VALUES (?, ?, ?)
+        ON CONFLICT (project, name) DO UPDATE SET tip = excluded.tip WHERE tip <> excluded.tip`, [project, branch.name, branch.tip]);
+      if (changes > 0) events.push(tipEvent(project, "branch-moved", branch));
+    }
+    return { ok: true, value: undefined, events };
+  });
+}
+
+function tipEvent(project: string, kind: "main-moved" | "branch-moved", { name, person, subject }: NewestCommit): NewEvent {
+  return { project, kind, ...(person && { person }), text: `Newest on ${name}: ${subject}` };
+}

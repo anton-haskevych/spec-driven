@@ -26,13 +26,18 @@ export function originClaimListing(
   return listing.ok ? { ok: true, value: { remote, listing: listing.value } } : listing;
 }
 
-interface ClaimTip { ref: string; sha: string }
+export interface ClaimTip { ref: string; sha: string }
 
 function readMessages(git: Git, tips: ClaimTip[]): Result<string> {
   const stdin = tips.map(({ sha }) => sha + "\n").join("");
   const fetched = git.out(["fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune",
     "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin"], { ...NETWORK, stdin });
-  if (!fetched.ok) return fetched;
+  return fetched.ok ? claimMessages(git, tips) : fetched;
+}
+
+// Of commits that are already here.
+export function claimMessages(git: Git, tips: readonly ClaimTip[]): Result<string> {
+  const stdin = tips.map(({ sha }) => sha + "\n").join("");
   const read = git.run(["--no-replace-objects", "cat-file", "--batch"], { stdin });
   if (read.code !== 0) return { ok: false, reason: `cannot read origin claim commits: ${read.stderr.trim()}` };
   // Git frames each object as "<sha> <type> <bytes>\n<contents>\n".

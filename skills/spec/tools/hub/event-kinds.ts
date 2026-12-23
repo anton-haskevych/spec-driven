@@ -1,5 +1,10 @@
 // What an event can say. Each phase adds the kinds it writes. An older session skips a kind it doesn't know.
-export const EVENT_KINDS = ["worker-started", "worker-ended", "question-asked", "question-answered", "crew-changed"] as const;
+export const EVENT_KINDS = [
+  "worker-started", "worker-ended", "question-asked", "question-answered", "crew-changed",
+  // One per commit of the record. A commit that only says which session wrote last is "session-seen".
+  "board-changed", "session-seen", "board-loaded",
+  "claim-taken", "claim-released", "main-moved", "branch-moved", "pr-changed", "main-folder-moved", "main-folder-held",
+] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
 export interface NewEvent {

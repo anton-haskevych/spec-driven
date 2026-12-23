@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
@@ -11,7 +11,8 @@ interface Table {
   comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the damaged file";
 }
 
-type TableName = "meta" | "projects" | "clones" | "events" | "unsent";
+type TableName = "meta" | "projects" | "clones" | "events" | "unsent"
+  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders";
 
 const TABLES: Record<TableName, Table> = {
   meta: { comesBackFrom: "a new hub", columns: "key TEXT PRIMARY KEY, value TEXT NOT NULL" },
@@ -27,6 +28,30 @@ const TABLES: Record<TableName, Table> = {
     columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL,
       args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, attempt TEXT, last_error TEXT`,
   },
+  // A row stays when its lease is given back, so epochs only grow.
+  leases: { comesBackFrom: "a new hub", columns: "name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL, until INTEGER NOT NULL" },
+  // How far each part of a project was read. The times say when the read began.
+  synced: {
+    comesBackFrom: "the remote",
+    columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT,
+      tried_at INTEGER, problem TEXT, problem_since INTEGER`,
+  },
+  // Only what the remote confirmed.
+  documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
+  claims: {
+    comesBackFrom: "the remote",
+    columns: `project TEXT, spec TEXT, phase TEXT, session TEXT NOT NULL, person TEXT NOT NULL, machine TEXT NOT NULL, cwd TEXT NOT NULL,
+      branch TEXT, taken_at TEXT NOT NULL, remote_sha TEXT NOT NULL, PRIMARY KEY (project, spec, phase)`,
+  },
+  // A row without a state is a PR somebody waits for and nobody has read yet.
+  pulls: {
+    comesBackFrom: "the remote",
+    columns: `project TEXT, number INTEGER, branch TEXT, head TEXT, state TEXT, draft INTEGER, review TEXT, review_ids TEXT, held INTEGER,
+      seen_at INTEGER, PRIMARY KEY (project, number)`,
+  },
+  branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
+  // What keeps a clone's main folder behind, and for which commits that was worked out.
+  main_folders: { comesBackFrom: "the remote", columns: "common_dir TEXT PRIMARY KEY, judged TEXT NOT NULL, in_the_way TEXT NOT NULL, behind INTEGER NOT NULL" },
 };
 
 export const copiedTables = Object.entries(TABLES).filter(([, table]) => table.comesBackFrom === "the damaged file").map(([name]) => name);

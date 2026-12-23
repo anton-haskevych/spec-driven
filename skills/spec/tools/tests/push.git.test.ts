@@ -5,6 +5,7 @@ import { gitAt } from "../core/git";
 import { pathsOutsideSpecDocs, pushBranch, pushResult, SAVE } from "../publish/push";
 import { syncLine, syncMain } from "../publish/sync-main";
 import { pushReport } from "../commands/push";
+import type { Runner } from "../core/run";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
 const open = () => undefined;
@@ -222,6 +223,85 @@ describe("syncMain (real git)", () => {
     );
     expect(head()).toBe(before);
     expect(repo.git("status", "--porcelain")).toBe("M src/app.ts");
+  });
+
+  test("a local edit that equals origin's version is not in the way, and every other edit stays", () => {
+    originMoves("src/app.ts", "theirs\n");
+    originMoves("docs/né w.md", "new\n");
+    repo.write("src/app.ts", "theirs\n");
+    repo.write("docs/né w.md", "new\n");
+    repo.write("docs/specs/a/design.md", "mine\n");
+
+    expect(sync()).toMatchObject({ kind: "updated", commits: 2 });
+    expect(head()).toBe(originMain());
+    expect(repo.git("status", "--porcelain")).toBe("M docs/specs/a/design.md");
+  });
+
+  test("one real edit among equal ones keeps the folder, and nothing gets staged", () => {
+    originMoves("src/app.ts", "theirs\n");
+    originMoves("docs/specs/a/design.md", "theirs\n");
+    repo.write("src/app.ts", "theirs\n");
+    repo.write("docs/specs/a/design.md", "mine\n");
+
+    expect(sync()).toMatchObject({ kind: "refused", inTheWay: { kind: "edits", paths: expect.arrayContaining(["docs/specs/a/design.md"]) } });
+    expect(repo.git("diff", "--cached", "--name-only")).toBe("");
+  });
+
+  test("a staged version of its own stays, even when the file equals origin's", () => {
+    originMoves("src/app.ts", "theirs\n");
+    repo.write("src/app.ts", "mine\n");
+    repo.git("add", "src/app.ts");
+    repo.write("src/app.ts", "theirs\n");
+
+    expect(sync()).toMatchObject({ kind: "refused" });
+    expect(repo.git("show", ":src/app.ts")).toBe("mine");
+  });
+
+  describe("after a squash merge", () => {
+    const squashed = () => {
+      repo.write("src/app.ts", "app\none\n");
+      repo.commitAll("one");
+      repo.write("src/app.ts", "app\none\ntwo\n");
+      repo.commitAll("two");
+      originMoves("src/app.ts", "app\none\ntwo\n");
+      originMoves("src/app.ts", "app\nedited again\ntwo\n");
+    };
+
+    test("the local commits are left behind once their content is in main, and edits stay as they were", () => {
+      squashed();
+      repo.write("docs/specs/a/design.md", "staged\n");
+      repo.git("add", ".");
+      repo.write("docs/specs/a/design.md", "mine\n");
+
+      expect(sync()).toEqual({ kind: "updated", branch: "main", commits: 2, merged: false });
+      expect(head()).toBe(originMain());
+      expect(repo.git("show", ":docs/specs/a/design.md")).toBe("staged");
+      expect(repo.git("status", "--porcelain")).toBe("MM docs/specs/a/design.md");
+    });
+
+    test("a local commit that main doesn't have keeps the folder", () => {
+      squashed();
+      repo.write("src/more.ts", "only here\n");
+      repo.commitAll("three");
+      const before = head();
+
+      expect(sync()).toMatchObject({ kind: "refused", inTheWay: { kind: "commits" } });
+      expect(head()).toBe(before);
+    });
+
+    test("a commit made during the move is kept", () => {
+      squashed();
+      const racing: Runner = { run(argv, options) {
+        if (argv.includes("update-ref")) {
+          repo.write("src/late.ts", "late\n");
+          repo.commitAll("late");
+        }
+        return isolatedRunner.run(argv, options);
+      } };
+      syncMain(gitAt(repo.dir, racing), "main");
+      expect(repo.git("log", "-1", "--format=%s")).toBe("late");
+      expect(repo.git("merge-base", "HEAD", originMain())).toBe(originMain());
+    });
   });
 
   test("never leaves conflict markers behind, even with merge.autoStash on", () => {
