@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "62823b01-117f-40cf-b0f8-05bb4263a153"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "fast-spec-operations-pr-c",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-23T05:35:30-08:00",
+  "spec": "fast-spec-operations",
+  "branch": "feat/fast-spec-operations-pr-c",
+  "planVersion": 27,
+  "ahead": 0,
+  "edited": 0
+}

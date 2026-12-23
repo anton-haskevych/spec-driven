@@ -93,7 +93,21 @@
     {
       "id": "5.6",
       "text": "The files, locks, receipts and recovery code listed for phase 5 in `technical.md` §9 are deleted",
-      "done": false
+      "done": true,
+      "evidence": "a55291674a249f1011d131e4b9af1323f503486f on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T13:35:30.663Z",
+      "doneBy": "62823b01-117f-40cf-b0f8-05bb4263a153",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "62823b01-117f-40cf-b0f8-05bb4263a153"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5.7",
