@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
-import { phaseActivity } from "../board/activity";
-import { loadBoardInputs, repoName } from "../board/load";
+import { phaseActivity, type PhaseActivity } from "../board/activity";
+import { joinedActivity } from "../board/joined-activity";
+import { repoName } from "../board/load";
 import { heldClaims } from "../claims/held";
 import { claimsDir, loadClaims } from "../claims/store";
 import { gitAt, gitCommonDir, gitFailureReason } from "../core/git";
@@ -11,11 +12,14 @@ import { legacyWriterRefusal } from "../runtime/legacy-writer";
 import { ownerOf } from "../core/people";
 import { resolveSpec } from "../core/spec-folders";
 import { readSpecFields } from "../graph/spec-fields";
+import { loadMainline, type Mainline } from "../mainline/load";
 import { loadSettings } from "../playbook/settings";
 import { loadLiveSessions } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
-import { canonicalPath, loadWorkspaces } from "../workspaces/list";
+import { readShared } from "../sync/shared";
+import { canonicalPath, loadWorkspaces, type Workspace } from "../workspaces/list";
+import { workspaceStates } from "../workspaces/views";
 import { specLayout } from "../pr/groups";
 import { pinBranch } from "../publish/snapshot";
 import { outsideWrites } from "../workspaces/admission";
@@ -83,11 +87,12 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
   const worktrees = loadWorkspaces(git);
   if (!worktrees.ok) return worktrees;
-  const inputs = await loadBoardInputs(projectDir, { local: true }, deps);
-  if (!inputs.ok) return inputs;
+  const shared = readShared(git);
+  const main = loadMainline(git, branch, { from: "hub", timeoutMs: PLACE_FETCH_TIMEOUT_MS, now: new Date(), ...(shared && { shared }) });
+  if (!main.ok) return main;
   const refusal = treeWriterRefusal(projectDir, deps.runner);
   if (refusal) return { ok: false, reason: refusal };
-  const { nodes, states, workspaces, plans, joinedActivity } = inputs.value;
+  const { nodes, states, plans } = main.value;
   const own = resolveSpec(projectDir, spec);
   const views = [states.get(spec), typeof own === "string" ? undefined : plans.state(own)].filter((view) => view !== undefined);
   if (views.length === 0) return { ok: false, reason: typeof own === "string" ? own : `no spec named ${spec}` };
@@ -105,7 +110,15 @@ async function loadPlaceWorld(projectDir: string, spec: string, deps: PlaceDeps)
   const layout = views[0] && specLayout(views[0], nodes.get(spec)?.specBranch);
   return {
     ok: true,
-    value: { ownSessionId: ownSessionId(deps.env), defaultBranch: branch, worktrees: worktrees.value, ...occupants(), occupants, startingWorker, activity: phaseActivity(states, workspaces, joinedActivity), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
+    value: { ownSessionId: ownSessionId(deps.env), defaultBranch: branch, worktrees: worktrees.value, ...occupants(), occupants, startingWorker, activity: activityOn(spec, main.value, worktrees.value, branch), views, ...(ended && { ended }), ...(layout ? { layout } : {}), ...(owner === undefined ? {} : { owner }) },
   };
 }
 
+// Where somebody is at work on the spec. A plan in files is read in every folder as it is now: a tick that is missed here
+// would get the same phase a second folder.
+function activityOn(spec: string, { plans, states }: Mainline, worktrees: readonly Workspace[], defaultBranch: string): Map<string, PhaseActivity> {
+  const joined = plans.joined(spec);
+  if (joined) return joinedActivity([joined], worktrees, plans.prs, defaultBranch);
+  const everywhere = worktrees.filter(({ prunable }) => !prunable).map((workspace) => ({ workspace, specs: [spec] }));
+  return phaseActivity(states, workspaceStates(everywhere, () => true));
+}
