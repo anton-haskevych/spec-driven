@@ -2,7 +2,7 @@ import { gitAt, type Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
 import type { SpecState } from "../core/spec-state";
-import { parseRef } from "../graph/relations";
+import { parseRef } from "../core/phase-ref";
 import { phaseMerged, phaseShipped, uncoveredTasks } from "../plan/delivery-history";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { Task } from "../plan/docs/phase-doc";

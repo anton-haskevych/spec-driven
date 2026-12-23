@@ -1,5 +1,5 @@
 import { prerequisiteRefs } from "../core/phase-edges";
-import { parseRef, phasesInRef } from "../graph/relations";
+import { parseRef, phasesInRef } from "../core/phase-ref";
 import type { SpecNode } from "../graph/nodes";
 import type { SpecState } from "../core/spec-state";
 import type { SpecLayout } from "../pr/groups";

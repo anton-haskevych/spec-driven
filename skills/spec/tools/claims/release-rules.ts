@@ -1,20 +1,15 @@
 import type { Result } from "../core/result";
 import type { Liveness } from "../runtime/liveness";
+import type { ConfirmedClaim } from "./claim-store";
 
-// Who works on a phase, as this computer's hub keeps it. One field per column.
-export interface ClaimRow {
+// Who works on a phase, as this computer's hub keeps it.
+export interface ClaimRow extends Omit<ConfirmedClaim, "sha"> {
   project: string;
-  spec: string;
-  // Or `pr-<group>` for a PR group.
-  phase: string;
-  session: string;
-  person: string;
-  machine: string;
   cwd: string;
   branch?: string;
-  takenAt: number;
+  takenAt: string;
   // The commit its ref on origin points to. Without one nobody knows whether origin has it.
-  remoteSha?: string;
+  sha?: string;
   // Its ref is being deleted. Its worker can't come back meanwhile.
   releasing?: true;
 }

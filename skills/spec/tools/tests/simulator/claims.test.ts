@@ -26,11 +26,16 @@ test("releasing a claim deletes exactly that claim, whatever got lost, and never
     const rows = new Map<string, ClaimRow>();
     const holder = () => [...origin.refs.values()][0]?.claim.sessionId;
     const lost = { kind: "offline", reason: "no answer" } as const;
+    const forgotten = <T extends { kind: string }>(sha: string, outcome: T): T => {
+      for (const [session, row] of rows) if (outcome.kind === "pushed" && row.sha === sha) rows.delete(session);
+      return outcome;
+    };
     const answering = (answer: Answer): RemotePort => ({
       ...origin,
       fetch: () => answer === "unreachable" ? { ok: false, reason: "no answer" } : origin.fetch(),
       push: (...given) => answer === "good" ? origin.push(...given) : answer === "too late" ? (origin.push(...given), lost) : lost,
-      remove: (...given) => answer === "good" ? origin.remove(...given) : answer === "too late" ? (origin.remove(...given), lost) : lost,
+      // Like the real one: when origin confirms it, the row goes at once.
+      remove: (...given) => answer === "good" ? forgotten(given[2], origin.remove(...given)) : answer === "too late" ? (origin.remove(...given), lost) : lost,
     });
     const events = {
       take({ session, machine }: Who, answer: Answer, forgets: boolean, over: boolean) {
@@ -40,7 +45,7 @@ test("releasing a claim deletes exactly that claim, whatever got lost, and never
         const pushed = answering(answer).push({ claim: { spec: "s", phase: "1", sessionId: session, workspace: "/w", claimedAt: "" }, holder: { user: "anton", host: machine } }, there ? { kind: "at", sha: there.sha } : { kind: "absent" });
         // Without an answer it doesn't know its commit. A process that dies right after the push doesn't either.
         if (pushed.kind === "refused") return;
-        rows.set(session, { project: "p", spec: "s", phase: "1", session, person: "anton", machine, cwd: "/w", takenAt: 0, ...(pushed.kind === "pushed" && !forgets && { remoteSha: pushed.sha }) });
+        rows.set(session, { project: "p", spec: "s", phase: "1", session, person: "anton", machine, cwd: "/w", takenAt: "", ...(pushed.kind === "pushed" && !forgets && { sha: pushed.sha }) });
       },
       async release({ session }: Who, answer: Answer) {
         const row = rows.get(session);

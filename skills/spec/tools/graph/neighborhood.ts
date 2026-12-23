@@ -1,5 +1,6 @@
 import { isFinished, type SpecNode } from "./nodes";
-import { phasesInRef, type Relation, type RelationType } from "./relations";
+import { phasesInRef } from "../core/phase-ref";
+import { type Relation, type RelationType } from "./relations";
 
 export interface Link {
   type: RelationType | "child" | "needed-by" | "superseded-by";

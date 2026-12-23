@@ -1,4 +1,4 @@
-import { parseRef, phasesInRef } from "../graph/relations";
+import { parseRef, phasesInRef } from "../core/phase-ref";
 import type { CardDoc } from "./card-doc";
 
 // Where one phase stands for a card: `finished` once merged, deployed, or a task phase done.

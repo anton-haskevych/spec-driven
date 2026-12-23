@@ -1,7 +1,7 @@
 import { prerequisiteRefs } from "../../core/phase-edges";
 import { rowKey } from "../../core/row-key";
 import type { SpecState } from "../../core/spec-state";
-import { parseRef, phasesInRef } from "../../graph/relations";
+import { parseRef, phasesInRef } from "../../core/phase-ref";
 
 interface Phase { spec: string; phase: string }
 type States = ReadonlyMap<string, Pick<SpecState, "phases">>;

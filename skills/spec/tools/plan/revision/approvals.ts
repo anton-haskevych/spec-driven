@@ -1,6 +1,6 @@
 import { isGateItem } from "../../core/gate";
 import { prerequisiteRefs } from "../../core/phase-edges";
-import { parseRef, phasesInRef } from "../../graph/relations";
+import { parseRef, phasesInRef } from "../../core/phase-ref";
 import { aboutPhase } from "../../questions/question-doc";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
 import type { JoinedPlan } from "../state-source";

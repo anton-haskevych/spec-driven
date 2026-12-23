@@ -1,6 +1,6 @@
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { parseRef, phasesInRef } from "../graph/relations";
+import { parseRef, phasesInRef } from "../core/phase-ref";
 import type { SpecSource } from "../plan/state-source";
 
 const EDGE_FIELDS = [

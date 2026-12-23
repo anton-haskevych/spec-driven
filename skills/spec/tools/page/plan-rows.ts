@@ -1,6 +1,6 @@
 import type { TagDoc } from "../cards/tag-doc";
 import { priorityRank } from "../core/schedule";
-import { parseRef } from "../graph/relations";
+import { parseRef } from "../core/phase-ref";
 import { dueWord, type DueWord } from "./due";
 import type { PageCard, PlanRow, SpecPanel, Who } from "./model";
 

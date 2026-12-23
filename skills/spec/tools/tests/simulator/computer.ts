@@ -102,7 +102,7 @@ export function computer() {
     return {
       read: () => store.read().claims.find(same),
       save(from, to) {
-        const saved = store.change((crews) => JSON.stringify(crews.claims.find(same)) !== JSON.stringify(from) ? { ok: false, reason: "changed" }
+        const saved = store.change((crews) => (to || crews.claims.some(same)) && JSON.stringify(crews.claims.find(same)) !== JSON.stringify(from) ? { ok: false, reason: "changed" }
           : { ok: true, value: { ...crews, claims: [...crews.claims.filter((claim) => !same(claim)), ...(to ? [to] : [])] } });
         return saved.ok ? undefined : saved.reason;
       },
@@ -170,14 +170,14 @@ export function computer() {
     const pushed = origin.push({ claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, { kind: "absent" });
     if (pushed.kind !== "pushed") return false;
     store.change((crews) => ({ ok: true, value: { ...crews, claims: [...crews.claims.filter((claim) => claim.spec !== phase.spec || claim.phase !== phase.id),
-      { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: now, remoteSha: pushed.sha }] } }));
+      { project: PROJECT, spec: phase.spec, phase: phase.id, session: session.id, person: PERSON, machine: HERE, cwd: session.cwd, takenAt: "", sha: pushed.sha }] } }));
     return true;
   }
 
   function giveClaimBack(session: Session) {
     const claim = store.read().claims.find((each) => each.session === session.id);
     if (!claim) return;
-    if (claim.remoteSha) origin.remove(claim.spec, claim.phase, claim.remoteSha);
+    if (claim.sha) origin.remove(claim.spec, claim.phase, claim.sha);
     claimRow(claim).save(claim, undefined);
   }
 

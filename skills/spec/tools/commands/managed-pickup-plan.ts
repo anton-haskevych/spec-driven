@@ -15,7 +15,7 @@ import { type SpecFolder } from "../core/spec-folders";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { hasFinishedStatus, type SpecNode } from "../graph/nodes";
 import { isOpen } from "../graph/neighborhood";
-import { phasesInRef } from "../graph/relations";
+import { phasesInRef } from "../core/phase-ref";
 import { readSpecFields } from "../graph/spec-fields";
 import { launchLayout } from "../launch/published";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";

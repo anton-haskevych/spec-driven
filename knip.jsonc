@@ -17,7 +17,13 @@
     "!**/fixtures/**"
   ],
   // Waiting on events and reading them after a place in the list start with phases 5 and 9 of fast-spec-operations.
-  "ignore": ["skills/spec/tools/hub/{wait,events}.ts"],
+  // The crew's rules and actions get their callers in phase 5.
+  "ignore": [
+    "skills/spec/tools/hub/{wait,events}.ts",
+    "skills/spec/tools/crew/actions/*.ts",
+    "skills/spec/tools/crew/rules/{crews,slots,takeover,worker-life}.ts",
+    "skills/spec/tools/{core/run-action,claims/release,claims/release-rules}.ts"
+  ],
   // A name its own file still uses is live. Tests may import it.
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["@types/bun"]

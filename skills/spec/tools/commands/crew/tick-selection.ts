@@ -13,7 +13,7 @@ import { launchScope } from "../../crew/pickup-scope";
 import { askedPhases } from "../../crew/asked-phases";
 import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
 import { aboutOf } from "../../questions/question-doc";
-import { parseRef } from "../../graph/relations";
+import { parseRef } from "../../core/phase-ref";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { readySet } from "../../ready/ready-set";

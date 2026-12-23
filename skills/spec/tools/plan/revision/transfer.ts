@@ -1,6 +1,6 @@
 import { isPlainObject } from "../../record/document";
 import { aboutOf, aboutPhase, nextQuestionId } from "../../questions/question-doc";
-import { phasesInRef } from "../../graph/relations";
+import { phasesInRef } from "../../core/phase-ref";
 import { isGateItem } from "../../core/gate";
 import { newTasks } from "../ops/add";
 import type { JoinedPlan } from "../state-source";

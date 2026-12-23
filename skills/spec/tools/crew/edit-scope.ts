@@ -6,7 +6,7 @@ import { gitAt, gitCommonDir } from "../core/git";
 import { parseJson } from "../core/json";
 import { resolveSpec } from "../core/spec-folders";
 import { loadNodes } from "../graph/nodes";
-import { parseRef } from "../graph/relations";
+import { parseRef } from "../core/phase-ref";
 import { findPhase } from "../phases/find-phase";
 import { readLocalPlans, sourceProblem, type PlanReadDeps } from "../plan/read-plans";
 import { prerequisiteRefs } from "../core/phase-edges";

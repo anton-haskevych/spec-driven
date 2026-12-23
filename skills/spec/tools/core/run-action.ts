@@ -6,7 +6,8 @@ import { isDeepStrictEqual } from "node:util";
 // One saved row. Only the store knows where it is kept.
 export interface RowStore<Row> {
   read(): Row | undefined;
-  // Replaces exactly the row the decision was made from, or removes it. A reason means that nothing was saved.
+  // Replaces exactly the row the decision was made from, or removes it. One that is gone already counts as removed. A reason
+  // means that nothing was saved.
   save(from: Row, to: Row | undefined): string | undefined;
 }
 
