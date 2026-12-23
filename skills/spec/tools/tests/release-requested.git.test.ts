@@ -22,6 +22,7 @@ describe("one request ships what is finished (real git)", () => {
     here.run();
     await crew.finish("A", "1.1");
     await crew.finish("C", "3.1");
+    work.lane("B");
     const first = await inWork(work, "C", "3", () => here.release());
     expect(first).toContain("phase 3");
     expect(first).toContain("phase 1 ready");
@@ -39,12 +40,17 @@ describe("one request ships what is finished (real git)", () => {
 
     // A fix before the PR exists moves the branch and keeps the seal.
     const tree = crew.sitterTree();
-    expect(await crew.fix(tree, "src/whole/fix.ts")).toContain("pushed");
+    expect(await crew.fix(tree, "src/whole/fix.ts", crew.boardAway)).toContain("pushed");
+    // Until the board knows whose push that was, nothing is opened, dropped or launched.
+    expect(await crew.open(tree)).toContain("run record sync");
+    expect(await here.release()).toContain("Waiting for a push that this machine hasn't put on the board yet");
+    expect(github.pulls).toEqual([]);
+    await crew.sync();
     expect(await here.tick()).toContain("crew launch babysit whole default");
     expect(await crew.open(tree)).toContain("PR: #42 opened ready");
     expect(await here.release()).toContain("#42");
     expect(github.pulls).toHaveLength(1);
-    expect(github.pulls[0]?.body).not.toContain("Phase 2");
+    expect(crew.named(0)).toEqual(["1", "3"]);
     expect(crew.pr().delivery).toMatchObject({ number: 42, phases: [{ id: "1" }, { id: "3" }] });
     expect(crew.release()?.pr).toBe(42);
 
@@ -56,7 +62,8 @@ describe("one request ships what is finished (real git)", () => {
     tree.git("push", "-q", "origin", "HEAD");
     github.squash(42);
     expect(await here.wait()).toBe("PR #42 review changed");
-    // This machine is gone.
+    // GitHub deletes the merged branch, and this machine is gone with every folder of the crew.
+    repo.git("push", "-q", "origin", "--delete", work.branch);
     const there = crew.at(crew.anotherMachine(), "22222222-2222-3333-4444-555555555555");
     expect(await there.start()).toContain("Crew: started");
     const merged = await there.tick();
@@ -68,11 +75,13 @@ describe("one request ships what is finished (real git)", () => {
     const next = crew.pr().branch;
     expect(next).toStartWith("crew/whole-");
 
+    await work.takeIn("B");
     await crew.finish("B", "2.1");
     there.run();
     expect(await there.release()).toContain("phase 2");
     expect(crew.release()?.sealed).toMatchObject({ branch: next, phases: [{ id: "2" }] });
     expect(await crew.open(crew.treeOn(next))).toContain("PR: #43 opened ready");
+    expect(crew.named(1)).toEqual(["2"]);
     github.squash(43);
     expect(await there.tick()).toContain("Nothing is left to continue");
     expect(crew.release()).toBeUndefined();
@@ -117,10 +126,18 @@ describe("one request ships what is finished (real git)", () => {
     github.squash(42);
     expect(await here.tick()).toContain("PR #42 merged phases 1, 2");
     expect(launched.toSorted()).toEqual(["2", "3", "4"]);
+    // The half-built lane takes the new branch in, and its worker finishes there.
+    expect(await work.takeIn("C")).not.toMatch(/refused|conflicts/);
+    await crew.finish("C", "3.2");
+    here.run();
+    expect(await here.release()).toContain("one PR for phase 3");
+    expect(await crew.open(crew.treeOn(crew.pr().branch))).toContain("PR: #43 opened ready");
+    github.squash(43);
+    expect(await here.tick()).toContain("PR #43 merged phase 3");
     here.run();
     expect(await here.release()).toContain("everything completed so far has already shipped");
     expect(crew.release()).toBeUndefined();
-    expect(github.pulls).toHaveLength(1);
+    expect(github.pulls).toHaveLength(2);
   }, LONG);
 
   test("a branch that moved before the create opens nothing, a lost reply opens no second PR, and a closed PR makes room for the next", async () => {

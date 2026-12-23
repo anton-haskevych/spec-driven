@@ -420,8 +420,10 @@ From then on no new phase of the spec starts. Running workers go on to their han
 | `phase … is finished first …` | Nothing. The shared branch already holds part of that phase, so the tick starts only that one |
 | `… → crew launch babysit <spec> default …` | §4 steps 3–5 for ship mode and slot, then run the printed line. It is printed again when the worker ended without a result: read its last words first, and settle what it asked before you launch again |
 | `… --review <id> …` | A reviewer asked for changes. Add one `--note` per comment and keep `--review`, so this review starts one worker only |
-| `… it was approved …` | Launch without `hold`. The approval is the go to merge on green |
+| `… ended without a push …` | The review's worker stopped without a fix, and the same review starts nobody again. Read its last words. If the change is still needed, run `crew launch babysit <spec> default [hold] --review <id>` with the comments again. If it only answered, the reviewer has the turn |
+| `… it was approved …` | Launch without `hold`. The approval is the go to merge on green. It counts for the commit it was given on, so after a later push the PR waits for a new one |
 | `waits for you: …` | Settle what it names. For commits nobody recorded, read them, then `crew release … --attribute <commit or from..to> --by <phase or pr>`. A question for the user goes to *Needs you* |
+| `… merged at <commit> without …` | Someone replaced the branch before the merge. Read what it merged, then run the printed `crew continue`. Nothing counts as shipped, and that work goes into the next release |
 | `PR #<n> was closed without merging …` | Ask the user once: reopen it, or carry on without it. Reopened on GitHub, the release goes on by itself. To carry on: `crew release … --stop`. The branch and its fixes stay, and the next release opens a new PR |
 | `PR #<n> merged … The next branch is ready` | Nothing. The tick already did what *Continue a named run* describes. Report the merge and what started |
 

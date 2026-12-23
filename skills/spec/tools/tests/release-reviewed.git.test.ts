@@ -14,11 +14,13 @@ describe("a requested PR in review (real git)", () => {
   });
   afterAll(() => repo.cleanup());
 
+  // Phases 1 and 2 are finished, and nobody touched 3 to 5.
   async function held(spec: string) {
-    const crew = await crews.crewOn(spec, { A: { 1: 1 }, B: { 2: 1 } });
+    const crew = await crews.crewOn(spec, { A: { 1: 1 }, B: { 2: 1 }, C: { 3: 1 }, D: { 4: 1, 5: 1 } });
     const here = crew.at(repo);
     here.run();
     await crew.finish("A", "1.1");
+    await crew.finish("B", "2.1");
     await here.release();
     const tree = crew.sitterTree();
     expect(await crew.open(tree)).toContain("PR: #42 opened ready");
@@ -48,6 +50,7 @@ describe("a requested PR in review (real git)", () => {
     expect(unanswered).not.toContain("crew launch babysit");
 
     expect(await fix(tree, "src/reviewed/renamed.ts")).toContain("pushed");
+    github.ci(42, undefined);
     const answered = await here.tick();
     expect(answered).toContain("Waiting for the review");
     expect(answered).not.toContain(`review ${asked}`);
@@ -60,11 +63,15 @@ describe("a requested PR in review (real git)", () => {
 
     github.review(42, "APPROVED");
     expect(await here.tick()).toContain("it was approved");
+    // The checks that passed were for an older commit too.
+    expect(await merge(tree)).toContain("not green");
+    github.ci(42, "SUCCESS");
     expect(await merge(tree)).toContain("Merged: #42");
-    expect(await here.tick()).toContain("PR #42 merged phase 1");
+    expect(await here.tick()).toContain("PR #42 merged phases 1, 2");
     expect(release()).toBeUndefined();
-    expect(work.phase("1").merges).toMatchObject([{ number: 42 }]);
-    expect(launched).toEqual(["2"]);
+    expect(github.pulls).toHaveLength(1);
+    expect(["1", "2", "3", "4", "5"].map((id) => work.phase(id).merges?.map(({ number }) => number))).toEqual([[42], [42], undefined, undefined, undefined]);
+    expect(launched.toSorted()).toEqual(["3", "4"]);
   }, LONG);
 
   test("commits nobody recorded are never merged by the PR's worker, and the overseer's word settles them", async () => {
@@ -78,7 +85,7 @@ describe("a requested PR in review (real git)", () => {
     expect(await here.release("--attribute", foreign, "--by", "pr")).toContain("1 commit belongs to its PR");
     expect(await here.tick()).toContain("Waiting for the review");
     expect(await merge(tree)).toContain("Merged: #42");
-    expect(await here.tick()).toContain("PR #42 merged phase 1");
+    expect(await here.tick()).toContain("PR #42 merged phases 1, 2");
     expect(release()).toBeUndefined();
   }, LONG);
 });

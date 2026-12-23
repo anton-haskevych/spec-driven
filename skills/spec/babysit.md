@@ -197,6 +197,7 @@ The pack says *A requested release* and lists only the phases this PR ships. Eve
 - **Your folder has to be at the checked commit.** The claim says when it holds other commits. Read those before any push. Only `spec.ts push` moves the branch, as this PR's own fix.
 - **A failed pre-PR check is yours to fix** before the PR exists: fix, commit, `spec.ts push`, check again, then `pr open <spec> default`. It opens nothing when the branch holds something else than what was checked.
 - **`pr open: … End here`** means the release has to be checked again. Release the claim and end. The overseer's next tick goes on, and you do nothing by hand.
+- **`pr merge: … nobody recorded who moved it there`**: the PR holds commits that were never checked. Don't push over them or merge with `--now`. Release the claim and end. The overseer settles whose they are.
 - **Never add another phase**, not even a finished one. Mark only the listed phases deployed.
 
 ## 4. Stop and ask

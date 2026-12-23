@@ -92,7 +92,7 @@ function withoutPr(situation: ReleaseSituation, sealed: SealedRelease): ReleaseS
   const { release, tip, contents, unsent, sitter } = situation;
   if (release.pr !== undefined) return { kind: "ask", about: `GitHub doesn't know PR #${release.pr}` };
   if (sitter) return { kind: "wait", for: WORKER_BUSY };
-  if (tip === undefined || !contents) return { kind: "wait", for: "origin, which didn't show the branch" };
+  if (tip === undefined || !contents) return unsent ? UNSENT : { kind: "wait", for: "origin, which didn't show the branch" };
   if (!leadsTo(sealed, situation, tip)) return unsent ? UNSENT : { kind: "unseal", because: `the branch moved to ${tip.slice(0, 7)}` };
   if (contents.kind !== "eligible" || !samePhases(contents.phases, sealed.phases)) return { kind: "unseal", because: whyChanged(contents) };
   return { kind: "launch", because: "it is ready to be opened" };

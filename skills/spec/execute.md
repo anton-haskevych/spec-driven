@@ -225,6 +225,7 @@ Once admitted, these rules win over §10's question, *Next sessions* and any ste
 - **`Only the merge back is left`** in the brief: every task is done. Skip §2 to §7. Settle unsaved edits, claim the phase, run `merge-back`, its gates and `merge-back --push`, then hand off. The pack says `All tasks of phase <id> are done`, which is no stop for you.
 - **After two launches in a row without a commit or a newly done task** the crew stops starting this phase. When you cannot go on, say exactly why in your last message, because the overseer sees it.
 - Relaunched with an answer (`<name> answered …` in the brief): `phase unpark` first (§0.2 → *A parked phase*).
+- **`claim refused: … it waits for the release` or `… it waits for PR #<n>`**: the user asked to ship what is finished. This phase starts after that merge. Hand off untouched. A phase you already hold goes on to its normal handoff.
 - Leave the PR to the overseer: no §10 question, no `pr open`, no babysitter launch.
 - Before handing off, stop every server, watcher and background shell you started. Preserve required check failures and holds with the work. Use the handoff release step for an explicit same-phase continuation. Ordinary reports have no required wording.
 - "Hand off now" (a message from the overseer): finish the current step at a clean boundary, then run `/spec handoff`.

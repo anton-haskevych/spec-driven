@@ -67,7 +67,7 @@ describe("an existing mixed plan ships on request from Codex (real git)", () => 
     expect(codexRoute(sitter, "pr", "open", "mixed", "default")).toEqual(["pr", "open", "mixed", "default"]);
     const tree = crew.sitterTree();
     expect(await crew.open(tree)).toContain("PR: #42 opened ready");
-    for (const id of ["0", "3", "4"]) expect(github.pulls[0]?.body).not.toContain(`Phase ${id} `);
+    expect(crew.named(0)).toEqual(["1", "2", "5"]);
     github.ci(42, "SUCCESS");
     github.label(42, HOLD_LABEL);
     const held = await here.tick();
@@ -100,6 +100,7 @@ describe("an existing mixed plan ships on request from Codex (real git)", () => 
     here.run();
     expect(await here.release()).toContain("one PR for phase 3");
     expect(await crew.open(crew.treeOn(crew.pr().branch))).toContain("PR: #43 opened ready");
+    expect(crew.named(1)).toEqual(["3"]);
     github.squash(43);
     expect(await here.tick()).toContain("PR #43 merged phase 3");
     expect(work.phase("3").merges).toMatchObject([{ number: 43, tasks: ["3.1", "3.2", "3.3", "3.4"] }]);

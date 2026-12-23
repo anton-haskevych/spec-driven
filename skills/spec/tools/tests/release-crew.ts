@@ -11,6 +11,7 @@ import { crewWait } from "../commands/crew/wait";
 import { prMerge } from "../commands/pr/merge";
 import { prOpen } from "../commands/pr/open";
 import { pushCommand } from "../commands/push";
+import { recordCommand, systemRecordDeps } from "../commands/record";
 import type { AsyncRunner, Runner } from "../core/run";
 import { controllerToken, newRunFile } from "../crew/run-state";
 import { crewRequest } from "../runtime/codex/crew-request";
@@ -125,6 +126,8 @@ async function crewOn({ repo, git, claudeHome }: Origin, spec: string, lanes: La
   };
   return {
     work, github, launched, at, tip, sitterTree,
+    // The phases a PR's text names.
+    named: (pull: number) => [...(github.pulls[pull]?.body ?? "").matchAll(/^- (\w+)\./gm)].map((match) => match[1]),
     anotherMachine: () => repo.clone(`${spec}-second`),
     // The folder of whoever works on a branch that came later.
     treeOn: (branch: string) => {
@@ -146,7 +149,10 @@ async function crewOn({ repo, git, claudeHome }: Origin, spec: string, lanes: La
     finish: async (group: string, task: string) => { await work.build(group, task); await work.mergeBack(group, task.split(".")[0] ?? ""); },
     merge: (tree: WorkingCopy) => work.holding(tree, SITTER, () => prMerge(tree.dir, [spec, "default", "--method", "squash"], { ...work.deps, runner: github.runner })),
     open: (tree: WorkingCopy) => work.holding(tree, SITTER, () => prOpen(tree.dir, [spec, "default"], { ...work.deps, runner: github.runner, clock: fakeClock() })),
-    fix: (tree: WorkingCopy, path: string) => work.holding(tree, SITTER, () => { work.commit(tree, path); return pushCommand(tree.dir, [], { ...work.deps, runner: github.runner }); }),
+    fix: (tree: WorkingCopy, path: string, board: Runner = github.runner) => work.holding(tree, SITTER, () => { work.commit(tree, path); return pushCommand(tree.dir, [], { ...work.deps, runner: board }); }),
+    // Origin takes branches and not the board.
+    boardAway: { run: (argv, options) => argv.includes("push") && argv.some((arg) => arg.includes("refs/spec-board/record")) ? { code: 128, stdout: "", stderr: "fatal: unable to access origin" } : github.runner.run(argv, options) } satisfies Runner,
+    sync: () => recordCommand(repo.dir, ["sync"], { ...systemRecordDeps(), ...work.deps, runner: github.runner }),
   };
 }
 export type Crew = Awaited<ReturnType<typeof crewOn>>;
