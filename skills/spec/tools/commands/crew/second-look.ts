@@ -19,9 +19,11 @@ interface Look {
 // Another session may have changed the board while the worker's folder was made. Undefined: it may start.
 export async function secondLook({ root, crews, deps, observe, check }: Look, worker: Worker): Promise<string | EditInProgress | undefined> {
   const { run = "", cwd } = worker;
-  const answer = check(await observe(), askingCrew(factsOf(crews, run)), cwd);
+  const board = await observe(), now = crews.store.read();
+  // Its own row says already what it is sent for.
+  const others = now.workers.filter(({ id, project }) => id !== worker.id && project === worker.project);
+  const answer = check(board, askingCrew(factsOf(crews, run, { ...now, workers: others })), cwd);
   if (typeof answer === "string") return answer;
-  const others = crews.store.read().workers.filter(({ id, project }) => id !== worker.id && project === worker.project);
   const selection = answer.decide(atWorkNow({ workers: others, seen: new Map(), world: answer.world, specs: [worker.spec], root, runner: deps.runner }));
   if (typeof selection === "string" || selection instanceof EditInProgress) return selection;
   const { branch, tree } = selection;
