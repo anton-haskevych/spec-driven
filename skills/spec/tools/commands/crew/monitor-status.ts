@@ -3,9 +3,8 @@ import { join } from "node:path";
 import { gitAt, gitCommonDir, stateDirIn } from "../../core/git";
 import { type CrewDeps, type RunFileStore, runFileName } from "../../crew/deps";
 import { runIdentity } from "../../crew/background-admission";
-import { queueRoom } from "../../crew/slot-queue";
 import { waiting } from "../../crew/slot-admission";
-import { slotClock, slotStore } from "../../crew/slot-store";
+import { slotStore } from "../../crew/slot-store";
 import { machineFree, MACHINE_WORKERS } from "../../crew/machine";
 import { sectionLines } from "../../core/markdown-sections";
 import { activeGrant, storedGrant, witnessed } from "../../crew/run-authority";
@@ -46,9 +45,9 @@ export async function observeRoom(root: string, spec: string | undefined, run: R
   const room = executionRoom({ run: capacity.value, workers }, machine);
   const project = projectRecords(records, repository);
   const { holds } = heldWork(deps, repository, project, codex);
-  const rows = previous ? slotStore(previous, () => false).rows : [];
+  const slots = previous && slotStore(previous, () => false);
   const free = machineFree(room.machineBusy);
-  const queue = rows.length ? queueRoom(rows, slotClock(), row => waiting(row, records), free, current)
+  const queue = slots?.rows.length ? slots.room(free, row => waiting(row, records), current)
     : { available: free, rank: undefined, offered: false };
   return { ...room, ...queue, holds, repository, records: project, sources: capacity.value.sources };
 }

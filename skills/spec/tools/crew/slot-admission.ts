@@ -8,8 +8,7 @@ import type { participants } from "./machine-participants";
 import { handleOf, reservationOf, targetKey } from "./reservations-document";
 import { activeGrant, pauseIdentity, storedGrant, witnessed } from "./run-authority";
 import { parseRunFile } from "./run-state";
-import { sameRun, type Waiter, type Demand } from "./slot-queue";
-import { slotStore } from "./slot-store";
+import { sameRun, slotStore, type Demand } from "./slot-store";
 import type { WorkerReservation } from "./worker-ownership";
 import { observedMessage } from "./worker-followup";
 
@@ -40,17 +39,17 @@ function owner({ repository, run }: Run) {
   return { controller };
 }
 
-export function currentOwner(row: Waiter) {
+export function currentOwner(row: Demand) {
   const current = owner(row);
   return current?.controller === row.controller && current.grant === row.grant
     && (!current.generation || current.generation === row.generation);
 }
 
-export function waiting(row: Waiter, records: Records) {
+export function waiting(row: Demand, records: Records) {
   return unused(row, records) && currentOwner(row);
 }
 
-export function unused(row: Waiter, records: Records) {
+export function unused(row: Demand, records: Records) {
   const workers = records.workers.get(row.repository);
   if (!workers) return false;
   const match = workers.find(w => targetKey(reservationOf(w).target) === row.target);

@@ -8,8 +8,7 @@ import { participants } from "./machine-participants";
 import { capacityFrom } from "./ordinary-capacity";
 import { executionRoom } from "./reservations";
 import { unused, waiting, currentOwner } from "./slot-admission";
-import type { Clock, Waiter } from "./slot-queue";
-import { slotClock, slotStore } from "./slot-store";
+import { slotClock, slotStore, type Clock, type Demand, type Waiter } from "./slot-store";
 
 interface Check {
   clock?: Clock;
@@ -17,7 +16,7 @@ interface Check {
   withdraw?: { store: RunFileStore; text: string; target?: string };
 }
 
-function withdrawn(row: Waiter, check: Check) {
+function withdrawn(row: Demand, check: Check) {
   const request = check.withdraw;
   return request && !row.resume && (!request.target || request.target === row.target)
     && request.store.path === join(row.repository, "spec-board", "crew", row.run)
