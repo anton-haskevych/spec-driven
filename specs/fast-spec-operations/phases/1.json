@@ -72,16 +72,16 @@
     }
   ],
   "handoff": {
-    "at": "2026-12-22T17:07:22-08:00",
-    "by": "02e38191-d9b4-43fc-8c1d-16c99313aac4",
-    "note": "# In-flight state\n\n**Session ended:** 2026-12-22\n**Active phase:** 1 — Remove unused code and keep it out\n\n## Where things stand\n\n- Task 1.1 is done, in three code commits: the retired crew scheduler in tests (`a79fe146`), the private request flows (`a6035308`), the PR-hold code (`5f803455`). About 72,000 lines gone, tests included. Types, lint and unit tests are green.\n- The pilot (1.6) is read and planned, not started. No code is half done.\n- Tasks 1.2 to 1.7 are open. The phase file has the order and the design of each step.\n\n## Implicit context\n\n- Anton decided on December 22: delete the PR-hold code now. Exploration agents may run on Sonnet.\n- **Don't run the edited real Git test files.** 21 were edited, one batch of 3 took 9 minutes (79 passed), and Anton stopped the rest. The other 18 have not run since the edits. Say so in the PR.\n- Live helpers whose tests went with a dead flow: `cards/idea`, `runtime/native-claim-archive`, `board/parked`, `commands/record-export`, `plan/phase-notes`, `claims/origin-claims`, `questions/on-phase`, `runtime/managed-edit-checks`. Once the pilot and unused exports are gone, check which still exist and whether a remaining unit test covers them.\n- `test-debt.lock.json` is stale until step 6, so `test:fast` fails.\n\n## Pick up from here\n\n- Start with step 1 in the phase file: delete `LocalPilot` and follow `bun check`.\n- The tools are in `research/phase-1/tools/` as `.txt`. Copy them to a scratch folder and drop `.txt`. `prune-tests.ts <root> <list of removed files> [--write]` removes only the test cases that use removed files. Run it without `--write` first and read its report. `runtime-reach.ts` counts what runs (drop its PR-hold list), `orphan-helpers.ts` lists test helpers nothing reaches, `affected-tests.sh` runs the affected unit tests.\n",
+    "at": "2026-12-22T17:23:05-08:00",
+    "by": "2de59fcd-1beb-4bb5-ac99-b3d4d112bd32",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-22\n**Active phase:** 1 — Remove unused code and keep it out\n\n## Where things stand\n\n- Done and pushed: the pilot (`bbb57ed5`) and all unused exports (`0b5dd113`). Types, lint and Knip are clean. The affected unit tests and the startup tests pass.\n- Task 1.4 is half done: the exports are gone, but nothing fails yet when a new one appears. That is the gate, step 3 in the phase file.\n- Task 1.5 is half done: `skills/` is clean, the marks in `codex-runtime-support` are open.\n- Tasks 1.2, 1.3 and 1.7 are open. No code is half done.\n\n## Implicit context\n\n- `crew-worker-message.test.ts` (\"a pre-upgrade held babysitter…\") fails on `main` too. Not from this branch. Say so in the PR.\n- Many real Git test files were edited again (68 left) and none ran after the edits, by the rule in `AGENTS.md`. Say so in the PR. `record-readers`, `board-inputs`, `claims-store`, `claims-live` and `claims-remote` now call live functions in place of deleted wrappers, so look there first if CI fails.\n- The startup list in `candidate.ts` was pruned and extended by hand to match the test. Step 2 replaces it.\n- `test-debt.lock.json` is stale until step 4, so `test:fast` fails.\n- The branch was 3 docs commits behind `main` at the start of the session.\n\n## Pick up from here\n\n- Start with the borrowed types. Copy the tools from `research/phase-1/tools/` to a scratch folder and drop `.txt`. Run `runtime-reach.ts <root> <out.json>` for the list. After moving types run `drop-exports.ts <out.txt>` once more, since a moved type can free others.\n- Then the startup check, the gate, the lock.\n",
     "actor": {
       "ref": {
         "source": {
           "runtime": "claude",
           "key": "claude-code"
         },
-        "id": "02e38191-d9b4-43fc-8c1d-16c99313aac4"
+        "id": "2de59fcd-1beb-4bb5-ac99-b3d4d112bd32"
       },
       "host": "Antons-Laptop.local"
     }
