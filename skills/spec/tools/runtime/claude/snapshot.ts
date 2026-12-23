@@ -72,11 +72,12 @@ export function snapshotOf(files: ClaudeFiles, now: Date): HostSnapshot {
     const changed = !!job && !job.settled && momentsAgo(job.updatedAt, now);
     const facts: ClaudeFacts = { runtime: "claude", job: jobFact(found, jobsUnread), process, justSent: changed, ...(job?.inFlight && { inFlight: true }) };
     const waitingFor = speaking.find(({ state, waitingFor }) => state === "live" && waitingFor)?.waitingFor;
-    const stopped = process === "idle" && !!job && !job.inFlight && (job.asking || job.settled || !changed);
     const tab = job ? undefined : speaking[0];
+    const byPerson = !!tab && !tab.jobId;
+    const stopped = process === "idle" && (job ? !job.inFlight && (job.asking || job.settled || !changed) : byPerson);
     const { sessionId, cwd, name: title } = job ?? tab ?? {};
     return { id, facts, ...(sessionId && { sessionId }), ...(cwd && { cwd }), ...(title && { title }),
-      ...(tab && !tab.jobId && { tab: true as const }), ...(job?.createdAt && { createdAt: job.createdAt }), ...(job?.updatedAt && { changedAt: job.updatedAt }),
+      ...(byPerson && { tab: true as const }), ...(job?.createdAt && { createdAt: job.createdAt }), ...(job?.updatedAt && { changedAt: job.updatedAt }),
       ...(waitingFor && { waitingFor }), ...(stopped && { turnEnded: true as const }) };
   };
   const tabs = processes.filter(({ parkedJobId, jobId, sessionId }) => !parkedJobId && !jobs.has(jobId ?? shortId(sessionId)));

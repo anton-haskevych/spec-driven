@@ -73,7 +73,7 @@ export function capacityFrom(scope: CapacityScope, current: Assignment, deps: Cr
   const available = { ...caps };
   for (const hold of holding) if (hold.run === run) available[hold.target.kind === "execute" ? "workers" : "babysitters"]--;
   // A tab that finished its turn counts only while a claim or a launch names it.
-  const jobs = listed.filter(({ id, sessionId, tab, facts }) => !tab || facts.runtime !== "claude" || facts.process !== "idle"
+  const jobs = listed.filter(({ id, sessionId, tab, turnEnded }) => !tab || !turnEnded
     || records.claims.some(({ claim }) => sameSession(claim.ref, { source: CLAUDE_CODE_SOURCE, id: sessionId ?? "" }))
     || launches.some(entry => entry.id === sessionId || entry.id === id));
   const tally = executions({ rows, launches, jobs, repository, readings, self, target });

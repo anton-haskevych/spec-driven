@@ -1,5 +1,6 @@
 import type { Env } from "../../core/env";
 import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../../core/run";
+import { claudeVersion } from "../../runtime/claude/background";
 import { claudeHost } from "../../runtime/claude/worker-host";
 import { readClaudeWorkers } from "../../runtime/claude/workers";
 import { codexHost } from "../../runtime/codex/worker-host";
@@ -10,10 +11,7 @@ export function claudeOn(runner: Runner, env: Env, background: AsyncRunner = { r
   const home = defaultClaudeHome();
   const now = () => new Date();
   return claudeHost({ home, now, env, run: background.run,
-    version: () => {
-      const result = runner.run(["claude", "--version"]);
-      return result.code === 0 ? result.stdout.trim().split(/\s+/)[0] : undefined;
-    },
+    version: () => claudeVersion(runner),
     listNow: () => readClaudeWorkers(home, runner, now()) });
 }
 

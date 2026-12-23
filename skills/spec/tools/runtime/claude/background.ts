@@ -1,10 +1,15 @@
-import type { AsyncRunner, RunOptions, RunResult } from "../../core/run";
+import type { AsyncRunner, RunOptions, Runner, RunResult } from "../../core/run";
 import type { StartRequest } from "../worker-host";
 
 // `claude stop` must end the shells a background session started, so its exit hands none over.
 export async function inBackground(run: AsyncRunner["run"], cwd: string, args: readonly string[]): Promise<RunResult> {
   const options: RunOptions = { cwd, env: { CLAUDE_CODE_DISABLE_BG_EXIT_HANDOFF: "1" }, timeoutMs: 60_000 };
   return run(["claude", "--bg", ...args], options);
+}
+
+export function claudeVersion(runner: Runner): string | undefined {
+  const { code, stdout } = runner.run(["claude", "--version"]);
+  return code === 0 ? stdout.trim().split(/\s+/)[0] : undefined;
 }
 
 export function startArguments({ title, permissions, brief, prompt }: StartRequest, flags: readonly string[]): string[] {

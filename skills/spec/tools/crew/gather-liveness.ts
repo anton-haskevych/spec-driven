@@ -1,5 +1,6 @@
 import { codexThread } from "../runtime/identity";
 import type { Result } from "../core/result";
+import { doubted, livenessOf } from "../runtime/liveness";
 import type { HostReading, HostSnapshot } from "../runtime/worker-host";
 import { callerContext } from "../runtime/caller-context";
 import { ownSessionId } from "../sessions/own";
@@ -22,16 +23,15 @@ function homeProblem(claude: HostSnapshot, deps: CrewDeps, confirmed: string | u
   const own = callerContext() ? undefined : ownSessionId(deps.env);
   if (!own) return confirmed ? undefined : "no Claude session has confirmed this Claude home yet";
   const { sessionId, facts } = claude.of(own);
-  return sessionId === own && facts.runtime === "claude" && (facts.process === "live" || facts.process === "idle") ? undefined
+  return sessionId === own && livenessOf(facts).kind === "running" ? undefined
     : "the Claude session list does not show this session";
 }
 
-// Only a worker seen working is certain then. A list from the wrong home shows none of the others.
+// A list from the wrong home shows none of the others.
 function distrusted({ of, listed, incomplete }: HostSnapshot, unread: string): HostSnapshot {
   const doubt = ({ turnEnded, ...reading }: HostReading): HostReading => {
-    const { facts } = reading;
-    return facts.runtime === "claude" && facts.process !== "live" && typeof facts.process !== "object"
-      ? { ...reading, facts: { ...facts, process: { unread } } } : { ...reading, ...(turnEnded && { turnEnded }) };
+    const facts = reading.facts.runtime === "claude" ? doubted(reading.facts, unread) : reading.facts;
+    return { ...reading, facts, ...(facts === reading.facts && turnEnded && { turnEnded }) };
   };
   return { of: id => doubt(of(id)), listed: listed.map(doubt), ...(incomplete && { incomplete }) };
 }

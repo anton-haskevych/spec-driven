@@ -22,6 +22,11 @@ export type ClaudeFacts = {
   claim?: ClaimFact;
 };
 
+// The same facts from a list that may not be this session's own. Only a process seen working is certain then.
+export function doubted(facts: ClaudeFacts, unread: string): ClaudeFacts {
+  return facts.process === "live" || typeof facts.process === "object" ? facts : { ...facts, process: { unread } };
+}
+
 export type CodexFacts =
   | { runtime: "codex"; turn: "running" }
   | { runtime: "codex"; turn: Unread }
