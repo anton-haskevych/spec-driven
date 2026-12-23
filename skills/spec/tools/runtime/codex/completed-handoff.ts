@@ -28,7 +28,7 @@ import { readAdvertisedBoard } from "../writer-state";
 import { priorClaudeFile } from "./completed-claude-file";
 import { completedFiles } from "./completed-files";
 import { originalProof } from "./entry-recovery";
-import { previousTurn } from "./installed-cycle";
+import { installedTurn } from "./entry-success";
 import { entryFile, readEntry, validOperation } from "./managed-entry-intent";
 import { entryOperation } from "./shared-handoff";
 
@@ -101,13 +101,9 @@ function original(scope: Scope, history: HandoffGroup, release: Released, prior 
     if (plan.kind === "joined" && (!recordHead || receipt.registration.kind !== "registered")) return;
     return { entry, target, op };
   }
-  const selected = readEntry(file + ".installed");
-  const marker = parseJson(selected ?? "");
-  if (!isRecord(marker) || typeof marker.turn !== "string" || op.orientationTurn === marker.turn) return;
-  const selection = { runtime: "codex", own, cwd, revision, selectionId: marker.turn,
-    claudeRoot: claude.candidate.root, codexRoot: codex.candidate.root } as const;
-  const step = { action: "handoff", generation, target, receipt } as const;
-  if (previousTurn({ selection, common, holder, request: step }, file, selected) !== marker.turn) return;
+  const turn = installedTurn({ caller: actor, cwd, common, generation, target, revision,
+    roots: { claude: claude.candidate.root, codex: codex.candidate.root } }, file, receipt);
+  if (!turn || op.orientationTurn === turn) return;
   return { entry, target, op };
 }
 

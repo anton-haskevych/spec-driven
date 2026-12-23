@@ -17,15 +17,14 @@ const RECOVERY = [
   "context/managed-pack",
   "launch/interactive", "runtime/exclusive-writer", "runtime/codex/writer-project-local", "launch/managed-terminal-state", "runtime/writer-state", "runtime/writer-contract", "runtime/codex/writer-project", "runtime/codex/ownership-entry",
   "claims/release-recovery", "publish/managed-sync",
-  "runtime/claude/active-capture", "runtime/claude/file-bindings", "runtime/claude/interactive-witness",
-  "runtime/claude/pickup-authority-transcript",
+  "runtime/claude/active-capture", "runtime/claude/file-bindings",
   "launch/interactive-request-approval", "trees/managed-effects", "commands/handoff-intent",
   ...["handoff-history", "managed-edit-checks", "native-claim-archive", "writer-drained",
     "writer-participation"].map(name => `runtime/${name}`),
   ...["active-capture", "active-turn", "active-observation", "completed-claude-file", "completed-files", "completed-handoff", "drained-transition",
-    "entry-recovery", "entry-success", "file-progress", "host-restart", "installed-cycle",
+    "entry-recovery", "entry-success", "file-progress", "host-restart",
     "installed-selection", "managed-entry-intent",
-    "held-receiver", "interactive-receiver", "launch-witness", "launch", "terminal-proof", "native-rebind", "peer-selection", "shared-handoff-scope", "shared-handoff", "writer-host", "writer-instance", "writer-pair", "writer-selection"]
+    "terminal-proof", "native-rebind", "peer-selection", "shared-handoff-scope", "shared-handoff", "writer-host", "writer-instance", "writer-pair", "writer-selection"]
     .map(name => `runtime/codex/${name}`),
 ].map(name => `skills/spec/tools/${name}.ts`);
 

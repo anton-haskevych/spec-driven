@@ -1,31 +1,68 @@
 import { statSync } from "node:fs";
-import type { ActiveHandoffAuthority } from "./paired-handoff";
-import type { ClaudePickupAuthority } from "./paired-confirm";
-import type { Confirmed } from "./paired-progress-entry";
-import type { ClaudeAttempt } from "../codex/pre-send-recovery";
+import type { PickupConfirmation } from "../../commands/managed-pickup";
+import type { EntryReceipt } from "../codex/entry-success";
+import type { CodexInstallation } from "../codex/installation";
+import type { FileHistory } from "../codex/shared-handoff-scope";
+import type { ClaudeEntryReceipt } from "./active-capture";
 
-type Scope = Parameters<ActiveHandoffAuthority["authorize"]>[0];
-type Evidence = Extract<Awaited<ReturnType<ClaudePickupAuthority["read"]>>, { ok: true }>["value"];
+interface ConfirmedPickup {
+  kind: "confirmed-resume";
+  completed: string;
+  turn: string;
+  scope: {
+    action: "confirm";
+    request: string;
+    generation: string;
+    receipt: ClaudeEntryReceipt;
+    codex: CodexInstallation;
+    confirmation: PickupConfirmation;
+    packDigest: string;
+  };
+  approved: boolean;
+  unanswered: boolean;
+}
 
-export function orientationBinding(evidence: Evidence, intent: string) {
-  const { scope: { action, receipt: { selectionId, ...caller }, ...scope } } = evidence;
-  const turn = evidence.kind === "orientation" ? evidence.turn : evidence.completed;
+export interface StageB {
+  receipt: EntryReceipt;
+  pickup: ConfirmedPickup;
+  orientation: string;
+}
+
+interface HandoffProposal {
+  caller: ClaudeEntryReceipt;
+  selectionId: string;
+  request: string;
+  generation: string;
+  receipt: EntryReceipt;
+  confirmation: PickupConfirmation;
+  orientation: string;
+  head: string;
+  path: string;
+  note: string;
+  action: "handoff";
+  noteTurn: string;
+  destination: { originKey: string; branch: string; docs: string; release: true; endRegistration: boolean };
+  history: FileHistory;
+}
+
+export function orientationBinding({ completed, scope }: ConfirmedPickup, intent: string) {
+  const { action, receipt: { selectionId, ...caller }, ...rest } = scope;
   const checkout = [caller.cwd, caller.common, caller.gitDir].map(path => {
     const { dev, ino } = statSync(path, { bigint: true });
     return String(dev) + ":" + ino;
   });
-  return Bun.CryptoHasher.hash("sha256", JSON.stringify([turn, caller, checkout, scope, intent]), "hex");
+  return Bun.CryptoHasher.hash("sha256", JSON.stringify([completed, caller, checkout, rest, intent]), "hex");
 }
 
-export function attempt(scope: Extract<Scope, { action: "handoff" }>, turn: string): ClaudeAttempt {
-  const { selectionId, caller: { selectionId: current, ...caller }, retry, ...stable } = scope;
+export function attempt(proposal: HandoffProposal, turn: string) {
+  const { selectionId, caller: { selectionId: current, ...caller }, ...stable } = proposal;
   return { turn, digest: Bun.CryptoHasher.hash("sha256", JSON.stringify([caller, stable, turn]), "hex") };
 }
 
-export function notePin(scope: Scope, pickup: Confirmed, work: string, turn: string, source: "active" | "init") {
+export function notePin(scope: HandoffProposal, pickup: ConfirmedPickup, work: string, turn: string) {
   // Active selection IDs change on every invocation, even within one confirmed process.
   const { selectionId, ...caller } = scope.caller;
-  const selection = source === "active" ? [caller, pickup.scope.codex] : scope.selectionId;
+  const selection = [caller, pickup.scope.codex];
   const binding = [scope.receipt.binding, scope.receipt.nonce, scope.orientation, selection,
     pickup.completed, pickup.turn, pickup.scope.receipt.selectionId, pickup.scope.request, pickup.scope.packDigest,
     work, turn, scope.path, scope.note];

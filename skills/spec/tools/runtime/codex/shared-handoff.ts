@@ -1,16 +1,21 @@
 import { isDeepStrictEqual } from "node:util";
-import type { HandoffRequest } from "../../commands/managed-handoff";
+import type { ClaimCaller } from "../../claims/managed-owner";
+import type { HandoffRequest } from "../../claims/release-recovery";
+import type { PickupTarget } from "../../commands/managed-pickup-plan";
 import { isRecord } from "../../core/frontmatter";
-import type { EditDeps } from "../managed-edit";
+import type { RuntimeId } from "../sessions";
 import { type EntryOperation } from "./managed-entry-intent";
-import type { SharedCycleRequest } from "./shared-cycle";
 
-type Held = Omit<Extract<SharedCycleRequest, { action: "file-note" }>, "args" | "action">;
-export type SharedHandoffRequest = Held & Pick<HandoffRequest, "head" | "plan"> & { action: "handoff" };
+interface EntryInput {
+  cwd: string;
+  generation: string;
+  shared: true;
+  target: PickupTarget;
+  runtime: RuntimeId;
+  plan: HandoffRequest["plan"];
+}
 
-
-type EntryInput = Pick<SharedHandoffRequest, "cwd" | "generation" | "shared" | "target" | "runtime" | "plan">;
-export function entryOperation(input: EntryInput | SharedHandoffRequest, saved: unknown, deps: Pick<EditDeps, "own" | "holder">): EntryOperation | undefined {
+export function entryOperation(input: EntryInput, saved: unknown, deps: Pick<ClaimCaller, "own" | "holder">): EntryOperation | undefined {
   const { cwd, generation, shared, target } = input;
   const { own, holder } = deps;
   if (!isRecord(saved) || saved.schema !== 1 || saved.stage !== "claim" || saved.cwd !== cwd
@@ -28,4 +33,3 @@ export function entryOperation(input: EntryInput | SharedHandoffRequest, saved: 
   return { action: "confirm", confirmed: true, confirmation, shared, generation, target,
     ...(typeof orientationTurn === "string" && { orientationTurn }) };
 }
-

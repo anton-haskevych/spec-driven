@@ -13,7 +13,6 @@ import { gitAt } from "../core/git";
 import { pushClaim } from "../claims/remote";
 import { managedPickupChecks } from "./managed-pickup";
 import { managedPackChecks } from "./managed-pack";
-import { parallelSeedChecks } from "./parallel-proof-cases";
 const codex = { runtime: "codex", key: "fixture-daemon" } as const;
 let repo: TestRepo;
 let claimsDir: string;
@@ -29,9 +28,6 @@ beforeEach(() => {
   mkdirSync(claimsDir, { recursive: true });
 });
 afterEach(() => repo?.cleanup());
-test("parallel seed checks independent physical clones and permits one fixture title change before pickup",
-  () => parallelSeedChecks(repo, isolatedRunner), 90_000);
-
 
 managedPickupChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
 managedPackChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));

@@ -8,7 +8,7 @@ import { sameSession, sameSource, sessionKey } from "../identity";
 import type { WriterContext } from "../writer-contract";
 import { writerParticipation, writerRequirements, type WriterParticipationInput } from "../writer-participation";
 import { ALIASES } from "./invocation";
-import { installedPair, type OwnershipEntryRequest } from "./ownership-entry";
+import { installedPair, type InstalledPairRequest } from "./ownership-entry";
 
 type LoadedWriter = { kind: "claude-init" | "claude-entry" | "codex-skill"; path: string; revisionAtLoad: string };
 
@@ -58,7 +58,7 @@ interface Observation {
   signal: AbortSignal;
 }
 
-export type WriterPair = Omit<OwnershipEntryRequest, "operation"> & { own: SessionRef };
+export type WriterPair = InstalledPairRequest & { own: SessionRef };
 const sources = [CLAUDE_CODE_SOURCE, LOCAL_CODEX];
 const UNKNOWN = { ok: false, reason: "verify both native installations and live session selections before mixed use" } as const;
 const CHANGED = { ok: false, reason: "writer evidence changed or incompatible; preserve work and restart older spec sessions" } as const;

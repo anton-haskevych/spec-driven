@@ -4,7 +4,7 @@ import { planProblem } from "../commands/observe";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_LAYOUT } from "../record/layout";
-import type { ClaudePairedDeps } from "../runtime/claude/paired-entry";
+import type { ClaudePairedDeps } from "../runtime/claude/paired-context";
 import { routeClaudeObservation } from "../runtime/claude/paired-observation";
 import { dispatchClaude } from "../runtime/claude/published-status";
 import { viewOf } from "./fake-record";

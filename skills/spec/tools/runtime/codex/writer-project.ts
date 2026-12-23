@@ -22,7 +22,6 @@ import { readAdvertisedBoard, unchangedWriterOrigin } from "../writer-state";
 import { writerRequirements } from "../writer-participation";
 import { managedReaders } from "./managed";
 import type { WriterPairPort, WriterProjectEvidence } from "./writer-pair";
-import type { PendingReceiver } from "./held-receiver";
 import { localWriters } from "./writer-project-local";
 
 type Readers = Pick<Extract<Awaited<ReturnType<typeof managedReaders>>, { ok: true }>["value"],
@@ -94,7 +93,7 @@ export function directories(snapshot: SessionSnapshot, starts: ReadonlyMap<strin
 }
 
 async function project(git: Git, cwd: string, readers: Readers,
-  { snapshot, signal, receiver }: { snapshot: SessionSnapshot; signal: AbortSignal; receiver?: PendingReceiver }):
+  { snapshot, signal }: { snapshot: SessionSnapshot; signal: AbortSignal }):
   Promise<Result<WriterProjectEvidence>> {
   const fresh = await readers.refreshWorkspace();
   if (!fresh.ok || signal.aborted) return UNKNOWN;
@@ -102,9 +101,8 @@ async function project(git: Git, cwd: string, readers: Readers,
   if (current.sessions.length !== snapshot.sessions.length || current.coverage.length !== snapshot.coverage.length
     || current.coverage.some(row => row.state !== "complete") || !isDeepStrictEqual(nativeScope(current), nativeScope(snapshot))
     || !isDeepStrictEqual(claudeProcesses, readers.initialClaudeProcesses)) return UNKNOWN;
-  if (receiver && (!receiver.active(current) || !receiver.pending())) return UNKNOWN;
   const { common, holder } = readers;
-  const inventory = writerInventory(git, cwd, { common, holder, receiver, sessions: snapshot.sessions }, signal);
+  const inventory = writerInventory(git, cwd, { common, holder, sessions: snapshot.sessions }, signal);
   if (!inventory.ok) return inventory;
   const physicalDirectories = directories(snapshot, startDirs);
   if (!physicalDirectories || signal.aborted) return UNKNOWN;
@@ -114,7 +112,7 @@ async function project(git: Git, cwd: string, readers: Readers,
 // Session paths and participation must be verified separately for each observation.
 export type WriterInventory = Omit<WriterProjectEvidence, "physicalDirectories" | "startDirs">;
 
-type InventoryScope = Pick<Readers, "common" | "holder"> & Pick<SessionSnapshot, "sessions"> & { receiver?: PendingReceiver };
+type InventoryScope = Pick<Readers, "common" | "holder"> & Pick<SessionSnapshot, "sessions">;
 
 function writerInventory(git: Git, cwd: string, readers: InventoryScope, signal: AbortSignal): Result<WriterInventory> {
   const { sessions } = readers;
@@ -126,14 +124,7 @@ function writerInventory(git: Git, cwd: string, readers: InventoryScope, signal:
   const trees = loadProtectedWorkspaces(git);
   if (!trees.ok || !trees.value.some(tree => tree.path === cwd)) return UNKNOWN;
   if (signal.aborted) return UNKNOWN;
-  if (readers.receiver) {
-    const { cwd: path, branch, commit } = readers.receiver.attempt.target;
-    const matching = trees.value.filter(t => t.path === path || t.branch === branch);
-    const [tree] = matching;
-    if (matching.length !== 1 || !tree || tree.path !== path || tree.branch !== branch || tree.head !== commit
-      || tree.isMain || tree.locked || tree.detached || tree.prunable) return UNKNOWN;
-  }
-  const local = localWriters(readers.common, readers.holder, origin.value, readers.receiver);
+  const local = localWriters(readers.common, readers.holder, origin.value);
   if (!local.ok) return local;
   return { ok: true, value: {
     currentPath: cwd, holder: readers.holder, protectedWorkspaces: trees.value,
@@ -165,11 +156,11 @@ export function managedWriterPort(readHost: WriterPairPort["readHost"],
   };
 }
 
-export async function initialWriterProject(cwd: string, readers: Readers, runner: Runner = systemRunner, receiver?: PendingReceiver) {
+export async function initialWriterProject(cwd: string, readers: Readers, runner: Runner = systemRunner) {
   const { initial: snapshot, own } = readers;
   const sources = [CLAUDE_CODE_SOURCE, LOCAL_CODEX].map(source => ({ source }));
   if (snapshot.coverage.length !== 2 || snapshot.coverage.some(row => row.state !== "complete")) return UNKNOWN;
-  const observed = await project(gitAt(cwd, runner), cwd, readers, { snapshot, signal: AbortSignal.timeout(15_000), receiver });
+  const observed = await project(gitAt(cwd, runner), cwd, readers, { snapshot, signal: AbortSignal.timeout(15_000) });
   if (!observed.ok || !writerRequirements({ ...observed.value, snapshot, own }, sources).ok) return UNKNOWN;
   return observed;
 }

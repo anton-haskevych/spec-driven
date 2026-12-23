@@ -3,7 +3,7 @@ import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { RuntimeBoardInputs } from "../board/load";
-import { validHolder } from "../claims/managed-owner";
+import { validHolder, type ClaimCaller } from "../claims/managed-owner";
 import { claimOriginKey } from "../claims/managed-store";
 import { readClaimDocuments } from "../claims/read-documents";
 import { validClaimSha } from "../claims/remote-documents";
@@ -24,8 +24,7 @@ import { NOTES_LAYOUT, RECORD_REF } from "../record/layout";
 import { recordViewOf } from "../record/read";
 import type { SessionRef } from "../runtime/sessions";
 import { verifiedIndexForRemoval } from "../trees/uncommitted";
-import { withWorkspaceLease } from "../workspaces/coordination";
-import type { OwnershipDeps } from "./managed-ownership";
+import { withWorkspaceLease, type VerifyLease } from "../workspaces/coordination";
 import { freshNotes, noPriorNotes, notesAbsent } from "./managed-pickup-fresh";
 import { pickupPlan, type PickupEvidence, type PickupTarget } from "./managed-pickup-plan";
 
@@ -49,6 +48,12 @@ export type Pickup = PickupEvidence & { title: string } & (
   | { kind: "orientation"; confirmation: PickupConfirmation; syncRequired?: never }
   | { kind: "ready"; mode: "execute" | "resume"; entry: string; pointer: string }
 );
+
+export interface PickupDeps extends ClaimCaller {
+  verifyWriter(verifyLease: VerifyLease): Result<true>;
+  read(): Promise<Result<RuntimeBoardInputs>>;
+  now(): string;
+}
 
 export type PreparePickup = (
   pickup: Pickup, plan: { state: SpecState; phase: PhaseState }, inputs: RuntimeBoardInputs,
@@ -205,7 +210,7 @@ function inspect(context: Context, request: PickupRequest, inputs: RuntimeBoardI
 }
 
 export async function managedPickup(
-  cwd: string, input: PickupRequest, deps: OwnershipDeps, prepare?: PreparePickup,
+  cwd: string, input: PickupRequest, deps: PickupDeps, prepare?: PreparePickup,
 ): Promise<Result<Pickup>> {
   try {
     const request = structuredClone(input);

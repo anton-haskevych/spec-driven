@@ -6,9 +6,21 @@ import { gitAt, stateDir, type Git } from "../core/git";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
 import type { Runner } from "../core/run";
-import type { HandoffRequest } from "../publish/managed-handoff";
 import { readIfPresent } from "./atomic-file";
+import type { Reservation } from "./managed-owner";
 import { validClaimSha } from "./remote-documents";
+
+export interface HandoffRequest {
+  spec: string;
+  phase: string;
+  expected: Reservation;
+  head: string;
+  defaultBranch: string;
+  docs: "branch" | "main";
+  plan: { kind: "files" } | { kind: "joined"; recordHead: string };
+  note: string | null;
+  approvedHeads?: { branch: string; main: string; board: string | null };
+}
 
 export interface ReleaseEvidence {
   request: HandoffRequest;

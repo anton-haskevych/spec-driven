@@ -1,12 +1,9 @@
 import { parseJson } from "../../core/json";
 import { terminalWord } from "../../launch/request";
 import { sessionKey } from "../identity";
-import type { InstalledCycleRequest } from "./installed-cycle";
-import type { Holder } from "../../claims/remote-payload";
-import type { WriterPair } from "./writer-pair";
 import { isDeepStrictEqual } from "node:util";
-import type { Reservation } from "../../claims/managed";
-import type { OwnershipDeps } from "../../commands/managed-ownership";
+import type { ClaimCaller, Reservation } from "../../claims/managed-owner";
+import type { PickupTarget } from "../../commands/managed-pickup-plan";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
 import type { Registration } from "../managed-edit-checks";
@@ -21,7 +18,6 @@ export interface EntryReceipt {
   registration: Registration;
 }
 
-type Actor = Pick<OwnershipDeps, "own" | "holder" | "runner">;
 interface Execution {
   expected: Reservation;
   intent: Intent;
@@ -37,7 +33,7 @@ function digest(value: unknown): string {
   return Bun.CryptoHasher.hash("sha256", text, "hex");
 }
 
-export function entryBinding(cwd: string, op: EntryOperation, { own, holder }: Actor, text: string): string {
+export function entryBinding(cwd: string, op: EntryOperation, { own, holder }: ClaimCaller, text: string): string {
   return digest({ cwd, op, own, holder, text });
 }
 
@@ -48,7 +44,7 @@ function proof(file: string, receipt: EntryReceipt): Intent {
 }
 
 export function editProof(
-  cwd: string, op: EntryOperation, receipt: EntryReceipt, deps: Actor, direct?: Execution,
+  cwd: string, op: EntryOperation, receipt: EntryReceipt, deps: ClaimCaller, direct?: Execution,
 ) {
   const file = entryFile(gitAt(cwd, deps.runner), deps.own, op.target);
   if (!file.ok || receipt.schema !== 1) return;
@@ -68,65 +64,41 @@ export function editProof(
   };
 }
 
-type ReceiptScope = {
-  selection: WriterPair & { selectionId: string };
+interface InstalledTurn {
+  caller: ClaimCaller;
+  cwd: string;
   common: string;
-  holder: Holder;
-  request: InstalledCycleRequest |
-  (Pick<InstalledCycleRequest, "generation" | "target"> & { action: "update" | "handoff" | "feedback"; receipt: EntryReceipt }) };
-type Stage = "orientation" | "sync" | "ready";
-
-export function turnToken(value: unknown): value is string {
-  return typeof value === "string" && value.length <= 512 && value.trim() === value && terminalWord(value);
+  generation: string;
+  target: PickupTarget;
+  roots: { claude: string; codex: string };
+  revision: string;
 }
 
-export function receiptKey({ schema, nonce, binding, claim, pickup, registration }: EntryReceipt) {
+function receiptKey({ schema, nonce, binding, claim, pickup, registration }: EntryReceipt) {
   const board = registration.kind === "registered" ? registration.sha : registration.reason;
   return JSON.stringify([schema, nonce, binding, claim, pickup, registration.kind, board]);
 }
 
-export function syncKey({ binding, digest }: { binding: string; digest: string }) {
-  return JSON.stringify([binding, digest]);
-}
-
-export function entryMarker(scope: ReceiptScope, file: string, turn: string, stage: Stage, key: string, retain = true) {
-  const { cwd, runtime, own, codexRoot, claudeRoot, revision, selectionId } = scope.selection;
-  const { generation, target } = scope.request;
+function installedMarker(scope: InstalledTurn, file: string, turn: string, receipt: EntryReceipt) {
+  const { caller: { own, holder }, cwd, common, generation, target, roots, revision } = scope;
   const intent = readEntry(file);
-  const saved = parseJson(intent ?? "");
   const success = readEntry(successFile(file));
-  if (!isRecord(saved) || saved.schema !== 1 || saved.cwd !== cwd || saved.generation !== generation
-    || !isDeepStrictEqual(saved.own, own) || !isDeepStrictEqual(saved.holder, scope.holder)
+  const saved = parseJson(intent ?? "");
+  if (!success || !isRecord(saved) || saved.schema !== 1 || saved.stage !== "claim" || saved.cwd !== cwd
+    || saved.generation !== generation || !isDeepStrictEqual(saved.own, own) || !isDeepStrictEqual(saved.holder, holder)
     || !isDeepStrictEqual(saved.target, target)) return;
-  if (stage === "ready") {
-    if (saved.stage !== "claim" || !success) return;
-  } else if (saved.stage !== "orientation" || success !== undefined
-    || saved.orientationTurn !== (runtime === "codex" ? turn : undefined)) return;
-  const args = stage !== "ready" && "args" in scope.request ? scope.request.args : undefined;
-  const invocation = runtime === "codex" ? args?.filter(arg => arg !== "--confirmed") : args;
-  const binding = JSON.stringify([stage, turn, key, invocation, cwd, sessionKey(own), scope.common, scope.holder.host, scope.holder.user,
+  // The two nulls keep the digest equal to the one older sessions saved.
+  const binding = JSON.stringify(["ready", turn, receiptKey(receipt), null, cwd, sessionKey(own), common, holder.host, holder.user,
     generation, target.spec, target.phase, target.head, target.branch, target.defaultBranch, target.docs, target.fresh,
-    codexRoot, claudeRoot, revision, runtime === "claude" ? selectionId : undefined, intent, success]);
-  const continuation = retain && stage !== "ready" ? key : undefined;
-  return JSON.stringify({ schema: 1, stage, turn, digest: Bun.CryptoHasher.hash("sha256", binding, "hex"), continuation });
+    roots.codex, roots.claude, revision, null, intent, success]);
+  return JSON.stringify({ schema: 1, stage: "ready", turn, digest: Bun.CryptoHasher.hash("sha256", binding, "hex") });
 }
 
-export function previousTurn(scope: ReceiptScope, file: string, text?: string) {
-  const { request } = scope;
-  if (text === undefined && (request.action === "resume" || request.action === "execute")) return;
+export function installedTurn(scope: InstalledTurn, file: string, receipt: EntryReceipt): string | undefined {
+  const text = readEntry(file + ".installed");
   const saved = parseJson(text ?? "");
-  if (!isRecord(saved) || saved.schema !== 1 || !turnToken(saved.turn)) return false;
-  if (request.action === "execute") return false;
-  if (request.action === "resume") {
-    const { stage, turn, digest, continuation } = saved;
-    if ((stage !== "orientation" && stage !== "sync") || typeof digest !== "string" || !/^[a-f0-9]{64}$/.test(digest)
-      || (continuation !== undefined && !turnToken(continuation))
-      || JSON.stringify({ schema: 1, stage, turn, digest, continuation }) !== text) return false;
-    return;
-  }
-  const key = request.action === "sync" ? syncKey(request.syncReceipt) : request.action === "confirm" ? request.orientation
-    : request.receipt && receiptKey(request.receipt);
-  const stage = request.action === "sync" ? "sync" : request.action === "confirm" ? "orientation" : "ready";
-  if (!key || entryMarker(scope, file, saved.turn, stage, key, saved.continuation !== undefined) !== text) return false;
-  return saved.turn;
+  if (!isRecord(saved)) return;
+  const { turn } = saved;
+  if (typeof turn !== "string" || turn.length > 512 || turn.trim() !== turn || !terminalWord(turn)) return;
+  return installedMarker(scope, file, turn, receipt) === text ? turn : undefined;
 }

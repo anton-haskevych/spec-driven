@@ -4,10 +4,9 @@ import { hasMatchKey } from "../../core/people";
 import { focusBand, shipMode } from "../../core/spec-meta";
 import { terminalWord } from "../../launch/request";
 import { SPEC_NAME } from "../../launch/title";
-import { readFieldIntent } from "../../plan/ops/field";
-import type { PairedField } from "./paired-fields";
+import { readFieldIntent, type FieldIntent } from "../../plan/ops/field";
 
-export type FieldRequest = { action: "field"; intent: PairedField["intent"] } | { action: "sync" };
+export type FieldRequest = { action: "field"; intent: Omit<FieldIntent, "expected"> } | { action: "sync" };
 
 export function validFieldRequest(input: unknown, mode?: "preview"): input is FieldRequest {
   if (!isRecord(input)) return false;

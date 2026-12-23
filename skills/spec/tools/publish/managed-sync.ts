@@ -2,10 +2,7 @@ import { validClaimSha } from "../claims/remote-documents";
 import type { PickupTarget } from "../commands/managed-pickup-plan";
 import type { Git } from "../core/git";
 import { uncommittedPaths } from "../workspaces/changes";
-import type { HandoffRequest } from "./managed-handoff";
 import { pendingSpecDocs } from "./snapshot";
-
-export type SyncRequest = HandoffRequest & { docs: "main"; main: string };
 
 type Location = Pick<PickupTarget, "spec" | "phase" | "branch">;
 export interface LocalSyncWork {

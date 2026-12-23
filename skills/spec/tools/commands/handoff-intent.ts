@@ -3,19 +3,16 @@ import { dirname, isAbsolute, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { readIfPresent } from "../claims/atomic-file";
 import { decodeClaimRecord } from "../claims/document";
-import type { ManagedClaimDeps } from "../claims/managed";
-import { matchingMirror, validHolder } from "../claims/managed-owner";
+import { matchingMirror, validHolder, type ClaimCaller } from "../claims/managed-owner";
 import { claimOriginKey } from "../claims/managed-store";
-import { readRelease } from "../claims/release-recovery";
+import { readRelease, type HandoffRequest } from "../claims/release-recovery";
 import { decodeRemoteClaimDocument, validClaimSha } from "../claims/remote-documents";
 import { isRecord } from "../core/frontmatter";
 import { gitAt, stateDir, type Git } from "../core/git";
 import { parseJson } from "../core/json";
 import type { Result } from "../core/result";
-import type { HandoffRequest } from "../publish/managed-handoff";
 import { sameSession, sessionKey } from "../runtime/identity";
 
-type Actor = Pick<ManagedClaimDeps, "own" | "holder" | "runner">;
 type Target = { spec: string; phase: string; generation: string };
 interface Scope extends Target {
   dir: string;
@@ -27,13 +24,13 @@ interface Scope extends Target {
 
 const missing = { ok: false, reason: "missing or changed handoff intent, preserve ownership and reconcile" } as const;
 
-function intentFile(parent: string, target: Omit<Scope, "file">, { own, holder }: Actor) {
+function intentFile(parent: string, target: Omit<Scope, "file">, { own, holder }: ClaimCaller) {
   const { generation, dir, origin, spec, phase, branch, head } = target;
   const key = JSON.stringify([sessionKey(own), holder.host, holder.user, generation, dir, origin, spec, phase, branch, head]);
   return join(parent, Bun.CryptoHasher.hash("sha256", key, "hex") + ".json");
 }
 
-function scopeAt(git: Git, dir: string, target: Target, actor: Actor): Result<Scope> {
+function scopeAt(git: Git, dir: string, target: Target, actor: ClaimCaller): Result<Scope> {
   const { generation, spec, phase } = target;
   const { holder } = actor;
   if (!generation || generation.trim() !== generation || !spec || !phase || !validHolder(holder)) return missing;
@@ -49,7 +46,7 @@ function scopeAt(git: Git, dir: string, target: Target, actor: Actor): Result<Sc
   return { ok: true, value: { ...scope, file: intentFile(state.value, scope, actor) } };
 }
 
-function matchesRequest(value: unknown, scope: Scope, { own, holder }: Actor): value is HandoffRequest {
+function matchesRequest(value: unknown, scope: Scope, { own, holder }: ClaimCaller): value is HandoffRequest {
   if (!isRecord(value) || !isRecord(value.expected) || !isRecord(value.plan)) return false;
   const { spec, phase, head, expected, plan, note, docs, defaultBranch } = value;
   if (spec !== scope.spec || phase !== scope.phase || head !== scope.head || expected.originKey !== scope.origin ||
@@ -85,7 +82,7 @@ function serialize(generation: string, request: HandoffRequest): string {
   return JSON.stringify({ schemaVersion: 1, generation, request });
 }
 
-export function publicationIntent(dir: string, target: Target, actor: Actor) {
+export function publicationIntent(dir: string, target: Target, actor: ClaimCaller) {
   const git = gitAt(dir, actor.runner);
   const scope = scopeAt(git, dir, target, actor);
   if (!scope.ok) return;
@@ -98,7 +95,7 @@ export function publicationIntent(dir: string, target: Target, actor: Actor) {
     return { file: scope.value.file, text, request: intent.request };
 }
 
-export function recordedHandoff(dir: string, target: Target, actor: Actor) {
+export function recordedHandoff(dir: string, target: Target, actor: ClaimCaller) {
   const intent = publicationIntent(dir, target, actor);
   if (!intent) return;
   const { file, text, request } = intent;
@@ -106,7 +103,7 @@ export function recordedHandoff(dir: string, target: Target, actor: Actor) {
   if (receipt.ok && publicationIntent(dir, target, actor)?.text === text) return { file, text, receipt };
 }
 
-export function archivedPredecessor(dir: string, target: Target, actor: Actor, head: string) {
+export function archivedPredecessor(dir: string, target: Target, actor: ClaimCaller, head: string) {
   const git = gitAt(dir, actor.runner);
   const current = scopeAt(git, dir, target, actor);
   if (!current.ok || !validClaimSha(head) || current.value.head === head

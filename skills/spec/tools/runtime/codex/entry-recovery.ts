@@ -1,12 +1,12 @@
+import type { ClaimCaller } from "../../claims/managed-owner";
 import { validClaimSha } from "../../claims/remote-documents";
 import { isRecord } from "../../core/frontmatter";
 import { gitAt } from "../../core/git";
 import { parseJson } from "../../core/json";
-import { type EditDeps } from "../managed-edit";
 import { editProof, entryBinding, type EntryReceipt } from "./entry-success";
 import { entryFile, pendingIntent, readEntry, successFile, type EntryOperation } from "./managed-entry-intent";
 
-export function originalProof<T extends Pick<EditDeps, "own" | "holder" | "runner">>(cwd: string, op: EntryOperation, deps: T) {
+export function originalProof(cwd: string, op: EntryOperation, deps: ClaimCaller) {
   const path = entryFile(gitAt(cwd, deps.runner), deps.own, op.target);
   if (!path.ok) return;
   const intent = readEntry(path.value);
