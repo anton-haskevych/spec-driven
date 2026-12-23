@@ -1,5 +1,7 @@
 {
   "group": "A",
   "branch": "feat/fast-spec-operations-pr-a",
-  "state": "not-opened"
+  "state": "open",
+  "number": 139,
+  "headRefOid": "9ba0858749c510a9cf23265acebaf3c3f0d3a4ab"
 }
