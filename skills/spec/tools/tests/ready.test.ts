@@ -136,4 +136,12 @@ describe("phaseEdgeIssues", () => {
     expect(problems).toContain("needs ghost#1: no spec named ghost");
     expect(problems).toContain("needs cycle: 1 → 2 → 1");
   });
+
+  test("names open work under a deployment date", () => {
+    const shipped = { done: true, deployed: true };
+    const [issue, ...rest] = phaseEdgeIssues(state([phaseState({ id: "1", ...shipped, openAfterDeploy: true }), phaseState({ id: "2", ...shipped })]), noNodes);
+    expect(rest).toEqual([]);
+    expect(issue).toMatchObject({ severity: "warning" });
+    expect(issue?.problem).toContain("phase 1 is marked deployed but has open tasks");
+  });
 });

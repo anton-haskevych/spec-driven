@@ -4,33 +4,15 @@ import { crewTick } from "../commands/crew/tick";
 import type { TickWorld } from "../commands/crew/tick";
 import { boardFacts } from "../crew/wait-board";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
-import type { PrDoc } from "../plan/docs/pr-doc";
-import { prDocPath } from "../plan/kinds";
-import { planSourceOf } from "../plan/read-plans";
-import { specLayout } from "../pr/groups";
 import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, env, tickPorts } from "./crew-tick-fast";
-import { specNode } from "./factories";
-import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, prDoc, task } from "./record-factories";
+import { phaseDoc, prDoc, task } from "./record-factories";
+import { planned, SPEC } from "./release-world";
 
-const SPEC = "alpha";
 const build = phaseDoc({ id: "11", pr: "A", tasks: [task({ id: "11.1", text: "Build the reader", done: true, evidence: "a".repeat(40) })] });
 const check = phaseDoc({ id: "11a", code: false, needsMerged: ["11"], tasks: [task({ id: "11.2", text: "Read the installed version" })] });
 const merges = [{ number: 7, head: "b", mergedSha: "c", tasks: ["11.1"] }];
-
-function planned(phases: PhaseDoc[], shipAlone: string[] = [], prs: PrDoc[] = []) {
-  const docs = { ...joinedDocs(SPEC, phases, { layout: 5, specBranch: { cutFrom: "base", shipAlone } }), ...Object.fromEntries(prs.map((doc) => [prDocPath(SPEC, doc.group), doc])) };
-  const plans = planSourceOf({ kind: "read", live: true, view: viewOf(docs) });
-  const folder = { name: SPEC, dir: `/specs/${SPEC}` };
-  const state = plans.state(folder);
-  const world: Partial<TickWorld> = {
-    plans, states: new Map([[SPEC, state]]), layouts: new Map([[SPEC, specLayout(state, { cutFrom: "base", shipAlone })]]),
-    nodes: new Map([[SPEC, specNode({ spec: folder, status: "active", phases: plans.marks(SPEC) ?? [] })]]),
-  };
-  return { plans, world };
-}
 
 describe("what a tick says about releases", () => {
   let tree: ReturnType<typeof crewTree>;

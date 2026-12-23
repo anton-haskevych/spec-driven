@@ -65,8 +65,14 @@ describe("taskPhaseIssues", () => {
   test("warns when a task phase is really verification or a PR step", () => {
     for (const name of ["Manual QA", "Verification", "Open PR", "Smoke testing"]) {
       expect(check({ code: false, name, entry: "---\ncode: false\n---\n" })).toEqual([
-        `warning: task phase "${name}" looks like checking our own work; that belongs in pr-opening.md, not a phase`,
+        `warning: task phase "${name}" looks like checking our own work; that belongs in pr-opening.md, not a phase. A check that only the release makes possible waits for it: needs-merged or needs-deployed`,
       ]);
+    }
+  });
+
+  test("a check only the release makes possible is a real phase", () => {
+    for (const edges of [phaseEdges({ needsDeployed: ["11"] }), phaseEdges({ needsMerged: ["11"] })]) {
+      expect(check({ code: false, name: "Verify the deployed reader", edges, entry: "---\ncode: false\n---\n" })).toEqual([]);
     }
   });
 

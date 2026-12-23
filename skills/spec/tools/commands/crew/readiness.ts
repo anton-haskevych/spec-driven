@@ -119,11 +119,13 @@ function describeSelection({ root, spec, run, next, deps, world, room, inputs }:
   const reason = result.reasons[0] ?? (result.edits.size ? "waiting for a board edit" : undefined)
     ?? firstConflict(world, spec) ?? (!room.slots ? "crew capacity reached" : undefined);
   const question = result.questions[0];
+  const unread = result.unread.filter(({ phase }) => !held.has(phase));
   return ["Crew picks " + (picks.join(", ") || "none"),
     run.runner + " · " + slots + " free (" + room.slots + " crew, " + machineFree(room.machineBusy) + " machine)", capacityLine(room),
     eligible.length > slots ? "waiting for machine capacity · eligible " + eligible.slice(slots).join(", ") : undefined,
     !machineFree(room.machineBusy) ? room.sources?.join(" · ") : undefined,
     held.size ? "assigned " + [...held].join(", ") + " until close-out" : undefined, reason,
+    unread.length ? "read before they start · " + unread.map(({ phase, changed }) => phase + ": " + changed.join("; ")).join(" · ") : undefined,
     question && (question.kind === "gate" ? "approval " : "decision ") + question.about,
     !inputs.plans.isJoined(spec) ? "conditional on board enrollment" : undefined].filter(Boolean).join(" · ");
 }

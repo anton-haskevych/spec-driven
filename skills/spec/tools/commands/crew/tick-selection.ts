@@ -17,6 +17,7 @@ import { parseRef } from "../../graph/relations";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
+import { inspectionLine, uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
 import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
@@ -62,6 +63,7 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
   const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
+  const unread = "spec" in scope ? uninspected(next, world, scope.spec) : [];
   const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
   const merging = new Map([...closed.mergeBacks, ...target?.mergeBack ? [target] : []].map(work => [rowKey(work), work]));
   const offered = new Map(continuations(next).map(work => [rowKey(work), work]));
@@ -71,7 +73,13 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const unfinished = (work: Pick) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, source);
+  const why = (work: Pick, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
   const available = (work: Pick) => {
+    const changes = merging.has(rowKey(work)) ? undefined : unread.find(({ phase }) => phase === work.phase);
+    if (changes) {
+      if (target) why(work, "its plan was not read since it changed: " + changes.changed.join("; ") + ". Next: a normal crew tick shows how to accept it");
+      return false;
+    }
     if (!published(work)) return false;
     const row = world.ready.find(r => r.safe && r.spec === work.spec && r.phase === work.phase);
     const last = closed.last(work);
@@ -89,7 +97,6 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     else if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
-  const why = (work: Pick, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
   const passedOver = (work: Pick, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
   if (target) eligible.ready = eligible.ready.filter(r => r.phase === target.phase && r.spec === target.spec);
   const relaunches = retries.filter(relaunch => eligible.available(relaunch)
@@ -113,7 +120,8 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     }
   }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
-  return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], edits, fallback: deps.machine?.automatic ? queue : undefined };
+  const inspection = "spec" in scope ? inspectionLine(next, world, scope.spec, holds) : undefined;
+  return { picks, questions: eligible.questions, reasons, unread, notices: [...loops.map(({ line }) => line), ...(inspection ? [inspection] : []), ...followUps], edits, fallback: deps.machine?.automatic ? queue : undefined };
 }
 
 function noProgress({ spec, phase }: Pick, words?: string): string {
