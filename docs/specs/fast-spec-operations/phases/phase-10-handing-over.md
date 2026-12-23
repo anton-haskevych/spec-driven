@@ -25,4 +25,5 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
+- Automatic pushes to `feat/<spec>` ask the release hold first (`technical.md` §3). Waiting for the end of a chunk is not enough.
 - Example to replay: December 16, `tags` from Taras to Anton.

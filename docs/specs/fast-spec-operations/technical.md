@@ -29,7 +29,7 @@ No Git, host or network call happens inside a transaction. Queries name their co
 | Rules: `rules/`, `rules.ts`, `*-rules.ts` | Types, other rules, helpers without effects | Files, Git, processes, the bound host. Clock and random ids are passed in |
 | Stores (`crew/worker-store.ts`, `crew/run-store.ts`, `claims/claim-store.ts`) | `hub/`, rules | A host, the remote |
 | `runtime/{claude,codex}/worker-host.ts` | Host transport | `hub/`, `crew/`, `claims/` |
-| `sync/` | `hub/`, stores, rules, the Git ports. Plan and card planners are passed in | A host adapter, `commands/` |
+| `sync/` | `hub/`, stores, rules, the Git ports. Plan and card planners and the PR observer are passed in | A host adapter, `commands/` |
 | Work that combines them: the rest of `crew/`, `claims/`, `close/`, `trees/`, `sessions/`, `plan/`, `board/` | All of the above, hosts only through `WorkerHost` | `commands/`, `hooks/` |
 | `commands/`, `hooks/` | Everything | |
 
@@ -60,6 +60,8 @@ unsent    (id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, common_dir TEXT, 
 events    (seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, project TEXT, spec TEXT, phase TEXT,
            kind TEXT, person TEXT, by_session TEXT, to_session TEXT, text TEXT)
 leases    (name TEXT PRIMARY KEY, holder TEXT, epoch INTEGER, until INTEGER)
+pulls     (project TEXT, number INTEGER, head TEXT, state TEXT, review TEXT, seen_at INTEGER,
+           PRIMARY KEY (project, number))                -- last seen on GitHub
 
 CREATE UNIQUE INDEX one_worker_per_target ON workers (project, spec, target) WHERE state IN ('starting','uncertain','started');
 CREATE UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE state IN ('starting','uncertain','started') AND cwd IS NOT NULL;
@@ -139,6 +141,7 @@ One round:
 
 1. **Fetch once:** record ref, claim refs, main, and the feature branches of open specs on this machine. Note the newest event number before it starts.
 2. **Apply:** changed documents and claims replace the hub's confirmed rows, with their events in the same transaction. The record is already an ordered list with one commit per change. So the round walks the commits from the stored tip to the new one and writes one event for each, with its author and message. Comparing two tips can't say who did what. The documents are compared only for the wording (`plan/plan-diff.ts:34`).
+   **Open PRs:** while the record has an open PR, the round also asks GitHub, at most every 30 s and with one time-limited call per project. It uses the one function `ship-completed-phases` ships for this. A new state, head or review is written to `pulls` with its event in one transaction, so a crew waiting on a held PR wakes on an approval, merge or close made on github.com. A changed PR document goes to the record as today, and through `unsent` from phase 8. When GitHub doesn't answer, the last state stays with its age and the rest of the round goes on. Merging still checks GitHub itself.
 3. **Send** what is in `unsent`: branches first, then the board record with compare-and-swap (`core/land-on-ref.ts`), then saved edits. At most one push every 10 s per project. A claim doesn't wait for the round.
 4. **After a push without an answer,** read the remote before trying again (today's check in `record/replay.ts:77`, kept per change). A grouped send is several commits in one push, one per change, each with its own marker. So it is always known which ones landed.
 5. **Main folder:** `syncMain` with the tip already fetched (`publish/sync-main.ts:24`, its `pinned` argument). It also merges local commits that hold only spec documents, which are normal on main. Two cases are added: a local edit that equals main's version, and commits left by a squash merge. Otherwise it leaves the folder and writes one event that names what is in the way.
@@ -161,7 +164,13 @@ A document changed on both sides: the operation is planned again on the newer ve
 
 Heartbeats leave the shared record. `sessions` in the hub holds them, and the record gets a session document only when work starts, stops or its unsaved counts change.
 
-**Taking a phase:** push the claim ref create-only, then write the hub. No answer → read the ref once more. Only when it isn't there does the text say `Nothing was taken`. If that read fails too, the attempt is kept in the hub, the text says `Don't know yet`, and the next round finishes or undoes it. A session that tries again accepts its own claim, as today (`claims/remote-take.ts:52`). Releasing: delete the ref by its exact `remote_sha`, then the row. If the process dies between the two, the next round sees the claim on the remote and adopts it. It is released only like any other claim, below.
+**Release holds.** `ship-completed-phases` keeps the request, hold, contents and merge proof of a release on the board (its `ledger/decision-fit-the-hub.md`). Three rules follow.
+
+- **A hold counts only once the remote has it.** It is written straight to the remote like a claim, never through `unsent`. What a release contains is read from confirmed `documents` after a fresh fetch, never from `visibleDocuments`.
+- **A claim is pushed first, then the hold is read from the remote.** With a hold, the claim is withdrawn by its exact `remote_sha`. The release writes its hold first and then reads the claims, so one side always sees the other. When the hold can't be read, no work starts and the text says `Don't know yet`.
+- **Every push to `feat/<spec>` asks the hold rule first,** the sync's own pushes included. While a release PR is open only its babysitter moves that branch. A commit that waits stays in `unsent`, with its tick, and its session is told why. Lane branches are not held.
+
+**Taking a phase:** push the claim ref create-only, read the release hold when the spec has an integration branch, then write the hub. No answer → read the ref once more. Only when it isn't there does the text say `Nothing was taken`. If that read fails too, the attempt is kept in the hub, the text says `Don't know yet`, and the next round finishes or undoes it. A session that tries again accepts its own claim, as today (`claims/remote-take.ts:52`). Releasing: delete the ref by its exact `remote_sha`, then the row. If the process dies between the two, the next round sees the claim on the remote and adopts it. It is released only like any other claim, below.
 
 **When a claim ends without a release:** a claim of this machine is released when `livenessOf` proves its session ended and nothing is left behind: the folder is clean and its commits are on the remote. With work left it stays, shown as `stopped`, and no crew starts on it. A person continues it (section 5), and a reopened session finds its claim again or is told who has it. A claim of another machine is never released by itself, because nobody here can tell a sleeping laptop from an ended session. It moves when a person continues that work (section 5).
 
@@ -182,7 +191,7 @@ Heartbeats leave the shared record. `sessions` in the hub holds them, and the re
 
 ## 5. Handing over and saved edits
 
-- **Commits:** at the end of a turn the `Stop` hook compares the branch tip and makes an unsent row when it moved. Until phase 10 agents push after each commit as today. The sync pushes it with today's limits (`publish/push.ts`, no prompts, no hooks). When the PR is ready for review, pushes wait for the task or chunk to end, so CI doesn't restart on every commit.
+- **Commits:** at the end of a turn the `Stop` hook compares the branch tip and makes an unsent row when it moved. Until phase 10 agents push after each commit as today. The sync pushes it with today's limits (`publish/push.ts`, no prompts, no hooks). When the PR is ready for review, pushes wait for the task or chunk to end, so CI doesn't restart on every commit. A push to `feat/<spec>` also asks the release hold (section 3).
 - **Saved edits:** at the end of a turn, when a claimed folder has uncommitted changes and the last copy is older than 5 minutes, build a commit of the folder's state and push it to `refs/spec-saved/<spec>/<phase>/<machine>` in the background. The `Stop` hook both hosts have starts it. A quiet or ended session with a newer edit gets one more copy from the next round on that machine.
   - **Each machine has its own ref,** pushed only over the version it wrote last. So the person who continues never overwrites the edits of the one who stopped. The pack lists every copy.
   - Copy the folder's real index to a private one (`GIT_INDEX_FILE`), run `git add -A` there, then the `write-tree` and `commit-tree` half of `publish/commit-onto.ts`. An empty index would make Git read all 36,000 files of CRM each time. Branch, index and files stay untouched.
@@ -222,6 +231,8 @@ It prints every open point at once, then the one sentence. The sentence states o
 - a worker that ended gives its slot back, and a start that was refused does too
 - a question holds only its own phase and what needs it
 - a phase never belongs to two people after both machines synced
+- a release hold and a claim made at the same time never both go on, in either order
+- nothing but its babysitter moves `feat/<spec>` while a release PR is open
 - a confirmed version never goes backwards, and a holder that lost its lease changes nothing
 - every unsent change lands once or is refused where its person sees it, and with the remote reachable it leaves without another command
 - one crew never has two overseers that act
@@ -237,7 +248,7 @@ The same steps also run against the real hub in a temporary file, so rules and t
 
 **Two moves:** `crew` in PR C, `claims-and-unsent` in PR E. `moves` records the stage of each one per clone:
 
-1. `fenced`: take today's exclusive writer lock, stop an old coordinator, then write `writer-floor.json` or raise `min_writer`. Older versions stop here, before anything moves. When the board changes, raise the record `layout` too.
+1. `fenced`: take today's exclusive writer lock, stop an old coordinator, then write `writer-floor.json` or raise `min_writer`. Older versions stop here, before anything moves. When the board changes, raise the record `layout` too, above every number in use by then, per-spec ones included (`record/layout.ts`).
 2. `imported`: read the old files into the hub in one transaction. A row that can't be read is reported and left out. A row that can be read is never dropped.
 3. `retired`: move the old files to `spec-board/moved-to-hub/` (machine files to `~/.spec-driven/moved-to-hub/`), so no old reader takes them for current data. A later release deletes that folder.
 

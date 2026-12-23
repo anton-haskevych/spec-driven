@@ -27,6 +27,8 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
+- Release holds follow `technical.md` §3: never through `unsent`, read after the claim push, and asked before a tick's branch push to `feat/<spec>`.
+- The new record layout must be above the per-spec ones. `MERGE_WAIT_LAYOUT` is 5, and the release hold of `ship-completed-phases` takes the next.
 - Publishing documents has its own queue (`publish/save-attempt.ts`) that finds the previous sender through the lease markers this phase deletes. Move it into `unsent` before deleting them.
 - `min_writer` stops the versions of PR C and D here. The floor file can't, because they don't read it.
 - "Writes are leased" in `AGENTS.md` becomes wrong. Change it.
