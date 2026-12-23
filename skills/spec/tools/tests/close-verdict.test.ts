@@ -98,7 +98,6 @@ const BLOCKING_ALONE: Array<[BlockerCode, CloseFacts]> = [
   ["unreadable", onBranch({ pendingDocs: failed("git diff failed: x") })],
   ["pending-docs", onBranch({ pendingDocs: ok(["docs/specs/x/design.md"]) })],
   ["pending-board", onBranch({ board: ok({ n: 1, state: "unsent" }) })],
-  ["pending-board", onMain({ board: ok({ n: 2, state: "waits" }) })],
   ["unreadable", onBranch({ board: failed("no hub") })],
   ["unreadable", onBranch({ place: "lane", lane: failed("can't read the record") })],
   ["not-merged-back", onBranch({ place: "lane", lane: ok({ specBranch: "feat/x", mergedBack: false }) })],
@@ -121,6 +120,10 @@ describe("closeVerdict: blocked", () => {
   test("this spec's dirty docs come before everything else", () => {
     const facts = onBranch({ uncommitted: ok(["src/x.ts", "docs/specs/x/design.md"]), origin: { kind: "offline", reason: "x" }, pr: { kind: "failed", reason: "y" } });
     expect(code(facts)).toBe("dirty-docs");
+  });
+
+  test("a change that waits for the board keeps no session open: it is saved here and its commit is on the remote", () => {
+    expect(closeVerdict(onMain({ board: ok({ n: 2, state: "waits" }) }))).toEqual({ kind: "main" });
   });
 
   test("a merged PR excuses nothing committed after its head", () => {

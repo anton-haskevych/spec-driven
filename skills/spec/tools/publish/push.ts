@@ -62,18 +62,14 @@ export interface PushBases {
 
 // An explicit refspec: a bare `git push` from a worktree branch created off origin/main pushes to main.
 export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: PushBases, options: PushOptions): BranchPush {
-  const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
-  if (!branch.ok || !branch.value) return { kind: "refused", reason: "detached HEAD — check out a branch before pushing" };
+  const branch = checkedOut(git);
+  if (!branch.ok) return { kind: "refused", reason: branch.reason };
   git.run(["fetch", "-q", "origin", base], options.network ?? NETWORK);
 
   const remoteBase = `refs/remotes/origin/${base}`;
-  const remoteBranch = `refs/remotes/origin/${branch.value}`;
-  const pushedBefore = git.run(["rev-parse", "--verify", "-q", remoteBranch]).code === 0;
-  const unpushed = `${pushedBefore ? remoteBranch : remoteBase}..HEAD`;
-  if (branch.value === defaultBranch) {
-    const refusal = codeOnDefaultBranch(git, defaultBranch, unpushed);
-    if (refusal) return { kind: "refused", reason: refusal };
-  }
+  const unpushed = unpushedRange(git, branch.value, base);
+  const onDefault = branch.value === defaultBranch ? codeOnDefaultBranch(git, defaultBranch, unpushed) : undefined;
+  if (onDefault) return { kind: "refused", reason: onDefault };
 
   const commits = countCommits(git, ["--first-parent", unpushed]);
   const upstream = git.out(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"]);
@@ -88,6 +84,24 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
   const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;
   return { kind: answeredNo(result, ref) ? "rejected" : "offline", branch: branch.value, reason };
+}
+
+function checkedOut(git: Git): Result<string> {
+  const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
+  return branch.ok && branch.value ? branch : { ok: false, reason: "detached HEAD — check out a branch before pushing" };
+}
+
+function unpushedRange(git: Git, branch: string, base: string): string {
+  const remoteBranch = `refs/remotes/origin/${branch}`;
+  const pushedBefore = git.run(["rev-parse", "--verify", "-q", remoteBranch]).code === 0;
+  return `${pushedBefore ? remoteBranch : `refs/remotes/origin/${base}`}..HEAD`;
+}
+
+// For a commit that somebody else pushes later: the branch it goes to. No network.
+export function branchToPush(git: Git, defaultBranch: string): Result<string> {
+  const branch = checkedOut(git);
+  const refusal = branch.ok && branch.value === defaultBranch ? codeOnDefaultBranch(git, defaultBranch, unpushedRange(git, defaultBranch, defaultBranch)) : undefined;
+  return refusal ? { ok: false, reason: refusal } : branch;
 }
 
 // For callers that report any failure the same way (`spec.ts push`, publish-docs, pr open).

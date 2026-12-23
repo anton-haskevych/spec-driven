@@ -11,8 +11,10 @@ import type { RecordView } from "../record/view";
 
 export interface PendingBoardChange {
   n: number;
-  // `waits`: for something on the board. Otherwise it leaves as soon as the remote answers.
+  // `waits`: for something on the board, for example a release. It is saved here and leaves by itself after that, and its
+  // commit is on the remote. Otherwise it leaves as soon as the remote answers.
   state: "unsent" | "waits";
+  reason?: string;
 }
 
 export function pendingBoardChange(git: Git, spec: string, view?: RecordView): Result<PendingBoardChange | undefined> {
@@ -28,12 +30,12 @@ export function pendingFor(unsent: readonly UnsentChange[], spec: string, view?:
     if (!applies) continue;
     if (!change.held) return { ok: true, value: { n: change.id, state: "unsent" } };
     // Named only when nothing else is pending: it says nothing about the plan.
-    waiting ??= { n: change.id, state: "waits" };
+    waiting ??= { n: change.id, state: "waits", ...(change.problem !== undefined && { reason: change.problem }) };
   }
   return { ok: true, value: waiting };
 }
 
-function affectsSpec({ args, command }: UnsentChange, spec: string, view?: RecordView): boolean | undefined {
+export function affectsSpec({ args, command }: UnsentChange, spec: string, view?: RecordView): boolean | undefined {
   if (command !== CARD_COMMAND) {
     if (!isPlainObject(args) || typeof args.spec !== "string" || !args.spec.trim() || args.spec.trim() !== args.spec) return undefined;
     return args.spec === spec;

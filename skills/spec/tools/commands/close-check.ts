@@ -5,6 +5,9 @@ import { pendingSave } from "../publish/save-attempt";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
 import { resolveSpec } from "../core/spec-folders";
+import type { Seamed } from "../core/git-seams";
+import { affectsSpec } from "../close/board";
+import { sendFirst } from "../plan/send-first";
 import { gatherCloseFacts, type CloseScope } from "../close/gather";
 import { readClosePlan } from "../close/plan";
 import { docOwner, splitUncommitted } from "../close/paths";
@@ -22,6 +25,13 @@ interface CloseRequest {
   spec: string;
   json: boolean;
   also: string[];
+}
+
+// What was just saved leaves within seconds, so it is no reason to keep a session open.
+export async function closeCheckCommand(projectDir: string, args: readonly string[], deps: { runner: Runner } & Seamed = { runner: systemRunner }): Promise<string> {
+  const request = parseRequest(args);
+  if (typeof request !== "string") await sendFirst(gitAt(projectDir, deps.runner), deps, (change) => affectsSpec(change, request.spec) !== false);
+  return closeCheckReport(projectDir, args, deps.runner);
 }
 
 export function closeCheckReport(projectDir: string, args: readonly string[], runner: Runner = systemRunner, now = new Date()): string {
@@ -96,7 +106,12 @@ function alsoHere(facts: CloseFacts): string | undefined {
     ...(owners.length > 0 ? [`uncommitted docs of ${owners.join(", ")}`] : []),
     ...(facts.place === "main" && code.length > 0 ? [`${code.length} uncommitted code ${code.length === 1 ? "file" : "files"} in the main checkout`] : []),
   ];
-  return parts.length > 0 ? `Also here: ${parts.join(" · ")} (not this session's to send)` : undefined;
+  const waits = facts.board.ok && facts.board.value?.state === "waits" ? facts.board.value : undefined;
+  const lines = [
+    ...(parts.length > 0 ? [`Also here: ${parts.join(" · ")} (not this session's to send)`] : []),
+    ...(waits ? [`Also here: board change #${waits.n} is saved and leaves by itself later${waits.reason === undefined ? "" : ` (${waits.reason})`}`] : []),
+  ];
+  return lines.length > 0 ? lines.join("\n") : undefined;
 }
 
 function parseRequest(args: readonly string[]): CloseRequest | string {

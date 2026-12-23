@@ -60,7 +60,11 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
       if (written.kind === "planned") withWaiting = viewWith(withWaiting, written.changes);
     };
     if (touched.some(({ path }) => heldPaths.has(path))) {
-      wait(BEHIND, true);
+      // Its commit doesn't have to wait as well.
+      const brought = bring(change, board);
+      if (brought.kind === "gone") group.drop.push({ change, reason: brought.reason });
+      else if (brought.kind === "offline") wait(brought.reason, false);
+      else wait(BEHIND, true);
       continue;
     }
     const isBehind = heldSpecs.has(specOf(change));

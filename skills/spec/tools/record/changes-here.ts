@@ -43,6 +43,8 @@ export interface ChangesPlace {
 // The sender waits ten seconds between pushes, and one push takes a few.
 const LEAVE_MS = 25_000;
 const LOOK_AGAIN_MS = 200;
+// A remote that didn't answer is asked again after this.
+const SILENT_MS = 60_000;
 
 export function changesAt({ project, commonDir, on, start, pause }: ChangesPlace): ChangesHere {
   const waiting = () => on((hub): Result<readonly UnsentChange[]> => unsentChanges(hub, project));
@@ -60,10 +62,14 @@ export function changesAt({ project, commonDir, on, start, pause }: ChangesPlace
     async letLeave(these) {
       const turn = on((hub) => ({ ok: true, value: takeSendingWhenLeft(hub, project, Date.now()) }));
       if (turn.ok && turn.value) await start({ project, commonDir, turn: turn.value });
-      for (const until = Date.now() + LEAVE_MS; ;) {
+      const began = Date.now(), isSilent = () => {
+        const silent = on((hub) => read(hub, (db) => db.query("SELECT 1 FROM synced WHERE project = ? AND problem IS NOT NULL AND tried_at > ?").get(project, began - SILENT_MS) !== null));
+        return silent.ok && silent.value;
+      };
+      for (;;) {
         const now = waiting(), left = now.ok ? now.value.filter(these) : [];
         // One that waits for something on the board stays however long anybody looks.
-        if (!left.some(({ held }) => !held) || Date.now() >= until) return left;
+        if (!left.some(({ held }) => !held) || Date.now() >= began + LEAVE_MS || isSilent()) return left;
         await pause(LOOK_AGAIN_MS);
       }
     },

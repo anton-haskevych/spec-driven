@@ -11,8 +11,6 @@ import { boardWriter } from "../sessions/facts";
 import type { SessionActor } from "../sessions/session-doc";
 import type { SessionFacts } from "../sessions/stamp";
 import { planning } from "./intents";
-import { pushGate } from "./push-gate";
-import type { PushGate } from "../publish/push";
 import type { PhaseDeps, PhaseOutcome } from "./phase-writer";
 
 export type RecordWrite = SavedHere;
@@ -27,7 +25,6 @@ export interface RecordWorld {
   identityProblem?: string;
   tree: string;
   now: Date;
-  gate: PushGate;
   // What this session stamps on its document, read from the checkout once, on the first write.
   sessionFacts: () => SessionFacts | undefined;
   // What people saw before the change, and what they see with it.
@@ -52,7 +49,6 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
     ...(identityProblem ? { identityProblem } : {}),
     tree,
     now: deps.now(),
-    gate: pushGate(projectDir, deps),
     sessionFacts: once(() => sessionFactsOf(git, ref, tree, host)),
   };
 }

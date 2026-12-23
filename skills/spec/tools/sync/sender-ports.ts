@@ -6,6 +6,7 @@ import { validateRecordDoc } from "../plan/kinds";
 import { pushedCommit, readTickIntent } from "../plan/ops/tick";
 import { pushGateOn } from "../plan/push-hold";
 import { changePlanners } from "../plan/intents";
+import { keepHeldCommit, letGoOfHeldCommits } from "../publish/held-commits";
 import { pushCommit } from "../publish/push-commit";
 import { gitHistory } from "../record/git-history";
 import type { Brought } from "../record/next-group";
@@ -51,11 +52,14 @@ function withoutWait(args: unknown): unknown {
   return sent;
 }
 
-// The commit of a tick goes first, from the clone that made it.
+// The commit of a tick goes first, from the clone that made it. One that waits for a release is safe on the remote meanwhile.
 function bringTicked({ command, args, commonDir }: UnsentChange, view: RecordView, runner: Runner): Brought {
   const tick = command === "tick" ? readTickIntent(args) : undefined, commit = tick?.unpushed ? pushedCommit(tick.evidence) : undefined;
-  if (!commit) return { kind: "pushed" };
+  if (!tick || !commit) return { kind: "pushed" };
   if (!existsSync(commonDir)) return { kind: "gone", reason: `the clone with ${commit.sha.slice(0, 7)} is gone` };
-  const pushed = pushCommit(gitAt(commonDir, runner), commit.sha, commit.branch, pushGateOn(view));
-  return pushed.kind === "gone" ? { kind: "gone", reason: `${pushed.reason}. Tick it again on the new commit` } : pushed;
+  const git = gitAt(commonDir, runner), pushed = pushCommit(git, commit.sha, commit.branch, pushGateOn(view));
+  if (pushed.kind === "gone") return { kind: "gone", reason: `${pushed.reason}. Tick it again on the new commit` };
+  if (pushed.kind === "pushed") letGoOfHeldCommits(git, tick.spec, commit.sha);
+  const kept = pushed.kind === "waits" ? keepHeldCommit(git, tick.spec, commit.sha) : undefined;
+  return kept && !kept.ok ? { kind: "offline", reason: kept.reason } : pushed;
 }

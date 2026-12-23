@@ -27,7 +27,7 @@ import { PUSH_USAGE, pushCommand } from "./commands/push";
 import { MERGE_BACK_USAGE, mergeBackReport } from "./commands/merge-back";
 import { SYNC_MAIN_USAGE, syncMainReport } from "./commands/sync-main";
 import { RESOLVE_DOCS_USAGE, resolveDocsReport } from "./commands/resolve-docs";
-import { CLOSE_CHECK_USAGE, closeCheckReport } from "./commands/close-check";
+import { CLOSE_CHECK_USAGE, closeCheckCommand } from "./commands/close-check";
 import { READY_USAGE, readyCommand } from "./commands/ready";
 import { PLAN_USAGE, planCommand } from "./commands/plan";
 import { RECORD_USAGE, recordCommand } from "./commands/record";
@@ -76,7 +76,7 @@ export const COMMANDS: Record<string, Command> = {
   "sync-main": { usage: SYNC_MAIN_USAGE, run: (dir, args) => syncMainReport(dir, args) },
   "resolve-docs": { usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },
   "merge-back": { usage: MERGE_BACK_USAGE, run: (dir, args) => mergeBackReport(dir, args) },
-  "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckReport(dir, args) },
+  "close-check": { usage: CLOSE_CHECK_USAGE, run: (dir, args) => closeCheckCommand(dir, args) },
   claim: { board: always, usage: CLAIM_USAGE, run: (dir, args, given) => claimCommand(dir, args, { ...systemClaimDeps(dir, given), assigned: given.assignment !== undefined }) },
   // A wait reads the remote by itself.
   crew: { board: ([action]) => action !== "wait", usage: CREW_USAGE, run: (dir, args, given) => crewCommand(dir, args, (command) => run(command, dir, given), given) },
