@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "verify": "bun check && bun lint && bun scripts/phase-tests.ts",
+    "verify": "bun check && bun lint && bun run unused && bun skills/spec/tools/codex.ts --assets && bun scripts/phase-tests.ts",
+    "unused": "knip --production --include-entry-exports --treat-config-hints-as-errors --include files,exports,types,duplicates --no-progress",
     "test:fast": "bun skills/spec/tools/tests/real-git/fast-tier.ts"
   },
   "devDependencies": {

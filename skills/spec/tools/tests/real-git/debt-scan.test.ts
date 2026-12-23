@@ -50,21 +50,21 @@ test("executable fixtures reveal aliases, literal delays and disabled cases with
   const tree = project('const source = "Bun.spawn()"; // test.only("not code")');
   tree.write(dir + "fixtures/runtime-2.51.0/old.ts", 'test.skip("frozen");');
   tree.write(dir + "fixtures/run.tsx", `
-    import { inspectCandidate as check, copyTestPackage as partial } from "../candidate";
+    import { inspectCandidate as check } from "../candidate";
     const {spawn: start} = Bun;
     const source = <View label="joinedRepo()" />;
     start(["git"]); Bun["spawnSync"](["bun"]); Bun[which]();
     check("a"); ctx["inspectCandidate"](path); copyCandidateFiles("b");
     test["skip"]("disabled", () => {}); it.only("focused", () => {}); test.todo("later");
     Bun.sleep(0); Bun.sleep(25); Bun.sleep(1_000); hooks.emptyReadDelay = 8000;
-    numberedApproval(); inspectNumberedPair(); partial(root, ["one"]);
+    numberedApproval(); inspectNumberedPair();
   `);
   const rows = scanDebt(tree.root);
   expect(rows.filter(r => r.blocking).map(r => r.rule)).toEqual([
     "process", "process", "inspection", "inspection", "copy", "disabled", "disabled", "disabled",
     "wait", "wait", "launch", "launch",
   ]);
-  expect(rows.filter(r => !r.blocking).map(r => r.rule)).toEqual(["ambiguous", "wait", "partial-copy"]);
+  expect(rows.filter(r => !r.blocking).map(r => r.rule)).toEqual(["ambiguous", "wait"]);
 });
 
 test("a syntax gap is visible even when the parser also recovers valid calls", () => {

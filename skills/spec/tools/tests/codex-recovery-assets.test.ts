@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { inspectCandidate } from "../runtime/codex/candidate";
+import knip from "../../../../knip.jsonc";
 import { importedFiles } from "../runtime/codex/package-imports";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { createTree, type Tree } from "./tree";
@@ -11,9 +12,17 @@ const entry = "skills/spec/tools/codex.ts";
 const recovery = "skills/spec/tools/runtime/codex/native-rebind.ts";
 
 const tools = "skills/spec/tools/";
-const entries = ["spec", "codex", "runtime/codex/record-status", "commands/crew/coordinator-main",
-  ...["spec-writes", "unsaved-work", "codex", "lesson-recall", "plan-changed", "spec-file-check", "context-budget"].map(name => "hooks/" + name),
-].map(name => tools + name + ".ts");
+const hooks = ["hooks/hooks.json", "codex-hooks/hooks.json", "skills/spec/SKILL.md"].flatMap(file =>
+  [...readFileSync(join(source, file), "utf8").matchAll(/tools\/(hooks\/[\w-]+)\.ts/g)].map(match => match[1]!));
+const entries = ["spec", "codex", "runtime/codex/record-status", "commands/crew/coordinator-main", ...new Set(hooks)]
+  .map(name => tools + name + ".ts");
+
+test("the unused-code check starts from exactly the live entries", () => {
+  const { entry }: { entry: string[] } = knip;
+  const starts = entry.filter(pattern => pattern.endsWith("!")).flatMap(pattern =>
+    [...new Bun.Glob(pattern.slice(0, -1)).scanSync({ cwd: source })]);
+  expect(starts.sort()).toEqual(entries.toSorted());
+});
 
 async function bundledImports() {
   const { metafile } = await Bun.build({ entrypoints: entries.map(path => join(source, path)), target: "bun", metafile: true });

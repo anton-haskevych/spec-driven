@@ -1,0 +1,5 @@
+import { readFileSync, writeFileSync } from "node:fs"; const G=process.cwd()+"/skills/spec/tools/tests/real-git/";
+const { scanDebt }=await import(G+"debt-scan"); const { debtLock, parseLock, formatLock }=await import(G+"debt-lock"); const { LOCK }=await import(G+"debt-check");
+const cur=debtLock(scanDebt(process.cwd())), old=parseLock(readFileSync(LOCK,"utf8")); const cap=new Map(old.entries.map((e:any)=>[e.key,e.count]));
+const over=cur.entries.filter((e:any)=>e.count>(cap.get(e.key)??0)); console.log("old",old.entries.length,"scan",cur.entries.length,"over",over.length); for(const o of over)console.log(cap.get(o.key)??0,"->",o.count,o.key.slice(0,230));
+const pruned={version:1,entries:cur.entries.map((e:any)=>({key:e.key,count:Math.min(e.count,(cap.get(e.key) as number)??0)})).filter((e:any)=>e.count)}; if(process.argv[2])writeFileSync(LOCK,formatLock(pruned as any)); console.log("kept",pruned.entries.length);
