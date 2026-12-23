@@ -53,7 +53,21 @@
     {
       "id": "3.3",
       "text": "Use phase delivery evidence in stage, card, review, deployment, completion, cleanup and landed-work decisions, added to today's checks. A shipped phase stays landed after a squash merge and a continuation, also when it gets a new task or was merged before this version. Keep the original mixed-lane phase credited across three releases.",
-      "done": false
+      "done": true,
+      "evidence": "28c11d71fb610b1ce2be7cfc8255df52c9b4d115 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T04:09:55.258Z",
+      "doneBy": "3ebfb200-88e0-41ec-90fb-b147d21b63e2",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "3ebfb200-88e0-41ec-90fb-b147d21b63e2"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     }
   ]
 }
