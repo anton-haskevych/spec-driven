@@ -49,7 +49,21 @@
     {
       "id": "1.6",
       "text": "Remove the old `--legacy-project` pilot, last used December 16, and what only it reaches",
-      "done": false
+      "done": true,
+      "evidence": "bbb57ed5c12ed305ca3f1908cb8b67c61bf14622 on origin/feat/fast-spec-operations-pr-a",
+      "doneAt": "2026-12-23T01:16:46.725Z",
+      "doneBy": "2de59fcd-1beb-4bb5-ac99-b3d4d112bd32",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "2de59fcd-1beb-4bb5-ac99-b3d4d112bd32"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-a"
     },
     {
       "id": "1.7",
