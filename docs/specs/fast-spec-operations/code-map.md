@@ -29,7 +29,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/worker-ports.ts`, `worker-liveness.ts` | What hosts, folders and the board say about a worker, and whether it runs | 5 |
 | `crew/launch-ports.ts`, `prepare-worker.ts` | A new worker's folder and first message | 5 |
 | `crew/project-crews.ts` | Opens the crews for one command, with the claims of every clone | 5 |
-| `crew/at-work.ts`, `closed-work.ts` | Who holds a phase, and what ended workers say about trying again | 5 |
+| `crew/at-work.ts`, `holds.ts`, `closed-work.ts` | Who holds a phase, what dependents wait for, and what ended workers say about trying again | 5 |
 | `commands/crew/start-check.ts` | Whether one phase may start now, from values | 5 |
 | `commands/crew/tick-crew.ts`, `crew-board.ts` | The tick on rows: its report, and what the board says to one crew | 5 |
 | `commands/crew/launch-worker.ts`, `message-worker.ts` | One worker the overseer names, or writes to | 5 |
@@ -37,8 +37,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `crew/settle-ended.ts`, `ended-work.ts`, `rules/heard.ts` | Claims and sessions of who ended, the line about it, and what the overseer heard | 5 |
 | `commands/crew/start-crew.ts` | Start, takeover, pause, resume and hand-off on rows | 5 |
 | `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
-| `claims/phase-places.ts`, `commands/crew/phase-places.ts`, `commands/claim-files.ts` | The place a session or a tab has beside its claim: the port, the hub's answer and the old files' answer | 5 |
-| `crew/at-work.ts`, `holds.ts` | Everybody else at work, and what dependents wait for | 5 |
+| `claims/phase-places.ts`, `commands/crew/phase-places.ts` | The place a session or a tab has beside its claim: the port and the hub's answer | 5 |
 | `tests/crew-choices.ts`, `crew-in-hub.ts`, `release-crew.ts` | What a crew would start, a crew on rows, and one that ships on real Git | 5 |
 | `crew/claimant.ts` | The session behind a claim as a worker | 5 |
 | `crew/crew-facts.ts`, `last-look.ts`, `watch-crew.ts` | One crew as its rows describe it, what its last look saw, and the comparison with now | 5 |
