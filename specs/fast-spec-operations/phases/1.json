@@ -82,7 +82,21 @@
     {
       "id": "1.7",
       "text": "The startup list in `runtime/codex/candidate.ts` is derived from what is live, and its tests run after each deleted group",
-      "done": false
+      "done": true,
+      "evidence": "9bc815b26b9df7dd5ce80e6a64f70871e09e431a on origin/feat/fast-spec-operations-pr-a",
+      "doneAt": "2026-12-23T01:33:31.602Z",
+      "doneBy": "f712d63a-c3ab-467a-9bcd-a30d694c8334",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f712d63a-c3ab-467a-9bcd-a30d694c8334"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-a"
     }
   ],
   "handoff": {
