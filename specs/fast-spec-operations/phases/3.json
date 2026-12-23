@@ -12,7 +12,21 @@
     {
       "id": "3.1",
       "text": "Open, version check, settings and close, with a clear refusal for an old SQLite, an old plugin, a full disk and a Codex sandbox",
-      "done": false
+      "done": true,
+      "evidence": "9fbbf2cbecd03b806d6e5b4238a21cf353c83859 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T07:03:12.229Z",
+      "doneBy": "e16869e9-00ad-42f3-9724-3100c9e968ac",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e16869e9-00ad-42f3-9724-3100c9e968ac"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "3.2",
