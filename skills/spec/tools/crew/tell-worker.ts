@@ -17,6 +17,7 @@ import { workersOf } from "./read-workers";
 import { isSession } from "./rules/crews";
 import { readReservations } from "./machine-participants";
 import { reserveMessage } from "./message-receipt";
+import { FROM_OVERSEER, sitterGoesOn, STARTUP, type Plugin } from "./message-text";
 import { startupReceipt } from "./pickup-evidence";
 import { workerLiveness } from "./release-worker";
 import { describeClosed } from "./released-refusal";
@@ -34,31 +35,12 @@ export interface Telling {
   text: string;
   resume: boolean;
   // The plugin a resumed babysitter goes on with.
-  plugin: { root: string; revision: string };
+  plugin: Plugin;
   // The run's authority when the command began.
   expected?: string;
 }
 
-export function babysitterPrefix({ target, checkout }: WorkerHandle["reservation"], { root, revision }: Telling["plugin"]) {
-  const request = ["babysit", target.spec, target.id, ...(checkout?.hold ? ["hold"] : [])].join(" ");
-  return 'bun "' + root + '/skills/spec/tools/codex.ts" spec "' + request + '" ' + revision + " --";
-}
-
-function babysitterContinuation(r: WorkerHandle["reservation"], plugin: Telling["plugin"]) {
-  // A woken Claude session keeps its own skill and commands.
-  const command = r.source.runtime === "claude" ? [] : [
-    "Use the controller's installed plugin for this continuation. Keep your original assignment and shipping mode.",
-    "Read " + plugin.root + "/skills/spec/native-entry.md and babysit.md. Use this command prefix for each operation.",
-    babysitterPrefix(r, plugin),
-  ];
-  return [
-    "Resume your existing PR assignment and claim in the same checkout. Preserve all local work and the original CI timeline.",
-    ...command,
-    ...(r.checkout?.hold ? ["Hold for review remains mandatory. Never merge this PR."] : []),
-  ].join("\n");
-}
-
-const STARTUP = "Continue startup in your assigned checkout using the original skill, request and revision. Preserve the existing merge. Refresh context, resolve the failed checks and take the normal phase claim before implementation. Stop on competing ownership.";
+const sitterOf = ({ target, checkout, source }: WorkerHandle["reservation"]) => ({ host: source.runtime, spec: target.spec, target: target.id, hold: !!checkout?.hold });
 
 // By id, because the row that names the worker is gone once its launch is closed.
 function refuseClosedWorker(repository: string, id: string) {
@@ -152,12 +134,10 @@ export async function tellWorker(deps: CrewDeps, telling: Telling): Promise<stri
     const [reading] = await deps.hosts.codex.list([knownWorker(told.handle)]);
     if (!reading || livenessOf(reading.facts).kind !== "ended") throw Error("Cannot verify the stopped worker and checkout");
   }
-  const message = startup ? STARTUP + "\n" + text : resume && sitter ? babysitterContinuation(r, plugin) + "\n" + text : text;
+  const message = startup ? STARTUP + "\n" + text : resume && sitter ? sitterGoesOn(sitterOf(r), plugin) + "\n" + text : text;
   return deliverMessage(deps, { store, handle: told.handle, controller: controllerToken(initial), check: deliveryCheck(deps, telling, told, startup, current),
     message: { text: message, resume, ...(resume && sitter && { skill: join(plugin.root, "skills/spec/SKILL.md") }) } });
 }
-
-const FROM_OVERSEER = "Your crew overseer sent this message within the existing assignment and approvals.\n";
 
 interface Delivery {
   store: RunFileStore;

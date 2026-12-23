@@ -26,10 +26,11 @@ export function laneWorld({ spec, needs = [] }: { spec?: string; needs?: string[
   const lane = join(root, "lane");
   mkdirSync(join(lane, ".git"), { recursive: true });
   const git = { head: START, status: "", code: 0, own: 0, merged: false, offline: false };
-  const state = { done: [] as string[], tasks: { "1": 0 } as Record<string, number>, remade: false };
+  const state = { done: [] as string[], tasks: { "1": 0 } as Record<string, number>, remade: false, lost: false };
   let clock = NOW.getTime();
   let sent = 0;
   const removed: string[] = [];
+  const woken: string[] = [];
   const jobs = new Map<string, ClaudeJob>();
   const processes: ClaudeProcess[] = [{ sessionId: OWN, state: "live" }];
   // The crew of the whole board leaves specs with a spec branch alone.
@@ -56,6 +57,13 @@ export function laneWorld({ spec, needs = [] }: { spec?: string; needs?: string[
   const { run } = deps.runner;
   deps.runner.run = (argv, options) => {
     const words = argv.join(" ");
+    if (argv[1] === "--bg" && state.lost) return { stdout: "", stderr: "timed out after 60000 ms", code: 1 };
+    if (argv[1] === "--bg" && argv[2] === "--resume") {
+      const id = argv[3]!.split("-")[0]!;
+      processes.push({ sessionId: argv[3]!, jobId: id, state: "live", name: jobs.get(id)?.name, cwd: lane });
+      woken.push(argv[4]!);
+      return ok("backgrounded · " + id + " · alpha execute");
+    }
     if (argv[1] === "--bg") {
       const id = "dead000" + ++sent;
       const name = argv[argv.indexOf("-n") + 1] ?? "", cwd = options?.cwd ?? lane;
@@ -81,7 +89,7 @@ export function laneWorld({ spec, needs = [] }: { spec?: string; needs?: string[
     return run(argv, options);
   };
   return {
-    tree, root, lane, git, state, deps, board, jobs, processes, removed,
+    tree, root, lane, git, state, deps, board, jobs, processes, removed, woken,
     now: () => clock,
     sent: () => sent,
     brief: (phase = "1") => readFileSync(join(root, ".git/spec-board/crew/briefs/alpha#" + phase + ".md"), "utf8"),

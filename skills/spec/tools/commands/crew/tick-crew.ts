@@ -9,7 +9,7 @@ import { occupies, type Worker } from "../../crew/rules/crews";
 import { hear, leftMark, type Heard } from "../../crew/rules/heard";
 import { strangerRefusal } from "../../crew/rules/takeover";
 import { needOf } from "../../crew/rules/worker-need";
-import { notesOf, remember } from "../../crew/run-notes";
+import { remember } from "../../crew/run-notes";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
 import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
 import { needLines, waitingLine } from "../../crew/tick-step";
@@ -61,7 +61,7 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   const { store } = crews;
   const report: Report = { done: [], forYou: [] };
   const board = crewBoard(pass, report);
-  const workers = crewWorkers(crews, root, deps, board.launches);
+  const workers = crewWorkers(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));
   let listed = new Map<string, string>();
   const { looked, tried } = await tick({

@@ -1,4 +1,6 @@
 import { join } from "node:path";
+import { launchWorker } from "../commands/crew/launch-worker";
+import { messageWorker } from "../commands/crew/message-worker";
 import { startOrTakeOver } from "../commands/crew/start-crew";
 import { selectionWorld } from "../commands/crew/tick-ports";
 import type { TickPorts, TickWorld } from "../commands/crew/tick";
@@ -52,6 +54,9 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
       const { id, overseer = "" } = runs()[0]!;
       return crewPass({ root, crews, deps, run: id, by: overseer, background: true, noLaunch: false, boards: { ...crewBoards(root, deps, true), ...boards } });
     },
+    launch: (...words: string[]) => launchWorker(root, words, crews, deps),
+    message: (id: string, ...flags: string[]) => messageWorker(root, [id, "Fix the type error too", ...flags, ...spec ? ["--spec", spec] : []], crews, deps, { root: "/plugin", revision: "r" }),
+    change: (run: Partial<CrewRun>) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((each) => ({ ...each, ...run })) } }))),
     add: (given: { runs?: CrewRun[]; workers?: Worker[] }) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [...all.runs, ...given.runs ?? []], workers: [...all.workers, ...given.workers ?? []] } }))),
     cleanup() { hub[Symbol.dispose](); tree.cleanup(); },
   };

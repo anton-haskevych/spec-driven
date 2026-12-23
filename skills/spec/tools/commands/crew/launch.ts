@@ -28,7 +28,7 @@ export async function crewLaunch(projectDir: string, args: readonly string[], de
   return (await launchCrewSession(request.value, store.value, deps, placeIt, text)).text;
 }
 
-function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> & { controller?: string } {
+export function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> & { controller?: string } {
   const usage = { ok: false as const, reason: `usage: ${CREW_LAUNCH_USAGE}` };
   let parsed;
   try {

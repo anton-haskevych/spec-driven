@@ -77,7 +77,7 @@ test("two tries without progress stop the phase and keep others out of its edits
 
 test("a paused crew closes what ended and starts nothing", async () => {
   const f = await started();
-  f.crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((run) => ({ ...run, state: "paused" })) } }));
+  f.change({ state: "paused" });
   f.die();
   const report = await f.tick();
   expect(report).toContain("Ready again: alpha execute 1");
@@ -105,7 +105,7 @@ test("a question is shown once, wakes the overseer when somebody else saw it fir
   expect(await f.tick()).toContain("Decide: q1");
   expect(f.heard()?.news).toBeUndefined();
   expect(await f.tick()).not.toContain("Decide: q1");
-  f.crews.store.change((all) => ({ ok: true, value: { ...all, runs: all.runs.map((run) => ({ ...run, overseer: "somebody-else" })) } }));
+  f.change({ overseer: "somebody-else" });
   expect(await f.tick()).toBe("crew tick: another session took this crew over");
   f.deps.env = { CLAUDE_CODE_SESSION_ID: "somebody-else" };
   f.processes.push({ sessionId: "somebody-else", state: "live" });

@@ -24,6 +24,7 @@ import { EditInProgress } from "../../workspaces/edit-marker";
 import { askingCrew, factsOf, inspectionOf, scopeOf, termsOf, type CrewFacts } from "./asking-crew";
 import { deliveryNotices } from "./delivery";
 import type { ReleasingCrew } from "./releasing-crew";
+import { secondLook } from "./second-look";
 import { startCheck } from "./start-check";
 import type { ObserveBoard } from "./targeted-launch";
 import type { Report, TickPorts, TickWorld } from "./tick";
@@ -171,16 +172,14 @@ export function crewBoard(pass: CrewPass, report: Report) {
     return { unread: uninspected(seen, world, run.spec), toRead: inspectionLine(seen, world, run.spec, holds) };
   }
 
-  const launches: Pick<LaunchWorld, "toldTo" | "objection"> = {
+  const starting: Pick<LaunchWorld, "toldTo" | "objection"> = {
     toldTo: (worker) => ({ hold: false, notes: [], ...(pickOf(worker)?.mergeBack && { mergeBack: true }) }),
-    // Another session may have changed the board while the folder was made.
     async objection(worker) {
       const pick = pickOf(worker);
       if (!pick || !decided) return "nobody chose it";
       const { world } = decided;
-      const check = startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
-        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }) } } });
-      const checked = checkedAgain(check(await boards.observe(), askingCrew(factsOf(crews, pass.run)), worker.cwd), worker);
+      const checked = await secondLook({ root, crews, deps, observe: boards.observe, check: startCheck({ root, deps, request: { subCommand: "execute", spec: pick.spec, target: pick.phase, hold: false, notes: [],
+        picked: { edges: world.states.get(pick.spec)?.phases.find(({ id }) => id === pick.phase)?.edges, handoff: world.handoffs?.get(rowKey(pick)), ...(pick.mergeBack && { mergeBack: true }) } } }) }, worker);
       if (!(checked instanceof EditInProgress)) return checked;
       edits.set(checked.name, checked.fingerprint);
       calledOff.add(worker.id);
@@ -189,16 +188,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   };
   const pickOf = ({ spec, target }: Worker) => picks.get(rowKey({ spec, phase: target }));
 
-  function checkedAgain(answer: ReturnType<ReturnType<typeof startCheck>>, worker: Worker): string | EditInProgress | undefined {
-    if (typeof answer === "string") return answer;
-    const workers = crews.store.read().workers.filter(({ id, project }) => id !== worker.id && project === worker.project);
-    const selection = answer.decide(atWorkNow({ workers, seen: new Map(), world: answer.world, specs: [worker.spec], root, runner }));
-    if (typeof selection === "string" || selection instanceof EditInProgress) return selection;
-    const { branch, tree } = selection;
-    return branch === worker.branch && (!tree || tree === worker.cwd) ? undefined : `expected ${branch}${tree ? ` in ${tree}` : ""} but placed ${worker.branch} in ${worker.cwd}`;
-  }
-
-  return { choose, launches, decided: () => decided, problem: () => problem };
+  return { choose, starting, decided: () => decided, problem: () => problem };
 }
 
 function releasing(facts: CrewFacts, { store }: ProjectCrews, by: string): ReleasingCrew {

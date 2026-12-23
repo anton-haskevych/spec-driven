@@ -34,7 +34,7 @@ import { connectPickup } from "./pickup-native";
 import { assignmentTurns } from "./ordinary-history";
 import { assignedThread, firstInput, handoffCaller, handoffOperation } from "./worker-handoff";
 import { crewMessage } from "../../commands/crew/message";
-import { babysitterPrefix } from "../../crew/tell-worker";
+import { babysitterPrefix } from "../../crew/message-text";
 import { knownWorker } from "../../crew/known-worker";
 import { matchesMessage } from "./interactive-message";
 import { callerOnly } from "./verify-session";
@@ -61,7 +61,7 @@ export async function checkBabysitterUpdate(rpc: ProbeRpc, { session, reservatio
   const first = await firstInput(rpc, session.id, turn);
   const text = Array.isArray(first.content) && first.content[0]?.text;
   if (first.type !== "userMessage" || typeof text !== "string"
-    || !text.split("\n").includes(babysitterPrefix(reservation, plugin))
+    || !text.split("\n").includes(babysitterPrefix({ spec: reservation.target.spec, target: reservation.target.id, hold: !!reservation.checkout?.hold }, plugin))
     || !matchesMessage(first.content, [{ type: "text", text }, { type: "skill", name: "spec", path: join(plugin.root, "skills/spec/SKILL.md") }]))
     throw Error("Use the package selected by the overseer for this babysitter continuation");
 }
