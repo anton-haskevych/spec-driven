@@ -5,15 +5,19 @@ import type { TipRead } from "../core/land-on-ref";
 import { META_PATH, RECORD_LAYOUT } from "./layout";
 import { directRecordTip, fetchRecordTip, gitRecordPort, type RecordPort } from "./ref";
 import { isLive, recordFromHub, type SharedRecord } from "./shared-record";
+import { unsentHere } from "./changes-here";
+import type { UnsentChange } from "./unsent";
 import { readRecordSnapshot, recordLayout, type RecordView } from "./view";
 
-export interface RecordReadPort extends Pick<RecordPort, "blobIdsByPath" | "readBlobs" | "includesAttempt"> {
+export interface RecordReadPort extends Pick<RecordPort, "blobIdsByPath" | "readBlobs"> {
   fetchTip(): TipRead;
   trackingTip(): string | undefined;
   lastFetched(): Date | undefined;
   markFetched(at: Date): void;
   // What the sessions of this computer share. Undefined: there is no hub to read.
   shared(): SharedRecord | undefined;
+  // What this computer changed and the remote doesn't have.
+  unsent(): readonly UnsentChange[];
 }
 
 // `origin`: ask it now, for what a release or a publication is decided by. `hub`: what the last round read, which the
@@ -22,7 +26,8 @@ export type ReadFrom = "origin" | "hub" | "clone";
 
 export type RecordRead =
   | { kind: "none"; problem?: string }
-  | { kind: "read"; view: RecordView; live: boolean; ageMs?: number; offline?: string }
+  // `unsent`: what this computer changed and `view` doesn't have.
+  | { kind: "read"; view: RecordView; live: boolean; ageMs?: number; offline?: string; unsent?: readonly UnsentChange[] }
   | { kind: "newer"; layout: number };
 
 export interface RecordReadOptions {
@@ -35,18 +40,22 @@ export interface RecordReadOptions {
 export function readRecord(port: RecordReadPort, options: RecordReadOptions): RecordRead {
   const shared = options.from === "hub" ? port.shared() : undefined;
   if (shared?.view) return sharedRead(shared.view, shared, options.now.getTime());
+  // Before the tip: a change that is sent in between shows twice for a moment, never as undone.
+  const unsent = port.unsent();
   const fetched = options.from === "origin" ? port.fetchTip() : undefined;
   if (fetched?.kind === "absent") return { kind: "none" };
   if (fetched?.kind === "at") {
     port.markFetched(options.now);
-    return snapshot(port, fetched.sha, { live: true, ageMs: 0 });
+    const stored = port.shared();
+    if (stored?.view?.tip.kind === "at" && stored.view.tip.sha === fetched.sha) return readable(stored.view, { live: true, ageMs: 0, unsent: stored.unsent });
+    return snapshot(port, fetched.sha, { live: true, ageMs: 0, unsent });
   }
   const tip = port.trackingTip();
   const reason = fetched && "reason" in fetched ? fetched.reason : shared?.problem;
   if (tip === undefined) return reason === undefined ? { kind: "none" } : { kind: "none", problem: reason };
   const last = port.lastFetched();
   const ageMs = last ? Math.max(0, options.now.getTime() - last.getTime()) : undefined;
-  return snapshot(port, tip, { live: false, ...(ageMs === undefined ? {} : { ageMs }), ...(reason ? { offline: reason } : {}) });
+  return snapshot(port, tip, { live: false, unsent, ...(ageMs === undefined ? {} : { ageMs }), ...(reason ? { offline: reason } : {}) });
 }
 
 export function recordViewOf(read: RecordRead): RecordView | undefined {
@@ -56,10 +65,10 @@ export function recordViewOf(read: RecordRead): RecordView | undefined {
 type How = Omit<Extract<RecordRead, { kind: "read" }>, "kind" | "view">;
 
 // Its age alone says whether it is current. GitHub can be down while the board is read every few seconds.
-function sharedRead(view: RecordView, { readAt, problem }: SharedRecord, now: number): RecordRead {
+function sharedRead(view: RecordView, { readAt, problem, unsent }: SharedRecord, now: number): RecordRead {
   if (view.tip.kind === "absent") return { kind: "none" };
   const live = isLive(readAt, now);
-  return readable(view, { live, ageMs: Math.max(0, now - readAt), ...(!live && problem !== undefined && { offline: problem }) });
+  return readable(view, { live, unsent, ageMs: Math.max(0, now - readAt), ...(!live && problem !== undefined && { offline: problem }) });
 }
 
 function snapshot(port: RecordReadPort, tip: string, how: How): RecordRead {
@@ -93,9 +102,9 @@ export function recordReadPortOn(git: Git, port: RecordPort, fetchTimeoutMs?: nu
   return {
     fetchTip: () => fetchRecordTip(git, fetchTimeoutMs),
     shared: () => recordFromHub(git, port),
+    unsent: () => unsentHere(git),
     blobIdsByPath: port.blobIdsByPath,
     readBlobs: port.readBlobs,
-    includesAttempt: port.includesAttempt,
     trackingTip() {
       const tip = directRecordTip(git);
       return tip?.kind === "at" ? tip.sha : undefined;

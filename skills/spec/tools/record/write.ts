@@ -1,6 +1,5 @@
 import { landOnRef, type FileChange, type RefEdit, type Tip } from "../core/land-on-ref";
 import { mergePatch, serializeDoc } from "./document";
-import { boardRefusal, type BoardBinding } from "../sessions/board-writer";
 import { META_PATH, RECORD_LAYOUT, REVISION_LAYOUT } from "./layout";
 import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-writes";
 import type { RecordPort } from "./ref";
@@ -21,7 +20,7 @@ export type PreparedPlan = (view: RecordView) => ReturnType<RecordPlan> | Interr
 // `offline` never reaches a caller as is: the outbox turns it into `queued`.
 export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped;
 
-export interface WriteOptions extends BoardBinding {
+export interface WriteOptions {
   planRevision?: true;
   snapshot?: true;
   validate: Validate;
@@ -37,7 +36,6 @@ export async function writeRecord(port: RecordPort, plan: PreparedPlan, options:
   const began = Date.now();
   const landing = await landOnRef<Record<string, string>, Stopped>(port, (tip) => planEdit(port, tip, plan, options), {
     name: "the board's record",
-    beforePush: () => boardRefusal(options),
     pause: options.pause ?? port.retryPause,
   });
   if (landing.kind === "landed") {

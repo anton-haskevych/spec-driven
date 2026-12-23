@@ -6,7 +6,7 @@ import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { FIELDS_LAYOUT } from "../record/layout";
 import { contextDeps, createContextFixture } from "./context-fixture";
 import { stubRunner } from "./stub-runner";
-import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
+import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
 import { phaseDoc, specDoc, task } from "./record-factories";
 
 let fixture: ReturnType<typeof createContextFixture>;
@@ -75,7 +75,7 @@ test.each(["paused", "abandoned", "good-enough", "done"])("open tasks grant no a
 test("a status-only record edit overrides the active guide even at the same plan version", async () => {
   fixture.write("../_playbook/settings.md", "---\ndocs: main\nboard:\n  record: on\n---\n");
   const record = fakeRecord();
-  const deps = contextDeps({ seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record) }) } });
+  const deps = contextDeps({ seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } });
   const spec = specDoc({ layout: FIELDS_LAYOUT, phases: ["2"], status: "active" });
   seedRecord(record, {
     [specDocPath(name)]: spec,

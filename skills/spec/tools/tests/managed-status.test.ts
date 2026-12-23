@@ -6,13 +6,15 @@ import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
 import { managedStatus, type ManagedStatusDeps } from "../commands/managed-status";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_REF } from "../record/layout";
-import { outboxDir, queueIntent } from "../record/outbox";
 import { claimPath, holder, observations, target } from "./claims-managed-fixture";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { claimant, claimDocument, claudeSource, runtimeSession } from "./runtime-claim-factories";
 import { gitStub } from "./stub-runner";
 import { createTree, JOINED_STUB, type Tree } from "./tree";
+import { clearUnsent, saveUnsent } from "./unsent-fixture";
+import { gitAt } from "../core/git";
+import type { Runner } from "../core/run";
 import { withCommits } from "./committed-tree";
 
 const main = "a".repeat(40);
@@ -209,6 +211,10 @@ test("late claims, origin movement and queued changes require a refresh", async 
   expect((await status()).ok).toBeFalse();
   inputs.documents = [claimDocument()];
   expect((await status()).ok).toBeTrue();
-  queueIntent(outboxDir(join(cwd, ".git")), { session: "earlier", command: "field", args: { spec: "alpha" } }, new Date());
-  expect(await status()).toMatchObject({ ok: false, reason: expect.stringContaining("queued") });
+  // Unlike the rest here it has a hub.
+  const plain = runner(), withHub: Runner = { run: (argv, options) => argv.join(" ") === "git remote get-url origin" ? { code: 0, stdout: "https://example.test/alpha.git\n", stderr: "" } : plain.run(argv, options) };
+  const git = gitAt(cwd, withHub);
+  deps.runner = withHub;
+  saveUnsent(git, { command: "field", args: { spec: "alpha" } });
+  try { expect(await status()).toMatchObject({ ok: false, reason: expect.stringContaining("board change #") }); } finally { clearUnsent(git); }
 });

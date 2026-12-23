@@ -31,7 +31,7 @@ export function withOverseerNotice(writer: PhaseWriter, spec: string, overseerOf
 }
 
 function withNotice(outcome: PhaseOutcome, spec: string, overseerOf: OverseerOf): PhaseOutcome {
-  if (outcome.kind !== "landed" && outcome.kind !== "queued") return outcome;
+  if (outcome.kind !== "landed" && outcome.kind !== "saved") return outcome;
   const overseer = overseerOf(spec);
   return overseer ? appendNotice(outcome, `Notice: ${spec} is overseen by ${overseer}; tell it about this change (SendMessage "${spec} oversee-crew")`) : outcome;
 }

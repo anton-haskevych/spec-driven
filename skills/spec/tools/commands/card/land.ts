@@ -7,7 +7,7 @@ import { validateRecordDoc } from "../../plan/kinds";
 import type { PhaseDeps } from "../../plan/phase-writer";
 import { recordPortsOf } from "../../core/git-seams";
 import { writeRecord, type RecordPlan } from "../../record/write";
-import { boardStamp } from "../../sessions/facts";
+import { stampedBy } from "../../sessions/facts";
 import { NO_ORIGIN, refusedLine, writtenReason } from "./send";
 
 // What a write needs from the default branch (its people) and the time it is made.
@@ -31,7 +31,7 @@ export async function landNow(projectDir: string, deps: PhaseDeps, action: strin
     lines = [];
     return plan(view);
   };
-  const written = await writeRecord(port, boardStamp(git, deps, projectDir, deps.now())(atTip), { validate: validateRecordDoc, boardSession: deps.boardSession, ...(maxOps ? { maxOps } : {}) });
+  const written = await writeRecord(port, stampedBy(git, deps.env, projectDir, deps.now())(atTip), { validate: validateRecordDoc, ...(maxOps ? { maxOps } : {}) });
   if (written.kind === "landed") return lines.join("\n");
   if (written.kind === "offline") return `card ${action}: publication unconfirmed (${written.reason}). Check the board before retrying. No card was queued.`;
   return refusedLine(action, written.kind === "unchanged" ? "nothing to write" : writtenReason(written, action));

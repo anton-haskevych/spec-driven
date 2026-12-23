@@ -63,7 +63,7 @@ export function checkRelease(projectDir: string, spec: string, deps: PlanReadDep
   const check = { spec, ...(plan.spec.release && { release: plan.spec.release }), branch: layout.finalPr.head, open: phases.filter((phase) => !phaseDocDone(phase)).map(({ id }) => id), ...(pr?.number && { number: pr.number }) };
   const git = gitAt(projectDir, deps.runner);
   const unshared = unpublishedPlan(plans, git, projectDir, spec);
-  if (unshared) return { ...check, contents: { kind: "reconcile", reason: `${unshared}; run record sync, then check again` } };
+  if (unshared) return { ...check, contents: { kind: "reconcile", reason: `${unshared}; it is sent by itself, then check again` } };
   const tips = pinTips(git, defaultBranch(projectDir, deps.runner), check.branch, spec);
   if (!tips.ok) return { ...check, contents: { kind: "reconcile", reason: tips.reason } };
   const here = sends ? git.out(["rev-parse", "HEAD"]) : undefined;

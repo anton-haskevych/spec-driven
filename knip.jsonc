@@ -19,10 +19,9 @@
     "!**/fixtures/**"
   ],
   // Waiting on events and reading them after a place in the list start with phase 9 of fast-spec-operations,
-  // giving a claim back as an action and saving a change before it is sent with phase 8.
+  // giving a claim back as an action with phase 8.
   "ignore": [
     "skills/spec/tools/hub/{wait,events}.ts",
-    "skills/spec/tools/record/{save-change,with-unsent}.ts",
     "skills/spec/tools/claims/{release,release-rules}.ts"
   ],
   // A name its own file still uses is live. Tests may import it.

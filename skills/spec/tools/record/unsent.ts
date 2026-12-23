@@ -25,14 +25,16 @@ export interface UnsentChange extends SavedChange {
   madeAt: number;
   // Why it couldn't be sent when somebody last tried.
   problem?: string;
+  // It waits for something on the board, not for the remote.
+  held: boolean;
 }
 
-interface Row { id: number; commonDir: string; kind: string; args: string; actor: string; marker: string; madeAt: number; problem: string | null }
+interface Row { id: number; commonDir: string; kind: string; args: string; actor: string; marker: string; madeAt: number; problem: string | null; held: 0 | 1 }
 
 export function unsentIn(db: Database, project: string): UnsentChange[] {
-  return db.query<Row, [string]>(`SELECT id, common_dir AS commonDir, kind, args, actor, marker, made_at AS madeAt, last_error AS problem
-    FROM unsent WHERE project = ? ORDER BY id`).all(project).map(({ kind, args, actor, problem, ...row }) =>
-    ({ ...row, command: kind, args: JSON.parse(args), ...JSON.parse(actor), ...(problem !== null && { problem }) }));
+  return db.query<Row, [string]>(`SELECT id, common_dir AS commonDir, kind, args, actor, marker, made_at AS madeAt, last_error AS problem, judged_tip IS NOT NULL AS held
+    FROM unsent WHERE project = ? ORDER BY id`).all(project).map(({ kind, args, actor, problem, held, ...row }) =>
+    ({ ...row, command: kind, args: JSON.parse(args), ...JSON.parse(actor), held: held === 1, ...(problem !== null && { problem }) }));
 }
 
 export const unsentChanges = (hub: Hub, project: string): Result<UnsentChange[]> => read(hub, (db) => unsentIn(db, project));

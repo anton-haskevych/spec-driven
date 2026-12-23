@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { landSpecField, type SpecFieldEdit } from "../core/land-spec-field";
 import { systemRunner, type Runner } from "../core/run";
-import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps } from "./spec-field-write";
+import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, shaPart } from "./spec-field-write";
 import { SHIP_MODES, shipMode, type ShipMode } from "../core/spec-meta";
 
 export interface ShipRequest {
@@ -25,7 +25,7 @@ export async function shipCommand(projectDir: string, args: readonly string[], r
   const request = parseShipArgs(args);
   if (typeof request === "string") return request;
   const edit = shipEdit(request);
-  const landed = (sha: string) => `ship: ${request.spec} is ${request.mode} (${sha})`;
+  const landed = (sha?: string) => `ship: ${request.spec} is ${request.mode}${shaPart(sha)}`;
   const joined = await writeJoinedField(projectDir, { spec: request.spec, key: "ship", value: request.mode }, deps);
   if (joined) return fieldLine("ship", joined, landed, edit.already);
   const outcome = await landSpecField(projectDir, runner, edit);

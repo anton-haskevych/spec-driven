@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { closeCheckReport } from "../commands/close-check";
 import type { Runner } from "../core/run";
-import { outboxDir, queueIntent } from "../record/outbox";
 import { publishDocsReport } from "../commands/publish-docs";
 import { pushReport } from "../commands/push";
 import { saveRecovery } from "./save-recovery";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { ghPrViewJson } from "./pr-factories";
+import { saveUnsent } from "./unsent-fixture";
+import { gitAt } from "../core/git";
 import { routeGh, stubRunner } from "./stub-runner";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
@@ -75,15 +76,14 @@ describe("push and publish-docs commands (real git)", () => {
     expect(close().kind).toBe("pr");
   });
 
-  test("a board change queued during a remote check prevents a safe close", () => {
+  test("a board change saved during a remote check prevents a safe close", () => {
     repo.git("checkout", "-q", "main");
     repo.write("docs/specs/a/CLAUDE.md", "# A\n");
     repo.commitAll("a");
     repo.git("push", "-q", "origin", "main");
-    const dir = outboxDir(repo.git("rev-parse", "--path-format=absolute", "--git-common-dir"));
     const runner: Runner = {
       run(argv, options) {
-        if (argv[1] === "fetch") queueIntent(dir, { session: "earlier", command: "field", args: { spec: "a", key: "status", value: "active" } }, new Date());
+        if (argv[1] === "fetch") saveUnsent(gitAt(repo.dir, isolatedRunner), { command: "field", args: { spec: "a", key: "status", value: "active" } });
         return isolatedRunner.run(argv, options);
       },
     };

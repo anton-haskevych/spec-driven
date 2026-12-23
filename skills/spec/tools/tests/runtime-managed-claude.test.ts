@@ -1,14 +1,8 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
-import { hostname } from "node:os";
-import { sessionCommand } from "../commands/session";
 import { managedClaude } from "../runtime/claude/managed";
 import { legacyClaudeRef } from "../sessions/own";
-import { sessionDocPath } from "../sessions/session-doc";
-import { fakeCheckout, phaseDeps } from "./command-deps";
 import { liveSession } from "./factories";
-import { seedRecord } from "./fake-record";
-import { sessionDoc } from "./record-factories";
 import { stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
 
@@ -47,32 +41,6 @@ test("only verified process ancestry can bind Claude to this command", async () 
   for (const parent of ["1", "", "garbage", "234\n567", String(process.ppid)]) {
     expect(managedClaude(input(parent), true).ok).toBe(false);
   }
-});
-
-test("an environment-free Claude board write checks the initiating process again before publication", async () => {
-  register(first);
-  const own = legacyClaudeRef("current");
-  const checkout = fakeCheckout({ commonDir: home.root });
-  const doc = sessionDoc({ ref: own, host: hostname(), who: "spec-tests" });
-  const tip = seedRecord(checkout.record, { [sessionDocPath(own)]: doc });
-  const deps = phaseDeps({
-    ...checkout, env: {}, now: () => new Date("2026-12-11"),
-    boardSession: {
-      own, sources: [own.source], verifyLease: () => ({ ok: true, value: true }),
-      readClaudeInitiator: () => managedClaude(input(String(first)), true),
-    },
-  });
-  const commit = checkout.record.commit;
-  checkout.record.commit = (...args) => {
-    const result = commit(...args);
-    register(first, "parked");
-    return result;
-  };
-  expect(await sessionCommand(home.root, ["end"], deps)).toContain("cannot verify initiating Claude session");
-  expect(checkout.record.tip).toBe(tip);
-  checkout.record.commit = commit;
-  register(first);
-  expect(await sessionCommand(home.root, ["end"], deps)).toContain("removed");
 });
 
 test("parked processes remain visible, cannot initiate, and cannot disappear behind a newer session", async () => {

@@ -14,8 +14,8 @@ test("local summary separates unknown queue state from recorded plans, questions
   const docs = { ...pageDocs(), [META_PATH]: { layout: RECORD_LAYOUT } };
   const summary = pageSummary(viewOf(docs), null);
   expect(summary).toMatchObject({ live: false, pending: null, lines: expect.arrayContaining([
-    expect.stringContaining("queue unavailable or busy. Retry record status"), expect.stringContaining("origin was not checked"),
-    expect.stringContaining("Local queue changes were not applied to this view"),
+    expect.stringContaining("can't be read. Retry record status"), expect.stringContaining("origin was not checked"),
+    expect.stringContaining("not sent yet are not in this view"),
     expect.stringContaining("schedule-fixes · 1/3"), expect.stringContaining("q12"), expect.stringContaining("c90 · open"),
   ]) });
   expect(JSON.stringify(summary)).not.toMatch(/c92|c94|Chasity|Upcoming Events|No reset/);
@@ -30,7 +30,7 @@ test("the summary shows the first five unfinished cards by priority and due date
   docs[cardDocPath("c6")] = cardDoc({ id: "c6", priority: "p0" });
   docs[cardDocPath("c7")] = cardDoc({ id: "c7", status: "doing", priority: "p0", due: "2026-12-15" });
   const lines = pageSummary(viewOf(docs), 0)?.lines;
-  expect(lines).toContain("Nothing queued locally.");
+  expect(lines).toContain("Everything is sent.");
   expect(lines).toContain("Unfinished cards (7)");
   expect(lines?.filter(line => line.startsWith("c")).map(line => line.split(" · ")[0])).toEqual(["c7", "c6", "c1", "c2", "c3"]);
   expect(lines).toContain("… 2 more");

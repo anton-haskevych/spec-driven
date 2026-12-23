@@ -19,9 +19,9 @@ import type { SendPorts } from "./send";
 // Longer than a round of somebody else takes.
 const PATIENCE_MS = 30_000;
 
-// What sending needs from Git and from the plans, in the clone whose folder this is.
-export function senderPorts(upkeep: Upkeep, mainDir: string, { runner }: { runner: Runner; asyncRunner: AsyncRunner }, now: () => number): SendPorts | undefined {
-  const git = gitAt(mainDir, runner), record = gitRecordPort(git);
+// What sending needs from Git and from the plans, in one of the project's clones.
+export function senderPorts(upkeep: Upkeep, commonDir: string, { runner }: { runner: Runner; asyncRunner: AsyncRunner }, now: () => number): SendPorts | undefined {
+  const git = gitAt(commonDir, runner), record = gitRecordPort(git);
   if (!record) return undefined;
   return {
     hub: upkeep.hub, project: upkeep.project, now, validate: validateRecordDoc,

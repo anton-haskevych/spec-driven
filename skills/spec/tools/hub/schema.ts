@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 7;
+export const SCHEMA = 8;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
@@ -26,7 +26,7 @@ const TABLES: Record<TableName, Table> = {
   events: {
     comesBackFrom: "a new hub",
     columns: `seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, project TEXT NOT NULL, spec TEXT, phase TEXT,
-      kind TEXT NOT NULL, person TEXT, by_session TEXT, to_session TEXT, text TEXT NOT NULL`,
+      kind TEXT NOT NULL, person TEXT, by_session TEXT, to_session TEXT, text TEXT NOT NULL, told_at INTEGER`,
   },
   // Changes of the board that aren't on the remote yet, saved by record/unsent.ts. `marker` finds the change in the record's
   // history. `judged_tip` is the board for which it had to wait, and `last_error` says why.

@@ -3,10 +3,7 @@ import { cardCommand } from "../commands/card";
 import { contextPack } from "../commands/context";
 import { contextDeps } from "./context-fixture";
 import { joinedRepo } from "./joined-repo";
-import { INTENT_PLANNERS } from "../plan/intents";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
-import { viewOf } from "./fake-record";
-import { cardDoc } from "./record-factories";
 
 const NOW = new Date("2026-11-13T10:00:00+00:00");
 const REAL_GIT_MS = 60_000;
@@ -94,16 +91,6 @@ describe("card add, source, update, list and check (real git)", () => {
       "c4 · p2 · idea · open — Organizer accounts · directory · covered by directory\n  “Organizers manage their own listing.” — backlog, 2026-09-23\ncard: 1 open card",
     );
   }, REAL_GIT_MS);
-});
-
-describe("the card intent", () => {
-  test("a queued card edit is laid over the record and replayed by the same plan", () => {
-    const plan = INTENT_PLANNERS.card?.({ action: "update", id: "c9", fields: { priority: "p0" } });
-    const view = viewOf({ "cards/0/c9.json": cardDoc({ id: "c9" }) });
-    expect(typeof plan === "function" ? plan(view) : plan).toMatchObject({ ops: [{ op: "update", path: "cards/0/c9.json", patch: { priority: "p0" } }] });
-    const unreadable = INTENT_PLANNERS.card?.({ action: "burn" });
-    expect(typeof unreadable === "function" ? unreadable(view) : unreadable).toEqual({ refused: "this queued change can't be read; drop it" });
-  });
 });
 
 describe("card cover on a joined spec, and the pack that shows it (real git)", () => {

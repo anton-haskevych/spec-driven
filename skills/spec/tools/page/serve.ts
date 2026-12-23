@@ -1,6 +1,6 @@
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
 import { systemAsyncRunner, systemRunner } from "../core/run";
-import { recordWorld, sendRecordIntent } from "../plan/record-send";
+import { recordWorld, saveRecordChange } from "../plan/record-send";
 import { answererOf } from "../questions/who";
 import { legacyEffect } from "../runtime/legacy-writer";
 import { defaultClaudeHome } from "../sessions/live";
@@ -77,7 +77,7 @@ function pageAnswers(projectDir: string, by: string, current: () => boolean): An
       const result = await legacyEffect(projectDir, systemRunner, async () => {
         const world = recordWorld(projectDir, phaseDeps);
         if (!current()) return { kind: "refused" as const, reason: "This page server is no longer current. Reopen the board." };
-        return sendRecordIntent(world, "answer", intent, plan);
+        return saveRecordChange(world, "answer", intent, plan);
       });
       return result.ok ? result.value : { kind: "refused", reason: result.reason };
     },

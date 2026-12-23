@@ -8,6 +8,8 @@ import { isLeftToSend } from "./unsent";
 // One process at a time sends a project's changes. Whoever saves one looks here in the same transaction, so a change never
 // falls between a sender that just left and one that starts.
 
+export interface SenderStart { project: string; commonDir: string; turn: Lease }
+
 const nameOf = (project: string) => `send ${project}`;
 const PROCESS = /^process (\d+)$/;
 

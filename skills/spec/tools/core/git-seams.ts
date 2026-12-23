@@ -1,16 +1,23 @@
 import type { Git } from "./git";
+import { changesHere, type ChangesHere, type ChangesPlace } from "../record/changes-here";
 import { recordReadPortOn, type RecordReadPort } from "../record/read";
 import { gitRecordPort, type RecordPort } from "../record/ref";
+import { startSender } from "../sync/start-sender";
 
 export interface RecordPorts {
   port: RecordPort;
   read: RecordReadPort;
+  // Undefined where Git can't say which clone this is.
+  changes: ChangesHere | undefined;
 }
+
+type StartSender = ChangesPlace["start"];
 
 // Every git adapter a command test may swap for a fake. A command takes `seams?` on its deps and reads it
 // through seamsOf, so production callers pass nothing and get git.
 export interface GitSeams {
-  recordPorts(git: Git): RecordPorts | undefined;
+  recordPorts(git: Git, start: StartSender): RecordPorts | undefined;
+  startSender: StartSender;
 }
 
 export interface Seamed {
@@ -18,9 +25,13 @@ export interface Seamed {
 }
 
 export const systemGitSeams: GitSeams = {
-  recordPorts(git) {
+  startSender,
+  recordPorts(git, start) {
     const port = gitRecordPort(git);
-    return port ? { port, read: recordReadPortOn(git, port) } : undefined;
+    if (!port) return undefined;
+    let changes: ChangesHere | undefined;
+    // Most commands only read.
+    return { port, read: recordReadPortOn(git, port), get changes() { return changes ??= changesHere(git, start); } };
   },
 };
 
@@ -30,5 +41,6 @@ export function seamsOf(deps: Seamed): GitSeams {
 
 // Ports only: a command that needs the default branch keeps its own lookup, in its own order.
 export function recordPortsOf(git: Git, deps: Seamed): RecordPorts | undefined {
-  return seamsOf(deps).recordPorts(git);
+  const { recordPorts, startSender: start } = seamsOf(deps);
+  return recordPorts(git, start);
 }

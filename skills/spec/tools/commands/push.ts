@@ -25,7 +25,8 @@ export function pushReport(projectDir: string, _args: readonly string[], runner:
 export async function pushCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): Promise<string> {
   const recorder = sitterRecorder(projectDir, deps);
   const report = pushReport(projectDir, args, deps.runner, recorder?.watch);
-  return [report, await recorder?.send()].filter(Boolean).join("\n");
+  await recorder?.send();
+  return report;
 }
 
 // Only the folder that holds the final PR's claim speaks for its worker. Any other push onto the branch stays

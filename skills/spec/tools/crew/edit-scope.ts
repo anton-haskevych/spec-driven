@@ -11,7 +11,6 @@ import { findPhase } from "../phases/find-phase";
 import { readLocalPlans, sourceProblem, type PlanReadDeps } from "../plan/read-plans";
 import { prerequisiteRefs } from "../core/phase-edges";
 import { currentSpecLayout } from "../record/layout";
-import { listOutbox, outboxDir } from "../record/outbox";
 import type { LeaseOverlap } from "../workspaces/coordination";
 import { editDetails } from "../workspaces/edit-marker";
 
@@ -45,7 +44,7 @@ export function editScope(cwd: string, args: readonly string[], deps: PlanReadDe
   if (!["phase", "claim", "spec-status", "card"].includes(args[0] ?? "")) return;
   try {
     const common = gitCommonDir(gitAt(cwd, deps.runner));
-    if (!common.ok || listOutbox(outboxDir(common.value)).length) return;
+    if (!common.ok) return;
     const repository = realpathSync.native(common.value);
     const plans = readLocalPlans(cwd, deps, new Date());
     const edit = targetOf(args, plans);

@@ -138,7 +138,7 @@ function remembered({ crews, by, background, run }: CrewPass, { before, decided,
   const known = new Set(facts.crews.workers.map(({ id }) => id));
   const started = tried.flatMap(({ ran }) => "row" in ran && ran.row && !known.has(ran.row.id) ? [ran.row] : []);
   const seen = workersOfRun(facts.crews, facts.run).flatMap((worker) => { const answer = workers.seen.get(worker.id); return occupies(worker) && worker.session && answer ? [watchedWorker(worker, answer)] : []; });
-  const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, commonDir: crews.commonDir, workers: seen, world, scope, edits: new Map(edits), at, before: lookIn(facts.notes.seen) }),
+  const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, workers: seen, world, scope, edits: new Map(edits), at, before: lookIn(facts.notes.seen) }),
     ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }) };
   const reviews = [...look.reviews].sort();
   const retry = capacity || unanswered || crews.heldUp !== undefined;

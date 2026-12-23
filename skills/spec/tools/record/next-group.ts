@@ -30,6 +30,7 @@ export interface Group {
 }
 
 const NOT_READABLE = "it can't be read";
+const UNKNOWN = "this version doesn't know it, a newer one sends it";
 const BEHIND = "an earlier change of the same phase or plan waits";
 
 // What can go now, in order. Each is planned on the board as the ones before it leave it. A change that waits holds only
@@ -40,7 +41,12 @@ export function nextGroup(confirmed: RecordView, unsent: readonly UnsentChange[]
   let withWaiting = confirmed, board = confirmed;
   const heldPaths = new Set<string>(), heldSpecs = new Set<unknown>();
   for (const change of unsent) {
-    const plan = planners[change.command]?.(change.args, change.actor);
+    const planner = planners[change.command], plan = planner?.(change.args, change.actor);
+    if (!planner) {
+      group.wait.push({ id: change.id, reason: UNKNOWN, held: true });
+      heldSpecs.add(specOf(change));
+      continue;
+    }
     if (!plan) {
       group.drop.push({ change, reason: NOT_READABLE });
       continue;

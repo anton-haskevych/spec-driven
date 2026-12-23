@@ -3,14 +3,10 @@ import { answerFromPage } from "../page/answer";
 import { loadPageModel } from "../page/load";
 import { refresher } from "../page/refresh";
 import { startPageServer } from "../page/server";
-import { validateRecordDoc } from "../plan/kinds";
 import { parseDoc } from "../record/document";
-import { sendIntent } from "../record/outbox";
+import { planning } from "../plan/intents";
 import { defaultClaudeHome } from "../sessions/live";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fakeRecord, seedRecord } from "./fake-record";
+import { fakeChanges, fakeRecord, seedRecord } from "./fake-record";
 import { pageDocs, pageInputs, pageModel } from "./page-fixture";
 
 // The page with factory data on an in-memory record, for looking at it in a browser: answers really land
@@ -22,7 +18,6 @@ const repoAt = Bun.argv.indexOf("--repo");
 const repo = repoAt > 0 ? Bun.argv[repoAt + 1] : undefined;
 const record = fakeRecord();
 seedRecord(record, pageDocs());
-const outbox = join(mkdtempSync(join(tmpdir(), "spec-page-preview-")), "outbox");
 const docsAtTip = () => Object.fromEntries([...record.filesAt(record.tip)].map(([path, text]) => [path, parseDoc(text)]));
 
 const runners = { runner: systemRunner, asyncRunner: systemAsyncRunner, claudeHome: defaultClaudeHome() };
@@ -36,7 +31,11 @@ const server = await startPageServer({
     : refresher({ news: async () => record.tip, buildModel: async () => ({ ok: true, value: pageModel(pageInputs(docsAtTip())) }), now: Date.now }),
   answer: (body) =>
     repo ? readOnly() : answerFromPage(body, {
-      send: (intent, plan) => sendIntent(record, outbox, { session: undefined, command: "answer", args: intent }, {}, { validate: validateRecordDoc }, new Date(), plan),
+      async send(intent, plan) {
+        const saved = fakeChanges(record).save({ command: "answer", args: intent }, plan, planning);
+        if (saved.kind === "saved") await saved.send?.();
+        return saved;
+      },
       by: "Anton",
       now: () => new Date(),
     }),

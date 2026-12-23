@@ -8,6 +8,7 @@ import { planWrites, type Conflict, type Validate } from "./plan-writes";
 import { takeSending } from "./sending-turn";
 import { unsentIn, type SavedChange } from "./unsent";
 import type { ChangePlanners } from "./next-group";
+import { viewWith, type RecordView } from "./view";
 import { withUnsent } from "./with-unsent";
 import type { RecordPlan } from "./write";
 
@@ -21,7 +22,8 @@ interface Place {
 
 export type Saved =
   // `send`: nobody sends at the moment, and whoever saved this starts the one that does.
-  | { kind: "saved"; id: number; send?: Lease }
+  // `view`: what people see with it.
+  | { kind: "saved"; id: number; view: RecordView; send?: Lease }
   | { kind: "unchanged" }
   | { kind: "refused"; reason: string }
   | { kind: "invalid"; problems: string[] }
@@ -48,7 +50,7 @@ export function saveChange({ hub, project, commonDir, planners, validate }: Plac
     const events = recordEvents(project, { person: facts?.who ?? "", subject: planned.message ?? saved.command, paths: written.changes.map(({ path }) => path), ...(actor && { bySession: crewId(actor.ref) }) });
     const send = takeSending(db, project, now);
     const id = (db.query<{ seq: number }, []>("SELECT seq FROM sqlite_sequence WHERE name = 'unsent'").get()?.seq ?? 0) + 1;
-    return { ok: true, value: { kind: "saved", id, ...(send && { send }) }, events,
+    return { ok: true, value: { kind: "saved", id, view: viewWith(visible, written.changes), ...(send && { send }) }, events,
       unsent: [{ project, commonDir, kind: saved.command, args: saved.args, actor: authorOf(saved), marker: crypto.randomUUID() }] };
   });
   return result.ok ? result.value : refused ?? { kind: "refused", reason: result.reason };

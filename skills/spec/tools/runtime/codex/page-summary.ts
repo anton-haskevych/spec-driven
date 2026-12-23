@@ -41,10 +41,10 @@ export function pageSummary(view: RecordView, pending: number | null) {
   const cards = readCards(view).filter(c => c.status === "open" || c.status === "doing").sort(compareSchedule);
   const lines = [
     "Local board at " + tip + ". Publication on origin was not checked. This snapshot may be stale.",
-    "Session activity, claims and PR status were not checked. Local queue changes were not applied to this view.",
-    pending === null ? "Local queue unavailable or busy. Retry record status later."
-      : pending === 0 ? "Nothing queued locally."
-      : pending + " pending local " + (pending === 1 ? "change" : "changes") + ". Check record status for details.",
+    "Session activity, claims and PR status were not checked. Changes that are not sent yet are not in this view.",
+    pending === null ? "Unsent changes can't be read. Retry record status later."
+      : pending === 0 ? "Everything is sent."
+      : pending + (pending === 1 ? " change is" : " changes are") + " not sent yet. Check record status for details.",
     ...section("Open questions", questions, ({ spec, q }) => [
       preview(spec, 36), preview(q.id, 16), preview(q.about, 48), JSON.stringify(preview(q.question, 96)),
     ].join(" · ")),

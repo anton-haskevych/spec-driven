@@ -20,8 +20,9 @@ import type { PrDoc } from "../plan/docs/pr-doc";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { RECORD_REF } from "../record/layout";
-import { listOutbox, outboxDir, queueIntent } from "../record/outbox";
 import { FIELD_COMMAND, type FieldIntent } from "../plan/ops/field";
+import { saveUnsent } from "./unsent-fixture";
+import { waitingHere } from "../record/changes-here";
 import { prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 
 let home: ReturnType<typeof hubFolder>;
@@ -266,10 +267,10 @@ describe("board load on a joined spec (real git)", () => {
       const expected: PrDoc = { group: "default", branch: "feat/alpha", state: "merged", number: 50, headRefOid: "abc123", mergedSha: "fff999", mergedAt: "2026-11-12" };
       const recordTip = () => repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF);
       const tip = recordTip();
-      const outbox = outboxDir(join(repo.dir, ".git"));
+      const git = gitAt(repo.dir, isolatedRunner);
       const intent: FieldIntent = { spec: "alpha", key: "owner", value: "Anton" };
-      queueIntent(outbox, { session: "pending", command: FIELD_COMMAND, args: intent }, NOW);
-      const queued = listOutbox(outbox);
+      saveUnsent(git, { command: FIELD_COMMAND, args: intent });
+      const saved = waitingHere(git);
       expect(await round(github, { writes: false })).toBeTrue();
       const observed = await observe(repo.dir, new Date(now + 4_000));
       expect(observed.base).toMatchObject({ fetch: { ok: true }, readAt: new Date(now).toISOString() });
@@ -279,7 +280,7 @@ describe("board load on a joined spec (real git)", () => {
       expect(observed.plans.prs("alpha")?.[0]?.state).toBe("not-opened");
       expect(observed.plans.pending).toBe(1);
       expect(observed.plans.fields("alpha")?.owner).toBe("Anton");
-      expect(listOutbox(outbox)).toEqual(queued);
+      expect(waitingHere(git)).toEqual(saved);
       expect(recordTip()).toBe(tip);
 
       // The write waits for the clone's other writers. A later round does it.
@@ -310,7 +311,7 @@ describe("board load on a joined spec (real git)", () => {
       expect(cached.plans.record).toMatchObject({ kind: "read", live: false });
       expect(cached.base.fetch).toMatchObject({ ok: false });
       expect(cached.prDocs.get("alpha")).toEqual([expected]);
-      expect(listOutbox(outbox)).toEqual(queued);
+      expect(waitingHere(git)).toEqual(saved);
     } finally {
       repo.cleanup();
     }

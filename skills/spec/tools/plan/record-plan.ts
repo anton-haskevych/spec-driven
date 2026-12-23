@@ -10,35 +10,31 @@ import { phaseDocPath, questionDocPath, specDocPath } from "./kinds";
 import type { ChangeSeen } from "./ops/change";
 import type { PlanCommand } from "./plan-intents";
 import type { PhaseOutcome } from "./phase-writer";
-import { NO_ORIGIN, sendRecordIntent, storeRefusal, type RecordWorld } from "./record-send";
+import { NO_ORIGIN, saveRecordChange, storeRefusal, type RecordWorld } from "./record-send";
 import type { JoinedPlan } from "./state-source";
 
-// The intent as it is queued, and its plan watched through `see`.
+// The intent as it is saved, and its plan watched through `see`.
 export interface PlannedIntent {
   command: PlanCommand;
   args: object;
   plan(see: (seen: ChangeSeen) => void): RecordPlan;
 }
 
-// A plan change or a phase's state, sent as an intent. It is first planned against the record this command
-// read, so a request that can't hold says so (`phase <action>: …`) before anything is sent; the send plans
-// it again at the tip.
+// A plan change or a phase's state. It is first planned against the record this command read, so a request that can't
+// hold says so (`phase <action>: …`) before anything is saved.
 export async function recordPlanCommand(world: RecordWorld, spec: SpecFolder, joined: JoinedPlan, intent: PlannedIntent): Promise<PhaseOutcome> {
   const { command } = intent;
   let local: ChangeSeen | undefined;
   const dryRun = intent.plan((seen) => (local = seen))(viewOfPlan(joined));
   if ("refused" in dryRun) return { kind: "invalid", reason: dryRun.refused };
   let seen: ChangeSeen | undefined;
-  const written = await sendRecordIntent(world, command, intent.args, intent.plan((each) => (seen = each)));
+  const written = await saveRecordChange(world, command, intent.args, intent.plan((each) => (seen = each)));
   if (!written) return NO_ORIGIN;
   switch (written.kind) {
-    case "landed":
-      return { kind: "landed", line: withProse(spec, seen ?? local, command) };
+    case "saved":
+      return { kind: "saved", line: withProse(spec, seen ?? local, command) };
     case "unchanged":
       return { kind: "unchanged", line: (seen ?? local)?.line ?? `${command}: nothing to change` };
-    case "queued":
-      withProse(spec, local, command);
-      return { kind: "queued", pending: written.pending };
     default:
       return storeRefusal(written, `run phase ${command} again`);
   }

@@ -1,90 +1,53 @@
 import { ago } from "../board/cells";
-import { hostname } from "node:os";
 import type { Env } from "../core/env";
-import { gitAt, gitCommonDir, type Git } from "../core/git";
+import { gitAt, type Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
 import { systemRunner, type Runner } from "../core/run";
 import { recordReading } from "../record/shared-record";
-import { dropEntry, flushOutbox, listOutbox, outboxDir, refusedFor, type IntentRunners } from "../record/outbox";
 import type { Validate } from "../record/plan-writes";
-import { boardWriter, type BoardBinding } from "../sessions/board-writer";
-import { intentRunners } from "../plan/intents";
+import type { UnsentChange } from "../record/unsent";
+import { crewId } from "../runtime/identity";
+import { boardWriter } from "../sessions/facts";
 import { validateRecordDoc } from "../plan/kinds";
 import { EXPORT_USAGE, recordExport } from "./record-export";
 
-export const RECORD_USAGE = `record status | sync | drop <n> | ${EXPORT_USAGE.replace("record ", "")}`;
+export const RECORD_USAGE = `record status | ${EXPORT_USAGE.replace("record ", "")}`;
 
-export interface RecordDeps extends Seamed, BoardBinding {
+export interface RecordDeps extends Seamed {
   runner: Runner;
   env: Env;
   now: () => Date;
-  runners(git: Git): IntentRunners;
   validate: Validate;
 }
 
-interface RecordWorld {
-  git: Git;
-  outbox: string;
-  deps: RecordDeps;
-}
-
 export function systemRecordDeps(): RecordDeps {
-  return { runner: systemRunner, env: process.env, now: () => new Date(), runners: intentRunners, validate: validateRecordDoc };
+  return { runner: systemRunner, env: process.env, now: () => new Date(), validate: validateRecordDoc };
 }
 
 export async function recordCommand(projectDir: string, args: readonly string[], deps: RecordDeps = systemRecordDeps()): Promise<string> {
-  const [action, n, ...extra] = args;
-  const usage = `usage: ${RECORD_USAGE}`;
-  const problem = boardWriter(deps).problem;
-  if (problem && action !== "status") return `record: ${problem}`;
-  if (action === "export" && n !== undefined && (extra.length === 0 || (extra.length === 1 && extra[0] === "--unjoin"))) return recordExport(projectDir, n, extra.length === 1, deps);
-  if (extra.length > 0 || (action !== "drop" && n !== undefined)) return usage;
-  const git = gitAt(projectDir, deps.runner);
-  const commonDir = gitCommonDir(git);
-  if (!commonDir.ok) return `record: ${commonDir.reason}`;
-  const world = { git, outbox: outboxDir(commonDir.value), deps };
-  if (action === "status") return `record: ${statusLine(world)}`;
-  if (action === "sync") return `record: ${await syncLine(world)}`;
-  if (action === "drop" && n !== undefined && /^\d+$/.test(n)) return dropEntry(world.outbox, Number(n)) ? `record: dropped #${n}` : `record: no queued change #${n}`;
-  return usage;
+  const [action, spec, flag, ...extra] = args;
+  const { problem } = boardWriter(deps);
+  if (action === "status" && args.length === 1) return `record: ${statusLine(gitAt(projectDir, deps.runner), deps)}`;
+  if (action !== "export" || spec === undefined || extra.length || (flag !== undefined && flag !== "--unjoin")) return `usage: ${RECORD_USAGE}`;
+  return problem ? `record: ${problem}` : recordExport(projectDir, spec, flag === "--unjoin", deps);
 }
 
-function statusLine(world: RecordWorld): string {
-  const tip = recordPortsOf(world.git, world.deps)?.read.trackingTip();
-  const tipPart = tip ? `tip ${tip.slice(0, 7)}` : "no record fetched yet";
-  return [tipPart, readingPart(world), ...outboxParts(world)].join(" · ");
+function statusLine(git: Git, deps: RecordDeps): string {
+  const ports = recordPortsOf(git, deps);
+  if (!ports) return "this repo has no origin; the board's record lives there";
+  const tip = ports.read.trackingTip(), waiting = ports.changes?.waiting() ?? { ok: true, value: [] }, { ref } = boardWriter(deps);
+  return [
+    [tip ? `tip ${tip.slice(0, 7)}` : "no record fetched yet", readingPart(git, deps.now()), waiting.ok ? waitingPart(waiting.value) : waiting.reason].join(" · "),
+    ...(waiting.ok ? waiting.value.flatMap(problemLine) : []),
+    ...ports.changes?.notKept(ref && crewId(ref), false) ?? [],
+  ].join("\n");
 }
 
-async function syncLine(world: RecordWorld): Promise<string> {
-  const port = recordPortsOf(world.git, world.deps)?.port;
-  if (!port) return "this repo has no origin; the board's record lives there";
-  const flushed = await flushOutbox(port, world.outbox, world.deps.runners(world.git), { validate: world.deps.validate, boardSession: world.deps.boardSession });
-  const { problem } = boardWriter(world.deps);
-  if (problem) return problem;
-  if (flushed.kind === "offline") return offlineLine(world);
-  const tip = port.fetchTip();
-  if (tip.kind === "offline") return offlineLine(world);
-  if (tip.kind === "busy" || tip.kind === "failed") return tip.reason;
-  const sent = flushed.kind === "flushed" && flushed.sent > 0 ? [`sent ${flushed.sent}`] : [];
-  if (tip.kind === "absent") return ["no record on origin yet", ...sent, ...outboxParts(world)].join(" · ");
-  return [`synced ${tip.sha.slice(0, 7)}`, ...sent, ...outboxParts(world)].join(" · ");
-}
-
-function offlineLine(world: RecordWorld): string {
-  return [`origin unreachable; ${readingPart(world)}`, ...outboxParts(world)].join(" · ");
-}
-
-function readingPart(world: RecordWorld): string {
-  const now = world.deps.now();
-  const reading = recordReading(world.git, now);
+function readingPart(git: Git, now: Date): string {
+  const reading = recordReading(git, now);
   return reading ? `read ${ago(new Date(now.getTime() - reading.ageMs), now)} ago` : "not read by a session here yet";
 }
 
-function outboxParts(world: RecordWorld): string[] {
-  const entries = listOutbox(world.outbox, world.deps.boardSession?.sources);
-  const pending = entries.length === 0 ? "nothing queued" : `${entries.length} ${entries.length === 1 ? "change" : "changes"} not shared yet`;
-  const { ref } = boardWriter(world.deps);
-  const refused = refusedFor(entries, ref && { ref, host: hostname() }).map((entry) => entry.waits ? `#${entry.n} waits and is sent later: ${entry.refused}` : `#${entry.n} refused: ${entry.refused} (record drop ${entry.n})`);
-  const blocked = entries.filter((entry) => entry.blocked).map((entry) => `#${entry.n} pending: ${entry.blocked}`);
-  return [pending, ...refused, ...blocked];
-}
+const waitingPart = ({ length }: readonly UnsentChange[]) => length === 0 ? "everything is sent" : `${length} ${length === 1 ? "change" : "changes"} not sent yet`;
+
+const problemLine = ({ id, command, problem, held }: UnsentChange) => problem === undefined ? [] : [`#${id} ${command} ${held ? "waits" : "is tried again"}: ${problem}`];

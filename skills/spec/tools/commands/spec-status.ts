@@ -1,7 +1,7 @@
 import { landSpecField, type SpecFieldEdit } from "../core/land-spec-field";
 import { systemRunner, type Runner } from "../core/run";
 import { allowedStatuses } from "../core/taxonomy";
-import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps } from "./spec-field-write";
+import { fieldLine, systemFieldDeps, writeJoinedField, type FieldWriteDeps, shaPart } from "./spec-field-write";
 
 export const SPEC_STATUS_USAGE = "spec-status <spec> <status>";
 
@@ -12,7 +12,7 @@ export async function specStatusCommand(projectDir: string, args: readonly strin
   const allowed = allowedStatuses(projectDir);
   if (allowed.length > 0 && !allowed.includes(value)) return `spec-status: ${value} is not a status here; use ${allowed.join(", ")}`;
   const edit: SpecFieldEdit = { spec, key: "status", value, same: (current) => current === value, already: `${spec} is already ${value}`, message: `[status] ${spec} ${value}` };
-  const landed = (sha: string) => `spec-status: ${spec} is ${value} (${sha})`;
+  const landed = (sha?: string) => `spec-status: ${spec} is ${value}${shaPart(sha)}`;
   const joined = await writeJoinedField(projectDir, { spec, key: "status", value }, deps);
   if (joined) return fieldLine("spec-status", joined, landed, edit.already);
   const outcome = await landSpecField(projectDir, runner, edit);

@@ -6,7 +6,9 @@ import { validateRecordDoc } from "../plan/kinds";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { writeRecord, type RecordPlan } from "../record/write";
 import { sessionFactsOf, treeFolder } from "../sessions/facts";
-import { boardWriter } from "../sessions/board-writer";
+import { sendFirst } from "../plan/send-first";
+import { sameSession } from "../runtime/identity";
+import { boardWriter } from "../sessions/facts";
 import { sessionDocPath, SESSION_MODES, type SessionMode } from "../sessions/session-doc";
 import { canStamp, STAMP_CONFLICT, stampSession, type SessionChange } from "../sessions/stamp";
 import { hostname } from "node:os";
@@ -51,7 +53,7 @@ async function register(projectDir: string, deps: PhaseDeps, change: Required<Pi
     const ops = stampSession(view, facts, now, change);
     return ops.length ? { ops, message: `record: ${change.mode} session on ${change.spec}` } : { refused: STAMP_CONFLICT };
   };
-  const written = await writeRecord(port, plan, { validate: validateRecordDoc, boardSession: deps.boardSession });
+  const written = await writeRecord(port, plan, { validate: validateRecordDoc });
   if (written.kind === "landed") return `session: ${change.mode} ${change.spec} registered (${facts.ref.id} in ${tree})`;
   if (written.kind === "offline") return `session: nothing registered. Can't reach origin (${written.reason}).`;
   return `session: nothing registered. ${written.kind === "refused" || written.kind === "failed" ? written.reason : written.kind}`;
@@ -65,6 +67,8 @@ async function end(projectDir: string, deps: PhaseDeps): Promise<string> {
   const git = gitAt(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return "session: nothing to end; this repo has no origin";
+  // Each of its changes would bring the document back.
+  await sendFirst(git, deps, ({ actor }) => !!actor && sameSession(actor.ref, ref));
   const path = sessionDocPath(ref);
   const facts = { ref, host: hostname(), who: authorName(git) ?? "unknown" };
   const now = deps.now();
@@ -76,7 +80,7 @@ async function end(projectDir: string, deps: PhaseDeps): Promise<string> {
     version = current;
     return { ops: [{ op: "delete", path, ifVersion: current }], message: "record: session ended" };
   };
-  const written = await writeRecord(port, plan, { validate: validateRecordDoc, boardSession: deps.boardSession });
+  const written = await writeRecord(port, plan, { validate: validateRecordDoc });
   if (written.kind === "landed") return `session: ${ref.id} ended; its document is removed`;
   if (written.kind === "unchanged") return `session: ${ref.id} has no document to remove`;
   return `session: ${ref.id} not ended. ${written.kind === "offline" ? `Can't reach origin (${written.reason}).` : written.kind === "refused" || written.kind === "failed" ? written.reason : written.kind}`;

@@ -117,7 +117,7 @@ function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts
       const main = storedMain(hub, project), lists = storedLists(hub, project), record = confirmedRecord(hub, project);
       if (main.ok && main.value && lists.ok && record.ok) await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent, []), main.value.name);
     },
-    sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, cwd, now()),
+    sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, clone.commonDir, now()),
     pulls: { lists: () => fetchPrLists(cwd, network, undefined, true), observe: (numbers) => observePrs(network, cwd, numbers) },
     async remote(known) {
       const began = new Date(now());

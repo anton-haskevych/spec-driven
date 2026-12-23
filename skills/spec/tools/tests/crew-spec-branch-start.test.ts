@@ -9,7 +9,7 @@ import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { boardGraph } from "../ready/board-graph";
 import { blobVersion } from "../record/document";
-import { fakeRecord, fakeRecordReadPort, seedRecord, viewOf } from "./fake-record";
+import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord, viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, releaseRequest, specDoc } from "./record-factories";
 import { publishedBranch, strictRunner, type CannedRuns } from "./stub-runner";
 
@@ -145,7 +145,7 @@ describe("startSpecBranch", () => {
     seedRecord(port, joinedDocs(SPEC, [phaseDoc({ id: "1", pr: "A" })], { joinedFrom: MAIN, ...spec }));
     const before = port.tip;
     port.offline = offline;
-    const started = await startSpecBranch("/nowhere", { runner, env: {}, now: () => new Date("2026-12-23T08:00:00Z"), seams: { recordPorts: () => ({ port, read: fakeRecordReadPort(port) }) } }, SPEC, []);
+    const started = await startSpecBranch("/nowhere", { runner, env: {}, now: () => new Date("2026-12-23T08:00:00Z"), seams: { recordPorts: () => ({ port, read: fakeRecordReadPort(port), changes: fakeChanges(port) }) } }, SPEC, []);
     return { started, wrote: port.tip !== before };
   }
   const push = ["git", "push", "--porcelain", "--no-verify", `--force-with-lease=refs/heads/feat/${SPEC}:`, "origin", `${MAIN}:refs/heads/feat/${SPEC}`];

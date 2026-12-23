@@ -31,7 +31,8 @@ export async function mergeBackReport(projectDir: string, args: readonly string[
   const publish = settings.docs === "main" ? () => publishDocs(git, { defaultBranch: lane.defaultBranch, spec: lane.spec }) : undefined;
   const recorder = laneRecorder(projectDir, lane, deps);
   const lines = lanePushLines(lane, pushLane(git, lane, pushGate(projectDir, deps), publish, recorder?.watch));
-  return [...lines, await recorder?.send()].filter(Boolean).join("\n");
+  await recorder?.send();
+  return lines.join("\n");
 }
 
 // The phase is the one claimed in this folder. Without exactly one claim the entry names the lane alone.

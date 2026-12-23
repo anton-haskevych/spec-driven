@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { loadBoardInputs } from "../board/load";
 import { loadClaimWorld } from "../claims/world";
 import { takeRefusal } from "../claims/rules";
-import { dropEntry, outboxDir, queueIntent } from "../record/outbox";
 import { valueOf as unwrap } from "./hub-fixture";
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +16,7 @@ import { placeDepsFor } from "../trees/place-system";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDoc, prDoc, specDoc, task } from "./record-factories";
 import { checkFirstCommands } from "./crew-first-commands";
+import { clearUnsent, saveUnsent } from "./unsent-fixture";
 import { createTree, type Tree } from "./tree";
 
 describe("trees place for a joined spec (real git)", () => {
@@ -83,7 +83,7 @@ describe("trees place for a joined spec (real git)", () => {
 
   test("joined decisions agree with the local board before and after a queued tick", async () => {
     const now = new Date();
-    const dir = outboxDir(join(repo.dir, ".git"));
+    const git = gitAt(repo.dir, isolatedRunner);
     const compare = async (queued: boolean) => {
       const board = unwrap(await loadBoardInputs(repo.dir, { local: true }, deps(), now));
       const scoped = unwrap(await loadClaimWorld(repo.dir, { ...deps(), now, host: "mac" }, { action: "take", spec: "alpha" }));
@@ -99,8 +99,8 @@ describe("trees place for a joined spec (real git)", () => {
     await compare(false);
     const args = { spec: "alpha", phase: "4", task: "4.1", session: "other", tree: "elsewhere",
       at: now.toISOString(), evidence: "a".repeat(40) + " on origin/feat/elsewhere", unpushed: true };
-    const n = queueIntent(dir, { session: "other", command: "tick", args }, now);
-    try { await compare(true); } finally { dropEntry(dir, n); }
+    saveUnsent(git, { command: "tick", args });
+    try { await compare(true); } finally { clearUnsent(git); }
   });
 
   test("a task done on another tree's branch: claim take refuses the phase and trees place returns that tree", async () => {

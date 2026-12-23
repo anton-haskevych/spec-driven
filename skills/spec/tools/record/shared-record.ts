@@ -2,10 +2,11 @@ import type { Git } from "../core/git";
 import type { Hub } from "../hub/open";
 import { read } from "../hub/open";
 import { fromHub } from "../workspaces/clone-hub";
-import { confirmedRecord, storedTip } from "./confirmed";
+import { confirmedIn, storedTip } from "./confirmed";
 import { storeWrite } from "./confirm-write";
 import { gitHistory } from "./git-history";
 import { directRecordTip, type RecordPort } from "./ref";
+import { unsentIn, type UnsentChange } from "./unsent";
 import type { RecordView } from "./view";
 
 // Commands read the remote every 15 s when they are used. After a minute something is wrong, and nothing is decided.
@@ -18,18 +19,20 @@ export interface SharedRecord {
   // When it was read. 0: never, and there is no view.
   readAt: number;
   view?: RecordView;
+  // This computer's changes that `view` doesn't have.
+  unsent: readonly UnsentChange[];
   // Why the last try to read it failed.
   problem?: string;
 }
 
+// One look: a change that was just sent is either in the board or still waits, never both or neither.
 export function sharedRecord(hub: Hub, project: string): SharedRecord | undefined {
-  const row = read(hub, (db) => db.query<{ at: number | null; problem: string | null }, [string]>("SELECT record_at AS at, problem FROM synced WHERE project = ?").get(project));
-  if (!row.ok) return undefined;
-  const { at, problem } = row.value ?? {};
-  const why = problem ? { problem } : {};
-  if (!at) return { readAt: 0, ...why };
-  const view = confirmedRecord(hub, project);
-  return view.ok ? { readAt: at, view: view.value, ...why } : undefined;
+  const row = read(hub, (db): SharedRecord => {
+    const { at, problem } = db.query<{ at: number | null; problem: string | null }, [string]>("SELECT record_at AS at, problem FROM synced WHERE project = ?").get(project) ?? {};
+    const unsent = unsentIn(db, project), why = problem ? { problem } : {};
+    return at ? { readAt: at, unsent, view: confirmedIn(db, project), ...why } : { readAt: 0, unsent, ...why };
+  });
+  return row.ok ? row.value : undefined;
 }
 
 // Which record the hub has, and how old that reading is.

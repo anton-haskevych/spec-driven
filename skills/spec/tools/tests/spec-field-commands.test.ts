@@ -24,7 +24,7 @@ test("owner changes preserve a concurrent status edit and refusals do not move t
     expect(await ownerCommand(tree.root, ["alpha", "Taras"], runner, deps)).toBe("owner: alpha is already Taras");
     expect(await focusCommand(tree.root, ["move", "alpha", "must"], runner, deps)).toBe("focus move: alpha is not in focus");
     expect(record.tip).toBe(before);
-    expect(await ownerCommand(tree.root, ["alpha", "none"], runner, deps)).toMatch(/^owner: alpha has no owner \([0-9a-f]{7}\)$/);
+    expect(await ownerCommand(tree.root, ["alpha", "none"], runner, deps)).toBe("owner: alpha has no owner · saved here, not sent yet");
     expect(docOf(record, path)).not.toHaveProperty("owner");
     expect(docOf(record, path)).toHaveProperty("status", "paused");
   } finally { tree.cleanup(); }

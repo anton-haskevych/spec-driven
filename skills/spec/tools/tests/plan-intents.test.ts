@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PLAN_INTENTS, planIntentRunner, type PlanCommand } from "../plan/plan-intents";
+import { PLAN_INTENTS, planIntentPlanner, type PlanCommand } from "../plan/plan-intents";
 import { viewOf } from "./fake-record";
 
 const SAMPLES: Record<PlanCommand, object> = {
@@ -24,13 +24,13 @@ describe("plan intents", () => {
     }
   });
 
-  test("a malformed entry plans a refusal to drop, never a guess", () => {
+  test("a malformed change has no plan, never a guess", () => {
     expect(PLAN_INTENTS.set.read({ spec: "s", phase: "3", fields: { gate: "legal" } })).toBeUndefined();
     expect(PLAN_INTENTS.split.read({ spec: "s", id: "3", titles: ["x"], items: [[0]] })).toBeUndefined();
-    expect(planIntentRunner("add")("nonsense")(viewOf({}))).toEqual({ refused: "this queued change can't be read; drop it" });
+    expect(planIntentPlanner("add")("nonsense")).toBeUndefined();
   });
 
   test("a readable intent for a spec not on the board refuses", () => {
-    expect(planIntentRunner("move")(SAMPLES.move)(viewOf({}))).toEqual({ refused: "s is not on the board" });
+    expect(planIntentPlanner("move")(SAMPLES.move)?.(viewOf({}))).toEqual({ refused: "s is not on the board" });
   });
 });

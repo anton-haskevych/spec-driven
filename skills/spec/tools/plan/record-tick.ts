@@ -1,13 +1,11 @@
-import { boardRefusal } from "../sessions/board-writer";
 import { isGateItem } from "../core/gate";
 import { checkEvidence, type TickRequest } from "../phases/tick";
 import { pushBranch, SAVE, unsavedCodePaths } from "../publish/push";
-import { listOutbox, queueIntent, type RecordWrite } from "../record/outbox";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
 import { waitsForRelease } from "./docs/release-checks";
 import { closedBySameSession, closedLine, findTask, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
 import type { PhaseOutcome } from "./phase-writer";
-import { NO_ORIGIN, sendRecordIntent, storeRefusal, type RecordWorld } from "./record-send";
+import { NO_ORIGIN, saveRecordChange, storeRefusal, type RecordWorld, type RecordWrite } from "./record-send";
 import type { JoinedPlan } from "./state-source";
 import { approvalEvidence, approvalOf } from "../questions/gate";
 import { answererOf } from "../questions/who";
@@ -52,39 +50,29 @@ function tickGate(world: RecordWorld, joined: JoinedPlan, base: TickBase, task: 
 
 async function saveThenSend(world: RecordWorld, base: TickBase, note: string | undefined): Promise<PhaseOutcome> {
   if (!world.defaultBranch) return { kind: "refused", reason: "Can't tell the default branch (no origin/HEAD, no gh), so the branch wasn't pushed." };
-  const pushed = pushBranch(world.git, { defaultBranch: world.defaultBranch }, { ...SAVE, gate: world.gate, beforePush: () => boardRefusal(world) });
+  const pushed = pushBranch(world.git, { defaultBranch: world.defaultBranch }, { ...SAVE, gate: world.gate });
   if (pushed.kind === "refused") return { kind: "refused", reason: `Couldn't push: ${pushed.reason}. Push it, then tick again.` };
   if (pushed.kind === "rejected") return { kind: "refused", reason: `Couldn't push ${pushed.branch}: ${pushed.reason}. Push it, then tick again.` };
   const head = world.git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return { kind: "refused", reason: head.reason };
   const intent = { ...base, evidence: `${head.value} on origin/${pushed.branch}${note ? ` · ${note}` : ""}` };
-  if (pushed.kind === "offline") return queue(world, { ...intent, unpushed: true });
+  if (pushed.kind === "offline") return send(world, { ...intent, unpushed: true }, "");
   const unsaved = unsavedCodePaths(world.git).length;
   return send(world, intent, unsaved === 0 ? "" : ` · ${unsaved} edited ${unsaved === 1 ? "file is" : "files are"} not in this commit`);
 }
 
 async function send(world: RecordWorld, intent: TickIntent, tail: string): Promise<PhaseOutcome> {
   let seen: TickSeen | undefined;
-  const written = await sendRecordIntent(world, "tick", intent, tickPlan(intent, (each) => (seen = each)));
+  const written = await saveRecordChange(world, "tick", intent, tickPlan(intent, (each) => (seen = each)));
   return written ? outcomeOf(written, seen, intent, tail) : NO_ORIGIN;
-}
-
-function queue(world: RecordWorld, intent: TickIntent): PhaseOutcome {
-  if (!world.outbox) return { kind: "refused", reason: "Can't find this clone's git folder to keep the tick in." };
-  const reason = boardRefusal(world);
-  if (reason) return { kind: "refused", reason };
-  queueIntent(world.outbox, { session: world.actor?.ref.id, actor: world.actor, command: "tick", args: intent }, world.now);
-  return { kind: "queued", pending: listOutbox(world.outbox).length };
 }
 
 function outcomeOf(written: RecordWrite, seen: TickSeen | undefined, intent: TickIntent, tail: string): PhaseOutcome {
   switch (written.kind) {
-    case "landed":
-      return seen?.kind === "ticked" ? { kind: "landed", line: tickedLine(seen, intent, tail) } : { kind: "landed", line: `tick: ${intent.task} done` };
+    case "saved":
+      return { kind: "saved", line: seen?.kind === "ticked" ? tickedLine(seen, intent, tail) : `tick: ${intent.task} done` };
     case "unchanged":
       return { kind: "unchanged", line: `tick: ${intent.task} is already done (${evidenceLabel(seen?.kind === "already" ? seen.task.evidence : intent.evidence)})` };
-    case "queued":
-      return { kind: "queued", pending: written.pending };
     default:
       return storeRefusal(written, "tick again");
   }

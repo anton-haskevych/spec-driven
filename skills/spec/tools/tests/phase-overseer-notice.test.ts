@@ -37,7 +37,7 @@ describe("the overseer notice on plan writes", () => {
     asked.length = 0;
     for (const action of ["tick", "note", "park", "unpark", "deployed"] as const) expect(await writer[action]({} as never)).toEqual(LANDED);
     expect(asked).toEqual([]);
-    expect(await withOverseerNotice(writerAnswering(Promise.resolve({ kind: "queued", pending: 2 })), "alpha", overseerOf).set({} as never)).toEqual({ kind: "queued", pending: 2, notice: NOTICE });
+    expect(await withOverseerNotice(writerAnswering(Promise.resolve({ kind: "saved", line: "set" })), "alpha", overseerOf).set({} as never)).toEqual({ kind: "saved", line: "set", notice: NOTICE });
   });
 
   test("a refused or invalid write, or a spec nobody oversees, says nothing more", async () => {

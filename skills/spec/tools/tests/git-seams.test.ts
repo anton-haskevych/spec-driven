@@ -4,7 +4,7 @@ import { recordPortsOf, seamsOf, systemGitSeams } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import { recordWorld } from "../plan/record-send";
 import { phaseDeps } from "./command-deps";
-import { fakeRecord, fakeRecordReadPort } from "./fake-record";
+import { fakeChanges, fakeRecord, fakeRecordReadPort } from "./fake-record";
 import { notARepoRunner, stubRunner } from "./stub-runner";
 
 const NO_GIT: Runner = {
@@ -27,7 +27,7 @@ describe("seamsOf", () => {
 describe("recordPortsOf", () => {
   test("hands back the injected ports without asking git anything", () => {
     const record = fakeRecord();
-    const ports = { port: record, read: fakeRecordReadPort(record) };
+    const ports = { port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) };
     expect(recordPortsOf(gitAt("/nowhere", NO_GIT), { seams: { recordPorts: () => ports } })).toBe(ports);
   });
 
@@ -47,7 +47,7 @@ describe("recordPortsOf", () => {
 describe("recordWorld", () => {
   test("writes through the injected port, even where no default branch is known", () => {
     const record = fakeRecord();
-    const world = recordWorld("/checkout", phaseDeps({ runner: stubRunner([]), seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record) }) } }));
+    const world = recordWorld("/checkout", phaseDeps({ runner: stubRunner([]), seams: { recordPorts: () => ({ port: record, read: fakeRecordReadPort(record), changes: fakeChanges(record) }) } }));
     expect(world.port).toBe(record);
     expect(world.defaultBranch).toBeUndefined();
   });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readCardDoc } from "../cards/card-doc";
 import { contactDetailsIn } from "../cards/contact";
 import { cardDocPath, cardNumber, nextSourceLetter, sourceDocPath, tagDocPath, tagSlug } from "../cards/paths";
-import { canonicalSource, readSourceDoc, sourceQuoteKey } from "../cards/source-doc";
+import { readSourceDoc, sourceQuoteKey } from "../cards/source-doc";
 import { readTagDoc } from "../cards/tag-doc";
 import { validateRecordDoc } from "../plan/kinds";
 import { cardDoc, sourceDoc, tagDoc } from "./record-factories";
@@ -74,8 +74,6 @@ describe("readSourceDoc", () => {
     const source = sourceDoc({ quote: "First  line" });
     const padded = { ...source, quote: "  " + source.quote + "\r\n" };
     expect(readSourceDoc(padded).doc).toEqual(padded);
-    expect(canonicalSource(padded)).toBeUndefined();
-    expect(canonicalSource(source)).toEqual(source);
     expect(sourceQuoteKey(padded)).toBe(sourceQuoteKey(source));
     expect(sourceQuoteKey({ ...padded, quote: "First line" })).not.toBe(sourceQuoteKey(source));
     expect(readSourceDoc({ ...source, quote: "\n " }).problems).toEqual(["quote must be text"]);

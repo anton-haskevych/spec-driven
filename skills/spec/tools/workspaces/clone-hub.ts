@@ -2,15 +2,20 @@ import { gitCommonDir, type Git } from "../core/git";
 import { openHub, type Hub } from "../hub/open";
 import { projectOf } from "../hub/project-id";
 
-// What the hub knows about this clone's project. Undefined when there is no hub to ask, or no origin.
-export function fromHub<T>(git: Git, look: (hub: Hub, project: string) => T): T | undefined {
+// Undefined: this clone has no origin.
+export function projectHere(git: Git): { project: string; commonDir: string } | undefined {
   const origin = git.out(["remote", "get-url", "origin"]);
   const common = gitCommonDir(git);
-  if (!origin.ok || !common.ok) return undefined;
-  const hub = openHub();
-  if (!hub.ok) return undefined;
+  return origin.ok && common.ok ? { project: projectOf(origin.value, common.value).id, commonDir: common.value } : undefined;
+}
+
+// What the hub knows about this clone's project. Undefined when there is no hub to ask, or no origin.
+export function fromHub<T>(git: Git, look: (hub: Hub, project: string) => T): T | undefined {
+  const here = projectHere(git);
+  const hub = here && openHub();
+  if (!hub?.ok) return undefined;
   try {
-    return look(hub.value, projectOf(origin.value, common.value).id);
+    return look(hub.value, here!.project);
   } finally {
     hub.value.close();
   }

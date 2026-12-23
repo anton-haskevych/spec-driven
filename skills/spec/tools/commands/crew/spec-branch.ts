@@ -9,7 +9,6 @@ import { ghClient } from "../../pr/gh";
 import { pinDefault } from "../../publish/snapshot";
 import type { RecordPort } from "../../record/ref";
 import { openRecordView } from "../../record/view";
-import { boardRefusal } from "../../sessions/board-writer";
 import { JOIN_MAX_OPS, newSpecPlan, previewJoin } from "../join";
 import { gitAt, type Git } from "../../core/git";
 import { recordPortsOf } from "../../core/git-seams";
@@ -84,12 +83,11 @@ async function ensurePlan(
     const reason = specBranchRefusal({ spec, plan: planned, existing, graph: request.graph, specBranch: { cutFrom: base.tip, shipAlone, isolated: history.isolated } });
     if (reason) return { reason };
     const write = stampedBy(git, deps.env, projectDir, deps.now())(newSpecPlan(planned, "join", () => {}));
-    const result = await writeRecord(port, write, { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS, boardSession: deps.boardSession });
+    const result = await writeRecord(port, write, { validate: validateRecordDoc, maxOps: JOIN_MAX_OPS });
     if (result.kind !== "landed") return { reason: result.kind === "unchanged" ? "Concurrent join. Read back the plan before starting." : notWritten(result) };
     date = planned.spec.joinedAt;
   }
-  const banner = await landBanner(git, branch, spec, { day: date!.slice(0, 10), expectedTip: base.tip,
-    beforePush: () => boardRefusal(deps) });
+  const banner = await landBanner(git, branch, spec, { day: date!.slice(0, 10), expectedTip: base.tip });
   if (banner.kind !== "landed") return { reason: banner.reason };
   return { tip: banner.sha, lines: ["Joined " + spec + " to the project board."] };
 }

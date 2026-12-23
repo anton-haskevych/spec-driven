@@ -12,10 +12,10 @@ import type { SplitRequest } from "../phases/split";
 import type { TaskRequest } from "../phases/task";
 import type { TickRequest } from "../phases/tick";
 import { recordViewOf } from "../record/read";
-import { boardWriter, type BoardBinding } from "../sessions/board-writer";
 import { fileWriter } from "./file-writer";
 import type { PlanMemory } from "./plan-version";
 import { planWriteProblem, type PlanSource } from "./read-plans";
+import { asSaved } from "./record-send";
 import { recordWriter } from "./record-writer";
 
 // `invalid`: the request can't be written anywhere (bad phase, missing evidence); `refused`: the record said
@@ -26,7 +26,8 @@ export type PhaseOutcome = (
   | { kind: "unchanged"; line: string }
   | { kind: "invalid"; reason: string }
   | { kind: "refused"; reason: string }
-  | { kind: "queued"; pending: number }
+  // On this computer. The remote gets it by itself.
+  | { kind: "saved"; line: string }
 ) & { notice?: string };
 
 // A spec in files answers at once; a joined spec waits on its record write.
@@ -45,17 +46,16 @@ export interface PhaseWriter {
   note(request: NoteRequest): Written;
 }
 
-export interface PhaseDeps extends Seamed, BoardBinding {
+export interface PhaseDeps extends Seamed {
   runner: Runner;
   env: Env;
   now: () => Date;
   memory?: PlanMemory;
-  memoryDir?: string;
 }
 
 // Chosen once per command: a joined spec writes the record, every other spec its files.
 export function phaseWriterFor(projectDir: string, spec: SpecFolder, plans: PlanSource, deps: PhaseDeps): PhaseWriter {
-  const problem = (deps.boardSession && boardWriter(deps).problem) ?? planWriteProblem(projectDir, plans, spec.name);
+  const problem = planWriteProblem(projectDir, plans, spec.name);
   if (problem) return refusingWriter(problem);
   const files = fileWriter(projectDir, spec, deps);
   const joined = plans.joined(spec.name);
@@ -92,8 +92,8 @@ function resultLine(action: string, outcome: PhaseOutcome): string {
       return `phase ${action}: ${outcome.reason}`;
     case "refused":
       return `${action}: refused, nothing written. ${outcome.reason}`;
-    case "queued":
-      return `${action}: kept on this machine (origin unreachable); ${outcome.pending} ${outcome.pending === 1 ? "change" : "changes"} not shared yet`;
+    case "saved":
+      return asSaved(outcome.line);
   }
 }
 

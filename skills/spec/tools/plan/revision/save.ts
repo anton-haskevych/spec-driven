@@ -2,12 +2,13 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { gitAt } from "../../core/git";
 import { recordPortsOf } from "../../core/git-seams";
+import type { Env } from "../../core/env";
 import { isPlainObject } from "../../record/document";
 import type { RecordOp } from "../../record/plan-writes";
 import type { RecordPort } from "../../record/ref";
 import { readRecordSnapshot, type RecordView } from "../../record/view";
 import { writeRecord } from "../../record/write";
-import { boardStamp } from "../../sessions/facts";
+import { stampedBy } from "../../sessions/facts";
 import { guardedSpec, guardProblem } from "../docs/release-checks";
 import { pushGate } from "../push-gate";
 import { questionDocPath, specDocPath, validateRecordDoc } from "../kinds";
@@ -56,7 +57,7 @@ function confirmed(port: RecordPort, names: string[], key: string) {
   return names.every(name => readWritablePlan(view.value, name)?.spec.lastRevision === key) ? tip.sha : undefined;
 }
 
-export async function saveRevision(root: string, spec: string, input: unknown, deps: PlanReadDeps, also: string[]) {
+export async function saveRevision(root: string, spec: string, input: unknown, deps: PlanReadDeps & { env?: Env }, also: string[]) {
   if (!isPlainObject(input)) throw Error("Apply requires the resolved preview");
   // Live capacity is advice. Neither replay identity nor the checked change depends on it.
   const { readiness: _advice, ...preview } = input;
@@ -87,7 +88,7 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
     return reconcile(git, docs, key, preview.outputs, docs.commit) ?? "plan: file publication unconfirmed";
   }
   if (!port) throw Error("Missing board origin");
-  const stamp = boardStamp(git, deps, root, new Date());
+  const stamp = stampedBy(git, deps.env, root, new Date());
   const result = await writeRecord(docs ? atomicPort(port, git, docs) : port, stamp(view => {
     try {
       if (readLocalPlans(root, deps, new Date()).pending) throw Error("Pending local writes");
@@ -96,7 +97,7 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
       verify(revision, preview);
       return { ops: changes(view, revision, key), message: "record: revise " + names.join(", ") };
     } catch (error) { return { refused: "Inputs changed or invalid revision, read again: " + String(error) }; }
-  }), { validate: validateRecordDoc, maxOps: 500, planRevision: true, snapshot: true, boardSession: deps.boardSession });
+  }), { validate: validateRecordDoc, maxOps: 500, planRevision: true, snapshot: true });
   const tip = confirmed(port, names, key);
   if (tip && docs) return reconcile(git, docs, key, preview.outputs) ?? "plan: file publication unconfirmed";
   if (tip) return "plan: revision confirmed at " + tip;

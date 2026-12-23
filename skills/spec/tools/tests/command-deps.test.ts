@@ -20,8 +20,8 @@ describe("command deps on fakes", () => {
     seedRecord(checkout.record, joinedDocs("alpha", ALPHA_PHASES, { layout: RECORD_LAYOUT }));
     const deps = phaseDeps({ runner: checkout.runner, seams: checkout.seams, env: {} });
     const line = await phaseCommand(tree.root, ["park", "alpha", "2", "Which way?", "--recommend", "left"], deps);
-    expect(line).toBe('question: q1 open on phase 2 — "Which way?" · recommend: left\nHand off; the board shows the question.');
-    expect(commitLog(checkout.record)[0]).toBe("record: ask alpha q1");
+    expect(line).toBe('question: q1 open on phase 2 — "Which way?" · recommend: left · saved here, not sent yet\nHand off; the board shows the question.');
+    expect(commitLog(checkout.record)[0]).toStartWith("record: ask alpha q1\n");
     expect(docOf(checkout.record, questionDocPath("alpha", "q1"))).toMatchObject({ about: "alpha#2", question: "Which way?" });
   });
 });

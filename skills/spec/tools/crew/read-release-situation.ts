@@ -16,7 +16,7 @@ import type { JoinedPlan } from "../plan/state-source";
 import { HOLD_LABEL } from "../pr/checks/rollup";
 import { ghClient, prLookup } from "../pr/gh";
 import { observePrs, type PrReading } from "../pr/observe";
-import { listOutbox, outboxDir } from "../record/outbox";
+import { unsentHere } from "../record/changes-here";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
 import { workersOf } from "./read-workers";
@@ -73,8 +73,7 @@ export function finalPrWorker(git: Git, spec: string): Result<boolean> {
 }
 
 export function unsentPush(git: Git, spec: string): boolean {
-  const common = gitCommonDir(git);
-  return common.ok && listOutbox(outboxDir(common.value)).some(({ command, args }) => command === "pushed" && isRecord(args) && args.spec === spec);
+  return unsentHere(git).some(({ command, args }) => command === "pushed" && isRecord(args) && args.spec === spec);
 }
 
 interface PrQuestion {

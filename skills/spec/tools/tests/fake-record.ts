@@ -2,7 +2,16 @@ import type { Tip } from "../core/land-on-ref";
 import type { Result } from "../core/result";
 import { phaseDocPath } from "../plan/kinds";
 import { blobVersion, parseDoc, serializeDoc } from "../record/document";
-import type { RecordHistory } from "../record/confirmed";
+import { stepTo, storedTip, storeStep, type RecordHistory } from "../record/confirmed";
+import { changesAt, type ChangesHere, type ChangesPlace } from "../record/changes-here";
+import { unsentChanges } from "../record/unsent";
+import { change } from "../hub/change";
+import { giveBack } from "../hub/lease";
+import { openHub, type Hub } from "../hub/open";
+import { planning } from "../plan/intents";
+import { stampOps } from "../sessions/stamp";
+import { sendGroup } from "../sync/send";
+import { valueOf } from "./hub-fixture";
 import type { RecordCommit } from "../record/event-rules";
 import type { RecordReadPort } from "../record/read";
 import type { RecordPort } from "../record/ref";
@@ -69,16 +78,51 @@ export function historyOf(record: FakeRecord): RecordHistory {
   };
 }
 
+const projects = new WeakMap<FakeRecord, string>();
+const projectOf = (record: FakeRecord) => projects.get(record) ?? projects.set(record, crypto.randomUUID()).get(record)!;
+const unsentOf = (record: FakeRecord) => valueOf(fakeChanges(record).waiting());
+
+// What this computer saved for the record, in the hub of the test run. A command begins right after a round, and who
+// sends is there at once: with the record in reach a change has landed when the command answers.
+export function fakeChanges(record: FakeRecord, commonDir = "/fake/.git"): ChangesHere {
+  const project = projectOf(record);
+  const read = (hub: Hub) => {
+    if (record.offline || !record.tip) return;
+    const from = valueOf(storedTip(hub, project)), waiting = new Set(valueOf(unsentChanges(hub, project)).map(({ marker }) => marker));
+    const step = valueOf(stepTo(historyOf(record), project, from, record.tip, true, waiting));
+    if (typeof step !== "string") valueOf(storeStep(hub, project, step));
+  };
+  const on: ChangesPlace["on"] = (work) => {
+    const hub = valueOf(openHub());
+    try { return work(hub); } finally { hub.close(); }
+  };
+  const start: ChangesPlace["start"] = async ({ turn }) => {
+    const hub = valueOf(openHub());
+    try {
+      await sendGroup({ hub, project, record, history: () => historyOf(record), ...planning, now: Date.now, bring: () => ({ kind: record.offline ? "offline" : "pushed", reason: "origin unreachable" }),
+        stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
+        refresh: async () => record.offline ? "origin unreachable" : void read(hub) });
+      change(hub, (db) => (giveBack(db, turn), { ok: true, value: undefined, events: "bookkeeping" }));
+    } finally { hub.close(); }
+  };
+  const changes = changesAt({ project, commonDir, on, start, pause: async () => {} });
+  return { ...changes, save: (...asked) => (on((hub) => ({ ok: true, value: read(hub) })), changes.save(...asked)),
+    letLeave: async (these) => (await start({ project, commonDir, turn: { name: "", holder: "", epoch: 0 } }), valueOf(changes.waiting()).filter(these)) };
+}
+
 // Linked to the record as git links a clone's ports: one tracking ref, one fetched stamp.
 export function fakeRecordReadPort(record: FakeRecord): RecordReadPort {
   return {
     fetchTip: () => record.fetchTip(),
     // As right after a round, which is what a command begins with.
     shared() {
-      const tip = record.fetchTip();
-      if ("reason" in tip) return { readAt: 0, problem: tip.reason };
-      return { readAt: Infinity, view: viewOfTexts(tip.kind === "at" ? record.filesAt(tip.sha) : new Map(), tip) };
+      const unsent = unsentOf(record);
+      const { offline, tracking } = record;
+      if (offline && !tracking) return { readAt: 0, unsent, problem: "origin unreachable" };
+      const sha = offline ? tracking : record.tracking = record.tip;
+      return { readAt: offline ? 1 : Infinity, unsent, ...(offline && { problem: "origin unreachable" }), view: viewOfTexts(record.filesAt(sha), sha ? { kind: "at", sha } : { kind: "absent" }) };
     },
+    unsent: () => unsentOf(record),
     blobIdsByPath: record.blobIdsByPath,
     readBlobs: record.readBlobs,
     trackingTip: () => record.tracking,

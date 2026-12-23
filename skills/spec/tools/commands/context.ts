@@ -41,6 +41,10 @@ import { coverLines, coveringCards } from "../cards/cover";
 import type { Env } from "../core/env";
 import { sessionLine, sessionsOnSpec } from "../sessions/list";
 import { claudeSessionRef } from "../sessions/session-doc";
+import { boardWriter } from "../sessions/facts";
+import { crewId } from "../runtime/identity";
+import { gitAt } from "../core/git";
+import { recordPortsOf } from "../core/git-seams";
 import type { SessionRef } from "../runtime/sessions";
 import { recordViewOf } from "../record/read";
 
@@ -173,12 +177,19 @@ export function withBoardLines(plans: PlanSource, spec: AnySpec, body: string, d
     boardLine(plans.record, joined, plans.pending),
     joined && memory ? noticePlanChange(memory, spec.name, planShapeOf(joined)) : undefined,
     joined && history ? planAuthorLine(history.dir, history.runner, plans, spec.name) : undefined,
+    ...(history && !deps.readOnly ? notKept(history, deps.env) : []),
     joined ? treeAheadLine(joined, docsOf(spec).read, !!deps.readOnly || !!deps.observer) : undefined,
   ].filter((line) => line !== undefined);
   const details = [...cardLinesFor(plans, spec.name), ...sessionLinesFor(plans, spec.name, deps)];
   if (deps.worker) return [...lines, body, ...details].join("\n");
   lines.push(...details);
   return lines.length === 0 ? body : `${lines.join("\n")}\n\n${body}`;
+}
+
+// Its own changes that no longer fitted when they were sent.
+function notKept({ dir, runner }: Pick<ContextDeps, "runner"> & { dir: string }, env: Env | undefined): string[] {
+  const { ref } = boardWriter({ env });
+  return recordPortsOf(gitAt(dir, runner), {})?.changes?.notKept(ref && crewId(ref), true) ?? [];
 }
 
 // Why the work exists, in the customer's words: the open cards that cover this spec.

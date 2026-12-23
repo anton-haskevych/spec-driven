@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { UNREADABLE, type IntentRunner } from "../record/outbox";
+import type { ChangePlanners } from "../record/next-group";
 import type { SessionActor } from "../sessions/session-doc";
 import { isGateKind } from "../core/gate";
 import { isPlainObject } from "../record/document";
@@ -18,7 +18,7 @@ import { answerPlan, askPlan, type AnswerIntent, type AskIntent } from "../quest
 type See = (seen: ChangeSeen) => void;
 type Fields = Record<string, unknown>;
 
-// One row per plan command: how a queued intent reads back, and the plan it runs against a tip.
+// One row per plan command: how a saved intent reads back, and the plan it runs against a tip.
 interface PlanIntent<T> {
   read(args: Fields): T | undefined;
   plan(intent: T, see?: See, actor?: SessionActor): RecordPlan;
@@ -92,12 +92,12 @@ export const PLAN_INTENTS: PlanIntents = {
   },
 };
 
-// What the outbox replays: a malformed entry plans a refusal rather than a guess.
-export function planIntentRunner(command: PlanCommand): IntentRunner<RecordPlan> {
-  return (args, _managed, actor) => {
+// Undefined for one that can't be read: nobody guesses what it meant.
+export function planIntentPlanner(command: PlanCommand): ChangePlanners[string] {
+  return (args, actor) => {
     const row = PLAN_INTENTS[command] as PlanIntent<unknown>;
     const intent = isPlainObject(args) ? row.read(args) : undefined;
-    return intent === undefined || !isDeepStrictEqual(intent, args) ? UNREADABLE : row.plan(intent, undefined, actor);
+    return intent === undefined || !isDeepStrictEqual(intent, args) ? undefined : row.plan(intent, undefined, actor);
   };
 }
 

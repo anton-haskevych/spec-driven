@@ -156,6 +156,13 @@ export const bookkeeping = {
       return { ok: true, value: undefined };
     });
   },
+  // The session these were addressed to has read them.
+  markTold(hub: Hub, events: readonly number[], at: number): Result<void> {
+    return write(hub, (db) => {
+      for (const seq of events) db.run("UPDATE events SET told_at = ? WHERE seq = ?", [at, seq]);
+      return { ok: true, value: undefined };
+    });
+  },
   // The newest event stays, so the numbers a session remembers keep their meaning.
   pruneEvents(hub: Hub, now: number): Result<void> {
     return write(hub, (db) => {

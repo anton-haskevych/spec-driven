@@ -12,7 +12,7 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { validateRecordDoc } from "../plan/kinds";
 import { specFieldsFromFiles } from "../plan/upgrade";
 import { specCardSeed } from "../cards/spec-card";
-import { boardStamp } from "../sessions/facts";
+import { stampedBy } from "../sessions/facts";
 import { recordPortsOf } from "../core/git-seams";
 import type { RecordPort } from "../record/ref";
 import { callerContext } from "../runtime/caller-context";
@@ -23,6 +23,7 @@ import { readPlansAt } from "../plan/read-plans";
 import { showPlan } from "../plan/revision/view";
 import { prepareRevision } from "../plan/revision/preview";
 import { saveRevision } from "../plan/revision/save";
+import { sendFirst } from "../plan/send-first";
 import { extraSpecs } from "../plan/revision/scope";
 
 export const PLAN_USAGE = "plan apply <spec> --file <draft.json>";
@@ -39,6 +40,8 @@ export async function planCommand(projectDir: string, args: readonly string[], d
     if (!also) return refused("Invalid scope");
     const draft = readDraft(isAbsolute(file) ? file : join(projectDir, file));
     if (!draft.ok) return refused(draft.reason);
+    const left = await sendFirst(gitAt(projectDir, deps.runner), deps);
+    if (left) return refused(left);
     try {
       if (apply) return await saveRevision(projectDir, spec, draft.value, deps, also);
       const plans = readPlansAt(projectDir, deps, deps.now());
@@ -75,7 +78,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   const moved = git.run(["diff", "--quiet", head.value + "..." + base.value.tip, "--", folder.dir]);
   if (moved.code !== 0) return refused(`Check ${folder.name} on origin/${branch} for concurrent edits before applying the plan.`);
   const now = deps.now();
-  const stamp = boardStamp(git, deps, projectDir, now);
+  const stamp = stampedBy(git, deps.env, projectDir, now);
   const planned = planApply(folder.name, draft, { joinedAt: isoTimestamp(now), joinedFrom: head.value });
   if ("problems" in planned) return refused(`The draft has problems: ${planned.problems.join("; ")}.`);
   const missing = planned.phases.filter((phase) => !existsSync(join(folder.dir, phase.file))).map((phase) => phase.file);
@@ -83,7 +86,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   const claudeMd = readTextIfExists(join(folder.dir, "CLAUDE.md")) ?? "";
   const spec = { ...planned.spec, ...specFieldsFromFiles(claudeMd) };
   const destination = callerContext()?.planningSpec === folder.name ? verifyPlanPush(port) : port;
-  const written = await writeRecord(destination, stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc, boardSession: deps.boardSession });
+  const written = await writeRecord(destination, stamp(newSpecPlan({ ...planned, spec, card: specCardSeed(claudeMd, folder.name) }, "plan", () => {})), { validate: validateRecordDoc });
   if (written.kind !== "landed") return writtenRefusal(folder.name, written);
   try {
     writeFileSync(join(folder.dir, "progress.md"), progressStub("", folder.name, isoTimestamp(now).slice(0, 10)), { flag: "wx" });

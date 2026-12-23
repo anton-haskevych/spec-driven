@@ -32,7 +32,6 @@ export interface LandOptions {
   name: string;
   attempts?: number;
   pause?: (ms: number) => Promise<void>;
-  beforePush?: () => string | undefined;
 }
 
 type Attempt<T, S> = RefLanding<T, S> | { kind: "retry" };
@@ -44,14 +43,14 @@ export async function landOnRef<T, S>(port: RefPort, plan: (tip: Tip) => RefEdit
   const attempts = options.attempts ?? LAND_ATTEMPTS;
   const pause = options.pause ?? ((ms: number) => Bun.sleep(ms));
   for (let attempt = 0; attempt < attempts; attempt += 1) {
-    const outcome = await landAttempt(port, plan, options);
+    const outcome = await landAttempt(port, plan);
     if (outcome.kind !== "retry") return outcome;
     await pause(BUSY_PAUSE_MS * (attempt + 1));
   }
   return { kind: "failed", reason: `${options.name} moved ${attempts} times while writing; nothing written — run it again` };
 }
 
-async function landAttempt<T, S>(port: RefPort, plan: (tip: Tip) => RefEdit<T, S> | Promise<RefEdit<T, S>>, options: LandOptions): Promise<Attempt<T, S>> {
+async function landAttempt<T, S>(port: RefPort, plan: (tip: Tip) => RefEdit<T, S> | Promise<RefEdit<T, S>>): Promise<Attempt<T, S>> {
   const tip = port.fetchTip();
   if (tip.kind === "busy") return { kind: "retry" };
   if (tip.kind === "offline" || tip.kind === "failed") return tip;
@@ -61,8 +60,6 @@ async function landAttempt<T, S>(port: RefPort, plan: (tip: Tip) => RefEdit<T, S
 
   const commit = port.commit(tip, edit.changes, edit.message);
   if (!commit.ok) return { kind: "failed", reason: commit.reason };
-  const reason = options.beforePush?.();
-  if (reason) return { kind: "failed", reason };
   const pushed = port.push(commit.value, tip);
   if (pushed.kind === "refused") return { kind: "retry" };
   if (pushed.kind === "offline" || pushed.kind === "failed") return pushed;

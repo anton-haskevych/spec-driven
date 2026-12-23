@@ -12,13 +12,13 @@ const tip = { kind: "at", sha: "a".repeat(40) } as const;
 
 test("a local tip is never live, even with an empty queue", () => {
   const view = viewOf({ [META_PATH]: meta }, tip);
-  for (const [pending, detail] of [[null, "queue unavailable"], [0, "Nothing queued locally."],
-    [1, "1 pending local change."], [3, "3 pending local changes."]] as const) {
+  for (const [pending, detail] of [[null, "can't be read"], [0, "Everything is sent."],
+    [1, "1 change is not sent yet."], [3, "3 changes are not sent yet."]] as const) {
     const summary = pageSummary(view, pending);
     expect(summary).toMatchObject({ kind: "page-summary", live: false, tip: tip.sha, pending });
     expect(summary?.lines[0]).toContain(tip.sha + ". Publication on origin was not checked. This snapshot may be stale.");
     expect(summary?.lines[1]).toContain("Session activity, claims and PR status were not checked");
-    expect(summary?.lines[1]).toContain("not applied to this view");
+    expect(summary?.lines[1]).toContain("are not in this view");
     expect(summary?.lines[2]).toContain(detail);
     if (pending !== 0) expect(summary?.lines[2]).toContain("record status");
     expect(summary?.lines.slice(3)).toEqual(["Open questions (0)", "Unfinished cards (0)", "Joined plans (0)"]);

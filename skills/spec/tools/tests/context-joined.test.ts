@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import { readySet } from "../ready/ready-set";
 import { executePack, resumePack, type PackInput } from "../context/packs";
 import { loadPackReferences } from "../context/references";
-import { INTENT_PLANNERS } from "../plan/intents";
+import { changePlanners } from "../plan/intents";
 import { validateRecordDoc } from "../plan/kinds";
 import { joinedSpecState, readJoinedPlan } from "../plan/state-source";
-import type { Intent } from "../record/outbox";
-import { visibleDocuments } from "../record/visible-documents";
+import type { SavedChange } from "../record/unsent";
+import { withUnsent } from "../record/with-unsent";
 import { viewOf } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
 
@@ -14,12 +14,12 @@ const spec = { name: "checkout", dir: "/nonexistent/checkout" };
 const target = { spec: spec.name, phase: "1" };
 const references = loadPackReferences(() => undefined);
 const frozen = "---\ngate: design\ncode: false\n---\n## Deliverables\n- [ ] local task\n";
-const edit = { command: "task", session: "s1", args: { ...target, action: "edit", task: "1.1", text: "queued change" } };
+const edit = { command: "task", args: { ...target, action: "edit", task: "1.1", text: "queued change" } };
 
-function joined(prose?: string, intents: Intent[] = [], handoff?: string) {
+function joined(prose?: string, intents: SavedChange[] = [], handoff?: string) {
   const doc = phaseDoc({ handoff: handoff ? { note: handoff, by: "s0", at: "2026-11-10T00:00:00Z" } : undefined, gate: "outward", playbook: "release", tasks: [task({ text: "tracking task" })] });
   const view = viewOf(joinedDocs(spec.name, [doc], { layout: 4 }));
-  const plan = readJoinedPlan(visibleDocuments(view, [edit, ...intents], INTENT_PLANNERS, { validate: validateRecordDoc }), spec.name);
+  const plan = readJoinedPlan(withUnsent(view, [edit, ...intents], changePlanners, validateRecordDoc), spec.name);
   if (!plan) throw new Error("Missing joined plan");
   expect(plan.phases[0]?.tasks[0]?.text).toBe("queued change");
   const state = joinedSpecState(spec, (file) => file === doc.file ? prose : file === "in-flight/phase-1.md" ? "stale local note" : undefined, plan);
@@ -66,9 +66,9 @@ test("a cut after live tasks only needs the remaining local prose", () => {
 });
 
 const authored = { ...target, by: "s1", at: "2026-12-11T12:00:00Z" };
-const replacement = { session: "s1", command: "note", args: { ...authored, note: "queued replacement " + "x".repeat(8000) } };
-const ask = { session: "s1", command: "ask", args: { ...authored, question: "Proceed?" } };
-const answer = { session: "s1", command: "answer", args: { ...authored, text: "approved by team" } };
+const replacement = { command: "note", args: { ...authored, note: "queued replacement " + "x".repeat(8000) } };
+const ask = { command: "ask", args: { ...authored, question: "Proceed?" } };
+const answer = { command: "answer", args: { ...authored, text: "approved by team" } };
 
 test("oversized overlaid handoffs require the effective note in both stages", () => {
   for (const intents of [[replacement], [replacement, ask, answer]]) {
@@ -118,7 +118,7 @@ test("inventory gets the CI boundary, hosting and its consumer get the complete 
     { ...ask, args: { ...ask.args, phase: "8b", question } },
     { ...answer, args: { ...answer.args, phase: "8b" } },
   ];
-  const plan = readJoinedPlan(visibleDocuments(view, queued, INTENT_PLANNERS, { validate: validateRecordDoc }), spec.name)!;
+  const plan = readJoinedPlan(withUnsent(view, queued, changePlanners, validateRecordDoc), spec.name)!;
   const state = joinedSpecState(spec, file => file === "in-flight/pr-H.md" ? "group details" : file === "in-flight.md" ? "legacy details"
     : file.startsWith("phases/") ? "**Goal:** Change `collector.ts`." : undefined, plan);
   const refs = loadPackReferences(file => file === "code-map.md" ? "| File | Why |\n| `collector.ts` | inventory |\n| `ci.yml` | 1a owns collector CI with 8b |" : undefined);

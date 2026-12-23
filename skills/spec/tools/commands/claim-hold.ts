@@ -6,7 +6,6 @@ import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import { mayStart, type Held, type Start } from "../crew/rules/release-hold";
 import { readRelease, startOf } from "../plan/release-request";
-import type { BoardBinding } from "../sessions/board-writer";
 
 interface Starting {
   spec: string;
@@ -17,7 +16,7 @@ interface Starting {
 }
 
 // Asked after the claim reached origin: a release is written first and reads the claims then, so one of the two sees the other.
-export function startHold(projectDir: string, deps: Seamed & BoardBinding & { runner: Runner }, { spec, phase, claim, published }: Starting): Held | undefined {
+export function startHold(projectDir: string, deps: Seamed & { runner: Runner }, { spec, phase, claim, published }: Starting): Held | undefined {
   const { release, plan } = readRelease(projectDir, gitAt(projectDir, deps.runner), deps, spec);
   const unseen = !published && (plan?.spec.specBranch !== undefined || release !== undefined);
   const answer = mayStart(unseen ? "unread" : release, { ...startOf(plan, phase), claim });

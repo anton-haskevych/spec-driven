@@ -58,7 +58,7 @@ export function watchCrew(crews: ProjectCrews, id: string, deps: CrewDeps, upkee
     local() {
       const facts = now();
       const { shared } = current(facts);
-      const here = factsHere(facts, last!.look.specs, commonDir);
+      const here = factsHere(facts, last!.look.specs);
       last = { shared, look: withOwnStarts(last!.look, facts, here) };
       const { look } = last;
       const edited = [...look.edits].some(([name, fingerprint]) => activeEdit(stateDirIn(commonDir), name)?.fingerprint !== fingerprint);

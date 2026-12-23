@@ -40,7 +40,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "publish.git.test.ts": "publish-docs: git merge-tree lands spec docs on main or names the conflict",
   "push.git.test.ts": "pushBranch: push flags (no hooks, no prompt, timeout) against a real origin",
   "sync-upkeep.git.test.ts": "rounds against a real origin: one advertisement, objects by commit id, the folder that has main open, the lease of other commands",
-  "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
   "record-plan-changes.git.test.ts": "concurrent plan edits, offline sync and installed board approvals",
   "record-race.git.test.ts": "racing record writers on three clones: lease refusals and re-plans on real refs",
@@ -75,7 +74,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 73;
+export const REAL_GIT_CAP = 72;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
@@ -106,7 +105,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "publish-commands.git.test.ts": "remote pushes, merge-back, safe closure and recovery from partial publication",
   "publish.git.test.ts": "one repo per file in phase 9",
   "push.git.test.ts": "one repo per file in phase 9",
-  "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
   "record-tick.git.test.ts": "two independent machine tips, rejected branch pushes and interrupted publication",
   "record-upgrade.git.test.ts": "published fields, notes and upgrade commit order on main",
