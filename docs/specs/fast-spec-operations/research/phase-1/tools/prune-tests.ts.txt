@@ -1,0 +1,139 @@
+// usage: bun prune.ts <root> <removed-list.txt|-> [--write]   (removed files may still be on disk; they are treated as gone)
+import { join, relative, dirname, posix } from "node:path"; import { existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+const [root, listFile] = process.argv.slice(2) as [string,string]; const write = process.argv.includes("--write");
+const { parseSync } = await import(join(root, "node_modules/oxc-parser"));
+const T="skills/spec/tools/";
+const removed = new Set(listFile==="-"?[]:readFileSync(listFile,"utf8").split("\n").filter(Boolean));
+const src = new Map<string,string>();
+for (const f of new Bun.Glob("{skills,scripts}/**/*.{ts,tsx}").scanSync({cwd:root})) if(!removed.has(f)) src.set(f, readFileSync(join(root,f),"utf8"));
+const orig = new Map(src); const isTestSide=(f:string)=>f.includes("/tests/"); const isTest=(f:string)=>/\.test\.tsx?$/.test(f);
+const cache=new Map<string,any>();
+const parse=(f:string,s:string)=>{const k=f+"\0"+s;let v=cache.get(k);if(!v){const r=parseSync(f,s);if(r.errors.length)throw Error(f+": "+r.errors[0].message);v={body:r.program.body,comments:r.comments};cache.set(k,v)}return v};
+const resolve=(f:string,p:string)=>{const b=posix.join(posix.dirname(f),p);for(const c of [b,b+".ts",b+".tsx",b+"/index.ts"])if(/\.tsx?$/.test(c)&&(src.has(c)))return c;return /\.(json|md|sh|txt|jsonl)$/.test(b)?b:null};
+function exportsOf(f:string,seen=new Set<string>()):Set<string>|null{ // null = unknown
+  if(!/\.tsx?$/.test(f)||!src.has(f))return null; if(seen.has(f))return new Set(); seen.add(f);
+  const out=new Set<string>();
+  for(const n of parse(f,src.get(f)!).body){
+    if(n.type==="ExportNamedDeclaration"){ if(n.declaration)for(const x of declNames(n.declaration))out.add(x); for(const s of n.specifiers)out.add(s.exported.name??s.exported.value)}
+    if(n.type==="ExportDefaultDeclaration")out.add("default");
+    if(n.type==="ExportAllDeclaration"){ if(n.exported){out.add(n.exported.name);continue} const t=resolve(f,n.source.value);const e=t&&exportsOf(t,seen); if(e)for(const x of e)out.add(x)}
+  } return out;
+}
+function patNames(p:any):string[]{if(!p)return[];switch(p.type){case"Identifier":return[p.name];case"ObjectPattern":return p.properties.flatMap((q:any)=>patNames(q.type==="RestElement"?q.argument:q.value));case"ArrayPattern":return p.elements.flatMap(patNames);case"AssignmentPattern":return patNames(p.left);case"RestElement":return patNames(p.argument)}return[]}
+function declNames(d:any):string[]{ if(d.type==="VariableDeclaration")return d.declarations.flatMap((x:any)=>patNames(x.id)); return d.id?[d.id.name]:[] }
+let withTypes=false;let goneCache:string[]=[],goneSize=-1;
+const goneFiles=()=>{if(goneSize!==src.size){goneSize=src.size;goneCache=[...removed,...[...orig.keys()].filter(f=>!src.has(f))].filter(f=>![...src.keys()].some(k=>false))}return goneCache};
+function refs(n:any,f:string,out=new Set<string>(),key=""):Set<string>{
+  if(!n||typeof n!=="object")return out; if(Array.isArray(n)){for(const x of n)refs(x,f,out);return out}
+  if(n.type==="Identifier"){out.add(n.name);if(withTypes&&n.typeAnnotation)refs(n.typeAnnotation,f,out);return out}
+  if((n.type==="Literal"||n.type==="TemplateElement")){if(f.includes("/real-git/"))return out;const v=typeof n.value==="string"?n.value:n.value?.cooked;if(typeof v==="string"&&v.includes(".ts"))for(const w of v.split(/[\s"'`()]+/))if(w.endsWith(".ts")){const q=w.replace(/^(\.{0,2}\/)+/,"");for(const g of goneFiles())if(q.length>4&&("/"+g).endsWith("/"+q)){out.add("\0missing:"+w);break}}return out}
+  if(n.type==="MemberExpression"&&!n.computed){refs(n.object,f,out);return out}
+  if(n.type==="Property"&&!n.computed&&!n.shorthand){refs(n.value,f,out);return out}
+  if(n.type==="TSPropertySignature"||n.type==="TSMethodSignature"||n.type==="PropertyDefinition"||n.type==="MethodDefinition"){for(const k of Object.keys(n))if(k!=="key"||n.computed)refs(n[k],f,out);return out}
+  if(n.type==="TSQualifiedName"){refs(n.left,f,out);return out}
+  if(n.type==="ImportExpression"||n.type==="TSImportType"){const s=n.source??n.argument;const v=s?.value??s?.literal?.value;if(typeof v==="string"&&v.startsWith(".")&&!resolve(f,v))out.add("\0missing:"+v)}
+  for(const k of Object.keys(n)){if(k==="type"||k==="start"||k==="end")continue;const v=n[k];if(v&&typeof v==="object")refs(v,f,out)}
+  return out;
+}
+function assigned(n:any,out=new Set<string>()):Set<string>{if(!n||typeof n!=="object")return out;if(Array.isArray(n)){for(const x of n)assigned(x,out);return out}if(n.type==="AssignmentExpression")for(const x of patNames(n.left))out.add(x);for(const k of Object.keys(n)){const v=n[k];if(v&&typeof v==="object")assigned(v,out)}return out}
+// names declared anywhere inside a statement's own functions (parameters included) cannot refer to the outer binding
+function innerDecls(n:any,out=new Set<string>(),root=true):Set<string>{if(!n||typeof n!=="object")return out;if(Array.isArray(n)){for(const x of n)innerDecls(x,out,false);return out}
+  if(!root&&n.type==="VariableDeclaration")for(const x of declNames(n))out.add(x);
+  if((n.type==="ArrowFunctionExpression"||n.type==="FunctionExpression"||n.type==="FunctionDeclaration")){for(const q of n.params??[])for(const x of patNames(q))out.add(x)}
+  for(const k of Object.keys(n)){const v=n[k];if(v&&typeof v==="object")innerDecls(v,out,false)}return out}
+const calleeRoot=(c:any):string|undefined=>{while(c){if(c.type==="CallExpression")c=c.callee;else if(c.type==="MemberExpression")c=c.object;else if(c.type==="Identifier")return c.name;else return}};
+const HOOK=new Set(["beforeEach","beforeAll","afterEach","afterAll"]);
+const callOf=(st:any)=>st.type==="ExpressionStatement"&&(st.expression.type==="CallExpression"||st.expression.type==="AwaitExpression"&&st.expression.argument.type==="CallExpression")?(st.expression.argument??st.expression):null;
+const isTestSt=(st:any)=>{const c=callOf(st);const r=c&&calleeRoot(c.callee);return r==="test"||r==="it"};
+const isDescribe=(st:any)=>{const c=callOf(st);return c&&calleeRoot(c.callee)==="describe"};
+const title=(st:any,s:string)=>{const c=callOf(st);const a=c.arguments[0];return a?s.slice(a.start,a.end).slice(0,120):"?"};
+const line=(s:string,o:number)=>s.slice(0,o).split("\n").length;
+const notes:string[]=[]; const dropped=new Map<string,string[]>();
+const drop=(f:string,m:string)=>{if(!dropped.has(f))dropped.set(f,[]);dropped.get(f)!.push(m)};
+function cut(s:string,ranges:[number,number][]){ranges.sort((a,b)=>b[0]-a[0]);for(const[a,b]of ranges)s=s.slice(0,a)+s.slice(b);return s}
+function full(s:string,comments:any[],st:any):[number,number]{let a=st.start,b=st.end; for(;;){const c=comments.find(c=>c.end<=a&&/^[ \t]*\n?[ \t]*$/.test(s.slice(c.end,a))&&/(^|\n)[ \t]*$/.test(s.slice(0,c.start)));if(!c)break;a=c.start} while(a>0&&(s[a-1]===" "||s[a-1]==="\t"))a--; while(b<s.length&&(s[b]===" "||s[b]===";"))b++; const m=/^[ \t]*\/\/[^\n]*/.exec(s.slice(b)); if(m)b+=m[0].length; if(s[b]==="\n")b++; if(s[b]==="\n"&&(a===0||s.slice(0,a).endsWith("\n\n")))b++; return[a,b]}
+function pruneFile(f:string):boolean{withTypes=!isTest(f);try{return pruneIt(f)}finally{withTypes=false}}
+function pruneIt(f:string):boolean{
+  { // trim dead names out of lists of checks before judging whole statements
+    const s=src.get(f)!;const {body}=parse(f,s);const miss=new Set<string>();
+    for(const n of body)if(n.type==="ImportDeclaration"&&n.source.value.startsWith(".")){const t=resolve(f,n.source.value);const ex=t?exportsOf(t):new Set<string>();if(ex)for(const sp of n.specifiers){const nm=sp.type==="ImportSpecifier"?(sp.imported.name??sp.imported.value):null;if(!t||nm&&!ex.has(nm))miss.add(sp.local.name)}}
+    if(miss.size){const ops:[number,number,string][]=[];const nameOf=(e:any)=>e?.type==="Identifier"?e.name:e?.type==="SpreadElement"&&e.argument.type==="Identifier"?e.argument.name:undefined;
+      const walk=(n:any)=>{if(!n||typeof n!=="object")return;if(Array.isArray(n)){n.forEach(walk);return}
+        if(n.type==="ArrayExpression"&&n.elements.length>1&&n.elements.every((e:any)=>nameOf(e))){const live=n.elements.filter((e:any)=>!miss.has(nameOf(e)));if(live.length&&live.length<n.elements.length){ops.push([n.start,n.end,"["+live.map((e:any)=>s.slice(e.start,e.end)).join(", ")+"]"]);return}}
+        for(const k of Object.keys(n)){const v=n[k];if(v&&typeof v==="object")walk(v)}};walk(body);
+      if(ops.length){let o=s;for(const[a,b,t]of ops.sort((x,y)=>y[0]-x[0]))o=o.slice(0,a)+t+o.slice(b);src.set(f,o);notes.push("TRIMMED LIST "+f);return true}}
+  }
+  const s=src.get(f)!; const {body,comments}=parse(f,s); const dead=new Set<string>(); const cuts:[number,number][]=[]; 
+  for(const n of body){ if((n.type==="ImportDeclaration"||n.type==="ExportNamedDeclaration"&&n.source||n.type==="ExportAllDeclaration")&&n.source.value.startsWith(".")){
+      const t=resolve(f,n.source.value); const ex=t?exportsOf(t):null;
+      if(!t){ if(n.type!=="ImportDeclaration"){cuts.push(full(s,comments,n));continue} for(const sp of n.specifiers)dead.add(sp.local.name); cuts.push(full(s,comments,n)); continue}
+      if(!ex||n.type==="ExportAllDeclaration")continue;
+      const gone=n.specifiers.filter((sp:any)=>{const nm=sp.type==="ImportDefaultSpecifier"?"default":sp.type==="ImportNamespaceSpecifier"?null:(n.type==="ImportDeclaration"?sp.imported:sp.local);const name=nm===null?null:typeof nm==="string"?nm:nm.name??nm.value;return name!==null&&!ex.has(name)});
+      if(!gone.length)continue; if(n.type==="ImportDeclaration")for(const g of gone)dead.add(g.local.name);
+      if(gone.length===n.specifiers.length)cuts.push(full(s,comments,n)); else {const keep=n.specifiers.filter((x:any)=>!gone.includes(x));const kw=n.type==="ImportDeclaration"?"import ":"export ";const ty=(n.importKind==="type"||n.exportKind==="type")?"type ":"";const def=keep.filter((x:any)=>x.type==="ImportDefaultSpecifier").map((x:any)=>s.slice(x.start,x.end));const named=keep.filter((x:any)=>x.type!=="ImportDefaultSpecifier").map((x:any)=>s.slice(x.start,x.end)); const txt=kw+ty+[...def,named.length?"{ "+named.join(", ")+" }":""].filter(Boolean).join(", ")+" from "+s.slice(n.source.start,n.source.end)+";"; repl.push([f,n.start,n.end,txt])}
+  }}
+  const local=repl.splice(0).map(r=>[r[1],r[2],r[3]] as [number,number,string]);
+  type Scope={names:Set<string>;dead:Set<string>};const top:Scope={names:new Set(),dead};const scopes=new WeakMap<any,Scope>();
+  const mark=(x:string,ch:Scope[])=>{for(let i=ch.length-1;i>=0;i--)if(i===0||ch[i]!.names.has(x)){ch[i]!.dead.add(x);return}};
+  const look=(x:string,ch:Scope[])=>{for(let i=ch.length-1;i>=0;i--)if(i===0||ch[i]!.names.has(x))return ch[i]!.dead.has(x);return false};
+  const isDead=(n:any,ch:Scope[])=>{const own=innerDecls(n);for(const r of refs(n,f))if(r.startsWith("\0missing:")||(!own.has(r)&&look(r,ch)))return r;return null};
+  const gone=new Set<any>();
+  let changed=true; while(changed){changed=false;
+    const visit=(sts:any[],ch:Scope[])=>{for(const st of sts){ if(gone.has(st)||st.type==="ImportDeclaration")continue;
+      if(isDescribe(st)){const cb=callOf(st).arguments.at(-1);const inner=cb?.body?.body;if(inner){let sc=scopes.get(st);if(!sc){sc={names:new Set(inner.flatMap((x:any)=>/Declaration$/.test(x.type)?declNames(x):[])),dead:new Set()};scopes.set(st,sc)}visit(inner,[...ch,sc]);if(inner.some((x:any)=>gone.has(x))&&!inner.some((x:any)=>!gone.has(x)&&(isTestSt(x)||isDescribe(x)||x.type==="ForOfStatement"||(callOf(x)&&!HOOK.has(calleeRoot(callOf(x).callee)??""))))){gone.add(st);changed=true;}continue}}
+      const d=st.type==="ExportNamedDeclaration"?st.declaration:st;
+      const why=isDead(st,ch); if(!why)continue;
+      gone.add(st);changed=true;
+      {const arrs:any[]=[];const find=(n:any,d=0)=>{if(!n||typeof n!=="object"||d>12)return;if(Array.isArray(n)){for(const x of n)find(x,d+1);return}if(n.type==="ArrayExpression"&&n.elements.length>1&&n.elements.every((e:any)=>e&&(e.type==="Identifier"||e.type==="SpreadElement")))arrs.push(n);for(const k of Object.keys(n)){const v=n[k];if(v&&typeof v==="object")find(v,d+1)}};find(st);for(const ar of arrs){const el=ar.elements.map((e:any)=>[s.slice(e.start,e.end),isDead(e,ch)]);if(el.some((e:any)=>!e[1])&&el.some((e:any)=>e[1]))notes.push("MIXEDLIST "+f+":"+line(s,st.start)+" live: "+el.filter((e:any)=>!e[1]).map((e:any)=>e[0]).join(", "))}}
+      if(isTestSt(st))drop(f,`${line(s,st.start)} ${title(st,s)} <- ${why.replace("\0","")}`);
+      else if(d&&/Declaration$/.test(d.type)){for(const x of declNames(d))mark(x,ch);if(/missing:.*\.ts$/.test(why))notes.push("BYTEXT "+f+" "+declNames(d).join(",")+" <- "+why.slice(1))}
+      else {const c=callOf(st);const r=c&&calleeRoot(c.callee);const own=innerDecls(st);for(const x of assigned(st))if(!own.has(x))mark(x,ch);notes.push(`${r&&HOOK.has(r)?"HOOK":"STMT"} ${f}:${line(s,st.start)} <- ${why.replace("\0","")} assigns ${[...assigned(st)].join(",")}`)}
+    }}; visit(body,[top])}
+  // nested: only cut outermost
+  const all=[...gone].map(st=>full(s,comments,st)); const ranges=[...cuts,...all].filter(r=>![...cuts,...all].some(q=>q!==r&&q[0]<=r[0]&&q[1]>=r[1]&&(q[0]!==r[0]||q[1]!==r[1])));
+  if(!isTest(f)&&!body.some((n:any)=>/^Export/.test(n.type)&&(n.declaration||n.specifiers?.length))&&[...gone].some(st=>!/Declaration$/.test(st.type)&&body.includes(st))){src.delete(f);notes.push("SCRIPT GONE "+f);return true}
+  if(!ranges.length&&!local.length)return false;
+  const ops:[number,number,string][]=[...ranges.map(r=>[r[0],r[1],""] as [number,number,string]),...local].sort((a,b)=>b[0]-a[0]); let o=s; let last=Infinity; for(const[a,b,t]of ops){if(b>last){continue}o=o.slice(0,a)+t+o.slice(b);last=a}
+  src.set(f,o); return true;
+}
+const repl:[string,number,number,string][]=[];
+const hasTests=(f:string)=>{const v=(sts:any[]):boolean=>sts.some(st=>isTestSt(st)||(isDescribe(st))||st.type==="ForOfStatement"||(callOf(st)&&!HOOK.has(calleeRoot(callOf(st).callee)??"")));return v(parse(f,src.get(f)!).body)};
+// usage index of exports
+function usage(m:Map<string,string>){const u=new Map<string,Set<string>>();const save=new Map(src);const add=(t:string,n:string)=>{if(!u.has(t))u.set(t,new Set());u.get(t)!.add(n)};
+  for(const[f,s]of m){for(const n of parse(f,s).body){if((n.type==="ImportDeclaration"||n.type==="ExportNamedDeclaration"&&n.source||n.type==="ExportAllDeclaration")&&n.source.value.startsWith(".")){const t=resolve(f,n.source.value);if(!t)continue;if(n.type==="ExportAllDeclaration"){add(t,"*");continue}add(t,"");for(const sp of n.specifiers){const nm=sp.type==="ImportDefaultSpecifier"?"default":sp.type==="ImportNamespaceSpecifier"?"*":n.type==="ImportDeclaration"?sp.imported.name??sp.imported.value:sp.local.name;add(t,nm)}}}
+    for(const mm of s.matchAll(/import\(\s*["'](\.[^"']+)["']/g)){const t=resolve(f,mm[1]!);if(t)add(t,"*")}}
+  return u}
+const base=(()=>{const keep=new Map(src);return usage(keep)})();
+const textRef=(f:string)=>{const b=posix.basename(f);const nb=b.replace(/\.tsx?$/,"");for(const[g,s]of src)if(g!==f&&(s.includes(b)||s.includes(nb+'"')||s.includes("/"+nb+"`")))return g;return null};
+function tidy():boolean{withTypes=true;try{return tidyUp()}finally{withTypes=false}}
+function tidyUp():boolean{let ch=false;const u=usage(src);
+  for(const f of [...src.keys()]){ if(!isTestSide(f)||f.includes("/fixtures/older"))continue;
+    if(isTest(f)){ if(orig.get(f)!==src.get(f)&&!hasTests(f)){src.delete(f);ch=true;continue} }
+    else if(base.has(f)&&!u.has(f)){const t=textRef(f);if(!t){src.delete(f);ch=true;continue}else if(!kept.has(f)){kept.add(f);notes.push("TEXTREF "+f+" named in "+t)}}
+    if(!isTest(f)&&orig.get(f)!==src.get(f)&&!parse(f,src.get(f)!).body.some((n:any)=>n.type!=="ImportDeclaration")){src.delete(f);ch=true;continue}
+    // unused things that were used before
+    let s=src.get(f)!;const {body,comments}=parse(f,s);const before=parse(f,orig.get(f)!).body;
+    const cnt=(b:any[])=>{const m=new Map<string,number>();for(const st of b)if(st.type!=="ImportDeclaration"){const own=new Set(st.type==="ExportNamedDeclaration"&&st.declaration?declNames(st.declaration):/Declaration$/.test(st.type)?declNames(st):[]);for(const r of refs(st,f))if(!own.has(r))m.set(r,(m.get(r)??0)+1)}return m};
+    const now=cnt(body),was=cnt(before);const us=u.get(f);const bu=base.get(f);
+    const ops:[number,number,string][]=[];
+    for(const st of body){
+      if(st.type==="ImportDeclaration"&&st.specifiers.length){const g=st.specifiers.filter((x:any)=>!now.has(x.local.name)&&was.has(x.local.name));if(!g.length)continue;if(g.length===st.specifiers.length){const r=full(s,[],st);ops.push([r[0],r[1],""])}else{const keep=st.specifiers.filter((x:any)=>!g.includes(x));const def=keep.filter((x:any)=>x.type==="ImportDefaultSpecifier").map((x:any)=>s.slice(x.start,x.end));const named=keep.filter((x:any)=>x.type!=="ImportDefaultSpecifier").map((x:any)=>s.slice(x.start,x.end));ops.push([st.start,st.end,"import "+(st.importKind==="type"?"type ":"")+[...def,named.length?"{ "+named.join(", ")+" }":""].filter(Boolean).join(", ")+" from "+s.slice(st.source.start,st.source.end)+";"])}continue}
+      const exp=st.type==="ExportNamedDeclaration";const d=exp?st.declaration:st;if(!d||!/Declaration$/.test(d.type)||d.type==="ImportDeclaration"||d.type.startsWith("Export"))continue;
+      const names=declNames(d);if(!names.length)continue;
+      if(exp){ if(isTest(f))continue; const usedOut=names.some(n=>us?.has(n)||us?.has("*"));const wasOut=names.some(n=>bu?.has(n)||bu?.has("*"));if(usedOut||!wasOut)continue; if(names.some(n=>now.has(n))){ops.push([st.start,d.start,""]);continue} }
+      else if(names.some(n=>now.has(n))||!names.some(n=>was.has(n)||bu?.has(n)))continue;
+      const r=full(s,comments,st);ops.push([r[0],r[1],""]);
+    }
+    if(ops.length){ops.sort((a,b)=>b[0]-a[0]);for(const[a,b,t]of ops)s=s.slice(0,a)+t+s.slice(b);src.set(f,s);ch=true}
+  } return ch}
+const kept=new Set<string>();
+for(let i=0;i<60;i++){let ch=false;for(const f of [...src.keys()])if(isTestSide(f)&&pruneFile(f))ch=true;if(tidy())ch=true;if(!ch)break}
+let gone=0,gl=0,ed=0,dl=0;const L=(s:string)=>s.split("\n").length;const report:string[]=[];
+for(const[f,o]of orig){if(!src.has(f)){gone++;gl+=L(o);report.push("DELETE "+f+(dropped.has(f)?" ("+dropped.get(f)!.length+" cases)":""))}else if(src.get(f)!==o){ed++;dl+=L(o)-L(src.get(f)!);report.push("EDIT "+f+" -"+(L(o)-L(src.get(f)!)));for(const d of dropped.get(f)??[])report.push("    drop "+d)}}
+const prodMissing:string[]=[];for(const[f,s]of src)if(!isTestSide(f))for(const n of parse(f,s).body)if((n.type==="ImportDeclaration"||n.type==="ExportNamedDeclaration"&&n.source)&&n.source.value.startsWith(".")&&!resolve(f,n.source.value))prodMissing.push(f+" -> "+n.source.value);
+// live modules losing all test references
+const au=(m:Map<string,string>)=>{const r=new Set<string>();for(const[f,s]of m)if(isTestSide(f))for(const n of parse(f,s).body)if(n.source?.value?.startsWith?.(".")){const t=resolve(f,n.source.value);if(t&&!isTestSide(t)&&n.importKind!=="type")r.add(t)}return r};
+const b4=au(orig),af=au(src);const lost=[...b4].filter(x=>!af.has(x)&&src.has(x));
+console.log(`test side: delete ${gone} files (${gl} lines), edit ${ed} (-${dl})`);
+await Bun.write(listFile==="-"?"/tmp/prune-report.txt":listFile+".report",[...report,"","== NOTES",...new Set(notes),"","== PROD IMPORTS MISSING",...prodMissing,"","== LIVE MODULES WITHOUT A DIRECT TEST IMPORT NOW",...lost].join("\n"));
+if(write){for(const f of removed)if(existsSync(join(root,f)))rmSync(join(root,f));for(const f of orig.keys()){if(!src.has(f))rmSync(join(root,f));else if(src.get(f)!==orig.get(f))writeFileSync(join(root,f),src.get(f)!)}}

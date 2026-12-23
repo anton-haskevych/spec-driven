@@ -1,0 +1,21 @@
+import { relative, join } from "node:path";
+const root = process.argv[2]!, out = process.argv[3]!;
+const T = "skills/spec/tools/";
+const ents = ["spec","codex","runtime/codex/record-status","commands/crew/coordinator-main",
+ ...["spec-writes","unsaved-work","codex","lesson-recall","plan-changed","spec-file-check","context-budget"].map(h=>"hooks/"+h)].map(p=>T+p+".ts");
+const hold = ["launch/held-record","launch/held-pr-reader","launch/private-pr","launch/interactive-merge","launch/interactive-hold","launch/pr-policy","launch/pr-inspection","runtime/codex/held-status","runtime/codex/held-controller","runtime/claude/held-status","runtime/claude/held-status-entry"].map(p=>T+p+".ts");
+const all=[...new Bun.Glob(T+"**/*.{ts,tsx}").scanSync({cwd:root})].filter(f=>!f.includes("/tests/"));
+const b = await Bun.build({entrypoints: ents.map(f=>join(root,f)), target:"bun", metafile:true, packages:"external", throw:false});
+if(!b.success){console.error(b.logs.slice(0,5));}
+const g:any={}; for(const [k,v] of Object.entries(b.metafile!.inputs)) g[relative(root,join(process.cwd(),k))]=(v as any).imports.filter((i:any)=>!i.external).map((i:any)=>relative(root,join(process.cwd(),i.path)));
+const reach=(s:string[])=>{const r=new Set(s);for(const f of r)for(const i of g[f]??[])r.add(i);return r};
+const live=reach(ents), h=reach(hold);
+const lines=async(fs:string[])=>{let n=0;for(const f of fs)n+=(await Bun.file(join(root,f)).text()).split("\n").length;return n};
+const dead=all.filter(f=>!live.has(f)), holdOnly=[...h].filter(f=>!live.has(f));
+console.log("all",all.length,await lines(all),"dead",dead.length,await lines(dead),"reached only by hold",holdOnly.length,await lines(holdOnly));
+// type borrowings: live file imports from dead file
+const im=/(?:import|export)\s+(?:type\s+)?[^;]*?from\s+["'](\.[^"']+)["']|import\(["'](\.[^"']+)["']\)/g;
+const borrowed:any={};
+for(const f of live){const t=await Bun.file(join(root,f)).text();for(const m of t.matchAll(im)){const p=relative(root,join(root,f,"..",(m[1]??m[2])!))+".ts";if(!live.has(p)&&all.includes(p))(borrowed[p]??=[]).push(f)}}
+await Bun.write(out,JSON.stringify({live:[...live].sort(),dead,holdOnly,borrowed},null,1));
+for(const [k,v] of Object.entries(borrowed))console.log("  borrowed",k.replace(T,""),"<-",(v as string[]).map(x=>x.replace(T,"")).join(", "));
