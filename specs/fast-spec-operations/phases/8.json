@@ -34,7 +34,21 @@
     {
       "id": "8.2",
       "text": "A tick is sent only after its commit is on the remote, waits while a release holds that branch, and is handed back when that commit left the branch",
-      "done": false
+      "done": true,
+      "evidence": "503bbcfab4af23b9af7a1ce7f0299bd62bcfcdd3 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T21:09:57.294Z",
+      "doneBy": "3f626f02-188d-476a-b214-439600882794",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "3f626f02-188d-476a-b214-439600882794"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8.3",
