@@ -17,6 +17,11 @@ export function take(db: Database, name: string, holder: string, now: number, ms
   return taken ? { name, holder, epoch: taken.epoch } : undefined;
 }
 
+// From whoever took it to the process that works under it. The epoch stays.
+export function handOn(db: Database, { name, epoch }: Lease, holder: string, now: number, ms: number): boolean {
+  return db.run("UPDATE leases SET holder = ?, until = ? WHERE name = ? AND epoch = ? AND until > 0", [holder, now + ms, name, epoch]).changes > 0;
+}
+
 // Who has it now.
 export function holding(db: Database, name: string, now: number): Lease | undefined {
   return db.query<Lease, [string, number]>("SELECT name, holder, epoch FROM leases WHERE name = ? AND until > ?").get(name, now) ?? undefined;

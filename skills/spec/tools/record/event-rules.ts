@@ -6,7 +6,13 @@ export interface RecordCommit {
   subject: string;
   paths: readonly string[];
   bySession?: string;
+  // Of a change that was saved on a computer first.
+  marker?: string;
 }
+
+export const withMarker = (message: string, marker: string) => `${message}
+
+Spec-Change: ${marker}`;
 
 const PHASE = /^specs\/[^/]+\/phases\/([^/]+)\.json$/;
 const SESSION = /^sessions\//;

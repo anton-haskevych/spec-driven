@@ -14,7 +14,7 @@ const row = (i: number) => `row-${String(i).padStart(4, "0")}`;
 function fill(hub: Hub) {
   valueOf(change(hub, () => ({
     ok: true, value: 0, events: [event("filled")],
-    unsent: Array.from({ length: ROWS }, (_, i) => ({ project: "p", commonDir: "/p/.git", kind: "tick", args: row(i) + "x".repeat(300), actor: "anton" })),
+    unsent: Array.from({ length: ROWS }, (_, i) => ({ project: "p", commonDir: "/p/.git", kind: "tick", args: row(i) + "x".repeat(300), actor: "anton", marker: String(i) })),
   })));
 }
 

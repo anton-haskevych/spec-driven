@@ -17,16 +17,16 @@ export function gitHistory(git: Git, blobs: Blobs): RecordHistory {
   };
 }
 
-function commitsBetween(git: Git, from: string, tip: string): Result<RecordCommit[]> {
-  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%an%x1f%s", `${from}..${tip}`, "--"]);
+function commitsBetween(git: Git, from: string | undefined, tip: string): Result<RecordCommit[]> {
+  const log = git.out(["-c", "core.quotePath=false", "log", "--reverse", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%an%x1f%s%x1f%(trailers:key=Spec-Change,valueonly,separator=%x2C)", from === undefined ? tip : `${from}..${tip}`, "--"]);
   if (!log.ok) return log;
   return {
     ok: true,
     value: log.value.split("\x1e").slice(1).map((entry) => {
       const [head = "", ...paths] = entry.split("\n").filter(Boolean);
-      const [person = "", subject = ""] = head.split("\x1f");
+      const [person = "", subject = "", marker = ""] = head.split("\x1f");
       const bySession = paths.flatMap(sessionOfPath)[0];
-      return { person, subject, paths, ...(bySession && { bySession }) };
+      return { person, subject, paths, ...(bySession && { bySession }), ...(marker && { marker }) };
     }),
   };
 }

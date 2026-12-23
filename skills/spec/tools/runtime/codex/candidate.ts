@@ -14,7 +14,7 @@ export interface CandidateAssets {
 
 // Only what no module imports. inspectCandidate finds the rest from the imports themselves.
 const REQUIRED = [
-  ...["spec", "codex", "runtime/codex/record-status", "commands/crew/coordinator-main",
+  ...["spec", "codex", "runtime/codex/record-status", "commands/crew/coordinator-main", "sync/sender-main",
     ...["spec-writes", "unsaved-work", "codex", "lesson-recall", "plan-changed", "spec-file-check", "context-budget"].map(name => `hooks/${name}`),
   ].map(name => `skills/spec/tools/${name}.ts`),
   ...[...ALIASES].flatMap(([alias, mode]) => [alias, `skills/spec/${mode}.md`]),

@@ -3,6 +3,8 @@ export const EVENT_KINDS = [
   "worker-started", "worker-ended", "question-asked", "question-answered", "crew-changed",
   // One per commit of the record. A commit that only says which session wrote last is "session-seen".
   "board-changed", "session-seen", "board-loaded",
+  // A saved change that no longer fitted when it was sent.
+  "change-dropped",
   "claim-taken", "claim-released", "main-moved", "branch-moved", "pr-changed", "main-folder-moved", "main-folder-held",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];

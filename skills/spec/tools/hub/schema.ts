@@ -1,7 +1,7 @@
 import type { Database } from "bun:sqlite";
 
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 6;
+export const SCHEMA = 7;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
@@ -28,10 +28,12 @@ const TABLES: Record<TableName, Table> = {
     columns: `seq INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, project TEXT NOT NULL, spec TEXT, phase TEXT,
       kind TEXT NOT NULL, person TEXT, by_session TEXT, to_session TEXT, text TEXT NOT NULL`,
   },
+  // Changes of the board that aren't on the remote yet, saved by record/unsent.ts. `marker` finds the change in the record's
+  // history. `judged_tip` is the board for which it had to wait, and `last_error` says why.
   unsent: {
     comesBackFrom: "the damaged file",
     columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL,
-      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, attempt TEXT, last_error TEXT`,
+      args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, marker TEXT, judged_tip TEXT, last_error TEXT`,
   },
   // A row stays when its lease is given back, so epochs only grow.
   leases: { comesBackFrom: "a new hub", columns: "name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL, until INTEGER NOT NULL" },

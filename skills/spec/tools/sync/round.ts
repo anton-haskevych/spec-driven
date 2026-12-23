@@ -5,6 +5,7 @@ import { newestEvent } from "../hub/events";
 import type { Lease } from "../hub/lease";
 import { read, type Hub } from "../hub/open";
 import { stepTo, storedTip, storeStep, TIP_MOVED, type RecordHistory } from "../record/confirmed";
+import { unsentChanges } from "../record/unsent";
 import type { Known, RemoteState } from "./fetch";
 import { readPulls, storePullsRead, type PullPorts } from "./pulls";
 import { storedTips, storeTips } from "./tips";
@@ -61,7 +62,9 @@ export function storeRound(hub: Hub, begun: Begun, state: RemoteState, history: 
 // True when the hub now has at least what was read.
 function storeRecord(hub: Hub, { project, lease, tip }: Begun, fetched: string | undefined, history: RecordHistory): Result<boolean> {
   if (!fetched) return { ok: true, value: tip === undefined };
-  const move = stepTo(history, project, tip, fetched, true);
+  const waiting = unsentChanges(hub, project);
+  if (!waiting.ok) return waiting;
+  const move = stepTo(history, project, tip, fetched, true, new Set(waiting.value.map(({ marker }) => marker)));
   if (!move.ok) return move;
   if (move.value === "same" || move.value === "older") return { ok: true, value: move.value === "same" };
   const stored = storeStep(hub, project, move.value, lease);

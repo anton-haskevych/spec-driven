@@ -11,6 +11,7 @@ export interface Unsent {
   kind: string;
   args: unknown;
   actor: string;
+  marker: string;
 }
 
 export interface FolderRow {
@@ -196,6 +197,6 @@ function addEvent(db: Database, event: NewEvent, at: number): void {
 }
 
 function addUnsent(db: Database, row: Unsent, at: number): void {
-  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at) VALUES (?, ?, ?, ?, ?, ?)",
-    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at]);
+  db.run("INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    [row.project, row.commonDir, row.kind, JSON.stringify(row.args), row.actor, at, row.marker]);
 }

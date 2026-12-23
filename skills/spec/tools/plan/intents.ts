@@ -3,6 +3,8 @@ import type { Git } from "../core/git";
 import { pushCommit } from "../publish/push-commit";
 import { UNREADABLE, type IntentRun, type IntentRunners } from "../record/outbox";
 import type { IntentPlanners } from "../record/visible-documents";
+import type { ChangePlanners } from "../record/next-group";
+import type { SessionActor } from "../sessions/session-doc";
 import { pushedCommit, readTickIntent, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
 import { pushGateOn } from "./push-hold";
 import type { RecordPlan } from "../record/write";
@@ -35,6 +37,9 @@ export const INTENT_PLANNERS: IntentPlanners = {
     return intent && isDeepStrictEqual(intent, args) && (!intent.unpushed || pushedCommit(intent.evidence)) ? tickPlan(intent) : UNREADABLE;
   },
 };
+
+export const changePlanners: ChangePlanners = Object.fromEntries(Object.entries(INTENT_PLANNERS).map(([command, plan]) =>
+  [command, (args: unknown, actor?: SessionActor) => plan(args, false, actor)]));
 
 // What a flush sends: a tick made offline pushes its commit first, so the record never names a commit
 // origin doesn't have. One the plan would refuse pushes nothing.

@@ -1,0 +1,61 @@
+import { existsSync } from "node:fs";
+import { bringCommit } from "../core/bring-commit";
+import { gitAt } from "../core/git";
+import type { AsyncRunner, Runner } from "../core/run";
+import { validateRecordDoc } from "../plan/kinds";
+import { pushedCommit, readTickIntent } from "../plan/ops/tick";
+import { pushGateOn } from "../plan/push-hold";
+import { changePlanners } from "../plan/intents";
+import { pushCommit } from "../publish/push-commit";
+import { gitHistory } from "../record/git-history";
+import type { Brought } from "../record/next-group";
+import { gitRecordPort } from "../record/ref";
+import type { UnsentChange } from "../record/unsent";
+import type { RecordView } from "../record/view";
+import { stampOps } from "../sessions/stamp";
+import type { Upkeep } from "./keep-current";
+import type { SendPorts } from "./send";
+
+// Longer than a round of somebody else takes.
+const PATIENCE_MS = 30_000;
+
+// What sending needs from Git and from the plans, in the clone whose folder this is.
+export function senderPorts(upkeep: Upkeep, mainDir: string, { runner }: { runner: Runner; asyncRunner: AsyncRunner }, now: () => number): SendPorts | undefined {
+  const git = gitAt(mainDir, runner), record = gitRecordPort(git);
+  if (!record) return undefined;
+  return {
+    hub: upkeep.hub, project: upkeep.project, now, validate: validateRecordDoc,
+    planners: { ...changePlanners, tick: (args, actor) => changePlanners.tick?.(withoutWait(args), actor) },
+    history: () => gitHistory(git, record),
+    record: {
+      push: record.push,
+      // Another clone can have read the board last.
+      commit: (base, changes, message) => base.kind === "at" && !bringCommit(git, base.sha) ? { ok: false, reason: "the board's newest version can't be read" } : record.commit(base, changes, message),
+    },
+    bring: (change, view) => bringTicked(change, view, runner),
+    stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
+    async refresh() {
+      const asked = now() - 1;
+      if (await upkeep.refresh({ every: 0, after: asked, patience: PATIENCE_MS })) return undefined;
+      const { value } = { value: undefined, ...upkeep.freshness() };
+      return value?.problem?.text ?? "the remote could not be read";
+    },
+  };
+}
+
+// On the board a task says that its commit is still missing only until it is sent.
+function withoutWait(args: unknown): unknown {
+  const tick = readTickIntent(args);
+  if (!tick) return args;
+  const { unpushed: _waited, ...sent } = tick;
+  return sent;
+}
+
+// The commit of a tick goes first, from the clone that made it.
+function bringTicked({ command, args, commonDir }: UnsentChange, view: RecordView, runner: Runner): Brought {
+  const tick = command === "tick" ? readTickIntent(args) : undefined, commit = tick?.unpushed ? pushedCommit(tick.evidence) : undefined;
+  if (!commit) return { kind: "pushed" };
+  if (!existsSync(commonDir)) return { kind: "gone", reason: `the clone with ${commit.sha.slice(0, 7)} is gone` };
+  const pushed = pushCommit(gitAt(commonDir, runner), commit.sha, commit.branch, pushGateOn(view));
+  return pushed.kind === "gone" ? { kind: "gone", reason: `${pushed.reason}. Tick it again on the new commit` } : pushed;
+}

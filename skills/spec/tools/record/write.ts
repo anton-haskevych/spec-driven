@@ -66,6 +66,8 @@ function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, ma
   return { kind: "commit", changes, message: intent.message ?? DEFAULT_MESSAGE, landed: planned.versions };
 }
 
+export const withBoardLayout = (changes: FileChange[], view: RecordView): FileChange[] => withMeta(changes, recordLayout(view), view);
+
 // Raising the layout is what makes an older plugin stop writing to homes this one no longer reads.
 function withMeta(changes: FileChange[], layout: number | undefined, view: RecordView): FileChange[] {
   return layout === RECORD_LAYOUT ? changes : [{ path: META_PATH, text: serializeDoc(mergePatch(view.doc(META_PATH), { layout: RECORD_LAYOUT })) }, ...changes];

@@ -19,6 +19,7 @@ import { readRemote } from "./fetch";
 import { followMain, type Clone } from "./main-folder";
 import { runRound, type RoundPorts } from "./round";
 import { PULLS_EVERY_MS, roundDue } from "./rules";
+import { sendWhatIsLeft } from "./start-sender";
 import { storedMain } from "./tips";
 
 // A little longer than its three calls to the remote can take, so it needs no renewal. Whoever comes later than that
@@ -74,6 +75,8 @@ export interface UpkeepPorts extends RoundPorts {
   // Puts what GitHub decided about the board's PRs onto the board. After the round and without its lease, because it takes as
   // long as the remote does.
   settle(hub: Hub): Promise<void>;
+  // Starts whoever sends what this computer still has to send, unless somebody does already.
+  sendWhatIsLeft(hub: Hub): void;
 }
 
 export type OpenUpkeep = (projectDir: string, runner: Runner, network: AsyncRunner, now?: () => number) => Result<Upkeep>;
@@ -114,6 +117,7 @@ function gitPorts(project: string, clone: Clone, now: () => number): UpkeepPorts
       const main = storedMain(hub, project), lists = storedLists(hub, project), record = confirmedRecord(hub, project);
       if (main.ok && main.value && lists.ok && record.ok) await recordSeenPrs(cwd, runner, record.value, toPrRows(lists.value.open, lists.value.recent, []), main.value.name);
     },
+    sendWhatIsLeft: (hub) => sendWhatIsLeft(hub, project, cwd, now()),
     pulls: { lists: () => fetchPrLists(cwd, network, undefined, true), observe: (numbers) => observePrs(network, cwd, numbers) },
     async remote(known) {
       const began = new Date(now());
@@ -135,6 +139,7 @@ export function upkeepOn(hub: Hub, project: string, ports: UpkeepPorts): Upkeep 
     const newEnough = await rounds(need);
     const now = freshness();
     if (need.writes !== false && before.ok && now.ok && now.value.pulls > before.value.pulls) await ports.settle(hub).catch(() => undefined);
+    if (need.writes !== false) ports.sendWhatIsLeft(hub);
     return newEnough;
   }
   async function rounds({ every, after, pulls = PULLS_EVERY_MS, patience = 0 }: Need): Promise<boolean> {

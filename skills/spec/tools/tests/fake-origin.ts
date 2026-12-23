@@ -77,7 +77,7 @@ export function fakeOrigin() {
   function cloneOf(here: Set<string>) {
     const history: RecordHistory = {
       contains: (at, commit) => here.has(at) && here.has(commit) && chain(at).includes(commit),
-      commits: (from, at) => ({ ok: true, value: chain(at).slice(0, chain(at).indexOf(from)).reverse().map((each) => commits.get(each)!) }),
+      commits: (from, at) => ({ ok: true, value: (from === undefined ? chain(at) : chain(at).slice(0, chain(at).indexOf(from))).reverse().map((each) => commits.get(each)!) }),
       documents(from, at) {
         const files = filesAt(at);
         const paths = from === undefined ? [...files.keys()] : [...new Set([...filesAt(from).keys(), ...files.keys()])].filter((path) => filesAt(from).get(path) !== files.get(path));
@@ -110,7 +110,7 @@ export function originPorts(origin: FakeOrigin, now: () => number): UpkeepPorts 
   const clone = origin.clone();
   const calls = { remote: 0, lists: 0, pulls: 0 };
   return {
-    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => {},
+    calls, now, history: clone.history, follow: async () => {}, pause: async () => {}, settle: async () => {}, sendWhatIsLeft: () => {},
     async remote(known) {
       calls.remote++;
       return clone.state(known);

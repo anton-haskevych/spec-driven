@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { backgroundEnv } from "../../core/background-env";
 import { coordinateCrews, type CoordinatorPorts } from "../../crew/coordinate-crews";
 import { keepsTurn, leavesTurn, takeTurn } from "../../crew/coordinator-turn";
 import { crewsAtWork, type CrewAtWork } from "../../crew/crew-store";
@@ -38,12 +39,8 @@ export function startCoordinator(hub: Hub, now = Date.now(), spawn: Spawn = inBa
   if (turn.ok && turn.value) spawn(["--coordinate", JSON.stringify(turn.value)]);
 }
 
-// Nothing of the session that starts it, so nobody takes a tick for that session's own.
 function coordinatorEnv(home?: string): Record<string, string | undefined> {
-  const keep = ["HOME", "USER", "LOGNAME", "PATH", "TMPDIR", "LANG", "LC_ALL", "TZ", "SSH_AUTH_SOCK", "CLAUDE_CONFIG_DIR", "SPEC_HUB",
-    "GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_ALLOW_PROTOCOL", "GIT_TERMINAL_PROMPT", "GIT_AUTHOR_EMAIL", "GIT_AUTHOR_NAME",
-    "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "NO_PROXY", "ALL_PROXY", "HTTP_PROXY", "HTTPS_PROXY"];
-  const env = Object.fromEntries(keep.flatMap((name) => process.env[name] ? [[name, process.env[name]]] : []));
+  const env = backgroundEnv();
   // Naming the usual folder isn't the same to Claude as naming none.
   return home === undefined ? env : { ...env, CLAUDE_CONFIG_DIR: home === defaultClaudeHome({}) ? undefined : home };
 }

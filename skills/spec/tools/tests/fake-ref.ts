@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import type { FileChange, RefPort, Tip, TipRead } from "../core/land-on-ref";
-import type { PushOutcome } from "../core/remote-push";
+import type { FileChange, RefPort, RefPush, Tip, TipRead } from "../core/land-on-ref";
 
 export interface FakeCommit {
   parent: string | undefined;
@@ -12,6 +11,10 @@ export interface FakeRef extends RefPort {
   commits: Map<string, FakeCommit>;
   tip: string | undefined;
   offline: boolean;
+  // How the next push ends for whoever made it. "lost": it lands and the answer doesn't come back. "late": the same, but it
+  // lands only with \`arrive()\`. "turned down": a rule of the server.
+  nextPush: "lost" | "late" | "turned down" | undefined;
+  arrive(): void;
   busyFetches: number;
   racerBeforeNextPush: (() => void) | undefined;
   // This clone's copy of the tip, as git's tracking ref: a fetch or a push of ours moves it.
@@ -25,10 +28,16 @@ export interface FakeRef extends RefPort {
 export function fakeRef(): FakeRef {
   let next = 0;
   let failing = false;
+  let onItsWay: { commit: string; expected: string | undefined }[] = [];
   const ref: FakeRef = {
     commits: new Map(),
     tip: undefined,
     offline: false,
+    nextPush: undefined,
+    arrive() {
+      for (const { commit, expected } of onItsWay) if (ref.tip === expected) ref.tip = commit;
+      onItsWay = [];
+    },
     busyFetches: 0,
     racerBeforeNextPush: undefined,
     tracking: undefined,
@@ -61,12 +70,18 @@ export function fakeRef(): FakeRef {
       ref.commits.set(sha, { parent: base.kind === "at" ? base.sha : undefined, files, message });
       return { ok: true, value: sha };
     },
-    push(commit: string, lease: Tip): PushOutcome {
+    push(commit: string, lease: Tip): RefPush {
       const racer = ref.racerBeforeNextPush;
       ref.racerBeforeNextPush = undefined;
       racer?.();
       if (ref.offline) return { kind: "offline", reason: "origin unreachable" };
       const expected = lease.kind === "at" ? lease.sha : undefined;
+      const { nextPush } = ref;
+      ref.nextPush = undefined;
+      if (nextPush === "turned down") return { kind: "failed", reason: "protected ref" };
+      if (nextPush === "late") onItsWay.push({ commit, expected });
+      if (nextPush === "lost" && ref.tip === expected) ref.tip = commit;
+      if (nextPush) return { kind: "offline", reason: "the remote end hung up" };
       if (ref.tip !== expected) return { kind: "refused" };
       ref.tip = commit;
       ref.tracking = commit;
