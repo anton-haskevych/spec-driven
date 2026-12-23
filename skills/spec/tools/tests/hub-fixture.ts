@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 import type { Result } from "../core/result";
+import type { Runner } from "../core/run";
+import { projectCrews, type ProjectCrews } from "../crew/project-crews";
 import { change } from "../hub/change";
 import type { NewEvent } from "../hub/event-kinds";
 import { openHub, type Hub } from "../hub/open";
@@ -9,6 +11,12 @@ import { createTree } from "./tree";
 export function valueOf<T>(result: Result<T>): T {
   if (!result.ok) throw Error(result.reason);
   return result.value;
+}
+
+// The crews of a repository that is only its common folder. Git says nothing else about it.
+export function crewsAt(hub: Hub, commonDir: string): ProjectCrews {
+  const runner: Runner = { run: (argv) => argv.includes("--git-common-dir") ? { code: 0, stdout: commonDir, stderr: "" } : { code: 1, stdout: "", stderr: "" } };
+  return valueOf(projectCrews(hub, commonDir, runner, () => 1));
 }
 
 // Hubs in a folder of their own, all closed at the end.

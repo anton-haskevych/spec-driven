@@ -1,6 +1,5 @@
-import { dispatchLegacy } from "../runtime/legacy-writer";
-import { withCrewLease } from "../workspaces/coordination";
-import { launchScope } from "../crew/pickup-scope";
+import { dispatchLegacy, legacyEffect } from "../runtime/legacy-writer";
+import { preparationScope } from "../crew/pickup-scope";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { prCommand } from "../commands/pr";
@@ -54,8 +53,7 @@ describe("pr wait", () => {
     const pending = dispatchLegacy(tree.root, ["pr", "wait", "921"], checkout, async () => run(), { refusal: () => { if (!valid) throw Error("checkout changed"); } });
     await Promise.race([paused.promise, pending]);
     const common = join(tree.root, ".git");
-    const launch = await withCrewLease(tree.root, checkout, async verify => verify(),
-      launchScope(common, { kind: "execute", spec: "other", id: "1" }));
+    const launch = await legacyEffect(tree.root, checkout, async () => "placed", { scope: () => preparationScope(common, { spec: "other", phase: "1" }) });
     expect(events().map(e => e.event)).toEqual(["waiting"]);
     valid = !changed;
     resume.resolve();

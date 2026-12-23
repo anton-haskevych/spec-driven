@@ -1,28 +1,39 @@
-import { codexThread } from "../runtime/identity";
-import { realpathSync } from "node:fs";
-import type { Claim as StoredClaim } from "../claims/store";
+import type { Claim } from "../claims/store";
+import { openHub } from "../hub/open";
 import { callerContext } from "../runtime/caller-context";
-import { livenessOf, type Liveness } from "../runtime/liveness";
+import { codexThread } from "../runtime/identity";
+import type { Liveness } from "../runtime/liveness";
+import { claimantOf } from "./claimant";
 import type { CrewDeps } from "./deps";
-import { askCodex, currentReadings, readRecords } from "./held-work";
-import { claimFacts, type CodexReading } from "./worker-facts";
+import { projectCrews, type ProjectCrews } from "./project-crews";
+import type { Worker } from "./rules/crews";
+import { workerPorts } from "./worker-ports";
 
-type Claim = Pick<StoredClaim, "sessionId">;
+export type Claimed = Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">;
 
 // The session list of a Claude command already answers for Claude sessions. Only the rest needs evidence.
-const needsEvidence = ({ sessionId }: Claim) => !!callerContext() || codexThread(sessionId) !== undefined;
+const needsEvidence = ({ sessionId }: Claimed) => !!callerContext() || codexThread(sessionId) !== undefined;
 
-// What is known about the sessions behind these claims, by session id. Without crew records nobody can be judged.
-export async function claimEvidence(deps: CrewDeps, commonDir: string, claims: readonly Claim[]): Promise<ReadonlyMap<string, Liveness>> {
+// What is known about the sessions behind these claims, by session id. Without the hub nobody can be judged.
+export async function claimEvidence(deps: CrewDeps, commonDir: string, claims: readonly Claimed[]): Promise<ReadonlyMap<string, Liveness>> {
   const asked = claims.filter(needsEvidence);
   if (!asked.length) return new Map();
-  const repository = realpathSync.native(commonDir);
-  const records = readRecords(repository);
-  const codex = typeof records === "string" ? [] : await askCodex(deps, repository, records, new Set(asked.map(claim => claim.sessionId)));
-  return judgeClaims(deps, repository, asked, codex);
+  const hub = openHub();
+  if (!hub.ok) return new Map();
+  try {
+    const crews = projectCrews(hub.value, commonDir, deps.runner, () => deps.now().getTime());
+    if (!crews.ok) return new Map();
+    const { store } = crews.value;
+    const { liveness } = workerPorts({ deps, store, folderOf: () => undefined, doneTasks: () => undefined });
+    return await judgeClaims(crews.value, asked, liveness);
+  } finally {
+    hub.value.close();
+  }
 }
 
-export function judgeClaims(deps: CrewDeps, repository: string, claims: readonly Claim[], codex: readonly CodexReading[]): Map<string, Liveness> {
-  const readings = currentReadings(deps, repository, codex);
-  return new Map(claims.map(claim => [claim.sessionId, livenessOf(claimFacts(readings, { claim, status: "unknown" }))]));
+export async function judgeClaims({ store, project }: Pick<ProjectCrews, "store" | "project">, claims: readonly Claimed[], liveness: (worker: Worker) => Promise<Liveness>): Promise<Map<string, Liveness>> {
+  const rows = store.read().workers;
+  const known = new Map<string, Liveness>();
+  for (const claim of claims) known.set(claim.sessionId, await liveness(claimantOf(rows, project, claim)));
+  return known;
 }

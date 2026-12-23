@@ -9,7 +9,7 @@ import { createTree, type Tree } from "./tree";
 
 const source = join(import.meta.dir, "../../../..");
 const entry = "skills/spec/tools/codex.ts";
-const recovery = "skills/spec/tools/runtime/codex/native-rebind.ts";
+const deep = "skills/spec/tools/runtime/codex/ordinary-history.ts";
 
 const tools = "skills/spec/tools/";
 const hooks = ["hooks/hooks.json", "codex-hooks/hooks.json", "skills/spec/SKILL.md"].flatMap(file =>
@@ -74,31 +74,21 @@ function cli(...args: string[]) {
   return { code: result.exitCode, output: result.stdout.toString() };
 }
 
-test("startup names any missing module without running it", () => {
+test("startup names any missing module", () => {
   const module = tools + "core/json.ts";
-  const lazy = join(root, recovery);
-  writeFileSync(lazy, 'throw Error("unexpected recovery import");\n' + readFileSync(lazy, "utf8"));
-  expect(cli("--assets").code).toBe(0);
-  for (const file of [recovery, tools + "core/env.ts", module]) {
+  for (const file of [deep, tools + "core/env.ts", module]) {
     const path = join(root, file);
     const bytes = readFileSync(path);
     rmSync(path);
     expect(inspectCandidate(root), file).toMatchObject({ ok: false, reason: expect.stringContaining(file) });
     writeFileSync(path, bytes);
   }
-  rmSync(lazy);
-  for (const args of [["--assets"], ["--recover-writers", "rebind"], ["--recover-writers", "rollback", "--reply"]]) {
-    const result = cli(...args);
-    expect(result.code).toBe(1);
-    expect(result.output).toContain(recovery);
-    expect(result.output).toContain("fresh session");
-  }
 });
 
 test("a linked, non-file or empty module cannot start", () => {
-  const path = join(root, recovery);
+  const path = join(root, deep);
   const original = tree.write("copy.ts", readFileSync(path, "utf8"));
-  const refused = () => expect(inspectCandidate(root)).toMatchObject({ ok: false, reason: expect.stringContaining(recovery) });
+  const refused = () => expect(inspectCandidate(root)).toMatchObject({ ok: false, reason: expect.stringContaining(deep) });
   rmSync(path);
   symlinkSync(original, path);
   refused();

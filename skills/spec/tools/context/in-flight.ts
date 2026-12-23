@@ -2,7 +2,7 @@ import { phaseInFlightFile, notesForPhase } from "../core/in-flight";
 import { prerequisiteRefs } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { phaseNeeds } from "../ready/ready-set";
-import { phasesInRef } from "../graph/relations";
+import { phasesInRef } from "../core/phase-ref";
 import { join } from "node:path";
 import type { InFlightNote } from "../core/in-flight";
 

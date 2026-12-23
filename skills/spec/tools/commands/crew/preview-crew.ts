@@ -1,0 +1,128 @@
+import type { BoardInputs } from "../../board/inputs";
+import { boardMe, loadObservedBoardInputs } from "../../board/load";
+import { ownerOf } from "../../core/people";
+import type { Result } from "../../core/result";
+import { atWorkNow } from "../../crew/at-work";
+import { factsOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
+import type { CrewDeps } from "../../crew/deps";
+import { MACHINE_WORKERS } from "../../crew/machine";
+import { overseerLine } from "../../crew/overseer";
+import { whoDirects } from "../../crew/who-directs";
+import { uninspected } from "../../crew/plan-inspection";
+import { crewOn, type ProjectCrews } from "../../crew/project-crews";
+import { occupies, type CrewRun } from "../../crew/rules/crews";
+import { freeSlots } from "../../crew/rules/slots";
+import { onTheBoardsCrew } from "../../crew/rules/starting";
+import { boardSpecOffered, scopeWorld } from "../../crew/scope";
+import type { JoinedPlan } from "../../plan/state-source";
+import { planWriteProblem } from "../../plan/read-plans";
+import { loadSettings } from "../../playbook/settings";
+import { proposedShipAlone } from "../../ready/independent-groups";
+import { neighborsOf } from "../../ready/neighbors";
+import { ownSessionId } from "../../sessions/own";
+import { inspectionOf } from "./asking-crew";
+import { branchProblem, firstConflict } from "./before-start";
+import { seenNow } from "./crew-workers";
+import { selectionWorld } from "./tick-ports";
+import { selectWork } from "./tick-selection";
+
+// What the crew on one spec would start now, also before there is one, and with a plan that was only proposed.
+
+export interface Previewed {
+  // The board, when somebody read it already.
+  board?: BoardInputs;
+  proposed?: ReadonlyMap<string, JoinedPlan>;
+}
+
+export async function previewCrew(root: string, spec: string, crews: ProjectCrews, deps: CrewDeps, given: Previewed = {}): Promise<string> {
+  try {
+    const found = await pickedNow(root, spec, crews, deps, given);
+    return found.ok ? found.value : `Crew conditional · ${found.reason}`;
+  } catch (error) {
+    return `Crew conditional · ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
+async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: CrewDeps, { board, proposed }: Previewed): Promise<Result<string>> {
+  const own = ownSessionId(deps.env);
+  const read = board ? { ok: true as const, value: board } : await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, deps, deps.now());
+  if (!read.ok) return read;
+  const inputs = read.value;
+  const problem = unpublished(root, spec, inputs), node = inputs.nodes.get(spec);
+  if (problem || !node) return { ok: false, reason: problem ?? "plan not published" };
+  const none = (why: string) => ({ ok: true, value: `Crew picks none · ${why}` } as const);
+
+  const rows = crews.store.read();
+  const known = crewOn(rows, crews, spec);
+  const open = known?.state === "finished" ? undefined : known;
+  if (open?.state === "paused") return none("the crew is paused");
+  const run = open ?? newCrew(root, spec, crews, deps);
+  const facts: CrewFacts = open ? factsOf(crews, open.id, rows) : { run, crews: rows, notes: {}, questions: [] };
+  if (!run.runner) return { ok: false, reason: "verify the crew runner" };
+  if (!boardSpecOffered(node, run.runner)) return none(`${node.meta.stale ?? "check owner or status"} · ${ownerOf(node.meta) ?? node.status}`);
+  const state = inputs.states.get(spec);
+  const missing = !node.specBranch && state?.phases.find(({ code, done, edges }) => code && !done && !edges.pr);
+  if (missing) return none(`assign a lane to ${missing.id} before starting`);
+
+  const nodes = new Map(inputs.nodes);
+  if (!open && !node.specBranch && state) {
+    const shipAlone = proposedShipAlone(state, inputs.nodes, proposed?.get(spec) ?? inputs.plans.joined(spec), neighborsOf(inputs.nodes, (folder) => inputs.states.get(folder.name) ?? inputs.plans.state(folder)));
+    const issue = onTheBoardsCrew(rows, run) ?? await branchProblem(root, spec, inputs, deps, shipAlone);
+    if (issue) return none(issue);
+    nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone } });
+  }
+  const world = scopeWorld(selectionWorld({ ...inputs, nodes }, deps.now(), proposed), { spec });
+  if (!world.sessions.ok) return world.sessions;
+  const directing = whoDirects(run.overseer, world.sessions.value, own);
+  if (directing.kind === "other") return none(`${overseerLine(directing)} · ${slotsLine(facts)}`);
+  return { ok: true, value: await describe({ root, spec, crews, deps, facts, world, inputs }) };
+}
+
+function unpublished(root: string, spec: string, { plans, base }: BoardInputs): string | undefined {
+  if (plans.record.kind === "read" && !plans.record.live) return "published board unavailable";
+  return planWriteProblem(root, plans, spec) ?? (base.fetch === "local" || !base.fetch.ok ? "published base unavailable" : undefined);
+}
+
+function newCrew(root: string, spec: string, { project, commonDir }: ProjectCrews, deps: CrewDeps): CrewRun {
+  const { workers, babysitters } = loadSettings(root).crew;
+  return { id: "not started", project, commonDir, spec, runner: boardMe(root, deps.runner) ?? "", state: "running", workers, babysitters, startedAt: deps.now().getTime() };
+}
+
+interface Preview {
+  root: string;
+  spec: string;
+  crews: ProjectCrews;
+  deps: CrewDeps;
+  facts: CrewFacts;
+  world: ReturnType<typeof selectionWorld>;
+  inputs: BoardInputs;
+}
+
+async function describe({ root, spec, crews, deps, facts, world, inputs }: Preview): Promise<string> {
+  const { run } = facts;
+  const workers = facts.crews.workers.filter(({ project }) => project === run.project);
+  const seen = await seenNow(crews, root, deps, workers);
+  const others = atWorkNow({ workers, seen, world, specs: [spec], root, runner: deps.runner });
+  const room = Math.max(0, run.workers - workers.filter((worker) => worker.run === run.id && occupies(worker) && worker.kind === "execute").length);
+  const ahead = facts.crews.queue.places.filter(({ demand }) => demand.crew !== run.id).length;
+  const slots = Math.min(room, Math.max(0, freeSlots(facts.crews).length - ahead));
+  const notRead = uninspected(inspectionOf(facts), world, spec);
+  const result = selectWork({ world, run: termsOf(facts), unread: notRead, projectDir: root, deps, scope: { spec }, paused: false, source: inputs.plans.published,
+    holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: room, closed: others.closed });
+  const eligible = result.picks.map((pick) => pick.phase + ("relaunch" in pick ? " (resume)" : ""));
+  const held = new Set([...others.awaited, ...others.holds.map(({ target }) => ({ spec: target.spec, phase: target.id })), ...world.claims.map(({ claim }) => claim)].filter((work) => work.spec === spec).map(({ phase }) => phase));
+  const unread = notRead.filter(({ phase }) => !held.has(phase));
+  const [question] = result.questions;
+  return [`Crew picks ${eligible.slice(0, slots).join(", ") || "none"}`, run.runner, slotsLine(facts),
+    eligible.length > slots && `waiting for a slot · eligible ${eligible.slice(slots).join(", ")}`,
+    held.size && `assigned ${[...held].join(", ")} until close-out`,
+    result.reasons[0] ?? (result.edits.size ? "waiting for a board edit" : undefined) ?? firstConflict(world, spec) ?? (!room && "crew capacity reached"),
+    unread.length && `read before they start · ${unread.map(({ phase, changed }) => `${phase}: ${changed.join("; ")}`).join(" · ")}`,
+    question && `${question.kind === "gate" ? "approval" : "decision"} ${question.about}`,
+    !inputs.plans.isJoined(spec) && "conditional on board enrollment"].filter(Boolean).join(" · ");
+}
+
+function slotsLine({ run, crews }: CrewFacts): string {
+  const place = crews.queue.places.findIndex(({ demand }) => demand.crew === run.id);
+  return `${MACHINE_WORKERS - freeSlots(crews).length} of ${MACHINE_WORKERS} slots busy${place < 0 ? "" : `, place ${place + 1} in line`}`;
+}

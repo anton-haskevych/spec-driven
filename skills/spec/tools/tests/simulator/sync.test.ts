@@ -9,6 +9,7 @@ import { storeWrite } from "../../record/confirm-write";
 import { beginRound, storeRound } from "../../sync/round";
 import { fakeOrigin, type FakeOrigin } from "../fake-origin";
 import { hubFolder, valueOf } from "../hub-fixture";
+import { holdsInEveryOrder } from "./random-orders";
 
 // Two machines, each with a hub, and two clones on the first. Anything can happen between reading the remote and storing
 // it, and a command can lose its reply or sleep before it tells its hub.
@@ -137,17 +138,17 @@ const snapshot = (hub: Hub, project: string) => [
   "SELECT spec, phase, remote_sha FROM claims WHERE project = ?", "SELECT max(seq) AS seq FROM events WHERE project = ?",
 ].map((query) => hub.db.query(query).all(project));
 
-test("two machines and two clones agree with the remote after any order of rounds, commands, sleep and lost replies", () => {
+test("two machines and two clones agree with the remote after any order of rounds, commands, sleep and lost replies", async () => {
   using first = hubFolder();
   using second = hubFolder();
   const hubs = [first.open(), second.open()] as const;
   let run = 0;
-  fc.assert(fc.property(fc.array(step, { minLength: 5, maxLength: 25 }), (steps) => {
+  await holdsInEveryOrder(fc.array(step, { minLength: 5, maxLength: 25 }), (steps) => {
     const all = world(hubs, `project-${++run}`);
     for (const each of steps) {
       all.run(each);
       all.check();
     }
     all.settle();
-  }), { seed: 20_261_223, numRuns: 150 });
+  }, 150);
 });

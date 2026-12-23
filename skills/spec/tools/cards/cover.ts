@@ -1,4 +1,4 @@
-import { parseRef, phasesInRef } from "../graph/relations";
+import { parseRef, phasesInRef } from "../core/phase-ref";
 import type { RecordView } from "../record/view";
 import type { RecordPlan } from "../record/write";
 import { cardRows, quoteLine, type CardRow } from "./list";

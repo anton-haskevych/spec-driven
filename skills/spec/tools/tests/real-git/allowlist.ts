@@ -13,7 +13,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "codex-packaged-entry.git.test.ts": "the copied Codex CLI reaches stored context in a real workspace",
   "commit-onto.git.test.ts": "commitOnto: builds a commit on another branch's tip with plumbing, leaving the checkout alone",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
-  "crew-overseer-command.git.test.ts": "ordinary serial and parallel lane creation and claim publication on a file origin",
   "crew-tick.git.test.ts": "remote claims, independent lane histories and process restart receipts",
   "deployed-land.git.test.ts": "deployed phase publication on main, idempotence and unchanged checkout",
   "focus-command.git.test.ts": "focus lands its band on origin's default branch",

@@ -32,7 +32,7 @@ export const systemSpecBranchStarter = (deps: PhaseDeps): SpecBranchStarter => (
 
 // For crew start --spec: `ok: false` means the run must not start.
 export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec: string, shipAlone: string[]): Promise<{ ok: boolean; lines: string[] }> {
-  const refused = (reason: string) => ({ ok: false, lines: [`crew start: ${reason}`] });
+  const refused = (reason: string) => ({ ok: false, lines: [reason] });
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return refused("no default branch (origin/HEAD is unset)");
   const git = gitAt(projectDir, deps.runner);

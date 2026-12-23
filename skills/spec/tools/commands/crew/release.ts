@@ -4,9 +4,7 @@ import { gitAt, runnerName, type Git } from "../../core/git";
 import { NETWORK } from "../../core/remote-push";
 import { isoTimestamp } from "../../core/schedule";
 import { SPEC_NAME } from "../../core/spec-folders";
-import { runFileStore, systemCrewDeps, type CrewDeps } from "../../crew/deps";
 import { readReleaseSituation } from "../../crew/read-release-situation";
-import { parseRunFile } from "../../crew/run-state";
 import { deliveryBranch } from "../../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { askRelease, attributeCommits, endRelease } from "../../plan/ops/release";
@@ -16,25 +14,9 @@ import { recordWorld } from "../../plan/record-send";
 import { upgradeIfBehind } from "../../plan/upgrade-send";
 import { writeRelease } from "../../plan/write-release";
 import { advanceRelease, type Advance } from "./advance-release";
-import { changed, controllerProblem, withControl } from "../../crew/controller";
-import { workerHosts } from "./worker-hosts";
 
-export const CREW_RELEASE_USAGE = "crew release --spec <spec> --controller <current> [--stop | --attribute <commit | from..to> --by <phase | pr>]";
 
-// Ships what is finished, on the user's word. Asking again reports where the first request stands.
-export async function crewRelease(root: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts)): Promise<string> {
-  const request = parseRequest(args);
-  if (!request) return `usage: ${CREW_RELEASE_USAGE}`;
-  const { spec } = request;
-  const store = runFileStore(root, deps.runner, spec);
-  if (!store.ok) return store.reason;
-  const text = store.value.read();
-  if (!text || controllerProblem(text, deps, request.controller) || parseRunFile(text).spec !== spec) return changed;
-  const { state } = parseRunFile(text);
-  if (state !== "running" && !request.stop) return `crew release: this run is ${state}, so nothing would move. Next: crew resume, then ask again`;
-  const at = { root, spec, store: store.value, deps };
-  return withControl(store.value, text, changed, () => request.stop ? stop(at) : request.attribute ? attribute(at, request.attribute) : ask(at));
-}
+export const releaseAsAsked = (at: Advance, { stop: stops, attribute: given }: Omit<ReleaseAsked, "spec">): Promise<string> => stops ? stop(at) : given ? attribute(at, given) : ask(at);
 
 async function ask(at: Advance): Promise<string> {
   const { root, spec, deps } = at;
@@ -60,9 +42,9 @@ async function report(at: Advance): Promise<string> {
 }
 
 // Drops the request, or carries on without a PR that was closed. Never while a PR could still appear or is open.
-async function stop({ root, spec, store, deps }: Advance): Promise<string> {
+async function stop({ root, spec, crew, deps }: Advance): Promise<string> {
   const refused = (reason: string) => `crew release: ${reason}. The request stays`;
-  const read = await readReleaseSituation(root, spec, deps, { runText: store.read() ?? "", stuck: new Map() });
+  const read = await readReleaseSituation(root, spec, deps, { sentFor: crew().sentFor, stuck: new Map() });
   if (!read.ok) return refused(read.reason);
   if (!read.value) return `Release of ${spec} · there is no request`;
   const { plan, observed, situation: { release, pr, sitter } } = read.value;
@@ -100,22 +82,23 @@ function commitsOn(git: Git, branch: string, named: string): string[] | string {
   return commits.length === 0 || stray ? `${stray ?? named} is not on ${branch}` : commits;
 }
 
-interface Request {
+export interface ReleaseAsked {
   spec: string;
-  controller: string;
+  // What an overseer was known by before the hub.
+  controller?: string;
   stop: boolean;
   attribute?: { commits: string; by: string };
 }
 
 const COMMITS = /^[0-9a-f]{7,64}(\.\.[0-9a-f]{7,64})?$/;
 
-function parseRequest(args: readonly string[]): Request | undefined {
+export function parseRelease(args: readonly string[]): ReleaseAsked | undefined {
   try {
     const { values } = parseArgs({ args: [...args], strict: true, options: { spec: { type: "string" }, controller: { type: "string" }, stop: { type: "boolean" }, attribute: { type: "string" }, by: { type: "string" } } });
     const { spec, controller, stop: stops = false, attribute: commits, by } = values;
-    if (!spec || !SPEC_NAME.test(spec) || !controller || (commits === undefined) !== (by === undefined) || (stops && commits)) return undefined;
+    if (!spec || !SPEC_NAME.test(spec) || (commits === undefined) !== (by === undefined) || (stops && commits)) return undefined;
     if (commits !== undefined && !COMMITS.test(commits)) return undefined;
-    return { spec, controller, stop: stops, ...(commits && by && { attribute: { commits, by } }) };
+    return { spec, ...(controller && { controller }), stop: stops, ...(commits && by && { attribute: { commits, by } }) };
   } catch {
     return undefined;
   }

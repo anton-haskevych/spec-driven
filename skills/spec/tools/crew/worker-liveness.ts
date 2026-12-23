@@ -1,0 +1,23 @@
+import type { ClaimRow } from "../claims/claim-row";
+import { livenessOf, type ClaimFact, type Liveness } from "../runtime/liveness";
+import type { HostReading } from "../runtime/worker-host";
+import { isSession, type Worker } from "./rules/crews";
+
+const JUST_SENT_MS = 2 * 60_000;
+
+// Whether a worker runs, from its row, one look at its host and the claims.
+export function livenessOfWorker(worker: Worker, { facts, changedAt }: HostReading, claims: readonly ClaimRow[], now: number): Liveness {
+  if (worker.session === undefined) return livenessOf({ runtime: "not-started" });
+  if (facts.runtime === "codex") return livenessOf(facts);
+  const { sentAt } = worker;
+  const justSent = sentAt !== undefined && now - sentAt < JUST_SENT_MS;
+  // A message woke it, and its job file is still the one from before.
+  const outdated = justSent && changedAt !== undefined && Date.parse(changedAt) <= sentAt;
+  return livenessOf({ ...facts, ...(outdated && { job: "none" as const }), justSent: facts.justSent || justSent, claim: claimOf(worker, claims) });
+}
+
+// It releases its claim last, once its hand-off is saved.
+function claimOf(worker: Worker, claims: readonly ClaimRow[]): ClaimFact {
+  if (claims.some(({ project, session }) => project === worker.project && isSession(worker, session))) return "held";
+  return worker.claimedAt === undefined ? "none" : "released";
+}

@@ -1,23 +1,10 @@
 import { isRecord } from "../core/frontmatter";
 import { UNKNOWN } from "../core/people";
-import type { Runner } from "../core/run";
 import { sameSession } from "../runtime/identity";
 import type { SessionRef } from "../runtime/sessions";
 import { type ClaimDocument } from "./document";
 import { validClaimSha, type RemoteClaimDocument } from "./remote-documents";
 import { sameHolder, type Holder } from "./holder";
-
-export interface Reservation {
-  originKey?: string;
-  local?: ClaimDocument;
-  remote?: RemoteClaimDocument;
-}
-
-export interface ClaimCaller {
-  own: SessionRef;
-  holder: Holder;
-  runner: Runner;
-}
 
 export interface ClaimActor {
   own: SessionRef;

@@ -48,7 +48,7 @@ export function claimStatus(claim: Claim, context: ClaimContext): ClaimStatus {
   if (known === "ended") return inactiveClaimStatus(claim, context);
   if (!context.sessions.ok) return "unknown";
   if (context.sessions.value.some((session) => session.sessionId === claim.sessionId)) return "live";
-  if (context.unlistedMayRun || claim.sessionId.startsWith("codex-")) return "unknown";
+  if (known === "unknown" || context.unlistedMayRun || claim.sessionId.startsWith("codex-")) return "unknown";
   return inactiveClaimStatus(claim, context);
 }
 

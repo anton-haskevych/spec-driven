@@ -2,7 +2,6 @@ import { CLAIM_REFS } from "../claims/remote-payload";
 import { readClaimDocuments } from "../claims/read-documents";
 import type { HeldClaim } from "../claims/rules";
 import { gitAt, gitCommonDir, stateDirIn } from "../core/git";
-import { sectionLines } from "../core/markdown-sections";
 import { openPark } from "../core/park";
 import { NETWORK } from "../core/remote-push";
 import type { SpecState } from "../core/spec-state";
@@ -37,11 +36,13 @@ export function deliveryGroups(layout: SpecLayout) {
   return groups;
 }
 
+// A held PR is out of the crew's hands until its reviewer decided. Then somebody has to merge it or change it.
 export function delivered(doc: PrDoc | undefined, rows: readonly PrRow[], ship?: string) {
   if (!doc) return false;
   if (doc.state === "merged") return true;
   const row = rows.find(p => p.branch === doc.branch && p.number === doc.number);
-  return ship !== "auto" && row?.state === "OPEN" && !row.draft && row.headRefOid === doc.headRefOid
+  const isDecided = row?.review === "approved" || row?.review === "changes-requested";
+  return ship !== "auto" && !isDecided && row?.state === "OPEN" && !row.draft && row.headRefOid === doc.headRefOid
     && !!row.headRefOid && !!row.labels?.includes(HOLD_LABEL) && row.checks?.verdict.kind === "green";
 }
 
@@ -66,13 +67,12 @@ function deliveryProblem(state: SpecState, plans: PlanSource, rows: readonly PrR
 }
 
 // The board display tolerates offline reads and hides unreadable phases. Neither is completion evidence.
-export function completionProblem(spec: string, text: string, world: Evidence, root: string, deps: CrewDeps) {
+export function completionProblem(spec: string, world: Evidence, root: string, deps: CrewDeps) {
   const { states, claims } = world;
   const plans = world.plans?.published ?? world.plans;
   const state = states.get(spec);
   if (!state?.phases.length || state.phases.some(p => !p.done || p.pendingPush)) return "unfinished phase";
-  if (["Closing worker", "Continue phase"].some(key => sectionLines(text, key).length)
-    || claims.some(h => h.claim.spec === spec)) return "outstanding assignment";
+  if (claims.some(h => h.claim.spec === spec)) return "outstanding assignment";
   if (world.questions?.some(q => q.spec === spec && !q.answer) || state.inFlight?.some(n => openPark(n.text)))
     return "unanswered question";
   const [waiting] = world.unlanded.filter(work => work.spec === spec);
@@ -89,7 +89,6 @@ export function completionProblem(spec: string, text: string, world: Evidence, r
   if (plan.phases.some(p => p.tasks.some(t => t.unpushed) || (!p.retired && !phaseDocDone(p)))) return "unfinished publication";
   const delivery = deliveryProblem(state, plans, world.prs ?? []);
   if (delivery) return delivery;
-  if (!deps.machine?.automatic) return;
   const common = gitCommonDir(git);
   if (!common.ok) return common.reason;
   const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);

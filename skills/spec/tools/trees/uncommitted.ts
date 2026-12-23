@@ -15,8 +15,6 @@ export function readIndexForRemoval(git: Git, path?: string): "safe" | "unverifi
   return entries.pop() === "" && entries.every((entry) => entry.startsWith("H ") && entry.length > 2) ? "safe" : "unverified";
 }
 
-export const verifiedIndexForRemoval = (git: Git, path?: string): boolean => readIndexForRemoval(git, path) === "safe";
-
 // One tree only: across every tree this stats every file (project ledger). --no-optional-locks keeps status
 // from rewriting the index under the session working there; untracked dirs are listed, not walked.
 const STATUS = ["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"];

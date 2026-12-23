@@ -1,7 +1,7 @@
 import type { WaitsUntil } from "../core/phase-edges";
 import type { SpecState } from "../core/spec-state";
 import { hasFinishedStatus, isFinished, type SpecNode } from "../graph/nodes";
-import { parseRef, phasesInRef } from "../graph/relations";
+import { parseRef, phasesInRef } from "../core/phase-ref";
 
 export interface ResolvedPhase {
   label: string;

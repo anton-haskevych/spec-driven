@@ -32,7 +32,7 @@ const ROUND_EVERY_MS = 15_000;
 
 // The remote as the hub has it, compared with what the last tick saw. Each part counts only once it was read after that
 // tick: an older copy differs because the tick knew more.
-export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: Sampled): SharedWatch {
+export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: Sampled, isOurs: (session: string) => boolean = () => false): SharedWatch {
   if (!opened.ok) return { stamp: () => "", change: () => undefined, async sync() { if (opened.reason !== NO_ORIGIN) throw Error(opened.reason); return undefined; } };
   const upkeep = opened.value;
   const { hub, project } = upkeep;
@@ -54,7 +54,7 @@ export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: 
   function claims(): Facts {
     const rows = confirmedClaims(hub, project);
     if (!rows.ok) throw Error(rows.reason);
-    return new Map(rows.value.filter(({ spec }) => scope.specs.has(spec)).map(({ spec, phase, sha }) => [`${spec} ${phase} remote ownership`, sha]));
+    return new Map(rows.value.filter(({ spec, session }) => scope.specs.has(spec) && !isOurs(session)).map(({ spec, phase, sha }) => [`${spec} ${phase} remote ownership`, sha]));
   }
 
   function reviewed(): string | undefined {

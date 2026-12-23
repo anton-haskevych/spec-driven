@@ -21,7 +21,7 @@ export interface HeldReaderDeps {
   claudeHome: string;
   env: Env;
   // What is known about sessions the Claude session list cannot judge.
-  evidence?(commonDir: string, claims: readonly Pick<Claim, "sessionId">[]): Promise<ReadonlyMap<string, Liveness>>;
+  evidence?(commonDir: string, claims: readonly Pick<Claim, "spec" | "phase" | "sessionId" | "workspace">[]): Promise<ReadonlyMap<string, Liveness>>;
 }
 
 // The Claude session list can rule out a local Claude session, never another source. Without evidence that one holds.

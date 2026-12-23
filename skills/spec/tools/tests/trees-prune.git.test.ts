@@ -1,5 +1,6 @@
 import { gitAt } from "../core/git";
 import { laneTreeFacts } from "../trees/lane-facts";
+import { newerPlugin } from "./newer-plugin";
 import { specFiles } from "./join-fixtures";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
@@ -104,15 +105,16 @@ describe("trees prune (real git, gh stubbed)", () => {
 
   test.each(["--apply", "--auto"])("%s keeps the tree and branch when protection appears during preview", async (mode) => {
     const baseline = deps(merged());
-    const floor = mode === "--apply";
-    const marker = ".git/spec-board/" + (floor ? "writer-floor.json" : "claims/alpha#1.json");
+    using newer = newerPlugin();
+    const old = mode === "--apply";
+    const marker = ".git/spec-board/claims/alpha#1.json";
     const asyncRunner: PlaceDeps["asyncRunner"] = { async run(argv, options) {
       const result = await baseline.asyncRunner.run(argv, options);
-      if (argv.includes("merge-base")) repo.write(marker, floor ? "{}" : JSON.stringify(claimDocument({ workspace: at("ff") }).record));
+      if (argv.includes("merge-base")) old ? newer.start() : repo.write(marker, JSON.stringify(claimDocument({ workspace: at("ff") }).record));
       return result;
     } };
     try {
-      const args = floor ? ["prune", mode] : ["prune", mode, "--wait", "--spec", "ff"];
+      const args = old ? ["prune", mode] : ["prune", mode, "--wait", "--spec", "ff"];
       const line = await treesCommand(repo.dir, args, { ...baseline, asyncRunner });
       expect(existsSync(at("ff"))).toBe(true);
       expect(repo.git("branch", "--list", "feat/ff")).toContain("feat/ff");

@@ -1,0 +1,76 @@
+import type { Crews } from "../../crew/rules/crews";
+import type { Computer } from "./computer";
+import { names } from "./fake-hosts";
+import { titleOf } from "./plan";
+
+// What must hold after every event. Judged from the sessions that really run and written apart from the rules, so a rule
+// can't vouch for itself.
+
+const LIVE = ["starting", "uncertain", "started"];
+const SLOTS = 6;
+
+const live = ({ workers }: Crews) => workers.filter(({ state }) => LIVE.includes(state));
+
+export function wrongNow({ store, plan, hosts, violations }: Computer): string[] {
+  const crews = store.read();
+  const placed = live(crews);
+  for (const session of hosts.sessions) if (session.byHand && placed.some((worker) => names(worker.session, session.id) && worker.state === "started")) delete session.byHand;
+  // A person can always resume a session. Until we noticed, nothing we do can be blamed for it.
+  const running = hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand && session.title.includes(" "));
+  const ours = running.filter(({ title }) => / (execute|babysit) /.test(title));
+  const twice = (keys: string[]) => keys.filter((key, at) => keys.indexOf(key) !== at);
+  return [
+    ...violations,
+    ...plan.filter(({ spec, id, edits }) => edits > 0 && !crews.claims.some((claim) => claim.spec === spec && claim.phase === id)).map((phase) => `${titleOf(phase)} was given away with edits in its folder`),
+    ...twice(ours.map(({ title }) => title)).map((title) => `two sessions work on ${title}`),
+    ...twice(ours.map(({ cwd }) => cwd)).map((cwd) => `two sessions work in ${cwd}`),
+    ...(ours.filter(({ title }) => title.includes(" execute ")).length > SLOTS ? ["more sessions than slots"] : []),
+    ...hosts.sessions.filter(({ id, gaveBack }) => gaveBack && placed.some((worker) => worker.session === id)).map(({ id }) => `${id} gave its phase back and still has its place`),
+    ...crews.workers.filter(({ state, closing }) => (state === "ended") !== (closing !== undefined)).map(({ id, state }) => `${id} is ${state}, and what was found at its end says otherwise`),
+    ...ours.filter(({ id, title }) => !placed.some((worker) => names(worker.session, id) || (worker.session === undefined && worker.title === title)))
+      .map(({ title }) => `${title} runs and its place was given away`),
+  ];
+}
+
+// After a tick that nobody disturbed: a crew that runs, with work it could start and a free slot, has started it.
+export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
+  const crews = store.read();
+  const run = crews.runs.find(({ id }) => id === crew)!;
+  const placed = live(crews);
+  const own = placed.filter((worker) => worker.run === run.id && worker.kind === "execute").length;
+  const promised = crews.queue.places.filter(({ demand, offeredUntil }) => demand.crew !== run.id && offeredUntil !== undefined).length;
+  const free = SLOTS - placed.filter(({ kind }) => kind === "execute").length - promised;
+  if (run.state !== "running" || own >= run.workers || free <= 0) return [];
+  const folders = [...placed, ...crews.workers.filter(({ astray }) => astray)].map(({ cwd }) => cwd);
+  const lost = plan.filter((phase) => phase.spec === run.spec && !phase.done && !phase.asked
+    && phase.needs.every((need) => plan.some(({ spec, id, done }) => spec === phase.spec && id === need && done))
+    && !crews.claims.some((claim) => claim.spec === phase.spec && claim.phase === phase.id)
+    && !folders.includes(`/trees/${phase.spec}-${phase.group}`)
+    && !placed.some((worker) => worker.spec === phase.spec && plan.find(({ spec, id }) => spec === worker.spec && id === worker.target)?.group === phase.group)
+    && !hosts.sessions.some((session) => session.title === titleOf(phase) && hosts.alive(session)));
+  return lost.length ? [`${crew} stays idle with ${free} free slots, and could start ${lost.map(titleOf).join(", ")}`] : [];
+}
+
+// Moments the random orders have to reach. Without them a green run says nothing.
+export const MOMENTS = [
+  "a session took the phase its tab was opened for", "a tab was opened for nothing",
+  "a worker handed off and stayed open", "a crew waited in line", "a process died between the save and the send", "a start was found after its sender died", "a start never arrived",
+  "a message was never confirmed", "a message was settled after its sender died", "a crew was taken over in the middle of a start", "a worker came back to its place", "a worker came back and its place was taken",
+] as const;
+
+export function momentsBetween(before: Crews, after: Crews, jobs: Computer["jobs"]): (typeof MOMENTS)[number][] {
+  const changes = after.workers.map((worker) => ({ worker, was: before.workers.find(({ id }) => id === worker.id) }));
+  const some = (moment: (typeof MOMENTS)[number], is: (change: (typeof changes)[number]) => boolean | undefined) => changes.some(is) ? [moment] : [];
+  return [
+    ...some("a session took the phase its tab was opened for", ({ worker, was }) => was?.state === "starting" && worker.state === "started"),
+    ...some("a tab was opened for nothing", ({ worker }) => worker.leftWhy === "no session in its tab took the phase"),
+    ...some("a worker handed off and stayed open", ({ worker }) => worker.leftWhy?.includes("handed off and idle")),
+    ...(after.queue.places.some(({ offeredUntil }) => offeredUntil === undefined) ? ["a crew waited in line" as const] : []),
+    ...some("a start was found after its sender died", ({ worker, was }) => was?.state === "uncertain" && !was.message && worker.state === "started" && worker.sender !== undefined && jobs.isGone(worker.sender)),
+    ...some("a start never arrived", ({ worker }) => worker.leftWhy === "it was sent and never arrived"),
+    ...some("a message was never confirmed", ({ worker }) => worker.leftWhy?.endsWith("whether its last message arrived")),
+    ...some("a message was settled after its sender died", ({ worker, was }) => was?.state === "started" && was.message !== undefined && !worker.message && jobs.isGone(was.sender ?? "")),
+    ...some("a worker came back to its place", ({ worker, was }) => was !== undefined && !LIVE.includes(was.state) && worker.state === "started"),
+    ...some("a worker came back and its place was taken", ({ worker }) => worker.astray),
+  ];
+}

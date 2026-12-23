@@ -1,5 +1,5 @@
 import { isRecord, stringField, type FrontmatterData } from "../core/frontmatter";
-import { phaseInRange, samePhase } from "../core/phase-title";
+import { parseRef } from "../core/phase-ref";
 
 export type RelationType = "part-of" | "needs" | "supersedes" | "related";
 
@@ -11,7 +11,6 @@ export interface Relation {
 }
 
 const LIST_TYPES: RelationType[] = ["needs", "supersedes", "related"];
-const RANGE = /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/;
 
 export function parseRelations(data: FrontmatterData): Relation[] {
   const parent = stringField(data, "part-of");
@@ -29,18 +28,4 @@ function asList(value: unknown): Array<Omit<Relation, "type">> {
     if (!isRecord(item)) return [];
     return Object.entries(item).map(([ref, note]) => ({ ...parseRef(ref), note: typeof note === "string" ? note : undefined }));
   });
-}
-
-export function parseRef(raw: string): { target: string; phases?: string } {
-  const [target = "", phases] = raw.split("#", 2).map((part) => part.trim());
-  return phases ? { target, phases } : { target };
-}
-
-export function phasesInRef(ref: string, phaseIds: readonly string[]): string[] {
-  const exact = phaseIds.filter((id) => samePhase(id, ref));
-  if (exact.length > 0) return exact;
-  const range = RANGE.exec(ref);
-  if (!range) return [];
-  const [, from = "", to = ""] = range;
-  return phaseIds.filter((id) => phaseInRange(id, from, to));
 }

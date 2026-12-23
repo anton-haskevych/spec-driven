@@ -10,7 +10,8 @@ export interface RunResult {
 
 export interface RunOptions {
   cwd?: string;
-  env?: Record<string, string>;
+  // On top of this process's own. Undefined takes one away.
+  env?: Record<string, string | undefined>;
   stdin?: string;
   timeoutMs?: number;
   boundOutput?: true;

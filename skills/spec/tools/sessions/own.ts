@@ -10,7 +10,7 @@ export function legacyClaudeRef(id: string): SessionRef {
   return { source: CLAUDE_CODE_SOURCE, id };
 }
 
-// The session behind an id in a run file.
+// The session behind an id in a crew's rows.
 export function sessionRefOf(id: string): SessionRef {
   const thread = codexThread(id);
   return thread === undefined ? legacyClaudeRef(id) : { source: LOCAL_CODEX, id: thread };

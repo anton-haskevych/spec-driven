@@ -2,7 +2,7 @@ import { prStatus } from "../commands/pr/status";
 import { prView } from "./pr-factories";
 import { stubRunner } from "./stub-runner";
 import { expect, test } from "bun:test";
-import { knownWorker } from "../crew/known-worker";
+import { knownWorker } from "../crew/worker-ports";
 import { livenessOf } from "../runtime/liveness";
 import { crewCaller } from "../runtime/codex/caller-sessions";
 import { withCaller } from "../runtime/caller-context";
@@ -35,10 +35,7 @@ test("a held worker cannot prevent a verified peer and independent PR status fro
   const pending = Promise.withResolvers<void>();
   const seen: string[] = [];
   const f = await assignedWorker();
-  const slow = structuredClone(f.original);
-  slow.session.id = "slow";
-  slow.reservation.cwd = "/other";
-  slow.reservation.launchKey = "other";
+  const slow = { ...f.original, id: "other", session: "codex-slow", cwd: "/other" };
   const rpc: typeof f.rpc = { close() {}, async request(method, params) {
     if (method === "thread/read" && params.threadId === "slow") {
       seen.push("blocked");

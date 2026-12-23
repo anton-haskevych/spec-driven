@@ -1,0 +1,84 @@
+import type { Action, Answer, Gate } from "../../core/run-action";
+import type { Result } from "../../core/result";
+import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
+import type { Worker } from "../rules/crews";
+import { afterStartLookup, afterTabOpened, arrived, withdrawn } from "../rules/worker-life";
+
+export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "launch">;
+
+export interface LaunchPorts {
+  // The process that runs this. It is the sender of what it starts.
+  me: string;
+  // The app it runs in, as the person it was started for has it.
+  hostOf(worker: Worker): Pick<WorkerHost, "start" | "find">;
+  // Finds the folder or makes it. A second time gives the same one.
+  place(worker: Worker): Promise<Result<Place>>;
+  request(worker: Worker): Promise<Result<StartRequest>>;
+  // Whether that process and everything it started are gone.
+  isGone(sender: string): boolean;
+  now(): number;
+}
+
+const wait = (reason: string) => ({ kind: "wait", reason } as const);
+const next = (row: Worker) => ({ kind: "next", row } as const);
+
+// Folder, then start, then what came of it. Only the process that took the slot has what the worker is told, so another one
+// waits for it, or gives the slot back once it is gone.
+export function launch(ports: LaunchPorts): Action<Worker> {
+  return (worker) => {
+    if (worker.state === "uncertain") return () => lookUp(ports, worker);
+    if (worker.state !== "starting") return undefined;
+    if (worker.run === undefined) return async () => {
+      const after = afterTabOpened(worker, ports.now());
+      return after ? next(after) : wait("its tab was opened a moment ago");
+    };
+    if (worker.sender !== ports.me) return async () => takeOverLaunch(ports, worker);
+    return (gate) => worker.cwd === undefined ? place(ports, worker, gate) : start(ports, worker, gate);
+  };
+}
+
+function takeOverLaunch({ isGone, now }: LaunchPorts, worker: Worker): Answer<Worker> {
+  if (worker.sender !== undefined && !isGone(worker.sender)) return wait("the process that starts it is still at work");
+  return next(withdrawn(worker, "the process that started it stopped before anything was sent", now()));
+}
+
+// Nothing was sent yet, so whatever goes wrong here gives the place back.
+const prepared = <T>(work: () => Promise<Result<T>>): Promise<Result<T>> => work().catch((error: unknown) => ({ ok: false, reason: `it could not be prepared: ${String(error)}` }));
+
+async function place({ place, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
+  const folder = await prepared(() => place(worker));
+  if (!folder.ok) return next(withdrawn(worker, folder.reason, now()));
+  const placed = { ...worker, ...folder.value };
+  const refused = gate(placed, () => {});
+  return next(refused === undefined ? placed : withdrawn(worker, refused, now()));
+}
+
+async function start({ hostOf, request, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
+  const message = await prepared(() => request(worker));
+  if (!message.ok) return next(withdrawn(worker, message.reason, now()));
+  let sent = worker;
+  const outcome = await hostOf(worker).start(message.value, async ({ thread }, issue) => {
+    const row: Worker = { ...worker, state: "uncertain", sentAt: now(), ...(thread && { thread: thread.id, digest: thread.digest }) };
+    return gate(row, () => {
+      sent = row;
+      issue();
+    });
+  });
+  if (outcome.kind === "started") return next(arrived(sent, outcome.worker));
+  return outcome.kind === "not-started" ? next(withdrawn(sent, outcome.reason, now())) : wait(outcome.reason);
+}
+
+async function lookUp({ hostOf, isGone, now }: LaunchPorts, worker: Worker): Promise<Answer<Worker>> {
+  const found = await hostOf(worker).find(startOf(worker), worker.sender === undefined || isGone(worker.sender));
+  const after = afterStartLookup(worker, found, now());
+  if (after) return next(after);
+  return wait(found.kind === "unknown" ? found.reason : "it was sent a moment ago and can still arrive");
+}
+
+// What its host needs to find a start again.
+export function startOf({ title, cwd, sentAt, thread, digest }: Worker): StartIdentity {
+  return {
+    title, cwd: cwd ?? "", ...(sentAt !== undefined && { sentAt: new Date(sentAt).toISOString() }),
+    ...(thread !== undefined && digest !== undefined && { thread: { id: thread, digest } }),
+  };
+}

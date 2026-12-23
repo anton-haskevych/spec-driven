@@ -3,7 +3,7 @@ import { INVALID_OWNER } from "../core/people";
 import { eligiblePicks, firstPicks, groupKey, workKey, type PickInputs } from "../crew/pick";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { needLines } from "../crew/tick-step";
-import { needOf } from "../crew/watched-workers";
+import { needOf } from "../crew/rules/worker-need";
 import type { SpecState } from "../core/spec-state";
 import { readyRow } from "./board-factories";
 import { phaseState } from "./factories";
@@ -49,7 +49,7 @@ describe("picks for free slots", () => {
       readyRow({ spec: "asked", phase: "5" }),
       readyRow({ spec: "free", phase: "7" }),
     ];
-    expect(pickRows({ ready, states, busy: new Set(["running"]), unanswered: [{ id: "q1", spec: "asked", phase: "5" }], slots: 5, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "free", phase: "7" }]);
+    expect(pickRows({ ready, states, busy: new Set(["running"]), unanswered: [{ spec: "asked", phase: "5" }], slots: 5, me: "anton", layouts: new Map(), awaited: [] })).toEqual([{ spec: "free", phase: "7" }]);
   });
 
   test("takes only rows owned by the crew's runner or by nobody; a malformed owner goes to no one", () => {

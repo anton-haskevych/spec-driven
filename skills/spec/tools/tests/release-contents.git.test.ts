@@ -1,15 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { prClaimId } from "../claims/pr-claim";
 import { closeCheckReport } from "../commands/close-check";
-import { continueCrew } from "../commands/crew/continue";
-import { crewLaunch } from "../commands/crew/launch";
+import { continueShipping } from "../commands/crew/ship-crew";
+import { launchWorker } from "../commands/crew/launch-worker";
 import { prMerge } from "../commands/pr/merge";
 import { prOpen } from "../commands/pr/open";
 import { pushCommand } from "../commands/push";
 import type { Runner } from "../core/run";
-import { controllerToken, newRunFile } from "../crew/run-state";
+import { projectCrews } from "../crew/project-crews";
+import { openHub } from "../hub/open";
+import { valueOf } from "./hub-fixture";
+import { crewAtWork } from "./release-crew";
 import { phaseDocPath, prDocPath, questionDocPath } from "../plan/kinds";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
@@ -65,15 +68,15 @@ describe("what the shared branch would ship (real git)", () => {
     expect(beta.pushes()?.at(-1)?.by).toEqual({ lane: "B", phase: "2", unfinished: true });
 
     const tree = beta.shared();
-    repo.write(".git/spec-board/crew/run-no-ticks.md", newRunFile({ spec: "no-ticks", overseer: SESSION, runner: "spec-tests", started: "then", caps: { workers: 1, babysitters: 1 } }));
-    const everything = () => [repo.git("ls-remote", "origin"), readFileSync(join(repo.dir, ".git/spec-board/crew/run-no-ticks.md"), "utf8"), existsSync(join(repo.dir, ".git/spec-board/crew/reservations.json"))];
+    const crews = crewFor("no-ticks");
+    const everything = () => [repo.git("ls-remote", "origin"), crews.store.read()];
     const before = everything();
     // `gh pr create` has no answer here: calling it fails the test.
     const gh = routeGh(sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ code: 1, stderr: "no pull requests found for branch" }]]]), isolatedRunner);
     const opened = await prOpen(tree.dir, ["no-ticks"], { ...beta.deps, runner: gh, clock: fakeClock() });
     expect(opened).toContain("nothing pushed or opened");
     expect(opened).toContain("phase 2: it is unfinished");
-    const launched = await crewLaunch(repo.dir, ["babysit", "no-ticks", "default", "hold"], crewDepsOn(isolatedRunner, { env: { CLAUDE_CODE_SESSION_ID: SESSION } }), async () => { throw new Error("placed a folder"); });
+    const launched = await launchWorker(repo.dir, ["babysit", "no-ticks", "default", "hold"], crews, crewDepsOn(isolatedRunner, { env: { CLAUDE_CODE_SESSION_ID: SESSION }, place: async () => { throw new Error("placed a folder"); } }));
     expect(launched).toContain("phase 2: it is unfinished");
     expect(everything()).toEqual(before);
   }, 60_000);
@@ -227,12 +230,17 @@ describe("what the shared branch would ship (real git)", () => {
     expect(ids(iota.check())).toEqual({ ships: ["1", "3"], leftOut: ["2", "4", "5"] });
   }, 60_000);
 
+  function crewFor(spec: string) {
+    const crews = valueOf(projectCrews(valueOf(openHub()), repo.dir, isolatedRunner, () => Date.now()));
+    crewAtWork(crews, spec, SESSION);
+    return crews;
+  }
+
   // The PRs of a spec with a crew on it: merged the way somebody merges them on github.com, then continued.
   async function releasesOf(work: Awaited<ReturnType<typeof start>>, groups: string[]) {
     const { spec } = work;
-    const file = join(repo.dir, `.git/spec-board/crew/run-${spec}.md`);
     await work.write([["default", work.branch], ...groups.map((group) => [group, `feat/${spec}-pr-${group.toLowerCase()}`])].map(([group = "", branch = ""]) => ({ op: "create", path: prDocPath(spec, group), doc: { group, branch, state: "not-opened" } })));
-    repo.write(`.git/spec-board/crew/run-${spec}.md`, newRunFile({ spec, overseer: SESSION, runner: "spec-tests", started: "then", caps: { workers: 1, babysitters: 1 } }));
+    const crews = crewFor(spec);
     return {
       merge(number: number, branch: string, how: string[]): Runner {
         repo.git("fetch", "-q", "origin");
@@ -248,7 +256,7 @@ describe("what the shared branch would ship (real git)", () => {
       },
       proceed(runner: Runner): Promise<string> {
         const deps = crewDepsOn(runner, { env: { CLAUDE_CODE_SESSION_ID: SESSION }, now: work.deps.now, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }]]) });
-        return continueCrew(repo.dir, ["--spec", spec, "--controller", controllerToken(readFileSync(file, "utf8"))], deps);
+        return continueShipping(repo.dir, ["--spec", spec], crews, deps);
       },
       async finish(group: string, id: string) {
         const tasks = work.phase(id).tasks.map((each) => ({ ...each, doneAt: "2026-12-30T09:00:00Z" }));

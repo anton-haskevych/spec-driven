@@ -6,7 +6,7 @@
     "skills/spec/tools/runtime/codex/record-status.ts!",
     // The hooks the manifests and skills/spec/SKILL.md register.
     "skills/spec/tools/hooks/{spec-writes,unsaved-work,codex,lesson-recall,plan-changed,spec-file-check,context-budget}.ts!",
-    // crew/coordinator-process.ts starts this file by path.
+    // commands/crew/background-ticks.ts starts this file by path.
     "skills/spec/tools/commands/crew/coordinator-main.ts!",
     "scripts/*.ts"
   ],
@@ -16,8 +16,12 @@
     "!skills/**/tests/**!",
     "!**/fixtures/**"
   ],
-  // Waiting on events and reading them after a place in the list start with phases 5 and 9 of fast-spec-operations.
-  "ignore": ["skills/spec/tools/hub/{wait,events}.ts"],
+  // Waiting on events and reading them after a place in the list start with phase 9 of fast-spec-operations,
+  // and giving a claim back as an action with phase 8.
+  "ignore": [
+    "skills/spec/tools/hub/{wait,events}.ts",
+    "skills/spec/tools/claims/{release,release-rules}.ts"
+  ],
   // A name its own file still uses is live. Tests may import it.
   "ignoreExportsUsedInFile": true,
   "ignoreDependencies": ["@types/bun"]

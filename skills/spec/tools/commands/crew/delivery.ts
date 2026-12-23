@@ -1,33 +1,30 @@
 import { openPark } from "../../core/park";
 import { aboutOf } from "../../questions/question-doc";
 import { prClaimId } from "../../claims/pr-claim";
-import { parseLaunchTitle } from "../../launch/title";
 import { phaseInFlightFile } from "../../core/in-flight";
 import { phasesToShip } from "../../plan/delivery-history";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { shipsAloneIn } from "../../plan/docs/spec-branch-rules";
 import { isFiledClosedPr } from "../../plan/pr-sync";
 import { phaseDocDone } from "../../plan/state-source";
-import type { RunFile } from "../../crew/run-state";
-import { boardSpecOffered, inScope, type CrewScope } from "../../crew/scope";
+import { boardSpecOffered, inScope, type CrewScope, type CrewTerms } from "../../crew/scope";
 import { deliveryGroups, groupDelivered } from "../../crew/completion";
 import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
-import type { TickWorld } from "./tick";
+import type { TickWorld } from "./tick-world";
 import type { PrLookup } from "../../pr/gh";
-import type { LaunchedEntry } from "../../crew/run-state";
-import type { WorkerReservation } from "../../crew/worker-ownership";
+import type { Worker } from "../../crew/rules/crews";
 
 interface PendingDelivery {
   world: TickWorld;
-  run: RunFile;
+  run: CrewTerms;
   scope: CrewScope;
-  remaining: readonly LaunchedEntry[];
-  pending: readonly WorkerReservation["target"][];
+  // Who is on something now. Its delivery waits for them.
+  assigned: readonly Pick<Worker, "kind" | "spec" | "target">[];
   unlanded: readonly UnlandedPhase[];
   lookup?(branch: string): PrLookup;
 }
 
-export function deliveryNotices({ world, run, scope, remaining, pending, unlanded, lookup }: PendingDelivery) {
+export function deliveryNotices({ world, run, scope, assigned, unlanded, lookup }: PendingDelivery) {
   const notices: string[] = [];
   const plans = world.plans?.published ?? world.plans;
   for (const [spec, layout] of world.layouts) {
@@ -50,11 +47,7 @@ export function deliveryNotices({ world, run, scope, remaining, pending, unlande
         || world.states.get(spec)?.inFlight?.some(n => openPark(n.text) && phases.some(p => phaseInFlightFile(p.id) === n.file))) continue;
       if (world.claims.some(h => h.claim.spec === spec && (phase(h.claim.phase)
         || h.claim.phase.toLowerCase() === prClaimId(group).toLowerCase()))) continue;
-      if (pending.some(t => t.spec === spec && (t.kind === "execute" ? phase(t.id) : matches(t.id)))) continue;
-      if (remaining.some(e => {
-        const t = parseLaunchTitle(e.title);
-        return t?.spec === spec && (t.sub === "execute" ? phase(t.phase) : matches(t.group));
-      })) continue;
+      if (assigned.some(({ kind, spec: on, target }) => on === spec && (kind === "execute" ? phase(target) : matches(target)))) continue;
       const waiting = unlanded.filter(work => work.spec === spec && phase(work.phase));
       if (waiting.length) {
         notices.push(...waiting.map(work => "Waiting for merge-back: " + spec + " " + work.phase + " · " + unlandedReason(spec, work.landed)));

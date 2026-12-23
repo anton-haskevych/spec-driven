@@ -1,5 +1,5 @@
 import { planProblem } from "../plan/progress";
-import type { WorkerReservation } from "../crew/worker-ownership";
+import type { Assignment } from "../crew/assignment";
 import { workerStartup } from "../context/worker-startup";
 import { retainResult } from "../context/worker-result";
 import { workerNotes, wholeNotes } from "../context/in-flight";
@@ -65,7 +65,7 @@ export interface ContextDeps extends PlanReadDeps {
   env?: Env;
   now?: () => Date;
   memory?: PlanMemory;
-  worker?: WorkerReservation;
+  worker?: Assignment;
 }
 
 export function systemContextDeps(): ContextDeps {

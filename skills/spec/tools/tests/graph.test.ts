@@ -6,7 +6,8 @@ import { graphCommand } from "../commands/graph";
 import { graphIssues } from "../graph/checks";
 import { blockers, neighborhood } from "../graph/neighborhood";
 import { loadNodes } from "../graph/nodes";
-import { parseRelations, phasesInRef } from "../graph/relations";
+import { phasesInRef } from "../core/phase-ref";
+import { parseRelations } from "../graph/relations";
 import { hookResponse } from "../hooks/spec-file-check";
 import { notARepoRunner } from "./stub-runner";
 

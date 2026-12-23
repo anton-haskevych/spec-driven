@@ -6,8 +6,6 @@ import { claudeHost, type ClaudeHostDeps } from "../runtime/claude/worker-host";
 import { snapshotOf } from "../runtime/claude/snapshot";
 import type { HostSnapshot, WorkerHost } from "../runtime/worker-host";
 import type { LiveSession } from "../sessions/live";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
-import { enrolled } from "./machine-fixture";
 import { asyncStubRunner, gitStub, stubRunner, type CannedRuns } from "./stub-runner";
 
 export const CREW_NOW = new Date("2026-10-12T22:00:00-07:00");
@@ -23,6 +21,7 @@ export interface Agent {
   state?: "working" | "done" | "blocked" | "stopped" | "failed" | "unknown";
   waitingFor?: string;
   updatedAt?: string;
+  createdAt?: string;
 }
 
 // `agents` is what the fake Claude lists. A test may replace it later.
@@ -50,7 +49,6 @@ export function crewDepsOn(runner: Runner, overrides: CrewDepsOverrides = {}): F
   const other = asyncStubRunner([]);
   const deps: FakeCrewDeps = {
     runner,
-    machine: { host: "mac", directory: common => enrolled(common, [common], [CLAUDE_CODE_SOURCE]).directory },
     asyncRunner: { run: async (argv, options) => argv[0] === "claude" ? runner.run(argv, options) : other.run(argv, options) },
     claudeHome: "/nonexistent-claude-home",
     env: {},
@@ -73,8 +71,8 @@ function listedBy(deps: FakeCrewDeps): HostSnapshot {
   if (!listed.ok) return snapshotOf({ jobs: new Map(), processes: [], processesUnread: listed.reason, incomplete: listed.reason }, deps.now());
   const own = deps.env.CLAUDE_CODE_SESSION_ID;
   const rows = listed.value;
-  const jobs = rows.flatMap(({ id, sessionId, cwd, name, state, waitingFor, updatedAt = LONG_AGO, ...more }) => id
-    ? [[id, { sessionId, cwd, name, updatedAt, settled: ended({ sessionId, cwd, state, ...more }), asking: state === "blocked" && !waitingFor }] as const] : []);
+  const jobs = rows.flatMap(({ id, sessionId, cwd, name, state, waitingFor, updatedAt = LONG_AGO, createdAt, ...more }) => id
+    ? [[id, { sessionId, cwd, name, updatedAt, createdAt, settled: ended({ sessionId, cwd, state, ...more }), asking: state === "blocked" && !waitingFor }] as const] : []);
   return snapshotOf({
     jobs: new Map(jobs),
     processes: [...own ? [{ sessionId: own, state: "live" as const }] : [],

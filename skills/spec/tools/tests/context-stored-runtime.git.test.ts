@@ -11,8 +11,6 @@ import { board } from "./board-factories";
 import { cannedGh } from "./stub-runner";
 import { gitAt } from "../core/git";
 import { pushClaim } from "../claims/remote";
-import { managedPickupChecks } from "./managed-pickup";
-import { managedPackChecks } from "./managed-pack";
 const codex = { runtime: "codex", key: "fixture-daemon" } as const;
 let repo: TestRepo;
 let claimsDir: string;
@@ -28,9 +26,6 @@ beforeEach(() => {
   mkdirSync(claimsDir, { recursive: true });
 });
 afterEach(() => repo?.cleanup());
-
-managedPickupChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
-managedPackChecks(() => repo, isolatedRunner, cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]));
 
 function writeClaim(phase: string, source: CodexSource = codex, id = "other", workspace = "/other-tree") {
   const text = JSON.stringify({ schemaVersion: 1, spec: "checkout", phase,
@@ -125,23 +120,5 @@ test("board requests pass one qualified snapshot to the shared renderer and retu
   expect(JSON.parse(response.value).board.version).toBe(board().version);
   expect(builds).toBe(1);
   expect(methods.filter((m) => m === "thread/loaded/list")).toHaveLength(1);
-});
-
-test("the Claude CLI never falls back to an ordinary board read when the paired caller is unavailable", () => {
-  const home = realpathSync(repo.root);
-  const floor = join(repo.dir, ".git/spec-board/writer-floor.json");
-  writeFileSync(floor, "{}");
-  const before = repo.git("ls-remote", "origin");
-  for (const command of ["board", "list"]) {
-    const child = Bun.spawnSync([process.execPath, join(import.meta.dir, "../spec.ts"), command, "--local", "--json"], {
-      cwd: realpathSync(repo.dir),
-      env: { HOME: home, TMPDIR: home, PATH: process.env.PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
-      timeout: 10_000,
-    });
-    expect(child.stdout.toString()).toContain("writer protection:");
-    expect(child.exitCode).toBe(1);
-  }
-  expect(readFileSync(floor, "utf8")).toBe("{}");
-  expect(repo.git("ls-remote", "origin")).toBe(before);
 });
 

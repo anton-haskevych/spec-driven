@@ -1,0 +1,64 @@
+import { existsSync } from "node:fs";
+import type { Runner } from "../core/run";
+import { resolveSpec } from "../core/spec-folders";
+import type { PrRow } from "../pr/checks/rollup";
+import { uncommittedCount } from "../trees/uncommitted";
+import type { ClosedWork } from "./closed-work";
+import { delivered } from "./completion";
+import { offerAgain, unlandedReason, type LandedWork } from "./landed-work";
+import { files } from "./left-work";
+import { phaseLanded, type LandedWorld } from "./read-landed-work";
+import type { Worker } from "./rules/crews";
+
+// What became of the work of a worker that ended, and the line its overseer reads about it.
+
+export interface EndedWorld extends LandedWorld {
+  prs?: readonly PrRow[];
+}
+
+// A phase whose spec is not on the board is read from the worker's own folder, where its boxes were ticked.
+export function worldOf(world: EndedWorld, spec: string, cwd: string | undefined): LandedWorld {
+  if (!world.plans || world.plans.joined(spec) || !cwd || !existsSync(cwd)) return world;
+  const folder = resolveSpec(cwd, spec);
+  return typeof folder === "string" ? world : { ...world, states: new Map(world.states).set(spec, world.plans.state(folder)) };
+}
+
+// A babysitter's work is its PR. Offering it again is the PR moment's job.
+export function sitterLanded(world: EndedWorld, spec: string, group: string): LandedWork {
+  const plans = world.plans?.published ?? world.plans;
+  const pr = plans?.prs(spec)?.find(doc => doc.group.toLowerCase() === group.toLowerCase());
+  if (!pr) return { kind: "unknown", reason: "the board has no PR for group " + group };
+  return delivered(pr, world.prs ?? [], plans?.joined(spec)?.spec.ship) ? { kind: "landed" } : { kind: "unfinished", missing: "tasks" };
+}
+
+interface After {
+  world: EndedWorld;
+  root: string;
+  runner: Runner;
+  closed: Pick<ClosedWork, "stopped">;
+  // The last thing it said, and why its session could not be removed from its host's list.
+  words?: string;
+  listed?: string;
+}
+
+export function endLine(worker: Worker, { world, root, runner, closed, words, listed }: After): string {
+  const { kind, spec, target, title, cwd, leftWhy = "ended", closing = {} } = worker;
+  if (worker.state !== "ended") return `${title} came to nothing: ${leftWhy}.`;
+  const landed = kind === "babysit" ? sitterLanded(world, spec, target) : phaseLanded(worldOf(world, spec, cwd), { spec, phase: target }, closing, root, runner);
+  const again = kind === "execute" && offerAgain(landed, closing.stoodDown) && !closed.stopped({ spec, phase: target });
+  const told = closing.stoodDown && `told to stop before it claimed the phase, so it is not offered again. To start it: crew launch execute ${spec} ${target}`;
+  const edits = cwd === undefined ? 0 : uncommittedCount(cwd, runner);
+  const said = words?.trim().replace(/\s+/g, " ");
+  const parts = [(again ? "Ready again: " : "Settled: ") + title, "worker " + leftWhy, outcome(world, worker, landed, again), told,
+    edits && `${files(edits)} with unsaved edits in ${cwd}`, listed].filter(Boolean);
+  return parts.join(" · ") + "." + (said ? " Last words: " + said : "");
+}
+
+function outcome(world: EndedWorld, { kind, spec, target }: Worker, landed: LandedWork, again: boolean): string {
+  if (landed.kind === "landed") return "all work on origin";
+  if (landed.kind === "unknown" || landed.missing === "merge-back")
+    return again ? "its commits have not reached the shared branch. The next worker runs merge-back" : unlandedReason(spec, landed).replace(/\.$/, "");
+  if (kind === "babysit") return "its PR is not delivered yet. The PR moment offers it again";
+  const tasks = world.phaseTasks?.(spec, target) ?? [];
+  return tasks.length ? `${tasks.filter(({ done }) => done).length} of ${tasks.length} tasks done` : "tasks still open";
+}

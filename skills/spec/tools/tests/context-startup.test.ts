@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { readFileSync, statSync, unlinkSync } from "node:fs";
-import type { WorkerReservation } from "../crew/worker-ownership";
+import type { Assignment } from "../crew/assignment";
 import { contextPack } from "../commands/context";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import { FIELDS_LAYOUT } from "../record/layout";
@@ -95,12 +95,10 @@ test("a status-only record edit overrides the active guide even at the same plan
   expect(after).toContain("Stop execution: spec is paused");
 });
 
+const sentOn = (phase: string): Assignment => ({ spec: name, phase, cwd: fixture.project, person: "anton", ofSpecCrew: false, hasClaimed: false, ended: () => false });
+
 test("one worker result survives a middle cut and refreshes changed sources without changing the plan", async () => {
-  const worker: WorkerReservation = {
-    repository: "repo", run: "run.md", generation: "one", launchKey: "attempt", slot: 1,
-    target: { kind: "execute", spec: name, id: "2" }, machine: "mac", user: "anton",
-    source: { runtime: "codex", key: "home" }, cwd: fixture.project, revision: "sha256:" + "a".repeat(64),
-  };
+  const worker = sentOn("2");
   fixture.write("../_playbook/settings.md", "---\ngates:\n  bootstrap: session-start\n---\n");
   fixture.write("../_playbook/gates.md", "## session-start\n- [ ] Verify local setup before claiming\n");
   fixture.write("technical.md", "## Collector\nOriginal rules\n## Hosting\nUnrelated rules");
@@ -138,11 +136,7 @@ test("one worker result survives a middle cut and refreshes changed sources with
 });
 
 test("a new worker hears about edits left in its folder, and may work on a done phase only as its brief says", async () => {
-  const worker: WorkerReservation = {
-    repository: fixture.project + "/.git", run: "run.md", generation: "one", launchKey: "attempt", slot: 1,
-    target: { kind: "execute", spec: name, id: "1" }, machine: "mac", user: "anton",
-    source: { runtime: "claude", key: "claude-code" }, cwd: fixture.project, revision: "r",
-  };
+  const worker = sentOn("1");
   fixture.write("progress.md", first.replace("[ ]", "[x]") + second);
   fixture.write("phases/phase-1.md", "---\nneeds: []\n---\n- [x] neighbor task\n");
   const status = (result: object) => stubRunner([[["git", "--no-optional-locks", "status"], result]]);

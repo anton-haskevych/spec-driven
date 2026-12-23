@@ -19,12 +19,42 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `hub/files.ts`, `problems.ts` | Which file is the hub, and what each SQLite error means for a person | 3 |
 | `hub/event-kinds.ts` | Every kind of event, typed | 3 |
 | `hub/replace.ts` | Replaces a damaged hub | 3 |
-| `crew/rules/slots.ts`, `worker-life.ts` | Crew decisions as plain functions | 4 |
+| `crew/rules/crews.ts` | The rows of crews, workers and the queue, and what two workers may never share | 4 |
+| `crew/rules/slots.ts`, `slot-queue.ts`, `worker-life.ts`, `takeover.ts`, `held-by-questions.ts`, `worker-need.ts` | Crew decisions as plain functions | 4 |
 | `core/run-action.ts` | Carries out decisions, continues after a crash | 4 |
-| `crew/actions/launch.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
+| `crew/actions/launch.ts`, `message.ts`, `close.ts`, `claims/release.ts` | What each action does | 4 |
+| `crew/actions/look-after.ts`, `worker-row.ts` | What anybody may do about a worker they find, and `CrewStore`, which phase 5 puts in the hub | 4 |
 | `tests/simulator/` | Random orders against rules, actions and tables | 4 |
-| `crew/worker-store.ts`, `run-store.ts` | Workers and runs in the hub | 5 |
-| `crew/import-old-state.ts` | Moves the old crew files in | 5 |
+| `crew/actions/tick.ts` | What a crew does each time it looks. The simulator plays it too | 5 |
+| `crew/worker-ports.ts`, `worker-liveness.ts` | What hosts, folders and the board say about a worker, and whether it runs | 5 |
+| `crew/launch-ports.ts`, `prepare-worker.ts` | A new worker's folder and first message | 5 |
+| `crew/project-crews.ts` | Opens the crews for one command, with the claims of every clone | 5 |
+| `crew/at-work.ts`, `holds.ts`, `closed-work.ts` | Who holds a phase, what dependents wait for, and what ended workers say about trying again | 5 |
+| `commands/crew/start-check.ts` | Whether one phase may start now, from values | 5 |
+| `commands/crew/tick-crew.ts`, `crew-board.ts` | The tick on rows: its report, and what the board says to one crew | 5 |
+| `commands/crew/launch-worker.ts`, `message-worker.ts` | One worker the overseer names, or writes to | 5 |
+| `commands/crew/crew-workers.ts`, `asking-crew.ts`, `second-look.ts` | What every command on rows needs: all ports, the crew's terms, the check in the folder | 5 |
+| `crew/settle-ended.ts`, `ended-work.ts`, `rules/heard.ts` | Claims and sessions of who ended, the line about it, and what the overseer heard | 5 |
+| `commands/crew/start-crew.ts` | Start, takeover, pause, resume and hand-off on rows | 5 |
+| `crew/crew-store.ts` | Runs, workers and the queue in the hub. Saves only what changed | 5 |
+| `claims/phase-places.ts`, `commands/crew/phase-places.ts` | The place a session or a tab has beside its claim: the port and the hub's answer | 5 |
+| `tests/crew-choices.ts`, `crew-in-hub.ts`, `release-crew.ts` | What a crew would start, a crew on rows, and one that ships on real Git | 5 |
+| `crew/claimant.ts` | The session behind a claim as a worker | 5 |
+| `crew/crew-facts.ts`, `last-look.ts`, `watch-crew.ts` | One crew as its rows describe it, what its last look saw, and the comparison with now | 5 |
+| `commands/crew/wait-crew.ts`, `crew/coordinator-turn.ts` | The overseer's wait on rows, and whether a coordinator has its turn | 5 |
+| `crew/coordinate-crews.ts`, `commands/crew/background-ticks.ts` | The coordinator's loop, and its process: who starts it, its ports and one tick of a crew | 5 |
+| `commands/crew/show-crew.ts`, `check-worker.ts`, `direct-crew.ts`, `ship-crew.ts`, `preview-crew.ts`, `crew-questions.ts` | What an overseer calls beside tick, launch, message and wait, on rows | 5 |
+| `commands/crew/arriving-worker.ts` | How every command of a Claude session gets the crews (`dispatchForSession`): place given back, row entered, assignment handed on | 5 |
+| `runtime/codex/crew-row.ts` | The row a crew sent a Codex worker with, and what its session may do by it | 5 |
+| `commands/crew/tick-world.ts` | The board and GitHub as one tick reads them | 5 |
+| `crew/claim-evidence.ts` | Whether the sessions behind claims still run, for whoever only looks | 5 |
+| `commands/crew/open-crews.ts` | Opens the crews for one command and moves the old files first | 5 |
+| `commands/crew/crew-commands.ts`, `launch-request.ts` | The new `crew` command, and which worker an overseer asks for | 5 |
+| `crew/assignment.ts`, `context/worker-startup.ts` | What a crew's worker was sent to do, as its first commands need it | 5 |
+| `crew/run-notes.ts` | What a crew remembers from tick to tick, and its questions | 5 |
+| `crew/move/` | `old-*` read the old files, `settle.ts` decides who keeps a place, `move-*` are the steps. A later release deletes it | 5 |
+| `crew/read-workers.ts` | The workers of a project as rows, for whoever only looks | 5 |
+| `crew/rules/entering.ts` | What `claim take` does with the row it finds, and tabs | 5 |
 | `sync/keep-current.ts` | What every waiting session calls. Decides whether a round is due, holds the lease | 6 |
 | `sync/round.ts`, `fetch.ts`, `tips.ts`, `rules.ts` | One round with the remote. `send.ts` joins in phase 8 | 6, 8 |
 | `sync/main-folder.ts` | The folder that has main open | 6 |
@@ -52,7 +82,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `runtime/caller-context.ts` | Who is calling, on a host that has to be asked | |
 | `crew/run-state.ts` | The run file, and the identity its workers are reserved with | `gotcha-a-run-identity-comes-from-its-file.md` |
 | `crew/reservation-transaction.ts` | Lease, lock and compare around every worker change | |
-| `crew/slot-queue.ts` | Rule for who gets the next slot, makes a random id inside | |
+| `crew/slot-store.ts` | The queue's file, with its boot and offer ids, around the rule | |
 | `crew/wait-loop.ts` | Every wait goes through it | |
 | `crew/coordinator.ts` | The process that keeps crews moving | |
 | `record/ref.ts` | The board record on the remote | |

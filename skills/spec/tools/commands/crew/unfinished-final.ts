@@ -5,7 +5,7 @@ import { unfinishedReleaseLines } from "../../crew/release-lines";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { readLocalPlans } from "../../plan/read-plans";
 import { loadSpecLayout } from "../../pr/load-layout";
-import type { CrewLaunchRequest } from "./launch-session";
+import type { CrewLaunchRequest } from "./launch-request";
 
 // The final PR's worker is only started once every phase is done. An open PR keeps its worker, whatever was added since.
 export function unfinishedFinal(root: string, request: CrewLaunchRequest, deps: CrewDeps): string | undefined {

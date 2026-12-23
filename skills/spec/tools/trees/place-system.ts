@@ -15,7 +15,7 @@ import { loadSettings } from "../playbook/settings";
 import { loadLiveSessions } from "../sessions/live";
 import { ownSessionId } from "../sessions/own";
 import { psProcStarts } from "../sessions/proc-starts";
-import { loadWorkspaces } from "../workspaces/list";
+import { canonicalPath, loadWorkspaces } from "../workspaces/list";
 import { specLayout } from "../pr/groups";
 import { pinBranch } from "../publish/snapshot";
 import { outsideWrites } from "../workspaces/admission";
@@ -65,7 +65,8 @@ async function addPlacedTree(projectDir: string, name: TreeName, base: string, w
     value: {
       kind: "added",
       branch: name.branch,
-      path,
+      // As Git lists it, so a claim taken there names the same folder.
+      path: canonicalPath(path),
       how,
       setup: copyIncludedFiles(deps.runner, main, path),
       ...(offline ? { offline } : {}),

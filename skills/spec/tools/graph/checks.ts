@@ -2,7 +2,7 @@ import { error, warning, type Issue } from "../doctor/issue";
 import { lifecycleIssues } from "./lifecycle";
 import type { SpecNode } from "./nodes";
 import { undeclaredOverlaps } from "./overlap";
-import { phasesInRef } from "./relations";
+import { phasesInRef } from "../core/phase-ref";
 
 const CHAINED = new Set(["needs", "part-of"]);
 

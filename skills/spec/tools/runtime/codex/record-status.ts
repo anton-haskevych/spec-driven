@@ -7,9 +7,7 @@ import { ago } from "../../board/cells";
 import { MANAGED_SOURCE, readManagedSource } from "../../cards/intents";
 import { claimOriginKey } from "../../claims/managed-store";
 import { validClaimSha } from "../../claims/remote-documents";
-import { isRecord } from "../../core/frontmatter";
 import { checkoutPaths, gitAt, stateDirIn, type Git } from "../../core/git";
-import { parseJson } from "../../core/json";
 import { systemRunner, type Runner } from "../../core/run";
 import { LOCAL_CODEX } from "../sessions";
 import { terminalWord } from "../../launch/request";
@@ -30,7 +28,6 @@ import { pageSummary } from "./page-summary";
 import { inspectCandidate } from "./candidate";
 import type { CodexInstallationReader } from "./installation";
 import { keepPublishedCommand, validFieldRequest } from "./field-request-target";
-import { readEntry } from "./managed-entry-intent";
 
 const unavailable = { ok: false, reason: "Cannot verify the current Codex reader or local board state. Keep queued work intact." } as const;
 const local = localGit(systemRunner);
@@ -56,18 +53,12 @@ function copyAt(common: string, now: Date) {
   if (copy) return { tip: copy.tip, ageMs: copy.ageMs };
 }
 
-function originOf(git: Git, common: string) {
+function originOf(git: Git) {
   const names = git.out(["remote"]);
   if (!names.ok) return "unverified";
   if (!names.value.split("\n").includes("origin")) return "missing";
   const key = claimOriginKey(git);
-  if (!key.ok || !key.value) return "unverified";
-  const file = stateDirIn(common, "writer-floor.json");
-  const stat = lstatSync(file, { throwIfNoEntry: false });
-  if (!stat) return "configured";
-  if (!stat.isFile() || stat.nlink !== 1) return "unverified";
-  const floor = parseJson(readEntry(file) ?? "");
-  return isRecord(floor) && floor.schemaVersion === 1 && floor.originKey === key.value ? "configured" : "unverified";
+  return key.ok && key.value ? "configured" : "unverified";
 }
 
 type Origin = ReturnType<typeof originOf>;
@@ -128,7 +119,7 @@ function snapshot(cwd: string, actor: SessionActor, now: Date, git: Git) {
   const { common } = paths;
   const state = lstatSync(stateDirIn(common), { throwIfNoEntry: false });
   if (state && !state.isDirectory()) return;
-  const origin = originOf(git, common);
+  const origin = originOf(git);
   const tracked = directRecordTip(git);
   const object = tracked?.kind === "at" && git.out(["cat-file", "-t", tracked.sha]);
   const tip = object && object.ok && object.value === "commit" && tracked?.kind === "at" ? tracked.sha : undefined;

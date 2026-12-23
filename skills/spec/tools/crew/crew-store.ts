@@ -1,0 +1,168 @@
+import type { Database, SQLQueryBindings } from "bun:sqlite";
+import { existsSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
+import type { ClaimRow } from "../claims/claim-row";
+import type { Result } from "../core/result";
+import { change } from "../hub/change";
+import type { NewEvent } from "../hub/event-kinds";
+import { take, type Lease } from "../hub/lease";
+import { read, type Hub } from "../hub/open";
+import type { CrewStore } from "./actions/worker-row";
+import { isSession, nameOf, occupies, type Crews, type CrewRun, type Waiting, type Worker } from "./rules/crews";
+import type { SlotQueue } from "./rules/slot-queue";
+
+// The crews of this computer in the hub. It reads, lets a rule decide and saves the difference. It decides nothing itself.
+
+const RUN: Record<keyof CrewRun, string> = {
+  id: "id", project: "project", commonDir: "common_dir", spec: "spec", overseer: "overseer", home: "home", runner: "runner", state: "state",
+  workers: "workers", babysitters: "babysitters", startedAt: "started_at", finishedAt: "finished_at",
+};
+
+const WORKER: Record<keyof Worker, string> = {
+  id: "id", project: "project", run: "run", host: "host", kind: "kind", spec: "spec", target: "target", title: "title", madeAt: "made_at",
+  state: "state", slot: "slot", cwd: "cwd", branch: "branch", launch: "launch", sender: "sender", sentAt: "sent_at", thread: "thread",
+  digest: "digest", session: "session", turn: "turn", enteredAt: "entered_at", claimedAt: "claimed_at", message: "message",
+  shutdown: "shutdown", leftAt: "left_at", leftWhy: "left_why", closing: "closing", astray: "astray",
+};
+
+const KEPT_AS_TEXT = new Set(["launch", "message", "closing"]);
+
+// The claim files decide who holds a phase until phase 8, so the caller brings them.
+export function crewStore(hub: Hub, claims: () => readonly ClaimRow[], now: () => number = Date.now): CrewStore {
+  return {
+    read() {
+      const held = claims();
+      const seen = read(hub, (db) => readCrews(db, held, now()));
+      if (!seen.ok) throw Error(seen.reason);
+      return seen.value;
+    },
+    change(edit) {
+      const held = claims();
+      return change(hub, (db) => {
+        const before = readCrews(db, held, now());
+        const after = edit(before);
+        return after.ok ? { ok: true, value: after.value, events: saveCrews(db, before, after.value) } : after;
+      });
+    },
+  };
+}
+
+const releaseOf = ({ project, spec, phase }: ClaimRow) => `release ${project} ${spec} ${phase}`;
+
+// Longer than origin takes to answer, or to fail.
+const RELEASE_MS = 45_000;
+
+// Says that the claim of an ended session is about to go. Its worker can't come back meanwhile, and nothing is said when
+// it has already: both are decided in the same change, whoever is first. Nobody can hold this for good.
+export function holdForRelease(hub: Hub, claim: ClaimRow, by: string, now: number): Result<Lease> {
+  return change(hub, (db) => {
+    const { workers } = readCrews(db, [], now);
+    if (workers.some((worker) => occupies(worker) && isSession(worker, claim.session))) return { ok: false, reason: "its worker has its place again" };
+    const lease = take(db, releaseOf(claim), by, now, RELEASE_MS);
+    return lease ? { ok: true, value: lease, events: "bookkeeping" } : { ok: false, reason: "somebody releases it already" };
+  });
+}
+
+export function readCrews(db: Database, claims: readonly ClaimRow[], now: number): Crews {
+  // The order says who was on a phase last.
+  const workers = db.query<Worker, []>(`SELECT ${columns(WORKER)} FROM workers ORDER BY made_at, rowid`).all().map(asRow);
+  const runs = db.query<CrewRun, []>(`SELECT ${columns(RUN)} FROM runs ORDER BY started_at, rowid`).all().map(asRow);
+  const leases = new Set(db.query<{ name: string }, [number]>("SELECT name FROM leases WHERE until > ? AND name LIKE 'release %'").all(now).map(({ name }) => name));
+  const held = claims.map((claim) => leases.has(releaseOf(claim)) ? { ...claim, releasing: true as const } : claim);
+  return { runs, workers, claims: held, queue: readQueue(db) };
+}
+
+export interface CrewAtWork extends CrewRun { overseer: string; mainDir: string }
+
+// Every crew that starts work by itself, with the main folder of its clone. In one that is gone nobody can work.
+export function crewsAtWork(db: Database): CrewAtWork[] {
+  const folders = new Map(db.query<{ commonDir: string; mainDir: string }, []>("SELECT common_dir AS commonDir, main_dir AS mainDir FROM clones").all().map(({ commonDir, mainDir }) => [commonDir, mainDir]));
+  return readCrews(db, [], 0).runs.flatMap((run) => {
+    const { overseer, state, commonDir } = run, mainDir = folders.get(commonDir);
+    return state === "running" && overseer !== undefined && mainDir !== undefined && existsSync(commonDir) ? [{ ...run, overseer, mainDir }] : [];
+  });
+}
+
+const columns = (names: Record<string, string>) => Object.entries(names).map(([field, column]) => `${column} AS ${field}`).join(", ");
+
+// A field without a value is not there at all, as in every row a rule makes.
+function asRow<Row extends object>(stored: Row): Row {
+  for (const [field, value] of Object.entries(stored)) {
+    if (value === null) Reflect.deleteProperty(stored, field);
+    else if (KEPT_AS_TEXT.has(field)) Reflect.set(stored, field, JSON.parse(value));
+    else if (field === "astray") Reflect.set(stored, field, true);
+  }
+  return stored;
+}
+
+function asValue(value: unknown): SQLQueryBindings {
+  if (value === undefined) return null;
+  if (typeof value === "string" || typeof value === "number") return value;
+  return value === true ? 1 : JSON.stringify(value);
+}
+
+function readQueue(db: Database): SlotQueue<Waiting> {
+  const rows = db.query<{ position: number; run: string; target: string; offeredUntil: number | null }, []>(
+    "SELECT position, run, target, offered_until AS offeredUntil FROM slot_queue ORDER BY position").all();
+  return {
+    places: rows.map(({ position, run, target, offeredUntil }) => ({ position, demand: { crew: run, target }, ...(offeredUntil !== null && { offeredUntil }) })),
+  };
+}
+
+// Also for a transaction of somebody else's, like the move from the old files.
+export function saveCrews(db: Database, before: Crews, after: Crews): NewEvent[] | "bookkeeping" {
+  if (after.claims !== before.claims) throw Error("the crews' store doesn't save claims");
+  saveRows(db, "runs", RUN, before.runs, after.runs);
+  saveRows(db, "workers", WORKER, before.workers, after.workers);
+  if (!isDeepStrictEqual(before.queue.places, after.queue.places)) saveQueue(db, after.queue);
+  const events = [
+    ...after.runs.flatMap((run) => runEvent(before.runs.find(({ id }) => id === run.id), run)),
+    ...after.workers.flatMap((worker) => workerEvent(before.workers.find(({ id }) => id === worker.id), worker)),
+  ];
+  return events.length ? events : "bookkeeping";
+}
+
+// Only the fields that changed. A newer plugin may keep more in a row than this one knows.
+function saveRows<Row extends { id: string }>(db: Database, table: string, names: Record<keyof Row, string>, before: readonly Row[], after: readonly Row[]): void {
+  const known = new Map(before.map((row) => [row.id, row]));
+  const fields = Object.keys(names) as (keyof Row)[];
+  for (const row of after) {
+    const was = known.get(row.id);
+    known.delete(row.id);
+    const changed = fields.filter((field) => !isDeepStrictEqual(was?.[field], row[field]));
+    if (!changed.length) continue;
+    const values = changed.map((field) => asValue(row[field]));
+    if (was) db.run(`UPDATE ${table} SET ${changed.map((field) => `${names[field]} = ?`).join(", ")} WHERE id = ?`, [...values, row.id]);
+    else db.run(`INSERT INTO ${table} (${changed.map((field) => names[field]).join(", ")}) VALUES (${changed.map(() => "?").join(", ")})`, values);
+  }
+  if (known.size) throw Error(`a row of ${table} is never deleted`);
+}
+
+function saveQueue(db: Database, { places }: SlotQueue<Waiting>): void {
+  db.run("DELETE FROM slot_queue");
+  for (const { position, demand, offeredUntil } of places)
+    db.run("INSERT INTO slot_queue (position, run, target, offered_until) VALUES (?, ?, ?, ?)", [position, demand.crew, demand.target, offeredUntil ?? null]);
+}
+
+function runEvent(was: CrewRun | undefined, run: CrewRun): NewEvent[] {
+  if (was && isDeepStrictEqual(was, run)) return [];
+  const name = run.spec ? `The crew on ${run.spec}` : "The crew of the whole board";
+  const what = !was ? "started" : run.state !== was.state ? `is ${run.state}`
+    : run.overseer !== was.overseer ? run.overseer ? `is directed by session ${run.overseer} now` : "was handed off" : "changed its limits";
+  return [{ project: run.project, kind: "crew-changed", ...(run.spec && { spec: run.spec }), text: `${name} ${what}.` }];
+}
+
+function workerEvent(was: Worker | undefined, worker: Worker): NewEvent[] {
+  const { project, spec, target, kind, leftWhy } = worker;
+  const about = { project, spec, ...(kind === "execute" && { phase: target }) };
+  if (worker.astray && !was?.astray) return [{ ...about, kind: "crew-changed", text: `The worker on ${nameOf(worker)} runs again, and its place was taken.` }];
+  if (was?.state === worker.state) return [];
+  const why = leftWhy ? `: ${leftWhy}` : "";
+  switch (worker.state) {
+    case "starting": case "uncertain": return [];
+    case "started": return [{ ...about, kind: "worker-started", text: `A worker is on ${nameOf(worker)}.` }];
+    case "ended": return [{ ...about, kind: "worker-ended", text: `The worker on ${nameOf(worker)} ended${why}.` }];
+    case "released": return [{ ...about, kind: "worker-ended", text: `The session on ${nameOf(worker)} gave it back.` }];
+    case "withdrawn": return [{ ...about, kind: "worker-ended", text: `The start on ${nameOf(worker)} came to nothing${why}.` }];
+  }
+}

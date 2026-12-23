@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { prClaimId } from "../claims/pr-claim";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
-import { continueCrew } from "../commands/crew/continue";
+import { placesInHub } from "../commands/crew/phase-places";
+import { continueShipping } from "../commands/crew/ship-crew";
 import { launchCommand } from "../commands/launch";
 import { mergeBackReport } from "../commands/merge-back";
 import { phaseCommand } from "../commands/phase";
@@ -14,8 +15,9 @@ import { pushReport } from "../commands/push";
 import { recordCommand, systemRecordDeps } from "../commands/record";
 import { gitAt } from "../core/git";
 import type { RunOptions, Runner } from "../core/run";
-import { readReservations } from "../crew/machine-participants";
-import { controllerToken, newRunFile } from "../crew/run-state";
+import { projectCrews, type ProjectCrews } from "../crew/project-crews";
+import { occupies } from "../crew/rules/crews";
+import { hubFolder, valueOf } from "./hub-fixture";
 import { prDocPath, specDocPath } from "../plan/kinds";
 import { pushGate } from "../plan/push-gate";
 import { openPr } from "../pr/actions/open";
@@ -39,6 +41,8 @@ describe("a release holds its spec (real git)", () => {
   let repo: TestRepo;
   let second: WorkingCopy;
   let claude: Tree;
+  const hub = hubFolder();
+  let crews: ProjectCrews;
   beforeAll(() => {
     repo = repoWithOrigin("release-hold-");
     withSettings(repo);
@@ -46,12 +50,15 @@ describe("a release holds its spec (real git)", () => {
     repo.git("push", "-q", "origin", "main");
     second = repo.clone("second");
     claude = createTree("release-hold-claude-");
+    crews = valueOf(projectCrews(hub.open(), repo.dir, isolatedRunner, () => NOW.getTime()));
   });
   afterAll(() => {
+    hub[Symbol.dispose]();
     repo.cleanup();
     claude.cleanup();
   });
 
+  const placed = () => crews.store.read().workers.filter(occupies);
   const runner: Runner = { run: (argv, options) => (argv[0] === "ps" ? { code: 0, stdout: "", stderr: "" } : isolatedRunner.run(argv, options)) };
   // Acts right before, or loses the answer right after, the first push of the claim.
   const aroundClaim = (spec: string, { before, lost }: { before?: () => void; lost?: true }): Runner => {
@@ -68,9 +75,8 @@ describe("a release holds its spec (real git)", () => {
   };
   const deps = (cwd: string, id: string, on: Runner = runner, codex = false): ClaimDeps => {
     const env = codex ? { CODEX_THREAD_ID: id } : { CLAUDE_CODE_SESSION_ID: id };
-    const common = join(realpathSync(repo.dir), ".git");
     return { runner: on, asyncRunner: isolatedAsyncRunner, claudeHome: claude.root, now: NOW, host: "laptop", env,
-      ...(cwd === second.dir ? {} : { crew: crewDepsOn(on, { env, machine: { host: "laptop", automatic: true, directory: () => join(common, "machine") } }) }) };
+      ...(cwd === second.dir ? {} : { places: placesInHub(crews, realpathSync(cwd), crewDepsOn(on, { env })) }) };
   };
   const take = (tree: WorkingCopy, spec: string, phase: string, id: string, on?: Runner) => claimCommand(realpathSync(tree.dir), ["take", spec, phase], deps(tree.dir, id, on));
   const originClaim = (spec: string, phase: string) => repo.git("ls-remote", "origin", `refs/spec-claims/${spec}/${phase}`);
@@ -103,7 +109,7 @@ describe("a release holds its spec (real git)", () => {
     expect(reply).toStartWith(`claim refused: ${work.spec} phase 1`);
     expect(originClaim(work.spec, "1")).toBe("");
     expect(localClaim(lane, work.spec, "1")).toBeFalse();
-    expect(readReservations(join(realpathSync(repo.dir), ".git"))).toEqual([]);
+    expect(placed()).toEqual([]);
     expect(originTip(`feat/late-${host}-pr-a`)).toBe(tip);
   }, LONG);
 
@@ -124,7 +130,7 @@ describe("a release holds its spec (real git)", () => {
     request(work, sealedFor(work));
     expect(await take(lane, "first", "1", SESSION)).toStartWith("claim refused:");
     expect(originClaim("first", "1")).toBe("");
-    expect(readReservations(join(realpathSync(repo.dir), ".git"))).toEqual([]);
+    expect(placed()).toEqual([]);
 
     // An older version with a stale board copy claims without asking. Whoever reads the claims sees it.
     const older = { spec: "first", phase: "2", sessionId: "older", workspace: second.dir, claimedAt: NOW.toISOString() };
@@ -229,9 +235,9 @@ describe("a release holds its spec (real git)", () => {
     }
     await claimCommand(realpathSync(shared.dir), ["release", "gap", "3"], deps(shared.dir, "alone"));
 
-    repo.write(".git/spec-board/crew/run-gap.md", newRunFile({ spec: "gap", overseer: SESSION, runner: "spec-tests", started: "then", caps: { workers: 1, babysitters: 1 } }));
-    const token = controllerToken(readFileSync(join(repo.dir, ".git/spec-board/crew/run-gap.md"), "utf8"));
-    const reply = await continueCrew(repo.dir, ["--spec", "gap", "--controller", token], crewDepsOn(github, { env, now: work.deps.now, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }]]) }));
+    const { project, commonDir } = crews;
+    valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [{ id: "gap", project, commonDir, spec: "gap", overseer: SESSION, runner: "spec-tests", state: "running", workers: 1, babysitters: 1, startedAt: 1 }] } })));
+    const reply = await continueShipping(repo.dir, ["--spec", "gap"], crews, crewDepsOn(github, { env, now: work.deps.now, asyncRunner: asyncStubRunner([[["gh", "pr", "list"], { stdout: "[]" }]]) }));
     const next = /Spec branch: (crew\/gap-\S+)/.exec(reply)?.[1];
     expect(next, reply).toBeString();
 

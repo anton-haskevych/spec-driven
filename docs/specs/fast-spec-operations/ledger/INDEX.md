@@ -4,6 +4,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 `[applies-to]` scope tag. See `SKILL.md` for entry format and filtering rules.
 
 ## Gotchas
+- `gotcha-a-finished-phase-of-a-file-plan-looks-open.md` — [phase 5, 7, 9] — read ended work in the worker's own folder
+- `gotcha-run-the-real-commands-once-with-a-fake-claude.md` — [phase 5+] — coordinator and ticks need real processes once
 - `gotcha-startup-refuses-when-a-listed-file-is-missing.md` — [general, load-bearing] — startup follows imports, list only what nobody imports
 - `gotcha-a-worker-that-ended-can-run-again.md` — [phase 2, 4, 5] — take slot, target and folder again first
 - `gotcha-a-run-identity-comes-from-its-file.md` — [phase 4, 5] — use runIdentity, older cross-app runs differ
@@ -11,6 +13,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-who-stopped-comes-from-record-commits.md` — [phase 7, 9, 10] — session documents are gone after a hand-off
 - `gotcha-verify-tests-almost-nothing-for-a-deletion.md` — [general] — run affected unit tests by name, no real Git sweep
 - `gotcha-an-unused-export-can-carry-a-live-test.md` — [general] — read the dropped cases, re-point live rules
+- `gotcha-a-shared-type-lives-where-code-runs.md` — [phase 5+] — verify fails when live code imports a type from a waiting file
 - `gotcha-dead-parameters-hide-behind-live-functions.md` — [general] — Knip misses unused parameters and branches, read the callers
 - `docs/specs/_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md` — [general] — raise a Codex hook change with Anton before merging
 - `docs/specs/_ledger/gotcha-claude-bg-resume-can-start-a-copy.md` — [general] — claude --bg --resume copies an idle session, compare the id
@@ -20,11 +23,22 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-an-older-copy-looks-like-news.md` — [phase 6+, load-bearing] — compare only what was read after the tick
 - `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
 - `gotcha-tests-reach-the-hub.md` — [general] — SPEC_HUB in every process a test starts
+- `gotcha-a-running-row-can-be-a-session-that-just-ended.md` — [phase 5, 8, 9] — a message with resume can wake a paused crew's worker
 - `docs/specs/_ledger/gotcha-bun-spawn-ignores-later-env-changes.md` — [general] — a child without env misses what the preload set
+- `docs/specs/_ledger/gotcha-tests-run-from-the-repo-root.md` — [general] — Run `bun test` from the repo root, with exact files
+- `gotcha-an-open-session-is-no-end-and-no-start.md` — [phase 5, 8, 9, 11] — hand-off keeps the row, a fresh wake-up can look ended
+- `gotcha-a-worker-is-in-its-own-way.md` — [phase 5, 8] — the second look must leave out the row it checks
+- `gotcha-a-failed-start-is-an-event-too.md` — [phase 5, 8] — a pass woken by its own failed start would never stop
+- `gotcha-a-look-is-saved-as-it-was-before-the-board.md` — [phase 5, 7, 9] — or a change during the tick is lost
+- `gotcha-a-watch-is-passed-on-whole.md` — [phase 5, 7, 9] — a spread freezes its getter, looks go stale
+- `gotcha-only-reservations-used-the-crew-lock.md` — [phase 5, 8] — changing commands run side by side, scopes decide nothing
+- `gotcha-look-only-at-the-end-in-the-way.md` — [phase 5, 8] — not at all ended rows of a session, or it loses its next phase
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
 - `principle-confirmed-and-unsent-stay-apart.md` — [phase 3+, load-bearing] — the visible value is computed from both
+- `principle-a-green-simulator-proves-nothing-by-itself.md` — [phase 5, 6, 8, 9, load-bearing] — break each rule, play production code, keep fakes awkward
+- `principle-permission-and-fact-are-saved-differently.md` — [phase 5, 8] — only a save that starts work asks for the overseer
 
 ## Domain
 
@@ -35,5 +49,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-the-app-is-no-reason-to-refuse-a-takeover.md` — [phase 2b, 5] — Codex and Claude crews can swap
 - `decision-order-with-overseer-continuity.md` — [phase 5] — that spec waits for this whole one
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
+- `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
+- `decision-the-coordinator-needs-only-a-lease.md` — [phase 5, 8, 9] — no socket, supervisor or grant any more
 
 ## Workarounds

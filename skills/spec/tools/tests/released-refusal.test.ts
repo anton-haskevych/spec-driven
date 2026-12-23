@@ -1,17 +1,16 @@
 import { expect, test } from "bun:test";
-import type { LaunchReleased } from "../crew/launch-released";
-import { refusalFor, type CurrentWork, type WriteCommand } from "../crew/released-refusal";
+import { endInTheWay, type CurrentWork, type WriteCommand } from "../crew/released-refusal";
 import { writeCommand, writeTarget, type SavedPlans } from "../crew/write-command";
 import { readJoinedPlan } from "../plan/state-source";
-import { CLAUDE_CODE_SOURCE } from "../sessions/own";
+import type { Worker } from "../crew/rules/crews";
 import { phaseEdges, phaseState } from "./factories";
 import { viewOf } from "./fake-record";
 import { ALPHA_PHASES, joinedDocs } from "./record-factories";
 import { createTree } from "./tree";
 
 const LANE = "/trees/alpha-a";
-const fact = (kind: "execute" | "babysit", id: string): LaunchReleased => ({ schemaVersion: 1, launchKey: kind + id, target: { kind, spec: "alpha", id },
-  run: "run.md", cwd: LANE, source: CLAUDE_CODE_SOURCE, session: "s", at: "2026-12-21T14:10:00-08:00" });
+const fact = (kind: Worker["kind"], target: string): Worker => ({ id: kind + target, project: "p", host: "claude", kind, spec: "alpha", target,
+  title: `alpha ${kind} ${target}`, madeAt: 0, state: "ended", cwd: LANE, session: "s", leftAt: 1 });
 const work = (id: string, cwd = LANE, spec = "alpha"): CurrentWork => ({ spec, id, cwd });
 
 const phase = (...ids: string[]): WriteCommand => ({ kind: "phase", spec: "alpha", ids });
@@ -19,7 +18,7 @@ const pr = (...ids: string[]): WriteCommand => ({ kind: "pr", spec: "alpha", ids
 const spec = (name?: string): WriteCommand => ({ kind: "spec", spec: name });
 const folder: WriteCommand = { kind: "folder" };
 
-const cases: [string, LaunchReleased, WriteCommand, CurrentWork[], boolean][] = [
+const cases: [string, Worker, WriteCommand, CurrentWork[], boolean][] = [
   ["its phase", fact("execute", "4a"), phase("4A"), [], true],
   ["its phase, with newer work elsewhere", fact("execute", "4"), phase("4"), [work("5")], true],
   ["another phase", fact("execute", "4"), phase("5"), [], false],
@@ -42,12 +41,12 @@ const cases: [string, LaunchReleased, WriteCommand, CurrentWork[], boolean][] = 
   ["its folder, with newer work there", fact("execute", "4"), folder, [work("5")], false],
 ];
 
-test.each(cases)("a closed launch and %s", (_, closed, command, current, refused) => {
-  expect(!!refusalFor([{ file: "f", fact: closed }], command, current, LANE)).toBe(refused);
+test.each(cases)("a worker that ended and %s", (_, closed, command, current, refused) => {
+  expect(!!endInTheWay([closed], command, current, LANE)).toBe(refused);
 });
 
 test("another folder is not its folder", () => {
-  expect(refusalFor([{ file: "f", fact: fact("execute", "4") }], folder, [], "/trees/other")).toBeUndefined();
+  expect(endInTheWay([fact("execute", "4")], folder, [], "/trees/other")).toBeUndefined();
 });
 
 const none: SavedPlans = { state: () => { throw Error("no files"); }, joined: () => undefined };

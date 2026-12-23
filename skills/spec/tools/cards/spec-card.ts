@@ -1,7 +1,7 @@
 import { parseFrontmatter, stringField } from "../core/frontmatter";
 import { withoutUndefined } from "../core/read-fields";
 import { compareDue, priorityRank, readSchedule, type Priority } from "../core/schedule";
-import { parseRef } from "../graph/relations";
+import { parseRef } from "../core/phase-ref";
 import { validateRecordDoc } from "../plan/kinds";
 import type { RecordOp } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
