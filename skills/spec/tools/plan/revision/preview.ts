@@ -16,6 +16,8 @@ import { planChanges, planShapeOf } from "../plan-diff";
 import { sourceProblem, readPlansAt, type PlanReadDeps, type PlanSource } from "../read-plans";
 import type { JoinedPlan } from "../state-source";
 import { readAssignments } from "./assignments";
+import { deployedProblem } from "../ops/edit-guards";
+import { movedApprovals } from "./approvals";
 import { revise } from "./transfer";
 import { preferredGroups } from "./priority";
 import { loadNodes } from "../../graph/nodes";
@@ -53,16 +55,17 @@ function snapshot(folder: SpecFolder, plans: PlanSource) {
     files: Object.fromEntries(files.map(path => [path, blobVersion(read(path) ?? "")])) };
 }
 
-function validate(before: JoinedPlan, after: JoinedPlan) {
+function validate(before: JoinedPlan, after: JoinedPlan, moved: ReadonlySet<string>) {
   const problems = [...specPlanProblems(after.spec, after.phases), ...shipAloneMoves(before.spec, before.phases, after.phases)];
   for (const phase of after.phases) problems.push(...readPhaseDoc(phase).problems);
   for (const phase of before.phases) {
     const revised = after.phases.find(p => p.id === phase.id);
     if (!revised) throw Error("Missing phase " + phase.id);
     if (before.spec.specBranch && revised.pr !== phase.pr) throw Error("PR layout is frozen");
-    if (phase.gate && !revised.retired && revised.gate !== phase.gate) throw Error("Approval kind must be preserved");
-    if (phase.deployed && !isDeepStrictEqual(phase, revised)) throw Error("Cannot revise deployed work");
-    if (!revised.retired && phase.gate && phase.tasks.some(t => t.gate || isGateItem(t.text)) &&
+    if (phase.gate && !revised.retired && revised.gate !== phase.gate && !moved.has(phase.id)) throw Error("Approval kind must be preserved");
+    const onlyMovedOut = { ...revised, tasks: phase.tasks, transferred: phase.transferred };
+    if (phase.deployed && (deployedProblem(phase, revised).length || !isDeepStrictEqual({ ...phase, transferred: phase.transferred }, onlyMovedOut))) throw Error("Cannot revise deployed work");
+    if (!revised.retired && phase.gate && !moved.has(phase.id) && phase.tasks.some(t => t.gate || isGateItem(t.text)) &&
       !revised.tasks.some(t => t.gate || isGateItem(t.text))) throw Error("Retire or retain the remaining approval");
   }
   for (const phase of after.phases) {
@@ -123,7 +126,7 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
   const nodes = loadNodes(root, plans);
   const effects = inputs.map(({ plan, folder }) => {
     const next = after.get(folder.name)!;
-    validate(plan, next);
+    validate(plan, next, movedApprovals(before, after, folder.name, phase => refsToPhase(plans.state(folder), phase, nodes, plans.state)));
     const effect = impact(plan, next);
     for (const row of effect.affected) {
       if (!row.after.retired || row.before?.retired) continue;

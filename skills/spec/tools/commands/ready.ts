@@ -7,8 +7,10 @@ import { systemRunner, type Runner } from "../core/run";
 import { nodesFromSpecs } from "../graph/nodes";
 import { readPlansAt, type PlanReadDeps } from "../plan/read-plans";
 import { specLayout } from "../pr/groups";
-import { buildOrder, shipAloneSuggestions } from "../ready/build-order";
+import { buildOrder } from "../ready/build-order";
+import { shipAloneSuggestions } from "../ready/independent-groups";
 import { readySet } from "../ready/ready-set";
+import { neighborsOf } from "../ready/neighbors";
 import { renderBuildOrder, renderPrGroups, renderReadySet } from "../ready/render";
 
 export const READY_USAGE = "ready <spec-name> [--order]";
@@ -55,8 +57,10 @@ export function orderReport(projectDir: string, specName: string, runner: Runner
   const state = plans.state(spec);
   const nodes = nodesFromSpecs(specs, plans);
   const branch = nodes.get(spec.name)?.specBranch;
-  const layout = specLayout(state, branch ?? { cutFrom: "", shipAlone: [] });
-  const order = renderBuildOrder(buildOrder(state, nodes), layout, shipAloneSuggestions(state, nodes, plans.joined(spec.name)));
-  const issue = deliveryFinding(state, nodes, layout, plans.joined(spec.name));
+  const neighbors = neighborsOf(nodes, plans.state);
+  const suggested = shipAloneSuggestions(state, nodes, plans.joined(spec.name), neighbors);
+  const layout = specLayout(state, branch ?? { cutFrom: "", shipAlone: suggested.map(({ group }) => group) });
+  const order = renderBuildOrder(buildOrder(state, nodes), specLayout(state, branch ?? { cutFrom: "", shipAlone: [] }), suggested);
+  const issue = deliveryFinding(state, nodes, layout, plans.joined(spec.name), neighbors);
   return issue ? order + "\n" + issue : order;
 }

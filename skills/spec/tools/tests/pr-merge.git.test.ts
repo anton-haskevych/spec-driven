@@ -11,9 +11,13 @@ import { specPrNumbers } from "../pr/resolve";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { check, ghPrViewJson, phasedSpecFiles } from "./pr-factories";
 import { routeGh, sequencedRunner } from "./stub-runner";
-import { joinedRepo } from "./joined-repo";
-import { prDocPath } from "../plan/kinds";
+import { fakeClock } from "./fake-clock";
+import { ALPHA_PHASES, joinedRepo } from "./joined-repo";
+import { prOpen } from "../commands/pr/open";
+import { phaseDocPath, prDocPath, validateRecordDoc } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
+import { gitRecordPort } from "../record/ref";
+import { writeRecord } from "../record/write";
 
 const BRANCH = "feat/billing-pr-a";
 const HEAD = "1a2b3c4d5e6f";
@@ -161,5 +165,44 @@ describe("pr merge on a joined spec (real git)", () => {
     expect(line).toBe("Merged: #31 · squash · 9b0c1d2");
     expect(onRecord(prDocPath("alpha", "default"))).toEqual({ group: "default", branch: "feat/alpha", state: "merged", number: 31, headRefOid: HEAD, mergedAt: "2026-11-12", mergedSha: MERGE_SHA, method: "squash" });
     expect(Number(repo.git("--git-dir", repo.origin, "rev-list", "--count", "main"))).toBe(before);
+  }, 30_000);
+
+  test("a squash merge credits the phase it submitted, even from a clone that never had the branch", async () => {
+    repo = joinedRepo("spec-pr-merge-proof-");
+    const tree = repo.addWorktree("tree", "feat/alpha");
+    tree.write("src/alpha.ts", "export {};\n");
+    tree.commitAll("alpha");
+    const work = tree.git("rev-parse", "HEAD");
+    const port = gitRecordPort(gitAt(repo.dir, isolatedRunner));
+    if (!port) throw Error("no origin");
+    const [first, ...rest] = ALPHA_PHASES;
+    const finished = { ...first, tasks: first!.tasks.map((task) => ({ ...task, done: true, evidence: `${work} on origin/feat/alpha` })) };
+    await writeRecord(port, () => ({ ops: [{ op: "replace", path: phaseDocPath("alpha", "2"), doc: finished }] }), { validate: validateRecordDoc });
+    const env = { now: () => new Date("2026-11-12T00:01:00"), env: {} };
+    const opening = sequencedRunner([
+      [["gh", "repo", "view"], [{ stdout: "main\n" }]],
+      [["gh", "pr", "view", "feat/alpha"], [{ code: 1, stderr: 'no pull requests found for branch "feat/alpha"' }]],
+      [["gh", "pr", "create"], [{ stdout: "https://github.com/acme/app/pull/33\n" }]],
+    ]);
+    await prOpen(tree.dir, ["alpha"], { runner: routeGh(opening, isolatedRunner), clock: fakeClock(), ...env });
+    expect(onRecord(prDocPath("alpha", "default")).delivery.phases).toEqual([{ id: "2", tasks: ["2.3", "2.4", "2.5"], commits: [work] }]);
+
+    // GitHub: a fix lands on the PR, the squash reaches main, the branch goes and only refs/pull keeps the head.
+    tree.write("src/alpha.ts", "export const fixed = true;\n");
+    tree.commitAll("fix");
+    const head = tree.git("rev-parse", "HEAD");
+    repo.git("merge", "-q", "--squash", "feat/alpha");
+    repo.commitAll("alpha (#33)");
+    repo.git("push", "-q", "origin", "main", `${head}:refs/pull/33/head`, ":refs/heads/feat/alpha");
+    const merged = repo.git("rev-parse", "HEAD");
+    // Over file://, unlike a path, a clone copies only what its branches reach.
+    const other = join(repo.root, "other");
+    repo.git("clone", "-q", `file://${repo.origin}`, other);
+    expect(() => repo.git("-C", other, "cat-file", "-e", head)).toThrow();
+    const view = ghPrViewJson({ number: 33, state: "MERGED", headRefOid: head, headRefName: "feat/alpha", mergeCommit: merged });
+    const seen = sequencedRunner([[["gh", "repo", "view"], [{ stdout: "main\n" }]], [["gh", "pr", "view"], [{ stdout: view }]]]);
+    await prMerge(other, ["alpha", "--method", "squash"], { runner: routeGh(seen, isolatedRunner), ...env });
+    expect(onRecord(phaseDocPath("alpha", "2")).merges).toEqual([{ number: 33, head, mergedSha: merged, tasks: ["2.3", "2.4", "2.5"] }]);
+    for (const { id } of rest) expect(onRecord(phaseDocPath("alpha", id)).merges).toBeUndefined();
   }, 30_000);
 });

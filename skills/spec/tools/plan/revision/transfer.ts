@@ -15,9 +15,9 @@ function within(plans: Plans, name: unknown) {
   return plan;
 }
 
-function active(plan: JoinedPlan, id: unknown) {
+function active(plan: JoinedPlan, id: unknown, leaving = false) {
   const phase = plan.phases.find(p => p.id === id && !p.retired);
-  if (!phase || phase.deployed) throw Error("Expected an active phase in " + plan.spec.name + ": " + String(id));
+  if (!phase || (phase.deployed && !leaving)) throw Error("Expected an active phase in " + plan.spec.name + ": " + String(id));
   return phase;
 }
 
@@ -41,7 +41,7 @@ function relocate(from: JoinedPlan, source: PhaseDoc, task: Task, to: JoinedPlan
 }
 
 function transfer(from: JoinedPlan, to: JoinedPlan, body: Record<string, unknown>, all: boolean) {
-  const source = active(from, body.fromPhase);
+  const source = active(from, body.fromPhase, true);
   const target = active(to, body.toPhase);
   const open = source.tasks.filter(t => !t.done);
   const ids = all ? open.map(t => t.id) : body.tasks;
@@ -74,7 +74,7 @@ function retire(plans: Plans, plan: JoinedPlan, body: Record<string, unknown>) {
   if (plan.spec.preferredOrder) plan.spec.preferredOrder = plan.spec.preferredOrder.map(group => group.filter(id => id !== source.id)).filter(g => g.length);
 }
 
-function redirect(plans: Plans, plan: JoinedPlan, phase: PhaseDoc, key: "needs" | "needsDeployed" | "sameFilesAs", raw: string): string[] {
+function redirect(plans: Plans, plan: JoinedPlan, phase: PhaseDoc, key: "needs" | "needsMerged" | "needsDeployed" | "sameFilesAs", raw: string): string[] {
   const whole = plans.get(raw);
   if (whole && whole !== plan) {
     const moved = whole.phases.filter(p => p.retired?.replacedBy?.includes("#"));
@@ -95,7 +95,7 @@ function redirect(plans: Plans, plan: JoinedPlan, phase: PhaseDoc, key: "needs" 
     if (!id || !target) throw Error("Invalid replacement " + next);
     if (p.retired) active(within(plans, target), id);
     if (target === plan.spec.name && phase.id === id) {
-      if (key === "needsDeployed" || !p.retired) throw Error("Cannot remove a self dependency");
+      if (key === "needsMerged" || key === "needsDeployed" || !p.retired) throw Error("Cannot remove a self dependency");
       return [];
     }
     if (target !== plan.spec.name && key === "sameFilesAs") throw Error("Resolve shared files explicitly");
@@ -115,7 +115,7 @@ function finish(plans: Plans, plan: JoinedPlan) {
   }
   for (const p of plan.phases) {
     if (p.retired) continue;
-    for (const key of ["needs", "needsDeployed", "sameFilesAs"] as const) {
+    for (const key of ["needs", "needsMerged", "needsDeployed", "sameFilesAs"] as const) {
       const refs = p[key];
       if (refs) p[key] = [...new Set(refs.flatMap(ref => redirect(plans, plan, p, key, ref)))];
     }

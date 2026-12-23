@@ -1,3 +1,4 @@
+import { DEAD_END, repairsRunningPlan } from "./crew-dead-end-git";
 import { bootstrapStops } from "./crew-bootstrap";
 import { closesWithoutFolder, checkProgress, incidentHistory, priorProgress, retainedClaim } from "./crew-incident";
 import { refusesClosedWorker } from "./crew-closed-worker";
@@ -45,7 +46,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
       }
       joinedFiles(repo, phases);
       if (parallel) {
-        const plan = specFiles([{ id: "1", edges: "pr: A", tasks: ["First"] }, { id: "2", edges: "pr: B", tasks: ["Second"] }]);
+        const plan = specFiles([{ id: "1", edges: "pr: A", tasks: ["First"] }, { id: "2", edges: "pr: B", tasks: ["Second"] }, ...DEAD_END]);
         for (const [file, text] of plan) repo.write("docs/specs/alpha/" + file, text);
       }
       repo.write("docs/specs/alpha/design.md", "## Goal\nCollect once.");
@@ -202,6 +203,7 @@ export function ordinaryChecks(create: (prefix: string) => TestRepo, isolatedRun
         expect(socket.frames).toHaveLength(2);
         for (const [path, bytes] of history!.preserved) expect(readFileSync(path, "utf8")).toBe(bytes);
         expect(existsSync(history!.deadClaim)).toBeFalse();
+        await repairsRunningPlan({ cwd, home, socket, published, oversee: (...args) => invoke(cwd, "controller", "oversee-crew alpha", args) });
         expect(existsSync(join(home, "claude-called"))).toBeFalse();
         return;
       }

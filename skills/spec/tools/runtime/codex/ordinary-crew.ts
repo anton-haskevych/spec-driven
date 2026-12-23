@@ -165,7 +165,8 @@ export async function ordinaryCrew(input: OrdinaryRequest, cwd: string, deps: Co
       const jobs = host.agents();
       return jobs.ok ? { ok: true as const, value: JSON.stringify(jobs.value) } : jobs;
     }
-    if (request.controller && args[0] === "crew" && !["start", "overseer", "board"].includes(args[1] ?? "")) {
+    if (request.controller && args[0] === "crew" && !["start", "overseer", "board"].includes(args[1] ?? "")
+      && !(args[1] === "direct" && args[4] === "--before-start")) {
       const store = runFileStore(cwd, deps.runner, spec);
       const saved = store.ok && store.value.read();
       if (!saved || parseRunFile(saved).overseer !== crewId(own)) throw Error("Check the original overseer before continuing");

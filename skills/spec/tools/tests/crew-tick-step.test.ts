@@ -70,10 +70,10 @@ describe("lanes in spec-branch mode", () => {
     spec: { name: "checkout", dir: "/s" },
     hasProgress: true,
     phases: [
-      phaseState({ id: "1", done: true, edges: { declared: true, needs: [], needsDeployed: [], sameFilesAs: [], pr: "A" } }),
-      phaseState({ id: "2", edges: { declared: true, needs: [], needsDeployed: [], sameFilesAs: [], pr: "A" } }),
-      phaseState({ id: "3", edges: { declared: true, needs: ["1"], needsDeployed: [], sameFilesAs: [], pr: "B" } }),
-      phaseState({ id: "4", edges: { declared: true, needs: [], needsDeployed: [], sameFilesAs: [], pr: "C" } }),
+      phaseState({ id: "1", done: true, edges: { declared: true, needs: [], needsMerged: [], needsDeployed: [], sameFilesAs: [], pr: "A" } }),
+      phaseState({ id: "2", edges: { declared: true, needs: [], needsMerged: [], needsDeployed: [], sameFilesAs: [], pr: "A" } }),
+      phaseState({ id: "3", edges: { declared: true, needs: ["1"], needsMerged: [], needsDeployed: [], sameFilesAs: [], pr: "B" } }),
+      phaseState({ id: "4", edges: { declared: true, needs: [], needsMerged: [], needsDeployed: [], sameFilesAs: [], pr: "C" } }),
     ],
   };
   const states = new Map([["checkout", lanes]]);

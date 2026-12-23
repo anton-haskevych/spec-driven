@@ -4,6 +4,7 @@ import { checkEvidence, type TickRequest } from "../phases/tick";
 import { pushBranch, SAVE, unsavedCodePaths } from "../publish/push";
 import { listOutbox, queueIntent, type RecordWrite } from "../record/outbox";
 import type { PhaseDoc, Task } from "./docs/phase-doc";
+import { waitsForRelease } from "./docs/release-checks";
 import { closedBySameSession, closedLine, findTask, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
 import type { PhaseOutcome } from "./phase-writer";
 import { NO_ORIGIN, sendRecordIntent, storeRefusal, type RecordWorld } from "./record-send";
@@ -23,7 +24,7 @@ export async function recordTick(world: RecordWorld, spec: string, joined: Joine
   if (!found) return { kind: "invalid", reason: unknownTask(spec, joined, request) };
   const { phase, task } = found;
   const by = world.actor ? { session: world.actor.ref.id, actor: world.actor } : {};
-  const base: TickBase = { spec, phase: phase.id, task: task.id, at: world.now.toISOString(), tree: world.tree, ...by };
+  const base: TickBase = { spec, phase: phase.id, task: task.id, text: task.text, at: world.now.toISOString(), tree: world.tree, ...by };
   if (task.done) return doneAlready(task, base);
   if (task.gate || isGateItem(task.text)) return tickGate(world, joined, base, task, request.evidence);
   if (!phase.code) {
@@ -31,6 +32,8 @@ export async function recordTick(world: RecordWorld, spec: string, joined: Joine
     if (problem !== undefined || request.evidence === undefined) return { kind: "invalid", reason: problem ?? `${task.id} needs --evidence` };
     return send(world, { ...base, evidence: request.evidence }, "");
   }
+  if (phase.id !== request.phase && waitsForRelease(phase))
+    return { kind: "refused", reason: `${task.id} is now in phase ${phase.id}, which waits for a release. Tick it there once the release is verified.` };
   return saveThenSend(world, base, request.evidence);
 }
 

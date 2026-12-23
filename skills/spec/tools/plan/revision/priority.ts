@@ -1,4 +1,5 @@
 import type { ReadyRow } from "../../board/model";
+import { prerequisiteRefs } from "../../core/phase-edges";
 import type { SpecState } from "../../core/spec-state";
 import { phasesInRef } from "../../graph/relations";
 import { phaseNeeds, isWip } from "../../ready/ready-set";
@@ -22,7 +23,7 @@ function priorities(state: SpecState) {
     const phase = state.phases[index];
     if (!phase || phase.done || ranks.has(id)) return;
     ranks.set(id, rank);
-    const refs = [...phaseNeeds(state, phase, index), ...phase.edges.needsDeployed];
+    const refs = prerequisiteRefs(phase.edges, phaseNeeds(state, phase, index));
     for (const ref of refs) {
       const local = ref.startsWith(state.spec.name + "#") ? ref.slice(state.spec.name.length + 1) : ref;
       for (const required of phasesInRef(local, ids)) visit(required, rank);

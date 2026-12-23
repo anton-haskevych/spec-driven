@@ -1,3 +1,4 @@
+import { prerequisiteRefs } from "../../core/phase-edges";
 import { rowKey } from "../../board/phase-keys";
 import { approvalOf } from "../../questions/gate";
 import { unsavedEdits } from "../../trees/uncommitted";
@@ -16,6 +17,8 @@ import { parseRef } from "../../graph/relations";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
+import { inspectionLine, uninspected } from "../../crew/plan-inspection";
+import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
 import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
@@ -58,6 +61,9 @@ interface Selection {
 
 export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords, edits = new Map<string, string>() }: Selection) {
   const reasons: string[] = [];
+  const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
+  const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
+  const unread = "spec" in scope ? uninspected(next, world, scope.spec) : [];
   const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
   const merging = new Map([...closed.mergeBacks, ...target?.mergeBack ? [target] : []].map(work => [rowKey(work), work]));
   const offered = new Map(continuations(next).map(work => [rowKey(work), work]));
@@ -67,7 +73,13 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const unfinished = (work: Pick) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, source);
+  const why = (work: Pick, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
   const available = (work: Pick) => {
+    const changes = merging.has(rowKey(work)) ? undefined : unread.find(({ phase }) => phase === work.phase);
+    if (changes) {
+      if (target) why(work, "its plan was not read since it changed: " + changes.changed.join("; ") + ". Next: a normal crew tick shows how to accept it");
+      return false;
+    }
     if (!published(work)) return false;
     const row = world.ready.find(r => r.safe && r.spec === work.spec && r.phase === work.phase);
     const last = closed.last(work);
@@ -85,7 +97,6 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     else if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
     return !issue;
   };
-  const why = (work: Pick, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
   const passedOver = (work: Pick, dropped: PassedOver) => { why(work, describePassedOver(dropped, holds, world)); };
   if (target) eligible.ready = eligible.ready.filter(r => r.phase === target.phase && r.spec === target.spec);
   const relaunches = retries.filter(relaunch => eligible.available(relaunch)
@@ -98,7 +109,7 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const queue = held || runner === undefined ? undefined : eligiblePicks({ ...eligible, busy, awaited,
     continuations: relaunches, accept: available, ...(target && { passedOver }), unanswered: run.unanswered, slots, me: runner });
   const selection = queue ? firstPicks(queue, slots) : [];
-  if (target && !selection.length && !reasons.length && !edits.size) why(target, whyNotOffered(world, run, target));
+  if (target && !selection.length && !reasons.length && !edits.size) why(target, loops.find(({ phases }) => phases.has(target.phase))?.line ?? whyNotOffered(world, run, target));
   if (!held && !target && slots > selection.length) {
     for (const row of world.ready) {
       if (!inScope(row.spec, scope) || !row.phase || !row.coordination) continue;
@@ -109,7 +120,8 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     }
   }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
-  return { picks, questions: eligible.questions, reasons, edits, fallback: deps.machine?.automatic ? queue : undefined };
+  const inspection = "spec" in scope ? inspectionLine(next, world, scope.spec, holds) : undefined;
+  return { picks, questions: eligible.questions, reasons, unread, notices: [...loops.map(({ line }) => line), ...(inspection ? [inspection] : []), ...followUps], edits, fallback: deps.machine?.automatic ? queue : undefined };
 }
 
 function noProgress({ spec, phase }: Pick, words?: string): string {
@@ -143,7 +155,7 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   return ({ spec, phase }: Pick) => {
     if (!plans) return true;
     const edges = world.states.get(spec)?.phases.find(p => p.id === phase)?.edges;
-    const dependencies = [...edges?.needs ?? [], ...edges?.needsDeployed ?? []]
+    const dependencies = (edges ? prerequisiteRefs(edges) : [])
       .map(ref => parseRef(ref).target).filter(name => world.states.has(name));
     const reason = problem(spec) ?? phasePublicationProblem(plans, spec, phase)
       ?? dependencies.map(problem).find(Boolean);

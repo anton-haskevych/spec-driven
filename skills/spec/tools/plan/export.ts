@@ -87,6 +87,7 @@ function inPlace(lines: readonly string[], phaseLines: ReadonlySet<number>, phas
 function phaseText(text: string, doc: PhaseDoc): string {
   const edges: [string, string | undefined][] = [
     ["needs", idList(doc.needs)],
+    ["needs-merged", doc.needsMerged?.length ? idList(doc.needsMerged) : undefined],
     ["needs-deployed", doc.needsDeployed?.length ? idList(doc.needsDeployed) : undefined],
     ["same-files-as", doc.sameFilesAs?.length ? idList(doc.sameFilesAs) : undefined],
     ["pr", doc.pr],

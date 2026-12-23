@@ -206,7 +206,7 @@ Without Bun, open the PR off the feature branch with `gh pr create` (draft unles
 
 Without Bun, read `docs/specs/_playbook/settings.md` for these keys and `gates.md` for the named section. No settings file → draft first, no after-merge gate, ask for the merge method.
 
-Never invent a "verification" or "open PR" phase to hold this — that's what `pr-opening.md` is for.
+Never invent a "verification" or "open PR" phase to hold this — that's what `pr-opening.md` is for. A deliverable that turns out to need this PR merged or deployed is different: don't tick it, and don't hold the PR for it. Move it to a follow-up that waits for the release ([update.md](update.md) → *New work*). A crew worker can't change the plan: hand off naming the task and what it needs, and the overseer moves it.
 
 ## Crew worker
 

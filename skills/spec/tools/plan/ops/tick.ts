@@ -3,6 +3,7 @@ import { allTasksDone, countTasks } from "../../core/phase-entry";
 import { isPlainObject } from "../../record/document";
 import type { RecordPlan } from "../../record/write";
 import type { PhaseDoc, Task } from "../docs/phase-doc";
+import { waitsForRelease } from "../docs/release-checks";
 import { phaseDocPath } from "../kinds";
 import { readWritablePlan, type JoinedPlan } from "../state-source";
 import { approvalOps } from "../../questions/gate";
@@ -17,6 +18,8 @@ export interface TickIntent {
   phase: string;
   task: string;
   evidence: string;
+  // The task as the session read it: the same id can come to mean something else before a queued tick is sent.
+  text?: string;
   at: string;
   session?: string;
   actor?: SessionActor;
@@ -27,6 +30,21 @@ export interface TickIntent {
 }
 
 export type TickSeen = { kind: "ticked"; phase: string; task: string; phaseComplete: boolean } | { kind: "already"; phase: string; task: Task };
+
+const PUSHED_COMMIT = /^([0-9a-f]{40}) on origin\/(\S+)/;
+
+export function pushedCommit(evidence: string): { sha: string; branch: string } | undefined {
+  const [, sha, branch] = PUSHED_COMMIT.exec(evidence) ?? [];
+  return sha && branch ? { sha, branch } : undefined;
+}
+
+// A commit closes code work. It says nothing about a release check, even when the task was code when it was made.
+export function obligationProblem(phase: PhaseDoc, task: Task, tick: Pick<TickIntent, "phase" | "evidence" | "text">): string | undefined {
+  if (pushedCommit(tick.evidence) && (!phase.code || (phase.id !== tick.phase && waitsForRelease(phase))))
+    return `${task.id} is now in phase ${phase.id}, which a commit can't close; tick it there with --evidence "<what was checked, when>"`;
+  if (tick.text !== undefined && tick.text !== task.text) return `${task.id} now reads "${task.text}"; check the work against that, then tick it again`;
+  return undefined;
+}
 
 const FULL_SHA = /^[0-9a-f]{40}\b/;
 
@@ -44,6 +62,8 @@ export function tickPlan(intent: TickIntent, see: (seen: TickSeen) => void = () 
       return { unchanged: true };
     }
     if (task.done) return { refused: closedLine(task, intent.at) };
+    const problem = obligationProblem(phase, task, intent);
+    if (problem) return { refused: problem };
     const tasks = phase.tasks.map((each) => (each.id === task.id ? closeTask(each, intent) : each));
     see({ kind: "ticked", phase: phase.id, task: task.id, phaseComplete: allTasksDone(countTasks(tasks)) });
     const approval = intent.approval ? approvalOps(plan, phase.id, task, intent.approval) : [];
@@ -104,7 +124,9 @@ export function readTickIntent(args: unknown): TickIntent | undefined {
   if ((session !== undefined && typeof session !== "string") || (unpushed !== undefined && typeof unpushed !== "boolean")) return undefined;
   const approval = readApproval(args.approval);
   if (approval === null) return undefined;
-  return { spec, phase, task, evidence, at, tree, ...(session === undefined ? {} : { session }), ...(actor ? { actor } : {}), ...(unpushed === undefined ? {} : { unpushed }), ...(approval ? { approval } : {}) };
+  const wording = text("text");
+  if (args.text !== undefined && wording === undefined) return undefined;
+  return { spec, phase, task, evidence, at, tree, ...(wording === undefined ? {} : { text: wording }), ...(session === undefined ? {} : { session }), ...(actor ? { actor } : {}), ...(unpushed === undefined ? {} : { unpushed }), ...(approval ? { approval } : {}) };
 }
 
 // null: present but malformed.

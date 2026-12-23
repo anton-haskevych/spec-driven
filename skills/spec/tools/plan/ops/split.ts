@@ -44,6 +44,6 @@ function takeTasks(phase: PhaseDoc, items: readonly number[][]): Task[][] | stri
 }
 
 function partOf(phase: PhaseDoc, id: string, title: string, tasks: Task[]): PhaseDoc {
-  const { needs, needsDeployed, sameFilesAs, pr, code } = phase;
-  return { id, title, outcome: "", file: phasePointer(id, title), needs, ...(needsDeployed ? { needsDeployed } : {}), ...(sameFilesAs ? { sameFilesAs } : {}), ...(pr ? { pr } : {}), code, tasks };
+  const { needs, needsMerged, needsDeployed, sameFilesAs, pr, code } = phase;
+  return { id, title, outcome: "", file: phasePointer(id, title), needs, ...(needsMerged ? { needsMerged } : {}), ...(needsDeployed ? { needsDeployed } : {}), ...(sameFilesAs ? { sameFilesAs } : {}), ...(pr ? { pr } : {}), code, tasks };
 }

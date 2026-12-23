@@ -6,13 +6,14 @@ export interface KeyedPhase {
   key: string;
   done: boolean;
   deployed: boolean;
+  merged: boolean;
 }
 
 export function resolvedPhaseKeys(refs: readonly string[], state: SpecState, nodes: ReadonlyMap<string, SpecNode>): KeyedPhase[] {
   return refs.flatMap((ref) => {
     const resolution = resolvePhaseRef(ref, state, nodes);
     if (resolution.kind !== "ok") return [];
-    return resolution.phases.map(({ label, done, deployed }) => ({ key: phaseKey(state.spec.name, label, nodes), done, deployed }));
+    return resolution.phases.map(({ label, ...facts }) => ({ key: phaseKey(state.spec.name, label, nodes), ...facts }));
   });
 }
 

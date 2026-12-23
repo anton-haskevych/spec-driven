@@ -57,8 +57,8 @@ function checkboxes(text: string): string[] {
 
 function edges(text: string): string[] {
   const parsed = parseFrontmatter(text);
-  const { needs, needsDeployed, sameFilesAs, pr } = parsePhaseEdges(parsed.kind === "ok" ? parsed.data : undefined);
-  return [needs.join(","), needsDeployed.join(","), sameFilesAs.join(","), pr ?? ""];
+  const { needs, needsMerged, needsDeployed, sameFilesAs, pr } = parsePhaseEdges(parsed.kind === "ok" ? parsed.data : undefined);
+  return [needs.join(","), needsMerged.join(","), needsDeployed.join(","), sameFilesAs.join(","), pr ?? ""];
 }
 
 function differs(before: readonly string[], after: readonly string[]): boolean {

@@ -14,7 +14,7 @@ import { isPlainObject, parseDoc } from "./document";
 import { replayProblem } from "./intent-actor";
 import type { RecordPort } from "./ref";
 import { firstPush, reconcileAttempt, trackPush, type Attempt } from "./replay";
-import { writeRecord, type RecordPlan, type StoreWrite, type WriteOptions } from "./write";
+import { writeRecord, type PreparedPlan, type RecordPlan, type StoreWrite, type WriteOptions } from "./write";
 
 export interface Intent {
   session: string | undefined;
@@ -35,7 +35,7 @@ export const UNREADABLE: RecordPlan = () => ({ refused: "this queued change can'
 
 // A runner may do its own network step before it plans (a queued tick pushes its commit first); when that
 // can't reach origin the entry stays queued.
-export type IntentRun = RecordPlan | { offline: string };
+export type IntentRun = PreparedPlan | { offline: string };
 export type IntentRunner<T = IntentRun> = (args: unknown, managed?: boolean, originalActor?: SessionActor) => T;
 export type IntentRunners = Readonly<Record<string, IntentRunner>>;
 
@@ -149,7 +149,7 @@ async function flushUnderLock(port: RecordPort, dir: string, runners: IntentRunn
   let sent = 0;
   const refused: OutboxEntry[] = [];
   for (const { entry, text } of snapshots(dir, options.boardSession?.sources)) {
-    if (entry.refused !== undefined || entry.blocked || !Object.hasOwn(runners, entry.command)) continue;
+    if ((entry.refused !== undefined && !olderReaderRefused(entry.refused)) || entry.blocked || !Object.hasOwn(runners, entry.command)) continue;
     const file = entryFile(dir, entry.n);
     if (readIfPresent(file) !== text) continue;
     const runner = runners[entry.command];
@@ -169,9 +169,14 @@ async function flushUnderLock(port: RecordPort, dir: string, runners: IntentRunn
       continue;
     }
     const marked = { ...entry, refused: refusalOf(written) };
-    if (changeIfUnchanged(file, snapshot.text, JSON.stringify(marked))) refused.push(marked);
+    if (marked.refused !== entry.refused && changeIfUnchanged(file, snapshot.text, JSON.stringify(marked))) refused.push(marked);
   }
   return { kind: "flushed", sent, refused, pending: listOutbox(dir).length };
+}
+
+// An older session sharing this clone says this of a spec whose layout it can't read, so the change is tried again.
+function olderReaderRefused(reason: string): boolean {
+  return reason.endsWith(" is not on the board");
 }
 
 async function replayLegacy(port: RecordPort, run: IntentRun, options: WriteOptions): Promise<StoreWrite | undefined> {

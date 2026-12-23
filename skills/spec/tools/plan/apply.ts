@@ -2,6 +2,7 @@ import { isGateItem } from "../core/gate";
 import { RECORD_LAYOUT } from "../record/layout";
 import { readPhaseDoc, type PhaseDoc, type Task } from "./docs/phase-doc";
 import type { SpecDoc } from "./docs/spec-doc";
+import { guardedSpec } from "./docs/release-checks";
 import { specPlanProblems } from "./docs/spec-plan";
 
 export interface ApplyStamp {
@@ -22,7 +23,7 @@ export function planApply(spec: string, draft: unknown, stamp: ApplyStamp): Appl
   const ids = phases.map((phase) => phase.id);
   problems.push(...[...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))].map((id) => `phase id ${id} appears twice`));
   if (problems.length > 0) return { problems };
-  const specDoc: SpecDoc = { name: spec, planVersion: 1, phases: ids, ...stamp, layout: RECORD_LAYOUT };
+  const specDoc = guardedSpec({ name: spec, planVersion: 1, phases: ids, ...stamp, layout: RECORD_LAYOUT }, phases);
   const planProblems = specPlanProblems(specDoc, phases);
   return planProblems.length > 0 ? { problems: planProblems } : { spec: specDoc, phases };
 }

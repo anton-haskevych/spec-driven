@@ -1,6 +1,7 @@
+import { prerequisites, type WaitsUntil } from "../core/phase-edges";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
-import { resolvePhaseRef } from "./refs";
+import { resolvePhaseRef, satisfies } from "./refs";
 
 export interface Waiting {
   phase: PhaseState;
@@ -44,25 +45,18 @@ export function phaseNeeds(state: SpecState, phase: PhaseState, index: number): 
 
 function declaredReasons(state: SpecState, nodes: ReadonlyMap<string, SpecNode>, phase: PhaseState, index: number): string[] {
   return [
-    ...unmet(phaseNeeds(state, phase, index), state, nodes, (p) => p.done, "needs"),
-    ...unmet(phase.edges.needsDeployed, state, nodes, (p) => p.done && p.deployed, "needs deployed"),
+    ...prerequisites(phase.edges, phaseNeeds(state, phase, index)).flatMap(({ ref, until }) => unmet(ref, until, state, nodes)),
     ...sameFileBlockers(state, phase, index).map(id => `same files as ${id}; lands after it`),
   ];
 }
 
-function unmet(
-  refs: readonly string[],
-  state: SpecState,
-  nodes: ReadonlyMap<string, SpecNode>,
-  satisfied: (phase: { done: boolean; deployed: boolean }) => boolean,
-  verb: string,
-): string[] {
-  return refs.flatMap((ref) => {
-    const resolution = resolvePhaseRef(ref, state, nodes);
-    if (resolution.kind === "unknown") return [`${verb} ${ref} (${resolution.reason})`];
-    const open = resolution.phases.filter((phase) => !satisfied(phase)).map((phase) => phase.label);
-    return open.length > 0 ? [`${verb} ${open.join(", ")}`] : [];
-  });
+const VERBS: Record<WaitsUntil, string> = { completed: "needs", merged: "needs merged", deployed: "needs deployed" };
+
+function unmet(ref: string, until: WaitsUntil, state: SpecState, nodes: ReadonlyMap<string, SpecNode>): string[] {
+  const resolution = resolvePhaseRef(ref, state, nodes);
+  if (resolution.kind === "unknown") return [`${VERBS[until]} ${ref} (${resolution.reason})`];
+  const open = resolution.phases.filter((phase) => !satisfies(phase, until)).map((phase) => phase.label);
+  return open.length > 0 ? [`${VERBS[until]} ${open.join(", ")}`] : [];
 }
 
 export function shareFiles(phase: PhaseState, other: PhaseState): boolean {

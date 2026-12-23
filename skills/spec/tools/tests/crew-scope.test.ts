@@ -26,7 +26,7 @@ describe("scopeWorld", () => {
   });
 
   test("the whole-board crew leaves alone every spec with an open run or in spec-branch mode", () => {
-    const state = (name: string) => ({ spec: { name, dir: `/s/${name}` }, hasProgress: true, phases: [phaseState({ id: "1", edges: { declared: true, needs: [], needsDeployed: [], sameFilesAs: [], pr: "A" } })] });
+    const state = (name: string) => ({ spec: { name, dir: `/s/${name}` }, hasProgress: true, phases: [phaseState({ id: "1", edges: { declared: true, needs: [], needsMerged: [], needsDeployed: [], sameFilesAs: [], pr: "A" } })] });
     const layouts = new Map([
       ["lanes", specLayout(state("lanes"), { cutFrom: "c0ffee", shipAlone: [] })],
       ["plain", specLayout(state("plain"))],

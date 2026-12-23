@@ -1,3 +1,4 @@
+import { prerequisiteRefs } from "../core/phase-edges";
 import { parseRef, phasesInRef } from "../graph/relations";
 import type { QuestionRow } from "../questions/list";
 import { aboutOf } from "../questions/question-doc";
@@ -47,7 +48,7 @@ export function parkedPhases(world: Pick<ManagedTickWorld, "run" | "questions" |
     previous = parked.size;
     for (const [spec, state] of world.states) {
       for (const { id, edges } of state.phases) {
-        if ([...edges.needs, ...edges.needsDeployed].some(ref => blocked(spec, ref))) parked.add(key(spec, id));
+        if (prerequisiteRefs(edges).some(ref => blocked(spec, ref))) parked.add(key(spec, id));
       }
     }
   } while (previous !== parked.size);

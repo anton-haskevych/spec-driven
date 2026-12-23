@@ -43,6 +43,7 @@ describe("parsePhaseEdges", () => {
     expect(edges({ needs: [2, "phase 3", "none"], pr: 1 })).toEqual({
       declared: true,
       needs: ["2", "3"],
+      needsMerged: [],
       needsDeployed: [],
       sameFilesAs: [],
       pr: "1",
@@ -134,5 +135,13 @@ describe("phaseEdgeIssues", () => {
     expect(problems).toContain("needs 9: no phase 9 in this spec");
     expect(problems).toContain("needs ghost#1: no spec named ghost");
     expect(problems).toContain("needs cycle: 1 → 2 → 1");
+  });
+
+  test("names open work under a deployment date", () => {
+    const shipped = { done: true, deployed: true };
+    const [issue, ...rest] = phaseEdgeIssues(state([phaseState({ id: "1", ...shipped, openAfterDeploy: true }), phaseState({ id: "2", ...shipped })]), noNodes);
+    expect(rest).toEqual([]);
+    expect(issue).toMatchObject({ severity: "warning" });
+    expect(issue?.problem).toContain("phase 1 is marked deployed but has open tasks");
   });
 });

@@ -77,7 +77,7 @@ export function selectionWorld(inputs: BoardInputs, now: Date, proposed?: Readon
   const handoffs = publishedHandoffs(inputs);
   const layouts = new Map([...states].map(([name, state]) => [name, specLayout(state, nodes.get(name)?.specBranch)]));
   const phaseTasks = (name: string, phase: string) => inputs.plans.joined(name)?.phases.find((doc) => doc.id === phase)?.tasks;
-  return { claimSample: inputs.claimSample, prFailure: prs !== "local" && !prs.ok ? prs.reason : undefined,
+  return { claimSample: inputs.claimSample, owedMerges: inputs.owedMerges, prFailure: prs !== "local" && !prs.ok ? prs.reason : undefined,
     prs: prs !== "local" && prs.ok ? prs.value : [], plans: inputs.plans, sessions, nodes, claims: inputs.claims,
     handoffs, joinedActivity: inputs.joinedActivity, ready: crewCandidates(inputs, now, new Set(handoffs.keys())), states, layouts, phaseTasks, questions };
 }

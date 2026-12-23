@@ -67,7 +67,7 @@ function covered(inputs: RuntimeBoardInputs, request: PickupTarget, own: Session
 function validEdges(phase: PhaseState): boolean {
   const parsed = parseFrontmatter(phase.entry ?? "");
   if (parsed.kind !== "ok") return parsed.kind === "none";
-  return ["needs", "needs-deployed", "same-files-as"].every((key) => {
+  return ["needs", "needs-merged", "needs-deployed", "same-files-as"].every((key) => {
     if (!(key in parsed.data)) return true;
     const raw = parsed.data[key];
     return (Array.isArray(raw) ? raw : [raw]).every((ref) =>

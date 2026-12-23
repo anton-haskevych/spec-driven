@@ -2,7 +2,7 @@ import { readCards } from "../../cards/read";
 import { compareSchedule } from "../../core/schedule";
 import { validateRecordDoc } from "../../plan/kinds";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "../../plan/state-source";
-import { RECORD_LAYOUT } from "../../record/layout";
+import { currentSpecLayout, RECORD_LAYOUT } from "../../record/layout";
 import { recordLayout, type RecordView } from "../../record/view";
 
 function preview(value: string, limit: number): string {
@@ -33,7 +33,7 @@ export function pageSummary(view: RecordView, pending: number | null) {
   const plans: JoinedPlan[] = [];
   for (const name of names) {
     const plan = readWritablePlan(view, name);
-    if (!plan || plan.spec.layout !== RECORD_LAYOUT) return;
+    if (!plan || !currentSpecLayout(plan.spec.layout)) return;
     plans.push(plan);
   }
   const questions = plans.flatMap(({ spec, questions }) => (questions ?? [])

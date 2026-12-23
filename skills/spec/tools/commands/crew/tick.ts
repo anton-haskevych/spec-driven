@@ -47,6 +47,8 @@ export interface TickWorld {
   delegated?: boolean;
   claimSample?: import("../../board/inputs").ClaimSample;
   prFailure?: string;
+  // Merges a waiting phase needs that this read could prove but did not write: a background pass writes nothing.
+  owedMerges?: import("../../board/inputs").BoardInputs["owedMerges"];
   handoffs?: ReadonlyMap<string, string>;
   joinedActivity?: import("../../board/inputs").BoardInputs["joinedActivity"];
   prs?: readonly import("../../pr/checks/rollup").PrRow[];
@@ -192,7 +194,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   if (flags.noLaunch && run.state === "running" && !finished)
     report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   const delegatedHold = deps.pass?.grant.version === 1 && (blocked || report.forYou.length > 0 || !!remaining.length);
-  return refill({ token: flags.controller, store, pending, codex, remaining, unlanded, agents, ports, report, world, run, next, projectDir, deps,
+  return refill({ token: flags.controller, inspected: flags.inspected, store, pending, codex, remaining, unlanded, agents, ports, report, world, run, next, projectDir, deps,
     complete: finished || run.state === "finished", closed: settled.length + (others?.settled.length ?? 0), edits, paused: delegatedHold || flags.noLaunch || run.state !== "running" || finished, scope });
 }
 
