@@ -1,0 +1,76 @@
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { launch } from "../crew/actions/launch";
+import { workerRow } from "../crew/actions/worker-row";
+import { runAction } from "../core/run-action";
+import { launchPorts, type LaunchWorld, type Told } from "../crew/launch-ports";
+import type { CrewRun, Worker } from "../crew/rules/crews";
+import { workerPorts } from "../crew/worker-ports";
+import type { Placement } from "../trees/place";
+import { CREW_NOW, fastCrewDeps } from "./crew-fake-deps";
+import { crewsInMemory } from "./simulator/crews-in-memory";
+import { createTree, type Tree } from "./tree";
+
+const run: CrewRun = { id: "r1", project: "crm", commonDir: "/crm/.git", spec: "tags", overseer: "o1", runner: "anton", state: "running", workers: 3, babysitters: 1, startedAt: 0 };
+
+let folder: Tree | undefined;
+afterEach(() => folder?.cleanup());
+
+// One worker that has its slot, in a crew whose host is a stub of `claude --bg`.
+function starting({ kind = "execute", target = "1", told = {}, ...world }: Partial<LaunchWorld> & Partial<Pick<Worker, "kind" | "target">> & { told?: Partial<Told> } = {}) {
+  folder = createTree("launch-ports-");
+  folder.write("tree/.git", "gitdir: elsewhere\n");
+  const tree = join(folder.root, "tree"), briefs = join(folder.root, "briefs");
+  const deps = fastCrewDeps("/crm", {
+    claude: [[["claude", "--bg"], { stdout: "backgrounded · c0ffee12 · tags execute 1\n" }]],
+    gitAnswers: [[["git", "rev-parse", "HEAD"], { stdout: "abc123\n" }], [["git", "remote", "get-url", "origin"], { code: 2, stderr: "No such remote" }], [["ps", "-axo", "pid=,pgid=,ppid=,lstart=,comm="], { stdout: `${process.pid} ${process.pid} 1 Mon Oct 12 21:00:00 2026 bun\n` }]],
+  });
+  const added: Placement = { kind: "added", path: tree, branch: "feat/tags", how: "created", setup: { copied: [] }, bootstrap: "fresh-tree" };
+  const row: Worker = { id: "w1", project: "crm", run: "r1", host: "claude", kind, spec: "tags", target, title: `tags ${kind} ${target}`, madeAt: CREW_NOW.getTime(), state: "starting" };
+  const store = crewsInMemory({ runs: [run], workers: [row] }, () => []);
+  const asked = workerPorts({ deps, store, folderOf: () => "/crm", doneTasks: () => undefined });
+  store.change((crews) => ({ ok: true, value: { ...crews, workers: [{ ...row, sender: asked.me }] } }));
+  const ports = launchPorts({ deps, store, briefs, revision: "2.101.0", placeTree: async () => ({ ok: true, value: added }),
+    toldTo: () => ({ hold: false, notes: ["Merge main first"], ...told }), objection: async () => undefined, ...world });
+  const start = () => runAction(workerRow(store, "o1", "w1"), launch(Object.assign(asked, ports)));
+  const sent = () => deps.runner.calls.find(([command, flag]) => command === "claude" && flag === "--bg");
+  return { start, sent, ports, tree, briefs, saved: () => store.read().workers[0]! };
+}
+
+test("a worker starts in its folder and is told its work, its notes and what is new there", async () => {
+  const { start, sent, saved, ports, tree, briefs } = starting();
+  await start();
+  expect(saved()).toMatchObject({ state: "started", session: "c0ffee12", cwd: tree, branch: "feat/tags", launch: { head: "abc123", revision: "2.101.0", home: "/nonexistent-claude-home" } });
+  expect(ports.placementOf({ id: "w1" })).toContain(`Tree: ${tree} · feat/tags`);
+  expect(sent()).toContain("/spec-driven:spec execute tags 1");
+  const brief = readFileSync(join(briefs, "tags#1.md"), "utf8");
+  expect(brief).toContain("started by the overseer session o1");
+  expect(brief).toContain("- Merge main first\n- Fresh tree: work through gate fresh-tree");
+});
+
+test("a worker for a held PR keeps the hold and the review it is sent for", async () => {
+  const { start, sent, saved, briefs } = starting({ kind: "babysit", target: "B", told: { hold: true, review: "7 of #12" } });
+  await start();
+  expect(saved().launch).toMatchObject({ hold: true, review: "7 of #12" });
+  expect(sent()).toContain("/spec-driven:spec babysit tags B hold");
+  expect(readdirSync(briefs)).toEqual(["tags#pr-B.md"]);
+});
+
+test("a start that can't be prepared gives its place back", async () => {
+  const { start, saved } = starting({ placeTree: () => Promise.reject(Error("disk full")) });
+  await start();
+  expect(saved()).toMatchObject({ state: "withdrawn", leftWhy: "it could not be prepared: Error: disk full" });
+});
+
+test("nothing is sent when the board says no in the meantime, or when its folder is busy", async () => {
+  const late = starting({ objection: async (worker) => `phase ${worker.target} was finished in ${worker.branch}` });
+  await late.start();
+  expect(late.saved()).toMatchObject({ state: "withdrawn", leftWhy: "phase 1 was finished in feat/tags" });
+  expect([late.sent(), existsSync(late.briefs)]).toEqual([undefined, false]);
+  folder?.cleanup();
+  const busy = starting({ placeTree: async () => ({ ok: true, value: { kind: "busy", path: "/trees/x", branch: "b", holder: "somebody" } }) });
+  await busy.start();
+  expect(busy.saved()).toMatchObject({ state: "withdrawn", leftWhy: "/trees/x is busy, somebody; not launched" });
+  expect(busy.sent()).toBeUndefined();
+});

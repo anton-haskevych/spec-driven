@@ -10,7 +10,7 @@ import { createTree, type Tree } from "./tree";
 const FULL = "launch: 6 of 6 execution slots accounted for";
 const busyTree: Placement = { kind: "busy", path: "/trees/x", branch: "b", holder: "after checkout 2 (s1)" };
 const placeBusy = async () => ({ ok: true as const, value: busyTree });
-const PLACED = "launch: /trees/x is busy, after checkout 2 (s1); not launched";
+const PLACED = "crew launch: /trees/x is busy, after checkout 2 (s1); not launched";
 const working = (count: number): Agent[] => Array.from({ length: count }, (_, index) => ({ id: `j${index}`, sessionId: `s${index}`, cwd: "/w", kind: "background", state: "working", name: `other execute ${index + 1}` }));
 const execute = (): CrewLaunchRequest => ({ subCommand: "execute", spec: "checkout", target: "3", hold: false, notes: [] });
 

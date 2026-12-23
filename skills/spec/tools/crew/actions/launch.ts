@@ -42,8 +42,11 @@ function takeOverLaunch({ isGone, now }: LaunchPorts, worker: Worker): Answer<Wo
   return next(withdrawn(worker, "the process that started it stopped before anything was sent", now()));
 }
 
+// Nothing was sent yet, so whatever goes wrong here gives the place back.
+const prepared = <T>(work: () => Promise<Result<T>>): Promise<Result<T>> => work().catch((error: unknown) => ({ ok: false, reason: `it could not be prepared: ${String(error)}` }));
+
 async function place({ place, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
-  const folder = await place(worker);
+  const folder = await prepared(() => place(worker));
   if (!folder.ok) return next(withdrawn(worker, folder.reason, now()));
   const placed = { ...worker, ...folder.value };
   const refused = gate(placed, () => {});
@@ -51,10 +54,10 @@ async function place({ place, now }: LaunchPorts, worker: Worker, gate: Gate<Wor
 }
 
 async function start({ hostOf, request, now }: LaunchPorts, worker: Worker, gate: Gate<Worker>): Promise<Answer<Worker>> {
-  const prepared = await request(worker);
-  if (!prepared.ok) return next(withdrawn(worker, prepared.reason, now()));
+  const message = await prepared(() => request(worker));
+  if (!message.ok) return next(withdrawn(worker, message.reason, now()));
   let sent = worker;
-  const outcome = await hostOf(worker).start(prepared.value, async ({ thread }, issue) => {
+  const outcome = await hostOf(worker).start(message.value, async ({ thread }, issue) => {
     const row: Worker = { ...worker, state: "uncertain", sentAt: now(), ...(thread && { thread: thread.id, digest: thread.digest }) };
     return gate(row, () => {
       sent = row;

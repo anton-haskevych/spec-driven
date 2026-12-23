@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { claudeOn } from "../commands/crew/worker-hosts";
+import type { RunOptions } from "../core/run";
 import { runAction } from "../core/run-action";
 import { lookAfterAll } from "../crew/actions/tick";
 import { tell } from "../crew/actions/message";
@@ -9,7 +11,8 @@ import { knownWorker, workerPorts } from "../crew/worker-ports";
 import { snapshotOf } from "../runtime/claude/snapshot";
 import { claudeHostOf, CREW_NOW, fastCrewDeps, stoppedCodex, type Agent, type CrewDepsOverrides } from "./crew-fake-deps";
 import { crewsInMemory } from "./simulator/crews-in-memory";
-import type { CannedRuns } from "./stub-runner";
+import { defaultClaudeHome } from "../sessions/live";
+import { stubRunner, type CannedRuns } from "./stub-runner";
 
 const NOW = CREW_NOW.getTime(), HOUR = 3_600_000;
 const run: CrewRun = { id: "r1", project: "crm", commonDir: "/crm/.git", spec: "tags", overseer: "o1", runner: "anton", state: "running", workers: 3, babysitters: 1, startedAt: 0 };
@@ -59,6 +62,17 @@ test("a worker is asked for in the Claude folder it was started from", async () 
   await look();
   expect(saved().state).toBe("started");
   expect(new Set(asked)).toEqual(new Set(["/work/.claude"]));
+});
+
+test("Claude's commands work on the folder that was asked for", async () => {
+  const folders: unknown[] = [];
+  const run = async (_: readonly string[], options: RunOptions = {}) => {
+    folders.push(options.env && "CLAUDE_CONFIG_DIR" in options.env ? options.env.CLAUDE_CONFIG_DIR : "as it is");
+    return { code: 0, stdout: "", stderr: "" };
+  };
+  const mine = { CLAUDE_CONFIG_DIR: "/work/.claude" };
+  for (const home of ["/work/.claude", "/other/.claude", defaultClaudeHome({})]) await claudeOn(stubRunner([]), mine, { run }, home).stop({ id: "c0ffee12", title: "tags execute 1" });
+  expect(folders).toEqual(["as it is", "as it is", "/other/.claude", "/other/.claude", undefined, undefined]);
 });
 
 test("a start whose sender died is found again, and one that never was is given up", async () => {

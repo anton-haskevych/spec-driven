@@ -13,29 +13,19 @@ import { appendReceipt } from "../../crew/launch-receipt";
 import { ownSessionId } from "../../sessions/own";
 import { launchControl, serializeLaunch } from "./launch-control";
 import { launchCheck } from "./targeted-launch";
-import { phaseProgress } from "../../crew/worker-progress";
+import { placeWorker, writeBrief } from "../../crew/prepare-worker";
 import { workerStart } from "../../crew/start-request";
 import { launchRequest, type LaunchRequest } from "../../launch/request";
 import type { StartIdentity } from "../../runtime/worker-host";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { prClaimId } from "../../claims/pr-claim";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
-import { recreatedNotice, unsavedNotice } from "../../crew/left-work";
-import { unsavedEdits } from "../../trees/uncommitted";
-import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
 import { launchedLine, launchTitle } from "../../launch/title";
-import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
-import { readLocalPlans } from "../../plan/read-plans";
-import { laneSpecBranch } from "../../pr/groups";
-import { loadSpecLayout } from "../../pr/load-layout";
-import { renderPlacement } from "../trees";
-import { shipOf } from "./launch-ship-mode";
+import type { PlaceFn } from "../../launch/place-for-launch";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 export interface CrewLaunchRequest {
@@ -165,29 +155,14 @@ interface Preparation {
 }
 
 async function prepareLaunch({ request, store, deps, place, overseer, runner, words, codex, mergeBack }: Preparation) {
-  const failure = (reason: string) => ({ ok: false as const, reason });
-  const placed = await placeForLaunch({ subCommand: request.subCommand, spec: request.spec, target: request.target, onlyFor: runner }, place);
-  if (!placed.ok) return failure(`launch: ${placed.reason}`);
-  const placement = renderPlacement(placed);
-  const tree = placed.value.path;
-  const edits = unsavedEdits(tree, deps.runner);
-  if (!edits.ok) return failure("crew launch: " + edits.reason);
-  const left = [recreatedNotice(placed.value), unsavedNotice(edits.value.paths)].filter(line => line !== undefined);
-  const capture = codex || (request.subCommand === "execute" && existsSync(join(tree, ".git")));
-  const head = capture ? gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]) : undefined;
-  if (head && !head.ok) return failure("crew launch: missing worker commit");
-  const progress = capture && !(placed.value.kind === "added" && placed.value.offline) && request.subCommand === "execute" && existsSync(tree)
-    ? phaseProgress(readLocalPlans(tree, deps, deps.now()), request.spec, request.target) : undefined;
-  const checkout = head && { ...(progress && { progress }), head: head.value, branch: placed.value.branch, hold: request.hold };
-  const target = request.subCommand === "babysit" ? { group: request.target } : { phase: normalizePhaseHint(request.target) };
-  const ship: BriefRequest["ship"] = request.hold ? { mode: "hold-for-review", from: "spec" } : shipOf(tree, request.spec, deps);
-  const specBranch = request.subCommand === "execute" ? laneOfLaunch(tree, request.spec, placed.value.branch, deps) : undefined;
-  const brief = briefPath(store.path, request);
-  mkdirSync(dirname(brief), { recursive: true });
-  const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), ...(mergeBack && { mergeBack }),
-    notes: [...request.notes, ...freshTreeNotes(placement), ...left] });
-  writeFileSync(brief, message);
-  return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, words, title: launchTitle(words.spec, words.subCommand, words.target) };
+  const { subCommand: kind, spec, hold, notes } = request;
+  const target = kind === "execute" ? normalizePhaseHint(request.target) : request.target;
+  const placed = await placeWorker(deps, { kind, spec, target, host: codex ? "codex" : "claude", runner }, place);
+  if (!placed.ok) return { ok: false as const, reason: "crew launch: " + placed.reason };
+  const { tree, branch, head, progress, placement } = placed.value;
+  const checkout = head === undefined ? undefined : { ...(progress && { progress }), head, branch, hold };
+  const { text, file } = writeBrief(deps, join(dirname(store.path), "briefs"), { kind, spec, target }, placed.value, { overseer, hold, notes, ...(mergeBack && { mergeBack }) });
+  return { ok: true as const, tree, branch, checkout, brief: file, message: text, placement, words, title: launchTitle(words.spec, words.subCommand, words.target) };
 }
 
 type Prepared = Extract<Awaited<ReturnType<typeof prepareLaunch>>, { ok: true }>;
@@ -226,14 +201,3 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
 }
 
 const uncertain = { uncertain: true as const, text: "crew launch: run or receipt changed. Preserve the slot and reconcile before retrying." };
-
-// The record as the overseer's tick last fetched it: a lane worker's brief names its spec branch.
-function laneOfLaunch(tree: string, spec: string, branch: string, deps: CrewDeps): string | undefined {
-  const layout = existsSync(tree) ? loadSpecLayout(tree, deps.runner, spec, { fetch: false, now: deps.now() }) : undefined;
-  return layout && laneSpecBranch(layout, branch);
-}
-
-function briefPath(runPath: string, request: CrewLaunchRequest): string {
-  const target = request.subCommand === "babysit" ? prClaimId(request.target) : normalizePhaseHint(request.target);
-  return join(dirname(runPath), "briefs", `${request.spec}#${target}.md`);
-}

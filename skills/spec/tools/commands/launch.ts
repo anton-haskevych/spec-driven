@@ -18,7 +18,8 @@ import type { Env } from "../core/env";
 import { pickTerminal, terminalPlan } from "../launch/terminal";
 import { placeTree } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
-import { renderPlacement, systemPlaceDeps } from "./trees";
+import { renderPlacement } from "../trees/render-placement";
+import { systemPlaceDeps } from "./trees";
 
 export { LAUNCH_USAGE } from "../launch/request";
 

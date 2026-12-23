@@ -14,7 +14,7 @@ const ISOLATED_GIT_ENV = {
   GIT_CONFIG_NOSYSTEM: "1",
 };
 
-function command(argv: readonly string[], env?: Record<string, string>) {
+function command(argv: readonly string[], env?: Record<string, string | undefined>) {
   const git = argv[0] === "git" && env?.PATH === undefined && selectedAppleGit();
   return git ? [git, ...argv.slice(1)] : argv;
 }
