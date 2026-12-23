@@ -1,3 +1,4 @@
+import { sentForIn } from "../../crew/review-launches";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { readReleaseSituation } from "../../crew/read-release-situation";
 import { releaseStep } from "../../crew/rules/release-step";
@@ -19,7 +20,7 @@ export async function releaseTurn({ root, spec, store, deps, world, running }: {
   if (!running) return { ...STILL, done: [`Release of ${spec} · held while this run is paused. It goes on after crew resume.`] };
   const stuck = cannotStart(world, spec);
   if (!deps.pass) return advanceRelease({ root, spec, store, deps, stuck });
-  const read = await readReleaseSituation(root, spec, deps, { runText: store.read() ?? "", stuck });
+  const read = await readReleaseSituation(root, spec, deps, { sentFor: sentForIn(store.read() ?? ""), stuck });
   const waits = !read.ok || !read.value || releaseStep(read.value.situation).kind === "wait";
   return waits ? STILL : { ...STILL, forYou: [`Release of ${spec} · its next step is yours: run the normal crew tick`] };
 }

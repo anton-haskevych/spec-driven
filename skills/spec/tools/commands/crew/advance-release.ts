@@ -1,3 +1,4 @@
+import { sentForIn } from "../../crew/review-launches";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { readReleaseSituation, type ReleaseNow } from "../../crew/read-release-situation";
 import { namePhases, releaseStepLines, type ReleaseLines } from "../../crew/release-step-lines";
@@ -34,7 +35,7 @@ export async function advanceRelease({ root, spec, store, deps, stuck = new Map(
   const result: Advanced = { done: [], forYou: [], wrote: false };
   const taken = new Set<ReleaseStep["kind"]>();
   for (;;) {
-    const read = await readReleaseSituation(root, spec, deps, { runText: store.read() ?? "", stuck });
+    const read = await readReleaseSituation(root, spec, deps, { sentFor: sentForIn(store.read() ?? ""), stuck });
     if (!read.ok) return { ...result, forYou: [...result.forYou, `Release of ${spec} · can't tell where it stands: ${read.reason}. The next tick checks again.`] };
     if (!read.value) return result;
     const step = releaseStep(read.value.situation);

@@ -22,7 +22,7 @@ import type { CrewDeps } from "./deps";
 import { readRecords } from "./held-work";
 import { checkRelease } from "./read-release-contents";
 import { reservationOf } from "./reservations-document";
-import { reviewAt } from "./review-launches";
+import { reviewAt, type SentFor } from "./review-launches";
 import { leadsTo, type PrSeen, type ReleaseSituation } from "./rules/release-step";
 
 export interface ReleaseNow {
@@ -36,12 +36,12 @@ export interface ReleaseNow {
 
 export interface ReleaseLook {
   // The run file, which remembers the reviews a worker was started for.
-  runText: string;
+  sentFor: SentFor;
   stuck: ReadonlyMap<string, string>;
 }
 
 // Everything the next step depends on, read fresh. Undefined: nobody asked for a release.
-export async function readReleaseSituation(projectDir: string, spec: string, deps: CrewDeps, { runText, stuck }: ReleaseLook): Promise<Result<ReleaseNow | undefined>> {
+export async function readReleaseSituation(projectDir: string, spec: string, deps: CrewDeps, { sentFor, stuck }: ReleaseLook): Promise<Result<ReleaseNow | undefined>> {
   const git = gitAt(projectDir, deps.runner);
   const { release, plan, docs } = readRelease(projectDir, git, {}, spec);
   if (release === "unread") return { ok: false, reason: "origin didn't answer" };
@@ -49,7 +49,7 @@ export async function readReleaseSituation(projectDir: string, spec: string, dep
   const sitter = finalPrWorker(git, spec);
   if (!sitter.ok) return sitter;
   const moves = { pushes: plan.spec.specBranch?.pushes ?? [], attributed: plan.spec.specBranch?.attributed ?? [] };
-  const { seen, observed } = await readPr({ projectDir, git, deps, plan, docs, release, moves, runText });
+  const { seen, observed } = await readPr({ projectDir, git, deps, plan, docs, release, moves, sentFor });
   const check = seen.kind === "none" ? checkRelease(projectDir, spec, deps) : undefined;
   return { ok: true, value: {
     plan, ...(observed && { observed }), ...(check?.pinned && { pinned: check.pinned }),
@@ -85,7 +85,7 @@ interface PrQuestion {
   docs: readonly PrDoc[];
   release: ReleaseRequest;
   moves: Pick<ReleaseSituation, "pushes" | "attributed">;
-  runText: string;
+  sentFor: SentFor;
 }
 
 type PrAnswer = { seen: PrSeen; observed?: PrObserved };
@@ -112,11 +112,11 @@ function findPr({ projectDir, git, deps, plan, docs, release: { sealed }, moves 
   return { observed: prObservedOf(found.view), seen: { kind: "read", number, head, held: false, state: stateOf(state), ...(state === "MERGED" && sealed && { holdsSeal: holdsSeal(projectDir, git, deps, sealed, { number, head }) }) } };
 }
 
-function seenOf({ projectDir, git, deps, release: { sealed }, runText }: PrQuestion, row: PrReading): PrSeen {
+function seenOf({ projectDir, git, deps, release: { sealed }, sentFor }: PrQuestion, row: PrReading): PrSeen {
   const { number, headRefOid: head } = row;
   if (!head) return { kind: "unknown", reason: `no commit for PR #${number}` };
   const decision = row.state === "OPEN" && row.review !== "review-required" ? row.review : undefined;
-  const review = decision && reviewAt(projectDir, deps.runner, { number, head, decision }, runText);
+  const review = decision && reviewAt(projectDir, deps.runner, { number, head, decision }, sentFor);
   return {
     kind: "read", number, head, state: stateOf(row.state), held: !!row.labels?.includes(HOLD_LABEL),
     ...(review && { review }),

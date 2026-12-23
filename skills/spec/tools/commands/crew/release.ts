@@ -1,3 +1,4 @@
+import { sentForIn } from "../../crew/review-launches";
 import { parseArgs } from "node:util";
 import { fullCommit } from "../../core/commit";
 import { gitAt, runnerName, type Git } from "../../core/git";
@@ -62,7 +63,7 @@ async function report(at: Advance): Promise<string> {
 // Drops the request, or carries on without a PR that was closed. Never while a PR could still appear or is open.
 async function stop({ root, spec, store, deps }: Advance): Promise<string> {
   const refused = (reason: string) => `crew release: ${reason}. The request stays`;
-  const read = await readReleaseSituation(root, spec, deps, { runText: store.read() ?? "", stuck: new Map() });
+  const read = await readReleaseSituation(root, spec, deps, { sentFor: sentForIn(store.read() ?? ""), stuck: new Map() });
   if (!read.ok) return refused(read.reason);
   if (!read.value) return `Release of ${spec} · there is no request`;
   const { plan, observed, situation: { release, pr, sitter } } = read.value;
