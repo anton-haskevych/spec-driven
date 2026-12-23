@@ -49,7 +49,7 @@ export async function transferContext(root: string, deps: CrewDeps, text: string
   } catch (error) { lines.push("Board unavailable · " + String(error)); }
   const host = crewHost();
   try {
-    const messages = host ? await host.history?.(owner, root) : claudeHistory(deps.claudeHome, owner, root);
+    const messages = await host?.history?.(owner, root) ?? claudeHistory(deps.claudeHome, owner, root);
     if (messages?.length) return [...lines, "Conversation excerpts for " + owner + " (may be incomplete)",
       ...messages.slice(-30).map(line => JSON.stringify(line.slice(0, 2000)))].join("\n");
   } catch (error) { lines.push("History unavailable · " + String(error)); }

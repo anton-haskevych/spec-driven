@@ -56,13 +56,24 @@ export function claimHold(held: HeldClaim, readings: WorkerReadings): Hold {
 
 // Rows whose reservation still exists are left out: the reservation speaks for that worker.
 export function rowHolds(launches: readonly RecordedLaunch[], workers: readonly ReservedWorker[], readings: WorkerReadings, released: readonly ReleasedLaunch[]): Hold[] {
+  return listedRows(launches, workers, readings, released).filter(({ liveness }) => liveness.kind !== "ended");
+}
+
+function listedRows(launches: readonly RecordedLaunch[], workers: readonly ReservedWorker[], readings: WorkerReadings, released: readonly ReleasedLaunch[]): Hold[] {
   return launches.filter(entry => !workers.some(row => launchRowOf(row, [entry]))).flatMap(entry => {
     const title = parseLaunchTitle(entry.title);
     if (!title) return [];
     const target: Target = { kind: title.sub === "babysit" ? "babysit" : "execute", spec: title.spec, id: title.phase ?? title.group ?? "" };
     const liveness = rowLiveness(entry, readings, released.filter(({ fact }) => fact?.run === entry.run));
-    return liveness.kind === "ended" ? [] : [{ source: "row", target, run: entry.run, workerId: entry.id, liveness }];
+    return [{ source: "row", target, run: entry.run, workerId: entry.id, liveness }];
   });
+}
+
+// Every launch and reservation a run still records, ended ones too: they stay until close-out.
+export function recordedWork(run: string, records: Pick<HeldRecords, "workers" | "launches">, readings: WorkerReadings, released: readonly ReleasedLaunch[]): Hold[] {
+  const workers = records.workers.filter(row => reservationOf(row).run === run);
+  const launches = records.launches.filter(entry => entry.run === run);
+  return [...workers.map(row => reservationHold(row, launches, readings)), ...listedRows(launches, workers, readings, released)];
 }
 
 // A closed launch has ended unless its worker is seen running: the proof went with its reservation.
