@@ -34,6 +34,11 @@
       "id": "4.6",
       "text": "Exercise the complete requested workflow on both hosts through the shared commands, including a second release, the anonymized existing-plan case, and no later work during review. Document the supported flow.",
       "done": false
+    },
+    {
+      "id": "4a.1",
+      "text": "Carry a request made while workers run through to an open PR: say whom it waits for, include what is complete by then, let only a partial phase that is already on the branch be finished, and open without a second request. Test each situation in the design's table as an outcome: what waits, who acts next, and whether work is stopped.",
+      "done": false
     }
   ]
 }
