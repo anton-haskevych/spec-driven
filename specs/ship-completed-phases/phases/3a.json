@@ -1,0 +1,26 @@
+{
+  "id": "3a",
+  "title": "Continue on the next branch after a merge",
+  "outcome": "",
+  "file": "phases/phase-3a-continue-on-the-next-branch-after-a-merge.md",
+  "needs": [
+    "2"
+  ],
+  "sameFilesAs": [
+    "2"
+  ],
+  "pr": "B",
+  "code": true,
+  "tasks": [
+    {
+      "id": "3.4",
+      "text": "Extend continuation to verify merge and squash evidence, preserve work beyond the shipped head and recover missing or surviving old trees. A lane left out of the release, or an independent group at work, never stops it. Reconcile repeated and lost replies using the same branch transaction.",
+      "done": false
+    },
+    {
+      "id": "3.5",
+      "text": "Prove a second numbered PR and a new worker merge-back through the ordinary caller after branch deletion. Exercise competing claims, old record reads and a restart between merge and continuation.",
+      "done": false
+    }
+  ]
+}
