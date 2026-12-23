@@ -20,10 +20,11 @@ type Push = "lost" | "late" | "answered";
 
 function computer(origin = fakeRemote()) {
   const home = hubFolder(), hub = home.open();
-  let now = 1_000_000, next: Push = "answered", canRead = true;
+  let now = 1_000_000, next: Push = "answered", canRead = true, canDelete = true;
   const onItsWay: [ReadClaim, Lease][] = [], silent = { kind: "offline", reason: "no answer" } as const;
   const remote: RemotePort = { ...origin,
     fetch: () => canRead ? origin.fetch() : { ok: false, reason: "no answer" },
+    remove: (...claim) => canDelete ? origin.remove(...claim) : silent,
     push(claim, lease) {
       const how = next;
       next = "answered";
@@ -43,7 +44,10 @@ function computer(origin = fakeRemote()) {
     },
     keep: (taken: ReturnType<typeof takeOnRemote>) => taken.kind === "taken" && valueOf(storeTaken(hub, PROJECT, taken.claim, taken.since, taken.isOwn)),
     arrive: () => { for (const [claim, lease] of onItsWay.splice(0)) origin.push(claim, lease); },
-    settle: (mayKeep: Answer = "yes") => settleAttempts({ hub, project: PROJECT, remote, mayKeep: () => mayKeep, now: () => now }),
+    settle(mayKeep: Answer = "yes", { isDeleted = true } = {}) {
+      canDelete = isDeleted;
+      return settleAttempts({ hub, project: PROJECT, remote, mayKeep: () => mayKeep, now: () => now });
+    },
     wait: (ms: number) => { now += ms; },
     round() {
       const lease = valueOf(bookkeeping.takeLease(hub, "sync", crypto.randomUUID(), now, 1))!;
@@ -99,6 +103,16 @@ test("an attempt that never arrives is given up only when it can't arrive any mo
   expect(mac.open()).toBe(0);
 });
 
+test("a claim that nobody wants stays an attempt until origin says that it is gone", () => {
+  using mac = computer();
+  mac.take("a", { push: "late" });
+  mac.arrive();
+  expect(mac.settle("yes", { isDeleted: false })).toBeDefined();
+  expect([mac.there(), mac.open()]).toEqual([["a"], 1]);
+  expect(mac.settle()).toBeUndefined();
+  expect([mac.there(), mac.open()]).toEqual([[], 0]);
+});
+
 test("a session that tries again replaces its own attempt that arrived meanwhile, and that one is never deleted with it", () => {
   using mac = computer();
   mac.take("a", { push: "late" });
@@ -121,4 +135,15 @@ test("a take-over replaces exactly whom it was meant for", () => {
   mac.keep(second);
   expect(mac.take("c", { replaces: first.claim })).toMatchObject({ kind: "held", by: { claim: { sessionId: "b" } } });
   expect([mac.there(), mac.here()]).toEqual([["b"], ["b"]]);
+});
+
+test("a take-over that arrives late counts, because undoing it would leave whoever had the phase without a claim", () => {
+  using mac = computer();
+  const first = mac.take("a");
+  mac.keep(first);
+  if (first.kind !== "taken") throw Error();
+  expect(mac.take("b", { push: "late", replaces: first.claim }).kind).toBe("unknown");
+  mac.arrive();
+  expect(mac.settle()).toBeUndefined();
+  expect([mac.there(), mac.here(), mac.open()]).toEqual([["b"], ["b"], 0]);
 });

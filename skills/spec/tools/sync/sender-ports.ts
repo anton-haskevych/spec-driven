@@ -23,13 +23,19 @@ import { startHold } from "../plan/release-request";
 // Longer than a round of somebody else takes.
 const PATIENCE_MS = 30_000;
 
+// How a saved change becomes a commit.
+export const sendPlanning: Pick<SendPorts, "planners" | "validate" | "stamp"> = {
+  validate: validateRecordDoc,
+  planners: { ...changePlanners, tick: (args, actor) => changePlanners.tick?.(withoutWait(args), actor) },
+  stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
+};
+
 // What sending needs from Git and from the plans, in one of the project's clones.
 export function senderPorts(upkeep: Upkeep, commonDir: string, { runner }: { runner: Runner; asyncRunner: AsyncRunner }, now: () => number): SendPorts | undefined {
   const git = gitAt(commonDir, runner), record = gitRecordPort(git);
   if (!record) return undefined;
   return {
-    hub: upkeep.hub, project: upkeep.project, now, validate: validateRecordDoc,
-    planners: { ...changePlanners, tick: (args, actor) => changePlanners.tick?.(withoutWait(args), actor) },
+    ...sendPlanning, hub: upkeep.hub, project: upkeep.project, now,
     history: () => gitHistory(git, record),
     record: {
       push: record.push,
@@ -37,7 +43,6 @@ export function senderPorts(upkeep: Upkeep, commonDir: string, { runner }: { run
       commit: (base, changes, message) => base.kind === "at" && !bringCommit(git, base.sha) ? { ok: false, reason: "the board's newest version can't be read" } : record.commit(base, changes, message),
     },
     bring: (change, view) => bringTicked(change, view, runner),
-    stamp: ({ facts, madeAt }, view, ops) => facts ? stampOps(view, facts, new Date(madeAt), ops) : [],
     async refresh() {
       const asked = now() - 1;
       if (await upkeep.refresh({ every: 0, after: asked, patience: PATIENCE_MS })) return undefined;

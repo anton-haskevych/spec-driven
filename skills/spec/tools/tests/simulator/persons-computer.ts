@@ -1,0 +1,146 @@
+import { claimOfRow } from "../../claims/claim-row";
+import { claimsOf } from "../../claims/claim-store";
+import type { ClaimWorld } from "../../claims/world";
+import type { ClaimDeps } from "../../commands/claim";
+import { releaseCommand } from "../../commands/release-claim";
+import { takeCommand } from "../../commands/take-claim";
+import { gitAt } from "../../core/git";
+import { change } from "../../hub/change";
+import type { Hub } from "../../hub/open";
+import { planning } from "../../plan/intents";
+import { pushedCommit, readTickIntent } from "../../plan/ops/tick";
+import { pushGateOn } from "../../plan/push-hold";
+import { planSourceOf } from "../../plan/read-plans";
+import { startHold } from "../../plan/release-request";
+import { changesAt } from "../../record/changes-here";
+import type { Brought } from "../../record/next-group";
+import type { SenderStart } from "../../record/sending-turn";
+import type { SavedChange, UnsentChange } from "../../record/unsent";
+import type { RecordView } from "../../record/view";
+import { upkeepOn, type UpkeepPorts } from "../../sync/keep-current";
+import { sendGroup } from "../../sync/send";
+import { sendUntilNothingIsLeft } from "../../sync/sender";
+import { sendPlanning } from "../../sync/sender-ports";
+import { settleAttempts, type SettlePorts } from "../../sync/settle-attempts";
+import { sendWhatIsLeft } from "../../sync/start-sender";
+import { fakeRecordReadPort, historyOf, viewOf } from "../fake-record";
+import { valueOf } from "../hub-fixture";
+import { gitStub } from "../stub-runner";
+import type { Process, Processes } from "./processes";
+import { Died, FIRST_BOARD, SPECS, type Phase, type SharedOrigin } from "./shared-origin";
+
+// No computer has a process with this number.
+const GONE = "process 4194305";
+const OFFLINE = "origin unreachable";
+const firstPlans = planSourceOf({ kind: "read", live: true, view: viewOf(FIRST_BOARD) });
+const baseStates = new Map(SPECS.map((spec) => [spec as string, firstPlans.state({ name: spec, dir: `/specs/${spec}` })]));
+
+export interface Around {
+  origin: SharedOrigin;
+  jobs: Processes;
+  project: string;
+  // A folder with the project's settings.
+  folder: string;
+  now(): number;
+  // Stops the process until the steps let it go on. The time it wanted to wait has passed then, or more.
+  wait(self: Process, ms: number): Promise<void>;
+}
+
+// The computer of one person, with its hub. Everything that saves, sends, reads and claims is the real code. Only Git, the
+// processes and the time are made up.
+export function personsComputer({ origin, jobs, project, folder, now, wait }: Around, person: string, hub: Hub, sessions: readonly string[]) {
+  const commonDir = `/${person}/.git`, host = `${person}-mac`, runner = gitStub({ commonDir, branch: "main" });
+  const line = { offline: false, needsLook: false }, board = origin.boardFor(line), remote = origin.claimsFor(line), history = historyOf(origin.record);
+
+  // `onEnd` signs what the process leaves behind with a number that nobody has any more.
+  const run = (name: string, work: (self: Process) => Promise<unknown>, onEnd: (died: boolean) => void = () => {}) => jobs.start(name, async (self) => {
+    let died = false;
+    try { await work(self); } catch (error) {
+      if (!(error instanceof Died)) throw error;
+      died = true;
+    }
+    onEnd(died);
+  });
+  const write = (query: string, ...values: (string | number)[]) => void valueOf(change(hub, (db) => (db.run(query, values), { ok: true, value: undefined, events: "bookkeeping" })));
+
+  const upkeepOf = (self: Process) => upkeepOn(hub, project, {
+    now, history, follow: async () => {}, settle: async () => {}, pause: (ms) => wait(self, ms),
+    sendWhatIsLeft: (on) => sendWhatIsLeft(on, project, commonDir, now(), startSender),
+    pulls: { lists: async () => ({ ok: true, value: { open: [], recent: [] } }), observe: async () => new Map() },
+    async remote({ claims }) {
+      const seen = line.offline ? undefined : origin.read(claims);
+      await wait(self, 100);
+      return seen ? { ok: true, value: seen } : { ok: false, reason: OFFLINE };
+    },
+  } satisfies UpkeepPorts);
+
+  const mayKeep: SettlePorts["mayKeep"] = ({ claim: { claim } }) => startHold(claim.workspace, deps(), { spec: claim.spec, phase: claim.phase, claim: claim.takenFrom ? "take-over" : "new" }) ?? "yes";
+
+  // As sync/sender-main.ts does it.
+  function startSender({ turn }: SenderStart) {
+    line.needsLook = false;
+    void run("sender", async (self) => {
+      await wait(self, 100);
+      const upkeep = upkeepOf(self);
+      const refresh = async () => await upkeep.refresh({ every: 0, after: now() - 1, patience: 30_000 }) ? undefined : OFFLINE;
+      await sendUntilNothingIsLeft({ hub, project, pid: process.pid, now, pause: (ms) => wait(self, ms),
+        send: () => sendGroup({ ...sendPlanning, hub, project, record: board, now, history: () => history, bring, refresh }),
+        settleClaims: () => settleAttempts({ hub, project, remote, now, mayKeep }) }, turn);
+    }, (died) => {
+      // It also gives up after half an hour without origin.
+      line.needsLook ||= died || line.offline;
+      write("UPDATE leases SET holder = ? WHERE name = ? AND epoch = ?", GONE, turn.name, turn.epoch);
+    });
+  }
+
+  // As sync/sender-ports.ts does it with Git.
+  function bring({ command, args }: UnsentChange, view: RecordView): Brought {
+    const commit = command === "tick" ? pushedCommit(readTickIntent(args)?.evidence ?? "") : undefined;
+    const hold = commit && pushGateOn(view)(commit.branch);
+    if (hold) return { kind: "waits", reason: hold.reason };
+    if (line.offline) return { kind: "offline", reason: OFFLINE };
+    if (commit && origin.rewritten.has(commit.sha)) return { kind: "gone", reason: "its branch went on without it" };
+    if (commit) origin.commits.add(commit.sha);
+    return { kind: "pushed" };
+  }
+
+  const changes = (pause: (ms: number) => Promise<void> = async () => {}) => changesAt({ project, commonDir, on: (work) => work(hub), start: startSender, pause });
+  function deps(self?: Process): ClaimDeps {
+    const read = { ...fakeRecordReadPort(origin.record), fetchTip: board.fetchTip, shared: () => undefined, unsent: () => [] };
+    return { runner, asyncRunner: { run: async (argv) => runner.run(argv) }, claudeHome: "/none", env: {}, now: new Date(now()), host,
+      seams: { startSender, recordPorts: () => ({ port: board, read, changes: changes(self && ((ms) => wait(self, ms))) }) } };
+  }
+
+  function claimWorld(): ClaimWorld {
+    const claims = valueOf(claimsOf(hub, project)), at = new Date(now());
+    const live = sessions.map((sessionId) => ({ sessionId, cwd: folder, status: "busy" as const, updatedAt: at, updatedFrom: "updatedAt" as const }));
+    return { git: gitAt(folder, runner), hub, project, claims, previous: claims.filter(({ machine }) => machine === host).map(claimOfRow), activity: new Map(), currentPath: folder, remote,
+      holder: { user: person, host }, now: at, context: { sessions: { ok: true, value: live }, unlistedMayRun: false, worktrees: new Set([folder]), baseStates } };
+  }
+
+  const claimCommand = (session: string, work: (self: Process) => Promise<string>, told: (line: string) => void) => run(session, async (self) => told(await work(self)),
+    (died) => {
+      line.needsLook ||= died;
+      write("UPDATE claim_attempts SET sender = ? WHERE project = ? AND session = ? AND sender <> 'nobody'", GONE, project, session);
+    });
+
+  return {
+    person, host, hub, line,
+    look: () => run("look", (self) => upkeepOf(self).refresh({ every: 15_000, patience: 5_000 })),
+    take: (session: string, phase: Phase, takeOver: boolean, told: (line: string) => void) =>
+      claimCommand(session, (self) => takeCommand(folder, claimWorld(), { ...phase, session, takeOver }, deps(self)), told),
+    release: (session: string, phase: Phase, told: (line: string) => void) =>
+      claimCommand(session, (self) => releaseCommand(claimWorld(), { ...phase, session }, deps(self)), told),
+    // As after a damaged file: what waited is still there, and the board has to be read again.
+    forgetBoard() {
+      line.needsLook = true;
+      write("UPDATE synced SET record_tip = NULL WHERE project = ?", project);
+    },
+    save(change: SavedChange) {
+      const saved = changes().save(change, planning.planners[change.command]!(change.args, change.actor)!, planning);
+      if (saved.kind === "saved") void saved.send?.();
+      return saved;
+    },
+  };
+}
+export type PersonsComputer = ReturnType<typeof personsComputer>;

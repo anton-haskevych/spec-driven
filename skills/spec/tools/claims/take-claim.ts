@@ -60,9 +60,10 @@ export function takeOnRemote({ hub, project, remote, pid, now }: Taker, payload:
     const seen = remoteClaimOf(claims.value, spec, phase);
     if (seen?.sha === sha) return taken;
     if (pushed.kind === "offline") {
-      // It can still arrive.
-      leaveAttempt(hub, project, sha, false);
-      return nothing(pushed.reason);
+      // It can still arrive. To undo a take-over then would leave whoever had the phase without their claim, so it counts.
+      const replacesSomebody = from !== undefined && seen?.sha === from.sha;
+      leaveAttempt(hub, project, sha, replacesSomebody);
+      return replacesSomebody ? { kind: "unknown", reason: pushed.reason } : nothing(pushed.reason);
     }
     forgetAttempt(hub, project, sha);
     if (seen?.sha === there?.sha) return nothing("origin doesn't accept the claim");
