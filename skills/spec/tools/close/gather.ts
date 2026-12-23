@@ -22,6 +22,8 @@ export interface CloseScope {
   defaultBranch: string;
   docs: "main" | "branch";
   layout: SpecLayout;
+  // Finished phases an earlier PR carried.
+  shipped?: ReadonlySet<string>;
   readBoard(): CloseFacts["board"];
   lane?: LaneInfo;
 }
@@ -77,7 +79,7 @@ function prFact(git: Git, gh: GhClient, branch: string, scope: CloseScope): Read
   if (lookup.kind === "failed") return { fact: { kind: "failed", reason: lookup.reason } };
   if (lookup.kind === "none") {
     const phases = phasesOnBranch(scope.layout, branch);
-    return { fact: { kind: "none", branch, ...(phases.length > 0 ? { group: { openPhases: phases.filter((p) => !p.done).map((p) => p.id) } } : {}) } };
+    return { fact: { kind: "none", branch, ...(phases.length > 0 ? { group: { openPhases: phases.filter((p) => !p.done).map((p) => p.id), ...(phases.every((p) => scope.shipped?.has(p.id)) ? { shipped: true } : {}) } } : {}) } };
   }
   const { view } = lookup;
   const state = view.state === "MERGED" ? "merged" : view.state === "CLOSED" ? "closed" : "open";

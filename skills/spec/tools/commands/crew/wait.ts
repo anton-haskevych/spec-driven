@@ -10,7 +10,7 @@ import { crewHost } from "../../runtime/crew-host";
 import { parseArgs } from "node:util";
 import { durationMs } from "../../core/duration";
 import type { Result } from "../../core/result";
-import { systemRunner, type Runner } from "../../core/run";
+import { systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../../core/run";
 import { waitLoop, waitReason, type WaitRequest } from "../../crew/wait-loop";
 import { ordinaryRoster } from "../../sessions/capacity-roster";
 import { systemClock, type PollClock } from "../../pr/babysit/poll";
@@ -21,13 +21,14 @@ export const CREW_WAIT_USAGE = "crew wait [<id…>] [--controller <value>] [--ti
 export interface CrewWaitDeps {
   env?: Env;
   runner: Runner;
+  asyncRunner?: AsyncRunner;
   clock: PollClock;
 }
 
 const SESSION_ID = /^[0-9a-z-]+$/i;
 
 // Ids come as argv: the Bash tool's zsh doesn't split `$ids`, which once read every worker as gone.
-export async function crewWait(projectDir: string, args: readonly string[], deps: CrewWaitDeps = { runner: systemRunner, clock: systemClock, env: process.env }): Promise<string> {
+export async function crewWait(projectDir: string, args: readonly string[], deps: CrewWaitDeps = { runner: systemRunner, asyncRunner: systemAsyncRunner, clock: systemClock, env: process.env }): Promise<string> {
   const request = parseWaitArgs(args);
   if (!request.ok) return request.reason;
   if (!request.value.ids.length && !deps.env) return `usage: ${CREW_WAIT_USAGE}`;
@@ -44,7 +45,7 @@ export async function crewWait(projectDir: string, args: readonly string[], deps
   };
   if (!deps.env) return waitLoop(request.value, deps.clock, roster);
   try {
-    return await withProjectWait(projectDir, deps.runner, ownSessionId(deps.env), request.value.ids,
+    return await withProjectWait(projectDir, deps, ownSessionId(deps.env), request.value.ids,
       async watch => {
         if (watch.routine) {
           const pkg = { root: join(import.meta.dir, "../../../../.."), revision: watch.routine.revision };

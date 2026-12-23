@@ -16,10 +16,14 @@ import { prDocPath, prDocsFolder, specDocPath } from "./kinds";
 // `ready`: open, with CI not read; a green document stays green while its PR and head are the same.
 export type PrSeenState = Exclude<PrState, "not-opened"> | "ready";
 
-// `branch` and `headRefOid` find the PR group; the rest is copied onto its document.
+// `branch` and `number` find the PR group; the rest is copied onto its document.
 export interface PrObserved {
   number: number;
   branch: string;
+  // Absent: not asked, which rules nothing out.
+  base?: string;
+  // From another repository, whatever its branch is called.
+  fork?: true;
   state: PrSeenState;
   headRefOid?: string;
   mergedAt?: string;
@@ -72,12 +76,43 @@ export function endedBeforeCut(cut: SpecBranch | undefined, pr: Pick<PrObserved,
   return cut.cutAt !== undefined && pr.endedAt !== undefined && Date.parse(pr.endedAt) < Date.parse(cut.cutAt);
 }
 
-export function staleForDoc(spec: Pick<SpecDoc, "specBranch">, doc: Pick<PrDoc, "group">, seen: PrObserved, isAncestor: IsAncestor): boolean {
-  return doc.group === DEFAULT_PR_GROUP && endedBeforeCut(spec.specBranch, seen, isAncestor);
+// The PR that ships every lane is the one into the default branch. A merge anywhere else ships nothing.
+export function staleForDoc(spec: Pick<SpecDoc, "specBranch">, doc: Pick<PrDoc, "group">, seen: PrObserved, isAncestor: IsAncestor, defaultBranch?: string): boolean {
+  if (doc.group !== DEFAULT_PR_GROUP || !spec.specBranch) return false;
+  const elsewhere = seen.base !== undefined && defaultBranch !== undefined && seen.base !== defaultBranch;
+  return elsewhere || endedBeforeCut(spec.specBranch, seen, isAncestor);
 }
 
-export function matchPrDoc(docs: readonly PrDoc[], seen: Pick<PrObserved, "branch" | "headRefOid">): PrDoc | undefined {
-  return docs.find((doc) => doc.branch === seen.branch) ?? docs.find((doc) => doc.headRefOid !== undefined && doc.headRefOid === seen.headRefOid);
+// A document a new delivery filed under its PR's number. That PR is history: no sighting changes it.
+export function isArchivedPr(doc: Pick<PrDoc, "group" | "number">): boolean {
+  return doc.number !== undefined && archiveNames(doc.number).includes(doc.group);
+}
+
+// A PR closed without a merge and then filed away: its branch is free for the next one.
+export function isFiledClosedPr(docs: readonly PrDoc[] | undefined, pr: { number: number; state: string }): boolean {
+  return pr.state === "CLOSED" && !!docs?.some((doc) => isArchivedPr(doc) && doc.number === pr.number);
+}
+
+// The first free name. A live group can be called pr23 while PR #23 ships, and a name has to stay one word to be claimable.
+export function archiveGroup(number: number, taken: Iterable<string | undefined>): string | undefined {
+  const used = new Set([...taken].map((group) => group?.toLowerCase()));
+  return archiveNames(number).find((name) => !used.has(name));
+}
+
+function archiveNames(number: number): string[] {
+  return ["", ..."bcdefghijklmnopqrstuvwxyz"].map((suffix) => `pr${number}${suffix}`);
+}
+
+// A group's PR is the one on its branch. A renamed branch is still found by the number of the PR that is under way.
+// Never by commit: another PR can hold the same one.
+export function ownsPr(doc: PrDoc, pr: Pick<PrObserved, "number" | "branch" | "fork">): boolean {
+  if (pr.fork || isArchivedPr(doc)) return false;
+  return doc.branch === pr.branch || (doc.number === pr.number && doc.state !== "merged");
+}
+
+export function matchPrDoc(docs: readonly PrDoc[], seen: Pick<PrObserved, "number" | "branch" | "fork">): PrDoc | undefined {
+  const own = docs.filter((doc) => ownsPr(doc, seen));
+  return own.find((doc) => doc.branch === seen.branch) ?? own[0];
 }
 
 export function readSpecPrDocs(view: RecordView, spec: string): PrDoc[] {
@@ -90,7 +125,7 @@ export function readSpecPrDocs(view: RecordView, spec: string): PrDoc[] {
 }
 
 // Planned at the tip, so an open or merge someone else recorded meanwhile is compared, not overwritten blind.
-export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor, observed?: RecordView): RecordPlan {
+export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAncestor, observed?: RecordView, defaultBranch?: string): RecordPlan {
   let before = observed;
   return (view) => {
     before ??= view;
@@ -101,7 +136,8 @@ export function prSyncPlan(sightings: readonly PrSighting[], isAncestor: IsAnces
       if (!specDoc || specDoc.name !== spec) return { refused: `${spec} is not on the board` };
       if (!supportsSpecLayout(specDoc.layout)) return { refused: `unsupported layout for ${spec}` };
       const docs = readSpecPrDocs(view, spec);
-      const fresh = docs.filter((doc) => !staleForDoc(specDoc, doc, seen, isAncestor));
+      if (docs.some((doc) => isArchivedPr(doc) && doc.number === seen.number)) continue;
+      const fresh = docs.filter((doc) => !staleForDoc(specDoc, doc, seen, isAncestor, defaultBranch));
       const doc = matchPrDoc(fresh, seen);
       if (!doc && fresh.length < docs.length) continue;
       if (!doc) return { refused: `PR #${seen.number} (${seen.branch}) matches no PR group of ${spec}` };
@@ -139,14 +175,25 @@ function withPrExtensions(view: RecordView, op: RecordOp): RecordOp {
 // A closed final PR keeps the mode: a reopen or a new PR from feat/<spec> still ships it.
 function modeEndOps(spec: SpecDoc, docs: readonly PrDoc[], final: PrDoc): RecordOp[] {
   if (!spec.specBranch || final.group !== DEFAULT_PR_GROUP || final.state !== "merged") return [];
-  const lanes = docs.filter((doc) => doc.state !== "merged" && isLaneGroup(spec.specBranch, doc.group));
+  const merged = lanesMergedBy(spec, docs, final);
   return [
-    ...lanes.flatMap((lane): RecordOp[] => {
-      const merged = laneMergedBy(lane, final);
-      return sameDoc(lane, merged) ? [] : [{ op: "replace", path: prDocPath(spec.name, lane.group), doc: merged }];
-    }),
+    ...merged.filter((lane) => !docs.includes(lane)).map((lane): RecordOp => ({ op: "replace", path: prDocPath(spec.name, lane.group), doc: lane })),
     { op: "update", path: specDocPath(spec.name), patch: { specBranch: null } },
   ];
+}
+
+// The documents once their merged final PR is recorded. A board read knows the merge before it is written.
+export function docsAfterMerge(spec: Pick<SpecDoc, "specBranch">, docs: readonly PrDoc[]): readonly PrDoc[] {
+  const final = docs.find((doc) => doc.group === DEFAULT_PR_GROUP);
+  return spec.specBranch && final?.state === "merged" ? lanesMergedBy(spec, docs, final) : docs;
+}
+
+function lanesMergedBy(spec: Pick<SpecDoc, "specBranch">, docs: readonly PrDoc[], final: PrDoc): PrDoc[] {
+  return docs.map((doc) => {
+    if (doc.state === "merged" || !isLaneGroup(spec.specBranch, doc.group)) return doc;
+    const merged = laneMergedBy(doc, final);
+    return sameDoc(doc, merged) ? doc : merged;
+  });
 }
 
 // The final PR's head stays off the lane: a later sighting matched by head belongs to the final PR's document.

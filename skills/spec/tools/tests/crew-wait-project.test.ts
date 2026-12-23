@@ -3,8 +3,8 @@ import { issueGrant, activeGrant } from "../crew/run-authority";
 import { withControl } from "../commands/crew/controller";
 import { crewRuntime } from "../commands/crew/runtime";
 import { OWN } from "./crew-tick-fast";
-import { HOLD_LABEL } from "../pr/actions/hold";
-import { toPrRows } from "../pr/checks/rollup";
+import { HOLD_LABEL, toPrRows } from "../pr/checks/rollup";
+import { ghPrsAnswer } from "./pr-factories";
 import { controllerToken } from "../crew/run-state";
 import { specFixture, boardInputs, NOW } from "./board-factories";
 import { selectionWorld } from "../commands/crew/tick-ports";
@@ -192,7 +192,7 @@ test("a second review at the same held head wakes the idle owner without a board
     const runner = sequencedRunner([
       [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
       [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],
-      [["gh", "pr", "view", "41"], ["first", "second"].map(id => ({ stdout: JSON.stringify(row(id)) }))],
+      [["gh", "api", "graphql"], ["first", "second"].map(id => ghPrsAnswer({ 41: row(id) }))],
     ]);
     const clock = fakeClock();
     const wait = () => crewWait(root, ["--controller", controllerToken(readFileSync(path, "utf8")), "--timeout", "70s"], { runner, clock, env });
@@ -203,7 +203,7 @@ test("a second review at the same held head wakes the idle owner without a board
     const merged = sequencedRunner([
       [["git", "rev-parse"], [{ stdout: root + "/.git" }]], [["git", "symbolic-ref"], [{ code: 1 }]],
       [["git", "for-each-ref"], [{}]], [["git", "ls-remote"], [{}]],
-      [["gh", "pr", "view", "41"], [{ stdout: JSON.stringify({ ...row("second"), state: "MERGED" }) }]],
+      [["gh", "api", "graphql"], [ghPrsAnswer({ 41: { ...row("second"), state: "MERGED" } })]],
     ]);
     const token = controllerToken(readFileSync(path, "utf8"));
     expect(await crewWait(root, ["--controller", token], { runner: merged, clock, env })).toContain("PR #41 review");

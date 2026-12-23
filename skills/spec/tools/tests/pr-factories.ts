@@ -28,6 +28,15 @@ function rollupRow(row: Check): object {
   return { __typename: "CheckRun", name: row.name, workflowName: row.workflow, status, conclusion, startedAt: row.startedAt ?? "", completedAt: row.completedAt ?? "", detailsUrl: row.link };
 }
 
+// What `gh api graphql` answers for several PRs given in gh's `--json` shape. `null`: GitHub has no PR with that number.
+export function ghPrsAnswer(prs: Record<number, Record<string, unknown> | null>) {
+  const missing = Object.keys(prs).filter((number) => prs[Number(number)] === null);
+  const pulls = Object.entries(prs).map(([number, pr]) => [`pr${number}`, pr && { ...pr, labels: { nodes: pr.labels ?? [] }, latestReviews: { nodes: pr.latestReviews ?? [] } }]);
+  const errors = missing.map((number) => ({ type: "NOT_FOUND", path: ["repository", `pr${number}`], message: `Could not resolve to a PullRequest with the number of ${number}.` }));
+  return { code: errors.length ? 1 : 0, stderr: errors.map(({ message }) => `gh: ${message}`).join("\n"),
+    stdout: JSON.stringify({ data: { repository: { nameWithOwner: "acme/app", ...Object.fromEntries(pulls) } }, ...(errors.length ? { errors } : {}) }) };
+}
+
 export function check(overrides: Partial<Check> = {}): Check {
   return { name: "Backend Tests", bucket: "pass", workflow: "CI", link: "", ...overrides };
 }

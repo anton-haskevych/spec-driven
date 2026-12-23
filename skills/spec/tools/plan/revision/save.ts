@@ -9,6 +9,7 @@ import { readRecordSnapshot, type RecordView } from "../../record/view";
 import { writeRecord } from "../../record/write";
 import { boardStamp } from "../../sessions/facts";
 import { guardedSpec, guardProblem } from "../docs/release-checks";
+import { pushGate } from "../push-gate";
 import { questionDocPath, specDocPath, validateRecordDoc } from "../kinds";
 import { docPatch, newGroupOps, phaseOps } from "../ops/change";
 import { planSourceOf, readLocalPlans, type PlanReadDeps } from "../read-plans";
@@ -79,7 +80,7 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
   const initial = prepareRevision(root, spec, preview.draft, deps, also);
   verify(initial, preview);
   const base = initial.preview.publication;
-  const docs = base && stage(git, base, initial.files, key);
+  const docs = base && stage(git, base, initial.files, key, pushGate(root, deps));
   if (!names.length && docs) {
     verify(prepareRevision(root, spec, preview.draft, deps, also), preview);
     publish(git, docs);

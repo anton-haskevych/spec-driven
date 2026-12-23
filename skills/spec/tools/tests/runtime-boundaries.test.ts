@@ -48,6 +48,41 @@ test("only named modules read launch rows from the crew records, by property or 
   expect(readsLaunches("heldWork({ workers: [], launches: rows })")).toBeFalse();
 });
 
+// Everything a file loads, also through other files. Type imports load nothing.
+function loadedBy(entry: string): { file: string; imports: string[] }[] {
+  const loaded = new Map<string, string[]>();
+  const next = [entry];
+  for (let file = next.pop(); file !== undefined; file = next.pop()) {
+    if (loaded.has(file)) continue;
+    const imports = new Bun.Transpiler({ loader: "ts" }).scanImports(readFileSync(file, "utf8")).map(({ path }) => path);
+    loaded.set(file, imports);
+    next.push(...imports.filter((path) => path.startsWith(".")).map((path) => Bun.resolveSync(path, dirname(file!))));
+  }
+  return [...loaded].map(([file, imports]) => ({ file, imports }));
+}
+
+// Time and chance make a rule answer twice differently. Files, processes and hosts come in through imports or globals.
+function impurities(source: string): string[] {
+  const root = parse(Lang.TypeScript, source).root();
+  const patterns = ["Date.now()", "new Date()", "Date()", "Math.random()", "crypto.$METHOD($$$)", "performance.now()", "Bun.$NAME", "process.$NAME", "fetch($$$)", "import($$$)", "require($$$)"];
+  return patterns.flatMap((pattern) => root.findAll(pattern).map((node) => node.text()));
+}
+
+test("a crew rule decides from its arguments: no package, Git, file, process, host, clock or random id, through any import", () => {
+  const rules = files("crew/rules/**/*." + extensions);
+  expect(rules).not.toBeEmpty();
+  const reached = rules.flatMap(loadedBy);
+  expect(reached.flatMap(({ file, imports }) => imports.filter((path) => !path.startsWith(".")).map((path) => relative(tools, file) + " imports " + path))).toEqual([]);
+  expect(reached.flatMap(({ file }) => impurities(readFileSync(file, "utf8")).map((use) => relative(tools, file) + " uses " + use))).toEqual([]);
+});
+
+test("the purity check sees each kind of leak, and lets a given time through", () => {
+  for (const leak of ["Date.now()", "new Date()", "Math.random()", "crypto.randomUUID()", "Bun.spawnSync", "process.env", "fetch(url)", 'import("node:fs")'])
+    expect(impurities(`const x = ${leak};`), leak).not.toBeEmpty();
+  expect(impurities("const at = new Date(given); // Date.now()")).toEqual([]);
+  expect(loadedBy(join(tools, "plan/delivery-history.ts")).flatMap(({ imports }) => imports)).toContain("node:path");
+});
+
 function moduleSpecifier(node: SgNode): boolean {
   const parent = node.parent();
   if (parent?.field("source")?.id() === node.id()) return true;

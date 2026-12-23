@@ -19,8 +19,10 @@ import { createTree } from "./tree";
 import { withLegacyLease } from "../workspaces/coordination";
 import { dispatchLegacy } from "../runtime/legacy-writer";
 import { crewTick } from "../commands/crew/tick";
-import { stubRunner } from "./stub-runner";
+import { stubRunner, type CannedRuns } from "./stub-runner";
 import { claim } from "./factories";
+
+const NO_ORIGIN = [[["git", "remote", "get-url", "origin"], { code: 2 }]] satisfies CannedRuns;
 
 test("cold admission counts current executions across projects independently of historical rows", async () => {
   const tree = createTree("ordinary-machine-");
@@ -111,7 +113,7 @@ test("targeted terminal launch reserves before placement and binds the new sessi
   try {
     const root = realpathSync(tree.root);
     mkdirSync(join(root, ".git"));
-    const crew = fastCrewDeps(root, { env, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
+    const crew = fastCrewDeps(root, { env, gitAnswers: NO_ORIGIN, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
     const file = () => readReservations(join(root, ".git"));
     const command = await launchCommand(root, ["execute", "work", "2"], {
       env, runner: crew.runner, crew, place: async () => {
@@ -143,7 +145,7 @@ test("a failed design tab placement can retry after another writer blocked its c
     const root = realpathSync(tree.root);
     const common = join(root, ".git");
     mkdirSync(common);
-    const crew = fastCrewDeps(root, { env, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
+    const crew = fastCrewDeps(root, { env, gitAnswers: NO_ORIGIN, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
     const args = ["execute", "design", "12"];
     const entered = Promise.withResolvers<void>();
     const placing = Promise.withResolvers<void>();
@@ -225,7 +227,7 @@ test("a thrown placement error leaves the independent target available", async (
     const root = realpathSync(tree.root);
     const common = join(root, ".git");
     mkdirSync(common);
-    const crew = fastCrewDeps(root, { env, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
+    const crew = fastCrewDeps(root, { env, gitAnswers: NO_ORIGIN, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
     const text = await launchCommand(root, ["execute", "design", "12"], {
       env, crew, runner: crew.runner, place: async () => { throw Error("setup interrupted"); },
     });

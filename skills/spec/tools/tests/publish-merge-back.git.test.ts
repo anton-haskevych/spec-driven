@@ -9,6 +9,8 @@ import { phaseEdges, phaseState } from "./factories";
 import { isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { stubRunner } from "./stub-runner";
 
+const open = () => undefined;
+
 // One origin for the file; each case uses its own spec, so its spec branch and lane are its own.
 describe("merge-back (real git)", () => {
   let repo: TestRepo;
@@ -67,7 +69,7 @@ describe("merge-back (real git)", () => {
     repo.commitAll("lane edit");
     landOn("main", "conflict/a.txt", "main\n");
     expect(mergeLane(git(), lane)).toEqual({ kind: "conflict", with: "main", paths: ["conflict/a.txt"] });
-    expect(pushLane(git(), lane)).toEqual({ kind: "refused", reason: "a merge is in progress here; resolve it and commit first" });
+    expect(pushLane(git(), lane, open)).toEqual({ kind: "refused", reason: "a merge is in progress here; resolve it and commit first" });
     repo.git("merge", "--abort");
   });
 
@@ -76,7 +78,7 @@ describe("merge-back (real git)", () => {
     repo.write("push/a.txt", "a\n");
     repo.commitAll("phase work");
     const head = repo.git("rev-parse", "HEAD");
-    expect(pushLane(git(), lane)).toEqual({ kind: "pushed", commits: 1 });
+    expect(pushLane(git(), lane, open)).toEqual({ kind: "pushed", commits: 1 });
     expect(onOrigin("feat/push")).toBe(head);
     expect(onOrigin("feat/push-pr-a")).toBe(head);
   });
@@ -86,7 +88,7 @@ describe("merge-back (real git)", () => {
     landOn("feat/behind", "behind/other-lane.txt", "o\n");
     repo.write("behind/a.txt", "a\n");
     repo.commitAll("phase work");
-    expect(pushLane(git(), lane)).toEqual({ kind: "moved" });
+    expect(pushLane(git(), lane, open)).toEqual({ kind: "moved" });
   });
 
   test("close rechecks both lane refs after a deletion and a restart from main, then accepts the retry", () => {
@@ -102,14 +104,14 @@ describe("merge-back (real git)", () => {
     const close = () => closeVerdict(gatherCloseFacts({ git: git(), gh }, scope));
     repo.write("retry/a.txt", "lane\n");
     repo.commitAll("lane work");
-    expect(pushLane(git(), lane).kind).toBe("pushed");
+    expect(pushLane(git(), lane, open).kind).toBe("pushed");
     expect(close().kind).toBe("unopened");
     other.git("push", "-q", "origin", "--delete", lane.specBranch);
     expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unreadable" } });
     other.git("push", "-q", "origin", `main:refs/heads/${lane.specBranch}`);
     repo.git("branch", `origin/${lane.specBranch}`);
     expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "not-merged-back" } });
-    expect(pushLane(git(), lane).kind).toBe("pushed");
+    expect(pushLane(git(), lane, open).kind).toBe("pushed");
     expect(close().kind).toBe("unopened");
     other.git("push", "-q", "origin", "--delete", lane.branch);
     expect(close()).toMatchObject({ kind: "blocked", blocker: { code: "unreadable" } });
@@ -121,7 +123,7 @@ describe("merge-back (real git)", () => {
     repo.commitAll("phase work");
     const head = repo.git("rev-parse", "HEAD");
     const racing = beforeLease(git(), () => landOn("feat/race", "race/other.txt", "o\n"));
-    expect(pushLane(racing, lane)).toEqual({ kind: "moved" });
+    expect(pushLane(racing, lane, open)).toEqual({ kind: "moved" });
     expect(onOrigin("feat/race-pr-a")).toBe(head);
     expect(onOrigin("feat/race")).not.toBe(head);
   });
@@ -131,7 +133,7 @@ describe("merge-back (real git)", () => {
     repo.write("docs/a.txt", "a\n");
     repo.commitAll("phase work");
     const head = repo.git("rev-parse", "HEAD");
-    expect(pushLane(git(), lane, () => ({ ok: false, reason: "diverged on main in docs/specs/docs/CLAUDE.md" }))).toEqual({
+    expect(pushLane(git(), lane, open, () => ({ ok: false, reason: "diverged on main in docs/specs/docs/CLAUDE.md" }))).toEqual({
       kind: "pushed",
       commits: 1,
       docs: { ok: false, reason: "diverged on main in docs/specs/docs/CLAUDE.md" },
@@ -151,7 +153,7 @@ describe("merge-back (real git)", () => {
       return { ok: true as const, value: published };
     };
 
-    const result = pushLane(git(), lane, publish);
+    const result = pushLane(git(), lane, open, publish);
     expect(result).toMatchObject({ kind: "pushed", commits: 1 });
     expect(result).not.toHaveProperty("unsaved");
     const head = repo.git("rev-parse", "HEAD");
@@ -170,7 +172,7 @@ describe("merge-back (real git)", () => {
       return { ok: true as const, value: published };
     };
 
-    const result = pushLane(git(), lane, publish);
+    const result = pushLane(git(), lane, open, publish);
     expect(result).toMatchObject({ kind: "pushed", commits: 1, unsaved: "feat/resave-race moved" });
     expect(onOrigin("feat/resave-race-pr-a")).toBe(repo.git("rev-parse", "HEAD"));
   });

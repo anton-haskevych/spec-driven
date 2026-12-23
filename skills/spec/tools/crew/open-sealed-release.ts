@@ -1,0 +1,46 @@
+import { gitAt } from "../core/git";
+import { dropSeal, savePrNumber } from "../plan/ops/release";
+import type { PhaseDeps } from "../plan/phase-writer";
+import { readRelease } from "../plan/release-request";
+import { writeRelease } from "../plan/write-release";
+import type { SealedOpening } from "../pr/actions/open";
+import type { Env } from "../core/env";
+import { checkRelease } from "./read-release-contents";
+import { unsentPush } from "./read-release-situation";
+import { leadsTo, samePhases } from "./rules/release-step";
+
+type OpeningDeps = Omit<PhaseDeps, "env"> & { env?: Env };
+
+// The PR's worker opens exactly what the overseer sealed, from a folder that is at that commit.
+export function sealedOpening(projectDir: string, spec: string, given: OpeningDeps): SealedOpening | { refused: string } | undefined {
+  const deps: PhaseDeps = { ...given, env: given.env ?? {} };
+  const git = gitAt(projectDir, deps.runner);
+  const read = () => readRelease(projectDir, git, deps, spec);
+  const { release, plan } = read();
+  if (release === undefined) return undefined;
+  if (release === "unread") return { refused: "origin didn't say whether a release was asked for. Try again when it answers" };
+  const { sealed, id } = release;
+  if (!sealed) return { refused: `a release of ${spec} was asked for and isn't sealed yet. The overseer's crew tick goes on with it, so end here` };
+  const moves = { pushes: plan?.spec.specBranch?.pushes ?? [], attributed: plan?.spec.specBranch?.attributed ?? [] };
+  return {
+    phases: sealed.phases,
+    accepts: (head) => leadsTo(sealed, moves, head),
+    async problem() {
+      const now = read();
+      if (now.release === undefined || now.release === "unread" || now.release.id !== id || now.release.sealed?.head !== sealed.head)
+        return "the release changed meanwhile. The overseer's next crew tick goes on with it";
+      const check = checkRelease(projectDir, spec, deps);
+      if (!check?.pinned) return `the branch can't be checked (${check?.contents.kind === "reconcile" ? check.contents.reason : "no answer"}). Try again`;
+      const { head } = check.pinned;
+      const here = git.out(["rev-parse", "HEAD"]);
+      const known = leadsTo(sealed, { pushes: now.plan?.spec.specBranch?.pushes ?? [], attributed: now.plan?.spec.specBranch?.attributed ?? [] }, head);
+      if (known && (!here.ok || here.value !== head)) return `this folder is not at ${head.slice(0, 7)}, where ${sealed.branch} is on origin. Update it, or push the fix with spec.ts push`;
+      if (!known && unsentPush(git, spec)) return "the last push isn't on the board yet. Run record sync, then try again";
+      if (known && check.contents.kind === "eligible" && samePhases(check.contents.phases, sealed.phases)) return undefined;
+      // No PR was sent, so the seal can go and the request stays.
+      const kept = await writeRelease(projectDir, deps, dropSeal(spec, id, sealed.head));
+      return `what was checked at ${sealed.head.slice(0, 7)} is not what ${sealed.branch} holds any more${kept ? ` (and the seal could not be dropped: ${kept})` : ". The overseer's next crew tick checks it again"}. End here`;
+    },
+    opened: (number) => writeRelease(projectDir, deps, savePrNumber(spec, id, number)),
+  };
+}

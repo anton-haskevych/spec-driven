@@ -10,7 +10,7 @@ import { placeTree } from "../../trees/place";
 import { placeDepsFor } from "../../trees/place-system";
 import { systemPlaceDeps } from "../trees";
 
-export const CREW_LAUNCH_USAGE = "crew launch execute <spec> <phase> | crew launch babysit <spec> <group> [hold] [--note <text>]…";
+export const CREW_LAUNCH_USAGE = "crew launch execute <spec> <phase> | crew launch babysit <spec> <group> [hold] [--review <id>] [--note <text>]…";
 
 export async function crewLaunch(projectDir: string, args: readonly string[], deps: CrewDeps = executionDeps(), place?: PlaceFn): Promise<string> {
   const request = parseLaunch(args);
@@ -32,7 +32,7 @@ function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> & { con
   const usage = { ok: false as const, reason: `usage: ${CREW_LAUNCH_USAGE}` };
   let parsed;
   try {
-    parsed = parseArgs({ args: [...args], options: { controller: { type: "string" }, note: { type: "string", multiple: true } }, allowPositionals: true, strict: true });
+    parsed = parseArgs({ args: [...args], options: { controller: { type: "string" }, note: { type: "string", multiple: true }, review: { type: "string" } }, allowPositionals: true, strict: true });
   } catch {
     return usage;
   }
@@ -40,5 +40,7 @@ function parseLaunch(args: readonly string[]): Result<CrewLaunchRequest> & { con
   if ((subCommand !== "execute" && subCommand !== "babysit") || !spec || !target) return usage;
   const hold = subCommand === "babysit" && extra.length === 1 && extra[0] === "hold";
   if (extra.length > 0 && !hold) return usage;
-  return { ok: true, controller: parsed.values.controller, value: { subCommand, spec, target, hold, notes: parsed.values.note ?? [] } };
+  const { review } = parsed.values;
+  if (review !== undefined && (subCommand !== "babysit" || !/^[1-9]\d*$/.test(review))) return usage;
+  return { ok: true, controller: parsed.values.controller, value: { subCommand, spec, target, hold, notes: parsed.values.note ?? [], ...(review && { review: Number(review) }) } };
 }

@@ -20,8 +20,8 @@ import { heldClaim, phaseState } from "./factories";
 import { createTree, type Tree } from "./tree";
 import { planSourceOf } from "../plan/read-plans";
 import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
-import { questionDocPath } from "../plan/kinds";
+import { joinedDocs, phaseDoc, questionDoc, releaseRequest, task } from "./record-factories";
+import { questionDocPath, specDocPath } from "../plan/kinds";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree("targets-"); });
@@ -118,6 +118,17 @@ test("a completed group requires an unconsumed changes request on its held head"
   expect(f.rows()).toEqual([]);
   f.seed();
   expect(await f.launch()).toContain("Launched:");
+});
+
+test("a lane whose phase is done sends a review of the final PR to that PR's worker", async () => {
+  const f = target();
+  f.phase.done = true;
+  f.phase.edges.pr = "A";
+  f.spec.node.specBranch = { cutFrom: "main", shipAlone: [] };
+  tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  expect(await f.launch()).toContain("crew launch babysit alpha default hold --review");
+  expect(f.calls.placed).toBe(0);
+  expect(f.rows()).toEqual([]);
 });
 
 test("a named crew can resume a published partial handoff left in flight after the launch row was retired", async () => {
@@ -217,6 +228,8 @@ test("a completed shared-file lane can unblock another lane only through verifie
   let merged = false, claimed = false, dirty = false, placed = false;
   deps.runner.run = (args, opts) => {
     const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
+    // The board lives in this test's world, not on an origin.
+    if (args[1] === "remote") return { ...ok(""), code: 2 };
     if (args[1] === "ls-remote" && args.includes("refs/heads/feat/alpha-pr-c")) {
       const refs = [source + "\trefs/heads/feat/alpha-pr-c", base + "\trefs/heads/feat/alpha"];
       if (claimed && args.includes("refs/spec-claims/alpha/3b")) refs.push(base + "\trefs/spec-claims/alpha/3b");
@@ -253,6 +266,16 @@ test("a completed shared-file lane can unblock another lane only through verifie
   expect(f.rows()).toEqual([]);
   expect(await preview()).toContain("Crew picks none");
   claimed = false;
+  // A release was asked for: neither the crew's own pick nor a launch by name gets as far as a folder.
+  const { plans } = board;
+  const { place } = deps;
+  deps.place = async () => { throw Error("placed"); };
+  board.plans = planSourceOf({ kind: "read", live: true, view: viewOf({ ...plan, [specDocPath(spec)]: { ...plan[specDocPath(spec)], release: releaseRequest() } }) });
+  for (const held of [await tick(), await crewLaunch(root, ["execute", spec, "3c", "--note", "go"], deps)])
+    expect(held).toContain("asked for by Anton");
+  expect(f.rows()).toEqual([]);
+  Object.assign(board, { plans });
+  deps.place = place;
   expect(await tick()).toContain("1 launched");
   expect(await tick()).toContain("0 launched");
   expect(deps.runner.calls.filter(call => call[1] === "--bg")).toHaveLength(1);
@@ -320,7 +343,7 @@ test("a launch refused after its folder was bound and before the send gives its 
   };
   const request = { subCommand: "execute" as const, spec: "alpha", target: "1", hold: false, notes: [] };
   const result = await launchCrewSession(request, { path: file, projectDir: f.root, read, write: text => writeFileSync(file, text) }, f.deps, place);
-  expect(result.text).toContain("controller or assignment changed");
+  expect(result.text).toContain("the run or its controller changed");
   expect(result.uncertain).toBeUndefined();
   expect(f.deps.runner.calls.some(c => c[1] === "--bg")).toBeFalse();
   expect(f.rows()).toEqual([]);

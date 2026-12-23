@@ -20,7 +20,9 @@ import { remoteHolderName } from "../claims/remote-payload";
 import { mirrorRelease, mirrorTake, sameHolder } from "../claims/remote-take";
 import { ownSessionId } from "../sessions/own";
 import { systemBoardDeps, type BoardDeps } from "./board";
+import { startHold, takeBack } from "./claim-hold";
 import { pushAfterTake } from "./claim-push";
+import type { Held, Start } from "../crew/rules/release-hold";
 
 const TAKE_OVER_FLAG = "--take-over";
 const TAKE_OVER_HINT = 'say "take it over" to take it anyway';
@@ -71,16 +73,39 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
   if (refusal) return refusal;
   const slot = crew && await startIndependent(projectDir, crew, spec, phase, true);
   if (slot && !slot.ok) return "claim refused: " + slot.reason;
-  const bind = deps.worker && bindClaim(gitAt(projectDir, deps.runner), deps.worker);
-  const { line, publication } = take(world, spec, phase, sessionId, takeOver, bind);
-  if (publication && sessionId && prClaimGroup(phase)) recordPrClaim(dirname(dirname(world.dir)), { spec, phase, sessionId, workspace: world.currentPath });
+  const { line, publication, taken } = take(world, spec, phase, sessionId, takeOver);
   if (slot?.value && world.refused && !await slot.value.cancel())
     return line + "\nReservation retained. Verify the original attempt.";
-  return publication ? pushAfterTake(projectDir, deps.runner, line,
-    deps.assigned && publication === "initial" ? world.layout : undefined) : line;
+  if (!publication) return line;
+  if (sessionId && taken) {
+    const starting = { spec, phase, claim: taken.claim, published: taken.published };
+    const held = startHold(projectDir, deps, starting);
+    if (held) return refuseHeld(held, () => takeBack(world, starting, sessionId), starting, async () => !crew || releaseIndependent(projectDir, crew, spec, [phase]));
+    // Only an admitted claim leaves receipts. They are written once per launch.
+    if (deps.worker && taken.sha) bindClaim(gitAt(projectDir, deps.runner), deps.worker)?.(taken.record, taken.sha);
+    if (prClaimGroup(phase)) recordPrClaim(dirname(dirname(world.dir)), { spec, phase, sessionId, workspace: world.currentPath });
+  }
+  return pushAfterTake(projectDir, deps.runner, line, deps.assigned && publication === "initial" ? world.layout : undefined);
 }
 
-function take(world: ClaimWorld, spec: string, phase: string, sessionId: string | undefined, takeOver: boolean, bind?: ReturnType<typeof bindClaim>): { line: string; publication?: "save" | "initial" } {
+async function refuseHeld(held: Held, withdraw: () => string | undefined, { spec, phase, claim }: { spec: string; phase: string; claim: Start["claim"] }, free: () => Promise<boolean>): Promise<string> {
+  const refused = `claim refused: ${spec} phase ${phase}: ${held.reason}.`;
+  // Nobody could tell, and the work may already be under way.
+  if (held.unread && claim !== "new") return `${refused} Your claim stays. Don't start or go on until it answers.`;
+  const stuck = withdraw();
+  if (stuck) return `${refused} The claim is still there (${stuck}). Take it again when origin answers, or run claim release ${spec} ${phase}.`;
+  return await free() ? `${refused} The claim was taken back. Don't start; hand off.` : `${refused}\nReservation retained. Verify the original checkout before continuing.`;
+}
+
+interface Taken {
+  claim: Start["claim"];
+  record: Claim;
+  published: boolean;
+  // Absent when origin already had this session's claim.
+  sha?: string;
+}
+
+function take(world: ClaimWorld, spec: string, phase: string, sessionId: string | undefined, takeOver: boolean): { line: string; publication?: "save" | "initial"; taken?: Taken } {
   const previous = world.previous.find(c => c.spec === spec && c.phase === phase);
   const stale = (existing: Claim) => isDeepStrictEqual(previous, existing) && claimStatus(existing, world.context) !== "unknown"
     && (takeOver || isStale(claimStatus(existing, world.context)));
@@ -93,7 +118,8 @@ function take(world: ClaimWorld, spec: string, phase: string, sessionId: string 
   const line = describeTake(outcome, spec, phase, world.context);
   if (outcome.kind === "held") return { line };
   const displaced = outcome.kind === "took-over" ? outcome.from : undefined;
-  if (!world.remote) return { line: withTheirBranch(line, displaced), publication: "save" };
+  const kind = outcome.kind === "already-yours" ? "own" : displaced ? "take-over" : "new";
+  if (!world.remote) return { line: withTheirBranch(line, displaced), publication: "save", taken: { claim: kind, record: claim, published: false } };
   const payload = { claim: displaced ? { ...claim, takenFrom: displaced.sessionId } : claim, holder: world.holder };
   const mirrored = mirrorTake(world.remote, payload, (existing, holder) =>
     (!!authorized && sameHolder(authorized.holder, holder) && isDeepStrictEqual(authorized.claim, existing)) ||
@@ -104,12 +130,12 @@ function take(world: ClaimWorld, spec: string, phase: string, sessionId: string 
     world.refused = outcome.kind !== "already-yours";
     return { line: remoteRefusal(mirrored.by, spec, phase, world.now) };
   }
-  if (mirrored.kind === "offline") return { line: line + "\n" + OFFLINE_TAKE, publication: "save" };
-  if (outcome.kind !== "already-yours" && mirrored.sha) bind?.(payload.claim, mirrored.sha);
+  if (mirrored.kind === "offline") return { line: line + "\n" + OFFLINE_TAKE, publication: "save", taken: { claim: kind, record: claim, published: false } };
   const fresh = outcome.kind === "taken" && mirrored.kind === "mirrored" && !takeOver;
   const remoteFrom = mirrored.kind === "took-over" ? mirrored.from : undefined;
-  const taken = displaced || !remoteFrom ? line : `claim: took over ${spec} phase ${phase} from ${remoteHolderName(remoteFrom)}`;
-  return { line: withTheirBranch(taken, remoteFrom?.claim ?? displaced, world.remote), publication: fresh ? "initial" : "save" };
+  const taken: Taken = { claim: kind === "new" && remoteFrom ? "take-over" : kind, record: payload.claim, published: true, ...(outcome.kind !== "already-yours" && mirrored.sha && { sha: mirrored.sha }) };
+  const told = displaced || !remoteFrom ? line : `claim: took over ${spec} phase ${phase} from ${remoteHolderName(remoteFrom)}`;
+  return { line: withTheirBranch(told, remoteFrom?.claim ?? displaced, world.remote), publication: fresh ? "initial" : "save", taken };
 }
 
 function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: boolean): string | undefined {

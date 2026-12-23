@@ -7,7 +7,7 @@ import { diskReader, loadSpecStateFromFiles, type PhaseState, type ReadSpecFile,
 import type { PhaseMark } from "../graph/nodes";
 import { supportsSpecLayout } from "../record/layout";
 import type { RecordView } from "../record/view";
-import { phaseMerged } from "./delivery-history";
+import { phaseMerged, uncoveredTasks } from "./delivery-history";
 import { readPhaseDoc, type PhaseDoc, type Task } from "./docs/phase-doc";
 import { readSpecDoc, type SpecDoc } from "./docs/spec-doc";
 import { deliverablesSection, isCheckboxLine, linesOutsideFences } from "./deliverables";
@@ -65,7 +65,12 @@ export function joinedSpecState(spec: SpecFolder, read: ReadSpecFile, plan: Join
 
 export function joinedPhaseMarks(plan: JoinedPlan): PhaseMark[] {
   return plan.phases.map((doc) => ({ id: doc.id, done: !!doc.retired || phaseDocDone(doc), deployed: doc.deployed !== undefined,
-    ...(phaseMerged(doc) && { merged: true }), ...(openAfterDeploy(doc) && { openAfterDeploy: true }), ...(doc.retired && { retired: true as const }) }));
+    ...(phaseMerged(doc) && { merged: true }), ...(awaitsNextRelease(doc) && { unshipped: true }), ...(openAfterDeploy(doc) && { openAfterDeploy: true }), ...(doc.retired && { retired: true as const }) }));
+}
+
+// A release carried part of it and finished work is still to follow.
+function awaitsNextRelease(doc: PhaseDoc): boolean {
+  return !!doc.merges?.length && uncoveredTasks(doc).some(task => task.done);
 }
 
 function openAfterDeploy(doc: PhaseDoc): boolean {
@@ -89,7 +94,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     done: phaseDocDone(doc),
     ...(allTasksDone(count) && doc.tasks.some(t => t.unpushed) && { pendingPush: true }),
     deployed: doc.deployed !== undefined,
-    ...(phaseMerged(doc) && { merged: true }),
+    ...(phaseMerged(doc) && { merged: true }), ...(awaitsNextRelease(doc) && { unshipped: true }),
     ...(openAfterDeploy(doc) && { openAfterDeploy: true }),
     ...(doc.deployed ? { deployedOn: doc.deployed } : {}),
     pointer: doc.file,

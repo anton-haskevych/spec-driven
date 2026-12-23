@@ -96,7 +96,7 @@ test("an open phase of another spec asks for the proof an older plugin didn't wr
     const nodes = new Map(folders.map((spec) => [spec.name, specNode({ spec, phases: plans.marks(spec.name) ?? [] })]));
     return owedMerges({ states, nodes, joined: plans.joined, prs: plans.prs }, evidence(), () => undefined);
   };
-  expect(board(producer())).toEqual([{ spec: "checkout", number: 7 }]);
+  expect(board(producer())).toEqual([{ spec: "checkout", number: 7, phases: ["1"] }]);
   const [proven] = prove([producer()], [landed(submitted())]);
   expect(proven && board(proven)).toEqual([]);
 });

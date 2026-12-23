@@ -8,7 +8,7 @@ import { isPlainObject } from "./document";
 import type { Intent } from "./outbox";
 import { validAttempt } from "./replay";
 
-const ENVELOPE = new Set(["n", "queuedAt", "refused", "session", "actor", "command", "args", "attempt"]);
+const ENVELOPE = new Set(["n", "queuedAt", "refused", "waits", "session", "actor", "command", "args", "attempt"]);
 const IDENTITY_ALIASES = ["ref", "runtime", "source", "host", "sessionId", "sessionRef", "version", "schemaVersion"];
 
 export function replayProblem(intent: Intent, sources: readonly SourceRef[] = [sessionHost()?.own.source ?? CLAUDE_CODE_SOURCE]): string | undefined {

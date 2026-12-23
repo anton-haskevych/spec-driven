@@ -22,21 +22,20 @@ import { prClaimId } from "../../claims/pr-claim";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
-import { findSpecs } from "../../core/spec-folders";
 import { recreatedNotice, unsavedNotice } from "../../crew/left-work";
 import { unsavedEdits } from "../../trees/uncommitted";
 import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
-import { readSpecFields } from "../../graph/spec-fields";
 import { launchedLine } from "../../launch/background";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
 import { readLocalPlans } from "../../plan/read-plans";
-import { loadSettings } from "../../playbook/settings";
 import { laneSpecBranch } from "../../pr/groups";
 import { loadSpecLayout } from "../../pr/load-layout";
 import { renderPlacement } from "../trees";
+import { shipOf } from "./launch-ship-mode";
+import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 export interface CrewLaunchRequest {
   subCommand: "execute" | "babysit";
@@ -44,6 +43,8 @@ export interface CrewLaunchRequest {
   target: string;
   hold: boolean;
   notes: readonly string[];
+  // The changes request the PR's worker is started for, so it is not started for it twice.
+  review?: number;
   picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true };
 }
 
@@ -85,6 +86,8 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
   const positionals = [request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])];
   const valid = crewRuntime(deps).prepare(".", positionals);
   if (!valid.ok) return { text: `crew launch: ${valid.reason}` };
+  const unfinished = unfinishedFinal(root, request, deps);
+  if (unfinished) return { text: unfinished };
   const check = request.subCommand === "execute" && deps.machine?.automatic && !deps.machine.observe
     ? launchCheck(root, deps, request, deps.observeBoard ?? (() => loadObservedBoardInputs(root,
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()))) : undefined;
@@ -102,8 +105,10 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
     if (candidate instanceof EditInProgress) return waiting(candidate);
     mergeBack = candidate.mergeBack;
   }
-  const admission = await reserveSelection(request, store, deps, control);
-  if (!admission) return { text: "crew launch: selected run changed or named setup in progress" };
+  const reserved = await reserveSelection(request, store, deps, control);
+  if (!reserved.ok) return { text: "crew launch: " + reserved.reason };
+  const admission = reserved.value;
+  if (!admission) return { text: "crew launch: the run's automatic start was already used or changed" };
   if (admission instanceof EditInProgress) return waiting(admission);
   if (!admission.ok) {
     if (admission.reason.startsWith("machine capacity reached")) {
@@ -125,9 +130,11 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       return cancel("crew launch: expected " + selected.branch + (selected.tree ? " in " + selected.tree : "") + " but placed " + branch + " in " + tree);
     const replaces = await replaceableRows(store, deps, root, prepared.title);
     if (typeof replaces === "string") return cancel("crew launch: " + replaces);
-    const pin = selected?.review && checkout ? { ...checkout, review: selected.review } : checkout;
-    const bound = await control(() => attempt.bind(tree, pin));
-    if (!bound) return cancel("crew launch: the run or its controller changed before dispatch");
+    const review = selected?.review ?? finalPrReview(root, request, deps);
+    const pin = review && checkout ? { ...checkout, review } : checkout;
+    const held = await control(() => attempt.bind(tree, pin));
+    if (!held.ok) return cancel("crew launch: not dispatched · " + held.reason);
+    const bound = held.value;
     if (bound instanceof EditInProgress) return cancel(bound);
     if (!bound.ok) return cancel("crew launch: not dispatched · " + bound.reason);
     const blocker = async () => {
@@ -138,7 +145,7 @@ async function launchSelected(request: CrewLaunchRequest, store: RunFileStore, d
       if (fresh instanceof EditInProgress) return fresh.reason;
       return fresh.branch === branch ? undefined : "its branch changed to " + fresh.branch;
     };
-    return dispatchPrepared(prepared, attempt, store, deps, control, blocker, replaces, selected?.review);
+    return dispatchPrepared(prepared, attempt, store, deps, control, blocker, replaces, review);
   } catch (error) {
     return cancel("crew launch: preparation failed: " + String(error));
   }
@@ -181,7 +188,6 @@ async function prepareLaunch({ request, store, deps, place, overseer, runner, po
   const message = renderBrief({ overseer, spec: request.spec, target, tree, ...(ship ? { ship } : {}), ...(specBranch ? { specBranch } : {}), ...(mergeBack && { mergeBack }),
     notes: [...request.notes, ...freshTreeNotes(placement), ...left] });
   writeFileSync(brief, message);
-
   return { ok: true as const, tree, branch: placed.value.branch, checkout, brief, message, placement, ...inTree.value };
 }
 
@@ -194,17 +200,17 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
   try {
     const send = async <T>(issue: () => Promise<T>, boundary?: "thread/name/set" | "turn/start") => {
       const blocked = await blocker();
-      const pending = !blocked && await control(async current => {
+      const held = blocked ? { ok: false as const, reason: blocked } : await control(async current => {
         if (deps.pass?.grant.version === 1 && storedGrant(current)?.attempt !== attempt.launchKey) return;
         if (!attempt.current()) return;
         sent = true;
         return { reply: issue() };
       });
-      if (!pending) {
+      if (!held.ok || !held.value) {
         if (boundary) attempt.unsent();
-        throw Error("crew launch: " + (blocked ?? "controller or assignment changed"));
+        throw Error("crew launch: " + (held.ok ? "its assignment changed" : held.reason));
       }
-      return pending.reply;
+      return held.value.reply;
     };
     const save: typeof attempt.saveRoot = (...args) => serializeLaunch(store, () => attempt.saveRoot(...args));
     const session = await send(() => start(brief, message, save, send));
@@ -214,8 +220,9 @@ async function dispatchPrepared(prepared: Prepared, attempt: Attempt, store: Run
     const launched = { id: session.value.id, title, at };
     const { thread, turn } = session.value;
     if (!await serializeLaunch(store, () => attempt.receipt(launched.id, thread && turn ? { thread, turn } : undefined))) return uncertain;
-    if (!await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review, replaces))) return uncertain;
-    return { text, launched };
+    const receipt = await control(async current => attempt.recorded(launched.id) && appendReceipt(store, current, launched, review, replaces));
+    if (!receipt.ok) return { uncertain: true, text: "crew launch: started " + launched.id + " but its receipt is not saved · " + receipt.reason + ". Preserve the slot and reconcile before retrying." };
+    return receipt.value ? { text, launched } : uncertain;
   } catch (error) {
     if (!sent) return cancellation(attempt, store, control)(error instanceof Error ? error.message : String(error), true);
     return { uncertain: true, text: "Dispatch unconfirmed. Keep the reservation and reconcile before retrying. " + String(error) };
@@ -233,16 +240,4 @@ function laneOfLaunch(tree: string, spec: string, branch: string, deps: CrewDeps
 function briefPath(runPath: string, request: CrewLaunchRequest): string {
   const target = request.subCommand === "babysit" ? prClaimId(request.target) : normalizePhaseHint(request.target);
   return join(dirname(runPath), "briefs", `${request.spec}#${target}.md`);
-}
-
-// The placed tree's copy: a fresh tree is cut from origin's default branch, where `spec.ts ship` lands.
-// The spec's ship: wins; settings pr.ship is the project's default.
-// An upgraded spec's ship mode is on the record, as last fetched: the overseer's tick fetched it.
-function shipOf(tree: string, spec: string, deps: CrewDeps): BriefRequest["ship"] {
-  if (!existsSync(tree)) return undefined;
-  const [folder] = findSpecs(tree, spec);
-  const own = folder ? readSpecFields(folder.dir, readLocalPlans(tree, deps, deps.now()).fields(spec)).meta.ship : undefined;
-  if (own) return { mode: own, from: "spec" };
-  const fallback = loadSettings(tree).pr.ship;
-  return fallback ? { mode: fallback, from: "settings" } : undefined;
 }

@@ -18,7 +18,7 @@ import { legacyClaudeRef } from "../sessions/own";
 import { sessionDocPath } from "../sessions/session-doc";
 import { fakeCheckout, joinDeps, phaseDeps, recordDeps } from "./command-deps";
 import { docOf, seedRecord, viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, prDoc, questionDoc, sessionDoc, specDoc } from "./record-factories";
+import { joinedDocs, phaseDoc, prDoc, questionDoc, releaseRequest, sealedRelease, sessionDoc, specDoc } from "./record-factories";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
 
 const spec = "alpha";
@@ -119,8 +119,11 @@ test("malformed layout metadata and incomplete joined plans cannot authorize fil
   }
 });
 
-test("unjoin never deletes unrecognized documents or writes a competing plan", async () => {
-  const deps = fixture({ ...docs, "specs/alpha/future.json": { keep: true } });
+test.each([
+  ["unrecognized documents", { "specs/alpha/future.json": { keep: true } }],
+  ["a release somebody waits for", { [specPath]: specDoc({ name: spec, layout: 6, release: releaseRequest({ pr: 42, sealed: sealedRelease() }) }) }],
+])("unjoin never deletes %s or writes a competing plan", async (_, extra) => {
+  const deps = fixture({ ...docs, ...extra });
   const line = await recordCommand(tree.root, ["export", spec, "--unjoin"], recordDeps(deps));
   expect(line).toContain("refused");
   expect(deps.record.tip).toBe(deps.tip);

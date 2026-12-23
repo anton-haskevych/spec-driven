@@ -111,7 +111,7 @@ function standalone(cwd: string, runner: Runner): boolean {
 // People read what these print. Other commands' output is parsed.
 function clearedLocks([name, action]: readonly string[]): string[] {
   const cleared = takeClearedNotices();
-  return name === "crew" && ["start", "continue", "resume", "tick", "launch"].includes(action ?? "") ? cleared : [];
+  return name === "crew" && ["start", "continue", "release", "resume", "tick", "launch"].includes(action ?? "") ? cleared : [];
 }
 
 interface Dispatch {

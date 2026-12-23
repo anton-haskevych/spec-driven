@@ -3,6 +3,7 @@ import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
 import type { SpecState } from "../core/spec-state";
 import { parseRef } from "../graph/relations";
+import { phaseMerged, phaseShipped, uncoveredTasks } from "../plan/delivery-history";
 import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
 import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
@@ -32,12 +33,19 @@ export function containsCommit(git: Git, tip: string, commit: string): boolean {
   return tip === commit || containment(git, tip, commit) === 0;
 }
 
+// "unknown": this clone lacks one of the two.
+export function contains(git: Git, tip: string, commit: string): boolean | "unknown" {
+  const code = containment(git, tip, commit);
+  return code === 0 || (code === 1 ? false : "unknown");
+}
+
 function containment(git: Git, tip: string, commit: string): number {
   return git.run(["--no-replace-objects", "merge-base", "--is-ancestor", commit, tip]).code;
 }
 
 // Origin is asked only once a commit has to be found, so old plans without recorded commits cost nothing.
-export function reachedOn(git: Git, branch: string): ReachedCommits {
+// `released`: heads of merged PRs. A lane that goes on after a squash still has that history.
+export function reachedOn(git: Git, branch: string, released: readonly string[] = []): ReachedCommits {
   let shared: ReturnType<typeof sharedBranch> | undefined;
   const known = new Map<string, OnBranch>();
   const gone = (sha: string) => ({ unread: "commit " + sha + " is not in this clone" });
@@ -61,7 +69,7 @@ export function reachedOn(git: Git, branch: string): ReachedCommits {
       const whole = memo(endHead);
       const { tip, missing } = shared ??= sharedBranch(git, branch);
       if (whole === true || tip === undefined) return whole;
-      const own = git.out(["--no-replace-objects", "rev-list", "--first-parent", "--no-merges", endHead, "^" + tip]);
+      const own = git.out(["--no-replace-objects", "rev-list", "--first-parent", "--no-merges", endHead, "^" + tip, ...released.filter(head => containment(git, head, head) === 0).map(head => "^" + head)]);
       if (!own.ok) return gone(endHead);
       return own.value === "" ? true : missing;
     },
@@ -96,11 +104,23 @@ export function phaseCommits(world: LandedWorld, work: Pick, closed: PhaseCommit
   if (!phase) return;
   const [name, group] = groupOf(world, work.spec, work.phase) ?? [];
   const delivery = group?.base.kind === "spec-branch" ? DEFAULT_PR_GROUP : name;
-  const prs = (world.plans?.published ?? world.plans)?.prs(work.spec);
+  const plans = world.plans?.published ?? world.plans;
+  const prs = plans?.prs(work.spec) ?? [];
+  const recorded = plans?.joined(work.spec)?.phases.find(p => p.id === work.phase);
   const tasks = world.phaseTasks?.(work.spec, work.phase) ?? [];
+  // Work an earlier release carried isn't looked for again: a squash left its commits on no branch.
+  const waiting = recorded ? new Set(uncoveredTasks(recorded).map(({ id }) => id)) : undefined;
+  // Each of these is enough. A lane that isn't open again keeps its merged document next to the new shared PR's.
+  const shipped = !phase.code || phase.deployed || prs.some(pr => pr.group === delivery && pr.state === "merged")
+    || (recorded !== undefined && (phaseMerged(recorded) || phaseShipped(recorded, prs)));
   return { ...work, done: phase.done, unpushed: !!phase.pendingPush || tasks.some(task => task.unpushed),
-    shipped: !phase.code || phase.deployed || !!prs?.some(pr => pr.group === delivery && pr.state === "merged"),
-    recorded: tasks.flatMap(task => recordedCommit([task]) ?? []), ...(closed && { closed }) };
+    shipped,
+    recorded: tasks.filter(task => !waiting || waiting.has(task.id)).flatMap(task => recordedCommit([task]) ?? []), ...(closed && { closed }) };
+}
+
+function releasedHeads(world: LandedWorld, spec: string): string[] {
+  const phases = (world.plans?.published ?? world.plans)?.joined(spec)?.phases ?? [];
+  return [...new Set(phases.flatMap(phase => phase.merges ?? []).map(({ head }) => head))];
 }
 
 // Where a phase's work has to arrive: the shared branch for a lane, else its own PR branch.
@@ -121,7 +141,7 @@ export function phaseLanded(world: LandedWorld, work: Pick, closed: PhaseCommits
   if (!commits) return unread("the board does not show this phase");
   if (!commits.done || commits.unpushed || commits.shipped) return hasLanded(commits, { commit: () => true, launch: () => true });
   const branch = destinationOf(world, work);
-  return branch ? hasLanded(commits, reachedOn(gitAt(root, runner), branch)) : unread("its PR group has no branch");
+  return branch ? hasLanded(commits, reachedOn(gitAt(root, runner), branch, releasedHeads(world, work.spec))) : unread("its PR group has no branch");
 }
 
 // These specs and the ones their phases need. Only a lane can be done before its work is shared.
@@ -140,6 +160,6 @@ export function unlandedWork(world: LandedWorld, specs: Iterable<string>, histor
       const commits = phaseCommits(world, work, lastLaunch(world, work, history, git));
       return commits?.done && !commits.shipped ? [commits] : [];
     });
-    return phases.length ? unlandedPhases(phases, reachedOn(git, layout.finalPr.head)) : [];
+    return phases.length ? unlandedPhases(phases, reachedOn(git, layout.finalPr.head, releasedHeads(world, spec))) : [];
   });
 }

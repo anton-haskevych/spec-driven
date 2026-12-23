@@ -4,6 +4,7 @@ import { pushCommit } from "../publish/push-commit";
 import { UNREADABLE, type IntentRun, type IntentRunners } from "../record/outbox";
 import type { IntentPlanners } from "../record/overlay";
 import { pushedCommit, readTickIntent, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
+import { pushGateOn } from "./push-hold";
 import type { RecordPlan } from "../record/write";
 import { PLAN_INTENTS, planIntentRunner, type PlanCommand } from "./plan-intents";
 import { FIELD_COMMAND, fieldPlan, readFieldIntent } from "./ops/field";
@@ -71,8 +72,9 @@ function sendQueuedTick(git: Git, intent: TickIntent, plan: (tick: TickIntent) =
   return (view) => {
     const planned = plan(sent)(view);
     if ("refused" in planned) return planned;
-    pushed ??= pushCommit(git, commit.sha, commit.branch);
+    pushed ??= pushCommit(git, commit.sha, commit.branch, pushGateOn(view));
     if (pushed.kind === "offline") return { kind: "offline", reason: pushed.reason };
+    if (pushed.kind === "waits") return { refused: pushed.reason, waits: true };
     return pushed.kind === "gone" ? { refused: pushed.reason } : planned;
   };
 }

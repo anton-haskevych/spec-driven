@@ -1,5 +1,6 @@
 import { executionDeps } from "./crew/runtime";
 import { type CrewDeps } from "../crew/deps";
+import { startHold } from "./claim-hold";
 import { startIndependent } from "../crew/independent";
 import { legacyClaudeRef } from "../sessions/own";
 import { lstatSync } from "node:fs";
@@ -50,6 +51,8 @@ export async function launchCommand(projectDir: string, args: readonly string[],
   const { subCommand, spec, target } = request.value;
   if (target === undefined) return openTerminal(inCheckout(projectDir, launch.value), env, runner);
 
+  const held = subCommand === "execute" ? startHold(projectDir, { runner }, { spec, phase: target, claim: "new", published: true }) : undefined;
+  if (held) return `launch: ${spec} phase ${target}: ${held.reason}`;
   const reserved = deps.crew && subCommand === "execute"
     ? await startIndependent(projectDir, deps.crew, spec, target, false) : undefined;
   if (reserved && !reserved.ok) return "launch: " + reserved.reason;

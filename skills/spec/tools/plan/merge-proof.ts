@@ -8,8 +8,8 @@ import type { RecordPlan } from "../record/write";
 import { mergeProofs, type MergeEvidence } from "./delivery-history";
 import type { PrDoc } from "./docs/pr-doc";
 import { phaseDocPath } from "./kinds";
-import { readSpecPrDocs } from "./pr-sync";
-import { readWritablePlan, type JoinedPlan } from "./state-source";
+import { docsAfterMerge, readSpecPrDocs } from "./pr-sync";
+import { phaseDocDone, readWritablePlan, type JoinedPlan } from "./state-source";
 
 export interface MergedPr {
   spec: string;
@@ -64,19 +64,25 @@ export interface MergeWorld {
   prs(spec: string): readonly PrDoc[] | undefined;
 }
 
-// Merged PRs that an open phase still waits on and that can be proven now. An older plugin records the merge alone,
-// so this looks again on every foreground read while something waits.
-export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence: MergeEvidence, endedAt: (number: number) => string | undefined): MergedPr[] {
-  const waited = new Map<string, Set<string>>();
-  for (const { spec, id } of [...states.values()].flatMap((state) => mergeWaits(state, nodes))) waited.set(spec, (waited.get(spec) ?? new Set()).add(id));
-  return [...waited].flatMap(([spec, ids]) => {
+export interface OwedMerge extends MergedPr {
+  // The phases this read could prove.
+  phases: string[];
+}
+
+// Merged PRs with proof that isn't on their phases yet. An older plugin records the merge alone and a write can fail, so
+// this asks again on every read. A finished spec nobody waits for is left as it is, unless its PR saved what it carried.
+export function owedMerges({ states, nodes, joined, prs }: MergeWorld, evidence: MergeEvidence, endedAt: (number: number) => string | undefined): OwedMerge[] {
+  const waited = new Set([...states.values()].flatMap((state) => mergeWaits(state, nodes)).map(({ spec }) => spec));
+  return [...new Set([...states.keys(), ...waited])].flatMap((spec) => {
     const plan = joined(spec);
-    const docs = prs(spec) ?? [];
-    return docs.filter((doc) => doc.state === "merged").flatMap((doc) => {
-      if (!plan || doc.number === undefined) return [];
+    if (!plan) return [];
+    const docs = docsAfterMerge(plan.spec, prs(spec) ?? []);
+    const open = waited.has(spec) || plan.phases.some((phase) => !phase.retired && !phaseDocDone(phase));
+    return docs.filter((doc) => open || doc.delivery).flatMap((doc) => {
+      if (doc.number === undefined) return [];
       const ended = endedAt(doc.number);
-      const proofs = mergeProofs(plan.phases, docs, doc, evidence, ended);
-      return proofs.some((proof) => ids.has(proof.phase)) ? [{ spec, number: doc.number, ...(ended ? { endedAt: ended } : {}) }] : [];
+      const phases = mergeProofs(plan.phases, docs, doc, evidence, ended).map((proof) => proof.phase);
+      return phases.length ? [{ spec, number: doc.number, phases, ...(ended ? { endedAt: ended } : {}) }] : [];
     });
   });
 }
@@ -99,10 +105,11 @@ export function gitMergeEvidence(git: Git, branch: string, fetched = false): Mer
       const known = contains(sha, tip);
       return known !== "yes" && fetchOnce(branch) ? contains(sha, tip) : known;
     },
-    // A squash merge leaves the PR's own commits on no branch; GitHub keeps them under refs/pull.
+    // A squash merge leaves the PR's own commits on no branch; GitHub keeps them under refs/pull. With the head here
+    // a commit this clone lacks isn't in it, so asking again would never help.
     inHead(sha, { number, head }) {
       const known = contains(sha, head);
-      return known === "unknown" && fetchOnce(`refs/pull/${number}/head`) ? contains(sha, head) : known;
+      return known === "unknown" && contains(head, head) !== "yes" && fetchOnce(`refs/pull/${number}/head`) ? contains(sha, head) : known;
     },
   };
 }

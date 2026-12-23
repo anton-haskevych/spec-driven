@@ -20,7 +20,7 @@ import { PHASE_USAGE, phaseCommand } from "./commands/phase";
 import { playbooksReport } from "./commands/playbooks";
 import { PR_USAGE, prCommand } from "./commands/pr";
 import { PUBLISH_DOCS_USAGE, publishDocsReport } from "./commands/publish-docs";
-import { PUSH_USAGE, pushReport } from "./commands/push";
+import { PUSH_USAGE, pushCommand } from "./commands/push";
 import { MERGE_BACK_USAGE, mergeBackReport } from "./commands/merge-back";
 import { SYNC_MAIN_USAGE, syncMainReport } from "./commands/sync-main";
 import { RESOLVE_DOCS_USAGE, resolveDocsReport } from "./commands/resolve-docs";
@@ -61,7 +61,7 @@ export const COMMANDS: Record<string, Command> = {
   phase: { usage: PHASE_USAGE, run: (dir, args) => phaseCommand(dir, args) },
   settings: { usage: "settings", run: (dir) => settingsReport(dir) },
   pr: { usage: PR_USAGE, run: (dir, args) => prCommand(dir, args) },
-  push: { usage: PUSH_USAGE, run: (dir, args) => pushReport(dir, args) },
+  push: { usage: PUSH_USAGE, run: (dir, args) => pushCommand(dir, args) },
   "publish-docs": { usage: PUBLISH_DOCS_USAGE, run: (dir, args) => publishDocsReport(dir, args) },
   "sync-main": { usage: SYNC_MAIN_USAGE, run: (dir, args) => syncMainReport(dir, args) },
   "resolve-docs": { usage: RESOLVE_DOCS_USAGE, run: (dir, args) => resolveDocsReport(dir, args) },

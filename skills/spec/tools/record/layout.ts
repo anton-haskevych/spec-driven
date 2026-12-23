@@ -8,9 +8,11 @@ export const NOTES_LAYOUT = 3;
 export const CARDS_LAYOUT = 4;
 // One spec's own layout, above the board's. A plugin that can't read merge waits refuses that spec alone.
 export const MERGE_WAIT_LAYOUT = 5;
+// A sealed release. A plugin that doesn't know the hold refuses that spec.
+export const RELEASE_LAYOUT = 6;
 
 export function supportsSpecLayout(layout: number): boolean {
-  return layout <= MERGE_WAIT_LAYOUT;
+  return layout <= RELEASE_LAYOUT;
 }
 
 // Every home the record has for a spec's data is in use, so nothing is read from its files.

@@ -59,6 +59,6 @@ for (const holder of ["reservation", "claim"] as const) test(`no chat opens in a
   else tree.write(".git/spec-board/claims/other#1.json", JSON.stringify(claim({ spec: "other", phase: "1", sessionId: "peer", workspace: f.root })));
   const before = f.rows();
   expect(await f.launch()).toBe("launch: checkout already reserved or changed");
-  expect(f.calls).toEqual([]);
+  expect(f.calls.filter(([program]) => program === ORCA)).toEqual([]);
   expect(f.rows()).toEqual(before);
 });

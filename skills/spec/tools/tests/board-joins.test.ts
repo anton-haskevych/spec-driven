@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { prDoc } from "./record-factories";
 import type { BoardInputs } from "../board/inputs";
 import { attachPrs, attachSessions, linkedPrs, toPrCell } from "../board/joins";
 import { summarizeChecks, type CheckSummary } from "../pr/checks/checks";
@@ -132,6 +133,12 @@ describe("attachPrs while a babysitter holds the PR group", () => {
   const green = [pr(1, "foo", { checks: checks({ pass: 2 }) })];
   const joined = (status: Parameters<typeof heldClaim>[0], row = groupRow("A")) =>
     attachPrs([row], boardInputs([], { workspaces, prs: { ok: true, value: green }, claims: [heldClaim(status, { spec: "alpha", phase: "pr-A" })] }))[0];
+
+  test("the sitter of the shared PR holds every lane's row, though each names its own group", () => {
+    const inputs = boardInputs([], { workspaces, prs: { ok: true, value: green }, claims: [heldClaim("live", { spec: "alpha", phase: "pr-default" })],
+      prDocs: new Map([["alpha", [prDoc({ group: "default", number: 1, state: "open" })]]]) });
+    expect(attachPrs([groupRow("A")], inputs)[0]).toMatchObject({ next: "babysitting" });
+  });
 
   test("a live, remote or unreadable PR claim shows the PR as babysitting, not to merge", () => {
     for (const status of ["live", "remote", "unknown"] as const) expect(joined(status)).toMatchObject({ next: "babysitting", pr: { number: 1, babysitting: true } });

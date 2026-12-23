@@ -23,6 +23,7 @@ export function laneMergeLines(lane: LaneRef, merged: LaneMerge, gates: LaneGate
 export function lanePushLines(lane: LaneRef, pushed: LanePush): string[] {
   const { spec, branch, specBranch, defaultBranch } = lane;
   if (pushed.kind === "refused") return [`merge-back: ${pushed.reason}`];
+  if (pushed.kind === "held") return [`merge-back: ${pushed.reason}. Your work is saved on origin/${branch}. ${pushed.unread ? `Run merge-back ${spec} --push again` : "Hand off now, the overseer brings it in later"}`];
   if (pushed.kind === "moved") return [`merge-back: ${specBranch} moved; run merge-back ${spec} again`];
   const landed = pushed.commits > 0 ? `Merged back: ${branch} → ${specBranch} (+${pushed.commits})` : `Merged back: ${specBranch} already holds ${branch}`;
   const { docs } = pushed;

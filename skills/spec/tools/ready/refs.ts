@@ -8,6 +8,7 @@ export interface ResolvedPhase {
   done: boolean;
   deployed: boolean;
   merged: boolean;
+  unshipped?: boolean;
 }
 
 export function satisfies(phase: Omit<ResolvedPhase, "label">, until: WaitsUntil): boolean {
@@ -19,12 +20,13 @@ interface PhaseFacts {
   done: boolean;
   deployed: boolean;
   merged?: boolean;
+  unshipped?: boolean;
   openAfterDeploy?: boolean;
 }
 
 // A deployment date can outlive a task added later. Dependents get no credit until that task has its own phase.
-function credited(label: string, { done, deployed, merged = false, openAfterDeploy }: PhaseFacts): ResolvedPhase {
-  return openAfterDeploy ? { label, done: false, deployed: false, merged: false } : { label, done, deployed, merged };
+function credited(label: string, { done, deployed, merged = false, unshipped, openAfterDeploy }: PhaseFacts): ResolvedPhase {
+  return openAfterDeploy ? { label, done: false, deployed: false, merged: false } : { label, done, deployed, merged, ...(unshipped && { unshipped }) };
 }
 
 export type Resolution = { kind: "ok"; phases: ResolvedPhase[] } | { kind: "unknown"; reason: string };

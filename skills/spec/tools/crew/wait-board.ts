@@ -36,6 +36,8 @@ export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
       continue;
     }
     const { planVersion, status, owner, ship } = plan.spec;
+    // A push onto the branch changes nothing a worker could be started for.
+    const specBranch = plan.spec.specBranch && { ...plan.spec.specBranch, pushes: undefined };
     const required = scope.producers.get(name);
     if (required) {
       facts.set(name + " dependency", digest([status, plan.phases.filter(p => required.has("*") || required.has(p.id)).map(p => [p.id, p.retired])]));
@@ -48,7 +50,10 @@ export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
     for (const q of plan.questions ?? []) {
       facts.set(name + " " + q.id + " question", digest([q.kind, q.about, q.question, q.recommend, q.answer?.by, q.answer?.text]));
     }
-    facts.set(name + " plan", digest([planVersion, status, owner, ship, plan.spec.stale, plan.spec.specBranch]));
+    // The PR's own worker moves the head all the time. Who asked, what is sealed and which PR it is are news.
+    const { release } = plan.spec;
+    if (release) facts.set(name + " release", digest([release.id, release.finish, release.sealed && [release.sealed.head, release.sealed.phases], release.pr]));
+    facts.set(name + " plan", digest([planVersion, status, owner, ship, plan.spec.stale, specBranch]));
     for (const phase of plan.phases) {
       if (phase.retired) continue;
       const key = name + " " + phase.id;

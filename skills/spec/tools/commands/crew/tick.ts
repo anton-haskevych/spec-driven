@@ -4,7 +4,7 @@ import { recordNotices } from "./tick-notices";
 import { basename, dirname, join } from "node:path";
 import { crewLock } from "../../claims/crew-lock";
 import { renderTick, unavailable, type SchedulingResult } from "./tick-result";
-import { betweenWrites } from "../../workspaces/admission";
+import { awaitAdmission, betweenWrites, contention, yieldWriter } from "../../workspaces/admission";
 import { executionDeps } from "./runtime";
 import { completionProblem } from "../../crew/completion";
 import { refill } from "./tick-refill";
@@ -22,12 +22,13 @@ import type { RunLaunch } from "../../crew/settle-launch";
 import { settleOtherRuns } from "./settle-other-runs";
 import { ownControl, recoverRetirement, settleLaunches } from "./tick-settle";
 import { runFileStore, type CrewDeps, type RunFileStore } from "../../crew/deps";
-import { controllerProblem, withControl, changed } from "./controller";
+import { controllerHolder, controllerProblem, withControl, changed } from "./controller";
 import { settleClaims } from "../../crew/settle-claims";
 import { askCodex, readUnlanded } from "../../crew/held-work";
 import { participant } from "../../crew/machine-participants";
 import { reservationOf } from "../../crew/reservations-document";
 import { deliveryNotices } from "./delivery";
+import { releaseIn, releaseTurn } from "./tick-release";
 import { pendingLaunches } from "../../crew/ordinary-picks";
 import { adoptLostReplies } from "../../crew/lost-reply";
 import { parseRunFile, withLaunched, withState, type RunFile } from "../../crew/run-state";
@@ -97,18 +98,27 @@ export async function scheduleCrew(projectDir: string, args: readonly string[], 
   const store = runFileStore(projectDir, deps.runner, spec);
   if (!store.ok) return unavailable(`crew tick: ${store.reason}`);
   const ports = { ...systemTickPorts(projectDir, store.value, deps), ...overrides };
-  const initial = store.value.read();
-  if (initial === undefined) return unavailable(spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first");
-  const problem = deps.pass ? (!deps.pass.authorized(initial) && changed) : controllerProblem(initial, deps, flags.controller);
+  const first = store.value.read();
+  if (first === undefined) return unavailable(spec ? `crew tick: no run-${spec}.md yet; run crew start --spec ${spec} first` : "crew tick: no run.md yet; run crew start first");
+  const problemIn = (text: string) => deps.pass ? (!deps.pass.authorized(text) && changed) : controllerProblem(text, deps, flags.controller);
+  const problem = problemIn(first);
   if (problem) return unavailable(problem);
   const { path } = store.value;
   const pass = crewLock(join(dirname(dirname(path)), "schedule-" + basename(path)));
   if (!pass) return { kind: "busy", message: "Crew already scheduling this run. Recheck after the current pass." };
   try {
-    const plan = await withControl<Plan>(store.value, initial, unavailable(changed), () =>
-      ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }));
-    const result = typeof plan === "function" ? await betweenWrites(plan) : plan;
-    return await recordNotices(store.value, initial, deps, result);
+    // A launch holds the controller for a moment at each step and may write its receipt meanwhile.
+    const plan = await awaitAdmission<Plan>("crew tick", async () => {
+      const initial = store.value.read();
+      const moved = initial === undefined ? changed : problemIn(initial);
+      if (initial === undefined || moved) return { ok: true, value: unavailable(moved || changed) };
+      const busy = contention(controllerHolder(store.value) + " still works on this run. The next tick tries again.");
+      return withControl<Result<Plan>>(store.value, initial, busy, async () =>
+        ({ ok: true, value: await ownedTick({ initial, store: store.value, flags, deps, ports, projectDir }) }));
+    }, yieldWriter);
+    if (!plan.ok) return unavailable(plan.reason);
+    const result = typeof plan.value === "function" ? await betweenWrites(plan.value) : plan.value;
+    return await recordNotices(store.value, first, deps, result);
   } finally { pass.release(); }
 }
 
@@ -168,11 +178,14 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const claims = automatic && deps.pass?.grant.version !== 1 ? await settleClaims(projectDir, repository, deps, codex) : undefined;
   report.done.push(...claims?.done ?? []);
   report.forYou.push(...claims?.waiting ?? []);
-  if (releasedClaim || others?.releasedClaim || claims?.released) {
+  const release = await releaseTurn({ root: projectDir, spec, store, deps, world, running: run.state === "running" });
+  report.done.push(...release.done);
+  report.forYou.push(...release.forYou);
+  if (releasedClaim || others?.releasedClaim || claims?.released || release.wrote) {
     const before = store.read();
     const fresh = await ports.world(spec);
     if (!fresh.ok || !fresh.value.sessions.ok || store.read() !== before)
-      return unavailable([...report.done, "Claim released. Refresh readiness before launching."].join("\n"));
+      return unavailable([...report.done, "The board changed. Refresh readiness before launching."].join("\n"));
     world = scopeWorld(fresh.value, scope);
   }
   const text = store.read();
@@ -184,7 +197,7 @@ async function reconcileTick({ store, flags, deps, ports, projectDir }: TickCont
   const unlanded = readUnlanded(deps, { projectDir, repository, records: left, world, specs: inPlay });
   const blocked = pending.warnings.length > 0 || pending.recovered.length > 0 || pending.extra.some(p => p.spec === spec);
   const offered = dropFinished(text, world.plans, unlanded);
-  const finished = deps.pass?.grant.version !== 1 && run.state === "running" && !!spec && !blocked && !launches.length && !remaining.length
+  const finished = !releaseIn(world, spec) && deps.pass?.grant.version !== 1 && run.state === "running" && !!spec && !blocked && !launches.length && !remaining.length
     && !run.unanswered.length && finishRun(spec, offered, { ...world, unlanded }, projectDir, deps, report);
   const next = finished ? withState(offered, "finished") : offered;
   if (next === text ? store.read() !== text : !changeIfUnchanged(store.path, text, next)) return unavailable(changed);

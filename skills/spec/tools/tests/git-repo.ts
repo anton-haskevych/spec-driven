@@ -68,7 +68,7 @@ function runGit(cwd: string, args: readonly string[]): string {
   return result.stdout.trim();
 }
 
-function workingCopy(dir: string): WorkingCopy {
+export function workingCopy(dir: string): WorkingCopy {
   return {
     dir,
     git: (...args) => runGit(dir, args),

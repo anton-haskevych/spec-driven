@@ -10,7 +10,7 @@ export interface Delivery {
   phases: DeliveredPhase[];
 }
 
-interface DeliveredPhase {
+export interface DeliveredPhase {
   id: string;
   tasks: string[];
   // Commits the tasks recorded. A later head must still contain them.
@@ -35,14 +35,18 @@ export function readDelivery(value: unknown, problems: string[]): Delivery | und
     number: wholeNumber(value.number, "delivery.number", problems, 1) ?? 0,
     base: optionalText(value.base, "delivery.base", problems),
     head: requiredText(value.head, "delivery.head", problems) ?? "",
-    phases: value.phases.map((phase: unknown) => {
-      const fields = isRecord(phase) ? phase : {};
-      return {
-        id: requiredText(fields.id, "delivery phase id", problems) ?? "",
-        tasks: stringArray(fields.tasks, "delivery phase tasks", problems, "1.1"),
-        commits: stringArray(fields.commits, "delivery phase commits", problems, "b04412a8"),
-      };
-    }),
+    phases: readDeliveredPhases(value.phases, "delivery", problems),
+  });
+}
+
+export function readDeliveredPhases(values: readonly unknown[], where: string, problems: string[]): DeliveredPhase[] {
+  return values.map((phase) => {
+    const fields = isRecord(phase) ? phase : {};
+    return {
+      id: requiredText(fields.id, `${where} phase id`, problems) ?? "",
+      tasks: stringArray(fields.tasks, `${where} phase tasks`, problems, "1.1"),
+      commits: stringArray(fields.commits, `${where} phase commits`, problems, "b04412a8"),
+    };
   });
 }
 

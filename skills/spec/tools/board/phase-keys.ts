@@ -7,6 +7,7 @@ export interface KeyedPhase {
   done: boolean;
   deployed: boolean;
   merged: boolean;
+  unshipped?: boolean;
 }
 
 export function resolvedPhaseKeys(refs: readonly string[], state: SpecState, nodes: ReadonlyMap<string, SpecNode>): KeyedPhase[] {

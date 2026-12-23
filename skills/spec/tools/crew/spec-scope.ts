@@ -30,7 +30,7 @@ export function otherSpec(scope: string, repository: string, spec: string, cwd?:
 export function specScope(cwd: string, args: readonly string[], runner: Runner): LeaseOverlap | undefined {
   const [command, action, ...tail] = args;
   const spec = command === "trees" ? autoPruneSpec(args.slice(1))
-    : command === "crew" && (action === "tick" || action === "continue") ? parseTickArgs(tail)?.spec : undefined;
+    : command === "crew" && action === "release" ? tail[tail.indexOf("--spec") + 1] : command === "crew" && (action === "tick" || action === "continue") ? parseTickArgs(tail)?.spec : undefined;
   if (!spec || !SPEC_NAME.test(spec)) return;
   const common = gitCommonDir(gitAt(cwd, runner));
   if (!common.ok) return;

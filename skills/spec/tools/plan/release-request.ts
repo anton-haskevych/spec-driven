@@ -1,0 +1,58 @@
+import { prClaimGroup } from "../claims/pr-claim";
+import type { Git } from "../core/git";
+import { recordPortsOf, type Seamed } from "../core/git-seams";
+import type { ReleaseReading, Start } from "../crew/rules/release-hold";
+import { loadSettings } from "../playbook/settings";
+import { supportsSpecLayout } from "../record/layout";
+import type { RecordReadPort } from "../record/read";
+import type { BoardBinding } from "../sessions/board-writer";
+import { DEFAULT_PR_GROUP, type PrDoc } from "./docs/pr-doc";
+import { shipsAloneIn } from "./docs/spec-branch-rules";
+import { specDocPath } from "./kinds";
+import { readPlans } from "./read-plans";
+import type { JoinedPlan } from "./state-source";
+
+export interface ReleaseRead {
+  release: ReleaseReading;
+  // As origin has it, or as this clone last saw it when the release is unread.
+  plan?: JoinedPlan;
+  docs: readonly PrDoc[];
+}
+
+const NOTHING: ReleaseRead = { release: undefined, docs: [] };
+const BUSY_TRIES = 3;
+
+// Always from origin: a copy can be older than the request. Without an answer only a spec that is known to have a
+// shared branch or a release is held.
+export function readRelease(projectDir: string, git: Git, deps: Seamed & BoardBinding, spec: string): ReleaseRead {
+  const read = recordPortsOf(git, deps)?.read;
+  if (!read || (!loadSettings(projectDir).board.record && read.trackingTip() === undefined)) return NOTHING;
+  const plans = readPlans(git, { fetch: true, now: new Date(), read: patient(read), sources: deps.boardSession?.sources });
+  const { record, joined, prs } = plans.published ?? plans;
+  if (record.kind !== "read") return NOTHING;
+  const plan = joined(spec);
+  if (!plan) return record.view.version(specDocPath(spec)) === undefined ? NOTHING : { release: "unread", docs: [] };
+  const known = { plan, docs: prs(spec) ?? [] };
+  if (!record.live) return { ...known, release: plan.spec.specBranch || plan.spec.release ? "unread" : undefined };
+  return { ...known, release: supportsSpecLayout(plan.spec.layout) ? plan.spec.release : "unread" };
+}
+
+// Another command fetching at the same moment holds the board's ref for an instant.
+function patient(read: RecordReadPort): RecordReadPort {
+  return { ...read, fetchTip() {
+    let tip = read.fetchTip();
+    for (let tries = 1; tip.kind === "busy" && tries < BUSY_TRIES; tries++) tip = read.fetchTip();
+    return tip;
+  } };
+}
+
+// `id` is a phase, or `pr-<group>` for the worker of a PR.
+export function startOf(plan: JoinedPlan | undefined, id: string): Omit<Start, "claim"> {
+  const group = prClaimGroup(id);
+  const phase = plan?.phases.find((each) => each.id === id);
+  const pr = group ?? phase?.pr;
+  // The merge takes the shared branch off the spec. The seal still knows which groups ship alone.
+  const alone = plan?.spec.specBranch ?? plan?.spec.release?.sealed;
+  const free = (group === undefined && phase?.code === false) || shipsAloneIn(alone, pr);
+  return { phase: id, integrating: !free, who: group?.toLowerCase() === DEFAULT_PR_GROUP ? "sitter" : "other" };
+}

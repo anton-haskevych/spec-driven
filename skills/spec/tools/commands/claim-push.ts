@@ -2,6 +2,7 @@ import { gitAt, type Git } from "../core/git";
 import { defaultBranch, type Runner } from "../core/run";
 import { parseJson } from "../core/json";
 import { isRecord } from "../core/frontmatter";
+import { pushGate } from "../plan/push-gate";
 import { laneOf, type SpecLayout } from "../pr/groups";
 import { pushBranch, SAVE } from "../publish/push";
 import { standardPush } from "./push";
@@ -13,8 +14,18 @@ export function pushAfterTake(projectDir: string, runner: Runner, line: string, 
   if (!base || !branch.ok || !branch.value || branch.value === base) return line;
   if (initial && !laneOf(initial, branch.value))
     return line + "\n" + initialPublication(projectDir, runner, git, branch.value);
-  const pushed = pushBranch(git, { defaultBranch: base }, SAVE);
+  const gate = pushGate(projectDir, { runner });
+  const hold = gate(branch.value);
+  if (hold && !hold.unread && !hold.movedTo) return [line, ...strayCommits(git, branch.value)].join("\n");
+  const pushed = pushBranch(git, { defaultBranch: base }, { ...SAVE, gate: () => hold });
   return pushed.kind === "pushed" ? line : line + "\nclaim: " + branch.value + " is not on origin yet (" + pushed.reason + ")";
+}
+
+// A sealed branch isn't saved to: taking its PR over must not restart the checks.
+function strayCommits(git: Git, branch: string): string[] {
+  const listed = git.out(["rev-list", "--count", `refs/remotes/origin/${branch}..HEAD`]);
+  if (listed.ok && listed.value === "0") return [];
+  return [`claim: this folder has ${listed.ok ? listed.value : "unknown"} commits that ${branch} on origin lacks, and they are not part of the release. Read them before you push anything: spec.ts push sends them as this PR's own fixes`];
 }
 
 function initialPublication(root: string, runner: Runner, git: Git, branch: string) {

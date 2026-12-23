@@ -22,6 +22,8 @@ import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
 import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
+import { mayStart } from "../../crew/rules/release-hold";
+import { startOf } from "../../plan/release-request";
 import { continuations, stoodDownRows } from "../../crew/retirement";
 import { boardSpecOffered, inScope, isRunOpen, type CrewScope } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
@@ -74,7 +76,15 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, source);
   const why = (work: Pick, reason: string) => reasons.push(work.spec + " " + work.phase + " held · " + reason);
+  const release = (work: Pick) => {
+    const plan = (world.plans?.published ?? world.plans)?.joined(work.spec);
+    const answer = plan ? mayStart(plan.spec.release, { ...startOf(plan, work.phase), claim: "new" }) : "yes";
+    if (answer === "yes") return true;
+    why(work, answer.reason);
+    return false;
+  };
   const available = (work: Pick) => {
+    if (!release(work)) return false;
     const changes = merging.has(rowKey(work)) ? undefined : unread.find(({ phase }) => phase === work.phase);
     if (changes) {
       if (target) why(work, "its plan was not read since it changed: " + changes.changed.join("; ") + ". Next: a normal crew tick shows how to accept it");
@@ -114,7 +124,7 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     for (const row of world.ready) {
       if (!inScope(row.spec, scope) || !row.phase || !row.coordination) continue;
       const work = { spec: row.spec, phase: row.phase };
-      if (busy.has(workKey(work, world.states, world.layouts)) || !eligible.available(work, true)) continue;
+      if (busy.has(workKey(work, world.states, world.layouts)) || !eligible.available(work, true) || !release(work)) continue;
       const advice = coordinationAdvice(row);
       if (advice) reasons.push(advice);
     }

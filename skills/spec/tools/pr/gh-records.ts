@@ -17,6 +17,7 @@ export function toPrView(value: unknown): PrView | undefined {
     headRefOid: stringField(value, "headRefOid") ?? "",
     headRefName: stringField(value, "headRefName") ?? "",
     baseRefName: stringField(value, "baseRefName") ?? "",
+    ...(value.isCrossRepository === true ? { fork: true } : {}),
     url: stringField(value, "url") ?? "",
     checks: rollupToChecks(value.statusCheckRollup),
     ...mergeCommit(value.mergeCommit),

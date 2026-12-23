@@ -40,7 +40,7 @@ export function specBranchRefusal(world: StartWorld): string | undefined {
   return avoidableLoop(plan, world.specBranch.shipAlone, world.graph);
 }
 
-export type StartSeen = { kind: "started" | "taken-over"; cutFrom: string; isolated?: true };
+export type StartSeen = { kind: "started" | "taken-over"; cutFrom: string; isolated?: true; release?: true };
 
 // Read at the tip: the mode already on is a takeover, which skips every check.
 export function startPlan(intent: SpecBranchIntent, existing: readonly ExistingBranch[], see: (seen: StartSeen) => void): RecordPlan {
@@ -48,7 +48,7 @@ export function startPlan(intent: SpecBranchIntent, existing: readonly ExistingB
     const plan = readWritablePlan(view, intent.spec);
     const on = plan?.spec.specBranch;
     if (on) {
-      see({ kind: "taken-over", cutFrom: on.cutFrom, ...(on.isolated && { isolated: on.isolated }) });
+      see({ kind: "taken-over", cutFrom: on.cutFrom, ...(on.isolated && { isolated: on.isolated }), ...(plan.spec.release && { release: true }) });
       return { unchanged: true };
     }
     const refused = specBranchRefusal({ spec: intent.spec, plan, specBranch: intent, existing, graph: boardGraph(view) });

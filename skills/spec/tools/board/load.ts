@@ -31,6 +31,7 @@ import { loadWorkspaceViews } from "../workspaces/views";
 import type { BoardInputs, WorkspaceView } from "./inputs";
 import { joinedActivity } from "./joined-activity";
 import { observedPrDocs, syncPrDocs, withProvenMerges, type SyncPrs } from "./pr-record";
+import { isArchivedPr } from "../plan/pr-sync";
 import { gitAncestry } from "../plan/pr-sync-send";
 import { gitMergeEvidence, owedMerges } from "../plan/merge-proof";
 
@@ -172,10 +173,10 @@ async function projectInputs(
   const paths = trees?.map((tree) => tree.path);
   const prs = prLists ? prRows(await prLists, settings.checks.external) : "local";
   const isAncestor = gitAncestry(git);
-  const { docs: prDocs, sightings } = observedPrDocs([...states.keys()], plans, prs, isAncestor);
+  const { docs: prDocs, sightings } = observedPrDocs([...states.keys()], plans, prs, isAncestor, base.branch);
   const evidence = gitMergeEvidence(git, base.branch, true);
   const endedAt = (number: number) => prs !== "local" && prs.ok ? prs.value.find(row => row.number === number)?.closedAt : undefined;
-  const merged = prs !== "local" ? owedMerges({ states, nodes, joined: plans.joined, prs: spec => prDocs.get(spec) ?? plans.prs(spec) }, evidence, endedAt) : [];
+  const merged = prs !== "local" ? owedMerges({ states, nodes, joined: plans.joined, prs: spec => withReplacedMerges(prDocs.get(spec), plans.prs(spec)) }, evidence, endedAt) : [];
   if (sync && (sightings.length > 0 || merged.length > 0)) await legacyEffect(projectDir, runner, () => sync(git, { sightings, merged, isAncestor, evidence }, plans));
   const thisHost = hostname();
   return {
@@ -188,11 +189,17 @@ async function projectInputs(
     counts: { ...counts, duplicates },
     backlogCount: backlog.length,
     prs, prDocs, owedMerges: merged,
-    prLinks: prLinks(states, workspaces, (spec) => prDocs.get(spec) ?? plans.prs(spec)),
+    prLinks: prLinks(states, workspaces, (spec) => (prDocs.get(spec) ?? plans.prs(spec))?.filter((doc) => !isArchivedPr(doc))),
     sessionDocs: withLocalWork(recentSessionDocs(plans, now), thisHost, paths ?? [], runner),
     thisHost,
     ...(ahead ? { mainAhead: ahead } : {}),
   };
+}
+
+// A newer PR's number replaces a merged one's on the same document. Until that is written, the older merge can be proven.
+function withReplacedMerges(seen: readonly PrDoc[] | undefined, recorded: readonly PrDoc[] = []): readonly PrDoc[] {
+  if (!seen) return recorded;
+  return [...seen, ...recorded.filter((doc) => doc.state === "merged" && !seen.some(({ number }) => number === doc.number))];
 }
 
 // Documents from the record that wrote within the week; what each board section does with their age is its own.
