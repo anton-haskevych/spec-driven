@@ -12,14 +12,10 @@ import { sessionKey } from "../runtime/identity";
 import { verifyManagedReuse } from "../trees/managed-effects";
 import { managedTerminalCases } from "./managed-terminal-cases";
 import { interactiveAdapterCases } from "./interactive-adapter-cases";
-import { continuationEntryCases } from "./continuation-entry-cases";
 import { terminalProofCases } from "./terminal-proof-cases";
-import { interactiveReceiverCases } from "./interactive-receiver-cases";
 import { managedFixture, managedTreeDeps, type ChangeObservation } from "./managed-tree-fixture";
 import { joinedDocs, phaseDoc } from "./record-factories";
 import { claimant, otherCodexSource, runtimeSession } from "./runtime-claim-factories";
-
-continuationEntryCases(repoWithOrigin, isolatedRunner);
 
 describe("managed interactive launch planning", () => {
   let repo: TestRepo;
@@ -55,7 +51,6 @@ describe("managed interactive launch planning", () => {
   managedTerminalCases(() => ({ project: fixture.project, target: fixture.target, workspace: workspace() }));
   interactiveAdapterCases(() => ({ ...fixture, workspace: workspace(), alias: join(repo.root, "alias") }));
   terminalProofCases(() => ({ ...fixture, workspace: workspace(), alias: join(repo.root, "alias") }));
-  interactiveReceiverCases(() => ({ ...fixture, workspace: workspace() }));
 
   function plan(change?: ChangeObservation, target = fixture.target, duringInspection?: () => void) {
     const input = { args: ["execute", "alpha", "phase-1"], cwd: join(repo.root, "alias"), source: claimant.source,

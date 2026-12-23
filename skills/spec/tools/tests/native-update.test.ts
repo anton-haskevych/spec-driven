@@ -7,7 +7,6 @@ import { loadNodes } from "../graph/nodes";
 import { FILES_ONLY } from "../plan/read-plans";
 import type { EntryReceipt } from "../runtime/codex/entry-success";
 import { fileProgress } from "../runtime/codex/file-progress";
-import { validUpdate, type UpdateRequest } from "../runtime/codex/native-update";
 import { observations, target } from "./claims-managed-fixture";
 import { claimant } from "./runtime-claim-factories";
 import { createTree, type Tree } from "./tree";
@@ -82,18 +81,3 @@ test("repeating an open index cannot retarget the same turn", () => {
   expect(read()?.complete).toBeTrue();
 });
 
-test("a prefix, a substituted target, changed bytes or an implicit gate cannot authorize progress", () => {
-  const { read, phase, marker } = fixture("- [ ] First\n- [ ] Gate: notify users\n");
-  expect(read()?.plan("Fir", taskEvidence)).toBeUndefined();
-  expect(read()?.plan("#2", taskEvidence)).toBeUndefined();
-  expect(read()?.plan("First", "evidence\n- [x] Injected")).toBeUndefined();
-  const approved = read()?.plan("First", taskEvidence);
-  writeFileSync(join(phase.dir, "phases/phase-1.md"), "- [x] Manual\n");
-  expect(approved?.apply("turn", question).ok).toBeFalse();
-  expect(read()).toBeUndefined();
-  expect(() => readFileSync(marker + ".ticks")).toThrow();
-  const input: UpdateRequest = { action: "update", spec: "alpha", phase: "1", task: "1.1", evidence: taskEvidence };
-  expect(validUpdate(input)).toBeTrue();
-  const injected = { ...input, expectedOwn: claimant, confirmed: true };
-  expect(validUpdate(injected)).toBeFalse();
-});

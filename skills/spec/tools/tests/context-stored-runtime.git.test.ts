@@ -20,15 +20,11 @@ import { managedTargetChecks } from "./managed-target-remote";
 import { managedPackChecks } from "./managed-pack";
 import { checkClaudePairedContext } from "./claude-paired-context-fixture";
 import { checkClaudePairedConfirm } from "./claude-paired-confirm-fixture";
-import { interruptedPickup } from "./interrupted-pickup";
 import { interruptedRace } from "./interrupted-pickup-race";
 import { acceptedJoinedFeature } from "./accepted-joined-feature";
-import { interruptedProcess } from "./interrupted-pickup-process";
 import { parallelSeedChecks } from "./parallel-proof-cases";
-import { preSendCase } from "./pre-send-recovery";
 import { checkPublishedStart } from "./published-start-git";
 import { mixedJoinedHistory, verifyPublishedFeature } from "./joined-published-progress";
-import { checkSavedNote } from "./phase-note-recovery-git";
 const claude = { runtime: "claude", key: "fixture-home" } as const;
 const codex = { runtime: "codex", key: "fixture-daemon" } as const;
 let repo: TestRepo;
@@ -47,8 +43,6 @@ beforeEach(() => {
   reads = { claude: 0, codex: 0, storage: 0 };
 });
 afterEach(() => repo?.cleanup());
-test("recovers the original save twice after an approved tick", () => checkSavedNote(repo, isolatedRunner), 60_000);
-test("pre-send recovery needs a fresh handoff and exact unchanged publication", () => preSendCase(repo, isolatedRunner), 480_000);
 test.each(["normal", "added", "deleted", "reverted", "ambiguous", "progress", "group"] as const)("published predecessor history (%s)",
   change => checkPublishedStart(repo, isolatedRunner, change), 45_000);
 test("already published joined work is verified without any feature send",
@@ -58,13 +52,9 @@ test("joined handoff selects the last evidenced published commit and rejects unv
 test("parallel seed checks independent physical clones and permits one fixture title change before pickup",
   () => parallelSeedChecks(repo, isolatedRunner), 90_000);
 
-test.each(["after", "before"] as const)("handoff worker exits %s remote acceptance",
-  stop => interruptedProcess(repo, isolatedRunner, stop), 480_000);
-
 test("private managed target reads the exact active skill and qualified mirrored claim without writing",
   () => managedTargetChecks(repo, isolatedRunner), 160_000);
 
-test("a lost atomic handoff reply leaves one publication for the opposite host", () => interruptedPickup(repo, isolatedRunner), 480_000);
 test.each(["none", "feature", "main", "claim", "late-holder", "record", "lease", "refusal", "not-sent"] as const)(
   "joined feature acknowledgement under interruption: %s",
   race => acceptedJoinedFeature(repo, isolatedRunner, isolatedAsyncRunner, race), 100_000,

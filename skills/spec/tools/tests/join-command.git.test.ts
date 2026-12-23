@@ -7,7 +7,6 @@ import { bannerLine } from "../plan/banner";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
 import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
 import { pairedPlanChecks } from "./paired-plan-remote";
-import { nativeBoardChecks } from "./board-invocation-remote";
 import { activePlanChecks } from "./active-plan-remote";
 
 const SETTINGS = "docs/specs/_playbook/settings.md";
@@ -57,9 +56,6 @@ describe("spec.ts join (real git)", () => {
     repo.git("merge", "-q", "--ff-only", repo.git("--git-dir", repo.origin, "rev-parse", "main"));
     await activePlanChecks(repo, isolatedRunner);
   }, 180_000);
-
-  test("native board invocation joins and edits only after an immediate exact reply, then stale Claude sees the writer",
-    () => nativeBoardChecks(repo, isolatedRunner), 180_000);
 
   test.each(["claude", "codex"] as const)("%s joins from the approved revision and the other writer updates the plan",
     runtime => pairedPlanChecks(repo, isolatedRunner, isolatedAsyncRunner, runtime), 120_000);

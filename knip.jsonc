@@ -4,15 +4,11 @@
     "skills/spec/tools/{spec,codex}.ts!",
     // skills/spec/native-entry.md tells Codex to run this file.
     "skills/spec/tools/runtime/codex/record-status.ts!",
-    "skills/spec/tools/hooks/*.ts!",
+    // The hooks the manifests and skills/spec/SKILL.md register.
+    "skills/spec/tools/hooks/{spec-writes,unsaved-work,codex,lesson-recall,plan-changed,spec-file-check,context-budget}.ts!",
+    // crew/coordinator-process.ts starts this file by path.
     "skills/spec/tools/commands/crew/coordinator-main.ts!",
-    "scripts/*.ts",
-
-    // Nothing runs these yet. They hold and merge PRs, and an open phase of another spec may reuse them.
-    // Delete them with their tests if that phase ships without them.
-    "skills/spec/tools/launch/{held-record,held-pr-reader,private-pr,interactive-merge,interactive-hold,pr-policy,pr-inspection}.ts!",
-    "skills/spec/tools/runtime/codex/held-{status,controller}.ts!",
-    "skills/spec/tools/runtime/claude/held-status{,-entry}.ts!"
+    "scripts/*.ts"
   ],
   "project": [
     "skills/**/*.{ts,tsx}!",
