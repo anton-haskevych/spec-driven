@@ -18,9 +18,11 @@ export interface WorkspaceScanResult {
   folders: ReadonlyMap<string, FolderFacts>;
 }
 
-// What earlier scans found, and what to look at again. `always` also reads folders whose commits are all on main.
+// What earlier scans found, and what to look at again.
 export interface ScanMemory extends CheckRequest {
   known: ReadonlyMap<string, FolderFacts>;
+  // Folders to keep an eye on although all their commits are on main.
+  evenWhenMerged: ReadonlySet<string>;
   // Also called when time ran out, so the next scan carries on from there.
   keep(folders: ReadonlyMap<string, FolderFacts>): void;
 }
@@ -42,7 +44,7 @@ export async function scanListedWorkspaces(runner: AsyncRunner, baseSha: string,
     const files = known?.head === workspace.head ? known.files : undefined;
     return { ...classifyWorkspace(workspace, base, forceLive), path: workspace.path, mergeBase: typeof base === "string" ? undefined : base.commit, known, ...(files && { files }) };
   }));
-  const check = memory && foldersToCheck(listed.filter(({ kind, path }) => kind === "live" || memory.always.has(path)), memory);
+  const check = memory && foldersToCheck(listed.filter(({ kind, path }) => kind === "live" || memory.evenWhenMerged.has(path)), memory);
   const read = await Promise.all(listed.map((folder) => readFolder(bounded, folder, baseSha, memory, check)));
   const folders = new Map(read.flatMap(({ workspace: { path }, facts }) => (facts ? [[path, facts] as const] : [])));
   memory?.keep(folders);
@@ -77,7 +79,7 @@ async function readFolder(runner: AsyncRunner, { workspace, kind, mergeBase, kno
   const unread = { workspace, kind, specs: [] };
   if (mergeBase === undefined) return unread;
   const facts: FolderFacts = { head, main, mergeBase, committed: [], ...(files && { files }) };
-  if (kind !== "live" && !memory?.always.has(path)) return { ...unread, facts };
+  if (kind !== "live" && !memory?.evenWhenMerged.has(path)) return { ...unread, facts };
   if (!memory) {
     const [committed, edited] = await Promise.all([committedSpecs(runner, workspace, mergeBase, known), editedSpecs(runner, path)]);
     return committed.ok && edited.ok ? { workspace, kind, facts, specs: together(committed.value, edited.value) } : unread;

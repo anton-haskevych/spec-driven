@@ -97,7 +97,7 @@ export async function loadRuntimeBoardInputs(
   });
   if (!observed.ok) return observed;
   const { worktrees, claimedWorktreePaths, snapshot } = observed.value;
-  // Edits of an app that can't be asked show like edits by hand: when its document reports work, or when their folder's turn comes.
+  // An app that can't be asked shows by its document, or when its folder's turn comes.
   const seen = !snapshot.coverage.some(({ state }) => state !== "unavailable") ? undefined
     : snapshot.sessions.map(({ cwd, status, changedAt }) => ({ cwd, busy: status === "busy", at: Date.parse(changedAt) }));
   const folders = await foldersOf(start.value, worktrees, claimedWorktreePaths, seen, runners.asyncRunner);

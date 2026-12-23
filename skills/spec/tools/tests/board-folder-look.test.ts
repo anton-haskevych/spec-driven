@@ -34,7 +34,7 @@ function clone(names: readonly string[]) {
   let now = 1_000_000_000;
   return {
     folders, asked, slow, later: (minutes: number) => { now += minutes * 60_000; }, now: () => now,
-    async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; remembers?: boolean; main?: string } = {}) {
+    async look(rest: { sessions?: SeenSession[]; docs?: SessionDoc[]; tips?: string[]; remembers?: boolean; main?: string; own?: string } = {}) {
       asked.length = 0;
       const trees = [...folders].map(([path, { head }]): Workspace => ({ path, head, branch: path, detached: false, locked: false, prunable: false, isMain: path === "/w/main" }));
       const { main = "main-1", ...request } = rest;
@@ -59,17 +59,16 @@ test("a second look asks Git nothing, and still knows what each folder changed",
   expect(await at.look()).toMatchObject({ specs, asked: [], oldestCheck: at.now() - 30_000 });
 });
 
-test("a commit, a session at work and main moving are each looked at in the one folder they concern", async () => {
+test("a commit, work that stopped and main moving are each looked at in the one folder they concern", async () => {
   const at = clone(FOUR);
-  await at.look();
+  const busy = [{ cwd: "/w/b/src", busy: true, at: 0 }];
+  await at.look({ sessions: busy });
   at.later(0.5);
   Object.assign(at.folders.get("/w/a")!, { head: "a-2", commits: "docs/specs/billing/design.md\0" });
   at.folders.get("/w/b")!.edits = " M docs/specs/auth/design.md\0";
-  const busy = [{ cwd: "/w/b/src", busy: true, at: 0 }];
-  expect(await at.look({ sessions: busy })).toMatchObject({ specs: { a: ["billing"], b: ["auth"] }, asked: ["a diff", "a merge-base", "a status", "b status"] });
-  // It closed since, and what it did last nobody saw.
-  at.folders.get("/w/b")!.edits = "";
-  expect(await at.look()).toMatchObject({ specs: { b: [] }, asked: ["b status"] });
+  expect(await at.look({ sessions: busy })).toMatchObject({ specs: { a: ["billing"], b: [] }, asked: ["a diff", "a merge-base", "a status"] });
+  // Its session closed.
+  expect(await at.look()).toMatchObject({ specs: { a: ["billing"], b: ["auth"] }, asked: ["b status"] });
   expect((await at.look({ main: "main-2" })).asked).toEqual(FOUR.map((name) => `${name} merge-base`).sort());
 });
 
@@ -96,7 +95,36 @@ test("without a hub every folder is read each time", async () => {
   expect((await at.look({ remembers: false })).asked).toHaveLength(5);
 });
 
-const doc = (tree: string, rest: Partial<SessionDoc> = {}) => sessionDoc({ host: "laptop", tree, ahead: 3, edited: 5, ...rest });
+test("an edit in the folder the command runs in shows at once", async () => {
+  const at = clone(FOUR);
+  await at.look({ own: "/w/a" });
+  at.folders.get("/w/a")!.edits = " M docs/specs/auth/progress.md\0";
+  expect(await at.look({ own: "/w/a" })).toMatchObject({ specs: { a: ["auth"] }, asked: ["a status"] });
+});
+
+const doc = (tree: string, rest: Partial<SessionDoc> = {}) => sessionDoc({ host: "laptop", tree, ahead: 3, edited: 5, lastWriteAt: new Date(0).toISOString(), ...rest });
+
+test("a folder with reported work is counted without reading it again until its turn comes", async () => {
+  const at = clone(["main", "a"]);
+  at.folders.get("/w/a")!.edits = " M x.ts\0?? y/\0";
+  const docs = [doc("a")];
+  await at.look({ docs });
+  expect(await at.look({ docs })).toMatchObject({ asked: ["a rev-list"], sessionDocs: [{ ahead: 1, edited: 2 }] });
+  at.later(2);
+  at.folders.get("/w/a")!.edits = " M x.ts\0";
+  expect((await at.look({ docs })).sessionDocs).toMatchObject([{ edited: 1 }]);
+});
+
+test("a document written after its folder was read keeps its own count while the session is at work", async () => {
+  const at = clone(["main", "a"]);
+  await at.look();
+  at.later(0.5);
+  const docs = [doc("a", { lastWriteAt: new Date(at.now() - 10_000).toISOString() })];
+  const busy = [{ cwd: "/w/a", busy: true, at: 0 }];
+  expect(await at.look({ docs, sessions: busy })).toMatchObject({ asked: ["a rev-list"], sessionDocs: [{ ahead: 1, edited: 5 }] });
+  // No session here says so, so the document is all that shows somebody worked there.
+  expect(await at.look({ docs })).toMatchObject({ asked: ["a rev-list", "a status"], sessionDocs: [{ ahead: 1, edited: 0 }] });
+});
 
 test("a session's folder is counted as it is now, also when main has all its commits", async () => {
   const at = clone(["main", "a", "b"]);

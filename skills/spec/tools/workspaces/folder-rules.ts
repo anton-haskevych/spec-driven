@@ -19,23 +19,29 @@ export interface FolderToCheck {
 
 export interface CheckRequest {
   now: number;
-  // Undefined: nobody knows who is at work, so every folder counts as busy.
+  // Undefined: nobody knows who is at work, so every folder is read.
   activity: ReadonlyMap<string, Activity> | undefined;
-  always: ReadonlySet<string>;
+  // The folder the command runs in. Whoever just edited something there wants to see it.
+  own: string;
 }
 
 const LOOK_AGAIN_MS = 60_000;
-const OLDEST_PER_LOOK = 2;
+const TURNS_PER_LOOK = 2;
 
-// Whose files to read now. An edit by hand leaves no trace, so each look also takes the folders nobody checked for longest.
-export function foldersToCheck(folders: readonly FolderToCheck[], { now, activity, always }: CheckRequest): Set<string> {
+// Whose files to read now. One read keeps every core busy, so most folders wait for their turn, also those with a session
+// at work. The board says how long the longest has waited.
+export function foldersToCheck(folders: readonly FolderToCheck[], { now, activity, own }: CheckRequest): Set<string> {
   const chosen = new Set<string>();
-  const others: { path: string; at: number }[] = [];
+  const waiting: { path: string; at: number }[] = [];
   for (const { path, files } of folders) {
-    const seen = activity?.get(path);
-    if (!activity || !files || always.has(path) || files.busy || files.at > now || seen?.busy || (seen && seen.at >= files.at)) chosen.add(path);
-    else if (now - files.at >= LOOK_AGAIN_MS) others.push({ path, at: files.at });
+    if (!activity || !files || path === own || files.at > now || stoppedSince(files, activity.get(path))) chosen.add(path);
+    else if (now - files.at >= LOOK_AGAIN_MS) waiting.push({ path, at: files.at });
   }
-  for (const { path } of others.toSorted((a, b) => a.at - b.at).slice(0, OLDEST_PER_LOOK)) chosen.add(path);
+  for (const { path } of waiting.toSorted((a, b) => a.at - b.at).slice(0, TURNS_PER_LOOK)) chosen.add(path);
   return chosen;
+}
+
+// Nothing more follows, and what came last nobody saw. A session that closed leaves only `busy` behind.
+function stoppedSince(files: FilesChecked, seen: Activity | undefined): boolean {
+  return !seen?.busy && (files.busy || (seen !== undefined && seen.at >= files.at));
 }
