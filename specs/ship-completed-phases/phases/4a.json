@@ -95,7 +95,21 @@
     {
       "id": "4a.1",
       "text": "Carry a request made while workers run through to an open PR: say whom it waits for, include what is complete by then, let only a partial phase that is already on the branch be finished, and open without a second request. Test each situation in the design's table as an outcome: what waits, who acts next, and whether work is stopped.",
-      "done": false
+      "done": true,
+      "evidence": "8e651ef8bd2f540c41cd1b08cac0f2edf6e79536 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T05:41:33.590Z",
+      "doneBy": "bbb32952-972d-4d8d-891e-f9976d639868",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "bbb32952-972d-4d8d-891e-f9976d639868"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     }
   ],
   "handoff": {
