@@ -59,11 +59,12 @@ test("the documents of both spec roots come as they were committed, and a review
 test("main's documents are read once per tip, and the next tip costs what is different in it", () => {
   const first = repo.git("rev-parse", "HEAD");
   mainIs(first);
+  // Sessions of an older version still read this one.
   mkdirSync(join(repo.dir, ".git/spec-board/base/old"), { recursive: true });
   const { at, asked } = reading();
   at(first);
   expect(asked).toEqual(["ls-tree", "cat-file"]);
-  expect(existsSync(join(repo.dir, ".git/spec-board/base"))).toBeFalse();
+  expect(existsSync(join(repo.dir, ".git/spec-board/base/old"))).toBeTrue();
   at(first);
   expect(asked).toHaveLength(2);
 

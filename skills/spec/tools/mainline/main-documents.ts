@@ -1,11 +1,10 @@
-import { rmSync } from "node:fs";
 import { hasCommit } from "../core/bring-commit";
 import type { Result } from "../core/result";
 import { committedDocs, type CommittedDocs } from "../core/spec-docs";
 import { bookkeeping } from "../hub/change";
 import { read, type Hub } from "../hub/open";
 import { fromHub } from "../workspaces/clone-hub";
-import { gitCommonDir, stateDirIn, type Git } from "../core/git";
+import type { Git } from "../core/git";
 import { changesBetween, FILES_LAYOUT, filesAt, type CommittedFiles } from "./committed-files";
 
 // The spec documents of a commit. The hub keeps those of the newest main, so most commands ask Git nothing, and another
@@ -37,10 +36,7 @@ function filesFrom(git: Git, hub: Hub, project: string, commit: string): Result<
   const changed = tip !== undefined && hasCommit(git, tip) ? changesBetween(git, tip, commit) : undefined;
   if (!changed?.ok) {
     const all = filesAt(git, commit);
-    if (all.ok && kept?.main === commit) {
-      bookkeeping.keepMainDocuments(hub, project, { was: kept.tip, tip: commit, layout: FILES_LAYOUT, files: all.value });
-      removeOldCopies(git);
-    }
+    if (all.ok && kept?.main === commit) bookkeeping.keepMainDocuments(hub, project, { was: kept.tip, tip: commit, layout: FILES_LAYOUT, files: all.value });
     return all;
   }
   const { files: newer, gone } = changed.value;
@@ -48,10 +44,4 @@ function filesFrom(git: Git, hub: Hub, project: string, commit: string): Result<
   for (const path of gone) files.delete(path);
   for (const [path, text] of newer) files.set(path, text);
   return { ok: true, value: files };
-}
-
-// Plugins before 2.101 kept main's documents and the board as files.
-function removeOldCopies(git: Git): void {
-  const common = gitCommonDir(git);
-  if (common.ok) for (const name of ["base", "record"]) rmSync(stateDirIn(common.value, name), { recursive: true, force: true });
 }
