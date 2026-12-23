@@ -24,7 +24,7 @@
     },
     {
       "id": "3.3",
-      "text": "Use phase delivery evidence in stage, card, review, deployment, completion and cleanup decisions. Keep the original mixed-lane phase credited across three releases.",
+      "text": "Use phase delivery evidence in stage, card, review, deployment, completion, cleanup and landed-work decisions. After a squash merge and a continuation a shipped phase still counts as landed and its dependents start. Keep the original mixed-lane phase credited across three releases.",
       "done": false
     },
     {
