@@ -1,0 +1,43 @@
+{
+  "id": "5ba",
+  "title": "Nobody is stuck while the move waits",
+  "outcome": "",
+  "file": "phases/phase-5ba-nobody-is-stuck-while-the-move-waits.md",
+  "needs": [
+    "5b"
+  ],
+  "pr": "C",
+  "code": true,
+  "tasks": [
+    {
+      "id": "5ba.1",
+      "text": "An older worker that is idle and still has its phase counts the same for `crew wait`, `crew tick` and the move, and the line names its session and what to do there: answer it or close it",
+      "done": false
+    },
+    {
+      "id": "5ba.2",
+      "text": "The move names every crew that worked before and comes in paused, with the command that lets it go on",
+      "done": false
+    },
+    {
+      "id": "5ba.3",
+      "text": "A worker nobody can read can be given up on the word of the person, and then its slot and folder are free",
+      "done": false
+    },
+    {
+      "id": "5ba.4",
+      "text": "A phase that was stood down before the move is offered again after it",
+      "done": false
+    },
+    {
+      "id": "5ba.5",
+      "text": "The old copies `spec-board/base` and `spec-board/record` stay until no older session of the clone works any more",
+      "done": false
+    },
+    {
+      "id": "5ba.6",
+      "text": "`repro-loop.sh`, `repro-stuck.sh` and the case of the abandoned crews end well on fresh copies",
+      "done": false
+    }
+  ]
+}
