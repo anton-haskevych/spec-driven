@@ -27,6 +27,7 @@ The tasks are on the board: `phase tick <spec> <phase> <task-id>` closes one, `p
 
 ## Phase-local notes
 
+- A commit that waits for a release is saved on its own ref (`technical.md` §3). `finish` names it and still says the session can close.
 - An unreadable fact always blocks. Keep that.
 - Anton wants one plain sentence, never a checklist.
 - Never remove a folder another crew might still use: a live worker, claim or place on it blocks.

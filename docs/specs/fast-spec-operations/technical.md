@@ -141,7 +141,7 @@ One round:
 
 1. **Fetch once:** record ref, claim refs, main, and the feature branches of open specs on this machine. Note the newest event number before it starts.
 2. **Apply:** changed documents and claims replace the hub's confirmed rows, with their events in the same transaction. The record is already an ordered list with one commit per change. So the round walks the commits from the stored tip to the new one and writes one event for each, with its author and message. Comparing two tips can't say who did what. The documents are compared only for the wording (`plan/plan-diff.ts:34`).
-   **Open PRs:** while the record has an open PR, the round also asks GitHub, at most every 30 s and with one time-limited call per project. It uses the one function `ship-completed-phases` ships for this. A new state, head or review is written to `pulls` with its event in one transaction, so a crew waiting on a held PR wakes on an approval, merge or close made on github.com. A changed PR document goes to the record as today, and through `unsent` from phase 8. When GitHub doesn't answer, the last state stays with its age and the rest of the round goes on. Merging still checks GitHub itself.
+   **Open PRs:** while the record has an open PR, the round also asks GitHub, at most every 30 s and with one time-limited call per project. It uses `observePrs(runner, cwd, numbers)` from `pr/observe.ts`, which `ship-completed-phases` ships. A PR it answers `unknown` for keeps its last state. A new state, head or review is written to `pulls` with its event in one transaction, so a crew waiting on a held PR wakes on an approval, merge or close made on github.com. A changed PR document goes to the record as today, and through `unsent` from phase 8. When GitHub doesn't answer, the last state stays with its age and the rest of the round goes on. Merging still checks GitHub itself.
 3. **Send** what is in `unsent`: branches first, then the board record with compare-and-swap (`core/land-on-ref.ts`), then saved edits. At most one push every 10 s per project. A claim doesn't wait for the round.
 4. **After a push without an answer,** read the remote before trying again (today's check in `record/replay.ts:77`, kept per change). A grouped send is several commits in one push, one per change, each with its own marker. So it is always known which ones landed.
 5. **Main folder:** `syncMain` with the tip already fetched (`publish/sync-main.ts:24`, its `pinned` argument). It also merges local commits that hold only spec documents, which are normal on main. Two cases are added: a local edit that equals main's version, and commits left by a squash merge. Otherwise it leaves the folder and writes one event that names what is in the way.
@@ -164,13 +164,15 @@ A document changed on both sides: the operation is planned again on the newer ve
 
 Heartbeats leave the shared record. `sessions` in the hub holds them, and the record gets a session document only when work starts, stops or its unsaved counts change.
 
-**Release holds.** `ship-completed-phases` keeps the request, hold, contents and merge proof of a release on the board (its `ledger/decision-fit-the-hub.md`). Three rules follow.
+**Release holds.** `ship-completed-phases` keeps the request, hold, contents and merge proof of a release on the board (its `ledger/decision-fit-the-hub.md`). These rules follow.
 
 - **A hold counts only once the remote has it.** It is written straight to the remote like a claim, never through `unsent`. What a release contains is read from confirmed `documents` after a fresh fetch, never from `visibleDocuments`.
-- **A claim is pushed first, then the hold is read from the remote.** With a hold, the claim is withdrawn by its exact `remote_sha`. The release writes its hold first and then reads the claims, so one side always sees the other. When the hold can't be read, no work starts and the text says `Don't know yet`.
-- **Every push to `feat/<spec>` asks the hold rule first,** the sync's own pushes included. While a release PR is open only its babysitter moves that branch. A commit that waits stays in `unsent`, with its tick, and its session is told why. Lane branches are not held.
+- **A claim is pushed first, then `release` is read from the remote, for every spec on the board.** Not only for one with an integration branch: recording the merge removes that branch before `crew continue` cuts the next, and a claim in between would skip the hold. `mayStart` (`crew/rules/release-hold.ts`) decides. It lets through the PR's sitter, phases in `finish`, claims from before the seal and phases that ship alone. Only when it refuses is the claim withdrawn, by its exact `remote_sha`. The release writes first and then reads the claims, so one side always sees the other. When `release` can't be read, no work starts and the text says `Don't know yet`.
+- **Every push to an integration branch asks `mayPush` first,** the sync's own pushes included. It compares with `release.sealed.branch`, never with a name: after the first release the branch is `crew/<spec>-<sha>`, not `feat/<spec>`. Once sealed, only the PR's sitter moves that branch. Lane branches are not held.
+- **A commit that has to wait is safe at once.** The sync pushes it to a ref of its own, `refs/spec-held/<spec>/<commit>`, and its row stays in `unsent` with its tick. `finish` and `close-check` count it as saved and name it, so a held release never keeps a session open. When the hold ends, a round sends it. If the branch was replaced meanwhile, its session is told, or its person when the session is gone. The ref is deleted once the commit has landed or was given up by a person.
+- `specBranch.pushes` goes through the normal queue, so its entries are `unsent` rows. `release` never is.
 
-**Taking a phase:** push the claim ref create-only, read the release hold when the spec has an integration branch, then write the hub. No answer → read the ref once more. Only when it isn't there does the text say `Nothing was taken`. If that read fails too, the attempt is kept in the hub, the text says `Don't know yet`, and the next round finishes or undoes it. A session that tries again accepts its own claim, as today (`claims/remote-take.ts:52`). Releasing: delete the ref by its exact `remote_sha`, then the row. If the process dies between the two, the next round sees the claim on the remote and adopts it. It is released only like any other claim, below.
+**Taking a phase:** push the claim ref create-only, read `release` and ask `mayStart`, then write the hub. No answer → read the ref once more. Only when it isn't there does the text say `Nothing was taken`. If that read fails too, the attempt is kept in the hub, the text says `Don't know yet`, and the next round finishes or undoes it. A session that tries again accepts its own claim, as today (`claims/remote-take.ts:52`). Releasing: delete the ref by its exact `remote_sha`, then the row. If the process dies between the two, the next round sees the claim on the remote and adopts it. It is released only like any other claim, below.
 
 **When a claim ends without a release:** a claim of this machine is released when `livenessOf` proves its session ended and nothing is left behind: the folder is clean and its commits are on the remote. With work left it stays, shown as `stopped`, and no crew starts on it. A person continues it (section 5), and a reopened session finds its claim again or is told who has it. A claim of another machine is never released by itself, because nobody here can tell a sleeping laptop from an ended session. It moves when a person continues that work (section 5).
 
@@ -191,7 +193,7 @@ Heartbeats leave the shared record. `sessions` in the hub holds them, and the re
 
 ## 5. Handing over and saved edits
 
-- **Commits:** at the end of a turn the `Stop` hook compares the branch tip and makes an unsent row when it moved. Until phase 10 agents push after each commit as today. The sync pushes it with today's limits (`publish/push.ts`, no prompts, no hooks). When the PR is ready for review, pushes wait for the task or chunk to end, so CI doesn't restart on every commit. A push to `feat/<spec>` also asks the release hold (section 3).
+- **Commits:** at the end of a turn the `Stop` hook compares the branch tip and makes an unsent row when it moved. Until phase 10 agents push after each commit as today. The sync pushes it with today's limits (`publish/push.ts`, no prompts, no hooks). When the PR is ready for review, pushes wait for the task or chunk to end, so CI doesn't restart on every commit. A push to an integration branch also asks `mayPush` (section 3).
 - **Saved edits:** at the end of a turn, when a claimed folder has uncommitted changes and the last copy is older than 5 minutes, build a commit of the folder's state and push it to `refs/spec-saved/<spec>/<phase>/<machine>` in the background. The `Stop` hook both hosts have starts it. A quiet or ended session with a newer edit gets one more copy from the next round on that machine.
   - **Each machine has its own ref,** pushed only over the version it wrote last. So the person who continues never overwrites the edits of the one who stopped. The pack lists every copy.
   - Copy the folder's real index to a private one (`GIT_INDEX_FILE`), run `git add -A` there, then the `write-tree` and `commit-tree` half of `publish/commit-onto.ts`. An empty index would make Git read all 36,000 files of CRM each time. Branch, index and files stay untouched.
@@ -212,7 +214,7 @@ Heartbeats leave the shared record. `sessions` in the hub holds them, and the re
 2. A hand-off note exists, or the phase is done with nothing open.
 3. Spec documents are committed and on main, deleted ones too. Journals that name this spec in `specs:` are committed and published.
 4. Documents and board agree (the doctor has no errors).
-5. Commits are on the remote, and nothing of this spec is unsent.
+5. Commits are on the remote, and nothing of this spec is unsent, except commits that wait for a release and are saved on their own ref (section 3).
 6. The claim is released, the session is closed, and finished folders and branches are removed. The session's own folder is removed by the sync once the session is gone.
 
 The order and what each step needs is a plain function, `close/step-rules.ts`. Every step can run twice, so a `finish` that died is simply run again.
@@ -231,8 +233,9 @@ It prints every open point at once, then the one sentence. The sentence states o
 - a worker that ended gives its slot back, and a start that was refused does too
 - a question holds only its own phase and what needs it
 - a phase never belongs to two people after both machines synced
-- a release hold and a claim made at the same time never both go on, in either order
-- nothing but its babysitter moves `feat/<spec>` while a release PR is open
+- a release and a claim `mayStart` would refuse never both go on, in either order, also between the recorded merge and the next branch
+- nothing but its sitter moves the branch a release has sealed
+- a commit that waits for a release is on the remote before its session may close
 - a confirmed version never goes backwards, and a holder that lost its lease changes nothing
 - every unsent change lands once or is refused where its person sees it, and with the remote reachable it leaves without another command
 - one crew never has two overseers that act
