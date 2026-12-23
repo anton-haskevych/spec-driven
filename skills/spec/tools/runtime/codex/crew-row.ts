@@ -59,7 +59,7 @@ export function claimsOn({ store, project }: Pick<ProjectCrews, "store" | "proje
 }
 
 // Its hand-off ends the session. What its helpers look like now proves later that nothing of it still runs.
-export async function saveShutdown({ store }: ProjectCrews, own: SessionRef, { id, cwd }: Placed, { id: turn }: Turn, rpc: ProbeRpc): Promise<void> {
+export async function saveShutdown({ store }: Pick<ProjectCrews, "store">, own: SessionRef, { id, cwd }: Placed, { id: turn }: Pick<Turn, "id">, rpc: ProbeRpc): Promise<void> {
   // An interrupted hand-off still has its whole last turn to look at.
   const shutdown = await betweenWrites(() => captureShutdown({ worker: { id: own.id, cwd, turn, launchKey: id }, signal: AbortSignal.timeout(10_000),
     read: ({ method, ...params }) => rpc.request(method, params) }).catch(() => undefined));

@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { COORDINATOR } from "../crew/coordinator-turn";
 import { bookkeeping } from "../hub/change";
+import type { Worker } from "../crew/rules/crews";
 import { remember, notesOf } from "../crew/run-notes";
 import { questionDocPath } from "../plan/kinds";
 import { planSourceOf } from "../plan/read-plans";
@@ -85,6 +86,17 @@ test("a crew without a free slot, or with a start nobody answered, looks again w
   await f.tick("--no-launch");
   expect(f.workers()).toMatchObject([{ state: "uncertain" }]);
   expect(await f.wait()).toBe("A start without an answer can be settled now");
+});
+
+test("a crew that waits for a slot looks again as soon as another crew's worker leaves one", async () => {
+  const f = crew = await crewInHub();
+  mkdirSync(join(f.common, "spec-board"));
+  f.add({ workers: [1, 2, 3, 4, 5, 6].map((slot): Worker => ({ id: "x" + slot, project: "elsewhere", host: "claude", kind: "execute", spec: "other", target: String(slot), title: "other execute " + slot, madeAt: 0, state: "started", slot, session: "session" + slot })) });
+  f.processes.push(...[1, 2, 3, 4, 5, 6].map((slot) => ({ sessionId: "session" + slot, state: "live" as const, name: "other execute " + slot })));
+  expect(await f.tick()).toContain("waits for a slot");
+  expect(await f.wait("--timeout", "1m")).toBe("heartbeat");
+  valueOf(f.crews.store.change((all) => ({ ok: true, value: { ...all, workers: all.workers.map((each) => each.slot === 3 ? { ...each, state: "ended", leftAt: f.now() } : each) } })));
+  expect(await f.wait()).toBe("A slot is free again");
 });
 
 test("while the coordinator looks after the crew only its findings end a wait, and without it the wait looks itself", async () => {

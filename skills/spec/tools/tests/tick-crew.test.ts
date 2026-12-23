@@ -1,13 +1,17 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
+import { answerForCrew, askForCrew } from "../commands/crew/crew-questions";
 import type { Worker } from "../crew/rules/crews";
+import { planSourceOf } from "../plan/read-plans";
+import { RECORD_REF } from "../record/layout";
 import { readyRow } from "./board-factories";
 import { editMarker } from "./edit-markers";
 import { claudeIn } from "./crew-fake-deps";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
 import { OWN } from "./crew-tick-fast";
 import { FIX } from "./lane-world";
-import { phaseDoc, questionDoc, task } from "./record-factories";
+import { viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 import { planned } from "./release-world";
 
 let crew: CrewInHub | undefined;
@@ -174,6 +178,39 @@ test("a crew is finished only with everything done and delivered, and nobody at 
   f.die();
   expect(await f.tick()).toContain("alpha held · ");
   expect(f.runs()).toMatchObject([{ state: "running" }]);
+});
+
+test("a delivered crew stays while a worker is out or a question is open", async () => {
+  const f = await started();
+  const docs = joinedDocs("alpha", ["1", "2"].map((id) => phaseDoc({ id, code: false, tasks: [task({ id: id + ".1", done: true, evidence: "sent" })] })));
+  const view = viewOf(docs), plans = planSourceOf({ kind: "read", live: true, view });
+  Object.assign(f.extra, { plans, ready: [], states: new Map([["alpha", plans.state({ name: "alpha", dir: f.root })]]) });
+  const { run } = f.deps.runner;
+  f.deps.runner.run = (argv, options) => argv.includes(RECORD_REF) ? { stdout: `${view.tip.kind === "at" && view.tip.sha}\t${RECORD_REF}`, stderr: "", code: 0 } : run(argv, options);
+  const state = async () => { await f.tick(); return f.runs()[0]?.state; };
+  expect(await state()).toBe("running");
+  askForCrew(["--spec", "alpha", "Who tells the customer?"], f.crews, f.deps);
+  f.die();
+  expect(await state()).toBe("running");
+  expect(f.workers()).toMatchObject([{ state: "ended" }]);
+  answerForCrew(["--spec", "alpha", "1", "Anton does"], f.crews, f.deps);
+  expect(await f.tick()).toContain("Finished: alpha");
+  expect(f.runs()[0]?.state).toBe("finished");
+});
+
+test("a crew with room for two makes both folders at the same time", async () => {
+  const f = crew = await crewInHub({ workers: 2 });
+  f.extra.ready = ["one", "two"].map((spec) => readyRow({ spec }));
+  f.extra.nodes = undefined;
+  const bothAsked = Promise.withResolvers<void>();
+  let asked = 0;
+  f.deps.place = async () => {
+    if (++asked === 2) bothAsked.resolve();
+    await bothAsked.promise;
+    return { ok: false, reason: "disk full" };
+  };
+  await f.tick();
+  expect(asked).toBe(2);
 });
 
 test("a plan that changed is read before its phase starts, and the code accepts exactly what was read", async () => {

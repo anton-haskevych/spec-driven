@@ -4,9 +4,10 @@ import { join } from "node:path";
 import type { Worker } from "../crew/rules/crews";
 import { inspectCandidate } from "../runtime/codex/candidate";
 import { crewRequest } from "../runtime/codex/crew-request";
-import { claimsOn, isAssigned, leftRow, rowFor } from "../runtime/codex/crew-row";
+import { claimsOn, isAssigned, leftRow, rowFor, saveShutdown } from "../runtime/codex/crew-row";
 import { ordinaryRequest } from "../runtime/codex/invocation";
 import { LOCAL_CODEX } from "../runtime/sessions";
+import { helperFixture } from "./crew-native-fixture";
 import { crewsInMemory } from "./simulator/crews-in-memory";
 import { gitAt } from "../core/git";
 import { createTree } from "./tree";
@@ -77,4 +78,17 @@ test("a claim counts as held only by its own session in its own folder", () => {
   expect(on({})).toEqual({ isHeld: true, isFree: false });
   expect(on()).toEqual({ isHeld: false, isFree: true });
   for (const theirs of [{ session: "codex-another" }, { cwd: "/elsewhere" }, { phase: "2" }]) expect(on(theirs)).toEqual({ isHeld: false, isFree: false });
+});
+
+test("the hand-off of a Codex worker keeps what its helpers looked like, and nothing while one of them can't be seen", async () => {
+  const row = { ...sent({ thread: "worker", session: "codex-worker" }), cwd: "/lane" };
+  const store = crewsInMemory({ runs: [], workers: [row] }, () => []);
+  const f = helperFixture("/lane");
+  const save = () => saveShutdown({ store }, { source: LOCAL_CODEX, id: "worker" }, row, { id: "original" },
+    { close() {}, request: async (method, params) => f.read(method, params) ?? { ok: false, reason: "unexpected request" } });
+  await save();
+  expect(store.read().workers).toEqual([row]);
+  f.unloaded.status.type = "idle";
+  await save();
+  expect(store.read().workers).toEqual([{ ...row, shutdown: expect.any(String) }]);
 });
