@@ -45,7 +45,7 @@ moves     (common_dir TEXT, move TEXT, stage TEXT, PRIMARY KEY (common_dir, move
 sessions  (id TEXT PRIMARY KEY, host TEXT, project TEXT, cwd TEXT, spec TEXT, mode TEXT,
            person TEXT, machine TEXT, seen_at INTEGER, told_seq INTEGER)
 runs      (id TEXT PRIMARY KEY, project TEXT, spec TEXT, overseer TEXT, state TEXT,
-           workers INTEGER, babysitters INTEGER, started_at INTEGER)
+           workers INTEGER, babysitters INTEGER, started_at INTEGER, finished_at INTEGER)
 workers   (id TEXT PRIMARY KEY, project TEXT, run TEXT, host TEXT, session TEXT, spec TEXT,
            target TEXT, cwd TEXT, branch TEXT, slot INTEGER CHECK (slot BETWEEN 1 AND 6),
            state TEXT NOT NULL CHECK (state IN ('starting','uncertain','started','ended','released','withdrawn')),

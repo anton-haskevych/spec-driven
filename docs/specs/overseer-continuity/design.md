@@ -1,56 +1,67 @@
 # Keeping a crew going across conversations
 
-## What Anton should experience
+## What Anton experiences
 
-The [brief](product-brief.md) describes a recurring interruption. Near the end of a long conversation, Anton has to notice the remaining space, ask the overseer to write down his corrections and arrange the next session himself. The crew should handle this from a single ordinary start, for one spec or a whole board.
+He starts a crew once, for one spec or the whole board. When the overseer's chat gets long, it finishes the decision it is on and moves the crew to a fresh chat in the same app. The workers don't notice. What he said earlier still counts.
 
 ```text
-Start once → run the crew → finish a decision near the limit
-                  ↑                       ↓
-                  │           fresh conversation reads instructions
-                  │                       ↓
-            verify the result ← transfer control once
-                  ↓
-           stay paused if requested
+start once → run the crew → 650K tokens: finish the decision, note what is new
+                 ↑                               ↓
+                 │                    a fresh chat starts and reads the briefing
+                 │                               ↓
+                 └──── it takes the crew over in one change, paused stays paused
 ```
 
-Workers, reviews and their limits stay attached to the crew. An overseer keeps its role even if another agent asks it to implement a fix. The outgoing conversation remains available for reference. A user returning there sees where the crew went.
+## An example across three chats
 
-## Example across three conversations
+1. Anton says "Keep both reports private. Use the new format for the weekly report." A worker starts on each report.
+2. He corrects the weekly format. The weekly worker is told, the daily one is not. The crew moves to chat 2, which knows the correction and the reason.
+3. While it moves to chat 3 he says "Finish the weekly report and pause." The crew is paused at once, the weekly worker finishes, and chat 3 starts nothing new. Both reports are still private.
+4. He comes back, opens chat 3 and reads five lines: done, running, stuck, what is needed from him, what comes next.
 
-1. Anton says “Keep both reports private. Use the new format for the weekly report.” A worker for each report starts.
-2. He corrects the format for the weekly report. Only its worker needs that correction. The daily report stays private. The decision and its reason remain available after the first switch.
-3. During the second switch he says “Finish the weekly report and pause.” The incoming overseer sees that instruction before assigning more work. Both reports remain private. No one has permission to publish them.
-4. When Anton returns, the active conversation identifies the completed work, anything still running, the stopping point and the decision needed to continue. It can retrieve his wording without replaying the whole conversation.
+## What he sees
 
-## What happens at a switch
+Every message and chat title names the crew. Titles count up: `reports oversee-crew 3`.
 
-| Situation | Outcome and example wording |
+| Situation | Text |
 | --- | --- |
-| Routine switch succeeds | One update in the old conversation with a working destination. “Overseer 3 took over. Two workers are running. The review hold remains.” |
-| Waiting for a slot | “Overseer 3 took over. Waiting for a worker slot.” Preserve the existing place where valid. Never count a new chat as productive work. |
-| A question needs Anton | “The crew is waiting for your decision on the release. Continue in Overseer 3.” Keep the existing question and answer history. |
-| Finish this phase and pause | Finish only the named work within existing authority, collect other active handoffs and stop new starts. “Phase 7 is complete. The crew is paused.” |
-| Hand off for later | Record the stopping point and leave the crew paused. No automatic successor while paused. |
-| Take over and explain first | “I have control. The crew is paused. Here is what finished, what remains and what I recommend.” Wait for resume intent. |
-| Recover this item only | “The assignment is recovered. No other work started. The crew remains paused.” Report a refusal with the same limits. |
-| Launch fails before pickup | “The new conversation did not start. I still have control. Two workers are running.” Recover the original attempt automatically when possible. |
-| Pickup succeeds but progress stalls | “Overseer 3 has control. One worker's handoff is unconfirmed. I’m checking it before assigning that work again.” Continue unaffected work where permitted. |
-| Conversation history unavailable | “I recovered the crew and its saved decisions. The last correction about the weekly report is incomplete.” Hold the affected choice until resolved. |
-| Finished crew | Show the existing completion result. A conversation nearing its limit cannot restart completed work. |
+| The crew moved | `Reports crew: moved to a new chat, "reports oversee-crew 3". 2 workers running. PRs still wait for your review.` |
+| All workers are busy | `All workers are busy. The next task starts when one finishes.` |
+| It needs a decision | `Reports crew needs you: release the weekly report now? Answer in "reports oversee-crew 3".` |
+| Finish and pause | `Phase 7 is done. The reports crew is paused.` |
+| Take over and explain first | `I have the reports crew. It is paused. Done: … Left: … I suggest: …` |
+| The new chat did not start | `The new chat didn't start: <reason>. I'm still running the reports crew.` |
+| It started but did not take over within 10 minutes | `The new chat didn't take over, so I stopped it. I'm still running the reports crew.` |
+| A worker's end is unclear | `I can't tell yet whether the weekly report worker finished. I'm checking before I redo anything.` |
+| A message was not noted before the move | The new chat reads it in Anton's own words. It asks only when it can't tell what was meant. |
+| He writes in the old chat | `This crew runs in "reports oversee-crew 3" now. I passed your message on.` It counts as if he had written it there |
+| The new chat can't be reached at that moment | `This crew runs in "reports oversee-crew 3" now. It reads your message when you open it.` |
+| He returns after hours | `Done: … Running: … Stuck: … Needs you: … Next: …` |
+| He asks "what are you holding me to?" | The current instructions, in his words, with the reason and what each one replaced |
 
-Use actual counts and specific blockers. Link to the Codex thread or identify the Claude session by title and ID. Routine checks stay quiet. Never ask Anton to paste a generated prompt, provide a token or reapprove an unchanged mandate.
+## When Anton is away
+
+- A move that works sends no notification. It is one line in the old chat.
+- Something that needs him goes to the board as a question and to his phone as a push notification, once. This is the crew's existing rule, and a move doesn't change it.
+- A move that fails leaves the old overseer in charge. It tries again at its next reminder. After the app has summarized the chat, it reads the briefing again instead of trusting the summary. If the move still fails then, he gets one notification.
 
 ## Decisions
 
-| Choice | Alternative considered | Why |
-| --- | --- | --- |
-| Rotate a fresh root in the same app at 650K, earlier for a smaller effective window | Continue with automatic compaction or use the old worker warning as the trigger | Anton selected 650K. The fresh session starts before a forced summary and keeps the same working environment. |
-| Save relevant words and decisions as they change | Extend the last 30 excerpts or summarize at the end | Long-lived instructions can disappear before the first switch. A crash can prevent a final summary. |
-| Keep a private history and a short current briefing | Publish conversations to the shared board | Workers need scoped guidance. Other projects and teammates do not need private conversations. |
-| Verify a successor before switching, then verify its first outcome | Hand off immediately when the terminal opens | A chat can open without taking control. An owner can acquire control while scheduling stays stuck. |
-| Reuse the ordinary coordinator for pending recovery | Depend on the old model to finish or run a separate supervisor | The old chat may disappear. The existing coordinator already observes this machine's crews. |
-| Keep automatic rotation separate from deliberate pause and manual takeover | Resume after every transfer | Explain-first, recovery-only and later pickup all require the original stop to survive. |
-| Deliver shared behavior before independent host releases | Release both launchers in a single change | Existing handoffs improve first. Terminal and Desktop issues can then be resolved independently. |
+| Decision | Chosen | Strongest alternative | Why |
+| --- | --- | --- | --- |
+| When this is built | After `fast-spec-operations` is finished | Alongside it, on today's run files | Anton, December 22. That spec replaces the run files, the takeover and the worker adapter this would otherwise be built on |
+| When the crew moves | 650,000 tokens, or 32,000 before the end of a smaller window | The app's own summary | Anton chose 650K. The largest jump we measured between two readings was 18,748 tokens |
+| No reading of the size | Stay in the chat. Move once the app has summarized it | Move after every decision | A broken reading would open a new chat every few minutes |
+| What is remembered | Each instruction in his words, noted when he gives it | A summary written at the end, or the last 30 messages | A crash prevents a last summary, and early corrections fall out of the last 30 |
+| Where it is kept | In the hub on this machine | The shared board, or a private folder of its own | Private words stay off GitHub, and the hub already has the safe writes, the owner and the recovery |
+| Who takes over | The new chat itself, through the ordinary takeover | The old chat hands it over | One path changes the owner. The old one stays in charge until that moment |
+| How the new Claude chat starts | In the background, then a tab opens that shows it | In a new terminal tab | A missing terminal then can't stop the crew |
+| Permissions of the new chat | The same as the old chat's. If they can't be read, no move | The workers' | A move grants nothing new |
+| If the move breaks halfway | Running the same command again finishes it, or cancels it after 10 minutes | A second background process that watches moves | The old overseer is still there to run it |
+| What he types in an old chat | It counts, approvals too | He has to repeat it in the new chat | The chat's history proves that he typed it |
+| A correction for one part | It replaces the old instruction there and nowhere else | It replaces it for everyone | The daily report keeps its format when only the weekly one changes |
+| Pausing | The crew's own state, untouched by a change of overseer | Tied to the overseer who asked | Today a takeover loses a pause. We reproduced it on 2.99.0 |
 
-The [research on lost steering and pauses](research/2026-12-21-wave-2-continuation.md) supplies the failure cases. Cross-app automation, changing worker limits, broad conversation archiving and expanding review or release authority are outside this spec.
+## Out of scope
+
+Moving a crew to the other app (`fast-spec-operations` owns that), more workers, clearing out old chats, and wider review or release rights. Old chats stay open and are never closed for him.

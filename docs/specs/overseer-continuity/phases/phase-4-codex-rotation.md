@@ -1,27 +1,20 @@
-# Phase 4 · Rotate Codex overseers automatically
+# Phase 4 · Codex moves by itself
 
-**Goal:** Connect the ordinary Codex controller to the shared decision and prove a usable fresh thread.
+**Goal:** The same for a crew that runs in Codex.
 
-**Outcome:** Codex starts a fresh overseer and links to it before the old conversation fills up. The new chat takes a moment to open, and an unverified start leaves the original work protected.
+**Outcome:** a Codex crew keeps going through as many threads as it needs, and the old one links to the new one. Medium risk: Desktop has to show the new thread.
 
-**Files to touch** (relative to `skills/spec/tools/`, including new modules where needed)
+**Files to touch** (under `skills/spec/tools/`)
 
-- `runtime/codex/ordinary-crew.ts`
-- `runtime/codex/native-crew.ts`
-- `runtime/codex/overseer-launch.ts`
-- `runtime/codex/worker-start-native.ts`
-- `runtime/codex/desktop-caller.ts`
-- `hooks/codex.ts`
-- `hooks/codex-state.ts`
-- `tests/codex-hooks.test.ts`
-- `tests/worker-start-native.test.ts`
-- `tests/crew-native-host.test.ts`
+- the Codex implementation of `runtime/overseer-chat.ts` (`size`, `permissions`, `show`), with a row parser for `sessions/usage.ts`
+- the Codex side of `hooks/after-step.ts` and the prompt hook, only if they don't reach an overseer yet
+- `skills/spec/native-entry.md`
 
 ## Implementation guidance
 
-Follow [the current baseline](../technical.md#implementation-baseline) and [host contract](../technical.md#5-host-contracts-and-evidence). Start with a controller that never calls apply_patch. Exercise ordinary Desktop and daemon observations independently. Detect the latest root input including a long result between samples. Use existing trusted events and ordinary boundary reads where possible. If manifest changes are necessary, this lane owns repository `codex-hooks/hooks.json` and `skills/spec/native-entry.md`. Coordinate the existing hook trust procedure before shipping.
+Phase 5 built the shared parts. What is Codex's own is the rest of its `OverseerChat` and starting an independent thread in the same project. `crew/` doesn't change. See [technical.md §7](../technical.md#7-the-two-apps).
 
-Start an independent empty thread in the same checkout. Reuse Codex root creation and first-input readback without worker reservation semantics. Preserve the thread ID before submitting the standard skill request. Test lost turn replies plus later steering, a failed first turn, and a paused destination. Link the actual thread and require owner and outcome evidence.
+Try first whether Desktop shows a thread the adapter started and whether that thread can run a crew. If a hook file has to change, Anton must trust it again (`docs/specs/_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md`). Avoid that if the hooks from `fast-spec-operations` already reach these files.
 
 ## Deliverables
 
@@ -29,4 +22,4 @@ The tasks are on the board: `phase tick overseer-continuity 4 <task-id>` closes 
 
 ## Phase-local notes
 
-The [wave 1 pilot test](../research/2026-12-21-wave-1-crew-lifecycle.md#detection) is historical. Use the installed ordinary route for release evidence. No edits to the Claude launcher.
+The largest gap between a token count and the end of a tool result was 1 MB. Read the log in growing steps, as the Claude reader does.

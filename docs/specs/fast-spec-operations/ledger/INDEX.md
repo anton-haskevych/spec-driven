@@ -26,7 +26,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-saved-edits-in-every-repository.md` — [phase 10] — public ones too, the secrets filter protects
 - `decision-continue-takes-over-a-phase.md` — [phase 10] — a person's word is enough
 - `decision-the-app-is-no-reason-to-refuse-a-takeover.md` — [phase 2b, 5] — Codex and Claude crews can swap
-- `decision-order-with-overseer-continuity.md` — [phase 5] — OPEN, waits for Anton
+- `decision-order-with-overseer-continuity.md` — [phase 5] — that spec waits for this whole one
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
 
 ## Workarounds

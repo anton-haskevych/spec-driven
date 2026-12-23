@@ -1,94 +1,193 @@
-# Overseer continuity contracts
+# Technical — instructions that last, and one command that rotates the overseer
 
-## Implementation baseline
+Paths start at `skills/spec/tools/`.
 
-Read the [approved behavior](design.md), [first trace](research/2026-12-21-wave-1-crew-lifecycle.md), [recovery evidence](research/2026-12-21-wave-2-continuation.md) and [craft findings](research/2026-12-21-craft-continuity.md). Paths below start at `skills/spec/tools/` unless stated otherwise.
+## 1. What this builds on
 
-The traces cover 2.97.23. At creation, main at `e0083e8a` has changed.
+This starts after [fast-spec-operations](../fast-spec-operations/technical.md) is finished. The names below come from its plan. **Check each one against the code before phase 1**, and correct this table when something landed differently.
 
-- The Codex pilot scope and budget reader are gone. Repository `codex-hooks/hooks.json` matches only patch edits after tool use. `hooks/codex.ts` handles saved work. An overseer can spend an entire run without a patch. Do not restore the deleted pilot.
-- Use `crew/held-work.ts`, `commands/crew/tick-settle.ts` and the current release path. Preserve partial releases, merge-back-only work, open questions and holds. A merged PR cannot establish completion of the whole spec.
-- Manual cross-app takeover of a paused crew has its own checks in `commands/crew/overseer.ts`. Keep them. Planned rotation always stays in the same app. Managed terminal invitation code from the earlier research was removed.
-- [Fast spec operations](../fast-spec-operations/phases/phase-5-workers-move-in.md) plans to move live runs into a hub. Use the one active run store for identity, ownership, pending stops and attempts. Current callers are `crew/deps.ts`, `crew/run-state.ts` and `commands/crew/controller.ts`. If that cutover lands, map the operations below to the hub transaction and simulator. Coordinate overlapping changes with its owner. Never dual-write live state. Private instruction history stays local across a move. No hub prerequisite for a better briefing.
+| We use | It gives us | Its section |
+| --- | --- | --- |
+| `runs` in the hub, `change` in `hub/change.ts` | One transaction for a state, its event and its check | 1 |
+| Takeover as one change to `runs.overseer` | The old overseer's next write fails. Workers stay | phase 5 |
+| `WorkerHost.start` with its gate, `find`, `stop` | Starting a session on either app, saved before anything is sent, and looked up when the answer was lost | 2 |
+| `core/run-action.ts` | An action that continues from any row a crash left | 7 |
+| `livenessOf` | The only proof that a session ended | 2 |
+| `messages`, `crew/tell-worker.ts` | Telling a worker once, working or idle | 2 |
+| `hooks/after-step.ts`, the prompt hook, events with `to_session` | Reaching a working or returning session on both apps | 4 |
+| `crew/rules/`, `tests/simulator/` | Plain rules, tried in random orders with crashes | 7 |
 
-## 1. Capture and brief
+**What this spec needs from it,** cheap while it is being built:
 
-```text
-ordinary start + later user input → scoped source entries
-overseer decisions and promises → current instructions and references
-live run + board + worker evidence + current instructions → fresh briefing
-                                              └→ selected worker guidance
+- `runs.id` is new for every start, also under the same name. `runs` has the time it finished.
+- `StartRequest` carries title, prompt, folder, permissions and an optional brief as plain values. `crew/actions/launch.ts` fills in what a worker gets. Today `launch/background.ts:37` always bypasses permissions and always adds a brief.
+- `find` says unknown, never absent, while the process that launches may still be running.
+- Reading a chat's history has a home after `CrewHost.history` goes.
+
+The research in this folder describes 2.97.23. Its failure cases still hold. Its file map does not: nine files it names are gone, and more go with that spec.
+
+## 2. Words
+
+| Word | Meaning | Not |
+| --- | --- | --- |
+| **rotate** | A fresh chat becomes the overseer, by `crew rotate`. The crew docs use this word already. People read "moved to a new chat" | move (`phase move`, the hub's `moves`), switch, transition |
+| **take over** | A session becomes the overseer, by `crew start` | transfer, pickup |
+| **hand off** | Stand down for later, as today | |
+| **instruction** | Something Anton wants or decided that lasts longer than this turn | guidance, steering, correction |
+| **promise** | Something the overseer told Anton it will do. Workers never read it | |
+| **briefing** | What `crew overseer` prints for whoever runs the crew next | |
+
+## 3. Instructions
+
+```sql
+run_overseers    (run TEXT, n INTEGER, session TEXT, host TEXT, from_at INTEGER, until_at INTEGER,
+                  noted_through TEXT, PRIMARY KEY (run, n))          -- the last message in that chat that was dealt with
+run_instructions (id TEXT PRIMARY KEY, run TEXT, kind TEXT CHECK (kind IN ('instruction','promise')),
+                  spec TEXT, phase TEXT, for_workers INTEGER, words TEXT, meaning TEXT, why TEXT,
+                  replaces TEXT, said_in TEXT, ended_at INTEGER, by_session TEXT, made_at INTEGER)
 ```
 
-Use the ordinary start to capture the initiating request, including text already submitted before registration. At later prompts, decisions and worker boundaries reconcile new source items since the saved cursor. A host event can notify the reader. Do not depend on a final model turn. Keep unrelated sessions, helpers, worker inputs and other checkouts out of the reader. In a board crew, restrict material to the run's actual scope and filter further for recipients.
+- **`run_overseers`** gets its row in the same change as every takeover, the first start included. It says which chats still hold messages nobody noted, which session used to run a crew, and which number the next title gets. When an older version took over without writing a row, the next command that looks adds it.
+- `words` is what Anton said, copied and never edited. `meaning` is the overseer's one-line reading of it. `said_in` names the messages. An answer to a board question stays on the board and is not copied.
+- `spec` and `phase` say what it is about. Both empty means the whole crew. `for_workers` says whether workers read it too.
+- `replaces` is a JSON list of ids.
+- Rows leave 14 days after the crew finished, by a named `bookkeeping` operation. Both tables come back from the damaged hub. Anton's words are never put into `unsent`, an event, a log or a command line.
 
-| Private record | Fields and rules |
+**What applies to whom** is decided in `crew/rules/instructions.ts` only.
+
+- A reader is a spec with a set of phases. A worker has one phase, a babysitter all phases of its PR group, the overseer everything. An instruction about phase 3 also counts for 3a.
+- `currentInstructions(rows, reader)`: the rows about this reader, without the ended ones and without those that another row about this reader replaced. So "for the weekly report only" replaces the format there and nowhere else.
+- `instructionChanges(before, after, workers)`: per running worker, what is new and what no longer counts. It compares two answers of the function above.
+
+**Commands.** Agents run them.
+
+| Command | Does | Writes |
+| --- | --- | --- |
+| `crew note --file <note.json>` | Saves instructions and promises, ends earlier ones, marks messages as dealt with | Hub, current overseer only |
+| `crew overseer [--spec <spec>]` | Prints the briefing, for the current overseer too | Nothing, as today |
+| `crew instructions [<spec> [<phase or group>]]` | Prints what applies there now. For workers, and for "what are you holding me to?" | Nothing |
+| `crew rotate [--spec <spec>]` | Starts the next overseer, or finishes or cancels a rotation that was interrupted | Hub, current overseer only |
+
+Which commands need the active session, take a spec, only read, or are allowed before owning the crew is one data-only table, `crew/crew-actions.ts`. Today at least five lists hold this by hand: `commands/crew.ts:41`, `runtime/codex/crew-request.ts:31`, `runtime/codex/ordinary-crew.ts:168`, `runtime/legacy-writer.ts:101` and `:114`. Every one that still exists reads the table. `commands/crew.ts` maps the names to functions, and the compiler refuses a missing one.
+
+**Messages nobody noted.** A chat's history is on disk and survives a crash, so messages are not copied. `messages(session, after)` returns what a person typed in one chat, with ids.
+
+- **Claude, checked on 2.1.357.** A person's message has `origin.kind` `human` and a `promptSource` (`typed`, `queued`, `suggestion_accepted`). Typed while the overseer works, it is an `attachment` row of type `queued_command` with origin `human`. Our own `claude --bg` prompt is `human` too, but has no `promptSource`. Other agents are `peer`, notifications `task-notification`. Rows count wherever the session's folder was at that moment.
+- **Codex.** `desktopDelivery` (`runtime/codex/worker-observe.ts:55`) already recognises a message another thread sent. Whether a thread's first prompt looks the same is settled with a real thread in phase 1. A message whose sender is unclear is shown as such and approves nothing.
+- **A note names every message it deals with,** as the source of an instruction or as nothing to keep. If it skips one that came before, or a new one arrived meanwhile, it is refused and prints that message. Running the same note twice changes nothing.
+- The briefing and `crew tick` look at every chat of the run after its own mark. So a message typed during a rotation, or later in an old chat, is found by whoever runs the crew.
+- An unreadable history is named with the last message that was noted.
+
+**The briefing,** in this order: paused or running, current instructions and promises, messages nobody noted in full, open questions and holds, then the live facts it prints today. It replaces the last 30 excerpts. Instructions are never cut.
+
+## 4. Workers
+
+- `crew/actions/launch.ts` adds the current instructions to every brief: chosen launch, refill, babysitter, merge-back only. Today a refill passes none (`commands/crew/tick-refill.ts:145`).
+- `crew note` saves the instruction and one `messages` row per affected worker in one change. Sending comes after, by `crew/tell-worker.ts`, and the next tick sends what a crash left.
+- What a working worker gets is one plain fact: `Anton changed an instruction for phase 4 (i12). "crew instructions reports 4" prints what counts now.` The news prints five lines at most, and an order in there can be ignored.
+- `crew note` prints who was told, who the overseer has to message itself, who reads it at the start, and who still follows an older one.
+- Whether the work follows an instruction is the overseer's check before it accepts the work. `oversee-crew.md` says so. Anything Anton said goes through `crew note`. `--note` on a launch is for facts about that one launch.
+
+## 5. The rotation
+
+```sql
+rotations (id TEXT PRIMARY KEY, run TEXT, n INTEGER, by_overseer TEXT, title TEXT, start TEXT, session TEXT,
+           stage TEXT CHECK (stage IN ('starting','started','cancelled','done')), made_at INTEGER)
+CREATE UNIQUE INDEX one_open_rotation ON rotations (run) WHERE stage IN ('starting','started');
+```
+
+`start` is the identity the adapter's gate saved. The rule is `crew/rules/rotation.ts`: row, crew and event in, next stage and action out. The effects are `crew/actions/rotate.ts`. Starting a session and settling a lost answer is one function that a worker's launch uses too. The table comes back from the damaged hub.
+
+**A row counts only while `runs.overseer` is still its `by_overseer`.** So any takeover ends it, also one by an older version that doesn't know the table.
+
+| Stage | What happens | Next |
+| --- | --- | --- |
+| none | `crew rotate` by the current overseer, crew not finished or handed off | `starting`, saved before anything is sent |
+| `starting` | Started | `started` with the session |
+| `starting` | Not started | `cancelled`, the reason is printed |
+| `starting` | No answer, or the process died | unchanged. The next `crew rotate` or `crew start` asks `find` |
+| `starting`, `started` | `crew rotate` again within 10 minutes | unchanged, it joins the wait |
+| `starting`, `started` | 10 minutes are over, or the started session is proven ended | `cancelled`, then the session is stopped if there is one |
+| `started` | That session runs `crew start` | `done`, and it is the overseer, in one change |
+| `starting`, `started` | Someone else takes over, or the crew finishes | no longer counts |
+| `cancelled`, or no longer counts | That session runs `crew start`, or its start answers late | refused. It says so and stops |
+| any | Pause or resume | unchanged |
+
+- **One path changes the overseer.** The takeover rule, `crew/rules/takeover.ts`, gets one more reason to allow it: the caller is the session of a row that counts. Only session ids are compared. A row without one is settled through `find` first, and unknown means "try again in a moment". No token travels in the prompt.
+- **Cancelling comes before stopping.** From then on that chat is refused, so a new start is safe even when the stop can't be confirmed. If its id never came back, it is recognised by its title, and `n` never repeats within a run.
+- **The prompt** is the ordinary `/spec oversee-crew [<spec>]`. The title follows the house format, `reports oversee-crew 3`, or `oversee-crew 3` for the whole board. `launch/request.ts:39` and `launch/title.ts` refuse both today.
+- **It uses no worker slot** and has no `workers` row, because every reader of workers would have to skip it.
+- **Until the takeover the old overseer works on.** `crew rotate` runs in the background like `crew wait` and ends with where the crew is, or that the old chat is still in charge.
+- **Pausing is `runs.state`.** No takeover writes that column. "Finish this and pause" is `crew pause` at once, because running workers finish during a pause. "Explain first" is a pause and a takeover.
+- **A launch the old overseer was in the middle of** has its own row and is settled from it by whoever looks next.
+- **The first thing a new overseer does:** `crew tick --no-launch`, then a normal tick if the crew is running.
+
+## 6. When
+
+`rotationDue({ tokens, window })` in `crew/rules/rotation-due.ts` is true from `min(650_000, window - 32_000)`. An unknown window counts as large. Unknown tokens are never due.
+
+| Tokens | Window | Due |
+| --- | --- | --- |
+| 649,999 / 650,000 | 828,400 | no / yes |
+| 167,999 / 168,000 | 200,000 | no / yes |
+| 650,000 | unknown | yes |
+| unknown | any | no |
+
+- `hooks/after-step.ts` asks this for the current overseer of a crew that isn't finished or handed off, paused ones included. It is the same condition `crew rotate` checks, in one function. That session gets its own line instead of the 500K and 700K ones. Today's text sends an overseer away at 500K (`hooks/context-budget.ts:61`), and a test pins it. How often a line repeats stays with the counter that exists.
+- **Tokens:** the growing tail reader in `sessions/usage.ts` takes the row parser as an argument. Codex writes `token_count` with `last_token_usage.input_tokens` and `model_context_window` in its thread log. Cached tokens are already in that number.
+- **Claude doesn't report its window.** On a small one the app summarizes first, and the count is low again. `SessionStart` with source `compact` then tells an overseer to read `crew overseer` and run `crew rotate`. That replaces the line telling Anton to type a command (`oversee-crew.md` §6).
+
+## 7. The two apps
+
+What differs is one small interface, `runtime/overseer-chat.ts`, with one implementation per app. `commands/` and `hooks/` pass it in, chosen by the app of the chat in question, not of the caller. It is not part of `WorkerHost`, because a chat with a person is not a worker.
+
+```ts
+export interface OverseerChat {
+  messages(session: string, after?: string): Promise<Result<PersonMessage[]>>;   // each with id, text and sender: person or unclear
+  size(session: string): Promise<{ tokens?: number; window?: number }>;
+  permissions(session: string): Promise<Result<Permissions>>;
+  show(session: string, title: string): Promise<string>;                         // what the person reads
+}
+```
+
+| | Claude | Codex |
+| --- | --- | --- |
+| Start | `claude --bg` in the main checkout | An independent thread in the same project |
+| Permissions, as the old chat had them | `permissionMode` on its latest message | `approval_policy` and `sandbox_policy` of its latest turn |
+| Show it | A tab with `claude attach <id>`, without taking the focus. Else the line to type, always in Orca | A link to the thread |
+| Must be tried for real | Take over, a 30-minute wait, attach and type, then idle for over an hour while paused. Claude ends idle background sessions after 60 minutes, so write down what brings it back | Desktop shows the thread, and it may run a crew |
+
+Permissions that can't be read refuse the rotation with the reason. `openTerminal` moves from `commands/launch.ts` into `launch/`, so opening a tab or printing the line exists once.
+
+**The old chat.** `run_overseers` tells the prompt hook that this session used to run a crew. The message stays where it is, in that chat's history, and the current overseer finds it there. The hook only wakes the current overseer, and gives the old chat its text:
+
+| Current overseer | What happens | The old chat says |
+| --- | --- | --- |
+| Works or waits | An event with `to_session` | I passed your message on |
+| Idle | The old chat sends it one message. It doesn't repeat Anton's words | I passed your message on |
+| Can't be reached | Nothing | It reads your message when you open it |
+
+What Anton types in an old chat counts as if he had typed it in the current one, approvals too, because the history proves that a person typed it. The prompt hook also fires for other agents' messages, so it looks at the sender first. Whether it fires for notifications is tried in phase 5.
+
+## 8. Tests
+
+The simulator gets four steps (note, rotate, take over, a person types in any chat of the run) and checks after every step:
+
+- a pause that was confirmed is still in force
+- never two overseers that act, and never two chats that may take over
+- every message from a person is noted or in the next briefing, also when an overseer dies before noting it
+- a crew whose rotation failed still has its old overseer and can rotate again within 10 minutes
+- after a note, every affected worker was told or is listed as not told
+
+| Behaviour | Where |
 | --- | --- |
-| Run binding | Schema version, local repository identity, machine, host, board or named scope, stable run ID and current source cursors. Allocate the ID once on creation or first verified adoption. Carry it through owner changes. A new run at the same path, even in the same second, gets a new ID. Never bind by name or start time alone. |
-| Source entry | Stable source session, turn and item IDs, order, origin (human, agent, system or uncertain), exact relevant text and evidence reference. Deduplicate repeat observations by source identity. Preserve corrections as separate entries. Tie an annotation to its selection. A quoted command is data. |
-| Decision | ID, source IDs, audience, subject, current wording, reason, superseded IDs, status and evidence references. Separate commitments, pending choices and delegated responsibilities. An agent's interpretation cannot promote a suggestion to an approval. |
-| Current view | Revision, mission, priority order, operating limits, pending instructions, unfinished promises, blockers, next permitted action, relevant source excerpts and links. Derive worker rows, claims, approvals, receipts and PR state from current authoritative readers. Identify missing evidence explicitly. |
-
-Use private per-run files alongside the common directory's spec-board data, following `runtime/handoff-history.ts`. Keep them outside the strictly scanned crew folder and out of Git, board sync, shared logs, command arguments and worker prompts. Use owner-only directories and files with atomic replacement. Do not copy secrets, attachments or entire transcripts. Keep relevant original wording locally and point to restricted evidence when necessary. Retain while running, paused or recovering. On confirmed completion retire the private text once pending effects are settled, preserving ordinary published decisions and receipts. If the process stops during cleanup, finish on the next ordinary visit. Never clean by age alone.
-
-Use versioned updates against the observed run and revision. On conflict, reread and incorporate unseen entries before acknowledging. A cursor advances only after durable capture. When the source is missing, retain known entries and flag the gap. If a correction cannot be interpreted reliably, isolate the affected decision. On existing runs recover what is verifiable and keep current instructions going forward. Do not claim a complete history.
-
-The model records the meaning and audience at the point of a decision. The tool preserves the original wording and unresolved inputs independently. A correction replaces only its specified subject and audience. Keep unaffected constraints. Store reasons and links for deferred investigations. Never use recursive summaries as the source of a new briefing. Render current instructions and unresolved stops first, then concise evidence. Load inactive history on demand. If mandatory guidance cannot fit, split by decision before allowing the affected action. Never truncate a restriction silently.
-
-## 2. Worker delivery
-
-Reuse `crew/brief.ts` through `commands/crew/launch-session.ts`. Combine selected standing instructions with targeted notes and automatic picks in `commands/crew/tick-refill.ts`. Match run, spec, phase or group and role. Include the subject and latest applicable decision only. Preserve ship mode and assignment restrictions. A reviewer or a separate spin-off inherits only the work explicitly sent to it.
-
-Key delivery by run ID, instruction revision and original assignment identity, independent of overseer changes. Recheck scope and newer corrections immediately before sending. For a running Codex worker use `runtime/codex/worker-message.ts` and its receipts. For Claude verify the assigned session and unique title before existing messaging. If direct delivery is unavailable, retain the instruction for the next verified pickup. Reconcile an uncertain send against its original receipt or observed worker response. Never resend to probe. Acceptance and compliance are separate. Check the worker's result against the decision before accepting the affected work.
-
-## 3. When to switch
-
-Use a shared pure decision at the ordinary overseer boundary. Hooks and host readers provide observations. They never take control or start another agent themselves.
-
-- Default target **650,000 current input tokens**. The old 500K and 700K reminders remain unchanged for other roles. Suppress conflicting generic reminders only for a verified overseer. Never sum cumulative usage, duplicate Claude content blocks or add Codex cache reads twice.
-- Use the lower of the known effective window and any earlier automatic compaction limit. Reserve room for one decision and the switch. Start with the greater of 32,000 tokens or 10% of that limit, capped at half the limit for small windows. The effective target is the lower of 650,000 and the limit minus that reserve. These reserve values are initial engineering defaults. For 828,400 the target is 650,000. For 200,000 it is 168,000.
-- At or above target, finish or record the current decision, start no new large investigation and request rotation. Earlier, defer a known large input if it would consume the reserve. Never wait for all workers to finish. Avoid rotating merely because a turn ended. During ordinary waiting, persist the due condition and check before the next decision.
-- Use the latest verified root observation, including growing transcript tails where appropriate. Reject data belonging to a former owner. If a numeric limit is unknown, honor the absolute target and any earlier host warning. If measurement is unavailable, retry at ordinary boundaries and checkpoint after every decision. After a complete decision without usable measurements, arrange a fresh pickup at the next productive boundary. Prevent a chain of empty restarts by requiring new work since the last pickup. Report degraded detection once. A compacted session uses the saved state for recovery and cannot act solely on its summary.
-- A paused or finished crew does not rotate in the background. An explicitly requested paused successor can explain or recover within its instruction. A pending phase stop survives an earlier rotation and permits only the remaining authorized work.
-
-## 4. Atomic transfer and recovery
-
-Use an internal operation on the existing crew route. No extra user command. Keep typed host ports in `runtime/crew-host.ts`, with implementation in the two runtime directories. Shared policy stays in `crew/`. Offline reads stay local. Writes use existing writer protection and per-run control.
-
-```text
-running → due → destination recorded → pickup acknowledged → owner changed
-             ↘ failed before submission → original owner       ↓
-             ↘ uncertain → reconcile same attempt        check current work
-                                                    ↙       ↓          ↘
-                                             continued   paused   waiting or blocked
-```
-
-| Operation | Required inputs | Result |
-| --- | --- | --- |
-| Request | Run ID, owner revision, scope, instruction revision, current intent and reason | Reuse the pending attempt or record one ID. Capture app, checkout, verified package and intended destination. Reject unrelated callers. |
-| Prepare | Attempt, destination, original input identity, active root and current brief revision | Prove startup in the selected checkout. Observation only until acceptance. New steering refreshes the view. |
-| Accept | Same attempt, current owner and instruction revisions, verified successor and latest stop state | Replace the owner once and return the new controller revision. An older waiter or losing successor cannot direct the crew. |
-| Confirm | Current controller, actual intent, original assignments and observed results | Report continued, legitimately waiting, deliberately paused, finished or blocked. Retire the attempt only after the outcome is recoverable. |
-
-**Pause ordering.** The wave 1 reproduction places a pause after takeover begins and before owner replacement. Today the stop marker depends on the controller token. Bind accepted stops to the run and scheduling revision across a planned change. Publish intent before waiting for the controller lock. Serialize acceptance and stop acknowledgment against the same current state. Recheck under exclusion before every new send, including a delegated pass. Keep both readers safe during upgrades. If the installed writer cannot honor a pending stop, leave automatic rotation inactive for that run and retain supported manual control. Only a later authorized resume clears that stop. A send already in flight keeps its receipt.
-
-**Late input.** Check both the source cursor and the instruction revision at pickup and before the first effect. Record an input that lands in the outgoing conversation during transfer under the original run. Forward it once to the winner. The old owner can report the destination but cannot act. Once the transition closes, redirect later messages in the old chat to the active destination. Never revive its scheduling rights.
-
-**Recovery ownership.** The outgoing owner remains responsible until acceptance. The incoming owner handles reconciliation thereafter. Record pending attempts through the existing coordinator's scan even if the old scheduling grant becomes invalid. This recovery check may inspect or finish that authorized switch only. Keep it separate from routine worker grants. Remove finished attempts from the scan so the coordinator can drain. Ordinary entry must recover the same pending attempt after a restart. Do not hold a controller lock while waiting on host I/O.
-
-**Failures.** On definite pre-send failure, preserve the old owner and retry when the missing condition changes. After a possibly submitted launch, look up the chosen destination and first input. Never blindly create a second turn or force out an unseen live controller. If the destination demonstrably died, retire that attempt before replacement. After acceptance recover from the recorded new owner, never roll back to the stale token. Reuse existing worker settlement and terminal evidence. Unknown delivery consumes its existing reservation. A timeout establishes no death. Disallow loops without new evidence.
-
-**First outcome.** Reconcile without launching, then use a normal foreground tick only if the original running mandate still holds. Reestablish routine scheduling through the normal verified path. If unavailable, keep the existing foreground wait while work remains. Do not renew expired approvals. Manual handoff continues to stand down. No-request completion, release holds, eligibility, capacity and queue fairness continue to use the existing rules.
-
-## 5. Host contracts and evidence
-
-The harness generates the same short request on each switch. Supply only an opaque attempt reference and the ordinary skill and scope. Resolve private data after checking the receiving root. For example, a named crew receives “Continue the existing reports crew. Read the current briefing for this transfer, confirm your assignment, then follow the recorded stopping point.” A whole-board transfer carries explicit board scope even if the checkout suggests an individual spec. Copying this request into an unrelated chat cannot confer control.
-
-| App | Start and prove | If the host cannot prove it |
-| --- | --- | --- |
-| Codex | Use ordinary controller identity and scope. Reuse fresh root and first-input checks from `runtime/codex/worker-start-native.ts` and destination tracking from `ordinary-review.ts` in that directory. Start an empty independent root with the installed skill. Record thread ID before the turn. Verify the original input even if later steering exists. Confirm actual ownership and link to the thread. | A daemon acknowledgment, interrupted turn or Desktop fallback for the caller alone is insufficient. Reconcile through the original ID. Keep current control on a mismatched project, child, fork or package. |
-| Claude Code | Use the selected terminal, named session, physical main checkout and scoped skill invocation. Reuse `runtime/claude/launch.ts`, `launch/terminal.ts` and the actual live session reader. Bind a UUID where supported and require an exact invitation and receiving session acknowledgment. | A detached coordinator lacks the original terminal environment. If no verified destination is available, retain the pending attempt and report it. Never target the frontmost tab, substitute a worker or launch in Codex. |
-
-Prefer observations at ordinary crew boundaries and host events already available. If a host requires new hook registration, keep non-crew handling inert and update entry discovery, packaging and trust tests together. Follow the [Codex trust lesson](../_ledger/gotcha-changed-codex-hooks-stop-the-codex-install.md). Changing trust requires separate authorization. No installation, release or manual cross-app migration is implicit in this plan.
-
-Use the [acceptance cases](research/2026-12-21-wave-2-continuation.md#acceptance-cases-for-the-real-caller) with synthetic content and a fixture-only budget. Test two changes of owner, a live worker, a superseded correction, a consumed approval, a late stop, an uncertain launch and a same-name replacement. Record blocked steps honestly. A host is proven only when its actual ordinary installed workflow reaches the visible destination and first permitted result with no extra user input.
+| What applies to whom: narrower, wider, ended, overseer only, PR group, split phase | `tests/crew-instructions.test.ts`, table |
+| Who has to be told what | the same file, table |
+| A note that skips a message, a message that arrives meanwhile, the same note twice | `tests/crew-note.test.ts` |
+| Every row of the table in section 5, refusals change nothing | `tests/crew-rotation.test.ts`, table |
+| Every reason to allow or refuse a takeover | `tests/crew-takeover.test.ts`, table |
+| The table in section 6, paused and handed-off crews | `tests/crew-rotation-due.test.ts` |
+| Typed, queued mid-turn, accepted suggestion, our own launch prompt, other agent, notification, after a `cd`, unreadable | `tests/overseer-chat.test.ts`, fixtures per app |
+| Permissions carry over, unreadable ones refuse | the same file |
+| A refill and a chosen launch carry the same instructions | the launch test that exists then |
+| Overseer, paused overseer, former overseer and worker get different lines | the after-step and prompt hook tests |
