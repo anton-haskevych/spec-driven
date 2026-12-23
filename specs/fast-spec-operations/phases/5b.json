@@ -107,7 +107,21 @@
     {
       "id": "5b.6",
       "text": "The rehearsal runs again on copies of all three projects, with both blockers replayed, and ends clean",
-      "done": false
+      "done": true,
+      "evidence": "35aaae4003f6bbf41c535197e06edc9a68dee983 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T15:28:06.061Z",
+      "doneBy": "117560af-1c73-4808-b733-80a60dc1b744",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "117560af-1c73-4808-b733-80a60dc1b744"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     }
   ]
 }
