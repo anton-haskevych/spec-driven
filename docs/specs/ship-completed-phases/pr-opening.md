@@ -13,8 +13,8 @@ Four code phases, two releases. Use the existing workflow to ship this feature.
 
 - [ ] gate: pre-pr
 - [ ] Both releases use the actual combined candidate. Confirm the current main comparison, full head, relevant checks and delivery scope. Use isolated fixture remotes and no customer records or real production actions.
-- [ ] A exercises creation, refinement and overseer startup or resume on both hosts. Keep the existing review panel. Small sequential plans need no extra agent. Local Playwright and available remote sandbox tests stay with implementation.
-- [ ] A reproduces the circular wait, repairs an unclaimed plan through the ordinary controller and verifies an unaffected lane can start. Preserve open questions, protected operations, completed evidence and dependent waits. Refuse a conflicting edit without changing either owner's work.
+- [x] A exercises creation, refinement and overseer startup or resume on both hosts. Keep the existing review panel. Small sequential plans need no extra agent. Local Playwright and available remote sandbox tests stay with implementation.
+- [x] A reproduces the circular wait, repairs an unclaimed plan through the ordinary controller and verifies an unaffected lane can start. Preserve open questions, protected operations, completed evidence and dependent waits. Refuse a conflicting edit without changing either owner's work.
 - [ ] B proves two completed phases and three untouched phases can open exactly one reviewed PR. Reject finished-looking work with an unexplained change, missing evidence, unfinished phase, competing writer or unconfirmed publication before opening.
 - [ ] B shows no later worker or lane push while checks or review are pending, including after restart. Exercise the held waiter with zero jobs, an approved review, a fix and renewed checks. A closure or lost reply cannot grant a merge.
 - [ ] B observes a merge via the sitter and externally. Confirm recovery on retained and deleted branches, a squash merge, a lost reply and a missing checkout. Verify correct phase membership and PR text on the next numbered release, including a reused lane.

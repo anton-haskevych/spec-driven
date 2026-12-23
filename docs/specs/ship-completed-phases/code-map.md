@@ -12,6 +12,7 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/plan/docs/release-checks.ts` | When a spec moves to the merge-wait layout | 1 |
 | `skills/spec/tools/ready/board-graph.ts` | The start check: refuses only a loop another ship-alone choice avoids | 1 |
 | `skills/spec/tools/crew/release-check.ts` | Loop and release follow-up lines a tick prints | 1, 4 |
+| `skills/spec/tools/crew/plan-inspection.ts` | What the overseer last read of each phase, and which picks wait for a new reading | 1, 4 |
 | `skills/spec/tools/commands/crew/direct.ts` | The overseer's own writes, including plan corrections before the start | 1, 4 |
 | `skills/spec/tools/plan/revision/approvals.ts` | When a pending approval may follow its check | 1 |
 | `skills/spec/tools/plan/ops/edit-guards.ts` | What a single phase command refuses | 1 |
