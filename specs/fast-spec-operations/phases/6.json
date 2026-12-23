@@ -14,7 +14,21 @@
     {
       "id": "6.1",
       "text": "One round fetches the record, claims, main, active branches and the state of open PRs once, writes one event per change with its author, and changes nothing when it lost its lease or its data is older. A crew waiting on a held PR wakes when it is approved, merged or closed on github.com",
-      "done": false
+      "done": true,
+      "evidence": "c3f3bff636b47a3e0194f94330b7b003082740eb on origin/feat/fast-spec-operations-pr-d",
+      "doneAt": "2026-12-23T09:45:25.396Z",
+      "doneBy": "51b29b87-6227-4de8-8efd-d87ae4466b51",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "51b29b87-6227-4de8-8efd-d87ae4466b51"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-d"
     },
     {
       "id": "6.2",
