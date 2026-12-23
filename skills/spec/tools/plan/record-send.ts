@@ -12,6 +12,8 @@ import type { SessionActor } from "../sessions/session-doc";
 import { withStamp, type SessionFacts } from "../sessions/stamp";
 import { intentRunners } from "./intents";
 import { validateRecordDoc } from "./kinds";
+import { pushGate } from "./push-gate";
+import type { PushGate } from "../publish/push";
 import type { PhaseDeps, PhaseOutcome } from "./phase-writer";
 
 // What a command writing the record needs from this checkout.
@@ -25,6 +27,7 @@ export interface RecordWorld extends BoardBinding {
   tree: string;
   now: Date;
   runners: IntentRunners;
+  gate: PushGate;
   // What this session stamps on its document, read from the checkout once, on the first write.
   sessionFacts: () => SessionFacts | undefined;
   // Shown each record the write planned against; the last one is the tip it landed on.
@@ -53,6 +56,7 @@ export function recordWorld(projectDir: string, deps: PhaseDeps): RecordWorld {
     tree,
     now: deps.now(),
     runners: intentRunners(git),
+    gate: pushGate(projectDir, deps),
     sessionFacts: once(() => sessionFactsOf(git, ref, tree, host)),
   };
 }

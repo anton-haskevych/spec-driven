@@ -65,6 +65,8 @@ export function send(save: Save, proposal: Proposal, head: string) {
     credit(save, step);
     return "accepted";
   }
+  const hold = save.gate(branch);
+  if (hold) throw Error(hold.reason);
   const watch = branch === save.scope.branch ? save.watch : undefined;
   save.state.pending = proposal;
   save.record();

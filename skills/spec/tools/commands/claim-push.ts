@@ -2,6 +2,7 @@ import { gitAt, type Git } from "../core/git";
 import { defaultBranch, type Runner } from "../core/run";
 import { parseJson } from "../core/json";
 import { isRecord } from "../core/frontmatter";
+import { pushGate } from "../plan/push-gate";
 import { laneOf, type SpecLayout } from "../pr/groups";
 import { pushBranch, SAVE } from "../publish/push";
 import { standardPush } from "./push";
@@ -13,7 +14,7 @@ export function pushAfterTake(projectDir: string, runner: Runner, line: string, 
   if (!base || !branch.ok || !branch.value || branch.value === base) return line;
   if (initial && !laneOf(initial, branch.value))
     return line + "\n" + initialPublication(projectDir, runner, git, branch.value);
-  const pushed = pushBranch(git, { defaultBranch: base }, SAVE);
+  const pushed = pushBranch(git, { defaultBranch: base }, { ...SAVE, gate: pushGate(projectDir, { runner }) });
   return pushed.kind === "pushed" ? line : line + "\nclaim: " + branch.value + " is not on origin yet (" + pushed.reason + ")";
 }
 

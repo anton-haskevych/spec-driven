@@ -3,6 +3,7 @@ import type { SourceDoc } from "../cards/source-doc";
 import type { TagDoc } from "../cards/tag-doc";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import type { PhaseDoc, Task } from "../plan/docs/phase-doc";
+import type { ReleaseRequest, SealedRelease } from "../plan/docs/release-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import type { QuestionDoc } from "../questions/question-doc";
@@ -36,6 +37,14 @@ export function specDoc(overrides: Partial<SpecDoc> = {}): SpecDoc {
     layout: 1,
     ...overrides,
   };
+}
+
+export function releaseRequest(overrides: Partial<ReleaseRequest> = {}): ReleaseRequest {
+  return { id: "r1", askedBy: "Anton", askedAt: "2026-12-22T14:10:00-08:00", finish: [], ...overrides };
+}
+
+export function sealedRelease(overrides: Partial<SealedRelease> = {}): SealedRelease {
+  return { branch: "feat/checkout", base: "ba5e", head: "4ead", planVersion: 1, shipAlone: [], phases: [{ id: "1", tasks: ["1.1"], commits: [] }], ...overrides };
 }
 
 export function prDoc(overrides: Partial<PrDoc> = {}): PrDoc {

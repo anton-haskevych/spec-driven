@@ -4,6 +4,7 @@ import { readFocusFields, readLifecycleFields, readShipField, type FocusBand, ty
 import { readObject, type DocRead } from "./read";
 import { preferredGroups } from "../revision/priority";
 import { readBranchPushes, type BranchPush } from "./branch-push";
+import { readReleaseRequest, type ReleaseRequest } from "./release-doc";
 
 // Crew state of a spec in spec-branch mode (oversee-one-spec): where feat/<spec> was cut from, and the
 // groups that ship alone from the default branch. Record only; never in CLAUDE.md.
@@ -37,6 +38,8 @@ export interface SpecDoc {
   stale?: string;
   dropped?: string;
   specBranch?: SpecBranch;
+  // Its presence is the hold. It outlives the shared branch, and the write that publishes the next one removes it.
+  release?: ReleaseRequest;
 }
 
 export function readSpecDoc(value: unknown): DocRead<SpecDoc> {
@@ -65,6 +68,7 @@ function readSpecFields(fields: FrontmatterData, problems: string[]): SpecDoc {
     ship: ship.ship,
     ...notes,
     specBranch: readSpecBranch(fields.specBranch, problems),
+    release: readReleaseRequest(fields.release, problems),
   });
 }
 

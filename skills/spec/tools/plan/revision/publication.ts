@@ -1,5 +1,6 @@
 import type { Git } from "../../core/git";
 import type { FileChange, Tip } from "../../core/land-on-ref";
+import type { PushGate } from "../../publish/push";
 import { staleSpecLease } from "../../publish/lane-rejection";
 import { NETWORK, type PushOutcome } from "../../core/remote-push";
 import { fullCommit } from "../../core/commit";
@@ -34,8 +35,10 @@ function clean(git: Git, paths: string[]) {
   if (!status.ok || status.value) throw Error("Conflicting file or staged change");
 }
 
-export function stage(git: Git, base: Publication, files: FileChange[], key: string) {
+export function stage(git: Git, base: Publication, files: FileChange[], key: string, gate: PushGate) {
   const { branch, head, remote } = checkout(git);
+  const hold = remote && gate(branch);
+  if (hold) throw Error(hold.reason);
   if (branch !== base.branch || head !== base.head || remote !== base.remote) throw Error("Checkout changed");
   const paths = files.map(f => f.path);
   if (!paths.length || paths.some(path => !/^(?:[^/]+\/)?docs\/specs\/[\w.-]+\//.test(path))) throw Error("Unsafe revision scope");

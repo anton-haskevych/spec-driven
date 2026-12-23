@@ -5,9 +5,8 @@ import { remoteLine } from "../publish/render";
 import { laneRefusal } from "../pr/load-layout";
 import { authorSave } from "../publish/save";
 import { syncBeforePush } from "./sync-main";
-import { prClaimGroup } from "../claims/pr-claim";
-import { systemClaimsHere } from "../context/claims-here";
-import { DEFAULT_PR_GROUP, deliveryBranch } from "../plan/docs/pr-doc";
+import { sharedBranchSpec } from "../trees/naming";
+import { pushGate, sitsOn } from "../plan/push-gate";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { readLocalPlans } from "../plan/read-plans";
 import { pushRecorder, type PushRecorder } from "../plan/record-push";
@@ -21,7 +20,7 @@ export const NO_DEFAULT_BRANCH = "can't tell the default branch (no origin/HEAD,
 export function pushReport(projectDir: string, _args: readonly string[], runner: Runner = systemRunner, watch?: PushWatch): string {
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return "push: " + NO_DEFAULT_BRANCH;
-  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), runner, branch, "push", undefined, watch);
+  return laneRefusal(projectDir, runner, "push") ?? authorSave(gitAt(projectDir, runner), runner, branch, "push", pushGate(projectDir, { runner }), undefined, watch);
 }
 
 export async function pushCommand(projectDir: string, args: readonly string[], deps: PhaseDeps = systemPhaseDeps()): Promise<string> {
@@ -33,14 +32,11 @@ export async function pushCommand(projectDir: string, args: readonly string[], d
 // Only the folder that holds the final PR's claim speaks for its worker. Any other push onto the branch stays
 // unexplained, and a release asks about it.
 function sitterRecorder(projectDir: string, deps: PhaseDeps): PushRecorder | undefined {
-  const claims = systemClaimsHere(projectDir).filter(({ phase }) => prClaimGroup(phase)?.toLowerCase() === DEFAULT_PR_GROUP);
-  if (claims.length === 0) return undefined;
-  const plans = readLocalPlans(projectDir, deps, deps.now());
   const head = gitAt(projectDir, deps.runner).out(["symbolic-ref", "--short", "-q", "HEAD"]);
-  for (const { spec } of claims) {
-    const cut = plans.joined(spec)?.spec.specBranch;
-    if (cut && head.ok && deliveryBranch(spec, cut) === head.value) return pushRecorder(recordWorld(projectDir, deps), { spec, cutFrom: cut.cutFrom, by: "sitter" });
-  }
+  const spec = head.ok ? sharedBranchSpec(head.value) : undefined;
+  if (!head.ok || spec === undefined) return undefined;
+  const doc = readLocalPlans(projectDir, deps, deps.now()).joined(spec)?.spec;
+  if (doc?.specBranch && sitsOn(projectDir, doc, head.value)) return pushRecorder(recordWorld(projectDir, deps), { spec, cutFrom: doc.specBranch.cutFrom, by: "sitter" });
   return undefined;
 }
 
@@ -55,7 +51,7 @@ export function standardPush(projectDir: string, runner: Runner, beforePush?: ()
   if (changed) return stopped("push: " + changed);
   const synced = syncBeforePush(git, branch, "push");
   if (synced.stop) return stopped(synced.lines.join("\n"));
-  const pushed = pushResult(pushBranch(git, { defaultBranch: branch }, { beforePush }));
+  const pushed = pushResult(pushBranch(git, { defaultBranch: branch }, { gate: pushGate(projectDir, { runner }), beforePush }));
   const report = [...synced.lines, pushed.ok ? remoteLine(pushed.value, branch) : `push: ${pushed.reason}`].join("\n");
   return { report, pushed: pushed.ok };
 }

@@ -9,7 +9,7 @@ import type { Runner } from "../core/run";
 import { enclosingWriter } from "../workspaces/admission";
 import { identifyLauncher, retireLauncher, type Launcher } from "../workspaces/interrupted-launch";
 import type { Published } from "./publish";
-import type { Pushed } from "./push";
+import type { Pushed, PushGate } from "./push";
 import type { PushWatch } from "./push-watch";
 import { checkScope, commitAt, publicationScope, type SaveScope } from "./save-scope";
 
@@ -38,6 +38,7 @@ export interface Save {
   scope: SaveScope;
   state: Progress;
   watch?: PushWatch;
+  gate: PushGate;
   check(head?: string): void;
   record(): void;
   finish(): void;
@@ -92,7 +93,7 @@ function previous(scope: SaveScope, file: string, text: string | undefined, runn
   return progress;
 }
 
-export function openSave(git: Git, runner: Runner, main: string, command: string, spec?: string): Save {
+export function openSave(git: Git, runner: Runner, main: string, command: string, gate: PushGate, spec?: string): Save {
   const scope = publicationScope(git, main, command, spec);
   const file = saveFile(scope.common, scope.branch);
   mkdirSync(dirname(file), { recursive: true });
@@ -113,5 +114,5 @@ export function openSave(git: Git, runner: Runner, main: string, command: string
     if (read(file) !== text) throw Error(occupied);
   }
   write(state);
-  return { git, scope, state, check, record: () => write(state), finish: () => write() };
+  return { git, scope, state, gate, check, record: () => write(state), finish: () => write() };
 }

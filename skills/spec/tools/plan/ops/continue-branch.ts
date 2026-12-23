@@ -31,7 +31,7 @@ export function continuePlan(intent: SpecBranchIntent, before: JoinedPlan, docs:
     const filed = plan.phases.filter(p => p.pr && groups.has(p.pr) && docs.some(d => d.group === p.pr && isArchivedPr(d) && d.branch !== prBranch(spec, d.group)));
     if (filed.length) return { refused: filed.map(p => "phase " + p.id + " has new work but is filed with a shipped PR. Give it a lane: phase set " + spec + " " + p.id + " --pr <group>").join("; ") };
     const stays = (p: PhaseDoc) => !!p.pr && groups.has(p.pr) && !shipsAloneIn(intent, p.pr) && unprovenShipped(p, docs, endedAt);
-    const next = specBranchPlan(intent, { stays, branch: prior.branch })(view);
+    const next = specBranchPlan(intent, { stays, branch: prior.branch, endsRelease: true })(view);
     if (!("ops" in next)) return next;
     for (const group of groups) {
       if (shipsAloneIn(intent, group)) continue;

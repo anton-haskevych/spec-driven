@@ -3,7 +3,7 @@ import { gitAt, type Git } from "../../core/git";
 import { resolveSpec } from "../../core/spec-folders";
 import { defaultBranch, type Runner } from "../../core/run";
 import type { Result } from "../../core/result";
-import { pushBranch, pushResult } from "../../publish/push";
+import { pushBranch, pushResult, type PushGate } from "../../publish/push";
 import { legacyWriterRefusal } from "../../runtime/legacy-writer";
 import { babysitLogger, type BabysitLogger } from "../babysit/log";
 import type { PollClock } from "../babysit/poll";
@@ -35,6 +35,7 @@ export interface OpenDeps {
   clock: PollClock;
   now: () => Date;
   env?: Env;
+  gate: PushGate;
   // What keeps the final PR of a spec with open phases from being opened. Asked only for such a PR.
   unfinished?: (spec: string) => string[] | undefined;
 }
@@ -89,7 +90,7 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
   };
   if (existing.kind === "found" && existing.view.state === "OPEN") return reportOrMarkReady(existing.view, request.draft, projectDir, deps, log, recorded);
 
-  const opened = createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: { ...group.value, phases: phasesToShip(group.value.phases, plan, docs) }, newTasks: newTasks(plan) }, request.draft, deps.runner);
+  const opened = createPr(projectDir, git, branch, { path: relative(projectDir, spec.dir), name: spec.name, group: { ...group.value, phases: phasesToShip(group.value.phases, plan, docs) }, newTasks: newTasks(plan) }, request.draft, deps);
   if (!opened.ok) return `pr open: ${opened.reason}`;
   const { number, url, head } = opened.value;
   const sha = head.slice(0, SHORT_SHA);
@@ -109,6 +110,8 @@ function publicationRefusal(projectDir: string, runner: Runner): string | undefi
 async function reportOrMarkReady(view: PrView, keepDraft: boolean, projectDir: string, deps: OpenDeps, log: BabysitLogger, recorded: Recorded): Promise<string> {
   if (!view.isDraft) return recorded(`PR: #${view.number} already open · ${view.url}`, prObservedOf(view));
   if (keepDraft) return recorded(`PR: #${view.number} already open as a draft · ${view.url}`, prObservedOf(view));
+  const hold = deps.gate(view.headRefName);
+  if (hold) return `pr open: ${hold.reason}`;
   const reads = ghClient(projectDir, deps.runner);
   const writes = ghWrites(projectDir, deps.runner);
   const ready = (pr: number): Result<void> => {
@@ -150,13 +153,13 @@ function newTasks(plan: JoinedPlan | undefined): Map<string, string[]> {
   return new Map(plan?.phases.flatMap((phase) => (phase.merges?.length ? [[phase.id, uncoveredTasks(phase).map(({ text }) => text)] as const] : [])));
 }
 
-function createPr(projectDir: string, git: Git, branch: string, spec: SpecForPr, draft: boolean, runner: Runner): Result<{ number: number; url: string; head: string }> {
+function createPr(projectDir: string, git: Git, branch: string, spec: SpecForPr, draft: boolean, { runner, gate }: OpenDeps): Result<{ number: number; url: string; head: string }> {
   const current = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   if (current.ok && current.value !== branch) return { ok: false, reason: `this tree is on ${current.value}, not ${branch} — run it in that branch's tree` };
   const base = defaultBranch(projectDir, runner);
   if (!base) return { ok: false, reason: "no default branch (origin/HEAD unset and gh repo view failed)" };
   const beforePush = () => publicationRefusal(projectDir, runner);
-  const pushed = pushResult(pushBranch(git, { defaultBranch: base }, { beforePush }));
+  const pushed = pushResult(pushBranch(git, { defaultBranch: base }, { gate, beforePush }));
   if (!pushed.ok) return { ok: false, reason: `push failed — ${pushed.reason}` };
   const head = git.out(["rev-parse", "HEAD"]);
   const refusal = publicationRefusal(projectDir, runner);

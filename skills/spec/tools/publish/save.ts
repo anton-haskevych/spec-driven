@@ -1,7 +1,7 @@
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
-import { codeOnDefaultBranch, countCommits } from "./push";
+import { codeOnDefaultBranch, countCommits, type PushGate } from "./push";
 import { preparePublication } from "./publish";
 import type { PushWatch } from "./push-watch";
 import { publishLines, RESOLVE_DOCS_STEP, remoteLine } from "./render";
@@ -39,11 +39,11 @@ function initial(save: Save, lines: string[]) {
   return base;
 }
 
-export function authorSave(git: Git, runner: Runner, main: string, command: string, spec?: string, watch?: PushWatch) {
+export function authorSave(git: Git, runner: Runner, main: string, command: string, gate: PushGate, spec?: string, watch?: PushWatch) {
   let save: Save | undefined;
   const lines: string[] = [];
   try {
-    save = openSave(git, runner, main, command, spec);
+    save = openSave(git, runner, main, command, gate, spec);
     save.watch = watch;
     reconcile(save);
     const base = save.state.accepted ? undefined : initial(save, lines);

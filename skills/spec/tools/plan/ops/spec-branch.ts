@@ -17,6 +17,8 @@ export interface SpecBranchIntent extends SpecBranch {
 interface Filing {
   stays?: (phase: PhaseDoc) => boolean;
   branch?: string;
+  // Continuing after the merge is the one way a new branch may end the release.
+  endsRelease?: true;
 }
 
 // Not a registered plan runner: a queued half-start could land after the cut (ledger:
@@ -26,6 +28,7 @@ export function specBranchPlan(intent: SpecBranchIntent, filing: Filing = {}): R
     const plan = readWritablePlan(view, intent.spec);
     if (!plan) return { refused: `${intent.spec} is not on the board; spec-branch mode needs the record (spec.ts join ${intent.spec})` };
     if (plan.spec.specBranch) return { unchanged: true };
+    if (plan.spec.release && !filing.endsRelease) return { refused: `${intent.spec} has a release under way, asked for by ${plan.spec.release.askedBy}; its overseer's crew continue publishes the next branch after the merge` };
     const { spec, ...specBranch } = intent;
     const problems = specBranchStartProblems(plan, specBranch);
     if (problems.length > 0) return { refused: problems.join("; ") };
@@ -40,7 +43,7 @@ export function specBranchPlan(intent: SpecBranchIntent, filing: Filing = {}): R
     ];
     const planVersion = filed?.moved.length ? { planVersion: plan.spec.planVersion + 1 } : {};
     return {
-      ops: [{ op: "update", path: specDocPath(intent.spec), patch: { specBranch, ...planVersion } }, ...(filed?.ops ?? []), ...docOp],
+      ops: [{ op: "update", path: specDocPath(intent.spec), patch: { specBranch, ...(plan.spec.release && { release: null }), ...planVersion } }, ...(filed?.ops ?? []), ...docOp],
       message: `record: spec-branch ${intent.spec} from ${intent.cutFrom.slice(0, 7)}${filed?.line ?? ""}`,
     };
   };

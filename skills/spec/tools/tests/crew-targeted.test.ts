@@ -20,8 +20,8 @@ import { heldClaim, phaseState } from "./factories";
 import { createTree, type Tree } from "./tree";
 import { planSourceOf } from "../plan/read-plans";
 import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
-import { questionDocPath } from "../plan/kinds";
+import { joinedDocs, phaseDoc, questionDoc, releaseRequest, task } from "./record-factories";
+import { questionDocPath, specDocPath } from "../plan/kinds";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree("targets-"); });
@@ -253,6 +253,16 @@ test("a completed shared-file lane can unblock another lane only through verifie
   expect(f.rows()).toEqual([]);
   expect(await preview()).toContain("Crew picks none");
   claimed = false;
+  // A release was asked for: neither the crew's own pick nor a launch by name gets as far as a folder.
+  const { plans } = board;
+  const { place } = deps;
+  deps.place = async () => { throw Error("placed"); };
+  board.plans = planSourceOf({ kind: "read", live: true, view: viewOf({ ...plan, [specDocPath(spec)]: { ...plan[specDocPath(spec)], release: releaseRequest() } }) });
+  for (const held of [await tick(), await crewLaunch(root, ["execute", spec, "3c", "--note", "go"], deps)])
+    expect(held).toContain("asked for by Anton");
+  expect(f.rows()).toEqual([]);
+  Object.assign(board, { plans });
+  deps.place = place;
   expect(await tick()).toContain("1 launched");
   expect(await tick()).toContain("0 launched");
   expect(deps.runner.calls.filter(call => call[1] === "--bg")).toHaveLength(1);

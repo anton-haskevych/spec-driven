@@ -63,6 +63,17 @@ describe("the outbox of intents", () => {
     expect(listAtTip(record)).toEqual({ items: ["a"] });
   });
 
+  test("a change that waits keeps its place, lets the next one through and is sent once nothing holds it", async () => {
+    queueIntent(dir, { session: "s1", command: "hold", args: "a" }, NOW);
+    queueIntent(dir, { session: "s2", command: "add", args: "b" }, NOW);
+    const holding: IntentRunners = { ...runners, hold: () => () => ({ refused: "PR #42 is open", waits: true }) };
+    expect(await flushOutbox(record, dir, holding, options)).toMatchObject({ kind: "flushed", sent: 1, pending: 1 });
+    expect(listOutbox(dir)).toMatchObject([{ n: 1, refused: "PR #42 is open", waits: true }]);
+    expect(listAtTip(record)).toEqual({ items: ["b"] });
+    expect(await flushOutbox(record, dir, { ...runners, hold: runners.add! }, options)).toMatchObject({ sent: 1, pending: 0 });
+    expect(listAtTip(record)).toEqual({ items: ["b", "a"] });
+  });
+
   test("entries take the next free number, never another's", () => {
     expect(queueIntent(dir, { session: "s1", command: "add", args: "a" }, NOW)).toBe(1);
     expect(queueIntent(dir, { session: "s2", command: "add", args: "b" }, NOW)).toBe(2);

@@ -7,6 +7,7 @@ import { intentRunners } from "../plan/intents";
 import { specDocPath } from "../plan/kinds";
 import { pushRecorder } from "../plan/record-push";
 import { pushLane, type LaneRef } from "../publish/merge-back";
+import type { PushGate } from "../publish/push";
 import { listOutbox } from "../record/outbox";
 import { docOf, fakeRecord, seedRecord, type FakeRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, task } from "./record-factories";
@@ -67,12 +68,31 @@ describe("who moved the spec branch", () => {
 
   const outbox = () => join(tree.root, "outbox");
   const pushes = () => readSpecDoc(docOf(record, specDocPath("alpha"))).doc?.specBranch?.pushes;
-  const mergeBack = async (phase = "1", cutFrom = "c0") => {
-    const world = { git, port: record, outbox: outbox(), tree: "lane", now: new Date("2026-12-22T10:00:00Z"), runners: intentRunners(git), sessionFacts: () => undefined };
+  const mergeBack = async (phase = "1", cutFrom = "c0", gate: PushGate = () => undefined) => {
+    const world = { git, port: record, outbox: outbox(), tree: "lane", now: new Date("2026-12-22T10:00:00Z"), runners: intentRunners(git), gate, sessionFacts: () => undefined };
     const recorder = pushRecorder(world, { spec: "alpha", cutFrom, by: { lane: "A", phase } });
-    const pushed = pushLane(git, LANE, undefined, recorder.watch);
+    const pushed = pushLane(git, LANE, world.gate, undefined, recorder.watch);
     return { pushed, note: await recorder.send() };
   };
+
+  test("a closed branch takes neither push, and the lane is saved first", async () => {
+    const asked: string[] = [];
+    const closed: PushGate = (branch) => (asked.push(branch), branch === LANE.specBranch ? { reason: "PR #42 is open" } : undefined);
+    expect((await mergeBack("1", "c0", closed)).pushed).toEqual({ kind: "held", reason: "PR #42 is open" });
+    expect(asked).toEqual([LANE.branch, LANE.specBranch]);
+    expect(git.origin).toBe("c0");
+    expect(listOutbox(outbox())).toEqual([]);
+
+    // Sealed after the first push landed and before the published docs follow.
+    let sealed = false;
+    const publish = () => {
+      sealed = true;
+      git.head = "c2";
+      return { ok: true as const, value: { kind: "published" as const, sha: "m", main: "m", snapshot: "s", files: [], deleted: [], snapshotMerged: { ok: true as const, value: undefined } } };
+    };
+    expect(pushLane(git, LANE, (branch) => (sealed ? closed(branch) : undefined), publish)).toMatchObject({ kind: "pushed", unsaved: "PR #42 is open" });
+    expect(git.origin).toBe("c1");
+  });
 
   test("keeps the range with what the board knew: the phase's state and started phases beside it", async () => {
     expect((await mergeBack()).pushed.kind).toBe("pushed");

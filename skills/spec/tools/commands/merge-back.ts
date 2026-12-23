@@ -12,6 +12,7 @@ import { systemClaimsHere } from "../context/claims-here";
 import type { PhaseDeps } from "../plan/phase-writer";
 import { readLocalPlans, type PlanSource } from "../plan/read-plans";
 import { phaseDocDone } from "../plan/state-source";
+import { pushGate } from "../plan/push-gate";
 import { pushRecorder, type PushRecorder } from "../plan/record-push";
 import { recordWorld } from "../plan/record-send";
 import { systemPhaseDeps } from "./phase/context";
@@ -30,7 +31,7 @@ export async function mergeBackReport(projectDir: string, args: readonly string[
   if (!request.push) return laneMergeLines(lane, mergeLane(git, lane), settings.gates).join("\n");
   const publish = settings.docs === "main" ? () => publishDocs(git, { defaultBranch: lane.defaultBranch, spec: lane.spec }) : undefined;
   const recorder = laneRecorder(projectDir, lane, deps);
-  const lines = lanePushLines(lane, pushLane(git, lane, publish, recorder?.watch));
+  const lines = lanePushLines(lane, pushLane(git, lane, pushGate(projectDir, deps), publish, recorder?.watch));
   return [...lines, await recorder?.send()].filter(Boolean).join("\n");
 }
 

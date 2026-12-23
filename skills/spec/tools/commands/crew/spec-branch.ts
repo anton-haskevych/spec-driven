@@ -105,6 +105,7 @@ function cutLine(git: Git, spec: string, branch: string, seen: StartSeen) {
       return { ok: true, line: `Spec branch: ${head} (spec-branch mode already on)` };
     }
     if (listed.code !== 2) return { ok: false, line: "Cannot verify the spec branch on origin." };
+    if (seen.release) return { ok: false, line: `${head} is gone while a release is under way. Check its PR before a branch is cut again.` };
   }
   const cut = cutSpecBranch(git, spec, seen.cutFrom, seen.isolated);
   const from = `${branch} ${seen.cutFrom.slice(0, 7)}`;

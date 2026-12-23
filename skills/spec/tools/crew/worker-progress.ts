@@ -28,7 +28,8 @@ export function unpublishedPlan(plans: PlanSource, git: Git, cwd: string, spec: 
   if (plans.record.kind !== "read" || !plans.record.live) return "current published board unavailable";
   const pending = pendingBoardChange(git, spec, plans.record.view);
   if (!pending.ok) return pending.reason;
-  if (pending.value) return "unpublished board change #" + pending.value.n;
+  // A tick that waits for the release must not stop the continuation that ends it.
+  if (pending.value && pending.value.state !== "waits") return "unpublished board change #" + pending.value.n;
 }
 
 export function phasePublicationProblem(plans: PlanSource, spec: string, id: string) {

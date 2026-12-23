@@ -87,7 +87,7 @@ function outboxParts(world: RecordWorld): string[] {
   const entries = listOutbox(world.outbox, world.deps.boardSession?.sources);
   const pending = entries.length === 0 ? "nothing queued" : `${entries.length} ${entries.length === 1 ? "change" : "changes"} not shared yet`;
   const { ref } = boardWriter(world.deps);
-  const refused = refusedFor(entries, ref && { ref, host: hostname() }).map((entry) => `#${entry.n} refused: ${entry.refused} (record drop ${entry.n})`);
+  const refused = refusedFor(entries, ref && { ref, host: hostname() }).map((entry) => entry.waits ? `#${entry.n} waits and is sent later: ${entry.refused}` : `#${entry.n} refused: ${entry.refused} (record drop ${entry.n})`);
   const blocked = entries.filter((entry) => entry.blocked).map((entry) => `#${entry.n} pending: ${entry.blocked}`);
   return [pending, ...refused, ...blocked];
 }

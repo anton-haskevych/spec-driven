@@ -29,7 +29,7 @@ export function shipAloneMoves(spec: SpecDoc, before: readonly PhaseDoc[], after
 }
 
 // Group names match ignoring case, as `pr:` values do everywhere.
-export function shipsAloneIn(specBranch: SpecBranch | undefined, group: string | undefined): boolean {
+export function shipsAloneIn(specBranch: Pick<SpecBranch, "shipAlone"> | undefined, group: string | undefined): boolean {
   return group !== undefined && (specBranch?.shipAlone ?? []).some((name) => name.toLowerCase() === group.toLowerCase());
 }
 

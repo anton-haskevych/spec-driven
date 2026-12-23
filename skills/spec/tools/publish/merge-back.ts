@@ -3,7 +3,7 @@ import { conflictedPaths } from "../core/git-status";
 import { leasePush, NETWORK, type PushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { Published } from "./publish";
-import { pushBranch, SAVE } from "./push";
+import { pushBranch, SAVE, type PushGate } from "./push";
 import type { PushWatch } from "./push-watch";
 
 export interface LaneRef {
@@ -21,6 +21,8 @@ export type LaneMerge =
 export type LanePush =
   | { kind: "refused"; reason: string }
   | { kind: "moved" }
+  // Saved under the lane's own name. The shared branch takes nothing now.
+  | { kind: "held"; reason: string; unread?: true }
   | { kind: "pushed"; commits: number; docs?: Result<Published>; unsaved?: string };
 
 // The spec branch first, then main: main reaches the spec branch only through a lane, gated in its tree
@@ -41,7 +43,7 @@ export function mergeLane(git: Git, lane: LaneRef): LaneMerge {
 
 // The lane goes to its own name first, so nothing is lost when the spec branch moved. The lease is a forced push;
 // checking HEAD holds the fetched tip first is what keeps it a fast-forward.
-export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Published>, watch?: PushWatch): LanePush {
+export function pushLane(git: Git, lane: LaneRef, gate: PushGate, publish?: () => Result<Published>, watch?: PushWatch): LanePush {
   const blocked = notReady(git);
   if (blocked) return { kind: "refused", reason: blocked };
   const fetched = git.out(["fetch", "-q", "origin", lane.specBranch], NETWORK);
@@ -49,11 +51,12 @@ export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Publish
   const tip = git.out(["rev-parse", "--verify", "-q", `refs/remotes/origin/${lane.specBranch}^{commit}`]);
   if (!tip.ok) return { kind: "refused", reason: `no origin/${lane.specBranch}` };
   if (git.run(["merge-base", "--is-ancestor", tip.value, "HEAD"]).code !== 0) return { kind: "moved" };
-  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, SAVE);
+  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, { ...SAVE, gate });
   if (saved.kind !== "pushed") return { kind: "refused", reason: `pushing ${lane.branch} failed: ${saved.reason}` };
   const commits = count(git, `${tip.value}..HEAD`);
   if (commits > 0) {
-    const landed = moveSpecBranch(git, lane, tip.value, watch);
+    const landed = moveSpecBranch(git, lane, tip.value, gate, watch);
+    if (landed.kind === "held") return landed;
     if (landed.kind === "refused") return { kind: "moved" };
     if (landed.kind === "offline") return { kind: "refused", reason: `pushing to ${lane.specBranch} failed (${landed.reason})` };
   }
@@ -62,22 +65,25 @@ export function pushLane(git: Git, lane: LaneRef, publish?: () => Result<Publish
   const docs = publish();
   if (!docs.ok || docs.value.kind !== "published") return { kind: "pushed", commits, docs };
   if (!landedHead.ok) return { kind: "pushed", commits, docs, unsaved: landedHead.reason };
-  return { kind: "pushed", commits, docs, ...savedAgain(git, lane, landedHead.value, watch) };
+  return { kind: "pushed", commits, docs, ...savedAgain(git, lane, landedHead.value, gate, watch) };
 }
 
 // Publishing merged the snapshot back here: without a second save that merge exists on this machine only. It goes
 // onto the spec branch too, because close-check and prune count a lane merged back only while origin/<lane> is
 // inside origin/feat/<spec>. The lease is the head this call just landed there.
-function savedAgain(git: Git, lane: LaneRef, landedHead: string, watch?: PushWatch): { unsaved?: string } {
-  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, SAVE);
+function savedAgain(git: Git, lane: LaneRef, landedHead: string, gate: PushGate, watch?: PushWatch): { unsaved?: string } {
+  const saved = pushBranch(git, { defaultBranch: lane.defaultBranch, base: lane.specBranch }, { ...SAVE, gate });
   if (saved.kind !== "pushed") return { unsaved: saved.reason };
   if (count(git, `${landedHead}..HEAD`) === 0) return {};
-  const landed = moveSpecBranch(git, lane, landedHead, watch);
+  const landed = moveSpecBranch(git, lane, landedHead, gate, watch);
+  if (landed.kind === "held") return { unsaved: landed.reason };
   if (landed.kind === "refused") return { unsaved: `${lane.specBranch} moved` };
   return landed.kind === "offline" ? { unsaved: `pushing to ${lane.specBranch} failed (${landed.reason})` } : {};
 }
 
-function moveSpecBranch(git: Git, lane: LaneRef, from: string, watch: PushWatch | undefined): PushOutcome {
+function moveSpecBranch(git: Git, lane: LaneRef, from: string, gate: PushGate, watch: PushWatch | undefined): PushOutcome | Extract<LanePush, { kind: "held" }> {
+  const hold = gate(lane.specBranch);
+  if (hold) return { kind: "held", reason: hold.reason, ...(hold.unread && { unread: hold.unread }) };
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return { kind: "offline", reason: head.reason };
   const ref = `refs/heads/${lane.specBranch}`;
