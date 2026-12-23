@@ -86,7 +86,21 @@
     {
       "id": "2b.5",
       "text": "One real crew started in Codex is taken over by Claude and starts a phase",
-      "done": false
+      "done": true,
+      "evidence": "b0e3972b24a0fc1779f4375a2b1682e713323ea3 on origin/feat/fast-spec-operations-pr-h · CRM crew competition-directory-enrichment, started in Codex, taken over by Claude session 1c88d713 on 2026-12-22 (crew start --replace); it launched worker fea3eb89 on phase 4bg at 18:02 PT, claim live",
+      "doneAt": "2026-12-23T02:04:07.830Z",
+      "doneBy": "04cfd6be-bcdb-48c6-9b15-93ff337d9393",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "04cfd6be-bcdb-48c6-9b15-93ff337d9393"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-h"
     }
   ]
 }
