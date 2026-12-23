@@ -129,7 +129,21 @@
     {
       "id": "8.7",
       "text": "Import of unsent changes and claims from every known clone. Old document publishing files are put away and an unfinished one is named, not imported. Record layout raised, restart message",
-      "done": false
+      "done": true,
+      "evidence": "89e8bb62f70f4f5169f6bf2fd5be39fce7840147 on origin/feat/fast-spec-operations-pr-e",
+      "doneAt": "2026-12-23T21:58:20.790Z",
+      "doneBy": "260eb90c-1590-4e07-9761-8250ed14ed67",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "260eb90c-1590-4e07-9761-8250ed14ed67"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-e"
     },
     {
       "id": "8.8",
