@@ -25,6 +25,8 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
 - `principle-confirmed-and-unsent-stay-apart.md` — [phase 3+, load-bearing] — the visible value is computed from both
+- `principle-a-green-simulator-proves-nothing-by-itself.md` — [phase 5, 6, 8, 9, load-bearing] — break each rule on purpose, from a green run
+- `principle-permission-and-fact-are-saved-differently.md` — [phase 5, 8] — only a save that starts work asks for the overseer
 
 ## Domain
 

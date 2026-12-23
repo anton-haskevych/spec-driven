@@ -46,10 +46,11 @@ sessions  (id TEXT PRIMARY KEY, host TEXT, project TEXT, cwd TEXT, spec TEXT, mo
            person TEXT, machine TEXT, seen_at INTEGER, told_seq INTEGER)
 runs      (id TEXT PRIMARY KEY, project TEXT, spec TEXT, overseer TEXT, state TEXT,
            workers INTEGER, babysitters INTEGER, started_at INTEGER, finished_at INTEGER)
-workers   (id TEXT PRIMARY KEY, project TEXT, run TEXT, host TEXT, session TEXT, spec TEXT,
+workers   (id TEXT PRIMARY KEY, project TEXT, run TEXT, host TEXT, session TEXT, kind TEXT, spec TEXT,
            target TEXT, cwd TEXT, branch TEXT, slot INTEGER CHECK (slot BETWEEN 1 AND 6),
            state TEXT NOT NULL CHECK (state IN ('starting','uncertain','started','ended','released','withdrawn')),
-           title TEXT, digest TEXT, launched_at INTEGER, left_at INTEGER, left_why TEXT)
+           title TEXT, sender TEXT, sent_at INTEGER, thread TEXT, digest TEXT, wake TEXT, astray INTEGER,
+           left_at INTEGER, left_why TEXT)                -- one column per field of `Worker` (crew/rules/crews.ts)
 messages  (id TEXT PRIMARY KEY, worker TEXT, digest TEXT, text TEXT, state TEXT, made_at INTEGER)
 slot_queue (position INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT, run TEXT, spec TEXT, target TEXT, offered_until INTEGER)
 claims    (project TEXT, spec TEXT, phase TEXT, session TEXT, person TEXT, machine TEXT,
@@ -63,7 +64,7 @@ leases    (name TEXT PRIMARY KEY, holder TEXT, epoch INTEGER, until INTEGER)
 pulls     (project TEXT, number INTEGER, head TEXT, state TEXT, review TEXT, seen_at INTEGER,
            PRIMARY KEY (project, number))                -- last seen on GitHub
 
-CREATE UNIQUE INDEX one_worker_per_target ON workers (project, spec, target) WHERE state IN ('starting','uncertain','started');
+CREATE UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE state IN ('starting','uncertain','started');
 CREATE UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE state IN ('starting','uncertain','started') AND cwd IS NOT NULL;
 CREATE UNIQUE INDEX one_worker_per_slot   ON workers (slot) WHERE state IN ('starting','uncertain','started') AND slot IS NOT NULL;
 ```
@@ -75,7 +76,7 @@ The final columns are settled in the phase that first uses each table. These rul
 3. **The database enforces what must never happen:** two workers on one target, in one folder or on one slot. Babysitters have no slot. A start also counts live execute workers, so a seventh is refused even if one has no slot (section 8).
 4. **A claim owns "who works on this phase".** `workers.target` says what was launched, `sessions.spec` what a session wants news about. Neither is read to answer who holds a phase.
 5. **`workers.state` is the launch lifecycle, not liveness.** Three states occupy: `starting`, `uncertain`, `started`. Three have left: `ended`, only from a proof `livenessOf` returned. `released`, when an open session gives its phase back. `withdrawn`, when nothing was sent or the start was refused. Ordinary sessions that take a phase have a row as well, as today (`crew/independent.ts`), with no run.
-6. **A worker that left can come back.** Before it is messaged or resumed, `resume` takes slot, target and folder again in one transaction, and refuses when one is taken. A worker resumed by hand is noticed by the 2 s check, which also covers workers that left in the last hour. It gets its row back when everything is free. Otherwise the overseer is told, and nothing new starts in that folder.
+6. **A worker that left can come back.** Before it is messaged or resumed it takes slot, target and folder again in one transaction, together with the save that says a message is on its way (`wokenUp`). It is refused when one is taken, or while its claim is being released. A worker resumed by hand is noticed by the 2 s check, which also covers workers that left in the last hour, and starts that arrived after they were given up. It gets its row back when everything is free. Otherwise its row is marked `astray`: the overseer is told, and nothing new starts in that folder.
 7. **Event kinds are typed** in `hub/event-kinds.ts`, and each consumer handles every kind, checked by the compiler. `text` is for people and never parsed. `unsent` stores its kind and arguments untyped, because their types and readers already live in `plan/plan-intents.ts` and `cards/intents.ts`.
 8. **Events are kept for 14 days.** A cursor is a pair of `hub_id` and number. One from another hub, or older than the oldest event, gets a full reload. The newest event always stays, so a quiet month doesn't void every cursor.
 9. **Every table names in `schema.ts` where it comes back from** after damage: the remote, the sessions, or the damaged file. The compiler refuses a table without it. Tables marked with the damaged file are copied by `hub/replace.ts`.
@@ -241,11 +242,19 @@ It prints every open point at once, then the one sentence. The sentence states o
 
 ## 7. Rules, actions and the simulator
 
-**Rules** are plain functions: state and a fact in, new state and actions out. No Git, files, processes, clock or random ids inside (`allocate` makes a random id today, `crew/slot-queue.ts:56`). They live with their domain: `crew/rules/slots.ts`, `crew/rules/worker-life.ts`, `claims/rules.ts`, `sync/rules.ts`. `claims/rules.ts:49` reads the bound host today. Phase 2 passes that fact in.
+**Rules** are plain functions: state and a fact in, new state and actions out. No Git, files, processes, clock or random ids inside. They live with their domain: `crew/rules/` (`crews.ts` holds the rows, `slots.ts`, `slot-queue.ts`, `worker-life.ts`, `takeover.ts`, `held-by-questions.ts`, `worker-need.ts`), `claims/rules.ts`, `claims/release-rules.ts`, `sync/rules.ts`.
 
-**Actions** are carried out by one small runner, `core/run-action.ts`: save what is about to happen, do it, save the outcome. It works from any row it finds, so a process that died in the middle is continued by the next one. It gets its store passed in. What each action does stays with its domain: `crew/actions/launch.ts`, `crew/actions/close.ts`, `claims/release.ts`. Phase 4 defines the store as an interface with one in memory. Phase 5 adds the one in the hub.
+**A permission and a fact are saved differently.** Taking a slot, sending a start and waking a worker need the overseer of a running crew, checked in the same change that saves them. What was seen (it started, it never arrived, it ended) saves over an unchanged row, whoever brings it. Otherwise a takeover in the middle of a start would lose the worker's id.
 
-`tests/simulator/` runs both with `fast-check` and a fake host and remote: random orders of launch, lost reply, crash, finish, message after the end, resume by hand, question, claim, takeover between apps, two clones, two machines, late sync, restart, and a rising `min_writer` while a wait runs. A crash or an expired lease can fall between any two of fetch, apply, push, answer and save. After every step it checks:
+**Pausing is `runs.state` alone, and no takeover writes it.** A pause counts whoever brings it, because it only stops new work. Handing off pauses and leaves the crew without an overseer.
+
+**A choice can be out of date.** Between choosing a phase and taking its slot another worker can have finished it or asked something. So `admit` gets the worker that was on it last when it was chosen, and refuses when there is a newer one.
+
+**Every tick looks after every worker of the computer,** also those of other crews and of people's own sessions. A crew without an overseer would keep its slots otherwise.
+
+**Actions** are carried out by one small runner, `core/run-action.ts`: save what is about to happen, do it, save the outcome. It works from any row it finds, so a process that died in the middle is continued by the next one. It gets its store passed in. What each action does stays with its domain: `crew/actions/launch.ts`, `wake.ts`, `close.ts`, `claims/release.ts`. `crew/actions/look-after.ts` finds out what became of any worker and never sends work. A start whose process died before the send is withdrawn, not continued, because what the worker is told isn't stored. A start or message that was sent keeps its place for 2 minutes after the send, because a host may still act on it. After that `absent` counts.
+
+`tests/simulator/` runs both with `fast-check` and a fake host and remote: random orders of launch, lost reply, crash, finish, message after the end, resume by hand, question, claim, takeover between apps, two clones, two machines, late sync, restart, and a rising `min_writer` while a wait runs. A crash or an expired lease can fall between any two of fetch, apply, push, answer and save. After every step it checks these. Phase 4 checks slots, targets, folders, questions, claims, releases and overseers. Phase 6 added the confirmed version and the lost lease. The others come with the phase that builds them: `min_writer` in 5, unsent changes and waiting commits in 8, news in 9.
 
 - never two live workers on one target, in one folder or on one slot
 - a worker that ended gives its slot back, and a start that was refused does too
@@ -259,9 +268,9 @@ It prints every open point at once, then the one sentence. The sentence states o
 - one crew never has two overseers that act
 - every change is told to every session it concerns, at least once (from phase 9)
 
-After every tick it checks that no crew with ready work and a free slot stays idle.
+After a tick that nobody disturbed it checks that no crew with ready work and a free slot stays idle. Every run ends calm: everything answers, both crews tick, and then no start is open, no slot is held without a running worker, no claim is kept for no reason, a pause still holds, and every phase gets done.
 
-The same steps also run against the real hub in a temporary file, so rules and tables can't drift apart. `verify` always runs the simulator, whatever changed. Today `scripts/phase-tests.ts` runs only edited tests or direct importers, so it would skip it. Its limit is 3 s, because `verify` aims for ten. `verify` uses fixed seeds, so an unrelated change never fails by luck and a rerun can't hide a real bug. CI adds random ones. A failure prints its seed and shortest steps, and becomes a named case.
+The same steps also run against the real hub in a temporary file, so rules and tables can't drift apart. `verify` always runs the simulator, whatever changed. Today `scripts/phase-tests.ts` runs only edited tests or direct importers, so it would skip it. Its limit is 3 s, because `verify` aims for ten. `verify` uses fixed seeds, so an unrelated change never fails by luck and a rerun can't hide a real bug. CI adds random ones through `SIM_SEED`. A failure prints its seed and shortest steps, and becomes a named case.
 
 ## 8. Moving to a new version
 
