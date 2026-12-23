@@ -27,6 +27,16 @@
     "cutFrom": "5572b2f7bffba7c9dff0a4669ee131402a3a420b",
     "cutAt": "2026-12-23T06:51:18.951Z",
     "shipAlone": [],
-    "isolated": true
+    "isolated": true,
+    "pushes": [
+      {
+        "from": "5572b2f7bffba7c9dff0a4669ee131402a3a420b",
+        "to": "1930b19c8eda1b65497bafff7603246a53b5fb70",
+        "by": {
+          "lane": "C",
+          "phase": "3"
+        }
+      }
+    ]
   }
 }
