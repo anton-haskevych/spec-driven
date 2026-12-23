@@ -22,21 +22,19 @@ import { prClaimId } from "../../claims/pr-claim";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { normalizePhaseHint } from "../../context/request";
 import { isoTimestamp } from "../../core/schedule";
-import { findSpecs } from "../../core/spec-folders";
 import { recreatedNotice, unsavedNotice } from "../../crew/left-work";
 import { unsavedEdits } from "../../trees/uncommitted";
 import { renderBrief, type BriefRequest } from "../../crew/brief";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import { MACHINE_WORKERS } from "../../crew/machine";
 import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
-import { readSpecFields } from "../../graph/spec-fields";
 import { launchedLine } from "../../launch/background";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../../launch/place-for-launch";
 import { readLocalPlans } from "../../plan/read-plans";
-import { loadSettings } from "../../playbook/settings";
 import { laneSpecBranch } from "../../pr/groups";
 import { loadSpecLayout } from "../../pr/load-layout";
 import { renderPlacement } from "../trees";
+import { shipOf } from "./launch-ship-mode";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
 
 export interface CrewLaunchRequest {
@@ -238,16 +236,4 @@ function laneOfLaunch(tree: string, spec: string, branch: string, deps: CrewDeps
 function briefPath(runPath: string, request: CrewLaunchRequest): string {
   const target = request.subCommand === "babysit" ? prClaimId(request.target) : normalizePhaseHint(request.target);
   return join(dirname(runPath), "briefs", `${request.spec}#${target}.md`);
-}
-
-// The placed tree's copy: a fresh tree is cut from origin's default branch, where `spec.ts ship` lands.
-// The spec's ship: wins; settings pr.ship is the project's default.
-// An upgraded spec's ship mode is on the record, as last fetched: the overseer's tick fetched it.
-function shipOf(tree: string, spec: string, deps: CrewDeps): BriefRequest["ship"] {
-  if (!existsSync(tree)) return undefined;
-  const [folder] = findSpecs(tree, spec);
-  const own = folder ? readSpecFields(folder.dir, readLocalPlans(tree, deps, deps.now()).fields(spec)).meta.ship : undefined;
-  if (own) return { mode: own, from: "spec" };
-  const fallback = loadSettings(tree).pr.ship;
-  return fallback ? { mode: fallback, from: "settings" } : undefined;
 }
