@@ -34,7 +34,7 @@
     },
     {
       "id": "2.5",
-      "text": "Check for the whole crew/rules folder, through every import, that a rule reaches no Git, files, processes, clock, random ids or bound host.",
+      "text": "Check for the whole crew/rules folder, through every import, that a rule reaches no Git, files, processes or bound host, and scan it for the clock, random ids and node: imports.",
       "done": false
     }
   ]
