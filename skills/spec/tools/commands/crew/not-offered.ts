@@ -1,7 +1,8 @@
-import { parkedPhases } from "../../crew/managed-tick-picks";
+import { askedPhases } from "../../crew/asked-phases";
+import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
+import { rowKey } from "../../core/row-key";
 import { describeHold, executePicks, type Hold } from "../../crew/holds";
 import { workKey, type PassedOver, type Pick } from "../../crew/pick";
-import { targetKey } from "../../crew/reservations-document";
 import type { RunFile } from "../../crew/run-state";
 import { boardSpecOffered } from "../../crew/scope";
 import { ownerOf } from "../../core/people";
@@ -29,8 +30,7 @@ export function whyNotOffered(world: TickWorld, run: RunFile, work: Pick): strin
   if (node?.meta.stale) return "its plan is stale: " + node.meta.stale + ". Next: review the spec";
   if (node && run.runner && !boardSpecOffered(node, run.runner))
     return "its spec is not offered to " + run.runner + " (owner " + (ownerOf(node.meta) ?? "none") + ", status " + node.status + ")";
-  if (parkedPhases({ states: world.states, run, questions: world.questions ?? [] }).has(targetKey({ kind: "execute", spec, id: phase })))
-    return UNANSWERED;
+  if (phasesHeldByQuestions(askedPhases(run, world.questions), world.states).has(rowKey(work))) return UNANSWERED;
   const row = world.ready.find(ready => ready.spec === spec && ready.phase === phase);
   if (row?.treeBusy) return "its folder is busy, " + row.treeBusy;
   if (row?.onlyOn) return "its spec exists only on " + row.onlyOn + ". Next: publish it";

@@ -10,8 +10,8 @@ import { EditInProgress } from "../../workspaces/edit-marker";
 import { sharedLaneProblem } from "../../crew/shared-lane";
 import { crewLeaseProblem } from "../../workspaces/coordination";
 import { launchScope } from "../../crew/pickup-scope";
-import { parkedPhases } from "../../crew/managed-tick-picks";
-import { targetKey } from "../../crew/reservations-document";
+import { askedPhases } from "../../crew/asked-phases";
+import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
 import { aboutOf } from "../../questions/question-doc";
 import { parseRef } from "../../graph/relations";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
@@ -192,10 +192,10 @@ function eligibleWorld(world: TickWorld, run: RunFile, text: string, retries: re
     const tasks = world.phaseTasks?.(row.spec, target.phase);
     return !target.task || !tasks || tasks.some(t => t.id === target.task && !t.done);
   });
-  const parked = parkedPhases({ states, run, questions: world.questions ?? [] });
+  const parked = phasesHeldByQuestions(askedPhases(run, world.questions), states);
   const available = (work: Pick, advise = false) => {
-    const { spec, phase } = work;
-    if (!open(spec) || parked.has(targetKey({ kind: "execute", spec, id: phase }))) return false;
+    const { spec } = work;
+    if (!open(spec) || parked.has(rowKey(work))) return false;
     if (!exceptional && stoodDownRows(text, work).length) return false;
     if (world.handoffs?.has(rowKey(work))) return (run.spec === spec || retries.some(own => rowKey(own) === rowKey(work))) && (advise || canContinue(world, work));
     return true;
