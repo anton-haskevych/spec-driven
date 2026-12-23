@@ -119,6 +119,7 @@ export interface SendAttempt {
   accepted?: string;
 }
 export type SendOutcome =
+  // With a turn the host only took it, and findSend tells whether it arrived. Without one it has arrived.
   | { kind: "delivered"; turn?: string }
   | { kind: "not-delivered"; reason: string }
   // It may have arrived. Never send it again before it was looked up.

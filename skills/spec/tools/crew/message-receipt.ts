@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { changeIfUnchanged, readIfPresent } from "../claims/atomic-file";
+import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
 import { digest } from "../core/digest";
 import { isRecord } from "../core/frontmatter";
 import { parseJson } from "../core/json";
@@ -23,6 +23,9 @@ type Attempt = SendAttempt & {
 const uncertain = "Delivery unconfirmed. Preserve the worker and check again on the next crew observation. Do not resend.";
 const owner = (handle: WorkerHandle) => bootstrapPin(handle.reservation, handle.session, handle.turn);
 const capacityToken = (attempt: Attempt) => "resume-" + digest([attempt.owner, attempt.sender.nonce]);
+
+// What stays the same from the first save until somebody has seen the message.
+const observed = ({ prepared, accepted, submitted, ...identity }: Attempt) => "observed " + digest(identity);
 
 function encode(attempt: Attempt) {
   return JSON.stringify({ attempt, checksum: digest(attempt) });
@@ -49,7 +52,7 @@ interface Sending {
   admit?: Awaited<ReturnType<typeof prepareResume>>;
 }
 
-// Saves what is about to be sent, before it is. The returned function adds what is known afterwards.
+// Saves what is about to be sent, before it is. The returned receipt takes what is known afterwards.
 export function reserveMessage({ handle, controller, runner, previous, check, admit }: Sending, sending: SendAttempt) {
   const { repository, launchKey } = handle.reservation;
   const sender = identifyLauncher(repository, launchKey, runner);
@@ -70,10 +73,13 @@ export function reserveMessage({ handle, controller, runner, previous, check, ad
     current = encode(attempt);
     if (!changeIfUnchanged(path, original, current)) throw Error(uncertain);
   } else save();
-  return (evidence: Pick<Attempt, "submitted" | "accepted">) => {
-    Object.assign(attempt, evidence);
-    const next = encode(attempt);
-    if (changeIfUnchanged(path, current, next)) current = next;
+  const write = (next: string) => { if (changeIfUnchanged(path, current, next)) current = next; };
+  return {
+    note(evidence: Pick<Attempt, "submitted" | "accepted">) { write(encode(Object.assign(attempt, evidence))); },
+    // The host saw it arrive.
+    delivered() { write(observed(attempt)); },
+    // The host proved that it never arrived, so the worker can be told again or closed.
+    withdraw() { if (previous === undefined) removeIfUnchanged(path, current); else write(previous); },
   };
 }
 
@@ -98,7 +104,7 @@ export async function settleMessage(handle: WorkerHandle, { directory, runner, c
   const marker = join(repository, "spec-board", "workspace.legacy-" + attempt.sender.pid + "-" + attempt.sender.nonce);
   if (attempt.sender.pid !== process.pid && lstatSync(marker, { throwIfNoEntry: false })
     && !retireLauncher(repository, attempt.sender, runner, valid, [])) throw Error(uncertain + " Sender still active or disputed.");
-  const { prepared, accepted, submitted, ...identity } = attempt;
+  const { prepared, accepted, submitted } = attempt;
   if (prepared) {
     // The send comes after this mark is gone, so a sender that left it behind sent nothing.
     if (!attempt.fifo || !attempt.resume || submitted || accepted || target.kind !== "execute" || !exitedPreparation(repository, attempt.sender, runner)) throw Error(uncertain);
@@ -107,5 +113,5 @@ export async function settleMessage(handle: WorkerHandle, { directory, runner, c
     if (attempt.resume && !attempt.fifo && target.kind === "execute" && !settleResumeToken(directory, capacityToken(attempt)))
       throw Error("Resume capacity ownership unverified");
   }
-  if (!valid() || !changeIfUnchanged(path, text, "observed " + digest(identity))) throw Error(uncertain);
+  if (!valid() || !changeIfUnchanged(path, text, observed(attempt))) throw Error(uncertain);
 }

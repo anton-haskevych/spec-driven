@@ -63,7 +63,7 @@ async function remove({ run, listNow }: ClaudeHostDeps, id: string): Promise<Res
 
 function asleep({ listNow }: ClaudeHostDeps, { id }: KnownWorker) {
   const { facts, sessionId, cwd } = listNow().of(id);
-  return facts.runtime === "claude" && facts.job === "settled" && livenessOf(facts).kind === "ended" && sessionId && cwd ? { sessionId, cwd } : undefined;
+  return facts.runtime === "claude" && facts.job === "settled" && facts.process !== "idle" && livenessOf(facts).kind === "ended" && sessionId && cwd ? { sessionId, cwd } : undefined;
 }
 
 // Claude wakes only a session that ended and is still listed. Any other one, and any flag, makes it start a copy.

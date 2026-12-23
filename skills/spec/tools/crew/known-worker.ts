@@ -8,7 +8,7 @@ import { bootstrapPin, type WorkerHandle } from "./worker-ownership";
 export function knownWorker({ session, turn, reservation: r }: WorkerHandle): KnownWorker {
   const { spec, kind, id } = r.target;
   const { bootstrap, shutdown, hold } = r.checkout ?? {};
-  return { id: crewId(session), title: workerTitle(r.target), assignment: {
+  return { id: session.source.runtime === "claude" ? turn : crewId(session), title: workerTitle(r.target), assignment: {
     source: session.source, cwd: r.cwd, firstTurn: turn, revision: r.revision, launchKey: r.launchKey, ...(shutdown && { shutdown }),
     words: [kind, spec, id, ...(hold ? ["hold"] : [])],
     headline: assignmentLine({ spec, target: kind === "execute" ? { phase: id } : { group: id }, tree: r.cwd }),

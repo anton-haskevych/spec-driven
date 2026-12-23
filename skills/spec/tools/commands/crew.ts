@@ -12,6 +12,7 @@ import { ownSessionId } from "../sessions/own";
 import { crewHost } from "../runtime/crew-host";
 import { CREW_TICK_USAGE, crewTick } from "./crew/tick";
 import { CREW_LAUNCH_USAGE, crewLaunch } from "./crew/launch";
+import { CREW_MESSAGE_USAGE, messageFromClaude } from "./crew/message";
 import { CREW_CHECK_USAGE, crewCheck } from "./crew/check";
 import { CREW_WAIT_USAGE, crewWait } from "./crew/wait";
 import { CREW_OVERSEER_USAGE, CREW_START_USAGE, crewOverseer, crewStart } from "./crew/overseer";
@@ -29,6 +30,7 @@ const ACTIONS: Record<string, CrewAction> = {
   wait: { usage: CREW_WAIT_USAGE, run: (dir, args) => crewWait(dir, args) },
   check: { usage: CREW_CHECK_USAGE, run: (dir, args) => crewCheck(dir, args) },
   launch: { usage: CREW_LAUNCH_USAGE, run: (dir, args) => crewLaunch(dir, args) },
+  message: { usage: CREW_MESSAGE_USAGE, run: (dir, args) => messageFromClaude(dir, args) },
   tick: { usage: CREW_TICK_USAGE, run: (dir, args) => crewTick(dir, args) },
 };
 
@@ -38,7 +40,7 @@ export const CREW_USAGE = Object.values(ACTIONS)
 
 export function crewCommand(projectDir: string, args: readonly string[], execute?: (command: string[]) => Promise<string>): string | Promise<string> {
   const [name, ...rest] = args;
-  if (name && ["start", "continue", "release", "tick", "launch", "direct", "pause", "resume", "handoff"].includes(name) && !crewHost()) {
+  if (name && ["start", "continue", "release", "tick", "launch", "message", "direct", "pause", "resume", "handoff"].includes(name) && !crewHost()) {
     const deps = systemCrewDeps(workerHosts);
     const sessions = deps.liveSessions();
     const actor = sessions.ok && sessions.value.find(s => s.sessionId === ownSessionId(deps.env));

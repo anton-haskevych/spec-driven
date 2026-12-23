@@ -4,7 +4,7 @@ import { parseJson } from "../core/json";
 import { terminalWord } from "../launch/request";
 import { launchTitle } from "../launch/title";
 import { crewId, sessionKey } from "../runtime/identity";
-import { validReservation, type OwnedWorker, type StartingWorker, type WorkerReservation } from "./worker-ownership";
+import { validReservation, type OwnedWorker, type StartingWorker, type WorkerHandle, type WorkerReservation } from "./worker-ownership";
 
 export type ReservedWorker = StartingWorker | OwnedWorker;
 
@@ -19,6 +19,13 @@ export function workerTitle({ kind, spec, id }: WorkerReservation["target"]) {
 // The id a worker has in the run file.
 export function receiptId(row: ReservedWorker) {
   return "handle" in row ? crewId(row.handle.session) : row.backgroundId;
+}
+
+// The confirmed worker of a reservation, on either host. A Claude job has no turn of its own, so its short id stands in.
+export function handleOf(row: ReservedWorker): WorkerHandle | undefined {
+  if ("handle" in row) return row.state === "owned" ? row.handle : undefined;
+  const { reservation, session, backgroundId } = row;
+  return session && backgroundId ? { reservation, session, turn: backgroundId } : undefined;
 }
 
 export function targetKey({ kind, spec, id }: WorkerReservation["target"]): string {

@@ -4,6 +4,7 @@ import { runIdentity } from "./background-admission";
 import { knownWorker } from "./known-worker";
 import { readReservations } from "./machine-participants";
 import { settleMessage } from "./message-receipt";
+import { handleOf } from "./reservations-document";
 import { controllerToken } from "./run-state";
 import { observedMessage } from "./worker-followup";
 
@@ -14,8 +15,11 @@ export async function settleMessages(deps: CrewDeps, store: RunFileStore, text: 
   const { repository, generation } = run;
   const token = controllerToken(text);
   const current = () => controllerToken(store.read() ?? "") === token;
-  const waiting = (readReservations(repository) ?? []).flatMap(row => row.state === "owned" && row.handle.reservation.run === basename(store.path)
-    && row.handle.reservation.generation === generation && observedMessage(row.handle.reservation) === null ? [row.handle] : []);
+  const waiting = (readReservations(repository) ?? []).flatMap(row => {
+    const handle = handleOf(row);
+    const r = handle?.reservation;
+    return handle && r?.run === basename(store.path) && r.generation === generation && observedMessage(r) === null ? [handle] : [];
+  });
   await Promise.all(waiting.map(handle => settleMessage(handle, { directory: deps.machine!.directory(repository), runner: deps.runner, current,
     find: attempt => deps.hosts[handle.session.source.runtime].findSend(knownWorker(handle), attempt) }).catch(() => {})));
 }

@@ -27,7 +27,7 @@ export async function sendToThread(rpc: ProbeRpc, worker: KnownWorker, { text, r
   if (resume) await idleThread(rpc, worker, turns, status, threadId);
   else if (status !== "active" || last.status !== "inProgress") throw Error("No active turn to steer. Check the worker's last reply and claim before resuming.");
   const boundary = digest(resume ? [] : await inputHistory(rpc, threadId, last.id));
-  const content = [{ type: "text", text: "Your crew overseer sent this message within the existing assignment and approvals.\n" + text },
+  const content = [{ type: "text", text },
     ...(skill ? [{ type: "skill", name: "spec", path: skill }] : [])];
   const input = inputDigest(content);
   if (!input || !isDeepStrictEqual(turns, await assignmentTurns(rpc, worker))) throw Error("Worker turn changed before delivery");

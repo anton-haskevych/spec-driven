@@ -6,10 +6,10 @@ import { claimFile, claimFromRecord } from "../claims/store";
 import { gitAt, stateDirIn } from "../core/git";
 import { parseJson } from "../core/json";
 import { readPlansAt } from "../plan/read-plans";
-import { livenessOf } from "../runtime/liveness";
-import { LOCAL_CODEX } from "../runtime/sessions";
-import { ownSessionId } from "../sessions/own";
+import { describeLiveness, livenessOf } from "../runtime/liveness";
+import { ownSessionId, sessionRefOf } from "../sessions/own";
 import { ownsExecutionClaim, ownsPrClaim } from "./claim-recovery";
+import { claimedBy } from "./claim-state";
 import { withControl } from "./controller";
 import type { CrewDeps, RunFileStore } from "./deps";
 import { knownWorker } from "./known-worker";
@@ -17,13 +17,14 @@ import { readReleased } from "./launch-released";
 import { readReservations } from "./machine-participants";
 import { reserveMessage } from "./message-receipt";
 import { startupReceipt } from "./pickup-evidence";
+import { workerLiveness } from "./release-worker";
 import { closedLaunch } from "./released-refusal";
-import { receiptId, reservationOf } from "./reservations-document";
+import { handleOf, receiptId, reservationOf, workerTitle, type ReservedWorker } from "./reservations-document";
 import { prepareResume } from "./resume-admission";
 import { pauseIdentity, pendingPause } from "./run-authority";
 import { controllerToken, parseRunFile } from "./run-state";
 import { observedMessage } from "./worker-followup";
-import { sameWorker, type OwnedWorker, type WorkerHandle } from "./worker-ownership";
+import { sameWorker, type WorkerHandle } from "./worker-ownership";
 import { checkoutProblem, startupResumeProblem } from "./worker-progress";
 
 export interface Telling {
@@ -43,11 +44,15 @@ export function babysitterPrefix({ target, checkout }: WorkerHandle["reservation
 }
 
 function babysitterContinuation(r: WorkerHandle["reservation"], plugin: Telling["plugin"]) {
-  return [
-    "Resume your existing PR assignment and claim in the same checkout. Preserve all local work and the original CI timeline.",
+  // A woken Claude session keeps its own skill and commands.
+  const command = r.source.runtime === "claude" ? [] : [
     "Use the controller's installed plugin for this continuation. Keep your original assignment and shipping mode.",
     "Read " + plugin.root + "/skills/spec/native-entry.md and babysit.md. Use this command prefix for each operation.",
     babysitterPrefix(r, plugin),
+  ];
+  return [
+    "Resume your existing PR assignment and claim in the same checkout. Preserve all local work and the original CI timeline.",
+    ...command,
     ...(r.checkout?.hold ? ["Hold for review remains mandatory. Never merge this PR."] : []),
   ].join("\n");
 }
@@ -56,29 +61,49 @@ const STARTUP = "Continue startup in your assigned checkout using the original s
 
 // By id, because the row that names the worker is gone once its launch is closed.
 function refuseClosedWorker(repository: string, id: string) {
-  const released = readReleased(realpathSync.native(repository), { source: LOCAL_CODEX, id: id.replace(/^codex-/, "") });
+  const released = readReleased(realpathSync.native(repository), sessionRefOf(id));
   if (!released.length) return;
   const fact = released.find(launch => launch.fact)?.fact;
   throw Error("Refused: " + (fact ? closedLaunch(fact) : "this worker's launch was closed.") + " Start a new worker instead.");
 }
 
+interface Told {
+  row: ReservedWorker;
+  handle: WorkerHandle;
+  // When its launch row was written.
+  at?: string;
+}
+
 // The run and the worker as they are now. Anything that changed since the command began stops the message.
-function assignedWorker(deps: CrewDeps, { store, id }: Telling, decision: string): OwnedWorker {
+function assignedWorker(deps: CrewDeps, { store, id }: Telling, decision: string): Told {
   const saved = store.read();
   const run = saved && parseRunFile(saved);
   if (!run || run.overseer !== ownSessionId(deps.env) || run.state !== "running" || pauseIdentity(saved) !== decision || pendingPause(store, saved))
     throw Error("Check the current overseer and run before messaging");
   const repository = dirname(dirname(dirname(store.path)));
-  const row = run.launched.some(entry => entry.id === id) && readReservations(repository)?.find(worker => receiptId(worker) === id
+  const entry = run.launched.find(launch => launch.id === id);
+  const row = entry && readReservations(repository)?.find(worker => receiptId(worker) === id
     && store.path === join(repository, "spec-board", "crew", reservationOf(worker).run));
-  if (!row || row.state !== "owned") throw Error("No matching Codex worker in this run");
-  return row;
+  const handle = row && handleOf(row);
+  if (!handle) throw Error("No matching worker in this run");
+  return { row, handle, at: entry?.at };
+}
+
+const stillEnded = (deps: CrewDeps, { row, at }: Told) => workerLiveness(deps, { worker: row, at, codex: [] });
+
+// Claude wakes a session only once its process is gone. Until then only the overseer's own SendMessage reaches it.
+function toldByHand(deps: CrewDeps, told: Told, { id, resume }: Telling): string | undefined {
+  const liveness = stillEnded(deps, told);
+  if (liveness.kind === "unknown") throw Error("The worker " + describeLiveness(liveness) + ". Check it again on the next tick");
+  if (liveness.kind === "running" || deps.hosts.claude.listNow!().of(id).turnEnded)
+    return `Not sent. ${id} still has its session → SendMessage "${workerTitle(told.handle.reservation.target)}"`;
+  if (!resume) throw Error("The worker has ended. Add --resume to wake it");
 }
 
 // The same checks before the message and again right before it goes out.
-function deliveryCheck(deps: CrewDeps, telling: Telling, row: OwnedWorker, startup: string | undefined, current: () => OwnedWorker) {
+function deliveryCheck(deps: CrewDeps, telling: Telling, told: Told, startup: string | undefined, current: () => Told) {
   const { id, resume } = telling;
-  const { handle } = row;
+  const { row, handle } = told;
   const r = handle.reservation;
   const sitter = r.target.kind === "babysit";
   const git = gitAt(r.cwd, deps.runner);
@@ -88,8 +113,9 @@ function deliveryCheck(deps: CrewDeps, telling: Telling, row: OwnedWorker, start
   if (startupHead && !startupHead.ok) throw Error("Cannot verify the stopped worker and checkout");
   return () => {
     if (resume) refuseClosedWorker(r.repository, id);
-    if (prior !== readIfPresent(claim) || (prior && claimFromRecord(parseJson(prior))?.sessionId !== id))
-      throw Error("Worker claim changed before delivery");
+    const holder = prior ? claimFromRecord(parseJson(prior)) : undefined;
+    if (prior !== readIfPresent(claim) || (prior && !(holder && claimedBy(row, holder)))) throw Error("Worker claim changed before delivery");
+    if (r.source.runtime === "claude" && stillEnded(deps, told).kind !== "ended") throw Error("The worker woke up before delivery");
     if (resume && !sitter && !startup) {
       const head = git.out(["rev-parse", "HEAD"]);
       if (!head.ok || checkoutProblem(git, r, false) || !ownsExecutionClaim(git, row, head.value))
@@ -116,18 +142,22 @@ export async function tellWorker(deps: CrewDeps, telling: Telling): Promise<stri
   const decision = pauseIdentity(initial);
   if (expected && expected !== decision) throw Error("Crew controller changed before delivery");
   const current = () => assignedWorker(deps, telling, decision);
-  const row = current();
-  const r = row.handle.reservation;
+  const told = current();
+  const r = told.handle.reservation;
+  const byHand = r.source.runtime === "claude" ? toldByHand(deps, told, telling) : undefined;
+  if (byHand) return byHand;
   const sitter = r.target.kind === "babysit";
   const startup = resume && !sitter ? startupReceipt(r) : undefined;
   if (startup) {
-    const [reading] = await deps.hosts.codex.list([knownWorker(row.handle)]);
+    const [reading] = await deps.hosts.codex.list([knownWorker(told.handle)]);
     if (!reading || livenessOf(reading.facts).kind !== "ended") throw Error("Cannot verify the stopped worker and checkout");
   }
   const message = startup ? STARTUP + "\n" + text : resume && sitter ? babysitterContinuation(r, plugin) + "\n" + text : text;
-  return deliverMessage(deps, { store, handle: row.handle, controller: controllerToken(initial), check: deliveryCheck(deps, telling, row, startup, current),
+  return deliverMessage(deps, { store, handle: told.handle, controller: controllerToken(initial), check: deliveryCheck(deps, telling, told, startup, current),
     message: { text: message, resume, ...(resume && sitter && { skill: join(plugin.root, "skills/spec/SKILL.md") }) } });
 }
+
+const FROM_OVERSEER = "Your crew overseer sent this message within the existing assignment and approvals.\n";
 
 interface Delivery {
   store: RunFileStore;
@@ -142,23 +172,31 @@ export async function deliverMessage(deps: CrewDeps, { store, handle, controller
   const r = handle.reservation;
   const previous = observedMessage(r);
   if (previous === null) throw Error("Delivery unconfirmed. Wait for a crew observation. Do not resend.");
-  if (!r.checkout || (r.target.kind === "execute" && !r.checkout.bootstrap)) throw Error("Missing original execution binding");
+  // Only Codex has the first message bound to its launch.
+  if (!r.checkout || (r.target.kind === "execute" && r.source.runtime === "codex" && !r.checkout.bootstrap)) throw Error("Missing original execution binding");
   check();
   const spendsSlot = message.resume && r.target.kind === "execute";
   if (spendsSlot && !deps.machine?.automatic) throw Error("Cannot verify machine capacity");
   const admit = spendsSlot ? await prepareResume({ directory: deps.machine!.directory(r.repository), deps, store }, handle, controller) : undefined;
-  let record: ReturnType<typeof reserveMessage> | undefined;
+  let receipt: ReturnType<typeof reserveMessage> | undefined;
   const known = knownWorker(handle);
-  const outcome = await deps.hosts[handle.session.source.runtime].send(known, message, (attempt, issue) =>
+  const outcome = await deps.hosts[handle.session.source.runtime].send(known, { ...message, text: FROM_OVERSEER + message.text }, (attempt, issue) =>
     withControl<string | undefined>(store, store.read(), "Crew controller busy", () => {
       check();
-      record = reserveMessage({ handle, controller, runner: deps.runner, previous, check, admit }, attempt);
+      receipt = reserveMessage({ handle, controller, runner: deps.runner, previous, check, admit }, attempt);
       issue();
-      record({ submitted: true });
+      receipt.note({ submitted: true });
       return undefined;
     }));
-  if (outcome.kind === "not-delivered") throw Error(outcome.reason);
-  if (outcome.kind === "uncertain") throw Error("Delivery unconfirmed. Check the same thread on the next crew observation. Do not resend. " + outcome.reason);
-  record?.({ accepted: outcome.turn });
+  if (outcome.kind === "not-delivered") {
+    receipt?.withdraw();
+    throw Error(outcome.reason);
+  }
+  if (outcome.kind === "uncertain") throw Error("Delivery unconfirmed. Check the same worker on the next crew observation. Do not resend. " + outcome.reason);
+  if (!outcome.turn) {
+    receipt?.delivered();
+    return known.id + " has the message and works again";
+  }
+  receipt?.note({ accepted: outcome.turn });
   return "Accepted by " + known.id + " · " + (message.resume ? "resumed" : "steered") + " turn " + outcome.turn;
 }
