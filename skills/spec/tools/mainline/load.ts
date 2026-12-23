@@ -11,7 +11,7 @@ import { publishedSettings, type ProjectSettings } from "../playbook/settings";
 import { originTip, pinDefault } from "../publish/snapshot";
 import { gitRecordReadPort, type ReadFrom } from "../record/read";
 import { isLive } from "../record/shared-record";
-import type { Shared } from "../sync/shared";
+import { sharedMain, type Shared } from "../sync/shared";
 import { PUBLISHED_OBJECTS } from "./committed-files";
 import { documentsAt } from "./main-documents";
 
@@ -53,6 +53,13 @@ export function loadMainline(git: Git, branch: string, options: MainlineOptions)
   return { ok: true, value: { base: { branch, sha, date: date.value, fetch, ...readAt }, commonDir: commonDir.value, settings, plans, ...loadSpecDocs(docs.value, plans) } };
 }
 
+// Main's spec documents, for a command that needs nothing else of main. Undefined: this clone has no main to read.
+export function mainDocuments(git: Git, branch: string): CommittedDocs | undefined {
+  const { sha } = newestMain(git, branch, sharedMain(git));
+  const docs = sha === undefined ? undefined : documentsAt(git, sha);
+  return docs?.ok ? docs.value : undefined;
+}
+
 function pinBase(git: Git, branch: string, options: MainlineOptions): Result<{ sha: string; fetch: BaseRef["fetch"] }> {
   if (options.from === "hub") return sharedBase(git, branch, options);
   const pinned = options.from === "clone" ? undefined : pinDefault(git, branch, { timeoutMs: options.timeoutMs });
@@ -62,14 +69,19 @@ function pinBase(git: Git, branch: string, options: MainlineOptions): Result<{ s
   return { ok: true, value: { sha: local.value, fetch: pinned ?? "local" } };
 }
 
-// Main as the last round found it. This clone can be ahead of that, right after it published something itself.
 function sharedBase(git: Git, branch: string, { shared, now }: MainlineOptions): Result<{ sha: string; fetch: BaseRef["fetch"] }> {
+  const { sha, fromRound } = newestMain(git, branch, shared?.main);
+  if (sha === undefined) return { ok: false, reason: `no origin/${branch} ref` };
+  return { ok: true, value: { sha, fetch: fromRound ? freshness(shared, now) : { ok: false, reason: shared?.problem ?? "no session here has read the remote yet" } } };
+}
+
+// Main as the last round found it. This clone can be ahead of that, right after it published something itself.
+function newestMain(git: Git, branch: string, main: Shared["main"]): { sha?: string; fromRound: boolean } {
   const own = originTip(git, branch);
-  const tip = shared?.main?.name === branch ? shared.main.tip : undefined;
+  const tip = main?.name === branch ? main.tip : undefined;
   const ahead = tip !== undefined && own.ok && own.value !== tip && git.run(["merge-base", "--is-ancestor", tip, own.value]).code === 0;
-  if (tip !== undefined && !ahead && bringCommit(git, tip)) return { ok: true, value: { sha: tip, fetch: freshness(shared, now) } };
-  if (!own.ok || !own.value) return { ok: false, reason: `no origin/${branch} ref` };
-  return { ok: true, value: { sha: own.value, fetch: ahead ? freshness(shared, now) : { ok: false, reason: shared?.problem ?? "no session here has read the remote yet" } } };
+  if (tip !== undefined && !ahead && bringCommit(git, tip)) return { sha: tip, fromRound: true };
+  return { ...(own.ok && own.value && { sha: own.value }), fromRound: ahead };
 }
 
 function freshness(shared: Shared | undefined, now: Date): Result<void> {

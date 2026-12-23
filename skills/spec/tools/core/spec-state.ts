@@ -3,6 +3,7 @@ import { isGateKind, type GateKind } from "./gate";
 import { readInFlight, type InFlightNote } from "./in-flight";
 import { parseFrontmatter, stringField } from "./frontmatter";
 import { parsePhaseEdges, type PhaseEdges } from "./phase-edges";
+import { onDemand } from "./on-demand";
 import { summarizePhaseEntry, type PhaseEntrySummary } from "./phase-entry";
 import { parsePhaseTitle } from "./phase-title";
 import { readSchedule, type Schedule } from "./schedule";
@@ -26,7 +27,8 @@ export interface PhaseState {
   edges: PhaseEdges;
   entry?: string;
   liveTasks?: { record: string; end?: number; lines?: string[]; prose?: string };
-  summary?: PhaseEntrySummary;
+  // Worked out when somebody reads it: a command loads every phase there is and shows the text of a few.
+  readonly summary?: PhaseEntrySummary;
   schedule: Schedule;
   code: boolean;
   playbook?: string;
@@ -63,6 +65,7 @@ function loadPhase(read: ReadSpecFile, line: PhaseLine, index: number): PhaseSta
   const parsed = entry === undefined ? undefined : parseFrontmatter(entry);
   const data = parsed?.kind === "ok" ? parsed.data : undefined;
   const body = parsed?.kind === "ok" ? parsed.body : entry;
+  const summary = onDemand(() => body === undefined ? undefined : summarizePhaseEntry(body));
   return {
     ...parsePhaseTitle(line.title, String(index + 1)),
     done: line.done,
@@ -71,7 +74,7 @@ function loadPhase(read: ReadSpecFile, line: PhaseLine, index: number): PhaseSta
     pointer: line.pointer,
     edges: parsePhaseEdges(data),
     entry,
-    summary: body === undefined ? undefined : summarizePhaseEntry(body),
+    get summary() { return summary(); },
     schedule: data ? readSchedule(data) : { problems: [] },
     code: data?.code !== false,
     playbook: data ? stringField(data, "playbook") : undefined,

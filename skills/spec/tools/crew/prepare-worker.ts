@@ -6,10 +6,10 @@ import type { Result } from "../core/result";
 import { findSpecs } from "../core/spec-folders";
 import { readSpecFields } from "../graph/spec-fields";
 import { freshTreeNotes, placeForLaunch, type PlaceFn } from "../launch/place-for-launch";
-import { readLocalPlans } from "../plan/read-plans";
+import { readPlansAt, type PlanSource } from "../plan/read-plans";
 import { loadSettings } from "../playbook/settings";
 import { laneSpecBranch } from "../pr/groups";
-import { loadSpecLayout } from "../pr/load-layout";
+import { layoutIn } from "../pr/load-layout";
 import type { RuntimeId } from "../runtime/sessions";
 import { renderPlacement } from "../trees/render-placement";
 import { unsavedEdits } from "../trees/uncommitted";
@@ -50,7 +50,7 @@ export async function placeWorker(deps: Deps, work: Work & { host: RuntimeId; ru
   const head = gitAt(tree, deps.runner).out(["rev-parse", "HEAD"]);
   if (!head.ok) return { ok: false, reason: "missing worker commit" };
   const tasksKnown = kind === "execute" && existsSync(tree) && !(placed.value.kind === "added" && placed.value.offline);
-  const progress = tasksKnown ? phaseProgress(readLocalPlans(tree, deps, deps.now()), spec, target) : undefined;
+  const progress = tasksKnown ? phaseProgress(readPlansAt(tree, deps, deps.now()), spec, target) : undefined;
   return { ok: true, value: { ...found, head: head.value, ...(progress && { progress }) } };
 }
 
@@ -65,8 +65,10 @@ export interface Assignment {
 // In a file too, because Claude reads its brief from one.
 export function writeBrief(deps: Deps, folder: string, { kind, spec, target }: Work, { tree, branch, notes }: PlacedWorker, assignment: Assignment): { text: string; file: string } {
   const { overseer, hold, mergeBack } = assignment;
-  const ship: BriefRequest["ship"] = hold ? { mode: "hold-for-review", from: "spec" } : shipOf(tree, spec, deps);
-  const specBranch = kind === "execute" ? laneIn(tree, spec, branch, deps) : undefined;
+  const plans = existsSync(tree) ? readPlansAt(tree, deps, deps.now()) : undefined;
+  const ship: BriefRequest["ship"] = hold ? { mode: "hold-for-review", from: "spec" } : plans && shipOf(tree, spec, plans);
+  const layout = kind === "execute" && plans ? layoutIn(plans, tree, spec) : undefined;
+  const specBranch = layout && laneSpecBranch(layout, branch);
   const text = renderBrief({ overseer, spec, target: kind === "execute" ? { phase: target } : { group: target }, tree, ...(ship && { ship }), ...(specBranch && { specBranch }),
     ...(mergeBack && { mergeBack }), notes: [...assignment.notes, ...notes] });
   mkdirSync(folder, { recursive: true });
@@ -76,18 +78,11 @@ export function writeBrief(deps: Deps, folder: string, { kind, spec, target }: W
 }
 
 // From the placed folder: a new one is cut from origin's default branch, where `spec.ts ship` lands. The spec's own mode
-// wins over the project's. For a spec on the board it is on the record, as last fetched.
-function shipOf(tree: string, spec: string, deps: Deps): BriefRequest["ship"] {
-  if (!existsSync(tree)) return undefined;
+// wins over the project's. For a spec on the board it is on the record.
+function shipOf(tree: string, spec: string, plans: PlanSource): BriefRequest["ship"] {
   const [folder] = findSpecs(tree, spec);
-  const own = folder ? readSpecFields(folder.dir, readLocalPlans(tree, deps, deps.now()).fields(spec)).meta.ship : undefined;
+  const own = folder ? readSpecFields(folder.dir, plans.fields(spec)).meta.ship : undefined;
   if (own) return { mode: own, from: "spec" };
   const fallback = loadSettings(tree).pr.ship;
   return fallback ? { mode: fallback, from: "settings" } : undefined;
-}
-
-// The record as last fetched names the spec branch of a lane.
-function laneIn(tree: string, spec: string, branch: string, deps: Deps): string | undefined {
-  const layout = existsSync(tree) ? loadSpecLayout(tree, deps.runner, spec, { from: "clone", now: deps.now() }) : undefined;
-  return layout && laneSpecBranch(layout, branch);
 }

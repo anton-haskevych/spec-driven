@@ -38,7 +38,7 @@ function crew(phases: PhaseDoc[] = PHASES, spec: object = { specBranch: { cutFro
   tree.write(".git/HEAD", "");
   joinedFiles(tree, phases);
   const root = realpathSync(tree.root);
-  const checkout = fakeCheckout({ commonDir: join(root, ".git"), answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}]] });
+  const checkout = fakeCheckout({ commonDir: join(root, ".git"), answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}], [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }]] });
   seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }),
     [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }) });
   const deps = { ...fastCrewDeps(root, { env }), seams: checkout.seams };

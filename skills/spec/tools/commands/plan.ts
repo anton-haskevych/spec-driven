@@ -31,7 +31,7 @@ const refused = (reason: string) => `plan: refused, nothing written. ${reason}`;
 
 export async function planCommand(projectDir: string, args: readonly string[], deps: JoinDeps = systemJoinDeps()): Promise<string> {
   const [action, spec, flag, file, ...extra] = args;
-  if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps, plans => planReadiness(projectDir, spec, deps, plans));
+  if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps, (plans, nodes) => planReadiness(projectDir, spec, deps, plans, undefined, nodes));
   if (action === "revise" && spec && flag === "--file" && file) {
     const apply = extra.at(-1) === "--apply";
     if (apply) extra.pop();

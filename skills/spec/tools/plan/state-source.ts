@@ -1,4 +1,5 @@
 import { parseFrontmatter } from "../core/frontmatter";
+import { onDemand } from "../core/on-demand";
 import { allTasksDone, countTasks, summarizePhaseEntry, type PhaseEntrySummary } from "../core/phase-entry";
 import type { Spec } from "../core/spec-folders";
 import { docsOf, type AnySpec, type ReadSpecFile } from "../core/spec-docs";
@@ -88,7 +89,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
   const lines = doc.tasks.map(taskLine);
   const composed = prose === undefined ? undefined : composePhase(bodyOf(prose), lines);
   const entry = composed?.entry;
-  const fromProse: Partial<PhaseEntrySummary> = entry === undefined ? {} : summarizePhaseEntry(entry);
+  const fromProse = onDemand((): Partial<PhaseEntrySummary> => entry === undefined ? {} : summarizePhaseEntry(entry));
   return {
     id: doc.id,
     name: doc.title,
@@ -102,7 +103,10 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     edges: { declared: true, needs: doc.needs, needsMerged: doc.needsMerged ?? [], needsDeployed: doc.needsDeployed ?? [], sameFilesAs: doc.sameFilesAs ?? [], ...(doc.pr ? { pr: doc.pr } : {}) },
     entry,
     liveTasks: { record: phaseDocPath(spec, doc.id), end: composed?.end, lines, prose: composed?.prose },
-    summary: { ...fromProse, deliverables: count, nextRun: firstOpenRun(doc.tasks) },
+    summary: {
+      get goal() { return fromProse().goal; }, get outcome() { return fromProse().outcome; }, get work() { return fromProse().work; },
+      deliverables: count, nextRun: firstOpenRun(doc.tasks),
+    },
     schedule: { ...(doc.due ? { due: doc.due } : {}), problems: [] },
     code: doc.code,
     playbook: doc.playbook,
