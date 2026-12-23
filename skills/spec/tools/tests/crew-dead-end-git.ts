@@ -22,7 +22,13 @@ interface Crew {
 export async function repairsRunningPlan({ cwd, home, socket, oversee, published }: Crew) {
   const run = () => readFileSync(join(cwd, ".git/spec-board/crew/run-alpha.md"), "utf8");
   const token = controllerToken(run());
-  const tick = (...args: string[]) => oversee("crew", "tick", "alpha", ...args, "--controller", token);
+  // The coordinator wakes on the correction too. While its pass runs, a tick answers "recheck".
+  const tick = async (...args: string[]) => {
+    for (;;) {
+      const text = await oversee("crew", "tick", "alpha", ...args, "--controller", token);
+      if (!text.startsWith("Crew already scheduling")) return text;
+    }
+  };
   const file = join(home, "revision.json");
   const revise = (...args: string[]) => oversee("crew", "direct", "--spec", "alpha", token, "plan", "revise", "alpha", "--file", file, ...args);
   expect(await tick()).toContain("Read before it starts: alpha 3: 3.2 Verify on production after the PR merges.");
