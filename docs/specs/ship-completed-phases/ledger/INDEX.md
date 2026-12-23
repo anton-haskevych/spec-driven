@@ -9,6 +9,8 @@ One row per lesson that applies to later work. Use the scope tags defined in the
 - `gotcha-an-equal-head-is-another-pr.md` — [phase 3+] — Match a PR by branch or number, never by commit
 - `gotcha-whose-commit-is-it.md` — [phase 3+] — Closed task, saved push, finished lane, else ask
 - `gotcha-a-waiting-change-can-hold-its-own-release.md` — [phase 4+] — A tick that waits must not block `crew continue`
+- `docs/specs/_ledger/gotcha-crew-fixtures-must-catch-claude-in-both-runners.md` — [general] — A crew fixture answers claude in both runners
+- `docs/specs/_ledger/gotcha-changes-requested-outlives-the-fix.md` — [general] — A review counts for its commit only
 
 ## Principles
 - `principle-ask-the-phase-not-the-group.md` — [phase 3+, load-bearing] — Proof on the phase says what shipped
