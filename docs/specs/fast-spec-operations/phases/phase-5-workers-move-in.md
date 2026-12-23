@@ -19,7 +19,7 @@ A launch becomes three steps in the hub: take the slot and target, start through
 
 The run file's prose parts (questions, log) become rows. The overseer reads them through `crew tick` as today. The overseer is a column of the run. Taking over is one change to it, checked in the same transaction, whichever app asks and with workers running. The next write of the old overseer fails that check. This replaces the paused-only rule of phase 2b.
 
-Agree the run's columns with `overseer-continuity` before switching, because that spec reads them.
+`overseer-continuity` waits for this whole spec, so its columns need no agreement first (`ledger/decision-order-with-overseer-continuity.md`).
 
 The coordinator keeps its job but holds its turn in the hub. Any version may take over, and every command works without it.
 
