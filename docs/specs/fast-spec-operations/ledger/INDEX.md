@@ -20,6 +20,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-an-older-copy-looks-like-news.md` — [phase 6+, load-bearing] — compare only what was read after the tick
 - `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
 - `gotcha-tests-reach-the-hub.md` — [general] — SPEC_HUB in every process a test starts
+- `gotcha-a-running-row-can-be-a-session-that-just-ended.md` — [phase 5, 8, 9] — a message with resume can wake a paused crew's worker
 - `docs/specs/_ledger/gotcha-bun-spawn-ignores-later-env-changes.md` — [general] — a child without env misses what the preload set
 
 ## Principles
@@ -37,5 +38,6 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `decision-the-app-is-no-reason-to-refuse-a-takeover.md` — [phase 2b, 5] — Codex and Claude crews can swap
 - `decision-order-with-overseer-continuity.md` — [phase 5] — that spec waits for this whole one
 - `decision-restart-instead-of-bridging.md` — [general, load-bearing] — old versions are stopped, never bridged
+- `decision-old-crews-stop-starting-before-they-move.md` — [phase 5, 8] — the manifest moves first, so waiting ends
 
 ## Workarounds
