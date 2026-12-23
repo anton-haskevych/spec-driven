@@ -8,12 +8,12 @@
   },
   "who": "anton-haskevych",
   "host": "Antons-Laptop.local",
-  "tree": "docs-fast-spec-move-repair",
+  "tree": "spec-driven",
   "mode": "execute",
-  "lastWriteAt": "2026-12-23T06:41:25-08:00",
+  "lastWriteAt": "2026-12-23T06:42:22-08:00",
   "spec": "fast-spec-operations",
-  "branch": "docs/fast-spec-move-repair",
-  "planVersion": 29,
+  "branch": "main",
+  "planVersion": 30,
   "ahead": 0,
-  "edited": 0
+  "edited": 53
 }
