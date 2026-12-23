@@ -30,6 +30,6 @@ test("offline origin retains legacy local behavior, but unreadable advertised cl
   const offline = { code: 1, stderr: "unreachable" };
   const read = (runner: ReturnType<typeof strictRunner>) => remoteHeldClaims(gitAt("/repo", runner), []);
   expect(read(strictRunner([[remote[0], offline]]))).toEqual({ ok: true, value: [] });
-  expect(read(strictRunner([remote, [listing, offline]]))).toEqual({ ok: true, value: [] });
+  expect(read(strictRunner([remote, [listing, offline]]))).toEqual({ ok: true, value: [], unchecked: expect.stringContaining("unreachable") });
   expect(read(strictRunner([remote, [listing, { stdout: "bad advertisement" }]]))).toMatchObject({ ok: false });
 });

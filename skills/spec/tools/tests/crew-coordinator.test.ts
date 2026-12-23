@@ -1,6 +1,6 @@
 import { monitorHealth } from "../crew/monitor-status";
 import { coordinate } from "../crew/coordinator";
-import { withControl } from "../commands/crew/controller";
+import { withControl } from "../crew/controller";
 import { readIfPresent } from "../claims/atomic-file";
 import { newRunFile, withState, transferOwner } from "../crew/run-state";
 import { slotStore } from "../crew/slot-store";

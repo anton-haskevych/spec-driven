@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { validClaimSha } from "../claims/remote-documents";
-import { type Holder } from "../claims/remote-payload";
+import type { Holder } from "../claims/holder";
 import type { PickupTarget } from "../commands/managed-pickup-plan";
 import { type Git } from "../core/git";
 import { loadSettings } from "../playbook/settings";

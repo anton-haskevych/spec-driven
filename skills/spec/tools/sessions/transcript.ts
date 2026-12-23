@@ -6,16 +6,26 @@ import { parseJson } from "../core/json";
 // `<claudeHome>/projects/<encoded cwd>/<sessionId>.jsonl`. The folder name encodes the cwd the session
 // started in, so it is searched for rather than rebuilt. `claude rm` keeps the file. A background
 // session's short id (`claude agents`' `id`) is its session id's prefix, which is all a gone one leaves.
-export function lastTurnText(claudeHome: string, sessionIdOrPrefix: string): string | undefined {
+function transcriptOf(claudeHome: string, sessionIdOrPrefix: string): string | undefined {
   const projects = join(claudeHome, "projects");
   if (!existsSync(projects)) return undefined;
   for (const folder of readdirSync(projects)) {
     const dir = join(projects, folder);
     const exact = join(dir, `${sessionIdOrPrefix}.jsonl`);
     const file = existsSync(exact) ? exact : prefixMatch(dir, sessionIdOrPrefix);
-    if (file) return parseLastTurn(readFileSync(file, "utf8"));
+    if (file) return readFileSync(file, "utf8");
   }
   return undefined;
+}
+
+export function lastTurnText(claudeHome: string, sessionIdOrPrefix: string): string | undefined {
+  const text = transcriptOf(claudeHome, sessionIdOrPrefix);
+  return text === undefined ? undefined : parseTurn(text).reply;
+}
+
+export function lastPrompt(claudeHome: string, sessionId: string): string | undefined {
+  const text = transcriptOf(claudeHome, sessionId);
+  return text === undefined ? undefined : parseTurn(text).prompt;
 }
 
 function prefixMatch(dir: string, prefix: string): string | undefined {
@@ -25,7 +35,8 @@ function prefixMatch(dir: string, prefix: string): string | undefined {
 }
 
 // Everything the assistant said since the last prompt; tool results come back as user entries too.
-export function parseLastTurn(jsonl: string): string {
+function parseTurn(jsonl: string): { prompt?: string; reply: string } {
+  let prompt: string | undefined;
   const replies: string[][] = [];
   let end = jsonl.length;
   while (end > 0) {
@@ -34,10 +45,13 @@ export function parseLastTurn(jsonl: string): string {
     end = newline;
     if (!isRecord(entry) || !isRecord(entry.message)) continue;
     const content = entry.message.content;
-    if (entry.type === "user" && isPrompt(content)) break;
+    if (entry.type === "user" && isPrompt(content)) {
+      prompt = typeof content === "string" ? content : textBlocks(content).join("\n");
+      break;
+    }
     if (entry.type === "assistant") replies.push(textBlocks(content));
   }
-  return replies.reverse().flat().join("\n");
+  return { reply: replies.reverse().flat().join("\n"), ...(prompt !== undefined && { prompt }) };
 }
 
 function isPrompt(content: unknown): boolean {

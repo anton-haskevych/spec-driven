@@ -92,8 +92,8 @@ describe("a crew on one spec", () => {
     tree = crewTree();
     tree.run();
     tree.run({ spec: "alpha", launched: [{ id: "a1", title: "alpha execute 3", at: "t0" }] });
-    const deps = fastCrewDeps(tree.root, { env, claude: [[["claude", "agents"], { code: 1, stderr: "roster down" }]] });
+    const deps = fastCrewDeps(tree.root, { env, agents: () => ({ ok: false, reason: "sessions unreadable" }) });
     expect(await crewCheck(tree.root, ["zz"], deps)).toBe("crew check: zz is not in any run's ## Launched; the overseer closes out only its own sessions");
-    expect(await crewCheck(tree.root, ["a1"], deps)).toBe("crew check: claude agents failed: roster down");
+    expect(await crewCheck(tree.root, ["a1"], deps)).toBe("crew check: alpha execute 3 · a1 cannot be judged: sessions unreadable. Checked again on the next tick");
   });
 });

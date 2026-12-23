@@ -1,7 +1,8 @@
 import type { RecordOp } from "../../record/plan-writes";
 import type { RecordView } from "../../record/view";
 import type { RecordPlan } from "../../record/write";
-import { DEFAULT_PR_GROUP, deliveryBranch, notOpenedPrDoc, prBranch, readPrDoc, type PrDoc } from "../docs/pr-doc";
+import { deliveryBranch, notOpenedPrDoc, prBranch, readPrDoc, type PrDoc } from "../docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../docs/default-pr-group";
 import { specBranchProblems } from "../docs/spec-branch-rules";
 import type { PhaseDoc } from "../docs/phase-doc";
 import type { SpecBranch } from "../docs/spec-doc";

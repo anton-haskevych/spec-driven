@@ -16,15 +16,15 @@ import type { AsyncRunner, Runner } from "../core/run";
 import { controllerToken, newRunFile } from "../crew/run-state";
 import { crewRequest } from "../runtime/codex/crew-request";
 import { ordinaryRequest } from "../runtime/codex/invocation";
-import { withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { directCrew } from "../commands/crew/direct";
 import { phaseCommand } from "../commands/phase";
-import { parseBackgrounded } from "../launch/background";
+import { parseBackgrounded } from "../runtime/claude/background";
 import type { PrDoc } from "../plan/docs/pr-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { prDocPath, specDocPath } from "../plan/kinds";
-import type { Agent } from "../sessions/agents";
+import type { Agent } from "./crew-fake-deps";
 import { crewDepsOn, type CrewDepsOverrides } from "./crew-fake-deps";
 import { fakeClock } from "./fake-clock";
 import { fakeGithub } from "./fake-github";
@@ -44,10 +44,9 @@ export function codexRoute(request: string, ...command: string[]): string[] {
 }
 
 export const CODEX = { env: { CODEX_THREAD_ID: SESSION }, sessions: [liveSession({ sessionId: `codex-${SESSION}`, status: "busy" })] };
-const codexHost: CrewHost = {
+const codexHost: CallerContext = {
   own: { source: LOCAL_CODEX, id: SESSION }, sessions: CODEX.sessions, revision: PACKAGE,
-  agents: () => ({ ok: true, value: [] }), refresh: async () => {}, lastTurn: () => undefined, confirm: async () => false,
-  launch: async () => { throw new Error("no Codex session is started here"); },
+  crew: true, refresh: async () => {},
 };
 const SITTER_JOB = parseBackgrounded(BACKGROUND)?.id ?? "";
 
@@ -93,7 +92,7 @@ async function crewOn({ repo, git, claudeHome }: Origin, spec: string, lanes: La
     const control = () => ["--spec", spec, ...controller()];
     // As the overseer types it. In Codex the shared entry lets it through, and it runs inside that session.
     const crew = (args: string[], run: (args: string[]) => Promise<string>) =>
-      codex ? withSessionHost(codexHost, () => run(codexRoute(`oversee ${spec}`, "crew", ...args).slice(2))) : run(args.slice(1));
+      codex ? withCaller(codexHost, () => run(codexRoute(`oversee ${spec}`, "crew", ...args).slice(2))) : run(args.slice(1));
     const tick = (...args: string[]) => crew(["tick", ...control(), ...args], (routed) => crewTick(root, routed, deps, { launch: async ({ target }) => {
       launched.push(target);
       return { text: `Launched: ${spec} execute ${target}`, launched: { id: `n${launched.length}`, title: `${spec} execute ${target}`, at: "t" } };
@@ -108,7 +107,7 @@ async function crewOn({ repo, git, claudeHome }: Origin, spec: string, lanes: La
       sitterIs: (state: Agent["state"]) => { deps.agents = () => ({ ok: true, value: [{ id: SITTER_JOB, sessionId: `${SITTER_JOB}-0`, cwd: realpathSync(work.shared().dir), kind: "background", state, name: `${spec} babysit default` }] }); },
       paused: (action: "pause" | "resume") => crew([action, ...control()], (args) => setPaused(root, action, args, deps)),
       continue: () => crew(["continue", ...control()], (args) => continueCrew(root, args, deps)),
-      wait: () => crew(["wait", ...controller(), "--timeout", "2m"], (args) => crewWait(root, args, { env: deps.env, runner, asyncRunner, clock: fakeClock() })),
+      wait: () => crew(["wait", ...controller(), "--timeout", "2m"], (args) => crewWait(root, args, { ...deps, clock: fakeClock() })),
       // A plan correction by the overseer.
       direct: (...command: string[]) => crew(["direct", "--spec", spec, controllerToken(runText()), ...command], (args) => Promise.resolve(directCrew(root, args, deps, async (each) => phaseCommand(root, each.slice(1), deps)))),
     };

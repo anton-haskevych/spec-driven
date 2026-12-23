@@ -5,13 +5,13 @@ import { publishDocsReport } from "../commands/publish-docs";
 import { resolveDocsReport } from "../commands/resolve-docs";
 import { pushReport } from "../commands/push";
 import type { Runner } from "../core/run";
-import { withSessionHost } from "../runtime/crew-host";
+import { withCaller } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import type { TestRepo } from "./git-repo";
 
 const path = "docs/specs/a/progress.md";
 const timeout = { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
-const author = (id: string, save: () => string) => withSessionHost({ own: { source: LOCAL_CODEX, id },
+const author = (id: string, save: () => string) => withCaller({ own: { source: LOCAL_CODEX, id },
   revision: "test", sessions: [], planPaths: ["docs/specs/a/"] }, save);
 
 function hook(repo: TestRepo) {

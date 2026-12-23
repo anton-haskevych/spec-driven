@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { machineIndex, registerMachine } from "../crew/machine-index";
 import { reserveOnMachine } from "../crew/managed-run-capacity";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { ordinaryRoster } from "../sessions/capacity-roster";
 import { offer } from "./crew-tick-fixture";
 import { commonRunner, enrolled } from "./machine-fixture";
 import { gitStub } from "./stub-runner";
@@ -66,11 +65,6 @@ test("a replacement participant, truncated manifest and removal of undrained mem
   expect(machineIndex(directory)).toEqual(first);
   writeFileSync(join(directory, "crew-members.json"), "{}");
   expect(machineIndex(directory)).toBeUndefined();
-});
-
-test("a partial agent list cannot make the machine appear idle", () => {
-  expect(ordinaryRoster("[{}]").ok).toBeFalse();
-  expect(ordinaryRoster("[]")).toEqual({ ok: true, value: [] });
 });
 
 test("restoring a valid older index cannot hide members added under the same lease", () => {

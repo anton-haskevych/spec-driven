@@ -28,6 +28,41 @@ test("the liveness decision imports nothing, so no host or crew rule can leak in
   expect(source).not.toMatch(/^import /m);
 });
 
+// What a host saw of a worker. Anyone may pass the facts on, only livenessOf says what they mean.
+const FACTS = ["job", "process", "turn", "shutdown", "justSent", "inFlight"];
+const isFacts = (node: SgNode | null | undefined) => /(^|\.|\?\.)facts$/.test(node?.text() ?? "");
+
+function judgedFacts(source: string): string[] {
+  const root = parse(Lang.TypeScript, source).root();
+  const read = root.findAll({ rule: { kind: "member_expression" } })
+    .filter(node => isFacts(node.field("object")) && FACTS.includes(node.field("property")?.text() ?? ""));
+  const taken = root.findAll({ rule: { kind: "variable_declarator" } })
+    .filter(node => node.field("name")?.kind() === "object_pattern" && isFacts(node.field("value"))
+      && FACTS.some(fact => new RegExp("\\b" + fact + "\\b").test(node.field("name")?.text() ?? "")));
+  return [...read, ...taken].map(node => node.text());
+}
+
+// A command line for Claude, or a method of Codex's server.
+function hostCalls(source: string): string[] {
+  const root = parse(Lang.TypeScript, source).root();
+  const claude = root.findAll({ rule: { kind: "array" } }).filter(node => /^\[\s*["'`]claude["'`]\s*,(?!\s*["'`]codex["'`])/.test(node.text()));
+  const codex = root.findAll({ rule: { kind: "string" } }).filter(node => /^["'](thread|turn)\//.test(node.text()));
+  return [...claude, ...codex].map(node => node.text());
+}
+
+test("only a host adapter calls its host, and only livenessOf judges what the host saw", () => {
+  const found = (read: (source: string) => string[], allowed: (path: string) => boolean) => shipped
+    .filter(file => !file.endsWith("x") && !allowed(relative(tools, file)))
+    .flatMap(file => read(readFileSync(file, "utf8")).map(text => relative(tools, file) + ": " + text));
+  expect(found(hostCalls, path => HOST.test(path))).toEqual([]);
+  // worker-facts adds what the crew knows to the host's facts before anyone judges them.
+  expect(found(judgedFacts, path => HOST.test(path) || ["runtime/liveness.ts", "crew/worker-facts.ts"].includes(path))).toEqual([]);
+  for (const leak of ['if (facts.process === "gone") close();', "const done = reading.facts.turn", "const { job, process } = worker.facts;"])
+    expect(judgedFacts(leak), leak).not.toBeEmpty();
+  for (const leak of ['run(["claude", "stop", id])', 'rpc.request("turn/start", {})']) expect(hostCalls(leak), leak).not.toBeEmpty();
+  for (const fine of ["livenessOf(reading.facts)", "const { facts } = reading;"]) expect(judgedFacts(fine), fine).toEqual([]);
+});
+
 // The launch rows of the crew records are history. Readers get holdsOf's answer from held-work instead of judging rows.
 const rowReaders = ["background-capacity", "gather-liveness", "held-work", "holds", "machine-accounting", "machine-index",
   "machine-participants", "ordinary-capacity", "worker-authority"].map(name => "crew/" + name + ".ts");
@@ -73,7 +108,7 @@ const shippedAt = (path: RegExp) => shipped.filter((file) => path.test(relative(
 
 // Who may import whom, from technical.md §1 of fast-spec-operations. A list of exceptions only gets shorter: take an entry
 // out when its import is gone.
-const IMPURE_RULES = ["claims/rules.ts", "plan/docs/spec-branch-rules.ts", "trees/prune-rules.ts"];
+const IMPURE_RULES = ["plan/docs/spec-branch-rules.ts", "trees/prune-rules.ts"];
 
 test("a rule decides from its arguments: no package, Git, file, process, host, clock or random id, through any import", () => {
   const rules = shippedAt(/(^|\/)(rules\/.+|rules|[^/]+-rules)\.\w+$/);

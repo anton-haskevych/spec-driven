@@ -1,4 +1,4 @@
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 import { fullCommit } from "../../core/commit";
 import { gitAt, type Git } from "../../core/git";
 import { isRecord, stringField } from "../../core/frontmatter";
@@ -14,7 +14,8 @@ import { parseRunFile } from "../../crew/run-state";
 import { unpublishedPlan } from "../../crew/worker-progress";
 import { hasFinishedStatus } from "../../graph/nodes";
 import { boardBase } from "../../plan/board-base";
-import { DEFAULT_PR_GROUP, deliveryBranch, prBranch, readPrDoc, type PrDoc } from "../../plan/docs/pr-doc";
+import { deliveryBranch, prBranch, readPrDoc, type PrDoc } from "../../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { shipsAloneIn } from "../../plan/docs/spec-branch-rules";
 import { readSpecDoc } from "../../plan/docs/spec-doc";
 import { prDocPath, specDocPath, validateRecordDoc } from "../../plan/kinds";
@@ -34,7 +35,7 @@ import { RECORD_REF } from "../../record/layout";
 import { gitRecordPort, type RecordPort } from "../../record/ref";
 import { writeRecord } from "../../record/write";
 import { stampedBy } from "../../sessions/facts";
-import { changed, controllerProblem, withControl } from "./controller";
+import { changed, controllerProblem, withControl } from "../../crew/controller";
 
 export const CONTINUE_USAGE = "crew continue --spec <spec> --controller <current>";
 const uncertain = "Publication unconfirmed. Recheck this run with crew continue before launching.";
@@ -69,7 +70,7 @@ function continuationPort(port: RecordPort, git: Git, branch: string, base: stri
   } };
 }
 
-export async function continueCrew(root: string, args: readonly string[], deps = systemCrewDeps(workerReaders)) {
+export async function continueCrew(root: string, args: readonly string[], deps = systemCrewDeps(workerHosts)) {
   const [flag, spec, option, token] = args;
   if (flag !== "--spec" || !spec || !SPEC_NAME.test(spec) || option !== "--controller" || !token || args.length !== 4)
     return "usage: " + CONTINUE_USAGE;

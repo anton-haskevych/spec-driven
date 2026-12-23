@@ -17,7 +17,7 @@ import { closedFinalPrs, unopenedPrs } from "./record-rows";
 import { unsavedWork } from "./unsaved-work";
 import { mainAheadRows } from "./main-ahead";
 import type { ParkedPhase } from "./parked";
-import { rowKey, splitKey } from "./phase-keys";
+import { rowKey, splitKey } from "../core/row-key";
 
 export const REMOTE_CLAIM_STALE_DAYS = 3;
 export const IDLE_CLAIM_DAYS = 2;

@@ -4,7 +4,6 @@ import { sectionLines, withSection } from "../core/markdown-sections";
 
 const HANDLED = "Handled changes";
 export type Facts = Map<string, string>;
-export const digest = (value: unknown) => Bun.CryptoHasher.hash("sha256", JSON.stringify(value), "hex");
 
 export function handledChanges(text: string, generation: string): Facts {
   const saved = parseJson(sectionLines(text, HANDLED)[0] ?? "");

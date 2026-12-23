@@ -1,19 +1,22 @@
 import { expect } from "bun:test";
 import { LOCAL_CODEX } from "../runtime/sessions";
-import { nativeCrew } from "../runtime/codex/native-crew";
+import { crewCaller } from "../runtime/codex/caller-sessions";
 import { bootstrapPin, type WorkerHandle } from "../crew/worker-ownership";
 import { assignmentDigest } from "../runtime/codex/worker-start-native";
-import type { CrewHost } from "../runtime/crew-host";
 import { livenessOf } from "../runtime/liveness";
-import { workerTitle } from "../crew/reservations-document";
+import { knownWorker } from "../crew/known-worker";
+import { workerStart } from "../crew/start-request";
+import { codexHost } from "../runtime/codex/worker-host";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { nativeThread } from "./codex-fixture";
 
+export const codexOn = (rpc: ProbeRpc) => codexHost(async () => ({ ok: true, value: rpc }));
+
 // The verdict on one Codex worker, by its saved handle or by the thread of a row that outlived it.
-export async function codexAnswer(host: Pick<CrewHost, "workers">, handle: WorkerHandle, reserved = true): Promise<string> {
-  const title = workerTitle(handle.reservation.target);
-  const [facts] = await host.workers!([{ thread: handle.session.id, title, ...(reserved && { handle }) }]);
-  const liveness = livenessOf(facts!);
+export async function codexAnswer(rpc: ProbeRpc, handle: WorkerHandle, reserved = true): Promise<string> {
+  const { id, title, assignment } = knownWorker(handle);
+  const [reading] = await codexOn(rpc).list([{ id, title, ...(reserved && { assignment }) }]);
+  const liveness = livenessOf(reading!.facts);
   return liveness.kind === "ended" ? liveness.proof : liveness.kind === "running" ? "running" : "? " + liveness.reason;
 }
 
@@ -111,32 +114,28 @@ export function nativeFixture() {
       default: throw Error(method);
     }
   }};
-  const handles: WorkerHandle[] = [];
-  const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "a".repeat(64), rpc, workers: () => handles });
-  return { history, change, host, lane, calls, handles, actions, rootActions, followups, rpc, complete(next = "completed") { status = next; },
+  const host = crewCaller({ own, cwd, revision: "sha256:" + "a".repeat(64), rpc });
+  const codex = codexOn(rpc);
+  const closes = async (handle: WorkerHandle) => await codexAnswer(rpc, handle) === "turn-finished";
+  const start = (subCommand: string, spec: string, target: string, brief: string, hold = false) => codex.start(workerStart({ runtime: "codex", cwd: lane, title: [spec, subCommand, target].join(" "),
+    request: { subCommand, spec, target, hold }, brief: { text: brief, file: "" }, revision: "sha256:" + "a".repeat(64) }), async (_, issue) => void issue());
+  return { history, change, host, codex, closes, start, lane, calls, actions, rootActions, followups, rpc, complete(next = "completed") { status = next; },
     replace() { turn = "new-turn"; }, input: () => JSON.stringify(input) };
 }
 
 export async function completedWorker(status = "completed", finals = 1, helperFinals = 1) {
   const f = nativeFixture();
-  await f.host.refresh();
-  const result = await f.host.launch({ cwd: f.lane, title: "alpha execute 1", brief: "You are a crew worker started by the overseer session codex-controller.\nSpec alpha · phase 1 · tree " + f.lane + "\nMerge back to feat/alpha.",
-    args: ["execute", "alpha", "1"] });
-  expect(result.ok).toBe(true);
+  expect(await f.start("execute", "alpha", "1", "You are a crew worker started by the overseer session codex-controller.\nSpec alpha · phase 1 · tree " + f.lane + "\nMerge back to feat/alpha."))
+    .toEqual({ kind: "started", worker: { id: "codex-worker", sessionId: "worker", firstTurn: "original" } });
   expect(f.input()).toContain("Merge back to feat/alpha.");
   expect(f.input()).not.toContain("GIT_ALLOW_PROTOCOL");
   const original = worker(f.lane);
-  f.handles.push(original);
-  await f.host.refresh();
-  expect(await f.host.confirm(original)).toBe(false);
+  expect(await f.closes(original)).toBe(false);
   Object.assign(f.history, { finals, helperFinals });
   f.complete(status);
   f.history.unloaded = true;
-  await f.host.refresh();
-  const jobs = f.host.agents();
-  expect(jobs.ok && jobs.value[0]?.state).toBe(status === "completed" ? "done" : "failed");
-  if (finals) expect(f.host.lastTurn("codex-worker")).toBe("handed off");
-  expect(await f.host.confirm(original)).toBe(true);
+  if (finals) expect(await f.codex.lastWords({ id: "codex-worker", title: "" })).toBe("handed off");
+  expect(await f.closes(original)).toBe(true);
   return { ...f, original };
 }
 

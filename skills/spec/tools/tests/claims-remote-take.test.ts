@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { Holder } from "../claims/remote-payload";
+import type { Holder } from "../claims/holder";
 import { mirrorRelease, mirrorTake } from "../claims/remote-take";
 import type { Claim } from "../claims/store";
 import { claim as claimOf } from "./factories";

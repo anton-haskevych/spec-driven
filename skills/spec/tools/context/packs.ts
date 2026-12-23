@@ -34,6 +34,8 @@ export interface PackInput {
   stale?: string;
   managedPhase?: string;
   startup?: string;
+  // Who worked on this before, whose claims could not be checked, and where newer documents come from.
+  pickedUp?: readonly string[];
 }
 
 const SMALL_FILE_LIMIT = 3000;
@@ -81,6 +83,7 @@ export function resumePack(input: PackInput): string {
     ...staleLine(stale),
     ...optionalLine(settings),
     ...lifecycleLine(input),
+    ...pickedUpBlock(input),
     `### Status table\n${renderStatusTable(state)}`,
     `### Ready set\n${renderReadySet(ready)}`,
     inFlightBlock(state.spec.dir, state.inFlight ?? []),
@@ -105,6 +108,7 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     `Picked: Phase ${phase.id} — ${phase.name} (${pickNote})`,
     ...optionalLine(status === "ready" ? undefined : worker && phase.done
       ? `All tasks of phase ${phase.id} are done. Do only what your brief asks for, such as the merge back or a review. Without that, stop.` : `Stop execution: Phase ${phase.id} is ${status}. Inspection only.`),
+    ...pickedUpBlock(input),
     ...parkLine(state, phase.id, worker),
     ...staleLine(input.stale),
     ...optionalLine(input.settings),
@@ -126,6 +130,17 @@ export function executePack(input: PackInput, phase: PhaseState, pickNote: strin
     worker ? "Other handoffs are available in the saved result if scope expands." : inFlightBlock(state.spec.dir, own, notes.filter((note) => !own.includes(note))),
     `### Doctor\n${doctor}`,
   ].join("\n\n");
+}
+
+// No phase could be picked. The work somebody else holds is then what the reader wants to know about.
+export function unpickedPack(input: PackInput, reason: string, elsewhere: readonly PhaseState[]): string {
+  const { state } = input;
+  const notes = elsewhere.flatMap((phase) => notesForPhase(state.inFlight ?? [], phase.id, phase.edges.pr));
+  return [reason, ...pickedUpBlock(input), ...(notes.length > 0 ? [inFlightBlock(state.spec.dir, [...new Set(notes)])] : [])].join("\n\n");
+}
+
+function pickedUpBlock({ pickedUp }: PackInput): string[] {
+  return pickedUp?.length ? [`### Picked up from\n${pickedUp.join("\n")}`] : [];
 }
 
 function nextChunkAbsent(ready: ReadySet, skipped: readonly string[]): string {

@@ -1,11 +1,12 @@
 import { prClaimGroup } from "../claims/pr-claim";
 import type { AsyncRunner } from "../core/run";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import { HOLD_LABEL, type PrRow } from "../pr/checks/rollup";
 import { observePrs } from "../pr/observe";
 import { deliveryGroups } from "./completion";
 import type { DecisionInputs } from "./wait-scope";
-import { digest, type Facts } from "./wait-state";
+import { digest } from "../core/digest";
+import { type Facts } from "./wait-state";
 
 function review(row: Omit<PrRow, "checks">) {
   return digest([row.branch, row.headRefOid, row.state, row.draft, row.review, row.reviewIds, !!row.labels?.includes(HOLD_LABEL)]);

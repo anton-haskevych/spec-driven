@@ -1,4 +1,4 @@
-import { sessionHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readReservations } from "../crew/machine-participants";
@@ -14,10 +14,10 @@ import type { PlaceDeps } from "./place";
 import type { PruneCandidate } from "./prune-rules";
 
 export function pruneSessions(deps: Pick<PlaceDeps, "runner" | "claudeHome">) {
-  const host = sessionHost();
-  if (host && !existsSync(join(deps.claudeHome, "sessions"))) return { ok: true as const, value: host.sessions };
+  const caller = callerContext();
+  if (caller && !existsSync(join(deps.claudeHome, "sessions"))) return { ok: true as const, value: caller.sessions };
   const local = loadSessionProcesses(deps.claudeHome, verifySessionProcesses(deps.runner), procStartDirs());
-  return host && local.ok ? { ok: true as const, value: [...local.value, ...host.sessions] } : local;
+  return caller && local.ok ? { ok: true as const, value: [...local.value, ...caller.sessions] } : local;
 }
 
 function unchangedTree(git: Git, candidate: PruneCandidate): boolean {

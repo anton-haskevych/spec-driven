@@ -42,10 +42,13 @@ export async function awaitAdmission<T>(operation: string, attempt: () => Promis
   }
 }
 
-export function yieldWriter(delay: number) {
+export const yieldWriter = (delay: number) => outsideWrites(() => Bun.sleep(delay));
+
+// A slow read that changes nothing, such as a fetch. Others may write meanwhile, so decide after it, never before.
+export function outsideWrites<T>(observe: () => Promise<T>): Promise<T> {
   const writer = enclosingWriter.getStore();
   // A scoped preparation has its own crash-recovery identity and does not
   // exclude other launch transactions. Never replace that marker.
-  if (writer?.overlap?.scope.startsWith("prepare:")) return Bun.sleep(delay);
-  return betweenWrites(() => Bun.sleep(delay));
+  if (writer?.overlap?.scope.startsWith("prepare:")) return observe();
+  return betweenWrites(observe);
 }

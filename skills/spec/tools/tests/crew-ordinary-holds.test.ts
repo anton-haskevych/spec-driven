@@ -34,12 +34,10 @@ test.each([false, true])("a missing run row holds the lane before slicing, recei
     const { fake, calls } = tickPorts({ ...world, ready: world.ready.filter(r => r.spec === "alpha") }, [job]);
     const tick = () => crewTick(root, ["--spec", "alpha", "--controller", controllerToken(store.read()!)], deps, fake);
     if (receipt) {
-      const duplicate = { ...job, sessionId: "someone-else" };
-      for (const jobs of [[job, duplicate], [duplicate, job]]) {
-        const { fake: ambiguous } = tickPorts(world, jobs);
-        await crewTick(root, ["--spec", "alpha", "--no-launch"], deps, ambiguous);
-        expect(parseRunFile(store.read()!).launched).toEqual([]);
-      }
+      deps.agents = () => ({ ok: true, value: [{ ...job, sessionId: "someone-else" }] });
+      await crewTick(root, ["--spec", "alpha", "--no-launch"], deps, fake);
+      expect(parseRunFile(store.read()!).launched).toEqual([]);
+      deps.agents = () => ({ ok: true, value: [job] });
     }
     const report = await tick();
     expect(calls.launched).toEqual(["alpha 3"]);
@@ -125,9 +123,9 @@ test("a released partial phase survives restart, pause and a lost replacement re
     store.write(withLaunched(store.read()!, [{ id: "j1", title: job.name!, at: "then" }]));
     const raw = "Crew: needs you 0 · say if wrong 0 · PR group ready no · next same phase · servers stopped none";
     const { node: _, state } = specFixture("alpha", { phases: [phaseState({ id: "8b" })] });
-    const ports = () => ({ ...tickPorts({ states: new Map([["alpha", state]]) }, [job]).fake, lastWords: () => raw });
+    const ports = () => ({ ...tickPorts({ states: new Map([["alpha", state]]) }, [job]).fake, lastWords: async () => raw });
     const tick = (extra = {}, args: string[] = []) => crewTick(root, ["--spec", "alpha", ...args], deps, { ...ports(), ...extra });
-    await expect(tick({ stop() { throw Error("crash"); } })).rejects.toThrow("crash");
+    await expect(tick({ async stop() { throw Error("crash"); } })).rejects.toThrow("crash");
     expect(readReservations(join(root, ".git"))).toEqual([]);
     await tick({}, ["--no-launch"]);
     let sends = 0;

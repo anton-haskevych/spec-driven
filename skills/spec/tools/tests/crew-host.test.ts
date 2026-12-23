@@ -17,10 +17,11 @@ import { LOCAL_CODEX } from "../runtime/sessions";
 import { startIndependent, releaseIndependent } from "../crew/independent";
 import { agent, env as claudeEnv, OWN } from "./crew-tick-fast";
 import { newRunFile } from "../crew/run-state";
-import { withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
 import { boardWriter } from "../sessions/board-writer";
 import { ownSessionId } from "../sessions/own";
-import { fastCrewDeps } from "./crew-fake-deps";
+import type { HostReading } from "../runtime/worker-host";
+import { fastCrewDeps, noCodex } from "./crew-fake-deps";
 import { createTree } from "./tree";
 import { mkdirSync, rmdirSync } from "node:fs";
 import { enrolled } from "./machine-fixture";
@@ -40,17 +41,9 @@ test("the same start and launch use the bound native identity, branch starter, p
     specFixture(name, { phases: [phaseState({ edges: phaseEdges({ pr: "A" }) })] }),
   ], { sessions: { ok: true, value: [] } }) });
   const calls: string[] = [];
-  let confirmed = false;
-  const host: CrewHost = {
-    own: ref, revision: "sha256:" + "a".repeat(64), sessions: [], agents: () => ({ ok: true, value: [] }),
-    async refresh() {}, async confirm() { return confirmed; },
-    lastTurn: () => undefined,
-    async launch({ cwd, title, brief }) {
-      expect(cwd).toBe(lane);
-      expect(brief).toContain("Spec alpha");
-      calls.push(title);
-      return { ok: true, value: { id: "codex-" + id, name: title, thread: id, turn: "one" } };
-    },
+  let seen: HostReading = { id: "codex-" + id, lastTurn: "one:completed", facts: { runtime: "codex", turn: { unread: "silent" } } };
+  const host: CallerContext = {
+    own: ref, revision: "sha256:" + "a".repeat(64), sessions: [], crew: true, async refresh() {},
   };
   const directory = join(repo.dir, ".metadata");
   mkdirSync(directory);
@@ -59,8 +52,14 @@ test("the same start and launch use the bound native identity, branch starter, p
   const deps = fastCrewDeps(repo.dir, { env, observeBoard: observe("alpha"),
     gitAnswers: [[["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/feat/alpha-pr-a"], { code: 1 }]],
     machine: { host: "mac", directory: () => directory, automatic: true } });
+  deps.hosts.codex = { ...noCodex, list: async () => [seen], async start({ cwd, title, prompt }, gate) {
+    expect(cwd).toBe(lane);
+    expect(prompt).toContain("Spec alpha");
+    expect(await gate({ title, cwd, thread: { id, digest: "d".repeat(64) } }, () => calls.push(title))).toBeUndefined();
+    return { kind: "started", worker: { id: "codex-" + id, sessionId: id, firstTurn: "one" } };
+  } };
   try {
-    await withSessionHost(host, async () => {
+    await withCaller(host, async () => {
       expect(boardWriter({ env }).ref).toEqual(ref);
       expect(ownSessionId(env)).toBe("codex-" + ref.id);
       expect(await crewStart(repo.dir, ["--spec", "alpha"], deps, async (_, spec) => {
@@ -86,7 +85,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       const args = ["context", "execute", "alpha", "1"];
       const r = worker.handle.reservation;
       const head = deps.runner.run(["git", "rev-parse", "HEAD"], { cwd: lane }).stdout.trim();
-      await withSessionHost({ ...host, own: worker.handle.session }, async () => {
+      await withCaller({ ...host, own: worker.handle.session }, async () => {
         const caller = { ...deps, env: { CODEX_THREAD_ID: id } };
         expect(requestContinuation(lane, "alpha", "2", caller)).toBeFalse();
         expect(requestContinuation(lane, "alpha", "1", caller)).toBeTrue();
@@ -94,7 +93,7 @@ test("the same start and launch use the bound native identity, branch starter, p
       });
       const resume = Promise.withResolvers<string>();
       const picking = Promise.withResolvers<void>();
-      const pending = withSessionHost({ ...host, own: worker.handle.session }, () => {
+      const pending = withCaller({ ...host, own: worker.handle.session }, () => {
         const pickup = pickupFor(lane, args, { ...deps, env: { CODEX_THREAD_ID: id } }, worker.handle);
         return dispatchLegacy(lane, args, deps.runner, () => { picking.resolve(); return resume.promise; }, { refusal: "none", binding: pickup });
       });
@@ -105,17 +104,18 @@ test("the same start and launch use the bound native identity, branch starter, p
       if (!sibling.ok) throw Error(sibling.reason);
       expect(await sibling.value.cancel()).toMatchObject({ ok: true });
       rmdirSync(lane);
-      let turn: "running" | "finished" = "finished";
-      const close = () => releaseWorker(file.value, deps, text, { worker, control: () => true, codex: [{ ref: { thread: id, title: entry.title, handle: worker.handle },
-        facts: turn === "running" ? { runtime: "codex", turn } : { runtime: "codex", turn, shutdown: "verified" } }] });
-      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("shutdown") });
+      const stopped = { runtime: "codex", turn: "finished", shutdown: "verified" } as const;
+      const judged = { ...seen, facts: stopped };
+      const close = () => releaseWorker(file.value, deps, text, { worker, control: () => true, codex: [{ known: { id: entry.id, title: entry.title }, handle: worker.handle, reading: judged }] });
+      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("silent") });
       const journal = beginRetirement(text, worker, { entry, log: "recover", repeat: false });
       expect(interruptedRetirement(journal, [worker])).toBe(text);
-      confirmed = true;
-      turn = "running";
+      seen = { ...seen, facts: { runtime: "codex", turn: "running" } };
       expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("still running") });
+      seen = { ...judged, lastTurn: "two:completed" };
+      expect(await close()).toMatchObject({ ok: false, reason: expect.stringContaining("went on") });
       expect(participant(common)?.workers).toEqual([worker]);
-      turn = "finished";
+      seen = judged;
       expect(await close()).toMatchObject({ ok: true });
       expect(participant(realpathSync(join(repo.dir, ".git")))?.workers).toEqual([]);
       file.value.write(withLaunched(text, []));
@@ -146,7 +146,7 @@ test.each(["codex", "claude"])("the sixth slot admits only one competing ordinar
     const run = newRunFile({ runner: "anton", started: "then", overseer: OWN, caps: { workers: 3, babysitters: 1 } });
     file.value.write(run);
     const host = { own, sessions: [], revision: "sha256:" + "c".repeat(64) };
-    const direct = () => withSessionHost(host, () => startIndependent(cwd, native, "direct", "1", true));
+    const direct = () => withCaller(host, () => startIndependent(cwd, native, "direct", "1", true));
     const crew = () => admitBackground(file.value, claude, run, { kind: "execute", spec: "team", id: "1" });
     const [winner, loser] = await Promise.all(first === "codex" ? [direct(), crew()] : [crew(), direct()]);
     if (!winner.ok) throw Error(winner.reason);
@@ -154,7 +154,7 @@ test.each(["codex", "claude"])("the sixth slot admits only one competing ordinar
     const retry = first === "codex" ? crew : direct;
     expect(await retry()).toMatchObject({ ok: false, reason: expect.stringContaining("machine capacity reached") });
     if (first === "codex") {
-      expect(await withSessionHost(host, () => releaseIndependent(cwd, native, "direct", ["1"]))).toBeTrue();
+      expect(await withCaller(host, () => releaseIndependent(cwd, native, "direct", ["1"]))).toBeTrue();
     } else expect(await winner.value?.cancel()).toMatchObject({ ok: true });
     expect((await retry()).ok).toBeTrue();
     expect(participant(common)?.workers).toHaveLength(1);

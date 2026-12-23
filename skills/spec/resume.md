@@ -12,7 +12,7 @@ Run SKILL.md → *Preconditions*. A prep-stage spec routes to [prep.md](prep.md)
 
 ### A.2. Render the status table
 
-Use the supplied resume pack. Check its outer tags and any host truncation or saved-output notice first. Recover a cut result in full. Print the status table exactly as given. Use its handoffs and suggestion for A.3–A.4. Recover omitted notes in full from the indicated effective sources. If recovery fails, name the gap and stop. A native refusal ends the attempt.
+Use the supplied resume pack. Check its outer tags and any host truncation or saved-output notice first. Recover a cut result in full. Print the status table exactly as given. Right under it print the lines of `### Picked up from` that say who stopped or holds a phase, word for word, with their times and names. They are the answer to “where did we stop”, so the cuts in A.3 and A.4 never apply to them. Use its handoffs and suggestion for A.3–A.4. Recover omitted notes in full from the indicated effective sources. If recovery fails, name the gap and stop. A native refusal ends the attempt.
 
 Only where manual loading is supported and the pack is absent, use the following fallback.
 
@@ -72,6 +72,7 @@ Bullet rules:
 - **No trailing paragraph** elaborating on parallelizable tasks, blockers, or rationale. If a parallel task matters at Stage A scale, mention it as one extra bullet: `- (parallelizable: 4-pre, 4a)`.
 - If the pack's *Related specs* shows open `needs` ("Blocked by"), add one bullet: `- (blocked by: <spec>#<phase>, not done)`, or `<spec>` alone for a whole-spec need.
 - If the ready set has other phases, add one bullet: `- (also ready: 3, 5)`. That replaces the hand-written parallelizable bullet.
+- If the pack skips a phase that somebody on another machine holds, never leave it out silently: its `### Picked up from` line is already above. “Take it over” binds that phase, and execute takes the claim.
 - For `Stale: <text>`, report the reason. Suggest `/spec review <spec>` where permitted. Keep the bound target and wait.
 
 Avoid duplicating last-session items in the suggestion.
@@ -109,6 +110,7 @@ In one read-only batch within tool limits, deduplicate and open independent gaps
 
 - Include the spec guide, selected phase and required supplements, matching playbooks including the phase override, and applicable project and subsystem rules. Follow applicable sections of `design.md` and `technical.md` using the source links and headings. Include cross-cutting constraints, shared ownership and release decisions. Read the entire source when required, scope is broad or coverage is uncertain. Workers without separate file access use the full inline references. Respect host precedence. Follow newly revealed required links or narrower rules in the next batch.
 - Use effective code/task mode, gate kind and playbook. On joined plans the phase file supplies prose. Recover live tasks, questions, answers and handoffs including queued edits via permitted reads. A tracking ref alone may be stale. Stop if required content cannot be recovered.
+- When `### Picked up from` says documents are newer on the branch, read the ones this pack only links with the command it gives, never from this folder.
 - Use whole phase, PR-group and legacy handoffs. Include relevant predecessor decisions. Use the saved additional handoffs when scope expands. List `research/phase-<N>/` for this phase and open only notes for this interrupted chunk. Skip prep snapshots.
 - **Read scoped ledger and code-map**. For partial or uncertain coverage inspect `ledger/INDEX.md` for live load-bearing, general and matching phase rows (exact, lists or open ranges). Skip superseded rows. Read applicable decisions and needed linked entries, including map pointers. Use only map rows relevant to the phase. If the optional map is absent, locate code during recon.
 
@@ -116,4 +118,4 @@ In one read-only batch within tool limits, deduplicate and open independent gaps
 
 **Context only** — stop here before placement, joining, claims, unpark, gates, recon or implementation. A loaded pack never grants permission. For authorized work enter [execute §1](execute.md#1-load-the-principles) once. Preserve task routing and all approval checks. For code chunks, execute owns bundled `spec-driven:explore-waves` recon, preflight, council and the test-first cycle.
 
-**Refresh** after a tree switch, join, merge, plan or target change. Get one current result through the authorized route. Recheck live tasks, ownership, questions, pending edits and handoffs even at the same plan version. Reuse already read sections with unchanged content fingerprints in the same checkout. Check changed files, new links, project rules and expanded scope. Repeat B.1–B.2 only for affected inputs and resume at the interrupted step. Never replay successful placement or claims. The same phase ID or plan version alone cannot establish freshness. When file scope expands, check newly applicable rules and lessons. Recheck permissions at each operation. In Codex always run explicit lesson recall for the actual edit paths through the verified entry.
+**Refresh** after a tree switch, a folder that was brought up to date, join, merge, plan or target change. Get one current result through the authorized route. Recheck live tasks, ownership, questions, pending edits and handoffs even at the same plan version. Reuse already read sections with unchanged content fingerprints in the same checkout. Check changed files, new links, project rules and expanded scope. Repeat B.1–B.2 only for affected inputs and resume at the interrupted step. Never replay successful placement or claims. The same phase ID or plan version alone cannot establish freshness. When file scope expands, check newly applicable rules and lessons. Recheck permissions at each operation. In Codex always run explicit lesson recall for the actual edit paths through the verified entry.

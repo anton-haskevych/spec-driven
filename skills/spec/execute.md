@@ -26,7 +26,7 @@ For both routes honor these stops within Stage B. Follow only permitted operatio
 
 ### 0.3. Load Stage B context
 
-Follow [resume.md Stage B](resume.md#stage-b--deep-context-load) with the supplied result. After verifying the pick, announce `Executing Phase <N> — <name>` in one line. Skip the orientation table and confirmation prompt.
+Follow [resume.md Stage B](resume.md#stage-b--deep-context-load) with the supplied result. After verifying the pick, announce `Executing Phase <N> — <name>` in one line. Under it print the lines of the pack's `### Picked up from` that say who stopped or holds a phase, word for word. When one names another phase than yours, say so: the user may have meant that one. “Take it over” then goes for that phase (§1 → *Claim the phase*), with its own pack. Skip the orientation table and confirmation prompt.
 
 ## 1. Load the principles
 
@@ -38,6 +38,9 @@ At every change of checkout or plan (including placement, joining, takeover and 
 
 **Place the session in its tree first**, since the claim records the tree it's taken in: `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts trees place <spec> <phase>` (*Tools* → Trees). Run it as a command of its own, never chained with `claim take`: its answer decides whether to claim at all.
 - `Tree: <path> · … · existing`, where `<path>` is the session's working directory: stay here.
+- `… · brought up to date (+N commits)`: the folder now holds the newest published work. Pass it on, and refresh Stage B before anything else, because the pack you loaded is older than the files.
+- `Not up to date: …`: newer commits are missing here and the line says why. Tell the user before claiming. For `it also has N commits of its own`, merge `origin/<branch>` here first. For unsaved edits, ask whose they are and never delete them. A crew worker settles edits of its own phase as *Crew worker* says, then merges `origin/<branch>`. When the line says someone works or starts there, leave the folder alone.
+- `Not checked for newer commits: …`: pass it on in one line and carry on.
 - Any other `Tree: <path> …`: switch with `EnterWorktree` and `{ path: "<path>" }`, then carry on with §1 there. Pass on, in one line each, a `Trees:` line (the tree root it just detected for this person) and a `Setup failed:` line.
 - `EnterWorktree` refuses (a session already inside another worktree can only switch into `.claude/worktrees/`): run `bun ${CLAUDE_SKILL_DIR}/tools/spec.ts launch execute <spec> <phase>`, which opens a session in that tree. Pass on its last line and stop here.
 - `trees: <path> is busy, <reason>`: another session is working there: it holds a claim (`after <spec> <phase> (<session>)`), is mid-task, or sits idle with uncommitted changes. Never share a tree, and don't claim. Tell the user which session and why, and stop. A session left open after its handoff, idle in a clean tree, doesn't hold it, so the tab you launched from never blocks you.

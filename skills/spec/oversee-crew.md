@@ -12,7 +12,7 @@ Use the same workflow on both hosts. In Claude, every command is `bun ${CLAUDE_S
 
 ## Extra instructions
 
-When handing off to an overseer, append the user's additional instructions verbatim to the standard request. Keep the sending agent's context separate. Preserve the intended audience and scope. Pass relevant guidance into affected worker and reviewer briefs alongside the base instructions. For a targeted launch use the existing `--note` option before the next tick. For an active Codex worker use the bound `crew message` once. Preserve outstanding guidance at controller handoff. A preference or recommendation grants no additional permissions.
+When handing off to an overseer, append the user's additional instructions verbatim to the standard request. Keep the sending agent's context separate. Preserve the intended audience and scope. Pass relevant guidance into affected worker and reviewer briefs alongside the base instructions. For a targeted launch use the existing `--note` option before the next tick. For a worker that already runs use `crew message <id> "<text>"` once, with this crew's `--spec`. It reaches a Codex worker. For a live Claude worker it prints the SendMessage line to use. `--resume` wakes a worker that ended and still holds its claim, before the next tick closes it. Preserve outstanding guidance at controller handoff. A preference or recommendation grants no additional permissions.
 
 **Codex follow-ups.** After an uncertain send, keep the original assignment and use the next ordinary wait, tick or roster observation. Never repeat a message to check delivery. Report the failing method, elapsed wait, what remains unconfirmed and the next check. Acknowledgement establishes acceptance only. An uncertain execution resume also holds new capacity decisions for older installations until the new turn is verified. Keep checking other verified workers and authorized PRs independently. When the worker list cannot be read, only the work it belongs to waits and the next tick checks again. A merged PR does not close its babysitter. Tick does, once that worker has ended.
 
@@ -147,9 +147,9 @@ or a specific instruction that the phase record cannot convey. Use `crew launch 
 
 ## 3. Wait and act
 
-Start one `crew wait <every ## Launched id> --controller <value>` in background Bash. It checks immediately and rechecks
-after relevant signals. Timed checks still cover workers and local changes every 20 seconds and origin
-and held reviews every 60 seconds. On a worker or project change,
+Start one `crew wait <every ## Launched id> --controller <value>` in background Bash. It checks immediately. It compares
+Claude workers and crew files every 2 seconds, Codex workers on their status event and every 20 seconds, origin and held
+reviews every 60 seconds. It ends when a worker ended, crashed, asks, or ended its turn while it holds its phase. On a worker or project change,
 run `crew tick`, act on its lines and start the next wait. Tick remembers handled changes. If observation
 is unavailable, tick again. Only the work that could not be read waits.
 On a PR review change or the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).

@@ -1,6 +1,6 @@
 import { phaseDocDone } from "../state-source";
 import type { PhaseDoc } from "./phase-doc";
-import { DEFAULT_PR_GROUP } from "./pr-doc";
+import { DEFAULT_PR_GROUP } from "./default-pr-group";
 import type { SpecBranch, SpecDoc } from "./spec-doc";
 
 // What keeps specLayout whole in spec-branch mode (ledger: principle-one-spec-layout): every open code phase has a

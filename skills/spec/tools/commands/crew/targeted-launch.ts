@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { BoardInputs } from "../../board/inputs";
 import { parkedPhases } from "../../board/parked";
-import { rowKey } from "../../board/phase-keys";
+import { rowKey } from "../../core/row-key";
 import { normalizePhaseHint } from "../../context/request";
 import { childLines, sectionLines } from "../../core/markdown-sections";
 import type { PhaseEdges } from "../../core/phase-edges";
@@ -20,7 +20,7 @@ import { parseRunFile } from "../../crew/run-state";
 import { boardScope, inScope, openSpecRuns } from "../../crew/scope";
 import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
 import { HOLD_LABEL } from "../../pr/checks/rollup";
-import { DEFAULT_PR_GROUP } from "../../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import type { CrewLaunchRequest } from "./launch-session";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { coordinationAdvice, selectWork } from "./tick-selection";

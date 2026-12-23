@@ -22,22 +22,36 @@ export type ClaudeFacts = {
   claim?: ClaimFact;
 };
 
+// The same facts from a list that may not be this session's own. Only a process seen working is certain then.
+export function doubted(facts: ClaudeFacts, unread: string): ClaudeFacts {
+  return facts.process === "live" || typeof facts.process === "object" ? facts : { ...facts, process: { unread } };
+}
+
 export type CodexFacts =
-  | { runtime: "codex"; turn: "running" | Unread }
+  | { runtime: "codex"; turn: "running" }
+  | { runtime: "codex"; turn: Unread }
   | { runtime: "codex"; turn: "finished"; shutdown: "verified" | Unread };
 
 export type WorkerFacts = ClaudeFacts | CodexFacts | { runtime: "not-started" } | { runtime: "other-machine" };
+
+const JUST_SENT_MS = 2 * 60_000;
+
+// An unreadable or future time counts as moments ago: it can only make a worker hold.
+export function momentsAgo(at: string | undefined, now: Date): boolean {
+  return !(now.getTime() - Date.parse(at ?? "") >= JUST_SENT_MS);
+}
 
 export type EndProof = "job-settled" | "handed-off" | "process-gone" | "pid-reused" | "turn-finished" | "not-running";
 
 export type Liveness =
   | { kind: "running" }
   | { kind: "ended"; proof: EndProof }
-  | { kind: "unknown"; reason: string };
+  // "starting": sent moments ago, and its process has not shown up yet.
+  | { kind: "unknown"; reason: string; starting?: true };
 
 const running: Liveness = { kind: "running" };
 const ended = (proof: EndProof): Liveness => ({ kind: "ended", proof });
-const unknown = (reason: string): Liveness => ({ kind: "unknown", reason });
+const unknown = (reason: string) => ({ kind: "unknown", reason } as const);
 
 export function livenessOf(facts: WorkerFacts): Liveness {
   switch (facts.runtime) {
@@ -66,7 +80,7 @@ function claudeLiveness(facts: ClaudeFacts): Liveness {
   if (process === "idle") return idleLiveness(facts);
   if (typeof process === "object") return unknown(process.unread);
   if (job === "settled") return ended("job-settled");
-  if (justSent) return unknown("just started");
+  if (justSent) return process === "none" ? { ...unknown("just started"), starting: true } : unknown("its process stopped moments ago");
   if (process === "gone") return ended("process-gone");
   if (process === "reused") return ended("pid-reused");
   return typeof job === "object" ? unknown(job.unread) : ended("not-running");

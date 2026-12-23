@@ -9,7 +9,7 @@ import type { ClaimDocument } from "./document";
 import { readClaimDocuments } from "./read-documents";
 import type { RemoteClaimDocument } from "./remote-documents";
 import { joinRemoteClaims, type RemoteClaimJoin } from "./remote-joins";
-import type { Holder } from "./remote-payload";
+import type { Holder } from "./holder";
 import { readRemoteClaimDocuments, type RemoteClaimReadDeps } from "./remote-read";
 import { heldClaimsFromSnapshot } from "./snapshot-status";
 import { claimsDir } from "./store";

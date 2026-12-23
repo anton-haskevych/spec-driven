@@ -1,3 +1,4 @@
+import { fastForward } from "../../core/fast-forward";
 import type { Git } from "../../core/git";
 import type { FileChange, Tip } from "../../core/land-on-ref";
 import type { PushGate } from "../../publish/push";
@@ -95,6 +96,6 @@ export function reconcile(git: Git, base: Publication, key: string, outputs: unk
   if (!proof.ok || proof.value !== base.head + " plan revision " + key || !matches(git, base.head, tip, outputs))
     return "plan: branch changed, reconcile the preview";
   if (current.head === tip) return "plan: revision confirmed at " + tip;
-  if (current.head !== base.head || !git.out(["merge", "--ff-only", tip]).ok) return "plan: revision " + tip + " checkout pending";
+  if (current.head !== base.head || !fastForward(git, tip).ok) return "plan: revision " + tip + " checkout pending";
   return "plan: revision confirmed at " + tip;
 }

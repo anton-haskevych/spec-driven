@@ -1,4 +1,4 @@
-import { workerReaders } from "./crew/worker-readers";
+import { workerHosts } from "./crew/worker-hosts";
 import { afterStartup } from "./crew/coordinator-start";
 import { boardOutput, parseBoardArgs } from "./board";
 import { boardMe, loadObservedBoardInputs } from "../board/load";
@@ -9,9 +9,10 @@ import { setPaused } from "./crew/pause";
 import { directCrew } from "./crew/direct";
 import { systemCrewDeps } from "../crew/deps";
 import { ownSessionId } from "../sessions/own";
-import { crewHost } from "../runtime/crew-host";
+import { callerContext } from "../runtime/caller-context";
 import { CREW_TICK_USAGE, crewTick } from "./crew/tick";
 import { CREW_LAUNCH_USAGE, crewLaunch } from "./crew/launch";
+import { CREW_MESSAGE_USAGE, messageFromClaude } from "./crew/message";
 import { CREW_CHECK_USAGE, crewCheck } from "./crew/check";
 import { CREW_WAIT_USAGE, crewWait } from "./crew/wait";
 import { CREW_OVERSEER_USAGE, CREW_START_USAGE, crewOverseer, crewStart } from "./crew/overseer";
@@ -29,6 +30,7 @@ const ACTIONS: Record<string, CrewAction> = {
   wait: { usage: CREW_WAIT_USAGE, run: (dir, args) => crewWait(dir, args) },
   check: { usage: CREW_CHECK_USAGE, run: (dir, args) => crewCheck(dir, args) },
   launch: { usage: CREW_LAUNCH_USAGE, run: (dir, args) => crewLaunch(dir, args) },
+  message: { usage: CREW_MESSAGE_USAGE, run: (dir, args) => messageFromClaude(dir, args) },
   tick: { usage: CREW_TICK_USAGE, run: (dir, args) => crewTick(dir, args) },
 };
 
@@ -38,8 +40,8 @@ export const CREW_USAGE = Object.values(ACTIONS)
 
 export function crewCommand(projectDir: string, args: readonly string[], execute?: (command: string[]) => Promise<string>): string | Promise<string> {
   const [name, ...rest] = args;
-  if (name && ["start", "continue", "release", "tick", "launch", "direct", "pause", "resume", "handoff"].includes(name) && !crewHost()) {
-    const deps = systemCrewDeps(workerReaders);
+  if (name && ["start", "continue", "release", "tick", "launch", "message", "direct", "pause", "resume", "handoff"].includes(name) && !callerContext()) {
+    const deps = systemCrewDeps(workerHosts);
     const sessions = deps.liveSessions();
     const actor = sessions.ok && sessions.value.find(s => s.sessionId === ownSessionId(deps.env));
     if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== projectDir)
@@ -49,7 +51,7 @@ export function crewCommand(projectDir: string, args: readonly string[], execute
   if (name === "resume") return afterStartup(projectDir, rest, setPaused(projectDir, name, rest));
   if (name === "board") return observeBoard(projectDir, rest);
   if (name === "pause" || name === "handoff") return setPaused(projectDir, name, rest);
-  if (name === "direct" && execute) return directCrew(projectDir, rest, systemCrewDeps(workerReaders), execute);
+  if (name === "direct" && execute) return directCrew(projectDir, rest, systemCrewDeps(workerHosts), execute);
   const action = name !== undefined && Object.hasOwn(ACTIONS, name) ? ACTIONS[name] : undefined;
   return action ? action.run(projectDir, rest) : `usage: ${CREW_USAGE}`;
 }
@@ -57,7 +59,7 @@ export function crewCommand(projectDir: string, args: readonly string[], execute
 async function observeBoard(root: string, args: string[]) {
   const parsed = parseBoardArgs(args, true);
   if (typeof parsed === "string") return parsed;
-  const deps = systemCrewDeps(workerReaders);
+  const deps = systemCrewDeps(workerHosts);
   const now = deps.now();
   const read = await loadObservedBoardInputs(root, { local: parsed.local, ownSessionId: ownSessionId(deps.env) }, deps, now);
   return boardOutput(read.ok ? { ok: true, value: buildBoard(read.value, now, boardMe(root, deps.runner)) } : read, parsed, true);

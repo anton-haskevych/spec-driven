@@ -7,7 +7,7 @@ import type { BoardInputs } from "./inputs";
 import { shownPrGroup } from "./joined-activity";
 import type { FlightRow } from "./model";
 import { ownerField } from "./people";
-import { rowKey, splitKey } from "./phase-keys";
+import { rowKey, splitKey } from "../core/row-key";
 
 export type FlightScope = Pick<BoardInputs, "nodes" | "workspaces">;
 

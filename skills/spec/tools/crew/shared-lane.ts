@@ -6,7 +6,7 @@ import { unsavedEdits } from "../trees/uncommitted";
 import { shareFiles } from "../ready/ready-set";
 import type { ReadyRow } from "../board/model";
 import type { BoardInputs } from "../board/inputs";
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import { claimRef } from "../claims/remote-payload";
 import { prClaimId } from "../claims/pr-claim";
 import { uncoveredTasks } from "../plan/delivery-history";

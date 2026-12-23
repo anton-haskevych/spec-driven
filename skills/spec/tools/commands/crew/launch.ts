@@ -1,4 +1,4 @@
-import { controllerProblem } from "./controller";
+import { controllerProblem } from "../../crew/controller";
 import { executionDeps } from "./runtime";
 import { parseArgs } from "node:util";
 import type { Result } from "../../core/result";

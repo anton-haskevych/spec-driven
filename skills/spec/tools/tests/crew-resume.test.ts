@@ -8,7 +8,7 @@ import { liveSession } from "./factories";
 import { crewLaunch } from "../commands/crew/launch";
 import { setPaused } from "../commands/crew/pause";
 import { controllerToken, parseRunFile, withState } from "../crew/run-state";
-import { withSessionHost, type CrewHost } from "../runtime/crew-host";
+import { withCaller, type CallerContext } from "../runtime/caller-context";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, env, OWN } from "./crew-tick-fast";
@@ -72,12 +72,11 @@ test.each(["codex", "claude"])("only the selected run resumes with both files pr
     };
     if (runtime === "claude") await check();
     else {
-      const host: CrewHost = {
+      const host: CallerContext = {
         own: { source: LOCAL_CODEX, id: OWN }, sessions: [], revision: "test",
-        agents: () => ({ ok: true, value: [] }), refresh: async () => {}, lastTurn: () => undefined,
-        confirm: async () => false, launch: async () => { throw Error("unexpected launch"); },
+        crew: true, refresh: async () => {},
       };
-      await withSessionHost(host, check);
+      await withCaller(host, check);
     }
   } finally { tree.cleanup(); }
 });

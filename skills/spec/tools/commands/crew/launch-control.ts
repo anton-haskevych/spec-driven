@@ -4,7 +4,7 @@ import type { Result } from "../../core/result";
 import { parseFrontmatter } from "../../core/frontmatter";
 import { isDeepStrictEqual } from "node:util";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
-import { controllerHolder, inRunScope, withControl } from "./controller";
+import { controllerHolder, inRunScope, withControl } from "../../crew/controller";
 
 const queues = new Map<string, Promise<void>>();
 

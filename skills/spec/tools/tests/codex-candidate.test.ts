@@ -93,7 +93,7 @@ test("the installed workflow requires its instructions, agents, handlers and pla
     "skills/explore-waves/agents/openai.yaml", "skills/spec/tools/runtime/legacy-writer.ts",
     "skills/spec/tools/runtime/writer-protection.ts",
     "skills/spec/tools/context/planning.ts", "skills/spec/tools/runtime/codex/personas.ts",
-    ...["ordinary-context", "ordinary-work", "native-crew", "worker-start-native"].map(name => `skills/spec/tools/runtime/codex/${name}.ts`),
+    ...["ordinary-context", "ordinary-work", "caller-sessions", "worker-start-native"].map(name => `skills/spec/tools/runtime/codex/${name}.ts`),
   ];
   for (const path of files) {
     const file = join(tree.root, path);

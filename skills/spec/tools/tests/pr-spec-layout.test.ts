@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PhaseState, SpecState } from "../core/spec-state";
-import { baseBranchOf, branchOf, groupBranch, isFinalPrGroup, laneOf, phasesOnBranch, pickGroup, specLayout } from "../pr/groups";
+import { baseBranchOf, branchOf, groupBranch, laneOf, phasesOnBranch, pickGroup, specLayout } from "../pr/groups";
+import { isFinalPrGroup } from "../plan/docs/default-pr-group";
 import { prTreeName } from "../plan/docs/pr-doc";
 import { phaseEdges, phaseState } from "./factories";
 

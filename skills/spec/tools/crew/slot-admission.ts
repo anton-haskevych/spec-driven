@@ -5,7 +5,7 @@ import type { Result } from "../core/result";
 import { machineFree } from "./machine";
 import type { MachineIndex } from "./machine-index";
 import type { participants } from "./machine-participants";
-import { reservationOf, targetKey } from "./reservations-document";
+import { handleOf, reservationOf, targetKey } from "./reservations-document";
 import { activeGrant, pauseIdentity, storedGrant, witnessed } from "./run-authority";
 import { parseRunFile } from "./run-state";
 import { sameRun, type Waiter, type Demand } from "./slot-queue";
@@ -55,8 +55,9 @@ export function unused(row: Waiter, records: Records) {
   if (!workers) return false;
   const match = workers.find(w => targetKey(reservationOf(w).target) === row.target);
   if (!row.resume) return !match && !workers.some(w => reservationOf(w).launchKey === row.key);
-  if (match?.state !== "owned" || match.handle.reservation.launchKey !== row.resume) return false;
-  const receipt = observedMessage(match.handle);
+  const worker = match && handleOf(match);
+  if (worker?.reservation.launchKey !== row.resume) return false;
+  const receipt = observedMessage(worker.reservation);
   return receipt !== null && receipt !== "observed " + row.key;
 }
 

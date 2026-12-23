@@ -4,8 +4,8 @@ applies-to: [phase 5]
 created: 2026-12-22T16:24:35-08:00
 ---
 
-# Whether overseer-continuity waits for phase 5
+# overseer-continuity waits for this whole spec
 
-**Status: open — needs a human call.**
+**Status: decided December 22.** Asked in the overseer-continuity review when its automatic switch should be built, Anton said "fully after 'fast-spec-operations'". That session passed the answer on. It reads it as the whole of that spec waiting for the whole of this one, and will declare `needs: [fast-spec-operations]` itself.
 
-That spec is in prep, and its research builds on run files and grants that phase 5 deletes. Recommended: it waits for phase 5 (`needs: [fast-spec-operations#5]` in its `CLAUDE.md`), so it is built once. The alternative is to build it now and rewrite part of it later. Asked on December 22, not answered. Nothing was changed there.
+So phase 5 settles the run's columns alone. overseer-continuity builds on what ships.

@@ -11,10 +11,8 @@ import { judgeLaunch } from "../../crew/settle-launch";
 import { parseLaunchTitle } from "../../launch/title";
 import { readPlansAt } from "../../plan/read-plans";
 import { specLayout } from "../../pr/groups";
-import { crewHost } from "../../runtime/crew-host";
 import { describeLiveness } from "../../runtime/liveness";
-import { loadAgents } from "../../sessions/agents";
-import { workerReaders } from "./worker-readers";
+import { workerHosts } from "./worker-hosts";
 
 export const CREW_CHECK_USAGE = "crew check <id>";
 
@@ -25,7 +23,7 @@ function describeWork(landed: LandedWork): string {
 }
 
 // What the next tick would do with one launch. It changes nothing.
-export async function crewCheck(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerReaders)): Promise<string> {
+export async function crewCheck(projectDir: string, args: readonly string[], deps: CrewDeps = systemCrewDeps(workerHosts)): Promise<string> {
   const [id, ...extra] = args;
   if (!id || extra.length) return `usage: ${CREW_CHECK_USAGE}`;
   const runs = listRunFiles(projectDir, deps.runner);
@@ -39,12 +37,10 @@ export async function crewCheck(projectDir: string, args: readonly string[], dep
   const [match] = matches;
   if (!match) return `crew check: ${id} is not in any run's ## Launched; the overseer closes out only its own sessions`;
   const { store, text, run, entry } = match;
-  const agents = crewHost()?.agents() ?? loadAgents(deps.runner);
-  if (!agents.ok) return `crew check: ${agents.reason}`;
   const repository = realpathSync.native(dirname(dirname(dirname(store.path))));
   const records = readRecords(repository);
   if (typeof records === "string") return "crew check: " + records;
-  const pending = pendingLaunches(store, text, deps, run, agents.value, deps.now().toISOString(), await askCodex(deps, repository, records));
+  const pending = pendingLaunches(store, text, deps, run, deps.now().toISOString(), await askCodex(deps, repository, records));
   if (!pending) return "crew check: cannot read this project's crew records";
   const launch = pending.judged.find(row => row.entry.id === id);
   const title = parseLaunchTitle(entry.title);

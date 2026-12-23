@@ -1,5 +1,5 @@
 import { currentOwner } from "../crew/slot-admission";
-import { withControl } from "../commands/crew/controller";
+import { withControl } from "../crew/controller";
 import { writeAtomically } from "../core/session-state";
 import { pauseIdentity, pauseFile, storedGrant, issueGrant, activeGrant, witnessed } from "../crew/run-authority";
 import { setPaused } from "../commands/crew/pause";
@@ -197,7 +197,7 @@ test("an older pause and resume cannot silently restore a witnessed scheduling d
     expect(witnessed(path, active)).toBeTrue();
     const updated = active + "\n## Scheduling decisions\npending\n";
     const child = Bun.spawnSync([process.execPath, "-e", `
-      import {withControl} from "${import.meta.dir}/../commands/crew/controller";
+      import {withControl} from "${import.meta.dir}/../crew/controller";
       import {readIfPresent, changeIfUnchanged} from "${import.meta.dir}/../claims/atomic-file";
       const path = ${JSON.stringify(path)};
       const read = () => readIfPresent(path);

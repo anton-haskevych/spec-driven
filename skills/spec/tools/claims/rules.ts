@@ -1,15 +1,15 @@
-import { sessionHost } from "../runtime/crew-host";
 import type { PhaseActivity } from "../board/activity";
-import { rowKey } from "../board/phase-keys";
+import { rowKey } from "../core/row-key";
 import type { Result } from "../core/result";
 import type { SpecState } from "../core/spec-state";
-import { isFinalPrGroup, type SpecLayout } from "../pr/groups";
+import { type SpecLayout } from "../pr/groups";
+import { isFinalPrGroup } from "../plan/docs/default-pr-group";
 import { sessionLabel } from "../sessions/label";
 import type { Liveness } from "../runtime/liveness";
 import type { LiveSession } from "../sessions/live";
 import { inactiveClaimStatus } from "./inactive-status";
 import { prClaimGroup } from "./pr-claim";
-import { remoteHolderName, type Holder } from "./remote-payload";
+import { remoteHolderName, type Holder } from "./holder";
 import type { Claim } from "./store";
 
 // "remote": another machine's claim, read from origin. claimStatus never returns it: liveness can't be
@@ -24,6 +24,8 @@ export interface HeldClaim {
 
 export interface ClaimContext {
   sessions: Result<LiveSession[]>;
+  // A Codex command can't see every session, so one missing from its list may still run.
+  unlistedMayRun: boolean;
   // Every listed worktree, not only the board's live ones: a merged worktree still holds its claim.
   worktrees: ReadonlySet<string>;
   baseStates: ReadonlyMap<string, SpecState>;
@@ -46,7 +48,7 @@ export function claimStatus(claim: Claim, context: ClaimContext): ClaimStatus {
   if (known === "ended") return inactiveClaimStatus(claim, context);
   if (!context.sessions.ok) return "unknown";
   if (context.sessions.value.some((session) => session.sessionId === claim.sessionId)) return "live";
-  if (sessionHost() || claim.sessionId.startsWith("codex-")) return "unknown";
+  if (context.unlistedMayRun || claim.sessionId.startsWith("codex-")) return "unknown";
   return inactiveClaimStatus(claim, context);
 }
 

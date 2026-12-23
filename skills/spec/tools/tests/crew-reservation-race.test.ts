@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { participant } from "../crew/machine-participants";
 import { crewTick } from "../commands/crew/tick";
 import { agent, env, OWN, tickPorts } from "./crew-tick-fast";
-import { withControl } from "../commands/crew/controller";
+import { withControl } from "../crew/controller";
 import { runFileStore } from "../crew/deps";
 import { unwrap } from "./crew-tick-fixture";
 import { crewLaunch } from "../commands/crew/launch";
@@ -21,7 +21,7 @@ afterEach(() => { setSystemTime(); tree.cleanup(); });
 test("a lost babysitter dispatch occupies its own cap across manual retries", async () => {
   tree.write(".git/spec-board/crew/run.md", newRunFile({ overseer: "o1", runner: "anton", started: "then",
     caps: { workers: 2, babysitters: 1 } }));
-  const deps = fastCrewDeps(tree.root, { env: { CLAUDE_CODE_SESSION_ID: "o1" }, claude: [[["claude", "--bg"], { code: 1, stderr: "lost" }]] });
+  const deps = fastCrewDeps(tree.root, { env: { CLAUDE_CODE_SESSION_ID: "o1" }, claude: [[["claude", "--bg"], { code: 124, stderr: "timed out after 60000 ms" }]] });
   const placed: string[] = [];
   const launch = (group: string) => crewLaunch(tree.root, ["babysit", "alpha", group, "hold"], deps, async () => {
     placed.push(group);
@@ -97,9 +97,9 @@ test("a launch that outwaits its bound names the holder and keeps no slot", asyn
 test("a pass waits for a launch step and acts on what it wrote", async () => {
   const path = tree.write(".git/spec-board/crew/run.md", newRunFile({ overseer: OWN, runner: "anton", started: "then",
     caps: { workers: 1, babysitters: 1 } }));
-  const deps = fastCrewDeps(tree.root, { env });
+  const deps = fastCrewDeps(tree.root, { env, agents: () => ({ ok: true, value: [{ ...agent("j1", "blocked", "alpha babysit A"), waitingFor: "input needed" }] }) });
   const store = unwrap(runFileStore(tree.root, deps.runner));
-  const { fake } = tickPorts({}, [agent("j1", "done", "alpha babysit A")]);
+  const { fake } = tickPorts({}, []);
   const step = Promise.withResolvers<void>();
   const launching = withControl(store, store.read(), undefined, async () => {
     await step.promise;
@@ -109,5 +109,5 @@ test("a pass waits for a launch step and acts on what it wrote", async () => {
   await Bun.sleep(30);
   step.resolve();
   await launching;
-  expect(await pass).toContain("Waiting: alpha babysit A");
+  expect(await pass).toContain("Needs you: alpha babysit A");
 });

@@ -1,3 +1,4 @@
+import { counted } from "../core/counted";
 import type { Git } from "../core/git";
 import { NETWORK } from "../core/remote-push";
 import type { Runner } from "../core/run";
@@ -41,8 +42,4 @@ export function keptWorkLines({ lanes, shipped }: { lanes: readonly KeptWork[]; 
 function describe({ branch, commits, unsaved, unread }: KeptWork): string[] {
   const facts = [...(commits ? [counted(commits, "commit")] : []), ...(unsaved ? [counted(unsaved, "unsaved file")] : []), ...(unread ? [`not fully read: ${unread}`] : [])];
   return facts.length ? [`${branch} (${facts.join(", ")})`] : [];
-}
-
-function counted(amount: number, what: string): string {
-  return `${amount} ${what}${amount === 1 ? "" : "s"}`;
 }

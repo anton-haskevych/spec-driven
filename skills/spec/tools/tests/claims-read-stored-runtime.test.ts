@@ -34,13 +34,14 @@ function store(record = claimDocument({ workspace: realpathSync(repo.dir) }).rec
 test("a linked checkout reads shared claims and classifies inactive owners using registered trees and base progress", async () => {
   const original = store();
   const tree = repo.linked;
-  const ref = { source: codexSource, id: "ended" };
+  const ref = { source: claudeSource, id: "ended" };
+  const claude: StoredRuntimeClaimDeps["readers"][number] = { source: claudeSource, read: async () => ({ sessions: [], coverage: [{ source: claudeSource, state: "complete" }] }) };
   store(claimDocument({ ref, phase: "2", workspace: realpathSync(tree.dir) }).record);
   store(claimDocument({ ref, phase: "3", workspace: "/missing" }).record);
   store(claimDocument({ ref, phase: "4", workspace: "/missing" }).record);
   const base = new Map<string, SpecState>([["alpha", { spec: { name: "alpha", dir: "/base/alpha" },
     hasProgress: true, phases: [phaseState({ id: "4", done: true })] }]]);
-  const result = await readStoredRuntimeClaims(tree.dir, deps({ readBaseStates: async () => ({ ok: true, value: base }) }));
+  const result = await readStoredRuntimeClaims(tree.dir, deps({ readers: [...deps().readers, claude], readBaseStates: async () => ({ ok: true, value: base }) }));
   if (!result.ok) throw new Error(result.reason);
   expect(result.value.local.map(row => row.status)).toEqual(["live", "closed", "gone", "done"]);
   expect(result.value.documents[0]?.record).toEqual(original.record);

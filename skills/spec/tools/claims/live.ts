@@ -1,11 +1,10 @@
 import { dirname } from "node:path";
-import { crewId } from "../runtime/crew-host";
 import type { Liveness } from "../runtime/liveness";
 import { LOCAL_CODEX } from "../runtime/sessions";
 import { gitAt } from "../core/git";
 import type { Runner } from "../core/run";
 import type { Env } from "../core/env";
-import { sameSession, sameSource } from "../runtime/identity";
+import { crewId, sameSession, sameSource } from "../runtime/identity";
 import { sessionLabel } from "../sessions/label";
 import { loadLiveSessions } from "../sessions/live";
 import { CLAUDE_CODE_SOURCE, claudeSessionRef } from "../sessions/session-doc";

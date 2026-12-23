@@ -4,7 +4,7 @@ import type { Runner } from "../core/run";
 import type { SpecState } from "../core/spec-state";
 import { parseRef } from "../graph/relations";
 import { phaseMerged, phaseShipped, uncoveredTasks } from "../plan/delivery-history";
-import { DEFAULT_PR_GROUP } from "../plan/docs/pr-doc";
+import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { Task } from "../plan/docs/phase-doc";
 import { recordedCommit } from "../plan/docs/task-evidence";
 import type { PlanSource } from "../plan/read-plans";

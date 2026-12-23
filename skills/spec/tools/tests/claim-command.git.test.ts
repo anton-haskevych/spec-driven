@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { pushClaim } from "../claims/remote";
 import { claimCommand, type ClaimDeps } from "../commands/claim";
-import { crewDepsOn } from "./crew-fake-deps";
+import { noCodex, crewDepsOn } from "./crew-fake-deps";
 import { admitBackground } from "../crew/background-admission";
 import { claimStateOf } from "../crew/claim-state";
 import { runFileStore } from "../crew/deps";
@@ -172,10 +172,8 @@ describe("claim command (real git)", () => {
       [{ id: "codex-t1", title: "a execute 1", at: "2026-10-01T00:00:00Z" }]));
     let shutdown: "verified" | { unread: string } = { unread: "a command is still running" };
     const taker = deps("s2");
-    taker.crew = crewDepsOn(runner, { env: taker.env, workers: {
-      claude: () => ({ jobs: new Map(), processes: [{ sessionId: "s2", state: "live" }] }),
-      codex: async refs => refs.map(() => ({ runtime: "codex", turn: "finished", shutdown })),
-    }, machine: { host: "laptop", automatic: true, directory: () => join(main, ".git", "machine") } });
+    taker.crew = crewDepsOn(runner, { env: taker.env, machine: { host: "laptop", automatic: true, directory: () => join(main, ".git", "machine") } });
+    taker.crew.hosts.codex = { ...noCodex, list: async known => known.map(({ id }) => ({ id, facts: { runtime: "codex", turn: "finished", shutdown } })) };
     const take = () => claimCommand(repo.dir, ["take", "a", "1"], taker);
     expect(await take()).toContain("a command is still running");
     shutdown = "verified";

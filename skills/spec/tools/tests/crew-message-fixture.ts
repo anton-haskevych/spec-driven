@@ -1,24 +1,25 @@
 import { enrolled } from "./machine-fixture";
-import { deliverWorkerMessage } from "../runtime/codex/worker-message";
+import { deliverMessage } from "../crew/tell-worker";
 import { controllerToken } from "../crew/run-state";
 import { expect } from "bun:test";
 import { admitBackground } from "../crew/background-admission";
 import { existsSync, appendFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runIdentity } from "../crew/background-admission";
-import { readReservations } from "../crew/machine-participants";
 import { runFileStore } from "../crew/deps";
 import { newRunFile, withLaunched } from "../crew/run-state";
 import { bootstrapPin } from "../crew/worker-ownership";
 import { dispatchLegacy } from "../runtime/legacy-writer";
-import { withSessionHost } from "../runtime/crew-host";
-import { nativeCrew } from "../runtime/codex/native-crew";
-import { messageWorker } from "../runtime/codex/worker-message";
+import { withCaller } from "../runtime/caller-context";
+import { crewCaller } from "../runtime/codex/caller-sessions";
+import { crewMessage } from "../commands/crew/message";
+import { settleMessages } from "../crew/settle-messages";
+import { workerDetails } from "./crew-worker-details";
 import { assignmentDigest, type WorkerInput } from "../runtime/codex/worker-start-native";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { nativeThread } from "./codex-fixture";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { assignedWorker, ok, worker } from "./crew-native-fixture";
+import { assignedWorker, codexOn, ok, worker } from "./crew-native-fixture";
 
 export function messageFixture(root: string) {
   const cwd = realpathSync(root);
@@ -70,10 +71,9 @@ export function messageFixture(root: string) {
     return state.send();
   } };
   const saved = join(dir, "reservations.json");
-  const host = nativeCrew({ own, cwd, root: "/plugin", revision: "sha256:" + "b".repeat(64), rpc,
-    workers: () => readReservations(common)?.flatMap(row => row.state === "owned" ? [row.handle] : []) ?? [] });
-  host.recovery = () => true;
-  Object.assign(r, { repository: common, run: "run.md", generation: withSessionHost(host, () => runIdentity(store.value, text, "mac")!.generation) });
+  const host = crewCaller({ own, cwd, revision: "sha256:" + "b".repeat(64), rpc });
+  deps.hosts.codex = codexOn(rpc);
+  Object.assign(r, { repository: common, run: "run.md", generation: withCaller(host, () => runIdentity(store.value, text, "mac")!.generation) });
   r.checkout = { head: "c".repeat(40), branch: "feat/alpha", hold: false };
   r.checkout.bootstrap = bootstrapPin(r, handle.session, assignmentDigest(input));
   if (!store.value.read()) {
@@ -82,12 +82,17 @@ export function messageFixture(root: string) {
   }
   const messages = () => readFileSync(frames, "utf8").trim().split("\n").map(line => JSON.parse(line));
   const send = async (body = "Keep this correction private", resume = false) => {
-    await host.refresh("wait");
+    await host.refresh("caller");
     const args = [job, body, ...(resume ? ["--resume"] : [])];
-    return withSessionHost(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
-      () => messageWorker(rpc, cwd, undefined, args, host, "/plugin", deps), { refusal: "none" }));
+    return withCaller(host, () => dispatchLegacy(cwd, ["crew", "message", ...args], deps.runner,
+      () => crewMessage(runFileStore(cwd, deps.runner), args, deps, { root: "/plugin", revision: host.revision }), { refusal: "none" }));
   };
-  return { handle, cwd, deps, saved, path, messages, frames, state, send, items, host, store: store.value };
+  // What a tick knows about the worker after it looked for the message.
+  const observe = async () => withCaller(host, async () => {
+    await settleMessages(deps, store.value, store.value.read()!);
+    return workerDetails(deps, common);
+  });
+  return { handle, cwd, deps, saved, path, messages, frames, state, send, observe, items, host, store: store.value };
 }
 
 export async function interruptMessage(root: string) {
@@ -104,11 +109,9 @@ export async function verifyInterruptedMessage(root: string) {
   expect(f.messages()).toHaveLength(1);
   await expect(f.send()).rejects.toThrow("unconfirmed");
   f.items.push({ type: "userMessage", id: "after-exit", content: f.messages()[0] });
-  await f.host.refresh("roster");
-  const jobs = f.host.agents();
-  expect(jobs.ok && jobs.value[0]).toMatchObject({ state: "working" });
+  expect(await f.observe()).toBe("running");
   const reserve = () => admitBackground(f.store, f.deps, f.store.read()!, { kind: "execute", spec: "beta", id: "1" });
-  const result = await withSessionHost(f.host, () => dispatchLegacy(f.cwd, ["crew", "tick"], f.deps.runner,
+  const result = await withCaller(f.host, () => dispatchLegacy(f.cwd, ["crew", "tick"], f.deps.runner,
     async () => JSON.stringify(await reserve()), { refusal: "none" }));
   expect(JSON.parse(result)).toMatchObject({ ok: true });
   expect(f.messages()).toHaveLength(1);
@@ -136,10 +139,9 @@ export async function resumeFixture(root: string) {
       submitted?.("submitted");
       return at ? ok({ turn: { id: "resumed" } }) : { ok: false, reason: "lost reply" };
     } };
-    const authority = { runner: f.deps.runner, controller: controllerToken(f.store.read()!),
-      execution: { directory, store: f.store, deps: f.deps } };
+    f.deps.hosts.codex = codexOn(rpc);
     return dispatchLegacy(f.cwd, ["crew", "message"], f.deps.runner, () =>
-      deliverWorkerMessage(rpc, handle, "continue", true, () => {}, undefined, authority), { refusal: "none" });
+      deliverMessage(f.deps, { store: f.store, handle, controller: controllerToken(f.store.read()!), message: { text: "continue", resume: true }, check: () => {} }), { refusal: "none" });
   };
   return { f, worker, handle, directory, send };
 }

@@ -6,7 +6,7 @@ import { isRecord } from "../core/frontmatter";
 import { sendRecheck } from "./coordinator-process";
 import type { MachineIndex } from "./machine-index";
 import { allocate, sameRun, type Clock, type Demand, type SlotQueue, type Waiter } from "./slot-queue";
-import { digest } from "./wait-state";
+import { digest } from "../core/digest";
 
 let boot: string | undefined;
 export function slotClock(): Clock {

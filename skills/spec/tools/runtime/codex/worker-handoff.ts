@@ -1,9 +1,7 @@
-import { workerTitle } from "../../crew/reservations-document";
 import { isRecord } from "../../core/frontmatter";
-import type { WorkerHandle } from "../../crew/worker-ownership";
-import { nativeRoot } from "./decode";
+import type { KnownWorker } from "../worker-host";
 import { callingDesktop } from "./desktop-caller";
-import { checkAssignment, type assignmentTurns } from "./ordinary-history";
+import { checkAssignment, workerThread, type assignmentTurns } from "./ordinary-history";
 import type { ProbeRpc } from "./probe-rpc";
 import { desktopDelivery } from "./worker-observe";
 
@@ -33,33 +31,26 @@ export async function firstInput(rpc: ProbeRpc, threadId: string, turnId: string
   return row.item;
 }
 
-export async function assignedThread(rpc: ProbeRpc, handle: WorkerHandle) {
-  const { session: { id }, reservation: r } = handle;
-  if (!r.checkout || (r.target.kind === "execute" && !r.checkout.bootstrap)) throw Error("Missing original execution binding");
-  const read = await rpc.request("thread/read", { threadId: id, includeTurns: false });
-  if (!read.ok) throw Error(read.reason);
-  const thread = isRecord(read.value) && read.value.thread;
-  const name = workerTitle(r.target);
-  if (!isRecord(thread) || !nativeRoot(thread) || thread.id !== id || thread.name !== name || thread.cwd !== r.cwd || !isRecord(thread.status))
-    throw Error("Original worker identity changed");
-  const original = await firstInput(rpc, id, handle.turn);
+// The thread, once its first message proves that it is this assignment.
+export async function assignedThread(rpc: ProbeRpc, worker: KnownWorker) {
+  const { assignment } = worker;
+  if (!assignment) throw Error("Missing original worker assignment");
+  const thread = await workerThread(rpc, worker);
+  const original = await firstInput(rpc, thread.id, assignment.firstTurn);
   if (original.type !== "userMessage") throw Error("Missing original worker assignment");
-  checkAssignment(original.content, handle);
-  return thread.status.type;
+  checkAssignment(original.content, assignment);
+  return thread;
 }
 
-export async function handoffCaller(rpc: ProbeRpc, handle: WorkerHandle, turns: Awaited<ReturnType<typeof assignmentTurns>>,
+export async function handoffCaller(rpc: ProbeRpc, worker: KnownWorker, [latest]: Awaited<ReturnType<typeof assignmentTurns>>,
   desktop = callingDesktop) {
-  const { session: { id }, reservation: r } = handle;
-  const latest = turns[0];
-  if (r.target.kind !== "execute" || !latest || latest.id === handle.turn)
-    throw Error("Handoff recovery requires a continuation of the original execution");
-  const status = await assignedThread(rpc, handle);
+  if (latest.id === worker.assignment?.firstTurn) throw Error("Handoff recovery requires a continuation of the original execution");
+  const { id, cwd, status } = await assignedThread(rpc, worker);
   const input = await firstInput(rpc, id, latest.id);
   if (input.type !== "userMessage" && !desktopDelivery(input)) throw Error("Unverified worker continuation");
   if (latest.status === "inProgress" && status === "active") return;
   if (latest.unfinished && status === "notLoaded") {
-    const caller = await desktop(rpc, id, r.cwd, new Date().toISOString());
+    const caller = await desktop(rpc, id, cwd, new Date().toISOString());
     if (caller) return caller;
   }
   throw Error("Resume handoff in the client that owns this worker");

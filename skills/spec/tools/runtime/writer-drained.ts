@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { changeIfUnchanged, removeIfUnchanged } from "../claims/atomic-file";
 import { claimOriginKey } from "../claims/managed-store";
-import type { Holder } from "../claims/remote-payload";
+import type { Holder } from "../claims/holder";
 import { fullCommit } from "../core/commit";
 import { isRecord } from "../core/frontmatter";
 import { gitAt, gitCommonDir, stateDirIn, type Git } from "../core/git";

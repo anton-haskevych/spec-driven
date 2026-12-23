@@ -60,7 +60,7 @@
       "imports": [
         {
           "original": "./wait-state",
-          "relocated": "../../../../crew/wait-state"
+          "relocated": "../../../../core/digest"
         },
         {
           "original": "../core/frontmatter",

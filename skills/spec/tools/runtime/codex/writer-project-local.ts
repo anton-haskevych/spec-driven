@@ -1,7 +1,7 @@
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readClaimDocuments } from "../../claims/read-documents";
-import type { Holder } from "../../claims/remote-payload";
+import type { Holder } from "../../claims/holder";
 import { stateDirIn } from "../../core/git";
 import type { Result } from "../../core/result";
 import { reservationDocument, reservationOf } from "../../crew/reservations-document";

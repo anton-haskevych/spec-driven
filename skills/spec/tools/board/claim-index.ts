@@ -1,5 +1,5 @@
 import type { ClaimStatus } from "../claims/rules";
-import { rowKey } from "./phase-keys";
+import { rowKey } from "../core/row-key";
 
 interface TargetedClaim {
   claim: { spec: string; phase: string };

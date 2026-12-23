@@ -1,3 +1,4 @@
+import { callerContext } from "../runtime/caller-context";
 import type { Git } from "../core/git";
 import type { Result } from "../core/result";
 import type { SpecState } from "../core/spec-state";
@@ -13,7 +14,7 @@ import { claimsDir, loadClaims, type Claim } from "./store";
 // An unreadable worktree list counts every claimed worktree as present: no claim reads gone by accident.
 function claimContext(worktrees: Result<Workspace[]>, sessions: Result<LiveSession[]>, baseStates: ReadonlyMap<string, SpecState>, claims: readonly Claim[]): ClaimContext {
   const paths = worktrees.ok ? worktrees.value.map((worktree) => worktree.path) : claims.map((claim) => claim.workspace);
-  return { sessions, worktrees: new Set(paths), baseStates };
+  return { sessions, unlistedMayRun: !!callerContext(), worktrees: new Set(paths), baseStates };
 }
 
 export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates: ReadonlyMap<string, SpecState>, worktrees?: Result<Workspace[]>, evidence?: ClaimContext["evidence"]): HeldClaim[] {
@@ -25,13 +26,16 @@ export function heldClaims(git: Git, sessions: Result<LiveSession[]>, baseStates
   return claims.map((claim) => ({ claim, status: claimStatus(claim, context) }));
 }
 
+// `unchecked` says why origin could not be asked. The list is then empty, which is not the same as "nobody".
+export type RemoteHeld = Result<HeldClaim[]> & { unchecked?: string };
+
 // A mirrored claim must match the target and holder as well as the legacy Claude identity.
-export function remoteHeldClaims(git: Git, local: readonly HeldClaim[], observed?: (rows: import("./remote").RemoteClaim[]) => void): Result<HeldClaim[]> {
+export function remoteHeldClaims(git: Git, local: readonly Pick<HeldClaim, "claim">[], observed?: (rows: import("./remote").RemoteClaim[]) => void): RemoteHeld {
   if (!git.out(["remote", "get-url", "origin"]).ok) return { ok: true, value: [] };
   const fetched = fetchClaims(git);
   if (!fetched.ok) return fetched.invalid
     ? { ok: false, reason: `cannot verify origin claims: ${fetched.reason}` }
-    : { ok: true, value: [] };
+    : { ok: true, value: [], unchecked: fetched.reason };
   observed?.(fetched.value);
   const here = readHolder(git, hostname());
   const value = fetched.value.flatMap<HeldClaim>(({ claim, holder }) => {

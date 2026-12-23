@@ -5,7 +5,7 @@ import { checkoutPath, terminalWord } from "../launch/request";
 import { parseLaunchTitle, SPEC_NAME } from "../launch/title";
 import { sameSession, sameSource, sourceKey } from "../runtime/identity";
 import type { SessionRef, SourceCoverage, SourceRef } from "../runtime/sessions";
-import type { AgentState } from "../sessions/agents";
+import type { Liveness } from "../runtime/liveness";
 import type { VerifyLease } from "../workspaces/coordination";
 import type { ReservationContext, ReservationRequest, RunCapacity } from "./reservations";
 import { targetKey } from "./reservations-document";
@@ -22,7 +22,7 @@ export interface WorkerRun extends Pick<WorkerReservation, "repository" | "run" 
 }
 
 type LegacyWorker = Pick<WorkerReservation, "repository" | "run" | "machine">
-  & Pick<LaunchedEntry, "title"> & { state: AgentState };
+  & Pick<LaunchedEntry, "title"> & { state: Liveness["kind"] };
 
 export interface CapacityScope {
   claudeHome?: string;
@@ -155,7 +155,7 @@ function capacity(evidence: WorkerAuthorityEvidence, request?: ReservationReques
       }
     }
     if (job.machine === owner.machine && title.sub === "execute"
-      && job.state !== "done" && job.state !== "stopped") otherMachineWorkers++;
+      && job.state !== "ended") otherMachineWorkers++;
   }
   for (const job of otherRepositoryReservations) {
     if (!validReservation(job) || job.machine === UNKNOWN || !checkoutPath(job.repository) || job.repository === repository) return UNSAFE;
