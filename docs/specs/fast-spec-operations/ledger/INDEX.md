@@ -25,6 +25,7 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `docs/specs/_ledger/gotcha-bun-spawn-ignores-later-env-changes.md` — [general] — a child without env misses what the preload set
 - `docs/specs/_ledger/gotcha-tests-run-from-the-repo-root.md` — [general] — Run `bun test` from the repo root, with exact files
 - `gotcha-an-open-session-is-no-end-and-no-start.md` — [phase 5, 8, 9, 11] — hand-off keeps the row, a fresh wake-up can look ended
+- `gotcha-a-failed-start-is-an-event-too.md` — [phase 5, 8] — a pass woken by its own failed start would never stop
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
