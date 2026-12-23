@@ -19,7 +19,10 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/ready/release-graph.ts` | The one graph over completion, merge, deployment and shared files, across readable specs | 1 |
 | `skills/spec/tools/ready/independent-groups.ts` | Which groups must ship alone, for the order display, previews and start | 1 |
 | `skills/spec/tools/crew/rules/release-contents.ts` | What a candidate contains and what blocks it, as a plain function | 2 |
-| `skills/spec/tools/crew/rules/delivery-hold.ts` | Who may start or push during a release, as a plain function | 4 |
+| `skills/spec/tools/crew/rules/release-hold.ts` | Who may start or push during a release, as plain functions | 4 |
+| `skills/spec/tools/crew/read-release-contents.ts` | Answers the Git questions for that rule | 2 |
+| `skills/spec/tools/plan/release-request.ts` | Reads the release request fresh, and writes it from 4a on | 4, 4a |
+| `skills/spec/tools/pr/observe.ts` | Reads several PRs from GitHub and writes nothing | 3 |
 
 ## Existing files touched
 
@@ -29,7 +32,10 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/plan/revision/save.ts` | Reconcile the same scoped correction | [Replay](ledger/gotcha-delayed-completions.md) |
 | `skills/spec/tools/crew/managed-tick-picks.ts` | Carry parked dependencies through admission | [Replay](ledger/gotcha-delayed-completions.md) |
 | `skills/spec/tools/commands/crew/tick.ts` | Close-out, delivery and refill can share a tick | [Release proof](ledger/decision-release-evidence.md) |
-| `skills/spec/tools/crew/settle-launch.ts` | Save what a closed worker contributed, without holding its slot | [Hub](ledger/decision-fit-the-hub.md) |
+| `skills/spec/tools/commands/merge-back.ts`, `skills/spec/tools/commands/push.ts` | Save whose work each push brought onto the integration branch | [Hub](ledger/decision-fit-the-hub.md) |
+| `skills/spec/tools/crew/read-landed-work.ts` | A shipped phase must still count as landed after a squash and a continuation | [Hold](ledger/decision-release-on-the-spec-document.md) |
+| `skills/spec/tools/crew/wait-pr.ts` | Today's reader of a held PR. Moves onto `pr/observe.ts` | [Hub](ledger/decision-fit-the-hub.md) |
+| `skills/spec/tools/plan/record-tick.ts` | A tick pushes the current branch too | [Publication](ledger/principle-protect-publication.md) |
 | `skills/spec/tools/plan/pr-sync.ts` | Handle sightings without crediting untouched lanes | [Release proof](ledger/decision-release-evidence.md) |
 | `skills/spec/tools/plan/ops/continue-branch.ts` | Archive membership and reset unfinished lanes | [Release proof](ledger/decision-release-evidence.md) |
 | `skills/spec/tools/commands/crew/continue.ts` | Verify main and publish the next destination | [Publication](ledger/principle-protect-publication.md) |
@@ -39,4 +45,4 @@ Use the phase entries for full edit lists. These are the decision points shared 
 
 ## External references
 
-- [Review and evidence](reviews/2026-12-20-release-boundaries.md)
+- [Review and evidence](reviews/2026-12-20-release-boundaries.md) and [the hold and hub review](reviews/2026-12-22-release-hold-and-hub-fit.md)
