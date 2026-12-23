@@ -1,6 +1,4 @@
 ---
-needs: [5b]
-pr: C
 ---
 
 # Phase 5ba — Nobody is stuck while the move waits
