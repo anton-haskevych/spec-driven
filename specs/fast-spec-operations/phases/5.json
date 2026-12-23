@@ -53,6 +53,11 @@
       "id": "5.9",
       "text": "Every changing command checks `min_writer` first",
       "done": false
+    },
+    {
+      "id": "5.10",
+      "text": "Taking over a crew is one change to its run row, whichever app started it, with its running workers",
+      "done": false
     }
   ]
 }
