@@ -114,7 +114,7 @@ Claude skill hooks live in the main skill's frontmatter. Claude plugin hooks use
 | `skill/PreToolUse` | 4c | Recall lessons and detect changed plans | Pending U · Source matcher checked. Verify trusted recall and plan changes. |
 | `skill/PostToolUse` | 4c | Validate written files and check the context budget | Pending U · Source commands checked. Verify file feedback and budget scope. |
 | `claude/PostToolUse`, `claude/Stop` | 4c | Track spec writes and warn about unsaved work | Pending U · Source commands checked. Verify actual write and stop warnings. |
-| `codex/PostToolUse` | 4c | Record spec files changed by patches | Pending U · Source command checked. Verify the recording after upgrade and trust review. |
+| `codex/PreToolUse`, `codex/PostToolUse` | 4c | Route patch feedback and context checks in scope | Pending U · Historical feedback. Verify scoped delivery after upgrade and trust review. |
 | `codex/Stop`, `codex/SessionEnd` | 4c | Keep warnings and session cleanup separate | Pending U · Source events checked. Verify warnings and cleanup on separate events. |
 
 ## Cross-mode contracts
