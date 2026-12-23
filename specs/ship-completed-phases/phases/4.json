@@ -37,7 +37,21 @@
     {
       "id": "4.2",
       "text": "Apply the hold as two plain rules at automatic, targeted and independent starts, at every claim outcome in the contract's table and at every push it lists, a tick sent later from the queue included. Lanes, phases that ship alone, other specs and the PR's sitter stay free. Make the push check required. Race a claim against the request and against the seal in both orders, with lost answers and an older version.",
-      "done": false
+      "done": true,
+      "evidence": "828f11adc5575b7fb07829d6a86fab3477c38a21 on origin/feat/ship-completed-phases-pr-b",
+      "doneAt": "2026-12-23T04:59:44.615Z",
+      "doneBy": "f64a5c1a-e339-43f5-9519-effac4424352",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f64a5c1a-e339-43f5-9519-effac4424352"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "ship-completed-phases-pr-b"
     }
   ]
 }
