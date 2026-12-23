@@ -1,6 +1,6 @@
 {
   "id": "3",
-  "title": "Remember each release and recover the next branch",
+  "title": "Remember which release shipped each phase",
   "outcome": "The same crew can continue after a merge and tell which release shipped each phase. Higher effort. Misattribution could hide work or repeat a release.",
   "file": "phases/phase-3-recover-after-merge.md",
   "needs": [
