@@ -41,7 +41,7 @@ No Git, host or network call happens inside a transaction. Queries name their co
 meta      (key TEXT PRIMARY KEY, value TEXT)            -- hub_id, min_writer. The schema number is PRAGMA user_version
 projects  (id TEXT PRIMARY KEY, remote TEXT, main_tip TEXT, record_tip TEXT, fetched_at INTEGER)
 clones    (common_dir TEXT PRIMARY KEY, project TEXT, main_dir TEXT)
-moves     (common_dir TEXT, move TEXT, at INTEGER, PRIMARY KEY (common_dir, move))     -- section 8, written with the imported rows
+moves     (common_dir TEXT, move TEXT, at INTEGER, news TEXT, PRIMARY KEY (common_dir, move))     -- section 8, written with the imported rows
 sessions  (id TEXT PRIMARY KEY, host TEXT, project TEXT, cwd TEXT, spec TEXT, mode TEXT,
            person TEXT, machine TEXT, seen_at INTEGER, told_seq INTEGER)
 runs      (id TEXT PRIMARY KEY, project TEXT, common_dir TEXT, spec TEXT, overseer TEXT, runner TEXT, state TEXT,
@@ -300,7 +300,7 @@ The same steps also run against the real hub in a temporary file (`tests/simulat
 **The crew's move, in this order.**
 
 1. **No old version starts anything any more, on the whole computer.** Remember every clone of `crew-members.json` in `clones`, then move that file and `slot-queue.json` to `~/.spec-driven/moved-to-hub/`. It also names the Claude folder of all older workers, which goes into their rows. An old overseer or coordinator can't start or refill a crew without them, and its running workers can still tick, write their note and release their claim. So the wait in step 2 always ends.
-2. **Each clone waits for its old workers.** Only one its host shows running counts. Every `crew` command there says `3 workers of the older version still run here: … New workers start when they are finished. Next: crew wait` and does nothing else, because the clone's rows are still missing. `crew wait` ends when they do. Closing those sessions is enough.
+2. **Each clone waits for its old workers.** Only one its host shows running counts, also an idle one that still has its claim. Every `crew` command there says `3 workers of the older version still run here: … New workers start when they are finished. Next: crew wait` and does nothing else, because the clone's rows are still missing. It names who stopped with its phase and what to do about it: answer it, or close it. `crew wait` ends when nobody runs any more, and when another one stops. Closing those sessions is enough.
 3. **Fence:** under today's exclusive writer lock write `writer-floor.json`, with words for whoever opens it.
 4. **Import** in one transaction, together with the row in `moves`, and only when that row is missing.
 5. **Put away:** the old files go to `spec-board/moved-to-hub/`, `crew-machine.json` last. `crew-rows-*` are deleted. While one of them is there, the next command that changes something finishes this. A file that was kept is never replaced.
@@ -309,7 +309,7 @@ The same steps also run against the real hub in a temporary file (`tests/simulat
 
 **Looking moves nothing.** `reachOf` says what is moved before a command, for both hosts. Commands on the `onlyLooks` list, `context` and `lessons` leave the old files as they are, because people and agents try new code in real projects. They say that a clone was not moved yet and which command moves it, never that it has no workers. `--help` and unknown commands open nothing.
 
-**Which crews go on by themselves.** In the old files `state: running` only meant that nobody had paused the crew. It started work in the background only with the section `## Delegated successor`, which its overseer's own tick wrote. A crew comes in running when it has that section and the session of its overseer is open. Every other open one comes in paused, and its overseer or whoever takes it over resumes it. An old grant after a takeover counts too, because the overseer has to be there either way.
+**Which crews go on by themselves.** In the old files `state: running` only meant that nobody had paused the crew. It started work in the background only with the section `## Delegated successor`, which its overseer's own tick wrote. A crew comes in running when it has that section and the session of its overseer is open. Every other open one comes in paused, and its overseer or whoever takes it over resumes it. The move names the crews that worked before and don't now. An old grant after a takeover counts too, because the overseer has to be there either way.
 
 **What the import does with a row.**
 
@@ -318,13 +318,13 @@ The same steps also run against the real hub in a temporary file (`tests/simulat
 - Workers that were closed before count as told. An end that the move finds is told by the next tick.
 - `launch-released-*` come in as ended workers with their closing facts, or retry limits start from zero. Two rows with one launch key are one worker, and the closed one counts.
 - A reservation takes a place unless its host shows that it ended. A row that stands only in a run file takes one only when its host shows it running. Otherwise it comes in as ended a moment ago, so it is looked at for one more hour.
-- **A Codex worker nobody can read** counts as not running, or the wait might never end. It keeps its place all the same, because it may still work. The move names it and its session, and so does every tick of its crew. If it does run, its next write is refused by the floor. It gives its place back once Codex says that it ended.
+- **A Codex worker nobody can read** counts as not running, or the wait might never end. It keeps its place all the same, because it may still work. The move names it and its session, and so does every tick of its crew. If it does run, its next write is refused by the floor. It gives its place back once Codex says that it ended, or when the user says that it is over (`crew give-up`). Nothing does that by itself.
 - Every row is checked with `clashWith` first. One that clashes comes in as ended, and as `astray` when it has a session. Slots get new numbers, babysitters none, and workers beyond six have none.
 - Every start gets a time it was sent. A Codex start without a thread was never sent.
 - The launch key stays the worker's id, because a Codex worker's saved shutdown contains it. An owned Codex row has lost the digest of its first message, so it comes in without one.
-- *Stood down*, *Continue phase* and the markers of a review come along. The queue doesn't: crews ask again.
+- *Continue phase* and the markers of a review come along. A phase that was stood down is offered again like *Continue phase*, because overseers started those by hand and nobody would remember them. The queue doesn't come along: crews ask again.
 
-After a move it prints `Moved to the hub. Restart the other open sessions.` A session from before PR C shows its own words, `repository requires a verified managed writer`. The release note explains that this means "restart".
+**What a move has to say** is saved with its row in `moves` and told once, by the next command there that somebody reads. A background tick that moves another clone tells nobody. The first line is `Moved to the hub. Restart the other open sessions.` A session from before PR C shows its own words, `repository requires a verified managed writer`. The release note explains that this means "restart".
 
 The release note says the same. Taras restarts his sessions after updating.
 
@@ -335,7 +335,7 @@ The release note says the same. Taras restarts his sessions after updating.
 | 1 | Unused production files, their tests, helpers and docs |
 | 2 | `CrewHost`, `CrewRuntime`, `WorkerReaders`, `jobInventory`, `endedJob`, `sessionPresence`, `observeWorker`, `job-signals.ts`, `wait-signals.ts` |
 | 5 | `reservations.json`, `crew-rows-*`, `slot-queue.json`, capacity locks, `crew-members.json`, `crew-machine.json`, launch and pickup receipts, `launch-released`, run witnesses, every reader of `writer-floor.json`, the tables inside run files, and the recovery code for each |
-| 7 | `spec-board/base` and `record` copies (the overlay stays as `visibleDocuments`), `crew-wait`'s own remote reads, the board page's own sync |
+| 7 | The code for `spec-board/base` and `record` (the overlay stays as `visibleDocuments`), `crew-wait`'s own remote reads, the board page's own sync. The folders themselves stay for sessions of older versions. The release that deletes `crew/move/` removes them |
 | 8 | `claims/*.json` with their takeover and release receipts, `outbox/`, `flush.lock`, `handoff-intents/`, workspace lease files, `publication-*.json`, offline claims, the commands `record sync` and `sync-main` (the function stays, the sync calls it) |
 | 9 | `plan-changed.ts`, `plan-version.ts` memory, "tell the overseer" texts |
 | 11 | `session end`, claim release and the prune call as separate steps |
