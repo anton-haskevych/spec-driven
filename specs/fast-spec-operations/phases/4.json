@@ -128,7 +128,21 @@
     {
       "id": "4.7",
       "text": "`core/run-action.ts` carries out actions and continues from any row a crash left behind, with launch, close and claim release built on it",
-      "done": false
+      "done": true,
+      "evidence": "4002efbf7e6bef003e2872ea423e1eb321559087 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T10:01:32.777Z",
+      "doneBy": "b35c4dab-9c4f-498d-b108-e09d52c4e56b",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "b35c4dab-9c4f-498d-b108-e09d52c4e56b"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "4.8",
