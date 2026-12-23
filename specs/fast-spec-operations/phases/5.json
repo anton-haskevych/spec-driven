@@ -126,7 +126,21 @@
     {
       "id": "5.7",
       "text": "`oversee-crew.md` and `crew-brief.md` match, and are shorter",
-      "done": false
+      "done": true,
+      "evidence": "0efc9ea3b19f251ae7b2a39c7b94364d8e1f6a53 on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T14:10:47.565Z",
+      "doneBy": "f8b15f4e-f125-451e-a274-df3603146e48",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "f8b15f4e-f125-451e-a274-df3603146e48"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5.9",
