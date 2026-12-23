@@ -27,7 +27,7 @@
     },
     {
       "id": "4.5",
-      "text": "After a verified merge, finish recording and continuation before normal refill. Respect standing pauses, outstanding approvals and deployment prerequisites. Recover a transferred run and a closed unmerged PR.",
+      "text": "After a verified merge, also at a head that contains the sealed one, finish recording and continuation before normal refill. Respect standing pauses, outstanding approvals and deployment prerequisites. Carry on after a closed PR up to a second release with a new number. Adopt the request from a second clone that never had the run.",
       "done": false
     },
     {
