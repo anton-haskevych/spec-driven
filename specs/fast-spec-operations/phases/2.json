@@ -126,7 +126,21 @@
     {
       "id": "2.7",
       "text": "A boundary test fails when code outside an adapter calls a host or judges liveness itself",
-      "done": false
+      "done": true,
+      "evidence": "19cfc8726e954b8bb634770c2eacf73b9a5b3654 on origin/feat/fast-spec-operations-pr-b",
+      "doneAt": "2026-12-23T08:49:30.098Z",
+      "doneBy": "18f6abc1-b4b5-4723-b66c-6e43e958d801",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "18f6abc1-b4b5-4723-b66c-6e43e958d801"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-b"
     },
     {
       "id": "2.8",
