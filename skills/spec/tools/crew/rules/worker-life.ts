@@ -52,6 +52,14 @@ function told({ message: _, ...rest }: Worker): Worker {
 // A host may still act on a request whose sender died. After this long it doesn't.
 const LATEST_ARRIVAL_MS = 2 * 60_000;
 
+// A person may be slow to answer what a new terminal asks.
+const TAB_OPENS_MS = 10 * 60_000;
+
+// A tab whose session never took its phase gives its slot back.
+export function afterTabOpened(tab: Worker, now: number): Worker | undefined {
+  return now - tab.madeAt < TAB_OPENS_MS ? undefined : withdrawn(tab, "no session in its tab took the phase", now);
+}
+
 const canStillArrive = ({ sentAt }: Worker, now: number) => now - (sentAt ?? now) < LATEST_ARRIVAL_MS;
 
 // What a start is, after its host was asked. Undefined: nobody can tell yet, and it keeps its place.

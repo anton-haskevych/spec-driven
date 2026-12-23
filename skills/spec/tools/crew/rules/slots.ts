@@ -41,10 +41,20 @@ export function admit(crews: Crews, by: string, { previous, ...start }: Start, n
   return { kind: "admitted", crews: withWorker({ ...crews, queue: rest }, placed), worker: placed };
 }
 
+type NewSession = Omit<Worker, "state" | "slot" | "run" | "madeAt">;
+
 // An ordinary session that takes a phase itself. It is running already and stands in no line.
-export function enroll(crews: Crews, session: Omit<Worker, "state" | "slot" | "run" | "madeAt">, now: number): Admission {
-  const worker: Worker = { ...session, state: "started", madeAt: now };
-  const clash = clashWith(crews, worker) ?? claimedBy(crews, session);
+export function enroll(crews: Crews, session: NewSession, now: number): Admission {
+  return inFreeSlot(crews, { ...session, state: "started", madeAt: now }, now);
+}
+
+// A tab gets its row before its terminal opens. It becomes the row of the session that opens in it.
+export function openTab(crews: Crews, tab: Omit<NewSession, "session">, now: number): Admission {
+  return inFreeSlot(crews, { ...tab, state: "starting", madeAt: now }, now);
+}
+
+function inFreeSlot(crews: Crews, worker: Worker, now: number): Admission {
+  const clash = clashWith(crews, worker) ?? claimedBy(crews, worker);
   const slot = unpromisedSlot(crews, now);
   if (clash || slot === undefined) return { kind: "refused", reason: clash ?? EVERY_SLOT };
   const placed = { ...worker, slot };

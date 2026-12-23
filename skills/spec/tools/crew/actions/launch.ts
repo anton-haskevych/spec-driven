@@ -3,7 +3,7 @@ import type { Result } from "../../core/result";
 import type { RuntimeId } from "../../runtime/sessions";
 import type { StartIdentity, StartRequest, WorkerHost } from "../../runtime/worker-host";
 import type { Worker } from "../rules/crews";
-import { afterStartLookup, arrived, withdrawn } from "../rules/worker-life";
+import { afterStartLookup, afterTabOpened, arrived, withdrawn } from "../rules/worker-life";
 
 export type Place = Required<Pick<Worker, "cwd">> & Pick<Worker, "branch" | "launch">;
 
@@ -28,6 +28,10 @@ export function launch(ports: LaunchPorts): Action<Worker> {
   return (worker) => {
     if (worker.state === "uncertain") return () => lookUp(ports, worker);
     if (worker.state !== "starting") return undefined;
+    if (worker.run === undefined) return async () => {
+      const after = afterTabOpened(worker, ports.now());
+      return after ? next(after) : wait("its tab was opened a moment ago");
+    };
     if (worker.sender !== ports.me) return async () => takeOverLaunch(ports, worker);
     return (gate) => worker.cwd === undefined ? place(ports, worker, gate) : start(ports, worker, gate);
   };

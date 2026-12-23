@@ -1,0 +1,58 @@
+import type { Result } from "../../core/result";
+import { clashWith, isSession, nameOf, occupies, sameWork, withWorker, type Crews, type Worker } from "./crews";
+import { cameBack, enroll, type Admission } from "./slots";
+
+// A session starts on its phase. Mostly a row waits for it already: a crew sent it there, or a person opened a tab for it.
+
+export interface Entrant extends Required<Pick<Worker, "project" | "host" | "kind" | "spec" | "target" | "title" | "session" | "cwd">>, Pick<Worker, "branch"> {
+  // For its row, when there is none.
+  id: string;
+  // How its host lists it. A crew's worker is named after its work.
+  listedAs?: string;
+  // Somebody made sure that the claim on this phase may be taken: its session ended, or a person said so.
+  claimIsFree?: true;
+}
+
+export function enter(crews: Crews, by: Entrant, now: number): Admission {
+  const there = crews.workers.find((worker) => occupies(worker) && sameWork(worker, by));
+  if (there) return isTheirs(there, by) ? takesPlace(crews, there, by, now) : { kind: "refused", reason: `${nameOf(by)} has a worker already` };
+  const before = crews.workers.findLast((worker) => worker.state === "ended" && sameWork(worker, by) && isSession(worker, by.session));
+  if (before) return comesBack(crews, before, by, now);
+  const { listedAs: _, claimIsFree, ...session } = by;
+  const known = claimIsFree ? { ...crews, claims: crews.claims.filter((claim) => claim.spec !== by.spec || claim.phase !== by.target) } : crews;
+  const admission = enroll(known, { ...session, enteredAt: now }, now);
+  return admission.kind === "admitted" ? { ...admission, crews: { ...admission.crews, claims: crews.claims } } : admission;
+}
+
+// A tab is only a promise, so any session on this computer may keep it. A start whose answer got lost doesn't know its
+// session yet, and then the name and the folder have to match.
+function isTheirs(worker: Worker, { session, host, cwd, listedAs }: Entrant): boolean {
+  if (worker.session !== undefined) return isSession(worker, session);
+  if (worker.run === undefined) return worker.state === "starting";
+  return worker.state === "uncertain" && worker.host === host && worker.cwd === cwd && worker.title === listedAs;
+}
+
+function takesPlace(crews: Crews, worker: Worker, { session, cwd, branch, host }: Entrant, now: number): Admission {
+  const tab = worker.run === undefined && worker.session === undefined;
+  if (!tab && worker.cwd !== cwd) return { kind: "refused", reason: `${nameOf(worker)} belongs in ${worker.cwd ?? "another folder"}` };
+  const entered: Worker = { ...worker, state: "started", session, enteredAt: worker.enteredAt ?? now, ...(tab && { cwd, host, ...(branch && { branch }) }) };
+  const clash = tab ? clashWith(crews, entered) : undefined;
+  return clash ? { kind: "refused", reason: clash } : { kind: "admitted", crews: withWorker(crews, entered), worker: entered };
+}
+
+// Somebody resumed it by hand, and it goes on before we noticed.
+function comesBack(crews: Crews, before: Worker, { session }: Entrant, now: number): Admission {
+  const back = cameBack(crews, { ...before, session });
+  if (back.astray) return { kind: "refused", reason: `${nameOf(before)} is not yours any more: its place was taken after you stopped` };
+  const worker = { ...back, enteredAt: back.enteredAt ?? now };
+  return { kind: "admitted", crews: withWorker(crews, worker), worker };
+}
+
+// It has its claim now. Until then an idle worker is one that was told to stop.
+export const claimed = (worker: Worker, now: number): Worker => ({ ...worker, claimedAt: worker.claimedAt ?? now });
+
+// An open session gives its phase back, or never got the claim.
+export function givesBack(worker: Worker, now: number): Result<Worker> {
+  if (worker.state !== "started") return { ok: false, reason: `${nameOf(worker)} is not at work` };
+  return { ok: true, value: { ...worker, state: "released", leftAt: now, leftWhy: "gave its phase back" } };
+}

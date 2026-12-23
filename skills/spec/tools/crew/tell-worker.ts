@@ -7,7 +7,7 @@ import { gitAt, stateDirIn } from "../core/git";
 import { parseJson } from "../core/json";
 import { readPlansAt } from "../plan/read-plans";
 import { describeLiveness, livenessOf } from "../runtime/liveness";
-import { ownSessionId, sessionRefOf } from "../sessions/own";
+import { ownSessionId } from "../sessions/own";
 import { ownsExecutionClaim, ownsPrClaim } from "./claim-recovery";
 import { claimedBy } from "./claim-state";
 import { withControl } from "./controller";

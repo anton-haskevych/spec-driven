@@ -1,5 +1,6 @@
 import * as fc from "fast-check";
-import { enroll } from "../../crew/rules/slots";
+import { enter, givesBack } from "../../crew/rules/entering";
+import { openTab } from "../../crew/rules/slots";
 import { handOff, pause, resumeCrew, takeOver } from "../../crew/rules/takeover";
 import { idle } from "./checks";
 import type { Computer } from "./computer";
@@ -9,7 +10,7 @@ import type { Luck } from "./processes";
 
 // One thing that happens. `which` picks among whatever is there at that moment.
 export type Event =
-  | { what: "tick" | "whole tick" | "wake" | "pause" | "resume" | "hand off" | "take over" | "answer" | "own session"; crew: string }
+  | { what: "tick" | "whole tick" | "wake" | "pause" | "resume" | "hand off" | "take over" | "answer" | "own session" | "open tab"; crew: string }
   | { what: "go on"; which: number; luck: Luck }
   | { what: "session"; which: number; does: "claims" | "finishes" | "asks" | "dies" | "leaves edits" | "gives back" }
   | { what: "by hand" | "crash"; which: number }
@@ -26,7 +27,7 @@ export const events: fc.Arbitrary<Event[]> = fc.array(fc.oneof(
   { weight: 12, arbitrary: fc.record({ what: of("session"), which, does: fc.constantFrom("claims", "finishes", "finishes", "asks", "dies", "leaves edits", "gives back") }) },
   { weight: 5, arbitrary: fc.record({ what: of("wait"), seconds: fc.constantFrom(20, 130, 130, 4000) }) },
   { weight: 4, arbitrary: fc.record({ what: of("wake"), crew }) },
-  { weight: 6, arbitrary: fc.record({ what: of("pause", "resume", "resume", "hand off", "take over", "take over", "answer", "own session"), crew }) },
+  { weight: 6, arbitrary: fc.record({ what: of("pause", "resume", "resume", "hand off", "take over", "take over", "answer", "own session", "own session", "open tab"), crew }) },
   { weight: 3, arbitrary: fc.record({ what: of("by hand", "crash"), which }) },
   { weight: 1, arbitrary: fc.record({ what: of("restart", "origin goes", "origin is back") }) },
 ), { minLength: 1, maxLength: 70, size: "max" });
@@ -71,6 +72,7 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
       return;
     }
     case "own session": return ownSession(computer, event.crew);
+    case "open tab": return tabOpens(computer, event.crew);
     case "session": {
       const session = pick(hosts.sessions.filter(hosts.alive), event.which);
       if (session) act(computer, session, event.does);
@@ -114,15 +116,26 @@ export function act(computer: Computer, session: Session, does: Extract<Event, {
   settle("settled");
 }
 
+const freePhase = ({ plan }: Computer, crew: string) => plan.find((phase) => crew.endsWith(phase.spec) && !phase.done && phase.needs.length === 0);
+
+// A person has a tab opened for a phase. Whether a session ever takes it there is another matter.
+function tabOpens(computer: Computer, crew: string): void {
+  const phase = freePhase(computer, crew);
+  if (!phase) return;
+  const work = { kind: "execute", spec: phase.spec, target: phase.id } as const;
+  const id = `promise${computer.store.read().workers.length + 1}`;
+  computer.take((crews) => openTab(crews, { id, project: PROJECT, host: "claude", title: titleOf(phase), cwd: folderOf(computer.plan, work), ...work }, computer.now()));
+}
+
 // A person opens a session and takes a phase in it.
 function ownSession(computer: Computer, crew: string): void {
   const { plan, hosts } = computer;
-  const free = plan.find((phase) => crew.endsWith(phase.spec) && !phase.done && phase.needs.length === 0);
+  const free = freePhase(computer, crew);
   if (!free) return;
   const title = titleOf(free), id = `tab${hosts.sessions.length + 1}`;
   const work = { kind: "execute", spec: free.spec, target: free.id } as const;
   const cwd = folderOf(plan, work);
-  const taken = computer.take((crews) => enroll(crews, { id, project: PROJECT, host: "claude", title, session: id, cwd, ...work }, computer.now()));
+  const taken = computer.take((crews) => enter(crews, { id, project: PROJECT, host: "claude", title, session: id, cwd, ...work }, computer.now()));
   if (!taken.ok) return;
   hosts.sessions.push({ id, host: "claude", title, cwd, life: "working", told: [], turns: 1, createdAt: computer.now(), changedAt: computer.now() });
 }
@@ -130,6 +143,9 @@ function ownSession(computer: Computer, crew: string): void {
 function giveBack({ store, hosts, now, giveClaimBack }: Computer, id: string): void {
   const session = hosts.sessions.find((each) => each.id === id)!;
   giveClaimBack(session);
-  store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((worker) => worker.session === id && worker.state === "started" ? { ...worker, state: "released", leftAt: now(), leftWhy: "gave its phase back" } : worker) } }));
+  store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((worker) => {
+    const back = worker.session === id ? givesBack(worker, now()) : undefined;
+    return back?.ok ? back.value : worker;
+  }) } }));
   Object.assign(session, { title: "a talk about something else", gaveBack: true });
 }
