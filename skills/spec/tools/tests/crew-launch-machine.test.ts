@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { launchCrewSession, type CrewLaunchRequest } from "../commands/crew/launch-session";
+import type { CrewLaunchRequest } from "../commands/crew/launch-request";
+import { launchCrewSession } from "../commands/crew/launch-session";
 import { runFileStore } from "../crew/deps";
 import { newRunFile } from "../crew/run-state";
 import type { Agent } from "./crew-fake-deps";

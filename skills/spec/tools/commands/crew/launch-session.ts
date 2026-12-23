@@ -6,7 +6,7 @@ import { betweenWrites } from "../../workspaces/admission";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { preparationScope } from "../../crew/pickup-scope";
 import { legacyEffect } from "../../runtime/legacy-writer";
-import type { PhaseEdges } from "../../core/phase-edges";
+import type { CrewLaunchRequest } from "./launch-request";
 import { loadObservedBoardInputs } from "../../board/load";
 import { replaceableRows } from "./replaceable-rows";
 import { appendReceipt } from "../../crew/launch-receipt";
@@ -27,17 +27,6 @@ import { parseRunFile, type LaunchedEntry } from "../../crew/run-state";
 import { launchedLine, launchTitle } from "../../launch/title";
 import type { PlaceFn } from "../../launch/place-for-launch";
 import { finalPrReview, unfinishedFinal } from "./unfinished-final";
-
-export interface CrewLaunchRequest {
-  subCommand: "execute" | "babysit";
-  spec: string;
-  target: string;
-  hold: boolean;
-  notes: readonly string[];
-  // The changes request the PR's worker is started for, so it is not started for it twice.
-  review?: number;
-  picked?: { edges?: PhaseEdges; original?: string; handoff?: string; mergeBack?: true };
-}
 
 export interface CrewLaunchResult {
   text: string;

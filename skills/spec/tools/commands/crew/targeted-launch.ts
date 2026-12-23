@@ -14,7 +14,7 @@ import { sentForIn } from "../../crew/review-launches";
 import { inspectionIn, parseRunFile } from "../../crew/run-state";
 import { boardScope, openSpecRuns } from "../../crew/scope";
 import type { CodexReading } from "../../crew/worker-facts";
-import type { CrewLaunchRequest } from "./launch-session";
+import type { CrewLaunchRequest } from "./launch-request";
 import { startCheck, type AskingCrew, type Checked, type SelectionWorld, type Work } from "./start-check";
 
 export type ObserveBoard = () => Promise<Result<BoardInputs>>;

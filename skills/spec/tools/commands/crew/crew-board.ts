@@ -117,7 +117,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const { unread, toRead } = inspect(facts, world, others);
     const words = await wordsOfStopped(world, others.closed, wordsOf);
     const busy = workersOfRun(rows, run).filter((worker) => occupies(worker) && worker.kind === "execute").length;
-    const result = selectWork({ world, run: terms, unread, projectDir: root, deps, scope, paused: pass.noLaunch || run.state !== "running" || finished,
+    const result = selectWork({ world, run: terms, unread, projectDir: root, deps, scope, paused: pass.noLaunch || crews.heldUp !== undefined || run.state !== "running" || finished,
       holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: Math.max(0, run.workers - busy), edits, closed: others.closed, lastWords: (worker) => words.get(worker) });
     decided = { facts, at, world, scope, others, finished, questions: result.questions, edits, calledOff, waits: () => [...result.notices, ...toRead ? [toRead] : [], ...result.reasons] };
     return choicesOf(result, background ? failedLately(workers) : new Set());

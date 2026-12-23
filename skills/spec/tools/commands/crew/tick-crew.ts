@@ -58,8 +58,8 @@ export const crewPass = (pass: CrewPass): Promise<SchedulingResult> => betweenWr
 
 async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   const { root, crews, deps, by, background, noLaunch } = pass;
-  const { store } = crews;
-  const report: Report = { done: [], forYou: [] };
+  const { store, heldUp } = crews;
+  const report: Report = { done: [], forYou: heldUp === undefined ? [] : [heldUp] };
   const board = crewBoard(pass, report);
   const workers = crewWorkers(crews, root, deps, board.starting);
   const wordsOf = async (worker: Worker) => worker.session === undefined ? undefined : workers.hostOf(worker).lastWords(knownWorker(worker));

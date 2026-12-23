@@ -14,14 +14,17 @@ import { strangerRefusal } from "../../crew/rules/takeover";
 import { waitLoop, type WaitRequest } from "../../crew/wait-loop";
 import { upkeepFor } from "../../crew/wait-project";
 import { watchCrew, type CrewWatch } from "../../crew/watch-crew";
+import type { CrewDeps } from "../../crew/deps";
+import type { PollClock } from "../../pr/babysit/poll";
 import { SPEC_NAME } from "../../launch/title";
 import { callerContext } from "../../runtime/caller-context";
 import { ownSessionId } from "../../sessions/own";
-import type { CrewWaitDeps } from "./wait";
 
 // `crew wait`: ends when the overseer has something to do.
 
-const USAGE = "crew wait [--spec <spec>] [--timeout 30m] [--interval 20s]";
+export const WAIT_USAGE = "crew wait [--spec <spec>] [--timeout 30m] [--interval 20s]";
+
+type CrewWaitDeps = CrewDeps & { clock: PollClock };
 
 export async function waitForCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewWaitDeps): Promise<string> {
   const request = parseWait(args);
@@ -78,11 +81,11 @@ function parseWait(args: readonly string[]): Result<WaitRequest & { spec?: strin
   const text = { type: "string" } as const;
   try {
     const { spec, timeout = "30m", interval = "20s" } = parseArgs({ args: [...args], options: { spec: text, controller: text, timeout: text, interval: text }, allowPositionals: true, strict: true }).values;
-    if (spec !== undefined && !SPEC_NAME.test(spec)) return { ok: false, reason: `usage: ${USAGE}` };
+    if (spec !== undefined && !SPEC_NAME.test(spec)) return { ok: false, reason: `usage: ${WAIT_USAGE}` };
     const timeoutMs = durationMs(timeout), intervalMs = durationMs(interval);
     if (!timeoutMs || !intervalMs) return { ok: false, reason: "crew wait: --timeout and --interval take a duration like 30m, 20s or 1h" };
     return { ok: true, value: { ids: [], timeoutMs, intervalMs, ...(spec && { spec }) } };
   } catch {
-    return { ok: false, reason: `usage: ${USAGE}` };
+    return { ok: false, reason: `usage: ${WAIT_USAGE}` };
   }
 }

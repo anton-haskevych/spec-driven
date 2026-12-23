@@ -5,7 +5,7 @@ import { normalizePhaseHint } from "../../context/request";
 import { admitBackground } from "../../crew/background-admission";
 import type { CrewDeps, RunFileStore } from "../../crew/deps";
 import type { EditInProgress } from "../../workspaces/edit-marker";
-import type { CrewLaunchRequest } from "./launch-session";
+import type { CrewLaunchRequest } from "./launch-request";
 import { launchControl, serializeLaunch } from "./launch-control";
 
 export type Attempt = Extract<Awaited<ReturnType<typeof admitBackground>>, { ok: true }>["value"];

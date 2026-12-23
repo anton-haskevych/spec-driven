@@ -23,6 +23,8 @@ export interface ProjectCrews {
   store: CrewStore;
   project: string;
   commonDir: string;
+  // Why nobody new may start yet: workers of a version from before the hub still run on this computer.
+  heldUp?: string;
 }
 
 export function projectCrews(hub: Hub, root: string, runner: Runner, now: () => number): Result<ProjectCrews> {

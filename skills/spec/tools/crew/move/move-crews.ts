@@ -6,7 +6,7 @@ import type { Result } from "../../core/result";
 import { bookkeeping } from "../../hub/change";
 import { read } from "../../hub/open";
 import type { CloneFolder } from "../project-crews";
-import { moveClone, type Moved, type MovePorts } from "./move-clone";
+import { moveClone, wasMoved, type Moved, type MovePorts } from "./move-clone";
 import { keep, KEPT } from "./old-folder";
 
 // The move for the whole computer. The six slots are shared, so a start waits for every clone. Everything else only looks
@@ -41,6 +41,17 @@ function homeOfOlderCrews(machineFolder: string): string | undefined {
   const path = join(machineFolder, KEPT, MEMBERS);
   const members = parseJson(existsSync(path) ? readFileSync(path, "utf8") : "");
   return isRecord(members) && typeof members.claudeHome === "string" ? members.claudeHome : undefined;
+}
+
+// Whether there is nothing left to do, so a command doesn't have to ask Git about it.
+export function isAllMoved({ hub, machineFolder }: Pick<MachinePorts, "hub" | "machineFolder">, own: string, which: "own clone" | "every clone"): boolean {
+  if (existsSync(join(machineFolder, "crew", MEMBERS))) return false;
+  const moved = wasMoved(hub, own);
+  if (!moved.ok || !moved.value) return false;
+  if (which === "own clone") return true;
+  const left = read(hub, (db) => db.query<{ commonDir: string }, []>(
+    "SELECT common_dir AS commonDir FROM clones WHERE common_dir NOT IN (SELECT common_dir FROM moves WHERE move = 'crew')").all());
+  return left.ok && !left.value.some(({ commonDir }) => existsSync(commonDir));
 }
 
 export interface MoveReport {

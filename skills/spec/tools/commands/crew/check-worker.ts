@@ -11,11 +11,13 @@ import { specLayout } from "../../pr/groups";
 import { describeLiveness } from "../../runtime/liveness";
 import { crewWorkers } from "./crew-workers";
 
+export const CHECK_USAGE = "crew check <id>";
+
 // `crew check`: whether one worker still runs, and what the next tick would say about it. It changes nothing.
 
 export async function checkWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, worldOf = (spec: string) => worldFor(root, spec, deps)): Promise<string> {
   const [id, ...extra] = args;
-  if (!id || extra.length) return "usage: crew check <id>";
+  if (!id || extra.length) return `usage: ${CHECK_USAGE}`;
   const ofProject = crews.store.read().workers.filter(({ project, run }) => project === crews.project && run !== undefined);
   const worker = ofProject.findLast((each) => isSession(each, id) || knownWorker(each).id === id);
   if (!worker) return `crew check: ${id} is no worker of a crew in this project`;
@@ -24,8 +26,7 @@ export async function checkWorker(root: string, args: readonly string[], crews: 
     closed: closedWork({ ok: true, value: ofProject.map((each) => each.id === row.id ? row : each) }, []) });
   if (!occupies(worker)) return say(told(worker));
   if (worker.state !== "started") return say(`${worker.title} is starting, and nobody knows yet whether it arrived. Checked again on the next tick`);
-  const unused = () => { throw Error("a check starts nobody"); };
-  const workers = crewWorkers(crews, root, deps, { toldTo: unused, objection: unused });
+  const workers = crewWorkers(crews, root, deps);
   const liveness = await workers.liveness(worker);
   if (liveness.kind !== "ended") return say(`${worker.title} · ${id} ${describeLiveness(liveness)}. Checked again on the next tick`);
   const now = deps.now().getTime();

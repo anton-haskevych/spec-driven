@@ -123,8 +123,7 @@ async function describe({ root, spec, crews, deps, facts, world, inputs }: Previ
 }
 
 async function askHosts(root: string, crews: ProjectCrews, deps: CrewDeps, workers: CrewFacts["crews"]["workers"]) {
-  const unused = () => { throw Error("a preview starts nobody"); };
-  const ports = crewWorkers(crews, root, deps, { toldTo: unused, objection: unused });
+  const ports = crewWorkers(crews, root, deps);
   await Promise.all(workers.map((worker) => ports.liveness(worker)));
   return ports.seen;
 }

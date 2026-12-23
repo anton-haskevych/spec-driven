@@ -1,0 +1,71 @@
+import { isCoordinated } from "../../crew/coordinator-turn";
+import type { CrewDeps } from "../../crew/deps";
+import type { ProjectCrews } from "../../crew/project-crews";
+import { CREW_TICK_USAGE } from "../../crew/short-command";
+import { pluginVersion } from "../../page/process";
+import { systemClock } from "../../pr/babysit/poll";
+import { callerContext } from "../../runtime/caller-context";
+import { inspectCandidate } from "../../runtime/codex/candidate";
+import { ownSessionId } from "../../sessions/own";
+import { join } from "node:path";
+import { startCoordinator } from "./background-ticks";
+import { CHECK_USAGE, checkWorker } from "./check-worker";
+import { ANSWER_USAGE, answerForCrew, ASK_USAGE, askForCrew } from "./crew-questions";
+import { DIRECT_USAGE, directWork } from "./direct-crew";
+import { CREW_LAUNCH_USAGE } from "./launch-request";
+import { launchWorker } from "./launch-worker";
+import { MESSAGE_USAGE, messageWorker } from "./message-worker";
+import { executionDeps } from "./runtime";
+import { CONTINUE_USAGE, continueShipping, RELEASE_USAGE, releaseFinished } from "./ship-crew";
+import { OVERSEER_USAGE, showCrew } from "./show-crew";
+import { changeCrew, START_CREW_USAGE, startOrTakeOver } from "./start-crew";
+import { tickCrew } from "./tick-crew";
+import { WAIT_USAGE, waitForCrew } from "./wait-crew";
+
+// Every `crew` command but `crew board`, which looks at no crew.
+
+export const CREW_USAGE = [OVERSEER_USAGE, CONTINUE_USAGE, RELEASE_USAGE, START_CREW_USAGE, "crew pause | resume | handoff [--spec <spec>]", WAIT_USAGE, CHECK_USAGE,
+  CREW_LAUNCH_USAGE, MESSAGE_USAGE, CREW_TICK_USAGE, DIRECT_USAGE, ASK_USAGE, ANSWER_USAGE].join(" | ");
+
+const CHANGES = ["start", "continue", "release", "tick", "launch", "message", "direct", "pause", "resume", "handoff", "ask", "answer"];
+
+export async function crewsCommand(root: string, args: readonly string[], crews: ProjectCrews, execute: (command: string[]) => Promise<string>, deps: CrewDeps = executionDeps()): Promise<string> {
+  const [name = "", ...rest] = args;
+  if (CHANGES.includes(name) && !callerContext()) {
+    const sessions = deps.liveSessions();
+    const actor = sessions.ok && sessions.value.find(({ sessionId }) => sessionId === ownSessionId(deps.env));
+    if (!actor || actor.status !== "busy" || actor.parkedJobId || actor.cwd !== root) return "crew: active root in the selected checkout required";
+  }
+  switch (name) {
+    case "overseer": return showCrew(root, rest, crews, deps);
+    case "check": return checkWorker(root, rest, crews, deps);
+    case "wait": return waitForCrew(root, rest, crews, { ...deps, clock: systemClock });
+    case "start": return withScheduling(crews, deps, await startOrTakeOver(root, rest, crews, deps));
+    case "resume": return withScheduling(crews, deps, changeCrew(name, rest, crews, deps));
+    case "tick": return withScheduling(crews, deps, await tickCrew(root, rest, crews, deps));
+    case "pause": case "handoff": return changeCrew(name, rest, crews, deps);
+    case "launch": return launchWorker(root, rest, crews, deps);
+    case "message": return messageWorker(root, rest, crews, deps, messagePlugin());
+    case "release": return releaseFinished(root, rest, crews, deps);
+    case "continue": return continueShipping(root, rest, crews, deps);
+    case "direct": return directWork(root, rest, crews, deps, execute);
+    case "ask": return askForCrew(rest, crews, deps);
+    case "answer": return answerForCrew(rest, crews, deps);
+    default: return `usage: ${CREW_USAGE}`;
+  }
+}
+
+// Whoever brings a crew to work makes sure that somebody keeps ticking for it.
+function withScheduling({ hub }: ProjectCrews, deps: CrewDeps, said: string): string {
+  const now = deps.now().getTime();
+  startCoordinator(hub, now);
+  const line = isCoordinated(hub, now) ? "Routine scheduling is on. New workers start by themselves, also after this reply. PRs and approvals stay with the overseer." : undefined;
+  return [said, line].filter(Boolean).join("\n");
+}
+
+// What a woken babysitter is told to load.
+function messagePlugin(): Parameters<typeof messageWorker>[4] {
+  const root = join(import.meta.dir, "../../../../..");
+  const plugin = inspectCandidate(root);
+  return plugin.ok ? plugin.value : { root, revision: callerContext()?.revision ?? pluginVersion(join(import.meta.dir, "../..")) };
+}

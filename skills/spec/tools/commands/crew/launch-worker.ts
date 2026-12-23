@@ -22,8 +22,7 @@ import { betweenWrites } from "../../workspaces/admission";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { askingCrew } from "./asking-crew";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
-import { parseLaunch } from "./launch";
-import type { CrewLaunchRequest } from "./launch-session";
+import { parseLaunch, type CrewLaunchRequest } from "./launch-request";
 import { secondLook } from "./second-look";
 import { startCheck, type Selection } from "./start-check";
 import type { ObserveBoard } from "./targeted-launch";
@@ -43,6 +42,7 @@ export async function launchWorker(root: string, args: readonly string[], crews:
   const run = own && own.state !== "finished" ? own : crewOn(rows, crews, undefined);
   const refused = run ? startRefusal(run, by) : "there is no crew for this spec or for the whole board. Next: crew start";
   if (!run || refused) return `crew launch: ${refused}`;
+  if (crews.heldUp !== undefined) return `crew launch: ${crews.heldUp}`;
   const valid = launchRequest([request.subCommand, request.spec, request.target, ...(request.hold ? ["hold"] : [])]);
   if (!valid.ok) return `crew launch: ${valid.reason}`;
   return unfinishedFinal(root, request, deps) ?? betweenWrites(() => launchNamed({ root, crews, deps, observe, by, run, request }));

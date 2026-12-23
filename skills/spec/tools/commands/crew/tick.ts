@@ -41,7 +41,8 @@ import type { SpecLayout } from "../../pr/groups";
 import type { KnownWorker } from "../../runtime/worker-host";
 import type { LiveSession } from "../../sessions/live";
 import { ownSessionId } from "../../sessions/own";
-import type { CrewLaunchRequest, CrewLaunchResult } from "./launch-session";
+import type { CrewLaunchRequest } from "./launch-request";
+import type { CrewLaunchResult } from "./launch-session";
 import { systemTickPorts } from "./tick-ports";
 
 export { CREW_TICK_USAGE };

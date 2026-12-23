@@ -1,5 +1,6 @@
 import { gitAt } from "../../core/git";
 import type { Hub } from "../../hub/open";
+import { awaitAdmission } from "../../workspaces/admission";
 import { withWorkspaceLease } from "../../workspaces/coordination";
 import type { Worker } from "../rules/crews";
 import { cloneAt, mainFolder } from "../project-crews";
@@ -21,10 +22,10 @@ export function movePorts(hub: Hub, world: WorkerWorld, { machineFolder, self }:
     // others move.
     judge: async (workers) => new Map(await Promise.all(workers.map(async (worker) =>
       [worker.id, await judge(worker).catch((error: unknown): Judged => ({ liveness: { kind: "unknown", reason: String(error) } }))] as const))),
-    exclusively: ({ commonDir }, work) => withWorkspaceLease(mainFolder(commonDir, gitAt(commonDir, deps.runner)), deps.runner, async (verify) => {
+    exclusively: ({ commonDir }, work) => awaitAdmission("move", () => withWorkspaceLease(mainFolder(commonDir, gitAt(commonDir, deps.runner)), deps.runner, async (verify) => {
       const held = verify();
       return held.ok ? work() : held;
-    }),
+    })),
     cloneAt: (commonDir) => cloneAt(commonDir, deps.runner),
   };
 }

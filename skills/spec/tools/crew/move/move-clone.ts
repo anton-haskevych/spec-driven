@@ -54,6 +54,9 @@ export async function moveClone(clone: Clone, ports: MovePorts): Promise<Result<
   const running = old.workers.filter(({ worker, from }) => from !== "history" && judged.get(worker.id)?.liveness.kind === "running" && !(ports.self !== undefined && isSession(worker, ports.self)));
   if (running.length) return { ok: true, value: { kind: "waits", running: running.map(({ worker }) => nameOf(worker)) } };
   return ports.exclusively(clone, () => {
+    // Another command may have moved them meanwhile.
+    const now = wasMoved(ports.hub, clone.commonDir);
+    if (!now.ok || now.value) return now.ok ? { ok: true, value: { kind: "done" } } : now;
     // An older version may have started something while the hosts were asked.
     if (!sameFiles(files, oldCrewFiles(clone.commonDir))) return { ok: false, reason: "the crews of this repository changed while they were moved. Run this again" };
     writeFileSync(stateDirIn(clone.commonDir, FLOOR), FLOOR_TEXT);

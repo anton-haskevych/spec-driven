@@ -9,7 +9,7 @@ import { launchPorts, type LaunchWorld, type PlacementsOf } from "../../crew/lau
 import { preparationScope } from "../../crew/pickup-scope";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
-import { workerPorts, type WorkerPorts } from "../../crew/worker-ports";
+import { workerPorts, type WorkerPorts, type WorkerWorld } from "../../crew/worker-ports";
 import type { PlaceFn } from "../../launch/place-for-launch";
 import { pluginVersion } from "../../page/process";
 import { readLocalPlans } from "../../plan/read-plans";
@@ -27,12 +27,14 @@ const never = () => { throw Error("this command starts nobody"); };
 
 export function crewWorkers(crews: ProjectCrews, root: string, deps: CrewDeps, launches: Pick<LaunchWorld, "toldTo" | "objection"> = { toldTo: never, objection: never }): CrewWorkers {
   const { store, commonDir } = crews;
-  const asked = workerPorts({ deps, store, folderOf: folderFinder(crews),
-    doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readLocalPlans(folder, deps, deps.now()), folder, { kind, spec, id: target }) });
+  const asked = workerPorts(workerWorld(crews, deps));
   const starts = launchPorts({ deps, store, ...launches, placeTree: placeUnderLease(root, commonDir, deps), briefs: join(stateDirIn(commonDir, "crew"), "briefs"),
     revision: callerContext()?.revision ?? pluginVersion(join(import.meta.dir, "../..")) });
   return Object.assign(asked, starts);
 }
+
+export const workerWorld = (crews: ProjectCrews, deps: CrewDeps): WorkerWorld => ({ deps, store: crews.store, folderOf: folderFinder(crews),
+  doneTasks: ({ kind, spec, target }, folder) => doneTaskIds(readLocalPlans(folder, deps, deps.now()), folder, { kind, spec, id: target }) });
 
 // The main folder of a worker's own clone. A person's session belongs to no crew, so any clone of its project will do.
 function folderFinder({ hub, store, commonDir }: ProjectCrews): (worker: Worker) => string | undefined {

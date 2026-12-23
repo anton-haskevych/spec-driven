@@ -18,11 +18,11 @@ import { transferContext } from "./transfer-context";
 // `crew overseer`: who directs a crew and how it stands. For whoever may take it over it also shows what the crew was
 // doing. It changes nothing.
 
-const USAGE = "crew overseer [--spec <spec>]";
+export const OVERSEER_USAGE = "crew overseer [--spec <spec>]";
 
 export async function showCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps): Promise<string> {
   const flags = parse(args);
-  if (!flags) return `usage: ${USAGE}`;
+  if (!flags) return `usage: ${OVERSEER_USAGE}`;
   const { spec } = flags;
   const rows = crews.store.read();
   const run = crewOn(rows, crews, spec);

@@ -17,7 +17,7 @@ import { inFlightOverlaps, type Overlap } from "../../graph/overlap";
 import { DEFAULT_PR_GROUP } from "../../plan/docs/default-pr-group";
 import { HOLD_LABEL } from "../../pr/checks/rollup";
 import { EditInProgress } from "../../workspaces/edit-marker";
-import type { CrewLaunchRequest } from "./launch-session";
+import type { CrewLaunchRequest } from "./launch-request";
 import { selectionWorld } from "./tick-ports";
 import { coordinationAdvice, selectWork } from "./tick-selection";
 

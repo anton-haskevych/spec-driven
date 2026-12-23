@@ -17,13 +17,14 @@ import type { Message } from "../../runtime/worker-host";
 import { ownSessionId } from "../../sessions/own";
 import { betweenWrites } from "../../workspaces/admission";
 import { crewWorkers } from "./crew-workers";
-import { CREW_MESSAGE_USAGE } from "./message";
 
 // `crew message`: the overseer writes to one of its workers, and wakes one that ended when it says so.
 
+export const MESSAGE_USAGE = 'crew message <id> "<text>" [--resume] [--spec <spec>]';
+
 export async function messageWorker(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewDeps, plugin: Plugin): Promise<string> {
   const request = parseMessage(args);
-  if (!request) return `usage: ${CREW_MESSAGE_USAGE}`;
+  if (!request) return `usage: ${MESSAGE_USAGE}`;
   const { id, text, resume, spec } = request;
   const by = ownSessionId(deps.env) ?? "";
   const rows = crews.store.read();
@@ -48,8 +49,7 @@ interface Sending {
 }
 
 async function send({ root, crews, deps, by, worker: { id, title }, resume, text, plugin }: Sending): Promise<string> {
-  const unused = () => { throw Error("a message starts nobody"); };
-  const workers = crewWorkers(crews, root, deps, { toldTo: unused, objection: unused });
+  const workers = crewWorkers(crews, root, deps);
   const row = workerRow(crews.store, by, id);
   // An end nobody saved yet is saved first, with what it made.
   await runAction(row, lookAfter(workers));

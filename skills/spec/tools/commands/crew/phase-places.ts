@@ -7,7 +7,7 @@ import { claimantOf, claimedWork } from "../../crew/claimant";
 import type { CrewDeps } from "../../crew/deps";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, sameWork, type Crews, type Work, type Worker } from "../../crew/rules/crews";
-import { claimed, enter, givesBack, type Entrant } from "../../crew/rules/entering";
+import { claimed, enter, givesBack, isTheirs, type Entrant } from "../../crew/rules/entering";
 import { openTab, withoutClaim, type Admission } from "../../crew/rules/slots";
 import { withdrawn } from "../../crew/rules/worker-life";
 import { launchTitle } from "../../launch/title";
@@ -44,6 +44,8 @@ export function placesInHub(crews: ProjectCrews, root: string, deps: CrewDeps): 
       const by = entrantOf(who, project, deps);
       // A person's babysitter takes no slot and gets no row.
       if (by.kind === "babysit" && !rowOf(store.read(), who) && !store.read().workers.some((worker) => occupies(worker) && sameWork(worker, by))) return DONE;
+      const isKnown = store.read().workers.some((worker) => occupies(worker) && sameWork(worker, by) && isTheirs(worker, by));
+      if (crews.heldUp !== undefined && !isKnown) return { ok: false, reason: crews.heldUp };
       const answer = await askTwice(by, (rows) => enter(rows, by, now()));
       return answer.ok ? DONE : answer;
     },
@@ -60,6 +62,7 @@ export function tabsInHub(crews: ProjectCrews, root: string, deps: CrewDeps): Ta
   const { store, project } = crews;
   return {
     async open(spec, phase) {
+      if (crews.heldUp !== undefined) return { ok: false, reason: crews.heldUp };
       const { judge, askTwice, workers } = asking(crews, root, deps);
       const work = claimedWork(project, { spec, phase });
       const tab = { id: crypto.randomUUID(), ...work, host: "claude" as const, title: launchTitle(spec, work.kind, work.target) };
