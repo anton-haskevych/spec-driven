@@ -82,7 +82,7 @@ The final columns are settled in the phase that first uses each table. These rul
 6. **A worker that left can come back.** Before it is messaged or resumed it takes slot, target and folder again in one transaction, together with the save that says a message is on its way (`wokenUp`). It is refused when one is taken, or while its claim is being released. A worker resumed by hand is noticed by the 2 s check, which also covers workers that left in the last hour, and starts that arrived after they were given up. It gets its row back when everything is free. Otherwise its row is marked `astray`: the overseer is told, and nothing new starts in that folder.
    **One message at a time.** `message` holds what finds it again, for a worker that ended and for one that runs, and nothing closes a worker before it is settled. A message that may wake a worker (`resume`) needs a running crew. One that only a running turn takes needs its overseer. That a worker runs proves the arrival only when the message woke it.
    **An end is saved with what was found** (`closing`: end commit, own commits, done tasks). Otherwise another tick starts the phase again before its tries are counted.
-   **`crew-store.ts` saves only the fields that changed** and never claims. The claim files decide until phase 8, so its caller passes a function that reads them. The rules and the store read rows in the order they were made.
+   **`crew-store.ts` saves only the fields that changed** and never claims. The claim files decide until phase 8, so its caller passes a function that reads them. A release of an ended session's claim takes a lease in the change that sees nobody in the place (`holdForRelease`), and every change reads those leases with the rows. The rules and the store read rows in the order they were made.
 7. **Event kinds are typed** in `hub/event-kinds.ts`, and each consumer handles every kind, checked by the compiler. `text` is for people and never parsed. `unsent` stores its kind and arguments untyped, because their types and readers already live in `plan/plan-intents.ts` and `cards/intents.ts`.
 8. **Events are kept for 14 days.** A cursor is a pair of `hub_id` and number. One from another hub, or older than the oldest event, gets a full reload. The newest event always stays, so a quiet month doesn't void every cursor.
 9. **Every table names in `schema.ts` where it comes back from** after damage: the remote, the sessions, or the damaged file. The compiler refuses a table without it. Tables marked with the damaged file are copied by `hub/replace.ts`.
@@ -258,7 +258,13 @@ It prints every open point at once, then the one sentence. The sentence states o
 
 **A choice can be out of date.** Between choosing a phase and taking its slot another worker can have finished it or asked something. So `admit` gets the worker that was on it last when it was chosen, and refuses when there is a newer one.
 
-**Every tick looks after every worker of the computer,** also those of other crews and of people's own sessions. A crew without an overseer would keep its slots otherwise.
+**A tick is one function** (`crew/actions/tick.ts`), and the simulator plays the same one: look after every worker, settle claims, take the rows as they are, read the board, choose, start. The rows come first, so somebody who finishes a phase in between counts as new on it and it isn't started again. It has no lock. Two ticks at once do no harm.
+
+**Every tick looks after every worker of the computer,** also those of other crews and of people's own sessions. A crew without an overseer would keep its slots otherwise. One that can't be looked at stops none of the others.
+
+**What a look at a host proves** is decided in `crew/worker-liveness.ts` and `livenessOf`. For two minutes after a message Claude's job file can be the one from before, so an end in it proves nothing. A worker is asked for in the Claude folder it was started from (`launch.home`). In another one everybody would look ended.
+
+**A crew's worker that hands off keeps its row.** It releases its claim and still runs, and `close` ends it with what it made. Only a person's session gives its phase back at once.
 
 **Actions** are carried out by one small runner, `core/run-action.ts`: save what is about to happen, do it, save the outcome. It works from any row it finds, so a process that died in the middle is continued by the next one. It gets its store passed in. What each action does stays with its domain: `crew/actions/launch.ts`, `message.ts`, `close.ts`, `claims/release.ts`. `crew/actions/look-after.ts` finds out what became of any worker and never sends work. A start whose process died before the send is withdrawn, not continued, because what the worker is told isn't stored. A start or message that was sent keeps its place for 2 minutes after the send, because a host may still act on it. After that `absent` counts.
 
@@ -288,7 +294,7 @@ The same steps also run against the real hub in a temporary file (`tests/simulat
 
 **The crew's move, in this order.**
 
-1. **No old version starts anything any more, on the whole computer.** Remember every clone of `crew-members.json` in `clones`, then move that file and `slot-queue.json` to `~/.spec-driven/moved-to-hub/`. An old overseer or coordinator can't start or refill a crew without them, and its running workers can still tick, write their note and release their claim. So the wait in step 2 always ends.
+1. **No old version starts anything any more, on the whole computer.** Remember every clone of `crew-members.json` in `clones`, then move that file and `slot-queue.json` to `~/.spec-driven/moved-to-hub/`. It also names the Claude folder of all older workers, which goes into their rows. An old overseer or coordinator can't start or refill a crew without them, and its running workers can still tick, write their note and release their claim. So the wait in step 2 always ends.
 2. **Each clone waits for its old workers.** Only one its host shows running counts. Starts say `3 workers of the older version still run here: … New workers start when they are finished.` Closing those sessions is enough.
 3. **Fence:** under today's exclusive writer lock write `writer-floor.json`, with words for whoever opens it.
 4. **Import** in one transaction, together with the row in `moves`, and only when that row is missing.
