@@ -70,7 +70,21 @@
     {
       "id": "7.4",
       "text": "`crew tick`, `crew launch`, `plan show`, `ready`, `list` and the page use it",
-      "done": false
+      "done": true,
+      "evidence": "76d20afcaf81bc6cd78f607070f66994250f9336 on origin/feat/fast-spec-operations-pr-d",
+      "doneAt": "2026-12-23T15:53:16.355Z",
+      "doneBy": "950c5ff9-a8ae-456a-baf4-48772e4105a2",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "950c5ff9-a8ae-456a-baf4-48772e4105a2"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-d"
     },
     {
       "id": "7.5",
