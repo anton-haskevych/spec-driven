@@ -1,0 +1,87 @@
+import { parseArgs } from "node:util";
+import { changeIfUnchanged, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
+import { digest } from "../../core/digest";
+import { durationMs } from "../../core/duration";
+import { stateDirIn } from "../../core/git";
+import { probeProcess } from "../../core/pid-file";
+import type { Result } from "../../core/result";
+import { isCoordinated } from "../../crew/coordinator-turn";
+import { factsOf } from "../../crew/crew-facts";
+import type { ProjectCrews } from "../../crew/project-crews";
+import type { CrewRun } from "../../crew/rules/crews";
+import { strangerRefusal } from "../../crew/rules/takeover";
+import { waitLoop, type WaitRequest } from "../../crew/wait-loop";
+import { upkeepFor } from "../../crew/wait-project";
+import { watchCrew, type CrewWatch } from "../../crew/watch-crew";
+import { SPEC_NAME } from "../../launch/title";
+import { callerContext } from "../../runtime/caller-context";
+import { ownSessionId } from "../../sessions/own";
+import { heardIn } from "./tick-crew";
+import type { CrewWaitDeps } from "./wait";
+
+// `crew wait`: ends when the overseer has something to do.
+
+const USAGE = "crew wait [--spec <spec>] [--timeout 30m] [--interval 20s]";
+
+export async function waitForCrew(root: string, args: readonly string[], crews: ProjectCrews, deps: CrewWaitDeps): Promise<string> {
+  const request = parseWait(args);
+  if (!request.ok) return request.reason;
+  const by = ownSessionId(deps.env);
+  if (!by) return "crew wait: cannot identify the calling overseer";
+  const run = crewOf(crews, by, request.value.spec ?? callerContext()?.waitScope?.spec);
+  if (!run.ok) return `crew wait: ${run.reason}`;
+  const upkeep = upkeepFor(deps, root);
+  try {
+    const watch = forOverseer(watchCrew(crews, run.value.id, deps, upkeep), { crews, run: run.value.id, by, deps });
+    return await onlyOne(crews.commonDir, by, () => waitLoop(request.value, deps.clock, watch, watch));
+  } catch (error) {
+    return "crew wait: " + (error instanceof Error ? error.message : String(error));
+  } finally { if (upkeep.ok) upkeep.value.close(); }
+}
+
+function crewOf({ store, commonDir }: ProjectCrews, by: string, spec: string | undefined): Result<CrewRun> {
+  const mine = store.read().runs.filter((run) => run.commonDir === commonDir && run.overseer === by && run.state !== "finished" && (spec === undefined || run.spec === spec));
+  const [run, another] = mine;
+  if (!run) return { ok: false, reason: `you direct no crew${spec ? ` on ${spec}` : " here"}. Look with crew overseer` };
+  return another ? { ok: false, reason: "you direct several crews. Name one with --spec" } : { ok: true, value: run };
+}
+
+// While the coordinator looks after this crew, the overseer hears only what is left for it.
+function forOverseer(watch: CrewWatch, { crews, run, by, deps }: { crews: ProjectCrews; run: string; by: string; deps: CrewWaitDeps }): CrewWatch {
+  const isLookedAfter = () => isCoordinated(crews.hub, deps.now().getTime());
+  return {
+    get handled() { return watch.handled; },
+    renew: watch.renew,
+    stamp: watch.stamp,
+    read: async () => isLookedAfter() ? [] : watch.read(),
+    local(workers) {
+      const facts = factsOf(crews, run);
+      const refused = strangerRefusal(facts.run, by);
+      if (refused) return `Crew changed: ${refused}`;
+      if (heardIn(facts.notes.told)?.news) return "Something waits for you. Run crew tick";
+      return isLookedAfter() ? undefined : watch.local(workers);
+    },
+    remote: () => isLookedAfter() ? undefined : watch.remote(),
+  };
+}
+
+async function onlyOne(commonDir: string, by: string, wait: () => Promise<string>): Promise<string> {
+  const path = stateDirIn(commonDir, "wait-" + digest(by));
+  const prior = readIfPresent(path), own = String(process.pid);
+  if ((prior && probeProcess(Number(prior)) !== "gone") || !changeIfUnchanged(path, prior, own)) return "crew wait: already waiting for this overseer";
+  try { return await wait(); } finally { removeIfUnchanged(path, own); }
+}
+
+// Worker ids and `--controller` are what an overseer from before the hub may still pass. Every worker of its crew counts.
+function parseWait(args: readonly string[]): Result<WaitRequest & { spec?: string }> {
+  const text = { type: "string" } as const;
+  try {
+    const { spec, timeout = "30m", interval = "20s" } = parseArgs({ args: [...args], options: { spec: text, controller: text, timeout: text, interval: text }, allowPositionals: true, strict: true }).values;
+    if (spec !== undefined && !SPEC_NAME.test(spec)) return { ok: false, reason: `usage: ${USAGE}` };
+    const timeoutMs = durationMs(timeout), intervalMs = durationMs(interval);
+    if (!timeoutMs || !intervalMs) return { ok: false, reason: "crew wait: --timeout and --interval take a duration like 30m, 20s or 1h" };
+    return { ok: true, value: { ids: [], timeoutMs, intervalMs, ...(spec && { spec }) } };
+  } catch {
+    return { ok: false, reason: `usage: ${USAGE}` };
+  }
+}

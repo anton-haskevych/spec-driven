@@ -1,0 +1,121 @@
+import { existsSync } from "node:fs";
+import { digest } from "../core/digest";
+import { isRecord } from "../core/frontmatter";
+import { parseJson } from "../core/json";
+import { isPlainObject } from "../record/document";
+import { listOutbox, outboxDir } from "../record/outbox";
+import { termsOf, type CrewFacts } from "./crew-facts";
+import { fileFacts } from "./folder-facts";
+import { isSession, occupies, type Crews, type Worker } from "./rules/crews";
+import { boardFacts } from "./wait-board";
+import { reviewFacts } from "./wait-pr";
+import { decisionScope, type DecisionInputs, type WatchScope } from "./wait-scope";
+import type { CrewScope } from "./scope";
+import type { Facts } from "./wait-state";
+import { workerFacts, type WatchedWorker } from "./watched-workers";
+
+// What a crew's last look was decided from. A wait compares it with what is true now.
+export interface LastLook {
+  // When it had read everything it decided from.
+  at: number;
+  specs: Set<string>;
+  producers: Map<string, Set<string>>;
+  excluded: Set<string>;
+  // What each worker needed, what this computer knew, and what the remote had.
+  needs: Facts;
+  here: Facts;
+  board: Facts;
+  claims: Facts;
+  reviews: Facts;
+  // Board edits it waits for.
+  edits: Facts;
+  // It found no slot when so many were free.
+  slotsFree?: number;
+  // Nobody knew what came of a start.
+  unanswered?: true;
+}
+
+interface Look {
+  // The crew as it was before the board was read, with the workers this look has started since.
+  facts: CrewFacts;
+  commonDir: string;
+  workers: readonly WatchedWorker[];
+  world: DecisionInputs;
+  scope: CrewScope;
+  edits: Facts;
+  at: number;
+  before: LastLook | undefined;
+}
+
+export function lookOf({ facts, commonDir, workers, world, scope, edits, at, before }: Look): LastLook {
+  const { specs, producers, excluded, ...rest } = decisionScope(termsOf(facts), ownWorkers(facts).map(({ spec }) => spec), world, scope);
+  const isOurs = sessionsHere(facts.crews, facts.run.project);
+  const remote = world.claimSample && world.claimSample.remote;
+  return {
+    at, specs, producers, excluded, edits,
+    needs: workerFacts(workers),
+    here: factsHere(facts, specs, commonDir),
+    board: world.plans ? boardFacts(world.plans.published ?? world.plans, { specs, producers, excluded, ...rest }) : new Map(),
+    // What could not be read is compared with what was known before.
+    claims: remote ? new Map(remote.filter(({ claim }) => specs.has(claim.spec) && !isOurs(claim.sessionId)).map(({ claim, sha }) => [remoteClaim(claim.spec, claim.phase), sha])) : before?.claims ?? new Map(),
+    reviews: world.prFailure ? before?.reviews ?? new Map() : reviewFacts(world, specs),
+  };
+}
+
+export const remoteClaim = (spec: string, phase: string) => `${spec} ${phase} remote ownership`;
+
+const ownWorkers = ({ run, crews }: CrewFacts) => crews.workers.filter((worker) => worker.run === run.id && occupies(worker));
+
+// Workers of this computer take and release their claims all the time. Their rows say what matters about them.
+export function sessionsHere({ workers }: Pick<Crews, "workers">, project: string): (session: string) => boolean {
+  const known = workers.filter((worker) => worker.project === project);
+  return (session) => known.some((worker) => isSession(worker, session));
+}
+
+const workerKey = ({ title }: Pick<Worker, "title">) => title + " worker";
+
+// What this computer knows of the specs a crew watches, without asking anybody.
+export function factsHere({ run, crews, questions }: CrewFacts, specs: ReadonlySet<string>, commonDir: string): Facts {
+  const facts: Facts = new Map([["crew", digest([run.state, run.overseer, run.workers, run.babysitters])]]);
+  for (const { number, answer } of questions) facts.set(`question ${number}`, digest([answer]));
+  const workers = crews.workers.filter((worker) => worker.project === run.project && (occupies(worker) || worker.astray));
+  for (const worker of workers) if (worker.run === run.id || specs.has(worker.spec)) facts.set(workerKey(worker), digest([worker.id, !!worker.astray]));
+  for (const { project, spec, phase, session, cwd, takenAt } of crews.claims)
+    if (project === run.project && specs.has(spec) && !workers.some((worker) => isSession(worker, session))) facts.set(`${spec} ${phase} local ownership`, digest([session, cwd, takenAt]));
+  for (const { n, args, command, refused, blocked } of listOutbox(outboxDir(commonDir))) {
+    const spec = isPlainObject(args) && args.spec;
+    if (typeof spec !== "string" || specs.has(spec)) facts.set("pending change #" + n, digest([command, args, refused, blocked]));
+  }
+  for (const { cwd, spec, title } of workers.filter((worker) => worker.run === run.id)) if (cwd && existsSync(cwd)) fileFacts(facts, cwd, spec, title);
+  return facts;
+}
+
+// A worker this crew started since is no news. That it leaves again is.
+export function withOwnStarts(look: LastLook, facts: CrewFacts, now: Facts): LastLook {
+  const started = ownWorkers(facts).filter((worker) => !look.here.has(workerKey(worker)));
+  const theirs = [...now].filter(([key]) => started.some(({ title }) => key.startsWith(title + " ")));
+  return { ...look, here: new Map([...look.here, ...theirs]) };
+}
+
+const MAPS = ["needs", "here", "board", "claims", "reviews", "edits"] as const;
+
+export function lookText({ specs, excluded, producers, ...look }: LastLook): string {
+  const maps = Object.fromEntries(MAPS.map((name) => [name, Object.fromEntries(look[name])]));
+  return JSON.stringify({ ...look, ...maps, specs: [...specs], excluded: [...excluded], producers: Object.fromEntries([...producers].map(([spec, phases]) => [spec, [...phases]])) });
+}
+
+// Nothing for a look of another version that this one can't read. The next tick makes a new one.
+export function lookIn(text: string | undefined): LastLook | undefined {
+  const saved = text === undefined ? undefined : parseJson(text);
+  if (!isRecord(saved) || typeof saved.at !== "number") return undefined;
+  const { at, slotsFree, unanswered } = saved;
+  const names = (value: unknown) => new Set(Array.isArray(value) ? value.filter((each) => typeof each === "string") : []);
+  const facts = (value: unknown): Facts => new Map(isRecord(value) ? Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string") : []);
+  return { at, specs: names(saved.specs), excluded: names(saved.excluded),
+    producers: new Map(isRecord(saved.producers) ? Object.entries(saved.producers).map(([spec, phases]) => [spec, names(phases)]) : []),
+    needs: facts(saved.needs), here: facts(saved.here), board: facts(saved.board), claims: facts(saved.claims), reviews: facts(saved.reviews), edits: facts(saved.edits),
+    ...(typeof slotsFree === "number" && { slotsFree }), ...(unanswered === true && { unanswered }) };
+}
+
+export const scopeOfLook = ({ specs, producers, excluded }: LastLook, { run }: CrewFacts): WatchScope =>
+  ({ specs, producers, excluded, boardRunner: run.spec === undefined ? run.runner : undefined });

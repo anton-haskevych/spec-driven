@@ -16,8 +16,8 @@ export function waitDeps(root: string, { runner, clock = fakeClock(), jobs = [],
   return { ...fastCrewDeps(root, { env, agents: () => ({ ok: true, value: jobs }) }), runner, asyncRunner: { run: async (...args) => runner.run(...args) }, clock, upkeep };
 }
 
-// An origin and a hub for waits. Its time starts right after the last tick (CREW_NOW) and moves with the wait's clock.
-export function sharedOrigin() {
+// An origin and a hub for waits. Its time starts right after the last tick and moves with the wait's clock.
+export function sharedOrigin(lastTick = () => CREW_NOW.getTime()) {
   const home = hubFolder();
   const origin = fakeOrigin();
   const later: { at: number; happen(): void }[] = [];
@@ -30,7 +30,7 @@ export function sharedOrigin() {
       return origin.write("taras", subject, Object.fromEntries(Object.entries(docs).map(([path, doc]) => [path, serializeDoc(doc)])));
     },
     upkeep: (clock: PollClock): OpenUpkeep => {
-      const now = () => CREW_NOW.getTime() + 1 + clock.now();
+      const now = () => lastTick() + 1 + clock.now();
       const ports = originPorts(origin, now);
       return () => ({ ok: true, value: upkeepOn(valueOf(openHub(home.root)), "p", { ...ports, async remote(known) {
         calls.remote++;

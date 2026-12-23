@@ -1,9 +1,10 @@
 import { atWorkNow } from "../../crew/at-work";
 import type { CrewDeps } from "../../crew/deps";
+import { factsOf } from "../../crew/crew-facts";
 import type { ProjectCrews } from "../../crew/project-crews";
 import type { Worker } from "../../crew/rules/crews";
 import { EditInProgress } from "../../workspaces/edit-marker";
-import { askingCrew, factsOf } from "./asking-crew";
+import { askingCrew } from "./asking-crew";
 import type { startCheck } from "./start-check";
 import type { ObserveBoard } from "./targeted-launch";
 

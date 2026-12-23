@@ -1,5 +1,6 @@
 import { rowKey } from "../../core/row-key";
 import type { Result } from "../../core/result";
+import { factsOf, scopeOf, termsOf, type CrewFacts } from "../../crew/crew-facts";
 import { atWorkNow } from "../../crew/at-work";
 import type { Choice } from "../../crew/actions/tick";
 import { closedWork, type ClosedWork } from "../../crew/closed-work";
@@ -21,7 +22,7 @@ import type { QuestionRow } from "../../questions/list";
 import { appOf } from "../../runtime/identity";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import { EditInProgress } from "../../workspaces/edit-marker";
-import { askingCrew, factsOf, inspectionOf, scopeOf, termsOf, type CrewFacts } from "./asking-crew";
+import { askingCrew, inspectionOf } from "./asking-crew";
 import { deliveryNotices } from "./delivery";
 import type { ReleasingCrew } from "./releasing-crew";
 import { secondLook } from "./second-look";
@@ -55,6 +56,9 @@ interface Asked {
 }
 
 export interface Decided {
+  // The crew as it was before the board was read, and when that was.
+  facts: CrewFacts;
+  at: number;
   world: TickWorld;
   scope: CrewScope;
   others: AtWork;
@@ -97,6 +101,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
   async function choose(rows: Crews, { seen, wordsOf }: Asked): Promise<Iterable<Choice>> {
     const facts = factsOf(crews, pass.run, rows);
     const { run } = facts;
+    const at = deps.now().getTime();
     const loaded = await read(facts);
     const fresh = loaded && await afterRelease(loaded, facts);
     if (!fresh) return [];
@@ -114,7 +119,7 @@ export function crewBoard(pass: CrewPass, report: Report) {
     const busy = workersOfRun(rows, run).filter((worker) => occupies(worker) && worker.kind === "execute").length;
     const result = selectWork({ world, run: terms, unread, projectDir: root, deps, scope, paused: pass.noLaunch || run.state !== "running" || finished,
       holds: others.holds.filter(({ target }) => target.kind === "execute"), awaited: others.awaited, slots: Math.max(0, run.workers - busy), edits, closed: others.closed, lastWords: (worker) => words.get(worker) });
-    decided = { world, scope, others, finished, questions: result.questions, edits, calledOff, waits: () => [...result.notices, ...toRead ? [toRead] : [], ...result.reasons] };
+    decided = { facts, at, world, scope, others, finished, questions: result.questions, edits, calledOff, waits: () => [...result.notices, ...toRead ? [toRead] : [], ...result.reasons] };
     return choicesOf(result, background ? failedLately(workers) : new Set());
   }
 

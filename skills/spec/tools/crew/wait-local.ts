@@ -3,12 +3,6 @@ import { existsSync } from "node:fs";
 import { readClaimDocuments } from "../claims/read-documents";
 import { stateDirIn, gitAt } from "../core/git";
 import { sectionLines } from "../core/markdown-sections";
-import { join } from "node:path";
-import { specRoots } from "../core/spec-folders";
-import { readInFlight } from "../core/in-flight";
-import { diskReader, loadSpecStateFromFiles } from "../core/spec-state";
-import { hasBoardBanner } from "../plan/banner";
-import { readTextIfExists } from "../core/files";
 import type { Runner } from "../core/run";
 import { parseLaunchTitle } from "../launch/title";
 import { listOutbox, outboxDir } from "../record/outbox";
@@ -20,6 +14,7 @@ import { receiptId, workerTitle, reservationOf } from "./reservations-document";
 import type { RunFile } from "./run-state";
 import type { WorkerRun } from "./worker-authority";
 import { digest } from "../core/digest";
+import { fileFacts } from "./folder-facts";
 import { type Facts } from "./wait-state";
 
 export function watchedSpecs(run: RunFile) {
@@ -73,20 +68,6 @@ function currentClaims(repository: string) {
   const claims = readClaimDocuments(stateDirIn(repository, "claims"), CLAUDE_CODE_SOURCE);
   if (!claims.ok) throw Error(claims.reason);
   return claims.value.map(({ claim }) => ({ ...claim, sessionId: crewId(claim.ref) }));
-}
-
-function fileFacts(facts: Facts, cwd: string, name: string, id: string) {
-  for (const root of specRoots(cwd)) {
-    const folder = { name, dir: join(cwd, root, name) };
-    if (!existsSync(join(folder.dir, "CLAUDE.md"))) continue;
-    const joined = hasBoardBanner(readTextIfExists(join(folder.dir, "progress.md")) ?? "");
-    const state = joined ? undefined : loadSpecStateFromFiles(folder);
-    const notes = state?.inFlight ?? readInFlight(diskReader(folder.dir), []);
-    for (const note of notes) facts.set(id + " " + note.file, digest(note.text));
-    if (state) for (const phase of state.phases) {
-      if (phase.done || phase.deployed) facts.set(id + " phase " + phase.id + " complete", digest(phase.deployed));
-    }
-  }
 }
 
 function checkoutFacts(facts: Facts, id: string, cwd: string, runner: Runner) {

@@ -1,6 +1,5 @@
 import { parseArgs } from "node:util";
 import type { OpeningTab, TabPlaces } from "../claims/phase-places";
-import type { Result } from "../core/result";
 import { ranOutOfTime, systemRunner, type Runner } from "../core/run";
 import { type SessionLaunch } from "../launch/command-line";
 import { checkoutPath, launchRequest, LAUNCH_USAGE } from "../launch/request";

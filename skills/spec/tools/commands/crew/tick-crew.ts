@@ -1,20 +1,22 @@
 import { digest } from "../../core/digest";
 import { isRecord, stringField } from "../../core/frontmatter";
 import { parseJson } from "../../core/json";
+import { factsOf, specCrewsBeside } from "../../crew/crew-facts";
 import { tick, type Looked, type Tried } from "../../crew/actions/tick";
 import type { CrewDeps } from "../../crew/deps";
 import { endLine } from "../../crew/ended-work";
 import { crewOn, workersOfRun, type ProjectCrews } from "../../crew/project-crews";
 import { occupies, type Worker } from "../../crew/rules/crews";
+import { lookIn, lookOf, lookText, type LastLook } from "../../crew/last-look";
 import { hear, leftMark, type Heard } from "../../crew/rules/heard";
+import { freeSlots } from "../../crew/rules/slots";
 import { strangerRefusal } from "../../crew/rules/takeover";
 import { needOf } from "../../crew/rules/worker-need";
 import { remember } from "../../crew/run-notes";
 import { releaseEndedClaims, removeEndedSessions } from "../../crew/settle-ended";
 import { CREW_TICK_USAGE, parseTickArgs } from "../../crew/short-command";
 import { needLines, waitingLine } from "../../crew/tick-step";
-import { reviewFacts } from "../../crew/wait-pr";
-import { decisionScope } from "../../crew/wait-scope";
+import { watchedWorker } from "../../crew/watch-crew";
 import { knownWorker } from "../../crew/worker-ports";
 import { loadObservedBoardInputs } from "../../board/load";
 import { launchedLine } from "../../launch/title";
@@ -22,7 +24,6 @@ import type { QuestionRow } from "../../questions/list";
 import { legacyEffect } from "../../runtime/legacy-writer";
 import { ownSessionId } from "../../sessions/own";
 import { betweenWrites } from "../../workspaces/admission";
-import { factsOf, specCrewsBeside, termsOf } from "./asking-crew";
 import { crewBoard, type CrewPass, type Decided } from "./crew-board";
 import { crewWorkers, type CrewWorkers } from "./crew-workers";
 import { leaderlessLines } from "./leaderless-crews";
@@ -99,7 +100,7 @@ async function passOver(pass: CrewPass): Promise<SchedulingResult> {
   if (noLaunch && run.state === "running") report.done.push("Scheduling skipped (--no-launch). Use a normal crew tick to fill free slots while the run is active.");
   if (decided.edits.size) report.done.push("Waiting for a board edit · crew wait");
   const { capacity, uncertain, started } = starts;
-  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, retry: capacity || uncertain.length > 0, terms: termsOf(facts), own });
+  const { fresh, reviewsChanged, saved } = remembered(pass, { before, decided, left, open: report.forYou, capacity, unanswered: uncertain.length > 0, tried, workers });
   if (reviewsChanged && !background) report.forYou.push("Held PR review changed. Check the current head and review before acting.");
   if (saved) report.forYou.push(`What was told could not be saved: ${saved}`);
   const pending = [...decided.questions];
@@ -114,18 +115,24 @@ interface Telling {
   decided: Decided;
   left: readonly Worker[];
   open: readonly string[];
-  retry: boolean;
-  terms: ReturnType<typeof termsOf>;
-  own: readonly Worker[];
+  capacity: boolean;
+  unanswered: boolean;
+  tried: readonly Tried[];
+  workers: Pick<CrewWorkers, "seen">;
 }
 
-function remembered({ crews, by, background, run }: CrewPass, { before, decided, left, open, retry, terms, own }: Telling) {
-  const { world, scope, questions, finished } = decided;
-  const { specs } = decisionScope(terms, own.filter(occupies).map(({ spec }) => spec), world, scope);
-  const reviews = [...reviewFacts(world, specs)].sort();
+function remembered({ crews, by, background, run }: CrewPass, { before, decided, left, open, capacity, unanswered, tried, workers }: Telling) {
+  const { world, scope, questions, finished, facts, at, edits } = decided;
+  const known = new Set(facts.crews.workers.map(({ id }) => id));
+  const started = tried.flatMap(({ ran }) => "row" in ran && ran.row && !known.has(ran.row.id) ? [ran.row] : []);
+  const seen = workersOfRun(facts.crews, facts.run).flatMap((worker) => { const answer = workers.seen.get(worker.id); return occupies(worker) && worker.session && answer ? [watchedWorker(worker, answer)] : []; });
+  const look: LastLook = { ...lookOf({ facts: { ...facts, crews: { ...facts.crews, workers: [...facts.crews.workers, ...started] } }, commonDir: crews.commonDir, workers: seen, world, scope, edits: new Map(edits), at, before: lookIn(facts.notes.seen) }),
+    ...(capacity && { slotsFree: freeSlots(crews.store.read()).length }), ...(unanswered && { unanswered }) };
+  const reviews = [...look.reviews].sort();
+  const retry = capacity || unanswered;
   const { heard, fresh, reviewsChanged } = hear(before, { by, background, retry, left: left.map(leftMark), open: [...questions.map(questionKey), ...open.map(digest)], ...(reviews.length && { reviews: digest(reviews) }) });
   // A finished crew hears nothing more.
-  const saved = finished ? undefined : remember(crews.hub, by, run, { told: JSON.stringify(heard) });
+  const saved = finished ? undefined : remember(crews.hub, by, run, { told: JSON.stringify(heard), seen: lookText(look) });
   return { fresh, reviewsChanged, saved: saved && !saved.ok ? saved.reason : undefined };
 }
 

@@ -1,4 +1,7 @@
 import { join } from "node:path";
+import { waitForCrew } from "../commands/crew/wait-crew";
+import { NO_ORIGIN, type OpenUpkeep } from "../sync/keep-current";
+import { fakeClock } from "./fake-clock";
 import { launchWorker } from "../commands/crew/launch-worker";
 import { messageWorker } from "../commands/crew/message-worker";
 import { placesInHub } from "../commands/crew/phase-places";
@@ -33,6 +36,8 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
   const crews = valueOf(projectCrews(hub.open(), root, deps.runner, world.now));
   const started = await startOrTakeOver(root, [...spec ? ["--spec", spec] : [], "--workers", String(workers), "--babysitters", "1"], crews, deps, async () => ({ ok: true, lines: [] }));
   if (!started.startsWith("Crew: started")) throw Error(started);
+  const clock = fakeClock();
+  const waiting: { upkeep: OpenUpkeep } = { upkeep: () => ({ ok: false, reason: NO_ORIGIN }) };
   // What a test adds to the board.
   const extra: Partial<TickWorld> = {};
   const boards: Pick<TickPorts, "world" | "lookup"> = {
@@ -56,6 +61,12 @@ export async function crewInHub(options: Parameters<typeof laneWorld>[0] & { wor
       return crewPass({ root, crews, deps, run: id, by: overseer, background: true, noLaunch: false, boards: { ...crewBoards(root, deps, true), ...boards } });
     },
     launch: (...words: string[]) => launchWorker(root, words, crews, deps),
+    // The overseer's wait. Each one goes on where the clock stands.
+    wait(...flags: string[]) {
+      const began = world.now() - clock.now();
+      return waitForCrew(root, [...spec ? ["--spec", spec] : [], ...flags], crews, { ...deps, now: () => new Date(began + clock.now()), clock, upkeep: (...given) => waiting.upkeep(...given) });
+    },
+    clock, waiting,
     // Another session of this computer, as its own commands act.
     session(session: string, cwd = lane) {
       processes.push({ sessionId: session, state: "live", name: "a talk", cwd });
