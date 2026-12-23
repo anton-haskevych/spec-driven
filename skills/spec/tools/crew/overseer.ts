@@ -1,5 +1,4 @@
 import type { LiveSession } from "../sessions/live";
-import type { Liveness } from "../runtime/liveness";
 import type { Hold } from "./holds";
 import type { RunFile } from "./run-state";
 
@@ -36,14 +35,6 @@ export function whoseRun(recorded: string | undefined, sessions: readonly LiveSe
     : { kind: "take-over", from: recorded, why: "parked into this session" };
   return { kind: "other", id, ...(holder.name && { name: holder.name }),
     ...(holder.status === "idle" && { idle: true }), ...(seen.size && { parkedFrom: recorded }) };
-}
-
-// Whether the one who directs a crew still runs. Both apps can read Claude's list, and nobody can tell for Codex Desktop.
-export function overseerLiveness(recorded: string, sessions: readonly LiveSession[], own: string): Liveness {
-  const seen = whoseRun(recorded, sessions, own);
-  const verdict = seen.kind === "other" && seen.otherApp ? whoseRun(recorded, sessions, undefined) : seen;
-  if (verdict.kind === "take-over") return { kind: "ended", proof: "not-running" };
-  return verdict.kind === "other" && verdict.problem ? { kind: "unknown", reason: verdict.problem } : { kind: "running" };
 }
 
 export function overseerLine(verdict: OverseerVerdict): string {

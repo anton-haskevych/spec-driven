@@ -1,6 +1,7 @@
 import type { BoardInputs } from "../../board/inputs";
 import { childLines, sectionLines } from "../../core/markdown-sections";
 import type { Result } from "../../core/result";
+import type { AtWork } from "../../crew/at-work";
 import { closedWork } from "../../crew/closed-work";
 import type { CrewDeps } from "../../crew/deps";
 import { askCodex, awaitedWork, heldWork, readRecords, readUnlanded, type ProjectRecords } from "../../crew/held-work";
@@ -15,7 +16,7 @@ import { inspectionIn, parseRunFile } from "../../crew/run-state";
 import { boardScope, openSpecRuns } from "../../crew/scope";
 import type { CodexReading } from "../../crew/worker-facts";
 import type { CrewLaunchRequest } from "./launch-session";
-import { startCheck, type AskingCrew, type AtWork, type Checked, type SelectionWorld, type Work } from "./start-check";
+import { startCheck, type AskingCrew, type Checked, type SelectionWorld, type Work } from "./start-check";
 
 export type ObserveBoard = () => Promise<Result<BoardInputs>>;
 

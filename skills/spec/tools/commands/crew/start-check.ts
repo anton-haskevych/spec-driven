@@ -5,11 +5,11 @@ import { normalizePhaseHint } from "../../context/request";
 import type { PhaseEdges } from "../../core/phase-edges";
 import type { Result } from "../../core/result";
 import { rowKey } from "../../core/row-key";
+import type { AtWork } from "../../crew/at-work";
 import { awaitsMergeBack, type ClosedWork } from "../../crew/closed-work";
 import type { CrewDeps } from "../../crew/deps";
 import { describeHold, type Hold } from "../../crew/holds";
 import { unlandedReason, type UnlandedPhase } from "../../crew/landed-work";
-import type { AwaitedWork } from "../../crew/pick";
 import type { Uninspected } from "../../crew/plan-inspection";
 import { newChangesRequest, reviewMarker, type SentFor } from "../../crew/review-launches";
 import { inScope, type CrewScope, type CrewTerms } from "../../crew/scope";
@@ -36,16 +36,6 @@ export interface AskingCrew {
   sentFor: SentFor;
   // Whether these notes pass on what was answered to this question.
   passesOnAnswer(work: Work, question: string, notes: readonly string[]): boolean;
-}
-
-// Everybody else at work, without the start that is being checked.
-export interface AtWork {
-  holds: readonly Hold[];
-  // Each claim with what is known of its session, ended ones too.
-  claims: readonly Hold[];
-  unlanded: readonly UnlandedPhase[];
-  awaited: readonly AwaitedWork[];
-  closed: ClosedWork;
 }
 
 export type Checked = Selection | EditInProgress | string;
