@@ -2,23 +2,11 @@ import type { HeldClaim } from "../claims/rules";
 import { prClaimGroup } from "../claims/pr-claim";
 import type { Runner } from "../core/run";
 import { livenessOf, type Liveness } from "../runtime/liveness";
-import { closedWork, type ClosedWork } from "./closed-work";
-import { awaitedWork } from "./held-work";
+import { closedWork } from "./closed-work";
+import { awaitedWork, type AtWork } from "./held-work";
 import type { Hold } from "./holds";
-import type { UnlandedPhase } from "./landed-work";
-import type { AwaitedWork } from "./pick";
 import { unlandedWork, type LandedWorld } from "./read-landed-work";
 import { isSession, occupies, type Worker } from "./rules/crews";
-
-// Everybody else at work, without the start that is being checked.
-export interface AtWork {
-  holds: readonly Hold[];
-  // Each claim with what is known of its session, ended ones too.
-  claims: readonly Hold[];
-  unlanded: readonly UnlandedPhase[];
-  awaited: readonly AwaitedWork[];
-  closed: ClosedWork;
-}
 
 interface Now {
   // The workers of this project, in the order they were made.

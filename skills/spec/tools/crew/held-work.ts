@@ -1,6 +1,7 @@
 import type { HeldClaim } from "../claims/rules";
 import type { CrewDeps } from "./deps";
 import { closedLaunches, readCodex, readWorkers } from "./gather-liveness";
+import type { ClosedWork } from "./closed-work";
 import { workersOf } from "./read-workers";
 import { describeHold, executePicks, holdsOf, recordedWork, unaccountedRows, type Hold } from "./holds";
 import { machineIndex } from "./machine-index";
@@ -68,6 +69,16 @@ export function readUnlanded(deps: CrewDeps, { projectDir, repository, records, 
   const workers = workersOf(repository);
   const history = { workers: workers.ok ? workers.value : [], listed: unaccountedRows(records) };
   return unlandedWork(world, specs, history, projectDir, deps.runner);
+}
+
+// Everybody else at work, without the start that is being checked.
+export interface AtWork {
+  holds: readonly Hold[];
+  // Each claim with what is known of its session, ended ones too.
+  claims: readonly Hold[];
+  unlanded: readonly UnlandedPhase[];
+  awaited: readonly AwaitedWork[];
+  closed: ClosedWork;
 }
 
 // What dependents wait on: work somebody may still push, then finished work that has not landed.

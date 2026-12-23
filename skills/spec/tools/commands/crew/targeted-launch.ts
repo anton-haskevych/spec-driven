@@ -1,10 +1,9 @@
 import type { BoardInputs } from "../../board/inputs";
 import { childLines, sectionLines } from "../../core/markdown-sections";
 import type { Result } from "../../core/result";
-import type { AtWork } from "../../crew/at-work";
 import { closedWork } from "../../crew/closed-work";
 import type { CrewDeps } from "../../crew/deps";
-import { askCodex, awaitedWork, heldWork, readRecords, readUnlanded, type ProjectRecords } from "../../crew/held-work";
+import { askCodex, awaitedWork, heldWork, readRecords, readUnlanded, type AtWork, type ProjectRecords } from "../../crew/held-work";
 import { claimHold } from "../../crew/holds";
 import type { UnlandedPhase } from "../../crew/landed-work";
 import { uninspected } from "../../crew/plan-inspection";
