@@ -1,6 +1,12 @@
 import { afterEach, expect, test } from "bun:test";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { launchCommand } from "../commands/launch";
+import { tabsInHub } from "../commands/crew/phase-places";
+import type { PlaceFn } from "../launch/place-for-launch";
 import { claim } from "./factories";
 import { crewInHub, type CrewInHub } from "./crew-in-hub";
+import { stubRunner } from "./stub-runner";
 
 // `claim take` and `claim release` in the hub, beside the claim itself.
 
@@ -59,4 +65,46 @@ test("a babysitter has a place only when a crew sent it", async () => {
   expect(await sitter.enter("pr-A")).toBe("in");
   sitter.claimed("pr-A");
   expect(f.workers()).toMatchObject([{ id: "sitter", session: FULL, claimedAt: f.now() }]);
+});
+
+const openTab = (f: CrewInHub, phase = "1", place: PlaceFn = async () => ({ ok: true, value: { kind: "found", branch: "feat/alpha-pr-a", path: f.lane } })) =>
+  launchCommand(f.root, ["execute", "alpha", phase], { env: {}, runner: stubRunner([]), place, tabs: tabsInHub(f.crews, f.root, f.deps) });
+
+test("a tab has its slot before its folder is made, and whoever opens there keeps the promise", async () => {
+  const f = await newCrew();
+  const text = await openTab(f, "1", async () => {
+    expect(f.workers()).toMatchObject([{ state: "starting", slot: 1, target: "1" }]);
+    return { ok: true, value: { kind: "found", branch: "feat/alpha-pr-a", path: f.lane } };
+  });
+  expect(text).toContain("run this in a new terminal: cd");
+  expect(await f.session("other").enter("2")).toBe(`the worker on phase 1 of alpha is in ${f.lane}`);
+  // The app may name the session as it likes.
+  expect(await f.session("named-by-orca").enter("1")).toBe("in");
+  expect(f.workers()).toMatchObject([{ state: "started", session: "named-by-orca", slot: 1, cwd: f.lane, launch: { home: f.deps.claudeHome } }]);
+  expect(await openTab(f)).toBe(`launch: phase 1 of alpha has a worker already: session named-by-orca in ${f.lane} still running`);
+});
+
+test("a tab that never opened, or that nobody used, holds nobody up", async () => {
+  const f = await newCrew();
+  expect(await openTab(f, "1", async () => { throw Error("setup interrupted"); })).toContain("setup interrupted");
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }]);
+  await openTab(f);
+  const [, tab] = f.workers();
+  f.later(9);
+  // It was closed again, so the person asks once more.
+  expect(await openTab(f)).toContain("run this");
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }, { id: tab!.id, state: "starting", madeAt: f.now() }]);
+  f.later(11);
+  await f.session("other").enter("2");
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }, { id: tab!.id, state: "withdrawn" }, { session: "other", state: "started" }]);
+});
+
+test("a tab opens for a phase whose session ended with its claim, not for one that is still claimed", async () => {
+  const f = await newCrew();
+  const held = f.session("holder", "/elsewhere");
+  mkdirSync(join(f.common, "spec-board/claims"), { recursive: true });
+  writeFileSync(join(f.common, "spec-board/claims/alpha#1.json"), JSON.stringify(claim({ spec: "alpha", phase: "1", sessionId: "holder", workspace: "/elsewhere" })));
+  expect(await openTab(f)).toBe("launch: phase 1 of alpha is claimed by session holder in /elsewhere");
+  held.close();
+  expect(await openTab(f)).toContain("run this");
 });

@@ -6,6 +6,7 @@ import { machineIndex } from "../crew/machine-index";
 import { mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readReservations } from "../crew/machine-participants";
+import { tabsInFiles } from "../commands/claim-files";
 import { launchCommand } from "../commands/launch";
 import { startIndependent, releaseIndependent } from "../crew/independent";
 import { admitBackground } from "../crew/background-admission";
@@ -113,7 +114,7 @@ test("targeted terminal launch reserves before placement and binds the new sessi
     const crew = fastCrewDeps(root, { env, gitAnswers: NO_ORIGIN, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
     const file = () => readReservations(join(root, ".git"));
     const command = await launchCommand(root, ["execute", "work", "2"], {
-      env, runner: crew.runner, crew, place: async () => {
+      env, runner: crew.runner, tabs: tabsInFiles(root, crew, false), place: async () => {
         expect(file()).toMatchObject([{ state: "starting" }]);
         return { ok: true, value: { kind: "found", path: root, branch: "feat/work" } };
       },
@@ -152,7 +153,7 @@ test("a failed design tab placement can retry after another writer blocked its c
       return { ok: true, value: true };
     }, { scope: "edit:overlapping", permits: () => false }));
     const launch = (busy: boolean) => dispatchLegacy(root, ["launch", ...args], crew.runner, () =>
-      launchCommand(root, args, { env, crew, runner: crew.runner, place: async () => {
+      launchCommand(root, args, { env, tabs: tabsInFiles(root, crew, false), runner: crew.runner, place: async () => {
         if (!busy) return { ok: true, value: { kind: "found", path: root, branch: "feat/design-pr-g" } };
         placing.resolve();
         await Promise.race([entered.promise, writer]);
@@ -226,7 +227,7 @@ test("a thrown placement error leaves the independent target available", async (
     mkdirSync(common);
     const crew = fastCrewDeps(root, { env, gitAnswers: NO_ORIGIN, machine: { host: "mac", automatic: true, directory: () => join(root, "machine") } });
     const text = await launchCommand(root, ["execute", "design", "12"], {
-      env, crew, runner: crew.runner, place: async () => { throw Error("setup interrupted"); },
+      env, tabs: tabsInFiles(root, crew, false), runner: crew.runner, place: async () => { throw Error("setup interrupted"); },
     });
     expect(text).toContain("setup interrupted");
     expect(readReservations(common)).toEqual([]);

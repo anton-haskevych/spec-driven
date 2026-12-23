@@ -10,6 +10,18 @@ export interface Entering extends Pick<Claim, "spec" | "phase"> {
   branch?: string;
 }
 
+// A tab that is about to open for a phase.
+export interface OpeningTab {
+  // It has its folder. With a session, whoever opens there has to use that id.
+  placedIn(cwd: string, branch: string | undefined): Promise<Result<{ session?: string }>>;
+  // It never opened. What to add when its place could not be given back.
+  giveUp(why: string): Promise<string | undefined>;
+}
+
+export interface TabPlaces {
+  open(spec: string, phase: string): Promise<Result<OpeningTab>>;
+}
+
 // The place a session has on this computer while it works on a phase. The claim says who has the phase, on every computer.
 export interface PhasePlaces {
   // Whether the sessions behind these claims still run, by session.

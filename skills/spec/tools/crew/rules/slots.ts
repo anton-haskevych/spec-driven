@@ -49,8 +49,20 @@ export function enroll(crews: Crews, session: NewSession, now: number): Admissio
 }
 
 // A tab gets its row before its terminal opens. It becomes the row of the session that opens in it.
+// Asked again for a tab nobody has used, because it was closed or its launch died: that place is still the same one.
 export function openTab(crews: Crews, tab: Omit<NewSession, "session">, now: number): Admission {
+  const unused = crews.workers.find((worker) => worker.state === "starting" && worker.run === undefined && sameWork(worker, tab));
+  if (unused) {
+    const again: Worker = { ...unused, madeAt: now };
+    return { kind: "admitted", crews: withWorker(crews, again), worker: again };
+  }
   return inFreeSlot(crews, { ...tab, state: "starting", madeAt: now }, now);
+}
+
+// Asks as if this phase had no claim, once somebody made sure that it may be taken. The claims themselves stay.
+export function withoutClaim(crews: Crews, { spec, target }: Pick<Work, "spec" | "target">, ask: (crews: Crews) => Admission): Admission {
+  const admission = ask({ ...crews, claims: crews.claims.filter((claim) => claim.spec !== spec || claim.phase !== target) });
+  return admission.kind === "admitted" ? { ...admission, crews: { ...admission.crews, claims: crews.claims } } : admission;
 }
 
 function inFreeSlot(crews: Crews, worker: Worker, now: number): Admission {

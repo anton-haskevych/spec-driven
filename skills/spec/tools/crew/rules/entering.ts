@@ -1,6 +1,6 @@
 import type { Result } from "../../core/result";
 import { clashWith, isSession, nameOf, occupies, sameWork, withWorker, type Crews, type Worker } from "./crews";
-import { cameBack, enroll, type Admission } from "./slots";
+import { cameBack, enroll, withoutClaim, type Admission } from "./slots";
 
 // A session starts on its phase. Mostly a row waits for it already: a crew sent it there, or a person opened a tab for it.
 
@@ -22,9 +22,8 @@ export function enter(crews: Crews, by: Entrant, now: number): Admission {
   if (before) return comesBack(crews, before, by, now);
   if (by.ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };
   const { listedAs: _, claimIsFree, ...session } = by;
-  const known = claimIsFree ? { ...crews, claims: crews.claims.filter((claim) => claim.spec !== by.spec || claim.phase !== by.target) } : crews;
-  const admission = enroll(known, { ...session, enteredAt: now }, now);
-  return admission.kind === "admitted" ? { ...admission, crews: { ...admission.crews, claims: crews.claims } } : admission;
+  const ask = (known: Crews) => enroll(known, { ...session, enteredAt: now }, now);
+  return claimIsFree ? withoutClaim(crews, by, ask) : ask(crews);
 }
 
 // A tab is only a promise, so any session on this computer may keep it. A start whose answer got lost doesn't know its

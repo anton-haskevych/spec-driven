@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
+import { tabsInFiles } from "../commands/claim-files";
 import { launchCommand } from "../commands/launch";
 import type { RunResult } from "../core/run";
 import { releaseIndependent, startIndependent } from "../crew/independent";
@@ -24,7 +25,7 @@ function setup(opened: Partial<RunResult> = {}) {
   const orca = stubRunner([[[ORCA, "agent", "launch"], opened]]);
   const rows = () => readReservations(join(root, ".git"));
   const launch = () => launchCommand(root, ["execute", "work", "2"], {
-    env: { ...env, ORCA_CLI_COMMAND: ORCA }, runner: orca, crew,
+    env: { ...env, ORCA_CLI_COMMAND: ORCA }, runner: orca, tabs: tabsInFiles(root, crew, true),
     place: async () => {
       expect(rows()).toContainEqual(expect.objectContaining({ state: "starting" }));
       return { ok: true, value: { kind: "found", path: root, branch: "feat/work" } };
