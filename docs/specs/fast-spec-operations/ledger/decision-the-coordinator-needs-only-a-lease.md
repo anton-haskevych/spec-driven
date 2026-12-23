@@ -15,6 +15,12 @@ This goes further than the council's default (`research/phase-5/2026-12-23-5.2-p
 socket answered three questions: does it run (the lease), what changed (the hub and the 2 s look), and when is the next check
 (only shown to people).
 
-- A newer version takes the turn by giving the old lease back by its epoch. The old holder can't renew it then and ends.
-- A pass needs the Claude folder of the crew's overseer, or its new workers start in another one. The run has no field for
-  that yet: add `home` to `CrewRun` and give it to the pass as `CLAUDE_CONFIG_DIR`.
+- Whoever starts it takes the turn first and hands the lease to the new process (`startCoordinator`). So two starts at once
+  need no lock, and nobody waits for the process to answer. One that never comes up loses the turn after 30 s.
+- Only a newer version takes the turn away, by giving the old lease back in the same change. The old holder can't renew then.
+- It gives its turn back in a change that sees no running crew. A crew that starts at that moment is seen, or finds no turn.
+- A tick runs in a process with the Claude folder of that crew's overseer (`CrewRun.home`), or its new workers start in
+  another one.
+- It never says anything to the overseer. A tick that failed twice, or a crew that can't be watched, leaves `news` in `told`,
+  and the overseer's own tick shows what is wrong. A board that can't be read tells nobody.
+- It leaves a paused crew alone, so the wait of a paused crew looks itself although somebody has the turn.
