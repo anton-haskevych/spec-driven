@@ -88,7 +88,21 @@
     {
       "id": "5.5",
       "text": "Everything closed at once: workers show as ended with folder and phase, and can be resumed",
-      "done": false
+      "done": true,
+      "evidence": "ca8812c486d3f84075dfb0a2864b01809494e74a on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T13:36:24.306Z",
+      "doneBy": "62823b01-117f-40cf-b0f8-05bb4263a153",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "62823b01-117f-40cf-b0f8-05bb4263a153"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "5.6",
