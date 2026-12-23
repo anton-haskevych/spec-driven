@@ -10,7 +10,10 @@ import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { readyRow } from "./board-factories";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { agent, crewTree, env, tickPorts } from "./crew-tick-fast";
-import { phaseDoc, prDoc, task } from "./record-factories";
+import { joinedDocs, phaseDoc, prDoc, releaseRequest, sealedRelease, task } from "./record-factories";
+import type { ReleaseRequest } from "../plan/docs/release-doc";
+import { planSourceOf } from "../plan/read-plans";
+import { viewOf } from "./fake-record";
 import { planned, SPEC } from "./release-world";
 
 const build = phaseDoc({ id: "11", pr: "A", tasks: [task({ id: "11.1", text: "Build the reader", done: true, evidence: "a".repeat(40) })] });
@@ -91,6 +94,16 @@ test("an empty crew wakes when the merge is proven or the check is recorded", ()
   expect(facts([{ ...build, merges }, check]).get("alpha 11 merge")).toBe("verified");
   const added = { ...build, merges, tasks: [...build.tasks, task({ id: "11.3" })] };
   expect(facts([added, check]).has("alpha 11 merge")).toBe(false);
+});
+
+test("an empty crew wakes for each move of a release another machine made", () => {
+  const facts = (release?: ReleaseRequest) => {
+    const docs = joinedDocs(SPEC, [build, check], { specBranch: { cutFrom: "base", shipAlone: [] }, ...(release && { release }) });
+    return boardFacts(planSourceOf({ kind: "read", live: true, view: viewOf(docs) }), { specs: new Set([SPEC]), producers: new Map(), excluded: new Set() });
+  };
+  const asked = releaseRequest();
+  const steps = [undefined, asked, { ...asked, finish: ["12"] }, { ...asked, sealed: sealedRelease() }, { ...asked, sealed: sealedRelease({ head: "again" }) }, { ...asked, sealed: sealedRelease(), pr: 42 }].map(facts);
+  expect(new Set(steps.map((step) => JSON.stringify([...step]))).size).toBe(steps.length);
 });
 
 test("a push onto the shared branch alone doesn't wake an empty crew", () => {

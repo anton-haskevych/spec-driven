@@ -86,7 +86,7 @@ async function attribute(at: Advance, { commits, by }: { commits: string; by: st
   if (typeof listed === "string") return `crew release: ${listed}`;
   const problem = await writeRelease(root, deps, attributeCommits(spec, cut.cutFrom, listed, by.toLowerCase() === "pr" ? "sitter" : { phase: by }));
   if (problem) return `crew release: ${problem}`;
-  return [`Release of ${spec} · ${listed.length} commit${listed.length === 1 ? "" : "s"} belong to ${by.toLowerCase() === "pr" ? "its PR" : `phase ${by}`}`, await report(at)].join("\n");
+  return [`Release of ${spec} · ${listed.length} commit${listed.length === 1 ? " belongs" : "s belong"} to ${by.toLowerCase() === "pr" ? "its PR" : `phase ${by}`}`, await report(at)].join("\n");
 }
 
 // Full ids, all of them on the branch as origin has it. A range follows the branch's own line.

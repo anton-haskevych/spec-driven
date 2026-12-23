@@ -50,7 +50,7 @@ function reviewFor(root: string, deps: CrewDeps, board: BoardInputs, branch: str
   return review === undefined ? undefined : reviewMarker(review, pr.number, work.spec + " " + work.phase);
 }
 
-type Evidence = { world: ReturnType<typeof selectionWorld>; exceptional: boolean; finished: boolean; selection: Selection };
+type Evidence = { world: ReturnType<typeof selectionWorld>; exceptional: boolean; finished: boolean; lane: boolean; selection: Selection };
 
 function evidence(board: BoardInputs, work: Work, notes: readonly string[], text: string, root: string, deps: CrewDeps): Evidence | string {
   const state = board.states.get(work.spec);
@@ -69,13 +69,15 @@ function evidence(board: BoardInputs, work: Work, notes: readonly string[], text
   const saved = stoodDownRows(text, work);
   const tree = saved[0] && stoodDownTree(saved[0], work);
   if (saved.length && (!tree || saved.length !== 1)) return "the run file does not name one folder for its stood-down work";
-  const review = phase.done && layout.phases.every(p => p.done) && layout.phases.at(-1)?.id === phase.id
+  // A lane has no PR of its own. A review of the shared one goes to that PR's worker.
+  const lane = layout.base.kind === "spec-branch";
+  const review = !lane && phase.done && layout.phases.every(p => p.done) && layout.phases.at(-1)?.id === phase.id
     ? reviewFor(root, deps, board, layout.branch, text, work) : undefined;
   if (review) world.states = new Map(world.states).set(work.spec, { ...state,
     phases: state.phases.map(p => p === phase ? { ...p, done: false } : p) });
   const handoff = world.handoffs.get(rowKey(work));
   if (tree && handoff && tree !== handoff) return "it was stood down in " + tree + " but handed off in " + handoff;
-  return { world, exceptional: !!(park || saved.length || review), finished: phase.done && !review,
+  return { world, exceptional: !!(park || saved.length || review), finished: phase.done && !review, lane,
     selection: { branch: layout.branch, tree: tree ?? handoff, review, edges: phase.edges } };
 }
 
@@ -87,10 +89,11 @@ function clashLine({ other, shared }: Overlap, holds: readonly Hold[]) {
 }
 
 // A done phase starts again only to bring its commits to the shared branch.
-function finishedProblem(unlanded: readonly UnlandedPhase[], work: Work): string | undefined {
+function finishedProblem(unlanded: readonly UnlandedPhase[], work: Work, lane: boolean): string | undefined {
   if (awaitsMergeBack(unlanded, work)) return;
   const waiting = unlanded.find(other => rowKey(other) === rowKey(work));
-  return "it is done, and " + (waiting ? unlandedReason(work.spec, waiting.landed) : "its held PR has no new changes request");
+  return "it is done, and " + (waiting ? unlandedReason(work.spec, waiting.landed) : lane ? "it ships in the spec's final PR. A review of that PR goes to its worker: crew launch babysit " + work.spec + " default hold --review <id>"
+    : "its held PR has no new changes request");
 }
 
 // Answers with the checked selection, a board edit to wait for, or the reason nothing is launched.
@@ -105,7 +108,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     if (fetch === "local" || !fetch.ok) return held("the published board could not be fetched");
     const result = evidence(read.value, work, request.notes, text, root, deps);
     if (typeof result === "string") return held(result);
-    const { world, exceptional, finished } = result;
+    const { world, exceptional, finished, lane } = result;
     if (request.picked && (!isDeepStrictEqual(request.picked.edges, result.selection.edges) || request.picked.handoff !== world.handoffs.get(rowKey(work))))
       return held("its dependencies or handoff changed since it was picked. Tried again on the next tick");
     const run = parseRunFile(text);
@@ -122,7 +125,7 @@ export function launchCheck(root: string, deps: CrewDeps, request: CrewLaunchReq
     let unlanded: UnlandedPhase[] | undefined;
     const decide = (codex: readonly CodexReading[]): Selection | EditInProgress | string => {
       unlanded ??= readUnlanded(deps, { projectDir: root, repository, records: others, world, specs: [work.spec] });
-      const done = finished && finishedProblem(unlanded, work);
+      const done = finished && finishedProblem(unlanded, work, lane);
       if (done) return held(done);
       const selection: Selection = { ...result.selection, ...(finished && { mergeBack: true }) };
       if (request.picked && !request.picked.mergeBack !== !finished) return held("its last task was done or reopened since it was picked. Tried again on the next tick");

@@ -85,7 +85,7 @@ describe("with a PR", () => {
 
   test("an open PR nobody works on gets its worker back, also for a review", () => {
     expect(kind(numbered({ pr: open() }))).toBe("launch");
-    expect(releaseStep(numbered({ pr: open({ held: true, review: { kind: "changes", id: 7 } }) }))).toMatchObject({ kind: "launch", review: 7 });
+    expect(releaseStep(numbered({ pr: open({ held: true, review: { kind: "changes", id: 7, launched: false } }) }))).toMatchObject({ kind: "launch", review: 7 });
     expect(releaseStep(numbered({ pr: open({ held: true, review: { kind: "approved" } }) }))).toMatchObject({ kind: "launch", approved: true });
   });
 

@@ -14,8 +14,8 @@ export type PrSeen =
       head: string;
       // Green and labelled for a person's review.
       held: boolean;
-      // `changes`: asked for at this head and not handed to a worker yet.
-      review?: { kind: "changes"; id: number } | { kind: "approved" };
+      // About exactly this head. `launched`: a worker was already started for it.
+      review?: { kind: "changes"; id: number; launched: boolean } | { kind: "approved" };
       // Of a merged one: whether its head contains the sealed one.
       holdsSeal?: boolean | "unknown";
     };
@@ -50,7 +50,7 @@ export type ReleaseStep =
   | { kind: "closed"; number: number }
   | { kind: "end" };
 
-const WORKER_BUSY = "the PR's worker is on it";
+const WORKER_BUSY = "the PR's worker";
 
 // What has to happen next for a request. A PR decides first: whatever the branch looks like, it exists.
 export function releaseStep(situation: ReleaseSituation): ReleaseStep {
@@ -111,9 +111,9 @@ function withPr(situation: ReleaseSituation, sealed: SealedRelease, pr: Extract<
   if (state === "closed") return { kind: "closed", number };
   if (sitter) return { kind: "wait", for: WORKER_BUSY };
   if (!leadsTo(sealed, situation, head)) return unsent ? UNSENT : { kind: "ask", about: `PR #${number} is at ${head}, and nobody recorded who moved it there from ${acceptedHeads(sealed, situation).at(-1)}` };
-  if (review?.kind === "changes") return { kind: "launch", because: "changes were requested", review: review.id };
+  if (review?.kind === "changes" && !review.launched) return { kind: "launch", because: "changes were requested", review: review.id };
   if (review?.kind === "approved") return { kind: "launch", because: "it was approved", approved: true };
-  if (held) return { kind: "wait", for: "the review" };
+  if (held) return { kind: "wait", for: review ? `the review. A worker was started for review ${review.id} and ended without a push, so this commit still has changes requested` : "the review" };
   return { kind: "launch", because: "nobody is on it" };
 }
 

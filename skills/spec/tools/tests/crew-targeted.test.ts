@@ -120,6 +120,17 @@ test("a completed group requires an unconsumed changes request on its held head"
   expect(await f.launch()).toContain("Launched:");
 });
 
+test("a lane whose phase is done sends a review of the final PR to that PR's worker", async () => {
+  const f = target();
+  f.phase.done = true;
+  f.phase.edges.pr = "A";
+  f.spec.node.specBranch = { cutFrom: "main", shipAlone: [] };
+  tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", runner: "anton", started: "then", overseer: OWN, caps: { workers: 1, babysitters: 1 } }));
+  expect(await f.launch()).toContain("crew launch babysit alpha default hold --review");
+  expect(f.calls.placed).toBe(0);
+  expect(f.rows()).toEqual([]);
+});
+
 test("a named crew can resume a published partial handoff left in flight after the launch row was retired", async () => {
   const f = target();
   tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", runner: "anton", started: "then",

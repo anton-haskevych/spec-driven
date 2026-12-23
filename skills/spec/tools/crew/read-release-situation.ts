@@ -21,7 +21,7 @@ import type { CrewDeps } from "./deps";
 import { readRecords } from "./held-work";
 import { checkRelease } from "./read-release-contents";
 import { reservationOf } from "./reservations-document";
-import { newChangesRequest } from "./review-launches";
+import { reviewAt } from "./review-launches";
 import { leadsTo, type PrSeen, type ReleaseSituation } from "./rules/release-step";
 
 export interface ReleaseNow {
@@ -114,11 +114,11 @@ function findPr({ projectDir, git, deps, plan, docs, release: { sealed }, moves 
 function seenOf({ projectDir, git, deps, release: { sealed }, runText }: PrQuestion, row: PrReading): PrSeen {
   const { number, headRefOid: head } = row;
   if (!head) return { kind: "unknown", reason: `no commit for PR #${number}` };
-  const changes = row.state === "OPEN" && row.review === "changes-requested" ? newChangesRequest(projectDir, deps.runner, { number, head }, runText) : undefined;
+  const decision = row.state === "OPEN" && row.review !== "review-required" ? row.review : undefined;
+  const review = decision && reviewAt(projectDir, deps.runner, { number, head, decision }, runText);
   return {
     kind: "read", number, head, state: stateOf(row.state), held: !!row.labels?.includes(HOLD_LABEL),
-    ...(changes !== undefined && { review: { kind: "changes" as const, id: changes } }),
-    ...(row.review === "approved" && { review: { kind: "approved" as const } }),
+    ...(review && { review }),
     ...(row.state === "MERGED" && sealed && { holdsSeal: holdsSeal(projectDir, git, deps, sealed, { number, head }) }),
   };
 }

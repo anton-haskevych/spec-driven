@@ -29,6 +29,8 @@ export interface MergeDeps {
   runner: Runner;
   now: () => Date;
   env?: Env;
+  // Why a requested release doesn't let this PR merge as it is now.
+  unsealed?: (spec: string, pr: { branch: string; number: number; head: string }) => string | undefined;
 }
 
 interface Merged {
@@ -57,6 +59,9 @@ export async function mergePr(projectDir: string, request: MergeRequest, deps: M
   const blocker = request.now ? undefined : notGreen(gh, view, settings, deps.now());
   if (blocker) return `pr merge: not green — ${blocker}`;
   if (!method) return NO_METHOD;
+  const spec = specOfTarget(request.target, view);
+  const unsealed = spec && deps.unsealed?.(spec, { branch: view.headRefName, number: view.number, head: view.headRefOid });
+  if (unsealed) return `pr merge: ${unsealed}`;
 
   const merged = ghWrites(projectDir, deps.runner).merge(view.number, method, view.headRefOid);
   if (!merged.merged) return `pr merge: ${merged.status ? `GitHub refused (${merged.status}) — ` : ""}${merged.message}`;
