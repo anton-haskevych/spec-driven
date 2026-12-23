@@ -1,0 +1,20 @@
+{
+  "id": "5a",
+  "title": "One real crew runs on the released hub",
+  "outcome": "",
+  "file": "phases/phase-5a-one-real-crew-runs-on-the-released-hub.md",
+  "needs": [
+    "5"
+  ],
+  "needsMerged": [
+    "5"
+  ],
+  "code": false,
+  "tasks": [
+    {
+      "id": "5.8",
+      "text": "One real crew on CRM and one here run a phase from launch to close after the release",
+      "done": false
+    }
+  ]
+}

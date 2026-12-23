@@ -1,0 +1,19 @@
+{
+  "ref": {
+    "source": {
+      "runtime": "claude",
+      "key": "claude-code"
+    },
+    "id": "dc7ff912-89d6-4c40-ae6a-9126509ecd01"
+  },
+  "who": "anton-haskevych",
+  "host": "Antons-Laptop.local",
+  "tree": "docs-fast-spec-release-check",
+  "mode": "execute",
+  "lastWriteAt": "2026-12-22T22:47:44-08:00",
+  "spec": "fast-spec-operations",
+  "branch": "docs/fast-spec-release-check",
+  "planVersion": 20,
+  "ahead": 0,
+  "edited": 0
+}

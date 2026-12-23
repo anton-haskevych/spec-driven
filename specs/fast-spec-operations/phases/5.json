@@ -45,11 +45,6 @@
       "done": false
     },
     {
-      "id": "5.8",
-      "text": "One real crew on CRM and one here run a phase from launch to close after the release",
-      "done": false
-    },
-    {
       "id": "5.9",
       "text": "Every hub write and every changing command checks `min_writer`, and nothing reads `writer-floor.json` any more",
       "done": false
