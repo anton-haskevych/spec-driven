@@ -107,7 +107,21 @@
     {
       "id": "3.6",
       "text": "Many real processes lose no change and leave no damage when killed, on macOS and in CI on Linux",
-      "done": false
+      "done": true,
+      "evidence": "33d838414a1b4bc90dde3803389aa76d5b81c26f on origin/feat/fast-spec-operations-pr-c",
+      "doneAt": "2026-12-23T07:05:14.912Z",
+      "doneBy": "e16869e9-00ad-42f3-9724-3100c9e968ac",
+      "doneBySession": {
+        "ref": {
+          "source": {
+            "runtime": "claude",
+            "key": "claude-code"
+          },
+          "id": "e16869e9-00ad-42f3-9724-3100c9e968ac"
+        },
+        "host": "Antons-Laptop.local"
+      },
+      "doneIn": "fast-spec-operations-pr-c"
     },
     {
       "id": "3.7",
