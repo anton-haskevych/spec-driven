@@ -13,15 +13,12 @@
 
 Done: every command works on the rows, on both hosts, and the first one that changes something moves the old files. `research/phase-5/` has the plans, what each test protects and the council's decisions.
 
+Deleted: the run files, reservations, receipts, grants and locks with their tests, and `knip` is green again. Tests of rules that still run call the rule (`tests/crew-choices.ts`) or a crew on rows (`tests/crew-in-hub.ts`, `tests/release-crew.ts` on real Git).
+
 **Left, in this order.** Nothing is released before the last step.
 
-1. **Delete the replaced code (5.6),** in green commits.
-   - `bun run unused` is red on purpose. It lists what lost its last caller in the files that keep a part. The two `ignore` lines at the end of its list in `knip.jsonc` are the whole files that go. `research/phase-5/2026-12-23-5.2-switch-map.md` says what stays of each file. `commands/crew/targeted-launch.ts` goes whole as well, `ObserveBoard` and the tick's types are in `tick-world.ts`.
-   - Read the tests before they go. `crew-targeted`, `crew-edit-wait`, `crew-tick-scope`, `crew-readiness`, `crew-completion`, `crew-ordinary-holds`, `plan-inspection`, `release-schedule` and `crew-recovery` reach live rules (`selectWork`, `startCheck`, delivery) through the old tick. Give those cases the rows (`crewInHub` with `extra`) or the rule itself. `crew-ordinary-git` with its helpers, and whatever only counts reservations, receipts or grants, goes without a replacement.
-   - Then `crew/old-workers.ts`, `SlotQueue.tail`, `binding` in `dispatchLegacy`, and `CrewDeps` without `pass`, `afterSelection` and `machine`. `selectWork` still asks `deps.machine?.automatic` for the look at the folder's lock and for the next choices.
-2. **5.5** has its parts tested (`crew overseer`, waking an ended worker), not the whole story: all sessions closed, one look, one resume.
-3. **5.7** `oversee-crew.md`, `crew-brief.md`, and the `crew` part of `SKILL.md` and `native-entry.md`: no `Controller:` line, no `--controller`, no run file. `handoff.md` can drop `--continue`, which `claim release` accepts and ignores. Then "Where state lives" in `AGENTS.md`.
-4. `verify`, and the real commands once with a fake Claude (`ledger/gotcha-run-the-real-commands-once-with-a-fake-claude.md`).
+1. **5.7** `oversee-crew.md`, `crew-brief.md`, and the `crew` part of `SKILL.md`, `native-entry.md` and `capabilities.md`: no `Controller:` line, no `--controller`, no `--from`, no run file, reservation or receipt. `handoff.md` can drop `--continue`, which `claim release` accepts and ignores. `crew overseer` names workers that ended while nobody looked. Then "Where state lives" in `AGENTS.md`, which still names crew runs and worker reservations in `spec-board/`.
+2. `verify`, and the real commands once with a fake Claude (`ledger/gotcha-run-the-real-commands-once-with-a-fake-claude.md`).
 
 **Rules the commands follow.**
 
@@ -43,7 +40,6 @@ The coordinator keeps its job but holds its turn in the hub. Any version may tak
 - The Codex entry finds its row by `thread` while it is `uncertain`, which replaces its wait for a receipt.
 - *Continue phase* and *Stood down* follow from the last worker of a phase. *Handled changes*, *Scheduling decisions* and *Inspected plan* are `run_notes.seen`, `told` and `plan`.
 - Commands that only read skip the gate (`observation` in `legacy-writer.ts`). In a clone that wasn't moved they have to say so.
-- **Dead today, delete without a replacement:** the non-automatic branch (`worker-authority`, `background-capacity`, `machine-accounting`), version-1 grants, *Pending final PR*, the reservation states `superseded`, `stopping`, `archive-pending`, `control-outcome-unknown`, and `heldPr`.
 - `crew-members.json` goes here, so `clones` holds every known clone first. Phase 8 needs that list.
 - Claims, the queue of unsent changes and the writer lease still live in files until phase 8. Commands that write them pass the version gate already.
 - Update "Where state lives" in `AGENTS.md`.
