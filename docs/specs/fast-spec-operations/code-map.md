@@ -7,6 +7,7 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | File | Role | Phase |
 |------|------|-------|
 | `runtime/worker-host.ts` | The one interface to workers, with one adapter per host beside it | 2 |
+| `runtime/claude/snapshot.ts` | Which process belongs to which Claude job, as a pure function over the files | 2 |
 | `crew/tell-worker.ts` | How a message reaches a worker | 2 |
 | `hub/open.ts`, `schema.ts`, `change.ts`, `events.ts`, `wait.ts`, `project-id.ts` | The SQLite file and the only ways to read and write it | 3 |
 | `hub/files.ts`, `problems.ts` | Which file is the hub, and what each SQLite error means for a person | 3 |
