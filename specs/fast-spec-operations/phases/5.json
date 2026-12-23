@@ -107,5 +107,20 @@
       "text": "Every start of a crew gets a new run id, also under the same name, and the run keeps the time it finished",
       "done": false
     }
-  ]
+  ],
+  "handoff": {
+    "at": "2026-12-23T02:28:14-08:00",
+    "by": "8345b686-3a8f-44c3-95df-f8bb8e9cce40",
+    "note": "# In-flight state\n\n**Session ended:** 2026-12-23\n**Active phase:** 5 — Workers and slots move into the hub\n\n## Where things stand\n\n- 5.1 is done: `crew/crew-store.ts` and `crew/run-notes.ts`, hub schema 3, and the simulator's random orders on the real tables. Nothing calls them yet.\n- 5.9 is done: every changing command asks the hub for its version. Nothing reads `writer-floor.json`, and about 7,000 lines that needed it are gone, `rebind writers` and `rollback writers` included.\n- Rule parts of 5.12, 5.13 and 5.15 exist (`watchLeft`, `actions/message.ts`, `finish` and a new run id). Their commands don't use them yet, so the tasks stay open.\n- 5.3 has its design (`technical.md` §8), no code.\n- The commands still run on the old files. The branch is in a working state.\n\n## Implicit context\n\n- `verify` passes and took 16 s because this change touches 32 test files.\n- These edited real Git tests did not run: `trees-prune`, `board-joined-golden`, `context-stored-runtime`, `codex-packaged-entry`. The edited cases of `page-process`, `pr-open` and `trees-command` ran and pass.\n- Never run this branch's tools against the real `~/.spec-driven` or a project's `spec-board` once the move is wired in. Set `SPEC_HUB` and work on copies.\n\n## Pick up from here\n\n- Step 1 of \"Order from here\" in the phase file: write `crew/move/` with fixtures taken from the real folders. First test: rows imported from both projects start the simulator and it ends calm, with a duplicate launch key, two rows in one folder and a start without a time among them. Then stop the move after each step and repeat it.\n- Then the readers, one per commit. Read the two notes in `research/phase-5/` first. They have the map and the reasons, so no new recon is needed for the seam.\n",
+    "actor": {
+      "ref": {
+        "source": {
+          "runtime": "claude",
+          "key": "claude-code"
+        },
+        "id": "8345b686-3a8f-44c3-95df-f8bb8e9cce40"
+      },
+      "host": "Antons-Laptop.local"
+    }
+  }
 }
