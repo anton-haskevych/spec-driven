@@ -54,7 +54,7 @@ export function idle({ store, plan, hosts }: Computer, crew: string): string[] {
 // Moments the random orders have to reach. Without them a green run says nothing.
 export const MOMENTS = [
   "a session took the phase its tab was opened for", "a tab was opened for nothing",
-  "a crew waited in line", "a process died between the save and the send", "a start was found after its sender died", "a start never arrived",
+  "a worker handed off and stayed open", "a crew waited in line", "a process died between the save and the send", "a start was found after its sender died", "a start never arrived",
   "a message was never confirmed", "a message was settled after its sender died", "a crew was taken over in the middle of a start", "a worker came back to its place", "a worker came back and its place was taken",
 ] as const;
 
@@ -64,6 +64,7 @@ export function momentsBetween(before: Crews, after: Crews, jobs: Computer["jobs
   return [
     ...some("a session took the phase its tab was opened for", ({ worker, was }) => was?.state === "starting" && worker.state === "started"),
     ...some("a tab was opened for nothing", ({ worker }) => worker.leftWhy === "no session in its tab took the phase"),
+    ...some("a worker handed off and stayed open", ({ worker }) => worker.leftWhy?.includes("handed off and idle")),
     ...(after.queue.places.some(({ offeredUntil }) => offeredUntil === undefined) ? ["a crew waited in line" as const] : []),
     ...some("a start was found after its sender died", ({ worker, was }) => was?.state === "uncertain" && !was.message && worker.state === "started" && worker.sender !== undefined && jobs.isGone(worker.sender)),
     ...some("a start never arrived", ({ worker }) => worker.leftWhy === "it was sent and never arrived"),

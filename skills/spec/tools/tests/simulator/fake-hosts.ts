@@ -11,7 +11,8 @@ export interface Session {
   host: RuntimeId;
   title: string;
   cwd: string;
-  life: "working" | "waits for a person" | "settled" | "died";
+  // "idle": it handed off and stays open. Its host never says that this job is done.
+  life: "working" | "idle" | "settled" | "died";
   createdAt: number;
   changedAt: number;
   // How often it was started or resumed.
@@ -23,6 +24,8 @@ export interface Session {
   // It gave its phase back and goes on with something else.
   gaveBack?: true;
   thread?: string;
+  // When a message last woke it, and when it had ended before that.
+  woken?: { at: number; endedAt: number };
   // The messages it saw.
   told: string[];
 }
@@ -61,7 +64,9 @@ export function fakeHosts(world: HostWorld) {
   let arrivesWithin = 110_000;
   let made = 0;
   const find = (known: string) => sessions.find(({ id }) => names(known, id));
-  const alive = ({ life }: Session) => life === "working" || life === "waits for a person";
+  const alive = ({ life }: Session) => life === "working";
+  // For a moment after a message woke it, its job file is still the one from before.
+  const LAGS_MS = 15_000;
 
   function arrive(which: OnItsWay): Session {
     onItsWay = onItsWay.filter((each) => each !== which);
@@ -136,7 +141,7 @@ export function fakeHosts(world: HostWorld) {
           if (runs && alive(session)) session.told.push(input);
           if (runs) return session;
           // It lived again meanwhile and ended again. Then this counts like a person's resume: nobody expects it any more.
-          Object.assign(session, { life: "working", changedAt: world.now(), ...(session.turns !== turns && { byHand: true }) });
+          Object.assign(session, { life: "working", woken: { at: world.now(), endedAt: session.changedAt }, changedAt: world.now(), ...(session.turns !== turns && { byHand: true }) });
           session.told.push(input);
           session.turns++;
           return session;
@@ -162,14 +167,20 @@ export function fakeHosts(world: HostWorld) {
   function readingOf(known: string): HostReading {
     const session = find(known);
     if (!session) return { id: known, facts: { runtime: "claude", job: "none", process: "none", justSent: false } };
-    const { title, cwd, createdAt } = session;
-    return { id: shortId(session), title, cwd, sessionId: session.id, createdAt: new Date(createdAt).toISOString(), facts: factsOf(session) };
+    const { title, cwd, createdAt, host, woken } = session;
+    const lags = host === "claude" && woken !== undefined && alive(session) && world.now() - woken.at < LAGS_MS;
+    const changedAt = lags ? woken.endedAt : session.changedAt;
+    return { id: shortId(session), title, cwd, sessionId: session.id, createdAt: isoTime(createdAt), changedAt: isoTime(changedAt),
+      facts: lags ? { runtime: "claude", job: "settled", process: "gone", justSent: false } : factsOf(session) };
   }
 
+  const isoTime = (at: number) => new Date(at).toISOString();
+
   function factsOf(session: Session): ClaudeFacts | CodexFacts {
-    if (session.host === "codex") return alive(session) ? { runtime: "codex", turn: "running" } : { runtime: "codex", turn: "finished", shutdown: "verified" };
-    const justSent = momentsAgo(new Date(session.changedAt).toISOString(), new Date(world.now()));
-    return { runtime: "claude", job: session.life === "settled" ? "settled" : "open", process: alive(session) ? "live" : "gone", justSent };
+    const { host, life, changedAt } = session;
+    if (host === "codex") return alive(session) ? { runtime: "codex", turn: "running" } : { runtime: "codex", turn: "finished", shutdown: "verified" };
+    const process = life === "idle" ? "idle" : alive(session) ? "live" : "gone";
+    return { runtime: "claude", job: life === "settled" ? "settled" : life === "idle" ? "asking" : "open", process, justSent: life !== "settled" && momentsAgo(isoTime(changedAt), new Date(world.now())) };
   }
 
   return {

@@ -51,8 +51,10 @@ function comesBack(crews: Crews, before: Worker, { session }: Entrant, now: numb
 // It has its claim now. Until then an idle worker is one that was told to stop.
 export const claimed = (worker: Worker, now: number): Worker => ({ ...worker, claimedAt: worker.claimedAt ?? now });
 
-// An open session gives its phase back, or never got the claim.
+// A person's session gives its phase back, or never got the claim, and goes on with something else. A crew's worker keeps
+// its row when it hands off: it still runs, and what it made is counted at its end.
 export function givesBack(worker: Worker, now: number): Result<Worker> {
+  if (worker.run !== undefined) return { ok: false, reason: `${nameOf(worker)} belongs to a crew, which closes it` };
   if (worker.state !== "started") return { ok: false, reason: `${nameOf(worker)} is not at work` };
   return { ok: true, value: { ...worker, state: "released", leftAt: now, leftWhy: "gave its phase back" } };
 }

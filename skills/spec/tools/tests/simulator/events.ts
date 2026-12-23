@@ -95,7 +95,7 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
 export function act(computer: Computer, session: Session, does: Extract<Event, { what: "session" }>["does"]): void {
   const { store } = computer;
   const phase = computer.phaseOf(session.title);
-  const settle = (life: "settled" | "died") => { Object.assign(session, { life, changedAt: computer.now() }); delete session.byHand; };
+  const settle = (life: Session["life"]) => { Object.assign(session, { life, changedAt: computer.now() }); delete session.byHand; };
   if (does === "dies" || does === "leaves edits") {
     if (phase && does === "leaves edits" && computer.takeClaim(session)) phase.edits = 3;
     return settle("died");
@@ -105,9 +105,12 @@ export function act(computer: Computer, session: Session, does: Extract<Event, {
   const holds = computer.takeClaim(session);
   if (does === "claims" || (phase && !holds)) return;
   if (does === "gives back") {
-    if (!session.id.startsWith("tab")) return;
     if (phase) phase.edits = 0;
-    return giveBack(computer, session.id);
+    if (session.id.startsWith("tab")) return giveBack(computer, session.id);
+    // A crew's worker hands off half way. Claude keeps its session open.
+    if (!phase) return;
+    computer.giveClaimBack(session);
+    return settle(session.host === "claude" ? "idle" : "settled");
   }
   if (phase && does === "finishes") Object.assign(phase, { done: true, edits: 0 });
   if (phase && does === "asks") Object.assign(phase, { asked: !phase.done, edits: 0 });
@@ -136,7 +139,7 @@ function ownSession(computer: Computer, crew: string): void {
   const work = { kind: "execute", spec: free.spec, target: free.id } as const;
   const cwd = folderOf(plan, work);
   const taken = computer.take((crews) => enter(crews, { id, project: PROJECT, host: "claude", title, session: id, cwd, ...work }, computer.now()));
-  if (!taken.ok) return;
+  if (taken.kind !== "admitted") return;
   hosts.sessions.push({ id, host: "claude", title, cwd, life: "working", told: [], turns: 1, createdAt: computer.now(), changedAt: computer.now() });
 }
 

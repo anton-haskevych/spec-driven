@@ -24,6 +24,30 @@ describe("a crew that got stuck", () => {
     expect(rows("1")).toEqual(["started"]);
   });
 
+  test("somebody finishes a phase while a tick still reads the board: it isn't started again", async () => {
+    const { happens, until, tick, wait, rows } = story();
+    await happens({ what: "tick", crew: ALPHA });
+    const reading = await until(/^look at the folders/);
+    await happens({ what: "own session", crew: ALPHA }, { what: "session", which: 0, does: "finishes" });
+    await wait(130);
+    await tick(BETA);
+    expect(rows("1")).toEqual(["ended"]);
+    await reading.finish();
+    expect(rows("1")).toEqual(["ended"]);
+  });
+
+  test("a worker hands off half way and its session stays open: its place is free, and the next one goes on", async () => {
+    const { happens, tick, wait, rows, store } = story();
+    await tick(ALPHA);
+    await happens({ what: "session", which: 0, does: "gives back" });
+    expect(rows("1")).toEqual(["started"]);
+    await wait(130);
+    await tick(ALPHA);
+    expect(rows("1")).toEqual(["ended", "started"]);
+    // What it made counts, or a phase that never moves would be tried for ever.
+    expect(store.read().workers[0]?.closing).toBeDefined();
+  });
+
   test("the reply to a start got lost: the worker is found and never started twice", async () => {
     const { happens, until, tick, wait, rows, running } = story();
     await happens({ what: "tick", crew: ALPHA });

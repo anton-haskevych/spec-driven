@@ -52,7 +52,9 @@ test("a claim of somebody else stops a new session, unless it was judged to be f
 });
 
 test("a phase given back frees its slot and folder at once, and the first claim counts", () => {
-  expect(givesBack(row({}), NOW)).toMatchObject({ ok: true, value: { state: "released", leftAt: NOW } });
-  expect(givesBack(row({ state: "ended" }), NOW)).toMatchObject({ ok: false });
+  expect(givesBack(row({ run: undefined }), NOW)).toMatchObject({ ok: true, value: { state: "released", leftAt: NOW } });
+  expect(givesBack(row({ run: undefined, state: "ended" }), NOW)).toMatchObject({ ok: false });
+  // A crew's worker that hands off still runs.
+  expect(givesBack(row({}), NOW)).toMatchObject({ ok: false });
   expect(claimed(claimed(row({}), 5), 9).claimedAt).toBe(5);
 });

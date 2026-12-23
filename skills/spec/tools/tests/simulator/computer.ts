@@ -4,20 +4,21 @@ import { releaseClaim } from "../../claims/release";
 import type { RemotePort } from "../../claims/remote-take";
 import type { Result } from "../../core/result";
 import { runAction, type RowStore } from "../../core/run-action";
-import { launch } from "../../crew/actions/launch";
-import { lookAfter, type LookAfterPorts } from "../../crew/actions/look-after";
+import type { LookAfterPorts } from "../../crew/actions/look-after";
 import { tell } from "../../crew/actions/message";
+import { take as takePlace, tick as tickOf, type Choice } from "../../crew/actions/tick";
 import { workerRow, type CrewStore } from "../../crew/actions/worker-row";
 import { isSession, nameOf, occupies, type Crews, type CrewRun, type Worker } from "../../crew/rules/crews";
-import { admit, lastOn, type Admission } from "../../crew/rules/slots";
-import { livenessOf, type ClaimFact, type Liveness } from "../../runtime/liveness";
+import { claimed, enter } from "../../crew/rules/entering";
+import type { Admission } from "../../crew/rules/slots";
+import { livenessOfWorker } from "../../crew/worker-facts";
+import type { Liveness } from "../../runtime/liveness";
 import { fakeRemote } from "../fake-remote";
 import { crewsInMemory } from "./crews-in-memory";
 import { fakeHosts, type Sent, type Session } from "./fake-hosts";
 import { folderOf, newPlan, PROJECT, sitterTitle, titleOf, wanted, type Phase } from "./plan";
 import { processes, type Luck, type Process } from "./processes";
 
-const HOUR = 3_600_000;
 const HERE = "mac", PERSON = "anton";
 
 export const newRuns = (): CrewRun[] => ["alpha", "beta"].map((spec, at) =>
@@ -58,6 +59,7 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     return [
       ...(run.overseer !== by ? [`${by} started ${title}, and ${run.overseer ?? "nobody"} directs that crew`] : []),
       ...(run.state !== "running" ? [`${title} was started in a crew that is ${run.state}`] : []),
+      ...(phase?.done && !wakes ? [`${title} was started again after it was done`] : []),
       ...(phase?.asked && !wakes ? [`${title} was started with a question open`] : []),
       ...(phase && phase.needs.some((need) => !plan.find(({ spec, id }) => spec === phase.spec && id === need)?.done) ? [`${title} was started before what it needs`] : []),
       ...(!everByHand && placed.length + promised > 6 ? [`${title} took a slot that was promised to another crew`] : []),
@@ -67,15 +69,9 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     ];
   }
 
-  function claimFact(worker: Worker): ClaimFact {
-    const claim = claims.find(({ session }) => isSession(worker, session));
-    return claim ? "held" : phaseOf(worker.title)?.done || phaseOf(worker.title)?.asked ? "released" : "none";
-  }
-
   async function liveness(self: Process, worker: Worker): Promise<Liveness> {
     const [reading] = await hosts.hostFor(self, worker.host).list([{ id: worker.session ?? "", title: worker.title }]);
-    const { facts } = reading!;
-    return livenessOf(facts.runtime === "claude" ? { ...facts, claim: claimFact(worker) } : facts);
+    return livenessOfWorker(worker, reading!, claims, now);
   }
 
   function ports(self: Process): LookAfterPorts {
@@ -132,39 +128,23 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
     }
   }
 
-  // Also the workers of other crews and of nobody. A crew whose overseer is gone would keep its slots otherwise.
-  async function lookAfterAll(self: Process) {
-    const recent = store.read().workers.filter((worker) => occupies(worker) || worker.astray || now - (worker.leftAt ?? 0) < HOUR);
-    for (const { id } of recent) await runAction(workerRow(store, self.by, id), lookAfter(ports(self)));
-  }
+  const take = (ask: (crews: Crews) => Admission) => takePlace(store, ask);
 
-  function take(edit: (crews: Crews) => Admission): Result<Worker> {
-    let admission: Admission | undefined;
-    store.change((crews) => {
-      admission = edit(crews);
-      return admission.kind === "refused" ? { ok: false, reason: admission.reason } : { ok: true, value: admission.crews };
-    });
-    return admission?.kind === "admitted" ? { ok: true, value: admission.worker } : { ok: false, reason: admission?.reason ?? "" };
-  }
-
-  async function startWork(self: Process, runId: string) {
-    const seen = store.read();
-    const run = seen.runs.find(({ id }) => id === runId)!;
+  // What this crew would start, with the board as it is after it was read.
+  async function choose(self: Process, runId: string, crews: Crews): Promise<Choice[]> {
+    await self.outside("read the board");
+    const run = crews.runs.find(({ id }) => id === runId)!;
     const spec = run.spec!;
-    const phases = wanted(plan, seen, run).map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }) }));
     const finished = plan.filter((phase) => phase.spec === spec).every(({ done }) => done);
-    for (const work of finished ? [{ kind: "babysit" as const, target: "default", title: sitterTitle(spec) }] : phases) {
-      await self.outside(`take a slot for ${work.title}`);
-      const host = made % 2 ? "codex" : "claude";
-      const taken = take((crews) => admit(crews, self.by, { id: `w${++made}`, project: PROJECT, run: runId, host, spec, sender: self.id, previous: lastOn(seen, { project: PROJECT, spec, ...work }), ...work }, now));
-      if (taken.ok) await runAction(workerRow(store, self.by, taken.value.id), launch(ports(self)));
-    }
+    const works = finished ? [{ kind: "babysit" as const, target: "default", title: sitterTitle(spec) }]
+      : wanted(plan, crews, run).map((target) => ({ kind: "execute" as const, target, title: titleOf({ spec, id: target }) }));
+    // Time passes between reading the board and the first start.
+    await self.outside("look at the folders");
+    return works.map((work) => ({ project: PROJECT, spec, host: made++ % 2 ? "codex" : "claude", ...work }));
   }
 
   const tick = (runId: string, by = store.read().runs.find(({ id }) => id === runId)!.overseer ?? "nobody") => jobs.start(by, async (self) => {
-    await lookAfterAll(self);
-    await settleClaims(self);
-    await startWork(self, runId);
+    await tickOf({ by, store, workers: ports(self), settleClaims: () => settleClaims(self), choose: (crews) => choose(self, runId, crews), newId: () => `w${++made}`, atOnce: 1 }, runId);
   });
 
   const message = (runId: string, workerId: string, resume: boolean) => {
@@ -176,6 +156,16 @@ export function computer(crewsOf: (initial: Start, claims: () => readonly ClaimR
   function takeClaim(session: Session): boolean {
     const phase = phaseOf(session.title);
     if (!phase || origin.offline) return false;
+    const work = { project: PROJECT, kind: "execute", spec: phase.spec, target: phase.id } as const;
+    const entered = take((crews) => enter(crews, { ...work, id: `w${++made}`, host: session.host, title: session.title, listedAs: session.title, session: session.id, cwd: session.cwd }, now));
+    if (entered.kind !== "admitted") return false;
+    const worker = entered.worker.id;
+    const holds = pushClaim(session, phase);
+    if (holds) store.change((crews) => ({ ok: true, value: { ...crews, workers: crews.workers.map((each) => each.id === worker ? claimed(each, now) : each) } }));
+    return holds;
+  }
+
+  function pushClaim(session: Session, phase: Phase): boolean {
     if (claims.some((claim) => claim.session === session.id && !claim.releasing)) return true;
     const pushed = origin.push({ claim: { spec: phase.spec, phase: phase.id, sessionId: session.id, workspace: session.cwd, claimedAt: "" }, holder: { user: PERSON, host: HERE } }, { kind: "absent" });
     if (pushed.kind !== "pushed") return false;
