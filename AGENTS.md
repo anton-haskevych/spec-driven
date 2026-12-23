@@ -51,6 +51,7 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | Plans, cards, questions and sessions for specs on the board | JSON on `refs/spec-board/record` at origin, a ref that is not a branch (`record/`, `plan/docs/`) |
 | Claims on phases | The Git common directory, mirrored to refs on origin (`claims/`) |
 | Crew runs, worker reservations and caches | `spec-board/` in the Git common directory, shared by all worktrees of a clone (`crew/`) |
+| The hub: projects, events and changes to send, for every project on this machine | `~/.spec-driven/hub.sqlite` (`hub/`). Nothing uses it yet, `fast-spec-operations` moves live work into it |
 
 A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`.
 
