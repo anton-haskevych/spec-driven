@@ -355,7 +355,7 @@ Every rule above holds, with these differences:
 3. **Existing run** After verified transfer use §6 for an authorized resume or §3 for running work. Skip steps 4–7. Keep tracking the remaining groups after the integration PR merges.
 4. **Read the order**: `ready <spec> --order` prints `Order:` (batches that run side by side), `Longest:`, `Lanes:`,
    and when they apply `Ships alone?`, `No lane:`, `Same files:` and `Waiting:`.
-   Use its crew prediction for immediate choices. Batches describe dependencies. Check a release loop before freezing groups and inspect the actual edits on shared paths. A running worker keeps its lane. Tick refreshes the evidence. Never reorganize a running plan from a prediction.
+   Use its crew prediction for immediate choices. Batches describe dependencies. Then do *Dead ends* below before freezing groups, and inspect the actual edits on shared paths. A running worker keeps its lane. Tick refreshes the evidence. Never reorganize a running plan from a prediction.
 5. **Plan the lanes yourself.** These are your calls, never questions:
    - Every open code phase needs a lane: give each `No lane:` phase one (all of them on `Lanes: none`) with
      `phase set <spec> <phase> --pr <group>`.
@@ -364,6 +364,8 @@ Every rule above holds, with these differences:
    - Ship-alone groups: take the `Ships alone?` suggestions (code another phase needs deployed). A ship-alone group
      is cut from main and PRs to main; it may not need another group's phase. It is frozen once its branch exists.
    Each call goes on one *Say if wrong* line in the start message.
+   Correct the plan with `crew direct --spec <spec> --before-start plan revise <spec> --file <changes.json>`, then the
+   saved preview with `--apply`. It stops when a run already exists.
 6. **One message**, ending `Starting.`, never `Go?`: nothing in a one-spec run is open.
    ```
    Crew for <spec>: <workers> workers, <babysitters> babysitters (settings) · machine <n> of 6 busy.
@@ -374,8 +376,36 @@ Every rule above holds, with these differences:
    ```
 7. **Start**: `crew start --spec <spec> [--ship-alone <group,…>]` (caps as §1 step 7). It prints `Spec branch:
    feat/<spec> cut from <sha>`, then `Crew: started …`. A `crew start:`
-   refusal (phases with no `pr:`, an old `feat/<spec>*` branch) goes to *Needs you* as is; launch nothing. A PR
+   refusal (phases with no `pr:`, an old `feat/<spec>*` branch) goes to *Needs you* as is; launch nothing. A `Dead end`
+   refusal is yours: correct the plan or the ship-alone groups and start again. A PR
    the spec already shipped from `feat/<spec>` is filed by the start itself (`#n filed under PR group pr<n>`). Then §3, with `crew tick --spec <spec>`.
+
+### Dead ends
+
+A PR can wait for a check that itself waits for that PR to merge. Nobody can finish such a plan, however ready its first
+phase looks. Look for one before the start, after a takeover or resume, and when the tick asks. A short sound plan needs
+no change, no extra agent and no question.
+
+1. **Read the open tasks, not just the edges.** For each check ask what has to exist before it can pass. Local Playwright
+   or a sandbox that runs the branch stays in its phase. "Verify on production after the PR merges" can't.
+2. **Unsure about one chain?** Give a fresh read-only agent the phases, their tasks and acceptance criteria. Ask what each
+   check needs before it can pass. Don't suggest an answer.
+3. **Repair it yourself in one revision**: `crew direct --spec <spec> <controller> plan show <spec>`, then
+   `plan revise <spec> --file <changes.json>`, then the saved preview with `--apply` (SKILL.md → *Revise existing work
+   together*). Move only the outstanding check to a `code: false` follow-up that `needs-merged` or `needs-deployed` the
+   phase, with its pending approval, and point the phases that relied on it at the follow-up. Done tasks, tests and
+   acceptance criteria stay. An assigned phase is handed off first. An answered approval never moves: ask.
+   Run `sync-main` before the preview: `crew start` itself moves the default branch.
+   For phase 3 with the check in task 3.2 and phase 4 behind it (`planVersion` comes from `plan show --json`):
+   ```json
+   { "planVersion": 7, "changes": [
+     { "addPhase": { "title": "Read the live page", "after": "3", "tasks": [], "edges": { "code": false, "needs": ["3"], "needsMerged": ["3"] } } },
+     { "moveTasks": { "fromPhase": "3", "toPhase": "3a", "tasks": ["3.2"] } },
+     { "setPhase": { "phase": "4", "fields": { "needs": ["3a"] } } }
+   ] }
+   ```
+4. **Look again.** Another phase id or lane alone fixes nothing when both still ship in one PR. If the groups are already
+   frozen and no lane can ship first, report that obstacle. Never open an early PR to get around it.
 
 ### Continue a named run after its integration PR merged
 
@@ -400,10 +430,15 @@ lane's work until that work is on `feat/<spec>`, and stops at the machine limit.
 |---|---|
 | `Machine full: <n> of 6` | Independent work and uncertain sends count too. Follow §3 for your workers or a pending board edit. A slot freed by another crew may not wake this wait. If neither wait applies, recheck capacity with a normal tick after a short delay. |
 | `PR group ready: <spec> <group> → the PR moment` | only a ship-alone group prints it: §4, with this section's ship mode |
+| `Dead end · …` | *Dead ends* above. Only the phases on that path wait; the rest goes on |
+| `Read before it starts: <spec> <phase>: <what changed> … --inspected <code>` | Read those tasks as *Dead ends* step 1 says. Sound: run the tick it names with the current controller, which accepts exactly what was printed. Not sound: repair the plan. Only those phases wait. Another tick alone never accepts |
+| `Release check: <spec> <phase> can be verified now · <name> records it · …` | No worker runs it. The named person looks at the real release and records what they saw through their ordinary `/spec update <spec>`, with the printed `phase tick … --evidence`. Ask them once in *Needs you*. Running the crew gives you no right to record it for them, and nobody records a result they did not observe. Keep an empty `crew wait --controller <value>` running meanwhile |
+| `… waits for the merge of … · PR #<n> merged, but it is not proven to hold <tasks>` | Check that work on the default branch, then follow the line. Until then the phase waits |
 | `PR moment: <spec> final PR` | `crew launch babysit <spec> default` (`hold` for hold-for-review). The babysitter opens the PR from its tree on `feat/<spec>`, merges main into it from then on, and in hold-for-review writes *How to review* one section per phase. Report its final line as §4 step 6 |
 | `Finished: <spec> has no open phase and no session out; run ended` | report one line (`Finished <spec>: #<n> merged` or `held for your review`) and stop: this overseer is done |
 
 - **Lane work landed** when every recorded task commit and every commit its worker made is on `feat/<spec>`. `crew check <id>` shows what the tick would decide for one launch.
+- **A release check blocks nothing it shouldn't.** A merge is recorded by the board, a deployment by `phase deployed` on the release owner's word. Both wake an empty crew, and the next normal tick starts what waited.
 - **A plan change by another session** prints a `Notice:` there, and that session messages you. Re-read `ready
   <spec> --order` before the next launch; the writer already refuses a code phase with no lane.
 - **The final PR merged** (by its babysitter or on GitHub): its record write marks every lane merged and ends
