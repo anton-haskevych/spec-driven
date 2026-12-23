@@ -7,7 +7,6 @@ import { gitAt } from "../core/git";
 import type { AsyncRunner } from "../core/run";
 import { eventsAfter } from "../hub/events";
 import { confirmedRecord } from "../record/confirmed";
-import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { openUpkeep, type Upkeep } from "../sync/keep-current";

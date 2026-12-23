@@ -292,7 +292,7 @@ describe("syncMain (real git)", () => {
     test("a commit made during the move is kept", () => {
       squashed();
       const racing: Runner = { run(argv, options) {
-        if (argv.includes("update-ref")) {
+        if (argv.includes("update-ref") && argv.includes("refs/heads/main")) {
           repo.write("src/late.ts", "late\n");
           repo.commitAll("late");
         }

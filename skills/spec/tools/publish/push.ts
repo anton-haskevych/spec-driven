@@ -2,7 +2,7 @@ import type { Git } from "../core/git";
 import { gitFailureReason } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
 import { previewPaths } from "../core/preview-paths";
-import { NETWORK, pushOutcome } from "../core/remote-push";
+import { NETWORK, PUSH_WITH_HOOKS, pushOutcome } from "../core/remote-push";
 import type { Result } from "../core/result";
 import type { RunOptions, RunResult } from "../core/run";
 import { isSpecDocPath } from "../core/spec-folders";
@@ -64,7 +64,7 @@ export interface PushBases {
 export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: PushBases, options: PushOptions): BranchPush {
   const branch = git.out(["symbolic-ref", "--short", "-q", "HEAD"]);
   if (!branch.ok || !branch.value) return { kind: "refused", reason: "detached HEAD — check out a branch before pushing" };
-  git.run(["fetch", "-q", "origin", base], options.network);
+  git.run(["fetch", "-q", "origin", base], options.network ?? NETWORK);
 
   const remoteBase = `refs/remotes/origin/${base}`;
   const remoteBranch = `refs/remotes/origin/${branch.value}`;
@@ -84,7 +84,7 @@ export function pushBranch(git: Git, { defaultBranch, base = defaultBranch }: Pu
   if (refusal) return { kind: "refused", reason: refusal };
   const hold = options.gate(branch.value);
   if (hold) return hold.unread ? { kind: "offline", branch: branch.value, reason: hold.reason } : { kind: "refused", reason: hold.reason };
-  const result = git.run(["push", "--porcelain", ...flags, "origin", `HEAD:${ref}`], options.network);
+  const result = git.run(["push", "--porcelain", ...flags, "origin", `HEAD:${ref}`], options.network ?? PUSH_WITH_HOOKS);
   if (result.code === 0) return { kind: "pushed", branch: branch.value, commits, behind: countCommits(git, [`HEAD..${remoteBase}`]) };
   const reason = `git push failed: ${gitFailureReason(result.stderr) || `exit ${result.code}`}`;
   return { kind: answeredNo(result, ref) ? "rejected" : "offline", branch: branch.value, reason };

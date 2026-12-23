@@ -1,6 +1,6 @@
 import { fullCommit } from "../core/commit";
 import { gitFailureReason, type Git } from "../core/git";
-import { NETWORK, refLine } from "../core/remote-push";
+import { NETWORK, PUSH_WITH_HOOKS, refLine } from "../core/remote-push";
 import type { RunResult } from "../core/run";
 import type { Proposal, Save } from "./save-attempt";
 import { checkPaths, requireValue } from "./save-scope";
@@ -73,7 +73,7 @@ export function send(save: Save, proposal: Proposal, head: string) {
   watch?.before(expected, commit);
   const noHooks = step === "resolution" || step === "catch-up";
   const result = save.git.run(["push", "--porcelain", ...(noHooks ? ["--no-verify"] : []),
-    "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : undefined);
+    "--force-with-lease=" + ref + ":" + expected, "origin", commit + ":" + ref], noHooks ? NETWORK : PUSH_WITH_HOOKS);
   const outcome = reply(result, ref);
   if (outcome === "unknown") reconcile(save);
   else if (outcome === "accepted") {

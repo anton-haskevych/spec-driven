@@ -25,8 +25,15 @@ Load-bearing files this spec depends on or introduces. Paths start at `skills/sp
 | `tests/simulator/` | Random orders against rules, actions and tables | 4 |
 | `crew/worker-store.ts`, `run-store.ts` | Workers and runs in the hub | 5 |
 | `crew/import-old-state.ts` | Moves the old crew files in | 5 |
-| `sync/round.ts`, `fetch.ts`, `send.ts`, `rules.ts` | One round with the remote | 6, 8 |
-| `claims/claim-store.ts`, `settle.ts` | Claims in the hub, and releasing ended ones | 8 |
+| `sync/keep-current.ts` | What every waiting session calls. Decides whether a round is due, holds the lease | 6 |
+| `sync/round.ts`, `fetch.ts`, `tips.ts`, `rules.ts` | One round with the remote. `send.ts` joins in phase 8 | 6, 8 |
+| `sync/main-folder.ts` | The folder that has main open | 6 |
+| `record/confirmed.ts`, `git-history.ts`, `event-rules.ts`, `confirm-write.ts` | Board documents in the hub, and one event per commit | 6 |
+| `pr/seen-pulls.ts`, `pull-event-rules.ts` | Open PRs as last seen on GitHub | 6 |
+| `crew/wait-shared.ts` | What the hub says, compared with what the last tick saw | 6 |
+| `workspaces/clone-hub.ts` | How a command tells the hub what it pushed | 6 |
+| `claims/claim-store.ts` | Confirmed claims in the hub | 6 |
+| `claims/settle.ts` | Releasing ended ones | 8 |
 | `hooks/hub-news.ts`, `after-step.ts`, `sessions/news-rules.ts` | Telling a session, and what concerns it | 9 |
 | `sync/branches.ts`, `saved-edits.ts`, `sessions/saved-edits-rules.ts` | Work on the remote as it is made | 10 |
 | `commands/finish.ts`, `close/step-rules.ts` | Closing | 11 |

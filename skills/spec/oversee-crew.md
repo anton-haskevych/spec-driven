@@ -148,10 +148,11 @@ or a specific instruction that the phase record cannot convey. Use `crew launch 
 ## 3. Wait and act
 
 Start one `crew wait <every ## Launched id> --controller <value>` in background Bash. It checks immediately. It compares
-Claude workers and crew files every 2 seconds, Codex workers on their status event and every 20 seconds, origin and held
-reviews every 60 seconds. It ends when a worker ended, crashed, asks, or ended its turn while it holds its phase. On a worker or project change,
-run `crew tick`, act on its lines and start the next wait. Tick remembers handled changes. If observation
-is unavailable, tick again. Only the work that could not be read waits.
+Claude workers and crew files every 2 seconds, Codex workers on their status event and every 20 seconds, the remote
+every 15 seconds and held reviews every 30, once for everyone who waits on this project. It ends when a worker ended,
+crashed, asks, or ended its turn while it holds its phase. On a worker or project change, run `crew tick`, act on its
+lines and start the next wait. Tick remembers handled changes. If observation is unavailable, tick again. Only the work
+that could not be read waits. While the remote can't be reached the wait goes on, and its heartbeat says since when.
 On a PR review change or the 30-minute `heartbeat`, also re-read `crew board --for me --json` and act on review rows (§4, *After review*).
 
 When tick reports `Waiting for a board edit`, keep using that wait. A running crew with a verified

@@ -17,6 +17,9 @@ Warm cache for forward-propagating learnings. One row per ledger entry with its
 - `gotcha-sqlite-facts-the-hub-rests-on.md` — [phase 3+, load-bearing] — files in place, WAL retry, damage anywhere, sync edits
 - `gotcha-import-exceptions-must-match-exactly.md` — [general] — fixing a listed import means deleting its line
 - `docs/specs/_ledger/gotcha-a-real-crew-test-also-runs-its-coordinator.md` — [general] — own tick and background tick must decide the same
+- `gotcha-an-older-copy-looks-like-news.md` — [phase 6+, load-bearing] — compare only what was read after the tick
+- `gotcha-commands-can-be-late-too.md` — [phase 5+, load-bearing] — note the newest event before a push
+- `gotcha-tests-reach-the-hub.md` — [general] — SPEC_HUB in every process a test starts
 
 ## Principles
 - `principle-delete-with-the-replacement.md` — [general, load-bearing] — a phase ends when the old path and its tests are gone
