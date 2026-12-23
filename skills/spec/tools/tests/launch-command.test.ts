@@ -3,6 +3,9 @@ import { launchCommand } from "../commands/launch";
 import type { Placement } from "../trees/place";
 import { stubRunner } from "./stub-runner";
 
+// Every start asks git whether a release holds the spec. Anything else would open a session.
+const started = ({ calls }: ReturnType<typeof stubRunner>) => calls.filter(([program]) => program !== "git");
+
 describe("launchCommand", () => {
   const added: Placement = { kind: "added", path: "/trees/spec-board-pr-b", branch: "feat/spec-board-pr-b", how: "created", setup: { copied: [] } };
 
@@ -27,7 +30,7 @@ describe("launchCommand", () => {
       value: { kind: "busy", branch: "feat/spec-board-pr-b", path: "/trees/spec-board-pr-b", holder: "after spec-board 5b (s-1)" },
     }), env: { TERM_PROGRAM: "iTerm.app" }, runner });
     expect(report).toBe("launch: /trees/spec-board-pr-b is busy, after spec-board 5b (s-1); not launched");
-    expect(runner.calls).toEqual([]);
+    expect(started(runner)).toEqual([]);
   });
 
   test("babysit places the PR group's existing tree, then launches in it", async () => {
@@ -78,7 +81,7 @@ describe("launchCommand", () => {
       const place = async () => ({ ok: true as const, value: { ...added, path } });
       expect(await launchCommand("/w", ["execute", "alpha", "1"], { place, env, runner })).toContain("checkout");
     }
-    expect(runner.calls).toEqual([]);
+    expect(started(runner)).toEqual([]);
   });
 
   test("a lost reply does not offer to run the same command again", async () => {
