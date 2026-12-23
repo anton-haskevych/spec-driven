@@ -66,7 +66,7 @@ export function laneWorld({ spec, needs = [] }: { spec?: string; needs?: string[
     if (argv[1] === "--bg") {
       const id = "dead000" + ++sent;
       const name = argv[argv.indexOf("-n") + 1] ?? "", cwd = options?.cwd ?? lane;
-      jobs.set(id, { sessionId: session(id), settled: false, updatedAt: "2026-10-01T00:00:00Z", name, cwd });
+      jobs.set(id, { sessionId: session(id), settled: false, createdAt: new Date(clock).toISOString(), updatedAt: "2026-10-01T00:00:00Z", name, cwd });
       processes.push({ sessionId: session(id), jobId: id, state: "live", name, cwd });
       deps.runner.calls.push([...argv]);
       return ok("backgrounded · " + id + " · alpha execute");

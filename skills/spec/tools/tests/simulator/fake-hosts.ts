@@ -19,6 +19,8 @@ export interface Session {
   turns: number;
   // A person opened or resumed it, and no row accounts for that yet.
   byHand?: true;
+  // The processes that may have looked at it before that, and can still save what they saw.
+  lookedBefore?: string[];
   // The same, and it stays.
   resumed?: true;
   // It gave its phase back and goes on with something else.
@@ -47,7 +49,7 @@ interface OnItsWay extends Sent {
   acceptedAt: number;
   // Of a message.
   input?: string;
-  arrive(): Session;
+  arrive(at: number): Session;
 }
 
 export interface HostWorld {
@@ -61,16 +63,17 @@ export interface HostWorld {
 export function fakeHosts(world: HostWorld) {
   const sessions: Session[] = [];
   let onItsWay: OnItsWay[] = [];
-  let arrivesWithin = 110_000;
+  // Its job file lags behind as well, and after two minutes nobody expects it any more.
+  let arrivesWithin = 100_000;
   let made = 0;
   const find = (known: string) => sessions.find(({ id }) => names(known, id));
   const alive = ({ life }: Session) => life === "working";
   // For a moment after a message woke it, its job file is still the one from before.
   const LAGS_MS = 15_000;
 
-  function arrive(which: OnItsWay): Session {
+  function arrive(which: OnItsWay, at = world.now()): Session {
     onItsWay = onItsWay.filter((each) => each !== which);
-    return which.arrive();
+    return which.arrive(at);
   }
 
   // The answer of a send that was issued. A host that refuses starts nothing.
@@ -106,8 +109,7 @@ export function fakeHosts(world: HostWorld) {
         if (luck === "refused") return { kind: "not-started", reason: "its host is not there" };
         const thread = name === "codex" ? { id: `t${++made}`, digest: "d" + made } : undefined;
         const identity: StartIdentity = { title, cwd, sentAt: new Date(world.now()).toISOString(), ...(thread && { thread }) };
-        const sent = await sendThrough(gate, identity, () => send(self, luck, { title, cwd, arrive() {
-          const now = world.now();
+        const sent = await sendThrough(gate, identity, () => send(self, luck, { title, cwd, arrive(now) {
           const session: Session = { id: name === "codex" ? "codex-" + thread!.id : `c${String(++made).padStart(7, "0")}-claude`, host: name, title, cwd, life: "working", told: [], turns: 1, createdAt: now, changedAt: now, ...(thread && { thread: thread.id }) };
           sessions.push(session);
           return session;
@@ -137,11 +139,11 @@ export function fakeHosts(world: HostWorld) {
         // Claude can only wake one that ended.
         if (luck === "refused" || !session || (runs ? name === "claude" : !resume)) return { kind: "not-delivered", reason: "it can't be told" };
         const input = `m${++made}`;
-        const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input }, () => send(self, luck, { title, cwd: session.cwd, input, ...(runs ? { tells: true } : { wakes: true }), arrive() {
+        const sent = await sendThrough(gate, { resume, turns: "", boundary: "", input }, () => send(self, luck, { title, cwd: session.cwd, input, ...(runs ? { tells: true } : { wakes: true }), arrive(at) {
           if (runs && alive(session)) session.told.push(input);
           if (runs) return session;
           // It lived again meanwhile and ended again. Then this counts like a person's resume: nobody expects it any more.
-          Object.assign(session, { life: "working", woken: { at: world.now(), endedAt: session.changedAt }, changedAt: world.now(), ...(session.turns !== turns && { byHand: true }) });
+          Object.assign(session, { life: "working", woken: { at, endedAt: session.changedAt }, changedAt: at, ...(session.turns !== turns && { byHand: true }) });
           session.told.push(input);
           session.turns++;
           return session;
@@ -194,7 +196,7 @@ export function fakeHosts(world: HostWorld) {
     },
     // Whatever has been on its way for long arrives, whether anybody waits for it or not.
     arriveOverdue() {
-      for (const which of onItsWay) if (world.now() - which.acceptedAt >= arrivesWithin) arrive(which);
+      for (const which of onItsWay) if (world.now() - which.acceptedAt >= arrivesWithin) arrive(which, which.acceptedAt + arrivesWithin);
     },
   };
 }

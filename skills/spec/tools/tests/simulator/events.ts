@@ -80,7 +80,7 @@ export async function apply(computer: Computer, event: Event): Promise<void> {
     }
     case "by hand": {
       const session = pick(hosts.sessions.filter((each) => !hosts.alive(each)), event.which);
-      if (session) Object.assign(session, { life: "working", changedAt: computer.now(), byHand: true, resumed: true, turns: session.turns + 1 });
+      if (session) Object.assign(session, { life: "working", changedAt: computer.now(), byHand: true, resumed: true, lookedBefore: jobs.waiting().map(({ id }) => id), turns: session.turns + 1 });
       return;
     }
     case "wait": return computer.pass(event.seconds * 1000);

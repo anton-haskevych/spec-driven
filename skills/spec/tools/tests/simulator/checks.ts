@@ -1,6 +1,6 @@
 import type { Crews } from "../../crew/rules/crews";
 import type { Computer } from "./computer";
-import { names } from "./fake-hosts";
+import { names, type Session } from "./fake-hosts";
 import { titleOf } from "./plan";
 
 // What must hold after every event. Judged from the sessions that really run and written apart from the rules, so a rule
@@ -11,11 +11,13 @@ const SLOTS = 6;
 
 const live = ({ workers }: Crews) => workers.filter(({ state }) => LIVE.includes(state));
 
-export function wrongNow({ store, plan, hosts, violations }: Computer): string[] {
+export function wrongNow({ store, plan, hosts, jobs, violations }: Computer): string[] {
   const crews = store.read();
   const placed = live(crews);
-  for (const session of hosts.sessions) if (session.byHand && placed.some((worker) => names(worker.session, session.id) && worker.state === "started")) delete session.byHand;
-  // A person can always resume a session. Until we noticed, nothing we do can be blamed for it.
+  // A person can always resume a session. Until we noticed, nothing we do can be blamed for it. A row that says "started"
+  // is no proof while somebody who saw it ended is still about to save that.
+  const isNoticed = ({ id, lookedBefore = [] }: Session) => lookedBefore.every(jobs.isGone) && placed.some((worker) => names(worker.session, id) && worker.state === "started");
+  for (const session of hosts.sessions) if (session.byHand && isNoticed(session)) delete session.byHand;
   const running = hosts.sessions.filter((session) => hosts.alive(session) && !session.byHand && session.title.includes(" "));
   const ours = running.filter(({ title }) => / (execute|babysit) /.test(title));
   const twice = (keys: string[]) => keys.filter((key, at) => keys.indexOf(key) !== at);

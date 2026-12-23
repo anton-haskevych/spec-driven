@@ -366,3 +366,19 @@ test("the tick of a paused crew says so and names a worker nobody can read", asy
   expect(f.sent()).toBe(0);
   expect(f.workers()).toMatchObject([{ state: "started", slot: 1 }]);
 });
+
+test("a start that failed never takes the session of the next try for its own", async () => {
+  const f = crew = await crewInHub();
+  const { run } = f.deps.runner;
+  f.deps.runner.run = (argv, options) => argv[1] === "--bg" ? { stdout: "", stderr: "service is down", code: 1 } : run(argv, options);
+  expect(await f.tick()).toContain("alpha 1 not launched: claude --bg failed: service is down");
+  f.deps.runner.run = run;
+  expect(await f.tick()).toContain("1 launched");
+  expect(await f.tick()).toContain("0 for you");
+  // From here on its row has the full id, and Claude still lists the short one.
+  const session = "dead0001-1234-4567-8912-123456789abc";
+  await f.session(session).enter("1");
+  expect(await f.tick()).toContain("0 for you");
+  expect(f.workers()).toMatchObject([{ state: "withdrawn" }, { state: "started", session }]);
+  expect(f.workers()[0]?.astray).toBeUndefined();
+});

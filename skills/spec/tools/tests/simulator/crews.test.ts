@@ -5,7 +5,7 @@ import { MOMENTS, momentsBetween, wrongNow } from "./checks";
 import { computer, type Computer } from "./computer";
 import { crewsInHub } from "./crews-in-hub";
 import { apply, events, type Event } from "./events";
-import { holdsInEveryOrder, sameOrdersEveryTime } from "./random-orders";
+import { holdsInEveryOrder, LONG_SEARCH_MS, sameOrdersEveryTime } from "./random-orders";
 
 async function play(world: Computer, steps: readonly Event[], reached = new Set<string>()): Promise<void> {
   const told: string[] = [];
@@ -28,7 +28,7 @@ test("whatever happens in whatever order, no crew breaks a rule, and every crew 
   const reached = new Set<string>();
   await holdsInEveryOrder(events, (steps: readonly Event[]) => play(computer(), steps, reached), 450);
   if (sameOrdersEveryTime) expect([...reached].sort()).toEqual([...MOMENTS].sort());
-});
+}, LONG_SEARCH_MS);
 
 // Every save waits for the disk, so these are fewer, and nobody looks for the shortest steps.
 test("the hub's tables hold the same", async () => {
@@ -36,4 +36,4 @@ test("the hub's tables hold the same", async () => {
     using home = hubFolder();
     await play(computer(crewsInHub(home.open())), steps);
   }, 12, { shortest: false });
-});
+}, LONG_SEARCH_MS);

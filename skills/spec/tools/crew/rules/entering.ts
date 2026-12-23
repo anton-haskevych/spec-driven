@@ -20,7 +20,9 @@ export interface Entrant extends Required<Pick<Worker, "project" | "host" | "kin
 
 export function enter(crews: Crews, by: Entrant, now: number): Admission {
   const there = crews.workers.find((worker) => occupies(worker) && sameWork(worker, by));
-  if (there) return isTheirs(there, by) ? takesPlace(crews, there, by, now) : { kind: "refused", reason: `${nameOf(by)} has a worker already` };
+  // Somebody resumed its last worker while the new one was being started. That start is not the old session's.
+  const isOldWorker = there?.run !== undefined && there.session === undefined && crews.workers.some((worker) => isSession(worker, by.session));
+  if (there) return isTheirs(there, by) && !isOldWorker ? takesPlace(crews, there, by, now) : { kind: "refused", reason: `${nameOf(by)} has a worker already` };
   const before = crews.workers.findLast((worker) => worker.state === "ended" && sameWork(worker, by) && isSession(worker, by.session));
   if (before) return comesBack(crews, before, by, now);
   if (by.ofCrew) return { kind: "refused", reason: `this session works for a crew, and ${nameOf(by)} is not what it was sent for` };

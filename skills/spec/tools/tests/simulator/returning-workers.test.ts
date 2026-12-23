@@ -74,6 +74,21 @@ describe("a worker that left and runs again", () => {
     expect(it.running()).not.toContain("alpha execute 1");
   });
 
+  test("a start was refused, and the next try is listed before its row knows it: it is not taken for the first one", async () => {
+    const it = story();
+    await it.happens({ what: "tick", crew: ALPHA });
+    const refused = await it.until(/^answer to start alpha execute 1/);
+    await refused.goesOn("refused");
+    refused.dies();
+    await it.happens({ what: "tick", crew: ALPHA });
+    const again = await it.until(/^answer to start alpha execute 1/);
+    await it.wait(110);
+    await it.tick(BETA);
+    await again.finish();
+    expect(it.rows("1")).toEqual(["withdrawn", "started"]);
+    expect(it.store.read().workers.filter(({ astray }) => astray)).toEqual([]);
+  });
+
   test("a start that arrives when nobody expects it any more: it is noticed, and nothing starts in its folder", async () => {
     const it = story();
     it.hosts.arriveAfter(1_000_000);

@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { $ } from "bun";
 import { indexSources } from "../skills/spec/tools/tests/real-git/debt-scan-imports";
 
@@ -30,5 +31,6 @@ if (import.meta.main) {
     files.push("skills/spec/tools/tests/playbook.test.ts", "skills/spec/tools/tests/settings.test.ts");
   }
   const all = new Set([...files, ...[...index.tests].filter((path) => path.startsWith(SIMULATOR))]);
-  await $`bun test --parallel=6 --bail ${[...all].map(path => "./" + path)}`;
+  // More than the machine has cores only makes each test slower, up to its time limit.
+  await $`bun test --parallel=${Math.min(6, availableParallelism())} --bail ${[...all].map(path => "./" + path)}`;
 }

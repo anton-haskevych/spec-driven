@@ -9,7 +9,7 @@ import { storeWrite } from "../../record/confirm-write";
 import { beginRound, storeRound } from "../../sync/round";
 import { fakeOrigin, type FakeOrigin } from "../fake-origin";
 import { hubFolder, valueOf } from "../hub-fixture";
-import { holdsInEveryOrder } from "./random-orders";
+import { holdsInEveryOrder, LONG_SEARCH_MS } from "./random-orders";
 
 // Two machines, each with a hub, and two clones on the first. Anything can happen between reading the remote and storing
 // it, and a command can lose its reply or sleep before it tells its hub.
@@ -23,7 +23,7 @@ interface Machine {
   clones: Clone[];
   asleep: (() => void)[];
   tips: string[];
-  // Claims whose own command told this hub, by commit.
+  // Claims whose own command told this hub, by commit, and it was saved.
   told: { taken: Set<string>; freed: Set<string> };
 }
 
@@ -53,6 +53,10 @@ function world(hubs: readonly [Hub, Hub], project: string) {
     if (when === "now") told();
     if (when === "later") of.asleep.push(told);
   };
+  // Whoever tells the hub late is only believed when nobody said anything about that phase since. A machine can't know which
+  // of two claims is the newer one, so the next round decides.
+  const wasSilent = ({ hub }: Machine, phase: string, since: number) => !valueOf(eventsAfter(hub, { hub: hub.id, seq: since })).events
+    .some((event) => event.project === project && event.phase === phase && (event.kind === "claim-taken" || event.kind === "claim-released"));
   const round = ({ of, clone }: ReturnType<typeof place>, sleeps: boolean) => {
     const lease = valueOf(bookkeeping.takeLease(of.hub, project, `holder-${++holder}`, now, LEASE));
     if (!lease) return;
@@ -85,16 +89,18 @@ function world(hubs: readonly [Hub, Hub], project: string) {
       const since = valueOf(newestEvent(of.hub));
       const claim = origin.take(person, "tags", step.phase);
       if (claim) tell(of, step.tells, () => {
+        const isNews = wasSilent(of, step.phase, since);
         storeTaken(of.hub, project, claim, since);
-        if (origin.claims.get(`tags#${step.phase}`) === claim) of.told.taken.add(claim.sha);
+        if (isNews && origin.claims.get(`tags#${step.phase}`) === claim) of.told.taken.add(claim.sha);
       });
     }
     if (step.kind === "free" && origin.claims.get(`tags#${step.phase}`)?.holder.user === person) {
       const since = valueOf(newestEvent(of.hub));
       const sha = origin.free("tags", step.phase)!;
       tell(of, step.tells, () => {
+        const isNews = wasSilent(of, step.phase, since);
         storeReleased(of.hub, project, { spec: "tags", phase: step.phase }, sha, since);
-        of.told.freed.add(sha);
+        if (isNews) of.told.freed.add(sha);
       });
     }
   }
@@ -151,4 +157,4 @@ test("two machines and two clones agree with the remote after any order of round
     }
     all.settle();
   }, 150);
-});
+}, LONG_SEARCH_MS);

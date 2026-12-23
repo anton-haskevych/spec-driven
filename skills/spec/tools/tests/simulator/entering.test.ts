@@ -21,6 +21,8 @@ test("a crew's worker finds its own row, under its short id or before its start 
   expect(entered(crews(unanswered), { ...ME, listedAs: "alpha execute 1" })).toMatchObject({ id: "w1", state: "started", session: ME.session });
   for (const stranger of [ME, { ...ME, listedAs: "a talk" }, { ...ME, listedAs: "alpha execute 1", cwd: "/elsewhere" }])
     expect(entered(crews(unanswered), stranger)).toBe("phase 1 of alpha has a worker already");
+  const old = row({ id: "w0", state: "ended", session: "c0ffee12", slot: undefined, closing: {} });
+  expect(entered(crews(old, unanswered), { ...ME, listedAs: "alpha execute 1" })).toBe("phase 1 of alpha has a worker already");
   expect(entered(crews(row({ session: "someone-else" })))).toBe("phase 1 of alpha has a worker already");
   expect(entered(crews(row({ session: "c0ffee12" })), { ...ME, cwd: "/elsewhere" })).toBe("phase 1 of alpha belongs in /trees/a");
 });
