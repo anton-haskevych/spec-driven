@@ -14,7 +14,7 @@
   "tasks": [
     {
       "id": "3.1",
-      "text": "Preserve exact phase and task membership through PR observation, merge and archival. Keep earlier releases immutable, distinguish repeated work in one lane and read existing records safely.",
+      "text": "Preserve exact phase and task membership through PR observation, merge and archival. Save merge proof on every phase a release carried, also after a merge on github.com and when no other phase waits for it. Keep earlier releases immutable, distinguish repeated work in one lane and read existing records safely.",
       "done": false
     },
     {
