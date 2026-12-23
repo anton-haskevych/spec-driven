@@ -104,7 +104,7 @@ describe("gitRecordPort adapter", () => {
     const read = readAt(repo.dir);
     expect(read.fetchTip().kind).toBe("failed");
     expect(read.trackingTip()).toBeUndefined();
-    expect(readRecord(read, { fetch: true, now: new Date() })).toMatchObject({ kind: "none", problem: expect.any(String) });
+    expect(readRecord(read, { from: "origin", now: new Date() })).toMatchObject({ kind: "none", problem: expect.any(String) });
     expect(repo.git("rev-parse", "--verify", branch)).toBe(head);
     expect(repo.git("symbolic-ref", RECORD_TRACKING_REF)).toBe(branch);
   });

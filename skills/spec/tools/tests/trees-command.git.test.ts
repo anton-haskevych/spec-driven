@@ -5,6 +5,7 @@ import { treesCommand } from "../commands/trees";
 import type { RunOptions } from "../core/run";
 import { placeTree, type PlaceDeps } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
+import { newerPlugin } from "./newer-plugin";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { createTree, type Tree } from "./tree";
 
@@ -83,20 +84,17 @@ describe("trees place (real git)", () => {
     expect(await treesCommand(repo.dir, ["place", "a", "2"], deps())).toBe(`trees: ${treePath()} is busy, a execute 1 left uncommitted changes there; not placed`);
   });
 
-  test("a writer floor arriving during fetch prevents checkout creation", async () => {
-    const marker = ".git/spec-board/writer-floor.json";
+  test("a newer plugin that starts during the fetch prevents checkout creation", async () => {
+    using newer = newerPlugin();
     const late: PlaceDeps["asyncRunner"] = { async run(argv, options) {
       const result = await isolatedAsyncRunner.run(argv, options);
-      if (argv[1] === "fetch" && result.code === 0) repo.write(marker, "{}");
+      if (argv[1] === "fetch" && result.code === 0) newer.start();
       return result;
     } };
-    try {
-      const output = await treesCommand(repo.dir, ["place", "a", "3"], { ...deps(), asyncRunner: late });
-      expect(existsSync(join(repo.dir, marker))).toBeTrue();
-      expect(output).toContain("writer protection");
-      expect(repo.git("branch", "--list", "feat/a-pr-b")).toBe("");
-      expect(existsSync(join(home, "claude-worktrees", "work", "a-pr-b"))).toBeFalse();
-    } finally { rmSync(join(repo.dir, marker), { force: true }); }
+    const output = await treesCommand(repo.dir, ["place", "a", "3"], { ...deps(), asyncRunner: late });
+    expect(output).toContain("older plugin");
+    expect(repo.git("branch", "--list", "feat/a-pr-b")).toBe("");
+    expect(existsSync(join(home, "claude-worktrees", "work", "a-pr-b"))).toBeFalse();
   });
 
   test("--json carries the placement; unknown phases are refused", async () => {

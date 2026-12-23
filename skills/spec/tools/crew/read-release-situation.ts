@@ -19,10 +19,10 @@ import { observePrs, type PrReading } from "../pr/observe";
 import { listOutbox, outboxDir } from "../record/outbox";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
 import type { CrewDeps } from "./deps";
-import { readRecords } from "./held-work";
+import { workersOf } from "./read-workers";
 import { checkRelease } from "./read-release-contents";
-import { reservationOf } from "./reservations-document";
-import { reviewAt } from "./review-launches";
+import { occupies } from "./rules/crews";
+import { reviewAt, type SentFor } from "./review-launches";
 import { leadsTo, type PrSeen, type ReleaseSituation } from "./rules/release-step";
 
 export interface ReleaseNow {
@@ -35,13 +35,13 @@ export interface ReleaseNow {
 }
 
 export interface ReleaseLook {
-  // The run file, which remembers the reviews a worker was started for.
-  runText: string;
+  // The reviews a worker was started for.
+  sentFor: SentFor;
   stuck: ReadonlyMap<string, string>;
 }
 
 // Everything the next step depends on, read fresh. Undefined: nobody asked for a release.
-export async function readReleaseSituation(projectDir: string, spec: string, deps: CrewDeps, { runText, stuck }: ReleaseLook): Promise<Result<ReleaseNow | undefined>> {
+export async function readReleaseSituation(projectDir: string, spec: string, deps: CrewDeps, { sentFor, stuck }: ReleaseLook): Promise<Result<ReleaseNow | undefined>> {
   const git = gitAt(projectDir, deps.runner);
   const { release, plan, docs } = readRelease(projectDir, git, {}, spec);
   if (release === "unread") return { ok: false, reason: "origin didn't answer" };
@@ -49,7 +49,7 @@ export async function readReleaseSituation(projectDir: string, spec: string, dep
   const sitter = finalPrWorker(git, spec);
   if (!sitter.ok) return sitter;
   const moves = { pushes: plan.spec.specBranch?.pushes ?? [], attributed: plan.spec.specBranch?.attributed ?? [] };
-  const { seen, observed } = await readPr({ projectDir, git, deps, plan, docs, release, moves, runText });
+  const { seen, observed } = await readPr({ projectDir, git, deps, plan, docs, release, moves, sentFor });
   const check = seen.kind === "none" ? checkRelease(projectDir, spec, deps) : undefined;
   return { ok: true, value: {
     plan, ...(observed && { observed }), ...(check?.pinned && { pinned: check.pinned }),
@@ -66,10 +66,10 @@ export function finalPrWorker(git: Git, spec: string): Result<boolean> {
   if (!common.ok) return common;
   const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);
   if (!local.ok) return { ok: false, reason: `can't read the claims on this machine (${local.reason})` };
-  const records = readRecords(common.value);
-  if (typeof records === "string") return { ok: false, reason: records };
+  const workers = workersOf(common.value);
+  if (!workers.ok) return workers;
   return { ok: true, value: [...claims.value, ...local.value].some(({ claim }) => claim.spec === spec && isFinal(prClaimGroup(claim.phase)))
-    || records.workers.map((row) => reservationOf(row).target).some((target) => target.kind === "babysit" && target.spec === spec && isFinal(target.id)) };
+    || workers.value.some((worker) => occupies(worker) && worker.kind === "babysit" && worker.spec === spec && isFinal(worker.target)) };
 }
 
 export function unsentPush(git: Git, spec: string): boolean {
@@ -85,7 +85,7 @@ interface PrQuestion {
   docs: readonly PrDoc[];
   release: ReleaseRequest;
   moves: Pick<ReleaseSituation, "pushes" | "attributed">;
-  runText: string;
+  sentFor: SentFor;
 }
 
 type PrAnswer = { seen: PrSeen; observed?: PrObserved };
@@ -112,11 +112,11 @@ function findPr({ projectDir, git, deps, plan, docs, release: { sealed }, moves 
   return { observed: prObservedOf(found.view), seen: { kind: "read", number, head, held: false, state: stateOf(state), ...(state === "MERGED" && sealed && { holdsSeal: holdsSeal(projectDir, git, deps, sealed, { number, head }) }) } };
 }
 
-function seenOf({ projectDir, git, deps, release: { sealed }, runText }: PrQuestion, row: PrReading): PrSeen {
+function seenOf({ projectDir, git, deps, release: { sealed }, sentFor }: PrQuestion, row: PrReading): PrSeen {
   const { number, headRefOid: head } = row;
   if (!head) return { kind: "unknown", reason: `no commit for PR #${number}` };
   const decision = row.state === "OPEN" && row.review !== "review-required" ? row.review : undefined;
-  const review = decision && reviewAt(projectDir, deps.runner, { number, head, decision }, runText);
+  const review = decision && reviewAt(projectDir, deps.runner, { number, head, decision }, sentFor);
   return {
     kind: "read", number, head, state: stateOf(row.state), held: !!row.labels?.includes(HOLD_LABEL),
     ...(review && { review }),

@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import type { WorkspaceView } from "../board/inputs";
-import { listSpecs } from "../core/spec-folders";
+import { findSpecs, type SpecFolder } from "../core/spec-folders";
 import { loadSpecStateFromFiles, type SpecState } from "../core/spec-state";
 import { loadNodes, type SpecNode } from "../graph/nodes";
 import type { WorkspaceScan } from "./scan";
 
-// Each live worktree's own state of the specs it changed. listSpecs requires CLAUDE.md, so a spec folder
+// Each live worktree's own state of the specs it changed. findSpecs requires CLAUDE.md, so a spec folder
 // that lost it (deleted or renamed on the branch) is skipped. A joined spec has one copy, on the record,
 // so a worktree's frozen boxes never overlay it.
 export function loadWorkspaceViews(scans: readonly WorkspaceScan[], baseNodes: ReadonlyMap<string, SpecNode>, isJoined: (spec: string) => boolean = () => false): WorkspaceView[] {
@@ -17,9 +17,8 @@ export function loadWorkspaceViews(scans: readonly WorkspaceScan[], baseNodes: R
 
 export function workspaceStates(scans: readonly WorkspaceScan[], include: (spec: string) => boolean) {
   return scans.map(({ workspace, specs }) => {
-    const changed = new Set(specs.filter(include));
-    const folders = changed.size && existsSync(workspace.path) ? listSpecs(workspace.path).filter((folder) => changed.has(folder.name)) : [];
-    const states = new Map<string, SpecState>();
+    const folders = existsSync(workspace.path) ? specs.filter(include).flatMap((name) => findSpecs(workspace.path, name)) : [];
+    const states = new Map<string, SpecState<SpecFolder>>();
     for (const folder of folders) if (!states.has(folder.name)) states.set(folder.name, loadSpecStateFromFiles(folder));
     return {
       path: workspace.path,

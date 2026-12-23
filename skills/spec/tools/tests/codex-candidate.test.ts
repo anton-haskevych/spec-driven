@@ -91,7 +91,6 @@ test("the installed workflow requires its instructions, agents, handlers and pla
     "hooks/hooks.json", "codex-hooks/hooks.json",
     "skills/spec/principles.md", "skills/spec/archetypes.md", "skills/persona-council/references/code.md",
     "skills/explore-waves/agents/openai.yaml", "skills/spec/tools/runtime/legacy-writer.ts",
-    "skills/spec/tools/runtime/writer-protection.ts",
     "skills/spec/tools/context/planning.ts", "skills/spec/tools/runtime/codex/personas.ts",
     ...["ordinary-context", "ordinary-work", "caller-sessions", "worker-start-native"].map(name => `skills/spec/tools/runtime/codex/${name}.ts`),
   ];

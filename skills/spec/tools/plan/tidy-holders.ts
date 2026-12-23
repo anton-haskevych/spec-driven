@@ -1,11 +1,11 @@
+import { NETWORK } from "../core/remote-push";
 import { basename } from "node:path";
 import { gitFailureReason, type Git } from "../core/git";
 import { parsePorcelainZ } from "../core/git-status";
 import type { Result } from "../core/result";
 import { runAll, type AsyncRunner, type RunJob } from "../core/run";
-import { SCAN_CONCURRENCY } from "../workspaces/changes";
 import { loadWorkspaces } from "../workspaces/list";
-import { scanWorkspaces } from "../workspaces/scan";
+import { SCAN_CONCURRENCY, scanWorkspaces } from "../workspaces/scan";
 
 export type TidyHolders = ReadonlyMap<string, readonly string[]>;
 
@@ -60,7 +60,7 @@ function treeQueries(treeDir: string, baseSha: string, specDir: string): Query[]
 
 function branchHolders(git: Git, baseSha: string, spec: string, specDir: string): Result<Holder[]> {
   const pattern = `refs/remotes/origin/feat/${spec}*`;
-  const fetched = git.run(["fetch", "-q", "--prune", "origin", `+refs/heads/feat/${spec}*:${pattern}`]);
+  const fetched = git.run(["fetch", "-q", "--prune", "origin", `+refs/heads/feat/${spec}*:${pattern}`], NETWORK);
   if (fetched.code !== 0) return { ok: false, reason: `can't fetch the spec's branches: ${gitFailureReason(fetched.stderr)}` };
   const listed = git.out(["for-each-ref", "--format=%(refname:short)", pattern]);
   if (!listed.ok) return listed;

@@ -1,11 +1,9 @@
-import { sectionLines, withSection } from "../core/markdown-sections";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import type { Task } from "../plan/docs/phase-doc";
 import { waitsForRelease } from "../plan/docs/release-checks";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import type { Hold } from "./holds";
-import { controllerToken } from "./run-state";
 import { digest } from "../core/digest";
 
 // What the overseer last read of each open phase. A pick waits when its tasks, waits or release changed since.
@@ -24,20 +22,26 @@ export interface Uninspected {
 
 type Inputs = ReadonlyMap<string, string>;
 
+export interface Inspection {
+  // Who directs the crew now. Somebody new reads again what names a release.
+  reader: string;
+  // What a tick saved last. Only this file knows its text.
+  note?: string;
+}
+
 interface Records {
-  controller?: string;
+  reader?: string;
   phases: ReadonlyMap<string, Inputs>;
 }
 
-const HEADING = "Inspected plan";
-const CONTROLLER = "controller ";
+const READER = "controller ";
 const NAMES_A_RELEASE = /\b(?:merg(?:e[sd]?|ing)|releas\w*|deploy\w*|publish\w*|production|installed)\b/i;
 
 const short = (value: unknown) => digest(value).slice(0, 8);
 
-export function uninspected(text: string, view: PlanView, spec: string): Uninspected[] {
-  const records = readRecords(text);
-  const takenOver = records?.controller !== short(controllerToken(text));
+export function uninspected({ reader, note }: Inspection, view: PlanView, spec: string): Uninspected[] {
+  const records = readRecords(note);
+  const takenOver = records?.reader !== short(reader);
   return openPhases(view, spec).filter(isPickable).flatMap((phase) => {
     const inputs = inputsOf(view, spec, phase);
     const seen = records?.phases.get(phase.id);
@@ -49,29 +53,29 @@ export function uninspected(text: string, view: PlanView, spec: string): Uninspe
 }
 
 // One line for the overseer: what to read and the code that accepts exactly that.
-export function inspectionLine(text: string, view: PlanView, spec: string, holds: readonly Hold[]): string | undefined {
-  const waiting = unassigned(uninspected(text, view, spec), spec, holds);
+export function inspectionLine(seen: Inspection, view: PlanView, spec: string, holds: readonly Hold[]): string | undefined {
+  const waiting = unassigned(uninspected(seen, view, spec), spec, holds);
   if (!waiting.length) return undefined;
   const phases = waiting.map(({ phase, changed }) => `${phase}: ${changed.join("; ")}`).join(" · ");
-  return `Read before it starts: ${spec} ${phases}. A check that needs this work merged, published or deployed can't sit in the phase that ships it. If the plan is sound: crew tick ${spec} --inspected ${codeOf(text, view, spec, waiting)}. Else correct it: crew direct, plan revise ${spec}`;
+  return `Read before it starts: ${spec} ${phases}. A check that needs this work merged, published or deployed can't sit in the phase that ships it. If the plan is sound: crew tick ${spec} --inspected ${codeOf(seen, view, spec, waiting)}. Else correct it: crew direct, plan revise ${spec}`;
 }
 
 // A normal tick records every phase with nothing to read, and with the right code the ones the overseer read.
-export function recordInspection(text: string, view: PlanView, spec: string, holds: readonly Hold[], code?: string): { text: string; problem?: string } {
-  const waiting = uninspected(text, view, spec);
+export function recordInspection(seen: Inspection, view: PlanView, spec: string, holds: readonly Hold[], code?: string): { note: string; problem?: string } {
+  const waiting = uninspected(seen, view, spec);
   const shown = unassigned(waiting, spec, holds);
-  const accepted = code !== undefined && shown.length > 0 && code === codeOf(text, view, spec, shown);
+  const accepted = code !== undefined && shown.length > 0 && code === codeOf(seen, view, spec, shown);
   const problem = code !== undefined && !accepted ? `--inspected ${code} no longer matches the plan. ${shown.length ? "Read what changed below" : "Nothing waits to be read"}` : undefined;
   const unread = new Set(waiting.filter((item) => !accepted || !shown.includes(item)).map(({ phase }) => phase));
-  const seenBefore = readRecords(text)?.phases;
+  const seenBefore = readRecords(seen.note)?.phases;
   const rows = openPhases(view, spec).flatMap((phase) => {
     const inputs = inputsOf(view, spec, phase);
     if (!unread.has(phase.id)) return [row(phase.id, digests(inputs))];
     // Keeping the old row keeps the difference. A row with none waits only for its wording, so it goes.
-    const seen = seenBefore?.get(phase.id);
-    return seen && difference(seen, inputs).length ? [row(phase.id, seen)] : [];
+    const before = seenBefore?.get(phase.id);
+    return before && difference(before, inputs).length ? [row(phase.id, before)] : [];
   });
-  return { text: withSection(text, HEADING, [CONTROLLER + short(controllerToken(text)), ...rows]), problem };
+  return { note: [READER + short(seen.reader), ...rows].join("\n"), problem };
 }
 
 // An assigned phase can't be picked, and its worker may still be editing its tasks.
@@ -79,9 +83,9 @@ function unassigned(waiting: readonly Uninspected[], spec: string, holds: readon
   return waiting.filter(({ phase }) => !holds.some(({ target }) => target.kind === "execute" && target.spec === spec && target.id === phase));
 }
 
-function codeOf(text: string, view: PlanView, spec: string, waiting: readonly Uninspected[]): string {
+function codeOf({ reader }: Inspection, view: PlanView, spec: string, waiting: readonly Uninspected[]): string {
   const ids = new Set(waiting.map(({ phase }) => phase));
-  return short([controllerToken(text), openPhases(view, spec).filter(({ id }) => ids.has(id)).map((phase) => [phase.id, ...inputsOf(view, spec, phase)])]);
+  return short([reader, openPhases(view, spec).filter(({ id }) => ids.has(id)).map((phase) => [phase.id, ...inputsOf(view, spec, phase)])]);
 }
 
 // No worker picks a release check, and it already waits for what it checks.
@@ -120,12 +124,12 @@ const show = ([key, value]: [string, string]) => `${key} ${value || "none"}`;
 const digests = (inputs: Inputs): Inputs => new Map([...inputs].map(([key, value]) => [key, short(value)]));
 const row = (phase: string, inputs: Inputs) => [`- ${phase}`, ...[...inputs].map(([key, value]) => `${key}=${value}`)].join(" ");
 
-function readRecords(text: string): Records | undefined {
-  const lines = sectionLines(text, HEADING);
-  if (!lines.length) return undefined;
+function readRecords(note: string | undefined): Records | undefined {
+  if (!note) return undefined;
+  const lines = note.split("\n");
   const phases = lines.filter((line) => line.startsWith("- ")).map((line): [string, Inputs] => {
     const [phase = "", ...pairs] = line.slice(2).split(" ");
     return [phase, new Map(pairs.map((pair): [string, string] => [pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1)]))];
   });
-  return { controller: lines.find((line) => line.startsWith(CONTROLLER))?.slice(CONTROLLER.length), phases: new Map(phases) };
+  return { reader: lines.find((line) => line.startsWith(READER))?.slice(READER.length), phases: new Map(phases) };
 }

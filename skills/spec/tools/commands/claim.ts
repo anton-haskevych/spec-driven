@@ -1,52 +1,46 @@
-import { dirname } from "node:path";
-import { gitAt } from "../core/git";
-import { claimEvidence } from "../crew/claim-evidence";
-import { bindClaim } from "../crew/claim-recovery";
-import { recordPrClaim } from "../crew/claim-state";
-import type { WorkerReservation } from "../crew/worker-ownership";
-import { requestContinuation } from "../crew/pickup-evidence";
 import { loadClaimWorld, type ClaimWorld } from "../claims/world";
-import { executionDeps } from "./crew/runtime";
 import { isDeepStrictEqual } from "node:util";
-import { type CrewDeps } from "../crew/deps";
-import { releaseIndependent, startIndependent } from "../crew/independent";
+import type { Entering, PhasePlaces } from "../claims/phase-places";
 import { prClaimGroup } from "../claims/pr-claim";
 import { hostname } from "node:os";
 import { ago } from "../board/cells";
-import { claimStatus, holderName, isStale, takeRefusal, unknownReason, type ClaimContext } from "../claims/rules";
-import { attemptClaim, loadClaims, releaseClaims, type Claim, type TakeOutcome } from "../claims/store";
+import { claimStatus, holderName, isStale, takeRefusal } from "../claims/rules";
+import { attemptClaim, loadClaims, releaseClaims, type Claim } from "../claims/store";
 import { remoteClaimOf, type RemoteClaim } from "../claims/remote";
 import { remoteHolderName } from "../claims/holder";
 import { mirrorRelease, mirrorTake, sameHolder } from "../claims/remote-take";
 import { ownSessionId } from "../sessions/own";
-import { systemBoardDeps, type BoardDeps } from "./board";
+import type { BoardDeps } from "./board";
+import { describeTake, refusedBy, TAKE_OVER_HINT } from "./claim-answers";
 import { startHold, takeBack } from "./claim-hold";
 import { pushAfterTake } from "./claim-push";
+import type { CrewsAtHand } from "./crew/open-crews";
+import { placesInHub } from "./crew/phase-places";
+import { executionDeps } from "./crew/runtime";
 import type { Held, Start } from "../crew/rules/release-hold";
 
 const TAKE_OVER_FLAG = "--take-over";
-const TAKE_OVER_HINT = 'say "take it over" to take it anyway';
+// A crew goes on with an unfinished phase anyway. An older hand-off still asks for it.
+const CONTINUE_FLAG = "--continue";
 const OFFLINE_TAKE = "claim: origin unreachable; claimed locally only";
 
 export const CLAIM_USAGE = "claim take <spec> <phase> [--take-over] | claim release <spec> [<phase>] | claim list";
 
 export interface ClaimDeps extends BoardDeps {
   host: string;
-  crew?: CrewDeps;
+  // Without them only the claims themselves count.
+  places?: PhasePlaces;
   assigned?: boolean;
-  worker?: WorkerReservation;
 }
 
-export function systemClaimDeps(): ClaimDeps {
-  return { ...systemBoardDeps(), host: hostname(), crew: executionDeps() };
+export function systemClaimDeps(root: string, { crews, deps = executionDeps() }: CrewsAtHand = {}): ClaimDeps {
+  const { runner, asyncRunner, claudeHome, env, now } = deps;
+  return { runner, asyncRunner, claudeHome, env, now: now(), host: hostname(), ...(crews && { places: placesInHub(crews, root, deps) }) };
 }
 
-export async function claimCommand(projectDir: string, args: readonly string[], deps: ClaimDeps = systemClaimDeps()): Promise<string> {
-  const repeat = args[0] === "release" && args.length === 4 && args[3] === "--continue";
-  if (repeat) args = args.slice(0, 3);
+export async function claimCommand(projectDir: string, args: readonly string[], deps: ClaimDeps = systemClaimDeps(projectDir)): Promise<string> {
   const takeOver = args.includes(TAKE_OVER_FLAG);
-  const [action, spec, phase, ...extra] = args.filter((arg) => arg !== TAKE_OVER_FLAG);
-  const sessionId = ownSessionId(deps.env);
+  const [action, spec, phase, ...extra] = args.filter((arg) => arg !== TAKE_OVER_FLAG && arg !== CONTINUE_FLAG);
   const list = action === "list" && !spec;
   const valid = spec && !extra.length && ((action === "take" && phase) || (action === "release" && !takeOver));
   if (!action || (!list && !valid)) return `usage: ${CLAIM_USAGE}`;
@@ -54,38 +48,46 @@ export async function claimCommand(projectDir: string, args: readonly string[], 
   if (!loaded.ok) return (action === "take" ? "claim refused: " : "claim: ") + loaded.reason;
   const world = loaded.value;
   if (!spec) return listClaims(world);
-  const crew = sessionId && (!phase || !prClaimGroup(phase)) ? deps.crew : undefined;
-  if (action === "release") {
-    if (crew && world.previous.some(c => c.spec === spec && (!phase || phase === c.phase)
-      && c.sessionId === sessionId && c.workspace !== world.currentPath)) return "claim refused: use the original checkout";
-    if (repeat && (!crew || !phase || !world.previous.some(c => c.spec === spec && c.phase === phase
-      && c.sessionId === sessionId && c.workspace === world.currentPath)
-      || !requestContinuation(world.currentPath, spec, phase, crew))) return "claim refused: continuation assignment changed";
-    const line = release(world, spec, phase, sessionId);
-    if (crew && world.released?.length && !await releaseIndependent(projectDir, crew, spec, world.released))
-      return line + "\nReservation retained. Verify the original checkout before continuing.";
-    return line;
-  }
-  if (!phase) return CLAIM_USAGE;
-  if (deps.crew) world.context.evidence = await claimEvidence(deps.crew, dirname(dirname(world.dir)),
-    world.previous.filter(c => c.spec === spec && c.phase === phase && c.sessionId !== sessionId));
-  const refusal = phaseRefusal(world, spec, phase, takeOver);
+  const session = ownSessionId(deps.env);
+  if (action === "release") return releaseCommand(world, { spec, phase, session }, deps.places);
+  return phase ? takeCommand(projectDir, world, { spec, phase, session, takeOver }, deps) : CLAIM_USAGE;
+}
+
+const STILL_IN_PLACE = "Its place on this computer is still held. Check the original checkout before you go on.";
+
+async function releaseCommand(world: ClaimWorld, { spec, phase, session }: { spec: string; phase: string | undefined; session: string | undefined }, places: PhasePlaces | undefined): Promise<string> {
+  const { currentPath: cwd } = world;
+  const own = world.previous.filter((claim) => claim.spec === spec && claim.sessionId === session && (!phase || claim.phase === phase));
+  if (places && session && !(phase && prClaimGroup(phase)) && own.some((claim) => claim.workspace !== cwd)) return "claim refused: use the original checkout";
+  const line = release(world, spec, phase, session);
+  const left = !places || !session || !world.released || await places.leave(session, spec, phase ? [phase] : world.released);
+  return left ? line : `${line}\n${STILL_IN_PLACE}`;
+}
+
+interface Taking { spec: string; phase: string; session: string | undefined; takeOver: boolean }
+
+async function takeCommand(projectDir: string, world: ClaimWorld, { spec, phase, session, takeOver }: Taking, deps: ClaimDeps): Promise<string> {
+  const { places } = deps;
+  if (places) world.context.evidence = await places.judge(world.previous.filter((claim) => claim.spec === spec && claim.phase === phase && claim.sessionId !== session));
+  const refusal = phaseRefusal(world, spec, phase, takeOver) ?? holderRefusal(world, spec, phase, session, takeOver);
   if (refusal) return refusal;
-  const slot = crew && await startIndependent(projectDir, crew, spec, phase, true);
-  if (slot && !slot.ok) return "claim refused: " + slot.reason;
-  const { line, publication, taken } = take(world, spec, phase, sessionId, takeOver);
-  if (slot?.value && world.refused && !await slot.value.cancel())
-    return line + "\nReservation retained. Verify the original attempt.";
+  const who: Entering | undefined = session === undefined ? undefined : { spec, phase, session, cwd: world.currentPath, ...(world.branch && { branch: world.branch }), ...nameIn(world, session) };
+  const entered = who && await places?.enter(who);
+  if (entered && !entered.ok) return "claim refused: " + entered.reason;
+  const leave = async () => !places || !who || places.leave(who.session, spec, [phase]);
+  const { line, publication, taken } = take(world, spec, phase, session, takeOver);
+  if (world.refused && !await leave()) return `${line}\n${STILL_IN_PLACE}`;
   if (!publication) return line;
-  if (sessionId && taken) {
+  const notes: string[] = [];
+  if (who && taken) {
     const starting = { spec, phase, claim: taken.claim, published: taken.published };
     const held = startHold(projectDir, deps, starting);
-    if (held) return refuseHeld(held, () => takeBack(world, starting, sessionId), starting, async () => !crew || releaseIndependent(projectDir, crew, spec, [phase]));
-    // Only an admitted claim leaves receipts. They are written once per launch.
-    if (deps.worker && taken.sha) bindClaim(gitAt(projectDir, deps.runner), deps.worker)?.(taken.record, taken.sha);
-    if (prClaimGroup(phase)) recordPrClaim(dirname(dirname(world.dir)), { spec, phase, sessionId, workspace: world.currentPath });
+    if (held) return refuseHeld(held, () => takeBack(world, starting, who.session), starting, leave);
+    // Only an admitted claim is noted.
+    const noted = places?.claimed(who);
+    if (noted && !noted.ok) notes.push(`claim: this computer could not note that you have it (${noted.reason}). Run claim take again`);
   }
-  return pushAfterTake(projectDir, deps.runner, line, deps.assigned && publication === "initial" ? world.layout : undefined);
+  return pushAfterTake(projectDir, deps.runner, [line, ...notes].join("\n"), deps.assigned && publication === "initial" ? world.layout : undefined);
 }
 
 async function refuseHeld(held: Held, withdraw: () => string | undefined, { spec, phase, claim }: { spec: string; phase: string; claim: Start["claim"] }, free: () => Promise<boolean>): Promise<string> {
@@ -94,21 +96,17 @@ async function refuseHeld(held: Held, withdraw: () => string | undefined, { spec
   if (held.unread && claim !== "new") return `${refused} Your claim stays. Don't start or go on until it answers.`;
   const stuck = withdraw();
   if (stuck) return `${refused} The claim is still there (${stuck}). Take it again when origin answers, or run claim release ${spec} ${phase}.`;
-  return await free() ? `${refused} The claim was taken back. Don't start; hand off.` : `${refused}\nReservation retained. Verify the original checkout before continuing.`;
+  return await free() ? `${refused} The claim was taken back. Don't start; hand off.` : `${refused}\n${STILL_IN_PLACE}`;
 }
 
 interface Taken {
   claim: Start["claim"];
-  record: Claim;
   published: boolean;
-  // Absent when origin already had this session's claim.
-  sha?: string;
 }
 
 function take(world: ClaimWorld, spec: string, phase: string, sessionId: string | undefined, takeOver: boolean): { line: string; publication?: "save" | "initial"; taken?: Taken } {
   const previous = world.previous.find(c => c.spec === spec && c.phase === phase);
-  const stale = (existing: Claim) => isDeepStrictEqual(previous, existing) && claimStatus(existing, world.context) !== "unknown"
-    && (takeOver || isStale(claimStatus(existing, world.context)));
+  const stale = (existing: Claim) => isDeepStrictEqual(previous, existing) && mayReplace(world, existing, takeOver);
   if (!sessionId) return { line: heldWithoutSession(world, spec, phase, stale) };
   const prior = takeOver && world.remote?.fetch();
   const authorized = prior && prior.ok && remoteClaimOf(prior.value, spec, phase);
@@ -119,7 +117,7 @@ function take(world: ClaimWorld, spec: string, phase: string, sessionId: string 
   if (outcome.kind === "held") return { line };
   const displaced = outcome.kind === "took-over" ? outcome.from : undefined;
   const kind = outcome.kind === "already-yours" ? "own" : displaced ? "take-over" : "new";
-  if (!world.remote) return { line: withTheirBranch(line, displaced), publication: "save", taken: { claim: kind, record: claim, published: false } };
+  if (!world.remote) return { line: withTheirBranch(line, displaced), publication: "save", taken: { claim: kind, published: false } };
   const payload = { claim: displaced ? { ...claim, takenFrom: displaced.sessionId } : claim, holder: world.holder };
   const mirrored = mirrorTake(world.remote, payload, (existing, holder) =>
     (!!authorized && sameHolder(authorized.holder, holder) && isDeepStrictEqual(authorized.claim, existing)) ||
@@ -130,10 +128,10 @@ function take(world: ClaimWorld, spec: string, phase: string, sessionId: string 
     world.refused = outcome.kind !== "already-yours";
     return { line: remoteRefusal(mirrored.by, spec, phase, world.now) };
   }
-  if (mirrored.kind === "offline") return { line: line + "\n" + OFFLINE_TAKE, publication: "save", taken: { claim: kind, record: claim, published: false } };
+  if (mirrored.kind === "offline") return { line: line + "\n" + OFFLINE_TAKE, publication: "save", taken: { claim: kind, published: false } };
   const fresh = outcome.kind === "taken" && mirrored.kind === "mirrored" && !takeOver;
   const remoteFrom = mirrored.kind === "took-over" ? mirrored.from : undefined;
-  const taken: Taken = { claim: kind === "new" && remoteFrom ? "take-over" : kind, record: payload.claim, published: true, ...(outcome.kind !== "already-yours" && mirrored.sha && { sha: mirrored.sha }) };
+  const taken: Taken = { claim: kind === "new" && remoteFrom ? "take-over" : kind, published: true };
   const told = displaced || !remoteFrom ? line : `claim: took over ${spec} phase ${phase} from ${remoteHolderName(remoteFrom)}`;
   return { line: withTheirBranch(told, remoteFrom?.claim ?? displaced, world.remote), publication: fresh ? "initial" : "save", taken };
 }
@@ -144,6 +142,17 @@ function phaseRefusal(world: ClaimWorld, spec: string, phase: string, takeOver: 
   if (missing) return `claim refused: ${missing}`;
   const busy = takeOver ? undefined : takeRefusal(spec, phase, view);
   return busy ? `claim refused: ${busy}; ${TAKE_OVER_HINT}` : undefined;
+}
+
+function mayReplace({ context }: ClaimWorld, claim: Claim, takeOver: boolean): boolean {
+  const status = claimStatus(claim, context);
+  return status !== "unknown" && (takeOver || isStale(status));
+}
+
+// Asked before anything is changed. The claim's own file decides once more when it is taken.
+function holderRefusal(world: ClaimWorld, spec: string, phase: string, session: string | undefined, takeOver: boolean): string | undefined {
+  const holder = world.previous.find((claim) => claim.spec === spec && claim.phase === phase);
+  return !holder || holder.sessionId === session || mayReplace(world, holder, takeOver) ? undefined : refusedBy(holder, spec, phase, world.context);
 }
 
 function withTheirBranch(taken: string, previous: Claim | undefined, remote?: ClaimWorld["remote"]): string {
@@ -168,8 +177,7 @@ function heldWithoutSession(world: ClaimWorld, spec: string, phase: string, stal
 }
 
 function newClaim(world: ClaimWorld, spec: string, phase: string, sessionId: string): Claim {
-  const sessions = world.context.sessions.ok ? world.context.sessions.value : [];
-  const sessionName = sessions.find((session) => session.sessionId === sessionId)?.name;
+  const { name: sessionName } = nameIn(world, sessionId);
   return {
     spec,
     phase,
@@ -181,26 +189,9 @@ function newClaim(world: ClaimWorld, spec: string, phase: string, sessionId: str
   };
 }
 
-function describeTake(outcome: TakeOutcome, spec: string, phase: string, context: ClaimContext): string {
-  switch (outcome.kind) {
-    case "taken":
-      return `claim: took ${spec} phase ${phase}`;
-    case "already-yours":
-      return `claim: ${spec} phase ${phase} is already yours`;
-    case "took-over":
-      return `claim: took over ${spec} phase ${phase} from ${holderName(outcome.from)} (${claimStatus(outcome.from, context)})`;
-    case "held":
-      return refusedBy(outcome.by, spec, phase, context);
-  }
-}
-
-function refusedBy(holder: Claim | "unreadable", spec: string, phase: string, context: ClaimContext): string {
-  if (holder === "unreadable") return `claim refused: ${spec} phase ${phase} has an unreadable claim file; remove it if no session holds it`;
-  const held = `claim refused: ${spec} phase ${phase} is claimed by ${holderName(holder)} in ${holder.workspace}`;
-  // A take-over is refused as well while nobody can say whether that session works.
-  return claimStatus(holder, context) === "unknown"
-    ? held + ". Cannot tell whether it still works: " + unknownReason(holder, context) + ". Next: release it from that session, or try again."
-    : held + "; " + TAKE_OVER_HINT;
+function nameIn({ context: { sessions } }: ClaimWorld, id: string): { name?: string } {
+  const name = sessions.ok ? sessions.value.find(({ sessionId }) => sessionId === id)?.name : undefined;
+  return name ? { name } : {};
 }
 
 function release(world: ClaimWorld, spec: string, phase: string | undefined, sessionId: string | undefined): string {

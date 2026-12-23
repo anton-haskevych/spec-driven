@@ -1,15 +1,15 @@
-import { relative } from "node:path";
-import { baseProject } from "../mainline/load";
+import { documentsAt } from "../mainline/main-documents";
 import { commitOnto } from "../publish/commit-onto";
 import { pinDefault } from "../publish/snapshot";
 import type { FileEdit } from "./apply-edits";
 import type { Git } from "./git";
+import type { CommittedDocs } from "./spec-docs";
 import { landOnRef, type FileChange, type RefEdit, type RefPort, type Tip } from "./land-on-ref";
 import { leasePushRun, NETWORK, pushDeclined, pushOutcome } from "./remote-push";
 import type { Result } from "./result";
 
-// `plan` gets this project's folder at the freshly fetched tip, not the checkout. A write names one file,
-// or several that land in one commit.
+// `plan` gets the documents at the freshly fetched tip, not the checkout. A write names one file as they do, relative to
+// the project, or several that land in one commit.
 export type MainEditPlan<T> =
   | ({ kind: "write"; message: string; landed: T } & (FileEdit | { files: readonly FileEdit[] }))
   | { kind: "unchanged" | "refused"; reason: string };
@@ -22,7 +22,7 @@ export type MainLanding<T> =
 type Stop = Exclude<MainLanding<never>, { kind: "landed" }>;
 
 // A scratch index: the session's checkout and index stay untouched.
-export async function landOnMain<T>(git: Git, branch: string, plan: (projectDir: string) => MainEditPlan<T>, beforePush?: () => string | undefined): Promise<MainLanding<T>> {
+export async function landOnMain<T>(git: Git, branch: string, plan: (docs: CommittedDocs) => MainEditPlan<T>, beforePush?: () => string | undefined): Promise<MainLanding<T>> {
   const port = branchPort(git, branch);
   const landing = await landOnRef<T, Stop>(port, (tip) => planAt(git, tip, plan), { name: branch, beforePush });
   if (landing.kind === "stopped") return landing.outcome;
@@ -46,14 +46,14 @@ function branchPort(git: Git, branch: string): RefPort {
   };
 }
 
-async function planAt<T>(git: Git, tip: Tip, plan: (projectDir: string) => MainEditPlan<T>): Promise<RefEdit<T, Stop>> {
+function planAt<T>(git: Git, tip: Tip, plan: (docs: CommittedDocs) => MainEditPlan<T>): RefEdit<T, Stop> {
   if (tip.kind !== "at") return { kind: "stop", outcome: { kind: "failed", reason: "the default branch has no commits on origin; nothing written" } };
-  const project = await baseProject(git, tip.sha);
-  if (!project.ok) return { kind: "stop", outcome: { kind: "failed", reason: project.reason } };
-  const edit = plan(project.value.dir);
+  const docs = documentsAt(git, tip.sha);
+  if (!docs.ok) return { kind: "stop", outcome: { kind: "failed", reason: docs.reason } };
+  const edit = plan(docs.value);
   if (edit.kind !== "write") return { kind: "stop", outcome: edit };
   const files = "files" in edit ? edit.files : [edit];
-  const changes = files.map(({ file, text }) => ({ path: relative(project.value.root, file), text }));
+  const changes = files.map(({ file, text }) => ({ path: docs.value.prefix + file, text }));
   return { kind: "commit", changes, message: edit.message, landed: edit.landed };
 }
 

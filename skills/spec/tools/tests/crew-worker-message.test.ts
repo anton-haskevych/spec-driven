@@ -1,10 +1,10 @@
 import { test, expect } from "bun:test";
-import { knownWorker } from "../crew/known-worker";
-import type { WorkerHandle } from "../crew/worker-ownership";
+import { knownWorker } from "../crew/worker-ports";
+import type { Worker } from "../crew/rules/crews";
 import type { ProbeRpc } from "../runtime/codex/probe-rpc";
 import { assignedWorker, codexOn, nativeFixture, ok, worker } from "./crew-native-fixture";
 
-const sender = (rpc: ProbeRpc, handle: WorkerHandle, text: string) => (resume: boolean) =>
+const sender = (rpc: ProbeRpc, handle: Worker, text: string) => (resume: boolean) =>
   codexOn(rpc).send(knownWorker(handle), { text, resume }, async (_, issue) => void issue());
 const refused = (reason: string) => ({ kind: "not-delivered" as const, reason: expect.stringContaining(reason) as string });
 
@@ -12,9 +12,7 @@ test("a held babysitter is resumed in its original thread, once, and only under 
   const f = nativeFixture();
   expect(await f.start("babysit", "alpha", "A", "You are a crew worker started by the overseer session codex-controller.\nSpec alpha · PR group A · tree " + f.lane, true))
     .toMatchObject({ kind: "started" });
-  const original = worker(f.lane);
-  original.reservation.target = { kind: "babysit", spec: "alpha", id: "A" };
-  original.reservation.checkout = { branch: "feat/alpha-pr-a", head: "c".repeat(40), hold: true };
+  const original: Worker = { ...worker(f.lane), kind: "babysit", target: "A", title: "alpha babysit A", launch: { ...worker(f.lane).launch, hold: true } };
   f.complete();
   expect(await f.closes(original)).toBeTrue();
   const sends: string[] = [];
@@ -30,7 +28,7 @@ test("a held babysitter is resumed in its original thread, once, and only under 
   expect(await resume()).toEqual(refused("current turn"));
   f.followups[0]!.status = "completed";
   expect(await f.closes(original)).toBeTrue();
-  original.reservation.checkout.hold = false;
+  delete original.launch!.hold;
   expect(await resume()).toEqual(refused("assignment changed"));
   expect(sends).toEqual(["worker"]);
 });

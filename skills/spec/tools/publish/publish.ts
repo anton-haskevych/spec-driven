@@ -1,5 +1,6 @@
 import type { Git } from "../core/git";
 import { mergeTree } from "../core/merge-tree";
+import { PUSH_WITH_HOOKS } from "../core/remote-push";
 import type { Result } from "../core/result";
 import { RESOLVE_DOCS_STEP } from "./render";
 import { buildSnapshot, pinDefault } from "./snapshot";
@@ -39,7 +40,7 @@ function publishAttempt(git: Git, request: PublishRequest): Attempt {
   if (!prepared.ok) return prepared;
   if (prepared.value.kind === "nothing") return { ok: true, value: prepared.value };
   const { sha, snapshot } = prepared.value;
-  const pushed = git.run(["push", "-q", "origin", `${sha}:refs/heads/${request.defaultBranch}`]);
+  const pushed = git.run(["push", "-q", "origin", `${sha}:refs/heads/${request.defaultBranch}`], PUSH_WITH_HOOKS);
   if (pushed.code !== 0 && NON_FAST_FORWARD.test(pushed.stderr)) return { retry: true };
   if (pushed.code !== 0) return { ok: false, reason: `push to ${request.defaultBranch} rejected: ${pushed.stderr.trim()}` };
 

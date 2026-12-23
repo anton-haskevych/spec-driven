@@ -5,8 +5,8 @@ export const TICK_MS = 5_000;
 export const REBUILD_MS = 60_000;
 
 export interface RefreshDeps {
-  // The record's tip after one fetch; undefined when there is no record or origin can't be reached.
-  readTip(): string | undefined;
+  // Reads the remote when that is due. The answer changes when something of this project did.
+  news(): Promise<string | undefined>;
   buildModel(): Promise<Result<PageModel>>;
   now(): number;
 }
@@ -20,15 +20,14 @@ export interface Refresher {
   current(): PageModel | undefined;
 }
 
-// A full load is too heavy for every few seconds: the tick reads the record's tip and rebuilds when it
-// moved, when the last build is a minute old, or right after an answer.
-export function shouldRebuild(facts: { tipMoved: boolean; sinceBuildMs: number | undefined; answered: boolean }): boolean {
-  return facts.answered || facts.tipMoved || facts.sinceBuildMs === undefined || facts.sinceBuildMs >= REBUILD_MS;
+// A full load is too heavy for every few seconds: the tick asks for news and rebuilds when there is some, when the last build is a minute old, or right after an answer.
+export function shouldRebuild(facts: { news: boolean; sinceBuildMs: number | undefined; answered: boolean }): boolean {
+  return facts.answered || facts.news || facts.sinceBuildMs === undefined || facts.sinceBuildMs >= REBUILD_MS;
 }
 
 export function refresher(deps: RefreshDeps): Refresher {
   let model: PageModel | undefined;
-  let tip: string | undefined;
+  let shown: string | undefined;
   let builtAt: number | undefined;
   let answered = false;
   let running = false;
@@ -37,11 +36,11 @@ export function refresher(deps: RefreshDeps): Refresher {
       if (running) return { kind: "busy" };
       running = true;
       try {
-        const seen = deps.readTip();
-        if (!shouldRebuild({ tipMoved: seen !== tip, sinceBuildMs: builtAt === undefined ? undefined : deps.now() - builtAt, answered })) return { kind: "same" };
+        const seen = await deps.news();
+        if (!shouldRebuild({ news: seen !== shown, sinceBuildMs: builtAt === undefined ? undefined : deps.now() - builtAt, answered })) return { kind: "same" };
         const built = await deps.buildModel();
         if (!built.ok) return { kind: "failed", reason: built.reason };
-        [model, tip, builtAt, answered] = [built.value, seen, deps.now(), false];
+        [model, shown, builtAt, answered] = [built.value, seen, deps.now(), false];
         return { kind: "rebuilt", model: built.value };
       } finally {
         running = false;

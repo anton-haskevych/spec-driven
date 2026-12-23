@@ -7,7 +7,7 @@ import { INTENT_PLANNERS, intentRunners } from "../plan/intents";
 import { phaseDocPath, validateRecordDoc } from "../plan/kinds";
 import { RECORD_LAYOUT } from "../record/layout";
 import { flushOutbox, listOutbox, queueIntent, type Intent } from "../record/outbox";
-import { overlayIntents } from "../record/overlay";
+import { visibleDocuments } from "../record/visible-documents";
 import { legacyClaudeRef } from "../sessions/own";
 import { fakeCheckout, phaseDeps } from "./command-deps";
 import { docOf, fakeRecord, seedRecord, viewOf } from "./fake-record";
@@ -49,7 +49,7 @@ test.each([true, false])("offline views and replay match the original envelope, 
   seedRecord(record, docs);
   const entry = qualified ? intent : { session: args.by, command: "note", args };
   queueIntent(tree.root, entry, now);
-  const overlay = overlayIntents(viewOf(docs), listOutbox(tree.root), INTENT_PLANNERS, validateRecordDoc);
+  const overlay = visibleDocuments(viewOf(docs), listOutbox(tree.root), INTENT_PLANNERS, { validate: validateRecordDoc });
   const runners = intentRunners(gitAt(tree.root, strictRunner([])));
   expect(await flushOutbox(record, tree.root, runners, { validate: validateRecordDoc })).toMatchObject({ sent: 1, pending: 0 });
   expect(docOf(record, path)).toEqual(overlay.doc(path));
@@ -62,7 +62,7 @@ test("a queued note cannot substitute a different actor in its arguments", async
   const tip = seedRecord(record, docs);
   queueIntent(tree.root, { ...intent, args: { ...args, actor: prior } }, now);
   const view = viewOf(docs);
-  expect(overlayIntents(view, listOutbox(tree.root), INTENT_PLANNERS, validateRecordDoc)).toBe(view);
+  expect(visibleDocuments(view, listOutbox(tree.root), INTENT_PLANNERS, { validate: validateRecordDoc })).toBe(view);
   const runners = intentRunners(gitAt(tree.root, strictRunner([])));
   expect(await flushOutbox(record, tree.root, runners, { validate: validateRecordDoc })).toMatchObject({ sent: 0, pending: 1 });
   expect(record.tip).toBe(tip);

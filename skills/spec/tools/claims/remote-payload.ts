@@ -1,7 +1,6 @@
-import { isRecord, stringField } from "../core/frontmatter";
-import { parseJson } from "../core/json";
+import { stringField } from "../core/frontmatter";
 import type { Holder } from "./holder";
-import { claimFromRecord, type Claim } from "./store";
+import { type Claim } from "./store";
 
 export { type PushOutcome } from "../core/remote-push";
 
@@ -18,13 +17,6 @@ export function claimRef(spec: string, phase: string): string {
 
 export function encodeRemotePayload(claim: Claim, holder: Holder): string {
   return JSON.stringify({ ...claim, holder });
-}
-
-export function decodeRemotePayload(text: string): RemotePayload | undefined {
-  const data = parseJson(text.trim());
-  const claim = claimFromRecord(data);
-  const holder = isRecord(data) && isRecord(data.holder) ? holderFromRecord(data.holder) : undefined;
-  return claim && holder ? { claim, holder } : undefined;
 }
 
 export function holderFromRecord(data: Record<string, unknown>): Holder | undefined {

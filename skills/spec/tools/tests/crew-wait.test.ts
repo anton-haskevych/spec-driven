@@ -1,17 +1,15 @@
 import { expect, test } from "bun:test";
-import { crewWait } from "../commands/crew/wait";
 import { waitLoop } from "../crew/wait-loop";
-import { needOf, workerChange, workerFacts, type WatchedWorker } from "../crew/watched-workers";
+import { needOf } from "../crew/rules/worker-need";
+import { workerChange, workerFacts, type WatchedWorker } from "../crew/watched-workers";
 import type { Liveness } from "../runtime/liveness";
 import { fakeClock } from "./fake-clock";
-import { strictRunner } from "./stub-runner";
-import { waitDeps } from "./wait-deps";
 
 const running: Liveness = { kind: "running" };
 const ended: Liveness = { kind: "ended", proof: "process-gone" };
 const worker = (id: string, liveness: Liveness = running, more: Partial<WatchedWorker> = {}): WatchedWorker =>
   ({ id, title: "alpha execute 1", sessionId: id + "-0", liveness, ...more });
-const request = { ids: [], intervalMs: 20_000, remoteMs: 60_000, timeoutMs: 1_800_000 };
+const request = { intervalMs: 20_000, timeoutMs: 1_800_000 };
 
 // Each read gives the next answer, and the last one stays.
 const reads = (...answers: (WatchedWorker[] | string)[]) => ({ async read() {
@@ -63,9 +61,7 @@ test("nothing changed by the timeout is the heartbeat", async () => {
   expect(clock.now()).toBe(60_000);
 });
 
-test("ids are argv words, never a shell-split string; none is a usage line", async () => {
-  const wait = (...args: string[]) => crewWait("/repo", args, waitDeps("/repo", { runner: strictRunner([]) }));
-  expect(await wait("a1 b2")).toBe("crew wait: not a session id: a1 b2");
-  expect(await wait()).toStartWith("usage: crew wait");
-  expect(await wait("a1", "--timeout", "soon")).toBe("crew wait: --timeout and --interval take a duration like 30m, 20s or 1h");
+test("an unread list doesn't hide a verified change on the remote", async () => {
+  const watch = { handled: new Map(), local: () => undefined, remote: () => "PR #4 review changed" };
+  expect(await waitLoop(request, fakeClock(), reads("no session list"), watch)).toBe("PR #4 review changed");
 });

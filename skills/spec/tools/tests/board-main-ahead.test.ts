@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildBoard } from "../board/lanes";
 import { MAIN_AHEAD_MINUTES, mainAhead, mainAheadRows } from "../board/main-ahead";
+import { mainBehind } from "../board/main-behind";
 import { renderBoard } from "../board/render";
 import { gitAt, type Git } from "../core/git";
 import type { RunResult } from "../core/run";
@@ -68,6 +69,15 @@ test("the board puts it first under needs you, in words", () => {
   expect(renderBoard(board)).toContain("since 3h ago → push them: spec.ts push, in the main checkout");
   const conflicted = buildBoard(boardInputs([], { mainAhead: { ...ahead(180), conflict: true } }), NOW);
   expect(renderBoard(conflicted)).toContain("→ origin changed the same lines: spec.ts resolve-docs, in the main checkout");
+});
+
+test("a main folder that an edit keeps behind says so, until the edit or the folder's commit is another", () => {
+  const edited = (head: string, status: string) => mainBehind(gitAnswering(status), { judged: "old new", inTheWay: { kind: "edits", paths: ["docs/a.md"] }, behind: 4 },
+    [{ path: "/repo", head, branch: "main", detached: false, locked: false, prunable: false, isMain: true }], "main");
+  const held = edited("old", " M docs/a.md\0");
+  expect(renderBoard(buildBoard(boardInputs([], { mainBehind: held }), NOW))).toContain("Main is 4 commits behind. Your edit in docs/a.md is in the way. It was left alone.");
+  expect(edited("old", "")).toBeUndefined();
+  expect(edited("moved", " M docs/a.md\0")).toBeUndefined();
 });
 
 test("the page ranks it above questions and PRs, as everyone's row", () => {

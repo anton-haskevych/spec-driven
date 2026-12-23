@@ -1,17 +1,23 @@
 import type { Database } from "bun:sqlite";
 
-// Raise SCHEMA when tables are added. Only add tables and columns, because older sessions keep writing.
-export const SCHEMA = 1;
+// Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
+export const SCHEMA = 6;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
 export const WRITER = 1;
 
 interface Table {
   columns: string;
+  // Limits across rows, by name.
+  indexes?: Record<string, string>;
   // Where the rows come from after the file was damaged.
-  comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the damaged file";
+  comesBackFrom: "a new hub" | "the remote" | "the sessions" | "the folders" | "the damaged file";
 }
 
-type TableName = "meta" | "projects" | "clones" | "events" | "unsent";
+type TableName = "meta" | "projects" | "clones" | "events" | "unsent"
+  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
+  | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
+
+const LIVE = "state IN ('starting', 'uncertain', 'started')";
 
 const TABLES: Record<TableName, Table> = {
   meta: { comesBackFrom: "a new hub", columns: "key TEXT PRIMARY KEY, value TEXT NOT NULL" },
@@ -27,6 +33,73 @@ const TABLES: Record<TableName, Table> = {
     columns: `id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, common_dir TEXT NOT NULL, kind TEXT NOT NULL,
       args TEXT NOT NULL, actor TEXT NOT NULL, made_at INTEGER NOT NULL, attempt TEXT, last_error TEXT`,
   },
+  // A row stays when its lease is given back, so epochs only grow.
+  leases: { comesBackFrom: "a new hub", columns: "name TEXT PRIMARY KEY, holder TEXT NOT NULL, epoch INTEGER NOT NULL, until INTEGER NOT NULL" },
+  // How far each part of a project was read. The times say when the read began. GitHub answers for itself: `prs_at` is its
+  // last answer, `prs_tried_at` the last question, and `prs_problem` why there was none.
+  synced: {
+    comesBackFrom: "the remote",
+    columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT, main_at INTEGER,
+      tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, docs_tip TEXT, docs_layout INTEGER`,
+  },
+  // Only what the remote confirmed.
+  documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
+  // `body` is the text of the claim's commit. A row from before it was kept has none, and the next round reads it again.
+  claims: {
+    comesBackFrom: "the remote",
+    columns: `project TEXT, spec TEXT, phase TEXT, session TEXT NOT NULL, person TEXT NOT NULL, machine TEXT NOT NULL, cwd TEXT NOT NULL,
+      branch TEXT, taken_at TEXT NOT NULL, remote_sha TEXT NOT NULL, body TEXT, PRIMARY KEY (project, spec, phase)`,
+  },
+  // A row without a state is a PR somebody waits for and nobody has read yet. `answer` is what GitHub said, CI included.
+  pulls: {
+    comesBackFrom: "the remote",
+    columns: `project TEXT, number INTEGER, branch TEXT, head TEXT, state TEXT, draft INTEGER, review TEXT, review_ids TEXT, held INTEGER,
+      seen_at INTEGER, answer TEXT, PRIMARY KEY (project, number)`,
+  },
+  branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
+  // What keeps a clone's main folder behind, and for which commits that was worked out.
+  main_folders: { comesBackFrom: "the remote", columns: "common_dir TEXT PRIMARY KEY, judged TEXT NOT NULL, in_the_way TEXT NOT NULL, behind INTEGER NOT NULL" },
+  // The spec documents of main at `synced.docs_tip`, saved by mainline/main-documents.ts. One without a body is only known to be there.
+  main_documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, body TEXT, PRIMARY KEY (project, path)" },
+  // What each folder of a clone holds beside main, saved by workspaces/folder-store.ts. Lists are JSON. Without `checked_at`
+  // nobody read its files.
+  folders: {
+    comesBackFrom: "the folders",
+    columns: `path TEXT PRIMARY KEY, common_dir TEXT NOT NULL, head TEXT NOT NULL, main TEXT NOT NULL, merge_base TEXT NOT NULL, committed TEXT NOT NULL,
+      edited TEXT, edited_specs TEXT, checked_at INTEGER, busy INTEGER NOT NULL`,
+  },
+  // One column per field of CrewRun and Worker (crew/rules/crews.ts), saved by crew/crew-store.ts.
+  runs: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, common_dir TEXT NOT NULL, spec TEXT, overseer TEXT, home TEXT, runner TEXT NOT NULL,
+      state TEXT NOT NULL CHECK (state IN ('running', 'paused', 'finished')), workers INTEGER NOT NULL, babysitters INTEGER NOT NULL,
+      started_at INTEGER NOT NULL, finished_at INTEGER`,
+    indexes: { one_open_run: "UNIQUE INDEX one_open_run ON runs (common_dir, coalesce(spec, '')) WHERE state <> 'finished'" },
+  },
+  workers: {
+    comesBackFrom: "the damaged file",
+    columns: `id TEXT PRIMARY KEY, project TEXT NOT NULL, run TEXT, host TEXT NOT NULL, kind TEXT NOT NULL, spec TEXT NOT NULL, target TEXT NOT NULL,
+      title TEXT NOT NULL, made_at INTEGER NOT NULL,
+      state TEXT NOT NULL CHECK (state IN ('starting', 'uncertain', 'started', 'ended', 'released', 'withdrawn')),
+      slot INTEGER CHECK (slot BETWEEN 1 AND 6), cwd TEXT, branch TEXT, launch TEXT, sender TEXT, sent_at INTEGER, thread TEXT, digest TEXT,
+      session TEXT, turn TEXT, entered_at INTEGER, claimed_at INTEGER, message TEXT, shutdown TEXT, left_at INTEGER, left_why TEXT, closing TEXT, astray INTEGER`,
+    indexes: {
+      one_worker_per_target: `UNIQUE INDEX one_worker_per_target ON workers (project, spec, kind, target) WHERE ${LIVE}`,
+      one_worker_per_folder: `UNIQUE INDEX one_worker_per_folder ON workers (cwd) WHERE ${LIVE} AND cwd IS NOT NULL`,
+      one_worker_per_slot: `UNIQUE INDEX one_worker_per_slot ON workers (slot) WHERE ${LIVE} AND slot IS NOT NULL`,
+    },
+  },
+  slot_queue: { comesBackFrom: "the damaged file", columns: "position INTEGER PRIMARY KEY, run TEXT NOT NULL UNIQUE, target TEXT NOT NULL, offered_until INTEGER" },
+  // What a crew remembers from one tick to the next, saved by crew/run-notes.ts.
+  run_notes: { comesBackFrom: "the damaged file", columns: "run TEXT PRIMARY KEY, seen TEXT, told TEXT, plan TEXT" },
+  crew_questions: {
+    comesBackFrom: "the damaged file",
+    columns: `run TEXT, number INTEGER, spec TEXT, phase TEXT, text TEXT NOT NULL, asked_at INTEGER NOT NULL, answer TEXT, answered_at INTEGER,
+      PRIMARY KEY (run, number)`,
+  },
+  // Which clone's old files are in the hub, and what nobody there has heard about that yet (crew/move/news.ts). Written
+  // together with their rows.
+  moves: { comesBackFrom: "the damaged file", columns: "common_dir TEXT, move TEXT, at INTEGER NOT NULL, news TEXT, PRIMARY KEY (common_dir, move)" },
 };
 
 export const copiedTables = Object.entries(TABLES).filter(([, table]) => table.comesBackFrom === "the damaged file").map(([name]) => name);
@@ -35,9 +108,22 @@ export function schemaOf(db: Database): number {
   return db.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version ?? 0;
 }
 
-export function addMissingTables(db: Database): void {
-  for (const [name, { columns }] of Object.entries(TABLES)) db.run(`CREATE TABLE IF NOT EXISTS ${name} (${columns})`);
+export function addWhatIsMissing(db: Database): void {
+  for (const [name, { columns, indexes }] of Object.entries(TABLES)) {
+    db.run(`CREATE TABLE IF NOT EXISTS ${name} (${columns})`);
+    addMissingColumns(db, name, columns);
+    for (const index of Object.values(indexes ?? {})) db.run(`CREATE ${index.replace("INDEX", "INDEX IF NOT EXISTS")}`);
+  }
   db.run(`PRAGMA user_version = ${SCHEMA}`);
+}
+
+// SQLite works out which columns the text names, so nothing here has to.
+function addMissingColumns(db: Database, table: string, columns: string): void {
+  db.run(`CREATE TEMP TABLE wanted (${columns.replace("AUTOINCREMENT", "")})`);
+  const missing = db.query<{ name: string; type: string }, [string]>(`SELECT name, type FROM pragma_table_info('wanted', 'temp')
+    WHERE name NOT IN (SELECT name FROM pragma_table_info(?, 'main'))`).all(table);
+  db.run("DROP TABLE temp.wanted");
+  for (const { name, type } of missing) db.run(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
 }
 
 export function readMeta(db: Database, key: "hub_id" | "min_writer"): string | undefined {

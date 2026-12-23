@@ -101,6 +101,8 @@ const NO_DEFAULT_BRANCH: Partial<RunResult> = { code: 1, stderr: "fatal: ref ref
 
 // What a checkout says about itself when a command asks, with no repo behind it. The record, land, mainline and
 // remote adapters are not answered here: they are GitSeams, and asking git for them throws.
+export const STUB_ORIGIN = "https://example.test/o/r.git";
+
 export function gitStub(options: GitStubOptions): Runner & { calls: string[][] } {
   const { commonDir, toplevel = dirname(commonDir), defaultBranch = "main", branch = "feat/x", head = STUB_HEAD, ident = "spec-tests" } = options;
   const identity = { stdout: `${ident} <spec-tests@example.com> 1762992000 +0000\n` };
@@ -119,6 +121,7 @@ export function gitStub(options: GitStubOptions): Runner & { calls: string[][] }
     [["git", "-c", "user.useConfigOnly=true", "-c", "user.email=spec-driven@invalid", "var", "GIT_AUTHOR_IDENT"], identity],
     [["git", "--no-optional-locks", "status", "--porcelain", "-z", "--untracked-files=normal"], { stdout: "" }],
     [["git", "remote"], line("origin")],
+    [["git", "remote", "get-url", "origin"], line(STUB_ORIGIN)],
     [["git", "rev-list", "--count", "HEAD", "--not", "--remotes"], line("0")],
   ]);
 }

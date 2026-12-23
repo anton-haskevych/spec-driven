@@ -24,7 +24,7 @@ export function workerRpc(rpc: ProbeRpc, discovery = false): ProbeRpc {
       if (result.ok) return result;
       const elapsed = Math.round(performance.now() - start);
       const reason = (discovery ? "discovery" : stage) + " · " + method + " · " + elapsed + " ms · " + category(result.reason);
-      if (discovery) throw Error(reason + ". Inventory incomplete. Preserve reservations.");
+      if (discovery) throw Error(reason + ". Inventory incomplete.");
       return { ok: false, reason };
     },
   };

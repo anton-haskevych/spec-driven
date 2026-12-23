@@ -8,7 +8,7 @@ import type { SpecFolder } from "../core/spec-folders";
 import type { UnparkRequest } from "../phases/park";
 import { openQuestionOn } from "../questions/on-phase";
 import { answererOf, askerOf } from "../questions/who";
-import { diskReader } from "../core/spec-state";
+import { diskReader } from "../core/spec-docs";
 import { findPhaseDoc } from "./ops/change";
 import { openRecordPark } from "./ops/phase-state";
 import { PLAN_INTENTS } from "./plan-intents";

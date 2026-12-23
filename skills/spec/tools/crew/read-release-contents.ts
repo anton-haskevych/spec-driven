@@ -12,16 +12,16 @@ import { type PrDoc } from "../plan/docs/pr-doc";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { ReleaseRequest } from "../plan/docs/release-doc";
 import { taskCommit } from "../plan/docs/task-evidence";
-import { readPlansAt, type PlanReadDeps } from "../plan/read-plans";
+import { readPlansNow, type PlanReadDeps } from "../plan/read-plans";
 import { phaseDocDone, type JoinedPlan } from "../plan/state-source";
 import { specLayout, type SpecLayout } from "../pr/groups";
 import { originTip, pinDefault } from "../publish/snapshot";
 import { aboutOf } from "../questions/question-doc";
 import { CLAUDE_CODE_SOURCE } from "../sessions/own";
-import { readRecords } from "./held-work";
+import { workersOf } from "./read-workers";
 import { readCandidate, type Candidate } from "./read-branch-changes";
 import { contains } from "./read-landed-work";
-import { reservationOf } from "./reservations-document";
+import { occupies } from "./rules/crews";
 import { branchChanges, type LaneHistory } from "./rules/branch-changes";
 import { releaseContents, type ReleaseContents, type ReleaseFacts, type ReleasePhase } from "./rules/release-contents";
 import { unpublishedPlan } from "./worker-progress";
@@ -50,7 +50,7 @@ interface Source {
 // What a PR from the spec's shared branch would carry right now. It reads and fetches only.
 // Undefined for a spec that ships without a shared branch. `sends`: this folder's HEAD is what the PR would be opened from.
 export function checkRelease(projectDir: string, spec: string, deps: PlanReadDeps & { now: () => Date }, { sends = false } = {}): ReleaseCheck | undefined {
-  const plans = readPlansAt(projectDir, deps, deps.now());
+  const plans = readPlansNow(projectDir, deps, deps.now());
   const published = plans.published ?? plans;
   const folder = resolveSpec(projectDir, spec);
   const plan = published.joined(spec);
@@ -185,10 +185,10 @@ function readWriters(git: Git, spec: string, phases: readonly PhaseDoc[]): Resul
   if (!common.ok) return common;
   const local = readClaimDocuments(stateDirIn(common.value, "claims"), CLAUDE_CODE_SOURCE);
   if (!local.ok) return { ok: false, reason: `can't read the claims on this machine (${local.reason})` };
-  const records = readRecords(common.value);
-  if (typeof records === "string") return { ok: false, reason: records };
+  const workers = workersOf(common.value);
+  if (!workers.ok) return workers;
   const claimed = [...remote.value, ...local.value].filter(({ claim }) => claim.spec === spec).map(({ claim }) => ({ phase: claim.phase, session: `session ${"sessionId" in claim ? claim.sessionId : claim.ref.id}` }));
-  const started = records.workers.map((row) => reservationOf(row).target).filter((target) => target.kind === "execute" && target.spec === spec).map(({ id }) => ({ phase: id, session: "a worker started here" }));
+  const started = workers.value.filter((worker) => occupies(worker) && worker.kind === "execute" && worker.spec === spec).map(({ target }) => ({ phase: target, session: "a worker started here" }));
   const lanes = new Set(phases.map(({ id }) => id));
   const writers = new Map([...started, ...claimed].filter(({ phase }) => lanes.has(phase)).map((writer) => [writer.phase, writer]));
   return { ok: true, value: [...writers.values()] };

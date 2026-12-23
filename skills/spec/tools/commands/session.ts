@@ -44,7 +44,7 @@ async function register(projectDir: string, deps: PhaseDeps, change: Required<Pi
   if (!branch) return `session: nothing registered. ${NO_DEFAULT_BRANCH.replace("nothing pushed", "nothing written")}`;
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return "session: nothing registered. This repo has no origin; the board's record lives there.";
-  const base = await boardBase(git, branch, "a registration");
+  const base = boardBase(git, branch, "a registration");
   if (!base.ok) return `session: nothing registered. ${base.reason}`;
   const now = deps.now();
   const plan: RecordPlan = (view) => {

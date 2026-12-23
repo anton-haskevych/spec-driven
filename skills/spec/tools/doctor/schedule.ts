@@ -3,8 +3,9 @@ import { isOverdue } from "../core/schedule";
 import type { SpecState } from "../core/spec-state";
 import { isFinished, type SpecNode } from "../graph/nodes";
 import { error, warning, type Issue } from "./issue";
+import type { SpecFolder } from "../core/spec-folders";
 
-export function phaseScheduleIssues(state: SpecState, today: string, onlyPointer?: string): Issue[] {
+export function phaseScheduleIssues(state: SpecState<SpecFolder>, today: string, onlyPointer?: string): Issue[] {
   return state.phases
     .filter((phase) => !onlyPointer || phase.pointer === onlyPointer)
     .flatMap((phase) => {

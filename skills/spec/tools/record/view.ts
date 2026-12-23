@@ -6,7 +6,8 @@ import type { RecordPort } from "./ref";
 
 export interface RecordView {
   tip: Tip;
-  paths(): string[];
+  // Sorted. The same list every time, so a question per spec stays cheap.
+  paths(): readonly string[];
   version(path: string): string | undefined;
   doc(path: string): unknown;
 }
@@ -22,9 +23,10 @@ export function readRecordSnapshot(port: Pick<RecordPort, "blobIdsByPath" | "rea
 }
 
 export function viewOfTexts(texts: ReadonlyMap<string, string>, tip: Tip): RecordView {
+  let paths: readonly string[] | undefined;
   return {
     tip,
-    paths: () => [...texts.keys()].toSorted(),
+    paths: () => paths ??= [...texts.keys()].toSorted(),
     version: (path) => {
       const text = texts.get(path);
       return text === undefined ? undefined : blobVersion(text);
@@ -39,11 +41,12 @@ export function viewOfTexts(texts: ReadonlyMap<string, string>, tip: Tip): Recor
 // The view as it reads once these planned changes land (a change with no text deletes its path).
 export function viewWith(view: RecordView, changes: readonly FileChange[]): RecordView {
   const overlay = new Map(changes.map(({ path, text }) => [path, text]));
-  const paths = new Set(view.paths());
+  const known = new Set(view.paths());
   for (const [path, text] of overlay) {
-    if (text === undefined) paths.delete(path);
-    else paths.add(path);
+    if (text === undefined) known.delete(path);
+    else known.add(path);
   }
+  const paths = [...known].toSorted();
   const changed = <T>(path: string, read: (text: string) => T, prior: (path: string) => T): T | undefined => {
     if (!overlay.has(path)) return prior(path);
     const text = overlay.get(path);
@@ -51,7 +54,7 @@ export function viewWith(view: RecordView, changes: readonly FileChange[]): Reco
   };
   return {
     tip: view.tip,
-    paths: () => [...paths].toSorted(),
+    paths: () => paths,
     version: (path) => changed(path, blobVersion, view.version),
     doc: (path) => changed(path, parseDoc, view.doc),
   };
@@ -67,9 +70,10 @@ export function openRecordView(port: Pick<RecordPort, "blobIdsByPath" | "readBlo
   const versions = tip.kind === "at" ? port.blobIdsByPath(tip.sha) : { ok: true as const, value: new Map<string, string>() };
   if (!versions.ok) return versions;
   const docs = new Map<string, unknown>();
+  const paths = [...versions.value.keys()].toSorted();
   const view: RecordView = {
     tip,
-    paths: () => [...versions.value.keys()].toSorted(),
+    paths: () => paths,
     version: (path) => versions.value.get(path),
     doc(path) {
       const version = versions.value.get(path);

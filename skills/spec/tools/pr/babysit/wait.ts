@@ -1,5 +1,7 @@
 import { gitAt, stateDir, type Git } from "../../core/git";
+import type { Result } from "../../core/result";
 import type { Runner } from "../../core/run";
+import type { Upkeep } from "../../sync/keep-current";
 import { loadSettings } from "../../playbook/settings";
 import type { PrView } from "../checks/types";
 import { withUnlistedRuns } from "../checks/unlisted-runs";
@@ -24,6 +26,8 @@ export interface WaitRequest {
 export interface WaitDeps {
   runner: Runner;
   clock: PollClock;
+  // Keeps the project in step while this session waits. CI itself only this wait asks about.
+  upkeep?(projectDir: string): Result<Upkeep>;
 }
 
 interface Poll {
@@ -32,6 +36,7 @@ interface Poll {
 }
 
 const SHORT_SHA = 7;
+const ROUND_EVERY_MS = 15_000;
 
 export async function waitForPr(projectDir: string, request: WaitRequest, deps: WaitDeps): Promise<string> {
   const { runner, clock } = deps;
@@ -56,13 +61,16 @@ export async function waitForPr(projectDir: string, request: WaitRequest, deps: 
   log({ event: "waiting", detail: `${view.checks.length} checks${sha ? ` · for ${sha.slice(0, SHORT_SHA)}` : ""}` }, view.headRefOid);
 
   const gh = pollingClient(projectDir, runner);
-  const poll = (): Poll => {
+  const upkeep = deps.upkeep?.(projectDir);
+  const poll = async (): Promise<Poll> => {
+    if (upkeep?.ok) await upkeep.value.current({ every: ROUND_EVERY_MS });
     const fresh = gh.prView(view.number);
     if (!fresh.ok) return { step: { waiting: `gh: ${fresh.reason}` } };
     const listed = withUnlistedRuns(fresh.value, context.isExternal, gh.commitRuns);
     return { step: waitStep(listed, context, clock.now()), head: listed.headRefOid };
   };
-  const { value: last } = await pollUntil(poll, ({ step }) => "settle" in step, { intervalMs: request.intervalMs, timeoutMs: request.timeoutMs, clock });
+  const { value: last } = await pollUntil(poll, ({ step }) => "settle" in step, { intervalMs: request.intervalMs, timeoutMs: request.timeoutMs, clock })
+    .finally(() => { if (upkeep?.ok) upkeep.value.close(); });
   const settle: Settle = "settle" in last.step ? last.step.settle : { event: "timeout", detail: `after ${shortDuration(request.timeoutMs)} · ${last.step.waiting}` };
   log(settle, last.head);
   return settleLine(view.number, settle);

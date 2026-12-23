@@ -5,6 +5,7 @@ import type { SpecState } from "../core/spec-state";
 import { projectFieldValues } from "../core/taxonomy";
 import { PLAYBOOK_DIR } from "../playbook/playbooks";
 import { error, warning, type Issue } from "./issue";
+import type { SpecFolder } from "../core/spec-folders";
 
 export type TaxonomyValues = (field: string) => readonly string[];
 
@@ -39,7 +40,7 @@ export function checkPlaybook(file: string, text: string, taxonomy: TaxonomyValu
   return [...unknown, ...tooLong];
 }
 
-export function phasePlaybookIssues(state: SpecState, known: ReadonlySet<string>, onlyPointer?: string): Issue[] {
+export function phasePlaybookIssues(state: SpecState<SpecFolder>, known: ReadonlySet<string>, onlyPointer?: string): Issue[] {
   return state.phases
     .filter((phase) => phase.playbook && !known.has(phase.playbook) && (!onlyPointer || phase.pointer === onlyPointer))
     .map((phase) => {

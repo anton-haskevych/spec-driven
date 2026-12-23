@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { launchFacts, reservationFacts, claimFacts } from "../crew/worker-facts";
-import type { ReservedWorker } from "../crew/reservations-document";
+import type { ClaimRow } from "../claims/claim-row";
+import { blindness, distrusted } from "../crew/gather-liveness";
+import type { Worker } from "../crew/rules/crews";
+import { livenessOfWorker } from "../crew/worker-liveness";
 import type { RunResult } from "../core/run";
-import { readWorkers } from "../crew/gather-liveness";
 import { readClaudeWorkers } from "../runtime/claude/workers";
-import { livenessOf, type WorkerFacts } from "../runtime/liveness";
-import { claudeIn, crewDepsOn } from "./crew-fake-deps";
+import { livenessOf, type Liveness } from "../runtime/liveness";
 import { env, OWN } from "./crew-tick-fast";
 import { stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
@@ -37,16 +37,23 @@ const job = (more = {}, id = WORKER) =>
 const live = (...pids: number[]) => { ps = { stdout: pids.map(pid => `${pid} ${START}\n`).join("") }; };
 const gone = (pid: number) => { if (pid !== 4004) throw Object.assign(Error("gone"), { code: "ESRCH" }); };
 
-function read(confirmed?: string, claudeHome = home.root) {
-  const deps = crewDepsOn(stubRunner([]), { env, now: () => NOW, claudeHome });
-  deps.hosts.claude = claudeIn(() => deps, () => readClaudeWorkers(home.root, stubRunner([[["ps"], ps]]), NOW, gone));
-  return readWorkers(deps, home.root, confirmed);
+function read() {
+  const claude = readClaudeWorkers(home.root, stubRunner([[["ps"], ps]]), NOW, gone);
+  const unread = blindness(claude, { env });
+  return unread ? distrusted(claude, unread) : claude;
 }
-function answer(facts: WorkerFacts) {
-  const liveness = livenessOf(facts);
+// A worker of a crew that was sent to that session, or an ordinary session behind a claim.
+type Claimed = "none" | "held" | "released";
+function liveness(session: string, sentAt: string | undefined, claimed: Claimed) {
+  const claim: ClaimRow = { project: "crm", spec: "alpha", phase: "1", session: SESSION, takenAt: OLD, cwd: "/work", person: "anton", machine: "mac" };
+  const worker: Worker = { id: "w", project: "crm", host: "claude", kind: "execute", spec: "alpha", target: "1", title: "alpha execute 1", madeAt: 0, state: "started", session,
+    ...(sentAt !== undefined && { sentAt: Date.parse(sentAt) }), ...(claimed !== "none" && { claimedAt: 1 }) };
+  return livenessOfWorker(worker, read().of(session.split("-")[0]!), claimed === "held" ? [claim] : [], NOW.getTime());
+}
+function answer(liveness: Liveness) {
   return liveness.kind === "running" ? "running" : liveness.kind === "ended" ? liveness.proof : "? " + liveness.reason;
 }
-const row = (id = WORKER, at = OLD) => answer(launchFacts(read(), { id, at }));
+const row = (id = WORKER, sentAt = OLD) => answer(liveness(id, sentAt, "none"));
 
 test("a job saved as working or blocked ends once its process is gone, replaced or missing", () => {
   for (const state of ["working", "blocked"]) {
@@ -75,17 +82,12 @@ test("a live process wins over a finished job and over an older record of the sa
 
 test("an idle process ends with its finished job, unless something is unread or it has work in flight", () => {
   const idle = { tasks: 0, queued: 0, drainableMonitors: 0, kinds: [] };
-  const reserved = (claim: "held" | "released") => answer(reservationFacts({ ...read(), claimNow: () => claim },
-    { state: "outcome-unknown", session: { id: SESSION, source: { runtime: "claude", key: "claude-code" } },
-      reservation: { machine: "mac", source: { runtime: "claude", key: "claude-code" }, run: "run.md" } } as ReservedWorker, OLD));
+  const reserved = (claim: Claimed) => answer(liveness(SESSION, OLD, claim));
   live(1001, 1002);
   const status = (value: string) => home.write("sessions/1002.json", session(1002, SESSION, { status: value }));
   status("idle");
   job({ state: "done" });
   expect([row(), reserved("released"), reserved("held")]).toEqual(["job-settled", "job-settled", "running"]);
-  home.write("spec-board/claims/alpha#1.json", JSON.stringify({ spec: "alpha", phase: "1", sessionId: SESSION, workspace: "/work", claimedAt: OLD }));
-  expect(row(), "a bare row whose session still holds a claim").toBe("running");
-  rmSync(join(home.root, "spec-board"), { recursive: true });
   job({ state: "blocked", inFlight: idle });
   expect([row(), reserved("released"), reserved("held")]).toEqual(["running", "handed-off", "running"]);
   for (const inFlight of [undefined, { ...idle, tasks: 1 }, { ...idle, kinds: ["monitor"] }]) {
@@ -119,8 +121,8 @@ test("an idle process ends with its finished job, unless something is unread or 
   expect(reserved("released")).toStartWith("? ");
 });
 
-test("a worker sent or changed under two minutes ago is not judged, and neither is an unreadable time", () => {
-  for (const at of ["2026-12-21T11:59:00Z", "2026-12-21T12:30:00Z", "then"]) expect(row(WORKER, at)).toBe("? just started");
+test("a worker sent or changed under two minutes ago is not judged", () => {
+  for (const at of ["2026-12-21T11:59:00Z", "2026-12-21T12:30:00Z"]) expect(row(WORKER, at)).toBe("? just started");
   job({ updatedAt: "2026-12-21T11:59:00Z" });
   expect(row()).toBe("? just started");
 });
@@ -155,28 +157,11 @@ test("no failed read ever ends a worker", () => {
 test("a session sent to the background is answered by its job", () => {
   home.write("sessions/1002.json", session(1002, OTHER + "-tab", { parkedJobId: WORKER }));
   live(1001, 1002);
-  const claim = () => answer(claimFacts(read(), { claim: { sessionId: OTHER + "-tab" }, status: "live" }));
+  const claim = () => answer(liveness(OTHER + "-tab", undefined, "none"));
   expect(claim()).toBe("not-running");
   home.write("sessions/1003.json", session(1003, SESSION));
   live(1001, 1002, 1003);
   expect(claim()).toBe("running");
-});
-
-test("another Claude home judges nobody, and only a confirmed one serves a caller without a session", () => {
-  const readings = (confirmed?: string) => answer(launchFacts(read(confirmed), { id: WORKER, at: OLD }));
-  expect(readings(home.root)).toBe("not-running");
-  expect(readings("/other/.claude")).toContain("another Claude home");
-});
-
-test("a reservation holds until its worker is known, and one that took its phase itself needs no row", () => {
-  const reservation = { machine: "mac", source: { runtime: "claude", key: "claude-code" }, run: "run.md" };
-  const reserved = (more: object, extra = {}) => answer(reservationFacts(read(),
-    { state: "outcome-unknown", reservation: { ...reservation, ...extra }, ...more } as ReservedWorker));
-  const session = { session: { id: SESSION, source: reservation.source } };
-  expect(reserved({})).toBe("? not started yet");
-  expect(reserved(session)).toBe("? just started");
-  expect(reserved(session, { run: "independent/x" })).toBe("not-running");
-  expect(reserved(session, { machine: "other" })).toBe("? runs on another computer");
 });
 
 test("the list tells tabs from jobs, limits a damaged job to its own row, and says when it hides somebody", () => {

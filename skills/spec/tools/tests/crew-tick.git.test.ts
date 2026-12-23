@@ -1,194 +1,113 @@
-import { questionDoc } from "./record-factories";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { afterEach, expect, test } from "bun:test";
+import { existsSync, mkdirSync, realpathSync } from "node:fs";
 import { join } from "node:path";
-import { crewTick } from "../commands/crew/tick";
-import { newRunFile, parseRunFile, withLaunched } from "../crew/run-state";
-import type { Agent } from "./crew-fake-deps";
-import { readyRow, specFixture } from "./board-factories";
-import { claim, heldClaim, liveSession, phaseState } from "./factories";
-import { crewDepsOn, fastCrewDeps } from "./crew-fake-deps";
-import { agent, crewTree, env, OWN, tickPorts } from "./crew-tick-fast";
+import { dispatchForSession } from "../commands/crew/arriving-worker";
+import { systemPlaceDeps } from "../commands/trees";
+import { takeTurn } from "../crew/coordinator-turn";
+import type { CrewDeps } from "../crew/deps";
+import { workersOf } from "../crew/read-workers";
+import { run } from "../dispatch";
+import { snapshotOf, type ClaudeJob, type ClaudeProcess } from "../runtime/claude/snapshot";
+import { placeTree } from "../trees/place";
+import { placeDepsFor } from "../trees/place-system";
+import { claudeIn, crewDepsOn } from "./crew-fake-deps";
+import { OWN } from "./crew-tick-fast";
+import { liveSession } from "./factories";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { hubFolder, valueOf } from "./hub-fixture";
+import { claudeRow, reservation, runNote } from "./move/old-crew-files";
 import { cannedGh } from "./stub-runner";
 
+let repo: TestRepo | undefined;
+afterEach(() => { repo?.cleanup(); repo = undefined; });
 
-const DONE = "Crew: needs you 0 (in-flight.md) · say if wrong 0 · PR group ready no · next nothing · servers stopped none";
+const OLD = "0ldc0de1-1234-4567-8912-123456789abc";
+const sessionOf = (n: number) => `dead000${n}-1234-4567-8912-123456789abc`;
 
-const open = new Map([["checkout", specFixture("checkout", { phases: [phaseState({ id: "3" })] }).state]]);
+function twoPhases(): TestRepo {
+  const made = repoWithOrigin("crew-tick-");
+  const root = "docs/specs/alpha";
+  made.write(`${root}/CLAUDE.md`, "---\nstatus: active\n---\n");
+  made.write(`${root}/reviews/plan.md`, "Reviewed");
+  made.write(`${root}/ledger/INDEX.md`, "# Ledger Index (layout v1)\n");
+  made.write(`${root}/progress.md`, "# Alpha\n\n## Phases\n- [ ] Phase 1 — Draft → `phases/phase-1.md`\n- [ ] Phase 2 — Print → `phases/phase-2.md`\n");
+  made.write(`${root}/phases/phase-1.md`, "---\nneeds: []\n---\n# Phase 1\n\n- [ ] draft\n");
+  made.write(`${root}/phases/phase-2.md`, "---\nneeds: []\n---\n# Phase 2\n\n- [ ] print\n");
+  made.commitAll("a plan with two phases");
+  made.git("push", "-q", "origin", "main");
+  return made;
+}
 
-describe("crew tick", () => {
-  let tree: ReturnType<typeof crewTree>;
-  let deps: ReturnType<typeof fastCrewDeps>;
-  beforeEach(() => {
-    tree = crewTree();
-    deps = fastCrewDeps(tree.root, { env });
-  });
-  afterEach(() => tree.cleanup());
+// A computer with one repository and a Claude that starts what it is told to. Everything else is real.
+function computer(at: TestRepo) {
+  const root = realpathSync(at.dir), hub = hubFolder();
+  const jobs = new Map<string, ClaudeJob>(), processes: ClaudeProcess[] = [{ sessionId: OWN, state: "live" }];
+  let now = Date.parse("2026-12-24T08:00:00Z"), sent = 0;
+  const told: string[] = [];
+  const claude = (argv: readonly string[], cwd = root) => {
+    if (argv[1] !== "--bg") return { code: 0, stdout: "2.1.400", stderr: "" };
+    const sessionId = sessionOf(++sent), id = sessionId.slice(0, 8), name = argv[argv.indexOf("-n") + 1] ?? "";
+    jobs.set(id, { sessionId, settled: false, updatedAt: new Date(now).toISOString(), createdAt: new Date(now).toISOString(), name, cwd });
+    processes.push({ sessionId, jobId: id, state: "live", name, cwd });
+    return { code: 0, stdout: `backgrounded · ${id} · ${name}`, stderr: "" };
+  };
+  const runner: CrewDeps["runner"] = { run: (argv, options) => argv[0] === "claude" ? claude(argv, options?.cwd) : argv[0] === "gh" ? { code: 0, stdout: "[]", stderr: "" } : isolatedRunner.run(argv, options) };
+  const git = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
+  const asyncRunner: CrewDeps["asyncRunner"] = { run: async (argv, options) => argv[0] === "claude" ? claude(argv, options?.cwd) : git.run(argv, options) };
+  mkdirSync(join(at.root, "claude/sessions"), { recursive: true });
+  // Somebody else is the coordinator, so no tick starts one.
+  valueOf(takeTurn(hub.open(), "test", now + 24 * 60 * 60_000));
+  // It moves on with every look, because the look that confirms a start has to read the remote after the first one.
+  const world = { runner, asyncRunner, claudeHome: join(at.root, "claude"), now: () => new Date(++now) };
+  function as(session: string, cwd: string) {
+    const deps: CrewDeps = crewDepsOn(runner, { ...world, env: { CLAUDE_CODE_SESSION_ID: session }, sessions: [liveSession({ sessionId: session, cwd, status: "busy" })],
+      place: (spec, phase, options) => placeTree({ spec, phase, ...options }, placeDepsFor(root, { ...systemPlaceDeps(), ...world, env: {}, home: at.root })) });
+    deps.hosts = { ...deps.hosts, claude: claudeIn(() => deps, () => snapshotOf({ jobs, processes }, new Date(now))) };
+    return (words: string) => dispatchForSession(cwd, words.split(" "), (given) => run(words.split(" "), cwd, given), deps, { folder: hub.root, tell: (line) => told.push(line) });
+  }
+  return {
+    root, told, as, hub,
+    common: join(root, ".git"),
+    workers: () => valueOf(workersOf(join(root, ".git"), hub.root)),
+    later(minutes: number) { now += minutes * 60_000; },
+    end(session: string) {
+      processes.splice(processes.findIndex(({ sessionId }) => sessionId === session), 1);
+      const job = jobs.get(session.slice(0, 8));
+      if (job) job.settled = true;
+    },
+  };
+}
 
-  test("close-out stops only the listed worker, keeps its tree and refills its slot from the board", async () => {
-    const runPath = tree.run({ launched: [{ id: "a1", title: "checkout execute 1", at: "t0" }] });
-    const ready = [readyRow({ spec: "checkout", phase: "2" }), readyRow({ spec: "billing", phase: "1" })];
-    const { fake, calls } = tickPorts({ ready }, [agent("a1", "done", "checkout execute 1"), agent("zz", "done")]);
-    deps.agents = fake.agents;
-    fake.lastWords = async () => DONE;
-    const { stop: _stop, ...ports } = fake;
-    const result = await crewTick(tree.root, [], deps, ports);
-    expect(deps.runner.calls.filter(([tool]) => tool === "claude")).toEqual([["claude", "stop", "a1"], ["claude", "rm", "a1"]]);
-    expect(deps.runner.calls.some(args => args.includes("worktree") && args.includes("remove"))).toBeFalse();
-    expect(calls.launched).toEqual(["checkout 2"]);
-    expect(parseRunFile(readFileSync(runPath, "utf8")).launched).toEqual([]);
-    expect(readFileSync(runPath, "utf8")).toContain("checkout execute 1 settled · work not confirmed · stopped a1");
-    expect(result.split("\n")).toEqual([expect.stringMatching(/^Settled: checkout execute 1 · worker not running \(job finished\).* Last words: Crew: needs you 0/), "Launched: background n1 · checkout execute 2", "Tick: 1 closed out · 1 launched · 0 for you"]);
-  });
+test("a crew in old files moves, starts a phase, hears its end and starts the next one", async () => {
+  const at = repo = twoPhases();
+  const c = computer(at);
+  try {
+    const crew = (name: string) => `.git/spec-board/crew/${name}`;
+    at.write(crew("run.md"), runNote({ spec: "", overseer: OWN }).replace("spec: \n", ""));
+    at.write(crew("reservations.json"), JSON.stringify({ schemaVersion: 1, workers: [claudeRow(reservation(c.common, { launchKey: "old", run: "run.md", spec: "beta", id: "9", cwd: join(at.root, "gone"), dispatchedAt: "2026-12-24T07:00:00Z" }), OLD)] }));
+    const overseer = c.as(OWN, c.root);
 
-  test("a running babysitter and a working worker are left alone; full slots launch nothing", async () => {
-    tree.run({ launched: [{ id: "b1", title: "checkout babysit A", at: "t0" }, { id: "w1", title: "billing execute 2", at: "t0" }] });
-    const claims = [heldClaim("live", { spec: "checkout", phase: "pr-A", sessionId: "stale-id" })];
-    const { fake, calls } = tickPorts({ claims, ready: [readyRow({ spec: "other", phase: "1" })] }, [agent("b1", "working"), agent("w1", "working")]);
-    deps.agents = fake.agents;
-    expect(await crewTick(tree.root, [], deps, fake)).toBe("Tick: 0 closed out · 0 launched · 0 for you");
-    expect(calls).toMatchObject({ stopped: [], launched: [] });
-  });
+    expect(await overseer("crew tick")).toContain("alpha execute 1");
+    expect(c.told).toEqual(["Moved to the hub. Restart the other open sessions."]);
+    expect(existsSync(join(at.dir, crew("reservations.json")))).toBeFalse();
+    const [old, first] = c.workers();
+    expect([old, first]).toMatchObject([{ id: "old", state: "ended" }, { target: "1", state: "started", slot: 1 }]);
 
-  test("a worker's open question is the overseer's to decide; only a Gate approval is asked of the runner", async () => {
-    tree.run();
-    const question = { ...questionDoc({ id: "q3", about: "alpha#5", question: "Full walk or a fast one?", recommend: "full" }), spec: "alpha", version: "v1" };
-    const gate = { ...questionDoc({ id: "q4", about: "alpha#6:6.2", kind: "gate", question: "Approve the email design?" }), spec: "alpha", version: "v1" };
-    const { fake } = tickPorts({ questions: [question, gate] }, []);
-    const [decision, approval, summary] = (await crewTick(tree.root, [], deps, fake)).split("\n");
-    expect(decision).toMatch(/^Decide: q3 .*phase 5 .*recommend: full .*question answer alpha q3/);
-    expect(approval).toMatch(/^Question: q4 .*task 6\.2 \(approval\).*question answer alpha q4 "<their words>"/);
-    expect(summary).toContain("1 to decide · 1 approval open");
-  });
+    const lane = first!.cwd!;
+    const worker = c.as(sessionOf(1), lane);
+    expect(await worker("claim take alpha 1")).toContain("claim: took alpha phase 1");
+    expect(c.workers()[1]).toMatchObject({ session: sessionOf(1), claimedAt: expect.any(Number) });
+    expect(await c.as("somebody", c.root)("claim take alpha 1")).toContain("claim refused");
+    expect(await worker("phase tick alpha 1 #1")).toContain("Phase 1 complete");
+    isolatedRunner.run(["git", "commit", "-qam", "the draft"], { cwd: lane });
+    expect(await worker("push")).toContain("feat/alpha");
+    expect(await worker("claim release alpha 1")).toContain("released alpha phase 1");
+    c.end(sessionOf(1));
+    c.later(10);
 
-  test("blocked sessions print what the overseer does; one that just started is left alone", async () => {
-    tree.run({ workers: 3, launched: [{ id: "p1", title: "a execute 1", at: "t0" }, { id: "t1", title: "b execute 1", at: "t0" }, { id: "d1", title: "c execute 1", at: "t0" }] });
-    const blocked: Agent = { ...agent("p1", "blocked"), waitingFor: "permission prompt" };
-    const { fake, calls } = tickPorts({}, [blocked, agent("t1", "blocked"), agent("zz", "done")]);
-    deps.agents = fake.agents;
-    const lines = (await crewTick(tree.root, [], deps, fake)).split("\n");
-    expect(lines).toEqual([
-      "Needs you: a execute 1 · p1 waits on permission prompt → claude attach p1",
-      'Hand off now → SendMessage "b execute 1" (t1 ended its turn on text)',
-      "Tick: 0 closed out · 0 launched · 2 for you",
-    ]);
-    expect(calls.stopped).toEqual([]);
-  });
-
-  test("next same phase relaunches that phase, and its spec isn't picked twice", async () => {
-    tree.run({ workers: 2, launched: [{ id: "a1", title: "checkout execute 3", at: "t0" }] });
-    const { fake, calls } = tickPorts({ states: open, ready: [readyRow({ spec: "checkout", phase: "4" }), readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done", "checkout execute 3")]);
-    deps.agents = fake.agents;
-    await crewTick(tree.root, [], deps, fake);
-    expect(calls.launched).toEqual(["checkout 3", "billing 1"]);
-  });
-
-  test("--no-launch explicitly reports skipped scheduling without treating a running crew as paused", async () => {
-    tree.run({ workers: 2, launched: [{ id: "a1", title: "checkout execute 3", at: "t0" }] });
-    const { fake, calls } = tickPorts({ states: open, ready: [readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done", "checkout execute 3")]);
-    deps.agents = fake.agents;
-    const lines = (await crewTick(tree.root, ["--no-launch"], deps, fake)).split("\n");
-    expect(calls).toMatchObject({ stopped: ["a1"], launched: [] });
-    expect(lines[1]).toContain("Scheduling skipped (--no-launch)");
-    expect(lines.at(-1)).toBe("Tick: 1 closed out · 0 launched · 0 for you");
-  });
-
-  test("refills only with the runner's specs and specs nobody owns", async () => {
-    tree.run({ workers: 2 });
-    const ready = [readyRow({ spec: "cross-studio", phase: "1a", owner: "taras" }), readyRow({ spec: "checkout", phase: "2", owner: "anton" }), readyRow({ spec: "billing", phase: "1" })];
-    const { fake, calls } = tickPorts({ ready }, []);
-    await crewTick(tree.root, [], deps, fake);
-    expect(calls.launched).toEqual(["checkout 2", "billing 1"]);
-  });
-
-  test("a run with no runner still closes out, but launches nothing and says why", async () => {
-    const runPath = tree.run({ workers: 2, launched: [{ id: "a1", title: "checkout execute 3", at: "t0" }] });
-    writeFileSync(runPath, readFileSync(runPath, "utf8").replace("runner: anton-haskevych\n", ""));
-    const { fake, calls } = tickPorts({ states: open, ready: [readyRow({ spec: "billing", phase: "1" })] }, [agent("a1", "done", "checkout execute 3")]);
-    deps.agents = fake.agents;
-    const lines = (await crewTick(tree.root, [], deps, fake)).split("\n");
-    expect(calls).toMatchObject({ stopped: ["a1"], launched: [] });
-    expect(lines.slice(1)).toEqual([
-      "crew tick: can't tell who runs this crew; run crew start again. Launching nothing",
-      "Relaunch held (no runner): checkout 3",
-      "Tick: 1 closed out · 0 launched · 2 for you",
-    ]);
-  });
-
-  test("another live overseer leaves the run untouched", async () => {
-    const other = "9a8b7c6d-0000-4000-8000-000000000000";
-    const runPath = tree.run({ overseer: other, launched: [{ id: "a1", title: "checkout execute 1", at: "t0" }] });
-    const before = readFileSync(runPath);
-    const { fake, calls } = tickPorts({ sessions: { ok: true, value: [liveSession({ sessionId: other, name: "repo oversee-crew" })] } }, [agent("a1", "done")]);
-    expect(await crewTick(tree.root, [], deps, fake)).toContain(other);
-    expect(readFileSync(runPath)).toEqual(before);
-    expect(calls).toMatchObject({ stopped: [], launched: [] });
-  });
-
-  test("a waking predecessor cannot retake even a closed successor or sync PRs", async () => {
-    const runPath = tree.run({ overseer: "4efef1e3-closed" });
-    const { fake } = tickPorts({}, []);
-    const before = readFileSync(runPath);
-    fake.world = async () => { throw Error("stale tick reached PR sync"); };
-    expect(await crewTick(tree.root, [], deps, fake)).toContain("4efef1e3-closed");
-    expect(readFileSync(runPath)).toEqual(before);
-  });
-
-  test("a session list that cannot be read closes and stops nothing", async () => {
-    const runPath = tree.run({ launched: [{ id: "a1", title: "checkout execute 1", at: "t0" }] });
-    const before = readFileSync(runPath, "utf8");
-    const { fake, calls } = tickPorts({}, []);
-    deps.agents = () => ({ ok: false, reason: "sessions unreadable" });
-    expect(await crewTick(tree.root, [], deps, fake)).toContain("Waiting: checkout execute 1 · cannot be judged: sessions unreadable");
-    expect(parseRunFile(readFileSync(runPath, "utf8")).launched).toEqual(parseRunFile(before).launched);
-    expect(calls.stopped).toEqual([]);
-  });
-});
-
-describe("crew tick with origin claims", () => {
-  let repo: TestRepo;
-  afterEach(() => repo?.cleanup());
-
-  test("a bad origin claim alongside a valid reservation stops close-out and scheduling until repaired", async () => {
-    repo = repoWithOrigin("crew-tick-");
-    const runPath = join(repo.dir, ".git/spec-board/crew/run.md");
-    const run = newRunFile({ overseer: OWN, runner: "anton-haskevych", started: "2026-10-12T20:00:00-07:00", caps: { workers: 2, babysitters: 1 } });
-    repo.write(".git/spec-board/crew/run.md", withLaunched(run, [{ id: "a1", title: "checkout execute 1", at: "t0" }]));
-    for (const spec of ["reserved", "available"]) {
-      const root = `docs/specs/${spec}`;
-      repo.write(root + "/reviews/plan.md", "Reviewed");
-      repo.write(root + "/CLAUDE.md", "---\nstatus: active\n---\n");
-      repo.write(root + "/progress.md", "- [ ] Phase 1 — Draft → `phases/phase-1.md`\n");
-      repo.write(root + "/phases/phase-1.md", "---\nneeds: []\n---\n- [ ] draft\n");
-    }
-    repo.commitAll("Two ready phases before claims");
-    repo.git("push", "-q", "origin", "main");
-    const claudeHome = join(repo.root, "empty-home");
-    mkdirSync(join(claudeHome, "sessions"), { recursive: true });
-    const asyncRunner = cannedGh(isolatedAsyncRunner, [[["gh"], { stdout: "[]" }]]);
-    const deps = crewDepsOn(isolatedRunner, { env, asyncRunner, claudeHome });
-    const origin = (...args: string[]) => repo.git("--git-dir", repo.origin, ...args);
-    const publish = (spec: string, fields: Record<string, unknown>) => {
-      const data = { ...claim({ spec, phase: "1" }), holder: { user: "Robin", host: "desktop" }, ...fields };
-      const sha = origin("commit-tree", origin("rev-parse", "main^{tree}"), "-m", JSON.stringify(data));
-      origin("update-ref", "refs/spec-claims/" + spec + "/1", sha);
-    };
-    publish("reserved", {});
-    const before = readFileSync(runPath, "utf8");
-    const { fake, calls } = tickPorts({}, [agent("a1", "done", "checkout execute 1")]);
-    deps.agents = fake.agents;
-    const { world: _world, ...overrides } = fake;
-    const qualified = { schemaVersion: 1, ref: { source: { runtime: "codex", key: "other" }, id: "same" }, sessionId: "same" };
-    for (const fields of [{ phase: "2" }, qualified]) {
-      publish("unrelated", fields);
-      const result = await crewTick(repo.dir, [], deps, overrides);
-      expect(calls).toMatchObject({ stopped: [], launched: [] });
-      expect(result).toStartWith("crew tick: cannot verify origin claims");
-      expect(readFileSync(runPath, "utf8")).toBe(before);
-    }
-    origin("update-ref", "-d", "refs/spec-claims/unrelated/1");
-    await crewTick(repo.dir, [], deps, overrides);
-    expect(calls).toMatchObject({ stopped: ["a1"], launched: ["available 1"] });
-  }, 20_000);
-});
+    const next = await overseer("crew tick");
+    expect(next).toContain("alpha execute 1");
+    expect(next).toContain("alpha execute 2");
+    expect(c.workers().slice(1)).toMatchObject([{ target: "1", state: "ended", closing: { ownCommits: 1 } }, { target: "2", state: "started", cwd: lane, slot: 1 }]);
+  } finally { c.hub[Symbol.dispose](); }
+}, 30_000);

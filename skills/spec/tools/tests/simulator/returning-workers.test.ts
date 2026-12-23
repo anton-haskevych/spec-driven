@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test";
+import type { Worker } from "../../crew/rules/crews";
+import { fateOfMessage } from "../../crew/rules/worker-life";
+import { ALPHA, BETA, story } from "./story";
+
+describe("a worker that left and runs again", () => {
+  async function afterItsEnd(does: "dies" | "leaves edits" = "dies") {
+    const it = story();
+    await it.tick(ALPHA);
+    if (does === "leaves edits") await it.tick(BETA);
+    await it.happens({ what: "session", which: 0, does: "claims" }, { what: "session", which: 0, does }, { what: "wait", seconds: 130 });
+    return it;
+  }
+
+  test("a second process looks while it wakes: nobody gives its slot away", async () => {
+    const it = await afterItsEnd();
+    await it.happens({ what: "pause", crew: ALPHA });
+    await it.tick(ALPHA);
+    await it.happens({ what: "resume", crew: ALPHA }, { what: "wake", crew: ALPHA });
+    const waking = await it.until(/^answer to wake/);
+    await it.tick(BETA);
+    expect(it.rows("1")).toEqual(["uncertain"]);
+    await waking.finish();
+    expect(it.rows("1")).toEqual(["started"]);
+  });
+
+  test("somebody resumes it while its phase is starting anew: nothing new starts in its folder, and it gets its place back", async () => {
+    const it = await afterItsEnd();
+    await it.happens({ what: "pause", crew: BETA });
+    await it.tick(BETA);
+    await it.happens({ what: "tick", crew: ALPHA });
+    const launching = await it.until(/^place alpha execute 1/);
+    await it.happens({ what: "by hand", which: 0 });
+    await it.tick(BETA);
+    expect(it.store.read().workers.find(({ session }) => session?.startsWith("c0000001"))).toMatchObject({ state: "ended", astray: true });
+    await launching.finish();
+    expect(it.rows("1")).toEqual(["ended", "withdrawn"]);
+    // Nobody has its place any more, so it gets that back.
+    await it.tick(ALPHA);
+    expect(it.rows("1")).toEqual(["started", "withdrawn"]);
+  });
+
+  test("it is written to right before its claim goes back: it keeps the claim", async () => {
+    const it = story();
+    await it.tick(ALPHA);
+    await it.happens({ what: "session", which: 0, does: "claims" }, { what: "session", which: 0, does: "dies" }, { what: "wait", seconds: 130 }, { what: "tick", crew: BETA });
+    const closing = await it.until(/^release alpha execute 1/);
+    await it.happens({ what: "wake", crew: ALPHA });
+    const waking = await it.until(/^answer to wake/);
+    await closing.finish();
+    expect(it.store.read().claims).toHaveLength(1);
+    await waking.finish();
+    expect(it.rows("1")).toEqual(["started"]);
+  });
+
+  test("the last free slot is promised to another crew: it is not woken", async () => {
+    const it = await afterItsEnd("leaves edits");
+    expect(it.running("beta")).toHaveLength(2);
+    await it.tick(ALPHA);
+    await it.happens({ what: "wake", crew: ALPHA });
+    await it.jobs.finish(it.jobs.waiting().at(-1)!.id);
+    expect(it.rows("1")).toEqual(["ended"]);
+    await it.tick(BETA);
+    expect(it.running("beta")).toHaveLength(3);
+  });
+
+  test("its claim is being released: it is not woken until that is done", async () => {
+    const it = await afterItsEnd();
+    await it.happens({ what: "pause", crew: ALPHA }, { what: "origin goes" });
+    await it.tick(ALPHA);
+    await it.happens({ what: "resume", crew: ALPHA }, { what: "wake", crew: ALPHA });
+    await it.jobs.finish(it.jobs.waiting().at(-1)!.id);
+    expect(it.rows("1")).toEqual(["ended"]);
+    expect(it.running()).not.toContain("alpha execute 1");
+  });
+
+  test("a start was refused, and the next try is listed before its row knows it: it is not taken for the first one", async () => {
+    const it = story();
+    await it.happens({ what: "tick", crew: ALPHA });
+    const refused = await it.until(/^answer to start alpha execute 1/);
+    await refused.goesOn("refused");
+    refused.dies();
+    await it.happens({ what: "tick", crew: ALPHA });
+    const again = await it.until(/^answer to start alpha execute 1/);
+    await it.wait(110);
+    await it.tick(BETA);
+    await again.finish();
+    expect(it.rows("1")).toEqual(["withdrawn", "started"]);
+    expect(it.store.read().workers.filter(({ astray }) => astray)).toEqual([]);
+  });
+
+  test("a start that arrives when nobody expects it any more: it is noticed, and nothing starts in its folder", async () => {
+    const it = story();
+    it.hosts.arriveAfter(1_000_000);
+    await it.happens({ what: "tick", crew: ALPHA });
+    const launching = await it.until(/^answer to start alpha execute 1/);
+    launching.dies();
+    await it.happens({ what: "pause", crew: ALPHA }, { what: "wait", seconds: 130 });
+    await it.tick(ALPHA);
+    expect(it.rows("1")).toEqual(["withdrawn"]);
+    for (const late of it.hosts.onItsWay()) it.hosts.arrive(late).byHand = true;
+    await it.tick(ALPHA);
+    expect(it.rows("1")).toEqual(["started"]);
+  });
+});
+
+test.each([
+  ["it woke the worker, which runs now", "uncertain", "unknown", "running", 1, "arrived"],
+  ["the worker ran already, so that it runs says nothing", "started", "unknown", "running", 200, undefined],
+  ["its host is sure that it isn't there", "started", "absent", "running", 200, "never arrived"],
+  ["it isn't there yet and may still come", "started", "absent", "running", 1, undefined],
+  ["the worker ended, and nobody can say", "started", "unknown", "ended", 200, "ended without it"],
+] as const)("a message: %s", (_, state, lookup, kind, seconds, fate) => {
+  const worker: Worker = { id: "w", project: "crm", host: "codex", kind: "execute", spec: "tags", target: "1", title: "tags execute 1", madeAt: 0, state, sentAt: 0 };
+  const liveness = kind === "ended" ? { kind, proof: "process-gone" } as const : { kind };
+  expect(fateOfMessage(worker, { lookup, liveness }, seconds * 1000)).toBe(fate);
+});

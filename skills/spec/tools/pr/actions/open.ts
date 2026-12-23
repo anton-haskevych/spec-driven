@@ -16,7 +16,7 @@ import { ghWrites } from "./gh-writes";
 import { nextPrProblem } from "./next-pr";
 import { prBody, prTitle } from "./pr-text";
 import { markReadySafely, type ReadyOutcome } from "./ready-race";
-import { readPlansAt } from "../../plan/read-plans";
+import { readPlansNow } from "../../plan/read-plans";
 import type { Env } from "../../core/env";
 import { prObservedOf } from "../../plan/pr-observed";
 import { isArchivedPr, isFiledClosedPr, type PrObserved } from "../../plan/pr-sync";
@@ -59,7 +59,7 @@ const SHORT_SHA = 7;
 export async function openPr(projectDir: string, request: OpenRequest, deps: OpenDeps): Promise<string> {
   const spec = resolveSpec(projectDir, request.spec);
   if (typeof spec === "string") return `pr open: ${spec}`;
-  const plans = readPlansAt(projectDir, deps, deps.now());
+  const plans = readPlansNow(projectDir, deps, deps.now());
   let joined = plans.joined(spec.name);
   let docs = plans.prs(spec.name);
   const state = plans.state(spec);
@@ -83,7 +83,7 @@ export async function openPr(projectDir: string, request: OpenRequest, deps: Ope
     const notes: string[] = [];
     if (joined && ended.state === "MERGED") {
       notes.push(...await recordPr(projectDir, joined, prObservedOf(ended), "pr open", recordDeps(deps)));
-      const now = readPlansAt(projectDir, deps, deps.now());
+      const now = readPlansNow(projectDir, deps, deps.now());
       [joined, docs] = [now.joined(spec.name), now.prs(spec.name)];
     }
     const problem = nextPrProblem(git, ended, { spec: spec.name, branch, base: ended.baseRefName, phases: shipping, plan: joined, docs });

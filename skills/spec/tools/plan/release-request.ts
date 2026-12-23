@@ -28,7 +28,7 @@ const BUSY_TRIES = 3;
 export function readRelease(projectDir: string, git: Git, deps: Seamed & BoardBinding, spec: string): ReleaseRead {
   const read = recordPortsOf(git, deps)?.read;
   if (!read || (!loadSettings(projectDir).board.record && read.trackingTip() === undefined)) return NOTHING;
-  const plans = readPlans(git, { fetch: true, now: new Date(), read: patient(read), sources: deps.boardSession?.sources });
+  const plans = readPlans(git, { from: "origin", now: new Date(), read: patient(read), sources: deps.boardSession?.sources });
   const { record, joined, prs } = plans.published ?? plans;
   if (record.kind !== "read") return NOTHING;
   const plan = joined(spec);

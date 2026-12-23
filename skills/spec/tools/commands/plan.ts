@@ -31,7 +31,7 @@ const refused = (reason: string) => `plan: refused, nothing written. ${reason}`;
 
 export async function planCommand(projectDir: string, args: readonly string[], deps: JoinDeps = systemJoinDeps()): Promise<string> {
   const [action, spec, flag, file, ...extra] = args;
-  if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps, plans => planReadiness(projectDir, spec, deps, plans));
+  if (action === "show" && spec) return showPlan(projectDir, spec, args.slice(2), deps, (plans, nodes) => planReadiness(projectDir, spec, deps, plans, undefined, nodes));
   if (action === "revise" && spec && flag === "--file" && file) {
     const apply = extra.at(-1) === "--apply";
     if (apply) extra.pop();
@@ -66,7 +66,7 @@ async function applyDraft(projectDir: string, folder: SpecFolder, draft: unknown
   const git = gitAt(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return refused("This repo has no origin; the board's record lives there.");
-  const base = await boardBase(git, branch, "a new plan");
+  const base = boardBase(git, branch, "a new plan");
   if (!base.ok) return refused(base.reason);
   const head = git.out(["rev-parse", "HEAD"]);
   if (!head.ok) return refused(head.reason);

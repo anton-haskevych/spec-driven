@@ -1,7 +1,7 @@
 import { gitAt } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemRunner, type Runner } from "../core/run";
-import { findSpecs } from "../core/spec-folders";
+import type { CommittedDocs } from "../core/spec-docs";
 import { planDeployed, type DeployedRequest } from "./deployed";
 
 export interface DeployedOnMainRequest extends DeployedRequest {
@@ -13,13 +13,13 @@ export interface DeployedOnMainRequest extends DeployedRequest {
 export async function deployedOnMain(projectDir: string, request: DeployedOnMainRequest, runner: Runner = systemRunner): Promise<string> {
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return `phase deployed: ${NO_DEFAULT_BRANCH}`;
-  const landing = await landOnMain(gitAt(projectDir, runner), branch, (dir) => deployedEdit(dir, branch, request));
+  const landing = await landOnMain(gitAt(projectDir, runner), branch, (docs) => deployedEdit(docs, branch, request));
   if (landing.kind === "landed") return `Phase ${landing.landed} marked deployed ${request.day} on ${branch} (${landing.sha.slice(0, 7)})`;
   return landing.kind === "unchanged" ? landing.reason : `phase deployed: ${landing.reason}`;
 }
 
-function deployedEdit(projectDir: string, branch: string, request: DeployedOnMainRequest): MainEditPlan<string> {
-  const [spec, ...others] = findSpecs(projectDir, request.spec);
+function deployedEdit(docs: CommittedDocs, branch: string, request: DeployedOnMainRequest): MainEditPlan<string> {
+  const [spec, ...others] = docs.named(request.spec);
   if (!spec) return { kind: "refused", reason: `no spec named ${request.spec} on origin/${branch}` };
   if (others.length > 0) return { kind: "refused", reason: `${others.length + 1} specs are named ${request.spec} on origin/${branch}` };
 

@@ -4,10 +4,11 @@ import { parseFrontmatter } from "../core/frontmatter";
 import type { PhaseState, SpecState } from "../core/spec-state";
 import { waitsForRelease } from "../plan/docs/release-checks";
 import { error, warning, type Issue } from "./issue";
+import type { SpecFolder } from "../core/spec-folders";
 
 const SELF_CHECK = /\b(verif\w*|qa|manual test\w*|smoke test\w*|open (a )?pr|pull request)\b/i;
 
-export function taskPhaseIssues(state: SpecState, onlyPointer?: string): Issue[] {
+export function taskPhaseIssues(state: SpecState<SpecFolder>, onlyPointer?: string): Issue[] {
   return state.phases
     .filter((phase) => !onlyPointer || phase.pointer === onlyPointer)
     .flatMap((phase) => checkPhase(join(state.spec.dir, phase.pointer), phase));

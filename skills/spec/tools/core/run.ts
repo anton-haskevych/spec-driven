@@ -10,7 +10,8 @@ export interface RunResult {
 
 export interface RunOptions {
   cwd?: string;
-  env?: Record<string, string>;
+  // On top of this process's own. Undefined takes one away.
+  env?: Record<string, string | undefined>;
   stdin?: string;
   timeoutMs?: number;
   boundOutput?: true;
@@ -146,22 +147,30 @@ export const systemAsyncRunner: AsyncRunner = {
   },
 };
 
-// Never rejects: a job that throws becomes a 127 result, so one bad worktree can't sink a scan.
-export async function runAll(runner: AsyncRunner, jobs: readonly RunJob[], concurrency: number): Promise<RunResult[]> {
-  const results: RunResult[] = new Array(jobs.length);
-  let next = 0;
-  const worker = async () => {
-    for (let index = next++; index < jobs.length; index = next++) {
-      const job = jobs[index]!;
+// At most so many commands at a time. Never rejects: one that throws becomes a 127 result, so one bad worktree can't sink a scan.
+export function limited(runner: AsyncRunner, concurrency: number): AsyncRunner {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return {
+    async run(argv, options) {
+      if (running < concurrency) running++;
+      else await new Promise<void>((resolve) => waiting.push(resolve));
       try {
-        results[index] = await runner.run(job.argv, job.options);
+        return await runner.run(argv, options);
       } catch (cause) {
-        results[index] = failedToRun(cause);
+        return failedToRun(cause);
+      } finally {
+        const next = waiting.shift();
+        if (next) next();
+        else running--;
       }
-    }
+    },
   };
-  await Promise.all(Array.from({ length: Math.min(concurrency, jobs.length) }, worker));
-  return results;
+}
+
+export function runAll(runner: AsyncRunner, jobs: readonly RunJob[], concurrency: number): Promise<RunResult[]> {
+  const shared = limited(runner, concurrency);
+  return Promise.all(jobs.map(({ argv, options }) => shared.run(argv, options)));
 }
 
 function failedToRun(cause: unknown): RunResult {

@@ -1,10 +1,10 @@
 import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import type { Result } from "../core/result";
 import { hubFile, hubFolder, newestNumber, wasReplaced } from "./files";
 import { isBusy, isDamage, OLD_PLUGIN, Refusal, refused, REPLACED, sqliteProblem } from "./problems";
 import { copyFromDamaged, refuseNewerFile } from "./replace";
-import { addMissingTables, readMeta, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
+import { addWhatIsMissing, readMeta, SCHEMA, schemaOf, WRITER, writeMeta } from "./schema";
 
 const BUSY_MS = 5000;
 
@@ -74,7 +74,7 @@ function useWal(db: Database): void {
 function bringUpToDate(db: Database, folder: string, number: number): void {
   const schema = schemaOf(db);
   if (schema >= SCHEMA) return;
-  addMissingTables(db);
+  addWhatIsMissing(db);
   if (schema > 0) return;
   writeMeta(db, "hub_id", crypto.randomUUID());
   writeMeta(db, "min_writer", String(WRITER));
@@ -93,6 +93,24 @@ function withDamaged(folder: string, number: number, look: (damaged: Database) =
 
 export function refuseOldPlugin(db: Database): void {
   if (Number(readMeta(db, "min_writer")) > WRITER) throw new Refusal(OLD_PLUGIN);
+}
+
+// For a command that still writes files. It reads a hub that is there and never makes one. Where the hub can't be read,
+// nothing else of ours can be written either, so that stops nobody here.
+export function olderThanHub(folder = hubFolder()): string | undefined {
+  try {
+    const file = hubFile(folder, newestNumber(folder));
+    if (!existsSync(file)) return undefined;
+    const db = new Database(file, { readonly: true });
+    try {
+      db.run(`PRAGMA busy_timeout = ${BUSY_MS}`);
+      refuseOldPlugin(db);
+    } finally {
+      db.close();
+    }
+  } catch (error) {
+    return error instanceof Refusal ? error.message : undefined;
+  }
 }
 
 export function refuseReplaced({ folder, number }: Hub): void {

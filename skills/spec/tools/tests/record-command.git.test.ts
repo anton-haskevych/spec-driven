@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { join } from "node:path";
+import { renameSync } from "node:fs";
 import { recordCommand, type RecordDeps } from "../commands/record";
 import { gitAt, gitCommonDir } from "../core/git";
 import { outboxDir, queueIntent } from "../record/outbox";
 import { gitRecordPort } from "../record/ref";
 import { writeRecord } from "../record/write";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import { roundFor } from "./after-round";
 
 const LIST = "specs/alpha/list.json";
 const NOW = new Date("2026-11-11T20:00:00Z");
@@ -39,10 +40,11 @@ describe("spec.ts record (real git)", () => {
     return written.tip.slice(0, 7);
   };
 
-  test("sync fetches the tip and refreshes the local copy; status then reads them without a fetch", async () => {
+  test("sync fetches the tip, and status names it with its age without a fetch", async () => {
     const tip = await landFromHere();
-    expect(await record("sync")).toBe(`record: synced ${tip} · local copy refreshed · nothing queued`);
-    expect(await record("status")).toBe(`record: tip ${tip} · local copy from <1m ago · nothing queued`);
+    expect(await record("sync")).toBe(`record: synced ${tip} · nothing queued`);
+    await roundFor(repo.dir, new Date());
+    expect(await record("status")).toBe(`record: tip ${tip} · read <1m ago · nothing queued`);
   });
 
   test("sync sends queued intents and reports this session's refusals with the way out", async () => {
@@ -57,11 +59,11 @@ describe("spec.ts record (real git)", () => {
     expect(await record("drop", "2")).toBe("record: no queued change #2");
   });
 
-  test("offline: sync keeps everything and names the local copy's age", async () => {
+  test("offline: sync keeps everything and says how old the board is", async () => {
     await landFromHere();
-    await record("sync");
+    await roundFor(repo.dir, new Date());
     queueIntent(outbox, { session: "s1", command: "add", args: "a" }, NOW);
-    repo.git("remote", "set-url", "origin", join(repo.root, "missing.git"));
-    expect(await record("sync")).toBe("record: origin unreachable; local copy from <1m ago · 1 change not shared yet");
+    renameSync(repo.origin, repo.origin + ".away");
+    expect(await record("sync")).toBe("record: origin unreachable; read <1m ago · 1 change not shared yet");
   });
 });

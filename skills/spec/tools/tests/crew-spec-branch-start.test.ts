@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { gitAt } from "../core/git";
 import { cutSpecBranch, existingSpecBranches, isSpecBranchName, specBranchRefusal, startPlan, type ExistingBranch, type StartSeen } from "../crew/spec-branch-start";
+import { startSpecBranch } from "../commands/crew/spec-branch";
+import { bannerLine } from "../plan/banner";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { SpecDoc } from "../plan/docs/spec-doc";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
+import { SETTINGS_FILE } from "../playbook/settings";
 import { boardGraph } from "../ready/board-graph";
-import { viewOf } from "./fake-record";
-import { joinedDocs, phaseDoc, specDoc } from "./record-factories";
-import { strictRunner } from "./stub-runner";
+import { blobVersion } from "../record/document";
+import { fakeRecord, fakeRecordReadPort, seedRecord, viewOf } from "./fake-record";
+import { joinedDocs, phaseDoc, releaseRequest, specDoc } from "./record-factories";
+import { publishedBranch, strictRunner, type CannedRuns } from "./stub-runner";
 
 const SPEC = "checkout";
 const CUT = "c0ffee1234567890";
@@ -116,5 +120,53 @@ describe("cutSpecBranch", () => {
       [["git", "push", "--porcelain", "--no-verify", "--force-with-lease=refs/heads/feat/checkout:", "origin", `${CUT}:refs/heads/feat/checkout`], { stdout: `*\t${CUT}:refs/heads/feat/checkout\t[new branch]\nDone\n` }],
     ]);
     expect(cutSpecBranch(gitAt("/nowhere", runner), SPEC, CUT)).toEqual({ kind: "pushed" });
+  });
+});
+
+describe("startSpecBranch", () => {
+  const MAIN = "b".repeat(40);
+  // Strict: a push nobody listed fails the test.
+  async function start({ spec = {}, settings = "docs: main\nboard:\n  record: on", old = "", offline = false, answers = [] }: { spec?: Partial<SpecDoc>; settings?: string; old?: string; offline?: boolean; answers?: CannedRuns } = {}) {
+    const files = [[SETTINGS_FILE, `---\n${settings}\n---\n`], [`docs/specs/${SPEC}/CLAUDE.md`, "---\nstatus: active\n---\n"], [`docs/specs/${SPEC}/progress.md`, `# Checkout\n\n${bannerLine("2026-12-01")}\n`]].map(([path, text = ""]) => ({ path, text, id: blobVersion(text) }));
+    const runner = strictRunner([
+      ...answers,
+      ...publishedBranch("main", MAIN),
+      [["git", "symbolic-ref", "--short", "refs/remotes/origin/HEAD"], { stdout: "origin/main\n" }],
+      [["git", "remote", "get-url", "origin"], { code: 2 }],
+      [["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], { stdout: "/nowhere/.git" }],
+      [["git", "rev-parse", "--show-prefix"], {}],
+      [["git", "ls-tree", "-r", "--full-tree", "-z", MAIN], { stdout: files.map(({ path, id }) => `100644 blob ${id}\t${path}\0`).join("") }],
+      [["git", "cat-file", "--batch"], { stdout: files.map(({ text, id }) => `${id} blob ${Buffer.byteLength(text)}\n${text}\n`).join("") }],
+      [["git", "ls-remote", "--heads", "origin"], { stdout: old }],
+      [["git", "for-each-ref", "--format=%(refname:short)", "refs/heads/"], {}],
+      [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], { stdout: `worktree /nowhere\nHEAD ${MAIN}\nbranch refs/heads/main\n` }],
+    ]);
+    const port = fakeRecord();
+    seedRecord(port, joinedDocs(SPEC, [phaseDoc({ id: "1", pr: "A" })], { joinedFrom: MAIN, ...spec }));
+    const before = port.tip;
+    port.offline = offline;
+    const started = await startSpecBranch("/nowhere", { runner, env: {}, now: () => new Date("2026-12-23T08:00:00Z"), seams: { recordPorts: () => ({ port, read: fakeRecordReadPort(port) }) } }, SPEC, []);
+    return { started, wrote: port.tip !== before };
+  }
+  const push = ["git", "push", "--porcelain", "--no-verify", `--force-with-lease=refs/heads/feat/${SPEC}:`, "origin", `${MAIN}:refs/heads/feat/${SPEC}`];
+
+  test("writes the mode and cuts the branch", async () => {
+    expect(await start({ answers: [[push, { stdout: `*\t${MAIN}:refs/heads/feat/${SPEC}\t[new branch]\nDone\n` }]] })).toEqual({ started: { ok: true, lines: [`Spec branch: feat/${SPEC} cut from main bbbbbbb`] }, wrote: true });
+  });
+
+  test("a push nobody confirmed starts no crew", async () => {
+    expect(await start({ answers: [[push, { code: 1, stderr: "timed out" }], [["git", "ls-remote", "--refs", "origin", "refs/heads/feat/" + SPEC], { code: 128 }]] })).toEqual({ started: { ok: false, lines: [expect.stringContaining("No worker started")] }, wrote: true });
+  });
+
+  test.each([
+    ["the board is off", { settings: "docs: main" }, "The board is off here"],
+    ["the record can't be read", { offline: true }, "origin unreachable"],
+    ["an old lane is there", { old: "aaa\trefs/heads/feat/checkout-pr-a\n" }, "feat/checkout-pr-a already exists (origin)"],
+  ])("refuses and changes nothing when %s", async (_, given, reason) => {
+    expect(await start(given)).toEqual({ started: { ok: false, lines: [expect.stringContaining(reason)] }, wrote: false });
+  });
+
+  test("a release somebody asked for is carried on, without another branch", async () => {
+    expect(await start({ spec: { release: releaseRequest() } })).toEqual({ started: { ok: true, lines: [expect.stringContaining("This run carries on with it")] }, wrote: false });
   });
 });

@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { markdownFilesIn, readTextIfExists } from "../core/files";
 import { inFlightFilesIn } from "../core/in-flight";
 import type { SpecNode } from "./nodes";
+import type { SpecFolder } from "../core/spec-folders";
 
 export interface ProseMention {
   other: string;
@@ -13,7 +14,7 @@ const MENTION = /(?:docs\/specs\/|`)([a-z0-9][a-z0-9-]+[a-z0-9])(?:[/`#]|$)/g;
 const TOP_FILES = ["CLAUDE.md", "design.md", "technical.md", "progress.md", "code-map.md", "pr-opening.md"];
 const LINE_LIMIT = 160;
 
-export function undeclaredMentions(nodes: ReadonlyMap<string, SpecNode>, name: string): ProseMention[] {
+export function undeclaredMentions(nodes: ReadonlyMap<string, SpecNode<SpecFolder>>, name: string): ProseMention[] {
   const node = nodes.get(name);
   if (!node) return [];
   const declared = new Set([name, ...node.relations.map((relation) => relation.target)]);

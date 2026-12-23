@@ -59,14 +59,17 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | Spec documents | `docs/specs/<spec>/`, ordinary files |
 | Plans, cards, questions and sessions for specs on the board | JSON on `refs/spec-board/record` at origin, a ref that is not a branch (`record/`, `plan/docs/`) |
 | Claims on phases | The Git common directory, mirrored to refs on origin (`claims/`) |
-| Crew runs, worker reservations and caches | `spec-board/` in the Git common directory, shared by all worktrees of a clone (`crew/`) |
-| The hub: projects, events and changes to send, for every project on this machine | `~/.spec-driven/hub.sqlite` (`hub/`). Nothing uses it yet, `fast-spec-operations` moves live work into it |
+| Crews, their workers, the six slots, the line for them and questions that are on no board, for every project on this machine | The hub, `~/.spec-driven/hub.sqlite` (`hub/`). Only here: `crew/crew-store.ts` and `crew/run-notes.ts` read and write it |
+| What the remote last said about each project (board documents, claims, main and its spec documents, open PRs), what each folder holds, and what changed | The hub too. Whoever waits and every command that shows the board keeps it current (`sync/bring-up-to-date.ts`). The board, plans and waits read it. Claiming, releases and record writes still ask the remote |
+| Worker briefs, caches and unsent board changes | `spec-board/` in the Git common directory, shared by all worktrees of a clone |
 
 A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`.
 
-**Writes are leased.** `runtime/legacy-writer.ts` puts a lease around every changing command and lets reads through. A new read-only command must be listed in its `observation` function.
+**Writes are leased.** `runtime/legacy-writer.ts` puts a lease around every changing command and lets reads through. It also stops a command when a newer plugin has used the hub (`olderThanHub` in `hub/open.ts`). A new read-only command must be listed in its `onlyLooks` function.
 
-**Git goes through a runner.** Code receives a `Runner` (`core/run.ts`) instead of starting processes, and tests pass a stub or a fake. The fakes for the record and claims are `tests/fake-record.ts`, `tests/fake-ref.ts` and `tests/fake-remote.ts`. Keep decisions in pure functions like `allocate` in `crew/slot-queue.ts`, so they can be tested without Git.
+**Git goes through a runner.** Code receives a `Runner` (`core/run.ts`) instead of starting processes, and tests pass a stub or a fake. The fakes for the record and claims are `tests/fake-record.ts`, `tests/fake-ref.ts` and `tests/fake-remote.ts`. Keep decisions in pure functions like `advanceQueue` in `crew/rules/slot-queue.ts`, so they can be tested without Git.
+
+**Crew rules are tried in random orders.** `tests/simulator/` plays crews with crashes, lost answers and takeovers against `crew/rules/` and `crew/actions/`. `verify` always runs it. When you change a rule there, break it on purpose once and see that the simulator notices.
 
 **Real Git tests** are named `*.git.test.ts` and listed in `tests/real-git/allowlist.ts`. Use one only when the code under test runs Git itself.
 

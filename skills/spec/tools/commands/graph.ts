@@ -7,6 +7,7 @@ import { specsTouching, undeclaredOverlaps } from "../graph/overlap";
 import { renderLinks } from "../graph/render";
 import { undeclaredMentions } from "../graph/suggest";
 import { toProjectPath } from "../lessons/recall";
+import type { SpecFolder } from "../core/spec-folders";
 
 const USAGE = "usage: graph <spec-name> | graph files <path…> | graph suggest <spec-name>";
 
@@ -19,7 +20,7 @@ export function graphCommand(projectDir: string, args: readonly string[]): strin
   return neighborhoodReport(nodes, first, projectDir);
 }
 
-export function neighborhoodReport(nodes: ReadonlyMap<string, SpecNode>, name: string, projectDir: string, inFlight?: ReadonlyMap<string, string>): string {
+export function neighborhoodReport(nodes: ReadonlyMap<string, SpecNode<SpecFolder>>, name: string, projectDir: string, inFlight?: ReadonlyMap<string, string>): string {
   const node = nodes.get(name);
   if (!node) return `graph: no spec named ${name}`;
   const links = neighborhood(nodes, name);
@@ -40,7 +41,7 @@ function filesReport(nodes: ReadonlyMap<string, SpecNode>, paths: readonly strin
   return touching.map((hit) => `- ${hit.other} (${stateOf(nodes.get(hit.other))}): ${hit.shared.slice(0, 4).join(", ")}`).join("\n");
 }
 
-function suggestReport(nodes: ReadonlyMap<string, SpecNode>, name: string | undefined): string {
+function suggestReport(nodes: ReadonlyMap<string, SpecNode<SpecFolder>>, name: string | undefined): string {
   if (!name) return USAGE;
   const mentions = undeclaredMentions(nodes, name);
   if (mentions.length === 0) return `${name}: no undeclared spec mentions in its prose.`;

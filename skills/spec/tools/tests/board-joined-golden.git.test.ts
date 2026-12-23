@@ -8,6 +8,7 @@ import { gitAt } from "../core/git";
 import { phaseDocPath, prDocPath, specDocPath, validateRecordDoc } from "../plan/kinds";
 import { RECORD_REF } from "../record/layout";
 import { writeRecord } from "../record/write";
+import { newerPlugin } from "./newer-plugin";
 import { joinedRepo } from "./joined-repo";
 import { serializeDoc } from "../record/document";
 import { gitRecordPort } from "../record/ref";
@@ -42,7 +43,7 @@ describe("legacy views during writer cutover", () => {
   });
   afterAll(() => fixture.cleanup());
 
-  test("a floor keeps observed PR changes out of the shared record before the first managed claim", async () => {
+  test("an older plugin reads the board and keeps what it saw of PRs to itself", async () => {
     const merge = { number: 50, headRefName: "feat/alpha", headRefOid: "abc123", state: "MERGED", mergeCommit: { oid: "fff999" }, mergedAt: "2026-11-12T08:00:00Z", url: "u" };
     const asyncRunner = cannedGh(isolatedAsyncRunner, [
       [["gh", "pr", "list", "--state", "open"], { stdout: "[]" }],
@@ -51,15 +52,13 @@ describe("legacy views during writer cutover", () => {
     const deps = { runner: isolatedRunner, asyncRunner, claudeHome: fixture.root, now: NOW, env: {} };
     const tip = () => fixture.git("--git-dir", fixture.origin, "rev-parse", RECORD_REF);
     const before = tip();
-    const installations = ["codex", "claude"].map((runtime) => ({
-      source: { runtime, key: "home" }, root: "/" + runtime, revision: "sha256:" + "a".repeat(64),
-    }));
-    const floor = ".git/spec-board/writer-floor.json";
-    fixture.write(floor, JSON.stringify({ schema: 1, contract: 1, installations }));
-    expect(JSON.parse(await boardCommand(fixture.dir, ["--json"], deps)).board.version).toBe(3);
-    expect(await listCommand(fixture.dir, [], deps)).toContain("spec board");
-    expect(tip()).toBe(before);
-    rmSync(join(fixture.dir, floor));
+    {
+      using newer = newerPlugin();
+      newer.start();
+      expect(JSON.parse(await boardCommand(fixture.dir, ["--json"], deps)).board.version).toBe(3);
+      expect(await listCommand(fixture.dir, [], deps)).toContain("spec board");
+      expect(tip()).toBe(before);
+    }
     await boardCommand(fixture.dir, [], deps);
     expect(tip()).not.toBe(before);
   }, 30_000);

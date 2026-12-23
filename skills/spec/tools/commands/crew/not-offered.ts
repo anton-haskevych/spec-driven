@@ -1,12 +1,12 @@
-import { parkedPhases } from "../../crew/managed-tick-picks";
+import { askedPhases } from "../../crew/asked-phases";
+import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
+import { rowKey } from "../../core/row-key";
 import { describeHold, executePicks, type Hold } from "../../crew/holds";
 import { workKey, type PassedOver, type Pick } from "../../crew/pick";
-import { targetKey } from "../../crew/reservations-document";
-import type { RunFile } from "../../crew/run-state";
-import { boardSpecOffered } from "../../crew/scope";
+import { boardSpecOffered, type CrewTerms } from "../../crew/scope";
 import { ownerOf } from "../../core/people";
 import { readySet } from "../../ready/ready-set";
-import type { TickWorld } from "./tick";
+import type { TickWorld } from "./tick-world";
 
 export function describePassedOver(why: PassedOver, holds: readonly Hold[], { states, layouts }: TickWorld): string {
   switch (why.kind) {
@@ -23,14 +23,13 @@ export function describePassedOver(why: PassedOver, holds: readonly Hold[], { st
 const UNANSWERED = "it or a phase it needs has an unanswered question. Next: answer it, then launch with the answer";
 
 // Why the board never offered this phase to the picker.
-export function whyNotOffered(world: TickWorld, run: RunFile, work: Pick): string {
+export function whyNotOffered(world: TickWorld, run: CrewTerms, work: Pick): string {
   const { spec, phase } = work;
   const node = world.nodes?.get(spec);
   if (node?.meta.stale) return "its plan is stale: " + node.meta.stale + ". Next: review the spec";
   if (node && run.runner && !boardSpecOffered(node, run.runner))
     return "its spec is not offered to " + run.runner + " (owner " + (ownerOf(node.meta) ?? "none") + ", status " + node.status + ")";
-  if (parkedPhases({ states: world.states, run, questions: world.questions ?? [] }).has(targetKey({ kind: "execute", spec, id: phase })))
-    return UNANSWERED;
+  if (phasesHeldByQuestions(askedPhases(run, world.questions), world.states).has(rowKey(work))) return UNANSWERED;
   const row = world.ready.find(ready => ready.spec === spec && ready.phase === phase);
   if (row?.treeBusy) return "its folder is busy, " + row.treeBusy;
   if (row?.onlyOn) return "its spec exists only on " + row.onlyOn + ". Next: publish it";

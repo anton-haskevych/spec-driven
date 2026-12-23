@@ -1,0 +1,76 @@
+import type { Database } from "bun:sqlite";
+import type { Result } from "../core/result";
+import { change, type Edit } from "../hub/change";
+import type { NewEvent } from "../hub/event-kinds";
+import { read, type Hub } from "../hub/open";
+import type { CrewQuestion, CrewRun } from "./rules/crews";
+import { strangerRefusal } from "./rules/takeover";
+
+// What a crew remembers beside its workers: what its last tick saw, what the overseer was told, which plan was read, and
+// the questions that are on no board. Whoever reads a note knows its text.
+export interface RunNotes {
+  seen?: string;
+  told?: string;
+  plan?: string;
+}
+
+export function notesOf(hub: Hub, run: string): Result<RunNotes> {
+  return read(hub, (db) => {
+    const { seen, told, plan } = db.query<Record<keyof RunNotes, string | null>, [string]>("SELECT seen, told, plan FROM run_notes WHERE run = ?").get(run) ?? {};
+    return { ...(seen && { seen }), ...(told && { told }), ...(plan && { plan }) };
+  });
+}
+
+// Only the overseer's own look counts as seen. One that was replaced meanwhile saves nothing.
+export function remember(hub: Hub, by: string, run: string, notes: RunNotes): Result<void> {
+  return change(hub, (db) => asOverseer(db, by, run, () => {
+    db.run("INSERT INTO run_notes (run) VALUES (?) ON CONFLICT (run) DO NOTHING", [run]);
+    db.run("UPDATE run_notes SET seen = coalesce(?, seen), told = coalesce(?, told), plan = coalesce(?, plan) WHERE run = ?",
+      [notes.seen ?? null, notes.told ?? null, notes.plan ?? null, run]);
+    return { ok: true, value: undefined, events: "bookkeeping" };
+  }));
+}
+
+export function questionsOf(hub: Hub, run: string): Result<CrewQuestion[]> {
+  return read(hub, (db) => db.query<{ number: number; spec: string | null; phase: string | null; text: string; askedAt: number; answer: string | null; answeredAt: number | null }, [string]>(
+    "SELECT number, spec, phase, text, asked_at AS askedAt, answer, answered_at AS answeredAt FROM crew_questions WHERE run = ? ORDER BY number").all(run)
+    .map(({ spec, phase, answer, answeredAt, ...row }) => ({ ...row, ...(spec && { spec }), ...(phase && { phase }), ...(answer && { answer }), ...(answeredAt && { answeredAt }) })));
+}
+
+export function ask(hub: Hub, by: string, run: string, { spec, phase, text }: Pick<CrewQuestion, "spec" | "phase" | "text">, now: number): Result<number> {
+  return change(hub, (db) => asOverseer(db, by, run, ({ project }) => {
+    const number = (db.query<{ last: number | null }, [string]>("SELECT max(number) AS last FROM crew_questions WHERE run = ?").get(run)?.last ?? 0) + 1;
+    db.run("INSERT INTO crew_questions (run, number, spec, phase, text, asked_at) VALUES (?, ?, ?, ?, ?, ?)", [run, number, spec ?? null, phase ?? null, text, now]);
+    return { ok: true, value: number, events: [{ ...about(project, spec, phase), kind: "question-asked", text }] };
+  }));
+}
+
+// As they stood in the old run notes. What the hub has already stays.
+export function importQuestions(db: Database, questions: readonly ({ run: string } & CrewQuestion)[]): void {
+  for (const { run, number, spec, phase, text, askedAt, answer, answeredAt } of questions)
+    db.run("INSERT INTO crew_questions (run, number, spec, phase, text, asked_at, answer, answered_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (run, number) DO NOTHING",
+      [run, number, spec ?? null, phase ?? null, text, askedAt, answer ?? null, answeredAt ?? null]);
+}
+
+// What its overseer heard before this crew was in the hub.
+export function importTold(db: Database, run: string, told: string): void {
+  db.run("INSERT INTO run_notes (run, told) VALUES (?, ?) ON CONFLICT (run) DO NOTHING", [run, told]);
+}
+
+export function answer(hub: Hub, by: string, run: string, number: number, words: string, now: number): Result<void> {
+  return change(hub, (db) => asOverseer(db, by, run, ({ project }) => {
+    const open = db.query<{ spec: string | null; phase: string | null }, [string, number]>("SELECT spec, phase FROM crew_questions WHERE run = ? AND number = ? AND answer IS NULL").get(run, number);
+    if (!open) return { ok: false, reason: `question ${number} is not open` };
+    db.run("UPDATE crew_questions SET answer = ?, answered_at = ? WHERE run = ? AND number = ?", [words, now, run, number]);
+    return { ok: true, value: undefined, events: [{ ...about(project, open.spec, open.phase), kind: "question-answered", text: words }] };
+  }));
+}
+
+const about = (project: string, spec?: string | null, phase?: string | null): Pick<NewEvent, "project" | "spec" | "phase"> =>
+  ({ project, ...(spec && { spec }), ...(phase && { phase }) });
+
+function asOverseer<T>(db: Database, by: string, id: string, edit: (run: Pick<CrewRun, "project">) => Edit<T>): Edit<T> {
+  const run = db.query<Pick<CrewRun, "project" | "state"> & { overseer: string | null }, [string]>("SELECT project, state, overseer FROM runs WHERE id = ?").get(id);
+  const refused = strangerRefusal(run ? { state: run.state, ...(run.overseer !== null && { overseer: run.overseer }) } : undefined, by);
+  return refused || !run ? { ok: false, reason: refused ?? "" } : edit(run);
+}

@@ -1,11 +1,8 @@
-import { existsSync } from "node:fs";
 import type { Env } from "../core/env";
-import { join } from "node:path";
 import { gitAt, type Git } from "../core/git";
 import { NO_DEFAULT_BRANCH, defaultBranch, systemAsyncRunner, systemRunner, type AsyncRunner, type Runner } from "../core/run";
 import type { Result } from "../core/result";
 import { isoTimestamp } from "../core/schedule";
-import { findSpecs } from "../core/spec-folders";
 import { loadSpecStateFromFiles } from "../core/spec-state";
 import { isPlainObject } from "../record/document";
 import { boardRefusal, boardWriter, type BoardBinding } from "../sessions/board-writer";
@@ -20,7 +17,7 @@ import type { SpecDoc } from "../plan/docs/spec-doc";
 import { planJoin, type JoinPlan } from "../plan/join";
 import type { QuestionDoc } from "../questions/question-doc";
 import { specCard, type SpecCardSeed } from "../cards/spec-card";
-import { copyFromFolder } from "../plan/upgrade-read";
+import { copyFromFiles } from "../plan/upgrade-read";
 import { ghClient, type GhClient } from "../pr/gh";
 import { readTreeCopies } from "../plan/join-copies";
 import { missingPrDocs, type PrDoc } from "../plan/docs/pr-doc";
@@ -84,10 +81,10 @@ export const JOIN_MAX_OPS = 2000;
 export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spec" | "gh"> & { landed?: (head: string) => boolean },
   deps: Pick<JoinDeps, "asyncRunner" | "now">): Promise<Result<{ planned: JoinPlan; treesRead: number }>> {
   const { git, branch, spec } = joining;
-  const base = await boardBase(git, branch, "a join");
+  const base = boardBase(git, branch, "a join");
   if (!base.ok) return base;
-  const { tip, projectDir } = base.value;
-  const folders = findSpecs(projectDir, spec);
+  const { tip, docs } = base.value;
+  const folders = docs.named(spec);
   const [folder] = folders;
   if (!folder) return { ok: false, reason: `No spec named ${spec} on origin/${branch}; land the spec first.` };
   if (folders.length > 1) return { ok: false, reason: `${folders.length} specs are named ${spec} on origin/${branch}.` };
@@ -98,8 +95,8 @@ export async function previewJoin(joining: Pick<Joining, "git" | "branch" | "spe
   const { gh } = joining;
   const planned = planJoin({
     spec, joinedAt: isoTimestamp(deps.now()), base: { tree: branch, head: tip, state }, trees: trees.value,
-    onBase: (pointer) => existsSync(join(folder.dir, pointer)),
-    copy: (phases) => copyFromFolder(folder.dir, spec, phases, gh),
+    onBase: folder.has,
+    copy: (phases) => copyFromFiles(folder.read, spec, phases, gh),
   });
   return "refused" in planned ? { ok: false, reason: planned.refused } : { ok: true, value: { planned, treesRead: trees.value.length } };
 }

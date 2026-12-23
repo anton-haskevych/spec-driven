@@ -8,6 +8,7 @@ import type { PhaseState } from "../core/spec-state";
 import type { SpecNode } from "../graph/nodes";
 import type { SpecRow } from "../portfolio/rows";
 import type { ProcessSession } from "../sessions/live";
+import type { SpecFolder } from "../core/spec-folders";
 
 export function phaseLine(overrides: Partial<PhaseLine> = {}): PhaseLine {
   return { done: false, deployed: false, title: "Phase 1 — One", pointer: "phases/phase-1.md", ...overrides };
@@ -32,7 +33,7 @@ export function specMeta(overrides: Partial<SpecMeta> = {}): SpecMeta {
   return { area: [], domain: [], scope: [], ...overrides };
 }
 
-export function specNode(overrides: Partial<SpecNode> = {}): SpecNode {
+export function specNode(overrides: Partial<SpecNode<SpecFolder>> = {}): SpecNode<SpecFolder> {
   return {
     spec: { name: "checkout", dir: "/specs/checkout" },
     status: "active",

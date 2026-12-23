@@ -1,6 +1,3 @@
-import { join } from "node:path";
-import { readTextIfExists } from "../../core/files";
-import { findSpecs } from "../../core/spec-folders";
 import { NETWORK } from "../../core/remote-push";
 import { systemAsyncRunner } from "../../core/run";
 import { branchHistory, type BranchHistory } from "../../crew/branch-history";
@@ -19,7 +16,7 @@ import { recordPortsOf } from "../../core/git-seams";
 import { defaultBranch } from "../../core/run";
 import { cutSpecBranch, existingSpecBranches, startPlan, type StartSeen } from "../../crew/spec-branch-start";
 import { boardGraph, type BoardGraph } from "../../ready/board-graph";
-import { boardBase } from "../../plan/board-base";
+import { boardBase, type BoardBase } from "../../plan/board-base";
 import { deliveryBranch } from "../../plan/docs/pr-doc";
 import { validateRecordDoc } from "../../plan/kinds";
 import type { PhaseDeps } from "../../plan/phase-writer";
@@ -32,13 +29,13 @@ export const systemSpecBranchStarter = (deps: PhaseDeps): SpecBranchStarter => (
 
 // For crew start --spec: `ok: false` means the run must not start.
 export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec: string, shipAlone: string[]): Promise<{ ok: boolean; lines: string[] }> {
-  const refused = (reason: string) => ({ ok: false, lines: [`crew start: ${reason}`] });
+  const refused = (reason: string) => ({ ok: false, lines: [reason] });
   const branch = defaultBranch(projectDir, deps.runner);
   if (!branch) return refused("no default branch (origin/HEAD is unset)");
   const git = gitAt(projectDir, deps.runner);
   const port = recordPortsOf(git, deps)?.port;
   if (!port) return refused("this repo has no origin; spec-branch mode needs the board's record");
-  const base = await boardBase(git, branch, "spec-branch mode");
+  const base = boardBase(git, branch, "spec-branch mode");
   if (!base.ok) return refused(base.reason);
   const existing = existingSpecBranches(git, spec);
   if (!existing.ok) return refused(existing.reason);
@@ -67,14 +64,14 @@ export async function startSpecBranch(projectDir: string, deps: PhaseDeps, spec:
 }
 
 async function ensurePlan(
-  project: { projectDir: string; git: Git; branch: string; port: RecordPort; base: { projectDir: string; tip: string } },
+  project: { projectDir: string; git: Git; branch: string; port: RecordPort; base: BoardBase },
   request: { spec: string; shipAlone: string[]; existing: ExistingBranch[]; history?: BranchHistory; graph: BoardGraph; prior: ReturnType<typeof readWritablePlan> }, deps: PhaseDeps,
 ): Promise<{ reason: string } | { tip: string; lines: string[] }> {
   const { projectDir, git, branch, port, base } = project;
   const { spec, shipAlone, existing, history } = request;
-  const folders = findSpecs(base.projectDir, spec);
+  const folders = base.docs.named(spec);
   if (folders.length !== 1 || !folders[0]) return { reason: "Expected one published plan for " + spec };
-  if (hasBoardBanner(readTextIfExists(join(folders[0].dir, "progress.md")) ?? "")) return { tip: base.tip, lines: [] };
+  if (hasBoardBanner(folders[0].read("progress.md") ?? "")) return { tip: base.tip, lines: [] };
   const { prior } = request;
   if (prior && prior.spec.joinedFrom !== base.tip) return { reason: "Board and file plan diverged. Preserve both copies." };
   let date = prior?.spec.joinedAt;
@@ -91,7 +88,7 @@ async function ensurePlan(
     if (result.kind !== "landed") return { reason: result.kind === "unchanged" ? "Concurrent join. Read back the plan before starting." : notWritten(result) };
     date = planned.spec.joinedAt;
   }
-  const banner = await landBanner(git, branch, spec, { day: date!.slice(0, 10), expectedProject: base.projectDir,
+  const banner = await landBanner(git, branch, spec, { day: date!.slice(0, 10), expectedTip: base.tip,
     beforePush: () => boardRefusal(deps) });
   if (banner.kind !== "landed") return { reason: banner.reason };
   return { tip: banner.sha, lines: ["Joined " + spec + " to the project board."] };

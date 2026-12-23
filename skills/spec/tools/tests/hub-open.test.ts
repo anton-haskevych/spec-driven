@@ -9,7 +9,7 @@ import { event, hubFolder, say, valueOf } from "./hub-fixture";
 const OLD_PLUGIN = { ok: false as const, reason: "This session runs an older plugin. Restart it to continue." };
 
 test("a hub is durable, shared by every opener, and writable only through its two ways", () => {
-  using home = hubFolder();
+  using home = hubFolder({ asReleased: true });
   const [first, second] = [home.open(), home.open()];
   expect(second.id).toBe(first.id);
   expect(second.db.query("PRAGMA journal_mode").get()).toEqual({ journal_mode: "wal" });
@@ -34,6 +34,21 @@ test("an older plugin can't open the hub, and one that was waiting when the limi
   expect(say(old, "wrong")).toEqual(OLD_PLUGIN);
   expect(openHub(home.root)).toEqual(OLD_PLUGIN);
   expect(home.raw((db) => db.query("SELECT text FROM events").all())).toEqual([{ text: "news" }]);
+});
+
+test("a hub from before a column was added gets it and keeps its rows", () => {
+  using home = hubFolder();
+  valueOf(say(home.open(), "kept"));
+  home.raw((db) => {
+    db.run("INSERT INTO pulls (project, number, state) VALUES ('p', 7, 'OPEN')");
+    db.run("ALTER TABLE pulls DROP COLUMN answer");
+    db.run("ALTER TABLE synced DROP COLUMN prs_tried_at");
+    db.run("PRAGMA user_version = 3");
+  });
+  const hub = home.open();
+  expect(hub.db.query("SELECT number, state, answer FROM pulls").all()).toEqual([{ number: 7, state: "OPEN", answer: null }]);
+  expect(hub.db.query("SELECT prs_tried_at FROM synced").all()).toEqual([]);
+  expect(hub.db.query("SELECT text FROM events").all()).toEqual([{ text: "kept" }]);
 });
 
 test("a full disk says so, keeps what was there and starts no replacement", () => {

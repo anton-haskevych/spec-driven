@@ -1,7 +1,7 @@
 import type { BoardInputs } from "../../board/inputs";
-import { loadObservedBoardInputs } from "../../board/load";
+import { loadBoardInputs } from "../../board/load";
 import { joinedActivity } from "../../board/joined-activity";
-import { diskReader } from "../../core/spec-state";
+import { docsOf, type AnySpec } from "../../core/spec-docs";
 import { executionDeps } from "./runtime";
 import { loadNodes, type SpecNode } from "../../graph/nodes";
 import { readPlansAt, type PlanSource } from "../../plan/read-plans";
@@ -12,17 +12,19 @@ import { proposedShipAlone } from "../../ready/independent-groups";
 import { neighborsOf } from "../../ready/neighbors";
 import { ownSessionId } from "../../sessions/own";
 import type { JoinDeps } from "../join";
-import { crewPreview } from "./readiness";
+import { inCrews } from "./open-crews";
+import { previewCrew } from "./preview-crew";
+import type { SpecState } from "../../core/spec-state";
 
 type Changes = ReadonlyMap<string, JoinedPlan>;
 
-function projectedStates(nodes: Map<string, SpecNode>, after: Changes) {
-  const states = new Map<string, ReturnType<typeof joinedSpecState>>();
+function projectedStates(nodes: Map<string, SpecNode<AnySpec>>, after: Changes) {
+  const states = new Map<string, SpecState<AnySpec>>();
   for (const [name, plan] of after) {
     const node = nodes.get(name);
     if (!node) throw Error("missing plan for " + name);
     nodes.set(name, { ...node, phases: joinedPhaseMarks(plan), specBranch: plan.spec.specBranch });
-    states.set(name, joinedSpecState(node.spec, diskReader(node.spec.dir), plan));
+    states.set(name, joinedSpecState(node.spec, docsOf(node.spec).read, plan));
   }
   return states;
 }
@@ -44,13 +46,13 @@ function proposedBoard(inputs: BoardInputs, local: Map<string, SpecNode>, propos
   return { ...inputs, states, nodes, stages, workspaces, joinedActivity: activity, plans: { ...inputs.plans, joined, published: inputs.plans.published ?? inputs.plans } };
 }
 
-export async function planReadiness(root: string, spec: string, deps: JoinDeps, source: PlanSource | undefined, after: Changes = new Map()) {
+export async function planReadiness(root: string, spec: string, deps: JoinDeps, source?: PlanSource, after: Changes = new Map(), around?: ReadonlyMap<string, SpecNode<AnySpec>>) {
   const findings: string[] = [];
   try {
     const plans = source ?? readPlansAt(root, deps, deps.now());
-    const nodes = loadNodes(root, plans);
+    const nodes = new Map<string, SpecNode<AnySpec>>(around ?? loadNodes(root, plans));
     const states = projectedStates(nodes, after);
-    const stateOf = (folder: SpecNode["spec"]) => states.get(folder.name) ?? plans.state(folder);
+    const stateOf = (one: AnySpec): SpecState => states.get(one.name) ?? plans.state(one);
     const neighbors = neighborsOf(nodes, stateOf);
     for (const name of after.size ? after.keys() : [spec]) {
       const node = nodes.get(name);
@@ -64,14 +66,15 @@ export async function planReadiness(root: string, spec: string, deps: JoinDeps, 
     const crew = { ...executionDeps(), runner: deps.runner, asyncRunner: deps.asyncRunner, now: deps.now, env: deps.env ?? {} };
     const own = ownSessionId(crew.env);
     if (!own) return ["Crew conditional · session unavailable", ...findings].join(" · ");
-    const read = await loadObservedBoardInputs(root, { local: false, ownSessionId: own }, crew, deps.now());
+    const read = await loadBoardInputs(root, { local: false, ownSessionId: own }, crew, deps.now());
     if (!read.ok) return ["Crew conditional · " + read.reason, ...findings].join(" · ");
     const board = after.size ? proposedBoard(read.value, nodes, states, after) : read.value;
-    const picks = [];
-    for (const name of after.size ? after.keys() : [spec]) {
-      const result = await crewPreview(root, name, crew, board, after);
-      picks.push((after.size > 1 ? name + " · " : "") + result);
-    }
+    const picks = await inCrews(root, { deps: crew }, async (crews) => {
+      const lines = [];
+      for (const name of after.size ? after.keys() : [spec])
+        lines.push((after.size > 1 ? name + " · " : "") + await previewCrew(root, name, crews, crew, { board, proposed: after }));
+      return lines;
+    });
     return [...picks, ...findings].join(" · ");
   } catch (error) { return ["Crew conditional · " + String(error), ...findings].join(" · "); }
 }

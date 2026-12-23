@@ -42,6 +42,11 @@ export function eventsAfter(hub: Hub, cursor: Cursor, wanted: Wanted = () => tru
   });
 }
 
+// The newest event of one project, or of all.
+export function newestEvent(hub: Hub, project?: string): Result<number> {
+  return read(hub, (db) => db.query<{ seq: number | null }, [string | null]>("SELECT max(seq) AS seq FROM events WHERE ?1 IS NULL OR project = ?1").get(project ?? null)?.seq ?? 0);
+}
+
 function rowsAfter(db: Database, seq: number): EventRow[] {
   return db.query<EventRow, [number]>(
     "SELECT seq, at, project, spec, phase, kind, person, by_session, to_session, text FROM events WHERE seq > ? ORDER BY seq").all(seq);

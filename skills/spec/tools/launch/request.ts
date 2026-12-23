@@ -3,7 +3,7 @@ import { isPhaseId, normalizePhaseHint, SUB_COMMANDS } from "../context/request"
 import type { Result } from "../core/result";
 import { isPrGroup, SPEC_NAME } from "./title";
 
-export const LAUNCH_USAGE = "launch <sub-command> <spec-name> [<phase> | <group> [hold]] [--bg --brief <file>]";
+export const LAUNCH_USAGE = "launch <sub-command> <spec-name> [<phase> | <group> [hold]]";
 
 export interface LaunchRequest {
   subCommand: string;

@@ -1,26 +1,27 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { readFileSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
-import { directCrew } from "../commands/crew/direct";
+import { directWork } from "../commands/crew/direct-crew";
 import { phaseCommand } from "../commands/phase";
 import { planCommand } from "../commands/plan";
 import { crewRequest } from "../runtime/codex/crew-request";
 import { ordinaryRequest } from "../runtime/codex/invocation";
-import { controllerToken, withState } from "../crew/run-state";
+import type { CrewRun } from "../crew/rules/crews";
+import { crewsAt, hubFolder, valueOf } from "./hub-fixture";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocPath, questionDocPath, specDocPath } from "../plan/kinds";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { fakeCheckout, joinDeps, phaseDeps } from "./command-deps";
 import { fastCrewDeps } from "./crew-fake-deps";
-import { crewTree, env } from "./crew-tick-fast";
+import { crewTree, env, OWN } from "./crew-tick-fast";
 import { claim } from "./factories";
 import { docOf, seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 import { joinedFiles, withSettings } from "./tree";
 
-let tree: ReturnType<typeof crewTree>;
-beforeEach(() => { tree = crewTree(); });
-afterEach(() => tree.cleanup());
+let tree: ReturnType<typeof crewTree>, hub: ReturnType<typeof hubFolder>;
+beforeEach(() => { tree = crewTree(); hub = hubFolder(); });
+afterEach(() => { tree.cleanup(); hub[Symbol.dispose](); });
 
 // The check of the live service sits in the phase that has to ship first, with its approval and the switch behind it.
 const PHASES = [
@@ -37,25 +38,27 @@ function crew(phases: PhaseDoc[] = PHASES, spec: object = { specBranch: { cutFro
   tree.write(".git/HEAD", "");
   joinedFiles(tree, phases);
   const root = realpathSync(tree.root);
-  const checkout = fakeCheckout({ commonDir: join(root, ".git"), answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}]] });
+  const checkout = fakeCheckout({ commonDir: join(root, ".git"), answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}], [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }]] });
   seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }),
     [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }) });
   const deps = { ...fastCrewDeps(root, { env }), seams: checkout.seams };
-  const direct = (token: string, ...command: string[]) => directCrew(root, ["--spec", "alpha", token, ...command], deps, args => planCommand(root, args.slice(1), joinDeps(checkout)));
-  const revise = (token: string, changes: object[]) => direct(token, "plan", "revise", "alpha", "--file", tree.write("changes.json", JSON.stringify({ planVersion: 1, changes })));
-  const apply = (token: string, preview: string) => direct(token, "plan", "revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
-  return { ...checkout, root, direct, revise, apply, phase: (id: string) => docOf(checkout.record, phaseDocPath("alpha", id)) as PhaseDoc };
+  const crews = crewsAt(hub.open(), join(root, ".git"));
+  const started = (more: Partial<CrewRun> = {}) => valueOf(crews.store.change((all) => ({ ok: true, value: { ...all, runs: [{ id: "r", project: crews.project, commonDir: crews.commonDir, spec: "alpha", overseer: OWN, runner: "anton", state: "running", workers: 1, babysitters: 1, startedAt: 1, ...more }] } })));
+  const direct = (...command: string[]) => directWork(root, ["--spec", "alpha", ...command], crews, deps, args => planCommand(root, args.slice(1), joinDeps(checkout)));
+  const revise = (changes: object[]) => direct("plan", "revise", "alpha", "--file", tree.write("changes.json", JSON.stringify({ planVersion: 1, changes })));
+  const apply = (preview: string) => direct("plan", "revise", "alpha", "--file", tree.write("preview.json", preview), "--apply");
+  return { ...checkout, root, crews, started, direct, revise, apply, phase: (id: string) => docOf(checkout.record, phaseDocPath("alpha", id)) as PhaseDoc };
 }
 
 test("the current overseer moves a deployed check out of the release it blocks, whole and in one write", async () => {
-  const path = tree.run({ spec: "alpha" });
-  const token = controllerToken(readFileSync(path, "utf8"));
-  const { revise, apply, phase, record } = crew();
+  const { started, revise, apply, phase, record } = crew();
   const before = record.tip;
-  expect(await revise("stale", [MOVE, RETARGET])).toContain("controller changed");
-  const preview = await revise(token, [MOVE, RETARGET]);
+  started({ overseer: "somebody" });
+  expect(await revise([MOVE, RETARGET])).toContain("another session took this crew over");
+  started();
+  const preview = await revise([MOVE, RETARGET]);
   expect(record.tip).toBe(before);
-  expect(await apply(token, preview)).toContain("confirmed");
+  expect(await apply(preview)).toContain("confirmed");
   expect(phase("11").tasks.map(({ id, done }) => [id, done])).toEqual([["11.1", true], ["11.2", false]]);
   expect(phase("11").gate).toBeUndefined();
   expect(phase("11a")).toMatchObject({ gate: "outward", needsDeployed: ["11"], tasks: [{ id: "11.3", done: false }, { id: "11.4", done: false }] });
@@ -65,33 +68,33 @@ test("the current overseer moves a deployed check out of the release it blocks, 
   // An older clone could replay a queued commit into the moved check, so this plan is closed to it.
   expect(docOf(record, specDocPath("alpha"))).toMatchObject({ layout: 5, planVersion: 2 });
   const landed = record.tip;
-  expect(await apply(token, preview)).toContain("confirmed");
+  expect(await apply(preview)).toContain("confirmed");
   expect(record.tip).toBe(landed);
 });
 
 test("an approval never moves apart from its work, its wait or the people waiting for it", async () => {
-  const token = controllerToken(readFileSync(tree.run({ spec: "alpha" }), "utf8"));
-  const { revise, record } = crew();
-  expect(await revise(token, [MOVE])).toContain("phase 12 waited for it");
-  expect(await revise(token, [{ moveTasks: { ...MOVE.moveTasks, tasks: ["11.3"] } }, RETARGET])).toContain("11.3, 11.4 must move with it");
-  expect(await revise(token, [{ setPhase: { phase: "11a", fields: { needsDeployed: [] } } }, MOVE, RETARGET])).toContain("must wait for phase 11");
+  const { started, revise, record } = crew();
+  started();
+  expect(await revise([MOVE])).toContain("phase 12 waited for it");
+  expect(await revise([{ moveTasks: { ...MOVE.moveTasks, tasks: ["11.3"] } }, RETARGET])).toContain("11.3, 11.4 must move with it");
+  expect(await revise([{ setPhase: { phase: "11a", fields: { needsDeployed: [] } } }, MOVE, RETARGET])).toContain("must wait for phase 11");
   seedRecord(record, { [questionDocPath("alpha", "q2")]: questionDoc({ id: "q2", about: "alpha#11" }) });
-  expect(await revise(token, [MOVE, RETARGET])).toMatch(/whole phase|Conflicting open/);
+  expect(await revise([MOVE, RETARGET])).toMatch(/whole phase|Conflicting open/);
   seedRecord(record, { [questionDocPath("alpha", "q2")]: questionDoc({ id: "q2", about: "alpha#11", answer: { text: "ok", by: "A", at: "now" } }),
     [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", answer: { text: "Yes", by: "Anton", at: "now" } }) });
-  expect(await revise(token, [MOVE, RETARGET])).toContain("answered approval");
+  expect(await revise([MOVE, RETARGET])).toContain("answered approval");
   tree.write(".git/spec-board/claims/alpha#11.json", JSON.stringify(claim({ phase: "11" })));
-  expect(await revise(token, [{ changeTask: { phase: "11", action: "add", texts: ["More"] } }])).toContain("assigned");
+  expect(await revise([{ changeTask: { phase: "11", action: "add", texts: ["More"] } }])).toContain("assigned");
   expect((docOf(record, specDocPath("alpha")) as { planVersion: number }).planVersion).toBe(1);
 });
 
-test("before the start the same correction needs no controller, and gives way to any owner", async () => {
-  const { revise, apply, phase } = crew(PHASES, {});
-  const preview = await revise("--before-start", [MOVE, RETARGET]);
-  expect(await apply("--before-start", preview)).toContain("confirmed");
+test("before the start the same correction needs no crew, and gives way to one", async () => {
+  const { started, revise, apply, phase } = crew(PHASES, {});
+  const preview = await revise([MOVE, RETARGET]);
+  expect(await apply(preview)).toContain("confirmed");
   expect(phase("12").needs).toEqual(["11a"]);
-  tree.run({ spec: "alpha" });
-  expect(await revise("--before-start", [RETARGET])).toContain("already has a run");
+  started({ overseer: "somebody" });
+  expect(await revise([RETARGET])).toContain("another session took this crew over");
 });
 
 test("a Codex overseer reaches the same route, for its own spec only", () => {
@@ -103,20 +106,17 @@ test("a Codex overseer reaches the same route, for its own spec only", () => {
 });
 
 test("a plan another machine already started is not corrected as if it were new", async () => {
-  expect(await crew().revise("--before-start", [MOVE, RETARGET])).toContain("already started");
+  expect(await crew().revise([MOVE, RETARGET])).toContain("was started already");
 });
 
 test("the overseer's route covers its own plan and a paused run stays paused", async () => {
-  const path = tree.run({ spec: "alpha" });
-  await Bun.write(path, withState(readFileSync(path, "utf8"), "stood-down"));
-  const text = readFileSync(path, "utf8");
-  const { direct } = crew();
-  const token = controllerToken(text);
-  expect(await direct(token, "plan", "show", "beta")).toContain("invalid target");
-  expect(await direct(token, "plan", "revise", "alpha", "--file", "x.json", "--also", "beta")).toContain("invalid target");
-  expect(await direct(token, "plan", "apply", "alpha", "--file", "x.json")).toContain("invalid target");
-  expect(await direct(token, "plan", "show", "alpha")).toContain("11.3 pending");
-  expect(readFileSync(path, "utf8")).toBe(text);
+  const { started, direct, crews } = crew();
+  started({ state: "paused" });
+  expect(await direct("plan", "show", "beta")).toStartWith("usage: crew direct");
+  expect(await direct("plan", "revise", "alpha", "--file", "x.json", "--also", "beta")).toStartWith("usage: crew direct");
+  expect(await direct("plan", "apply", "alpha", "--file", "x.json")).toStartWith("usage: crew direct");
+  expect(await direct("plan", "show", "alpha")).toContain("11.3 pending");
+  expect(crews.store.read().runs).toMatchObject([{ state: "paused", overseer: OWN }]);
 });
 
 test("a single edit can't strand a question or add work to a deployed phase, and can move open work out of one", async () => {

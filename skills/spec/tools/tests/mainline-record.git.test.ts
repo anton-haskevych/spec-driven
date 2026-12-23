@@ -59,7 +59,7 @@ describe("the board's base reads joined specs from the record (real git)", () =>
 
   test("board off: no record fetch, every spec reads its files", async () => {
     const runner = counting();
-    const result = await loadMainline(gitAt(repo.dir, runner), "main", { timeoutMs: 10_000, local: false, now: NOW });
+    const result = await loadMainline(gitAt(repo.dir, runner), "main", { timeoutMs: 10_000, from: "origin", now: NOW });
     if (!result.ok) throw new Error(result.reason);
     expect(runner.recordFetches).toBe(0);
     expect(result.value.states.get("s1")?.phases[0]?.done).toBe(true);
@@ -68,7 +68,7 @@ describe("the board's base reads joined specs from the record (real git)", () =>
   test("board on: one fetch for 40 specs; the joined one reads the record, the rest their files", async () => {
     setBoard(BOARD_ON);
     const runner = counting();
-    const result = await loadMainline(gitAt(repo.dir, runner), "main", { timeoutMs: 10_000, local: false, now: NOW });
+    const result = await loadMainline(gitAt(repo.dir, runner), "main", { timeoutMs: 10_000, from: "origin", now: NOW });
     if (!result.ok) throw new Error(result.reason);
     const { states, nodes, plans } = result.value;
     expect(runner.recordFetches).toBe(1);

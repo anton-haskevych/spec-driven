@@ -1,9 +1,9 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { parseFrontmatter } from "../core/frontmatter";
+import { onDemand } from "../core/on-demand";
 import { allTasksDone, countTasks, summarizePhaseEntry, type PhaseEntrySummary } from "../core/phase-entry";
-import type { SpecFolder } from "../core/spec-folders";
-import { diskReader, loadSpecStateFromFiles, type PhaseState, type ReadSpecFile, type SpecState } from "../core/spec-state";
+import type { Spec } from "../core/spec-folders";
+import { docsOf, type AnySpec, type ReadSpecFile } from "../core/spec-docs";
+import { loadSpecStateFromFiles, type PhaseState, type SpecState } from "../core/spec-state";
 import type { PhaseMark } from "../graph/nodes";
 import { supportsSpecLayout } from "../record/layout";
 import type { RecordView } from "../record/view";
@@ -17,7 +17,7 @@ import type { QuestionDoc } from "../questions/question-doc";
 import { readSpecQuestions } from "../questions/read";
 
 // `read` replaces the folder on disk, for documents of another branch.
-export type SpecSource = (spec: SpecFolder, read?: ReadSpecFile) => SpecState;
+export type SpecSource = <S extends AnySpec>(spec: S, read?: ReadSpecFile) => SpecState<S>;
 
 export interface JoinedPlan {
   spec: SpecDoc;
@@ -32,7 +32,8 @@ export function stateSourceFor(view: RecordView | undefined, lookup = (name: str
   return (spec, read) => {
     const plan = lookup(spec.name);
     if (!plan) return loadSpecStateFromFiles(spec, read);
-    return { ...joinedSpecState(spec, read ?? diskReader(spec.dir), plan), reviewed: existsSync(join(spec.dir, "reviews")) };
+    const docs = docsOf(spec);
+    return { ...joinedSpecState(spec, read ?? docs.read, plan), reviewed: docs.has("reviews") };
   };
 }
 
@@ -59,7 +60,7 @@ export function readWritablePlan(view: RecordView, name: string): JoinedPlan | u
   return plan && completePlan(plan, name) ? plan : undefined;
 }
 
-export function joinedSpecState(spec: SpecFolder, read: ReadSpecFile, plan: JoinedPlan): SpecState {
+export function joinedSpecState<S extends Spec>(spec: S, read: ReadSpecFile, plan: JoinedPlan): SpecState<S> {
   const phases = plan.phases.filter(doc => !doc.retired).map((doc) => joinedPhase(read, doc, plan.spec.name));
   return { spec, hasProgress: true, phases, inFlight: joinedNotes(read, phases, plan), ...(plan.spec.preferredOrder && { preferredOrder: plan.spec.preferredOrder }) };
 }
@@ -88,7 +89,7 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
   const lines = doc.tasks.map(taskLine);
   const composed = prose === undefined ? undefined : composePhase(bodyOf(prose), lines);
   const entry = composed?.entry;
-  const fromProse: Partial<PhaseEntrySummary> = entry === undefined ? {} : summarizePhaseEntry(entry);
+  const fromProse = onDemand((): Partial<PhaseEntrySummary> => entry === undefined ? {} : summarizePhaseEntry(entry));
   return {
     id: doc.id,
     name: doc.title,
@@ -102,7 +103,10 @@ function joinedPhase(read: ReadSpecFile, doc: PhaseDoc, spec: string): PhaseStat
     edges: { declared: true, needs: doc.needs, needsMerged: doc.needsMerged ?? [], needsDeployed: doc.needsDeployed ?? [], sameFilesAs: doc.sameFilesAs ?? [], ...(doc.pr ? { pr: doc.pr } : {}) },
     entry,
     liveTasks: { record: phaseDocPath(spec, doc.id), end: composed?.end, lines, prose: composed?.prose },
-    summary: { ...fromProse, deliverables: count, nextRun: firstOpenRun(doc.tasks) },
+    summary: {
+      get goal() { return fromProse().goal; }, get outcome() { return fromProse().outcome; }, get work() { return fromProse().work; },
+      deliverables: count, nextRun: firstOpenRun(doc.tasks),
+    },
     schedule: { ...(doc.due ? { due: doc.due } : {}), problems: [] },
     code: doc.code,
     playbook: doc.playbook,

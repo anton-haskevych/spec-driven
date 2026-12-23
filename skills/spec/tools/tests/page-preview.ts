@@ -32,8 +32,8 @@ const server = await startPageServer({
   port,
   version: "preview",
   refresher: repo
-    ? refresher({ readTip: () => undefined, buildModel: () => loadPageModel(repo, runners, new Date()), now: Date.now })
-    : refresher({ readTip: () => record.tip, buildModel: async () => ({ ok: true, value: pageModel(pageInputs(docsAtTip())) }), now: Date.now }),
+    ? refresher({ news: async () => undefined, buildModel: () => loadPageModel(repo, runners, new Date()), now: Date.now })
+    : refresher({ news: async () => record.tip, buildModel: async () => ({ ok: true, value: pageModel(pageInputs(docsAtTip())) }), now: Date.now }),
   answer: (body) =>
     repo ? readOnly() : answerFromPage(body, {
       send: (intent, plan) => sendIntent(record, outbox, { session: undefined, command: "answer", args: intent }, {}, { validate: validateRecordDoc }, new Date(), plan),

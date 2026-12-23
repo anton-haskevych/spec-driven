@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Git } from "../core/git";
 import { pushCommit } from "../publish/push-commit";
 import { UNREADABLE, type IntentRun, type IntentRunners } from "../record/outbox";
-import type { IntentPlanners } from "../record/overlay";
+import type { IntentPlanners } from "../record/visible-documents";
 import { pushedCommit, readTickIntent, tickPlan, type TickIntent, type TickSeen } from "./ops/tick";
 import { pushGateOn } from "./push-hold";
 import type { RecordPlan } from "../record/write";

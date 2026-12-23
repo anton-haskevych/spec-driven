@@ -1,3 +1,4 @@
+import { availableParallelism } from "node:os";
 import { $ } from "bun";
 import { indexSources } from "../skills/spec/tools/tests/real-git/debt-scan-imports";
 
@@ -15,15 +16,21 @@ export function phaseTests(changed: string[], { tests, reverse }: TestIndex) {
   return [...direct].sort();
 }
 
+// A change anywhere can break a crew's rules, so these always run. Together they stay within 3 seconds.
+const SIMULATOR = "skills/spec/tools/tests/simulator/";
+
 if (import.meta.main) {
   const base = process.env.VERIFY_BASE || (await $`git merge-base HEAD origin/main`.quiet().nothrow()).text().trim() || "HEAD";
   const diff = await $`git diff --name-only -z ${base} -- skills`.quiet();
   const added = await $`git ls-files --others --exclude-standard -z -- skills`.quiet();
   const changed = (diff.text() + added.text()).split("\0").filter(Boolean);
-  const files = phaseTests(changed, indexSources(process.cwd()));
+  const index = indexSources(process.cwd());
+  const files = phaseTests(changed, index);
   if (!files.length) {
     console.log("No matching unit tests. Running project gate and settings smoke tests.");
     files.push("skills/spec/tools/tests/playbook.test.ts", "skills/spec/tools/tests/settings.test.ts");
   }
-  await $`bun test --parallel=6 --bail ${files.map(path => "./" + path)}`;
+  const all = new Set([...files, ...[...index.tests].filter((path) => path.startsWith(SIMULATOR))]);
+  // More than the machine has cores only makes each test slower, up to its time limit.
+  await $`bun test --parallel=${Math.min(6, availableParallelism())} --bail ${[...all].map(path => "./" + path)}`;
 }

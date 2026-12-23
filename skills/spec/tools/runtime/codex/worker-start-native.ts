@@ -40,7 +40,7 @@ export function launchWindow(ports: WorkerStartRpc & { cancel?: AbortSignal }, s
   const abort = () => expired.resolve({ ok: false, reason: "launch interrupted" });
   signal.addEventListener("abort", abort, { once: true });
   const native: NativeStart & { stage: string } = {
-    source, cwd, signal, stage: "reservation check",
+    source, cwd, signal, stage: "last check",
     rpc: {
       get source() { return ports.source; },
       request: request => Promise.race([ports.request(request, signal), expired.promise]),

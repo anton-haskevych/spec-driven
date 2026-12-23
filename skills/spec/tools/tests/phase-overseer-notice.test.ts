@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { overseerNoticeFor, withOverseerNotice } from "../commands/phase/overseer-notice";
-import { newRunFile } from "../crew/run-state";
+import { openHub } from "../hub/open";
+import { crewsAt, valueOf } from "./hub-fixture";
 import { appendNotice, type PhaseOutcome, type PhaseWriter } from "../plan/phase-writer";
 import type { LiveSession } from "../sessions/live";
 import { gitStub } from "./stub-runner";
@@ -50,6 +51,14 @@ describe("overseerNoticeFor", () => {
   afterEach(() => tree?.cleanup());
   const runner = () => gitStub({ commonDir: `${tree.root}/.git`, toplevel: tree.root });
 
+  // The lookup opens the hub of the computer, here the one all tests of this process share.
+  function directedBy(overseer: string) {
+    const hub = valueOf(openHub());
+    const { store, project, commonDir } = crewsAt(hub, `${tree.root}/.git`);
+    valueOf(store.change((all) => ({ ok: true, value: { ...all, runs: [...all.runs, { id: crypto.randomUUID(), project, commonDir, spec: "alpha", overseer, runner: "anton", state: "running", workers: 1, babysitters: 1, startedAt: 1 }] } })));
+    hub.close();
+  }
+
   function lookup(own: string, sessions: LiveSession[] | undefined) {
     let loaded = 0;
     const of = overseerNoticeFor(tree.root, { runner: runner(), env: { CLAUDE_CODE_SESSION_ID: own } }, () => {
@@ -59,9 +68,10 @@ describe("overseerNoticeFor", () => {
     return { of, loads: () => loaded };
   }
 
-  test("names a live overseer that isn't this session; liveness is read only once a run file is found", () => {
+  test("names a live overseer that isn't this session; liveness is read only once a crew is found", () => {
     tree = createTree("phase-notice-");
-    tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", overseer: OTHER, runner: "anton", started: "t", caps: { workers: 1, babysitters: 1 } }));
+    tree.write(".git/HEAD", "");
+    directedBy(OTHER);
     const fromWorker = lookup("worker-1", [liveSession({ sessionId: OTHER })]);
     expect(fromWorker.of("alpha")).toBe(OTHER);
     expect(fromWorker.of("beta")).toBeUndefined();
@@ -73,7 +83,8 @@ describe("overseerNoticeFor", () => {
 
   test("a parked overseer tab counts as the session it parked into", () => {
     tree = createTree("phase-notice-");
-    tree.write(".git/spec-board/crew/run-alpha.md", newRunFile({ spec: "alpha", overseer: "4efef1e3-old", runner: "anton", started: "t", caps: { workers: 1, babysitters: 1 } }));
+    tree.write(".git/HEAD", "");
+    directedBy("4efef1e3-old");
     const sessions = [liveSession({ sessionId: "4efef1e3-old", parkedJobId: "48777164" }), liveSession({ sessionId: "48777164-new" })];
     expect(lookup("48777164-new", sessions).of("alpha")).toBeUndefined();
     expect(lookup("worker-1", sessions).of("alpha")).toBe("48777164-new");

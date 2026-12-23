@@ -1,7 +1,6 @@
 import type { BoardBinding } from "../sessions/board-writer";
 import type { SourceRef } from "../runtime/sessions";
-import { join } from "node:path";
-import { readTextIfExists } from "../core/files";
+import { docsOf, type AnySpec, type CommittedDocs } from "../core/spec-docs";
 import { findSpecs } from "../core/spec-folders";
 import { OLDER_PLUGIN } from "../record/write";
 import { hasBoardBanner } from "./banner";
@@ -9,6 +8,7 @@ import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
 import type { Runner } from "../core/run";
 import { loadSettings } from "../playbook/settings";
+import type { SpecState } from "../core/spec-state";
 import type { FieldsSource, MarksSource, ScheduleSource } from "../graph/nodes";
 import { cardSchedules, type CardSchedule } from "../cards/spec-card";
 import type { RecordFields } from "../graph/spec-fields";
@@ -17,7 +17,8 @@ import type { PrDoc } from "./docs/pr-doc";
 import type { SpecDoc } from "./docs/spec-doc";
 import { readSpecPrDocs } from "./pr-sync";
 import { listOutbox, outboxDir, type OutboxEntry } from "../record/outbox";
-import { overlayIntents } from "../record/overlay";
+import { hasLanded } from "../record/replay";
+import { visibleDocuments } from "../record/visible-documents";
 import { gitRecordReadPort, readRecord, recordViewOf, type RecordRead, type RecordReadOptions, type RecordReadPort } from "../record/read";
 import { INTENT_PLANNERS } from "./intents";
 import { aboutOf } from "../questions/question-doc";
@@ -40,7 +41,8 @@ export interface PlanSource {
   pending: number;
 }
 
-export function planWriteProblem(projectDir: string, plans: PlanSource, spec: string): string | undefined {
+// `project`: a checkout, or the documents of a commit.
+export function planWriteProblem(project: string | CommittedDocs, plans: PlanSource, spec: string): string | undefined {
   const { record } = plans;
   if (record.kind === "newer") return OLDER_PLUGIN;
   if (record.kind === "none" && record.problem) return record.problem;
@@ -53,10 +55,11 @@ export function planWriteProblem(projectDir: string, plans: PlanSource, spec: st
     return;
   }
   if (record.kind === "read" && record.view.version(specDocPath(spec)) !== undefined) return `unreadable board plan for ${spec}`;
-  if (findSpecs(projectDir, spec).some(({ dir }) => hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? ""))) return `the board plan for ${spec} is unavailable`;
+  const files: AnySpec[] = typeof project === "string" ? findSpecs(project, spec) : project.named(spec);
+  if (files.some((each) => hasBoardBanner(docsOf(each).read("progress.md") ?? ""))) return `the board plan for ${spec} is unavailable`;
 }
 
-export function sourceProblem(root: string, plans: PlanSource, name: string) {
+export function sourceProblem(root: string | CommittedDocs, plans: PlanSource, name: string) {
   const problem = planWriteProblem(root, plans, name);
   if (problem) return problem;
   const joined = plans.joined(name);
@@ -83,10 +86,11 @@ export interface PlanReadDeps extends Seamed, BoardBinding {
 export function readPlans(git: Git, options: RecordReadOptions & { fetchTimeoutMs?: number; read?: RecordReadPort; sources?: readonly SourceRef[] }): PlanSource {
   const port = options.read ?? gitRecordReadPort(git, options.fetchTimeoutMs);
   const read: RecordRead = port ? readRecord(port, options) : { kind: "none" };
-  if (read.kind !== "read") return planSourceOf(read);
+  if (!port || read.kind !== "read") return planSourceOf(read);
   const queued = queuedIntents(git, options.sources);
   if (!queued.length) return planSourceOf(read);
-  const plans = planSourceOf({ ...read, view: overlayIntents(read.view, queued, INTENT_PLANNERS, { validate: validateRecordDoc, sources: options.sources }) }, queued.length);
+  const view = visibleDocuments(read.view, queued, INTENT_PLANNERS, { validate: validateRecordDoc, sources: options.sources, landed: (change) => hasLanded(port, read.view.tip, change) });
+  const plans = planSourceOf({ ...read, view }, queued.length);
   return { ...plans, published: planSourceOf(read) };
 }
 
@@ -131,15 +135,32 @@ export function planSourceOf(record: RecordRead, pending = 0): PlanSource {
   };
 }
 
+// For a command that looks at every spec more than once and writes nothing: each folder is read once.
+export function keepingStates(plans: PlanSource): PlanSource {
+  const kept = new Map<string | AnySpec, SpecState<AnySpec>>();
+  return { ...plans, state(spec, read) {
+    if (read) return plans.state(spec, read);
+    const key = spec.dir ?? spec;
+    const state = kept.get(key) ?? plans.state(spec);
+    kept.set(key, state);
+    return { ...state, spec };
+  } };
+}
+
 // Through the command's seams: a checkout they give no record port reads its files only.
 export function readPlansWith(git: Git, deps: Seamed & BoardBinding, options: RecordReadOptions): PlanSource {
   const ports = recordPortsOf(git, deps);
   return ports ? readPlans(git, { ...options, read: ports.read, sources: deps.boardSession?.sources }) : FILES_ONLY;
 }
 
-// A one-spec command in a checkout: it fetches when this checkout's settings turn the board on.
+// A command in a checkout whose settings turn the board on reads what every session here shares.
 export function readPlansAt(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  return readPlansWith(gitAt(projectDir, deps.runner), deps, { fetch: loadSettings(projectDir).board.record, now });
+  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: loadSettings(projectDir).board.record ? "hub" : "clone", now });
+}
+
+// As origin has them right now, for what a release or a pull request is decided by.
+export function readPlansNow(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
+  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: loadSettings(projectDir).board.record ? "origin" : "clone", now });
 }
 
 export type SpecPlans = Pick<PlanSource, "state" | "prs" | "joined">;
@@ -157,7 +178,7 @@ export function specStatesAt(projectDir: string, deps: PlanReadDeps, now: Date):
 
 // Hooks and the doctor never fetch: they read what the last fetch left.
 export function readLocalPlans(projectDir: string, deps: PlanReadDeps, now: Date): PlanSource {
-  return readPlansWith(gitAt(projectDir, deps.runner), deps, { fetch: false, now });
+  return readPlansWith(gitAt(projectDir, deps.runner), deps, { from: "clone", now });
 }
 
 function recordFieldsOf({ status, owner, focus, ship, specBranch }: SpecDoc): RecordFields {

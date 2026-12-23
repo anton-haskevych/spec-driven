@@ -1,5 +1,6 @@
-import { existsSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
 import { readClaimDocuments } from "../../claims/read-documents";
 import type { ClaimDocument } from "../../claims/document";
 import { loadWorkspaces } from "../../workspaces/list";
@@ -15,14 +16,15 @@ import { findSpecs, optionalSpec, resolveSpec, type SpecFolder } from "../../cor
 import { buildRuntimeBoard } from "../../board/runtime-board";
 import { readLocalPlans, readPlansAt } from "../../plan/read-plans";
 import { taskLine } from "../../plan/state-source";
-import { baseProject } from "../../mainline/load";
-import { loadSettings } from "../../playbook/settings";
+import { documentsAt } from "../../mainline/main-documents";
+import { publishedSettings } from "../../playbook/settings";
 import { CLAUDE_CODE_SOURCE } from "../../sessions/own";
 import { sessionLabel } from "../../sessions/label";
 import type { SessionRef } from "../sessions";
 import { sameSession } from "../identity";
 import type { parseOrdinary } from "./invocation";
 import { personaBindings } from "./personas";
+import type { CommittedDocs } from "../../core/spec-docs";
 
 type Request = ReturnType<typeof parseOrdinary>;
 export function simpleRead({ mode, words, positionals }: Request) {
@@ -54,7 +56,18 @@ function pendingWork(cwd: string, spec: string, docs: readonly ClaimDocument[], 
   });
 }
 
-async function recentPlan(cwd: string, name: string, runner: Runner, local: SpecFolder | undefined) {
+// A pack reads a checkout. This one lasts as long as the command.
+function asFolder(docs: CommittedDocs): string {
+  const dir = mkdtempSync(join(tmpdir(), "spec-main-"));
+  process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+  for (const [path, text] of docs.texts()) {
+    mkdirSync(join(dir, dirname(path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+  return dir;
+}
+
+function recentPlan(cwd: string, name: string, runner: Runner, local: SpecFolder | undefined) {
   const git = gitAt(cwd, runner);
   const branch = git.out(["symbolic-ref", "--short", "HEAD"]);
   const remote = git.out(["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
@@ -62,12 +75,13 @@ async function recentPlan(cwd: string, name: string, runner: Runner, local: Spec
   const tip = git.out(["rev-parse", "--verify", remote.value]);
   if (!tip.ok || git.run(["merge-base", "--is-ancestor", "HEAD", tip.value]).code) return;
   if (local && git.run(["diff", "--quiet", "HEAD", tip.value, "--", relative(cwd, local.dir)]).code === 0) return;
-  const base = await baseProject(git, tip.value);
+  const base = documentsAt(git, tip.value);
   if (!base.ok) return "Cached default unavailable: " + base.reason;
-  if (loadSettings(base.value.dir, "origin").docs !== "main") return;
-  const spec = optionalSpec(base.value.dir, name);
+  if (publishedSettings(base.value).settings.docs !== "main") return;
+  const dir = asFolder(base.value);
+  const spec = optionalSpec(dir, name);
   if (!spec || typeof spec === "string") return spec;
-  return { spec, dir: base.value.dir, note: "Showing cached " + remote.value + " at " + tip.value.slice(0, 8) +
+  return { spec, dir, note: "Showing cached " + remote.value + " at " + tip.value.slice(0, 8) +
     ". This checkout is behind. Local edits are excluded and remain untouched." };
 }
 
@@ -82,7 +96,7 @@ export async function localReport(input: Request, cwd: string, runner: Runner, o
     const { name, phase } = parsed.value;
     const checkout = optionalSpec(cwd, name);
     if (typeof checkout === "string") return { ok: false as const, reason: checkout };
-    const base = await recentPlan(cwd, name, localGit(runner), checkout);
+    const base = recentPlan(cwd, name, localGit(runner), checkout);
     if (typeof base === "string") return { ok: false as const, reason: base };
     const result = await localStatus(cwd, base?.spec ?? checkout ?? "no spec named " + name, phase, deps, base?.dir);
     return base && result.ok ? { ok: true as const, value: base.note + "\n" + result.value } : result;
@@ -108,7 +122,7 @@ export async function ordinaryContext(input: Request, cwd: string, root: string,
   const request = { mode, ...target };
   const checkout = optionalSpec(cwd, request.name);
   if (typeof checkout === "string") throw Error(checkout);
-  const recent = mode === "resume" || mode === "execute" ? await recentPlan(cwd, request.name, runner, checkout) : undefined;
+  const recent = mode === "resume" || mode === "execute" ? recentPlan(cwd, request.name, runner, checkout) : undefined;
   if (mode === "resume" && typeof recent === "string") throw Error(recent);
   const base = typeof recent === "string" ? undefined : recent;
   const project = base?.dir ?? cwd;

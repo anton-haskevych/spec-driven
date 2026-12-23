@@ -1,5 +1,5 @@
 import { phaseInFlightFile, readInFlight, type InFlightNote } from "../core/in-flight";
-import type { ReadSpecFile } from "../core/spec-state";
+import type { ReadSpecFile } from "../core/spec-docs";
 import { NOTES_LAYOUT } from "../record/layout";
 import { withAnswer, withPark, type ParkEntry } from "../core/park";
 import { questionsOn } from "../questions/on-phase";

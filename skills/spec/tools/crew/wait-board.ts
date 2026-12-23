@@ -1,17 +1,10 @@
 import { isOffered } from "../core/people";
 import { hasFinishedStatus } from "../graph/nodes";
 import type { WatchScope } from "./wait-scope";
-import { CLAIM_REFS } from "../claims/remote-payload";
-import { validClaimSha } from "../claims/remote-documents";
-import type { Git } from "../core/git";
-import { NETWORK } from "../core/remote-push";
-import { planSourceOf, type PlanSource } from "../plan/read-plans";
+import type { PlanSource } from "../plan/read-plans";
 import { phaseMerged } from "../plan/delivery-history";
 import { completePlan, phaseDocDone } from "../plan/state-source";
 import { questionsFolder, specDocPath } from "../plan/kinds";
-import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
-import { directRecordTip, gitRecordPort } from "../record/ref";
-import { readRecordSnapshot, recordLayout } from "../record/view";
 import { digest } from "../core/digest";
 import { type Facts } from "./wait-state";
 
@@ -69,72 +62,4 @@ export function boardFacts(plans: PlanSource, scope: WatchScope): Facts {
     }
   }
   return facts;
-}
-
-export function advertisement(git: Git) {
-  const result = git.out(["ls-remote", "--refs", "origin", RECORD_REF, CLAIM_REFS + "/*"], NETWORK);
-  if (!result.ok) throw Error(result.reason);
-  return result.value;
-}
-
-export function originSample(value: string, specs: ReadonlySet<string>) {
-  const claims: Facts = new Map();
-  let tip: string | undefined;
-  for (const row of value ? value.split("\n") : []) {
-    const [sha, ref, extra] = row.split("\t");
-    if (!sha || !validClaimSha(sha) || !ref || extra !== undefined) throw Error("invalid origin advertisement");
-    if (ref === RECORD_REF && !tip) { tip = sha; continue; }
-    const [, , name, phase, rest] = ref.split("/");
-    if (!ref.startsWith(CLAIM_REFS + "/") || !name || !phase || rest !== undefined) throw Error("invalid origin claim");
-    if (specs.has(name)) claims.set(name + " " + phase + " remote ownership", sha);
-  }
-  return { tip, claims };
-}
-
-// Never update the tracking ref or replay local writes. Only a changed tip needs document reads.
-export function boardReader(git: Git, scope: WatchScope) {
-  let tracking: string | undefined;
-  let previous: string | undefined;
-  let cached: Facts = new Map();
-  function sample(tip: string | undefined, remote: boolean) {
-    if (!tip) return new Map<string, string>();
-    if (tip === previous) return cached;
-    if (remote && tracking !== tip) {
-      const fetched = git.out(["fetch", "-q", "--refmap=", "--no-write-fetch-head", "--no-prune",
-        "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin", RECORD_REF], NETWORK);
-      if (!fetched.ok) throw Error(fetched.reason);
-    }
-    const port = gitRecordPort(git);
-    if (!port) throw Error("board reader unavailable");
-    const snapshot = readRecordSnapshot({
-      blobIdsByPath(sha) {
-        const ids = port.blobIdsByPath(sha);
-        if (!ids.ok) return ids;
-        for (const path of ids.value.keys()) {
-          const [folder, name] = path.split("/");
-          if (path !== META_PATH && !(folder === "specs" && name && (scope.boardRunner || scope.specs.has(name) || scope.producers.has(name)))) ids.value.delete(path);
-        }
-        return ids;
-      },
-      readBlobs: port.readBlobs,
-    }, tip);
-    if (!snapshot.ok) throw Error(snapshot.reason);
-    const layout = recordLayout(snapshot.value);
-    if (snapshot.value.version(META_PATH) && (!layout || layout > RECORD_LAYOUT)) throw Error("unreadable board layout");
-    cached = boardFacts(planSourceOf({ kind: "read", view: snapshot.value, live: remote }), scope);
-    previous = tip;
-    return cached;
-  }
-  return {
-    local() {
-      const tip = directRecordTip(git);
-      if (!tip) throw Error("cannot verify local board tip");
-      const sha = tip.kind === "at" ? tip.sha : undefined;
-      if (sha === tracking) return;
-      const facts = sample(sha, false);
-      tracking = sha;
-      return facts;
-    },
-    remote: (tip?: string) => sample(tip, true),
-  };
 }

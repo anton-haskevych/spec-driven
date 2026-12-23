@@ -10,6 +10,9 @@ import type { SpecNode } from "../graph/nodes";
 import type { PlanSource } from "../plan/read-plans";
 import type { PhaseActivity } from "./activity";
 import type { MainAhead } from "./main-ahead";
+import type { MainBehind } from "./main-behind";
+import type { AnySpec } from "../core/spec-docs";
+import type { SpecFolder } from "../core/spec-folders";
 
 export type { HeldClaim };
 
@@ -18,6 +21,8 @@ export interface BaseRef {
   sha: string;
   date: string;
   fetch: Result<void> | "local";
+  // When what the remote said was read. Absent: just now, or never (`fetch`).
+  readAt?: string;
 }
 
 export type SpecStage = "prep" | "create";
@@ -27,7 +32,7 @@ export interface WorkspaceView {
   path: string;
   branch?: string;
   isMain: boolean;
-  states: ReadonlyMap<string, SpecState>;
+  states: ReadonlyMap<string, SpecState<SpecFolder>>;
   branchOnly: ReadonlyMap<string, SpecNode>;
 }
 
@@ -42,7 +47,7 @@ export interface BoardInputs {
   currentPath: string;
   base: BaseRef;
   nodes: ReadonlyMap<string, SpecNode>;
-  states: ReadonlyMap<string, SpecState>;
+  states: ReadonlyMap<string, SpecState<AnySpec>>;
   stages: ReadonlyMap<string, SpecStage>;
   // Read once per command: joined specs come from the record, the rest from files.
   plans: PlanSource;
@@ -57,6 +62,8 @@ export interface BoardInputs {
   sessions: Result<LiveSession[]> | "local";
   claims: readonly HeldClaim[];
   prs: Result<PrRow[]> | "local";
+  // From when the PRs are, once GitHub stopped answering.
+  prsNote?: string;
   // Spec → its PR documents as GitHub has them now; only specs on layout 2.
   prDocs: ReadonlyMap<string, readonly PrDoc[]>;
   // Merged PRs that are proven but not written on their phases yet.
@@ -69,5 +76,9 @@ export interface BoardInputs {
   thisHost: string;
   // Commits on the local default branch that origin's lacks; absent when there are none.
   mainAhead?: MainAhead;
+  // Edits that keep the main folder from following main.
+  mainBehind?: MainBehind;
+  // When the files of the folder that waits longest were read.
+  oldestCheck?: number;
   ownSessionId?: string;
 }

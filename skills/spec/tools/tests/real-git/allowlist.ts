@@ -3,7 +3,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "board-command.git.test.ts": "base refresh, worktree identity and owner metadata from real Git",
   "board-inputs.git.test.ts": "loadBoardInputs: claims from origin's refs and a scan of a claimed worktree",
   "board-joined-golden.git.test.ts": "joined and file plans read together with live worktree and claim evidence",
-  "board-local-work.git.test.ts": "withLocalWork: counts this machine's trees as they are now in git",
   "card-command.git.test.ts": "independent numbering, published settings and real cross-host source replay",
   "card-load-command.git.test.ts": "a bulk import and number reassignment land as one published record commit",
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
@@ -13,7 +12,6 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "codex-packaged-entry.git.test.ts": "the copied Codex CLI reaches stored context in a real workspace",
   "commit-onto.git.test.ts": "commitOnto: builds a commit on another branch's tip with plumbing, leaving the checkout alone",
   "context-stored-runtime.git.test.ts": "persisted handoff, publication and recovery across separate host processes",
-  "crew-overseer-command.git.test.ts": "ordinary serial and parallel lane creation and claim publication on a file origin",
   "crew-tick.git.test.ts": "remote claims, independent lane histories and process restart receipts",
   "deployed-land.git.test.ts": "deployed phase publication on main, idempotence and unchanged checkout",
   "focus-command.git.test.ts": "focus lands its band on origin's default branch",
@@ -25,7 +23,7 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "join-tidy.git.test.ts": "held files in linked and remote branches and recovery from a lost tidy publication",
   "land-on-main.git.test.ts": "landOnMain: commits onto a fetched origin tip and retries when it moved",
   "landed-work.git.test.ts": "containment on the shared branch: short and missing commits, a snapshot merge and an unreachable origin",
-  "mainline-base-cache.git.test.ts": "base cache: git archive of origin's default branch into the common dir",
+  "main-documents.git.test.ts": "main's documents: raw blobs of a commit, and what differs between two",
   "mainline-load.git.test.ts": "loadMainline: fetches origin and reads its spec docs, not the checkout's",
   "mainline-record.git.test.ts": "the board's base reads joined specs from the record ref in one fetch",
   "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
@@ -41,9 +39,9 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "publish-commands.git.test.ts": "remote pushes, merge-back, safe closure and recovery from partial publication",
   "publish.git.test.ts": "publish-docs: git merge-tree lands spec docs on main or names the conflict",
   "push.git.test.ts": "pushBranch: push flags (no hooks, no prompt, timeout) against a real origin",
+  "sync-upkeep.git.test.ts": "rounds against a real origin: one advertisement, objects by commit id, the folder that has main open, the lease of other commands",
   "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
-  "record-mirror.git.test.ts": "the record's local copy: git archive of each tip into the common dir",
   "record-plan-changes.git.test.ts": "concurrent plan edits, offline sync and installed board approvals",
   "record-race.git.test.ts": "racing record writers on three clones: lease refusals and re-plans on real refs",
   "record-readers.git.test.ts": "one-spec readers fetch a joined spec's record once",
@@ -76,12 +74,11 @@ export const REAL_GIT_FILES: Record<string, string> = {
   "workspaces-scan.git.test.ts": "scanWorkspaces: the main checkout and worktrees from git worktree list",
 };
 
-export const REAL_GIT_CAP = 74;
+export const REAL_GIT_CAP = 75;
 
 // Files that still build a repo per test or at collection time. May only shrink; phase 9 empties it.
 export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "board-inputs.git.test.ts": "one repo per file in phase 9",
-  "board-local-work.git.test.ts": "one repo per file in phase 9",
   "claim-command.git.test.ts": "branch and claim refs, takeover rollback and cross-worktree ownership",
   "claims-store.git.test.ts": "one repo per file in phase 9",
   "codex-packaged-entry.git.test.ts": "one repo per file in phase 9",
@@ -96,7 +93,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "join-command.git.test.ts": "joined banner, linked HEAD, concurrent joins and approved cross-host publication",
   "join-tidy.git.test.ts": "held files in linked and remote branches and recovery from a lost tidy publication",
   "land-on-main.git.test.ts": "one repo per file in phase 9",
-  "mainline-base-cache.git.test.ts": "one repo per file in phase 9",
   "owner-command.git.test.ts": "published owner changes from a named person or configured Git identity",
   "page-process.git.test.ts": "one repo per file in phase 9",
   "plan-changed-hook.git.test.ts": "one repo per file in phase 9",
@@ -111,7 +107,6 @@ export const REPO_BUILD_EXCEPTIONS: Record<string, string> = {
   "push.git.test.ts": "one repo per file in phase 9",
   "record-command.git.test.ts": "native queue isolation and actual mirror refresh",
   "record-export.git.test.ts": "published history, unjoin recovery and rejoining",
-  "record-mirror.git.test.ts": "one repo per file in phase 9",
   "record-tick.git.test.ts": "two independent machine tips, rejected branch pushes and interrupted publication",
   "record-upgrade.git.test.ts": "published fields, notes and upgrade commit order on main",
   "runtime-legacy-readers.git.test.ts": "one repo per file in phase 9",

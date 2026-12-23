@@ -1,7 +1,7 @@
 import type { ReadyRow } from "../../board/model";
 import { prerequisiteRefs } from "../../core/phase-edges";
 import type { SpecState } from "../../core/spec-state";
-import { phasesInRef } from "../../graph/relations";
+import { phasesInRef } from "../../core/phase-ref";
 import { phaseNeeds, isWip } from "../../ready/ready-set";
 
 export function preferredGroups(value: unknown, phases: readonly string[], problems: string[]): string[][] | undefined {

@@ -1,0 +1,162 @@
+import { existsSync } from "node:fs";
+import { parseJson } from "../core/json";
+import { gitAt } from "../core/git";
+import type { Runner } from "../core/run";
+import { LOCAL_CODEX } from "../runtime/sessions";
+import type { Liveness } from "../runtime/liveness";
+import type { HostReading, HostSnapshot, KnownWorker, WorkerHost } from "../runtime/worker-host";
+import { isOwner, ownerIn, ownerNow, processTable } from "../workspaces/abandoned-lock";
+import type { ClosePorts } from "./actions/close";
+import { startOf, type LaunchPorts } from "./actions/launch";
+import type { MessagePorts } from "./actions/message";
+import type { CrewStore } from "./actions/worker-row";
+import { assignmentLine } from "./brief";
+import { ownCommits } from "./finished-work";
+import type { CrewDeps } from "./deps";
+import { blindness, distrusted } from "./gather-liveness";
+import { occupies, type Closing, type Worker } from "./rules/crews";
+import { livenessOfWorker } from "./worker-liveness";
+
+// What the crew's actions ask about a worker, answered by its host, its folder and its board. What an answer means is
+// decided elsewhere.
+
+export interface WorkerWorld {
+  deps: Pick<CrewDeps, "hosts" | "runner" | "env" | "now" | "claudeHome" | "claudeAt">;
+  store: Pick<CrewStore, "read">;
+  // The main folder of the clone this worker belongs to. None when it is gone.
+  folderOf(worker: Worker): string | undefined;
+  // Which tasks of its phase are done, read in its own folder, or in the main one when that is gone.
+  doneTasks(worker: Worker, folder: string): string[] | undefined;
+}
+
+// What its host said about a worker, as far as somebody may have to act on it.
+export type Seen = { liveness: Liveness } & Pick<HostReading, "waitingFor" | "turnEnded">;
+
+export type WorkerPorts = Pick<LaunchPorts, "me" | "isGone"> & ClosePorts & Omit<MessagePorts, "hostOf"> & {
+  hostOf(worker: Worker): WorkerHost;
+  // The last answer about each worker that was asked for.
+  seen: ReadonlyMap<string, Seen>;
+  // Whether it ended, asked again now, and whether that session is this worker's. A short id can be used again.
+  stillEnded(worker: Worker): Promise<boolean>;
+};
+
+// For one pass: Claude's list is read once and again before anybody is given up.
+export function workerPorts(world: WorkerWorld): WorkerPorts {
+  const { deps, store } = world;
+  const { runner } = deps;
+  const seen = new Map<string, Seen>();
+  const lists: ClaudeLists = new Map();
+  async function judge(worker: Worker): Promise<HostReading & { liveness: Liveness }> {
+    const reading = await look(deps, worker, lists);
+    return { ...reading, liveness: livenessOfWorker(worker, reading, store.read().claims, deps.now().getTime()) };
+  }
+  const hostOf = (worker: Worker) => hostIn(deps, worker);
+  return {
+    get me() { return thisProcess(runner); },
+    isGone: (sender) => isGone(sender, runner),
+    now: () => deps.now().getTime(),
+    crews: () => store.read(),
+    hostOf,
+    known: knownWorker,
+    seen,
+    async liveness(worker) {
+      let now = await judge(worker);
+      if (now.liveness.kind === "ended" && worker.host === "claude" && occupies(worker)) {
+        lists.clear();
+        now = await judge(worker);
+      }
+      const { liveness, waitingFor, turnEnded } = now;
+      seen.set(worker.id, { liveness, ...(waitingFor && { waitingFor }), ...(turnEnded && { turnEnded }) });
+      return liveness;
+    },
+    async stillEnded(worker) {
+      lists.clear();
+      const { liveness, title, cwd } = await judge(worker);
+      return liveness.kind === "ended" && title === worker.title && cwd === worker.cwd;
+    },
+    measure: (worker) => measure(world, worker),
+    async lateSession(worker) {
+      if (worker.sentAt === undefined || worker.cwd === undefined) return undefined;
+      const found = await hostOf(worker).find(startOf(worker), true);
+      return found.kind === "found" ? found.worker.id : undefined;
+    },
+  };
+}
+
+// A person can have several Claude folders. Asked in the wrong one, every worker would look ended.
+function hostIn({ hosts, claudeHome, claudeAt }: WorkerWorld["deps"], { host, launch }: Worker): WorkerHost {
+  const home = launch?.home;
+  return host === "claude" && home !== undefined && home !== claudeHome && claudeAt ? claudeAt(home) : hosts[host];
+}
+
+type ClaudeLists = Map<WorkerHost, HostSnapshot>;
+
+async function look(deps: WorkerWorld["deps"], worker: Worker, lists: ClaudeLists = new Map()): Promise<HostReading> {
+  const known = knownWorker(worker);
+  const host = hostIn(deps, worker);
+  if (host.listNow) {
+    const claude = lists.get(host) ?? host.listNow();
+    lists.set(host, claude);
+    const blind = host === deps.hosts.claude ? blindness(claude, deps) : undefined;
+    return (blind ? distrusted(claude, blind) : claude).of(known.id);
+  }
+  const [reading] = await host.list([known]);
+  return reading ?? { id: known.id, facts: { runtime: "codex", turn: { unread: "no answer from Codex" } } };
+}
+
+// Claude's own commands take the first part of an id.
+const hostId = ({ host, session = "" }: Worker) => host === "claude" ? session.split("-")[0]! : session;
+
+export function knownWorker(worker: Worker): KnownWorker {
+  const { id, host, kind, spec, target, title, cwd = "", launch = {}, turn, shutdown, digest } = worker;
+  const known = { id: hostId(worker), title };
+  // Claude knows its sessions by their id alone.
+  if (host === "claude" || turn === undefined) return known;
+  return { ...known, assignment: {
+    source: LOCAL_CODEX, cwd, firstTurn: turn, revision: launch.revision ?? "", launchKey: id, ...(shutdown !== undefined && { shutdown }),
+    words: [kind, spec, target, ...(launch.hold ? ["hold"] : [])],
+    headline: assignmentLine({ spec, target: kind === "execute" ? { phase: target } : { group: target }, tree: cwd }),
+    accepts: (sent) => digest === undefined || digest === sent,
+  } };
+}
+
+async function measure({ deps, folderOf, doneTasks }: WorkerWorld, worker: Worker): Promise<Closing> {
+  const { kind, enteredAt, claimedAt, launch } = worker;
+  const folder = folderOf(worker);
+  const seen = await look(deps, worker);
+  const endHead = endOf(worker, folder, deps.runner);
+  const own = folder === undefined ? undefined : ownCommits(gitAt(folder, deps.runner), launch?.head, endHead);
+  const board = worker.cwd !== undefined && existsSync(worker.cwd) ? worker.cwd : folder;
+  const done = board === undefined ? undefined : doneTasks(worker, board);
+  const toldToStop = kind === "execute" && seen.followedUp && enteredAt === undefined && claimedAt === undefined;
+  return { ...(endHead && { endHead }), ...(own !== undefined && { ownCommits: own }), ...(done && { doneTasks: done }), ...(toldToStop && { stoodDown: true as const }) };
+}
+
+// Where its commits end. The branch outlives the folder and can hold commits that were never pushed.
+function endOf({ cwd, branch }: Worker, folder: string | undefined, runner: Runner): string | undefined {
+  const there = cwd !== undefined && existsSync(cwd) ? gitAt(cwd, runner).out(["rev-parse", "HEAD"]) : undefined;
+  if (there?.ok) return there.value;
+  if (folder === undefined || branch === undefined) return undefined;
+  for (const place of ["heads/", "remotes/origin/"]) {
+    const tip = gitAt(folder, runner).out(["rev-parse", "--verify", "--quiet", "refs/" + place + branch]);
+    if (tip.ok) return tip.value;
+  }
+  return undefined;
+}
+
+let self: string | undefined;
+
+// Worked out once: a later look finds other processes beside this one, and it would no longer know itself.
+function thisProcess(runner: Runner): string {
+  if (self !== undefined) return self;
+  const rows = processTable(runner);
+  const own = rows && ownerIn(rows);
+  if (!own) throw Error("the process list can't be read, so nothing can be sent");
+  return self = JSON.stringify(own);
+}
+
+// Nobody who can still write a row left text that can't be read, and whoever is named in none is not there to ask.
+function isGone(sender: string, runner: Runner): boolean {
+  const owner = parseJson(sender);
+  return !isOwner(owner) || ownerNow(owner, runner).kind === "abandoned";
+}

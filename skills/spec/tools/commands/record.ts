@@ -4,7 +4,7 @@ import type { Env } from "../core/env";
 import { gitAt, gitCommonDir, type Git } from "../core/git";
 import { recordPortsOf, type Seamed } from "../core/git-seams";
 import { systemRunner, type Runner } from "../core/run";
-import { readRecordCopy, refreshRecordCopy } from "../record/mirror";
+import { recordReading } from "../record/shared-record";
 import { dropEntry, flushOutbox, listOutbox, outboxDir, refusedFor, type IntentRunners } from "../record/outbox";
 import type { Validate } from "../record/plan-writes";
 import { boardWriter, type BoardBinding } from "../sessions/board-writer";
@@ -24,7 +24,6 @@ export interface RecordDeps extends Seamed, BoardBinding {
 
 interface RecordWorld {
   git: Git;
-  commonDir: string;
   outbox: string;
   deps: RecordDeps;
 }
@@ -43,7 +42,7 @@ export async function recordCommand(projectDir: string, args: readonly string[],
   const git = gitAt(projectDir, deps.runner);
   const commonDir = gitCommonDir(git);
   if (!commonDir.ok) return `record: ${commonDir.reason}`;
-  const world = { git, commonDir: commonDir.value, outbox: outboxDir(commonDir.value), deps };
+  const world = { git, outbox: outboxDir(commonDir.value), deps };
   if (action === "status") return `record: ${statusLine(world)}`;
   if (action === "sync") return `record: ${await syncLine(world)}`;
   if (action === "drop" && n !== undefined && /^\d+$/.test(n)) return dropEntry(world.outbox, Number(n)) ? `record: dropped #${n}` : `record: no queued change #${n}`;
@@ -53,7 +52,7 @@ export async function recordCommand(projectDir: string, args: readonly string[],
 function statusLine(world: RecordWorld): string {
   const tip = recordPortsOf(world.git, world.deps)?.read.trackingTip();
   const tipPart = tip ? `tip ${tip.slice(0, 7)}` : "no record fetched yet";
-  return [tipPart, copyPart(world), ...outboxParts(world)].join(" · ");
+  return [tipPart, readingPart(world), ...outboxParts(world)].join(" · ");
 }
 
 async function syncLine(world: RecordWorld): Promise<string> {
@@ -68,19 +67,17 @@ async function syncLine(world: RecordWorld): Promise<string> {
   if (tip.kind === "busy" || tip.kind === "failed") return tip.reason;
   const sent = flushed.kind === "flushed" && flushed.sent > 0 ? [`sent ${flushed.sent}`] : [];
   if (tip.kind === "absent") return ["no record on origin yet", ...sent, ...outboxParts(world)].join(" · ");
-  const copy = await refreshRecordCopy(world.git, world.commonDir, tip.sha);
-  const copyResult = copy.ok ? "local copy refreshed" : `local copy not refreshed: ${copy.reason}`;
-  return [`synced ${tip.sha.slice(0, 7)}`, copyResult, ...sent, ...outboxParts(world)].join(" · ");
+  return [`synced ${tip.sha.slice(0, 7)}`, ...sent, ...outboxParts(world)].join(" · ");
 }
 
 function offlineLine(world: RecordWorld): string {
-  return [`origin unreachable; ${copyPart(world)}`, ...outboxParts(world)].join(" · ");
+  return [`origin unreachable; ${readingPart(world)}`, ...outboxParts(world)].join(" · ");
 }
 
-function copyPart(world: RecordWorld): string {
+function readingPart(world: RecordWorld): string {
   const now = world.deps.now();
-  const copy = readRecordCopy(world.commonDir, now);
-  return copy ? `local copy from ${ago(new Date(now.getTime() - copy.ageMs), now)} ago` : "no local copy";
+  const reading = recordReading(world.git, now);
+  return reading ? `read ${ago(new Date(now.getTime() - reading.ageMs), now)} ago` : "not read by a session here yet";
 }
 
 function outboxParts(world: RecordWorld): string[] {

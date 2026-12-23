@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import type { SpecFolder } from "../core/spec-folders";
 import type { SpecNode } from "../graph/nodes";
 import { inFlightOverlaps, sharedPaths, undeclaredOverlaps } from "../graph/overlap";
 import { specNode } from "./factories";
 
-const node = (name: string, codeMapPaths: string[], overrides: Partial<SpecNode> = {}): SpecNode =>
+const node = (name: string, codeMapPaths: string[], overrides: Partial<SpecNode<SpecFolder>> = {}): SpecNode =>
   specNode({ spec: { name, dir: `/specs/${name}` }, codeMapPaths, ...overrides });
 const nodesOf = (...list: SpecNode[]) => new Map(list.map((entry) => [entry.spec.name, entry]));
 const hubUsers = (path: string) => Array.from({ length: 5 }, (_, index) => node(`hub-${index}`, [path]));

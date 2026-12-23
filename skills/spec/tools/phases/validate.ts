@@ -1,8 +1,9 @@
 import { join } from "node:path";
-import { readThroughEdits, type FileEdit } from "../core/apply-edits";
+import type { FileEdit } from "../core/apply-edits";
 import { parsePhaseLines } from "../core/progress";
 import type { SpecFolder } from "../core/spec-folders";
-import { diskReader, specStateFrom, type ReadSpecFile } from "../core/spec-state";
+import { docsOf, type AnySpec, type ReadSpecFile } from "../core/spec-docs";
+import { specStateFrom } from "../core/spec-state";
 import { newIssues, type Issue } from "../doctor/issue";
 import type { SpecNode } from "../graph/nodes";
 import { phaseEdgeIssues } from "../doctor/phase-edges";
@@ -11,8 +12,11 @@ import { taskPhaseIssues } from "../doctor/task-phases";
 
 type Nodes = ReadonlyMap<string, SpecNode>;
 
-export function issuesIntroducedBy(spec: SpecFolder, edits: readonly FileEdit[], nodes: Nodes = new Map()): Issue[] {
-  return newIssues(phaseIssues(spec, diskReader(spec.dir), nodes), phaseIssues(spec, readThroughEdits(spec.dir, edits), nodes));
+export function issuesIntroducedBy(spec: AnySpec, edits: readonly FileEdit[], nodes: Nodes = new Map()): Issue[] {
+  const { path, read } = docsOf(spec);
+  const planned = new Map(edits.map((edit) => [edit.file, edit.text]));
+  const folder = { name: spec.name, dir: path };
+  return newIssues(phaseIssues(folder, read, nodes), phaseIssues(folder, (each) => planned.get(join(path, each)) ?? read(each), nodes));
 }
 
 function phaseIssues(spec: SpecFolder, read: ReadSpecFile, nodes: Nodes): Issue[] {

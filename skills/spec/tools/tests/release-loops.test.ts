@@ -59,7 +59,7 @@ test("a later loop is found while an earlier phase can still start", () => {
 test("a loop through another spec is traced, and an unreadable neighbor stays unknown", () => {
   const own = spec([phase("1", { needs: ["billing#4"], pr: "A" })]);
   const billing = spec([phase("4", { "needs-merged": ["checkout#1"], pr: "Z" })], "billing");
-  const nodes = new Map([own, billing].map(state => [state.spec.name, specNode({ spec: state.spec,
+  const nodes = new Map([own, billing].map(state => [state.spec.name, specNode({ spec: { name: state.spec.name, dir: "" },
     phases: state.phases.map(({ id, done, deployed }) => ({ id, done, deployed })) })]));
   const neighbors = (name: string) => name === "billing" ? { state: billing, layout: specLayout(billing) } : undefined;
   const layout = specLayout(own, alone());

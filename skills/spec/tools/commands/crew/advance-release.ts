@@ -1,4 +1,4 @@
-import type { CrewDeps, RunFileStore } from "../../crew/deps";
+import type { CrewDeps } from "../../crew/deps";
 import { readReleaseSituation, type ReleaseNow } from "../../crew/read-release-situation";
 import { namePhases, releaseStepLines, type ReleaseLines } from "../../crew/release-step-lines";
 import { releaseStep, type ReleaseStep } from "../../crew/rules/release-step";
@@ -8,11 +8,12 @@ import { dropSeal, endRelease, finishFirst, savePrNumber, sealRelease } from "..
 import { recordPr } from "../../plan/pr-sync-send";
 import { writeRelease } from "../../plan/write-release";
 import { continueOwned } from "./continue";
+import type { ReleasingCrew } from "./releasing-crew";
 
 export interface Advance {
   root: string;
   spec: string;
-  store: RunFileStore;
+  crew(): ReleasingCrew;
   deps: CrewDeps;
   // Phases that can't start, with what each waits for.
   stuck?: ReadonlyMap<string, string>;
@@ -28,13 +29,13 @@ type Waiting = Extract<ReleaseStep, { kind: "wait" | "ask" | "launch" | "closed"
 type Doing = Exclude<ReleaseStep, Waiting>;
 const isWaiting = (step: ReleaseStep): step is Waiting => ["wait", "ask", "launch", "closed"].includes(step.kind);
 
-// Takes a requested release as far as it goes now. Every step is read and decided again after the one before it. For
-// whoever holds the run's control, on a running run.
-export async function advanceRelease({ root, spec, store, deps, stuck = new Map() }: Advance): Promise<Advanced> {
+// Takes a requested release as far as it goes now. Every step is read and decided again after the one before it. For the
+// overseer of a running crew.
+export async function advanceRelease({ root, spec, crew, deps, stuck = new Map() }: Advance): Promise<Advanced> {
   const result: Advanced = { done: [], forYou: [], wrote: false };
   const taken = new Set<ReleaseStep["kind"]>();
   for (;;) {
-    const read = await readReleaseSituation(root, spec, deps, { runText: store.read() ?? "", stuck });
+    const read = await readReleaseSituation(root, spec, deps, { sentFor: crew().sentFor, stuck });
     if (!read.ok) return { ...result, forYou: [...result.forYou, `Release of ${spec} · can't tell where it stands: ${read.reason}. The next tick checks again.`] };
     if (!read.value) return result;
     const step = releaseStep(read.value.situation);
@@ -45,7 +46,7 @@ export async function advanceRelease({ root, spec, store, deps, stuck = new Map(
     // The same step twice settles nothing. The next tick looks again.
     if (taken.has(step.kind)) return result;
     taken.add(step.kind);
-    const { problem, line, over } = await take({ root, spec, store, deps }, step, read.value);
+    const { problem, line, over } = await take({ root, spec, crew, deps }, step, read.value);
     if (problem) return { ...result, forYou: [...result.forYou, `Release of ${spec} · ${problem}. The next tick tries again.`] };
     result.wrote = true;
     if (line) result.done.push(`Release of ${spec} · ${line}`);
@@ -107,9 +108,9 @@ async function savePr({ root, spec, deps }: Omit<Advance, "stuck">, number: numb
 }
 
 async function carryOn(at: Omit<Advance, "stuck">, number: number, now: ReleaseNow): Promise<Taken> {
-  const { root, spec, store, deps } = at;
+  const { root, spec, crew, deps } = at;
   const saved = await savePr(at, number, now);
-  const next = await continueOwned(root, spec, store, store.read() ?? "", deps);
+  const next = await continueOwned(root, spec, crew(), deps);
   if (next.kind === "held") return { problem: [`PR #${number} merged. The next branch isn't ready: ${next.text}`, saved.problem].filter(Boolean).join(". ") };
   const { sealed } = now.situation.release;
   const extra = now.observed?.headRefOid && now.observed.headRefOid !== sealed?.head ? ` It merged at ${now.observed.headRefOid.slice(0, 7)}, with commits added after the check at ${sealed?.head.slice(0, 7)}.` : "";

@@ -1,0 +1,99 @@
+import { samePhase } from "../../core/phase-title";
+import { realpathSync } from "node:fs";
+import type { Entering } from "../../claims/phase-places";
+import type { Result } from "../../core/result";
+import { lookAfterOne } from "../../crew/actions/tick";
+import { assignmentOf, startsOn, type Assignment } from "../../crew/assignment";
+import type { CrewDeps } from "../../crew/deps";
+import { ownEndInTheWay, ownershipCheck } from "../../crew/ownership-check";
+import type { ProjectCrews } from "../../crew/project-crews";
+import { isSession, occupies, type Worker } from "../../crew/rules/crews";
+import { isTheirs } from "../../crew/rules/entering";
+import { appOf } from "../../runtime/identity";
+import { changesNothing, dispatchLegacy, onlyLooks } from "../../runtime/legacy-writer";
+import { ownSessionId, sessionRefOf } from "../../sessions/own";
+import { crewWorkers } from "./crew-workers";
+import { withCrews, type CrewsAtHand, type Reach } from "./open-crews";
+import { placesInHub } from "./phase-places";
+import { executionDeps } from "./runtime";
+
+// The first commands of a worker that its crew sent to this folder. It has no claim yet, and mostly its own row doesn't
+// know its session.
+export interface Arrival {
+  assignment: Assignment;
+  // Still what it was sent for. Asked under the lease.
+  current(): boolean;
+  enter(): Promise<Result<void>>;
+}
+
+type Placed = Worker & { cwd: string };
+
+export function arrivingWorker(crews: ProjectCrews, cwd: string, args: readonly string[], deps: CrewDeps): Arrival | undefined {
+  const about = startsOn(args), session = ownSessionId(deps.env);
+  if (!about || !session) return undefined;
+  const { store, project } = crews;
+  const isHere = (worker: Worker): worker is Placed => worker.project === project && worker.run !== undefined && worker.kind === "execute" && worker.cwd === cwd
+    && occupies(worker) && worker.spec === about.spec && (about.phase === undefined || samePhase(worker.target, about.phase));
+  const here = () => store.read().workers.find(isHere);
+  const worker = here();
+  // Its host is asked for its name only when nothing else can tell whose row this is.
+  const name = worker?.session === undefined && worker?.thread === undefined ? nameOf(session, deps) : undefined;
+  const isOwn = (row: Worker | undefined) => row !== undefined && isTheirs(row, { session, cwd, host: appOf(session), ...(name && { listedAs: name }) });
+  if (!worker || !isOwn(worker)) return undefined;
+  const assignment = assignmentOf(store.read(), worker);
+  if (!assignment) return undefined;
+  const who: Entering = { spec: worker.spec, phase: worker.target, session, cwd, ...(name && { name }) };
+  return {
+    assignment,
+    current() { const now = here(); return now?.id === worker.id && isOwn(now); },
+    enter: () => placesInHub(crews, cwd, deps).enter(who),
+  };
+}
+
+function nameOf(session: string, { liveSessions }: CrewDeps): string | undefined {
+  const sessions = liveSessions();
+  return sessions.ok ? sessions.value.find(({ sessionId }) => sessionId === session)?.name : undefined;
+}
+
+// Whoever starts somebody shares the six slots with every clone.
+const STARTS = [["crew", "start"], ["crew", "resume"], ["crew", "tick"], ["crew", "launch"], ["launch", "execute"], ["claim", "take"]];
+
+// They write to the clone, but what they need from its crews they can do without.
+const READS = ["context", "lessons"];
+
+export function reachOf(args: readonly string[]): Reach {
+  const [command = "", action] = args;
+  if (STARTS.some(([starts, by]) => command === starts && action === by)) return "every clone";
+  const looks = onlyLooks(args) || (READS.includes(command) && !startsOn(args)) || (command === "crew" && action === undefined);
+  return looks ? "nothing" : "own clone";
+}
+
+// Every command of a Claude session. One that only looks opens the crews itself when it needs them.
+export function dispatchForSession(root: string, args: readonly string[], act: (given: CrewsAtHand & { assignment?: Assignment }) => Promise<string>, deps: CrewDeps = executionDeps(), options?: Parameters<typeof withCrews>[4]): Promise<string> {
+  if (changesNothing(root, args, deps.runner)) return act({ deps });
+  return withCrews(root, deps, reachOf(args), (crews) => dispatchWithCrews(crews, root, args, deps, (assignment) => act({ crews, deps, ...(assignment && { assignment }) })), options);
+}
+
+// Runs a command that may change something. A worker that was given up and goes on, because somebody resumed it or its
+// start came late, first gets its place back when nobody took it.
+export async function dispatchWithCrews(crews: ProjectCrews, cwd: string, args: readonly string[], deps: CrewDeps, act: (assignment?: Assignment) => Promise<string>): Promise<string> {
+  const { store, project } = crews;
+  const session = ownSessionId(deps.env), own = session === undefined ? undefined : sessionRefOf(session);
+  const reads = { runner: deps.runner, workers: () => ({ ok: true, value: store.read().workers.filter((worker) => worker.project === project) } as const) };
+  const givenUp = ownEndInTheWay(cwd, args, own, reads)(realpathSync.native(crews.commonDir)) ?? (session && leftHere(store.read().workers, session, cwd, args));
+  if (session && givenUp) await lookAfterOne({ store, by: session, workers: crewWorkers(crews, cwd, deps) }, givenUp);
+  const arrival = arrivingWorker(crews, cwd, args, deps);
+  const refuses = ownershipCheck(cwd, args, own, reads);
+  return dispatchLegacy(cwd, args, deps.runner, async () => {
+    const entered = await arrival?.enter();
+    if (entered && !entered.ok) throw Error(`writer protection: ${args.slice(0, 2).join(" ")} · ${entered.reason}`);
+    return act(arrival?.assignment);
+  }, { refusal: (stateDir) => refuses(stateDir) ?? (arrival && !arrival.current() ? "the crew gave this work to somebody else" : undefined) });
+}
+
+// A start that was given up knows no session. Its host says whether it is this one.
+function leftHere(workers: readonly Worker[], session: string, cwd: string, args: readonly string[]): Worker | undefined {
+  const about = startsOn(args);
+  return about && workers.findLast((worker) => !occupies(worker) && worker.state !== "released" && worker.run !== undefined && worker.cwd === cwd && worker.spec === about.spec
+    && (about.phase === undefined || samePhase(worker.target, about.phase)) && (worker.session === undefined ? worker.sentAt !== undefined : isSession(worker, session)));
+}

@@ -1,4 +1,3 @@
-import { pausedPlacement } from "./crew-parallel-git";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +18,6 @@ describe("addTree (real git)", () => {
     root = join(repo.root, "trees");
   });
   afterEach(() => repo.cleanup());
-  test.each(["git", "host"] as const)("sibling receipt survives a paused %s child", stage => pausedPlacement(repo, stage, isolatedRunner, isolatedAsyncRunner), 20000);
 
   test("cuts a new branch from freshly fetched origin, never from local HEAD", async () => {
     const other = repo.clone("other");

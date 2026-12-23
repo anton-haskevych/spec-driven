@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { specStateFrom, type SpecState } from "../core/spec-state";
+import { specStateFrom } from "../core/spec-state";
 import { FILES_ONLY, type SpecPlans } from "../plan/read-plans";
 import { ghClient } from "../pr/gh";
 import { pickGroup, prGroups } from "../pr/groups";
@@ -8,6 +8,7 @@ import { phasedSpecFiles, prView, type PhaseSketch } from "./pr-factories";
 import { stubRunner, type CannedRuns } from "./stub-runner";
 import { prDoc, specDoc } from "./record-factories";
 import { createTree, type Tree } from "./tree";
+import type { SpecSource } from "../plan/state-source";
 
 const TWO_GROUPS: PhaseSketch[] = [
   { id: "1", title: "Schema", pr: "A" },
@@ -66,7 +67,7 @@ describe("resolvePr", () => {
   test("the PR group comes from the spec source, so a joined spec's record decides it", () => {
     tree = createTree();
     tree.spec("billing", phasedSpecFiles(TWO_GROUPS));
-    const recordSaysB = (): SpecState => stateOf([{ id: "1", title: "Schema", pr: "B" }]);
+    const recordSaysB: SpecSource = (spec) => ({ ...stateOf([{ id: "1", title: "Schema", pr: "B" }]), spec });
     const { result } = resolve(["billing"], [[["gh", "pr", "view", "feat/billing-pr-b"], view(903)]], { ...FILES_ONLY, state: recordSaysB });
     expect(result).toMatchObject({ ok: true, value: { view: { number: 903 } } });
   });

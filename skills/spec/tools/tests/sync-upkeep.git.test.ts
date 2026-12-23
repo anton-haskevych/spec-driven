@@ -1,0 +1,164 @@
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { confirmedClaims } from "../claims/claim-store";
+import { deleteClaim, pushClaim } from "../claims/remote";
+import { gitAt } from "../core/git";
+import type { AsyncRunner } from "../core/run";
+import { eventsAfter } from "../hub/events";
+import { confirmedRecord } from "../record/confirmed";
+import { gitRecordPort } from "../record/ref";
+import { writeRecord } from "../record/write";
+import { openUpkeep, type Upkeep } from "../sync/keep-current";
+import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo, type WorkingCopy } from "./git-repo";
+import { hubFolder, valueOf } from "./hub-fixture";
+
+let shared: TestRepo;
+// Two clones on this machine, and one on another.
+let repo: WorkingCopy;
+let other: WorkingCopy;
+let taras: WorkingCopy;
+let home: ReturnType<typeof hubFolder>;
+let upkeep: Upkeep;
+const saved = process.env.SPEC_HUB;
+
+const NOW = { every: 0 };
+const open = (clone: WorkingCopy, network = isolatedAsyncRunner) => valueOf(openUpkeep(clone.dir, isolatedRunner, network));
+const events = () => valueOf(eventsAfter(upkeep.hub, { hub: upkeep.hub.id, seq: 0 })).events;
+const texts = (kind: string) => events().filter((event) => event.kind === kind).map(({ text }) => text);
+
+// Another person's machine: it has a hub of its own, so ours learns of its work from the remote only.
+function elsewhere(work: () => void | Promise<void>) {
+  const other = hubFolder();
+  process.env.SPEC_HUB = other.root;
+  return Promise.resolve(work()).finally(() => {
+    process.env.SPEC_HUB = home.root;
+    other[Symbol.dispose]();
+  });
+}
+
+const boardWrite = (clone: WorkingCopy, spec: string, message: string) => writeRecord(gitRecordPort(gitAt(clone.dir, isolatedRunner))!,
+  () => ({ ops: [{ op: "create", path: `specs/${spec}/spec.json`, doc: { spec } }], message }), { validate: () => [] });
+
+const claim = (phase: string, sessionId = "s1") => ({ claim: { spec: "tags", phase, sessionId, workspace: "/w", claimedAt: "2026-12-23T10:00:00Z" }, holder: { user: "taras", host: "tmac" } });
+
+beforeAll(() => {
+  shared = repoWithOrigin("spec-upkeep-");
+  shared.write("src/app.ts", "one\n");
+  shared.commitAll("base");
+  shared.git("push", "-q", "origin", "main");
+  [repo, other, taras] = [shared.clone("mine"), shared.clone("other"), shared.clone("taras")];
+});
+
+afterAll(() => shared.cleanup());
+
+beforeEach(() => {
+  home = hubFolder();
+  process.env.SPEC_HUB = home.root;
+  for (const clone of [repo, other, taras]) {
+    clone.git("fetch", "-q", "origin");
+    clone.git("reset", "-q", "--hard", "origin/main");
+  }
+  upkeep = open(repo);
+});
+
+afterEach(() => {
+  upkeep.close();
+  home[Symbol.dispose]();
+  process.env.SPEC_HUB = saved;
+});
+
+test("one round brings the board, claims, main and branches of another machine, and the main folder follows", async () => {
+  await boardWrite(repo, "first", "record: join first");
+  repo.git("worktree", "add", "-q", "-b", "feat/tags", join(shared.root, "tree"));
+  repo.git("push", "-q", "origin", "feat/tags");
+  await upkeep.current(NOW);
+  await elsewhere(async () => {
+    await boardWrite(taras, "tags", "record: join tags");
+    pushClaim(gitAt(taras.dir, isolatedRunner), claim("4"), { kind: "absent" });
+    taras.write("src/app.ts", "two\n");
+    taras.commitAll("edit the app");
+    taras.git("push", "-q", "origin", "main", "main:feat/tags");
+  });
+  await upkeep.current(NOW);
+
+  expect(valueOf(upkeep.freshness()).problem).toBeUndefined();
+  expect(valueOf(confirmedRecord(upkeep.hub, upkeep.project)).paths()).toEqual(expect.arrayContaining(["specs/first/spec.json", "specs/tags/spec.json"]));
+  expect(events().slice(-5).map(({ kind, spec, phase, person, text }) => [kind, spec, phase, person, text])).toEqual([
+    ["board-changed", "tags", undefined, "spec-tests", "join tags"],
+    ["claim-taken", "tags", "4", "taras", "taras took phase 4 of tags on tmac."],
+    ["main-moved", undefined, undefined, "spec-tests", "Newest on main: edit the app"],
+    ["branch-moved", undefined, undefined, "spec-tests", "Newest on feat/tags: edit the app"],
+    ["main-folder-moved", undefined, undefined, undefined, "Your main folder moved forward by 1 commit."],
+  ]);
+  expect(repo.git("status", "--porcelain", "-b")).toStartWith("## main...origin/main");
+  expect(repo.git("rev-parse", "HEAD")).toBe(taras.git("rev-parse", "HEAD"));
+  // A person may compare their branch with this ref before they force a push.
+  expect(repo.git("rev-parse", "refs/remotes/origin/feat/tags")).not.toBe(taras.git("rev-parse", "HEAD"));
+});
+
+test("what a command of this machine pushed is in the hub before the next round, once", async () => {
+  await upkeep.current(NOW);
+  await boardWrite(repo, "people", "record: join people");
+  const git = gitAt(repo.dir, isolatedRunner);
+  const taken = pushClaim(git, claim("5"), { kind: "absent" });
+  if (taken.kind !== "pushed") throw Error("not taken");
+  expect(texts("board-changed")).toEqual(["join people"]);
+  expect(valueOf(confirmedClaims(upkeep.hub, upkeep.project))).toContainEqual(expect.objectContaining({ phase: "5", person: "taras", sha: taken.sha }));
+  deleteClaim(git, "tags", "5", taken.sha);
+  expect(valueOf(confirmedClaims(upkeep.hub, upkeep.project)).map(({ phase }) => phase)).not.toContain("5");
+  const before = events().length;
+  await upkeep.current(NOW);
+  expect(events()).toHaveLength(before);
+});
+
+test("an edit in the way is named once, and the folder follows when it is gone", async () => {
+  await upkeep.current(NOW);
+  for (const text of ["three\n", "four\n"]) {
+    taras.write("src/app.ts", text);
+    taras.commitAll("edit");
+    taras.git("push", "-q", "origin", "main");
+    repo.write("src/app.ts", "mine\n");
+    await upkeep.current(NOW);
+  }
+  await upkeep.current(NOW);
+  expect(texts("main-folder-held")).toEqual(["Main is 1 commit behind. Your edit in src/app.ts is in the way. It was left alone."]);
+  expect(repo.git("status", "--porcelain")).toBe("M src/app.ts");
+  repo.git("checkout", "-q", "--", "src/app.ts");
+  await upkeep.current(NOW);
+  expect(repo.git("show", "HEAD:src/app.ts")).toBe("four");
+});
+
+test("the folder waits while a command works in this clone, and a second clone moves only its own", async () => {
+  await upkeep.current(NOW);
+  const second = open(other);
+  taras.write("src/new.ts", "new\n");
+  taras.commitAll("new file");
+  taras.git("push", "-q", "origin", "main");
+  const lease = `.git/spec-board/workspace.legacy-${process.pid}-${crypto.randomUUID()}`;
+  repo.write(lease, lease.slice(-36));
+  await upkeep.current(NOW);
+  expect(existsSync(join(repo.dir, "src/new.ts"))).toBeFalse();
+  await second.current({ every: 60_000 });
+  second.close();
+  expect(existsSync(join(shared.root, "other/src/new.ts"))).toBeTrue();
+  await Bun.file(join(repo.dir, lease)).delete();
+  await upkeep.current(NOW);
+  expect(existsSync(join(repo.dir, "src/new.ts"))).toBeTrue();
+});
+
+test("a remote that doesn't answer is asked once, keeps what is known, and says since when", async () => {
+  await upkeep.current(NOW);
+  const calls: string[] = [];
+  const dead: AsyncRunner = { async run(argv) {
+    calls.push(argv.join(" "));
+    return { code: 124, stdout: "", stderr: "timed out after 10000 ms" };
+  } };
+  const offline = open(repo, dead);
+  await offline.current(NOW);
+  await offline.current(NOW);
+  expect(calls).toHaveLength(1);
+  expect(offline.freshness()).toMatchObject({ value: { problem: { text: "timed out after 10000 ms", since: expect.any(Number) } } });
+  expect(valueOf(confirmedRecord(offline.hub, offline.project)).paths()).toContain("specs/first/spec.json");
+  offline.close();
+});

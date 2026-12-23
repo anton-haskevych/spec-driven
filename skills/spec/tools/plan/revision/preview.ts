@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { gitAt } from "../../core/git";
 import { treeAheadLine } from "../../context/board-lines";
 import { resolveSpec, type SpecFolder } from "../../core/spec-folders";
-import { diskReader } from "../../core/spec-state";
+import { diskReader } from "../../core/spec-docs";
 import { blobVersion, isPlainObject } from "../../record/document";
 import { recordViewOf } from "../../record/read";
 import { readPhaseDoc } from "../docs/phase-doc";
@@ -139,7 +139,7 @@ export function prepareRevision(root: string, spec: string, draft: unknown, deps
     return effect;
   });
   const affected = effects.flatMap(e => e.affected);
-  const { rows, warnings } = readAssignments(gitAt(root, deps.runner));
+  const { rows, warnings } = readAssignments(gitAt(root, deps.runner), "origin");
   const assignments = rows.filter(r => before.has(r.spec));
   if (assignments.some(r => affected.some(a => a.spec === r.spec && a.phase.toLowerCase() === r.phase.toLowerCase()))) throw Error("Cannot change assigned work");
   const sources = inputs.map(({ plan, folder, ...fields }) => ({ name: folder.name, ...fields }));

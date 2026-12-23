@@ -16,7 +16,8 @@ interface Context {
   cwd: string;
   revision: string;
   controller?: boolean;
-  delegation?: import("../../crew/run-authority").Grant;
+  // Nobody's own turn: the coordinator acts for this overseer.
+  scheduled?: true;
   desktopWorker?: RuntimeSession;
   rpc: ProbeRpc;
 }
@@ -75,7 +76,7 @@ async function liveInventory(context: Context, scope: Scope) {
     me = await callingDesktop(rpc, own.id, cwd, now);
     if (me) sessions.push(liveSession(me));
   }
-  if (!me) throw Error("The daemon cannot see this Codex session and no live Desktop controller matched this checkout");
+  if (!me) throw Error("The daemon cannot see this Codex session and no live Desktop overseer matched this checkout");
   const peers = scope === "checkout" && !desktopWorker ? await checkoutPeers(context, now) : undefined;
   if (peers) sessions.push(...peers);
   return { me, sessions, all, peers };
@@ -91,7 +92,7 @@ export function crewCaller(context: Context): CrewCaller {
     crew: true, own, sessions, revision: context.revision,
     history: (owner, root) => codexHistory(rpc, owner, root),
     async refresh(scope: Scope = "sessions") {
-      if (context.delegation) {
+      if (context.scheduled) {
         const scan = await scanLoaded(workerRpc(context.rpc, true), LOCAL_CODEX, new Date().toISOString());
         if (scan.reason) throw Error("Cannot verify scheduled inventory");
         sessions.splice(0, sessions.length, ...scan.snapshot.sessions.map(liveSession));

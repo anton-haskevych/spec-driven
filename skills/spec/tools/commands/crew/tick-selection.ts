@@ -5,30 +5,28 @@ import { unsavedEdits } from "../../trees/uncommitted";
 import { TRIES } from "../../crew/attempts";
 import type { ClosedWork } from "../../crew/closed-work";
 import { foreignEdits } from "../../crew/left-work";
-import type { LaunchReleased } from "../../crew/launch-released";
+import type { Worker } from "../../crew/rules/crews";
 import { EditInProgress } from "../../workspaces/edit-marker";
 import { sharedLaneProblem } from "../../crew/shared-lane";
 import { crewLeaseProblem } from "../../workspaces/coordination";
 import { launchScope } from "../../crew/pickup-scope";
-import { parkedPhases } from "../../crew/managed-tick-picks";
-import { targetKey } from "../../crew/reservations-document";
+import { askedPhases } from "../../crew/asked-phases";
+import { phasesHeldByQuestions } from "../../crew/rules/held-by-questions";
 import { aboutOf } from "../../questions/question-doc";
-import { parseRef } from "../../graph/relations";
+import { parseRef } from "../../core/phase-ref";
 import { unpublishedPlan, phasePublicationProblem } from "../../crew/worker-progress";
 import { gitAt, gitCommonDir } from "../../core/git";
 import { readySet } from "../../ready/ready-set";
-import { inspectionLine, uninspected } from "../../crew/plan-inspection";
+import type { Uninspected } from "../../crew/plan-inspection";
 import { releaseFollowUps, releaseLoopLines } from "../../crew/release-check";
 import { eligiblePicks, firstPicks, workKey, type AwaitedWork, type PassedOver, type Pick } from "../../crew/pick";
 import { executePicks, type Hold } from "../../crew/holds";
 import { describePassedOver, whyNotOffered } from "./not-offered";
 import { mayStart } from "../../crew/rules/release-hold";
 import { startOf } from "../../plan/release-request";
-import { continuations, stoodDownRows } from "../../crew/retirement";
-import { boardSpecOffered, inScope, isRunOpen, type CrewScope } from "../../crew/scope";
+import { boardSpecOffered, inScope, isRunOpen, type CrewScope, type CrewTerms } from "../../crew/scope";
 import type { CrewDeps } from "../../crew/deps";
-import { type RunFile } from "../../crew/run-state";
-import type { TickWorld } from "./tick";
+import type { TickWorld } from "./tick-world";
 
 const NO_RUNNER = "crew tick: can't tell who runs this crew; run crew start again. Launching nothing";
 
@@ -41,8 +39,9 @@ export function coordinationAdvice(row: import("../../board/model").ReadyRow) {
 
 interface Selection {
   world: TickWorld;
-  run: RunFile;
-  next: string;
+  run: CrewTerms;
+  // Phases whose plan changed since the overseer read it.
+  unread: readonly Uninspected[];
   projectDir: string;
   deps: CrewDeps;
   paused: boolean;
@@ -58,20 +57,19 @@ interface Selection {
   closed: ClosedWork;
   // A targeted launch that says what to change. It goes past two failed tries and past another phase's edits.
   noted?: boolean;
-  lastWords?(launch: LaunchReleased): string | undefined;
+  lastWords?(worker: Worker): string | undefined;
 }
 
-export function selectWork({ world, run, next, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords, edits = new Map<string, string>() }: Selection) {
+export function selectWork({ world, run, unread, projectDir, deps, scope, paused, holds, awaited, slots, source, target, exceptional, placed, closed, noted, lastWords, edits = new Map<string, string>() }: Selection) {
   const reasons: string[] = [];
   const loops = "spec" in scope ? releaseLoopLines(world, scope.spec, holds) : [];
   const followUps = "spec" in scope ? releaseFollowUps(world, scope.spec, run.runner) : [];
-  const unread = "spec" in scope ? uninspected(next, world, scope.spec) : [];
   const wanted = (w: Pick) => !target || (w.spec === target.spec && w.phase === target.phase);
   const merging = new Map([...closed.mergeBacks, ...target?.mergeBack ? [target] : []].map(work => [rowKey(work), work]));
-  const offered = new Map(continuations(next).map(work => [rowKey(work), work]));
+  const offered = new Map(closed.again.map(work => [rowKey(work), work]));
   for (const [key, work] of merging) offered.set(key, work);
   const retries = exceptional && target ? [target] : [...offered.values()].filter(w => wanted(w) && inScope(w.spec, scope));
-  const eligible = eligibleWorld(world, run, next, retries, exceptional);
+  const eligible = eligibleWorld(world, run, closed, retries, exceptional);
   const unfinished = (work: Pick) => merging.has(rowKey(work)) || !world.states.get(work.spec)?.phases.find(p => p.id === work.phase)?.done;
   const { runner } = run;
   const published = publishedWork(world, projectDir, deps, reasons, source);
@@ -98,10 +96,10 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
       return false;
     }
     const folder = placed ?? world.handoffs?.get(rowKey(work)) ?? (row?.target && "workspace" in row.target ? row.target.workspace : last?.cwd);
-    const own = (path: string, head?: string) => !!last && (closed.lastIn(path) === last || (!!head && last.endHead === head));
+    const own = (path: string, head?: string) => !!last && (closed.lastIn(path) === last || (!!head && last.closing?.endHead === head));
     const issue = closed.problem ?? handoffProblem(world, work, deps, own, placed)
       ?? (folder && !noted ? foreignEdits(work, folder, closed, unfinished, deps.runner) : undefined)
-      ?? (deps.machine?.automatic ? workspaceProblem(projectDir, deps, work) : undefined)
+      ?? workspaceProblem(projectDir, deps, work)
       ?? (row && sharedLaneProblem(row, world, deps.runner, projectDir, placed, own));
     if (issue instanceof EditInProgress) edits.set(issue.name, issue.fingerprint);
     else if (issue) reasons.push(work.spec + " " + work.phase + " held · " + issue);
@@ -130,8 +128,7 @@ export function selectWork({ world, run, next, projectDir, deps, scope, paused, 
     }
   }
   const picks = selection.map(p => relaunches.includes(p) || world.handoffs?.has(rowKey(p)) ? { ...p, relaunch: true as const } : p);
-  const inspection = "spec" in scope ? inspectionLine(next, world, scope.spec, holds) : undefined;
-  return { picks, questions: eligible.questions, reasons, unread, notices: [...loops.map(({ line }) => line), ...(inspection ? [inspection] : []), ...followUps], edits, fallback: deps.machine?.automatic ? queue : undefined };
+  return { picks, questions: eligible.questions, reasons, notices: [...loops.map(({ line }) => line), ...followUps], edits, fallback: queue };
 }
 
 function noProgress({ spec, phase }: Pick, words?: string): string {
@@ -175,7 +172,7 @@ function publishedWork(world: TickWorld, root: string, deps: CrewDeps, reasons: 
   };
 }
 
-function eligibleWorld(world: TickWorld, run: RunFile, text: string, retries: readonly Pick[], exceptional?: boolean) {
+function eligibleWorld(world: TickWorld, run: CrewTerms, closed: ClosedWork, retries: readonly Pick[], exceptional?: boolean) {
   const { states, nodes } = world;
   const open = (spec: string) => {
     if (!nodes) return true;
@@ -192,11 +189,11 @@ function eligibleWorld(world: TickWorld, run: RunFile, text: string, retries: re
     const tasks = world.phaseTasks?.(row.spec, target.phase);
     return !target.task || !tasks || tasks.some(t => t.id === target.task && !t.done);
   });
-  const parked = parkedPhases({ states, run, questions: world.questions ?? [] });
+  const parked = phasesHeldByQuestions(askedPhases(run, world.questions), states);
   const available = (work: Pick, advise = false) => {
-    const { spec, phase } = work;
-    if (!open(spec) || parked.has(targetKey({ kind: "execute", spec, id: phase }))) return false;
-    if (!exceptional && stoodDownRows(text, work).length) return false;
+    const { spec } = work;
+    if (!open(spec) || parked.has(rowKey(work))) return false;
+    if (!exceptional && closed.stoodDown(work)) return false;
     if (world.handoffs?.has(rowKey(work))) return (run.spec === spec || retries.some(own => rowKey(own) === rowKey(work))) && (advise || canContinue(world, work));
     return true;
   };
@@ -214,5 +211,5 @@ function canContinue(world: TickWorld, work: Pick) {
 function workspaceProblem(projectDir: string, deps: CrewDeps, work: Pick) {
   const common = gitCommonDir(gitAt(projectDir, deps.runner));
   if (!common.ok) return common.reason;
-  return crewLeaseProblem(common.value, launchScope(common.value, { kind: "execute", spec: work.spec, id: work.phase }));
+  return crewLeaseProblem(common.value, launchScope(common.value, work));
 }

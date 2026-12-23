@@ -1,6 +1,7 @@
 import type { Database } from "bun:sqlite";
 import type { Result } from "../core/result";
 import type { NewEvent } from "./event-kinds";
+import { giveBack, holding, isHeld, LEASE_LOST, renew, take, type Lease } from "./lease";
 import { onHub, refuseOldPlugin, refuseReplaced, type Hub } from "./open";
 import { projectOf } from "./project-id";
 
@@ -12,8 +13,30 @@ export interface Unsent {
   actor: string;
 }
 
-// A refusal undoes everything the edit did.
-export type Edit<T> = { ok: true; value: T; events: readonly NewEvent[]; unsent?: readonly Unsent[] } | { ok: false; reason: string };
+export interface FolderRow {
+  path: string;
+  head: string;
+  main: string;
+  mergeBase: string;
+  committed: string;
+  edited: string | null;
+  editedSpecs: string | null;
+  checkedAt: number | null;
+  busy: number;
+}
+
+export interface MainDocuments {
+  // What they replace, as the caller read it.
+  was: string | null;
+  tip: string;
+  layout: number;
+  files: ReadonlyMap<string, string | null>;
+  // Absent: `files` are all there are.
+  gone?: readonly string[];
+}
+
+// A refusal undoes everything the edit did. "bookkeeping" says openly that nobody needs to hear about this one.
+export type Edit<T> = { ok: true; value: T; events: readonly NewEvent[] | "bookkeeping"; unsent?: readonly Unsent[] } | { ok: false; reason: string };
 
 // For facts that people or sessions care about: the state, its events and what to send, all or nothing.
 // The edit is synchronous and calls no Git, host or network, because every other writer waits for it.
@@ -23,9 +46,10 @@ export function change<T>(hub: Hub, edit: (db: Database) => Edit<T>): Result<T> 
     const result = edit(db);
     if (result instanceof Promise) throw Error("a hub change must be synchronous");
     if (!result.ok) return result;
-    if (!result.events.length && (result.unsent?.length || changesOf(db) !== before)) throw Error("a hub change needs an event");
+    const events = result.events === "bookkeeping" ? [] : result.events;
+    if (result.events !== "bookkeeping" && !events.length && (result.unsent?.length || changesOf(db) !== before)) throw Error("a hub change needs an event");
     const at = Date.now();
-    for (const event of result.events) addEvent(db, event, at);
+    for (const event of events) addEvent(db, event, at);
     for (const row of result.unsent ?? []) addUnsent(db, row, at);
     return { ok: true, value: result.value };
   });
@@ -42,6 +66,93 @@ export const bookkeeping = {
       db.run(`INSERT INTO clones (common_dir, project, main_dir) VALUES (?, ?, ?)
         ON CONFLICT (common_dir) DO UPDATE SET project = excluded.project, main_dir = excluded.main_dir`, [clone.commonDir, id, clone.mainDir]);
       return { ok: true, value: id };
+    });
+  },
+  // Nothing when somebody else has it, unless `replaces` says that this one goes before that holder.
+  takeLease(hub: Hub, name: string, holder: string, now: number, ms: number, replaces: (holder: string) => boolean = () => false): Result<Lease | undefined> {
+    return write(hub, (db) => {
+      const held = holding(db, name, now);
+      if (held && replaces(held.holder)) giveBack(db, held);
+      return { ok: true, value: take(db, name, holder, now, ms) };
+    });
+  },
+  renewLease(hub: Hub, lease: Lease, now: number, ms: number): Result<boolean> {
+    return write(hub, (db) => ({ ok: true, value: renew(db, lease, now, ms) }));
+  },
+  giveBackLease(hub: Hub, lease: Lease): Result<void> {
+    return write(hub, (db) => ({ ok: true, value: giveBack(db, lease) }));
+  },
+  // The parts of a project that were read and stored, and when those reads began. A time never goes back.
+  markRead(hub: Hub, project: string, at: Partial<Record<"record" | "claims" | "main", number>>, lease?: Lease): Result<void> {
+    return write(hub, (db) => {
+      if (lease && !isHeld(db, lease)) return { ok: false, reason: LEASE_LOST };
+      db.run("INSERT INTO synced (project) VALUES (?) ON CONFLICT (project) DO NOTHING", [project]);
+      db.run(`UPDATE synced SET record_at = max(coalesce(record_at, 0), ?), claims_at = max(coalesce(claims_at, 0), ?),
+        main_at = max(coalesce(main_at, 0), ?) WHERE project = ?`, [at.record ?? 0, at.claims ?? 0, at.main ?? 0, project]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // How the last round went. The time of the first failure stays until one succeeds.
+  markTried(hub: Hub, project: string, at: number, problem?: string): Result<void> {
+    return write(hub, (db) => {
+      db.run(`INSERT INTO synced (project, tried_at, problem, problem_since) VALUES (?1, ?2, ?3, CASE WHEN ?3 IS NULL THEN NULL ELSE ?2 END)
+        ON CONFLICT (project) DO UPDATE SET tried_at = ?2, problem = ?3,
+          problem_since = CASE WHEN ?3 IS NULL THEN NULL ELSE coalesce(problem_since, ?2) END`, [project, at, problem ?? null]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // GitHub was asked. An answer has a time of its own (`storePulls`), so a question without one never makes the PRs look fresh.
+  markPullsAsked(hub: Hub, project: string, at: number, problem?: string): Result<void> {
+    return write(hub, (db) => {
+      db.run(`INSERT INTO synced (project, prs_tried_at, prs_problem) VALUES (?1, ?2, ?3)
+        ON CONFLICT (project) DO UPDATE SET prs_tried_at = ?2, prs_problem = ?3`, [project, at, problem ?? null]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // Rounds ask GitHub about these until they are settled. One that was settled is read once more when the caller saw it
+  // open at `since`, after that reading.
+  watchPulls(hub: Hub, project: string, numbers: readonly number[], since: number): Result<void> {
+    return write(hub, (db) => {
+      for (const number of numbers) db.run(`INSERT INTO pulls (project, number) VALUES (?, ?)
+        ON CONFLICT (project, number) DO UPDATE SET state = NULL WHERE state <> 'OPEN' AND coalesce(seen_at, 0) <= ?`, [project, number, since]);
+      return { ok: true, value: undefined };
+    });
+  },
+  noteMainFolder(hub: Hub, commonDir: string, judged: string, behind: number): Result<void> {
+    return write(hub, (db) => {
+      db.run("UPDATE main_folders SET judged = ?, behind = ? WHERE common_dir = ?", [judged, behind, commonDir]);
+      return { ok: true, value: undefined };
+    });
+  },
+  forgetMainFolder(hub: Hub, commonDir: string): Result<void> {
+    return write(hub, (db) => {
+      db.run("DELETE FROM main_folders WHERE common_dir = ?", [commonDir]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // Somebody else may have brought them to another tip meanwhile. Then theirs stay.
+  keepMainDocuments(hub: Hub, project: string, { was, tip, layout, files, gone }: MainDocuments): Result<void> {
+    return write(hub, (db) => {
+      const { changes } = db.run("UPDATE synced SET docs_tip = ?, docs_layout = ? WHERE project = ? AND docs_tip IS ?", [tip, layout, project, was]);
+      if (!changes) return { ok: true, value: undefined };
+      if (!gone) db.run("DELETE FROM main_documents WHERE project = ?", [project]);
+      for (const path of gone ?? []) db.run("DELETE FROM main_documents WHERE project = ? AND path = ?", [project, path]);
+      const put = db.query("INSERT OR REPLACE INTO main_documents (project, path, body) VALUES (?, ?, ?)");
+      for (const [path, body] of files) put.run(project, path, body);
+      return { ok: true, value: undefined };
+    });
+  },
+  // All folders of a clone. Of two looks at the same time the later one counts.
+  rememberFolders(hub: Hub, commonDir: string, rows: readonly FolderRow[]): Result<void> {
+    return write(hub, (db) => {
+      db.run("DELETE FROM folders WHERE common_dir = ? AND path NOT IN (SELECT value FROM json_each(?))", [commonDir, JSON.stringify(rows.map(({ path }) => path))]);
+      for (const { path, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy } of rows) db.run(`INSERT INTO folders
+        (path, common_dir, head, main, merge_base, committed, edited, edited_specs, checked_at, busy) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (path) DO UPDATE SET common_dir = excluded.common_dir, head = excluded.head, main = excluded.main, merge_base = excluded.merge_base,
+          committed = excluded.committed, edited = excluded.edited, edited_specs = excluded.edited_specs, checked_at = excluded.checked_at, busy = excluded.busy
+        WHERE coalesce(excluded.checked_at, 0) >= coalesce(checked_at, 0) OR head <> excluded.head`,
+      [path, commonDir, head, main, mergeBase, committed, edited, editedSpecs, checkedAt, busy]);
+      return { ok: true, value: undefined };
     });
   },
   // The newest event stays, so the numbers a session remembers keep their meaning.

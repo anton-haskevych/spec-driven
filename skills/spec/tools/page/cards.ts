@@ -1,7 +1,7 @@
 import type { CardDoc } from "../cards/card-doc";
 import type { SourceDoc } from "../cards/source-doc";
 import { samePerson } from "../core/people";
-import { parseRef } from "../graph/relations";
+import { parseRef } from "../core/phase-ref";
 import { dueWord } from "./due";
 import type { CardStage, PageCard, PagePhase, PageQuestion, PageSession, PageSource, Who } from "./model";
 

@@ -47,7 +47,7 @@ export function dueForCheck(last: FetchTry | undefined, now: Date): boolean {
 
 // Fetches only while the board is on, as every reader does; off, it reads what the last fetch left.
 export function readPlansForHook(projectDir: string, runner: Runner, now: Date): PlansNow {
-  const plans = readPlans(gitAt(projectDir, runner), { fetch: loadSettings(projectDir).board.record, now, fetchTimeoutMs: FETCH_LIMIT_MS });
+  const plans = readPlans(gitAt(projectDir, runner), { from: loadSettings(projectDir).board.record ? "origin" : "clone", now, fetchTimeoutMs: FETCH_LIMIT_MS });
   return { ok: !(plans.record.kind === "read" && plans.record.offline), joined: plans.joined };
 }
 

@@ -3,7 +3,6 @@ import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } fro
 import { join } from "node:path";
 import { readClaudeInstallation } from "../runtime/claude/installation";
 import { inspectCandidate, type CandidateAssets } from "../runtime/codex/candidate";
-import type { WriterSourceEvidence } from "../runtime/codex/writer-pair";
 import { copyCandidateFiles } from "./packaged-entry-fixture";
 import { asyncStubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
@@ -49,8 +48,7 @@ test("list is workspace-bound and returns only verified disk evidence for the wr
   const runner = asyncStubRunner([[argv, { stdout: JSON.stringify(rows) }]]);
   const found = await readClaudeInstallation(cwd, runner, signal);
   if (!found.ok) throw Error(found.reason);
-  const installations: WriterSourceEvidence["installations"] = [found.value];
-  expect(installations).toEqual([{ id, ...candidate, enabled: true }]);
+  expect(found.value).toEqual({ id, ...candidate, enabled: true });
   expect(runner.calls).toEqual([{ argv, cwd }]);
   expect((await read([elsewhere])).ok).toBeFalse();
   for (const scope of ["local", "project"]) {

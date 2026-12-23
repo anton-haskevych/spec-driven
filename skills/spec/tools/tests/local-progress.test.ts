@@ -4,6 +4,7 @@ import { listCommand } from "../commands/list";
 import { observeProject } from "../commands/observe";
 import type { TickIntent } from "../plan/ops/tick";
 import { listOutbox, outboxDir, queueIntent } from "../record/outbox";
+import { localProgressOr } from "../runtime/claude/local-progress";
 import { parseOrdinary } from "../runtime/codex/invocation";
 import { localReport } from "../runtime/codex/ordinary-context";
 import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
@@ -23,8 +24,9 @@ test("local table refuses frozen progress without fetching even with an origin",
     const result = await listCommand(tree.root, ["table", "--json", "--local"], deps);
     expect(runner.calls.filter(call => call.includes("fetch") || call.includes("ls-remote"))).toEqual([]);
     expect(JSON.parse(result)).toMatchObject({ error: expect.stringContaining("snapshot unavailable for alpha") });
+    // Without --local the dispatcher asks the remote first. The table itself never does.
     await listCommand(tree.root, ["table"], deps);
-    expect(runner.calls.some(call => call.includes("fetch"))).toBeTrue();
+    expect(runner.calls.filter(call => call.includes("fetch") || call.includes("ls-remote"))).toEqual([]);
   } finally { tree.cleanup(); }
 });
 
@@ -93,5 +95,18 @@ test("implicit status cannot disguise an unreadable newer default as checkout pr
     const report = (args: string) => localReport(parseOrdinary(["spec-status", args], tree.root), tree.root, runner, claimant);
     expect(await report("alpha")).toMatchObject({ ok: false, reason: expect.stringContaining("Cached default unavailable") });
     expect(await report("alpha --local")).toMatchObject({ ok: true, value: expect.stringContaining("Older") });
+  } finally { tree.cleanup(); }
+});
+
+test("only status and list with --local are read from this checkout, anything else is an ordinary command", async () => {
+  const tree = createTree();
+  try {
+    tree.write(".git/HEAD", "ref: refs/heads/main\n");
+    joinedFiles(tree, []);
+    const read = { runner: stubRunner([]), asyncRunner: asyncStubRunner([]), env: {} };
+    const asked = (...args: string[]) => localProgressOr(tree.root, args, async () => "ordinary", read);
+    for (const args of [["context", "status checkout"], ["context", "resume checkout 2"], ["context", "status checkout --published"], ["list", "table", "--local"], ["board"]])
+      expect(await asked(...args)).toBe("ordinary");
+    await expect(asked("context", "status alpha 2 --local\n")).rejects.toThrow("snapshot unavailable for alpha");
   } finally { tree.cleanup(); }
 });

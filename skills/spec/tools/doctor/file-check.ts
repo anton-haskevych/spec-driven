@@ -3,7 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
 import type { SpecState } from "../core/spec-state";
-import { locateSpecFile, type SpecFileLocation } from "../core/spec-folders";
+import { locateSpecFile, type SpecFileLocation, type SpecFolder } from "../core/spec-folders";
 import { allowedStatuses } from "../core/taxonomy";
 import { error, type Issue } from "./issue";
 import { checkBacklogItem } from "./backlog-item";
@@ -42,7 +42,7 @@ function fileCheckInputs(projectDir: string, runner: Runner) {
   let guides: ReturnType<typeof loadNodes> | undefined;
   let phases: ReturnType<typeof loadNodes> | undefined;
   let playbooks: Set<string> | undefined;
-  const states = new Map<string, SpecState>();
+  const states = new Map<string, SpecState<SpecFolder>>();
   const localPlans = () => plans ??= readLocalPlans(projectDir, { runner }, now);
   return {
     projectDir, runner, today: isoDay(now),

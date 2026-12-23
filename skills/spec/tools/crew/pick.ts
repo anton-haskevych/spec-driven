@@ -7,7 +7,7 @@ import type { SpecNode } from "../graph/nodes";
 import { DEFAULT_PR_GROUP } from "../plan/docs/default-pr-group";
 import type { SpecLayout } from "../pr/groups";
 import { phaseNeeds, shareFiles } from "../ready/ready-set";
-import type { OpenQuestion } from "./run-state";
+import type { CrewTerms } from "./scope";
 
 export interface Pick {
   spec: string;
@@ -34,7 +34,7 @@ export interface PickInputs {
   layouts: ReadonlyMap<string, SpecLayout>;
   busy: ReadonlySet<string>;
   awaited: readonly AwaitedWork[];
-  unanswered: readonly OpenQuestion[];
+  unanswered: CrewTerms["unanswered"];
   slots: number;
   me: string;
 }

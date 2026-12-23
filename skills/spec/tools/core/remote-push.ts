@@ -8,6 +8,9 @@ export const REMOTE_TIMEOUT_MS = 10_000;
 // A shared write must never wait on a credential prompt.
 export const NETWORK: Omit<RunOptions, "cwd"> = { timeoutMs: REMOTE_TIMEOUT_MS, env: { GIT_TERMINAL_PROMPT: "0" } };
 
+// A push that runs the project's own pre-push hooks, which can be its tests. Longer than that hangs.
+export const PUSH_WITH_HOOKS: Omit<RunOptions, "cwd"> = { timeoutMs: 10 * 60_000 };
+
 // `expected` "" is a create-only lease. --no-verify: some repos' pre-push hooks run the test suite.
 export function leasePush(git: Git, ref: string, expected: string, refspec: string, destination?: string): PushOutcome {
   return pushOutcome(leasePushRun(git, ref, expected, refspec, destination), ref);

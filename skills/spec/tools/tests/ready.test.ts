@@ -6,11 +6,12 @@ import { phaseEdgeIssues } from "../doctor/phase-edges";
 import type { SpecNode } from "../graph/nodes";
 import { phaseNeeds, readySet } from "../ready/ready-set";
 import { phaseState, specNode } from "./factories";
+import type { SpecFolder } from "../core/spec-folders";
 
 const edges = (data: Record<string, unknown>) => parsePhaseEdges(data);
 const noNodes = new Map<string, SpecNode>();
 
-function state(phases: SpecState["phases"]): SpecState {
+function state(phases: SpecState["phases"]): SpecState<SpecFolder> {
   return { spec: { name: "checkout", dir: "/specs/checkout" }, hasProgress: true, phases };
 }
 

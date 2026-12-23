@@ -1,9 +1,6 @@
-import { join } from "node:path";
-import { readTextIfExists } from "../../core/files";
 import { gitAt } from "../../core/git";
 import { landOnMain, type MainEditPlan } from "../../core/land-on-main";
 import { defaultBranch, type Runner } from "../../core/run";
-import { findSpecs } from "../../core/spec-folders";
 import { loadSettings, type MergeMethod, type ProjectSettings } from "../../playbook/settings";
 import { babysitLogger } from "../babysit/log";
 import { waitStep } from "../babysit/wait-step";
@@ -18,6 +15,7 @@ import { plansOnDemandAt, type SpecPlans } from "../../plan/read-plans";
 import type { PrObserved } from "../../plan/pr-sync";
 import { recordPr } from "../../plan/pr-sync-send";
 import type { Env } from "../../core/env";
+import type { CommittedDocs } from "../../core/spec-docs";
 
 export interface MergeRequest {
   target: readonly string[];
@@ -88,7 +86,7 @@ async function recordMerge(projectDir: string, request: MergeRequest, deps: Merg
   const record: MergeRecord = { pr: view.number, date: localDate(deps.now()), sha, ...(method ? { method } : {}) };
   const joined = plans.joined(spec);
   if (joined) return [result, ...(await recordPr(projectDir, joined, mergedSeen(view, record, view.closedAt ?? deps.now().toISOString()), "pr merge", { runner: deps.runner, env: deps.env ?? {}, now: deps.now }))].join("\n");
-  const landing = await landOnMain(gitAt(projectDir, deps.runner), branch, (dir) => mergeLineEdit(dir, branch, spec, record));
+  const landing = await landOnMain(gitAt(projectDir, deps.runner), branch, (docs) => mergeLineEdit(docs, branch, spec, record));
   return landing.kind === "landed" || landing.kind === "unchanged" ? result : `${result}\npr merge: merged; merge line not landed — ${landing.reason}`;
 }
 
@@ -96,12 +94,12 @@ function mergedSeen(view: PrView, { date, sha, method }: MergeRecord, endedAt: s
   return { endedAt, number: view.number, branch: view.headRefName, base: view.baseRefName, ...(view.fork ? { fork: true } : {}), state: "merged", headRefOid: view.headRefOid, mergedAt: date, mergedSha: sha, ...(method ? { method } : {}) };
 }
 
-function mergeLineEdit(projectDir: string, branch: string, spec: string, record: MergeRecord): MainEditPlan<number> {
-  const [folder, ...others] = findSpecs(projectDir, spec);
+function mergeLineEdit(docs: CommittedDocs, branch: string, spec: string, record: MergeRecord): MainEditPlan<number> {
+  const [folder, ...others] = docs.named(spec);
   if (!folder) return { kind: "refused", reason: `no spec named ${spec} on origin/${branch}` };
   if (others.length > 0) return { kind: "refused", reason: `${others.length + 1} specs are named ${spec} on origin/${branch}` };
-  const file = join(folder.dir, "pr-opening.md");
-  const text = readTextIfExists(file);
+  const file = `${folder.path}/pr-opening.md`;
+  const text = folder.read("pr-opening.md");
   if (text === undefined) return { kind: "refused", reason: `${spec} has no pr-opening.md on origin/${branch}` };
   const edit = withMergeLine(text, record);
   return edit.kind === "write" ? { ...edit, file, message: `docs(spec): ${spec} PR #${record.pr} merged`, landed: record.pr } : edit;

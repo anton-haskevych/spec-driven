@@ -25,7 +25,7 @@ export const IDLE_CLAIM_DAYS = 2;
 export function needsYou(active: readonly SpecNode[], inputs: BoardView, now: Date, inFlight: readonly FlightRow[], parked: Iterable<ParkedPhase> = []): AttentionRow[] {
   const today = isoDay(now);
   const states = active.flatMap((node) => inputs.states.get(node.spec.name) ?? []);
-  return [...mainAheadRows(inputs, now), ...questions(parked), ...cardRows(inputs), ...unopenedPrs(inFlight), ...closedFinalPrs([...inputs.nodes.values()], inputs.prDocs), ...prAttention(inFlight), ...closedClaims(inputs, inFlight), ...oldRemoteClaims(inputs, inFlight, now), ...idleClaims(inputs, inFlight, now), ...active.flatMap((node) => overdue(node, inputs.states.get(node.spec.name), today)), ...awaitingDeploy(states, inputs.nodes), ...unsavedWork(inputs, now), ...mergedTrees(inputs)];
+  return [...mainAheadRows(inputs, now), ...(inputs.mainBehind ? [{ kind: "main-behind" as const, ...inputs.mainBehind }] : []), ...questions(parked), ...cardRows(inputs), ...unopenedPrs(inFlight), ...closedFinalPrs([...inputs.nodes.values()], inputs.prDocs), ...prAttention(inFlight), ...closedClaims(inputs, inFlight), ...oldRemoteClaims(inputs, inFlight, now), ...idleClaims(inputs, inFlight, now), ...active.flatMap((node) => overdue(node, inputs.states.get(node.spec.name), today)), ...awaitingDeploy(states, inputs.nodes), ...unsavedWork(inputs, now), ...mergedTrees(inputs)];
 }
 
 function questions(parked: Iterable<ParkedPhase>): AttentionRow[] {

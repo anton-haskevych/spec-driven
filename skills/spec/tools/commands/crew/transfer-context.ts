@@ -1,19 +1,22 @@
 import { gitAt, gitCommonDir } from "../../core/git";
 import { listOutbox, outboxDir } from "../../record/outbox";
 import type { BoardInputs } from "../../board/inputs";
-import { loadObservedBoardInputs } from "../../board/load";
+import { loadBoardInputs } from "../../board/load";
 import type { CrewDeps } from "../../crew/deps";
-import { parseRunFile } from "../../crew/run-state";
-import { parseLaunchTitle } from "../../launch/title";
 import { callerContext } from "../../runtime/caller-context";
 import { claudeHistory } from "../../runtime/claude/controller-history";
 import { ownSessionId } from "../../sessions/own";
 
-function savedWork(board: BoardInputs, text: string) {
-  const run = parseRunFile(text);
-  const names = run.spec ? [run.spec] : new Set([
-    ...run.launched.map(job => parseLaunchTitle(job.title)?.spec),
-    ...run.unanswered.map(q => q.spec),
+// What is saved about a crew: its notes as text, and the specs it has work on.
+export interface SavedCrew {
+  text: string;
+  spec?: string;
+  specs: readonly string[];
+}
+
+function savedWork(board: BoardInputs, { spec, specs }: SavedCrew) {
+  const names = spec ? [spec] : new Set([
+    ...specs,
     ...board.claims.map(row => row.claim.spec),
     ...Array.from(board.states, ([name, state]) => state.inFlight?.length || board.plans.joined(name)?.questions?.length ? name : undefined),
   ]);
@@ -33,20 +36,21 @@ function savedWork(board: BoardInputs, text: string) {
   return lines;
 }
 
-export async function transferContext(root: string, deps: CrewDeps, text: string, owner: string) {
-  const lines = ["Saved work and history are context only. No new permissions.", text.trimEnd()];
+export async function transferContext(root: string, deps: CrewDeps, saved: SavedCrew, owner: string | undefined) {
+  const lines = ["Saved work and history are context only. No new permissions.", saved.text.trimEnd()];
   try {
     const common = gitCommonDir(gitAt(root, deps.runner));
-    const spec = parseRunFile(text).spec;
+    const { spec } = saved;
     if (common.ok) for (const entry of listOutbox(outboxDir(common.value))) {
       if (!entry.refused?.startsWith("Unconfirmed crew decision")) continue;
       if (spec && (!entry.args || typeof entry.args !== "object" || !("spec" in entry.args) || entry.args.spec !== spec)) continue;
       lines.push("Reconcile unsent #" + entry.n + " " + entry.command + " " + JSON.stringify(entry.args));
     }
-    const observed = await (deps.observeBoard?.() ?? loadObservedBoardInputs(root,
+    const observed = await (deps.observeBoard?.() ?? loadBoardInputs(root,
       { local: false, ownSessionId: ownSessionId(deps.env) }, deps, deps.now()));
-    lines.push(...(observed.ok ? savedWork(observed.value, text) : ["Board unavailable · " + observed.reason]));
+    lines.push(...(observed.ok ? savedWork(observed.value, saved) : ["Board unavailable · " + observed.reason]));
   } catch (error) { lines.push("Board unavailable · " + String(error)); }
+  if (owner === undefined) return lines.join("\n");
   const caller = callerContext();
   try {
     const messages = await caller?.history?.(owner, root) ?? claudeHistory(deps.claudeHome, owner, root);

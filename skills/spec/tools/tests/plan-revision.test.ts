@@ -7,7 +7,13 @@ import { phaseDeps } from "./command-deps";
 import { questionDocPath } from "../plan/kinds";
 import { META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { fakeCheckout, joinDeps } from "./command-deps";
+import { storeTaken } from "../claims/claim-store";
+import { bookkeeping } from "../hub/change";
 import { claim } from "./factories";
+import { withCommits } from "./committed-tree";
+import { fakeOrigin } from "./fake-origin";
+import { hubFolder, valueOf } from "./hub-fixture";
+import { STUB_ORIGIN } from "./stub-runner";
 import { seedRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, questionDoc, task } from "./record-factories";
 import { createTree, joinedFiles, withSettings, type Tree } from "./tree";
@@ -19,8 +25,15 @@ afterEach(() => tree.cleanup());
 function fixture() {
   withSettings(tree);
   tree.write(".git/HEAD", "");
-  const checkout = fakeCheckout({ commonDir: join(realpathSync(tree.root), ".git"),
-    answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}]] });
+  const commonDir = join(realpathSync(tree.root), ".git");
+  // What origin has. Another machine's claim is a commit of its own there.
+  const onOrigin = { listed: "", commits: "", asked: 0 };
+  const checkout = fakeCheckout({ commonDir, answers: [
+    [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }],
+    [["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], { get stdout() { onOrigin.asked++; return onOrigin.listed; } }],
+    [["git", "fetch", "-q", "--stdin", "--refmap=", "--no-write-fetch-head", "--no-prune", "--no-tags", "--no-recurse-submodules", "--no-auto-maintenance", "origin"], {}],
+    [["git", "--no-replace-objects", "cat-file", "--batch"], { get stdout() { return onOrigin.commits; } }],
+  ] });
   const phases = [
     phaseDoc({ gate: "outward", tasks: [task({ gate: true, text: "Gate: Publish" })] }),
     phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Hidden implementation detail" })] }),
@@ -28,7 +41,7 @@ function fixture() {
   joinedFiles(tree, phases);
   seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
   const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
-  return { ...checkout, run, phases };
+  return { ...checkout, run, phases, commonDir, onOrigin };
 }
 
 test("show distinguishes answered and pending gates and finds incoming deployment waits without expanding unrelated work", async () => {
@@ -51,6 +64,19 @@ test("show distinguishes answered and pending gates and finds incoming deploymen
   ] });
   expect(await run("show", "beta")).toContain("1.1 approved");
   expect(record.tip).toBe(tip);
+});
+
+test("the other specs come from main, and one that main doesn't have yet from this folder", async () => {
+  const { runner, seams } = fixture();
+  const needing = (phase: string) => `---\nneeds: [alpha#${phase}]\n---\n# Beta\n`, plain = "---\nstatus: active\n---\n# Beta\n";
+  for (const [spec, claudeMd] of [["beta", plain], ["gamma", needing("1")]] as const) tree.write(`docs/specs/${spec}/CLAUDE.md`, claudeMd);
+  const main = "c".repeat(40);
+  const git = withCommits({ run: (argv, options) => argv.join(" ").endsWith("--quiet refs/remotes/origin/main^{commit}") ? { code: 0, stdout: main, stderr: "" }
+    : argv.join(" ") === "git rev-parse --show-prefix" ? { code: 0, stdout: "\n", stderr: "" } : runner.run(argv, options) });
+  // Main also has the spec that is asked about, older than it is here.
+  for (const [path, text] of [["beta/CLAUDE.md", needing("1")], ["alpha/CLAUDE.md", needing("2")]] as const) git.write(main, `docs/specs/${path}`, text);
+  const shown = JSON.parse(await planCommand(tree.root, ["show", "alpha", "--phase", "1", "--json"], joinDeps({ runner: git.runner, seams })));
+  expect(shown.phases[0].incoming).toEqual(["beta CLAUDE.md needs alpha#1", "gamma CLAUDE.md needs alpha#1"]);
 });
 
 test("an unavailable joined source never offers the frozen list", async () => {
@@ -162,6 +188,29 @@ test("a late assignment blocks a reviewed edit and malformed priorities never ch
   tree.write(".git/spec-board/claims/alpha#2.json", JSON.stringify(claim({ phase: "2" })));
   expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
   expect(record.tip).toBe(tip);
+});
+
+test("show has other machines' claims from the last round, and a change asks origin again before it is saved", async () => {
+  using home = hubFolder();
+  const before = process.env.SPEC_HUB;
+  process.env.SPEC_HUB = home.root;
+  try {
+    const { run, record, commonDir, onOrigin } = fixture();
+    const elsewhere = fakeOrigin(), hub = home.open();
+    const project = valueOf(bookkeeping.rememberClone(hub, { commonDir, mainDir: tree.root, origin: STUB_ORIGIN }));
+    const lease = valueOf(bookkeeping.takeLease(hub, "sync", "me", 1, 1_000))!;
+    storeTaken(hub, project, { ...elsewhere.take("taras", "alpha", "1")!, sha: "a".repeat(40) }, 0);
+    bookkeeping.markRead(hub, project, { claims: 1 }, lease);
+    expect(await run("show", "alpha")).toMatch(/^1 .* at taras@taras-mac/m);
+    expect(onOrigin.asked).toBe(0);
+
+    const reviewed = await run("revise", "alpha", "--file", tree.write("review.json", JSON.stringify({ planVersion: 1, changes: [{ setPhase: { phase: "2", fields: { title: "Collect" } } }] })));
+    const taken = `tree 1\n\n${elsewhere.take("taras", "alpha", "2")!.body}`, sha = "b".repeat(40);
+    Object.assign(onOrigin, { listed: `${sha}\trefs/spec-claims/alpha/2\n`, commits: `${sha} commit ${Buffer.byteLength(taken)}\n${taken}\n` });
+    const tip = record.tip;
+    expect(await run("revise", "alpha", "--file", tree.write("save.json", reviewed), "--apply")).toContain("assigned");
+    expect(record.tip).toBe(tip);
+  } finally { process.env.SPEC_HUB = before; }
 });
 
 test("a frozen layout and unanswered questions cannot be bypassed through a batch", async () => {

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { loadObservedBoardInputs } from "../board/load";
+import { loadBoardInputs } from "../board/load";
 import { loadClaimWorld } from "../claims/world";
 import { takeRefusal } from "../claims/rules";
 import { dropEntry, outboxDir, queueIntent } from "../record/outbox";
-import { unwrap } from "./crew-tick-fixture";
+import { valueOf as unwrap } from "./hub-fixture";
 import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
@@ -16,7 +16,7 @@ import { placeTree, type PlaceDeps } from "../trees/place";
 import { placeDepsFor } from "../trees/place-system";
 import { isolatedAsyncRunner, isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 import { phaseDoc, prDoc, specDoc, task } from "./record-factories";
-import { checkClaudePickup } from "./crew-claude-pickup";
+import { checkFirstCommands } from "./crew-first-commands";
 import { createTree, type Tree } from "./tree";
 
 describe("trees place for a joined spec (real git)", () => {
@@ -71,7 +71,7 @@ describe("trees place for a joined spec (real git)", () => {
     const placed = await placeTree({ spec: "alpha", phase: "1" }, placeDepsFor(repo.dir, deps()));
     expect(placed).toMatchObject({ ok: true, value: { branch: "feat/alpha-pr-b" } });
     if (!placed.ok) throw Error(placed.reason);
-    await checkClaudePickup(repo.dir, placed.value.path, deps());
+    await checkFirstCommands(repo.dir, placed.value.path, deps());
   });
 
   test("an unreadable PR cannot make a frozen phase available", async () => {
@@ -85,9 +85,9 @@ describe("trees place for a joined spec (real git)", () => {
     const now = new Date();
     const dir = outboxDir(join(repo.dir, ".git"));
     const compare = async (queued: boolean) => {
-      const board = unwrap(await loadObservedBoardInputs(repo.dir, { local: true }, deps(), now));
+      const board = unwrap(await loadBoardInputs(repo.dir, { local: true }, deps(), now));
       const scoped = unwrap(await loadClaimWorld(repo.dir, { ...deps(), now, host: "mac" }, { action: "take", spec: "alpha" }));
-      expect(scoped.context.baseStates.get("alpha")).toEqual(board.states.get("alpha"));
+      expect(scoped.context.baseStates.get("alpha")?.phases).toEqual(board.states.get("alpha")!.phases);
       for (const phase of ["1", "2", "3", "4"]) {
         const busy = phase === "2" || phase === "3" || (queued && phase === "4");
         const expected = busy ? "phase " + phase + " is in progress in " + elsewhere : undefined;

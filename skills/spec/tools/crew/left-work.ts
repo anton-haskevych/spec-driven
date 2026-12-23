@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import type { Runner } from "../core/run";
 import type { Placement } from "../trees/place";
 import { unsavedEdits } from "../trees/uncommitted";
-import { isLaunchOf, type ClosedWork } from "./closed-work";
+import { workedOn, type ClosedWork } from "./closed-work";
 import type { Pick } from "./pick";
 
 const SHOWN = 5;
@@ -28,8 +28,8 @@ export function recreatedNotice(placement: Placement): string | undefined {
 // files of a phase that landed do not count, because merge-back lets them stay.
 export function foreignEdits(work: Pick, cwd: string, closed: ClosedWork, unfinished: (other: Pick) => boolean, runner: Runner): string | undefined {
   const last = closed.lastIn(cwd);
-  if (last?.target.kind !== "execute" || isLaunchOf(last, work) || !existsSync(cwd)) return;
-  const other = { spec: last.target.spec, phase: last.target.id };
+  if (last?.kind !== "execute" || workedOn(last, work) || !existsSync(cwd)) return;
+  const other = { spec: last.spec, phase: last.target };
   const edits = unsavedEdits(cwd, runner);
   if (!edits.ok) return edits.reason;
   const { paths, tracked } = edits.value;

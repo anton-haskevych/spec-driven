@@ -55,8 +55,8 @@ test("only a host adapter calls its host, and only livenessOf judges what the ho
     .filter(file => !file.endsWith("x") && !allowed(relative(tools, file)))
     .flatMap(file => read(readFileSync(file, "utf8")).map(text => relative(tools, file) + ": " + text));
   expect(found(hostCalls, path => HOST.test(path))).toEqual([]);
-  // worker-facts adds what the crew knows to the host's facts before anyone judges them.
-  expect(found(judgedFacts, path => HOST.test(path) || ["runtime/liveness.ts", "crew/worker-facts.ts"].includes(path))).toEqual([]);
+  // worker-liveness (and worker-facts, until the commands use the hub) adds what the crew knows to the host's facts before anyone judges them.
+  expect(found(judgedFacts, path => HOST.test(path) || ["runtime/liveness.ts", "crew/worker-facts.ts", "crew/worker-liveness.ts"].includes(path))).toEqual([]);
   for (const leak of ['if (facts.process === "gone") close();', "const done = reading.facts.turn", "const { job, process } = worker.facts;"])
     expect(judgedFacts(leak), leak).not.toBeEmpty();
   for (const leak of ['run(["claude", "stop", id])', 'rpc.request("turn/start", {})']) expect(hostCalls(leak), leak).not.toBeEmpty();
@@ -133,14 +133,7 @@ function writtenImports(file: string): string[] {
 }
 
 const HOST_OR_ENTRY_IMPORTS = [
-  "context/managed-pack.ts → commands/context.ts",
-  "context/managed-pack.ts → commands/doctor.ts",
-  "context/managed-pack.ts → commands/graph.ts",
-  "context/managed-pack.ts → commands/managed-pickup.ts",
   "launch/command-line.ts → runtime/claude/launch.ts",
-  "launch/interactive-request-approval.ts → runtime/codex/writer-selection.ts",
-  "publish/managed-sync.ts → commands/managed-pickup-plan.ts",
-  "runtime/managed-edit-checks.ts → commands/managed-pickup-plan.ts",
 ];
 
 test("only entries and host adapters import commands, hooks or a host adapter, in every folder", () => {
@@ -153,7 +146,7 @@ test("only entries and host adapters import commands, hooks or a host adapter, i
 // Folders and files that later phases add are held to their row from their first line.
 const NEVER_REACHES: { who: RegExp; never: (path: string) => boolean }[] = [
   { who: /^hub\//, never: (path) => !/^(hub|core)\//.test(path) || GIT.test(path) },
-  { who: /^(crew\/(worker|run)-store|claims\/claim-store)\./, never: (path) => HOST.test(path) || GIT.test(path) },
+  { who: /^(crew\/(crew-store|run-notes)|claims\/claim-store)\./, never: (path) => HOST.test(path) || GIT.test(path) },
   { who: /^runtime\/(claude|codex)\/worker-host\./, never: (path) => /^(hub|crew|claims)\//.test(path) },
   { who: /^sync\//, never: (path) => HOST.test(path) || ENTRY.test(path) },
 ];

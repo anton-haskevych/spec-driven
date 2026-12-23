@@ -23,7 +23,6 @@ test("lane workers merge before execution and push through merge-back at handoff
   const merge = "tools/spec.ts merge-back <spec-name>";
   expect(handoff).toContain(merge + "`");
   expect(handoff.indexOf(merge + " --push`")).toBeGreaterThan(handoff.indexOf(merge + "`"));
-  expect(handoff).toContain("claim release <spec-name> <phase>");
-  expect(handoff).toContain("--continue");
+  expect(handoff).toContain("claim release <spec-name>`");
   expect(read("babysit.md")).toContain("pre-PR checks");
 });

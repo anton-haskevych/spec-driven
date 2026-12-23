@@ -1,8 +1,13 @@
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-export interface SpecFolder {
+// A spec by name. Only one in a checkout has a folder.
+export interface Spec {
   name: string;
+  dir?: string | undefined;
+}
+
+export interface SpecFolder extends Spec {
   dir: string;
 }
 
@@ -18,11 +23,19 @@ const SPEC_FILE_PATTERN = /^(.*\/docs\/specs\/)([^/]+)\/(.+)$/;
 // Same two roots as scanSpecs, for repo-relative paths as git prints them.
 const SPEC_DOC_PATH = /^(?:[^/]+\/)?docs\/specs\/./;
 const RESERVED_PREFIX = "_";
+// A folder without it is no spec.
+export const SPEC_ROOT_FILE = "CLAUDE.md";
+const SPEC_FOLDER = /^(?:[^/.][^/]*\/)?docs\/specs\/([^/._][^/]*)$/;
+
+// The name of the spec whose folder this would be, relative to the project. The same two roots as scanSpecs.
+export function findable(folder: string): string | undefined {
+  return SPEC_FOLDER.exec(folder)?.[1];
+}
 
 function scanSpecs(projectDir: string, folder: string): SpecFolder[] {
   const found: SpecFolder[] = [];
   for (const root of [TOP_SPEC_ROOT, NESTED_SPEC_ROOT]) {
-    const pattern = `${root}/${folder}/CLAUDE.md`;
+    const pattern = `${root}/${folder}/${SPEC_ROOT_FILE}`;
     for (const match of new Bun.Glob(pattern).scanSync({ cwd: projectDir })) {
       const dir = join(projectDir, dirname(match));
       const name = basename(dir);

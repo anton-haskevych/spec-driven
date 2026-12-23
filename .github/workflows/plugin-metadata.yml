@@ -31,6 +31,10 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         env:
           VERIFY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Crew simulator with new random orders
+        if: github.event_name != 'workflow_dispatch'
+        shell: bash
+        run: SIM_SEED=$((RANDOM * 32768 + RANDOM + 1)) bun test ./skills/spec/tools/tests/simulator/*.test.ts
       - name: Full audit against the previous commit
         if: github.event_name == 'workflow_dispatch'
         shell: bash

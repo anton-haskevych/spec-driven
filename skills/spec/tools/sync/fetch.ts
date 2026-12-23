@@ -1,0 +1,123 @@
+import type { RemoteClaims } from "../claims/claim-store";
+import { claimBodies, claimMessages, type ClaimTip } from "../claims/origin-claims";
+import { remoteClaims } from "../claims/remote";
+import { CLAIM_REFS } from "../claims/remote-payload";
+import { FETCH_COMMITS } from "../core/bring-commit";
+import { fullCommit } from "../core/commit";
+import { gitFailureReason, type Git } from "../core/git";
+import { NETWORK } from "../core/remote-push";
+import type { Result } from "../core/result";
+import type { AsyncRunner } from "../core/run";
+import { directTip, moveTracking } from "../core/tracking-ref";
+import { RECORD_REF, RECORD_TRACKING_REF } from "../record/layout";
+
+export interface NewestCommit {
+  name: string;
+  tip: string;
+  person: string;
+  subject: string;
+}
+
+// What the hub has already: claims by commit, and tips by branch name.
+export interface Known {
+  claims: ReadonlySet<string>;
+  tips: ReadonlyMap<string, string>;
+}
+
+// The remote at one moment. Of main and the branches only those that moved.
+export interface RemoteState {
+  record?: string;
+  claims: Result<RemoteClaims>;
+  main?: NewestCommit;
+  branches: readonly NewestCommit[];
+}
+
+export interface FetchingClone {
+  cwd: string;
+  git: Git;
+  network: AsyncRunner;
+}
+
+interface Advertised {
+  record?: string;
+  claims: ClaimTip[];
+  main?: { name: string; tip: string };
+  branches: { name: string; tip: string }[];
+}
+
+const HEADS = "refs/heads/";
+
+// Two calls at most: what the remote has, and the commits that are missing here. The refs that say what is on the
+// remote move for the board and main only. A person may compare a branch of theirs with its ref before they force a push.
+export async function readRemote(clone: FetchingClone, branches: readonly string[], known: Known): Promise<Result<RemoteState>> {
+  const { git } = clone;
+  const recordBefore = directTip(git, RECORD_TRACKING_REF);
+  const listed = await online(clone, ["ls-remote", "--symref", "origin", "HEAD", RECORD_REF, `${CLAIM_REFS}/*`, ...branches.map((name) => HEADS + name)]);
+  if (!listed.ok) return listed;
+  const seen = parseAdvertised(listed.value, new Set(branches));
+  if (!seen.ok) return seen;
+  const { record, main, claims } = seen.value;
+  const mainRef = main && `refs/remotes/origin/${main.name}`;
+  const mainBefore = mainRef && directTip(git, mainRef);
+  const unread = claims.filter(({ sha }) => !known.claims.has(sha));
+  const missing = missingHere(git, [record, main?.tip, ...seen.value.branches.map(({ tip }) => tip), ...unread.map(({ sha }) => sha)].flatMap((sha) => sha ?? []));
+  if (missing.length > 0) {
+    const fetched = await online(clone, [...FETCH_COMMITS, "--stdin", "origin"], missing.map((sha) => sha + "\n").join(""));
+    if (!fetched.ok) return fetched;
+  }
+  if (record && recordBefore) moveTracking(git, RECORD_TRACKING_REF, recordBefore, { kind: "at", sha: record });
+  if (main && mainRef && mainBefore) moveTracking(git, mainRef, mainBefore, { kind: "at", sha: main.tip });
+  const moved = newestOf(git, [...(main ? [main] : []), ...seen.value.branches].filter(({ name, tip }) => known.tips.get(name) !== tip));
+  return { ok: true, value: {
+    ...(record && { record }),
+    claims: readClaims(git, claims, unread),
+    ...(main && moved.has(main.name) && { main: moved.get(main.name) }),
+    branches: seen.value.branches.flatMap(({ name }) => (name === main?.name ? [] : moved.get(name) ?? [])),
+  } };
+}
+
+async function online({ cwd, network }: FetchingClone, args: readonly string[], stdin?: string): Promise<Result<string>> {
+  const result = await network.run(["git", ...args], { ...NETWORK, cwd, ...(stdin !== undefined && { stdin }) });
+  return result.code === 0 ? { ok: true, value: result.stdout } : { ok: false, reason: gitFailureReason(result.stderr) || `git ${args[0]} exit ${result.code}` };
+}
+
+export function parseAdvertised(text: string, wanted: ReadonlySet<string>): Result<Advertised> {
+  const seen: Advertised = { claims: [], branches: [] };
+  let mainName: string | undefined;
+  for (const line of text.split("\n").filter(Boolean)) {
+    const [sha = "", ref = ""] = line.split("\t");
+    if (ref === "HEAD" && sha.startsWith(`ref: ${HEADS}`)) mainName = sha.slice(`ref: ${HEADS}`.length);
+    else if (!fullCommit(sha)) return { ok: false, reason: "the remote's answer can't be read" };
+    else if (ref === "HEAD" && mainName) seen.main = { name: mainName, tip: sha };
+    else if (ref === RECORD_REF) seen.record = sha;
+    else if (ref.startsWith(`${CLAIM_REFS}/`)) seen.claims.push({ ref, sha });
+    else if (wanted.has(ref.slice(HEADS.length)) && ref.startsWith(HEADS)) seen.branches.push({ name: ref.slice(HEADS.length), tip: sha });
+  }
+  return { ok: true, value: seen };
+}
+
+function missingHere(git: Git, shas: readonly string[]): string[] {
+  if (shas.length === 0) return [];
+  const checked = git.out(["cat-file", "--batch-check"], { stdin: shas.map((sha) => sha + "\n").join(""), env: { GIT_NO_LAZY_FETCH: "1" } });
+  const lines = checked.ok ? checked.value.split("\n") : [];
+  return [...new Set(shas.filter((_, index) => !lines[index]?.includes(" commit ")))];
+}
+
+// What a known commit says is in the hub already.
+function readClaims(git: Git, all: readonly ClaimTip[], unread: readonly ClaimTip[]): Result<RemoteClaims> {
+  const shas = new Map(all.map(({ ref, sha }) => [ref.slice(CLAIM_REFS.length + 1).replace("/", "#"), sha]));
+  if (unread.length === 0) return { ok: true, value: { shas, read: [] } };
+  const listing = claimMessages(git, unread);
+  if (!listing.ok) return listing;
+  const read = remoteClaims({ remote: "origin", listing: listing.value });
+  if (!read.ok) return read;
+  const bodies = claimBodies(listing.value);
+  return { ok: true, value: { shas, read: read.value.map((claim) => ({ ...claim, body: bodies.get(claim.sha) ?? "" })) } };
+}
+
+function newestOf(git: Git, tips: readonly { name: string; tip: string }[]): Map<string, NewestCommit> {
+  if (tips.length === 0) return new Map();
+  const log = git.run(["log", "--no-walk=unsorted", "--format=%H%x1f%an%x1f%s", ...new Set(tips.map(({ tip }) => tip)), "--"]).stdout;
+  const said = new Map(log.split("\n").map((line) => line.split("\x1f")).map(([sha = "", person = "", subject = ""]) => [sha, { person, subject }]));
+  return new Map(tips.map(({ name, tip }) => [name, { name, tip, person: "", subject: "", ...said.get(tip) }]));
+}

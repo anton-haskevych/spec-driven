@@ -1,0 +1,99 @@
+import type { Result } from "../../core/result";
+import type { Liveness } from "../../runtime/liveness";
+import type { FoundStart, SendLookup, StartLookup } from "../../runtime/worker-host";
+import { clashWith, fullCrew, nameOf, occupies, releasing, withWorker, type Closing, type Crews, type Worker, type WorkerState } from "./crews";
+import { startRefusal, strangerRefusal } from "./takeover";
+
+// A worker's row from its slot to its end, and what may be concluded from what was seen.
+
+const NEXT: Record<WorkerState, readonly WorkerState[]> = {
+  starting: ["starting", "uncertain", "withdrawn"],
+  uncertain: ["uncertain", "started", "ended", "released", "withdrawn"],
+  started: ["started", "ended", "released"],
+  ended: ["ended", "uncertain", "started"],
+  released: ["released", "uncertain", "started"],
+  withdrawn: ["withdrawn", "started"],
+};
+
+const refuse = (reason: string) => ({ ok: false, reason } as const);
+
+// The one way a row changes after it got its place. What was seen saves whoever saw it, also after a takeover. Sending
+// work needs the overseer of a running crew. A message that only a running turn takes needs the overseer.
+export function changeWorker(crews: Crews, by: string, from: Worker, to: Worker): Result<Crews> {
+  if (!NEXT[from.state].includes(to.state)) return refuse(`a worker that is ${from.state} can't become ${to.state}`);
+  const returns = occupies(to) && !occupies(from);
+  const refused = sendRefusal(crews, by, from, to)
+    ?? (returns ? releasing(crews, to) : undefined)
+    // What it holds already is a fact. Only taking something new can clash.
+    ?? (returns || to.cwd !== from.cwd ? clashWith(crews, to) : undefined);
+  return refused ? refuse(refused) : { ok: true, value: withWorker(crews, to) };
+}
+
+function sendRefusal(crews: Crews, by: string, from: Worker, to: Worker): string | undefined {
+  if (to.run === undefined) return undefined;
+  const run = crews.runs.find(({ id }) => id === to.run);
+  if (to.message && !from.message && !to.message.resume) return strangerRefusal(run, by);
+  if (from.message || !(to.message || (to.state === "uncertain" && from.state !== "uncertain"))) return undefined;
+  return startRefusal(run, by) ?? (run && !occupies(from) ? fullCrew(crews, run, to.kind) : undefined);
+}
+
+export function withdrawn(worker: Worker, why: string, now: number): Worker {
+  return { ...worker, state: "withdrawn", leftAt: now, leftWhy: why };
+}
+
+export function ended(worker: Worker, why: string, closing: Closing, now: number): Worker {
+  return { ...told(worker), state: "ended", leftAt: now, leftWhy: why, closing };
+}
+
+// Only on the word of a person. A start on its way may still arrive.
+export function givenUp(worker: Worker, seen: Liveness, closing: Closing, now: number): Result<Worker> {
+  const isOnItsWay = worker.state === "starting" || (worker.state === "uncertain" && canStillArrive(worker, now)) || (seen.kind === "unknown" && seen.starting);
+  if (isOnItsWay) return refuse(`the worker on ${nameOf(worker)} is just starting. Look again in a few minutes`);
+  return { ok: true, value: ended(worker, "given up, because the user said that it is over", { ...closing, givenUp: true }, now) };
+}
+
+// For everybody who names a worker that nobody can read. The folder is that of its project, for somebody in another one.
+export const giveUpStep = ({ kind, spec, target }: Pick<Worker, "kind" | "spec" | "target">, folder?: string): string =>
+  `Ask the user whether it is over. If it still runs, two sessions may write in one folder. Only on their yes: ${folder === undefined ? "" : `in ${folder}, `}crew give-up ${kind} ${spec} ${target}`;
+
+function told({ message: _, ...rest }: Worker): Worker {
+  return rest;
+}
+
+// A host may still act on a request whose sender died. After this long it doesn't.
+const LATEST_ARRIVAL_MS = 2 * 60_000;
+
+// A person may be slow to answer what a new terminal asks.
+const TAB_OPENS_MS = 10 * 60_000;
+
+// A tab whose session never took its phase gives its slot back.
+export function afterTabOpened(tab: Worker, now: number): Worker | undefined {
+  return now - tab.madeAt < TAB_OPENS_MS ? undefined : withdrawn(tab, "no session in its tab took the phase", now);
+}
+
+const canStillArrive = ({ sentAt }: Worker, now: number) => now - (sentAt ?? now) < LATEST_ARRIVAL_MS;
+
+// What a start is, after its host was asked. Undefined: nobody can tell yet, and it keeps its place.
+export function afterStartLookup(worker: Worker, lookup: StartLookup, now: number): Worker | undefined {
+  if (lookup.kind === "found") return arrived(worker, lookup.worker);
+  return lookup.kind === "absent" && !canStillArrive(worker, now) ? withdrawn(worker, "it was sent and never arrived", now) : undefined;
+}
+
+export function arrived(worker: Worker, { id, firstTurn }: FoundStart): Worker {
+  return { ...worker, state: "started", session: id, ...(firstTurn && { turn: firstTurn }) };
+}
+
+// What became of a message. One that woke a worker arrived when the worker runs. One to a worker that ran already says
+// nothing by that. Claude can't say that a message never arrived, so the end of the worker decides then.
+export type MessageFate = "arrived" | "never arrived" | "ended without it";
+
+export function fateOfMessage(worker: Worker, seen: { lookup: SendLookup["kind"]; liveness: Liveness }, now: number): MessageFate | undefined {
+  if (seen.lookup === "found" || (worker.state === "uncertain" && seen.liveness.kind === "running")) return "arrived";
+  if (canStillArrive(worker, now)) return undefined;
+  if (seen.liveness.kind === "ended") return "ended without it";
+  return worker.state === "started" && seen.lookup === "absent" ? "never arrived" : undefined;
+}
+
+export function afterMessage(worker: Worker): Worker {
+  return { ...told(worker), state: "started" };
+}

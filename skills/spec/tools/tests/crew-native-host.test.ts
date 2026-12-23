@@ -5,9 +5,10 @@ import { assignmentTurns } from "../runtime/codex/ordinary-history";
 import { handoffCaller, handoffOperation } from "../runtime/codex/worker-handoff";
 import { crewRequest } from "../runtime/codex/ordinary-crew";
 import { ordinaryRequest } from "../runtime/codex/invocation";
-import { knownWorker } from "../crew/known-worker";
+import { knownWorker } from "../crew/worker-ports";
+import { LOCAL_CODEX } from "../runtime/sessions";
 import { nativeThread } from "./codex-fixture";
-import { codexAnswer, assignedWorker, completedWorker, helperFixture, worker } from "./crew-native-fixture";
+import { codexAnswer, assignedWorker, completedWorker, helperFixture } from "./crew-native-fixture";
 
 test("workers are read by their own threads, without scanning unrelated loaded ones", async () => {
   const f = await completedWorker();
@@ -89,7 +90,8 @@ const desktopInput = { type: "functionCallOutput", id: "fco_delegate", namespace
 test("a Desktop handoff requires the retained assignment and active caller in the original worktree", async () => {
   const f = await assignedWorker();
   f.followups.push({ id: "desktop", status: "interrupted", completedAt: null, input: desktopInput });
-  const caller = { ref: f.original.session, cwd: f.lane, status: "busy", observedAt: "now",
+  const session = { source: LOCAL_CODEX, id: "worker" };
+  const caller = { ref: session, cwd: f.lane, status: "busy", observedAt: "now",
     changedAt: "now", changedFrom: "updatedAt" } as const;
   const verify = async (open: boolean) => handoffCaller(f.rpc, knownWorker(f.original), await assignmentTurns(f.rpc, knownWorker(f.original)),
     async (_, id, cwd) => {
@@ -97,7 +99,7 @@ test("a Desktop handoff requires the retained assignment and active caller in th
       if (open) return caller;
     });
   expect(await verify(true)).toEqual(caller);
-  const host = crewCaller({ own: f.original.session, cwd: f.lane, revision: f.original.reservation.revision,
+  const host = crewCaller({ own: session, cwd: f.lane, revision: f.original.launch!.revision!,
     desktopWorker: caller, rpc: f.rpc });
   await host.refresh("sessions");
   expect(host.sessions.find(s => s.sessionId === "codex-worker")?.status).toBe("busy");
@@ -105,7 +107,7 @@ test("a Desktop handoff requires the retained assignment and active caller in th
   f.followups[0]!.completedAt = 5;
   await expect(verify(true)).rejects.toThrow("client that owns");
   f.followups[0]!.completedAt = null;
-  f.original.reservation.checkout!.bootstrap = "0".repeat(64);
+  f.original.digest = "0".repeat(64);
   await expect(verify(true)).rejects.toThrow("original worker input changed");
 });
 
@@ -174,9 +176,8 @@ test("a normal native worker receives the same project brief and only its record
 });
 
 test("shutdown capture accepts an idle self-ID listing only with verified spawn evidence", async () => {
-  const handle = worker("/lane");
-  const f = helperFixture(handle.reservation.cwd);
-  const capture = () => captureShutdown({ worker: { id: handle.session.id, cwd: handle.reservation.cwd, turn: handle.turn }, signal: new AbortController().signal,
+  const f = helperFixture("/lane");
+  const capture = () => captureShutdown({ worker: { id: "worker", cwd: "/lane", turn: "original" }, signal: new AbortController().signal,
     read: async ({ method, ...params }) => f.read(method, params) ?? { ok: false, reason: "unexpected request" } });
   expect(await capture()).toBeUndefined();
   f.unloaded.status.type = "idle";
@@ -203,15 +204,14 @@ test("only verified shutdown frees a retained native attempt without a usable ha
   expect(await codexAnswer(f.rpc, f.original)).toBe("? Worker turn changed. Preserve the original assignment.");
 });
 
-test("an old row with no reservation is judged by its own thread, never by its absence", async () => {
+test("a worker whose launch nobody recorded is judged by its own thread, never by its absence", async () => {
   const f = await completedWorker();
   const orphan = (handle = f.original) => codexAnswer(f.rpc, handle, false);
   expect(await orphan()).toBe("turn-finished");
   f.history.terminal = true;
   expect(await orphan()).toBe("? running terminal for legacy");
   f.history.terminal = false;
-  const other = structuredClone(f.original);
-  other.reservation.target.id = "2";
+  const other = { ...f.original, target: "2", title: "alpha execute 2" };
   expect(await orphan(other)).toBe("? the thread no longer matches this launch");
   f.complete("inProgress");
   expect(await orphan()).toBe("? its last turn may still be active in another Codex client");

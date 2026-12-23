@@ -45,6 +45,12 @@ export function fakeRecord(): FakeRecord {
 export function fakeRecordReadPort(record: FakeRecord): RecordReadPort {
   return {
     fetchTip: () => record.fetchTip(),
+    // As right after a round, which is what a command begins with.
+    shared() {
+      const tip = record.fetchTip();
+      if ("reason" in tip) return { readAt: 0, problem: tip.reason };
+      return { readAt: Infinity, view: viewOfTexts(tip.kind === "at" ? record.filesAt(tip.sha) : new Map(), tip) };
+    },
     blobIdsByPath: record.blobIdsByPath,
     readBlobs: record.readBlobs,
     trackingTip: () => record.tracking,

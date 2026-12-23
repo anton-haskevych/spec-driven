@@ -4,6 +4,7 @@ import { prOpen } from "../commands/pr/open";
 import { gitAt, stateDir } from "../core/git";
 import { specStateFrom } from "../core/spec-state";
 import type { RunResult, Runner } from "../core/run";
+import { newerPlugin } from "./newer-plugin";
 import { claimDocument } from "./runtime-claim-factories";
 import { readEvents } from "../pr/babysit/log";
 import { prBody, prTitle } from "../pr/actions/pr-text";
@@ -88,13 +89,14 @@ describe("pr open", () => {
     expect(events(tree.dir)).toEqual([{ at: "2026-10-11T04:06:30.000Z", event: "opened", sha: head, detail: `ready · head ${head}` }]);
   });
 
-  test.each(["fetch", "push"])("a floor appearing during %s blocks the next outward action", async (step) => {
+  test.each(["fetch", "push"])("a newer plugin that starts during %s blocks the next outward action", async (step) => {
+    using newer = newerPlugin();
     const tree = groupTree();
     const { stub, runner } = gh([noPr(), created()]);
     const racing: Runner = {
       run(argv, options) {
         const result = runner.run(argv, options);
-        if (argv[0] === "git" && argv[1] === step) repo.write(".git/spec-board/writer-floor.json", "{}");
+        if (argv[0] === "git" && argv[1] === step) newer.start();
         return result;
       },
     };
@@ -224,7 +226,8 @@ describe("pr open on a joined spec (real git)", () => {
     const next = sequencedRunner([[["gh", "pr", "view", "feat/alpha"], [{
       stdout: JSON.stringify(prView({ number: 33, headRefName: "feat/alpha", state: "OPEN", isDraft: false })),
     }]]]);
-    repo.write(".git/spec-board/writer-floor.json", "{}");
+    using newer = newerPlugin();
+    newer.start();
     const stopped = await prOpen(tree.dir, ["alpha"], { runner: routeGh(next, isolatedRunner), clock: fakeClock(), now: () => new Date(), env: {} });
     expect(stopped).toContain("not recorded on the board");
     expect(repo.git("--git-dir", repo.origin, "rev-parse", RECORD_REF)).toBe(before);

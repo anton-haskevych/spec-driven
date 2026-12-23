@@ -75,14 +75,14 @@ function idleLiveness({ job, claim, inFlight, justSent }: ClaudeFacts): Liveness
 // A live process wins over a settled job, because that job was resumed. So without the process list
 // even a settled job proves nothing.
 function claudeLiveness(facts: ClaudeFacts): Liveness {
-  const { job, process, justSent } = facts;
-  if (process === "live") return running;
-  if (process === "idle") return idleLiveness(facts);
-  if (typeof process === "object") return unknown(process.unread);
+  const { job, process: seen, justSent } = facts;
+  if (seen === "live") return running;
+  if (seen === "idle") return idleLiveness(facts);
+  if (typeof seen === "object") return unknown(seen.unread);
   if (job === "settled") return ended("job-settled");
-  if (justSent) return process === "none" ? { ...unknown("just started"), starting: true } : unknown("its process stopped moments ago");
-  if (process === "gone") return ended("process-gone");
-  if (process === "reused") return ended("pid-reused");
+  if (justSent) return seen === "none" ? { ...unknown("just started"), starting: true } : unknown("its process stopped moments ago");
+  if (seen === "gone") return ended("process-gone");
+  if (seen === "reused") return ended("pid-reused");
   return typeof job === "object" ? unknown(job.unread) : ended("not-running");
 }
 
