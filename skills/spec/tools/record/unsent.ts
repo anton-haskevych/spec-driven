@@ -39,6 +39,15 @@ export function unsentIn(db: Database, project: string): UnsentChange[] {
 
 export const unsentChanges = (hub: Hub, project: string): Result<UnsentChange[]> => read(hub, (db) => unsentIn(db, project));
 
+export type MarkedChange = SavedChange & Pick<UnsentChange, "marker" | "madeAt">;
+
+// Changes that an older version saved elsewhere. One that is here already stays as it is.
+export function bringIn(db: Database, { project, commonDir }: { project: string; commonDir: string }, changes: readonly MarkedChange[]): void {
+  for (const { command, args, marker, madeAt, ...author } of changes)
+    db.run(`INSERT INTO unsent (project, common_dir, kind, args, actor, made_at, marker) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+      WHERE NOT EXISTS (SELECT 1 FROM unsent WHERE project = ?1 AND marker = ?7)`, [project, commonDir, command, JSON.stringify(args), JSON.stringify(author), madeAt, marker]);
+}
+
 // Whether somebody has to try. One that waits for something on the board is tried again when the board moved.
 export function isLeftToSend(db: Database, project: string): boolean {
   return db.query(`SELECT 1 FROM unsent WHERE project = ?1

@@ -12,7 +12,7 @@ import type { CrewRun } from "../crew/rules/crews";
 import { crewsAt, hubFolder, valueOf } from "./hub-fixture";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import { phaseDocPath, questionDocPath, specDocPath } from "../plan/kinds";
-import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { fakeCheckout, joinDeps, phaseDeps } from "./command-deps";
 import { fastCrewDeps } from "./crew-fake-deps";
 import { crewTree, env, OWN } from "./crew-tick-fast";
@@ -41,7 +41,7 @@ function crew(phases: PhaseDoc[] = PHASES, spec: object = { specBranch: { cutFro
   joinedFiles(tree, phases);
   const root = realpathSync(tree.root);
   const checkout = fakeCheckout({ commonDir: join(root, ".git"), answers: [[["git", "ls-remote", "--refs", "origin", "refs/spec-claims/*"], {}], [["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main^{commit}"], { code: 1 }]] });
-  seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }),
+  seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT, ...spec }),
     [questionDocPath("alpha", "q1")]: questionDoc({ kind: "gate", about: "alpha#11:11.3", question: "May it read live data?" }) });
   const deps = { ...fastCrewDeps(root, { env }), seams: checkout.seams };
   const crews = crewsAt(hub.open(), join(root, ".git"));

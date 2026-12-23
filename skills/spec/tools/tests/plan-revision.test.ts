@@ -7,7 +7,7 @@ import { planCommand } from "../commands/plan";
 import { phaseCommand } from "../commands/phase";
 import { phaseDeps } from "./command-deps";
 import { questionDocPath } from "../plan/kinds";
-import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { fakeCheckout, joinDeps } from "./command-deps";
 import { storeTaken } from "../claims/claim-store";
 import { bookkeeping } from "../hub/change";
@@ -44,7 +44,7 @@ function fixture() {
     phaseDoc({ id: "2", tasks: [task({ id: "2.1", text: "Hidden implementation detail" })] }),
   ];
   joinedFiles(tree, phases);
-  seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
+  seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
   const run = (...args: string[]) => planCommand(tree.root, args, joinDeps(checkout));
   return { ...checkout, run, phases, commonDir, onOrigin };
 }

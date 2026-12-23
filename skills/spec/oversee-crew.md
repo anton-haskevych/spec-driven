@@ -128,6 +128,7 @@ The wait ends when a worker ended, asks or stopped its turn, when a slot, claim 
 | `Overseen: <spec> (no live overseer, N workers)` | *Needs you* once: `<spec>'s overseer is gone; type /spec oversee-crew <spec> in a fresh session`. This crew leaves that spec alone |
 | `Moved to the hub. Restart the other open sessions.` | Printed once, above the result. Tell the user, also what the lines below it name |
 | `N workers of the older version still run …`, `… can't be moved to the hub yet: <reason>` | Nobody new starts until those workers end. For one that `stopped and still has its phase`: answer it or send `Hand off now` yourself, or ask the user to close it there. Then `crew wait`, and tick when it ends |
+| `These workers run the older version and can't save anything any more: …` | Printed once. *Needs you*: ask the user to close them. Their work stays in its folders, and the next ticks start the phases again |
 | `Paused by the update …` | Printed once. Tell the user which crews. One goes on only when they say so, with the commands the line names |
 | `Nobody can tell whether the worker on … still runs …`, or the same `Waiting: … cannot be judged` for several ticks | *Needs you*, once: is that session over? `crew give-up …` only on their yes to exactly that. It frees the slot, the folder and the phase |
 | `This crew is paused …` | §6. Also a crew that worked before the update can come in paused |

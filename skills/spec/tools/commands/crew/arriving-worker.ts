@@ -1,6 +1,7 @@
 import { samePhase } from "../../core/phase-title";
 import { realpathSync } from "node:fs";
 import type { Entering } from "../../claims/phase-places";
+import { gitAt, gitCommonDir } from "../../core/git";
 import type { Result } from "../../core/result";
 import { lookAfterOne } from "../../crew/actions/tick";
 import { assignmentOf, startsOn, type Assignment } from "../../crew/assignment";
@@ -9,6 +10,8 @@ import { ownEndInTheWay, ownershipCheck } from "../../crew/ownership-check";
 import type { ProjectCrews } from "../../crew/project-crews";
 import { isSession, occupies, type Worker } from "../../crew/rules/crews";
 import { isTheirs } from "../../crew/rules/entering";
+import { openHub } from "../../hub/open";
+import { leftInFiles } from "../../old-files/claims-and-changes";
 import { appOf } from "../../runtime/identity";
 import { changesNothing, dispatchGuarded, onlyLooks } from "../../runtime/write-guard";
 import { ownSessionId, sessionRefOf } from "../../sessions/own";
@@ -70,8 +73,15 @@ export function reachOf(args: readonly string[]): Reach {
 
 // Every command of a Claude session. One that only looks opens the crews itself when it needs them.
 export function dispatchForSession(root: string, args: readonly string[], act: (given: CrewsAtHand & { assignment?: Assignment }) => Promise<string>, deps: CrewDeps = executionDeps(), options?: Parameters<typeof withCrews>[4]): Promise<string> {
+  if (reachOf(args) === "nothing") tellWhatIsLeft(root, deps, options?.tell);
   if (changesNothing(root, args, deps.runner)) return act({ deps });
   return withCrews(root, deps, reachOf(args), (crews) => dispatchWithCrews(crews, root, args, deps, (assignment) => act({ crews, deps, ...(assignment && { assignment }) })), options);
+}
+
+// Whoever only looks moves nothing out of old files, and would take what is in them for lost.
+function tellWhatIsLeft(root: string, { runner }: CrewDeps, tell: (line: string) => void = console.error): void {
+  const common = gitCommonDir(gitAt(root, runner)), left = common.ok ? leftInFiles(openHub, common.value) : undefined;
+  if (left) tell(left);
 }
 
 // Runs a command that may change something. A worker that was given up and goes on, because somebody resumed it or its

@@ -5,7 +5,7 @@ import { bookkeeping } from "../hub/change";
 import { planSourceOf } from "../plan/read-plans";
 import { seenPulls } from "../pr/seen-pulls";
 import { confirmedRecord } from "../record/confirmed";
-import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH } from "../record/layout";
 import { recordLayout } from "../record/view";
 import { NO_ORIGIN, type Upkeep } from "../sync/keep-current";
 import { boardFacts } from "./wait-board";
@@ -46,7 +46,7 @@ export function sharedWatch(opened: Result<Upkeep>, scope: WatchScope, sampled: 
     const view = confirmedRecord(hub, project, (path) => path === META_PATH || concerns(path, scope));
     if (!view.ok) throw Error(view.reason);
     const layout = recordLayout(view.value);
-    if (view.value.version(META_PATH) && (!layout || layout > RECORD_LAYOUT)) throw Error("unreadable board layout");
+    if (view.value.version(META_PATH) && (!layout || layout > BOARD_LAYOUT)) throw Error("unreadable board layout");
     read = { news, facts: boardFacts(planSourceOf({ kind: "read", view: view.value, live: true }), scope) };
     return read.facts;
   }

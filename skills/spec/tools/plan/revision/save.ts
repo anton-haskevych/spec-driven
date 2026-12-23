@@ -97,7 +97,7 @@ export async function saveRevision(root: string, spec: string, input: unknown, d
       verify(revision, preview);
       return { ops: changes(view, revision, key), message: "record: revise " + names.join(", ") };
     } catch (error) { return { refused: "Inputs changed or invalid revision, read again: " + String(error) }; }
-  }), { validate: validateRecordDoc, maxOps: 500, planRevision: true, snapshot: true });
+  }), { validate: validateRecordDoc, maxOps: 500, snapshot: true });
   const tip = confirmed(port, names, key);
   if (tip && docs) return reconcile(git, docs, key, preview.outputs) ?? "plan: file publication unconfirmed";
   if (tip) return "plan: revision confirmed at " + tip;

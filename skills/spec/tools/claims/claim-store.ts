@@ -8,7 +8,7 @@ import { read, type Hub } from "../hub/open";
 import { claimFromRecord } from "./claim";
 import { dropAttempt, isAttempt } from "./claim-attempts";
 import type { ClaimRow } from "./claim-row";
-import type { RemoteClaim } from "./remote-payload";
+import { encodeRemotePayload, type RemoteClaim, type RemotePayload } from "./remote-payload";
 
 // Who holds what, in every project of this computer. A row is what origin confirmed. Without an origin it is the claim.
 
@@ -81,6 +81,12 @@ export function takeHere(hub: Hub, project: string, claim: ReadClaim, mayReplace
     put(db, project, claim);
     return { ok: true, value: { ...known, held: false }, events: [taken(project, claim, had)] };
   });
+}
+
+// A claim an older version kept without an origin. Whoever took the phase since keeps it.
+export function putIfFree(db: Database, project: string, claim: RemotePayload): void {
+  if (claimsIn(db, project).some((row) => claimKey(row) === claimKey(claim.claim))) return;
+  put(db, project, { ...claim, sha: "", body: encodeRemotePayload(claim.claim, claim.holder) });
 }
 
 // `since` is from before its ref was deleted. The event is written even when the hub doesn't have the claim: it keeps a late

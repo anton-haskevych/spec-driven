@@ -1,13 +1,13 @@
 import { lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { createExclusive, readIfPresent, removeIfUnchanged } from "../../claims/atomic-file";
-import { isRecord } from "../../core/frontmatter";
-import { stateDirIn } from "../../core/git";
-import { parseJson } from "../../core/json";
-import { probeProcess } from "../../core/pid-file";
-import type { Result } from "../../core/result";
-import { forgetOwner, recordedOwner, recordedState, recordOwner } from "../../workspaces/owner-record";
-import { isOwner, ownerNow, type OwnerState } from "../../workspaces/process-owner";
+import { createExclusive, readIfPresent, removeIfUnchanged } from "../claims/atomic-file";
+import { isRecord } from "../core/frontmatter";
+import { stateDirIn } from "../core/git";
+import { parseJson } from "../core/json";
+import { probeProcess } from "../core/pid-file";
+import type { Result } from "../core/result";
+import { forgetOwner, recordedOwner, recordedState, recordOwner } from "../workspaces/owner-record";
+import { isOwner, ownerNow, type OwnerState } from "../workspaces/process-owner";
 
 // Versions up to 2.101 wrote to a clone under a file of their own, any number of them at once, and none of them while
 // `workspace.lock` was there. A move takes that lock, so none of them writes what is being moved. This version takes

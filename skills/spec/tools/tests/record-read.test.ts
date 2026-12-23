@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT } from "../record/layout";
 import { readRecord } from "../record/read";
 import { fakeRecord, fakeRecordReadPort, seedRecord } from "./fake-record";
 
@@ -9,7 +9,7 @@ const PHASE = "specs/alpha/phases/1.json";
 describe("readRecord", () => {
   test("a fetch reads the tip live, every document in one go", () => {
     const record = fakeRecord();
-    seedRecord(record, { "meta.json": { layout: RECORD_LAYOUT }, [PHASE]: { id: "1", title: "Café — día" } });
+    seedRecord(record, { "meta.json": { layout: BOARD_LAYOUT }, [PHASE]: { id: "1", title: "Café — día" } });
     const read = readRecord(fakeRecordReadPort(record), { from: "origin", now: NOW });
     expect(read.kind === "read" && read.live).toBe(true);
     expect(read.kind === "read" ? read.view.doc(PHASE) : undefined).toEqual({ id: "1", title: "Café — día" });
@@ -49,7 +49,7 @@ describe("readRecord", () => {
 
   test("a record written by a newer layout reads nothing", () => {
     const record = fakeRecord();
-    seedRecord(record, { "meta.json": { layout: RECORD_LAYOUT + 1 }, [PHASE]: { id: "1" } });
-    expect(readRecord(fakeRecordReadPort(record), { from: "origin", now: NOW })).toEqual({ kind: "newer", layout: RECORD_LAYOUT + 1 });
+    seedRecord(record, { "meta.json": { layout: BOARD_LAYOUT + 1 }, [PHASE]: { id: "1" } });
+    expect(readRecord(fakeRecordReadPort(record), { from: "origin", now: NOW })).toEqual({ kind: "newer", layout: BOARD_LAYOUT + 1 });
   });
 });

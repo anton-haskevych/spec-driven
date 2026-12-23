@@ -1,6 +1,6 @@
 import { landOnRef, type FileChange, type RefEdit, type Tip } from "../core/land-on-ref";
 import { mergePatch, serializeDoc } from "./document";
-import { META_PATH, RECORD_LAYOUT, REVISION_LAYOUT } from "./layout";
+import { BOARD_LAYOUT, META_PATH } from "./layout";
 import { planWrites, type Conflict, type RecordOp, type Validate } from "./plan-writes";
 import type { RecordPort } from "./ref";
 import { openRecordView, readRecordSnapshot, recordLayout, type RecordView } from "./view";
@@ -21,7 +21,6 @@ export type PreparedPlan = (view: RecordView) => ReturnType<RecordPlan> | Interr
 export type StoreWrite = { kind: "landed"; tip: string; versions: Record<string, string> } | Stopped;
 
 export interface WriteOptions {
-  planRevision?: true;
   snapshot?: true;
   validate: Validate;
   // Above the usual op limit, for a write that must land whole.
@@ -45,12 +44,12 @@ export async function writeRecord(port: RecordPort, plan: PreparedPlan, options:
   return landing.kind === "stopped" ? landing.outcome : landing;
 }
 
-function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps, planRevision, snapshot }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
+function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, maxOps, snapshot }: WriteOptions): RefEdit<Record<string, string>, Stopped> {
   const view = snapshot && tip.kind === "at" ? readRecordSnapshot(port, tip.sha) : openRecordView(port, tip);
   if (!view.ok) return stop({ kind: "failed", reason: view.reason });
   const layout = recordLayout(view.value);
   if (layout === undefined && view.value.version(META_PATH) !== undefined) return stop({ kind: "refused", reason: "unreadable board layout" });
-  if (layout !== undefined && layout > RECORD_LAYOUT) return stop({ kind: "refused", reason: OLDER_PLUGIN });
+  if (layout !== undefined && layout > BOARD_LAYOUT) return stop({ kind: "refused", reason: OLDER_PLUGIN });
 
   const intent = plan(view.value);
   if ("kind" in intent) return stop(intent);
@@ -59,16 +58,12 @@ function planEdit(port: RecordPort, tip: Tip, plan: PreparedPlan, { validate, ma
   const planned = planWrites(view.value, intent.ops, validate, intent.alongside, maxOps);
   if (planned.kind !== "planned") return stop(planned);
   if (planned.changes.length === 0) return stop({ kind: "unchanged" });
-  const changes = planRevision ? [{ path: META_PATH, text: serializeDoc(mergePatch(view.value.doc(META_PATH), { layout: REVISION_LAYOUT, planRevisions: 1 })) }, ...planned.changes]
-    : withMeta(planned.changes, layout, view.value);
-  return { kind: "commit", changes, message: intent.message ?? DEFAULT_MESSAGE, landed: planned.versions };
+  return { kind: "commit", changes: withBoardLayout(planned.changes, view.value), message: intent.message ?? DEFAULT_MESSAGE, landed: planned.versions };
 }
 
-export const withBoardLayout = (changes: FileChange[], view: RecordView): FileChange[] => withMeta(changes, recordLayout(view), view);
-
-// Raising the layout is what makes an older plugin stop writing to homes this one no longer reads.
-function withMeta(changes: FileChange[], layout: number | undefined, view: RecordView): FileChange[] {
-  return layout === RECORD_LAYOUT ? changes : [{ path: META_PATH, text: serializeDoc(mergePatch(view.doc(META_PATH), { layout: RECORD_LAYOUT })) }, ...changes];
+// The first write of this version raises the layout. That is what stops an older plugin.
+export function withBoardLayout(changes: FileChange[], view: RecordView): FileChange[] {
+  return recordLayout(view) === BOARD_LAYOUT ? changes : [{ path: META_PATH, text: serializeDoc(mergePatch(view.doc(META_PATH), { layout: BOARD_LAYOUT })) }, ...changes];
 }
 
 function stop(outcome: Stopped): RefEdit<Record<string, string>, Stopped> {

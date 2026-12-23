@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 // Raise SCHEMA when tables or columns are added. Only add tables and columns, because older sessions keep writing.
 export const SCHEMA = 10;
 // Raise this when an older plugin would write wrongly. A hub whose min_writer is higher refuses this version.
-export const WRITER = 1;
+export const WRITER = 2;
 
 interface Table {
   columns: string;

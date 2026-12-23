@@ -4,7 +4,7 @@ import { gitAt } from "../core/git";
 import type { RunResult } from "../core/run";
 import { phaseDocPath, specDocPath } from "../plan/kinds";
 import type { NoteIntent } from "../plan/ops/phase-state";
-import { META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT, RECORD_REF } from "../record/layout";
 import { fakeRecord, fakeRecordReadPort, seedRecord, type FakeRecord } from "./fake-record";
 import { joinedDocs, phaseDoc, specDoc } from "./record-factories";
 import { gitStub } from "./stub-runner";
@@ -54,7 +54,7 @@ test("a joined stub cannot use its frozen files if the board is absent, incomple
   expect(observe().ok).toBe(false);
   seedRecord(record, { [phaseDocPath(spec, "1")]: phaseDoc({ id: "2" }) });
   expect(observe().ok).toBe(false);
-  seedRecord(record, { ...joinedDocs(spec, [phaseDoc()]), [META_PATH]: { layout: RECORD_LAYOUT + 1 } });
+  seedRecord(record, { ...joinedDocs(spec, [phaseDoc()]), [META_PATH]: { layout: BOARD_LAYOUT + 1 } });
   expect(observe().ok).toBe(false);
 });
 

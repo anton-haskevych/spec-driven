@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ownerCommand } from "../commands/owner";
 import { phaseCommand } from "../commands/phase";
-import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH } from "../record/layout";
 import { OLDER_PLUGIN } from "../record/write";
 import { fieldWriteDeps, joinedCheckout, phaseDeps } from "./command-deps";
 import { seedRecord } from "./fake-record";
@@ -15,7 +15,7 @@ afterEach(() => tree.cleanup());
 
 function newerRecord() {
   const checkout = joinedCheckout(tree);
-  const tip = seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT + 1 } });
+  const tip = seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT + 1 } });
   return { checkout, tip };
 }
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
-import { withoutOlderWriters } from "../../crew/move/older-writers";
+import { withoutOlderWriters } from "../../old-files/older-writers";
 import { ownerIn, processTable, type Owner } from "../../workspaces/process-owner";
 import { createTree, type Tree } from "../tree";
 

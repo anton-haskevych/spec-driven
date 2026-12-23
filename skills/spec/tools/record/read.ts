@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, statSync, utimesSync, writeFileSync } from "node
 import { dirname } from "node:path";
 import { gitCommonDir, stateDirIn, type Git } from "../core/git";
 import type { TipRead } from "../core/land-on-ref";
-import { META_PATH, RECORD_LAYOUT } from "./layout";
+import { BOARD_LAYOUT, META_PATH } from "./layout";
 import { directRecordTip, fetchRecordTip, gitRecordPort, type RecordPort } from "./ref";
 import { isLive, recordFromHub, type SharedRecord } from "./shared-record";
 import { unsentHere } from "./changes-here";
@@ -79,7 +79,7 @@ function snapshot(port: RecordReadPort, tip: string, how: How): RecordRead {
 function readable(view: RecordView, how: How): RecordRead {
   const layout = recordLayout(view);
   if (layout === undefined && view.version(META_PATH) !== undefined) return { kind: "none", problem: "unreadable board layout" };
-  if (layout !== undefined && layout > RECORD_LAYOUT) return { kind: "newer", layout };
+  if (layout !== undefined && layout > BOARD_LAYOUT) return { kind: "newer", layout };
   return { kind: "read", view, ...how };
 }
 

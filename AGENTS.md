@@ -63,11 +63,12 @@ Details are in [the project gates](docs/specs/_playbook/gates.md). When this plu
 | What the remote last said about each project (board documents, claims, main and its spec documents, open PRs), what each folder holds, and what changed | The hub too. Whoever waits and every command that shows the board keeps it current (`sync/bring-up-to-date.ts`). The board, plans and waits read it. Claiming, releases and record writes still ask the remote |
 | How far publishing a branch's documents got | The hub (`publish/publications.ts`) |
 | Board changes of this computer that are not sent yet | The hub (`record/unsent.ts`). Commands save them through `record/changes-here.ts`, and `sync/sender-main.ts` sends them |
+| What versions up to 2.101 kept in `spec-board/` | Files, brought into the hub once by the first changing command (`crew/move/`, `old-files/`) and kept in `spec-board/moved-to-hub/`. Nothing else reads them |
 | Worker briefs and caches | `spec-board/` in the Git common directory, shared by all worktrees of a clone |
 
 A spec's plan is either in files or on the board (*joined*). Code that reads or writes plans must handle both. Reads go through `plan/`.
 
-**Changing commands pass a guard, not a lock.** `runtime/write-guard.ts` stops one when a newer plugin has used the hub (`olderThanHub` in `hub/open.ts`) or when its session lost the work, and lets reads through. A new read-only command must be listed in its `onlyLooks` function. Commands run side by side, so a rule that needs one at a time belongs in a hub transaction or a hub lease (`hub/lease.ts`). Only the moves out of old files still take the lock file older versions stop at (`crew/move/older-writers.ts`).
+**Changing commands pass a guard, not a lock.** `runtime/write-guard.ts` stops one when a newer plugin has used the hub (`olderThanHub` in `hub/open.ts`) or when its session lost the work, and lets reads through. A new read-only command must be listed in its `onlyLooks` function. Commands run side by side, so a rule that needs one at a time belongs in a hub transaction or a hub lease (`hub/lease.ts`). Only the moves out of old files still take the lock file older versions stop at (`old-files/older-writers.ts`).
 
 **Git goes through a runner.** Code receives a `Runner` (`core/run.ts`) instead of starting processes, and tests pass a stub or a fake. The fakes for the record and claims are `tests/fake-record.ts`, `tests/fake-ref.ts` and `tests/fake-remote.ts`. Keep decisions in pure functions like `advanceQueue` in `crew/rules/slot-queue.ts`, so they can be tested without Git.
 

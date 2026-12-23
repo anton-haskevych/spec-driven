@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { parseDoc, serializeDoc } from "../record/document";
-import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH } from "../record/layout";
 import type { Validate } from "../record/plan-writes";
 import type { RecordView } from "../record/view";
 import { OLDER_PLUGIN, writeRecord, type RecordPlan } from "../record/write";
@@ -28,7 +28,7 @@ describe("writeRecord", () => {
     const written = await writeRecord(record, addItem("a"), options);
     expect(written).toMatchObject({ kind: "landed", tip: record.tip });
     expect(record.commits.get(record.tip ?? "")?.parent).toBeUndefined();
-    expect(docAtTip(record, META_PATH)).toEqual({ layout: RECORD_LAYOUT });
+    expect(docAtTip(record, META_PATH)).toEqual({ layout: BOARD_LAYOUT });
     expect(docAtTip(record, LIST)).toEqual({ items: ["a"] });
     expect(record.commits.get(record.tip ?? "")?.message).toBe("record: add a");
   });
@@ -72,16 +72,16 @@ describe("writeRecord", () => {
 
   test("a record written by a newer layout refuses every write", async () => {
     const record = fakeRecord();
-    record.landFromAnotherMachine([{ path: META_PATH, text: serializeDoc({ layout: RECORD_LAYOUT + 1 }) }]);
+    record.landFromAnotherMachine([{ path: META_PATH, text: serializeDoc({ layout: BOARD_LAYOUT + 1 }) }]);
     expect(await writeRecord(record, addItem("a"), options)).toEqual({ kind: "refused", reason: OLDER_PLUGIN });
   });
 
   // A PR B plugin (layout 1) reads this meta.json as newer and refuses, by the rule the test above pins.
   test("the first write to an older layout's record raises meta.json to this plugin's layout", async () => {
     const record = fakeRecord();
-    record.landFromAnotherMachine([{ path: META_PATH, text: serializeDoc({ layout: RECORD_LAYOUT - 1 }) }]);
+    record.landFromAnotherMachine([{ path: META_PATH, text: serializeDoc({ layout: BOARD_LAYOUT - 1 }) }]);
     expect((await writeRecord(record, addItem("a"), options)).kind).toBe("landed");
-    expect(docAtTip(record, META_PATH)).toEqual({ layout: RECORD_LAYOUT });
+    expect(docAtTip(record, META_PATH)).toEqual({ layout: BOARD_LAYOUT });
   });
 
   test("an unreachable origin comes back offline for the outbox to queue", async () => {

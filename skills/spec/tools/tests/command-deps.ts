@@ -7,7 +7,7 @@ import type { GitSeams, Seamed } from "../core/git-seams";
 import type { AsyncRunner, Runner } from "../core/run";
 import type { PhaseDoc } from "../plan/docs/phase-doc";
 import type { PhaseDeps } from "../plan/phase-writer";
-import { META_PATH, RECORD_LAYOUT } from "../record/layout";
+import { BOARD_LAYOUT, META_PATH, RECORD_LAYOUT } from "../record/layout";
 import { fakeChanges, fakeRecord, fakeRecordReadPort, seedRecord, type FakeRecord } from "./fake-record";
 import { ALPHA_PHASES, joinedDocs } from "./record-factories";
 import { sendHere } from "./send-here";
@@ -30,7 +30,7 @@ export function joinedCheckout(tree: Tree, phases: readonly PhaseDoc[] = ALPHA_P
   withSettings(tree);
   joinedFiles(tree, phases);
   const checkout = fakeCheckout({ commonDir: join(tree.root, ".git") });
-  seedRecord(checkout.record, { [META_PATH]: { layout: RECORD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
+  seedRecord(checkout.record, { [META_PATH]: { layout: BOARD_LAYOUT }, ...joinedDocs("alpha", phases, { layout: RECORD_LAYOUT }) });
   return checkout;
 }
 

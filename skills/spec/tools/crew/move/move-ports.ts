@@ -5,7 +5,7 @@ import { cloneAt } from "../project-crews";
 import { appOf } from "../../runtime/identity";
 import { workerPorts, type WorkerWorld } from "../worker-ports";
 import type { MachinePorts } from "./move-crews";
-import { withoutOlderWriters } from "./older-writers";
+import { withoutOlderWriters } from "../../old-files/older-writers";
 import type { Judged } from "./settle";
 
 // A session that directs a crew, as its host is asked about a worker.

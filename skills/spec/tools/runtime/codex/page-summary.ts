@@ -2,7 +2,7 @@ import { readCards } from "../../cards/read";
 import { compareSchedule } from "../../core/schedule";
 import { validateRecordDoc } from "../../plan/kinds";
 import { phaseDocDone, readWritablePlan, type JoinedPlan } from "../../plan/state-source";
-import { currentSpecLayout, RECORD_LAYOUT } from "../../record/layout";
+import { BOARD_LAYOUT, currentSpecLayout } from "../../record/layout";
 import { recordLayout, type RecordView } from "../../record/view";
 
 function preview(value: string, limit: number): string {
@@ -19,7 +19,7 @@ function section<T>(label: string, rows: T[], line: (row: T) => string) {
 }
 
 export function pageSummary(view: RecordView, pending: number | null) {
-  if (view.tip.kind !== "at" || recordLayout(view) !== RECORD_LAYOUT) return;
+  if (view.tip.kind !== "at" || (recordLayout(view) ?? Infinity) > BOARD_LAYOUT) return;
   const tip = view.tip.sha;
   if (!tip || tip.length > 64 || preview(tip, 64) !== tip) return;
   if (pending !== null && (!Number.isSafeInteger(pending) || pending < 0)) return;

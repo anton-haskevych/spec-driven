@@ -4,6 +4,7 @@ import type { NewEvent } from "./event-kinds";
 import { giveBack, holding, isHeld, LEASE_LOST, renew, take, type Lease } from "./lease";
 import { onHub, refuseOldPlugin, refuseReplaced, type Hub } from "./open";
 import { projectOf } from "./project-id";
+import { readMeta, WRITER, writeMeta } from "./schema";
 
 export interface Unsent {
   project: string;
@@ -60,6 +61,15 @@ const KEEP_EVENTS_MS = 14 * 24 * 60 * 60 * 1000;
 
 // Writes that nobody needs to hear about. Each has a name and does one thing.
 export const bookkeeping = {
+  // From now on every version that writes less than this one is refused, on the whole computer. Answers whether one still
+  // could write until now.
+  stopOlderPlugins(hub: Hub): Result<boolean> {
+    return write(hub, (db) => {
+      const isNew = Number(readMeta(db, "min_writer")) < WRITER;
+      if (isNew) writeMeta(db, "min_writer", String(WRITER));
+      return { ok: true, value: isNew };
+    });
+  },
   rememberClone(hub: Hub, clone: { commonDir: string; mainDir: string; origin?: string }): Result<string> {
     const { id, remote } = projectOf(clone.origin, clone.commonDir);
     return write(hub, (db) => {

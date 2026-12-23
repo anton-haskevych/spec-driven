@@ -4,6 +4,8 @@ import { hearNews } from "../../crew/move/news";
 import { movePorts } from "../../crew/move/move-ports";
 import { projectCrews, type NotMoved, type ProjectCrews } from "../../crew/project-crews";
 import { openHub } from "../../hub/open";
+import { moveClaimsAndChanges } from "../../old-files/claims-and-changes";
+import { changePlanners } from "../../plan/intents";
 import { ownSessionId } from "../../sessions/own";
 import { workerWorld } from "./crew-workers";
 import { executionDeps } from "./runtime";
@@ -40,18 +42,20 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     if (!found.ok) throw Error(found.reason);
     const crews = found.value;
     const machineFolder = hub.value.folder;
-    // What nobody can read is told to whoever comes next.
-    const told = () => {
-      const news = reach === "nothing" || unread ? undefined : hearNews(hub.value, crews.commonDir);
-      if (news?.ok) news.value.forEach((line) => tell(line));
+    const self = ownSessionId(deps.env), who = self !== undefined && { self };
+    // The claims and changes come after the crews. What nobody can read is told to whoever comes next.
+    const finish = async (lines: readonly string[] = []) => {
+      if (reach === "nothing") return;
+      const more = await moveClaimsAndChanges({ hub: hub.value, runner: deps.runner, planners: changePlanners, ...who }, crews.commonDir);
+      const news = unread ? undefined : hearNews(hub.value, crews.commonDir);
+      if (news?.ok) for (const line of [...news.value, ...lines, ...more]) tell(line);
     };
     if (isAllMoved({ hub: hub.value, machineFolder }, crews.commonDir, reach === "every clone" ? reach : "own clone")) {
-      told();
+      await finish();
       return await work(crews);
     }
-    const self = ownSessionId(deps.env);
     // New ports ask the hosts again.
-    const ports = () => movePorts(hub.value, workerWorld(crews, deps), { machineFolder, ...(self !== undefined && { self }) });
+    const ports = () => movePorts(hub.value, workerWorld(crews, deps), { machineFolder, ...who });
     const look = () => stillInFiles(ports(), crews);
     const without = (notMoved: NotMoved | undefined): ProjectCrews =>
       notMoved ? { ...crews, notMoved: { ...notMoved, lookAgain: look } } : crews;
@@ -59,8 +63,7 @@ export async function withCrews<T>(root: string, deps: CrewDeps, reach: Reach, w
     const moved = await moveCrews(ports(), crews.commonDir, reach);
     if (!moved.ok) throw Error(moved.reason);
     const { lines, heldUp, notMoved } = moved.value;
-    told();
-    if (!unread) for (const line of lines) tell(line);
+    await finish(lines);
     return await work({ ...without(notMoved), ...(heldUp !== undefined && { heldUp }) });
   } finally {
     hub.value.close();

@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import type { Result } from "../../core/result";
 import { change } from "../../hub/change";
 import { read, type Hub } from "../../hub/open";
@@ -16,7 +17,9 @@ export interface Brought {
   paused: readonly CrewRun[];
 }
 
-export const newsOf = (brought: Brought): string[] => ["Moved to the hub. Restart the other open sessions.", ...linesOf(brought)];
+export const MOVED = "Moved to the hub. Restart the other open sessions.";
+
+export const newsOf = (brought: Brought): string[] => [MOVED, ...linesOf(brought)];
 
 // For somebody who works in another clone.
 export const newsFrom = (folder: string, brought: Brought): string[] => [`The crews in ${folder} are in the hub now. Restart the sessions that are open there.`, ...linesOf(brought, folder)];
@@ -35,15 +38,14 @@ export const crewName = ({ spec }: Pick<CrewRun, "spec">): string => spec ? `the
 const keepsPlace = (worker: Worker, folder: string | undefined) =>
   `Nobody can tell whether the worker on ${nameOf(worker)} still runs${worker.session ? ` (session ${worker.session})` : ""}, so it keeps its place. ${giveUpStep(worker, folder)}.`;
 
-const HERE = "common_dir = ? AND move = 'crew'";
-
-// Everything is told once.
+// Of every move there, once. Two of them can say the same.
 export function hearNews(hub: Hub, commonDir: string): Result<string[]> {
-  const saved = read(hub, (db) => db.query<{ news: string | null }, [string]>(`SELECT news FROM moves WHERE ${HERE}`).get(commonDir)?.news);
-  if (!saved.ok) return saved;
-  const { value: news } = saved;
-  return news ? change(hub, (db) => {
-    const { changes } = db.run(`UPDATE moves SET news = NULL WHERE ${HERE} AND news = ?`, [commonDir, news]);
-    return { ok: true, value: changes ? news.split("\n") : [], events: "bookkeeping" };
-  }) : { ok: true, value: [] };
+  const query = (db: Database) => db.query<{ news: string }, [string]>("SELECT news FROM moves WHERE common_dir = ? AND news IS NOT NULL ORDER BY at, move").all(commonDir);
+  const saved = read(hub, query);
+  if (!saved.ok || !saved.value.length) return saved.ok ? { ok: true, value: [] } : saved;
+  return change(hub, (db) => {
+    const lines = query(db).flatMap(({ news }) => news.split("\n"));
+    db.run("UPDATE moves SET news = NULL WHERE common_dir = ?", [commonDir]);
+    return { ok: true, value: [...new Set(lines)], events: "bookkeeping" };
+  });
 }

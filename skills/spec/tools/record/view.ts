@@ -1,7 +1,7 @@
 import type { FileChange, Tip } from "../core/land-on-ref";
 import type { Result } from "../core/result";
 import { blobVersion, isPlainObject, parseDoc } from "./document";
-import { META_PATH, RECORD_LAYOUT, REVISION_LAYOUT } from "./layout";
+import { META_PATH } from "./layout";
 import type { RecordPort } from "./ref";
 
 export interface RecordView {
@@ -62,7 +62,6 @@ export function viewWith(view: RecordView, changes: readonly FileChange[]): Reco
 
 export function recordLayout(view: RecordView): number | undefined {
   const meta = view.doc(META_PATH);
-  if (isPlainObject(meta) && meta.layout === REVISION_LAYOUT && meta.planRevisions === 1) return RECORD_LAYOUT;
   return isPlainObject(meta) && typeof meta.layout === "number" && Number.isSafeInteger(meta.layout) && meta.layout >= 0 ? meta.layout : undefined;
 }
 

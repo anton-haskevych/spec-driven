@@ -119,6 +119,26 @@ test("whoever only looks leaves the old files alone and hears how the crew gets 
   expect(await f.type("crew overseer --spec beta")).toContain("Crew on beta · paused");
 });
 
+test("whoever only looks hears of claims and changes that are still in files, and the next change brings them in", async () => {
+  const f = crew = await crewInHub(), told: string[] = [];
+  process.env.SPEC_HUB = f.hub.root;
+  takeTurn(f.crews.hub, "9.9.9", f.now());
+  const type = (words: string) => runForSession(words.split(" "), f.root, f.deps, { tell: (line) => told.push(line) });
+  await type("crew pause --spec alpha");
+  f.crews.hub.db.run("PRAGMA query_only = OFF");
+  f.crews.hub.db.run("DELETE FROM moves WHERE move = 'claims-and-unsent'");
+  const file = f.tree.write(".git/spec-board/claims/beta#3.json", JSON.stringify({ spec: "beta", phase: "3", sessionId: OLD, workspace: f.lane, claimedAt: "2026-12-23T01:00:00.000Z" }));
+  for (const words of ["crew overseer --spec alpha", "claim list"]) await type(words);
+  const left = "An older version left claims or unsent board changes in files here. The next command that changes something brings them in.";
+  expect([told.splice(0), existsSync(file)]).toEqual([[left, left], true]);
+
+  await type("crew pause --spec alpha");
+  expect(told.splice(0)[0]).toBe("Moved to the hub. Restart the other open sessions.");
+  expect(existsSync(file)).toBeFalse();
+  await type("crew overseer --spec alpha");
+  expect(told).toEqual([]);
+});
+
 test("a move that died while it put files away is finished by the next command that changes something", async () => {
   const f = await inOldFiles();
   f.old.close();
