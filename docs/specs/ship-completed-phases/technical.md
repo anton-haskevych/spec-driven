@@ -124,7 +124,7 @@ interface ReleaseRequest {
   askedBy: string;
   askedAt: string;
   finish: string[];    // phases that may still be worked on before sealing
-  sealed?: { branch: string; base: string; head: string; planVersion: number; phases: DeliveredPhase[] };
+  sealed?: { branch: string; base: string; head: string; planVersion: number; shipAlone: string[]; phases: DeliveredPhase[] };
   pr?: number;         // sealed without a number: look it up before creating
 }
 ```
@@ -190,9 +190,11 @@ mayPush(release: ReleaseRequest | undefined | "unread", { branch, who: "sitter" 
 | Take-over of another's | Goes on | Goes on to its handoff | Withdrawn |
 | The PR group's sitter | Goes on | Goes on | Goes on |
 | A phase that ships alone (not `integrating`) | Goes on | Goes on | Goes on |
-| The release can't be read | Withdrawn for a spec whose last known plan has an integration branch or a release. Today an offline claim goes on locally (`commands/claim.ts:107`) | Same | Same |
+| The release can't be read, or origin didn't confirm the claim | Refused for a spec whose last known plan has an integration branch or a release. Today an offline claim goes on locally (`commands/claim.ts:107`) | Same | Same |
 
-To withdraw, `commands/claim.ts` calls `releaseExactClaim` (`crew/claim-recovery.ts:127`), which finds the exact sha itself, and then cancels the reservation as it does after a lost race (`:77`). A claim whose session ended is settled as today. One on another machine is named to the overseer, who can't end it. Automatic picks and targeted launches ask in `launchCheck` (`commands/crew/targeted-launch.ts:106`), which already runs before placing and again before dispatch. Independent starts ask in `startIndependent`.
+When nobody can tell, only a new claim is withdrawn. A take-over or this session's own claim is refused and stays, since its work may be under way.
+
+To withdraw, `commands/claim-hold.ts` uses `mirrorRelease`, as `claim release` does, and then frees the reservation. If origin doesn't answer, both stay and the reply names `claim release`. A retried claim counts as this session's own: before the seal it goes on, and the release waits for it. The crew's receipts are written only after the hold was asked. After the merge `sealed.shipAlone` says which groups ship alone, because the spec no longer does. Task phases aren't held. A claim whose session ended is settled as today. One on another machine is named to the overseer, who can't end it. Automatic picks and targeted launches ask in `selectWork` (`commands/crew/tick-selection.ts`), before a folder is cut. `launchCheck` runs it again before dispatch. `launch` asks before it reserves.
 
 **Pushing.** Lanes stay free. Only pushes to the integration branch ask `mayPush`. Before the seal handoffs may push, after it only the sitter.
 
@@ -204,8 +206,13 @@ To withdraw, `commands/claim.ts` calls `releaseExactClaim` (`crew/claim-recovery
 | `push`, `publish-docs`, and what they send later | `commands/push.ts`, `publish/save-send.ts:71` |
 | Opening and draft promotion | `pr/actions/open.ts:133` |
 | A tick made offline and sent later | `plan/intents.ts:66-75` through `publish/push-commit.ts:11` |
+| `resolve-docs`, when it brings the branch up to date | `publish/resolve-docs-sides.ts` through `save-send.ts` |
+| `plan revise --apply` with files | `plan/revision/publication.ts` |
+| `crew start`, which cuts a missing branch again | `commands/crew/spec-branch.ts`: refused while a release exists |
 
-Make the check a required option of `pushBranch` and `pushCommit`, so a forgotten caller doesn't compile. Give the two integration pushes in `merge-back.ts` a function of their own that requires it. `leasePush` itself stays free of it, because claims and new branches use it as well. A queued tick that has to wait keeps its place in the queue, lets the entries after it through, and its session is told why.
+Make the check a required option of `pushBranch` and `pushCommit`, so a forgotten caller doesn't compile. Give the two integration pushes in `merge-back.ts` a function of their own that requires it. `leasePush` itself stays free of it, because claims and new branches use it as well. `plan/push-gate.ts` builds the one check every push gets, `(branch) => hold | undefined`. It asks origin only for a name that can be a shared branch. A branch that shipped and was followed by another stays closed also without a release.
+
+A queued tick that has to wait keeps its place in the queue, lets the entries after it through, and `record status` tells its session why. It is stored as refused plus `waits`, so an older version never pushes it. It doesn't stop `crew continue`. If its commit is already on the branch or on the next one, it is recorded without a push. Otherwise it is refused once the next branch exists.
 
 **When the overseer is gone.** The request is on the board, the crew's run only in one clone. So the request belongs to the spec, not to a run: whoever runs a crew on that spec carries on with it. `crew start` on another machine doesn't cut a branch while `release` exists. It adopts the request, and `crew continue` publishes the next branch. A run can't finish while `release` exists, and pausing or standing down keeps the hold. The refusal names who asked, when, and the PR. The new overseer can cancel when no PR exists and none was sent, or once the PR is observed closed. A move to the other app works once no worker or sitter runs, so with a held PR it does.
 

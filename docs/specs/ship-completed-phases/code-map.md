@@ -25,7 +25,10 @@ Use the phase entries for full edit lists. These are the decision points shared 
 | `skills/spec/tools/crew/read-branch-changes.ts` | The candidate in Git: commits, differing paths, merge replay | 2 |
 | `skills/spec/tools/plan/record-push.ts`, `skills/spec/tools/plan/ops/branch-push.ts` | Queue and save who moved the branch | 2 |
 | `skills/spec/tools/tests/release-repo.ts` | Fixture: a spec with lanes on a real origin, driven through merge-back | 2, 3a, 4a |
-| `skills/spec/tools/plan/release-request.ts` | Reads the release request fresh, and writes it from 4a on | 4, 4a |
+| `skills/spec/tools/plan/release-request.ts` | Reads the release request fresh, and writes it from 4a on. `startOf`: what kind of start a phase is | 4, 4a |
+| `skills/spec/tools/plan/push-gate.ts`, `skills/spec/tools/plan/push-hold.ts` | The one check every push gets, from origin or from the board a queued change lands on. `sitsOn` says who the sitter is | 4, 4a |
+| `skills/spec/tools/commands/claim-hold.ts` | Ask after a claim reached origin, and take it back | 4 |
+| `skills/spec/tools/tests/release-hold.git.test.ts` | Fixture and replay: request against claim from two clones, every push at a closed branch, the gap after a merge | 4, 4a |
 | `skills/spec/tools/pr/observe.ts` | Reads several PRs from GitHub and writes nothing | 3 |
 | `skills/spec/tools/pr/actions/next-pr.ts` | When a branch whose PR merged may carry a second one | 3 |
 | `skills/spec/tools/tests/release-credit.test.ts` | Fixture and replay: lanes A, B, A, C, A over three squash-merged releases, no Git | 3, 3a |
