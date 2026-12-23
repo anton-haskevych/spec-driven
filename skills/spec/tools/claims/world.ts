@@ -3,9 +3,8 @@ import { joinedActivity } from "../board/joined-activity";
 import { gitAt, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { defaultBranch, type AsyncRunner, type Runner } from "../core/run";
-import { listSpecs } from "../core/spec-folders";
 import type { SpecState } from "../core/spec-state";
-import { baseProject } from "../mainline/load";
+import { documentsAt } from "../mainline/main-documents";
 import { prDocsFolder } from "../plan/kinds";
 import { planWriteProblem, readPlans, sourceProblem, type PlanSource } from "../plan/read-plans";
 import { specLayout, type SpecLayout } from "../pr/groups";
@@ -90,16 +89,16 @@ async function claimInputs(checkout: Checkout, deps: Readers, { action, spec }: 
   if (!branch) return { ok: false, reason: "no default branch (origin/HEAD is unset and gh did not answer)" };
   const tip = originTip(git, branch);
   if (!tip.ok || !tip.value) return { ok: false, reason: `no origin/${branch} ref` };
-  const base = await baseProject(git, tip.value);
+  const base = documentsAt(git, tip.value);
   if (!base.ok) return base;
   const plans = readPlans(git, { from: "clone", now: deps.now });
   if (spec) {
-    const problem = sourceProblem(base.value.dir, plans, spec)
+    const problem = sourceProblem(base.value, plans, spec)
       ?? (!plans.isJoined(spec) && planWriteProblem(projectDir, plans, spec));
     if (problem) return { ok: false, reason: problem };
   }
   const names = new Set(spec ? [spec] : previous.map(c => c.spec));
-  for (const folder of listSpecs(base.value.dir)) {
+  for (const folder of base.value.specs()) {
     if (names.has(folder.name) && !baseStates.has(folder.name)) baseStates.set(folder.name, plans.state(folder));
   }
   if (!spec) return empty;

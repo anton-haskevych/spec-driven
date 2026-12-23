@@ -25,6 +25,16 @@ export interface FolderRow {
   busy: number;
 }
 
+export interface MainDocuments {
+  // What they replace, as the caller read it.
+  was: string | null;
+  tip: string;
+  layout: number;
+  files: ReadonlyMap<string, string | null>;
+  // Absent: `files` are all there are.
+  gone?: readonly string[];
+}
+
 // A refusal undoes everything the edit did. "bookkeeping" says openly that nobody needs to hear about this one.
 export type Edit<T> = { ok: true; value: T; events: readonly NewEvent[] | "bookkeeping"; unsent?: readonly Unsent[] } | { ok: false; reason: string };
 
@@ -117,6 +127,18 @@ export const bookkeeping = {
   forgetMainFolder(hub: Hub, commonDir: string): Result<void> {
     return write(hub, (db) => {
       db.run("DELETE FROM main_folders WHERE common_dir = ?", [commonDir]);
+      return { ok: true, value: undefined };
+    });
+  },
+  // Somebody else may have brought them to another tip meanwhile. Then theirs stay.
+  keepMainDocuments(hub: Hub, project: string, { was, tip, layout, files, gone }: MainDocuments): Result<void> {
+    return write(hub, (db) => {
+      const { changes } = db.run("UPDATE synced SET docs_tip = ?, docs_layout = ? WHERE project = ? AND docs_tip IS ?", [tip, layout, project, was]);
+      if (!changes) return { ok: true, value: undefined };
+      if (!gone) db.run("DELETE FROM main_documents WHERE project = ?", [project]);
+      for (const path of gone ?? []) db.run("DELETE FROM main_documents WHERE project = ? AND path = ?", [project, path]);
+      const put = db.query("INSERT OR REPLACE INTO main_documents (project, path, body) VALUES (?, ?, ?)");
+      for (const [path, body] of files) put.run(project, path, body);
       return { ok: true, value: undefined };
     });
   },

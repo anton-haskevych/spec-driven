@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import type { WorkspaceView } from "../board/inputs";
-import { listSpecs } from "../core/spec-folders";
+import { listSpecs, type SpecFolder } from "../core/spec-folders";
 import { loadSpecStateFromFiles, type SpecState } from "../core/spec-state";
 import { loadNodes, type SpecNode } from "../graph/nodes";
 import type { WorkspaceScan } from "./scan";
@@ -19,7 +19,7 @@ export function workspaceStates(scans: readonly WorkspaceScan[], include: (spec:
   return scans.map(({ workspace, specs }) => {
     const changed = new Set(specs.filter(include));
     const folders = changed.size && existsSync(workspace.path) ? listSpecs(workspace.path).filter((folder) => changed.has(folder.name)) : [];
-    const states = new Map<string, SpecState>();
+    const states = new Map<string, SpecState<SpecFolder>>();
     for (const folder of folders) if (!states.has(folder.name)) states.set(folder.name, loadSpecStateFromFiles(folder));
     return {
       path: workspace.path,

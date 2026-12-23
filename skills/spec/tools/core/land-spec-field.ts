@@ -1,11 +1,9 @@
-import { join } from "node:path";
-import { readTextIfExists } from "./files";
 import { parseFrontmatter } from "./frontmatter";
 import { removeFrontmatterLine, setFrontmatterLine } from "./frontmatter-patch";
 import { gitAt } from "./git";
 import { landOnMain, type MainEditPlan, type MainLanding } from "./land-on-main";
 import { NO_DEFAULT_BRANCH, defaultBranch, type Runner } from "./run";
-import { findSpecs } from "./spec-folders";
+import type { CommittedDocs } from "./spec-docs";
 
 // One key in a spec's CLAUDE.md, set (value) or removed (no value).
 export interface SpecFieldEdit {
@@ -25,7 +23,7 @@ export type SpecFieldPlan = { kind: "write"; text: string; message: string; land
 export async function landSpecField(projectDir: string, runner: Runner, edit: SpecFieldEdit): Promise<MainLanding<SpecFieldEdit>> {
   const branch = defaultBranch(projectDir, runner);
   if (!branch) return { kind: "failed", reason: NO_DEFAULT_BRANCH };
-  return landOnMain(gitAt(projectDir, runner), branch, (dir) => specFieldEdit(dir, branch, edit));
+  return landOnMain(gitAt(projectDir, runner), branch, (docs) => specFieldEdit(docs, branch, edit));
 }
 
 export function planSpecField(edit: SpecFieldEdit, claudeMd: string): SpecFieldPlan {
@@ -42,12 +40,12 @@ export function yamlScalar(value: string): string {
   return parsed.kind === "ok" && parsed.data.value === value ? value : JSON.stringify(value);
 }
 
-function specFieldEdit(projectDir: string, branch: string, edit: SpecFieldEdit): MainEditPlan<SpecFieldEdit> {
-  const specs = findSpecs(projectDir, edit.spec);
+function specFieldEdit(docs: CommittedDocs, branch: string, edit: SpecFieldEdit): MainEditPlan<SpecFieldEdit> {
+  const specs = docs.named(edit.spec);
   const [spec] = specs;
   if (!spec) return { kind: "refused", reason: `no spec named ${edit.spec} on origin/${branch}; land the spec first` };
   if (specs.length > 1) return { kind: "refused", reason: `${specs.length} specs are named ${edit.spec} on origin/${branch}` };
-  const file = join(spec.dir, "CLAUDE.md");
-  const plan = planSpecField(edit, readTextIfExists(file) ?? "");
+  const file = `${spec.path}/CLAUDE.md`;
+  const plan = planSpecField(edit, spec.read("CLAUDE.md") ?? "");
   return plan.kind === "write" ? { ...plan, file } : plan;
 }

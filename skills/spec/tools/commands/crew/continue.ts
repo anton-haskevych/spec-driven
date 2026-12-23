@@ -142,7 +142,7 @@ async function publishNext(run: Run, { last, tip }: NonNullable<ReturnType<typeo
     return held("crew continue: no merged integration PR");
   const cut = priorCut(git, spec, tip, last);
   if (!cut) return held("crew continue: cannot verify the previous integration layout");
-  const base = await boardBase(git, branch, "crew continue");
+  const base = boardBase(git, branch, "crew continue");
   if (!base.ok) return held(base.reason);
   const pr = ghClient(root, deps.runner).prView(last.number);
   if (!pr.ok || pr.value.state !== "MERGED" || pr.value.number !== last.number || pr.value.mergeCommit !== last.mergedSha

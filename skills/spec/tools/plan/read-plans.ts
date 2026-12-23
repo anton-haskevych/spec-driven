@@ -1,7 +1,6 @@
 import type { BoardBinding } from "../sessions/board-writer";
 import type { SourceRef } from "../runtime/sessions";
-import { join } from "node:path";
-import { readTextIfExists } from "../core/files";
+import { docsOf, type AnySpec, type CommittedDocs } from "../core/spec-docs";
 import { findSpecs } from "../core/spec-folders";
 import { OLDER_PLUGIN } from "../record/write";
 import { hasBoardBanner } from "./banner";
@@ -41,7 +40,8 @@ export interface PlanSource {
   pending: number;
 }
 
-export function planWriteProblem(projectDir: string, plans: PlanSource, spec: string): string | undefined {
+// `project`: a checkout, or the documents of a commit.
+export function planWriteProblem(project: string | CommittedDocs, plans: PlanSource, spec: string): string | undefined {
   const { record } = plans;
   if (record.kind === "newer") return OLDER_PLUGIN;
   if (record.kind === "none" && record.problem) return record.problem;
@@ -54,10 +54,11 @@ export function planWriteProblem(projectDir: string, plans: PlanSource, spec: st
     return;
   }
   if (record.kind === "read" && record.view.version(specDocPath(spec)) !== undefined) return `unreadable board plan for ${spec}`;
-  if (findSpecs(projectDir, spec).some(({ dir }) => hasBoardBanner(readTextIfExists(join(dir, "progress.md")) ?? ""))) return `the board plan for ${spec} is unavailable`;
+  const files: AnySpec[] = typeof project === "string" ? findSpecs(project, spec) : project.named(spec);
+  if (files.some((each) => hasBoardBanner(docsOf(each).read("progress.md") ?? ""))) return `the board plan for ${spec} is unavailable`;
 }
 
-export function sourceProblem(root: string, plans: PlanSource, name: string) {
+export function sourceProblem(root: string | CommittedDocs, plans: PlanSource, name: string) {
   const problem = planWriteProblem(root, plans, name);
   if (problem) return problem;
   const joined = plans.joined(name);

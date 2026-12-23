@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { gitAt } from "../../core/git";
 import { treeAheadLine } from "../../context/board-lines";
 import { resolveSpec, type SpecFolder } from "../../core/spec-folders";
-import { diskReader } from "../../core/spec-state";
+import { diskReader } from "../../core/spec-docs";
 import { blobVersion, isPlainObject } from "../../record/document";
 import { recordViewOf } from "../../record/read";
 import { readPhaseDoc } from "../docs/phase-doc";

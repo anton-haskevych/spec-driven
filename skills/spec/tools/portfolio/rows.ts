@@ -1,6 +1,7 @@
 import { dirname, relative } from "node:path";
 import { isOverdue, type Priority } from "../core/schedule";
 import { isFinished, type SpecNode } from "../graph/nodes";
+import type { SpecFolder } from "../core/spec-folders";
 
 export interface SpecRow {
   name: string;
@@ -25,7 +26,7 @@ export type SpecSummary = Pick<SpecRow, "progress" | "priority" | "due" | "overd
 
 const DAY_LENGTH = 10;
 
-export function specRow(node: SpecNode, projectDir: string, today: string, supersededBy: readonly string[] = []): SpecRow {
+export function specRow(node: SpecNode<SpecFolder>, projectDir: string, today: string, supersededBy: readonly string[] = []): SpecRow {
   const { area, domain, scope, updated, stale, dropped } = node.meta;
   const { progress, priority, due, overdue } = specSummary(node, today);
   return {

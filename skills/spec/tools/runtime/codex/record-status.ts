@@ -6,7 +6,6 @@ import { isDeepStrictEqual } from "node:util";
 import { ago } from "../../board/cells";
 import { MANAGED_SOURCE, readManagedSource } from "../../cards/intents";
 import { claimOriginKey } from "../../claims/managed-store";
-import { validClaimSha } from "../../claims/remote-documents";
 import { checkoutPaths, gitAt, stateDirIn, type Git } from "../../core/git";
 import { systemRunner, type Runner } from "../../core/run";
 import { LOCAL_CODEX } from "../sessions";
@@ -15,7 +14,7 @@ import { INTENT_PLANNERS } from "../../plan/intents";
 import { readFieldIntent } from "../../plan/ops/field";
 import { loadSettings } from "../../playbook/settings";
 import { readRecordSnapshot } from "../../record/view";
-import { readRecordCopy, recordCopyRoot, RECORD_COPY_SUFFIX } from "../../record/mirror";
+import { recordReading } from "../../record/shared-record";
 import { listOutbox, outboxDir, refusedFor, UNREADABLE, type OutboxEntry } from "../../record/outbox";
 import { directRecordTip, gitRecordPort } from "../../record/ref";
 import { reconcileAttempt } from "../../record/replay";
@@ -41,16 +40,6 @@ function queueAt(common: string) {
   if (files.some(f => !f.isFile() || !/^[1-9]\d*\.json$/.test(f.name) || lstatSync(join(dir, f.name)).nlink !== 1)) return;
   const entries = listOutbox(dir, [LOCAL_CODEX, CLAUDE_CODE_SOURCE]);
   if (entries.length === files.length) return entries;
-}
-
-function copyAt(common: string, now: Date) {
-  const dir = recordCopyRoot(common);
-  const stat = lstatSync(dir, { throwIfNoEntry: false });
-  if (!stat) return;
-  if (!stat.isDirectory() || readdirSync(dir, { withFileTypes: true }).some(entry =>
-    entry.name.endsWith(RECORD_COPY_SUFFIX) && (!entry.isDirectory() || !validClaimSha(entry.name.slice(0, -RECORD_COPY_SUFFIX.length))))) return;
-  const copy = readRecordCopy(common, now);
-  if (copy) return { tip: copy.tip, ageMs: copy.ageMs };
 }
 
 function originOf(git: Git) {
@@ -123,7 +112,7 @@ function snapshot(cwd: string, actor: SessionActor, now: Date, git: Git) {
   const tracked = directRecordTip(git);
   const object = tracked?.kind === "at" && git.out(["cat-file", "-t", tracked.sha]);
   const tip = object && object.ok && object.value === "commit" && tracked?.kind === "at" ? tracked.sha : undefined;
-  const mirror = copyAt(common, now);
+  const mirror = recordReading(git, now);
   const entries = queueAt(common);
   const queue = entries?.map(entry => describeQueued(entry, actor, { origin, count: entries.length,
     publication: origin === "configured" && entry.actor && !entry.blocked && sameActor(actor, entry.actor)
@@ -133,7 +122,7 @@ function snapshot(cwd: string, actor: SessionActor, now: Date, git: Git) {
     ...(origin === "missing" ? ["No origin configured. Verify the intended repository before sending anything."]
       : origin === "unverified" ? ["Origin could not be verified. Keep the queue intact."] : []),
     tip ? "Last local board tip " + tip + "." : tracked?.kind === "absent" ? "No board tip fetched yet." : "Local board tip unavailable.",
-    mirror ? "Local copy " + mirror.tip + " from " + ago(new Date(now.getTime() - mirror.ageMs), now) + " ago." : "No verified local copy.",
+    mirror ? "Board " + mirror.tip + " read " + ago(new Date(now.getTime() - mirror.ageMs), now) + " ago." : "No session here has read the board yet.",
     !queue ? "Queue unavailable or busy. Keep all entries and retry status later."
       : queue.length ? "Local queue contains " + queue.length + " pending " + (queue.length === 1 ? "entry." : "entries.")
         : "Nothing queued locally.",

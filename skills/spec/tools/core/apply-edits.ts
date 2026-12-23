@@ -1,6 +1,5 @@
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { diskReader, type ReadSpecFile } from "./spec-state";
+import { dirname } from "node:path";
 
 export interface FileEdit {
   file: string;
@@ -27,10 +26,4 @@ export function applyEdits(plan: Extract<EditPlan, { kind: "ok" }>): void {
     writeFileSync(file, text);
   }
   for (const file of plan.removes ?? []) rmSync(file, { force: true });
-}
-
-export function readThroughEdits(dir: string, edits: readonly FileEdit[]): ReadSpecFile {
-  const planned = new Map(edits.map((edit) => [edit.file, edit.text]));
-  const disk = diskReader(dir);
-  return (pathInSpec) => planned.get(join(dir, pathInSpec)) ?? disk(pathInSpec);
 }

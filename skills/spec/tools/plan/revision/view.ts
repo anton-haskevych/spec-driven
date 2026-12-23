@@ -4,7 +4,8 @@ import { gitAt } from "../../core/git";
 import { isGateItem } from "../../core/gate";
 import { parkOf } from "../../core/park";
 import { resolveSpec, type SpecFolder } from "../../core/spec-folders";
-import { diskReader, type PhaseState } from "../../core/spec-state";
+import { diskReader } from "../../core/spec-docs";
+import type { PhaseState } from "../../core/spec-state";
 import { loadNodes } from "../../graph/nodes";
 import type { SpecNode } from "../../graph/nodes";
 import type { SpecState } from "../../core/spec-state";
@@ -49,7 +50,7 @@ function phaseTasks(phase: PhaseState, plan?: JoinedPlan, history?: JoinedPlan["
   });
 }
 
-export function wholeSpecRefs(name: string, nodes: Map<string, SpecNode>, state: (spec: SpecFolder) => SpecState) {
+export function wholeSpecRefs(name: string, nodes: Map<string, SpecNode<SpecFolder>>, state: (spec: SpecFolder) => SpecState) {
   const refs: string[] = [];
   for (const [other, node] of nodes) {
     if (other === name) continue;

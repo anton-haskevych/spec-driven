@@ -1,5 +1,5 @@
 import { ago, agoInSeconds } from "../board/cells";
-import type { ReadSpecFile } from "../core/spec-state";
+import type { ReadSpecFile } from "../core/spec-docs";
 import { entryTasks, taskKey } from "../plan/entry-tasks";
 import type { JoinedPlan } from "../plan/state-source";
 import type { RecordRead } from "../record/read";

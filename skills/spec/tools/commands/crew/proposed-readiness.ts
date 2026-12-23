@@ -1,7 +1,7 @@
 import type { BoardInputs } from "../../board/inputs";
 import { loadBoardInputs } from "../../board/load";
 import { joinedActivity } from "../../board/joined-activity";
-import { diskReader } from "../../core/spec-state";
+import { diskReader } from "../../core/spec-docs";
 import { executionDeps } from "./runtime";
 import { loadNodes, type SpecNode } from "../../graph/nodes";
 import { readPlansAt, type PlanSource } from "../../plan/read-plans";
@@ -14,11 +14,13 @@ import { ownSessionId } from "../../sessions/own";
 import type { JoinDeps } from "../join";
 import { inCrews } from "./open-crews";
 import { previewCrew } from "./preview-crew";
+import type { SpecFolder } from "../../core/spec-folders";
+import type { SpecState } from "../../core/spec-state";
 
 type Changes = ReadonlyMap<string, JoinedPlan>;
 
-function projectedStates(nodes: Map<string, SpecNode>, after: Changes) {
-  const states = new Map<string, ReturnType<typeof joinedSpecState>>();
+function projectedStates(nodes: Map<string, SpecNode<SpecFolder>>, after: Changes) {
+  const states = new Map<string, SpecState<SpecFolder>>();
   for (const [name, plan] of after) {
     const node = nodes.get(name);
     if (!node) throw Error("missing plan for " + name);
@@ -51,7 +53,7 @@ export async function planReadiness(root: string, spec: string, deps: JoinDeps, 
     const plans = source ?? readPlansAt(root, deps, deps.now());
     const nodes = loadNodes(root, plans);
     const states = projectedStates(nodes, after);
-    const stateOf = (folder: SpecNode["spec"]) => states.get(folder.name) ?? plans.state(folder);
+    const stateOf = (folder: SpecFolder) => states.get(folder.name) ?? plans.state(folder);
     const neighbors = neighborsOf(nodes, stateOf);
     for (const name of after.size ? after.keys() : [spec]) {
       const node = nodes.get(name);

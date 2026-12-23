@@ -4,7 +4,6 @@ import { join } from "node:path";
 import type { RuntimeBoardInputs } from "../board/load";
 import { CLAIM_REFS, claimRef } from "../claims/remote-payload";
 import { managedStatus, type ManagedStatusDeps } from "../commands/managed-status";
-import { BASE_LAYOUT } from "../mainline/base-cache";
 import { planSourceOf } from "../plan/read-plans";
 import { RECORD_REF } from "../record/layout";
 import { outboxDir, queueIntent } from "../record/outbox";
@@ -14,13 +13,14 @@ import { joinedDocs, phaseDoc, task } from "./record-factories";
 import { claimant, claimDocument, claudeSource, runtimeSession } from "./runtime-claim-factories";
 import { gitStub } from "./stub-runner";
 import { createTree, JOINED_STUB, type Tree } from "./tree";
+import { withCommits } from "./committed-tree";
 
 const main = "a".repeat(40);
 const record = "b".repeat(40);
 const feature = "d".repeat(40);
 const refs = "ref: refs/heads/main\tHEAD\n" + main + "\tHEAD";
 const phase = "docs/specs/alpha/phases/phase-1.md";
-const base = (sha: string) => ".git/spec-board/base/" + sha + "." + BASE_LAYOUT + "/";
+let git: ReturnType<typeof withCommits>;
 let tree: Tree;
 let cwd: string;
 let inputs: RuntimeBoardInputs;
@@ -31,7 +31,8 @@ const status = () => managedStatus(cwd, target, deps);
 function runner(branch = "main", head = main, advertised = head + "\trefs/heads/" + branch) {
   const args = branch === "main" ? [] : ["refs/heads/" + branch];
   const url = { stdout: "https://example.test/alpha.git\n" };
-  return gitStub({ commonDir: join(cwd, ".git"), branch, head, answers: [
+  const { commits } = git;
+  git = withCommits(gitStub({ commonDir: join(cwd, ".git"), branch, head, answers: [
     [["git", "remote", "get-url", "--all", "origin"], url],
     [["git", "remote", "get-url", "--push", "--all", "origin"], url],
     [["git", "config", "--name-only", "--get-regexp", "^url\\..*\\.(insteadof|pushinsteadof)$"], { code: 1 }],
@@ -39,17 +40,19 @@ function runner(branch = "main", head = main, advertised = head + "\trefs/heads/
     [["git", "symbolic-ref", "-q", "HEAD"], { stdout: "refs/heads/" + branch }],
     [["git", "ls-remote", "--refs", "origin", "refs/heads/" + branch], { stdout: advertised }],
     [["git", "ls-remote", "--symref", "origin", "HEAD", ...args, RECORD_REF, CLAIM_REFS + "/*"], { stdout: listed }],
-  ] });
+  ] }), commits);
+  return git.runner;
 }
 
 function published(sha: string, progress: string, docs = "main") {
-  tree.write(base(sha) + "docs/specs/_playbook/settings.md", "---\ndocs: " + docs + "\nboard:\n  record: on\n---\n");
-  tree.write(base(sha) + "docs/specs/alpha/CLAUDE.md", "# Alpha");
-  tree.write(base(sha) + "docs/specs/alpha/progress.md", progress);
-  tree.write(base(sha) + phase, "## Deliverables\n- [x] A\n- [ ] B\n");
+  git.write(sha, "docs/specs/_playbook/settings.md", "---\ndocs: " + docs + "\nboard:\n  record: on\n---\n");
+  git.write(sha, "docs/specs/alpha/CLAUDE.md", "# Alpha");
+  git.write(sha, "docs/specs/alpha/progress.md", progress);
+  git.write(sha, phase, "## Deliverables\n- [x] A\n- [ ] B\n");
 }
 
 beforeEach(() => {
+  git = withCommits(gitStub({ commonDir: "" }));
   tree = createTree();
   cwd = realpathSync(tree.root);
   const observed = observations(cwd);

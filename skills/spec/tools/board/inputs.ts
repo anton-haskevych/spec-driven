@@ -11,6 +11,8 @@ import type { PlanSource } from "../plan/read-plans";
 import type { PhaseActivity } from "./activity";
 import type { MainAhead } from "./main-ahead";
 import type { MainBehind } from "./main-behind";
+import type { AnySpec } from "../core/spec-docs";
+import type { SpecFolder } from "../core/spec-folders";
 
 export type { HeldClaim };
 
@@ -30,7 +32,7 @@ export interface WorkspaceView {
   path: string;
   branch?: string;
   isMain: boolean;
-  states: ReadonlyMap<string, SpecState>;
+  states: ReadonlyMap<string, SpecState<SpecFolder>>;
   branchOnly: ReadonlyMap<string, SpecNode>;
 }
 
@@ -45,7 +47,7 @@ export interface BoardInputs {
   currentPath: string;
   base: BaseRef;
   nodes: ReadonlyMap<string, SpecNode>;
-  states: ReadonlyMap<string, SpecState>;
+  states: ReadonlyMap<string, SpecState<AnySpec>>;
   stages: ReadonlyMap<string, SpecStage>;
   // Read once per command: joined specs come from the record, the rest from files.
   plans: PlanSource;

@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitAt } from "../core/git";
-import { baseProject, loadMainline, type MainlineOptions } from "../mainline/load";
+import { loadMainline, type MainlineOptions } from "../mainline/load";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
 
 const FETCHED: MainlineOptions = { timeoutMs: 10_000, from: "origin", now: new Date("2026-11-11T20:00:00Z") };
@@ -48,14 +48,6 @@ describe("loadMainline (real git)", () => {
     } finally {
       repo.git("replace", "-d", sha);
     }
-  });
-
-  test("baseProject extracts the spec docs at a given sha, not the checkout's", async () => {
-    const sha = repo.git("rev-parse", "HEAD");
-    const project = await baseProject(git(), sha);
-    if (!project.ok) throw new Error(project.reason);
-    expect(project.value.dir).toBe(project.value.root);
-    expect(readFileSync(join(project.value.root, "docs/specs/a/progress.md"), "utf8")).toBe("- [ ] Phase 1 — One → `phases/phase-1-one.md`\n");
   });
 
   test("fetches origin and loads its spec docs, not the checkout's", async () => {

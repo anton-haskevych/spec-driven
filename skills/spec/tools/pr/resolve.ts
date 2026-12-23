@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { readTextIfExists } from "../core/files";
-import { resolveSpec } from "../core/spec-folders";
+import { resolveSpec, type SpecFolder } from "../core/spec-folders";
 import type { SpecState } from "../core/spec-state";
 import type { Result } from "../core/result";
 import type { PrDoc } from "../plan/docs/pr-doc";
@@ -57,7 +57,7 @@ export function resolvePr(gh: GhClient, projectDir: string, target: readonly str
 
 // By branch, so a command aimed at group A never lands on group B's PR. Spec-state links are the
 // fallback only for a single-group spec, where the newest-open rule can't pick another group's PR.
-function resolveGroupPr(gh: GhClient, state: SpecState, prs: readonly PrDoc[] | undefined, requested: string | undefined, layout: SpecLayout): Result<ResolvedPr> {
+function resolveGroupPr(gh: GhClient, state: SpecState<SpecFolder>, prs: readonly PrDoc[] | undefined, requested: string | undefined, layout: SpecLayout): Result<ResolvedPr> {
   const { spec } = state;
   const group = pickGroup(state, requested, layout);
   if (!group.ok) return group;

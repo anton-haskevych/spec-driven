@@ -6,12 +6,13 @@ import type { SpecNode } from "../graph/nodes";
 import type { PrRow } from "../pr/checks/rollup";
 import { specMeta, specNode } from "./factories";
 import { FILES_ONLY } from "../plan/read-plans";
+import type { SpecFolder } from "../core/spec-folders";
 
 export const NOW = new Date("2026-10-01T20:00:00Z");
 
 export interface SpecFixture {
-  node: SpecNode;
-  state: SpecState;
+  node: SpecNode<SpecFolder>;
+  state: SpecState<SpecFolder>;
   stage?: SpecStage;
 }
 

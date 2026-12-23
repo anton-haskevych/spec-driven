@@ -14,7 +14,7 @@ interface Table {
 }
 
 type TableName = "meta" | "projects" | "clones" | "events" | "unsent"
-  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders"
+  | "leases" | "synced" | "documents" | "claims" | "pulls" | "branches" | "main_folders" | "folders" | "main_documents"
   | "runs" | "workers" | "slot_queue" | "run_notes" | "crew_questions" | "moves";
 
 const LIVE = "state IN ('starting', 'uncertain', 'started')";
@@ -40,7 +40,7 @@ const TABLES: Record<TableName, Table> = {
   synced: {
     comesBackFrom: "the remote",
     columns: `project TEXT PRIMARY KEY, record_tip TEXT, record_at INTEGER, claims_at INTEGER, prs_at INTEGER, main_name TEXT, main_tip TEXT, main_at INTEGER,
-      tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT`,
+      tried_at INTEGER, problem TEXT, problem_since INTEGER, prs_tried_at INTEGER, prs_problem TEXT, docs_tip TEXT, docs_layout INTEGER`,
   },
   // Only what the remote confirmed.
   documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, version TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (project, path)" },
@@ -59,6 +59,8 @@ const TABLES: Record<TableName, Table> = {
   branches: { comesBackFrom: "the remote", columns: "project TEXT, name TEXT, tip TEXT NOT NULL, PRIMARY KEY (project, name)" },
   // What keeps a clone's main folder behind, and for which commits that was worked out.
   main_folders: { comesBackFrom: "the remote", columns: "common_dir TEXT PRIMARY KEY, judged TEXT NOT NULL, in_the_way TEXT NOT NULL, behind INTEGER NOT NULL" },
+  // The spec documents of main at `synced.docs_tip`, saved by mainline/main-documents.ts. One without a body is only known to be there.
+  main_documents: { comesBackFrom: "the remote", columns: "project TEXT, path TEXT, body TEXT, PRIMARY KEY (project, path)" },
   // What each folder of a clone holds beside main, saved by workspaces/folder-store.ts. Lists are JSON. Without `checked_at`
   // nobody read its files.
   folders: {

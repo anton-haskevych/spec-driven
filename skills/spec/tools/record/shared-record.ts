@@ -32,6 +32,14 @@ export function sharedRecord(hub: Hub, project: string): SharedRecord | undefine
   return view.ok ? { readAt: at, view: view.value, ...why } : undefined;
 }
 
+// Which record the hub has, and how old that reading is.
+export function recordReading(git: Git, now: Date): { tip: string; ageMs: number } | undefined {
+  return fromHub(git, (hub, project) => {
+    const tip = storedTip(hub, project), read = sharedRecord(hub, project);
+    return tip.ok && tip.value !== undefined && read?.readAt ? { tip: tip.value, ageMs: Math.max(0, now.getTime() - read.readAt) } : undefined;
+  });
+}
+
 // This clone can have pushed a change that never reached the hub. No network.
 export function catchUp(git: Git, blobs: Pick<RecordPort, "blobIdsByPath" | "readBlobs">, hub: Hub, project: string): void {
   const own = directRecordTip(git), stored = storedTip(hub, project);

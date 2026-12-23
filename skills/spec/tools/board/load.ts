@@ -1,7 +1,6 @@
 import { localGitReaders } from "../core/local-git";
 import { planProblem } from "../plan/progress";
-import { basename, dirname, join } from "node:path";
-import { readTextIfExists } from "../core/files";
+import { basename, dirname } from "node:path";
 import { gitAt, runnerName, type Git } from "../core/git";
 import type { Result } from "../core/result";
 import { defaultBranch, type AsyncRunner, type Runner } from "../core/run";
@@ -35,6 +34,7 @@ import { isArchivedPr } from "../plan/pr-sync";
 import { gitAncestry } from "../plan/pr-sync-send";
 import { gitMergeEvidence } from "../plan/merge-proof";
 import { unrecordedPrs } from "../plan/seen-prs";
+import { docsOf, type AnySpec } from "../core/spec-docs";
 
 export const FETCH_TIMEOUT_MS = 10_000;
 
@@ -118,7 +118,7 @@ async function loadBoardBase(projectDir: string, { local, from: asked, purpose }
   const git = gitAt(projectDir, runner);
   const shared = from === "hub" ? readShared(git) : undefined;
   const lists = local || purpose ? undefined : from === "hub" ? Promise.resolve(sharedLists(shared?.pulls)) : fetchPrLists(projectDir, asyncRunner);
-  const mainline = await loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, ...(shared && { shared }) });
+  const mainline = loadMainline(git, branch, { timeoutMs: FETCH_TIMEOUT_MS, from, now, ...(shared && { shared }) });
   if (!mainline.ok) return mainline;
   // From here on a partial clone would fetch behind everybody's back.
   const reading = asked ? git : gitAt(projectDir, localGitReaders({ runner, asyncRunner }).runner);
@@ -200,11 +200,11 @@ function prRows(lists: Result<PrLists>, externalPatterns: readonly string[]): Re
 }
 
 // A branch's pr-opening.md often links its PR before the docs reach main; a spec on layout 2 links its PR documents.
-function prLinks(states: ReadonlyMap<string, SpecState>, workspaces: readonly WorkspaceView[], prs: (spec: string) => PrDoc[] | undefined): Map<string, number[]> {
+function prLinks(states: ReadonlyMap<string, SpecState<AnySpec>>, workspaces: readonly WorkspaceView[], prs: (spec: string) => PrDoc[] | undefined): Map<string, number[]> {
   const links = new Map<string, number[]>();
   for (const views of [states, ...workspaces.map((workspace) => workspace.states)]) {
     for (const [spec, state] of views) {
-      const numbers = linkedPrNumbers(readTextIfExists(join(state.spec.dir, "pr-opening.md")), prs(spec));
+      const numbers = linkedPrNumbers(docsOf(state.spec).read("pr-opening.md"), prs(spec));
       links.set(spec, [...new Set([...(links.get(spec) ?? []), ...numbers])]);
     }
   }

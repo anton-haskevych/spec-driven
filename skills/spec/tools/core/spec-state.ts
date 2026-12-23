@@ -1,7 +1,4 @@
-import { existsSync } from "node:fs";
 import { fileHistory } from "../plan/revision/history";
-import { join } from "node:path";
-import { readTextIfExists } from "./files";
 import { isGateKind, type GateKind } from "./gate";
 import { readInFlight, type InFlightNote } from "./in-flight";
 import { parseFrontmatter, stringField } from "./frontmatter";
@@ -10,7 +7,8 @@ import { summarizePhaseEntry, type PhaseEntrySummary } from "./phase-entry";
 import { parsePhaseTitle } from "./phase-title";
 import { readSchedule, type Schedule } from "./schedule";
 import { parsePhaseLines, type PhaseLine } from "./progress";
-import type { SpecFolder } from "./spec-folders";
+import { docsOf, type AnySpec, type ReadSpecFile } from "./spec-docs";
+import type { Spec } from "./spec-folders";
 
 export interface PhaseState {
   pendingPush?: boolean;
@@ -36,10 +34,10 @@ export interface PhaseState {
   gate?: GateKind;
 }
 
-export interface SpecState {
+export interface SpecState<S extends Spec = Spec> {
   fileRevision?: NonNullable<ReturnType<typeof fileHistory>>;
   preferredOrder?: string[][];
-  spec: SpecFolder;
+  spec: S;
   hasProgress: boolean;
   phases: PhaseState[];
   inFlight?: InFlightNote[];
@@ -47,17 +45,12 @@ export interface SpecState {
   reviewed?: boolean;
 }
 
-export type ReadSpecFile = (pathInSpec: string) => string | undefined;
-
-export function loadSpecStateFromFiles(spec: SpecFolder, read = diskReader(spec.dir)): SpecState {
-  return { ...specStateFrom(spec, read), reviewed: existsSync(join(spec.dir, "reviews")) };
+export function loadSpecStateFromFiles<S extends AnySpec>(spec: S, read?: ReadSpecFile): SpecState<S> {
+  const docs = docsOf(spec);
+  return { ...specStateFrom(spec, read ?? docs.read), reviewed: docs.has("reviews") };
 }
 
-export function diskReader(specDir: string): ReadSpecFile {
-  return (pathInSpec) => readTextIfExists(join(specDir, pathInSpec));
-}
-
-export function specStateFrom(spec: SpecFolder, read: ReadSpecFile): SpecState {
+export function specStateFrom<S extends Spec>(spec: S, read: ReadSpecFile): SpecState<S> {
   const progress = read("progress.md");
   const phases = parsePhaseLines(progress ?? "").map((line, index) => loadPhase(read, line, index));
   const fileRevision = fileHistory(read);

@@ -66,7 +66,7 @@ async function pickedNow(root: string, spec: string, crews: ProjectCrews, deps: 
 
   const nodes = new Map(inputs.nodes);
   if (!open && !node.specBranch && state) {
-    const shipAlone = proposedShipAlone(state, inputs.nodes, proposed?.get(spec) ?? inputs.plans.joined(spec), neighborsOf(inputs.nodes, (folder) => inputs.states.get(folder.name) ?? inputs.plans.state(folder)));
+    const shipAlone = proposedShipAlone(state, inputs.nodes, proposed?.get(spec) ?? inputs.plans.joined(spec), neighborsOf(inputs.nodes, ({ name }) => inputs.states.get(name)));
     const issue = onTheBoardsCrew(rows, run) ?? await branchProblem(root, spec, inputs, deps, shipAlone);
     if (issue) return none(issue);
     nodes.set(spec, { ...node, specBranch: { cutFrom: inputs.base.sha, shipAlone } });

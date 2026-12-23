@@ -3,7 +3,8 @@ import type { EditPlan } from "../core/apply-edits";
 import { noteFileText } from "../core/handoff-note";
 import { phaseInFlightFile } from "../core/in-flight";
 import type { SpecFolder } from "../core/spec-folders";
-import { diskReader, loadSpecStateFromFiles } from "../core/spec-state";
+import { diskReader } from "../core/spec-docs";
+import { loadSpecStateFromFiles } from "../core/spec-state";
 import { findPhase } from "./find-phase";
 
 // `note` absent clears the phase's note.

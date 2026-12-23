@@ -8,7 +8,6 @@ import { publishDocsReport } from "../commands/publish-docs";
 import { shipCommand } from "../commands/ship";
 import { gitAt } from "../core/git";
 import { landFocus } from "../focus/land";
-import { BASE_LAYOUT } from "../mainline/base-cache";
 import { bannerLine } from "../plan/banner";
 import { SETTINGS_FILE } from "../playbook/settings";
 import { fakeCheckout, fieldWriteDeps, joinDeps, phaseDeps } from "./command-deps";
@@ -17,6 +16,7 @@ import { specFiles, SPEC, type PhaseSpec } from "./join-fixtures";
 import { fetchMain } from "./pin-default";
 import { routeGh, strictRunner, stubRunner } from "./stub-runner";
 import { createTree, type Tree } from "./tree";
+import { withCommits } from "./committed-tree";
 
 let tree: Tree;
 beforeEach(() => { tree = createTree("landing-"); });
@@ -25,7 +25,7 @@ afterEach(() => tree.cleanup());
 const tip = "a".repeat(40);
 const meta = "---\nstatus: active\n---\n# Spec\n";
 const dir = `docs/specs/${SPEC}`;
-const main = (path: string) => `.git/spec-board/base/${tip}.${BASE_LAYOUT}/${path}`;
+let writeMain: (path: string, text: string) => void;
 const phases: PhaseSpec[] = [
   { id: "1", done: true, tasks: [["One", true]] },
   { id: "2", tasks: ["Alpha", "Beta"] },
@@ -36,16 +36,17 @@ function published(files: readonly PhaseSpec[] = phases) {
     ...fetchMain(tip),
     [["git", "rev-parse", "--show-prefix"], {}],
     [["git", "--no-optional-locks", "worktree", "list", "--porcelain"], {}],
-    [["git", "--no-optional-locks", "for-each-ref", `--format=%(refname:short) %(ahead-behind:${tip})`, "refs/heads"], {}],
   ] });
+  const { runner, write } = withCommits(checkout.runner);
+  writeMain = (path, text) => write(tip, path, text);
   tree.write(SETTINGS_FILE, "---\ndocs: branch\n---\n");
-  tree.write(main(SETTINGS_FILE), "---\ndocs: main\nboard: { record: on }\n---\n");
-  tree.write(main(dir + "/CLAUDE.md"), meta);
+  writeMain(SETTINGS_FILE, "---\ndocs: main\nboard: { record: on }\n---\n");
+  writeMain(dir + "/CLAUDE.md", meta);
   for (const [name, body] of specFiles(files)) {
     const text = name === "progress.md" ? bannerLine("2026-11-11") + "\n" + body : body;
-    tree.write(main(dir + "/" + name), text);
+    writeMain(dir + "/" + name, text);
   }
-  return checkout;
+  return { ...checkout, runner };
 }
 
 describe("join uses the published plan", () => {
@@ -60,8 +61,8 @@ describe("join uses the published plan", () => {
 
   test("the spec's fields and its merged PR come over from main's files", async () => {
     const checkout = published();
-    tree.write(main(`${dir}/CLAUDE.md`), "---\nstatus: active\nowner: Taras\nfocus: must\nship: auto\npriority: p1\ndue: 2026-12-01\n---\n# Spec\n");
-    tree.write(main(`${dir}/pr-opening.md`), "# PR\n\n## Spec state\n\nPR #37 merged 2026-11-10 as 9392c3f (squash).\n");
+    writeMain(`${dir}/CLAUDE.md`, "---\nstatus: active\nowner: Taras\nfocus: must\nship: auto\npriority: p1\ndue: 2026-12-01\n---\n# Spec\n");
+    writeMain(`${dir}/pr-opening.md`, "# PR\n\n## Spec state\n\nPR #37 merged 2026-11-10 as 9392c3f (squash).\n");
     tree.write(dir + "/CLAUDE.md", "---\nowner: Other\n---\n");
     const unavailable = stubRunner([[["gh", "pr", "view", "37"], { code: 1 }]]);
     const runner = routeGh(unavailable, checkout.runner);
@@ -74,7 +75,7 @@ describe("join uses the published plan", () => {
 
   test("a phase's in-flight note comes over as its hand-off note, and its parks as questions", async () => {
     const checkout = published();
-    tree.write(main(`${dir}/in-flight/phase-2.md`), "# In-flight — phase 2\n\nPick up at Beta.\n\n## Needs you\n- Parked 2026-11-10T09:00:00Z: Ship Beta today? · recommend: yes\n");
+    writeMain(`${dir}/in-flight/phase-2.md`, "# In-flight — phase 2\n\nPick up at Beta.\n\n## Needs you\n- Parked 2026-11-10T09:00:00Z: Ship Beta today? · recommend: yes\n");
     expect(await joinCommand(tree.root, [SPEC], joinDeps({ ...checkout, now }))).toContain("is on the board");
     expect(docOf(checkout.record, `specs/${SPEC}/phases/2.json`)).toMatchObject({ handoff: { at: "2026-11-11T12:00:00+00:00", by: "unknown", note: "# In-flight — phase 2\n\nPick up at Beta.\n" } });
     expect(docOf(checkout.record, `specs/${SPEC}/questions/q1.json`)).toEqual({ id: "q1", about: `${SPEC}#2`, kind: "question", askedAt: "2026-11-10T09:00:00Z", askedBy: "unknown", question: "Ship Beta today?", recommend: "yes" });
@@ -119,7 +120,8 @@ test("phase deployed with a missing phase keeps its usage", async () => {
 });
 
 test("branch docs stay on the feature PR even if main uses another policy", () => {
-  const { runner } = published();
+  const runner = stubRunner([]);
+  published();
   expect(publishDocsReport(tree.root, [], runner)).toBe("publish-docs: docs: branch — spec docs ride the feature PR; use spec.ts push");
   expect(runner.calls).toEqual([]);
 });

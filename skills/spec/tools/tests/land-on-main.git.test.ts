@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync } from "node:fs";
 import { join } from "node:path";
-import { readTextIfExists } from "../core/files";
 import { gitAt } from "../core/git";
 import { landOnMain, type MainEditPlan } from "../core/land-on-main";
 import type { Runner } from "../core/run";
 import { isolatedRunner, repoWithOrigin, type TestRepo } from "./git-repo";
+import type { CommittedDocs } from "../core/spec-docs";
 
 const NOTE = "docs/specs/a/notes.md";
 
@@ -22,12 +22,11 @@ describe("landOnMain (real git)", () => {
   afterEach(() => repo.cleanup());
 
   const onOrigin = () => repo.git("--git-dir", repo.origin, "show", `main:${NOTE}`);
-  const appendLine = (line: string) => (projectDir: string): MainEditPlan<string> => {
-    const file = join(projectDir, NOTE);
-    const text = readTextIfExists(file) ?? "";
+  const appendLine = (line: string) => (docs: CommittedDocs): MainEditPlan<string> => {
+    const file = NOTE, text = docs.read(NOTE) ?? "";
     return text.includes(line) ? { kind: "unchanged", reason: `${line} already there` } : { kind: "write", file, text: `${text}${line}\n`, message: `add ${line}`, landed: line };
   };
-  const land = (plan: (dir: string) => MainEditPlan<string>, runner: Runner = isolatedRunner) => landOnMain(gitAt(repo.dir, runner), "main", plan);
+  const land = (plan: (docs: CommittedDocs) => MainEditPlan<string>, runner: Runner = isolatedRunner) => landOnMain(gitAt(repo.dir, runner), "main", plan);
 
   test("the plan reads the fetched tip, and the commit lands there without touching the checkout", async () => {
     const other = repo.clone("other");
@@ -92,11 +91,11 @@ describe("landOnMain (real git)", () => {
   });
 
   test("one plan can write several files in one commit", async () => {
-    const outcome = await land((projectDir) => ({
+    const outcome = await land(() => ({
       kind: "write",
       files: [
-        { file: join(projectDir, NOTE), text: "one\nboth\n" },
-        { file: join(projectDir, "docs/specs/a/second.md"), text: "second\n" },
+        { file: NOTE, text: "one\nboth\n" },
+        { file: "docs/specs/a/second.md", text: "second\n" },
       ],
       message: "both files",
       landed: "both",
